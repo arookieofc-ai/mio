@@ -11,6 +11,14 @@ import type { StoreRuntimeState } from '../store-runtime-state'
 
 type TerminalBindingRecoveryOperationsRuntime = Pick<StoreRuntimeState, 'state'>
 
+type RecoverablePtyBinding = {
+  ptyId: string
+  targetId?: string | null
+  worktreeId?: string
+  tabId?: string
+  leafId?: string
+}
+
 /** Expired means lost route, not exit: retain binding for reattach. Only terminated withdraws it. */
 function sshRemotePtyLeaseWithdrawsBinding(lease: SshRemotePtyLease): boolean {
   return lease.state === 'terminated'
@@ -38,13 +46,7 @@ export class TerminalBindingRecoveryOperations {
     return leafIds
   }
 
-  isRestorablePtyBinding(binding: {
-    ptyId: string
-    targetId?: string | null
-    worktreeId?: string
-    tabId?: string
-    leafId?: string
-  }): boolean {
+  isRestorablePtyBinding(binding: RecoverablePtyBinding): boolean {
     const leases = this.runtime.state.sshRemotePtyLeases?.filter((entry) =>
       this.sshRemotePtyLeaseMatchesBinding(entry, binding)
     )
@@ -61,13 +63,7 @@ export class TerminalBindingRecoveryOperations {
 
   sshRemotePtyLeaseMatchesBinding(
     lease: SshRemotePtyLease,
-    binding: {
-      ptyId: string
-      targetId?: string | null
-      worktreeId?: string
-      tabId?: string
-      leafId?: string
-    }
+    binding: RecoverablePtyBinding
   ): boolean {
     const bindingPtyId = this.getRelayPtyIdForSshLeaseComparison(lease.targetId, binding.ptyId)
     if (lease.ptyId !== bindingPtyId) {
@@ -84,13 +80,7 @@ export class TerminalBindingRecoveryOperations {
     )
   }
 
-  hasRestorableSshRemotePtyLease(binding: {
-    ptyId: string
-    targetId?: string | null
-    worktreeId?: string
-    tabId?: string
-    leafId?: string
-  }): boolean {
+  hasRestorableSshRemotePtyLease(binding: RecoverablePtyBinding): boolean {
     return (
       this.runtime.state.sshRemotePtyLeases?.some(
         (lease) =>
