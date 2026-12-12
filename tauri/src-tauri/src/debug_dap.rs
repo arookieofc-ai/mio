@@ -5,7 +5,8 @@
 //! `ide-dap` uses 0-based lines and columns internally, so every boundary helper
 //! converts explicitly.
 
-use crate::debug_launch_discovery::{discover_launch_configs, DiscoveredLaunchConfig};
+use crate::debug_launch_discovery::{DiscoveredLaunchConfig, discover_launch_configs};
+use ide_core::event::DebugEvent;
 use ide_core::{DebugSessionId, EventSink, IdeError, IdeEvent, IdeResult, SharedSink};
 use ide_dap::adapter_config::AdapterRegistry;
 use ide_dap::attach::AttachableProcess;
@@ -136,47 +137,6 @@ pub struct SessionExceptionFilters {
     pub filters: Vec<ExceptionFilter>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum DebugEvent {
-    Started {
-        name: String,
-        adapter: String,
-        parent: Option<u64>,
-    },
-    Initialized,
-    Stopped {
-        thread_id: i64,
-        reason: String,
-        description: Option<String>,
-        all_threads_stopped: bool,
-    },
-    Continued {
-        thread_id: i64,
-        all_threads_continued: bool,
-    },
-    Output {
-        category: String,
-        output: String,
-    },
-    Thread {
-        thread_id: i64,
-        started: bool,
-    },
-    ProgramInput,
-    BreakpointsChanged {
-        path: String,
-    },
-    Terminated,
-    Exited {
-        code: i32,
-    },
-    HotCodeReplace {
-        change_type: String,
-        message: String,
-    },
-}
-
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DebugEventEnvelope {
@@ -211,55 +171,6 @@ fn to_ide_launch_config(config: LaunchConfig) -> ide_dap::LaunchConfig {
     }
 }
 
-fn map_debug_event(event: ide_core::event::DebugEvent) -> DebugEvent {
-    use ide_core::event::DebugEvent as CoreEvent;
-    match event {
-        CoreEvent::Started {
-            name,
-            adapter,
-            parent,
-        } => DebugEvent::Started {
-            name,
-            adapter,
-            parent: parent.map(|p| u64::from(p.0)),
-        },
-        CoreEvent::Initialized => DebugEvent::Initialized,
-        CoreEvent::Stopped {
-            thread_id,
-            reason,
-            description,
-            all_threads_stopped,
-        } => DebugEvent::Stopped {
-            thread_id,
-            reason,
-            description,
-            all_threads_stopped,
-        },
-        CoreEvent::Continued {
-            thread_id,
-            all_threads_continued,
-        } => DebugEvent::Continued {
-            thread_id,
-            all_threads_continued,
-        },
-        CoreEvent::Output { category, output } => DebugEvent::Output { category, output },
-        CoreEvent::Thread { thread_id, started } => DebugEvent::Thread { thread_id, started },
-        CoreEvent::ProgramInput => DebugEvent::ProgramInput,
-        CoreEvent::BreakpointsChanged { path } => DebugEvent::BreakpointsChanged {
-            path: ide_core::ipc_path::to_ipc(&path),
-        },
-        CoreEvent::Terminated => DebugEvent::Terminated,
-        CoreEvent::Exited { code } => DebugEvent::Exited { code },
-        CoreEvent::HotCodeReplace {
-            change_type,
-            message,
-        } => DebugEvent::HotCodeReplace {
-            change_type,
-            message,
-        },
-    }
-}
-
 struct TauriDebugEventSink {
     app: Arc<OnceLock<AppHandle>>,
 }
@@ -274,7 +185,7 @@ impl EventSink for TauriDebugEventSink {
         };
         let envelope = DebugEventEnvelope {
             session: u64::from(session.0),
-            event: map_debug_event(event),
+            event,
         };
         let _ = app.emit(EVENT_DEBUG, envelope);
     }
@@ -878,12 +789,12 @@ mod tests {
     }
 
     #[test]
-    fn maps_started_parent_and_ipc_paths_in_debug_events() {
-        let ev = map_debug_event(ide_core::event::DebugEvent::Started {
+    fn serializes_started_parent_and_ipc_paths_in_debug_events() {
+        let ev = DebugEvent::Started {
             name: "Child".into(),
             adapter: "js-debug".into(),
             parent: Some(DebugSessionId(7)),
-        });
+        };
         let val = serde_json::to_value(ev).unwrap();
         assert_eq!(val["kind"], "started");
         assert_eq!(val["parent"], 7);
@@ -893,9 +804,9 @@ mod tests {
         } else {
             ("/repo/src/main.rs", "/repo/src/main.rs")
         };
-        let bp = map_debug_event(ide_core::event::DebugEvent::BreakpointsChanged {
+        let bp = DebugEvent::BreakpointsChanged {
             path: PathBuf::from(native_path).into(),
-        });
+        };
         let bp_val = serde_json::to_value(bp).unwrap();
         assert_eq!(bp_val["kind"], "breakpointsChanged");
         assert_eq!(bp_val["path"], ipc_path);
