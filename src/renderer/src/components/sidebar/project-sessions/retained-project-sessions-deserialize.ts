@@ -81,6 +81,13 @@ function parseResume(raw: unknown): RetainedProjectSessionResume | null {
       ? { kind: 'structured-chat', worktreeId, sessionId, agent, executionHostId }
       : null
   }
+  const terminalFields = () => ({
+    ...(typeof raw.cwd === 'string' ? { cwd: raw.cwd } : {}),
+    executionHostId,
+    ...(typeof raw.title === 'string'
+      ? { title: clampRetainedString(raw.title, MAX_RETAINED_TITLE_CHARS) }
+      : {})
+  })
   if (raw.kind === 'cli-terminal') {
     const providerSession = parseProviderSession(raw.providerSession)
     if (!providerSession || !isAiVaultAgent(agent)) {
@@ -91,11 +98,7 @@ function parseResume(raw: unknown): RetainedProjectSessionResume | null {
       worktreeId,
       agent,
       providerSession,
-      ...(typeof raw.cwd === 'string' ? { cwd: raw.cwd } : {}),
-      executionHostId,
-      ...(typeof raw.title === 'string'
-        ? { title: clampRetainedString(raw.title, MAX_RETAINED_TITLE_CHARS) }
-        : {})
+      ...terminalFields()
     }
   }
   if (raw.kind === 'terminal-launch') {
@@ -103,11 +106,7 @@ function parseResume(raw: unknown): RetainedProjectSessionResume | null {
       kind: 'terminal-launch',
       worktreeId,
       agent,
-      ...(typeof raw.cwd === 'string' ? { cwd: raw.cwd } : {}),
-      executionHostId,
-      ...(typeof raw.title === 'string'
-        ? { title: clampRetainedString(raw.title, MAX_RETAINED_TITLE_CHARS) }
-        : {})
+      ...terminalFields()
     }
   }
   return null
