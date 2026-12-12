@@ -10,11 +10,7 @@ import type { TaskSourceContext } from '../../../../../shared/work-items/task-so
 import { ConversationTab } from '../discuss-item/conversation-tab'
 import { GHEditSection } from '../edit-item-fields/gh-edit-section'
 import type { GitHubItemDialogProjectOrigin } from '../load-item-details/github-item-dialog-types'
-import {
-  patchCachedPRChecks,
-  patchCachedPRReviewRequests,
-  patchCachedWorkItemBody
-} from '../load-item-details/work-item-details-cache'
+import { createWorkItemDetailsUpdateCallbacks } from '../load-item-details/work-item-details-cache'
 
 export function GitHubItemDialogIssueBody({
   workItem,
@@ -101,26 +97,12 @@ export function GitHubItemDialogIssueBody({
           onStateChange={onStateChange}
           projectOrigin={projectOrigin}
           onMutated={onMutated}
-          onChecksUpdated={(nextChecks) => {
-            if (detailsCacheKey) {
-              patchCachedPRChecks(detailsCacheKey, nextChecks)
-            }
-          }}
-          onBodyUpdated={(nextBody, representation) => {
-            if (detailsCacheKey) {
-              patchCachedWorkItemBody(detailsCacheKey, nextBody, representation)
-            }
-          }}
+          {...createWorkItemDetailsUpdateCallbacks(
+            detailsCacheKey,
+            workItem,
+            onReviewRequestsChange
+          )}
           onCommentAdded={onCommentAdded}
-          onReviewersRequested={(nextReviewRequests) => {
-            if (detailsCacheKey) {
-              patchCachedPRReviewRequests(detailsCacheKey, nextReviewRequests)
-            }
-            onReviewRequestsChange?.(
-              { id: workItem.id, repoId: workItem.repoId },
-              nextReviewRequests
-            )
-          }}
         />
         {showFieldEditors && (
           <aside className="mx-4 min-w-0 border-t border-border py-4 @4xl/issue-body:mt-4 @4xl/issue-body:border-t-0 @4xl/issue-body:border-l @4xl/issue-body:py-0 @4xl/issue-body:pl-4">

@@ -287,3 +287,34 @@ export function settleWorkItemComment(key: string, comment: PRComment): void {
       : null
   })
 }
+
+export function createWorkItemDetailsUpdateCallbacks(
+  detailsCacheKey: string | null,
+  workItem: Pick<GitHubWorkItem, 'id' | 'repoId'>,
+  onReviewRequestsChange?: (
+    itemKey: { id: string; repoId: string },
+    reviewRequests: GitHubAssignableUser[]
+  ) => void
+) {
+  return {
+    onChecksUpdated: (nextChecks: PRCheckDetail[]) => {
+      if (detailsCacheKey) {
+        patchCachedPRChecks(detailsCacheKey, nextChecks)
+      }
+    },
+    onBodyUpdated: (
+      nextBody: string,
+      representation?: { bodyImageUrls?: Record<string, string> }
+    ) => {
+      if (detailsCacheKey) {
+        patchCachedWorkItemBody(detailsCacheKey, nextBody, representation)
+      }
+    },
+    onReviewersRequested: (nextReviewRequests: GitHubAssignableUser[]) => {
+      if (detailsCacheKey) {
+        patchCachedPRReviewRequests(detailsCacheKey, nextReviewRequests)
+      }
+      onReviewRequestsChange?.({ id: workItem.id, repoId: workItem.repoId }, nextReviewRequests)
+    }
+  }
+}
