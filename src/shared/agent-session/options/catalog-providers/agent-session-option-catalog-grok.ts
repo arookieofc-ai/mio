@@ -1,3 +1,4 @@
+import { catalogEffortOption } from './catalog-effort-option'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -17,18 +18,12 @@ const GROK_EFFORT_CHOICES = [
 // Expose each model's advertised ceiling; grok merely warns on unsupported tiers.
 function grokEffort(ceiling: 'high' | 'xhigh'): CatalogOption {
   const ceilingIndex = GROK_EFFORT_CHOICES.findIndex((choice) => choice.value === ceiling)
-  return {
+  return catalogEffortOption(
     // Keep effort: strict LaunchPreferences drops/rejects novel IDs at client/wire boundaries.
-    id: 'effort',
-    label: 'Reasoning effort',
-    category: 'thought_level',
-    kind: {
-      type: 'select',
-      choices: GROK_EFFORT_CHOICES.slice(0, ceilingIndex + 1),
-      // Every grok model defaults to high; an untouched picker must not silently escalate.
-      defaultValue: 'high'
-    },
-    apply: {
+    GROK_EFFORT_CHOICES.slice(0, ceilingIndex + 1),
+    // Every grok model defaults to high; an untouched picker must not silently escalate.
+    'high',
+    {
       ...agentChoiceCliApply(
         'grok',
         [
@@ -42,7 +37,7 @@ function grokEffort(ceiling: 'high' | 'xhigh'): CatalogOption {
       ),
       midSession: { kind: 'command', build: (value) => `/effort ${String(value)}` }
     }
-  }
+  )
 }
 
 // Private enrichment-gate parser; actual probes parse through agent-model-probe-spec.ts.

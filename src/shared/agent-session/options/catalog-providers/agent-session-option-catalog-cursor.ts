@@ -1,3 +1,4 @@
+import { catalogEffortOption } from './catalog-effort-option'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -30,21 +31,16 @@ function isCursorCliVariant(modelId: string): boolean {
   )
 }
 
-const CURSOR_EFFORT: CatalogOption = {
-  id: 'effort',
-  label: 'Effort',
-  category: 'thought_level',
-  kind: {
-    type: 'select',
-    choices: [
-      { value: 'low', label: 'Low' },
-      { value: 'medium', label: 'Medium' },
-      { value: 'high', label: 'High' }
-    ],
-    defaultValue: 'high'
-  },
-  apply: { composedIntoModel: true }
-}
+const CURSOR_EFFORT: CatalogOption = catalogEffortOption(
+  [
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' }
+  ],
+  'high',
+  { composedIntoModel: true },
+  'Effort'
+)
 
 const CURSOR_LISTED_EFFORT: CatalogOption = {
   ...CURSOR_EFFORT,

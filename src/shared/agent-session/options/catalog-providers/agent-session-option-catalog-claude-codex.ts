@@ -1,3 +1,4 @@
+import { catalogEffortOption } from './catalog-effort-option'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -27,18 +28,10 @@ function claudeEffort(extended: boolean): CatalogOption {
 }
 
 function claudeEffortWithChoices(choices: typeof EXTENDED_EFFORT_CHOICES): CatalogOption {
-  return {
-    id: 'effort',
-    label: 'Effort',
-    category: 'thought_level',
-    kind: {
-      type: 'select',
-      choices,
-      defaultValue: choices.some((choice) => choice.value === 'high')
-        ? 'high'
-        : (choices[0]?.value ?? 'high')
-    },
-    apply: {
+  return catalogEffortOption(
+    choices,
+    choices.some((choice) => choice.value === 'high') ? 'high' : (choices[0]?.value ?? 'high'),
+    {
       ...agentChoiceCliApply(
         'claude',
         [
@@ -51,8 +44,9 @@ function claudeEffortWithChoices(choices: typeof EXTENDED_EFFORT_CHOICES): Catal
         '--effort'
       ),
       midSession: { kind: 'command', build: (value) => `/effort ${String(value)}` }
-    }
-  }
+    },
+    'Effort'
+  )
 }
 
 export function createClaudeCatalogOptions(args: {
@@ -168,32 +162,22 @@ const CODEX_EFFORT_CHOICES = [
 // Why: Codex can clamp higher values, so expose only each model's advertised levels.
 function codexEffort(ceiling: 'xhigh' | 'max' | 'ultra'): CatalogOption {
   const ceilingIndex = CODEX_EFFORT_CHOICES.findIndex((choice) => choice.value === ceiling)
-  return {
-    id: 'effort',
-    label: 'Reasoning effort',
-    category: 'thought_level',
-    kind: {
-      type: 'select',
-      choices: CODEX_EFFORT_CHOICES.slice(0, ceilingIndex + 1),
-      defaultValue: 'medium'
-    },
-    apply: {
-      ...agentChoiceCliApply(
-        'codex',
-        [
-          {
-            kind: 'config',
-            names: ['-c', '--config'],
-            key: 'model_reasoning_effort',
-            lift: 'codex-bare-string'
-          },
-          { kind: 'value', names: ['--reasoning-effort'], lift: 'never' }
-        ],
-        '-c'
-      ),
-      midSession: { kind: 'agent-picker', command: '/model', delivery: 'type' }
-    }
-  }
+  return catalogEffortOption(CODEX_EFFORT_CHOICES.slice(0, ceilingIndex + 1), 'medium', {
+    ...agentChoiceCliApply(
+      'codex',
+      [
+        {
+          kind: 'config',
+          names: ['-c', '--config'],
+          key: 'model_reasoning_effort',
+          lift: 'codex-bare-string'
+        },
+        { kind: 'value', names: ['--reasoning-effort'], lift: 'never' }
+      ],
+      '-c'
+    ),
+    midSession: { kind: 'agent-picker', command: '/model', delivery: 'type' }
+  })
 }
 
 const CODEX_SERVICE_TIER: CatalogOption = {

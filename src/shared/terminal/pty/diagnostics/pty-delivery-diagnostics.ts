@@ -125,3 +125,33 @@ export const EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS: PtyMainDeliveryDiagnostics = {
   perPty: [],
   breadcrumbs: []
 }
+
+export function emptyPtyRendererDeliveryDebugSnapshot(): PtyRendererDeliveryDebugSnapshot {
+  return {
+    pendingPtyCount: 0,
+    pendingChars: 0,
+    maxPendingCharsByPty: 0,
+    rendererInFlightPtyCount: 0,
+    rendererInFlightChars: 0,
+    maxRendererInFlightCharsByPty: 0,
+    activeRendererPtyCount: 0,
+    flushScheduled: false,
+    peakPendingChars: 0,
+    peakMaxPendingCharsByPty: 0,
+    peakRendererInFlightChars: 0,
+    peakMaxRendererInFlightCharsByPty: 0,
+    ackGatedFlushSkipCount: 0,
+    hiddenDeliveryGatedPtyCount: 0,
+    hiddenDeliveryGatedVisiblePtyCount: 0,
+    hiddenDeliveryGatedActivePtyCount: 0,
+    deliveryInterestPtyCount: 0,
+    hiddenDeliveryDroppedChars: 0,
+    hiddenDeliveryDroppedChunks: 0,
+    pendingDroppedChars: 0,
+    diagnostics: EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS,
+    rendererLifecycleResetCount: 0,
+    lastLifecycleResetClearedChars: 0,
+    rendererPtyDispatcherReady: false,
+    rendererDispatcherReadyForcedCount: 0
+  }
+}

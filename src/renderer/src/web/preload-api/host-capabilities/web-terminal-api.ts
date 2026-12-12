@@ -1,5 +1,5 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
-import { EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS } from '../../../../../shared/terminal/pty/diagnostics/pty-delivery-diagnostics'
+import { emptyPtyRendererDeliveryDebugSnapshot } from '../../../../../shared/terminal/pty/diagnostics/pty-delivery-diagnostics'
 import { noopUnsubscribe } from '../web-storage'
 
 export function createPtyApi(): NonNullable<Partial<PreloadApi>['pty']> {
@@ -65,33 +65,7 @@ export function createPtyApi(): NonNullable<Partial<PreloadApi>['pty']> {
     onSideEffect: () => noopUnsubscribe,
     getSideEffectSnapshot: () => Promise.resolve(null),
     getRendererDeliveryDebugSnapshot: () =>
-      Promise.resolve({
-        pendingPtyCount: 0,
-        pendingChars: 0,
-        maxPendingCharsByPty: 0,
-        rendererInFlightPtyCount: 0,
-        rendererInFlightChars: 0,
-        maxRendererInFlightCharsByPty: 0,
-        activeRendererPtyCount: 0,
-        flushScheduled: false,
-        peakPendingChars: 0,
-        peakMaxPendingCharsByPty: 0,
-        peakRendererInFlightChars: 0,
-        peakMaxRendererInFlightCharsByPty: 0,
-        ackGatedFlushSkipCount: 0,
-        hiddenDeliveryGatedPtyCount: 0,
-        hiddenDeliveryGatedVisiblePtyCount: 0,
-        hiddenDeliveryGatedActivePtyCount: 0,
-        deliveryInterestPtyCount: 0,
-        hiddenDeliveryDroppedChars: 0,
-        hiddenDeliveryDroppedChunks: 0,
-        pendingDroppedChars: 0,
-        diagnostics: EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS,
-        rendererLifecycleResetCount: 0,
-        lastLifecycleResetClearedChars: 0,
-        rendererPtyDispatcherReady: false,
-        rendererDispatcherReadyForcedCount: 0
-      }),
+      Promise.resolve(emptyPtyRendererDeliveryDebugSnapshot()),
     resetRendererDeliveryDebug: () => Promise.resolve(),
     onData: () => noopUnsubscribe,
     onReplay: () => noopUnsubscribe,
