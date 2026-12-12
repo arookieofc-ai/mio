@@ -5,14 +5,8 @@ import type {
   BrowserWorkspace
 } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import { isClipboardTextByteLengthOverLimit } from '../../../../../shared/clipboard/clipboard-text'
 import { compareBaseSensitivityLocaleText } from '../../../../../shared/i18n/locale-text-collators'
-import {
-  comparePaletteTabResults,
-  isOmniboxPaletteTabFieldAllowed,
-  matchPaletteTabDocument,
-  preparePaletteTabQuery
-} from '../../../../../shared/palette-match/tab-match'
+import { searchOpenTabPalette } from '../../workspace/search/palette/search-open-tab-palette'
 import { buildPaletteTabDocument } from '../../../../../shared/palette-match/tab-document'
 import {
   buildOpenTabPaletteResult,
@@ -62,7 +56,7 @@ export type BrowserPaletteSearchResult = PaletteSurfaceSearchResult & {
   isCurrentPage: boolean
 }
 
-export const BROWSER_PALETTE_QUERY_MAX_BYTES = 2 * 1024
+export { OPEN_TAB_PALETTE_QUERY_MAX_BYTES as BROWSER_PALETTE_QUERY_MAX_BYTES } from '../../workspace/search/palette/search-open-tab-palette'
 
 export function isBlankBrowserUrl(url: string): boolean {
   return url === 'about:blank' || url === MIO_BROWSER_BLANK_URL
@@ -158,28 +152,13 @@ export function searchBrowserPages(
   options: { context?: PaletteSearchContext; fieldMode?: 'all' | 'omnibox' } = {}
 ): BrowserPaletteSearchResult[] {
   const context = options.context ?? createPaletteSearchContext(Date.now())
-  if (isClipboardTextByteLengthOverLimit(query, BROWSER_PALETTE_QUERY_MAX_BYTES)) {
-    return []
-  }
-  const prepared = preparePaletteTabQuery(query)
-  if (!prepared) {
-    // Do not treat too many tokens as empty input: that branch lists all entries; reject below instead.
-    return query.trim()
-      ? []
-      : entries.map((entry) => baseResult(entry, context)).sort(compareEmptyQueryResults)
-  }
-
-  const results: BrowserPaletteSearchResult[] = []
-  for (const entry of entries) {
-    const match = matchPaletteTabDocument(entry.document, prepared, {
-      isFieldAllowed: options.fieldMode === 'omnibox' ? isOmniboxPaletteTabFieldAllowed : undefined
-    })
-    if (!match) {
-      continue
-    }
+  return searchOpenTabPalette(entries, query, options, compareEmptyQueryResults, (entry, match) => {
     const base = baseResult(entry, context)
+    if (!match) {
+      return base
+    }
     const secondaryTexts = browserPaletteSecondaryTexts(entry.page)
-    results.push({
+    return {
       ...base,
       secondaryText:
         match.secondary !== null ? secondaryTexts[match.secondary.index] : base.secondaryText,
@@ -187,10 +166,6 @@ export function searchBrowserPages(
       workspaceRanges: match.workspaceRanges,
       secondaryRanges: match.secondary?.ranges ?? NO_TAB_MATCH_RANGES,
       ...openTabPaletteMatchFields(match)
-    })
-  }
-
-  return results.sort((left, right) =>
-    comparePaletteTabResults(left, right, compareEmptyQueryResults)
-  )
+    }
+  })
 }

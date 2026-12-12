@@ -4,6 +4,7 @@ import {
   inlineChildren,
   inlineMarkdown,
   inlineNodesMarkdown,
+  pushChildNodesInReverse,
   textContent,
   trailingLineBreaks
 } from './html-inline-markdown'
@@ -11,21 +12,13 @@ import { holdsUnownedList, listMarkdown } from './html-list-markdown'
 
 function* paragraphCodeNodes(element: Element): Generator<Node | null> {
   const pending: (Node | null)[] = []
-  const pushChildren = (parent: Node) => {
-    for (let index = parent.childNodes.length - 1; index >= 0; index -= 1) {
-      const child = parent.childNodes.item(index)
-      if (child) {
-        pending.push(child)
-      }
-    }
-  }
-  pushChildren(element)
+  pushChildNodesInReverse(element, pending)
   while (pending.length) {
     const node = pending.pop() ?? null
     if (node instanceof Element && /^(p|div)$/i.test(node.tagName)) {
       yield null
       pending.push(null)
-      pushChildren(node)
+      pushChildNodesInReverse(node, pending)
     } else {
       yield node
     }
