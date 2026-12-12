@@ -603,21 +603,25 @@ pub fn parse_workspace_edit_response(val: Value) -> Option<CodeWorkspaceEdit> {
     let mut by_key: std::collections::BTreeMap<String, CodeFileEdits> =
         std::collections::BTreeMap::new();
 
+    let mut append = |uri: &str, edits: &[Value]| {
+        let Some(path) = uri_to_path(uri) else {
+            return;
+        };
+        let path_str = path.to_string_lossy().into_owned();
+        let key = normalize_path_key(&path_str);
+        let entry = by_key.entry(key).or_insert_with(|| CodeFileEdits {
+            file_path: path_str,
+            edits: Vec::new(),
+        });
+        push_text_edits(&mut entry.edits, edits);
+    };
+
     if let Some(changes) = val.get("changes").and_then(|v| v.as_object()) {
         for (uri, arr_val) in changes {
             let Some(arr) = arr_val.as_array() else {
                 continue;
             };
-            let Some(path) = uri_to_path(uri) else {
-                continue;
-            };
-            let path_str = path.to_string_lossy().into_owned();
-            let key = normalize_path_key(&path_str);
-            let entry = by_key.entry(key).or_insert_with(|| CodeFileEdits {
-                file_path: path_str,
-                edits: Vec::new(),
-            });
-            push_text_edits(&mut entry.edits, arr);
+            append(uri, arr);
         }
     }
 
@@ -633,16 +637,7 @@ pub fn parse_workspace_edit_response(val: Value) -> Option<CodeWorkspaceEdit> {
             let Some(edits_arr) = change.get("edits").and_then(|e| e.as_array()) else {
                 continue;
             };
-            let Some(path) = uri_to_path(uri) else {
-                continue;
-            };
-            let path_str = path.to_string_lossy().into_owned();
-            let key = normalize_path_key(&path_str);
-            let entry = by_key.entry(key).or_insert_with(|| CodeFileEdits {
-                file_path: path_str,
-                edits: Vec::new(),
-            });
-            push_text_edits(&mut entry.edits, edits_arr);
+            append(uri, edits_arr);
         }
     }
 
