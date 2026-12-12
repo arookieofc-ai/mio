@@ -1,6 +1,6 @@
 import { CalendarClock } from 'lucide-react-native'
 import { Fragment, useEffect, useState } from 'react'
-import { ActivityIndicator, Alert, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, ScrollView, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { toAutomationOwnerPrecondition } from '../../../../src/shared/automations/ownership/automation-owner-precondition'
 import {
@@ -16,6 +16,7 @@ import { useAutomationProjectNames } from '../../automations/use-automation-proj
 import { automationsEmptyMessage, automationsEmptyTitle } from '../../automations/AutomationList'
 import { describeLoadError } from '../../components/feedback/load-error-description'
 import { useNow } from '../../hooks/use-now'
+import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
 import { spacing } from '../../theme/mobile-theme'
@@ -259,34 +260,10 @@ function useOptimisticEnabled(catalog: AutomationCatalog) {
 }
 
 function AutomationsEmpty(props: { title: string; message: string }) {
-  const colors = useMobileColors()
-  const styles = useThemedStyles(stylesSheet)
-  return (
-    <View style={styles.empty}>
-      <CalendarClock size={28} color={colors.textMuted} />
-      <Text style={styles.emptyTitle} accessibilityRole="header">
-        {props.title}
-      </Text>
-      <Text style={styles.emptyBody}>{props.message}</Text>
-    </View>
-  )
+  return <MobileHomeTabEmpty icon={CalendarClock} {...props} variant="usage-automations" />
 }
 
-const stylesSheet = themedStyleSheet((colors) => ({
+const stylesSheet = themedStyleSheet(() => ({
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  loading: { alignItems: 'center', paddingVertical: spacing.xl, marginTop: 32 },
-  empty: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: 28,
-    marginTop: 32
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs
-  },
-  emptyBody: { fontSize: 15, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' }
+  loading: { alignItems: 'center', paddingVertical: spacing.xl, marginTop: 32 }
 }))

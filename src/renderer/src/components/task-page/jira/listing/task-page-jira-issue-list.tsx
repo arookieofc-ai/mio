@@ -1,9 +1,7 @@
 import React, { useMemo, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronRight, ExternalLink } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { JiraIssueRowCopyMenu } from './JiraIssueRowCopyMenu'
@@ -12,7 +10,10 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 import { jiraListColumnVisibility, type JiraListColumn } from './jira-list-columns'
 import { JiraIssueCell, JiraPriorityText, unassignedLabel } from './task-page-jira-issue-cells'
 import type { JiraIssue, JiraProjectStatusOrder } from '../../../../../../shared/jira/jira-types'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import {
+  renderJiraOpenIssueLink,
+  renderJiraStartWorkspaceAction
+} from '../jira-issue-quick-actions'
 
 export type TaskPageJiraIssueSection = {
   key: string
@@ -221,49 +222,9 @@ function JiraIssueRow({
               onStartWorkspace={onStartWorkspace}
             />
           ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    onStartWorkspace(issue)
-                  }}
-                  aria-label={t(
-                    'auto.components.TaskPage.ff90d0abc7',
-                    'Start workspace from {{value0}}',
-                    { value0: issue.key }
-                  )}
-                >
-                  <ArrowRight className="size-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                {t('auto.components.TaskPage.9497f2787c', 'Start workspace')}
-              </TooltipContent>
-            </Tooltip>
+            renderJiraStartWorkspaceAction(issue, onStartWorkspace, t)
           )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  openAppHttpLink(issue.url, { event })
-                }}
-                aria-label={t('auto.components.TaskPage.4ac8ff2275', 'Open {{value0}} in Jira', {
-                  value0: issue.key
-                })}
-              >
-                <ExternalLink className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              {t('auto.components.TaskPage.eee68073b2', 'Open in Jira')}
-            </TooltipContent>
-          </Tooltip>
+          {renderJiraOpenIssueLink(issue, t)}
         </div>
       </div>
     </JiraIssueRowCopyMenu>
