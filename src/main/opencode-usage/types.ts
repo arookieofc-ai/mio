@@ -1,3 +1,8 @@
+import type {
+  UsageProviderStoreState,
+  UsageSourceFileStamp
+} from '../usage/provider-lifecycle/usage-provider-store-contract'
+import type { UsageEventAttribution } from '../usage/worktree-attribution/usage-event-attribution'
 import type { AgentUsageTokenTotals } from '../../shared/agent-usage/analytics/usage-analytics-types'
 import type {
   UsageDailyAggregate,
@@ -7,11 +12,7 @@ import type {
   UsageSession
 } from '../usage/rollups/usage-rollup-records'
 
-export type OpenCodeUsageProcessedDatabase = {
-  path: string
-  mtimeMs: number
-  size: number
-}
+export type OpenCodeUsageProcessedDatabase = UsageSourceFileStamp
 
 export type OpenCodeUsageMetric = {
   estimatedCostUsd: number | null
@@ -37,19 +38,12 @@ export type OpenCodeUsagePersistedDatabase = OpenCodeUsageProcessedDatabase & {
   hasDeferredClaims: boolean
 }
 
-export type OpenCodeUsagePersistedState = {
-  schemaVersion: number
-  worktreeFingerprint: string | null
-  processedDatabases: OpenCodeUsagePersistedDatabase[]
-  sessions: OpenCodeUsageSession[]
-  dailyAggregates: OpenCodeUsageDailyAggregate[]
-  scanState: {
-    enabled: boolean
-    lastScanStartedAt: number | null
-    lastScanCompletedAt: number | null
-    lastScanError: string | null
-  }
-}
+export type OpenCodeUsagePersistedState = UsageProviderStoreState<
+  'processedDatabases',
+  OpenCodeUsagePersistedDatabase,
+  OpenCodeUsageSession,
+  OpenCodeUsageDailyAggregate
+>
 
 export type OpenCodeUsageParsedEvent = AgentUsageTokenTotals &
   OpenCodeUsageMetric & {
@@ -59,10 +53,4 @@ export type OpenCodeUsageParsedEvent = AgentUsageTokenTotals &
     cwd: string | null
   }
 
-export type OpenCodeUsageAttributedEvent = OpenCodeUsageParsedEvent & {
-  day: string
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-}
+export type OpenCodeUsageAttributedEvent = OpenCodeUsageParsedEvent & UsageEventAttribution

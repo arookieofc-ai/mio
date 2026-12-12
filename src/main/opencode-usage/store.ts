@@ -1,21 +1,8 @@
 import { codexOpenCodeTokenDays } from '../usage/reporting/token-usage/agent-token-usage'
 import { join } from 'node:path'
-import type {
-  OpenCodeUsageBreakdownKind,
-  OpenCodeUsageBreakdownRow,
-  OpenCodeUsageDailyPoint,
-  OpenCodeUsageRange,
-  OpenCodeUsageScope,
-  OpenCodeUsageSessionRow,
-  OpenCodeUsageSnapshot,
-  OpenCodeUsageSummary
-} from '../../shared/agent-usage/analytics/opencode-usage-types'
+import type { OpenCodeUsageSnapshot } from '../../shared/agent-usage/analytics/opencode-usage-types'
 import type { UsageStoreHost } from '../usage/usage-store-host'
-import type {
-  OpenCodeUsageDailyAggregate,
-  OpenCodeUsagePersistedState,
-  OpenCodeUsageSession
-} from './types'
+import type { OpenCodeUsagePersistedState } from './types'
 import { openCodeUsageProvider } from './opencode-usage-provider'
 import { getDefaultState, normalizePersistedState } from './persisted-state-normalization'
 import {
@@ -28,13 +15,14 @@ import {
   buildOpenCodeUsageRecentSessions,
   buildOpenCodeUsageSummary
 } from './snapshot-rollups'
-import { UsageProviderStoreLifecycle } from '../usage/provider-lifecycle/usage-provider-store-lifecycle'
+import { UsageReportingStore } from '../usage/provider-lifecycle/usage-reporting-store'
 import { splitUsageCacheFileViaWorker } from '../usage/scan-worker/usage-scan-worker-spawn'
 
-export class OpenCodeUsageStore extends UsageProviderStoreLifecycle<
+export class OpenCodeUsageStore extends UsageReportingStore<
   'processedDatabases',
   OpenCodeUsagePersistedState,
-  'hasAnyOpenCodeData'
+  'hasAnyOpenCodeData',
+  OpenCodeUsageSnapshot
 > {
   constructor(host: UsageStoreHost) {
     super(host, {
@@ -49,106 +37,31 @@ export class OpenCodeUsageStore extends UsageProviderStoreLifecycle<
       sourceKey: 'processedDatabases',
       dataPresenceKey: 'hasAnyOpenCodeData',
       scan: openCodeUsageProvider.scan,
-      splitCacheFile: splitUsageCacheFileViaWorker
+      splitCacheFile: splitUsageCacheFileViaWorker,
+      report: {
+        summary: (state, scope, range) =>
+          buildOpenCodeUsageSummary(
+            scope,
+            range,
+            filterDailyAggregatesByScopeAndRange(state.dailyAggregates, scope, range),
+            filterSessionsByScopeAndRange(state.sessions, scope, range)
+          ),
+        daily: (state, scope, range) =>
+          buildOpenCodeUsageDailyPoints(
+            filterDailyAggregatesByScopeAndRange(state.dailyAggregates, scope, range)
+          ),
+        breakdown: (state, scope, range, kind) =>
+          buildOpenCodeUsageBreakdownRows(
+            kind,
+            filterDailyAggregatesByScopeAndRange(state.dailyAggregates, scope, range),
+            filterSessionsByScopeAndRange(state.sessions, scope, range)
+          ),
+        recentSessions: (state, scope, range, limit) =>
+          buildOpenCodeUsageRecentSessions(
+            filterSessionsByScopeAndRange(state.sessions, scope, range),
+            limit
+          )
+      }
     })
-  }
-
-  getSnapshot(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange,
-    recentSessionLimit = 10
-  ): OpenCodeUsageSnapshot {
-    return {
-      scanState: this.getScanState(),
-      summary: this.buildSummary(scope, range),
-      daily: this.buildDaily(scope, range),
-      modelBreakdown: this.buildBreakdown(scope, range, 'model'),
-      projectBreakdown: this.buildBreakdown(scope, range, 'project'),
-      recentSessions: this.buildRecentSessions(scope, range, recentSessionLimit)
-    }
-  }
-
-  async getSummary(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange
-  ): Promise<OpenCodeUsageSummary> {
-    await this.refresh(false)
-    return this.buildSummary(scope, range)
-  }
-
-  private buildSummary(scope: OpenCodeUsageScope, range: OpenCodeUsageRange): OpenCodeUsageSummary {
-    return buildOpenCodeUsageSummary(
-      scope,
-      range,
-      this.getFilteredDaily(scope, range),
-      this.getFilteredSessions(scope, range)
-    )
-  }
-
-  async getDaily(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange
-  ): Promise<OpenCodeUsageDailyPoint[]> {
-    await this.refresh(false)
-    return this.buildDaily(scope, range)
-  }
-
-  private buildDaily(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange
-  ): OpenCodeUsageDailyPoint[] {
-    return buildOpenCodeUsageDailyPoints(this.getFilteredDaily(scope, range))
-  }
-
-  async getBreakdown(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange,
-    kind: OpenCodeUsageBreakdownKind
-  ): Promise<OpenCodeUsageBreakdownRow[]> {
-    await this.refresh(false)
-    return this.buildBreakdown(scope, range, kind)
-  }
-
-  private buildBreakdown(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange,
-    kind: OpenCodeUsageBreakdownKind
-  ): OpenCodeUsageBreakdownRow[] {
-    return buildOpenCodeUsageBreakdownRows(
-      kind,
-      this.getFilteredDaily(scope, range),
-      this.getFilteredSessions(scope, range)
-    )
-  }
-
-  async getRecentSessions(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange,
-    limit = 10
-  ): Promise<OpenCodeUsageSessionRow[]> {
-    await this.refresh(false)
-    return this.buildRecentSessions(scope, range, limit)
-  }
-
-  private buildRecentSessions(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange,
-    limit = 10
-  ): OpenCodeUsageSessionRow[] {
-    return buildOpenCodeUsageRecentSessions(this.getFilteredSessions(scope, range), limit)
-  }
-
-  private getFilteredDaily(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange
-  ): OpenCodeUsageDailyAggregate[] {
-    return filterDailyAggregatesByScopeAndRange(this.state.dailyAggregates, scope, range)
-  }
-
-  private getFilteredSessions(
-    scope: OpenCodeUsageScope,
-    range: OpenCodeUsageRange
-  ): OpenCodeUsageSession[] {
-    return filterSessionsByScopeAndRange(this.state.sessions, scope, range)
   }
 }
