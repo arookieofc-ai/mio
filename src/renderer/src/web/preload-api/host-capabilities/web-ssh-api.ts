@@ -1,5 +1,7 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import type {
+  SshConfigHostListResult,
+  SshConfigHostResolution,
   SshConnectionState,
   SshTarget,
   SshTargetAddResult
@@ -85,39 +87,10 @@ export function createSshApi(): NonNullable<Partial<PreloadApi>['ssh']> {
       return result
     },
     listConfigHosts: async (args) =>
-      callRuntimeResult<{
-        hosts: {
-          alias: string
-          hostname: string
-          port: number
-          username: string
-          identityFile?: string
-          proxyCommand?: string
-          jumpHost?: string
-          alreadyInMio: boolean
-          previouslyRemoved?: boolean
-        }[]
-        totalHostCount: number
-        newHostCount: number
-        matchCount: number
-        hasMore: boolean
-      }>('ssh.listConfigHosts', args ?? {}),
+      callRuntimeResult<SshConfigHostListResult>('ssh.listConfigHosts', args ?? {}),
     resolveConfigHost: async ({ alias }) => {
       const { resolution } = await callRuntimeResult<{
-        resolution: {
-          alias: string
-          hostname: string
-          port: number
-          username: string
-          identityFiles: string[]
-          identityAgent?: string
-          identitiesOnly: boolean
-          forwardAgent: boolean
-          gssapiAuthentication?: boolean
-          proxyCommand?: string
-          proxyUseFdpass: boolean
-          jumpHost?: string
-        } | null
+        resolution: SshConfigHostResolution | null
       }>('ssh.resolveConfigHost', { alias })
       return resolution
     },
