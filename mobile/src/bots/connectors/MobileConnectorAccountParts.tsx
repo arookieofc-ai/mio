@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityIndicator, AppState } from 'react-native'
 import { ArrowUpRight } from 'lucide-react-native'
+import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
+import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { BotMember } from '../../../../src/shared/bot-types'
 import type { ConnectorAccessRequest } from '../../../../src/shared/connector-bot-access-contract'
 import { ListRow } from '../../components/list/ListGroup'
@@ -24,6 +26,20 @@ import {
 } from '../MobileWhoCanAskRows'
 import type { BotAccessRequests } from '../use-bot-access-requests'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+
+export type ConnectorAccountScope = {
+  client: RpcClient | null
+  bot: PhoneBot
+  accessBot: Parameters<typeof useConnectorPeople>[0]['accessBot']
+  hostBots: readonly PhoneBot[]
+  access: BotAccessRequests | null
+  hostName: string
+  online: boolean
+  banner: ReactNode
+  showToast: (message: string, durationMs?: number) => void
+  save: (updates: BotUpdateParams['updates']) => Promise<boolean>
+  removeMember: (member: BotMember) => void
+}
 
 /**
  * One workspace's Who can ask: its requests, then You and its people, each removable. `overlay` replaces
