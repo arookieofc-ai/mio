@@ -6,9 +6,7 @@ import type {
 } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import {
-  accumulatorFoldResumeState,
-  createAccumulator,
-  sessionIdFromFileName,
+  filenameSessionResumeState,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionContent } from '../../parsing/session-scanner-messages'
@@ -57,13 +55,5 @@ export function createCursorSessionResumeState(
   file: FileWithMtime,
   messages?: TranscriptMessageSink
 ): ResumableSessionParseState {
-  return accumulatorFoldResumeState(
-    createAccumulator({
-      agent: 'cursor',
-      file,
-      sessionId: sessionIdFromFileName(file.path),
-      messages
-    }),
-    consumeCursorRecordLine
-  )
+  return filenameSessionResumeState('cursor', file, consumeCursorRecordLine, messages)
 }

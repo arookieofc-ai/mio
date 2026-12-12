@@ -5,12 +5,6 @@ export function formatWindowLabel(windowMinutes: number): string {
   if (windowMinutes === 10080) {
     return 'wk'
   }
-  if (windowMinutes === 300) {
-    return '5h'
-  }
-  if (windowMinutes === 60) {
-    return '1h'
-  }
   if (windowMinutes < 60) {
     return `${windowMinutes}m`
   }
