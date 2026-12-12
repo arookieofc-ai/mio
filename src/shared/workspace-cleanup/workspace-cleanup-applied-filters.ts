@@ -45,6 +45,20 @@ export function listAppliedWorkspaceCleanupFilters(
     applied.push({ id, label, clear })
   }
 
+  const addList = <Section extends 'status' | 'agent' | 'git' | 'review' | 'ticket' | 'location'>(
+    section: Section,
+    key: keyof WorkspaceCleanupFilterState[Section] & string,
+    kind: string,
+    items: readonly unknown[]
+  ): void => {
+    if (items.length > 0) {
+      add(`${section}.${key}`, format.list(kind, items.length), (f) => ({
+        ...f,
+        [section]: { ...f[section], [key]: [] }
+      }))
+    }
+  }
+
   const { activity, size, status, agent, git, review, ticket, context, location, safety } = filters
 
   if (activity.idleMinDays !== null && activity.idleMinDays > 0) {
@@ -79,16 +93,7 @@ export function listAppliedWorkspaceCleanupFilters(
     }))
   }
 
-  if (status.workspaceStatuses.length > 0) {
-    add(
-      'status.workspaceStatuses',
-      format.list('status', status.workspaceStatuses.length),
-      (f) => ({
-        ...f,
-        status: { ...f.status, workspaceStatuses: [] }
-      })
-    )
-  }
+  addList('status', 'workspaceStatuses', 'status', status.workspaceStatuses)
   if (!status.matchStatusless) {
     add('status.matchStatusless', format.excludesStatusless(), (f) => ({
       ...f,
@@ -105,12 +110,7 @@ export function listAppliedWorkspaceCleanupFilters(
     }
   }
 
-  if (agent.states.length > 0) {
-    add('agent.states', format.list('agent', agent.states.length), (f) => ({
-      ...f,
-      agent: { ...f.agent, states: [] }
-    }))
-  }
+  addList('agent', 'states', 'agent', agent.states)
   if (agent.retainedDoneAgents !== 'any') {
     add(
       'agent.retainedDoneAgents',
@@ -122,12 +122,7 @@ export function listAppliedWorkspaceCleanupFilters(
     )
   }
 
-  if (git.states.length > 0) {
-    add('git.states', format.list('git', git.states.length), (f) => ({
-      ...f,
-      git: { ...f.git, states: [] }
-    }))
-  }
+  addList('git', 'states', 'git', git.states)
   if (git.minAhead !== null && git.minAhead > 0) {
     add('git.minAhead', format.minAhead(git.minAhead), (f) => ({
       ...f,
@@ -162,18 +157,8 @@ export function listAppliedWorkspaceCleanupFilters(
       review: { ...f.review, presence: defaults.review.presence }
     }))
   }
-  if (review.states.length > 0) {
-    add('review.states', format.list('reviewState', review.states.length), (f) => ({
-      ...f,
-      review: { ...f.review, states: [] }
-    }))
-  }
-  if (review.providers.length > 0) {
-    add('review.providers', format.list('reviewProvider', review.providers.length), (f) => ({
-      ...f,
-      review: { ...f.review, providers: [] }
-    }))
-  }
+  addList('review', 'states', 'reviewState', review.states)
+  addList('review', 'providers', 'reviewProvider', review.providers)
 
   if (ticket.presence !== 'any') {
     add('ticket.presence', format.presence('ticket', ticket.presence), (f) => ({
@@ -181,12 +166,7 @@ export function listAppliedWorkspaceCleanupFilters(
       ticket: { ...f.ticket, presence: defaults.ticket.presence }
     }))
   }
-  if (ticket.sources.length > 0) {
-    add('ticket.sources', format.list('ticketSource', ticket.sources.length), (f) => ({
-      ...f,
-      ticket: { ...f.ticket, sources: [] }
-    }))
-  }
+  addList('ticket', 'sources', 'ticketSource', ticket.sources)
 
   if (context.presence !== 'any') {
     add('context.presence', format.presence('context', context.presence), (f) => ({
@@ -201,18 +181,8 @@ export function listAppliedWorkspaceCleanupFilters(
     }))
   }
 
-  if (location.hostIds.length > 0) {
-    add('location.hostIds', format.list('host', location.hostIds.length), (f) => ({
-      ...f,
-      location: { ...f.location, hostIds: [] }
-    }))
-  }
-  if (location.repoIds.length > 0) {
-    add('location.repoIds', format.list('repo', location.repoIds.length), (f) => ({
-      ...f,
-      location: { ...f.location, repoIds: [] }
-    }))
-  }
+  addList('location', 'hostIds', 'host', location.hostIds)
+  addList('location', 'repoIds', 'repo', location.repoIds)
   if (location.pathPrefix.trim().length > 0) {
     add('location.pathPrefix', format.pathPrefix(location.pathPrefix.trim()), (f) => ({
       ...f,

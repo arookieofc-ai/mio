@@ -232,14 +232,9 @@ export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWith
       this.releaseRuntimeSessionOwnershipForRendererRetiredTabs(fencedSnapshot, existing)
       const nextSnapshot = this.mergePreservedHeadlessMobileSessionTabs(fencedSnapshot, existing)
       // Keep stored versions strictly increasing past main-local bumps or clients discard accepted renderer content as stale.
-      const storedVersion = existing
-        ? Math.max(nextSnapshot.snapshotVersion, existing.snapshotVersion + 1)
-        : nextSnapshot.snapshotVersion
       this.storeMobileSessionSnapshot(
         snapshot.worktree,
-        storedVersion === nextSnapshot.snapshotVersion
-          ? nextSnapshot
-          : { ...nextSnapshot, snapshotVersion: storedVersion }
+        stampMobileSnapshotVersion(nextSnapshot, existing, 'advance')
       )
       this.acceptedRendererMobileSnapshotByWorktree.set(snapshot.worktree, {
         publicationEpoch: snapshot.publicationEpoch,
