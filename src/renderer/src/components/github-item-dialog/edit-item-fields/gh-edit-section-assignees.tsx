@@ -22,6 +22,64 @@ const checkIcon = (
   </svg>
 )
 
+type AssigneesPickerProps = {
+  localAssignees: string[]
+  repoAssignees: { data: GitHubAssignableUser[]; loading: boolean; error: string | null }
+  isPending: boolean
+  popoverOpen: boolean
+  onPopoverOpenChange: (open: boolean) => void
+  onToggle: (login: string) => void
+}
+
+function renderAssigneesPicker(
+  layout: 'sidebar' | 'column' | 'pill',
+  localAssignees: AssigneesPickerProps['localAssignees'],
+  repoAssignees: AssigneesPickerProps['repoAssignees'],
+  onToggle: AssigneesPickerProps['onToggle']
+): React.JSX.Element {
+  const sidebar = layout === 'sidebar'
+  return (
+    <GHEditSectionMetadataPickerContent align={layout === 'pill' ? 'start' : 'end'}>
+      {repoAssignees.error ? (
+        <div className="px-2 py-3 text-center text-[12px] text-destructive">
+          {repoAssignees.error}
+        </div>
+      ) : (
+        <div>
+          {repoAssignees.data.map((user) => (
+            <button
+              key={user.login}
+              type="button"
+              onClick={() => onToggle(user.login)}
+              aria-pressed={sidebar ? localAssignees.includes(user.login) : undefined}
+              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-[12px] hover:bg-accent"
+            >
+              <span
+                className={cn(
+                  'flex size-3.5 items-center justify-center rounded-sm border',
+                  localAssignees.includes(user.login)
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-input'
+                )}
+              >
+                {localAssignees.includes(user.login) && checkIcon}
+              </span>
+              <span className={layout === 'pill' ? 'min-w-0 flex-1' : 'min-w-0 flex-1 text-left'}>
+                <span className="block truncate">{user.login}</span>
+                {user.name && (
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {user.name}
+                  </span>
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </GHEditSectionMetadataPickerContent>
+  )
+}
+
 export function GHEditSectionAssigneesColumn({
   sidebar,
   localAssignees,
@@ -30,15 +88,7 @@ export function GHEditSectionAssigneesColumn({
   popoverOpen,
   onPopoverOpenChange,
   onToggle
-}: {
-  sidebar: boolean
-  localAssignees: string[]
-  repoAssignees: { data: GitHubAssignableUser[]; loading: boolean; error: string | null }
-  isPending: boolean
-  popoverOpen: boolean
-  onPopoverOpenChange: (open: boolean) => void
-  onToggle: (login: string) => void
-}): React.JSX.Element {
+}: AssigneesPickerProps & { sidebar: boolean }): React.JSX.Element {
   const t = useTranslate()
   return (
     <section className="min-w-0">
@@ -53,44 +103,12 @@ export function GHEditSectionAssigneesColumn({
             isPending={isPending}
             disabled={isPending || repoAssignees.loading}
           />
-          <GHEditSectionMetadataPickerContent align="end">
-            {repoAssignees.error ? (
-              <div className="px-2 py-3 text-center text-[12px] text-destructive">
-                {repoAssignees.error}
-              </div>
-            ) : (
-              <div>
-                {repoAssignees.data.map((user) => (
-                  <button
-                    key={user.login}
-                    type="button"
-                    onClick={() => onToggle(user.login)}
-                    aria-pressed={sidebar ? localAssignees.includes(user.login) : undefined}
-                    className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-[12px] hover:bg-accent"
-                  >
-                    <span
-                      className={cn(
-                        'flex size-3.5 items-center justify-center rounded-sm border',
-                        localAssignees.includes(user.login)
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-input'
-                      )}
-                    >
-                      {localAssignees.includes(user.login) && checkIcon}
-                    </span>
-                    <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate">{user.login}</span>
-                      {user.name && (
-                        <span className="block truncate text-[11px] text-muted-foreground">
-                          {user.name}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </GHEditSectionMetadataPickerContent>
+          {renderAssigneesPicker(
+            sidebar ? 'sidebar' : 'column',
+            localAssignees,
+            repoAssignees,
+            onToggle
+          )}
         </Popover>
       </GHEditSectionMetadataHeading>
       {localAssignees.length === 0 ? (
@@ -136,14 +154,7 @@ export function GHEditSectionAssigneesPill({
   popoverOpen,
   onPopoverOpenChange,
   onToggle
-}: {
-  localAssignees: string[]
-  repoAssignees: { data: GitHubAssignableUser[]; loading: boolean; error: string | null }
-  isPending: boolean
-  popoverOpen: boolean
-  onPopoverOpenChange: (open: boolean) => void
-  onToggle: (login: string) => void
-}): React.JSX.Element {
+}: AssigneesPickerProps): React.JSX.Element {
   const t = useTranslate()
   return (
     <Popover open={popoverOpen} onOpenChange={onPopoverOpenChange}>
@@ -171,43 +182,7 @@ export function GHEditSectionAssigneesPill({
           )}
         </button>
       </PopoverTrigger>
-      <GHEditSectionMetadataPickerContent align="start">
-        {repoAssignees.error ? (
-          <div className="px-2 py-3 text-center text-[12px] text-destructive">
-            {repoAssignees.error}
-          </div>
-        ) : (
-          <div>
-            {repoAssignees.data.map((user) => (
-              <button
-                key={user.login}
-                type="button"
-                onClick={() => onToggle(user.login)}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-[12px] hover:bg-accent"
-              >
-                <span
-                  className={cn(
-                    'flex size-3.5 items-center justify-center rounded-sm border',
-                    localAssignees.includes(user.login)
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-input'
-                  )}
-                >
-                  {localAssignees.includes(user.login) && checkIcon}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{user.login}</span>
-                  {user.name && (
-                    <span className="block truncate text-[11px] text-muted-foreground">
-                      {user.name}
-                    </span>
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </GHEditSectionMetadataPickerContent>
+      {renderAssigneesPicker('pill', localAssignees, repoAssignees, onToggle)}
     </Popover>
   )
 }

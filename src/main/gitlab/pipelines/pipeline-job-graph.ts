@@ -1,6 +1,7 @@
 import type { GitLabPipelineJob } from '../../../shared/gitlab/gitlab-types'
 import { encodedProject } from '../projects/project-path-encoding'
 import { gitLabRunTimes } from './gitlab-run-times'
+import { mapGitLabPipelineJobFields, type GitLabRawJob } from './gitlab-pipeline-job-fields'
 import {
   fetchAllGitLabPages,
   GitLabIncompletePaginationError
@@ -16,28 +17,7 @@ const MAX_CHILD_PIPELINES_TO_EXPAND = 20
 // Each fetch launches glab; cap polling fan-out to match the shared CLI admission limit.
 const MAX_CONCURRENT_CHILD_FETCHES = 4
 
-type GitLabRawJob = {
-  id?: number
-  name?: string
-  stage?: string
-  status?: string
-  allow_failure?: boolean
-  web_url?: string
-  duration?: number | null
-  started_at?: string | null
-  finished_at?: string | null
-}
-
-type GitLabRawBridge = {
-  id?: number
-  name?: string
-  stage?: string
-  status?: string
-  allow_failure?: boolean
-  web_url?: string
-  duration?: number | null
-  started_at?: string | null
-  finished_at?: string | null
+type GitLabRawBridge = GitLabRawJob & {
   downstream_pipeline?: {
     id?: number
     project_id?: number
@@ -55,13 +35,7 @@ function mapPipelineJob(
     id: raw.id ?? 0,
     pipelineId,
     ...(projectRef ? { projectRef } : {}),
-    name: raw.name ?? '',
-    stage: raw.stage ?? '',
-    status: raw.status ?? '',
-    ...(typeof raw.allow_failure === 'boolean' ? { allowFailure: raw.allow_failure } : {}),
-    webUrl: raw.web_url ?? '',
-    duration: typeof raw.duration === 'number' ? raw.duration : null,
-    ...gitLabRunTimes(raw)
+    ...mapGitLabPipelineJobFields(raw)
   }
 }
 
