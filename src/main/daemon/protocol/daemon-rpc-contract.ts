@@ -71,78 +71,50 @@ export type CreateOrAttachRequest = {
   }
 }
 
-export type CancelCreateOrAttachRequest = {
+type SessionRequest<
+  Type extends string,
+  Payload extends { sessionId: string } = { sessionId: string }
+> = {
   id: string
-  type: 'cancelCreateOrAttach'
-  payload: { sessionId: string; requestId?: string }
+  type: Type
+  payload: Payload
 }
 
-export type WriteRequest = {
-  id: string
-  type: 'write'
-  payload: {
-    sessionId: string
-    data: string
-  }
-}
+export type CancelCreateOrAttachRequest = SessionRequest<
+  'cancelCreateOrAttach',
+  { sessionId: string; requestId?: string }
+>
 
-export type ResizeRequest = {
-  id: string
-  type: 'resize'
-  payload: {
-    sessionId: string
-    cols: number
-    rows: number
-  }
-}
+export type WriteRequest = SessionRequest<'write', { sessionId: string; data: string }>
+
+export type ResizeRequest = SessionRequest<
+  'resize',
+  { sessionId: string; cols: number; rows: number }
+>
 
 // Producer flow-control notifications (v19+) avoid RPC latency; a 5s failsafe releases lost client pauses.
-export type PausePtyRequest = {
-  id: string
-  type: 'pausePty'
-  payload: {
-    sessionId: string
-  }
-}
+export type PausePtyRequest = SessionRequest<'pausePty'>
 
-export type ResumePtyRequest = {
-  id: string
-  type: 'resumePty'
-  payload: {
-    sessionId: string
-  }
-}
+export type ResumePtyRequest = SessionRequest<'resumePty'>
 
 // Older daemons ignore this notification; the adapter’s v20 gate prevents sequence-unsafe v19 thinning.
-export type SetSessionBackgroundRequest = {
-  id: string
-  type: 'setSessionBackground'
-  payload: {
-    sessionId: string
-    background: boolean
-  }
-}
+export type SetSessionBackgroundRequest = SessionRequest<
+  'setSessionBackground',
+  { sessionId: string; background: boolean }
+>
 
-export type KillRequest = {
-  id: string
-  type: 'kill'
-  payload: {
+export type KillRequest = SessionRequest<
+  'kill',
+  {
     sessionId: string
     immediate?: boolean
     expectedIncarnationId?: string
     requireNoAgentOwner?: boolean
     requireUnattached?: boolean
   }
-}
+>
 
-export type SignalRequest = {
-  id: string
-  type: 'signal'
-  payload: {
-    sessionId: string
-    signal: string
-  }
-}
+export type SignalRequest = SessionRequest<'signal', { sessionId: string; signal: string }>
 
 export type ListSessionsRequest = {
   id: string
@@ -154,40 +126,16 @@ export type ShutdownIfIdleRequest = {
   type: 'shutdownIfIdle'
 }
 
-export type DetachRequest = {
-  id: string
-  type: 'detach'
-  payload: {
-    sessionId: string
-  }
-}
+export type DetachRequest = SessionRequest<'detach'>
 
-export type GetCwdRequest = {
-  id: string
-  type: 'getCwd'
-  payload: {
-    sessionId: string
-  }
-}
+export type GetCwdRequest = SessionRequest<'getCwd'>
 
 // Why resetInputModes is a type, not a clear flag: an older daemon rejects it instead of clearing.
-export type TerminalBufferActionRequest = {
-  id: string
-  type: 'clearScrollback' | 'resetInputModes'
-  payload: {
-    sessionId: string
-  }
-}
+export type TerminalBufferActionRequest = SessionRequest<'clearScrollback' | 'resetInputModes'>
 
 // Viewers live above the daemon on miod; focus loss is gated by focusLossReportSupport (v56, some
 // v55), a repaint request by REPAINT_REQUEST_PROTOCOL_VERSION.
-export type SessionNoticeRequest = {
-  id: string
-  type: 'reportFocusLost' | 'requestRepaint'
-  payload: {
-    sessionId: string
-  }
-}
+export type SessionNoticeRequest = SessionRequest<'reportFocusLost' | 'requestRepaint'>
 
 export type ShutdownRequest = {
   id: string
@@ -197,20 +145,13 @@ export type ShutdownRequest = {
   }
 }
 
-export type GetSnapshotRequest = {
-  id: string
-  type: 'getSnapshot'
-  payload: { sessionId: string } & TerminalSnapshotReadOptions
-}
+export type GetSnapshotRequest = SessionRequest<
+  'getSnapshot',
+  { sessionId: string } & TerminalSnapshotReadOptions
+>
 
 // Read applied dimensions to detect dropped or coerced fire-and-forget resizes.
-export type GetSizeRequest = {
-  id: string
-  type: 'getSize'
-  payload: {
-    sessionId: string
-  }
-}
+export type GetSizeRequest = SessionRequest<'getSize'>
 
 // Incremental checkpoint records (v13+) avoid serializing the full emulator on every checkpoint tick.
 export type PendingOutputRecord =
@@ -218,17 +159,16 @@ export type PendingOutputRecord =
   | { kind: 'resize'; cols: number; rows: number }
   | { kind: 'clear' }
 
-export type TakePendingOutputRequest = {
-  id: string
-  type: 'takePendingOutput'
-  payload: {
+export type TakePendingOutputRequest = SessionRequest<
+  'takePendingOutput',
+  {
     sessionId: string
     /** Take the snapshot and records atomically so cold restore cannot replay snapshot-covered bytes twice. */
     includeSnapshot?: boolean
     /** Final pre-teardown checkpoints may release held parser bytes without disturbing live or warm snapshots. */
     teardownSnapshot?: boolean
   }
-}
+>
 
 export type TakePendingOutputResult = {
   records: PendingOutputRecord[]
