@@ -12,7 +12,7 @@ export type UsageChartBucket<T> = {
 const DAY_MS = 86_400_000
 const WEEK_MS = DAY_MS * 7
 
-function parseDay(day: string): number | null {
+export function parseUsageUtcDay(day: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
   if (!match) {
     return null
@@ -21,7 +21,7 @@ function parseDay(day: string): number | null {
   return Number.isNaN(time) ? null : time
 }
 
-function formatUtcDay(time: number): string {
+export function formatUsageUtcDay(time: number): string {
   const date = new Date(time)
   const month = String(date.getUTCMonth() + 1).padStart(2, '0')
   const day = String(date.getUTCDate()).padStart(2, '0')
@@ -36,17 +36,17 @@ function weekStartOf(time: number): number {
 
 function todayUtcDay(): string {
   const now = new Date()
-  return formatUtcDay(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+  return formatUsageUtcDay(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
 }
 
 export function bucketUsageDaysByWeek<T extends { day: string }>(
   entries: readonly T[],
   anchorDay: string = todayUtcDay()
 ): UsageChartBucket<T>[] {
-  const anchor = parseDay(anchorDay)
+  const anchor = parseUsageUtcDay(anchorDay)
   const byWeek = new Map<number, T[]>()
   for (const entry of entries) {
-    const time = parseDay(entry.day)
+    const time = parseUsageUtcDay(entry.day)
     if (time === null) {
       continue
     }
@@ -66,9 +66,9 @@ export function bucketUsageDaysByWeek<T extends { day: string }>(
   for (let start = starts[0]; start <= starts.at(-1)!; start += WEEK_MS) {
     const end = start + WEEK_MS - DAY_MS
     buckets.push({
-      key: formatUtcDay(start),
-      startDay: formatUtcDay(start),
-      endDay: formatUtcDay(end),
+      key: formatUsageUtcDay(start),
+      startDay: formatUsageUtcDay(start),
+      endDay: formatUsageUtcDay(end),
       entries: (byWeek.get(start) ?? []).sort((left, right) => left.day.localeCompare(right.day)),
       isIncomplete: anchor !== null && end > anchor
     })
@@ -84,7 +84,7 @@ export function bucketUsageDays<T extends { day: string }>(
   if (kind === 'week') {
     return bucketUsageDaysByWeek(entries, anchorDay)
   }
-  const anchor = parseDay(anchorDay ?? todayUtcDay())
+  const anchor = parseUsageUtcDay(anchorDay ?? todayUtcDay())
   const byDay = new Map<string, T>()
   for (const entry of entries) {
     byDay.set(entry.day, entry)
@@ -92,7 +92,7 @@ export function bucketUsageDays<T extends { day: string }>(
   return [...byDay.keys()]
     .sort((left, right) => left.localeCompare(right))
     .map((day) => {
-      const time = parseDay(day)
+      const time = parseUsageUtcDay(day)
       return {
         key: day,
         startDay: day,
