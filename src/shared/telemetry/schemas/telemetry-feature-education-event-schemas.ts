@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { telemetryEventProperties } from './telemetry-event-properties'
 import {
   CONTEXTUAL_TOUR_OUTCOMES,
   FEATURE_EDUCATION_CONTEXTUAL_TOUR_IDS,
@@ -24,15 +25,11 @@ export const terminalPaneSplitSourceSchema = lazyZodSchema(() =>
   z.enum(TERMINAL_PANE_SPLIT_SOURCES)
 )
 
-export const contextualTourShownSchema = lazyZodSchema(() =>
-  z
-    .object({
-      tour_id: featureEducationContextualTourIdSchema,
-      source: featureEducationSourceSchema,
-      was_feature_previously_interacted: z.boolean()
-    })
-    .strict()
-)
+export const contextualTourShownSchema = telemetryEventProperties(() => ({
+  tour_id: featureEducationContextualTourIdSchema,
+  source: featureEducationSourceSchema,
+  was_feature_previously_interacted: z.boolean()
+}))
 
 export const contextualTourOutcomeSchema = lazyZodSchema(() =>
   z
@@ -70,16 +67,12 @@ export const contextualTourOutcomeSchema = lazyZodSchema(() =>
     .strict()
 )
 
-export const setupGuideOpenedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: setupGuideSourceSchema,
-      initial_completed_count: z.number().int().min(0).max(8),
-      total_steps: z.literal(8),
-      first_incomplete_step_id: setupGuideStepIdOrNoneSchema
-    })
-    .strict()
-)
+export const setupGuideOpenedSchema = telemetryEventProperties(() => ({
+  source: setupGuideSourceSchema,
+  initial_completed_count: z.number().int().min(0).max(8),
+  total_steps: z.literal(8),
+  first_incomplete_step_id: setupGuideStepIdOrNoneSchema
+}))
 
 export const setupGuideClosedSchema = lazyZodSchema(() =>
   z
@@ -98,56 +91,36 @@ export const setupGuideClosedSchema = lazyZodSchema(() =>
     .strict()
 )
 
-export const setupGuideStepCompletedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      step_id: setupGuideStepIdSchema,
-      section_id: z.enum(['parallel-work', 'setup']),
-      completed_count: z.number().int().min(1).max(8),
-      total_steps: z.literal(8),
-      setup_guide_visible: z.boolean()
-    })
-    .strict()
-)
+export const setupGuideStepCompletedSchema = telemetryEventProperties(() => ({
+  step_id: setupGuideStepIdSchema,
+  section_id: z.enum(['parallel-work', 'setup']),
+  completed_count: z.number().int().min(1).max(8),
+  total_steps: z.literal(8),
+  setup_guide_visible: z.boolean()
+}))
 
-export const terminalPaneSplitSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: terminalPaneSplitSourceSchema,
-      direction: z.enum(['vertical', 'horizontal'])
-    })
-    .strict()
-)
+export const terminalPaneSplitSchema = telemetryEventProperties(() => ({
+  source: terminalPaneSplitSourceSchema,
+  direction: z.enum(['vertical', 'horizontal'])
+}))
 
 // Why: measures the changed-on-disk conflict flow (issue #7265) per transport; deliberately path-free.
-export const editorExternalChangeConflictShownSchema = lazyZodSchema(() =>
-  z
-    .object({
-      surface: z.enum(['edit', 'unstaged-diff']),
-      transport: z.enum(['local', 'ssh', 'runtime']),
-      origin: z.enum(['live', 'restore'])
-    })
-    .strict()
-)
+export const editorExternalChangeConflictShownSchema = telemetryEventProperties(() => ({
+  surface: z.enum(['edit', 'unstaged-diff']),
+  transport: z.enum(['local', 'ssh', 'runtime']),
+  origin: z.enum(['live', 'restore'])
+}))
 
-export const editorExternalChangeConflictActionSchema = lazyZodSchema(() =>
-  z
-    .object({
-      action: z.enum(['reload', 'keep', 'compare', 'undo_reload', 'save_overwrite']),
-      surface: z.enum(['edit', 'unstaged-diff']),
-      transport: z.enum(['local', 'ssh', 'runtime'])
-    })
-    .strict()
-)
+export const editorExternalChangeConflictActionSchema = telemetryEventProperties(() => ({
+  action: z.enum(['reload', 'keep', 'compare', 'undo_reload', 'save_overwrite']),
+  surface: z.enum(['edit', 'unstaged-diff']),
+  transport: z.enum(['local', 'ssh', 'runtime'])
+}))
 
 // Why: counts toast actions run above a modal (the escape hatch) so we know when that flow needs a redesign.
-export const toastActionOverModalSchema = lazyZodSchema(() =>
-  z
-    .object({
-      // Developer-chosen static toast ids only; dynamic or unnamed toasts report 'unnamed'.
-      toast_id: z.string().regex(/^[a-z][a-z-]{0,63}$/),
-      modal_kind: z.enum(['dialog', 'sheet']),
-      raised_by: z.enum(['click', 'new_toast'])
-    })
-    .strict()
-)
+export const toastActionOverModalSchema = telemetryEventProperties(() => ({
+  // Developer-chosen static toast ids only; dynamic or unnamed toasts report 'unnamed'.
+  toast_id: z.string().regex(/^[a-z][a-z-]{0,63}$/),
+  modal_kind: z.enum(['dialog', 'sheet']),
+  raised_by: z.enum(['click', 'new_toast'])
+}))

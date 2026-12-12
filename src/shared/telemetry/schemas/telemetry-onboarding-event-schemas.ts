@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { telemetryEventProperties } from './telemetry-event-properties'
 import { FEATURE_WALL_MAX_DWELL_MS } from '../../feature-education/explore/feature-wall-telemetry'
 import type { DiscoveryStatusEmitted } from '../../onboarding/onboarding-state-types'
 import type {
@@ -30,40 +31,27 @@ import {
 // Use one button/keyboard shape so skip/dismiss paths need no schema migration.
 export const advancedViaSchema = lazyZodSchema(() => z.enum(['button', 'keyboard']).optional())
 
-export const onboardingStartedSchema = lazyZodSchema(() =>
-  z.object({ resumed_from_step: onboardingStepSchema.optional(), cohort: cohortSchema }).strict()
+export const onboardingStartedSchema = telemetryEventProperties(() => ({
+  resumed_from_step: onboardingStepSchema.optional(),
+  cohort: cohortSchema
+}))
+export const onboardingStepViewedSchema = telemetryEventProperties(() => ({
+  step: onboardingStepSchema,
+  value_kind: onboardingValueKindSchema,
+  cohort: cohortSchema
+}))
+const onboardingStepOutcomeProperties = () => ({
+  step: onboardingStepSchema,
+  value_kind: onboardingValueKindSchema,
+  duration_ms: z.number().int().nonnegative().optional(),
+  advanced_via: advancedViaSchema,
+  cohort: cohortSchema
+})
+
+export const onboardingStepCompletedSchema = telemetryEventProperties(
+  onboardingStepOutcomeProperties
 )
-export const onboardingStepViewedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      step: onboardingStepSchema,
-      value_kind: onboardingValueKindSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingStepCompletedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      step: onboardingStepSchema,
-      value_kind: onboardingValueKindSchema,
-      duration_ms: z.number().int().nonnegative().optional(),
-      advanced_via: advancedViaSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingStepSkippedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      step: onboardingStepSchema,
-      value_kind: onboardingValueKindSchema,
-      duration_ms: z.number().int().nonnegative().optional(),
-      advanced_via: advancedViaSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
+export const onboardingStepSkippedSchema = telemetryEventProperties(onboardingStepOutcomeProperties)
 export type OnboardingTourOutcomeTelemetry = {
   outcome: z.infer<typeof onboardingTourOutcomeSchema>
   tour_dwell_ms?: number
@@ -116,70 +104,47 @@ export const onboardingTourOutcomeEventSchema = lazyZodSchema(() =>
     .strict()
     .superRefine(validateOnboardingTourOutcome)
 )
-export const onboardingStep4PathClickedSchema = lazyZodSchema(() =>
-  z.object({ path: onboardingPathSchema, cohort: cohortSchema }).strict()
-)
-export const onboardingStep4PathFailedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      path: onboardingPathSchema,
-      reason: onboardingFailureReasonSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingTaskSourcesSnapshotSchema = lazyZodSchema(() =>
-  z
-    .object({
-      github_status: onboardingTaskSourcesGithubStatusSchema,
-      linear_status: onboardingTaskSourcesLinearStatusSchema,
-      exit_action: onboardingTaskSourcesExitActionSchema,
-      duration_ms: z.number().int().nonnegative().optional(),
-      advanced_via: advancedViaSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingWindowsTerminalSnapshotSchema = lazyZodSchema(() =>
-  z
-    .object({
-      default_shell: onboardingWindowsTerminalShellSchema,
-      right_click_behavior: onboardingWindowsTerminalRightClickSchema,
-      exit_action: onboardingWindowsTerminalExitActionSchema,
-      duration_ms: z.number().int().nonnegative().optional(),
-      advanced_via: advancedViaSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
+export const onboardingStep4PathClickedSchema = telemetryEventProperties(() => ({
+  path: onboardingPathSchema,
+  cohort: cohortSchema
+}))
+export const onboardingStep4PathFailedSchema = telemetryEventProperties(() => ({
+  path: onboardingPathSchema,
+  reason: onboardingFailureReasonSchema,
+  cohort: cohortSchema
+}))
+export const onboardingTaskSourcesSnapshotSchema = telemetryEventProperties(() => ({
+  github_status: onboardingTaskSourcesGithubStatusSchema,
+  linear_status: onboardingTaskSourcesLinearStatusSchema,
+  exit_action: onboardingTaskSourcesExitActionSchema,
+  duration_ms: z.number().int().nonnegative().optional(),
+  advanced_via: advancedViaSchema,
+  cohort: cohortSchema
+}))
+export const onboardingWindowsTerminalSnapshotSchema = telemetryEventProperties(() => ({
+  default_shell: onboardingWindowsTerminalShellSchema,
+  right_click_behavior: onboardingWindowsTerminalRightClickSchema,
+  exit_action: onboardingWindowsTerminalExitActionSchema,
+  duration_ms: z.number().int().nonnegative().optional(),
+  advanced_via: advancedViaSchema,
+  cohort: cohortSchema
+}))
 // Why: no `is_git_repo` here; the signal moved to `repo_added.is_git_repo`.
-export const onboardingCompletedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      path: onboardingPathSchema.or(z.literal('workspace')),
-      total_duration_ms: z.number().int().nonnegative(),
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingDismissedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      last_step: onboardingStepSchema,
-      duration_ms: z.number().int().nonnegative().optional(),
-      advanced_via: advancedViaSchema,
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const activationChecklistItemCompletedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      item: onboardingChecklistItemSchema,
-      time_since_completed_ms: z.number().int().nonnegative()
-    })
-    .strict()
-)
+export const onboardingCompletedSchema = telemetryEventProperties(() => ({
+  path: onboardingPathSchema.or(z.literal('workspace')),
+  total_duration_ms: z.number().int().nonnegative(),
+  cohort: cohortSchema
+}))
+export const onboardingDismissedSchema = telemetryEventProperties(() => ({
+  last_step: onboardingStepSchema,
+  duration_ms: z.number().int().nonnegative().optional(),
+  advanced_via: advancedViaSchema,
+  cohort: cohortSchema
+}))
+export const activationChecklistItemCompletedSchema = telemetryEventProperties(() => ({
+  item: onboardingChecklistItemSchema,
+  time_since_completed_ms: z.number().int().nonnegative()
+}))
 
 // Distinguish shell-hydration failure from an absent binary; see docs/agent-on-path-detection.md.
 export const pathSourceSchema = lazyZodSchema(() => z.enum(['shell_hydrate', 'sync_seed_only']))
@@ -206,23 +171,19 @@ export const _pathSourceSyncCheck: _PathSourceSync = true
 void _pathSourceSyncCheck
 
 // Record picks at click time, including mind changes; keep agent_kind closed through tuiAgentToAgentKind.
-export const onboardingAgentPickedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      agent_kind: agentKindSchema,
-      on_path: z.boolean(),
-      detected_count: z.number().int().nonnegative(),
-      // `'pending'` when detection is still running at click time (picked-before-detection vs picked-the-only-agent).
-      detection_state: z.enum(['complete', 'pending']),
-      // `true` when the agent lived under the "Show N more" disclosure — signals demand for less-popular agents.
-      from_collapsed_section: z.boolean(),
-      // Optional so pre-deploy events still validate; see docs/agent-on-path-detection.md.
-      path_source: pathSourceSchema.optional(),
-      path_failure_reason: pathFailureReasonSchema.optional(),
-      cohort: cohortSchema
-    })
-    .strict()
-)
+export const onboardingAgentPickedSchema = telemetryEventProperties(() => ({
+  agent_kind: agentKindSchema,
+  on_path: z.boolean(),
+  detected_count: z.number().int().nonnegative(),
+  // `'pending'` when detection is still running at click time (picked-before-detection vs picked-the-only-agent).
+  detection_state: z.enum(['complete', 'pending']),
+  // `true` when the agent lived under the "Show N more" disclosure — signals demand for less-popular agents.
+  from_collapsed_section: z.boolean(),
+  // Optional so pre-deploy events still validate; see docs/agent-on-path-detection.md.
+  path_source: pathSourceSchema.optional(),
+  path_failure_reason: pathFailureReasonSchema.optional(),
+  cohort: cohortSchema
+}))
 
 // Discovery mirrors ThemeStep; failed is an import outcome recorded separately.
 export const ghosttyDiscoveryStateSchema = lazyZodSchema(() =>
@@ -238,38 +199,26 @@ export type _GhosttyDiscoveryStateSync =
 export const _ghosttyDiscoveryStateSyncCheck: _GhosttyDiscoveryStateSync = true
 void _ghosttyDiscoveryStateSyncCheck
 
-export const onboardingGhosttyDiscoveredSchema = lazyZodSchema(() =>
-  z
-    .object({
-      state: ghosttyDiscoveryStateSchema,
-      // Bucketed not raw: exact group counts fingerprint heavy customizers.
-      field_group_count_bucket: z.enum(['0', '1-3', '4-7', '8+']),
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingGhosttyImportClickedSchema = lazyZodSchema(() =>
-  z.object({ cohort: cohortSchema }).strict()
-)
+export const onboardingGhosttyDiscoveredSchema = telemetryEventProperties(() => ({
+  state: ghosttyDiscoveryStateSchema,
+  // Bucketed not raw: exact group counts fingerprint heavy customizers.
+  field_group_count_bucket: z.enum(['0', '1-3', '4-7', '8+']),
+  cohort: cohortSchema
+}))
+export const onboardingGhosttyImportClickedSchema = telemetryEventProperties(() => ({
+  cohort: cohortSchema
+}))
 
-export const onboardingGhosttyImportFailedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      // `'no_config'` is reserved for future use; call sites currently emit `'empty_diff'` or `'unknown'`.
-      reason: z.enum(['no_config', 'empty_diff', 'unknown']),
-      cohort: cohortSchema
-    })
-    .strict()
-)
-export const onboardingFeatureSetupToggledSchema = lazyZodSchema(() =>
-  z
-    .object({
-      feature: onboardingFeatureSetupFeatureSchema,
-      selected: z.boolean(),
-      cohort: cohortSchema
-    })
-    .strict()
-)
+export const onboardingGhosttyImportFailedSchema = telemetryEventProperties(() => ({
+  // `'no_config'` is reserved for future use; call sites currently emit `'empty_diff'` or `'unknown'`.
+  reason: z.enum(['no_config', 'empty_diff', 'unknown']),
+  cohort: cohortSchema
+}))
+export const onboardingFeatureSetupToggledSchema = telemetryEventProperties(() => ({
+  feature: onboardingFeatureSetupFeatureSchema,
+  selected: z.boolean(),
+  cohort: cohortSchema
+}))
 export const onboardingFeatureSetupRunSchema = lazyZodSchema(() =>
   z
     .object({

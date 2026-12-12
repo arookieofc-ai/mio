@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { telemetryEventProperties } from './telemetry-event-properties'
 import { appStarSourceSchema } from '../../github/repositories/gh-star-source'
 import {
   FEATURE_INTERACTION_CATEGORIES,
@@ -26,17 +27,13 @@ import { workspaceCreatedTimingProperties } from './telemetry-workspace-create-s
 // Cohort signal (repo count at emit time); `.optional()` lets a fail-soft `undefined` validate. See docs/onboarding-funnel-cohort-addendum.md.
 export const nthRepoAddedSchema = lazyZodSchema(() => z.number().int().nonnegative().optional())
 
-export const appOpenedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      nth_repo_added: nthRepoAddedSchema,
-      agent_dashboard_enabled: z.boolean().optional(),
-      // Accept retired sampling fields from older callers; current builds no longer emit them.
-      tab_close_sampled: z.boolean().optional(),
-      tab_close_sample_rate: z.literal(0.1).optional()
-    })
-    .strict()
-)
+export const appOpenedSchema = telemetryEventProperties(() => ({
+  nth_repo_added: nthRepoAddedSchema,
+  agent_dashboard_enabled: z.boolean().optional(),
+  // Accept retired sampling fields from older callers; current builds no longer emit them.
+  tab_close_sampled: z.boolean().optional(),
+  tab_close_sample_rate: z.literal(0.1).optional()
+}))
 
 export const featureInteractionIdSchema = lazyZodSchema(() => z.enum(FEATURE_INTERACTION_IDS))
 export const featureInteractionCategorySchema = lazyZodSchema(() =>
@@ -75,14 +72,10 @@ export const repoAddedSchema = lazyZodSchema(() =>
     .strict()
 )
 
-export const appStarredMioSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: appStarSourceSchema,
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
+export const appStarredMioSchema = telemetryEventProperties(() => ({
+  source: appStarSourceSchema,
+  nth_repo_added: nthRepoAddedSchema
+}))
 
 export const starNagOutcomeEventSchema = lazyZodSchema(() =>
   z
@@ -120,48 +113,32 @@ export const starNagOutcomeEventSchema = lazyZodSchema(() =>
     )
 )
 
-export const workspaceCreatedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: workspaceSourceSchema,
-      from_existing_branch: z.boolean(),
-      nth_repo_added: nthRepoAddedSchema,
-      ...workspaceCreatedTimingProperties
-    })
-    .strict()
-)
+export const workspaceCreatedSchema = telemetryEventProperties(() => ({
+  source: workspaceSourceSchema,
+  from_existing_branch: z.boolean(),
+  nth_repo_added: nthRepoAddedSchema,
+  ...workspaceCreatedTimingProperties
+}))
 
-export const agentStartedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      semantics_version: z.literal(2).optional(),
-      backend: z.enum(['pty', 'structured']).optional(),
-      agent_kind: agentKindSchema,
-      launch_source: launchSourceSchema,
-      request_kind: requestKindSchema,
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
-export const agentPromptSentSchema = lazyZodSchema(() =>
-  z
-    .object({
-      agent_kind: agentKindSchema,
-      launch_source: launchSourceSchema,
-      request_kind: requestKindSchema,
-      nth_repo_added: nthRepoAddedSchema,
-      sample_rate: z.literal(0.01).optional()
-    })
-    .strict()
-)
+export const agentStartedSchema = telemetryEventProperties(() => ({
+  semantics_version: z.literal(2).optional(),
+  backend: z.enum(['pty', 'structured']).optional(),
+  agent_kind: agentKindSchema,
+  launch_source: launchSourceSchema,
+  request_kind: requestKindSchema,
+  nth_repo_added: nthRepoAddedSchema
+}))
+export const agentPromptSentSchema = telemetryEventProperties(() => ({
+  agent_kind: agentKindSchema,
+  launch_source: launchSourceSchema,
+  request_kind: requestKindSchema,
+  nth_repo_added: nthRepoAddedSchema,
+  sample_rate: z.literal(0.01).optional()
+}))
 
 // Enum-only by design: `.strict()` blocks `error_message`/`error_stack`, keeping raw user/path content off the wire.
-export const agentErrorSchema = lazyZodSchema(() =>
-  z
-    .object({
-      error_class: errorClassSchema,
-      agent_kind: agentKindSchema,
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
+export const agentErrorSchema = telemetryEventProperties(() => ({
+  error_class: errorClassSchema,
+  agent_kind: agentKindSchema,
+  nth_repo_added: nthRepoAddedSchema
+}))
