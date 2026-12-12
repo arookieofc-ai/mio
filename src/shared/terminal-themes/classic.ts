@@ -1,14 +1,10 @@
+import { terminalThemeSurface } from './terminal-theme-surface'
 import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
   'Tango Dark': {
-    background: '#000000',
-    foreground: '#d3d7cf',
-    cursor: '#d3d7cf',
-    cursorAccent: '#000000',
-    selectionBackground: '#555753',
-    selectionForeground: '#eeeeec',
+    ...terminalThemeSurface('#000000', '#d3d7cf', '#555753', { selectionForeground: '#eeeeec' }),
     black: '#2e3436',
     red: '#cc0000',
     green: '#4e9a06',
@@ -28,12 +24,7 @@ export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   Homebrew: {
-    background: '#000000',
-    foreground: '#00ff00',
-    cursor: '#00ff00',
-    cursorAccent: '#000000',
-    selectionBackground: '#005500',
-    selectionForeground: '#00ff00',
+    ...terminalThemeSurface('#000000', '#00ff00', '#005500'),
     black: '#000000',
     red: '#990000',
     green: '#00a600',
@@ -53,12 +44,7 @@ export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   Snazzy: {
-    background: '#282a36',
-    foreground: '#eff0eb',
-    cursor: '#97979b',
-    cursorAccent: '#282a36',
-    selectionBackground: '#3e404a',
-    selectionForeground: '#eff0eb',
+    ...terminalThemeSurface('#282a36', '#eff0eb', '#3e404a', { cursor: '#97979b' }),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#282a36',
       red: '#ff5c57',

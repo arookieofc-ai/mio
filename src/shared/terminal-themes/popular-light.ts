@@ -1,14 +1,10 @@
+import { terminalThemeSurface } from './terminal-theme-surface'
 import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   'Solarized Light': {
-    background: '#fdf6e3',
-    foreground: '#657b83',
-    cursor: '#657b83',
-    cursorAccent: '#fdf6e3',
-    selectionBackground: '#eee8d5',
-    selectionForeground: '#586e75',
+    ...terminalThemeSurface('#fdf6e3', '#657b83', '#eee8d5', { selectionForeground: '#586e75' }),
     black: '#073642',
     red: '#dc322f',
     green: '#859900',
@@ -28,12 +24,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'One Light': {
-    background: '#fafafa',
-    foreground: '#383a42',
-    cursor: '#526fff',
-    cursorAccent: '#fafafa',
-    selectionBackground: '#e5e5e6',
-    selectionForeground: '#383a42',
+    ...terminalThemeSurface('#fafafa', '#383a42', '#e5e5e6', { cursor: '#526fff' }),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#383a42',
       red: '#e45649',
@@ -49,12 +40,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'Catppuccin Latte': {
-    background: '#eff1f5',
-    foreground: '#4c4f69',
-    cursor: '#dc8a78',
-    cursorAccent: '#eff1f5',
-    selectionBackground: '#acb0be',
-    selectionForeground: '#4c4f69',
+    ...terminalThemeSurface('#eff1f5', '#4c4f69', '#acb0be', { cursor: '#dc8a78' }),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#5c5f77',
       red: '#d20f39',
@@ -70,12 +56,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'GitHub Light': {
-    background: '#ffffff',
-    foreground: '#24292e',
-    cursor: '#044289',
-    cursorAccent: '#ffffff',
-    selectionBackground: '#c8c8fa',
-    selectionForeground: '#24292e',
+    ...terminalThemeSurface('#ffffff', '#24292e', '#c8c8fa', { cursor: '#044289' }),
     black: '#24292e',
     red: '#d73a49',
     green: '#28a745',
@@ -95,12 +76,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'Rose Pine Dawn': {
-    background: '#faf4ed',
-    foreground: '#575279',
-    cursor: '#9893a5',
-    cursorAccent: '#faf4ed',
-    selectionBackground: '#dfdad9',
-    selectionForeground: '#575279',
+    ...terminalThemeSurface('#faf4ed', '#575279', '#dfdad9', { cursor: '#9893a5' }),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#f2e9e1',
       red: '#b4637a',
@@ -116,12 +92,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'Gruvbox Light': {
-    background: '#fbf1c7',
-    foreground: '#3c3836',
-    cursor: '#3c3836',
-    cursorAccent: '#fbf1c7',
-    selectionBackground: '#ebdbb2',
-    selectionForeground: '#3c3836',
+    ...terminalThemeSurface('#fbf1c7', '#3c3836', '#ebdbb2'),
     black: '#fbf1c7',
     red: '#cc241d',
     green: '#98971a',
@@ -141,12 +112,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'Tokyo Night Light': {
-    background: '#d5d6db',
-    foreground: '#343b58',
-    cursor: '#343b58',
-    cursorAccent: '#d5d6db',
-    selectionBackground: '#9699a3',
-    selectionForeground: '#343b58',
+    ...terminalThemeSurface('#d5d6db', '#343b58', '#9699a3'),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#0f0f14',
       red: '#8c4351',
@@ -162,12 +128,7 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'Everforest Light': {
-    background: '#fdf6e3',
-    foreground: '#5c6a72',
-    cursor: '#5c6a72',
-    cursorAccent: '#fdf6e3',
-    selectionBackground: '#e6e2cc',
-    selectionForeground: '#5c6a72',
+    ...terminalThemeSurface('#fdf6e3', '#5c6a72', '#e6e2cc'),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#5c6a72',
       red: '#f85552',

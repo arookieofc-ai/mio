@@ -1,14 +1,10 @@
+import { terminalThemeSurface } from './terminal-theme-surface'
 import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
   'Material Dark': {
-    background: '#263238',
-    foreground: '#eeffff',
-    cursor: '#ffcc00',
-    cursorAccent: '#263238',
-    selectionBackground: '#546e7a',
-    selectionForeground: '#eeffff',
+    ...terminalThemeSurface('#263238', '#eeffff', '#546e7a', { cursor: '#ffcc00' }),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#000000',
       red: '#f07178',
@@ -23,12 +19,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     })
   },
   'Ayu Dark': {
-    background: '#0a0e14',
-    foreground: '#b3b1ad',
-    cursor: '#e6b450',
-    cursorAccent: '#0a0e14',
-    selectionBackground: '#273747',
-    selectionForeground: '#b3b1ad',
+    ...terminalThemeSurface('#0a0e14', '#b3b1ad', '#273747', { cursor: '#e6b450' }),
     black: '#01060e',
     red: '#ea6c73',
     green: '#91b362',
@@ -47,12 +38,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     brightWhite: '#ffffff'
   },
   Nightfox: {
-    background: '#192330',
-    foreground: '#cdcecf',
-    cursor: '#cdcecf',
-    cursorAccent: '#192330',
-    selectionBackground: '#2b3b51',
-    selectionForeground: '#cdcecf',
+    ...terminalThemeSurface('#192330', '#cdcecf', '#2b3b51'),
     black: '#393b44',
     red: '#c94f6d',
     green: '#81b29a',
@@ -71,12 +57,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     brightWhite: '#e4e4e5'
   },
   Kanagawa: {
-    background: '#1f1f28',
-    foreground: '#dcd7ba',
-    cursor: '#c8c093',
-    cursorAccent: '#1f1f28',
-    selectionBackground: '#2d4f67',
-    selectionForeground: '#dcd7ba',
+    ...terminalThemeSurface('#1f1f28', '#dcd7ba', '#2d4f67', { cursor: '#c8c093' }),
     black: '#090618',
     red: '#c34043',
     green: '#76946a',
@@ -115,12 +96,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     })
   },
   'Everforest Dark': {
-    background: '#2d353b',
-    foreground: '#d3c6aa',
-    cursor: '#d3c6aa',
-    cursorAccent: '#2d353b',
-    selectionBackground: '#543a48',
-    selectionForeground: '#d3c6aa',
+    ...terminalThemeSurface('#2d353b', '#d3c6aa', '#543a48'),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#475258',
       red: '#e67e80',
@@ -135,12 +111,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     })
   },
   Palenight: {
-    background: '#292d3e',
-    foreground: '#a6accd',
-    cursor: '#ffcc00',
-    cursorAccent: '#292d3e',
-    selectionBackground: '#434758',
-    selectionForeground: '#a6accd',
+    ...terminalThemeSurface('#292d3e', '#a6accd', '#434758', { cursor: '#ffcc00' }),
     ...terminalPaletteWithSharedBrightAccents({
       black: '#292d3e',
       red: '#f07178',
@@ -155,12 +126,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     })
   },
   'Horizon Dark': {
-    background: '#1c1e26',
-    foreground: '#e0e0e0',
-    cursor: '#e95678',
-    cursorAccent: '#1c1e26',
-    selectionBackground: '#2e303e',
-    selectionForeground: '#e0e0e0',
+    ...terminalThemeSurface('#1c1e26', '#e0e0e0', '#2e303e', { cursor: '#e95678' }),
     black: '#16161c',
     red: '#e95678',
     green: '#29d398',
@@ -179,12 +145,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     brightWhite: '#f0f0f0'
   },
   'Night Owl': {
-    background: '#011627',
-    foreground: '#d6deeb',
-    cursor: '#80a4c2',
-    cursorAccent: '#011627',
-    selectionBackground: '#1d3b53',
-    selectionForeground: '#d6deeb',
+    ...terminalThemeSurface('#011627', '#d6deeb', '#1d3b53', { cursor: '#80a4c2' }),
     black: '#011627',
     red: '#ef5350',
     green: '#22da6e',
@@ -203,12 +164,7 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     brightWhite: '#ffffff'
   },
   Slatewave: {
-    background: '#282c34',
-    foreground: '#e2e8f0',
-    cursor: '#5eead4',
-    cursorAccent: '#282c34',
-    selectionBackground: '#334155',
-    selectionForeground: '#e2e8f0',
+    ...terminalThemeSurface('#282c34', '#e2e8f0', '#334155', { cursor: '#5eead4' }),
     black: '#1e293b',
     red: '#fb7185',
     green: '#5eead4',
