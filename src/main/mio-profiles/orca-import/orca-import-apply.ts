@@ -1,5 +1,5 @@
+import { emptyOrcaImportAppliedCounts } from '../../../shared/orca-import/orca-import-applied-counts'
 import type {
-  OrcaImportAppliedCounts,
   OrcaImportApplyResult,
   OrcaImportClientKeybindings,
   OrcaImportSelection
@@ -26,30 +26,13 @@ export type OrcaImportExecutionDeps = {
   notifyReposChanged?: () => void
 }
 
-function emptyAppliedCounts(): OrcaImportAppliedCounts {
-  return {
-    settingsApplied: false,
-    uiApplied: false,
-    keybindingsApplied: false,
-    keybindingOverrideCount: 0,
-    reposImported: 0,
-    reposSkippedExisting: 0,
-    folderWorkspacesImported: 0,
-    folderWorkspacesSkippedExisting: 0,
-    projectGroupsImported: 0,
-    worktreeMetaImported: 0,
-    sshTargetsImported: 0,
-    sshTargetsSkippedExisting: 0
-  }
-}
-
 export async function applyOrcaSnapshotToStore(
   deps: OrcaImportExecutionDeps,
   snapshot: OrcaSourceSnapshot,
   selection: OrcaImportSelection
 ): Promise<OrcaImportApplyResult> {
   const { store, homeDir, platform } = deps
-  const applied = emptyAppliedCounts()
+  const applied = emptyOrcaImportAppliedCounts()
   let clientSettings: Partial<GlobalSettings> | undefined
   let clientUI: Partial<PersistedUIState> | undefined
   let clientKeybindings: OrcaImportClientKeybindings | undefined
