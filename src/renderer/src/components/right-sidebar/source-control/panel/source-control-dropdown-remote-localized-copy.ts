@@ -1,5 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { sharedDropdownCopy } from './source-control-dropdown-shared-localized-copy'
 import type { RemoteDropdownCopy } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-remote-copy'
 import {
   localizedFastForwardCount,
@@ -40,26 +41,9 @@ export function localizedRemoteCopy(t: Translate = translate): RemoteDropdownCop
       'auto.components.right.sidebar.source.control.dropdown.items.publishNoBranch',
       'No Branch'
     ),
-    checkingBranchStatus: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.checkingBranchStatus',
-      'Checking branch status…'
-    ),
-    checkingPrStatus: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titleCheckingPrStatus',
-      'Checking PR status…'
-    ),
-    prAlreadyMerged: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titlePrAlreadyMerged',
-      'PR is already merged'
-    ),
-    linkedReviewTargetUnavailable: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titleLinkedReviewTargetUnavailable',
-      'Linked review branch target is unavailable'
-    ),
-    checkOutBranchToPush: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titleCheckOutBranchToPush',
-      'Check out a branch before pushing commits'
-    ),
+    ...sharedDropdownCopy.status(t),
+    linkedReviewTargetUnavailable: sharedDropdownCopy.linkedReviewTargetUnavailable(t),
+    checkOutBranchToPush: sharedDropdownCopy.checkOutBranchToPush(t),
     pushAndSetUpstream: t(
       'auto.components.right.sidebar.source.control.dropdown.items.titlePushAndSetUpstream',
       'Push this branch and set an upstream if needed'

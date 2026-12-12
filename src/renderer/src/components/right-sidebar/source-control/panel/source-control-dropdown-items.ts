@@ -2,6 +2,7 @@
 
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { sharedDropdownCopy } from './source-control-dropdown-shared-localized-copy'
 import {
   COMMIT_MESSAGE_REQUIRED_REASON,
   type CommitDisabledReason
@@ -80,26 +81,9 @@ function localizedCommitCopy(t: Translate = translate): CommitDropdownCopy {
       'auto.components.right.sidebar.source.control.dropdown.items.323bb614aa',
       'Commit & Sync'
     ),
-    checkingBranchStatus: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.checkingBranchStatus',
-      'Checking branch status…'
-    ),
-    checkingPrStatus: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titleCheckingPrStatus',
-      'Checking PR status…'
-    ),
-    prAlreadyMerged: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titlePrAlreadyMerged',
-      'PR is already merged'
-    ),
-    checkOutBranchToPush: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titleCheckOutBranchToPush',
-      'Check out a branch before pushing commits'
-    ),
-    linkedReviewTargetUnavailable: t(
-      'auto.components.right.sidebar.source.control.dropdown.items.titleLinkedReviewTargetUnavailable',
-      'Linked review branch target is unavailable'
-    ),
+    ...sharedDropdownCopy.status(t),
+    checkOutBranchToPush: sharedDropdownCopy.checkOutBranchToPush(t),
+    linkedReviewTargetUnavailable: sharedDropdownCopy.linkedReviewTargetUnavailable(t),
     publishBranchFirstToPush: t(
       'auto.components.right.sidebar.source.control.dropdown.items.titlePublishBranchFirstToPush',
       'Publish the branch first to push commits'
