@@ -28,10 +28,7 @@ export function getTerminalHostSnapshot(
   session: Session | undefined,
   opts: { scrollbackRows?: number }
 ): TerminalSnapshot | null {
-  if (!session || !session.isAlive) {
-    return null
-  }
-  return session.getSnapshot(opts)
+  return session?.isAlive ? session.getSnapshot(opts) : null
 }
 
 export async function getSettledTerminalHostSnapshot(
@@ -48,19 +45,13 @@ export async function getSettledTerminalHostSnapshot(
 }
 
 export function getTerminalHostPartialEscapeTail(session: Session | undefined): string {
-  if (!session || !session.isAlive) {
-    return ''
-  }
-  return session.getPartialEscapeTailAnsi()
+  return session?.isAlive ? session.getPartialEscapeTailAnsi() : ''
 }
 
 export function getTerminalHostAppliedSize(
   session: Session | undefined
 ): { cols: number; rows: number } | null {
-  if (!session || !session.isAlive) {
-    return null
-  }
-  return session.getAppliedSize()
+  return session?.isAlive ? session.getAppliedSize() : null
 }
 
 export function takeTerminalHostPendingOutput(
@@ -68,8 +59,5 @@ export function takeTerminalHostPendingOutput(
   includeSnapshot: boolean,
   opts: { teardownSnapshot?: boolean }
 ): TakePendingOutputResult | null {
-  if (!session || !session.isAlive) {
-    return null
-  }
-  return session.takePendingOutput(includeSnapshot, opts)
+  return session?.isAlive ? session.takePendingOutput(includeSnapshot, opts) : null
 }
