@@ -16,6 +16,14 @@ type CompositeKind =
 
 export type MiodMigrationPathFieldKind = MiodMigrationPathForm | CompositeKind
 
+function sessionField(path: string, kind: MiodMigrationPathFieldKind) {
+  return { at: `dormantState.workspaceSession.${path}`, kind }
+}
+
+function clientField(path: string, kind: MiodMigrationPathFieldKind) {
+  return { at: `dormantState.clientState.${path}`, kind }
+}
+
 /** Locations use . for properties, [] for items, {} for values and final {key} for keys; leave missing/null values alone. */
 export const MIOD_MIGRATION_PATH_FIELDS: readonly {
   at: string
@@ -49,100 +57,56 @@ export const MIOD_MIGRATION_PATH_FIELDS: readonly {
   { at: 'dormantState.workspaceLineage[].lineage.childWorkspaceKey', kind: 'owner-key' },
   { at: 'dormantState.workspaceLineage[].lineage.parentWorkspaceKey', kind: 'owner-key' },
 
-  { at: 'dormantState.workspaceSession.activeWorktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.activeWorkspaceKey', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.tabsByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.tabsByWorktree{}[].worktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.tabsByWorktree{}[].startupCwd', kind: 'absolute' },
-  { at: 'dormantState.workspaceSession.tabsByWorktree{}[].ptyId', kind: 'pty-session-id' },
-  { at: 'dormantState.workspaceSession.activeWorktreeIdsOnShutdown[]', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.openFilesByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.openFilesByWorktree{}[].filePath', kind: 'absolute' },
-  { at: 'dormantState.workspaceSession.openFilesByWorktree{}[].relativePath', kind: 'relative' },
-  { at: 'dormantState.workspaceSession.openFilesByWorktree{}[].worktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.activeFileIdByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.activeFileIdByWorktree{}', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.markdownFrontmatterVisible{key}', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.browserTabsByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.browserTabsByWorktree{}[].worktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.browserTabsByWorktree{}[].url', kind: 'url' },
-  {
-    at: 'dormantState.workspaceSession.browserTabsByWorktree{}[].docLocation.worktreeId',
-    kind: 'worktree-id'
-  },
-  {
-    at: 'dormantState.workspaceSession.browserTabsByWorktree{}[].docLocation.filePath',
-    kind: 'absolute'
-  },
-  {
-    at: 'dormantState.workspaceSession.browserPagesByWorkspace{}[].worktreeId',
-    kind: 'worktree-id'
-  },
-  { at: 'dormantState.workspaceSession.browserPagesByWorkspace{}[].url', kind: 'url' },
-  ...docLocationFields('dormantState.workspaceSession.browserPagesByWorkspace{}[].docLocation'),
-  ...conversionOriginFields(
-    'dormantState.workspaceSession.browserPagesByWorkspace{}[].convertedFrom'
-  ),
-  ...conversionOriginFields(
-    'dormantState.workspaceSession.browserPagesByWorkspace{}[].convertedTo'
-  ),
-  { at: 'dormantState.workspaceSession.activeBrowserTabIdByWorktree{key}', kind: 'owner-key' },
-  {
-    at: 'dormantState.workspaceSession.clientHostedBrowserPagesByWorktree{key}',
-    kind: 'owner-key'
-  },
-  {
-    at: 'dormantState.workspaceSession.clientHostedBrowserCloseIntentsByEnvironment{}[].worktreeId',
-    kind: 'worktree-id'
-  },
-  { at: 'dormantState.workspaceSession.activeTabTypeByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.browserUrlHistory[].url', kind: 'url' },
-  ...docLocationFields('dormantState.workspaceSession.workspaceDocHistory[].docLocation'),
-  { at: 'dormantState.workspaceSession.activeTabIdByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.unifiedTabs{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.unifiedTabs{}[].id', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.unifiedTabs{}[].entityId', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.unifiedTabs{}[].worktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.tabGroups{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.tabGroups{}[].worktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.workspaceSession.tabGroups{}[].activeTabId', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.tabGroups{}[].tabOrder[]', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.tabGroups{}[].recentTabIds[]', kind: 'editor-file-id' },
-  { at: 'dormantState.workspaceSession.tabGroupLayouts{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.activeGroupIdByWorktree{key}', kind: 'owner-key' },
-  { at: 'dormantState.workspaceSession.lastVisitedAtByWorktreeId{key}', kind: 'owner-key' },
-  {
-    at: 'dormantState.workspaceSession.defaultTerminalTabsAppliedByWorktreeId{key}',
-    kind: 'owner-key'
-  },
-  {
-    at: 'dormantState.workspaceSession.sleepingAgentSessionsByPaneKey{}.worktreeId',
-    kind: 'worktree-id'
-  },
-  {
-    at: 'dormantState.workspaceSession.sleepingAgentSessionsByPaneKey{}.providerSession.transcriptPath',
-    kind: 'absolute'
-  },
-  {
-    at: 'dormantState.workspaceSession.sleepingAgentSessionsByPaneKey{}.providerSession.cwd',
-    kind: 'absolute'
-  },
-  {
-    at: 'dormantState.workspaceSession.sleepingAgentSessionsByPaneKey{}.launchConfig.ompResumeFilePath',
-    kind: 'absolute'
-  },
-  {
-    at: 'dormantState.workspaceSession.terminalSurfaceTombstonesByPaneKey{}.worktreeId',
-    kind: 'worktree-id'
-  },
-  {
-    at: 'dormantState.workspaceSession.terminalSurfaceTombstonesByPaneKey{}.ptyId',
-    kind: 'pty-session-id'
-  },
-  {
-    at: 'dormantState.workspaceSession.closedTerminalTabTombstonesByTabId{}.worktreeId',
-    kind: 'worktree-id'
-  },
+  sessionField('activeWorktreeId', 'worktree-id'),
+  sessionField('activeWorkspaceKey', 'owner-key'),
+  sessionField('tabsByWorktree{key}', 'owner-key'),
+  sessionField('tabsByWorktree{}[].worktreeId', 'worktree-id'),
+  sessionField('tabsByWorktree{}[].startupCwd', 'absolute'),
+  sessionField('tabsByWorktree{}[].ptyId', 'pty-session-id'),
+  sessionField('activeWorktreeIdsOnShutdown[]', 'worktree-id'),
+  sessionField('openFilesByWorktree{key}', 'owner-key'),
+  sessionField('openFilesByWorktree{}[].filePath', 'absolute'),
+  sessionField('openFilesByWorktree{}[].relativePath', 'relative'),
+  sessionField('openFilesByWorktree{}[].worktreeId', 'worktree-id'),
+  sessionField('activeFileIdByWorktree{key}', 'owner-key'),
+  sessionField('activeFileIdByWorktree{}', 'editor-file-id'),
+  sessionField('markdownFrontmatterVisible{key}', 'editor-file-id'),
+  sessionField('browserTabsByWorktree{key}', 'owner-key'),
+  sessionField('browserTabsByWorktree{}[].worktreeId', 'worktree-id'),
+  sessionField('browserTabsByWorktree{}[].url', 'url'),
+  ...sessionDocLocationFields('browserTabsByWorktree{}[].docLocation'),
+  sessionField('browserPagesByWorkspace{}[].worktreeId', 'worktree-id'),
+  sessionField('browserPagesByWorkspace{}[].url', 'url'),
+  ...sessionDocLocationFields('browserPagesByWorkspace{}[].docLocation'),
+  ...sessionConversionOriginFields('browserPagesByWorkspace{}[].convertedFrom'),
+  ...sessionConversionOriginFields('browserPagesByWorkspace{}[].convertedTo'),
+  sessionField('activeBrowserTabIdByWorktree{key}', 'owner-key'),
+  sessionField('clientHostedBrowserPagesByWorktree{key}', 'owner-key'),
+  sessionField('clientHostedBrowserCloseIntentsByEnvironment{}[].worktreeId', 'worktree-id'),
+  sessionField('activeTabTypeByWorktree{key}', 'owner-key'),
+  sessionField('browserUrlHistory[].url', 'url'),
+  ...sessionDocLocationFields('workspaceDocHistory[].docLocation'),
+  sessionField('activeTabIdByWorktree{key}', 'owner-key'),
+  sessionField('unifiedTabs{key}', 'owner-key'),
+  sessionField('unifiedTabs{}[].id', 'editor-file-id'),
+  sessionField('unifiedTabs{}[].entityId', 'editor-file-id'),
+  sessionField('unifiedTabs{}[].worktreeId', 'worktree-id'),
+  sessionField('tabGroups{key}', 'owner-key'),
+  sessionField('tabGroups{}[].worktreeId', 'worktree-id'),
+  sessionField('tabGroups{}[].activeTabId', 'editor-file-id'),
+  sessionField('tabGroups{}[].tabOrder[]', 'editor-file-id'),
+  sessionField('tabGroups{}[].recentTabIds[]', 'editor-file-id'),
+  sessionField('tabGroupLayouts{key}', 'owner-key'),
+  sessionField('activeGroupIdByWorktree{key}', 'owner-key'),
+  sessionField('lastVisitedAtByWorktreeId{key}', 'owner-key'),
+  sessionField('defaultTerminalTabsAppliedByWorktreeId{key}', 'owner-key'),
+  sessionField('sleepingAgentSessionsByPaneKey{}.worktreeId', 'worktree-id'),
+  sessionField('sleepingAgentSessionsByPaneKey{}.providerSession.transcriptPath', 'absolute'),
+  sessionField('sleepingAgentSessionsByPaneKey{}.providerSession.cwd', 'absolute'),
+  sessionField('sleepingAgentSessionsByPaneKey{}.launchConfig.ompResumeFilePath', 'absolute'),
+  sessionField('terminalSurfaceTombstonesByPaneKey{}.worktreeId', 'worktree-id'),
+  sessionField('terminalSurfaceTombstonesByPaneKey{}.ptyId', 'pty-session-id'),
+  sessionField('closedTerminalTabTombstonesByTabId{}.worktreeId', 'worktree-id'),
 
   { at: 'dormantState.automations[].workspaceId', kind: 'owner-key' },
   { at: 'dormantState.automations[].runContext.path', kind: 'absolute' },
@@ -151,37 +115,24 @@ export const MIOD_MIGRATION_PATH_FIELDS: readonly {
   { at: 'dormantState.automationRuns[].terminalPtyId', kind: 'pty-session-id' },
   { at: 'dormantState.automationRuns[].terminalSessionId', kind: 'pty-session-id' },
 
-  {
-    at: 'dormantState.clientState.mobileClientTabSelectionsByDeviceId{}{key}',
-    kind: 'owner-key'
-  },
-  {
-    at: 'dormantState.clientState.mobileClientTabSelectionsByDeviceId{}{}.activeTabId',
-    kind: 'editor-file-id'
-  },
-  {
-    at: 'dormantState.clientState.mobileClientTabSelectionsByDeviceId{}{}.activeTabIdByGroupId{}',
-    kind: 'editor-file-id'
-  },
-  {
-    at: 'dormantState.clientState.mobileClientTabSelectionsByDeviceId{}{}.recentTabIds[]',
-    kind: 'editor-file-id'
-  },
-  { at: 'dormantState.clientState.uiRouting.lastActiveWorktreeId', kind: 'worktree-id' },
-  { at: 'dormantState.clientState.uiRouting.showDotfilesByWorktree{key}', kind: 'owner-key' },
-  {
-    at: 'dormantState.clientState.clientHostedBrowserCloseIntents[].worktreeId',
-    kind: 'worktree-id'
-  }
+  clientField('mobileClientTabSelectionsByDeviceId{}{key}', 'owner-key'),
+  clientField('mobileClientTabSelectionsByDeviceId{}{}.activeTabId', 'editor-file-id'),
+  clientField('mobileClientTabSelectionsByDeviceId{}{}.activeTabIdByGroupId{}', 'editor-file-id'),
+  clientField('mobileClientTabSelectionsByDeviceId{}{}.recentTabIds[]', 'editor-file-id'),
+  clientField('uiRouting.lastActiveWorktreeId', 'worktree-id'),
+  clientField('uiRouting.showDotfilesByWorktree{key}', 'owner-key'),
+  clientField('clientHostedBrowserCloseIntents[].worktreeId', 'worktree-id')
 ]
 
-function docLocationFields(at: string): { at: string; kind: MiodMigrationPathFieldKind }[] {
+function sessionDocLocationFields(at: string): { at: string; kind: MiodMigrationPathFieldKind }[] {
   return [
-    { at: `${at}.worktreeId`, kind: 'worktree-id' },
-    { at: `${at}.filePath`, kind: 'absolute' }
+    sessionField(`${at}.worktreeId`, 'worktree-id'),
+    sessionField(`${at}.filePath`, 'absolute')
   ]
 }
 
-function conversionOriginFields(at: string): { at: string; kind: MiodMigrationPathFieldKind }[] {
-  return [...docLocationFields(`${at}.docLocation`), { at: `${at}.url`, kind: 'url' }]
+function sessionConversionOriginFields(
+  at: string
+): { at: string; kind: MiodMigrationPathFieldKind }[] {
+  return [...sessionDocLocationFields(`${at}.docLocation`), sessionField(`${at}.url`, 'url')]
 }
