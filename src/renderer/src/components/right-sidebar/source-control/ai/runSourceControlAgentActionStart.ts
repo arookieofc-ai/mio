@@ -36,27 +36,17 @@ import { resolveSourceControlAgentSaveTarget } from './source-control-agent-acti
 import { projectSelectedSourceControlActionLaunch } from '../../../../../../shared/source-control/ai/recipes/source-control-action-launch-preferences'
 import { admitSourceControlRecovery } from './source-control-recovery-admission'
 
-export type RunSourceControlAgentActionStartArgs = {
-  selectedAgent: TuiAgent
-  trimmedCommandInput: string
-  /** Deliberate surface operations remain distinct from saved route preferences. */
-  launchChoice?: AgentLaunchChoice
-  recipe: SelectedSourceControlActionRecipe
-  saveTargetValue: string
+export type SourceControlAgentLaunchOptions = {
   actionId: SourceControlLaunchActionId
   repoId?: string | null
-  agentLaunchPreferences?: AgentLaunchPreferences
-  repo: Pick<Repo, 'id' | 'sourceControlAi' | 'connectionId' | 'executionHostId'> | null
   worktreeId?: string | null
   groupId?: string | null
   placementWorkspaceId?: string
   initialCwd?: string
-  promptDelivery: 'auto-submit' | 'draft' | 'submit-after-ready'
   launchPlatform?: NodeJS.Platform
   launchSource: LaunchSource
+  /** Set only for paused-operation recovery, which must not start over Mio's own running Git work. */
   recoveryContext?: RuntimeGitContext | null
-  signal?: AbortSignal
-  onCreateAccepted?: () => void
   onStart?: (args: {
     signal?: AbortSignal
     onCreateAccepted?: () => void
@@ -84,6 +74,20 @@ export type RunSourceControlAgentActionStartArgs = {
   /** Fires when a launch that already reported onLaunchAccepted failed to deliver its prompt. */
   onLaunchAborted?: () => void
   onLaunched?: (backgroundWorkspaceId?: string) => void
+}
+
+export type RunSourceControlAgentActionStartArgs = SourceControlAgentLaunchOptions & {
+  selectedAgent: TuiAgent
+  trimmedCommandInput: string
+  /** Deliberate surface operations remain distinct from saved route preferences. */
+  launchChoice?: AgentLaunchChoice
+  recipe: SelectedSourceControlActionRecipe
+  saveTargetValue: string
+  agentLaunchPreferences?: AgentLaunchPreferences
+  repo: Pick<Repo, 'id' | 'sourceControlAi' | 'connectionId' | 'executionHostId'> | null
+  promptDelivery: 'auto-submit' | 'draft' | 'submit-after-ready'
+  signal?: AbortSignal
+  onCreateAccepted?: () => void
   onClose: () => void
 }
 
