@@ -1,10 +1,11 @@
 import { refreshMobileTaskPRChecks } from '../hosted-review/mobile-task-pr-check-refresh'
+import { mergeGitHubReviewerRequests } from '../hosted-review/mobile-task-reviewer-request-merge'
 import { githubTaskKey, sameGitHubTask, requireGitHubTaskTarget } from './github-task-identity'
 import { useClipboardWriter } from '../../platform/clipboard/clipboard'
 import type { HostedMetadataActionsModel } from './use-mobile-tasks-hosted-metadata-actions'
 import { scheduleMobileTaskCopyFeedbackReset } from '../screen/mobile-task-copy-feedback-timer'
 import { useCallback } from 'react'
-import type { DetailComment, GitHubAssignableUser } from '../mobile-tasks-provider-detail-types'
+import type { DetailComment } from '../mobile-tasks-provider-detail-types'
 import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import { splitReviewerList } from './mobile-tasks-reviewer-linear'
 import {
@@ -220,28 +221,12 @@ export function useMobileTasksHostedCommentReviewActions<
         if (!isCurrent()) {
           return
         }
-        const nextReviewRequests = (() => {
-          const byLogin = new Map<string, GitHubAssignableUser>()
-          for (const reviewer of detailPayload?.provider === 'github'
+        const nextReviewRequests = mergeGitHubReviewerRequests(
+          detailPayload?.provider === 'github'
             ? detailPayload.reviewRequests
-            : (item.source.reviewRequests ?? [])) {
-            const login = reviewer.login.trim()
-            if (login) {
-              byLogin.set(login.toLowerCase(), reviewer)
-            }
-          }
-          for (const login of reviewers) {
-            const normalized = login.trim().replace(/^@/, '')
-            if (normalized && !byLogin.has(normalized.toLowerCase())) {
-              byLogin.set(normalized.toLowerCase(), {
-                login: normalized,
-                name: null,
-                avatarUrl: null
-              })
-            }
-          }
-          return Array.from(byLogin.values())
-        })()
+            : (item.source.reviewRequests ?? []),
+          reviewers
+        )
         setActionItem((current) =>
           sameGitHubTask(current, item)
             ? {
