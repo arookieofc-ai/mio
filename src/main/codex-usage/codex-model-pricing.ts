@@ -6,6 +6,20 @@ export type CodexModelPricing = CodexTokenRates & {
 
 export const LONG_CONTEXT_THRESHOLD_TOKENS = 272_000
 
+type RateTuple = [input: number, cachedInput: number, output: number]
+
+function tieredPricing(
+  [input, cachedInput, output]: RateTuple,
+  [longInput, longCachedInput, longOutput]: RateTuple
+): CodexModelPricing {
+  return {
+    input,
+    cachedInput,
+    output,
+    longContext: { input: longInput, cachedInput: longCachedInput, output: longOutput }
+  }
+}
+
 export const MODEL_PRICING: Record<string, CodexModelPricing> = {
   'gpt-5': { input: 1.25, cachedInput: 0.125, output: 10 },
   'gpt-5.1': { input: 1.25, cachedInput: 0.125, output: 10 },
@@ -19,85 +33,20 @@ export const MODEL_PRICING: Record<string, CodexModelPricing> = {
   'gpt-5.3-codex-spark': { input: 1.75, cachedInput: 0.175, output: 14 },
   'gpt-5.4-mini': { input: 0.75, cachedInput: 0.075, output: 4.5 },
   'gpt-5.4-nano': { input: 0.2, cachedInput: 0.02, output: 1.25 },
-  'gpt-5.4-pro': {
-    input: 30,
-    cachedInput: 30,
-    output: 180,
-    longContext: { input: 60, cachedInput: 60, output: 270 }
-  },
-  'gpt-5.4': {
-    input: 2.5,
-    cachedInput: 0.25,
-    output: 15,
-    longContext: { input: 5, cachedInput: 0.5, output: 22.5 }
-  },
-  'gpt-5.5-pro': {
-    input: 30,
-    cachedInput: 30,
-    output: 180,
-    longContext: { input: 60, cachedInput: 60, output: 270 }
-  },
-  'gpt-5.5': {
-    input: 5,
-    cachedInput: 0.5,
-    output: 30,
-    longContext: { input: 10, cachedInput: 1, output: 45 }
-  },
+  'gpt-5.4-pro': tieredPricing([30, 30, 180], [60, 60, 270]),
+  'gpt-5.4': tieredPricing([2.5, 0.25, 15], [5, 0.5, 22.5]),
+  'gpt-5.5-pro': tieredPricing([30, 30, 180], [60, 60, 270]),
+  'gpt-5.5': tieredPricing([5, 0.5, 30], [10, 1, 45]),
   // Promotional Sol rates are listed through at least 2026-11-21.
-  'gpt-5.6-sol': {
-    input: 4,
-    cachedInput: 0.4,
-    output: 20,
-    longContext: { input: 8, cachedInput: 0.8, output: 30 }
-  },
-  'gpt-5.6-terra': {
-    input: 2,
-    cachedInput: 0.2,
-    output: 12,
-    longContext: { input: 4, cachedInput: 0.4, output: 18 }
-  },
-  'gpt-5.6-luna': {
-    input: 0.2,
-    cachedInput: 0.02,
-    output: 1.2,
-    longContext: { input: 0.4, cachedInput: 0.04, output: 1.8 }
-  },
-  'gpt-6-astra': {
-    input: 10,
-    cachedInput: 1,
-    output: 50,
-    longContext: { input: 20, cachedInput: 2, output: 75 }
-  },
-  'gpt-6-sol': {
-    input: 2,
-    cachedInput: 0.2,
-    output: 10,
-    longContext: { input: 4, cachedInput: 0.4, output: 15 }
-  },
-  'gpt-6.1-sol': {
-    input: 2,
-    cachedInput: 0.1,
-    output: 10,
-    longContext: { input: 4, cachedInput: 0.2, output: 15 }
-  },
-  'gpt-6.2-astra': {
-    input: 8,
-    cachedInput: 0.4,
-    output: 40,
-    longContext: { input: 16, cachedInput: 0.8, output: 60 }
-  },
-  'gpt-6.2-sol': {
-    input: 2,
-    cachedInput: 0.1,
-    output: 10,
-    longContext: { input: 4, cachedInput: 0.2, output: 15 }
-  },
-  'gpt-6-luna': {
-    input: 0.1,
-    cachedInput: 0.01,
-    output: 0.5,
-    longContext: { input: 0.2, cachedInput: 0.02, output: 0.75 }
-  }
+  'gpt-5.6-sol': tieredPricing([4, 0.4, 20], [8, 0.8, 30]),
+  'gpt-5.6-terra': tieredPricing([2, 0.2, 12], [4, 0.4, 18]),
+  'gpt-5.6-luna': tieredPricing([0.2, 0.02, 1.2], [0.4, 0.04, 1.8]),
+  'gpt-6-astra': tieredPricing([10, 1, 50], [20, 2, 75]),
+  'gpt-6-sol': tieredPricing([2, 0.2, 10], [4, 0.4, 15]),
+  'gpt-6.1-sol': tieredPricing([2, 0.1, 10], [4, 0.2, 15]),
+  'gpt-6.2-astra': tieredPricing([8, 0.4, 40], [16, 0.8, 60]),
+  'gpt-6.2-sol': tieredPricing([2, 0.1, 10], [4, 0.2, 15]),
+  'gpt-6-luna': tieredPricing([0.1, 0.01, 0.5], [0.2, 0.02, 0.75])
 }
 
 const REASONING_TIER_SUFFIXES = ['minimal', 'low', 'medium', 'high', 'xhigh', 'auto', 'none']
