@@ -1,3 +1,4 @@
+import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
@@ -58,21 +59,17 @@ export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#282a36',
     selectionBackground: '#3e404a',
     selectionForeground: '#eff0eb',
-    black: '#282a36',
-    red: '#ff5c57',
-    green: '#5af78e',
-    yellow: '#f3f99d',
-    blue: '#57c7ff',
-    magenta: '#ff6ac1',
-    cyan: '#9aedfe',
-    white: '#f1f1f0',
-    brightBlack: '#686868',
-    brightRed: '#ff5c57',
-    brightGreen: '#5af78e',
-    brightYellow: '#f3f99d',
-    brightBlue: '#57c7ff',
-    brightMagenta: '#ff6ac1',
-    brightCyan: '#9aedfe',
-    brightWhite: '#f1f1f0'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#282a36',
+      red: '#ff5c57',
+      green: '#5af78e',
+      yellow: '#f3f99d',
+      blue: '#57c7ff',
+      magenta: '#ff6ac1',
+      cyan: '#9aedfe',
+      white: '#f1f1f0',
+      brightBlack: '#686868',
+      brightWhite: '#f1f1f0'
+    })
   }
 }

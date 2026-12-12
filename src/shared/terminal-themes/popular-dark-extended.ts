@@ -1,3 +1,4 @@
+import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
@@ -8,22 +9,18 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#263238',
     selectionBackground: '#546e7a',
     selectionForeground: '#eeffff',
-    black: '#000000',
-    red: '#f07178',
-    green: '#c3e88d',
-    yellow: '#ffcb6b',
-    blue: '#82aaff',
-    magenta: '#c792ea',
-    cyan: '#89ddff',
-    white: '#eeffff',
-    brightBlack: '#546e7a',
-    brightRed: '#f07178',
-    brightGreen: '#c3e88d',
-    brightYellow: '#ffcb6b',
-    brightBlue: '#82aaff',
-    brightMagenta: '#c792ea',
-    brightCyan: '#89ddff',
-    brightWhite: '#ffffff'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#000000',
+      red: '#f07178',
+      green: '#c3e88d',
+      yellow: '#ffcb6b',
+      blue: '#82aaff',
+      magenta: '#c792ea',
+      cyan: '#89ddff',
+      white: '#eeffff',
+      brightBlack: '#546e7a',
+      brightWhite: '#ffffff'
+    })
   },
   'Ayu Dark': {
     background: '#0a0e14',
@@ -104,22 +101,18 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#e0def4',
     selectionBackground: '#403d52',
     selectionForeground: '#e0def4',
-    black: '#26233a',
-    red: '#eb6f92',
-    green: '#31748f',
-    yellow: '#f6c177',
-    blue: '#9ccfd8',
-    magenta: '#c4a7e7',
-    cyan: '#ebbcba',
-    white: '#e0def4',
-    brightBlack: '#6e6a86',
-    brightRed: '#eb6f92',
-    brightGreen: '#31748f',
-    brightYellow: '#f6c177',
-    brightBlue: '#9ccfd8',
-    brightMagenta: '#c4a7e7',
-    brightCyan: '#ebbcba',
-    brightWhite: '#e0def4'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#26233a',
+      red: '#eb6f92',
+      green: '#31748f',
+      yellow: '#f6c177',
+      blue: '#9ccfd8',
+      magenta: '#c4a7e7',
+      cyan: '#ebbcba',
+      white: '#e0def4',
+      brightBlack: '#6e6a86',
+      brightWhite: '#e0def4'
+    })
   },
   'Everforest Dark': {
     background: '#2d353b',
@@ -128,22 +121,18 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#2d353b',
     selectionBackground: '#543a48',
     selectionForeground: '#d3c6aa',
-    black: '#475258',
-    red: '#e67e80',
-    green: '#a7c080',
-    yellow: '#dbbc7f',
-    blue: '#7fbbb3',
-    magenta: '#d699b6',
-    cyan: '#83c092',
-    white: '#d3c6aa',
-    brightBlack: '#697379',
-    brightRed: '#e67e80',
-    brightGreen: '#a7c080',
-    brightYellow: '#dbbc7f',
-    brightBlue: '#7fbbb3',
-    brightMagenta: '#d699b6',
-    brightCyan: '#83c092',
-    brightWhite: '#d3c6aa'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#475258',
+      red: '#e67e80',
+      green: '#a7c080',
+      yellow: '#dbbc7f',
+      blue: '#7fbbb3',
+      magenta: '#d699b6',
+      cyan: '#83c092',
+      white: '#d3c6aa',
+      brightBlack: '#697379',
+      brightWhite: '#d3c6aa'
+    })
   },
   Palenight: {
     background: '#292d3e',
@@ -152,22 +141,18 @@ export const POPULAR_DARK_EXTENDED_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#292d3e',
     selectionBackground: '#434758',
     selectionForeground: '#a6accd',
-    black: '#292d3e',
-    red: '#f07178',
-    green: '#c3e88d',
-    yellow: '#ffcb6b',
-    blue: '#82aaff',
-    magenta: '#c792ea',
-    cyan: '#89ddff',
-    white: '#a6accd',
-    brightBlack: '#676e95',
-    brightRed: '#f07178',
-    brightGreen: '#c3e88d',
-    brightYellow: '#ffcb6b',
-    brightBlue: '#82aaff',
-    brightMagenta: '#c792ea',
-    brightCyan: '#89ddff',
-    brightWhite: '#ffffff'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#292d3e',
+      red: '#f07178',
+      green: '#c3e88d',
+      yellow: '#ffcb6b',
+      blue: '#82aaff',
+      magenta: '#c792ea',
+      cyan: '#89ddff',
+      white: '#a6accd',
+      brightBlack: '#676e95',
+      brightWhite: '#ffffff'
+    })
   },
   'Horizon Dark': {
     background: '#1c1e26',

@@ -13,16 +13,8 @@ import {
   deriveWorkItemCheckSummary,
   type MainWorkItem
 } from './work-item-field-coercion'
-export function mapIssueWorkItem(
-  item: Record<string, unknown>,
-  ownerRepo: OwnerRepo | null = null
-): MainWorkItem {
+function commonWorkItemFields(item: Record<string, unknown>) {
   return {
-    id: `issue:${String(item.number)}`,
-    type: 'issue',
-    number: Number(item.number),
-    title: String(item.title ?? ''),
-    state: String(item.state ?? 'open') === 'closed' ? 'closed' : 'open',
     url: String(item.html_url ?? item.url ?? ''),
     labels: Array.isArray(item.labels)
       ? item.labels
@@ -35,7 +27,21 @@ export function mapIssueWorkItem(
       : [],
     updatedAt: String(item.updated_at ?? item.updatedAt ?? ''),
     ...createdAtFromUnknown(item),
-    ...authorFieldsFromUnknown(item),
+    ...authorFieldsFromUnknown(item)
+  }
+}
+
+export function mapIssueWorkItem(
+  item: Record<string, unknown>,
+  ownerRepo: OwnerRepo | null = null
+): MainWorkItem {
+  return {
+    id: `issue:${String(item.number)}`,
+    type: 'issue',
+    number: Number(item.number),
+    title: String(item.title ?? ''),
+    state: String(item.state ?? 'open') === 'closed' ? 'closed' : 'open',
+    ...commonWorkItemFields(item),
     ...(typeof item.comments === 'number' ? { commentCount: item.comments } : {}),
     ...(item.assignees !== undefined ? { assignees: usersFromUnknown(item.assignees) } : {}),
     // GHES web URLs can name another host than the API; owner/repo stay URL-derived for renamed repos.
@@ -83,19 +89,7 @@ export function mapPullRequestWorkItem(
           : item.isDraft || item.draft
             ? 'draft'
             : 'open',
-    url: String(item.html_url ?? item.url ?? ''),
-    labels: Array.isArray(item.labels)
-      ? item.labels
-          .map((label) =>
-            typeof label === 'object' && label !== null && 'name' in label
-              ? String((label as { name?: unknown }).name ?? '')
-              : ''
-          )
-          .filter(Boolean)
-      : [],
-    updatedAt: String(item.updated_at ?? item.updatedAt ?? ''),
-    ...createdAtFromUnknown(item),
-    ...authorFieldsFromUnknown(item),
+    ...commonWorkItemFields(item),
     branchName:
       typeof item.head === 'object' && item.head !== null && 'ref' in item.head
         ? String((item.head as { ref?: unknown }).ref ?? '')

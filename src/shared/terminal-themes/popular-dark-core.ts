@@ -1,3 +1,4 @@
+import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 import { TOKYO_NIGHT_TERMINAL_THEME } from './tokyo-night'
 
@@ -33,22 +34,18 @@ export const POPULAR_DARK_CORE_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#282c34',
     selectionBackground: '#3e4451',
     selectionForeground: '#abb2bf',
-    black: '#282c34',
-    red: '#e06c75',
-    green: '#98c379',
-    yellow: '#e5c07b',
-    blue: '#61afef',
-    magenta: '#c678dd',
-    cyan: '#56b6c2',
-    white: '#abb2bf',
-    brightBlack: '#5c6370',
-    brightRed: '#e06c75',
-    brightGreen: '#98c379',
-    brightYellow: '#e5c07b',
-    brightBlue: '#61afef',
-    brightMagenta: '#c678dd',
-    brightCyan: '#56b6c2',
-    brightWhite: '#ffffff'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#282c34',
+      red: '#e06c75',
+      green: '#98c379',
+      yellow: '#e5c07b',
+      blue: '#61afef',
+      magenta: '#c678dd',
+      cyan: '#56b6c2',
+      white: '#abb2bf',
+      brightBlack: '#5c6370',
+      brightWhite: '#ffffff'
+    })
   },
   Nord: {
     background: '#2e3440',
@@ -81,22 +78,18 @@ export const POPULAR_DARK_CORE_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#272822',
     selectionBackground: '#49483e',
     selectionForeground: '#f8f8f2',
-    black: '#272822',
-    red: '#f92672',
-    green: '#a6e22e',
-    yellow: '#f4bf75',
-    blue: '#66d9ef',
-    magenta: '#ae81ff',
-    cyan: '#a1efe4',
-    white: '#f8f8f2',
-    brightBlack: '#75715e',
-    brightRed: '#f92672',
-    brightGreen: '#a6e22e',
-    brightYellow: '#f4bf75',
-    brightBlue: '#66d9ef',
-    brightMagenta: '#ae81ff',
-    brightCyan: '#a1efe4',
-    brightWhite: '#f9f8f5'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#272822',
+      red: '#f92672',
+      green: '#a6e22e',
+      yellow: '#f4bf75',
+      blue: '#66d9ef',
+      magenta: '#ae81ff',
+      cyan: '#a1efe4',
+      white: '#f8f8f2',
+      brightBlack: '#75715e',
+      brightWhite: '#f9f8f5'
+    })
   },
   'Tokyo Night': TOKYO_NIGHT_TERMINAL_THEME,
   'Gruvbox Dark': {
@@ -130,22 +123,18 @@ export const POPULAR_DARK_CORE_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#1e1e2e',
     selectionBackground: '#585b70',
     selectionForeground: '#cdd6f4',
-    black: '#45475a',
-    red: '#f38ba8',
-    green: '#a6e3a1',
-    yellow: '#f9e2af',
-    blue: '#89b4fa',
-    magenta: '#f5c2e7',
-    cyan: '#94e2d5',
-    white: '#bac2de',
-    brightBlack: '#585b70',
-    brightRed: '#f38ba8',
-    brightGreen: '#a6e3a1',
-    brightYellow: '#f9e2af',
-    brightBlue: '#89b4fa',
-    brightMagenta: '#f5c2e7',
-    brightCyan: '#94e2d5',
-    brightWhite: '#a6adc8'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#45475a',
+      red: '#f38ba8',
+      green: '#a6e3a1',
+      yellow: '#f9e2af',
+      blue: '#89b4fa',
+      magenta: '#f5c2e7',
+      cyan: '#94e2d5',
+      white: '#bac2de',
+      brightBlack: '#585b70',
+      brightWhite: '#a6adc8'
+    })
   },
   'Solarized Dark': {
     background: '#002b36',
