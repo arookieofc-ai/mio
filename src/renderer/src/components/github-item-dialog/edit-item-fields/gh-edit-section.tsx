@@ -32,6 +32,7 @@ import {
   runGHEditStateChange
 } from './gh-edit-section-mutations'
 import { GHEditSectionMetadata } from './gh-edit-section-metadata'
+import { GHEditSectionStatusPopover } from './gh-edit-section-status-popover'
 import { GHEditSectionHorizontal } from './gh-edit-section-horizontal'
 import { useGitHubDuplicateIssueCandidates } from '@/components/github/github-duplicate-issue-candidates'
 
@@ -346,47 +347,54 @@ function GHEditSectionItem({
     return null
   }
 
+  const status = (
+    <GHEditSectionStatusPopover
+      item={item}
+      variant={layout === 'horizontal' ? 'pill' : layout === 'sidebar' ? 'sidebar' : 'column'}
+      localState={localState}
+      isPending={isPending('state')}
+      statusPopoverOpen={statusPopoverOpen}
+      duplicatePickerOpen={duplicatePickerOpen}
+      duplicateSearch={duplicateSearch}
+      duplicateError={duplicateError}
+      duplicatePickerTitle={duplicatePickerTitle}
+      filteredDuplicateCandidates={filteredDuplicateCandidates}
+      directDuplicateTarget={directDuplicateTarget}
+      onOpenChange={handleStatusPopoverOpenChange}
+      onStateChange={handleStateChange}
+      onDuplicateSearchChange={(value) => {
+        setDuplicateSearch(value)
+        setDuplicateError(null)
+      }}
+      onDuplicateSearchSubmit={handleDuplicateSearchSubmit}
+      onCloseAsDuplicate={closeAsDuplicate}
+      onBackFromDuplicate={() => {
+        setDuplicatePickerOpen(false)
+        setDuplicateSearch('')
+        setDuplicateError(null)
+      }}
+      onOpenDuplicatePicker={() => {
+        setDuplicatePickerOpen(true)
+        setDuplicateSearch('')
+        setDuplicateError(null)
+      }}
+    />
+  )
+
   const layoutProps = {
-    item,
-    localState,
+    status,
     localLabels,
     localAssignees,
     repoLabels,
     repoAssignees,
     repositoryLabelsUrl,
     attachedWorkspaceLabel,
-    isStatePending: isPending('state'),
     isAssigneesPending: isPending('assignees'),
     isLabelsPending: isPending('labels'),
-    statusPopoverOpen,
     assigneePopoverOpen,
     labelPopoverOpen,
-    duplicatePickerOpen,
-    duplicateSearch,
-    duplicateError,
-    duplicatePickerTitle,
-    filteredDuplicateCandidates,
-    directDuplicateTarget,
-    onStatusOpenChange: handleStatusPopoverOpenChange,
     onAssigneeOpenChange: setAssigneePopoverOpen,
     onLabelOpenChange: setLabelPopoverOpen,
-    onStateChange: handleStateChange,
-    onDuplicateSearchChange: (value: string) => {
-      setDuplicateSearch(value)
-      setDuplicateError(null)
-    },
-    onDuplicateSearchSubmit: handleDuplicateSearchSubmit,
-    onCloseAsDuplicate: closeAsDuplicate,
-    onBackFromDuplicate: () => {
-      setDuplicatePickerOpen(false)
-      setDuplicateSearch('')
-      setDuplicateError(null)
-    },
-    onOpenDuplicatePicker: () => {
-      setDuplicatePickerOpen(true)
-      setDuplicateSearch('')
-      setDuplicateError(null)
-    },
     onAssigneeToggle: handleAssigneeToggle,
     onLabelToggle: handleLabelToggle
   }
@@ -398,6 +406,7 @@ function GHEditSectionItem({
   return (
     <GHEditSectionHorizontal
       {...layoutProps}
+      item={item}
       hasAttachedWorkspace={hasAttachedWorkspace}
       onOpenOrUseWorkspace={handleOpenOrUseWorkspace}
       onUse={onUse}
