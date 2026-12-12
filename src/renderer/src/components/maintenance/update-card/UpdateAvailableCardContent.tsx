@@ -4,9 +4,10 @@ import { Button } from '../../ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
-function isAnimatedGif(url: string | undefined): boolean {
-  return typeof url === 'string' && url.toLowerCase().endsWith('.gif')
-}
+import {
+  renderUpdateReleaseMedia,
+  type UpdateReleaseMediaState
+} from './render-update-release-media'
 
 /** A package manager owns this install: the release is real but Mio can never apply it here. */
 function ExternallyManagedNote(): React.JSX.Element {
@@ -24,29 +25,18 @@ function ExternallyManagedNote(): React.JSX.Element {
 export function UpdateAvailableRichContent({
   release,
   releasesBehind,
-  prefersReducedMotion,
-  mediaFailed,
-  mediaLoaded,
-  onMediaError,
-  onMediaLoad,
   onUpdate,
   onClose,
-  externallyManaged = false
+  externallyManaged = false,
+  ...media
 }: {
   release: NonNullable<ChangelogData['release']>
   releasesBehind: number | null
-  prefersReducedMotion: boolean
-  mediaFailed: boolean
-  mediaLoaded: boolean
-  onMediaError: () => void
-  onMediaLoad: () => void
   onUpdate: () => void
   onClose: () => void
   externallyManaged?: boolean
-}): React.JSX.Element {
+} & UpdateReleaseMediaState): React.JSX.Element {
   const t = useTranslate()
-  const showMedia =
-    release.mediaUrl && !mediaFailed && !(prefersReducedMotion && isAnimatedGif(release.mediaUrl))
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-2">
@@ -63,24 +53,7 @@ export function UpdateAvailableRichContent({
           <X className="size-3.5" />
         </Button>
       </div>
-      {showMedia && (
-        <div className="relative overflow-hidden rounded-md">
-          {!mediaLoaded && (
-            <div
-              className="w-full bg-muted/50 animate-pulse rounded-md"
-              style={{ aspectRatio: '16/9' }}
-            />
-          )}
-          <img
-            src={release.mediaUrl}
-            alt=""
-            className={`w-full rounded-md ${mediaLoaded ? '' : 'absolute inset-0'}`}
-            style={!mediaLoaded ? { visibility: 'hidden' } : undefined}
-            onError={onMediaError}
-            onLoad={onMediaLoad}
-          />
-        </div>
-      )}
+      {renderUpdateReleaseMedia(release.mediaUrl, media)}
       <p className="text-sm text-muted-foreground">
         {release.description}
         {releasesBehind !== null && releasesBehind > 1 && (
