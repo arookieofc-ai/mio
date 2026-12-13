@@ -115,7 +115,8 @@
 1 src/main/claude/hooks/statusline-install.ts
 3 src/main/claude/hooks/windows-hook-files.ts
 2 src/main/claude/structured/launch/claude-structured-child-env.ts
-22 src/main/cli/appimage/appimage-extracted-root.ts
+4 src/main/cli/appimage/appimage-extract-runner.ts # One-shot extraction moved from appimage-extracted-root.ts to use the verified descriptor.
+11 src/main/cli/appimage/appimage-extracted-root.ts
 1 src/main/cli/appimage/appimage-extraction-pruning.ts
 1 src/main/cli/appimage/appimage-generation-stable-launcher.ts
 22 src/main/cli/appimage/appimage-stable-launcher.ts
@@ -902,6 +903,7 @@
 4 src/main/text-generation/models/commit-message-model-discovery.ts
 1 src/main/text-generation/policies/source-control-read-only-policy.ts
 1 src/main/text-generation/requests/jira-issue-summary-requests.ts
+14 src/main/updater/linux-package/appimage-descriptor.ts # AppImage startup binds identity and extraction to one O_NOFOLLOW descriptor.
 10 src/main/updater/linux-package/appimage-runtime-identity.ts
 1 src/main/webhooks/webhook-call-file.ts
 1 src/main/webhooks/webhook-call-runs.ts

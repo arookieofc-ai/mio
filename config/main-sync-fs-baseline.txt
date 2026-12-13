@@ -251,7 +251,8 @@
 1 src/main/startup/linux-runtime/linux-rttime-limit.ts
 2 src/main/startup/network-compatibility/http1-compatibility-marker.ts
 1 src/main/stats/stats-file-loader.ts
-9 src/main/updater/linux-package/appimage-runtime-identity.ts
+5 src/main/updater/linux-package/appimage-descriptor.ts # Descriptor operations moved from appimage-runtime-identity.ts for one-shot AppImage startup.
+4 src/main/updater/linux-package/appimage-runtime-identity.ts
 2 src/main/webhooks/webhook-host-ledger.ts
 1 src/main/webhooks/webhook-host-newer-agent-hooks.ts # one read of the small newer-agent hooks file per signed-in account, next to the ledger's own read (STA-16837)
 1 src/main/windows/windows-process-table.ts

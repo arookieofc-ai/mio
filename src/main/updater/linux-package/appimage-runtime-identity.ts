@@ -1,26 +1,25 @@
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  openSync,
-  readSync,
-  realpathSync,
-  statSync,
-  type Stats
-} from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  APPIMAGE_HEADER_LENGTH,
   MIO_PACKAGE_MARKER_MAX_BYTES,
   PACKAGE_TYPE_MARKER_MAX_BYTES,
-  hasExecutableAppImageHeader,
   isInside,
   isMioCompiledOutputMarker,
   resolveAppImageRuntimePaths
 } from './appimage-runtime-evidence'
+import {
+  inspectRegularFileNoFollow,
+  openAppImageDescriptor,
+  readExactAt,
+  type AppImageDescriptor
+} from './appimage-descriptor'
 
 export type AppImageRuntimeIdentity = {
   appImagePath: string
+}
+
+export type OpenAppImageRuntimeIdentity = AppImageRuntimeIdentity & {
+  descriptor: AppImageDescriptor
 }
 
 export type AppImageRuntimeIdentityInput = {
@@ -30,54 +29,15 @@ export type AppImageRuntimeIdentityInput = {
   resourcesPath?: unknown
 }
 
-function readExact(fd: number, length: number): Buffer | null {
-  const bytes = Buffer.alloc(length)
-  let offset = 0
-  while (offset < length) {
-    const count = readSync(fd, bytes, offset, length - offset, offset)
-    if (count === 0) {
-      return null
-    }
-    offset += count
-  }
-  return bytes
-}
-
-function inspectRegularFile<T>(
-  filePath: string,
-  inspect: (fd: number, stats: Stats) => T
-): T | null {
-  let fd: number | undefined
-  try {
-    fd = openSync(filePath, constants.O_RDONLY | constants.O_NONBLOCK)
-    const stats = fstatSync(fd)
-    return stats.isFile() ? inspect(fd, stats) : null
-  } catch {
-    return null
-  } finally {
-    if (fd !== undefined) {
-      try {
-        closeSync(fd)
-      } catch {
-        // Advisory cleanup must not override the verified inspection result.
-      }
-    }
-  }
-}
-
-function hasAppImageHeader(appImagePath: string): boolean {
-  return (
-    inspectRegularFile(appImagePath, (fd, stats) =>
-      hasExecutableAppImageHeader(readExact(fd, APPIMAGE_HEADER_LENGTH), stats.mode)
-    ) === true
-  )
-}
-
 function isExecutablePayloadFile(runtimeRoot: string, filePath: string): boolean {
   try {
     const canonicalPath = realpathSync(filePath)
-    const stats = statSync(canonicalPath)
-    return stats.isFile() && (stats.mode & 0o111) !== 0 && isInside(runtimeRoot, canonicalPath)
+    if (!isInside(runtimeRoot, canonicalPath)) {
+      return false
+    }
+    return (
+      inspectRegularFileNoFollow(canonicalPath, (_fd, stats) => (stats.mode & 0o111) !== 0) === true
+    )
   } catch {
     return false
   }
@@ -93,10 +53,10 @@ function readPayloadMarker(
     if (!isInside(runtimeRoot, canonicalPath)) {
       return null
     }
-    return inspectRegularFile(canonicalPath, (fd, stats) =>
+    return inspectRegularFileNoFollow(canonicalPath, (fd, stats) =>
       stats.size === 0 || stats.size > maxBytes
         ? null
-        : (readExact(fd, stats.size)?.toString('utf8') ?? null)
+        : (readExactAt(fd, stats.size)?.toString('utf8') ?? null)
     )
   } catch {
     return null
@@ -125,30 +85,49 @@ export function hasAppImagePathEnvironment(environment: NodeJS.ProcessEnv = proc
   return Boolean(environment.APPIMAGE)
 }
 
-export function resolveAppImageRuntimeIdentity(
+export function openAppImageRuntimeIdentity(
   input: AppImageRuntimeIdentityInput = {}
-): AppImageRuntimeIdentity | null {
+): OpenAppImageRuntimeIdentity | null {
   const paths = resolveAppImageRuntimePaths(input)
-  if (!paths || !hasAppImageHeader(paths.appImagePath)) {
+  if (!paths) {
     return null
   }
 
   const { appImagePath, runtimeRoot, execPath, resourcesPath } = paths
+  const descriptor = openAppImageDescriptor(appImagePath, { requireAppImageHeader: true })
+  if (!descriptor) {
+    return null
+  }
+
   try {
     const realRuntimeRoot = realpathSync(runtimeRoot)
     if (
       realpathSync(resourcesPath) !== join(realRuntimeRoot, 'resources') ||
       !isExecutablePayloadFile(realRuntimeRoot, execPath) ||
       !isExecutablePayloadFile(realRuntimeRoot, join(runtimeRoot, 'AppRun')) ||
-      !hasAppImagePackageEvidence(realRuntimeRoot, resourcesPath)
+      !hasAppImagePackageEvidence(realRuntimeRoot, resourcesPath) ||
+      !descriptor.matchesCurrentStats()
     ) {
+      descriptor.close()
       return null
     }
   } catch {
+    descriptor.close()
     return null
   }
 
-  return { appImagePath }
+  return { appImagePath, descriptor }
+}
+
+export function resolveAppImageRuntimeIdentity(
+  input: AppImageRuntimeIdentityInput = {}
+): AppImageRuntimeIdentity | null {
+  const opened = openAppImageRuntimeIdentity(input)
+  if (!opened) {
+    return null
+  }
+  opened.descriptor.close()
+  return { appImagePath: opened.appImagePath }
 }
 
 export { resolveAppImageRuntimeIdentityAsync } from './appimage-runtime-probe'

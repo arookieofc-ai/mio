@@ -12,6 +12,11 @@ export const STRUCTURED_CLIENT = {
   ]
 }
 
+export const STRUCTURED_MOBILE_CLIENT = {
+  ...STRUCTURED_CLIENT,
+  clientKind: 'mobile' as const
+}
+
 export const SESSION = 'session-alpha'
 export const FINGERPRINT = 'f'.repeat(64)
 export const OPERATION = '1800000000000-00000000000000000000000000000001'

@@ -113,6 +113,24 @@ describe('the editor document, from markdown and back', () => {
     expect(surface('__x_ and _y__').html).toBe('<p>_<em>x</em> and <em>y</em>_</p>')
   })
 
+  it('reads a fence whose info string has spaces as one code block and saves it unchanged', () => {
+    const markdown = [
+      'Before',
+      '',
+      '```js title="app.js"',
+      'const __name__ = 1',
+      '```',
+      '',
+      'After'
+    ]
+    const { scope, html } = surface(markdown.join('\n'))
+
+    expect(html).toBe(
+      '<p>Before</p>\n<pre data-language="js title=&quot;app.js&quot;"><code>const __name__ = 1</code></pre>\n<p>After</p>'
+    )
+    expect(currentMarkdown(scope)).toBe(markdown.join('\n'))
+  })
+
   it('reads a rule with spaces between its marks as a rule, ending a list above it', () => {
     const { scope, html } = surface(['- one', '* * *', '_ _ _', '- - item'].join('\n'))
 
@@ -179,9 +197,36 @@ describe('the editor document, from markdown and back', () => {
     const markdown = ['| a \\| b | c\\\\d |', '| --- | --- |', '| 1 \\| 2 | 3 |'].join('\n')
     const { scope, html } = surface(markdown)
 
-    expect(html).toContain('<th>a | b</th><th>c\\d</th>')
+    expect(html).toContain('<th>a | b</th><th>c\\\\d</th>')
     expect(html).toContain('<td>1 | 2</td><td>3</td>')
     expect(currentMarkdown(scope)).toBe(markdown)
+  })
+
+  it('saves the backslashes of a table cell as they were written', () => {
+    const markdown = [
+      '| Option | Default |',
+      '| --- | --- |',
+      '| `--exe-path` | `%LOCALAPPDATA%\\Programs\\Mio` |',
+      '| digits | `\\d+` or \\d |',
+      '| escaped | snake\\_case and C:\\\\dir |'
+    ].join('\n')
+    const { scope, editor } = surface(markdown)
+
+    expect(Array.from(editor.querySelectorAll('td code'), (code) => code.textContent)).toEqual([
+      '--exe-path',
+      '%LOCALAPPDATA%\\Programs\\Mio',
+      '\\d+'
+    ])
+    expect(currentMarkdown(scope)).toBe(markdown)
+  })
+
+  it('still tells a typed backslash before a pipe from the pipe it would hide', () => {
+    const { scope, editor } = surface(['| a |', '| --- |', '| b |'].join('\n'))
+    editor.querySelector('td')!.textContent = 'x\\|y and z\\'
+    const saved = currentMarkdown(scope)
+
+    expect(saved).toBe(['| a |', '| --- |', '| x\\\\\\|y and z\\ |'].join('\n'))
+    expect(surface(saved).editor.querySelector('td')?.textContent).toBe('x\\|y and z\\')
   })
 
   it('writes a bare URL back as it was read, not as a link to itself', () => {
