@@ -114,7 +114,7 @@ describe('trackerAccountWriteClient', () => {
     expect(sent.at(-1)).toEqual({ method: 'jira.connect', executionHost: 'local' })
   })
 
-  it('lets trying again in the same sheet confirm the new destination after a refusal', async () => {
+  it('keeps refusing a changed destination until setup explicitly rebinds', async () => {
     const tracker: Tracker = { value: 'runtime:server-a' }
     const { client, sent } = desktop(tracker)
     const binding = { current: bindTrackerAccount(client, CAPS) }
@@ -122,8 +122,23 @@ describe('trackerAccountWriteClient', () => {
     await expect(trackerAccountWriteClient(binding, client)).rejects.toThrow(
       TrackerAccountDestinationError
     )
+    await expect(trackerAccountWriteClient(binding, client)).rejects.toThrow(
+      TrackerAccountDestinationError
+    )
+    expect(sent.some((call) => call.method === 'jira.connect')).toBe(false)
+    binding.current = bindTrackerAccount(client, CAPS)
     await connect(await trackerAccountWriteClient(binding, client))
     expect(sent.at(-1)).toEqual({ method: 'jira.connect', executionHost: 'local' })
+  })
+
+  it('refuses across paired desktops even when both report the same destination', async () => {
+    const opened = desktop({ value: 'local' })
+    const other = desktop({ value: 'local' })
+    const binding = { current: bindTrackerAccount(opened.client, CAPS, 'desktop-a') }
+    await expect(
+      trackerAccountWriteClient(binding, other.client, { pairedHostId: 'desktop-b' })
+    ).rejects.toThrow(TrackerAccountDestinationError)
+    expect(other.sent).toEqual([])
   })
 
   it('lets an older phone app that cannot tag a host send untagged once the destination is confirmed', async () => {

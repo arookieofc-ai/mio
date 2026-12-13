@@ -53,6 +53,8 @@ import { isWindowsProcessStartTimeAvailable } from '../../windows/windows-proces
 import { WORKTREE_CREATE_MIN_RETENTION_MS } from '../workspaces/creation/worktree-create-idempotency'
 
 import { MACHINE_NAME_PUBLISH_WAIT_MS } from './platform-probe/runtime-machine-name'
+import { resolveAvailableWindowsTerminalShell } from '../../../shared/shell/launch/windows-terminal-shell'
+import { readCachedGitBashAvailability } from '../../pty/shell-startup/git-bash'
 import { getManagedServerActions } from './management/managed-server-actions-registry'
 import { getRecipeVmWaker } from '../workspaces/sleep/recipe-vm-waker-registry'
 import { HOST_RECIPE_VM_WAKE_CAPABILITY } from '../../../shared/remote-runtime/recipe-vm-wake'
@@ -153,6 +155,14 @@ export abstract class MioRuntimeWithGetStatus extends RuntimeWorkspaceChangeEven
         message: TERMINAL_PERSISTENCE_UNAVAILABLE_MESSAGE
       })
     }
+    const settings = this.store?.getSettings?.()
+    const gitBashAvailable =
+      process.platform === 'win32' ? readCachedGitBashAvailability() : undefined
+    const terminalWindowsShell =
+      resolveAvailableWindowsTerminalShell(
+        settings?.terminalWindowsShell ?? null,
+        gitBashAvailable
+      ) ?? null
     return {
       runtimeId: this.runtimeId,
       rendererGraphEpoch: this.rendererGraphEpoch,
@@ -169,7 +179,8 @@ export abstract class MioRuntimeWithGetStatus extends RuntimeWorkspaceChangeEven
       ...(windowsProcessStartTimeAvailable ? { windowsProcessStartTimeAvailable } : {}),
       hostPlatform: process.platform,
       machineName: this.readMachineName(),
-      terminalWindowsShell: this.store?.getSettings?.().terminalWindowsShell ?? null,
+      terminalWindowsShell,
+      ...(gitBashAvailable !== undefined ? { gitBashAvailable } : {}),
       floatingWorkspaceEnabled: this.store?.getSettings?.().floatingTerminalEnabled === true,
       protocolVersion: RUNTIME_PROTOCOL_VERSION,
       minCompatibleMobileVersion: MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION

@@ -31,6 +31,7 @@ export class MobileEndpointSupervisor {
   private replaceQueuedBehindRecovery = false
   private readonly nudgeRouter: MobileEndpointNudgeRouter
   private relayRotationPending = false
+  private lastDemandAt = Number.NEGATIVE_INFINITY
   private unsubscribeState: (() => void) | null = null
   private readonly hysteresis: MobileEndpointHysteresis
   private readonly relayReconnect: RelayReconnectController
@@ -52,7 +53,9 @@ export class MobileEndpointSupervisor {
   ) {
     this.hysteresis = new MobileEndpointHysteresis(dependencies.now())
     this.logRelay = createRelayRecoveryLog(dependencies.now, dependencies.onLog)
-    this.relayReconnect = new RelayReconnectController(dependencies, this.recoverRelay.bind(this))
+    this.relayReconnect = new RelayReconnectController(dependencies, this.retryRelay, () =>
+      this.logRelay('retry paused until a screen opens this host, app resume, or network change')
+    )
     this.relayReconnect.reportRecoveryTo(logical)
     this.nudgeRouter = new MobileEndpointNudgeRouter({
       logical,
@@ -66,11 +69,11 @@ export class MobileEndpointSupervisor {
     })
     this.leaseRotation = new RelayLeaseRotationTimer(dependencies, () => {
       this.relayRotationPending = true
-      void this.recoverRelay(true)
+      this.retryRelay(true)
     })
     // The race owns recovery and must book shared cooldown on failure; recoverRelay already guards stopped/background state.
     this.directGrace = new MobileRelayDirectGraceTimer(dependencies, logical, hostId, () => {
-      void this.recoverRelay(true, true)
+      this.retryRelay(true, true)
     })
     this.sessionEstablisher = new MobileRelaySessionEstablisher({
       logical,
@@ -110,17 +113,15 @@ export class MobileEndpointSupervisor {
       adoptRelay: (resolved) => this.sessionEstablisher.adoptRelay(resolved),
       completeCredentialRefresh: () => this.relayReconnect.completeCredentialRefresh(),
       recoverIfNeeded: () => {
-        if (this.isActive() && this.relayReconnect.needsRecovery(this.logical.getState())) {
-          void this.recoverRelay()
+        if (this.isActive() && this.relayReconnect.needsRecovery(logical.getState())) {
+          this.retryRelay()
         }
       }
     })
     this.directProbe = new DirectReturnProbe(dependencies, {
       hysteresis: this.hysteresis,
       canSchedule: () =>
-        !dependencies.directUnavailable &&
-        this.isActive() &&
-        this.logical.getActivePath() === 'relay',
+        !dependencies.directUnavailable && this.isActive() && logical.getActivePath() === 'relay',
       canAttempt: () => this.isActive() && !this.operationInFlight,
       beginOperation: () => (this.operationInFlight = true),
       migrate: (client, path, abort) => this.logical.migrateTo(client, path, undefined, abort),
@@ -131,12 +132,9 @@ export class MobileEndpointSupervisor {
       },
       afterProbe: () => {
         this.operationInFlight = false
-        if (
-          this.pendingReplace ||
-          this.relayRotationPending ||
-          this.logical.getState() !== 'connected'
-        ) {
-          void this.recoverRelay(this.relayRotationPending)
+        const replacementPending = this.pendingReplace || this.relayRotationPending
+        if (replacementPending || logical.getState() !== 'connected') {
+          this.retryRelay(this.relayRotationPending)
         }
       }
     })
@@ -199,11 +197,24 @@ export class MobileEndpointSupervisor {
     }
     this.backgroundGrace.setForeground(foreground)
     if (foreground && this.relayRotationPending) {
-      void this.recoverRelay(true)
+      this.retryRelay(true)
     }
   }
 
   nudge = (reason: ForegroundNudgeReason): void => this.nudgeRouter.nudge(reason)
+
+  setHeld = (held: boolean): void => this.relayReconnect.setHeld(held)
+
+  demand = (): void => {
+    const now = this.dependencies.now()
+    // Row-level hooks remount on scroll; one demand per base backoff keeps that from spinning dials.
+    if (!this.isActive() || now - this.lastDemandAt < 5_000) {
+      return
+    }
+    if (this.relayReconnect.handleDemand(this.logical)) {
+      this.lastDemandAt = now
+    }
+  }
 
   stop(): void {
     this.stopped = true
@@ -216,6 +227,12 @@ export class MobileEndpointSupervisor {
 
   private isActive(): boolean {
     return !this.stopped && this.backgroundGrace.isForeground()
+  }
+
+  private readonly retryRelay = (forceReplacement = false, ownsRecovery = false): void => {
+    this.recoverRelay(forceReplacement, ownsRecovery).catch((error: unknown) =>
+      this.logRelay('relay recovery retry failed', String(error).slice(0, 80))
+    )
   }
 
   // forceReplacement bypasses live-direct guards; ownsRecovery books cooldown and retires stale sessions on failure.
@@ -291,7 +308,7 @@ export class MobileEndpointSupervisor {
       }
       // Record a dial completing after cleanup without recreating foreground timers.
       const scheduleRetry = (!forceReplacement || ownsRecovery) && this.isActive()
-      this.relayReconnect.registerFailure(dialed.error, scheduleRetry)
+      this.relayReconnect.registerFailure(dialed.error, scheduleRetry, dialed)
       recoveryPresentation.clearIfCredentialBlocked(this.logical, this.relayReconnect)
       if (ownsRecovery) {
         suspendRelayIfStillConnected(this.relayReconnect, this.logical)
@@ -308,9 +325,7 @@ export class MobileEndpointSupervisor {
       this.replaceQueuedBehindRecovery = false
       // Why: the active relay can drop while migration follow-up still owns the mutex.
       if ((retryAfterOperation || replayQueuedReplace) && this.isActive()) {
-        this.recoverRelay().catch((error: unknown) =>
-          this.logRelay('relay recovery replay failed', String(error).slice(0, 80))
-        )
+        this.retryRelay()
       }
     }
   }
