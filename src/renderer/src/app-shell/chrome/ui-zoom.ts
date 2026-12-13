@@ -15,7 +15,7 @@ export function windowDipToCssPx(dip: number): number {
   return dip / getUIZoomFactor()
 }
 
-function publishZoomFactor(zoomFactor: number): void {
+export function publishZoomFactor(zoomFactor: number): void {
   document.documentElement.style.setProperty(UI_ZOOM_FACTOR_CSS_VAR, String(zoomFactor))
   if (isMac) {
     window.api.ui.syncTrafficLights(zoomFactor)

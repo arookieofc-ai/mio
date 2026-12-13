@@ -5,6 +5,7 @@ declare global {
   interface Window {
     __TAURI_INTERNALS__?: {
       invoke: TauriInvoke
+      metadata?: { currentWindow: { label: string } }
     }
     __TAURI__?: {
       core?: {
@@ -51,7 +52,11 @@ export function invokePlugin<T>(
 type TauriUnlisten = () => void
 
 type TauriEventApi = {
-  listen: <T>(event: string, handler: (event: { payload: T }) => void) => Promise<TauriUnlisten>
+  listen: <T>(
+    event: string,
+    handler: (event: { payload: T }) => void,
+    options?: { target: string }
+  ) => Promise<TauriUnlisten>
   emit?: <T>(event: string, payload?: T) => Promise<void>
 }
 
@@ -63,7 +68,11 @@ function getTauriEventApi(): TauriEventApi | null {
   return tauri?.event?.listen ? tauri.event : null
 }
 
-export function listenNative<T>(event: string, callback: (payload: T) => void): () => void {
+export function listenNative<T>(
+  event: string,
+  callback: (payload: T) => void,
+  options?: { target: string }
+): () => void {
   const eventApi = getTauriEventApi()
   if (!eventApi) {
     return () => {}
@@ -71,7 +80,7 @@ export function listenNative<T>(event: string, callback: (payload: T) => void): 
   let disposed = false
   let unlisten: TauriUnlisten | null = null
   void eventApi
-    .listen<T>(event, (message) => callback(message.payload))
+    .listen<T>(event, (message) => callback(message.payload), options)
     .then((dispose) => {
       if (disposed) {
         dispose()

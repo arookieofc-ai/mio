@@ -53,6 +53,7 @@ mod filesystem_search;
 mod filesystem_upload;
 mod git_inspection;
 // mod keybindings_file;
+mod linked_file_inspection;
 mod local_log_tail;
 mod menu_appearance;
 // mod host_memory;
@@ -65,6 +66,7 @@ mod runtime_readiness;
 mod second_instance;
 mod settings_theme_directories;
 mod shell_availability;
+mod system_default_open_path;
 mod system_fonts;
 mod workflow_command;
 mod system_tray;
@@ -141,13 +143,7 @@ fn route_menu_zoom(app: &AppHandle, direction: &str) {
     for label in secondary_labels {
         if let Some(window) = app.get_webview_window(label) {
             if window.is_focused().unwrap_or(false) {
-                let levels = window_zoom_levels();
-                let mut map = levels.lock().unwrap_or_else(|p| p.into_inner());
-                let current = *map.get(label).unwrap_or(&0.0);
-                let next = step_ui_zoom_level(current, direction);
-                map.insert(label.to_string(), next);
-                drop(map);
-                let _ = window.set_zoom(UI_ZOOM_BASE.powf(next));
+                let _ = step_window_zoom(&window, direction);
                 return;
             }
         }
@@ -556,6 +552,25 @@ fn mio_get_zoom(window: WebviewWindow) -> Result<f64, String> {
         .and_then(|levels| levels.get(window.label()).copied())
         .unwrap_or(0.0);
     Ok(zoom_factor_for_level(level))
+}
+
+fn step_window_zoom(window: &WebviewWindow, direction: &str) -> Result<(), String> {
+    let mut levels = window_zoom_levels().lock().unwrap_or_else(|p| p.into_inner());
+    let next = step_ui_zoom_level(*levels.get(window.label()).unwrap_or(&0.0), direction);
+    let factor = zoom_factor_for_level(next);
+    window.set_zoom(factor).map_err(|error| error.to_string())?;
+    levels.insert(window.label().to_string(), next);
+    drop(levels);
+    let _ = window.emit_to(window.label(), "window:zoom-factor-changed", factor);
+    Ok(())
+}
+
+#[tauri::command]
+fn mio_step_zoom(window: WebviewWindow, direction: String) -> Result<(), String> {
+    if !matches!(direction.as_str(), "in" | "out" | "reset") {
+        return Err("Zoom direction must be in, out or reset.".to_string());
+    }
+    step_window_zoom(&window, &direction)
 }
 
 /// Matches Electron's `ui:window-revealed`: repaint the webview without
@@ -1250,6 +1265,7 @@ fn main() {
             window_state::mio_window_set_bounds,
             mio_set_zoom,
             mio_get_zoom,
+            mio_step_zoom,
             mio_set_focus,
             mio_reveal_window,
             mio_window_ready,
@@ -1356,6 +1372,8 @@ fn main() {
             doc_preview::mio_doc_preview_authorize_directory,
             doc_preview::mio_doc_preview_cache_file,
             external_editor::mio_open_external_editor,
+            system_default_open_path::mio_open_path,
+            linked_file_inspection::mio_inspect_linked_file,
             filesystem_download::mio_start_downloaded_folder,
             filesystem_download::mio_finish_downloaded_folder,
             filesystem_download::mio_cancel_downloaded_folder,

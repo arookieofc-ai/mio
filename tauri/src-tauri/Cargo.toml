@@ -88,6 +88,23 @@ windows-sys = { version = "0.61.2", features = [
   "Win32_UI_Input_KeyboardAndMouse"
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Pinned to the exact versions wry/tauri already resolve to; registering the
+# guest-shortcut WKScriptMessageHandler needs the same objc2 runtime types.
+objc2 = { version = "=0.6.5", features = ["exception"] }
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "WKUserContentController",
+  "WKScriptMessageHandler"
+] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies]
+# Pinned to the exact version wry/tauri already resolve to; registering the
+# guest-shortcut script message handler needs the same gtk-rs types.
+webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
+
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 devtools = ["tauri/devtools"]

@@ -3,9 +3,10 @@ import {
   NotificationAttentionReadFrontiers,
   notificationWasAcknowledged
 } from '../../../../shared/notifications/notification-attention-acknowledgement'
-import type {
-  NotificationAttentionAcknowledgement,
-  NotificationSettings
+import {
+  getOwnerNoticeSound,
+  type NotificationAttentionAcknowledgement,
+  type OwnerNoticeSettings
 } from '../../../../shared/notifications/notification-settings-types'
 import { reserveNotificationCooldown } from '../../../../shared/notifications/notification-burst-cooldown'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -300,10 +301,7 @@ export class RuntimeMobileNotificationController {
    * A banner here and a push to phones, under the notifications switch, once per cooldown for each id.
    * Phones get the 'plugin' source, which every gateway takes and which carries no agent state.
    */
-  dispatchOwnerNotice(
-    notice: OwnerNotice,
-    settings: Pick<NotificationSettings, 'enabled'> | undefined
-  ): void {
+  dispatchOwnerNotice(notice: OwnerNotice, settings: OwnerNoticeSettings | undefined): void {
     const now = Date.now()
     if (
       settings?.enabled === false ||
@@ -314,7 +312,12 @@ export class RuntimeMobileNotificationController {
     const { id, title, body, worktreeId, paneKey } = notice
     if (notice.desktop !== false) {
       try {
-        getRuntimeDesktopSurface().showNotification({ title, body })
+        getRuntimeDesktopSurface().showNotification({
+          title,
+          body,
+          notificationId: id,
+          sound: getOwnerNoticeSound(settings)
+        })
       } catch {
         // Headless runtimes still relay the notice to phones.
       }

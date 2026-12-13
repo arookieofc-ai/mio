@@ -36,6 +36,7 @@ import { readJson, SETTINGS_STORAGE_KEY } from './preload-api/web-storage'
 import { getTauriRuntimeInitFailure, initializeTauriRuntime } from './tauri-runtime-startup'
 import { consumeElevationRestartRequest } from './tauri-native-elevation-restart'
 import { ensureTauriSystemTray } from './tauri-native-tray-api'
+import { installTauriOwnerNoticeListener } from './tauri-native-owner-notice'
 import {
   installTauriMinimizeToTrayNotice,
   syncTauriMinimizeToTray
@@ -196,6 +197,7 @@ async function bootstrap(): Promise<void> {
 
   if (isTauriNativeHost()) {
     installTauriMinimizeToTrayNotice()
+    installTauriOwnerNoticeListener()
     void syncTauriMinimizeToTray(window.api.settings.getSync()?.minimizeToTrayOnClose === true)
     void consumeElevationRestartRequest()
     void ensureTauriSystemTray()

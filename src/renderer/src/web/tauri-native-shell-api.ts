@@ -18,6 +18,7 @@ import { createShellApi } from './preload-api/browser/web-shell-api'
 import { callRuntimeResult } from './runtime/client/web-runtime-calls'
 import { getBrowserPlatform } from './preload-api/web-storage'
 import { invokeNative, invokePlugin, isTauriNativeHost } from './tauri-native-host'
+import { openLinkedFileWithSystemDefault } from './tauri-native-linked-file-open'
 import { translate } from '@/i18n/i18n'
 import {
   isWindowsAbsoluteShellPath,
@@ -122,7 +123,7 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
   }
   const openNativePath = async (path: string): Promise<boolean> => {
     try {
-      await invokePlugin('opener', 'open_path', { path, with: null })
+      await invokeNative<void>('mio_open_path', { path })
       return true
     } catch {
       return false
@@ -190,15 +191,24 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
       if (!target.ok) {
         return false
       }
-      return openNativePath(target.path)
+      return (
+        (await openLinkedFileWithSystemDefault(
+          target.path,
+          false,
+          openNativePath,
+          revealNativePath
+        )) !== 'failed'
+      )
     },
     openFileUri: async (uri, ownerHostId) => {
       if (parseRoutableExecutionHostId(ownerHostId)?.kind !== 'local') {
         return 'failed'
       }
       let parsed: URL
+      let path: string
       try {
         parsed = new URL(uri)
+        path = decodeURIComponent(parsed.pathname)
       } catch {
         return 'failed'
       }
@@ -209,7 +219,6 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
       if (parsed.hostname && parsed.hostname !== 'localhost') {
         return 'failed'
       }
-      let path = decodeURIComponent(parsed.pathname)
       if (getBrowserPlatform() === 'win32' && /^\/[A-Za-z]:/.test(path)) {
         path = path.slice(1)
       }
@@ -217,7 +226,7 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
       if (!target.ok) {
         return 'failed'
       }
-      return (await openNativePath(target.path)) ? 'opened' : 'failed'
+      return openLinkedFileWithSystemDefault(target.path, true, openNativePath, revealNativePath)
     },
     pathsExist: async (paths) => {
       validatePathExistenceBatch(paths)

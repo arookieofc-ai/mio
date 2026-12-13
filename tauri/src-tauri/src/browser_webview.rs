@@ -63,6 +63,16 @@ pub struct BrowserWebviewState {
     next_download_id: AtomicU64,
     next_certificate_id: AtomicU64,
     handled_shortcuts: Mutex<HashSet<String>>,
+    /// Linux script-message signal handler ids per browser page, disconnected
+    /// when the guest webview is closed or replaced.
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    ))]
+    guest_shortcut_signal_handlers: Mutex<HashMap<String, webkit2gtk::glib::SignalHandlerId>>,
 }
 
 impl BrowserWebviewState {
@@ -796,6 +806,96 @@ fn record_certificate_failure(
 // keep working while a browser page has focus. Best effort and v1-scoped:
 // plain typing never crosses the bridge, and the guest suppresses its own
 // default handling only for chords the host publishes as handled.
+//
+// The guest post originates in untrusted page script, so every platform
+// receiver funnels into this one parser: only messages tagged
+// `mio-guest-shortcut` with the known event kinds and plain string/bool
+// fields ever turn into renderer key events, and agent-injected input is
+// dropped before it can run Mio shortcuts.
+fn handle_guest_shortcut_message(app: &AppHandle, page_id: &str, message: &str) {
+    let parsed: serde_json::Value =
+        serde_json::from_str(message).unwrap_or(serde_json::Value::Null);
+    if parsed.get("tag").and_then(|tag| tag.as_str()) != Some(GUEST_SHORTCUT_MESSAGE_TAG) {
+        return;
+    }
+    let event_kind = parsed
+        .get("type")
+        .and_then(|kind| kind.as_str())
+        .unwrap_or("");
+    if event_kind == "ctrl-tab-commit" {
+        let _ = app.emit(
+            EVENT_GUEST_CTRL_TAB_COMMIT,
+            serde_json::json!({ "browserPageId": page_id.to_string() }),
+        );
+        return;
+    }
+    if event_kind == "focus" || event_kind == "blur" {
+        if let Ok(mut slot) = app.state::<BrowserWebviewState>().last_dom_focused.lock() {
+            *slot = if event_kind == "focus" {
+                Some(page_id.to_string())
+            } else if slot.as_deref() == Some(page_id) {
+                None
+            } else {
+                // A stale blur must not erase a newer page's focus.
+                slot.clone()
+            };
+        }
+        return;
+    }
+    if event_kind == "wheel-zoom" {
+        let direction = parsed
+            .get("direction")
+            .and_then(|direction| direction.as_str())
+            .unwrap_or("");
+        if direction != "in" && direction != "out" {
+            return;
+        }
+        let _ = app.emit(
+            EVENT_GUEST_WHEEL_ZOOM,
+            serde_json::json!({
+                "browserPageId": page_id.to_string(),
+                "direction": direction,
+            }),
+        );
+        return;
+    }
+    if event_kind != "keydown" && event_kind != "keyup" {
+        return;
+    }
+    let string_field = |name: &str| {
+        parsed
+            .get(name)
+            .and_then(|value| value.as_str())
+            .unwrap_or("")
+            .to_string()
+    };
+    let bool_field = |name: &str| {
+        parsed
+            .get(name)
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false)
+    };
+    // Why: agent-injected keys must not run Mio shortcuts or grab
+    // actions; the page keeps them, the app never sees them.
+    if is_agent_injected_input(&app.state::<BrowserWebviewState>(), page_id) {
+        return;
+    }
+    let _ = app.emit(
+        EVENT_GUEST_SHORTCUT,
+        BrowserGuestShortcutEvent {
+            browser_page_id: page_id.to_string(),
+            event_type: event_kind.to_string(),
+            key: string_field("key"),
+            code: string_field("code"),
+            ctrl_key: bool_field("ctrlKey"),
+            shift_key: bool_field("shiftKey"),
+            alt_key: bool_field("altKey"),
+            meta_key: bool_field("metaKey"),
+            repeat: bool_field("repeat"),
+        },
+    );
+}
+
 #[cfg(windows)]
 fn install_guest_shortcut_forwarding(
     webview: &tauri::Webview<tauri::Wry>,
@@ -827,96 +927,7 @@ fn install_guest_shortcut_forwarding(
                         return Ok(());
                     }
                     let message = take_pwstr(raw);
-                    let parsed: serde_json::Value =
-                        serde_json::from_str(&message).unwrap_or(serde_json::Value::Null);
-                    if parsed.get("tag").and_then(|tag| tag.as_str())
-                        != Some(GUEST_SHORTCUT_MESSAGE_TAG)
-                    {
-                        return Ok(());
-                    }
-                    let event_kind = parsed
-                        .get("type")
-                        .and_then(|kind| kind.as_str())
-                        .unwrap_or("");
-                    if event_kind == "ctrl-tab-commit" {
-                        let _ = app_for_event.emit(
-                            EVENT_GUEST_CTRL_TAB_COMMIT,
-                            serde_json::json!({ "browserPageId": page_id_for_event.clone() }),
-                        );
-                        return Ok(());
-                    }
-                    if event_kind == "focus" || event_kind == "blur" {
-                        if let Ok(mut slot) = app_for_event
-                            .state::<BrowserWebviewState>()
-                            .last_dom_focused
-                            .lock()
-                        {
-                            *slot = if event_kind == "focus" {
-                                Some(page_id_for_event.clone())
-                            } else if slot.as_deref() == Some(page_id_for_event.as_str()) {
-                                None
-                            } else {
-                                // A stale blur must not erase a newer page's focus.
-                                slot.clone()
-                            };
-                        }
-                        return Ok(());
-                    }
-                    if event_kind == "wheel-zoom" {
-                        let direction = parsed
-                            .get("direction")
-                            .and_then(|direction| direction.as_str())
-                            .unwrap_or("");
-                        if direction != "in" && direction != "out" {
-                            return Ok(());
-                        }
-                        let _ = app_for_event.emit(
-                            EVENT_GUEST_WHEEL_ZOOM,
-                            serde_json::json!({
-                                "browserPageId": page_id_for_event.clone(),
-                                "direction": direction,
-                            }),
-                        );
-                        return Ok(());
-                    }
-                    if event_kind != "keydown" && event_kind != "keyup" {
-                        return Ok(());
-                    }
-                    let string_field = |name: &str| {
-                        parsed
-                            .get(name)
-                            .and_then(|value| value.as_str())
-                            .unwrap_or("")
-                            .to_string()
-                    };
-                    let bool_field = |name: &str| {
-                        parsed
-                            .get(name)
-                            .and_then(|value| value.as_bool())
-                            .unwrap_or(false)
-                    };
-                    // Why: agent-injected keys must not run Mio shortcuts or grab
-                    // actions; the page keeps them, the app never sees them.
-                    if is_agent_injected_input(
-                        &app_for_event.state::<BrowserWebviewState>(),
-                        &page_id_for_event,
-                    ) {
-                        return Ok(());
-                    }
-                    let _ = app_for_event.emit(
-                        EVENT_GUEST_SHORTCUT,
-                        BrowserGuestShortcutEvent {
-                            browser_page_id: page_id_for_event.clone(),
-                            event_type: event_kind.to_string(),
-                            key: string_field("key"),
-                            code: string_field("code"),
-                            ctrl_key: bool_field("ctrlKey"),
-                            shift_key: bool_field("shiftKey"),
-                            alt_key: bool_field("altKey"),
-                            meta_key: bool_field("metaKey"),
-                            repeat: bool_field("repeat"),
-                        },
-                    );
+                    handle_guest_shortcut_message(&app_for_event, &page_id_for_event, &message);
                     Ok(())
                 }));
                 let mut token = 0_i64;
@@ -936,11 +947,292 @@ fn install_guest_shortcut_forwarding(
 
 #[cfg(not(windows))]
 fn install_guest_shortcut_forwarding(
+    webview: &tauri::Webview<tauri::Wry>,
+    app: &AppHandle,
+    page_id: &str,
+) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        return install_guest_shortcut_forwarding_macos(webview, app, page_id);
+    }
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    ))]
+    {
+        return install_guest_shortcut_forwarding_linux(webview, app, page_id);
+    }
+    #[cfg(all(
+        not(target_os = "macos"),
+        not(any(
+            target_os = "linux",
+            target_os = "dragonfly",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd"
+        ))
+    ))]
+    {
+        let _ = (webview, app, page_id);
+        Ok(())
+    }
+}
+
+// Unregister the guest-shortcut script message handler before the child
+// webview is closed or replaced, so no stale delegate or closure survives.
+#[cfg(not(windows))]
+fn uninstall_guest_shortcut_forwarding(
+    webview: &tauri::Webview<tauri::Wry>,
+    app: &AppHandle,
+    page_id: &str,
+) {
+    #[cfg(target_os = "macos")]
+    {
+        uninstall_guest_shortcut_forwarding_macos(webview);
+    }
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd"
+    ))]
+    {
+        uninstall_guest_shortcut_forwarding_linux(webview, app, page_id);
+    }
+}
+
+#[cfg(windows)]
+fn uninstall_guest_shortcut_forwarding(
     _webview: &tauri::Webview<tauri::Wry>,
     _app: &AppHandle,
     _page_id: &str,
+) {}
+
+#[cfg(not(windows))]
+const GUEST_SHORTCUT_SCRIPT_HANDLER_NAME: &str = "mioGuestShortcut";
+
+#[cfg(target_os = "macos")]
+mod macos_guest_shortcut {
+    use super::{handle_guest_shortcut_message, GUEST_SHORTCUT_SCRIPT_HANDLER_NAME};
+    use objc2::runtime::{NSObject, ProtocolObject};
+    use objc2::{define_class, msg_send, rc::Retained, DeclaredClass, MainThreadOnly};
+    use objc2_foundation::{ns_string, MainThreadMarker, NSObjectProtocol, NSString};
+    use objc2_web_kit::{WKScriptMessage, WKScriptMessageHandler, WKUserContentController};
+    use std::ffi::CStr;
+    use std::panic::AssertUnwindSafe;
+    use tauri::AppHandle;
+
+    pub struct GuestShortcutHandlerIvars {
+        pub app: AppHandle,
+        pub page_id: String,
+    }
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[ivars = GuestShortcutHandlerIvars]
+        pub struct GuestShortcutHandler;
+
+        unsafe impl NSObjectProtocol for GuestShortcutHandler {}
+
+        unsafe impl WKScriptMessageHandler for GuestShortcutHandler {
+            #[unsafe(method(userContentController:didReceiveScriptMessage:))]
+            fn did_receive(
+                this: &GuestShortcutHandler,
+                _controller: &WKUserContentController,
+                msg: &WKScriptMessage,
+            ) {
+                unsafe {
+                    let body = msg.body();
+                    if let Ok(body) = body.downcast::<NSString>() {
+                        let utf8 = body.UTF8String();
+                        if utf8.is_null() {
+                            return;
+                        }
+                        if let Ok(message) = CStr::from_ptr(utf8).to_str() {
+                            let ivars = this.ivars();
+                            handle_guest_shortcut_message(&ivars.app, &ivars.page_id, message);
+                        }
+                    }
+                }
+            }
+        }
+    );
+
+    impl GuestShortcutHandler {
+        pub fn new(app: AppHandle, page_id: String, mtm: MainThreadMarker) -> Retained<Self> {
+            let delegate = mtm
+                .alloc::<GuestShortcutHandler>()
+                .set_ivars(GuestShortcutHandlerIvars { app, page_id });
+            unsafe { msg_send![super(delegate), init] }
+        }
+    }
+
+    /// The guest-shortcut transport on macOS is WKWebView's script message
+    /// channel (window.webkit.messageHandlers.mioGuestShortcut). Registering
+    /// the handler on the webview's user content controller retains the
+    /// delegate; the matching `removeScriptMessageHandlerForName` on close
+    /// releases it, mirroring wry's own ipc handler lifetime.
+    pub fn install(
+        webview: &tauri::Webview<tauri::Wry>,
+        app: &AppHandle,
+        page_id: &str,
+    ) -> Result<(), String> {
+        let app = app.clone();
+        let page_id = page_id.to_string();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        webview
+            .with_webview(move |platform| {
+                let result = (|| -> Result<(), String> {
+                    let mtm = MainThreadMarker::new()
+                        .ok_or_else(|| "webview access must run on the main thread".to_string())?;
+                    let manager = platform.controller() as *const WKUserContentController;
+                    if manager.is_null() {
+                        return Err("missing WKUserContentController".to_string());
+                    }
+                    let manager = unsafe { &*manager };
+                    let delegate = GuestShortcutHandler::new(app.clone(), page_id.clone(), mtm);
+                    let proto_delegate = ProtocolObject::from_ref(&*delegate);
+                    unsafe {
+                        objc2::exception::catch(AssertUnwindSafe(|| {
+                            manager.addScriptMessageHandler_name(
+                                proto_delegate,
+                                ns_string!(GUEST_SHORTCUT_SCRIPT_HANDLER_NAME),
+                            );
+                        }))
+                        .map_err(|_| "registering the guest shortcut handler failed".to_string())?;
+                    }
+                    Ok(())
+                })();
+                let _ = sender.send(result);
+            })
+            .map_err(|error| error.to_string())?;
+        receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .map_err(|_| "Timed out installing the macOS guest-shortcut handler.".to_string())?
+    }
+
+    pub fn uninstall(webview: &tauri::Webview<tauri::Wry>) {
+        let _ = webview.with_webview(move |platform| {
+            let manager = platform.controller() as *const WKUserContentController;
+            if manager.is_null() {
+                return;
+            }
+            let manager = unsafe { &*manager };
+            unsafe {
+                let _ = objc2::exception::catch(AssertUnwindSafe(|| {
+                    manager.removeScriptMessageHandlerForName(ns_string!(
+                        GUEST_SHORTCUT_SCRIPT_HANDLER_NAME
+                    ));
+                }));
+            }
+        });
+    }
+}
+
+#[cfg(target_os = "macos")]
+use macos_guest_shortcut::{
+    install as install_guest_shortcut_forwarding_macos,
+    uninstall as uninstall_guest_shortcut_forwarding_macos,
+};
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd"
+))]
+fn install_guest_shortcut_forwarding_linux(
+    webview: &tauri::Webview<tauri::Wry>,
+    app: &AppHandle,
+    page_id: &str,
 ) -> Result<(), String> {
-    Ok(())
+    use webkit2gtk::UserContentManagerExt;
+    use webkit2gtk::WebViewExt;
+
+    let app = app.clone();
+    let page_id = page_id.to_string();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    webview
+        .with_webview(move |platform| {
+            let result = (|| -> Result<(), String> {
+                let inner = platform.inner();
+                let manager = inner
+                    .user_content_manager()
+                    .ok_or_else(|| "missing WebKitGTK UserContentManager".to_string())?;
+                if !manager.register_script_message_handler(GUEST_SHORTCUT_SCRIPT_HANDLER_NAME) {
+                    return Err("the guest shortcut handler name is already registered".to_string());
+                }
+                let app_for_event = app.clone();
+                let page_id_for_event = page_id.clone();
+                // Why: the detailed signal only fires for this handler name, so
+                // wry's ipc traffic and other handlers never reach this closure,
+                // and the registered name scopes delivery to this webview's own
+                // user content manager (one per page).
+                let handler_id = manager.connect_script_message_received(
+                    Some(GUEST_SHORTCUT_SCRIPT_HANDLER_NAME),
+                    move |_manager, message| {
+                        if let Some(value) = message.js_value() {
+                            handle_guest_shortcut_message(
+                                &app_for_event,
+                                &page_id_for_event,
+                                &value.to_string(),
+                            );
+                        }
+                    },
+                );
+                if let Ok(mut handlers) = app
+                    .state::<BrowserWebviewState>()
+                    .guest_shortcut_signal_handlers
+                    .lock()
+                {
+                    handlers.insert(page_id.clone(), handler_id);
+                }
+                Ok(())
+            })();
+            let _ = sender.send(result);
+        })
+        .map_err(|error| error.to_string())?;
+    receiver
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| "Timed out installing the WebKitGTK guest-shortcut handler.".to_string())?
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd"
+))]
+fn uninstall_guest_shortcut_forwarding_linux(
+    webview: &tauri::Webview<tauri::Wry>,
+    app: &AppHandle,
+    page_id: &str,
+) {
+    use webkit2gtk::glib::prelude::ObjectExt;
+    use webkit2gtk::UserContentManagerExt;
+    use webkit2gtk::WebViewExt;
+
+    let handler_id = app
+        .state::<BrowserWebviewState>()
+        .guest_shortcut_signal_handlers
+        .lock()
+        .ok()
+        .and_then(|mut handlers| handlers.remove(page_id));
+    let _ = webview.with_webview(move |platform| {
+        if let Some(manager) = platform.inner().user_content_manager() {
+            if let Some(handler_id) = handler_id {
+                manager.disconnect(handler_id);
+            }
+            manager.unregister_script_message_handler(GUEST_SHORTCUT_SCRIPT_HANDLER_NAME);
+        }
+    });
 }
 
 #[cfg(windows)]
@@ -1981,8 +2273,22 @@ fn browser_guest_shortcut_script() -> &'static str {
     event.key === 'Shift' ||
     event.key === 'Alt' ||
     event.key === 'Meta';
+  // Why: chrome.webview is WebView2-only; on WKWebView and WebKitGTK the
+  // host registers a script message handler under the same payload shape,
+  // so both channels carry only the tagged shortcut strings.
+  const guestShortcutBridge = () => {
+    const nativeBridge = window.chrome && window.chrome.webview;
+    if (nativeBridge && typeof nativeBridge.postMessage === 'function') {
+      return nativeBridge;
+    }
+    return (
+      window.webkit &&
+      window.webkit.messageHandlers &&
+      window.webkit.messageHandlers.mioGuestShortcut
+    );
+  };
   const send = (event, type) => {
-    const target = window.chrome && window.chrome.webview;
+    const target = guestShortcutBridge();
     if (!target || typeof target.postMessage !== 'function') {
       return;
     }
@@ -2061,7 +2367,7 @@ fn browser_guest_shortcut_script() -> &'static str {
       if (!hasZoomModifier || typeof event.deltaY !== 'number' || event.deltaY === 0) {
         return;
       }
-      const target = window.chrome && window.chrome.webview;
+      const target = guestShortcutBridge();
       if (!target || typeof target.postMessage !== 'function') {
         return;
       }
@@ -2090,7 +2396,7 @@ fn browser_guest_shortcut_script() -> &'static str {
   // webview instead of the unfocused main window (Electron
   // `webContents.getFocusedWebContents()` parity).
   const postFocusState = (focused) => {
-    const target = window.chrome && window.chrome.webview;
+    const target = guestShortcutBridge();
     if (!target || typeof target.postMessage !== 'function') {
       return;
     }
@@ -2902,6 +3208,7 @@ pub async fn mio_browser_create(
     revoke_grants_for_page(&app.state::<DocPreviewState>(), &args.browser_page_id);
     let label = label_for_page(&args.browser_page_id);
     if let Some(existing) = app.get_webview(&label) {
+        uninstall_guest_shortcut_forwarding(&existing, &app, &args.browser_page_id);
         let _ = existing.close();
     }
     state
@@ -3356,6 +3663,7 @@ pub fn mio_browser_close(
     );
     if let Some(webview) = app.get_webview(&label) {
         let _ = clear_remembered_certificate_bypasses(&webview);
+        uninstall_guest_shortcut_forwarding(&webview, &app, &args.browser_page_id);
         webview.close().map_err(|error| error.to_string())?;
     }
     state

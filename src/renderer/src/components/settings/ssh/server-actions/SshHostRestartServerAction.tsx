@@ -109,6 +109,10 @@ function refusalText(result: Exclude<MiodManagedRestartResult, { outcome: 'resta
   return translate(
     'auto.components.settings.restartServer.terminalsRunning',
     '{{count}} terminals are still running on this host. Close them, then restart Mio’s server.',
-    { count: result.liveSessions }
+    {
+      count: result.liveSessions,
+      defaultValue_one:
+        '{{count}} terminal is still running on this host. Close it, then restart Mio’s server.'
+    }
   )
 }

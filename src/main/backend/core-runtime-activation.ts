@@ -56,6 +56,11 @@ export async function activateBackendRuntime(
     registerCleanup
   )
   const { MioRuntimeService } = await import('../runtime/mio-runtime')
+  if (desktopLauncherChannel) {
+    const { installMiodDesktopOwnerNoticeSurface } =
+      await import('../miod/host-runtime/miod-desktop-owner-notice-surface')
+    installMiodDesktopOwnerNoticeSurface()
+  }
   const { createMiodRuntimeRpcServer } = await import('../miod/host-runtime/miod-runtime-rpc')
   const { registerHeadlessPtyRuntime } = await import('../ipc/pty/register-headless-runtime')
   const { getLocalPtyProvider } = await import('../ipc/pty/provider/registry')

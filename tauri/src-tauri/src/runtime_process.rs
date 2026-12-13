@@ -175,11 +175,19 @@ impl MiodRuntime {
         let reader_pipe = pairing_pipe.clone();
         std::thread::spawn(move || {
             drain_readiness(stdout, sender, |line| {
-                reader_pipe.receive(line, &|| {
-                    if let Some(app) = &app {
-                        let _ = app.emit("mio:mobile-devices-changed", ());
-                    }
-                });
+                reader_pipe.receive(
+                    line,
+                    &|| {
+                        if let Some(app) = &app {
+                            let _ = app.emit("mio:mobile-devices-changed", ());
+                        }
+                    },
+                    &|notice| {
+                        if let Some(app) = &app {
+                            let _ = app.emit_to("main", "mio:desktop-owner-notice", notice);
+                        }
+                    },
+                );
             });
             reader_pipe.close();
         });

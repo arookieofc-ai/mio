@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path'
 import type { BotTidyUpSummary } from '../../shared/bots/bot-tidy-up'
 import { redactSecretLike } from '../../shared/crash-reporting/crash-report-redaction'
 import type { BotHomeFilesystem } from './bot-home'
+import { capTidyUpTopics } from './bot-memory-tidy-up-filing'
 import { liveGroupsMatch } from './bot-memory-tidy-up-groups'
 import {
   TIDY_UP_ARCHIVE,
@@ -146,8 +147,8 @@ export function checkTidyUpDraft(
       copied.filter((line) => line !== undefined)
     )
   }
-  const filedLines = [...topics.values()].flat()
-  if (filedLines.length > TIDY_UP_MAX_FILED) {
+  const unfiled = capTidyUpTopics(topics, draft.replaced, TIDY_UP_MAX_FILED)
+  if (unfiled === null) {
     return { refused: TIDY_UP_FAILURES.tooManyFiled }
   }
   const diff = botMemoryChange(before, index)
@@ -156,11 +157,12 @@ export function checkTidyUpDraft(
       .filter((fact) => fact.date === null)
       .map((fact) => `- ${fact.text}`)
   )
+  const takingOut = (key: string): boolean => !undated.has(key) && !unfiled.has(key)
   const change = {
     added: diff.added,
-    removed: diff.removed.filter(({ line }) => !undated.has(keyOf(line) ?? ''))
+    removed: diff.removed.filter(({ line }) => takingOut(keyOf(line) ?? ''))
   }
-  const filed = keysOf(filedLines)
+  const filed = keysOf([...topics.values()].flat())
   const archived = change.removed.filter(({ line }) => !filed.has(keyOf(line) ?? ''))
   const facts = parseBotMemoryFacts(before).length
   if (archived.length > Math.max(Math.ceil(facts / 5), facts - TIDY_UP_TARGET_FACTS)) {

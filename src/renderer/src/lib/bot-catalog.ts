@@ -312,7 +312,9 @@ export function openBotHome(bot: Bot): boolean {
   const opened = activateAndRevealFolderWorkspace(bot.folderWorkspaceId, {
     executionHostId: bot.hostId,
     // Bots are not rows of the workspace list, so there is nothing there to reveal.
-    revealInSidebar: false
+    revealInSidebar: false,
+    // Its surface is this account's Home chat, which BotHomeChat opens on the page: never a seeded terminal.
+    providesInitialSurface: true
   })
   return opened !== false
 }
