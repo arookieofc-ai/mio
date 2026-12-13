@@ -1,5 +1,6 @@
 import {
   getActiveProviderRateLimits,
+  getAntigravityUsage,
   getInactiveProviderUsage,
   getSystemDefaultProviderUsage,
   hasActiveProviderUsage,
@@ -25,7 +26,7 @@ export type HomeUsageCard = {
 }
 
 export type HomeUsageSection = {
-  provider: ProviderKey
+  provider: ProviderKey | 'antigravity'
   /** When the active login's usage was last fetched; null before the first fetch. */
   updatedAt: number | null
   cards: HomeUsageCard[]
@@ -95,9 +96,11 @@ export function selectHomeUsageCards(
   return cards.sort((left, right) => Number(right.active) - Number(left.active))
 }
 
-/** The providers with usage to show on one desktop, Claude before Codex. */
+/** The providers with usage to show on one desktop. */
 export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSection[] {
-  return PROVIDERS.filter((provider) => hasRenderableUsage(snapshot, provider)).map((provider) => {
+  const sections: HomeUsageSection[] = PROVIDERS.filter((provider) =>
+    hasRenderableUsage(snapshot, provider)
+  ).map((provider) => {
     const updatedAt = getActiveProviderRateLimits(snapshot, provider)?.updatedAt ?? 0
     return {
       provider,
@@ -105,4 +108,23 @@ export function selectHomeUsageSections(snapshot: AccountsSnapshot): HomeUsageSe
       cards: selectHomeUsageCards(snapshot, provider)
     }
   })
+  const antigravity = getAntigravityUsage(snapshot)
+  if (antigravity) {
+    sections.push({
+      provider: 'antigravity',
+      updatedAt: antigravity.updatedAt || null,
+      cards: [
+        {
+          accountId: null,
+          email: null,
+          subtitle: null,
+          active: false,
+          limits: antigravity,
+          fetching: antigravity.status === 'fetching',
+          metered: true
+        }
+      ]
+    })
+  }
+  return sections
 }

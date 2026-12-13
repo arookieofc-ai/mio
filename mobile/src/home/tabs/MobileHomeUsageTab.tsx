@@ -9,12 +9,11 @@ import Animated, {
 } from 'react-native-reanimated'
 import { formatUsageBarValue, usageBarFill } from '../../accounts/usage/UsageBar'
 import { useUsagePercentageDisplay } from '../../accounts/usage/usage-percentage-display-preference'
-import {
-  getUsageBarState,
-  getWindowResetLabel,
-  type ProviderKey
-} from '../../accounts/usage/usage-selectors'
+import { getUsageBarState, getWindowResetLabel } from '../../accounts/usage/usage-selectors'
 import type { AccountsSnapshot } from '../../accounts/accounts-snapshot'
+import { ProviderUsageWindows } from '../../accounts/ProviderUsageWindows'
+import { UsageStatusNote } from '../../accounts/usage/UsageStatusNote'
+import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import { ClaudeIcon, OpenAIIcon } from '../../components/icons/AgentIcons'
 import { useNow } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -33,13 +32,21 @@ import { homeListStylesSheet } from '../home-list-styles'
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import { MobileHomeStats } from '../MobileHomeStats'
 import { HOME_EASE_OUT } from './home-tabs'
-import { selectHomeUsageSections, type HomeUsageCard } from './home-usage-cards'
+import {
+  selectHomeUsageSections,
+  type HomeUsageCard,
+  type HomeUsageSection
+} from './home-usage-cards'
 import { MobileHomeHostPill, useHomeTabHost } from './MobileHomeHostPill'
 import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
 import { mobileHomeUsageStylesSheet } from './mobile-home-usage-styles'
 import { getManagedAccountPrimaryLabel } from '../../../../src/shared/agent-accounts/managed-account-display-names'
 
-const PROVIDER_TITLES: Record<ProviderKey, string> = { claude: 'Claude Code', codex: 'Codex' }
+const PROVIDER_TITLES: Record<HomeUsageSection['provider'], string> = {
+  claude: 'Claude Code',
+  codex: 'Codex',
+  antigravity: 'Antigravity'
+}
 
 /** Usage: agent account quota on one desktop, after the totals across all of them. */
 export function MobileHomeUsageTab(props: {
@@ -211,7 +218,7 @@ function HostUsage(props: {
 }
 
 function UsageCard(props: {
-  provider: ProviderKey
+  provider: HomeUsageSection['provider']
   card: HomeUsageCard
   separated: boolean
   now: number
@@ -223,13 +230,16 @@ function UsageCard(props: {
   const colors = useMobileColors()
   const [pressed, setPressed] = useState(false)
   const { card } = props
-  const title =
-    card.email == null
+  const isAntigravity = props.provider === 'antigravity'
+  const title = isAntigravity
+    ? t('accounts.usage.modelQuota', 'Model quota')
+    : card.email == null
       ? t('accounts.screen.default', 'System default')
       : getManagedAccountPrimaryLabel({ email: card.email, displayName: card.displayName })
   // A named card keeps its email on the second line, as desktop rows do.
-  const subtitle =
-    card.email == null
+  const subtitle = isAntigravity
+    ? null
+    : card.email == null
       ? t('accounts.screen.agentLogin', "Use the agent's own login")
       : title === card.email
         ? card.subtitle
@@ -265,6 +275,8 @@ function UsageCard(props: {
           <View style={styles.tile}>
             {props.provider === 'claude' ? (
               <ClaudeIcon size={16} />
+            ) : isAntigravity ? (
+              <MobileAgentIcon agentId="antigravity" size={16} />
             ) : (
               <OpenAIIcon size={16} color={colors.textPrimary} />
             )}
@@ -285,18 +297,23 @@ function UsageCard(props: {
             </View>
           ) : null}
         </View>
-        {card.metered
-          ? windows.map((window) => (
-              <UsageMeter
-                key={window.key}
-                label={window.label}
-                card={card}
-                windowKey={window.key}
-                now={props.now}
-                reducedMotion={props.reducedMotion}
-              />
-            ))
-          : null}
+        {isAntigravity && card.limits ? (
+          <>
+            <ProviderUsageWindows limits={card.limits} now={props.now} />
+            <UsageStatusNote limits={card.limits} />
+          </>
+        ) : card.metered ? (
+          windows.map((window) => (
+            <UsageMeter
+              key={window.key}
+              label={window.label}
+              card={card}
+              windowKey={window.key}
+              now={props.now}
+              reducedMotion={props.reducedMotion}
+            />
+          ))
+        ) : null}
       </Animated.View>
     </Pressable>
   )

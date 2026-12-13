@@ -5,6 +5,12 @@ import {
   WEEKLY_WINDOW_MINUTES,
   type UsageWindowSection
 } from '../../../src/shared/agent-usage/display/usage-provider-windows'
+import {
+  createPoolGroupLabelIndex,
+  formatPoolLabel,
+  isGroupedUsagePool,
+  type PoolGroupLabelIndex
+} from '../../../src/shared/agent-usage/display/grouped-usage-pool'
 import { UsageBar } from './usage/UsageBar'
 import { getUsageBarState, getWindowResetLabel } from './usage/usage-selectors'
 import type { ProviderRateLimits } from './accounts-snapshot'
@@ -30,9 +36,23 @@ function formatWindowLength(minutes: number, t: Translate): string {
 }
 
 // The desktop roster's labels, except 5h and 7d use mobile's translated copy (desktop shows 7d as "wk").
-function getWindowLabel(section: UsageWindowSection, t: Translate): string {
+function getWindowLabel(
+  section: UsageWindowSection,
+  groupLabels: PoolGroupLabelIndex,
+  t: Translate
+): string {
   if (section.kind === 'bucket') {
-    return section.name
+    const pool = section.window
+    return isGroupedUsagePool(pool)
+      ? formatPoolLabel(
+          {
+            ...pool,
+            windowName: typeof pool.windowName === 'string' ? pool.windowName : undefined
+          },
+          groupLabels,
+          (minutes) => formatWindowLength(minutes, t)
+        )
+      : section.name
   }
   if (section.kind === 'fableWeekly') {
     return t('accounts.screen.fableWindow', 'Fable')
@@ -65,6 +85,7 @@ export function ProviderUsageWindows({
   const sections = (limits ? getUsageWindowSections(limits) : EMPTY_SECTIONS).filter(
     (section) => showEmptyWindows || section.window !== null
   )
+  const groupLabels = createPoolGroupLabelIndex(limits?.buckets ?? [])
   // Pool names can repeat when a provider leaves a window unnamed, so count each name's occurrences.
   const seen = new Map<string, number>()
   return (
@@ -78,7 +99,7 @@ export function ProviderUsageWindows({
         return (
           <UsageBar
             key={`${name}:${occurrence}`}
-            label={getWindowLabel(section, t)}
+            label={getWindowLabel(section, groupLabels, t)}
             usedPercent={bar.usedPercent}
             unavailable={bar.unavailable}
             loading={bar.loading}

@@ -19,6 +19,10 @@ import {
 import { useThemedStyles } from '../theme/themed-styles'
 import { stylesSheet } from './mobile-accounts-screen-styles'
 
+import type { ProviderRateLimits } from './accounts-snapshot'
+import { ProviderUsageWindows } from './ProviderUsageWindows'
+import { UsageStatusNote } from './usage/UsageStatusNote'
+
 export type ProviderAccountSwitch = {
   /** The host takes a phone's OpenCode, Devin and Antigravity switches. */
   supported: boolean
@@ -100,11 +104,15 @@ function antigravityRowNotes(state: AntigravityAccountState) {
 
 export function AntigravityAccountSection({
   state,
+  usage,
+  now,
   busyAccountId,
   switchBlocked,
   onSelect
 }: {
   state: AntigravityAccountState | null
+  usage: ProviderRateLimits | null
+  now: number
   busyAccountId: string | null
   switchBlocked: boolean
   onSelect: (accountId: string) => void
@@ -112,10 +120,10 @@ export function AntigravityAccountSection({
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
-  if (!state || state.accounts.length === 0) {
+  if (!state?.accounts.length && !usage) {
     return null
   }
-  const { launchesUse, changed } = antigravityRowNotes(state)
+  const notes = state && antigravityRowNotes(state)
   return (
     <View>
       <SectionHeader
@@ -123,7 +131,18 @@ export function AntigravityAccountSection({
         icon={<MobileAgentIcon agentId="antigravity" size={14} />}
       />
       <ListGroup>
-        {state.accounts.map((account) => {
+        {usage ? (
+          <ListRow
+            title={t('accounts.usage.modelQuota', 'Model quota')}
+            detail={
+              <>
+                <ProviderUsageWindows limits={usage} now={now} />
+                <UsageStatusNote limits={usage} />
+              </>
+            }
+          />
+        ) : null}
+        {state?.accounts.map((account) => {
           const active = state.activeAccountId === account.id
           // agy on a saved login other than the selection can still be picked, which selects it.
           const current =
@@ -133,9 +152,9 @@ export function AntigravityAccountSection({
               key={account.id}
               title={account.email ?? t('accounts.screen.antigravitySaved', 'Saved Google account')}
               subtitle={
-                account.id === launchesUse
+                account.id === notes?.launchesUse
                   ? t('accounts.screen.antigravityLaunchesUse', 'New agy launches use this account')
-                  : launchesUse && active
+                  : notes?.launchesUse && active
                     ? t('accounts.screen.antigravityLoginNow', "agy's login right now")
                     : undefined
               }
@@ -150,7 +169,7 @@ export function AntigravityAccountSection({
           )
         })}
       </ListGroup>
-      {changed ? (
+      {notes?.changed ? (
         <Text style={styles.groupNote}>
           {t(
             'accounts.screen.antigravityChanged',
