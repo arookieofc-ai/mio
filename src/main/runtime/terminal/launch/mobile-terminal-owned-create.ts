@@ -134,6 +134,7 @@ export abstract class MioRuntimeWithCreateRuntimeOwnedMobileSessionTerminal exte
             ? { sessionId: stableSessionId }
             : {}),
         ...(isNewSession ? { isNewSession: true } : {}),
+        ...(opts.historySeed ? { historySeed: opts.historySeed } : {}),
         persistHostSessionBinding: true,
         // Publish only the authoritative snapshot below to avoid a temporary wrong-group placement.
         deferMobileSessionPublish: true,

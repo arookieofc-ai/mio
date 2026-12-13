@@ -58,7 +58,10 @@ import {
   type TerminalSpawnCommit
 } from '../terminal/lifecycle/terminal-run-facts'
 import type { TuiIdleEvidenceSource } from '../terminal/wait/tui-idle-evidence-source'
-import { hasTerminalCommandPainted } from '../terminal/input/terminal-command-paint-record'
+import {
+  hasTerminalCommandPainted,
+  isShellInFront
+} from '../terminal/input/terminal-command-paint-record'
 import {
   TUI_IDLE_POLL_INTERVAL_MS,
   TUI_IDLE_QUIESCENCE_MS
@@ -274,6 +277,13 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
     return pty?.launchAgent ?? pty?.foregroundAgent ?? pty?.launchCommandAgent ?? null
   }
 
+  /** Prompt permission may fall back to the launch command's agent only while no shell is in front. */
+  protected getPaneTerminalAgentOutsideShell(ptyId: string): TerminalAgent | null {
+    const pty = this.ptysById.get(ptyId)
+    const commandAgent = pty && !isShellInFront(pty) ? pty.launchCommandAgent : null
+    return pty?.launchAgent ?? pty?.foregroundAgent ?? commandAgent
+  }
+
   protected getPaneAgentForTuiIdle(ptyId: string | null | undefined): TuiAgent | null {
     const agent = this.getPaneTerminalAgent(ptyId)
     return isTuiAgent(agent) ? agent : null
@@ -339,6 +349,7 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
     getHookTurn: (ptyId, agent) => this.readTuiIdleHookTurnForPty(ptyId, agent),
     readScreenLines: (ptyId) => this.readLiveTerminalScreenLines(ptyId),
     readRuledScreen: (ptyId) => this.readRuledScreen(ptyId),
+    readCaughtUpRuledScreen: (ptyId) => this.readCaughtUpRuledScreen(ptyId),
     getOutputClockAt: (ptyId) => this.readOutputClockAt(ptyId),
     isSettledForDelivery: (ptyId) => this.isAgentSettledForDelivery(ptyId),
     hasEmptyInputComposer: (ptyId) =>

@@ -1,7 +1,25 @@
+import { isPositiveSafeInteger } from '../validation/positive-safe-integer'
+
 export type ParsedFileLinkLocation = {
   pathText: string
   line: number | null
   column: number | null
+}
+
+export type LineColumnLocation = { line: number | null; column: number | null }
+
+function parsePosition(digits: string | undefined): number | null {
+  const position = Number(digits)
+  return isPositiveSafeInteger(position) ? position : null
+}
+
+/** Editors take 1-based positions, so a 0 (or overflowing) line or column reads as absent. */
+export function parseLineColumn(
+  lineDigits: string | undefined,
+  columnDigits: string | undefined
+): LineColumnLocation {
+  const line = parsePosition(lineDigits)
+  return { line, column: line === null ? null : parsePosition(columnDigits) }
 }
 
 export function parseFileLinkLocation(value: string): ParsedFileLinkLocation | null {

@@ -42,6 +42,14 @@ export function vouchTerminalSpawn(record: TerminalCommandPaintRecord | null | u
   }
 }
 
+/** Whether the agent's own report at `observedAt` speaks for the command now running. */
+export function isCurrentCommandReport(
+  record: TerminalCommandPaintRecord,
+  observedAt: number | null | undefined
+): boolean {
+  return record.commandPaint?.isCurrentReport(observedAt) ?? true
+}
+
 /** The agent's own first-party report, current for its command and not retired. */
 export function isCurrentFirstPartyReport(
   record: TerminalCommandPaintRecord,

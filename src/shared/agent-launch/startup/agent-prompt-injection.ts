@@ -99,6 +99,9 @@ const HELD_PROMPT_TEXT_MIN_CHARS = 32
 // OpenCode collapses a paste of 3+ lines or more than 150 chars to its trimmed text's line count,
 // unless its `prompt.paste` config is 'full'.
 const OPENCODE_PASTED_LINES_PLACEHOLDER = /^\[Pasted ~(\d+) lines\]$/
+// Antigravity collapses >=20-line pastes into `[Pasted text #1 +N lines]` and long single-line pastes into `[Pasted text #1 N chars]`.
+const ANTIGRAVITY_PASTED_LINES_PLACEHOLDER = /^\[Pasted text #\d+ \+(\d+) lines?\]$/
+const ANTIGRAVITY_PASTED_CHARS_PLACEHOLDER = /^\[Pasted text #\d+ (\d+) chars?\]$/
 const OPENCODE_PASTE_COLLAPSE_MIN_LINES = 3
 const OPENCODE_PASTE_COLLAPSE_OVER_CHARS = 150
 
@@ -136,11 +139,27 @@ export function isHeldAgentPromptDraft(
   if (!draft) {
     return false
   }
-  const openCodeLines = OPENCODE_PASTED_LINES_PLACEHOLDER.exec(draft.trim())?.[1]
+  const trimmedDraft = draft.trim()
+  const openCodeLines = OPENCODE_PASTED_LINES_PLACEHOLDER.exec(trimmedDraft)?.[1]
   if (openCodeLines !== undefined) {
     return Number(openCodeLines) === countAgentTuiInputLines(openCodePasteText(prompt))
   }
   const expected = sanitizeAgentPromptText(prompt).replace(/\r\n?/g, '\n')
+  const antigravityLines = ANTIGRAVITY_PASTED_LINES_PLACEHOLDER.exec(trimmedDraft)?.[1]
+  if (antigravityLines !== undefined) {
+    const shownLines = Number(antigravityLines)
+    const rawLines = countAgentTuiInputLines(expected)
+    const trimmedLines = countAgentTuiInputLines(expected.replace(/\n+$/, ''))
+    return shownLines >= trimmedLines && shownLines <= rawLines
+  }
+  const antigravityChars = ANTIGRAVITY_PASTED_CHARS_PLACEHOLDER.exec(trimmedDraft)?.[1]
+  if (antigravityChars !== undefined) {
+    const shownChars = Number(antigravityChars)
+    return (
+      shownChars >= [...expected.trim()].length &&
+      shownChars <= [...expected].length + HELD_PROMPT_COUNT_SLACK_CHARS
+    )
+  }
   let pastedChars = 0
   const literal = draft.replace(PASTED_CONTENT_PLACEHOLDER, (_match, count: string) => {
     pastedChars += Number(count)

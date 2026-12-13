@@ -1,4 +1,6 @@
 import { fileUriToFilesystemPath } from '../../file-links/file-uri-path'
+import { parseWslUncPath } from '../../file-access/wsl-paths'
+import { extractUncShareHost, isSameUncHost } from '../../file-access/unc-host'
 
 export type TerminalFileUrlTarget = {
   filePath: string
@@ -8,6 +10,8 @@ export type TerminalFileUrlTarget = {
 
 export type TerminalFileUrlTargetOptions = {
   allowUncHost?: boolean
+  /** Permit only this specific non-WSL UNC server (the workspace's own SMB host). */
+  allowedUncHost?: string | null
 }
 
 type LineHashLocation = { line: number; column: number | null }
@@ -52,13 +56,19 @@ export function resolveTerminalFileUrlTarget(
   parsed: URL,
   options: TerminalFileUrlTargetOptions = {}
 ): TerminalFileUrlTarget | null {
-  if (parsed.hostname && parsed.hostname !== 'localhost' && !options.allowUncHost) {
-    return null
-  }
-
   const filePath = fileUriToFilesystemPath(parsed)
   if (!filePath) {
     return null
+  }
+  const uncHost = extractUncShareHost(filePath)
+  const hasRemoteHostname = Boolean(parsed.hostname && parsed.hostname !== 'localhost')
+  if ((hasRemoteHostname || uncHost !== null) && parseWslUncPath(filePath) === null) {
+    const targetHost = uncHost ?? parsed.hostname
+    const permitted =
+      options.allowUncHost === true || isSameUncHost(targetHost, options.allowedUncHost)
+    if (!permitted) {
+      return null
+    }
   }
 
   const hashTarget = parseFileUrlLineHash(parsed.hash)

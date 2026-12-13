@@ -9,6 +9,7 @@ import {
 } from './terminal-wait-detection'
 import { readScreenInputVeto, type RuledScreen } from './screen-input-veto'
 import { isProgramSignInWaitScreen } from './program-sign-in-screen'
+import { isAntigravityProgramSigningIn } from './antigravity-readiness-screen'
 import {
   evaluateAgentStateRules,
   readsTrustedScreen,
@@ -17,6 +18,7 @@ import {
 import type { TuiIdleHookTurn } from './tui-idle-hook-lane'
 import {
   hasTerminalAgentPainted,
+  isCurrentCommandReport,
   isCurrentCommandStatus,
   isCurrentFirstPartyReport,
   isShellInFront
@@ -44,6 +46,8 @@ export type TuiIdleEvidenceSource = {
   /** The painted grid on the PTY's own size, which only agents whose rules read the trusted
    *  screen, and screen vetoes, use. Absent, they have no trustworthy screen. */
   readRuledScreen?(ptyId: string | null | undefined): RuledScreen | null
+  /** The ruled grid only once it has applied every PTY chunk; clears an exited splash without waiting for a poll. */
+  readCaughtUpRuledScreen?(ptyId: string): RuledScreen | null
   /** The PTY's quiet clock: its last output, else when main began receiving its silent stream. */
   getOutputClockAt?(ptyId: string | null | undefined): number | null
   /** Whether mail delivery would type into this pane now (drafts, prompts and overlays hold it). */
@@ -81,11 +85,12 @@ function evidenceRecord(
 function screenReader(
   source: TuiIdleEvidenceSource,
   agent: TuiAgent | null,
-  ptyId: string | null | undefined
+  ptyId: string | null | undefined,
+  readRuled?: () => RuledScreen | null
 ): () => readonly string[] | null {
   let lines: readonly string[] | null | undefined
   const read = readsTrustedScreen(agent)
-    ? () => source.readRuledScreen?.(ptyId)?.lines ?? null
+    ? () => (readRuled ? readRuled() : (source.readRuledScreen?.(ptyId) ?? null))?.lines ?? null
     : () => source.readScreenLines(ptyId)
   return () => (lines === undefined ? (lines = read()) : lines)
 }
@@ -117,14 +122,18 @@ function hookTurnReader(
 function screenInputVetoReader(
   source: TuiIdleEvidenceSource,
   agent: TuiAgent | null,
-  ptyId: string | null | undefined
+  ptyId: string | null | undefined,
+  readRuled?: () => RuledScreen | null
 ): () => boolean | null {
   // Why memoized: the OMP lane and the veto over the verdict both ask within one evaluation.
   let read = false
   let veto: boolean | null = null
   return () => {
     if (!read) {
-      veto = readScreenInputVeto(agent, () => source.readRuledScreen?.(ptyId) ?? null)
+      veto = readScreenInputVeto(
+        agent,
+        readRuled ?? (() => source.readRuledScreen?.(ptyId) ?? null)
+      )
       read = true
     }
     return veto
@@ -178,7 +187,19 @@ export function ptyTuiIdleEvidence(
   let clearingScreenText: string | null = null
   const waitText = () => clearingScreenText ?? tailText()
   const agent = source.getPaneAgent(pty.ptyId)
-  const readScreen = screenReader(source, agent, pty.ptyId)
+  let caughtUpScreen: RuledScreen | null | undefined
+  const readCaughtUp = (): RuledScreen | null =>
+    caughtUpScreen === undefined
+      ? (caughtUpScreen = source.readCaughtUpRuledScreen?.(pty.ptyId) ?? null)
+      : caughtUpScreen
+  let ruledScreen: RuledScreen | null | undefined
+  const readRuled = (): RuledScreen | null => {
+    if (ruledScreen === undefined) {
+      ruledScreen = readCaughtUp() ?? source.readRuledScreen?.(pty.ptyId) ?? null
+    }
+    return ruledScreen
+  }
+  const readScreen = screenReader(source, agent, pty.ptyId, readRuled)
   // Why: an agent's own ready report (explicit idle title, adopted idle, first-party done) from a
   // finished command or from before a reattach speaks for a program that may no longer be there.
   const titleIsCurrent = isCurrentCommandStatus(pty, pty.lastOscTitleEpochMs)
@@ -195,6 +216,8 @@ export function ptyTuiIdleEvidence(
         ? { ...fullRecord, lastOscTitle: null, lastAgentStatus: null }
         : { ...fullRecord, lastOscTitle: null }
   const firstPartyStatus = source.getFirstPartyAgentStatus(pty.ptyId)
+  const currentFirstPartyStatus =
+    firstPartyStatus && isCurrentFirstPartyReport(pty, firstPartyStatus) ? firstPartyStatus : null
   // Why per agent: Claude's corroboration is its own composer marker, which no shell hook can print.
   const readCommandPainted = () =>
     hasTerminalAgentPainted(
@@ -226,18 +249,32 @@ export function ptyTuiIdleEvidence(
     readQuietReadyBodyEvidence: () =>
       isQuietReadyScreenBody(waitText(), agent, readScreen) && readScreenPainted(),
     readAgentRuleVerdict: () => readAgentRuleVerdict(agent, record, readScreen, waitText),
-    readScreenInputVeto: screenInputVetoReader(source, agent, pty.ptyId),
+    readScreenInputVeto: screenInputVetoReader(source, agent, pty.ptyId, readRuled),
     readReusableComposer:
       acceptsMidTurnInput && agent === 'claude'
         ? () => readScreenPainted() && source.hasEmptyInputComposer?.(pty.ptyId) === true
         : undefined,
     readProgramSignInWaitScreen: () => isProgramSignInWaitScreen(waitText()),
+    readProgramSigningIn: (() => {
+      let cached: boolean | undefined
+      return () =>
+        (cached ??=
+          (agent === null || agent === 'antigravity') &&
+          !isShellInFront(pty) &&
+          isAntigravityProgramSigningIn({
+            isAntigravity: agent === 'antigravity',
+            sessionBoundary: currentFirstPartyStatus?.sessionBoundary === true,
+            currentCommandHasWorked:
+              pty.lastAgentStatusWorkingStartedAtEpochMs != null &&
+              isCurrentCommandReport(pty, pty.lastAgentStatusWorkingStartedAtEpochMs),
+            readCaughtUp,
+            readRuled,
+            waitText
+          }))
+    })(),
     titleObservedAtEpochMs: pty.lastOscTitleEpochMs,
     agent,
-    firstPartyStatus:
-      firstPartyStatus && isCurrentFirstPartyReport(pty, firstPartyStatus)
-        ? firstPartyStatus
-        : null,
+    firstPartyStatus: currentFirstPartyStatus,
     readHookTurn: hookTurnReader(source, agent, pty.ptyId),
     quiescenceMs: source.quiescenceMs,
     readCommandPainted,

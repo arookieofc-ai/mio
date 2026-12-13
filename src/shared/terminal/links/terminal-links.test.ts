@@ -139,6 +139,88 @@ describe('terminal path helpers', () => {
     })
   })
 
+  it.each([
+    ['  in "/home/u/app/ci.yaml", line 12, column 5', 8, '/home/u/app/ci.yaml', 12, 5],
+    ['  File "/tmp/my proj/a.py", line 12, column 5', 10, '/tmp/my proj/a.py', 12, 5],
+    ['/home/u/app/a.js: line 12, col 5, Missing semicolon.', 3, '/home/u/app/a.js', 12, 5],
+    ['see src/a.ts line 3, column 5x', 5, 'src/a.ts', 3, null],
+    ['  in "/home/u/app/ci.yaml", line 12, column 5x', 8, '/home/u/app/ci.yaml', 12, null],
+    [
+      '  in "/home/u/app/ci.yaml", line 12, column 99999999999999999999',
+      8,
+      '/home/u/app/ci.yaml',
+      12,
+      null
+    ]
+  ])(
+    'reads the column printed after the line in %s',
+    (lineText, hoverColumn, pathText, line, column) => {
+      expect(readingsAt(lineText, hoverColumn)).toContainEqual({ pathText, line, column })
+    }
+  )
+
+  it.each([
+    ['src/a.cpp(12): error C2065: undeclared identifier', 3, 'src/a.cpp', 12, null],
+    ['C:\\src\\Program.cs(12,25): error CS0103: no such name', 4, 'C:\\src\\Program.cs', 12, 25],
+    ['src/a.cs(7): warning CS0168: unused', 3, 'src/a.cs', 7, null],
+    ['C:\\My App\\src\\a.cs(5,2): warning CS0168', 4, 'C:\\My App\\src\\a.cs', 5, 2],
+    ['see notes.txt (12)', 5, 'notes.txt', null, null],
+    ['app/(shop)/page.tsx', 2, 'app/(shop)/page.tsx', null, null],
+    ['foo.ts(12) bar', 2, 'foo.ts', null, null],
+    ['src/a.cs(12,9007199254740993): x', 3, 'src/a.cs', 12, null],
+    ['src/a.cs(9007199254740993): x', 3, 'src/a.cs(9007199254740993', null, null],
+    ['/home/u/app/a.nim(12, 5) Error: undeclared identifier', 3, '/home/u/app/a.nim', 12, 5],
+    ['/home/u/app/a.nim(3, 1) Hint: x is declared but not used', 3, '/home/u/app/a.nim', 3, 1],
+    ['/home/u/app/a.pas(12,5) Error: Identifier not found', 3, '/home/u/app/a.pas', 12, 5],
+    ['see math.ts(12, 5) for details', 5, 'math.ts', null, null],
+    ['/home/u/app/src/A.hs:(12,5)-(14,9): error: [GHC-83865]', 3, '/home/u/app/src/A.hs', 12, 5],
+    ['  f :: Int (bound at src/A.hs:(3,1)-(4,9))', 21, 'src/A.hs', 3, 1],
+    ['see src/a.hs:(12,5) for details', 5, 'src/a.hs', null, null]
+  ])(
+    'reads the line and column MSVC, dotnet, Nim, FreePascal and GHC print after %s',
+    (lineText, column, pathText, line, lineColumn) => {
+      const readings = readingsAt(lineText, column).filter((link) => link.pathText === pathText)
+      expect(readings).toEqual([{ pathText, line, column: lineColumn }])
+    }
+  )
+
+  it.each([
+    ['ERROR in ./src/index.js 3:0-24', 10, './src/index.js', 3],
+    ['WARNING in ./src/a.ts 12:5-14:2', 12, './src/a.ts', 12],
+    [' @ ./src/index.js 1:0-21', 4, './src/index.js', 1],
+    ['saved ./out/a.json 12:30:01', 8, './out/a.json', null]
+  ])('reads the line webpack prints after %s', (lineText, column, pathText, line) => {
+    expect(readingsAt(lineText, column)).toContainEqual({ pathText, line, column: null })
+  })
+
+  it.each([
+    ['[ERROR] /home/u/app/A.kt: (12, 5) Unresolved reference: x', 12, '/home/u/app/A.kt', 12, 5],
+    ['e: C:\\src\\app\\A.kt: (3, 14): Unresolved reference: x', 8, 'C:\\src\\app\\A.kt', 3, 14],
+    ['Changed src/a.ts: (12) files', 9, 'src/a.ts', null, null],
+    ['e: /src/A.kt: (99999999999999999999, 5): x', 5, '/src/A.kt', null, null]
+  ])(
+    'reads the line and column kotlinc prints after %s',
+    (lineText, column, pathText, line, col) => {
+      expect(readingsAt(lineText, column)).toContainEqual({ pathText, line, column: col })
+    }
+  )
+
+  it('reads the line from .NET stack frames and Maven compiler errors', () => {
+    expect(readingsAt('   at App.Main() in C:\\src\\App\\Program.cs:line 12', 30)).toEqual([
+      { pathText: 'C:\\src\\App\\Program.cs', line: 12, column: null },
+      { pathText: 'C:\\src\\App\\Program.cs:line 12', line: null, column: null }
+    ])
+    // Why: spaced-path growth swallows `:line`, so that reading must drop it to name the file.
+    expect(readingsAt('   at App.Main() in /home/u/my app/Program.cs:line 12', 22)).toContainEqual({
+      pathText: '/home/u/my app/Program.cs',
+      line: 12,
+      column: null
+    })
+    expect(readingsAt('[ERROR] /home/u/app/Foo.java:[12,5] cannot find symbol', 20)).toEqual([
+      { pathText: '/home/u/app/Foo.java', line: 12, column: 5 }
+    ])
+  })
+
   it('resolves tilde-prefixed paths against explicit terminal home when cwd is outside home', () => {
     expect(
       resolveTerminalFileLink(
@@ -227,6 +309,37 @@ describe('terminal path helpers', () => {
       allowUncHost: false
     })
     expect(osc).toBeNull()
+  })
+
+  it.each([
+    '\\\\attacker.example\\share\\file.txt',
+    '//attacker.example/share/file.txt',
+    '\\\\?\\UNC\\attacker.example\\share\\file.txt',
+    'file://attacker.example/share/file.txt',
+    'file:////attacker.example/share/file.txt'
+  ])('rejects external UNC OSC hyperlink %s when not matching allowedUncHost', (target) => {
+    expect(
+      classifyTerminalOscLinkTarget(target, {
+        windowsPathsFirst: true,
+        allowUncHost: false,
+        allowedUncHost: 'fileserver'
+      })
+    ).toBeNull()
+  })
+
+  it.each([
+    '\\\\fileserver\\share\\file.ts',
+    'file://fileserver/share/file.ts',
+    '\\\\wsl.localhost\\Ubuntu\\home\\dev\\file.ts',
+    'file://wsl.localhost/Ubuntu/home/dev/file.ts'
+  ])('allows workspace UNC and WSL OSC hyperlink %s', (target) => {
+    expect(
+      classifyTerminalOscLinkTarget(target, {
+        windowsPathsFirst: true,
+        allowUncHost: false,
+        allowedUncHost: 'fileserver'
+      })
+    ).not.toBeNull()
   })
 
   describe('plain-text file:// URIs', () => {

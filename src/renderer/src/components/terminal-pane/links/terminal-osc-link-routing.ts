@@ -4,6 +4,7 @@ import type {
 } from '@/lib/browser/navigation/http-link-destinations'
 import { resolveFileLinkPath } from './files/terminal-file-link-target'
 import { isWindowsAbsolutePathLike } from '../../../../../shared/file-access/cross-platform-path'
+import { extractUncShareHost } from '../../../../../shared/file-access/unc-host'
 import { WINDOWS_DRIVE_PATH_PREFIX } from '../../../../../shared/file-links/file-uri-path'
 import type { LinkHandlerDeps } from './files/terminal-link-handlers'
 import { classifyTerminalOscLinkTarget } from '../../../../../shared/terminal/links/terminal-osc-link-target'
@@ -62,13 +63,15 @@ export function handleOscLink(
   const windowsHost = isWindowsAbsolutePathLike(cwd) || isWindowsAbsolutePathLike(deps.worktreePath)
   const linkText =
     windowsHost && WINDOWS_DRIVE_PATH_PREFIX.test(rawText) ? rawText.slice(1) : rawText
+  const workspaceUncHost =
+    navigator.userAgent.includes('Windows') && !deps.runtimeEnvironmentId
+      ? extractUncShareHost(deps.worktreePath)
+      : null
   const target = classifyTerminalOscLinkTarget(linkText, {
     windowsPathsFirst: windowsHost,
-    // Reject foreign file hosts except standard Windows UNC file://server/share paths.
-    allowUncHost:
-      navigator.userAgent.includes('Windows') &&
-      isWindowsAbsolutePathLike(deps.worktreePath) &&
-      !deps.runtimeEnvironmentId
+    // Permit only the workspace's own non-WSL SMB host; WSL paths are always allowed.
+    allowUncHost: false,
+    allowedUncHost: workspaceUncHost
   })
   if (target?.kind === 'url') {
     return finish(

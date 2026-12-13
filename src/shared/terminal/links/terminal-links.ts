@@ -11,6 +11,7 @@ import {
 } from './terminal-file-link-detection-ranges'
 import { growSpacedPathRanges } from './terminal-spaced-path-candidates'
 import { detectTerminalFileUriLinks } from './terminal-file-uri-link'
+import { withTerminalLineSuffix } from './terminal-file-link-line-suffix'
 import { detectTerminalMarkdownFileLinks } from './terminal-markdown-file-links'
 
 export type ParsedTerminalFileLink = {
@@ -116,11 +117,13 @@ export function extractTerminalFileLinkReadings(lineText: string): TerminalFileL
   const claimed = mergeTerminalFileLinkRanges(
     claimingLinks.map(({ startIndex, endIndex }): [number, number] => [startIndex, endIndex])
   )
+  const withLine = (link: ParsedTerminalFileLink): ParsedTerminalFileLink =>
+    withTerminalLineSuffix(link, markdown.remainingText)
   return {
-    links: [...claimingLinks, ...detectBareFilenameLinks(markdown.remainingText, claimed)].sort(
-      byStart
-    ),
-    guesses: spacedPaths
+    links: [...claimingLinks, ...detectBareFilenameLinks(markdown.remainingText, claimed)]
+      .map(withLine)
+      .sort(byStart),
+    guesses: spacedPaths.map(withLine)
   }
 }
 

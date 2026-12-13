@@ -25,7 +25,7 @@ import { hasCtrlEnterCsiUAuthorityForPane } from './terminal-ctrl-enter'
 import { titleHasExplicitAgentIdentity } from '../../titles/title-agent-identity'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTerminalInputHostPlatform } from '../terminal-input-host-platform'
-import { isTerminalPaneLocalWindowsConpty } from '../../host-state/terminal-pane-local-windows-conpty'
+import { createActivePaneWindowsProbes } from './terminal-active-pane-windows-probe'
 import { keyboardEventBelongsToScope } from './terminal-keyboard-scope'
 import { isEditableTarget } from './terminal-keyboard-shortcut-matching'
 import { resolveTerminalShortcutAction as resolveTerminalKeyboardShortcutAction } from './terminal-shortcut-policy'
@@ -123,24 +123,18 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
       }
     }
   }
-  const isLocalWindowsConptyPane = (): boolean => {
-    const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
-    if (!pane) {
-      return false
-    }
-    return isTerminalPaneLocalWindowsConpty({
-      isWindows,
-      userAgent: navigator.userAgent,
-      state: useAppStore.getState(),
-      worktreeId,
-      tabId,
-      paneId: pane.id,
-      paneCwd: paneCwdRef.current,
-      fallbackCwd,
-      transport: paneTransportsRef.current.get(pane.id) ?? null
-    })
-  }
+  const windowsProbes = createActivePaneWindowsProbes({
+    isWindows,
+    worktreeId,
+    tabId,
+    managerRef,
+    paneTransportsRef,
+    paneCwdRef,
+    fallbackCwd
+  })
+  const isLocalWindowsConptyPane = windowsProbes.isLocalWindowsConptyPane
+  const isWindowsCmdPromptPane = (): boolean =>
+    windowsProbes.isWindowsCmdPromptPane(isActivePaneWindowsTerminalHost)
   const getActivePaneWindowsShiftEnterEncoding = () => {
     const manager = managerRef.current
     const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
@@ -230,7 +224,8 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
       terminalShortcutPolicy,
       hasActivePaneCtrlEnterCsiUAuthority,
       getModifyOtherKeysActivePane,
-      isActivePaneNonAgentFullScreen
+      isActivePaneNonAgentFullScreen,
+      isWindowsCmdPromptPane
     )
   const createCapturedInputSender = (pane: { id: number; leafId: string }, data: string) => {
     const capturedTransport = paneTransportsRef.current.get(pane.id)
