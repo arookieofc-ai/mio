@@ -150,10 +150,12 @@ export function ActivityThreadListPane({
       }))
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
-  const [collapsedSessionKeys, setCollapsedSessionKeys] = useState<Set<string>>(() => new Set())
+  // Child lists start collapsed so spawning subagents cannot flood the sidebar.
+  const [expandedSessionKeys, setExpandedSessionKeys] = useState<Set<string>>(() => new Set())
   const handleToggleSessionChildren = useCallback((key: string) => {
-    setCollapsedSessionKeys((prev) => toggleSetValue(prev, key))
+    setExpandedSessionKeys((prev) => toggleSetValue(prev, key))
   }, [])
+  const autoExpandSessionChildren = query.trim().length > 0
 
   const virtualItems = useMemo(
     () =>
@@ -162,7 +164,8 @@ export function ActivityThreadListPane({
             groups: visibleThreadGroups,
             collapsedGroupKeys: effectiveCollapsedGroupKeys,
             parentPaneKeyByChild,
-            collapsedSessionKeys
+            expandedSessionKeys,
+            autoExpandAll: autoExpandSessionChildren
           })
         : buildActivityVirtualItems({
             groups: visibleThreadGroups,
@@ -174,7 +177,8 @@ export function ActivityThreadListPane({
       parentPaneKeyByChild,
       visibleThreadGroups,
       effectiveCollapsedGroupKeys,
-      collapsedSessionKeys,
+      expandedSessionKeys,
+      autoExpandSessionChildren,
       groupBy
     ]
   )

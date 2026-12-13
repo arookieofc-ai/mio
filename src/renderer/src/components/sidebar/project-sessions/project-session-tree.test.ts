@@ -157,7 +157,11 @@ describe('buildProjectSessionVirtualItems', () => {
       groups: [group],
       collapsedGroupKeys: new Set(),
       parentPaneKeyByChild,
-      collapsedSessionKeys: new Set()
+      expandedSessionKeys: new Set([
+        'parent',
+        'child',
+        projectSubagentItemKey('parent', 'inline-1')
+      ])
     })
 
     expect(
@@ -201,7 +205,7 @@ describe('buildProjectSessionVirtualItems', () => {
       groups: [{ key: 'g', label: 'G', threads: [parent, worker] }],
       collapsedGroupKeys: new Set(),
       parentPaneKeyByChild: new Map([['worker', 'parent']]),
-      collapsedSessionKeys: new Set()
+      expandedSessionKeys: new Set(['parent'])
     })
 
     const subagentIds = items
@@ -220,7 +224,7 @@ describe('buildProjectSessionVirtualItems', () => {
         ['a', 'b'],
         ['b', 'a']
       ]),
-      collapsedSessionKeys: new Set()
+      expandedSessionKeys: new Set()
     })
 
     const emittedPaneKeys = items
@@ -230,7 +234,7 @@ describe('buildProjectSessionVirtualItems', () => {
     expect(emittedPaneKeys).toHaveLength(2)
   })
 
-  it('honors collapsedSessionKeys on both parent threads and inline subagents, and promotes filtered orphans', () => {
+  it('collapses child sessions by default, expands via expandedSessionKeys or autoExpandAll, and promotes filtered orphans', () => {
     const parent = makeThread('parent', {
       currentAgentEntry: makeEntry({
         paneKey: 'parent',
@@ -256,18 +260,18 @@ describe('buildProjectSessionVirtualItems', () => {
       ['orphan-worker', 'filtered-out-parent']
     ])
 
-    const collapsedParent = buildProjectSessionVirtualItems({
+    const defaultCollapsed = buildProjectSessionVirtualItems({
       groups: [group],
       collapsedGroupKeys: new Set(),
       parentPaneKeyByChild: parentMap,
-      collapsedSessionKeys: new Set(['parent'])
+      expandedSessionKeys: new Set()
     })
-    expect(collapsedParent).toMatchObject([
+    expect(defaultCollapsed).toMatchObject([
       { type: 'header' },
       { type: 'thread', thread: parent, childCount: 2, childrenCollapsed: true },
       { type: 'thread', thread: missingParentChild }
     ])
-    const orphanItem = collapsedParent.find(
+    const orphanItem = defaultCollapsed.find(
       (item) => item.type === 'thread' && item.thread.paneKey === 'orphan-worker'
     )
     expect(orphanItem?.type).toBe('thread')
@@ -275,16 +279,29 @@ describe('buildProjectSessionVirtualItems', () => {
       expect(orphanItem.depth).toBeUndefined()
     }
 
-    const collapsedInline = buildProjectSessionVirtualItems({
+    const expandedParentOnly = buildProjectSessionVirtualItems({
       groups: [group],
       collapsedGroupKeys: new Set(),
       parentPaneKeyByChild: parentMap,
-      collapsedSessionKeys: new Set([projectSubagentItemKey('parent', 'inline-1')])
+      expandedSessionKeys: new Set(['parent'])
     })
     expect(
-      collapsedInline.map((item) =>
+      expandedParentOnly.map((item) =>
         item.type === 'subagent' ? `${item.model.id}:${item.childrenCollapsed}` : item.type
       )
     ).toEqual(['header', 'thread', 'thread', 'inline-1:true', 'thread'])
+
+    const autoExpanded = buildProjectSessionVirtualItems({
+      groups: [group],
+      collapsedGroupKeys: new Set(),
+      parentPaneKeyByChild: parentMap,
+      expandedSessionKeys: new Set(),
+      autoExpandAll: true
+    })
+    expect(
+      autoExpanded.map((item) =>
+        item.type === 'subagent' ? `${item.model.id}:${item.childrenCollapsed}` : item.type
+      )
+    ).toEqual(['header', 'thread', 'thread', 'inline-1:false', 'inline-1-child:false', 'thread'])
   })
 })

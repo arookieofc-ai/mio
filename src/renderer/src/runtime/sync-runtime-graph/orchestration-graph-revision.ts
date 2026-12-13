@@ -1,3 +1,4 @@
+import { getLocalProxyRuntimeEnvironmentId } from '../../../../shared/execution-host/local-proxy-runtime-environment'
 import type { AppState } from '@/store/types'
 import { graphState } from './graph-state'
 import type { RuntimeSyncWindowGraphResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -20,6 +21,15 @@ export function applyOrchestrationReply(
   base: number | undefined,
   result: RuntimeSyncWindowGraphResult | undefined
 ): void {
+  // Tauri's web-runtime syncWindowGraph stub returns status without orchestration fields;
+  // local-proxy orchestration arrives via agentActivity.orchestration instead.
+  if (
+    getLocalProxyRuntimeEnvironmentId() &&
+    result?.agentOrchestrationRevision === undefined &&
+    result?.agentOrchestrationByPaneKey === undefined
+  ) {
+    return
+  }
   const revision = result?.agentOrchestrationRevision
   const unchanged = revision !== undefined && revision === base
   const held = current?.runtimeAgentOrchestrationByPaneKey
