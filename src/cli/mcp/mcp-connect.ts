@@ -13,6 +13,7 @@ import type { RuntimeClient } from '../runtime/client'
 import { RuntimeRpcFailureError } from '../runtime/connection/types'
 import { isLaunchedByAnotherRuntime } from '../runtime/connection/runtime-source-fence'
 import { mcpCallerWorkspace } from './mcp-caller-workspace'
+import { runMcpCommandBridge } from './mcp-command-launch'
 import { readMioCliVersion } from '../cli-version'
 import { bridgeMcpServer } from '../../main/mcp-servers/agent-files/mcp-connect-bridge'
 
@@ -66,7 +67,9 @@ const connect: CommandHandler = async ({ flags, client, cwd }) => {
   try {
     process.exitCode = await bridgeMcpServer(
       () => readConnection(client, { id, agent, cwd, given }),
-      readMioCliVersion() ?? '0.0.0'
+      readMioCliVersion() ?? '0.0.0',
+      runMcpCommandBridge,
+      cwd
     )
   } catch (error) {
     // Mio isn't running (or can't be reached): the agent shows this server as failed to start.

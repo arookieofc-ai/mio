@@ -141,7 +141,10 @@ export function spawnManagedProviderProcess(
       const lines = (stderrLine + chunk).split('\n')
       const pending = lines.pop() ?? ''
       // Keep the prompt prefix until the complete line can be classified.
-      lines.forEach((line, index) => retainLine(line, index === 0 && lineCut))
+      lines.forEach((line, index) => {
+        const cut = (index === 0 && lineCut) || line.length > lineMaxChars
+        retainLine(cut ? line.slice(0, lineMaxChars) : line, cut)
+      })
       lineCut = (lines.length === 0 && lineCut) || pending.length > lineMaxChars
       stderrLine = pending.slice(0, lineMaxChars)
     } else {

@@ -68,6 +68,7 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
       buildRuntimeWorktreeSummaryPathIndex(summaries, platformByRepoId)
     )
     const session = this.store?.getWorkspaceSession?.()
+    const readStructuredSummary = getStructuredAgentSessionHost()?.readStatusSummary
     const countedPtyIds = new Set<string>()
     const terminalTitleEvidenceByRow = applyRuntimeWorktreePsTerminalActivity({
       freshPtyLiveness,
@@ -97,13 +98,14 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
         tabs: this.tabs,
         paneOf: (pty) => this.paneOfPty(pty),
         getTerminalHandlesForPty: (ptyId) => this.getExistingTerminalHandlesForPtyId(ptyId),
+        readChatStatus: readStructuredSummary,
         getSummary
       })
     const rowSources = collectRuntimeWorktreeAgentSources({
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
       hookSnapshots: this.paneAgentStatuses(undefined, savedAgentRecords),
-      readStructuredSummary: getStructuredAgentSessionHost()?.readStatusSummary
+      readStructuredSummary
     })
     attachRuntimeWorktreeAgentRows({
       summaries,

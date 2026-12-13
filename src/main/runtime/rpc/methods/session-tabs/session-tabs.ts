@@ -19,12 +19,12 @@ import {
 import { SESSION_TAB_MARKDOWN_METHODS } from './session-tab-markdown-methods'
 import { SESSION_TAB_MUTATION_METHODS } from './session-tab-mutation-methods'
 import { SESSION_TAB_SHELL_CHOICE_METHODS } from './session-tab-shell-choice-methods'
-import { createSessionTabsStreamDelta } from './session-tabs-sender-delta'
+import { createSessionTabsStreamDeltas } from './session-tabs-sender-delta'
+import { budgetMobileSessionTabsReply } from './session-tabs-mobile-sender-budget'
 import { prepareStructuredTabsIfSupported } from './structured-session-tab-restore'
 import { assertLegacyAiVaultResumeCommandAllowed } from '../../../../ai-vault/structured-sessions/structured-session-ownership'
 import '../../../../../shared/remote-runtime/protocol/protocol-version'
 import { SESSION_TABS_SPLIT_GROUP_PLACEMENT_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/session-tabs-runtime-capabilities'
-import { createSessionTabsTabDeltaEncoder } from '../../../../../shared/remote-runtime/session-graph/session-tabs-tab-delta'
 import {
   SESSION_TABS_UNSUBSCRIBE_METHOD,
   SESSION_TABS_UNSUBSCRIBE_ALL_METHOD
@@ -36,7 +36,8 @@ export const SESSION_TAB_METHODS = [
     name: 'session.tabs.list',
     permission: 'workspace',
     params: WorktreeTabSelector,
-    handler: async (params, { runtime, pairedDeviceId, clientKind, clientCapabilities }) => {
+    handler: async (params, context) => {
+      const { runtime, requestId, pairedDeviceId, clientKind, clientCapabilities } = context
       await prepareStructuredTabsIfSupported({ runtime, clientKind, clientCapabilities })
       const result = projectSessionTabsForClient(
         await runtime.listMobileSessionTabs(params.worktree, pairedDeviceId, {
@@ -48,7 +49,7 @@ export const SESSION_TAB_METHODS = [
         runtime
       )
       runtime.observeClientHostedPageSnapshots?.([result], pairedDeviceId)
-      return result
+      return budgetMobileSessionTabsReply(result, clientKind, requestId)
     }
   }),
   defineMethod({
@@ -121,9 +122,8 @@ export const SESSION_TAB_METHODS = [
     name: 'session.tabs.subscribe',
     permission: 'workspace',
     params: WorktreeTabSelector,
-    handler: async (
-      params,
-      {
+    handler: async (params, context, emit) => {
+      const {
         runtime,
         connectionId,
         requestId,
@@ -132,9 +132,7 @@ export const SESSION_TAB_METHODS = [
         clientCapabilities,
         capabilitySource,
         signal
-      },
-      emit
-    ) => {
+      } = context
       const observation = Symbol('session-tabs-stream')
       let subscriptionId: string | null = null
       let released = false
@@ -186,8 +184,7 @@ export const SESSION_TAB_METHODS = [
         }
       }
       let currentSnapshot: Awaited<ReturnType<typeof runtime.listMobileSessionTabs>> | undefined
-      const withProofDelta = createSessionTabsStreamDelta(clientCapabilities)
-      const tabDelta = createSessionTabsTabDeltaEncoder(clientCapabilities)
+      const { proofDelta, senderDelta, tabDelta } = createSessionTabsStreamDeltas(context)
       const project = (
         snapshot: NonNullable<typeof currentSnapshot>,
         capabilities = capabilitySource?.current ?? clientCapabilities
@@ -199,12 +196,11 @@ export const SESSION_TAB_METHODS = [
         if (released) {
           return
         }
-        emit({
-          type,
-          ...(type === 'snapshot'
-            ? tabDelta.full(withProofDelta(projected))
-            : tabDelta.update(withProofDelta(projected)))
-        })
+        const encoded =
+          type === 'snapshot'
+            ? tabDelta.full(proofDelta(projected))
+            : tabDelta.update(proofDelta(projected))
+        emit(senderDelta.applyFrame({ type, ...encoded }))
         if (!released) {
           runtime.observeClientHostedPageSnapshots?.([projected], pairedDeviceId, observation)
         }

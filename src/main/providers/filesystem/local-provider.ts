@@ -90,7 +90,7 @@ export function createLocalFilesystemProvider(
   // Authorized in the caller's spelling; a UNC drive-mount path is opened by its drive path.
   const authorize = async (path: string) =>
     windowsFsPath(await resolveAuthorizedPath(path, options.requireStore()))
-  // Rename/copy/delete must authorize the symlink itself, preserving its target.
+  // Rename/delete act on the link itself; a copy destination is a new entry, never followed.
   const authorizeLink = async (path: string) =>
     windowsFsPath(
       await resolveAuthorizedPath(path, options.requireStore(), { preserveSymlink: true })
@@ -178,7 +178,8 @@ export function createLocalFilesystemProvider(
       await renameLocalPathSerializedByDestination(authorizedOldPath, await authorizeLink(newPath))
     },
     copy: async (source, destination, entry) => {
-      const authorizedSource = await authorizeLink(source)
+      // copyFile dereferences its source, so a plain copy must authorize the link target instead.
+      const authorizedSource = entry ? await authorizeLink(source) : await authorize(source)
       const authorizedDestination = await authorizeLink(destination)
       if (entry) {
         return copyWorkspaceEntry(
