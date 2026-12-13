@@ -5,6 +5,7 @@ import { ensureJournalConnectorRepliesSchema } from '../connector-replies/journa
 import { ensureJournalRetirePending } from './journal-retire-pending'
 import { ensureJournalTextTailTable } from './journal-text-tail-schema'
 import { ensureJournalSubmissionWindowIndexes } from './journal-submission-window-indexes'
+import { ensureJournalQueueHoldColumns } from './journal-queue-hold-columns'
 
 export const JOURNAL_DOMAIN_SCHEMA_VERSION = 2
 
@@ -25,6 +26,7 @@ export function migrateJournalDomainSchema(db: Database.Database): void {
     })
   }
   ensureJournalStoredOutputColumn(db)
+  ensureJournalQueueHoldColumns(db)
   ensureJournalTextTailTable(db)
   ensureJournalSubmissionWindowIndexes(db)
   ensureJournalConnectorRepliesSchema(db)

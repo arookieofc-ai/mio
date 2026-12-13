@@ -42,6 +42,8 @@ export type StructuredMailboxPointerHost = {
   observeMail?: (attempt: JournalMailAttempt) => Promise<JournalMailObservation>
   /** Have the chat's queue look again: a card it passed over may be decidable now. */
   wakeQueue: (sessionId: string) => void
+  /** Restored mail reached an idle chat: lift a mail-only restart hold and wake its queue. */
+  wakeRestoredMailQueue?: (sessionId: string) => Promise<void>
   /** Delete a waiting card and report its actual withdrawal or handoff outcome. */
   withdraw: (sessionId: string, operationId: string) => Promise<StructuredMailSendState>
   /** Current lease fence; `null` when no record backs the session any more. */
