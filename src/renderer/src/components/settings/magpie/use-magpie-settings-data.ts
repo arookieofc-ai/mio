@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { publishMagpieAvailability } from '@/runtime/magpie/magpie-availability'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieGatewayControlPlaneInfo,
   MagpieModelsResponse,
@@ -26,35 +31,55 @@ function buildTarget(environmentId: string | null): RuntimeClientTarget {
   return environmentId ? { kind: 'environment', environmentId } : { kind: 'local' }
 }
 
-async function runToggleWebControlPlane(
-  target: RuntimeClientTarget,
-  running: boolean,
-  onSuccess: (nextWeb: MagpieWebControlPlaneInfo) => void,
-  onBusyChange: (busy: boolean) => void
-): Promise<void> {
-  onBusyChange(true)
-  try {
-    const method = running ? 'magpie.stopWeb' : 'magpie.startWeb'
-    const nextWeb = await callRuntimeRpc<MagpieWebControlPlaneInfo>(target, method, {})
-    onSuccess(nextWeb)
-  } catch (cause) {
-    toast.error(toErrorMessage(cause))
-  } finally {
-    onBusyChange(false)
+function hydrateAndFetchSlice<T>(args: {
+  target: RuntimeClientTarget
+  sliceKey: string
+  force: boolean
+  loader: () => Promise<T>
+  isCancelled: () => boolean
+  onValue: (value: T) => void
+  onError: (message: string | null, hadCached: boolean) => void
+  onLoading: (loading: boolean) => void
+}): void {
+  const cached = getMagpieCachedValue<T>(args.target, args.sliceKey)
+  if (cached !== null) {
+    args.onValue(cached)
   }
+  args.onLoading(args.force || cached === null)
+  args.onError(null, cached !== null)
+  void loadMagpieCached({
+    target: args.target,
+    sliceKey: args.sliceKey,
+    force: args.force,
+    loader: args.loader
+  })
+    .then((value) => {
+      if (!args.isCancelled()) {
+        args.onValue(value)
+      }
+    })
+    .catch((cause: unknown) => {
+      if (!args.isCancelled()) {
+        args.onError(toErrorMessage(cause), cached !== null)
+      }
+    })
+    .finally(() => {
+      if (!args.isCancelled()) {
+        args.onLoading(false)
+      }
+    })
 }
 
-async function runGatewayControlPlane(
+async function runControlPlaneRpc<T>(
   target: RuntimeClientTarget,
-  runningManaged: boolean,
-  onDone: () => void,
+  method: string,
+  onSuccess: (result: T) => void,
   onBusyChange: (busy: boolean) => void
 ): Promise<void> {
   onBusyChange(true)
   try {
-    const method = runningManaged ? 'magpie.stopGateway' : 'magpie.startGateway'
-    await callRuntimeRpc<MagpieGatewayControlPlaneInfo>(target, method, {})
-    onDone()
+    const result = await callRuntimeRpc<T>(target, method, {})
+    onSuccess(result)
   } catch (cause) {
     toast.error(toErrorMessage(cause))
   } finally {
@@ -63,20 +88,30 @@ async function runGatewayControlPlane(
 }
 
 export function useMagpieSettingsData(target: RuntimeClientTarget) {
-  const [status, setStatus] = useState<MagpieStatusSnapshot | null>(null)
-  const [statusError, setStatusError] = useState<string | null>(null)
-  const [statusLoading, setStatusLoading] = useState(true)
-
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
   const [period, setPeriod] = useState<MagpieUsagePeriod>('today')
-  const [usage, setUsage] = useState<MagpieUsageSummary | null>(null)
+
+  const [status, setStatus] = useState<MagpieStatusSnapshot | null>(() =>
+    getMagpieCachedValue<MagpieStatusSnapshot>(buildTarget(environmentId), 'status')
+  )
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [statusLoading, setStatusLoading] = useState(() => status === null)
+
+  const [usage, setUsage] = useState<MagpieUsageSummary | null>(() =>
+    getMagpieCachedValue<MagpieUsageSummary>(buildTarget(environmentId), `usage:${period}`)
+  )
   const [usageLoading, setUsageLoading] = useState(false)
   const [usageError, setUsageError] = useState<string | null>(null)
 
-  const [quotas, setQuotas] = useState<MagpieQuotaEntry[] | null>(null)
+  const [quotas, setQuotas] = useState<MagpieQuotaEntry[] | null>(() =>
+    getMagpieCachedValue<MagpieQuotaEntry[]>(buildTarget(environmentId), 'quotas')
+  )
   const [quotasLoading, setQuotasLoading] = useState(false)
   const [quotasError, setQuotasError] = useState<string | null>(null)
 
-  const [modelsResp, setModelsResp] = useState<MagpieModelsResponse | null>(null)
+  const [modelsResp, setModelsResp] = useState<MagpieModelsResponse | null>(() =>
+    getMagpieCachedValue<MagpieModelsResponse>(buildTarget(environmentId), 'models')
+  )
   const [modelsLoading, setModelsLoading] = useState(false)
   const [modelsError, setModelsError] = useState<string | null>(null)
 
@@ -84,38 +119,35 @@ export function useMagpieSettingsData(target: RuntimeClientTarget) {
   const [gatewayBusy, setGatewayBusy] = useState(false)
   const [refreshNonce, setRefreshNonce] = useState(0)
 
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
   const gatewayReachable = Boolean(status?.gateway.reachable)
 
   useEffect(() => {
-    const controller = new AbortController()
-    setStatusLoading(true)
-    setStatusError(null)
-    void callRuntimeRpc<MagpieStatusSnapshot>(
-      buildTarget(environmentId),
-      'magpie.status',
-      {},
-      { signal: controller.signal }
-    )
-      .then((snapshot) => {
-        if (!controller.signal.aborted) {
-          setStatus(snapshot)
-          publishMagpieAvailability(buildTarget(environmentId), Boolean(snapshot.binary.found))
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    hydrateAndFetchSlice<MagpieStatusSnapshot>({
+      target: requestTarget,
+      sliceKey: 'status',
+      force: refreshNonce > 0,
+      loader: () => callRuntimeRpc<MagpieStatusSnapshot>(requestTarget, 'magpie.status', {}),
+      isCancelled: () => cancelled,
+      onValue: (snapshot) => {
+        setStatus(snapshot)
+        publishMagpieAvailability(requestTarget, Boolean(snapshot.binary.found))
+      },
+      onError: (message, hadCached) => {
+        setStatusError(message)
+        if (message !== null) {
+          if (!hadCached) {
+            setStatus(null)
+          }
+          publishMagpieAvailability(requestTarget, false)
         }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setStatus(null)
-          setStatusError(toErrorMessage(cause))
-          publishMagpieAvailability(buildTarget(environmentId), false)
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setStatusLoading(false)
-        }
-      })
-    return () => controller.abort()
+      },
+      onLoading: setStatusLoading
+    })
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce])
 
   useEffect(() => {
@@ -124,58 +156,33 @@ export function useMagpieSettingsData(target: RuntimeClientTarget) {
       setModelsResp(null)
       return
     }
-    const controller = new AbortController()
+    let cancelled = false
     const requestTarget = buildTarget(environmentId)
-
-    setQuotasLoading(true)
-    setQuotasError(null)
-    void callRuntimeRpc<MagpieQuotasResponse>(
-      requestTarget,
-      'magpie.quotas',
-      {},
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setQuotas(res.quotas)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setQuotasError(toErrorMessage(cause))
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setQuotasLoading(false)
-        }
-      })
-
-    setModelsLoading(true)
-    setModelsError(null)
-    void callRuntimeRpc<MagpieModelsResponse>(
-      requestTarget,
-      'magpie.models',
-      {},
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setModelsResp(res)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setModelsError(toErrorMessage(cause))
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setModelsLoading(false)
-        }
-      })
-
-    return () => controller.abort()
+    const force = refreshNonce > 0
+    hydrateAndFetchSlice<MagpieQuotaEntry[]>({
+      target: requestTarget,
+      sliceKey: 'quotas',
+      force,
+      loader: async () =>
+        (await callRuntimeRpc<MagpieQuotasResponse>(requestTarget, 'magpie.quotas', {})).quotas,
+      isCancelled: () => cancelled,
+      onValue: setQuotas,
+      onError: (message) => setQuotasError(message),
+      onLoading: setQuotasLoading
+    })
+    hydrateAndFetchSlice<MagpieModelsResponse>({
+      target: requestTarget,
+      sliceKey: 'models',
+      force,
+      loader: () => callRuntimeRpc<MagpieModelsResponse>(requestTarget, 'magpie.models', {}),
+      isCancelled: () => cancelled,
+      onValue: setModelsResp,
+      onError: (message) => setModelsError(message),
+      onLoading: setModelsLoading
+    })
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, gatewayReachable, refreshNonce])
 
   useEffect(() => {
@@ -183,40 +190,52 @@ export function useMagpieSettingsData(target: RuntimeClientTarget) {
       setUsage(null)
       return
     }
-    const controller = new AbortController()
-    setUsageLoading(true)
-    setUsageError(null)
-    void callRuntimeRpc<MagpieUsageSummary>(
-      buildTarget(environmentId),
-      'magpie.usage',
-      { period },
-      { signal: controller.signal }
-    )
-      .then((summary) => {
-        if (!controller.signal.aborted) {
-          setUsage(summary)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setUsageError(toErrorMessage(cause))
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setUsageLoading(false)
-        }
-      })
-    return () => controller.abort()
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    hydrateAndFetchSlice<MagpieUsageSummary>({
+      target: requestTarget,
+      sliceKey: `usage:${period}`,
+      force: refreshNonce > 0,
+      loader: () => callRuntimeRpc<MagpieUsageSummary>(requestTarget, 'magpie.usage', { period }),
+      isCancelled: () => cancelled,
+      onValue: setUsage,
+      onError: (message) => setUsageError(message),
+      onLoading: setUsageLoading
+    })
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, gatewayReachable, period, refreshNonce])
+
+  const handleLiveStatus = useCallback(
+    (snapshot: MagpieStatusSnapshot) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'status', snapshot)
+      setStatus(snapshot)
+    },
+    [environmentId]
+  )
+  const handleLiveQuotas = useCallback(
+    (nextQuotas: MagpieQuotaEntry[]) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'quotas', nextQuotas)
+      setQuotas(nextQuotas)
+    },
+    [environmentId]
+  )
+  const handleLiveUsage = useCallback(
+    (summary: MagpieUsageSummary) => {
+      setMagpieCachedValue(buildTarget(environmentId), `usage:${period}`, summary)
+      setUsage(summary)
+    },
+    [environmentId, period]
+  )
 
   const live = useMagpieLiveRefresh({
     environmentId,
     gatewayReachable,
     period,
-    onStatus: setStatus,
-    onQuotas: setQuotas,
-    onUsage: setUsage
+    onStatus: handleLiveStatus,
+    onQuotas: handleLiveQuotas,
+    onUsage: handleLiveUsage
   })
 
   const refresh = useCallback(() => {
@@ -226,11 +245,18 @@ export function useMagpieSettingsData(target: RuntimeClientTarget) {
   const webRunning = Boolean(status?.web.running)
 
   const toggleWebControlPlane = useCallback(() => {
-    return runToggleWebControlPlane(
-      buildTarget(environmentId),
-      webRunning,
+    const requestTarget = buildTarget(environmentId)
+    return runControlPlaneRpc<MagpieWebControlPlaneInfo>(
+      requestTarget,
+      webRunning ? 'magpie.stopWeb' : 'magpie.startWeb',
       (nextWeb) => {
-        setStatus((prev) => (prev ? { ...prev, web: nextWeb } : prev))
+        setStatus((prev) => {
+          const next = prev ? { ...prev, web: nextWeb } : prev
+          if (next) {
+            setMagpieCachedValue(requestTarget, 'status', next)
+          }
+          return next
+        })
       },
       setWebBusy
     )
@@ -239,12 +265,10 @@ export function useMagpieSettingsData(target: RuntimeClientTarget) {
   const gatewayManaged = Boolean(status?.gateway.managedByMio)
 
   const toggleGatewayControlPlane = useCallback(() => {
-    return runGatewayControlPlane(
+    return runControlPlaneRpc<MagpieGatewayControlPlaneInfo>(
       buildTarget(environmentId),
-      gatewayManaged,
-      () => {
-        setRefreshNonce((value) => value + 1)
-      },
+      gatewayManaged ? 'magpie.stopGateway' : 'magpie.startGateway',
+      () => setRefreshNonce((value) => value + 1),
       setGatewayBusy
     )
   }, [environmentId, gatewayManaged])

@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieAddProviderInput,
   MagpiePresetsResponse,
@@ -75,10 +80,19 @@ async function fetchPresetsList(
   onPresets: (presets: MagpieProviderPreset[]) => void,
   onLoading: (loading: boolean) => void
 ): Promise<void> {
-  onLoading(true)
+  const cached = getMagpieCachedValue<MagpieProviderPreset[]>(target, 'presets')
+  if (cached) {
+    onPresets(cached)
+  }
+  onLoading(cached === null)
   try {
-    const res = await callRuntimeRpc<MagpiePresetsResponse>(target, 'magpie.presets', {})
-    onPresets(res.presets)
+    const presets = await loadMagpieCached({
+      target,
+      sliceKey: 'presets',
+      loader: async () =>
+        (await callRuntimeRpc<MagpiePresetsResponse>(target, 'magpie.presets', {})).presets
+    })
+    onPresets(presets)
   } catch (cause) {
     toast.error(toErrorMessage(cause))
   } finally {
@@ -93,42 +107,64 @@ export function useMagpieProvidersData(
 ) {
   const t = useTranslate()
   const environmentId = target.kind === 'environment' ? target.environmentId : null
-  const [providers, setProviders] = useState<MagpieProviderSummary[] | null>(null)
+  const [providers, setProvidersState] = useState<MagpieProviderSummary[] | null>(() =>
+    getMagpieCachedValue<MagpieProviderSummary[]>(buildTarget(environmentId), 'providers')
+  )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [presets, setPresets] = useState<MagpieProviderPreset[] | null>(null)
+  const [presets, setPresets] = useState<MagpieProviderPreset[] | null>(() =>
+    getMagpieCachedValue<MagpieProviderPreset[]>(buildTarget(environmentId), 'presets')
+  )
   const [presetsLoading, setPresetsLoading] = useState(false)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [testResultsById, setTestResultsById] = useState<
     Record<string, MagpieProviderTestResponse>
   >({})
 
+  const setProviders = useCallback(
+    (next: MagpieProviderSummary[]) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'providers', next)
+      setProvidersState(next)
+    },
+    [environmentId]
+  )
+
   useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true)
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const cached = getMagpieCachedValue<MagpieProviderSummary[]>(requestTarget, 'providers')
+    if (cached) {
+      setProvidersState(cached)
+    }
+    const force = refreshNonce > 0
+    setLoading(force || cached === null)
     setError(null)
-    void callRuntimeRpc<MagpieProvidersResponse>(
-      buildTarget(environmentId),
-      'magpie.providers',
-      {},
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setProviders(res.providers)
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey: 'providers',
+      force,
+      loader: async () =>
+        (await callRuntimeRpc<MagpieProvidersResponse>(requestTarget, 'magpie.providers', {}))
+          .providers
+    })
+      .then((nextProviders) => {
+        if (!cancelled) {
+          setProvidersState(nextProviders)
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setError(toErrorMessage(cause))
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce])
 
   const loadPresets = useCallback(() => {
@@ -147,7 +183,7 @@ export function useMagpieProvidersData(
         onBusyChange: setBusyKey,
         onMutated
       }),
-    [environmentId, onMutated, t]
+    [environmentId, onMutated, setProviders, t]
   )
 
   const toggleProviderEnabled = useCallback(
@@ -164,7 +200,7 @@ export function useMagpieProvidersData(
         onBusyChange: setBusyKey,
         onMutated
       }),
-    [environmentId, onMutated, t]
+    [environmentId, onMutated, setProviders, t]
   )
 
   const updateProviderKey = useCallback(
@@ -178,7 +214,7 @@ export function useMagpieProvidersData(
         onProviders: setProviders,
         onBusyChange: setBusyKey
       }),
-    [environmentId, t]
+    [environmentId, setProviders, t]
   )
 
   const testProvider = useCallback(
@@ -208,7 +244,7 @@ export function useMagpieProvidersData(
         onBusyChange: setBusyKey,
         onMutated
       }),
-    [environmentId, onMutated, t]
+    [environmentId, onMutated, setProviders, t]
   )
 
   return {

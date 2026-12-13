@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieGroupRuleAddInput,
   MagpieGroupsResponse,
@@ -37,62 +42,21 @@ async function runCatalogSync(
   }
 }
 
-async function runGroupMutation(args: {
-  target: RuntimeClientTarget
-  method: string
-  params: unknown
+async function runBusyAction<T>(args: {
   busyKey: string
   successMessage: string
-  onResult: (response: MagpieGroupsResponse) => void
+  fallback: T
   onBusyChange: (key: string | null) => void
-}): Promise<boolean> {
+  run: () => Promise<T>
+}): Promise<T> {
   args.onBusyChange(args.busyKey)
   try {
-    const response = await callRuntimeRpc<MagpieGroupsResponse>(
-      args.target,
-      args.method,
-      args.params
-    )
-    args.onResult(response)
+    const result = await args.run()
     toast.success(args.successMessage)
-    return true
+    return result
   } catch (cause) {
     toast.error(toErrorMessage(cause))
-    return false
-  } finally {
-    args.onBusyChange(null)
-  }
-}
-
-async function runRuleMutation(args: {
-  target: RuntimeClientTarget
-  method: string
-  params: unknown
-  busyKey: string
-  successMessage: string
-  onResult: (response: MagpieGroupsResponse) => void
-  onBusyChange: (key: string | null) => void
-}): Promise<MagpieRoutingGroupDetail | null> {
-  args.onBusyChange(args.busyKey)
-  try {
-    const detail = await callRuntimeRpc<MagpieRoutingGroupDetail>(
-      args.target,
-      args.method,
-      args.params
-    )
-    toast.success(args.successMessage)
-    void callRuntimeRpc<MagpieGroupsResponse>(
-      args.target,
-      'magpie.groups',
-      {},
-      { background: true }
-    )
-      .then(args.onResult)
-      .catch(() => {})
-    return detail
-  } catch (cause) {
-    toast.error(toErrorMessage(cause))
-    return null
+    return args.fallback
   } finally {
     args.onBusyChange(null)
   }
@@ -105,19 +69,30 @@ export function useMagpieGroupsData(
   onSynced: () => void
 ) {
   const t = useTranslate()
-  const [groups, setGroups] = useState<MagpieRoutingGroup[] | null>(null)
-  const [hiddenGroupIds, setHiddenGroupIds] = useState<string[]>([])
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const initialGroups = getMagpieCachedValue<MagpieGroupsResponse>(
+    buildTarget(environmentId),
+    'groups'
+  )
+  const [groups, setGroups] = useState<MagpieRoutingGroup[] | null>(() =>
+    initialGroups ? initialGroups.groups : null
+  )
+  const [hiddenGroupIds, setHiddenGroupIds] = useState<string[]>(
+    () => initialGroups?.hiddenGroupIds ?? []
+  )
   const [groupsLoading, setGroupsLoading] = useState(false)
   const [groupsError, setGroupsError] = useState<string | null>(null)
   const [syncBusy, setSyncBusy] = useState(false)
   const [groupActionBusy, setGroupActionBusy] = useState<string | null>(null)
 
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
-
-  const applyGroupsResponse = useCallback((res: MagpieGroupsResponse) => {
-    setGroups(res.groups)
-    setHiddenGroupIds(res.hiddenGroupIds ?? [])
-  }, [])
+  const applyGroupsResponse = useCallback(
+    (res: MagpieGroupsResponse) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'groups', res)
+      setGroups(res.groups)
+      setHiddenGroupIds(res.hiddenGroupIds ?? [])
+    },
+    [environmentId]
+  )
 
   useEffect(() => {
     if (!gatewayReachable) {
@@ -125,32 +100,41 @@ export function useMagpieGroupsData(
       setHiddenGroupIds([])
       return
     }
-    const controller = new AbortController()
-    setGroupsLoading(true)
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const cached = getMagpieCachedValue<MagpieGroupsResponse>(requestTarget, 'groups')
+    if (cached) {
+      setGroups(cached.groups)
+      setHiddenGroupIds(cached.hiddenGroupIds ?? [])
+    }
+    const force = refreshNonce > 0
+    setGroupsLoading(force || cached === null)
     setGroupsError(null)
-    void callRuntimeRpc<MagpieGroupsResponse>(
-      buildTarget(environmentId),
-      'magpie.groups',
-      {},
-      { signal: controller.signal }
-    )
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey: 'groups',
+      force,
+      loader: () => callRuntimeRpc<MagpieGroupsResponse>(requestTarget, 'magpie.groups', {})
+    })
       .then((res) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setGroups(res.groups)
           setHiddenGroupIds(res.hiddenGroupIds ?? [])
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setGroupsError(toErrorMessage(cause))
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setGroupsLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, gatewayReachable, refreshNonce])
 
   const syncCatalog = useCallback(() => {
@@ -170,18 +154,59 @@ export function useMagpieGroupsData(
     [environmentId]
   )
 
+  const mutateGroup = useCallback(
+    (method: string, params: unknown, busyKey: string, successMessage: string) =>
+      runBusyAction({
+        busyKey,
+        successMessage,
+        fallback: false,
+        onBusyChange: setGroupActionBusy,
+        run: async () => {
+          const res = await callRuntimeRpc<MagpieGroupsResponse>(
+            buildTarget(environmentId),
+            method,
+            params
+          )
+          applyGroupsResponse(res)
+          return true
+        }
+      }),
+    [applyGroupsResponse, environmentId]
+  )
+
+  const mutateRule = useCallback(
+    (method: string, params: unknown, busyKey: string, successMessage: string) =>
+      runBusyAction({
+        busyKey,
+        successMessage,
+        fallback: null,
+        onBusyChange: setGroupActionBusy,
+        run: async () => {
+          const reqTarget = buildTarget(environmentId)
+          const detail = await callRuntimeRpc<MagpieRoutingGroupDetail>(reqTarget, method, params)
+          void callRuntimeRpc<MagpieGroupsResponse>(
+            reqTarget,
+            'magpie.groups',
+            {},
+            { background: true }
+          )
+            .then(applyGroupsResponse)
+            .catch(() => {})
+          return detail
+        }
+      }),
+    [applyGroupsResponse, environmentId]
+  )
+
   const addGroup = useCallback(
     (args: { name: string; models: string[]; routing?: string; stays?: string }) =>
-      runGroupMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.addGroup',
-        params: args,
-        busyKey: 'add',
-        successMessage: t('settings.magpie.groups.created', 'Routing group created.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateGroup(
+        'magpie.addGroup',
+        args,
+        'add',
+        t('settings.magpie.groups.created', 'Routing group created.')
+      ),
+    [mutateGroup, t]
   )
 
   const updateGroup = useCallback(
@@ -194,86 +219,68 @@ export function useMagpieGroupsData(
       note?: string
       pick?: string
     }) =>
-      runGroupMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.updateGroup',
-        params: args,
-        busyKey: `update:${args.id}`,
-        successMessage: t('settings.magpie.groups.updated', 'Routing group saved.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateGroup(
+        'magpie.updateGroup',
+        args,
+        `update:${args.id}`,
+        t('settings.magpie.groups.updated', 'Routing group saved.')
+      ),
+    [mutateGroup, t]
   )
 
   const deleteGroup = useCallback(
     (id: string) =>
-      runGroupMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.deleteGroup',
-        params: { id },
-        busyKey: `delete:${id}`,
-        successMessage: t('settings.magpie.groups.deleted', 'Routing group removed.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateGroup(
+        'magpie.deleteGroup',
+        { id },
+        `delete:${id}`,
+        t('settings.magpie.groups.deleted', 'Routing group removed.')
+      ),
+    [mutateGroup, t]
   )
 
   const restoreGroup = useCallback(
     (id: string) =>
-      runGroupMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.restoreGroup',
-        params: { id },
-        busyKey: `restore:${id}`,
-        successMessage: t('settings.magpie.groups.restored', 'Routing group restored.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateGroup(
+        'magpie.restoreGroup',
+        { id },
+        `restore:${id}`,
+        t('settings.magpie.groups.restored', 'Routing group restored.')
+      ),
+    [mutateGroup, t]
   )
 
   const addGroupRule = useCallback(
     (input: MagpieGroupRuleAddInput) =>
-      runRuleMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.addGroupRule',
-        params: input,
-        busyKey: `rule:add:${input.groupId}`,
-        successMessage: t('settings.magpie.groups.ruleAdded', 'Rule added.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateRule(
+        'magpie.addGroupRule',
+        input,
+        `rule:add:${input.groupId}`,
+        t('settings.magpie.groups.ruleAdded', 'Rule added.')
+      ),
+    [mutateRule, t]
   )
 
   const deleteGroupRule = useCallback(
     (groupId: string, index: number) =>
-      runRuleMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.deleteGroupRule',
-        params: { groupId, index },
-        busyKey: `rule:delete:${groupId}:${index}`,
-        successMessage: t('settings.magpie.groups.ruleDeleted', 'Rule deleted.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateRule(
+        'magpie.deleteGroupRule',
+        { groupId, index },
+        `rule:delete:${groupId}:${index}`,
+        t('settings.magpie.groups.ruleDeleted', 'Rule deleted.')
+      ),
+    [mutateRule, t]
   )
 
   const moveGroupRule = useCallback(
     (groupId: string, from: number, to: number) =>
-      runRuleMutation({
-        target: buildTarget(environmentId),
-        method: 'magpie.moveGroupRule',
-        params: { groupId, from, to },
-        busyKey: `rule:move:${groupId}:${from}`,
-        successMessage: t('settings.magpie.groups.ruleMoved', 'Rule order updated.'),
-        onResult: applyGroupsResponse,
-        onBusyChange: setGroupActionBusy
-      }),
-    [applyGroupsResponse, environmentId, t]
+      mutateRule(
+        'magpie.moveGroupRule',
+        { groupId, from, to },
+        `rule:move:${groupId}:${from}`,
+        t('settings.magpie.groups.ruleMoved', 'Rule order updated.')
+      ),
+    [mutateRule, t]
   )
 
   return {

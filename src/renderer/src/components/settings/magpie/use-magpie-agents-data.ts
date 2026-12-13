@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieAgentSummary,
   MagpieAgentsResponse
@@ -44,39 +49,57 @@ async function runAgentAction(
 }
 
 export function useMagpieAgentsData(target: RuntimeClientTarget, refreshNonce: number) {
-  const [agents, setAgents] = useState<MagpieAgentSummary[] | null>(null)
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const [agents, setAgentsState] = useState<MagpieAgentSummary[] | null>(() =>
+    getMagpieCachedValue<MagpieAgentSummary[]>(buildTarget(environmentId), 'agents')
+  )
   const [agentsLoading, setAgentsLoading] = useState(false)
   const [agentsError, setAgentsError] = useState<string | null>(null)
   const [agentActionBusy, setAgentActionBusy] = useState<string | null>(null)
 
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const setAgents = useCallback(
+    (next: MagpieAgentSummary[]) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'agents', next)
+      setAgentsState(next)
+    },
+    [environmentId]
+  )
 
   useEffect(() => {
-    const controller = new AbortController()
-    setAgentsLoading(true)
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const cached = getMagpieCachedValue<MagpieAgentSummary[]>(requestTarget, 'agents')
+    if (cached) {
+      setAgentsState(cached)
+    }
+    const force = refreshNonce > 0
+    setAgentsLoading(force || cached === null)
     setAgentsError(null)
-    void callRuntimeRpc<MagpieAgentsResponse>(
-      buildTarget(environmentId),
-      'magpie.agents',
-      {},
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setAgents(res.agents)
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey: 'agents',
+      force,
+      loader: async () =>
+        (await callRuntimeRpc<MagpieAgentsResponse>(requestTarget, 'magpie.agents', {})).agents
+    })
+      .then((nextAgents) => {
+        if (!cancelled) {
+          setAgentsState(nextAgents)
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setAgentsError(toErrorMessage(cause))
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setAgentsLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce])
 
   const setAgentModel = useCallback(
@@ -88,7 +111,7 @@ export function useMagpieAgentsData(target: RuntimeClientTarget, refreshNonce: n
         setAgentActionBusy
       )
     },
-    [environmentId]
+    [environmentId, setAgents]
   )
 
   const disconnectAgent = useCallback(
@@ -100,7 +123,7 @@ export function useMagpieAgentsData(target: RuntimeClientTarget, refreshNonce: n
         setAgentActionBusy
       )
     },
-    [environmentId]
+    [environmentId, setAgents]
   )
 
   return {

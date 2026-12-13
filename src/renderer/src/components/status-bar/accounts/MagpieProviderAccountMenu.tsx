@@ -4,6 +4,12 @@ import { RefreshCw, UserPlus } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue,
+  subscribeMagpieCache
+} from '@/runtime/magpie/magpie-query-cache'
 import { useAppStore } from '@/store/index'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -27,13 +33,19 @@ async function loadAgentAccounts(
   target: RuntimeClientTarget,
   agent: string
 ): Promise<MagpieSubscriptionAccount[]> {
-  const response = await callRuntimeRpc<MagpieAccountsResponse>(target, 'magpie.accounts', {})
-  return filterMagpieAccountsForAgent(response.accounts, agent)
+  const accounts = await loadMagpieCached({
+    target,
+    sliceKey: 'accounts',
+    loader: async () =>
+      (await callRuntimeRpc<MagpieAccountsResponse>(target, 'magpie.accounts', {})).accounts
+  })
+  return filterMagpieAccountsForAgent(accounts, agent)
 }
 
 async function runSwitchAccountAction(args: {
   target: RuntimeClientTarget
-  agent: string
+  providerAgent: string
+  switchAgent: string
   switchTarget: string
   chatAction?: ChatAccountAction
   unavailableMessage: string
@@ -52,11 +64,12 @@ async function runSwitchAccountAction(args: {
       args.target,
       'magpie.switchAccount',
       {
-        agent: args.agent,
+        agent: args.switchAgent,
         target: args.switchTarget
       }
     )
-    args.onAccounts(filterMagpieAccountsForAgent(response.accounts, args.agent))
+    setMagpieCachedValue(args.target, 'accounts', response.accounts)
+    args.onAccounts(filterMagpieAccountsForAgent(response.accounts, args.providerAgent))
     toast.success(args.switchedMessage)
     args.onSwitched?.()
   } catch (cause) {
@@ -81,6 +94,7 @@ async function runRefreshAccountsAction(args: {
       'magpie.refreshAccounts',
       {}
     )
+    setMagpieCachedValue(args.target, 'accounts', response.accounts)
     args.onAccounts(filterMagpieAccountsForAgent(response.accounts, args.agent))
     toast.success(args.refreshedMessage)
     args.onSwitched?.()
@@ -101,7 +115,7 @@ export function MagpieProviderAccountMenu({
   chatAction,
   onSwitched
 }: {
-  agent: 'claude' | 'codex' | 'antigravity'
+  agent: string
   target: RuntimeClientTarget
   provider: ProviderRateLimits | null
   iconOnly?: boolean
@@ -114,13 +128,18 @@ export function MagpieProviderAccountMenu({
   const displayMode = normalizeUsagePercentageDisplay(
     useAppStore((state) => state.usagePercentageDisplay)
   )
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
   const [open, setOpen] = useState(false)
-  const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[]>(() => {
+    const cached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(target, 'accounts')
+    return cached ? filterMagpieAccountsForAgent(cached, agent) : []
+  })
+  const [loaded, setLoaded] = useState(
+    () => getMagpieCachedValue<MagpieSubscriptionAccount[]>(target, 'accounts') !== null
+  )
   const [busy, setBusy] = useState(false)
   const mountedRef = useRef(true)
 
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
   const refreshList = useCallback(() => {
     const rpcTarget: RuntimeClientTarget = environmentId
       ? { kind: 'environment', environmentId }
@@ -142,13 +161,32 @@ export function MagpieProviderAccountMenu({
 
   useEffect(() => {
     mountedRef.current = true
+    const rpcTarget: RuntimeClientTarget = environmentId
+      ? { kind: 'environment', environmentId }
+      : { kind: 'local' }
+    const initialCached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(rpcTarget, 'accounts')
+    if (initialCached) {
+      setAccounts(filterMagpieAccountsForAgent(initialCached, agent))
+      setLoaded(true)
+    } else {
+      setAccounts([])
+      setLoaded(false)
+    }
+    const unsubscribe = subscribeMagpieCache(rpcTarget, 'accounts', () => {
+      const cached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(rpcTarget, 'accounts')
+      if (cached && mountedRef.current) {
+        setAccounts(filterMagpieAccountsForAgent(cached, agent))
+        setLoaded(true)
+      }
+    })
     if (chatAction) {
       refreshList()
     }
     return () => {
       mountedRef.current = false
+      unsubscribe()
     }
-  }, [chatAction, refreshList])
+  }, [agent, chatAction, environmentId, refreshList])
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -160,7 +198,7 @@ export function MagpieProviderAccountMenu({
     [refreshList]
   )
 
-  const handleSelectAccount = (switchTarget: string): void => {
+  const handleSelectAccount = (switchAgent: string, switchTarget: string): void => {
     if (busy) {
       return
     }
@@ -170,7 +208,8 @@ export function MagpieProviderAccountMenu({
       : { kind: 'local' }
     void runSwitchAccountAction({
       target: rpcTarget,
-      agent,
+      providerAgent: agent,
+      switchAgent,
       switchTarget,
       chatAction,
       unavailableMessage: t(
@@ -303,7 +342,7 @@ export function MagpieProviderAccountMenu({
                   onSelect={(event) => {
                     event.preventDefault()
                     if (!account.active && account.on) {
-                      handleSelectAccount(display.target)
+                      handleSelectAccount(account.agent, display.target)
                     }
                   }}
                 >

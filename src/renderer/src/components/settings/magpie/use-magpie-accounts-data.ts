@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue,
+  subscribeMagpieCache
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieAccountsResponse,
   MagpieSubscriptionAccount
@@ -58,39 +64,68 @@ async function runAccountAction(
 
 export function useMagpieAccountsData(target: RuntimeClientTarget, refreshNonce: number) {
   const t = useTranslate()
-  const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[] | null>(null)
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const [accounts, setAccountsState] = useState<MagpieSubscriptionAccount[] | null>(() =>
+    getMagpieCachedValue<MagpieSubscriptionAccount[]>(buildTarget(environmentId), 'accounts')
+  )
   const [accountsLoading, setAccountsLoading] = useState(false)
   const [accountsError, setAccountsError] = useState<string | null>(null)
   const [accountActionBusy, setAccountActionBusy] = useState<string | null>(null)
 
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const setAccounts = useCallback(
+    (next: MagpieSubscriptionAccount[]) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'accounts', next)
+      setAccountsState(next)
+    },
+    [environmentId]
+  )
 
   useEffect(() => {
-    const controller = new AbortController()
-    setAccountsLoading(true)
+    const requestTarget = buildTarget(environmentId)
+    return subscribeMagpieCache(requestTarget, 'accounts', () => {
+      const next = getMagpieCachedValue<MagpieSubscriptionAccount[]>(requestTarget, 'accounts')
+      if (next) {
+        setAccountsState(next)
+      }
+    })
+  }, [environmentId])
+
+  useEffect(() => {
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const cached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(requestTarget, 'accounts')
+    if (cached) {
+      setAccountsState(cached)
+    }
+    const force = refreshNonce > 0
+    setAccountsLoading(force || cached === null)
     setAccountsError(null)
-    void callRuntimeRpc<MagpieAccountsResponse>(
-      buildTarget(environmentId),
-      'magpie.accounts',
-      {},
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setAccounts(res.accounts)
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey: 'accounts',
+      force,
+      loader: async () =>
+        (await callRuntimeRpc<MagpieAccountsResponse>(requestTarget, 'magpie.accounts', {}))
+          .accounts
+    })
+      .then((nextAccounts) => {
+        if (!cancelled) {
+          setAccountsState(nextAccounts)
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setAccountsError(toErrorMessage(cause))
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setAccountsLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce])
 
   const switchAccount = useCallback(
@@ -107,7 +142,7 @@ export function useMagpieAccountsData(target: RuntimeClientTarget, refreshNonce:
           forgotten: t('settings.magpie.accounts.forgotten', 'Account removed.')
         }
       ),
-    [environmentId, t]
+    [environmentId, setAccounts, t]
   )
 
   const forgetAccount = useCallback(
@@ -124,7 +159,7 @@ export function useMagpieAccountsData(target: RuntimeClientTarget, refreshNonce:
           forgotten: t('settings.magpie.accounts.forgotten', 'Account removed.')
         }
       ),
-    [environmentId, t]
+    [environmentId, setAccounts, t]
   )
 
   const refreshAccounts = useCallback(
@@ -141,7 +176,7 @@ export function useMagpieAccountsData(target: RuntimeClientTarget, refreshNonce:
           forgotten: t('settings.magpie.accounts.forgotten', 'Account removed.')
         }
       ),
-    [environmentId, t]
+    [environmentId, setAccounts, t]
   )
 
   return {
