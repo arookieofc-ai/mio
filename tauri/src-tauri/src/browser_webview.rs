@@ -33,6 +33,13 @@ const EVENT_CERTIFICATE_FAILURE: &str = "browser:certificate-failure-changed";
 const CERTIFICATE_CHALLENGE_TTL_MS: u64 = 5 * 60 * 1000;
 const MAX_PENDING_CERTIFICATE_CHALLENGES: usize = 32;
 const MAX_CERTIFICATE_GRANTS: usize = 32;
+#[cfg(windows)]
+// Custom arguments replace Wry's WebView2 defaults, including its autoplay policy.
+const DOC_PREVIEW_BROWSER_ARGS: &str = concat!(
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection ",
+    "--autoplay-policy=no-user-gesture-required ",
+    "--blink-settings=dnsPrefetchingEnabled=false"
+);
 
 #[derive(Debug, Clone, Copy)]
 struct AgentInputMark {
@@ -3253,6 +3260,10 @@ pub async fn mio_browser_create(
         let profile_dir =
             crate::browser_partition_dir::resolve_browser_partition_dir(&app, partition)?;
         builder = builder.data_directory(profile_dir);
+        if partition == crate::doc_preview::DOC_PREVIEW_PARTITION {
+            // Blink resolves rel=dns-prefetch outside the preview navigation gate.
+            builder = builder.additional_browser_args(DOC_PREVIEW_BROWSER_ARGS);
+        }
     }
     let builder = builder
         .focused(false)

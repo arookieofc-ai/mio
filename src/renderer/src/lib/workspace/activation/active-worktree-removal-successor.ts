@@ -24,6 +24,7 @@ import {
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { isWorktreeRetiredByRemoval } from '../../../../../shared/worktree/removal/removal-visibility'
+import { getWorktreeHostIdentity } from '../../../../../shared/worktree/host-qualified-identity'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
 type RemovedActiveRow = {
@@ -104,6 +105,10 @@ export function pickActiveWorktreeSuccessor(
   return siblings.find((worktree) => worktree.isMainWorktree) ?? null
 }
 
+function showsWorkspaceTerminal(state: AppState): boolean {
+  return state.activeView === 'terminal' && state.activePendingCreationId === null
+}
+
 function listedActiveRow(state: AppState): RemovedActiveRow | null {
   const id = state.activeWorktreeId
   const row = id ? findListedRow(state, id, state.activeWorkspaceExecutionHostId) : undefined
@@ -117,12 +122,42 @@ function listedActiveRow(state: AppState): RemovedActiveRow | null {
     : null
 }
 
-function isSelectionEmptyTerminalView(state: AppState): boolean {
-  return (
-    state.activeView === 'terminal' &&
-    state.activePendingCreationId === null &&
-    state.activeWorktreeId === null
+/** Leave the active workspace once its confirmed deletion has marked it deleting. */
+export function leaveActiveWorktreeBeingDeleted(
+  targets: readonly Pick<Worktree, 'id' | 'hostId'>[]
+): void {
+  const state = useAppStore.getState()
+  const removed = showsWorkspaceTerminal(state) ? listedActiveRow(state) : null
+  if (!removed) {
+    return
+  }
+  const active = { id: removed.id, hostId: removed.hostId ?? undefined }
+  if (!getDeleteStateForWorktreeHost(active, state.deleteStateByWorktreeId)?.isDeleting) {
+    return
+  }
+  const activeIdentity = getWorktreeHostIdentity(active)
+  if (!targets.some((target) => getWorktreeHostIdentity(target) === activeIdentity)) {
+    return
+  }
+  const successor = pickActiveWorktreeSuccessor(
+    state,
+    removed,
+    getSidebarSleepingSweepRetainedIds()
   )
+  // Keep successor focus from replacing the removed row's spatial context.
+  if (
+    !successor ||
+    !activateAndRevealWorktree(successor.id, {
+      revealInSidebar: false,
+      executionHostId: successor.hostId
+    })
+  ) {
+    state.setActiveWorktree(null)
+  }
+}
+
+function isSelectionEmptyTerminalView(state: AppState): boolean {
+  return showsWorkspaceTerminal(state) && state.activeWorktreeId === null
 }
 
 /** Focus a successor once the active row is gone and selection is empty. Remember the last listed active row because removal and selection clearing can arrive in either order. */
@@ -136,10 +171,7 @@ export function installActiveWorktreeRemovalSuccessor(store = useAppStore): () =
     [...scopes].some((scope) => matchesScope(row, scope))
   const observe = (): RemovedActiveRow | null => {
     const state = store.getState()
-    const row =
-      state.activeView === 'terminal' && state.activePendingCreationId === null
-        ? listedActiveRow(state)
-        : null
+    const row = showsWorkspaceTerminal(state) ? listedActiveRow(state) : null
     return row && !isScoped(row) ? row : null
   }
   witness = observe()
@@ -155,8 +187,7 @@ export function installActiveWorktreeRemovalSuccessor(store = useAppStore): () =
       const active = findListedRow(current, removed.id, removed.hostId)
       if (
         generation !== scheduled ||
-        current.activeView !== 'terminal' ||
-        current.activePendingCreationId !== null ||
+        !showsWorkspaceTerminal(current) ||
         current.activeWorktreeId !== removed.id ||
         current.activeWorkspaceExecutionHostId !== removed.hostId ||
         !active ||
@@ -220,7 +251,7 @@ export function installActiveWorktreeRemovalSuccessor(store = useAppStore): () =
       witness = null
       generation += 1
     }
-    if (next.activeView !== 'terminal' || next.activePendingCreationId !== null) {
+    if (!showsWorkspaceTerminal(next)) {
       return
     }
     if (next.activeWorktreeId !== null) {

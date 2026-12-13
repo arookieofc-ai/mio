@@ -105,3 +105,19 @@ export function makeFacets(input: FacetFixtureInput = {}): WorkspaceCleanupFacet
   }
   return buildWorkspaceCleanupFacets(candidate, sources)
 }
+
+export function makeNamedFacets(
+  name: string,
+  input: FacetFixtureInput = {}
+): WorkspaceCleanupFacets {
+  return makeFacets({
+    ...input,
+    candidate: {
+      worktreeId: `repo-1::/repo/${name}`,
+      displayName: name,
+      path: `/repo/${name}`,
+      branch: `refs/heads/${name}`,
+      ...input.candidate
+    }
+  })
+}

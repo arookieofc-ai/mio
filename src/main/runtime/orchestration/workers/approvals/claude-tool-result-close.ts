@@ -2,7 +2,9 @@
  *  (probes 2026-11-10/11/15, Claude 2.1.322): the hook decision it took, written with the
  *  tool_result, so an allowed command's only once it finishes, and that tool_result: a hook's deny
  *  message verbatim, the user's No, the 2:00 safety-check block, or the command's own output, which
- *  is an error when an allowed command fails. Hook events do not say this: a deny or a No fires no PostToolUse or PostToolUseFailure. */
+ *  is an error when an allowed command fails. Hook events do not say this: a deny or a No fires no PostToolUse or PostToolUseFailure.
+ *  A call a Code Mode script makes (2.1.332) records no hook decision, and its deny message reads
+ *  `Permission denied for <tool>: <message>`. */
 import { isNonNullObject as isRecord } from '../../../../../shared/validation/is-record'
 import { readClaudeTranscriptTailText } from '../../../../claude/transcripts/claude-transcript-tail-text'
 import type { WorkerApprovalOutcome } from '../../../../../shared/orchestration/approvals/worker-approval-payload'
@@ -19,6 +21,7 @@ export type ClaudeToolClose = 'hook-denied' | 'user-denied' | 'auto-denied' | 'r
 const TAIL_BYTES = 512 * 1024
 const USER_DENIED = "The user doesn't want to proceed with this tool use"
 const AUTO_DENIED = 'denied by a built-in Claude Code safety check'
+const SCRIPT_CALL_DENIED = /^Permission denied for \S+: +/
 
 /** Null until the transcript holds either for this call, or unless the path is a regular file: a FIFO
  *  or device would never finish a read. */
@@ -84,12 +87,14 @@ function textOf(content: unknown): string {
     : ''
 }
 
-/** `ourDeny`: the message Mio's hook sent, so only that exact text is credited to Mio. */
+/** `ourDeny`: the message Mio's hook sent, so only that text, bare or behind Code Mode's prefix, is
+ *  credited to Mio. */
 export function claudeToolClose(result: ClaudeToolResult, ourDeny: string | null): ClaudeToolClose {
   if (!result.isError) {
     return 'ran'
   }
-  if (ourDeny !== null && result.text.trim() === ourDeny.trim()) {
+  const text = result.text.trim()
+  if (ourDeny !== null && [text, text.replace(SCRIPT_CALL_DENIED, '')].includes(ourDeny.trim())) {
     return 'hook-denied'
   }
   if (result.text.startsWith(USER_DENIED)) {
@@ -99,7 +104,7 @@ export function claudeToolClose(result: ClaudeToolResult, ourDeny: string | null
 }
 
 /** Whether Claude took Mio's hook answer for this call. Its record of the hook decision says so
- *  outright; without one (an older Claude), only a result that answer
+ *  outright; without one (an older Claude, or a Code Mode script's call), only a result that answer
  *  alone gives: our deny text, or, after an allow, anything but a person's No or the auto-block,
  *  since an allowed command that fails records an error result too. */
 export function claudeTookHookAnswer(
