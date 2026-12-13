@@ -74,12 +74,13 @@ export async function classifyDaemonGeneration(
     parsed.pid,
     socketPath,
     getDaemonTokenPath(runtimeDir, protocolVersion),
-    parsed.startedAtMs
+    parsed.startedAtMs,
+    protocolVersion
   )
   if (identity === 'match') {
     return 'live'
   }
-  return identity === 'mismatch' ? 'exited' : byEndpoint()
+  return identity === 'mismatch' ? 'exited' : 'unverifiable'
 }
 
 /** Every daemon generation alive in this runtime dir, sorted; null when any one cannot be ruled in or out. */

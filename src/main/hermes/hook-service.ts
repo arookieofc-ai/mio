@@ -16,6 +16,7 @@ import {
 } from './hermes-config-yaml'
 import { ensureHermesGatewayPluginCurrent } from './hermes-gateway-plugin-currency'
 import {
+  getActiveProfileHome,
   getConfigPath,
   getPluginDir,
   getPluginFilesState,
@@ -60,23 +61,30 @@ function buildStatus(configPath: string, config: HermesConfig): AgentHookInstall
 }
 
 // Why: each named profile loads plugins and client_env_passthrough from its own home, so a copy there must track Mio's.
+// A failed write must not leave mio-status enabled without its plugin: install writes the plugin
+// before the config, remove takes it out after.
 async function updateManagedProfiles(
-  update: (content: string | null) => { content: string | null },
-  onUpdated: (pluginDir: string) => void | Promise<void>
+  update: (content: string | null, active: boolean) => { content: string | null },
+  plugin: {
+    beforeConfig?: (pluginDir: string) => void | Promise<void>
+    afterConfig?: (pluginDir: string) => void | Promise<void>
+  },
+  active: string | null = null
 ): Promise<void> {
-  for (const home of listManagedProfileHomes()) {
+  for (const home of listManagedProfileHomes(active)) {
     try {
       const configPath = getConfigPath(home)
       const parsed = readConfigFile(configPath)
-      const next = parsed.ok ? update(parsed.content) : { content: null }
+      const next = parsed.ok ? update(parsed.content, home === active) : { content: null }
       if (!parsed.ok || next.content === null) {
         continue
       }
-      // Config first: a failed write must not leave mio-status enabled without its plugin.
+      const pluginDir = getPluginDir(home)
+      await plugin.beforeConfig?.(pluginDir)
       if (next.content !== parsed.content) {
         writeConfigFile(configPath, next.content)
       }
-      await onUpdated(getPluginDir(home))
+      await plugin.afterConfig?.(pluginDir)
     } catch (error) {
       console.warn(`[hermes] skipped profile ${home}:`, error)
     }
@@ -153,10 +161,15 @@ export class HermesHookService {
       writeConfigFile(configPath, next.content)
     }
     reloadStaleGateway(dirname(configPath))
-    await updateManagedProfiles(refreshProfileMioStatusContent, (pluginDir) => {
-      writePluginFiles(pluginDir)
-      reloadStaleGateway(dirname(dirname(pluginDir)))
-    })
+    // A root's chats and bots run its active profile, which loads only its own plugins.
+    await updateManagedProfiles(
+      refreshProfileMioStatusContent,
+      {
+        beforeConfig: writePluginFiles,
+        afterConfig: (pluginDir) => reloadStaleGateway(dirname(dirname(pluginDir)))
+      },
+      await getActiveProfileHome(dirname(configPath))
+    )
     return this.getStatus()
   }
 
@@ -193,9 +206,9 @@ export class HermesHookService {
     if (getPluginFilesState(pluginDir).managed) {
       await rm(pluginDir, { recursive: true, force: true })
     }
-    await updateManagedProfiles(removeMioStatusContent, (dir) =>
-      rm(dir, { recursive: true, force: true })
-    )
+    await updateManagedProfiles(removeMioStatusContent, {
+      afterConfig: (dir) => rm(dir, { recursive: true, force: true })
+    })
     return this.getStatus()
   }
 }

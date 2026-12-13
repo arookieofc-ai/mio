@@ -12,7 +12,7 @@ import {
   type InstallLockOwnerFile
 } from './remote-install-lock-commands'
 import { RELAY_REMOTE_DIR } from './remote-install-root'
-import { removeRemoteTreeCommand } from '../../ssh/remote-exec/ssh-remote-commands'
+import { removeOwnedInstallLockCommand } from './remote-install-lock-owner-commands'
 import {
   isWindowsRemoteHost,
   joinRemotePath,
@@ -71,12 +71,9 @@ async function releaseRuntimeStoreLock(
   storeDir: string,
   owner: InstallLockOwnerFile
 ): Promise<void> {
-  const windows = isWindowsRemoteHost(host)
   const lock = lockDir(host, storeDir)
   // Host-side release may already have allowed a successor to acquire the lock.
-  const command = windows
-    ? removeRemoteTreeCommand(host, lock)
-    : `${posixReleaseOwnedLockCommand(host, lock, owner)} || true`
+  const command = removeOwnedInstallLockCommand(host, lock, owner)
   await execHostCommand(conn, host, command).catch((error) => {
     if (isUnconfirmedSshCommandTermination(error)) {
       throw error
@@ -93,32 +90,41 @@ async function tryAcquireRuntimeStoreLock(
   signal?: AbortSignal
 ): Promise<boolean> {
   const lock = lockDir(host, storeDir)
+  signal?.throwIfAborted()
+  let acquired = false
   try {
+    // Mkdir and owner write are one uninterrupted command: a cancelled create or takeover
+    // could leave a lock no owner check can release.
     const created = await execHostCommand(
       conn,
       host,
-      tryCreateInstallLockCommand(host, lock, owner),
-      {
-        signal
-      }
+      tryCreateInstallLockCommand(host, lock, owner)
     )
-    if (created.trim().endsWith('OK')) {
-      return true
+    acquired = created.trim().endsWith('OK')
+    if (!acquired) {
+      const stolen = await execHostCommand(
+        conn,
+        host,
+        tryStealInstallLockCommand(host, lock, INSTALL_LOCK_STALE_SECONDS, owner)
+      )
+      acquired = stolen.trim().endsWith('OK')
     }
-    const stolen = await execHostCommand(
-      conn,
-      host,
-      tryStealInstallLockCommand(host, lock, INSTALL_LOCK_STALE_SECONDS, owner),
-      { signal }
-    )
-    return stolen.trim().endsWith('OK')
   } catch (error) {
     if (isUnconfirmedSshCommandTermination(error)) {
       throw error
     }
+    // The command ran without the caller's signal; a lost answer may still have taken the lock.
+    await releaseRuntimeStoreLock(conn, host, storeDir, owner)
     signal?.throwIfAborted()
     return false
   }
+  if (signal?.aborted) {
+    if (acquired) {
+      await releaseRuntimeStoreLock(conn, host, storeDir, owner)
+    }
+    signal.throwIfAborted()
+  }
+  return acquired
 }
 
 function newOwner(): InstallLockOwnerFile {

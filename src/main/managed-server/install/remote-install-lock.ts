@@ -5,12 +5,18 @@ import { isUnconfirmedSshCommandTermination } from '../../ssh/remote-exec/remote
 import { isRelayGcClaimed, waitForRelayGcClaimRelease } from './remote-install-gc-claim'
 import {
   acquireInstallLockParentCommand,
+  installLockStealReason,
   lockAgeSecondsCommand,
   tryCreateInstallLockCommand,
   tryStealInstallLockCommand,
   type InstallLockOwnerFile
 } from './remote-install-lock-commands'
-import type { InstallLockExitedOwner } from './remote-install-lock-exited-owner'
+import { removeOwnedInstallLockCommand } from './remote-install-lock-owner-commands'
+import {
+  exitedOwnerFor,
+  type InstallLockExitedOwnerProof
+} from './remote-install-lock-exited-owner-proof'
+export type { InstallLockExitedOwnerProof } from './remote-install-lock-exited-owner-proof'
 import {
   tryTakeOverExitedHolder,
   type HolderTakeoverState
@@ -130,9 +136,22 @@ export async function acquireInstallLock(
     if (!(await unlessUnconfirmed(isClaimed(), true)) && !options?.signal?.aborted) {
       return true
     }
-    await unlessUnconfirmed(execHostCommand(conn, host, removeRemoteTreeCommand(host, lockDir)), '')
+    const remove = options?.owner
+      ? removeOwnedInstallLockCommand(host, lockDir, options.owner)
+      : removeRemoteTreeCommand(host, lockDir)
+    await unlessUnconfirmed(execHostCommand(conn, host, remove), '')
     options?.signal?.throwIfAborted()
     return false
+  }
+  // Only the holder's own token permits removal, so a late release spares a successor.
+  const releaseOwnedLock = async (): Promise<void> => {
+    if (!options?.owner) {
+      return
+    }
+    await unlessUnconfirmed(
+      execHostCommand(conn, host, removeOwnedInstallLockCommand(host, lockDir, options.owner)),
+      ''
+    )
   }
 
   const start = Date.now()
@@ -184,22 +203,31 @@ export async function acquireInstallLock(
     await execHostCommand(conn, host, acquireInstallLockParentCommand(host, remoteRelayDir), {
       signal: options?.signal
     })
+    let result: string | null = null
     try {
-      const createCommand = tryCreateInstallLockCommand(host, lockDir, options?.owner)
-      const result = await execHostCommand(conn, host, createCommand, {
-        signal: options?.signal
-      })
-      if (result.trim().endsWith('OK') && (await keptAfterGcRecheck())) {
-        return
-      }
-      sawHolder = true
+      // Mkdir and owner write are one uninterrupted command: a cancelled create would leave
+      // a lock no owner check can release.
+      result = await execHostCommand(
+        conn,
+        host,
+        tryCreateInstallLockCommand(host, lockDir, options?.owner)
+      )
     } catch (err) {
       if (isUnconfirmedSshCommandTermination(err)) {
         throw err
       }
+      // A confirmed error may still follow a committed owner write.
+      await releaseOwnedLock()
       options?.signal?.throwIfAborted()
       // Retried until the bounded wait expires: one refused channel is not a verdict.
       lastCommandError = err
+    }
+    if (result !== null) {
+      if (result.trim().endsWith('OK') && (await keptAfterGcRecheck())) {
+        return
+      }
+      sawHolder = true
+      options?.signal?.throwIfAborted()
     }
     if (probedOwner && Date.now() - lastHolderProbeAt >= INSTALL_LOCK_HOLDER_PROBE_MS) {
       lastHolderProbeAt = Date.now()
@@ -213,7 +241,7 @@ export async function acquireInstallLock(
         options?.signal
       )
       if (steal) {
-        console.warn(`[ssh] Stealing ${stealReason(steal)} install lock at ${lockDir}`)
+        console.warn(`[ssh] Stealing ${installLockStealReason(steal)} install lock at ${lockDir}`)
         if (await keptAfterGcRecheck()) {
           return
         }
@@ -231,11 +259,13 @@ export async function acquireInstallLock(
       options?.allowStaleTakeover !== false &&
       Date.now() - lastStaleCheckAt >= INSTALL_LOCK_STALE_RECHECK_MS
     ) {
+      options?.signal?.throwIfAborted()
       lastStaleCheckAt = Date.now()
       const exitedOwner = await exitedOwnerFor(lockDir, options)
       // Recover stale locks immediately, then recheck as fresh locks age.
-      const steal = await unlessUnconfirmed(
-        execHostCommand(
+      let steal: string
+      try {
+        steal = await execHostCommand(
           conn,
           host,
           tryStealInstallLockCommand(
@@ -244,14 +274,18 @@ export async function acquireInstallLock(
             INSTALL_LOCK_STALE_SECONDS,
             options?.owner,
             exitedOwner
-          ),
-          { signal: options?.signal }
-        ),
-        'BUSY'
-      )
-      options?.signal?.throwIfAborted()
+          )
+        )
+      } catch (err) {
+        if (isUnconfirmedSshCommandTermination(err)) {
+          throw err
+        }
+        await releaseOwnedLock()
+        options?.signal?.throwIfAborted()
+        steal = 'BUSY'
+      }
       if (steal.trim().endsWith('OK')) {
-        const reason = stealReason(steal)
+        const reason = installLockStealReason(steal)
         if (exitedOwner && reason === 'exited-owner') {
           options?.exitedOwner?.reclaimed(exitedOwner.token)
         }
@@ -259,10 +293,13 @@ export async function acquireInstallLock(
         if (await keptAfterGcRecheck()) {
           return
         }
-      } else if (options?.onWait || options?.waitThroughStaleTakeover) {
-        const ageMs = await readInstallLockAgeMs(conn, lockDir, host, options.signal)
-        lastAge = ageMs === null ? null : { ms: ageMs, at: Date.now() }
-        reportWait()
+      } else {
+        options?.signal?.throwIfAborted()
+        if (options?.onWait || options?.waitThroughStaleTakeover) {
+          const ageMs = await readInstallLockAgeMs(conn, lockDir, host, options.signal)
+          lastAge = ageMs === null ? null : { ms: ageMs, at: Date.now() }
+          reportWait()
+        }
       }
     }
     if (Date.now() - lastWaitLogAt >= INSTALL_LOCK_STALE_RECHECK_MS) {
@@ -277,45 +314,6 @@ export async function acquireInstallLock(
     }
     await waitForInstallLockPoll(options?.signal)
   }
-}
-
-function stealReason(steal: string): string {
-  const result = steal.trim()
-  if (result.endsWith('REBOOT_OK')) {
-    return 'previous-boot'
-  }
-  if (result.endsWith('EXITED_OWNER_OK')) {
-    return 'exited-owner'
-  }
-  return result.endsWith('HOLDER_EXITED_OK') ? 'exited-holder' : 'stale'
-}
-
-export type InstallLockExitedOwnerProof = {
-  /** The token a provably exited holder wrote into `lockDir`, or null when none is proven. */
-  find(lockDir: string): Promise<string | null>
-  reclaimed(token: string): void
-  quietSeconds: number
-  /** Held by the steal across the takeover, so no mutation is admitted under the old owner. */
-  mutationLock?: string
-}
-
-async function exitedOwnerFor(
-  lockDir: string,
-  options: { owner?: InstallLockOwnerFile; exitedOwner?: InstallLockExitedOwnerProof } | undefined
-): Promise<InstallLockExitedOwner | undefined> {
-  const proof = options?.exitedOwner
-  if (!proof || !options?.owner) {
-    return undefined
-  }
-  const token = await proof.find(lockDir)
-  return token === null
-    ? undefined
-    : {
-        fileName: options.owner.fileName,
-        token,
-        quietSeconds: proof.quietSeconds,
-        mutationLock: proof.mutationLock
-      }
 }
 
 function waitForInstallLockPoll(signal?: AbortSignal): Promise<void> {

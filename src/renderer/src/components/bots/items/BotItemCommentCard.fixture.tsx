@@ -216,7 +216,7 @@ const LONG_CONTEXT: BotItemAsk = {
   ].join('\n')
 }
 
-// Answered while the item is open: it stays whole until the item is opened again.
+// Answered while the item is open: its long context shows whole, with no Show more.
 function AnsweredWhileOpen(): React.JSX.Element {
   const [waiting, setWaiting] = useState(true)
   useEffect(() => setWaiting(false), [])
@@ -233,6 +233,24 @@ function AnsweredWhileOpen(): React.JSX.Element {
 
 export const answeredWhileOpen = defineFixture({ width: 340, render: () => <AnsweredWhileOpen /> })
 export const answeredWide = defineFixture({ width: 560, render: () => <Answered /> })
+
+// A long context and a long comment: both shown whole, with no Show more.
+const longComment: BotItemEvent = {
+  ...plain,
+  id: 'p2',
+  data: {
+    text: `${LONG_CONTEXT.context!}\n\n${LONG_CONTEXT.context!}`
+  }
+}
+export const longContext = defineFixture({
+  width: 340,
+  render: () => (
+    <Feed>
+      <Card event={longComment} waiting={false} />
+      <Card event={ask('q1', LONG_CONTEXT)} waiting />
+    </Feed>
+  )
+})
 
 // A later ask replaced an earlier one: only the later one waits; the earlier reads muted, marked replaced.
 function Replaced(): React.JSX.Element {

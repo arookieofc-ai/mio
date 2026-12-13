@@ -10,7 +10,6 @@ import { cn } from '@/lib/class-names'
 import { workerDockChip, workerDockSummary } from './worker-dock-summary'
 import {
   workerDockEmptyCopy,
-  workerDockIsAgentKind,
   workerDockRegionLabel,
   workerDockSpokenTitle
 } from './worker-dock-labels'
@@ -102,9 +101,7 @@ export function WorkerDockRoster(props: {
     card,
     shown,
     expanded: props.expanded,
-    counts: [count, needsYou],
-    workers: sorted,
-    rows: props.rows
+    counts: [count, needsYou]
   })
   const activeIndex = useMemo(() => items.findIndex((row) => row.id === focused), [items, focused])
   const rowKeys = useMemo(() => items.map((item) => ({ key: item.id })), [items])
@@ -239,9 +236,7 @@ export function WorkerDockRoster(props: {
   const chip = workerDockChip(t, {
     summary,
     rows: itemCounts,
-    empty: top ? null : workerDockEmptyCopy(t, unlisted).title,
-    single: topRow && workerDockIsAgentKind(topRow.kind) ? workerDockRowTitle(topRow) : null,
-    open: props.expanded
+    empty: top ? null : workerDockEmptyCopy(t, unlisted).title
   })
   const named = chip.named
   return (
@@ -312,7 +307,6 @@ export function WorkerDockRoster(props: {
             top ? workerDockGlyph({ ...top, retired: topRow?.retired }) : unlisted && 'running'
           }
           label={chip.label}
-          titled={chip.titled}
           spokenLabel={chip.spoken}
           commandsOnly={named.commands > 0 && named.workers === 0}
           latest={topRow ? workerDockSpokenTitle(topRow.kind, workerDockRowTitle(topRow)) : count}

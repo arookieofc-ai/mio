@@ -6,6 +6,7 @@ import {
   CALLER_IDENTITY_ENV,
   MIO_AGENT_SESSION_TOOL_TOKEN_ENV,
   SHARED_TOOL_PROCESS_BOT_FIELD,
+  SHARED_TOOL_PROCESS_CLI_ENV,
   SHARED_TOOL_PROCESS_SESSION_FILES,
   SHARED_TOOL_PROCESS_SESSION_ID_PATTERN
 } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
@@ -22,8 +23,9 @@ export async function tradeSessionToolToken(
   return (await client.call('agentSession.toolCaller', { token }, { timeoutMs: 10_000 })).result
 }
 
-/** A bot's session Mio published for the tool's own session, whose token didn't reach the tool. */
-async function publishedBotSession(env: NodeJS.ProcessEnv): Promise<boolean> {
+/** Reads published session files matching this process's shared-tool-process session env. */
+async function readPublishedSessions(env: NodeJS.ProcessEnv): Promise<Record<string, unknown>[]> {
+  const records: Record<string, unknown>[] = []
   for (const place of SHARED_TOOL_PROCESS_SESSION_FILES) {
     const given = env[place.homeEnv]?.trim() || join(homedir(), place.defaultHome)
     // A root home runs its active profile, where Mio published the session.
@@ -41,13 +43,40 @@ async function publishedBotSession(env: NodeJS.ProcessEnv): Promise<boolean> {
           () => null
         )
         const published: unknown = file ? safeJson(file) : null
-        if (isRecord(published) && published[SHARED_TOOL_PROCESS_BOT_FIELD] === '1') {
-          return true
+        if (isRecord(published)) {
+          records.push(published)
         }
       }
     }
   }
-  return false
+  return records
+}
+
+/** A bot's session Mio published for the tool's own session, whose token didn't reach the tool. */
+async function publishedBotSession(env: NodeJS.ProcessEnv): Promise<boolean> {
+  const records = await readPublishedSessions(env)
+  return records.some((published) => published[SHARED_TOOL_PROCESS_BOT_FIELD] === '1')
+}
+
+/** Applies this session's CLI routing env from its published file before trading the token,
+ *  so stale routing inherited from a shared gateway never points `mio` at another runtime. */
+async function applyPublishedSessionCliEnv(env: NodeJS.ProcessEnv, token: string): Promise<void> {
+  const records = await readPublishedSessions(env)
+  const published = records.find((record) => record[MIO_AGENT_SESSION_TOOL_TOKEN_ENV] === token)
+  if (!published) {
+    return
+  }
+  for (const key of SHARED_TOOL_PROCESS_CLI_ENV) {
+    if (!(key in published)) {
+      continue
+    }
+    const value = published[key]
+    if (value === null) {
+      delete env[key]
+    } else if (typeof value === 'string') {
+      env[key] = value
+    }
+  }
 }
 
 /** A chat whose tools run in a process other chats share carries a token in place of its identity:
@@ -67,6 +96,8 @@ export async function adoptSessionToolCaller(
     }
     return
   }
+  // Load the session's CLI routing env before trading the token so the local client connects to this session's Mio.
+  await applyPublishedSessionCliEnv(env, token)
   // The token stays: a CLI that runs itself again (packaged re-entry) trades it again.
   // The shared process's own identity is whichever chat started it.
   for (const key of CALLER_IDENTITY_ENV) {

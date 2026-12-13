@@ -30,6 +30,8 @@ import {
   botItemChipTitle,
   BOT_ITEM_CHIP_RECOMMENDED,
   BOT_ITEM_OPEN_QUESTION,
+  BOT_ITEM_OPEN_QUESTION_BLOCK,
+  BOT_ITEM_OPEN_QUESTION_TEXT,
   BotItemQuestionStep
 } from './BotItemQuestionStep'
 import { BotItemHeldAnswerAttachments, botItemShownAnswer } from './BotItemFoldedAnswer'
@@ -145,11 +147,16 @@ export function BotItemQuestionLines({
           }
           return (
             // A decision's question is unique within its ask.
-            <div key={decision.question}>
+            <div
+              key={decision.question}
+              className={open && actions ? BOT_ITEM_OPEN_QUESTION_BLOCK : undefined}
+            >
               <div
                 className={cn(
                   open
-                    ? BOT_ITEM_OPEN_QUESTION
+                    ? actions
+                      ? BOT_ITEM_OPEN_QUESTION_TEXT
+                      : BOT_ITEM_OPEN_QUESTION
                     : 'font-medium text-muted-foreground [&_*]:text-muted-foreground [&_p]:font-medium'
                 )}
               >

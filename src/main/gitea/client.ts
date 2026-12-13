@@ -119,8 +119,8 @@ function encodedRepoPath(repo: GiteaRepoRef): string {
   return `${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`
 }
 
-function giteaPullRequestScanKey(repo: GiteaRepoRef): string {
-  return `${configuredApiBaseUrl(repo)}/${encodedRepoPath(repo)}`
+function giteaPullRequestScanKey(repo: GiteaRepoRef, baseUrl?: string): string {
+  return `${baseUrl ?? configuredApiBaseUrl(repo)}/${encodedRepoPath(repo)}`
 }
 
 /** Invalidate after creation so card refreshes cannot reuse a cached miss. */
@@ -254,12 +254,15 @@ export async function getGiteaPullRequestForBranch(
   }
 
   if (branchName) {
+    // Snapshot the base so a mid-scan config change cannot mix pages across servers.
+    const scanBaseUrl = configuredApiBaseUrl(repo)
+    const scanKey = giteaPullRequestScanKey(repo, scanBaseUrl)
     const pullRequests = await scanGiteaPullRequests(
       // Strict scans must not inherit an empty result produced by a failed lenient scan.
-      throwOnFailure ? `${giteaPullRequestScanKey(repo)}::strict` : giteaPullRequestScanKey(repo),
+      throwOnFailure ? `${scanKey}::strict` : scanKey,
       (page) =>
-        requestJson<RawGiteaPullRequest[]>(
-          repo,
+        requestJsonAtBase<RawGiteaPullRequest[]>(
+          scanBaseUrl,
           `/repos/${encodedRepoPath(repo)}/pulls`,
           {
             searchParams: {
