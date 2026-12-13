@@ -208,7 +208,7 @@ export function buildDefaultSettings(args: {
     ctrlTabOrderMode: 'mru',
     // Why: Mio-first keeps core shortcuts working from a focused terminal; TUI-ownership users opt in.
     terminalShortcutPolicy: 'mio-first',
-    floatingTerminalEnabled: true,
+    floatingTerminalEnabled: false,
     browserClientHostedRemoteEnabled: true,
     antigravityServerAutoUpdateEnabled: true,
     floatingTerminalDefaultedForAllUsers: true,

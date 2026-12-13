@@ -175,7 +175,11 @@ export function ToolSignIn({
             ? () => openBotToolSignInPage(hostedUrl)
             : (onOpenAgain ??
               (phase.url
-                ? () => openBotHostPageOrSay(bot.hostId, phase.url ?? '', { bot, local: 'system' })
+                ? () =>
+                    void openBotHostPageOrSay(bot.hostId, phase.url ?? '', {
+                      bot,
+                      local: 'system'
+                    })
                 : undefined))
         }
         footer={

@@ -24,10 +24,7 @@ import {
   parseWorkspaceKey
 } from '../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
-import {
-  MioRuntimeWithTerminalWorkerRestartResume,
-  unrefTimer
-} from './mio-runtime-terminal-worker-restart-resume'
+import { unrefTimer } from './mio-runtime-terminal-worker-restart-resume'
 import { getRuntimeDesktopSurface } from './runtime-desktop-surface'
 import type { AgentStatusStoreView } from '../sidebar-inputs/workspace-facts/workspace-activity-facts-producer'
 import { subscribeHookStatusTitles } from '../terminal/layout/hook-status-title-subscription'
@@ -50,9 +47,10 @@ import {
   TerminalAgentPhonePush,
   type TerminalAgentWorkspaceLabels
 } from '../push/notifications/terminal-agent-phone-push'
+import { MioRuntimeWithAgentAwake } from './mio-runtime-agent-awake'
 
 /** All hosts/builds own transition detection and windowless phone pushes. */
-export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithTerminalWorkerRestartResume {
+export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgentAwake {
   readonly agentTransitions = new AgentTransitionDetector({
     resolveTabWorktreeId: (tabId) => this.tabs.get(tabId)?.worktreeId,
     subscribeToPtyExit: (ptyId, listener) => this.subscribeToPtyExit(ptyId, listener),
@@ -207,7 +205,7 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithTermi
     })
   }
 
-  constructor(...args: ConstructorParameters<typeof MioRuntimeWithTerminalWorkerRestartResume>) {
+  constructor(...args: ConstructorParameters<typeof MioRuntimeWithAgentAwake>) {
     super(...args)
     this.servedMioProfileId = args[2]?.servedMioProfileId ?? null
     this.automation.botChat = (bot, id) => botChatTakingMail(this, bot, id)

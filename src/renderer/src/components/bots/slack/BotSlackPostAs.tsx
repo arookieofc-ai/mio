@@ -106,7 +106,7 @@ export function BotSlackPostAs({
       return
     }
     if (result.value && 'authorizeUrl' in result.value) {
-      openBotHostPageOrSay(bot.hostId, result.value.authorizeUrl, { bot, local: 'system' })
+      await openBotHostPageOrSay(bot.hostId, result.value.authorizeUrl, { bot, local: 'system' })
     }
     await refreshBotSlack(bot)
   }

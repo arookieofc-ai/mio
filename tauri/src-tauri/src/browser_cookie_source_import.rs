@@ -10,7 +10,6 @@ use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::AppHandle;
 
 use crate::browser_cookie_import::ImportCookie;
@@ -158,64 +157,166 @@ pub async fn import_cookies_from_browser(
 }
 
 fn read_source_rows(path: &Path, family: &str) -> Result<Vec<SourceRow>, String> {
+    read_source_rows_in(path, family, None)
+}
+
+fn read_source_rows_in(
+    path: &Path,
+    family: &str,
+    snapshot_parent: Option<&Path>,
+) -> Result<Vec<SourceRow>, String> {
     let metadata =
         fs::metadata(path).map_err(|_| "Could not read browser cookies database.".to_owned())?;
     if metadata.len() > MAX_SOURCE_BYTES {
         return Err("Browser cookies database is too large.".to_owned());
     }
-    let snapshot = snapshot_database(path)?;
-    let connection = Connection::open_with_flags(&snapshot, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|_| {
-            format!("Could not open {family} cookies database. Close the browser and try again.")
-        })?;
+    let (_snapshot_dir, snapshot) = snapshot_database(path, snapshot_parent)?;
     let table = if family == "firefox" {
         "moz_cookies"
     } else {
         "cookies"
     };
-    let mut statement = connection
-        .prepare(&format!("SELECT * FROM {table} ORDER BY rowid"))
-        .map_err(|_| format!("Could not read {family} cookies database."))?;
-    let names = statement
-        .column_names()
-        .iter()
-        .map(|name| (*name).to_owned())
-        .collect::<Vec<_>>();
-    let rows = statement
-        .query_map([], |row| {
-            let mut values = HashMap::new();
-            for (index, name) in names.iter().enumerate() {
-                let value = match row.get_ref(index)? {
-                    ValueRef::Null => SqlValue::Null,
-                    ValueRef::Integer(value) => SqlValue::Integer(value),
-                    ValueRef::Real(value) => SqlValue::Real(value),
-                    ValueRef::Text(value) => {
-                        SqlValue::Text(String::from_utf8_lossy(value).into_owned())
-                    }
-                    ValueRef::Blob(value) => SqlValue::Blob(value.to_vec()),
+    // The connection must fully close before the snapshot directory is removed,
+    // or Windows keeps the copied database locked.
+    let rows = {
+        let connection = Connection::open_with_flags(&snapshot, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|_| {
+            format!("Could not open {family} cookies database. Close the browser and try again.")
+        })?;
+        let mut statement = connection
+            .prepare(&format!("SELECT * FROM {table} ORDER BY rowid"))
+            .map_err(|_| format!("Could not read {family} cookies database."))?;
+        let names = statement
+            .column_names()
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>();
+        let rows = statement
+            .query_map([], |row| {
+                let mut values = HashMap::new();
+                for (index, name) in names.iter().enumerate() {
+                    let value = match row.get_ref(index)? {
+                        ValueRef::Null => SqlValue::Null,
+                        ValueRef::Integer(value) => SqlValue::Integer(value),
+                        ValueRef::Real(value) => SqlValue::Real(value),
+                        ValueRef::Text(value) => {
+                            SqlValue::Text(String::from_utf8_lossy(value).into_owned())
+                        }
+                        ValueRef::Blob(value) => SqlValue::Blob(value.to_vec()),
+                    };
+                    values.insert(name.clone(), value);
+                }
+                Ok(SourceRow { values })
+            })
+            .map_err(|_| format!("Could not query {family} cookies database."))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| format!("Could not read {family} cookies database."))?;
+        // Firefox 142 (cookie schema 16) stores expiry in milliseconds; earlier releases write seconds.
+        let expiry_milliseconds = family == "firefox"
+            && connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, i64>(0))
+                .unwrap_or(0)
+                >= 16;
+        (rows, expiry_milliseconds)
+    };
+    let (rows, expiry_milliseconds) = rows;
+    if !expiry_milliseconds {
+        return Ok(rows);
+    }
+    Ok(rows
+        .into_iter()
+        .map(|mut row| {
+            if let Some(value) = row.values.get_mut("expiry") {
+                let seconds = match *value {
+                    SqlValue::Integer(expiry) => Some(expiry as f64 / 1000.0),
+                    SqlValue::Real(expiry) => Some(expiry / 1000.0),
+                    _ => None,
                 };
-                values.insert(name.clone(), value);
+                if let Some(seconds) = seconds {
+                    *value = SqlValue::Real(seconds);
+                }
             }
-            Ok(SourceRow { values })
+            row
         })
-        .map_err(|_| format!("Could not query {family} cookies database."))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| format!("Could not read {family} cookies database."))?;
-    let _ = fs::remove_file(&snapshot);
-    Ok(rows)
+        .collect())
 }
 
-fn snapshot_database(path: &Path) -> Result<PathBuf, String> {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_nanos())
-        .unwrap_or_default();
-    let directory = std::env::temp_dir().join(format!("mio-cookie-source-{stamp}"));
-    fs::create_dir_all(&directory)
-        .map_err(|_| "Could not create a temporary cookie snapshot.".to_owned())?;
-    let snapshot = directory.join("Cookies");
+struct SnapshotDirectory {
+    directory: tempfile::TempDir,
+}
+
+impl SnapshotDirectory {
+    fn path(&self) -> &Path {
+        self.directory.path()
+    }
+}
+
+impl Drop for SnapshotDirectory {
+    fn drop(&mut self) {
+        retry_snapshot_cleanup(&self.directory);
+    }
+}
+
+#[cfg(windows)]
+const SNAPSHOT_CLEANUP_RETRY_DELAYS: [std::time::Duration; 4] = [
+    std::time::Duration::from_millis(50),
+    std::time::Duration::from_millis(100),
+    std::time::Duration::from_millis(200),
+    std::time::Duration::from_millis(400),
+];
+
+// ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_DIR_NOT_EMPTY.
+#[cfg(windows)]
+const SNAPSHOT_CLEANUP_LOCK_ERRORS: [i32; 4] = [5, 32, 33, 145];
+
+#[cfg(windows)]
+fn is_transient_snapshot_cleanup_lock(error: &std::io::Error) -> bool {
+    error
+        .raw_os_error()
+        .is_some_and(|code| SNAPSHOT_CLEANUP_LOCK_ERRORS.contains(&code))
+}
+
+#[cfg(windows)]
+fn retry_snapshot_cleanup(directory: &tempfile::TempDir) {
+    retry_snapshot_cleanup_with(
+        directory.path(),
+        |path| fs::remove_dir_all(path),
+        std::thread::sleep,
+    );
+}
+
+#[cfg(not(windows))]
+fn retry_snapshot_cleanup(_directory: &tempfile::TempDir) {}
+
+#[cfg(windows)]
+fn retry_snapshot_cleanup_with(
+    path: &Path,
+    mut remove: impl FnMut(&Path) -> std::io::Result<()>,
+    mut pause: impl FnMut(std::time::Duration),
+) {
+    for delay in SNAPSHOT_CLEANUP_RETRY_DELAYS {
+        match remove(path) {
+            Ok(()) => return,
+            Err(error) if is_transient_snapshot_cleanup_lock(&error) => pause(delay),
+            Err(_) => return,
+        }
+    }
+    // The TempDir still owns the directory, so its Drop makes the final bounded attempt.
+    let _ = remove(path);
+}
+
+fn snapshot_database(
+    path: &Path,
+    parent: Option<&Path>,
+) -> Result<(SnapshotDirectory, PathBuf), String> {
+    let directory = match parent {
+        Some(parent) => tempfile::Builder::new().tempdir_in(parent),
+        None => tempfile::tempdir(),
+    }
+    .map_err(|_| "Could not create a temporary cookie snapshot.".to_owned())?;
+    let directory = SnapshotDirectory { directory };
+    let snapshot = directory.path().join("Cookies");
     if let Err(error) = fs::copy(path, &snapshot) {
-        let _ = fs::remove_dir_all(&directory);
         return Err(format!("Could not copy browser cookies database: {error}"));
     }
     for suffix in ["-wal", "-shm"] {
@@ -227,7 +328,7 @@ fn snapshot_database(path: &Path) -> Result<PathBuf, String> {
             );
         }
     }
-    Ok(snapshot)
+    Ok((directory, snapshot))
 }
 
 async fn import_into_webview(
@@ -554,7 +655,8 @@ fn create_hidden_import_webview(
     .data_store_identifier(store_identifier(partition));
     #[cfg(windows)]
     {
-        let profile_dir = crate::browser_partition_dir::resolve_browser_partition_dir(app, partition)?;
+        let profile_dir =
+            crate::browser_partition_dir::resolve_browser_partition_dir(app, partition)?;
         builder = builder.data_directory(profile_dir);
     }
     let webview = window
@@ -708,11 +810,14 @@ fn devtools_error(response: &Value) -> String {
 mod tests {
     use super::{
         chromium_timestamp_to_unix, is_google_source_bound_cookie, is_non_transplantable_domain,
-        normalize_domain, partition_key, summary, unreadable_partition, ImportCounts, SourceRow,
-        SqlValue,
+        normalize_domain, partition_key, read_source_rows, read_source_rows_in, summary,
+        unreadable_partition, ImportCounts, SourceRow, SqlValue,
     };
+    use rusqlite::Connection;
     use serde_json::json;
     use std::collections::{HashMap, HashSet};
+    use std::fs;
+    use std::path::Path;
 
     #[test]
     fn converts_chromium_timestamps_without_underflow() {
@@ -784,5 +889,177 @@ mod tests {
         let summary = summary(&counts, &HashSet::new());
         assert_eq!(summary["skippedCookies"], 2);
         assert_eq!(summary["warning"]["reason"], "app-bound-encryption");
+    }
+
+    fn snapshot_parent_is_empty(parent: &Path) -> bool {
+        fs::read_dir(parent)
+            .expect("read snapshot parent")
+            .next()
+            .is_none()
+    }
+
+    #[test]
+    fn cleans_up_the_snapshot_directory_when_the_copy_fails() {
+        let snapshot_parent = tempfile::tempdir().expect("snapshot parent");
+        let source_parent = tempfile::tempdir().expect("source parent");
+        let source = source_parent.path().join("cookies.sqlite");
+        fs::create_dir(&source).expect("directory source");
+
+        let error =
+            read_source_rows_in(&source, "firefox", Some(snapshot_parent.path())).unwrap_err();
+
+        assert!(error.starts_with("Could not copy browser cookies database"));
+        assert!(snapshot_parent_is_empty(snapshot_parent.path()));
+    }
+
+    #[test]
+    fn cleans_up_the_snapshot_directory_when_the_query_fails() {
+        let snapshot_parent = tempfile::tempdir().expect("snapshot parent");
+        let source_parent = tempfile::tempdir().expect("source parent");
+        let source = source_parent.path().join("cookies.sqlite");
+        let connection = Connection::open(&source).expect("create source database");
+        connection
+            .execute_batch("CREATE TABLE unrelated (value TEXT)")
+            .expect("create unrelated table");
+        drop(connection);
+
+        let error =
+            read_source_rows_in(&source, "firefox", Some(snapshot_parent.path())).unwrap_err();
+
+        assert!(error.starts_with("Could not read firefox cookies database"));
+        assert!(snapshot_parent_is_empty(snapshot_parent.path()));
+    }
+
+    #[test]
+    fn removes_the_snapshot_directory_after_a_successful_read() {
+        let snapshot_parent = tempfile::tempdir().expect("snapshot parent");
+        let source_parent = tempfile::tempdir().expect("source parent");
+        let source = source_parent.path().join("cookies.sqlite");
+        let connection = Connection::open(&source).expect("create source database");
+        connection
+            .execute_batch(
+                "CREATE TABLE moz_cookies (name TEXT, value TEXT, host TEXT);
+                 INSERT INTO moz_cookies (name, value, host) VALUES ('a', 'b', '.example.com');",
+            )
+            .expect("create synthetic cookies");
+        drop(connection);
+
+        let rows = read_source_rows_in(&source, "firefox", Some(snapshot_parent.path()))
+            .expect("read rows");
+
+        assert_eq!(rows.len(), 1);
+        assert!(snapshot_parent_is_empty(snapshot_parent.path()));
+    }
+
+    fn write_firefox_db(source: &Path, user_version: i64, expiries: &[i64]) {
+        let connection = Connection::open(source).expect("create source database");
+        connection
+            .execute_batch("CREATE TABLE moz_cookies (name TEXT, value TEXT, host TEXT, expiry INTEGER);")
+            .expect("create synthetic cookies");
+        for (index, expiry) in expiries.iter().enumerate() {
+            connection
+                .execute(
+                    "INSERT INTO moz_cookies (name, value, host, expiry) VALUES (?1, 'v', '.example.com', ?2)",
+                    rusqlite::params![format!("c{index}"), expiry],
+                )
+                .expect("insert synthetic cookie");
+        }
+        connection
+            .pragma_update(None, "user_version", user_version)
+            .expect("set user_version");
+        drop(connection);
+    }
+
+    #[test]
+    fn converts_firefox_millisecond_expiries_for_schema_16() {
+        let source_parent = tempfile::tempdir().expect("source parent");
+        let source = source_parent.path().join("cookies.sqlite");
+        // One expired and one live cookie, in Firefox 142 millisecond units.
+        write_firefox_db(&source, 16, &[1_000_000_000_000, 4_000_000_000_000]);
+
+        let rows = read_source_rows(&source, "firefox").expect("read rows");
+
+        let expiries = rows
+            .iter()
+            .map(|row| {
+                row.values
+                    .get("expiry")
+                    .and_then(|value| match value {
+                        SqlValue::Real(value) => Some(*value),
+                        _ => None,
+                    })
+                    .expect("expiry converted to fractional seconds")
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(expiries, vec![1_000_000_000.0, 4_000_000_000.0]);
+    }
+
+    #[test]
+    fn keeps_firefox_second_expiries_before_schema_16() {
+        let source_parent = tempfile::tempdir().expect("source parent");
+        let source = source_parent.path().join("cookies.sqlite");
+        write_firefox_db(&source, 15, &[1_000_000_000, 4_000_000_000]);
+
+        let rows = read_source_rows(&source, "firefox").expect("read rows");
+
+        let expiries = rows
+            .iter()
+            .map(|row| row.integer("expiry").expect("integer expiry"))
+            .collect::<Vec<_>>();
+        assert_eq!(expiries, vec![1_000_000_000, 4_000_000_000]);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn retries_a_transient_snapshot_cleanup_lock() {
+        let mut attempts = 0;
+        let mut pauses = Vec::new();
+        super::retry_snapshot_cleanup_with(
+            Path::new("snapshot"),
+            |_| {
+                attempts += 1;
+                if attempts < 3 {
+                    Err(std::io::Error::from_raw_os_error(32))
+                } else {
+                    Ok(())
+                }
+            },
+            |delay| pauses.push(delay),
+        );
+
+        assert_eq!(attempts, 3);
+        assert_eq!(pauses.len(), 2);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn bounds_snapshot_cleanup_retries_after_a_transient_lock() {
+        let mut attempts = 0;
+        super::retry_snapshot_cleanup_with(
+            Path::new("snapshot"),
+            |_| {
+                attempts += 1;
+                Err(std::io::Error::from_raw_os_error(32))
+            },
+            |_| {},
+        );
+
+        assert_eq!(attempts, super::SNAPSHOT_CLEANUP_RETRY_DELAYS.len() + 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn does_not_retry_a_permanent_snapshot_cleanup_failure() {
+        let mut attempts = 0;
+        super::retry_snapshot_cleanup_with(
+            Path::new("snapshot"),
+            |_| {
+                attempts += 1;
+                Err(std::io::Error::from_raw_os_error(2))
+            },
+            |_| panic!("permanent failures must not pause"),
+        );
+
+        assert_eq!(attempts, 1);
     }
 }

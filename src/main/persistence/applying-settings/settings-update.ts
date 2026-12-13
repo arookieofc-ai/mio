@@ -63,7 +63,11 @@ export function updateSettings(
   updates: Partial<GlobalSettings>,
   options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
 ): GlobalSettings {
-  const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(updates))
+  // Only the profile loader writes the main-owned rollout flags.
+  const writableUpdates = { ...updates }
+  delete writableUpdates.floatingWorkspaceInSettings
+  delete writableUpdates.floatingTerminalDefaultedForAllUsers
+  const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(writableUpdates))
   applyProviderAccountOrderUpdate(operations.state.settings, sanitizedUpdates)
   if (
     'providerAccountOrder' in updates &&

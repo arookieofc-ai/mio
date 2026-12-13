@@ -14,6 +14,7 @@ use tauri::webview::{
     DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionResponse, WebviewBuilder,
 };
 use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::browser_cdp_events::{drop_cdp_subscriptions_for_page, BrowserCdpEventState};
 use crate::browser_identity::{browser_user_agent, BrowserIdentityState};
@@ -241,7 +242,7 @@ pub struct BrowserPageCreateArgs {
     pub visible: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserPageIdArgs {
     pub browser_page_id: String,
@@ -1747,6 +1748,141 @@ fn emit_annotation_viewport_from_navigation(
     true
 }
 
+const LINK_CHORD_LIFETIME_MS: u64 = 1000;
+
+fn random_link_chord_token() -> Result<String, String> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes)
+        .map_err(|error| format!("Could not create link chord token: {error}"))?;
+    Ok(BASE64.encode(bytes))
+}
+
+fn link_chord_open_target(
+    result: &str,
+    token: &str,
+    elapsed: Duration,
+    agent_injected: bool,
+) -> Option<String> {
+    if agent_injected || elapsed >= Duration::from_millis(LINK_CHORD_LIFETIME_MS) {
+        return None;
+    }
+    let reported = serde_json::from_str::<String>(result).ok()?;
+    let target = reported.strip_prefix(token)?;
+    if target.len() > 16_384 {
+        return None;
+    }
+    let url = Url::parse(target).ok()?;
+    (matches!(url.scheme(), "http" | "https") && url.has_host())
+        .then(|| redact_kagi_session_token(url.as_str()))
+}
+
+fn take_system_browser_link(app: &AppHandle, page_id: &str, token: &str) {
+    if grant_id_for_page(&app.state::<DocPreviewState>(), page_id).is_some() {
+        return;
+    }
+    let state = app.state::<BrowserWebviewState>();
+    let Ok(webview) = child_webview(app, &state, page_id) else {
+        return;
+    };
+    let started = Instant::now();
+    let injected = is_agent_injected_input(&state, page_id);
+    let app = app.clone();
+    let page_id = page_id.to_owned();
+    let token = token.to_owned();
+    // Consume even a rejected click so a later navigation cannot reuse it.
+    let _ = webview.eval_with_callback("this.__mioTakeLinkChord()", move |result| {
+        let state = app.state::<BrowserWebviewState>();
+        if child_label(&state, &page_id).is_err()
+            || grant_id_for_page(&app.state::<DocPreviewState>(), &page_id).is_some()
+        {
+            return;
+        }
+        let Some(target) = link_chord_open_target(
+            &result,
+            &token,
+            started.elapsed(),
+            injected || is_agent_injected_input(&state, &page_id),
+        ) else {
+            return;
+        };
+        if app.opener().open_url(&target, None::<&str>).is_ok() {
+            emit_page_event(
+                &app,
+                BrowserPageEvent {
+                    browser_page_id: page_id.clone(),
+                    event_type: "popup".to_string(),
+                    url: Url::parse(&target).ok().as_ref().map(safe_origin),
+                    title: None,
+                    error_code: None,
+                    error_description: None,
+                    validated_url: None,
+                    is_main_frame: Some(true),
+                    is_in_place: Some(false),
+                    permission: None,
+                    action: Some("opened-external".to_string()),
+                    favicons: None,
+                    reason: None,
+                    exit_code: None,
+                },
+            );
+        }
+    });
+}
+
+fn browser_guest_link_chord_script(token: &str) -> String {
+    let mac = cfg!(target_os = "macos");
+    let token = serde_json::to_string(token).expect("link chord token is a string");
+    format!(
+        r#"
+(() => {{
+  if (window !== window.top || !['http:', 'https:'].includes(location.protocol)) return;
+  const token = {token};
+  const now = performance.now.bind(performance);
+  const unbind = method => Function.prototype.call.bind(method);
+  const getter = (prototype, key) => unbind(Object.getOwnPropertyDescriptor(prototype, key).get);
+  const detail = getter(UIEvent.prototype, 'detail');
+  const button = getter(MouseEvent.prototype, 'button');
+  const shift = getter(MouseEvent.prototype, 'shiftKey');
+  const alt = getter(MouseEvent.prototype, 'altKey');
+  const meta = getter(MouseEvent.prototype, 'metaKey');
+  const ctrl = getter(MouseEvent.prototype, 'ctrlKey');
+  const path = unbind(Event.prototype.composedPath);
+  const prevent = unbind(Event.prototype.preventDefault);
+  const stop = unbind(Event.prototype.stopImmediatePropagation);
+  const matches = unbind(Element.prototype.matches);
+  const href = getter(HTMLAnchorElement.prototype, 'href');
+  const startsWith = unbind(String.prototype.startsWith);
+  let pending = null;
+  Object.defineProperty(window, '__mioTakeLinkChord', {{
+    value: () => {{
+      const click = pending;
+      pending = null;
+      return click && now() - click.at < {LINK_CHORD_LIFETIME_MS} ? token + click.url : null;
+    }}
+  }});
+  window.addEventListener('click', event => {{
+    if (!event.isTrusted || event.defaultPrevented || detail(event) < 1 || button(event) !== 0 ||
+        !shift(event) || alt(event) || meta(event) !== {mac} || ctrl(event) === {mac}) return;
+    const nodes = path(event);
+    for (let i = 0; i < nodes.length; ++i) {{
+      let url;
+      try {{
+        if (!matches(nodes[i], 'a[href]:not([download])')) continue;
+        url = href(nodes[i]);
+      }} catch {{ continue; }}
+      if (!startsWith(url, 'https://') && !startsWith(url, 'http://')) return;
+      prevent(event);
+      stop(event);
+      pending = {{ url, at: now() }};
+      location.href = 'mio-internal://link-chord-click';
+      return;
+    }}
+  }}, true);
+}})();
+"#
+    )
+}
+
 fn browser_guest_shortcut_script() -> &'static str {
     r#"
 (() => {
@@ -2784,6 +2920,7 @@ pub async fn mio_browser_create(
     let initial_url = Url::parse("about:blank").map_err(|error| error.to_string())?;
     let page_id = args.browser_page_id.clone();
     reset_certificate_page(&app, &state, &page_id);
+    let link_chord_token = random_link_chord_token()?;
     let app_for_navigation = app.clone();
     let page_id_for_navigation = page_id.clone();
     let app_for_context_menu = app.clone();
@@ -2816,9 +2953,18 @@ pub async fn mio_browser_create(
         .zoom_hotkeys_enabled(false)
         .initialization_script(browser_context_menu_script())
         .initialization_script(browser_guest_shortcut_script())
+        .initialization_script(browser_guest_link_chord_script(&link_chord_token))
         .data_store_identifier(store_identifier(partition))
         .on_navigation(move |url| {
             let state = app_for_context_menu.state::<BrowserWebviewState>();
+            if url.scheme() == "mio-internal" && url.host_str() == Some("link-chord-click") {
+                take_system_browser_link(
+                    &app_for_context_menu,
+                    &page_id_for_context_menu,
+                    &link_chord_token,
+                );
+                return false;
+            }
             begin_browser_navigation(
                 &app_for_context_menu,
                 &state,
@@ -3722,6 +3868,35 @@ pub struct BrowserCdpArgs {
     pub params: Option<serde_json::Value>,
 }
 
+// CDP mouse clicks are trusted DOM events, including those sent to a frame session.
+struct AgentMouseInput<'a> {
+    state: State<'a, BrowserWebviewState>,
+    page: BrowserPageIdArgs,
+}
+
+impl<'a> AgentMouseInput<'a> {
+    fn begin(
+        state: State<'a, BrowserWebviewState>,
+        page_id: String,
+        method: &str,
+    ) -> Result<Option<Self>, String> {
+        if method != "Input.dispatchMouseEvent" {
+            return Ok(None);
+        }
+        let page = BrowserPageIdArgs {
+            browser_page_id: page_id,
+        };
+        mio_browser_agent_input_begin(state.clone(), page.clone())?;
+        Ok(Some(Self { state, page }))
+    }
+}
+
+impl Drop for AgentMouseInput<'_> {
+    fn drop(&mut self) {
+        let _ = mio_browser_agent_input_end(self.state.clone(), self.page.clone());
+    }
+}
+
 // Why passthrough: the renderer's automation engine speaks CDP directly, the
 // same way Electron's main drives its guests internally. The method gate keeps
 // this to real DevTools domains, and non-Windows webviews reject in the
@@ -3752,6 +3927,7 @@ pub async fn mio_browser_cdp(
         }
     };
     let webview = child_webview(&app, &state, &args.browser_page_id)?;
+    let _input = AgentMouseInput::begin(state, args.browser_page_id, &args.method)?;
     call_browser_devtools_protocol(webview, &args.method, params).await
 }
 
@@ -3797,6 +3973,7 @@ pub async fn mio_browser_cdp_session(
         }
     };
     let webview = child_webview(&app, &state, &args.browser_page_id)?;
+    let _input = AgentMouseInput::begin(state, args.browser_page_id, &args.method)?;
     call_browser_devtools_protocol_for_session(webview, &args.session_id, &args.method, params)
         .await
 }
@@ -4130,11 +4307,11 @@ mod tests {
     use super::{
         browser_context_menu_script, browser_guest_shortcut_script, certificate_endpoint,
         certificate_error_details, certificate_identity_matches, certificate_leaf_sha256,
-        is_agent_injected_input, is_eligible_certificate_host, is_guest_edit_command, is_valid_annotation_marker,
-        is_valid_annotation_token, label_for_page,
-        navigation_failure_details, normalize_context_menu_link, oldest_certificate_challenge_page,
-        oldest_certificate_grant_key, redact_kagi_session_token, store_identifier,
-        AcceptedCertificateIdentity, AgentInputMark, BrowserWebviewState,
+        is_agent_injected_input, is_eligible_certificate_host, is_guest_edit_command,
+        is_valid_annotation_marker, is_valid_annotation_token, label_for_page,
+        link_chord_open_target, navigation_failure_details, normalize_context_menu_link,
+        oldest_certificate_challenge_page, oldest_certificate_grant_key, redact_kagi_session_token,
+        store_identifier, AcceptedCertificateIdentity, AgentInputMark, BrowserWebviewState,
         PendingCertificateChallenge, BASE64,
     };
     use base64::Engine as _;
@@ -4301,6 +4478,33 @@ mod tests {
         assert!(script.contains("direction: event.deltaY < 0 ? 'in' : 'out'"));
         assert!(script.contains("event.altKey === true || event.shiftKey === true"));
         assert!(script.contains("passive: false"));
+    }
+
+    #[test]
+    fn external_link_requires_a_fresh_non_agent_click_from_this_guest() {
+        let target = |response: &str, age_ms, injected| {
+            link_chord_open_target(response, "secret:", Duration::from_millis(age_ms), injected)
+        };
+        let click = r#""secret:https://example.com/docs""#;
+        assert_eq!(
+            target(click, 0, false).as_deref(),
+            Some("https://example.com/docs")
+        );
+        assert_eq!(target(click, 1000, false), None);
+        assert_eq!(target(click, 0, true), None);
+        assert_eq!(target("null", 0, false), None);
+        assert_eq!(target(r#""other:https://example.com/""#, 0, false), None);
+        assert_eq!(target(r#""secret:file:///private""#, 0, false), None);
+        assert_eq!(target(r#""secret:javascript:alert(1)""#, 0, false), None);
+        assert_eq!(
+            target(
+                r#""secret:https://kagi.com/search?token=secret&q=hello""#,
+                0,
+                false
+            )
+            .as_deref(),
+            Some("https://kagi.com/search?q=hello")
+        );
     }
 
     #[test]

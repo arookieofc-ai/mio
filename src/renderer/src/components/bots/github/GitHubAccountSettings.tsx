@@ -103,6 +103,13 @@ function GitHubLoginRow({
   const t = useTranslate()
   const connect = useConnectorConnect(hostId, 'github')
 
+  const finishSetup = async (url: string): Promise<void> => {
+    const opened = await openBotHostPageOrSay(hostId, url, { local: 'system' })
+    if (opened !== 'unrouted') {
+      awaitGitHubChange(hostId, undefined, GITHUB_INSTALL_FOLLOW)
+    }
+  }
+
   const unlink = async (): Promise<void> => {
     const result = await botGitHubCalls(hostId).unlink({ userId })
     if (!result.ok) {
@@ -136,16 +143,7 @@ function GitHubLoginRow({
         )}
       </div>
       {installUrl ? (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            // The row follows GitHub until the install shows, as the setup dialog does.
-            if (openBotHostPageOrSay(hostId, installUrl, { local: 'system' }) !== 'unrouted') {
-              awaitGitHubChange(hostId, undefined, GITHUB_INSTALL_FOLLOW)
-            }
-          }}
-        >
+        <Button size="sm" variant="outline" onClick={() => void finishSetup(installUrl)}>
           {t('bots.github.connection.finishSetup', 'Finish setup')}
         </Button>
       ) : (

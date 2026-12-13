@@ -11,6 +11,7 @@ import {
 } from '@/store/code-intelligence/use-code-intelligence-store'
 import { invokeNative, isTauriNativeHost } from '@/web/tauri-native-host'
 import { registerEditorSaveDocumentSync } from '../save/transforms/editor-save-document-sync'
+import { codeMirrorFileText } from './codemirror-file-format'
 
 const DID_CHANGE_DEBOUNCE_MS = 250
 
@@ -75,7 +76,7 @@ export function createCodeLspSyncExtension(
     const { filePath, fileKey, fileId, workspaceRoot, language } = getParams()
     const unregisterBuffer =
       resolveEditorHost(getParams())?.kind === 'local'
-        ? registerLiveCodeBufferReader(fileId, () => view.state.doc.toString())
+        ? registerLiveCodeBufferReader(fileId, () => codeMirrorFileText(view.state))
         : undefined
     const unregisterSaveSync = registerEditorSaveDocumentSync(fileId, async (text) => {
       const doc = view.state.doc

@@ -294,6 +294,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentActivity.clear': Schema8.AgentActivityClearParams,
   'agentActivity.orchestration': Schema8.AgentActivityOrchestrationParams,
   'agentActivity.setRead': Schema8.AgentActivitySetReadParams,
+  'agentAwake.getStatus': null,
+  'agentAwake.subscribeStatus': null,
   'agentCliUpdate.check': Schema9.AgentCliUpdateCheckParams,
   'agentCliUpdate.run': Schema9.AgentCliUpdateRunParams,
   'agentCliUpdate.subscribe': null,

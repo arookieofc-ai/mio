@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useTranslate } from '@/i18n/use-translate'
 import type { OpenIdeaMarkup } from '../../../../../shared/rpc-contract/editor/openidea-params'
+import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import type { EditorDocumentationRequest } from '@/store/code-intelligence/code-intelligence-types'
 import { useCodeIntelligenceStore } from '@/store/code-intelligence/use-code-intelligence-store'
 import { EditorDocumentationMarkdown } from './EditorDocumentationMarkdown'
@@ -119,7 +120,10 @@ export function EditorDocumentationPopover({ request }: { request: EditorDocumen
           {markup ? (
             <>
               <EditorDocumentationMarkdown
-                markup={{ ...markup, value: markup.value.slice(0, MAX_DOCUMENTATION_LENGTH) }}
+                markup={{
+                  ...markup,
+                  value: sliceAtCodeUnitLimit(markup.value, MAX_DOCUMENTATION_LENGTH)
+                }}
               />
               {truncated && (
                 <p className="mt-2 text-muted-foreground">

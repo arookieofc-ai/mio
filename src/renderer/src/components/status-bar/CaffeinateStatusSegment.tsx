@@ -41,7 +41,7 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
   const t = useTranslate()
   const settings = useAppStore((state) => state.settings)
   const updateSettings = useAppStore((state) => state.updateSettings)
-  const configuredMode = normalizeComputerAwakeMode(
+  const mode = normalizeComputerAwakeMode(
     settings?.computerAwakeMode,
     settings?.keepComputerAwakeWhileAgentsRun
   )
@@ -49,15 +49,17 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
 
   useEffect(() => {
     let mounted = true
+    let receivedUpdate = false
     const unsubscribe = window.api.agentAwake.onChanged((status) => {
       if (mounted) {
+        receivedUpdate = true
         setServiceStatus(status)
       }
     })
     void window.api.agentAwake
       .getStatus()
       .then((status) => {
-        if (mounted) {
+        if (mounted && !receivedUpdate) {
           setServiceStatus(status)
         }
       })
@@ -72,9 +74,7 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
     return null
   }
 
-  const mode = serviceStatus.mode === configuredMode ? serviceStatus.mode : configuredMode
-  const active =
-    serviceStatus.mode === configuredMode ? serviceStatus.active : configuredMode === 'on'
+  const active = serviceStatus.active
   const title = getAgentAwakeTitle(t)
   const statusText = `${getAgentAwakeModeLabel(mode, t)} · ${activityLabel(active, t)}`
   const ariaLabel = t(

@@ -76,15 +76,16 @@ export function useGitHubInstallTrip(record: GitHubInstallRecord): GitHubInstall
   return {
     hostId: record.bot.hostId,
     open: (url, before) => {
-      const opened = openGitHubInstallPage(
+      void openGitHubInstallPage(
         record.bot,
         url,
         Number.POSITIVE_INFINITY,
         GITHUB_INSTALL_FOLLOW
-      )
-      if (opened) {
-        tripToGitHubInstall(record.bot.hostId, opened.destination, opened.wait, before)
-      }
+      ).then((opened) => {
+        if (opened) {
+          tripToGitHubInstall(record.bot.hostId, opened.destination, opened.wait, before)
+        }
+      })
     },
     inSystemBrowser: record.waiting && record.inSystemBrowser,
     before: record.before

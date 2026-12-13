@@ -274,8 +274,6 @@ export type GlobalSettings = GlobalSettingsBase &
     /** No longer read: Google-account chats always use agy's own login. Kept so older clients'
      *  updates of this host-owned key are still accepted. */
     antigravityGoogleSignIn?: 'auto' | 'agy' | 'mio'
-    /** One-shot migration flag for the floating-workspace default-on rollout; after migration an explicit off sticks. */
-    floatingTerminalDefaultedForAllUsers?: boolean
     /** Start dir for new floating-workspace terminal tabs; empty or '~' = home dir. */
     floatingTerminalCwd: string
     /** Picker-approved floating-workspace dirs reauthorized across restarts; renderer text alone must not populate this. */

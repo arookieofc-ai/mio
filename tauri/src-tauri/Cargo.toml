@@ -54,6 +54,7 @@ tokio = { version = "1", features = [
   "rt-multi-thread"
 ] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+tempfile = "3"
 ignore = "0.4"
 globset = "0.4"
 grep-searcher = "0.1"
@@ -90,6 +91,3 @@ windows-sys = { version = "0.61.2", features = [
 [features]
 custom-protocol = ["tauri/custom-protocol"]
 devtools = ["tauri/devtools"]
-
-[dev-dependencies]
-tempfile = "3"

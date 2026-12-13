@@ -24,9 +24,14 @@ import { readBots } from './bot-catalog-snapshot'
 import { isSameBot, type BotRef } from './bot-hosts'
 import {
   LOCAL_EXECUTION_HOST_ID,
+  parseRoutableExecutionHostId,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { findFolderWorkspaceOwner } from './workspace/ownership/folder-workspace-runtime-owner'
+import { getRuntimeEnvironmentRegistration } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { getRuntimeEnvironmentConnectionGeneration } from '@/store/slices/runtime-status/runtime-status-connection-generation'
+import type { Bot } from '../../../shared/bot-types'
 
 export type BotHostPageOptions = {
   /** The bot the page is for, whose workspace it must open in; without one, any bot of the host
@@ -34,14 +39,18 @@ export type BotHostPageOptions = {
   bot?: BotRef
   /** This app's own bots: `system` opens the system browser, `link-setting` follows "Open links in Mio". */
   local: 'system' | 'link-setting'
+  /** Cancels a wait for a paired bot's workspace: no page opens after it aborts. */
+  signal?: AbortSignal
+  /** False when a newer request replaced this one: no page opens after it. */
+  isCurrent?: () => boolean
 }
 
 /** Opens the page; `unrouted` when a server's page couldn't open in its own session, so nothing opened. */
-export function openBotHostPage(
+export async function openBotHostPage(
   hostId: ExecutionHostId,
   url: string,
   options: BotHostPageOptions
-): HttpLinkDestination | 'unrouted' {
+): Promise<HttpLinkDestination | 'unrouted'> {
   if (hostId === LOCAL_EXECUTION_HOST_ID) {
     if (options.local === 'link-setting') {
       return openAppHttpLink(url)
@@ -49,20 +58,20 @@ export function openBotHostPage(
     openBotToolSignInPage(url)
     return 'system-browser'
   }
-  return openOnServer(hostId, url, options.bot) ? 'mio-browser' : 'unrouted'
+  return (await openOnServer(hostId, url, options.bot, options)) ? 'mio-browser' : 'unrouted'
 }
 
 /**
  * Opens the page as `openBotHostPage` does, and says so when a server's couldn't open in its own
  * session: it never falls back to this computer's browser, whose logins aren't the server's.
  */
-export function openBotHostPageOrSay(
+export async function openBotHostPageOrSay(
   hostId: ExecutionHostId,
   url: string,
   options: BotHostPageOptions
-): HttpLinkDestination | 'unrouted' {
-  const opened = openBotHostPage(hostId, url, options)
-  if (opened === 'unrouted') {
+): Promise<HttpLinkDestination | 'unrouted'> {
+  const opened = await openBotHostPage(hostId, url, options)
+  if (opened === 'unrouted' && !openingCancelled(options)) {
     toast.error(
       options.bot && !hostBot(hostId, options.bot)
         ? translate(
@@ -94,9 +103,27 @@ function hostBot(hostId: ExecutionHostId, ref?: BotRef) {
 }
 
 /** Opens the page in a workspace of the host's bots, only if that page's owner is the host itself. */
-export function openOnServer(hostId: ExecutionHostId, url: string, ref?: BotRef): boolean {
+export async function openOnServer(
+  hostId: ExecutionHostId,
+  url: string,
+  ref?: BotRef,
+  guard?: Pick<BotHostPageOptions, 'signal' | 'isCurrent'>
+): Promise<boolean> {
+  if (openingCancelled(guard ?? {})) {
+    return false
+  }
   const bot = hostBot(hostId, ref)
   if (!bot) {
+    return false
+  }
+  if (!(await ensureBotWorkspace(bot, guard))) {
+    return false
+  }
+  if (openingCancelled(guard ?? {})) {
+    return false
+  }
+  const listed = readBots().find((candidate) => isSameBot(candidate, bot))
+  if (!listed || listed.hostId !== hostId || listed.folderWorkspaceId !== bot.folderWorkspaceId) {
     return false
   }
   const worktreeId = folderWorkspaceKey(bot.folderWorkspaceId)
@@ -106,11 +133,65 @@ export function openOnServer(hostId: ExecutionHostId, url: string, ref?: BotRef)
   // Decided before opening: a link the workspace's browser can't host would go to the system browser.
   if (
     (owner.kind !== 'runtime' && owner.kind !== 'ssh') ||
+    !ownerOnBotHost(owner, bot.hostId) ||
     !canOpenServerOwnedBrowser(state, worktreeId, owner)
   ) {
     return false
   }
   return openAppHttpLink(url, { worktreeId, forceInApp: true }) === 'mio-browser'
+}
+
+/** A folder id can repeat across hosts: the resolved owner must be the bot's own host. */
+function ownerOnBotHost(
+  owner: Extract<HttpLinkSourceOwner, { kind: 'runtime' | 'ssh' }>,
+  hostId: ExecutionHostId
+): boolean {
+  const host = parseRoutableExecutionHostId(hostId)
+  if (host?.kind === 'runtime') {
+    return owner.kind === 'runtime' && owner.runtimeEnvironmentId === host.environmentId
+  }
+  if (host?.kind === 'ssh') {
+    return owner.kind === 'ssh' && owner.connectionId === host.targetId
+  }
+  return false
+}
+
+/**
+ * A bot list can arrive before its host's folder catalog; load the missing row before routing.
+ * A pairing change or cancellation while waiting opens nothing.
+ */
+async function ensureBotWorkspace(
+  bot: Bot,
+  guard?: Pick<BotHostPageOptions, 'signal' | 'isCurrent'>
+): Promise<boolean> {
+  const host = parseRoutableExecutionHostId(bot.hostId)
+  if (host?.kind !== 'runtime') {
+    return true
+  }
+  const state = useAppStore.getState()
+  if (findFolderWorkspaceOwner(state, bot.folderWorkspaceId, host.id)) {
+    return true
+  }
+  const registration = getRuntimeEnvironmentRegistration(host.environmentId)
+  const connectionGeneration = getRuntimeEnvironmentConnectionGeneration(host.environmentId)
+  try {
+    await state.fetchFolderWorkspaces({ runtimeEnvironmentId: host.environmentId })
+  } catch {
+    return false
+  }
+  if (
+    guard?.signal?.aborted ||
+    guard?.isCurrent?.() === false ||
+    getRuntimeEnvironmentRegistration(host.environmentId) !== registration ||
+    getRuntimeEnvironmentConnectionGeneration(host.environmentId) !== connectionGeneration
+  ) {
+    return false
+  }
+  return Boolean(findFolderWorkspaceOwner(useAppStore.getState(), bot.folderWorkspaceId, host.id))
+}
+
+function openingCancelled(guard: Pick<BotHostPageOptions, 'signal' | 'isCurrent'>): boolean {
+  return guard.signal?.aborted === true || guard.isCurrent?.() === false
 }
 
 // The server's own browser only: never this device's, even when its SSH host browses from here.

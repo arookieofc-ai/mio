@@ -219,6 +219,16 @@ export async function activateBackendRuntime(
   )
   registerCleanup(runtime.attachAgentStatusStore(agentHookServer))
 
+  // miod publishes the requested keep-awake verdict; the Tauri shell applies it and reports held state.
+  const { MiodAgentAwakeService } = await import('../miod/miod-agent-awake')
+  const agentAwake = new MiodAgentAwakeService(profileStore, agentHookServer)
+  const detachAgentAwake = runtime.attachAgentAwakeService(agentAwake)
+  agentAwake.start()
+  registerCleanup(() => {
+    detachAgentAwake()
+    agentAwake.dispose()
+  })
+
   // Headless registration threads Store into persistence; account homes prefer client then host selection.
   // WSL has no host selection and keeps the desktop-prepared environment.
   await registerHeadlessPtyRuntime(

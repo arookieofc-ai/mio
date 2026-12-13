@@ -149,9 +149,11 @@ export function useFileDeletion({
               expectedSshConnectionGeneration: operationRoute.expectedSshConnectionGeneration
             }
 
-            const undoContent = node.isDirectory
-              ? undefined
-              : await readFileDeletionSnapshot(readSource, verifySource)
+            // A link reads as its target's text; restoring that would replace the link with a copy.
+            const undoContent =
+              node.isDirectory || node.isSymlink
+                ? undefined
+                : await readFileDeletionSnapshot(readSource, verifySource)
 
             operationGuard.assertCurrent()
             const deletion = await deleteWithPermanentFallback({
