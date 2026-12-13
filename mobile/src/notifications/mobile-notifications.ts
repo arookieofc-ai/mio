@@ -37,13 +37,14 @@ export function subscribeToDesktopNotifications(client: RpcClient, hostId: strin
       getHostPushSupportCompletion(hostId, client) === support
     let noToken = false
     const isCurrent = () =>
-      currentConnection() && (noToken || getHostPushSupported(hostId) === false)
+      currentConnection() &&
+      (event.pushRegistered === false || noToken || getHostPushSupported(hostId) === false)
     async function prepareFallback(): Promise<boolean> {
       noToken = false
-      if (!currentConnection()) {
+      if (!currentConnection() || event.pushRegistered === true) {
         return false
       }
-      if (getHostPushSupported(hostId) !== false) {
+      if (event.pushRegistered === undefined && getHostPushSupported(hostId) !== false) {
         noToken = (await waitForPushFallback([support], pending.signal)) === 'no-token'
       }
       return isCurrent()

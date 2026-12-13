@@ -1,4 +1,3 @@
-import { ensureDesktopNotificationChannel } from './foreground-delivery/desktop-notification-channel'
 import {
   createHostPushSupportCompletion,
   createHostPushState,
@@ -26,16 +25,15 @@ import {
   savePushNotificationsEnabled,
   saveRemotePushHostRegistrations
 } from '../storage/preferences'
+import { addPushTokenListener } from './push-registration/push-token'
 import {
-  addPushTokenListener,
-  getDevicePushToken,
-  type MobilePushToken
-} from './push-registration/push-token'
+  cacheRegistrationPushToken,
+  readRegistrationPushToken
+} from './push-registration/registration-push-token'
 import { clearAppIconBadge } from './push-registration/app-icon-badge'
 
 const REQUEST_TIMEOUT_MS = 5_000
 const REMOVAL_TIMEOUT_MS = 2_000
-const TOKEN_TIMEOUT_MS = 2_000
 
 type RegistrationRecords = { registered: Set<string>; pending: Set<string> }
 
@@ -52,7 +50,6 @@ export function getHostPushSupportCompletion(
   return connection?.client === client ? connection.support : null
 }
 let registrationRecords: RegistrationRecords | null = null
-let tokenPromise: Promise<MobilePushToken | null> | null = null
 // A late registration must not overwrite a newer preference or consent choice.
 let consentGeneration = 0
 
@@ -93,21 +90,6 @@ function clearBadgeWithoutHosts(records: RegistrationRecords): void {
   }
 }
 
-// A missing token is retried: APNs registration may still be in flight.
-async function currentToken(): Promise<MobilePushToken | null> {
-  await ensureDesktopNotificationChannel()
-  if (!tokenPromise) {
-    const pending: Promise<MobilePushToken | null> = getDevicePushToken().then((token) => {
-      if (!token && tokenPromise === pending) {
-        tokenPromise = null
-      }
-      return token
-    })
-    tokenPromise = pending
-  }
-  return tokenPromise
-}
-
 async function reconcileHost(hostId: string): Promise<void> {
   const state = hostsById.get(hostId)
   const client = state?.connection.client
@@ -115,7 +97,22 @@ async function reconcileHost(hostId: string): Promise<void> {
     return
   }
   const generation = consentGeneration
-  const isCurrent = () => hostsById.get(hostId) === state && state.connection.client === client
+  const support = state.connection.support
+  const isCurrent = () =>
+    hostsById.get(hostId) === state &&
+    state.connection.client === client &&
+    state.connection.support === support
+  const canRegister = () =>
+    isCurrent() && generation === consentGeneration && AppState.currentState === 'active'
+  const retryRegistration = () => {
+    if (canRegister()) {
+      state.retry.schedule(() => {
+        if (canRegister()) {
+          void enqueueReconcile(hostId)
+        }
+      })
+    }
+  }
   const value = await readRecords()
   // Unregister intent takes priority even before the capability probe answers.
   if (value.pending.has(hostId)) {
@@ -149,6 +146,7 @@ async function reconcileHost(hostId: string): Promise<void> {
     return
   }
   if (!(await loadPushNotificationsEnabled())) {
+    state.retry.reset()
     // Saved consent recovers a disable even if its pending-record write failed.
     if (await sendUnregister(client, REQUEST_TIMEOUT_MS)) {
       await mutateRecords((current) => {
@@ -158,26 +156,27 @@ async function reconcileHost(hostId: string): Promise<void> {
     }
     return
   }
-  if (AppState.currentState !== 'active') {
+  if (!canRegister()) {
     return
   }
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const token = await Promise.race([
-    currentToken(),
-    new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), TOKEN_TIMEOUT_MS)
-    })
-  ]).finally(() => clearTimeout(timer))
+  const token = await readRegistrationPushToken()
   const filter = notificationPreferencesFilter(await loadNotificationDeliveryPreferences())
-  if (
-    !token ||
-    !isCurrent() ||
-    generation !== consentGeneration ||
-    AppState.currentState !== 'active'
-  ) {
+  if (!token) {
+    retryRegistration()
     return
   }
-  if (!(await sendRegister(client, token, filter)) || hostsById.get(hostId) !== state) {
+  if (!canRegister()) {
+    return
+  }
+  const attempt = await sendRegister(client, token, filter)
+  if (attempt === 'retry') {
+    retryRegistration()
+    return
+  }
+  if (isCurrent()) {
+    state.retry.reset()
+  }
+  if (attempt !== 'registered' || hostsById.get(hostId) !== state) {
     return
   }
   if (generation !== consentGeneration) {
@@ -210,6 +209,7 @@ export function attachPushRegistration(
 ): () => void {
   const state = hostState(hostId)
   if (state.connection.client !== client) {
+    state.retry.reset()
     state.capabilityProbeStop?.()
     state.capabilityProbeStop = null
     state.connection.support?.retire()
@@ -221,6 +221,7 @@ export function attachPushRegistration(
   const connection = state.connection
   return () => {
     if (connection.client === client) {
+      state.retry.reset()
       connection.support?.retire()
       connection.support = null
       connection.client = null
@@ -269,6 +270,7 @@ export async function unregisterPushForRemovedHost(hostId: string): Promise<() =
   const state = hostsById.get(hostId)
   // Retire ownership before waiting for earlier RPCs to settle.
   hostsById.delete(hostId)
+  state?.retry.reset()
   state?.connection.support?.retire()
   state?.capabilityProbeStop?.()
   if (state) {
@@ -300,7 +302,7 @@ export function startPushTokenSync(): () => void {
     .catch(() => undefined)
   const stopLease = startMobilePushLeaseRenewal(reconcileAllHosts)
   const stopToken = addPushTokenListener((token) => {
-    tokenPromise = Promise.resolve(token)
+    cacheRegistrationPushToken(token)
     void reconcileAllHosts()
   })
   return () => {
