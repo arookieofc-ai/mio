@@ -4,6 +4,7 @@ import { createDaemonPtyEnvironment } from './spawn-environment'
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 it('drops the inherited Chromium crashpad pipe but keeps an explicit one (#19792)', () => {
@@ -40,3 +41,12 @@ it.skipIf(process.platform !== 'win32')(
     )
   }
 )
+
+it('strips the compatibility layer Windows applied to Mio.exe before spawning a pane (#58145)', () => {
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+  vi.stubEnv('__COMPAT_LAYER', 'DetectorsAppHealth')
+
+  const env = createDaemonPtyEnvironment({ sessionId: 'pane', cols: 80, rows: 24 })
+
+  expect(env.__COMPAT_LAYER).toBeUndefined()
+})

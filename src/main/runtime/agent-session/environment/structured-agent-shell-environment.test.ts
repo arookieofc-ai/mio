@@ -10,3 +10,14 @@ it('names a Windows PATH saved as `path` the way chat launch lookups read it (#6
 
   expect(env).toEqual({ PATH: 'C:\\Users\\me\\scoop\\shims', USERPROFILE: 'C:\\Users\\me' })
 })
+
+it('drops the compatibility layer Windows applied to Mio.exe from a chat agent (#58145)', () => {
+  const env = structuredAgentBaseEnvironment({
+    shellEnv: {},
+    policy: { inheritAll: false, names: [] },
+    processEnv: { __COMPAT_LAYER: 'DetectorsAppHealth', PATH: 'C:\\Windows' },
+    platform: 'win32'
+  })
+
+  expect(env.__COMPAT_LAYER).toBeUndefined()
+})

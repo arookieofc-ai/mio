@@ -1,5 +1,6 @@
 import { agentPickerModels } from './agent-launch-picker-catalog'
 import { resolveAgentChoiceLayers } from '../choices/agent-choice-layers'
+import { shareAgentPickerMatches } from './agent-launch-picker-search-share'
 import type { TuiAgent } from '../catalog/tui-agent'
 import type { AgentPickerEntry, AgentPickerModel } from './agent-launch-picker'
 import type { AgentDedicatedChoices } from '../choices/agent-launch-choices'
@@ -51,6 +52,64 @@ const score = (word: string, values: readonly string[]): number =>
       ? 1
       : 0
 
+type RankedSetup = { setup: AgentPickerSetup; score: number }
+
+function rankEntryMatches(
+  entry: AgentPickerEntry,
+  words: readonly string[],
+  limit: number
+): RankedSetup[] {
+  const matches: RankedSetup[] = []
+  if (!entry.surfaces.length) {
+    return matches
+  }
+  const agentWords = tokens([entry.agent, entry.label, ...agentPickerEntryAliases(entry)].join(' '))
+  if (words.every((word) => score(word, agentWords))) {
+    return matches
+  }
+  for (const model of agentPickerModels(entry)) {
+    const modelWords = tokens([model.id, model.label].join(' '))
+    if (!words.some((word) => !score(word, agentWords) && score(word, modelWords))) {
+      continue
+    }
+    const effortQuery = model.efforts.filter((effort) =>
+      words.some(
+        (word) =>
+          !score(word, agentWords) &&
+          !score(word, modelWords) &&
+          score(word, tokens(`${effort.value} ${effort.label}`))
+      )
+    )
+    const efforts = effortQuery.length ? effortQuery : [undefined]
+    for (const effort of efforts) {
+      const effortWords = effort ? tokens(`${effort.value} ${effort.label}`) : []
+      const values = words.map((word) =>
+        score(word, [...agentWords, ...modelWords, ...effortWords])
+      )
+      if (values.some((value) => value === 0)) {
+        continue
+      }
+      const choices = resolveAgentChoiceLayers({
+        agent: entry.agent,
+        explicit: { model: model.id, ...(effort ? { options: { effort: effort.value } } : {}) },
+        argumentOwner: 'defaults'
+      })
+      matches.push({
+        setup: {
+          entry,
+          model,
+          choices,
+          label: [entry.label, model.label, effort?.label].filter(Boolean).join(' · ')
+        },
+        score: values.reduce((a, b) => a + b, 0)
+      })
+    }
+  }
+  return matches.sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
+// Why sequential: the launch menu lists agents default first, so entry order decides equal scores.
+// `shareAgentPickerMatches` ranks each agent apart so one agent's equal scores can't fill the rows.
 export function searchAgentPickerSetups(
   entries: readonly AgentPickerEntry[],
   query: string,
@@ -60,57 +119,8 @@ export function searchAgentPickerSetups(
   if (!words.length) {
     return []
   }
-  const matches: { setup: AgentPickerSetup; score: number }[] = []
-  for (const entry of entries) {
-    if (!entry.surfaces.length) {
-      continue
-    }
-    const agentWords = tokens(
-      [entry.agent, entry.label, ...agentPickerEntryAliases(entry)].join(' ')
-    )
-    if (words.every((word) => score(word, agentWords))) {
-      continue
-    }
-    for (const model of agentPickerModels(entry)) {
-      const modelWords = tokens([model.id, model.label].join(' '))
-      if (!words.some((word) => !score(word, agentWords) && score(word, modelWords))) {
-        continue
-      }
-      const effortQuery = model.efforts.filter((effort) =>
-        words.some(
-          (word) =>
-            !score(word, agentWords) &&
-            !score(word, modelWords) &&
-            score(word, tokens(`${effort.value} ${effort.label}`))
-        )
-      )
-      const efforts = effortQuery.length ? effortQuery : [undefined]
-      for (const effort of efforts) {
-        const effortWords = effort ? tokens(`${effort.value} ${effort.label}`) : []
-        const values = words.map((word) =>
-          score(word, [...agentWords, ...modelWords, ...effortWords])
-        )
-        if (values.some((value) => value === 0)) {
-          continue
-        }
-        const choices = resolveAgentChoiceLayers({
-          agent: entry.agent,
-          explicit: { model: model.id, ...(effort ? { options: { effort: effort.value } } : {}) },
-          argumentOwner: 'defaults'
-        })
-        matches.push({
-          setup: {
-            entry,
-            model,
-            choices,
-            label: [entry.label, model.label, effort?.label].filter(Boolean).join(' · ')
-          },
-          score: values.reduce((a, b) => a + b, 0)
-        })
-      }
-    }
-  }
-  return matches
+  const ranked = entries.flatMap((entry) => rankEntryMatches(entry, words, limit))
+  return ranked
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((match) => match.setup)
@@ -133,11 +143,20 @@ export function searchAgentPickerModels(
   )
   // A named agent's rows already list its models; a setup row naming one again would repeat it.
   const listed = new Set(named.map(({ entry, model }) => `${entry.agent}\u0000${model.id}`))
+  // Agents take equal scores in turn here, so one wide catalog can't fill all the rows.
+  const words = tokens(query)
+  const limit = 24
   return [
     ...named,
-    ...searchAgentPickerSetups(entries, query, 24).filter(
-      ({ entry, model, choices }) =>
-        choices.options?.effort !== undefined || !listed.has(`${entry.agent}\u0000${model.id}`)
+    ...shareAgentPickerMatches(
+      entries.map((entry) => rankEntryMatches(entry, words, limit)),
+      limit,
+      entries
     )
+      .map((match) => match.setup)
+      .filter(
+        ({ entry, model, choices }) =>
+          choices.options?.effort !== undefined || !listed.has(`${entry.agent}\u0000${model.id}`)
+      )
   ]
 }

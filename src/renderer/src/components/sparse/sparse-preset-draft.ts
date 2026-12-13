@@ -49,3 +49,19 @@ export function validateSparsePresetName(
       return null
   }
 }
+
+export function focusSparseNameIfOwned(
+  input: HTMLInputElement | null,
+  trigger: HTMLElement | null
+): void {
+  if (!input) {
+    return
+  }
+  const active = document.activeElement
+  const editor = input.closest('[data-sparse-preset-editor]')
+  if (!active || active === document.body || active === trigger || editor?.contains(active)) {
+    input.focus()
+    input.select()
+    editor?.scrollIntoView({ block: 'start' })
+  }
+}

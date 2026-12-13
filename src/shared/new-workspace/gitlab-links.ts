@@ -1,5 +1,10 @@
 const GL_ITEM_PATH_FULL_RE = /^\/(.+)\/-\/(issues|work_items|merge_requests)\/(\d+)(?:\/.*)?$/i
 
+/** GitLab serves incidents at /-/issues/incident/<iid>; normalize to the /-/issues/<iid> route. */
+export function toGitLabIssueRoutePath(pathname: string): string {
+  return pathname.replace(/\/-\/issues\/incident\/(?=\d)/, '/-/issues/')
+}
+
 export type ProjectSlug = {
   /** GitLab hostname, preserving self-hosted instances from pasted URLs. */
   host: string
@@ -25,7 +30,7 @@ export function parseGitLabIssueOrMRLink(input: string): {
     return null
   }
 
-  const match = GL_ITEM_PATH_FULL_RE.exec(url.pathname)
+  const match = GL_ITEM_PATH_FULL_RE.exec(toGitLabIssueRoutePath(url.pathname))
   if (!match) {
     return null
   }

@@ -98,9 +98,28 @@ function textFieldValue(property: Property, text: string): number | string {
     return text
   }
   const value = Number(text)
-  return (property.type === 'integer' ? Number.isInteger(value) : Number.isFinite(value))
-    ? value
-    : text
+  return fitsNumberField(property, value) ? value : text
+}
+
+function fitsNumberField(property: Property, value: number): boolean {
+  return property.type === 'integer' ? Number.isInteger(value) : Number.isFinite(value)
+}
+
+// A boolean default names its Yes/No choice and an array default every choice it lists.
+function defaultChoiceValues(property: Property): Set<unknown> {
+  return new Set(
+    [property.default].flat().map((value) => (typeof value === 'boolean' ? String(value) : value))
+  )
+}
+
+function defaultText(property: Property): { multiline?: true; initialValue?: string } {
+  const value = property.default
+  if (typeof value === 'string') {
+    return { multiline: true, initialValue: value }
+  }
+  return isNumberField(property) && typeof value === 'number' && fitsNumberField(property, value)
+    ? { initialValue: String(value) }
+    : {}
 }
 
 function choiceList(property: Property): z.infer<typeof choiceSchema>[] | undefined {
@@ -170,6 +189,7 @@ export function acpFormElicitationPresentation(
     // A text companion already carries typed text, which the choice field's schema would reject.
     const writeIn = writeIns && !otherKey && property.type !== 'boolean'
     const id = `q${index + 1}`
+    const defaults = defaultChoiceValues(property)
     const ownText = [property.title, property.description].filter(Boolean)
     // The form message is shared context, so it opens only the first card (or stands in for a bare field).
     const shared = message && (index === 0 || ownText.length === 0) ? [message] : []
@@ -180,7 +200,7 @@ export function acpFormElicitationPresentation(
       multiSelect: property.type === 'array',
       options: (choices ?? []).map((choice, choiceIndex) => ({
         id: `o${choiceIndex + 1}`,
-        label: choice.value === property.default ? `${choice.label} (Recommended)` : choice.label,
+        label: defaults.has(choice.value) ? `${choice.label} (Recommended)` : choice.label,
         ...(choice.description ? { description: choice.description } : {})
       })),
       ...(!choices || otherKey || writeIn ? { freeTextQuestionId: id } : {}),
@@ -192,9 +212,7 @@ export function acpFormElicitationPresentation(
               ...(isNumberField(property) || (required.has(key) && (property.minLength ?? 0) >= 1)
                 ? {}
                 : { allowEmpty: true }),
-              ...(typeof property.default === 'string'
-                ? { multiline: true, initialValue: property.default }
-                : {}),
+              ...defaultText(property),
               ...(property.description ? { placeholder: property.description } : {})
             }
           }

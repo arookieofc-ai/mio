@@ -17,11 +17,8 @@ import {
 } from './filesystem-auth'
 import { isDescendantOrEqual } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import { getFloatingWorkspaceFileRoots } from '../../worktrees/floating-workspace-directory'
-import {
-  isDeviceNamespacePath,
-  isNetworkSharePath,
-  isWindowsReservedDeviceName
-} from './automatic-load-path-text'
+import { isDeviceNamespacePath, isNetworkSharePath } from './automatic-load-path-text'
+import { isWindowsReservedDeviceName } from '../../../filesystem/windows-entry-name'
 
 import { isChatImageTarget } from './chat-image-target'
 import { realpathAcrossWslDriveMount } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'

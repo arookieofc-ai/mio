@@ -6,8 +6,10 @@ import { pipeline } from 'node:stream/promises'
 import { initialContentForNewFile } from '../../../shared/editor/notebooks/new-ipynb-content'
 import { isENOENT } from './filesystem-path-containment'
 import { tryLinkInsideWslDistro } from '../../wsl/filesystem/wsl-unc-hard-link'
+import { assertWindowsUsableNewPath } from '../windows-entry-name'
 
 export async function createLocalFile(filePath: string, initialContent?: string): Promise<void> {
+  await assertWindowsUsableNewPath(filePath)
   const name = basename(filePath)
   const content = initialContent ?? initialContentForNewFile(name)
   await mkdir(dirname(filePath), { recursive: true })

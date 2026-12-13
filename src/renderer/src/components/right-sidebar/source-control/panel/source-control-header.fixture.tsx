@@ -242,7 +242,7 @@ function Panel(scenario: Scenario) {
       />
       <div className="pt-1">
         <Composer />
-        <div className="border-t border-border">
+        <div>
           <SourceControlChangeScopeBar
             {...props}
             graphSupported={graphSupport.support === true}
