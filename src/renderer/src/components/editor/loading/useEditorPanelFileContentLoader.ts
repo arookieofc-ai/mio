@@ -13,11 +13,6 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { requireRuntimeTargetForFileOwner } from '@/lib/files/access/file-owner-runtime-target'
 import type { RuntimeWorkspaceFileRoute } from '@/lib/files/access/runtime-workspace-file-route'
 import {
-  LOCAL_EXECUTION_HOST_ID,
-  toRuntimeExecutionHostId,
-  toSshExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import {
   WORKTREE_OWNER_NOT_READY_ERROR,
   type EditorPanelFileContentLoader,
   type UseEditorPanelFileContentLoaderParams
@@ -28,7 +23,7 @@ import {
 } from '../file-ownership/migrate-restored-editor-file-owner'
 import { findRestoredEditorWorkspaceRuntimeOwner } from '../file-ownership/restored-editor-workspace-runtime-owner'
 import { editorTabFileAccess, isClientLocalReadOnlyTab } from '@/lib/files/access/local-file-access'
-import { placeAbsoluteTab } from '../file-ownership/absolute-tab-placement'
+import { placeRestoredExternalTab } from './restored-external-tab-placement'
 import type { RuntimeFileReadArgs } from '@/runtime/files/runtime-file-client-types'
 import { stampCleanTabDiskBaseline } from '../external-changes/editor-clean-tab-disk-baseline'
 import { isOpenIdeaLibraryPath } from '../../../../../shared/editor/openidea-library-path'
@@ -41,6 +36,11 @@ import {
   acquireEditorFileOperation,
   isSameEditorFileOperationIdentity
 } from '@/lib/editor/file-operations/editor-file-operation-owner'
+import { whenFloatingWorkspacePathResolved } from './when-floating-workspace-path-resolved'
+import {
+  isEditorFileReadRequestCurrent,
+  matchesEditorFileReadRequest
+} from './editor-file-read-request-current'
 
 export function useEditorPanelFileContentLoader({
   fileLoadRetryAttemptsRef,
@@ -60,28 +60,20 @@ export function useEditorPanelFileContentLoader({
       let requestedFile: OpenFile | undefined
       let requiredLive = false
       const matchesRequest = (file: OpenFile): boolean =>
-        file.filePath === filePath &&
-        (worktreeId === undefined || file.worktreeId === worktreeId) &&
-        (relativePath === undefined || file.relativePath === relativePath)
-      const requestCurrent = (): boolean => {
-        if (fileReadGenerationRef.current[id] !== generation) {
-          return false
-        }
-        const live = useAppStore.getState().openFiles.find((file) => file.id === id)
-        if ((live && !matchesRequest(live)) || (requiredLive && !live)) {
-          return false
-        }
-        if (requestedFile && live && !isSameEditorFileOperationIdentity(requestedFile, live)) {
-          return false
-        }
-        try {
-          acquisition?.assertCurrent()
-          return true
-        } catch {
-          return false
-        }
-      }
+        matchesEditorFileReadRequest(file, { filePath, worktreeId, relativePath })
+      const requestCurrent = (): boolean =>
+        isEditorFileReadRequestCurrent({
+          id,
+          generation,
+          generationByFileId: fileReadGenerationRef.current,
+          request: { filePath, worktreeId, relativePath },
+          requestedFile,
+          requiredLive,
+          sameIdentity: isSameEditorFileOperationIdentity,
+          assertOperationCurrent: () => acquisition?.assertCurrent()
+        })
       try {
+        await whenFloatingWorkspacePathResolved(worktreeId)
         const liveAtStart = useAppStore.getState().openFiles.find((file) => file.id === id)
         const restoredOpenFile = liveAtStart ?? openFilesRef.current.find((file) => file.id === id)
         requestedFile = restoredOpenFile
@@ -158,44 +150,26 @@ export function useEditorPanelFileContentLoader({
           // Unhydrated owners may be remote; fail retryably rather than turning a bad client-local read into terminal access denial.
           throw new Error(WORKTREE_OWNER_NOT_READY_ERROR)
         }
-        if (restoredOpenFile?.filePath === filePath && restoredOpenFile.relativePath === filePath) {
-          // Absolute paths in SSH workspaces belong to their resolved host, including legacy tabs without terminal-link stamps.
-          const externalSshOwnerId =
-            restoredOpenFile.externalSshTargetId?.trim() ||
-            (isClientLocalTab ? undefined : connectionId)
-          const runtimeEnvironmentId = isClientLocalTab ? undefined : readOwnerEnvironmentId
-          if (isClientLocalTab) {
-            readConnectionId = undefined
-          } else {
-            const executionHostId = externalSshOwnerId
-              ? toSshExecutionHostId(externalSshOwnerId)
-              : runtimeEnvironmentId
-                ? toRuntimeExecutionHostId(runtimeEnvironmentId)
-                : LOCAL_EXECUTION_HOST_ID
-            const placement = await placeAbsoluteTab({
-              state: useAppStore.getState(),
-              worktreeId,
-              tab: { ...restoredOpenFile, terminalArtifactGrantId: readGrantId },
-              executionHostId,
-              readTarget,
-              runtimeEnvironmentId
-            })
-            if (placement.kind === 'move') {
-              await reownRestoredFile(placement.route, runtimeEnvironmentId ?? null)
-              return
-            }
-            if (placement.kind === 'grant') {
-              readGrantId = placement.grantId
-              readGrantPairing = placement.pairing
-              // Why: a read-only grant stays off the tab, so its save asks the host again and is refused.
-              if (!placement.readOnly) {
-                useAppStore.getState().setTerminalArtifactGrant(id, readGrantId)
-              }
-            }
-            if (!externalSshOwnerId) {
-              // Client-local external tabs must stay off the workspace’s SSH host.
-              readConnectionId = undefined
-            }
+        if (restoredOpenFile) {
+          const placement = await placeRestoredExternalTab({
+            restoredOpenFile,
+            filePath,
+            worktreeId,
+            isClientLocalTab,
+            connectionId,
+            readOwnerEnvironmentId,
+            readTarget,
+            readGrantId,
+            readConnectionId
+          })
+          if (placement.action === 'reown') {
+            await reownRestoredFile(placement.route, placement.runtimeEnvironmentId)
+            return
+          }
+          readConnectionId = placement.readConnectionId
+          readGrantId = placement.readGrantId
+          if (placement.action === 'placed') {
+            readGrantPairing = placement.readGrantPairing
           }
         }
         acquisition =

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConfirmationDialogProvider } from './components/dismiss/confirmation/confirmation-dialog'
+import { UncHostConfirmationHost } from './components/files/UncHostConfirmationHost'
 import DeleteWorktreeDialog from './components/sidebar/workspace-actions/deletion/DeleteWorktreeDialog'
 import PreservedBranchBatchReviewModal from './components/sidebar/workspace-actions/deletion/PreservedBranchBatchReviewModal'
 import WorkspaceSpacePage from './components/workspace-space/WorkspaceSpacePage'
@@ -89,6 +90,7 @@ function SpaceWindowRoot(): React.JSX.Element {
     >
       <TooltipProvider>
         <ConfirmationDialogProvider>
+          <UncHostConfirmationHost />
           <div className="app-layout">
             <WorkspaceSpacePage />
           </div>

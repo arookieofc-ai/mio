@@ -19,6 +19,7 @@ export function createSessionOutputPipeline(
     rows: opts.rows,
     scrollback: opts.scrollback,
     wslDistro: opts.wslDistro,
+    uncHost: opts.uncHost,
     historySeedChunks: opts.historySeedChunks,
     windowsPty: windowsPtyForOwnerBackend(opts.ownerBackend, release()),
     getTerminalOwner: () => barrier?.getOwner()

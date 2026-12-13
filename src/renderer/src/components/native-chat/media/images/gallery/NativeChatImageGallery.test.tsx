@@ -15,6 +15,7 @@ import {
   invalidateLocalImageCache,
   resetLocalImageCacheState
 } from '@/components/editor/document-images/local-image-src-cache'
+import { clearApprovedRemoteChatImageUrlsForTest } from '../../../../../../../shared/native-chat/media/remote-chat-image-url'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 
 vi.mock('@/components/editor/document-images/local-image-src-reader', () => ({
@@ -46,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetLocalImageCacheState()
+  clearApprovedRemoteChatImageUrlsForTest()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -95,8 +97,13 @@ function Chat({
 
 const dialog = () => screen.getByRole('dialog')
 const shown = () => dialog().querySelector('img')?.getAttribute('alt')
-const open = (name: string) =>
+const open = (name: string) => {
+  // Remote images stay gated until the user explicitly loads them.
+  for (const button of screen.queryAllByRole('button', { name: 'Load image' })) {
+    fireEvent.click(button)
+  }
   fireEvent.click(screen.getByRole('button', { name: `View image: ${name}` }))
+}
 const right = () => fireEvent.keyDown(dialog(), { key: 'ArrowRight' })
 const left = () => fireEvent.keyDown(dialog(), { key: 'ArrowLeft' })
 const loadingChip = () => screen.queryByText('Loading image…')
@@ -390,6 +397,7 @@ it('leaves GitHub attachment images out of the image set', () => {
       ]}
     />
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Load image' }))
   expect(document.querySelectorAll('[data-native-chat-gallery-item]')).toHaveLength(1)
   open('a.png')
   // A lone image shows no arrows: the attachment is not a step away.

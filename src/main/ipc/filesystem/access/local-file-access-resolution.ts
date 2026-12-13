@@ -1,7 +1,15 @@
 import { dirname, isAbsolute, resolve } from 'node:path'
 
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
-import type { LocalFileAccess } from '../../../../shared/file-access/local-file-access'
+import {
+  formatUncHostNotAllowedMessage,
+  type LocalFileAccess
+} from '../../../../shared/file-access/local-file-access'
+import {
+  extractUncShareHost,
+  isSameUncHost,
+  normalizeAllowedUncHosts
+} from '../../../../shared/file-access/unc-host'
 import {
   PATH_ACCESS_DENIED_MESSAGE,
   resolveAuthorizedPath,
@@ -36,12 +44,34 @@ export async function resolveDesktopAuthorizedPath(
 }
 
 /** User-named absolute paths require no root and grant no persistent access. */
-function resolveUserNamedLocalPath(targetPath: string): string {
+function resolveUserNamedLocalPath(
+  targetPath: string,
+  store: RuntimeStore,
+  requestHosts?: readonly string[]
+): string {
   // Reject raw relative and drive-relative paths before resolve can anchor them to main's cwd.
   if (typeof targetPath !== 'string' || !isAbsolute(targetPath)) {
     throw new Error(USER_FILE_NEEDS_ABSOLUTE_PATH_MESSAGE)
   }
-  return resolve(targetPath)
+  const resolvedTarget = resolve(targetPath)
+  // Device namespace and Windows reserved device names never allow unprompted or user-named I/O.
+  if (isRefusedAutomaticLoadPath(targetPath) || isRefusedAutomaticLoadPath(resolvedTarget)) {
+    throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+  }
+  // External SMB shares require an explicit approved host (registered SMB roots already passed above).
+  if (isNetworkSharePath(resolvedTarget)) {
+    const host = extractUncShareHost(resolvedTarget)
+    if (!host) {
+      throw new Error(PATH_ACCESS_DENIED_MESSAGE)
+    }
+    const approved = [store.getSettings().allowedUncHosts, requestHosts].some((hosts) =>
+      hosts?.some((entry) => isSameUncHost(host, entry))
+    )
+    if (!approved) {
+      throw new Error(formatUncHostNotAllowedMessage(host))
+    }
+  }
+  return resolvedTarget
 }
 
 // Resolve path text first because devices can hide behind dot and parent segments.
@@ -144,7 +174,12 @@ function parseLocalFileAccess(access: unknown): LocalFileAccess | undefined {
     return undefined
   }
   if (access.kind === 'user-file') {
-    return { kind: 'user-file' }
+    return {
+      kind: 'user-file',
+      ...('approvedUncHosts' in access
+        ? { approvedUncHosts: normalizeAllowedUncHosts(access.approvedUncHosts) }
+        : {})
+    }
   }
   if (access.kind === 'chat-image') {
     return { kind: 'chat-image' }
@@ -188,7 +223,8 @@ function declaredKindRule(
     case 'user-file':
       // Only the opened document itself receives rename access; listings need a project folder link.
       return operation !== 'import-into' && operation !== 'list'
-        ? async (targetPath) => resolveUserNamedLocalPath(targetPath)
+        ? async (targetPath) =>
+            resolveUserNamedLocalPath(targetPath, store, fileAccess.approvedUncHosts)
         : undefined
     case 'document-resource':
       return operation === 'read'

@@ -11,12 +11,19 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import { getWindowsPathAccess } from '@/lib/files/os-open/windows-path-access'
 import { validatePathExistenceBatch } from '../../../shared/file-access/path-existence-batch'
+import { mayAccessLocalPathWithoutUncPrompt } from '@/lib/files/access/unc-host-local-path-gate'
+import { approveUncPathForAccess } from '@/lib/files/access/unc-host-approval'
 import type { SshExternalEditorAuthorityResult } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { createShellApi } from './preload-api/browser/web-shell-api'
 import { callRuntimeResult } from './runtime/client/web-runtime-calls'
 import { getBrowserPlatform } from './preload-api/web-storage'
 import { invokeNative, invokePlugin, isTauriNativeHost } from './tauri-native-host'
 import { translate } from '@/i18n/i18n'
+import {
+  isWindowsAbsoluteShellPath,
+  normalizePosixShellPath,
+  normalizeWindowsShellPath
+} from './shell-path-normalization'
 
 // Why silent: Electron drops malformed or disallowed URLs without throwing and
 // callers fire-and-forget, so a throw would surface as an unhandled rejection.
@@ -39,60 +46,16 @@ function toPickedPaths(value: string | string[] | null): string[] {
 
 async function pickPaths(options: Record<string, unknown>): Promise<string[]> {
   const result = await invokePlugin<string | string[] | null>('dialog', 'open', { options })
-  return toPickedPaths(result)
+  const paths = toPickedPaths(result)
+  for (const path of paths) {
+    approveUncPathForAccess(path)
+  }
+  return paths
 }
 
 type ResolvedOwnedShellPath =
   | { ok: true; path: string }
   | { ok: false; reason: ShellOpenLocalPathFailureReason }
-
-/** Drive, UNC and long-path spellings the local Windows shell accepts. */
-function isWindowsAbsoluteShellPath(path: string): boolean {
-  return /^[A-Za-z]:\\/.test(path) || path.startsWith('\\\\')
-}
-
-/**
- * Lexical dot-segment cleanup for absolute Windows shell paths, mirroring
- * node's win32.normalize for the spellings above. Symlinks still resolve at
- * open time, exactly like Electron's check-then-open race.
- */
-function normalizeWindowsShellPath(path: string): string {
-  const unified = path.replace(/\//g, '\\')
-  const unc = unified.startsWith('\\\\')
-  if (!unc && !/^[A-Za-z]:\\/.test(unified)) {
-    return unified
-  }
-  const prefix = unc ? '\\\\' : unified.slice(0, 3)
-  const rest = unc ? unified.slice(2) : unified.slice(3)
-  const segments: string[] = []
-  for (const segment of rest.split('\\')) {
-    if (segment === '' || segment === '.') {
-      continue
-    }
-    if (segment === '..') {
-      segments.pop()
-      continue
-    }
-    segments.push(segment)
-  }
-  return `${prefix}${segments.join('\\')}`
-}
-
-/** Lexical dot-segment cleanup for absolute POSIX shell paths. */
-function normalizePosixShellPath(path: string): string {
-  const segments: string[] = []
-  for (const segment of path.split('/')) {
-    if (segment === '' || segment === '.') {
-      continue
-    }
-    if (segment === '..') {
-      segments.pop()
-      continue
-    }
-    segments.push(segment)
-  }
-  return `/${segments.join('/')}`
-}
 
 /**
  * The desktop side of resolveOwnedPathTarget: this computer's paths resolve
@@ -146,7 +109,9 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
   }
   const fallback = createShellApi()
   const existsNative = (path: string): Promise<boolean> =>
-    invokeNative<boolean>('mio_path_exists', { path })
+    mayAccessLocalPathWithoutUncPrompt(path)
+      ? invokeNative<boolean>('mio_path_exists', { path })
+      : Promise.resolve(false)
   const revealNativePath = async (path: string): Promise<ShellOpenLocalPathResult> => {
     try {
       await invokePlugin('opener', 'reveal_item_in_dir', { path })
@@ -187,6 +152,9 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
     openInExternalEditor: async (
       request: ShellOpenExternalEditorRequest
     ): Promise<ShellOpenExternalEditorResult> => {
+      if (!request.connectionId && !mayAccessLocalPathWithoutUncPrompt(request.path)) {
+        return { ok: false, reason: 'not-found' }
+      }
       try {
         const connectionId = request.connectionId?.trim()
         if (connectionId) {
@@ -253,9 +221,20 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
     },
     pathsExist: async (paths) => {
       validatePathExistenceBatch(paths)
-      return invokeNative<boolean[]>('mio_paths_exist', { paths })
+      const permitted = paths.map((path) => mayAccessLocalPathWithoutUncPrompt(path))
+      if (permitted.every(Boolean)) {
+        return invokeNative<boolean[]>('mio_paths_exist', { paths })
+      }
+      const results = await invokeNative<boolean[]>('mio_paths_exist', {
+        paths: paths.filter((_path, index) => permitted[index])
+      })
+      let cursor = 0
+      return permitted.map((allowed) => (allowed ? (results[cursor++] ?? false) : false))
     },
-    pathExists: (path) => invokeNative<boolean>('mio_path_exists', { path }),
+    pathExists: (path) =>
+      mayAccessLocalPathWithoutUncPrompt(path)
+        ? invokeNative<boolean>('mio_path_exists', { path })
+        : Promise.resolve(false),
     pickAttachment: async () =>
       (
         await pickPaths({

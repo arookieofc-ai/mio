@@ -41,6 +41,7 @@ import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/mio-chat-delete'
 import type { StatusBarMemorySettings } from '../diagnostics/status-bar-memory-settings'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
+import type { UncHostGlobalSettings } from '../file-access/unc-host'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -53,6 +54,7 @@ type DesktopWindowSettings = {
 
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AntigravityChatAuthSettings &
+  UncHostGlobalSettings &
   EmulatorOpeningSettings &
   SshRemoteControlSettings &
   ClaudeAgentViewSettings &

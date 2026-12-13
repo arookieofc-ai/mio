@@ -2,7 +2,7 @@ import { basename, sep } from 'node:path'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 
 // Follow the injected path flavor so Windows rules are testable on every host.
-function usesWindowsPaths(): boolean {
+export function usesWindowsPaths(): boolean {
   return sep === '\\'
 }
 

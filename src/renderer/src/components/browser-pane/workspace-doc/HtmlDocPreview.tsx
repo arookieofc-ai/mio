@@ -33,7 +33,8 @@ import {
   useDocPreviewDirectoryAccess
 } from './doc-preview-directory-access'
 import { buildDocPreviewDocumentIdentity } from './doc-preview-document-identity'
-import { docPreviewFailureDetail, docPreviewNotices } from './doc-preview-failure-messages'
+import { docPreviewNotices } from './doc-preview-failure-messages'
+import { DocPreviewUnavailable } from './doc-preview-unavailable'
 import { DocPreviewToolbar } from './doc-preview-toolbar'
 import { buildDocPreviewShareControl } from './doc-preview-artifact-share'
 import { useDocPreviewWebviewHistory } from './doc-preview-webview-history'
@@ -286,6 +287,7 @@ export function HtmlDocPreview(props: HtmlDocPreviewProps): React.JSX.Element {
     browserWorkspaceId,
     confirm,
     filePath,
+    isActiveRef,
     offerDirectoryAccess,
     previewId,
     remintCount,
@@ -335,6 +337,7 @@ export function HtmlDocPreview(props: HtmlDocPreviewProps): React.JSX.Element {
   }, [failureReason, handleHardReload, state])
 
   const notices = docPreviewNotices(isUnavailable, downloadBlocked, assetFailures, t)
+  const handleOpenSource = (): void => openDocPreviewSource(previewDocument)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-editor-surface">
@@ -354,7 +357,7 @@ export function HtmlDocPreview(props: HtmlDocPreviewProps): React.JSX.Element {
           )
         }
         onCopyRelativePath={() => void window.api.ui.writeClipboardText(relativePath)}
-        onOpenSource={() => openDocPreviewSource(previewDocument)}
+        onOpenSource={handleOpenSource}
         onOpenExternally={() => openDocPreviewExternally(previewDocument)}
         elementTools={elementTools}
         markupActive={markup.isActive}
@@ -400,18 +403,7 @@ export function HtmlDocPreview(props: HtmlDocPreviewProps): React.JSX.Element {
           </div>
         ) : null}
         {isUnavailable ? (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-editor-surface px-6 text-center">
-            <AlertCircle className="size-6 text-muted-foreground" />
-            <p className="text-sm font-medium">
-              {t(
-                'auto.components.editor.HtmlDocPreview.previewUnavailableTitle',
-                'Preview unavailable'
-              )}
-            </p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              {docPreviewFailureDetail(failureReason, t)}
-            </p>
-          </div>
+          <DocPreviewUnavailable reason={failureReason} onOpenSource={handleOpenSource} />
         ) : null}
       </div>
     </div>
