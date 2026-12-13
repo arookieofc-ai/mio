@@ -3,6 +3,10 @@ import { constants } from 'node:fs'
 import { copyFile, lstat, open, readFile, realpath, rename, rm, stat } from 'node:fs/promises'
 import { parseHooksJsonText } from '../agent-hooks/installation/configuration/hooks-json-read'
 import type { HooksConfig } from '../agent-hooks/installation/configuration/hook-config-schema'
+import {
+  isBlankFileContent,
+  isCrashBlankedFileContent
+} from '../../shared/file-content/blank-file-content'
 
 export type AsyncGrokHookConfigSnapshot = {
   raw: string | null
@@ -13,7 +17,31 @@ export async function readGrokHookConfigSnapshot(
   targetPath: string
 ): Promise<AsyncGrokHookConfigSnapshot> {
   const raw = await readFileOrNull(targetPath)
-  return raw === null ? { raw: null, config: {} } : { raw, config: parseHooksJsonText(raw) }
+  if (raw === null) {
+    return { raw: null, config: {} }
+  }
+  // raw stays the blank bytes on disk, so the write that follows replaces them (#18766).
+  if (isCrashBlankedFileContent(raw)) {
+    const backup = await readGrokHookConfigBackupTextOrNull(targetPath)
+    const config = backup === null ? null : parseHooksJsonText(backup)
+    if (config !== null) {
+      return { raw, config }
+    }
+  }
+  return { raw, config: parseHooksJsonText(raw) }
+}
+
+async function readGrokHookConfigBackupTextOrNull(targetPath: string): Promise<string | null> {
+  try {
+    const backupPath = `${await resolveWriteTarget(targetPath)}.bak`
+    if (!(await lstat(backupPath)).isFile()) {
+      return null
+    }
+    const backup = await readFileOrNull(backupPath)
+    return backup !== null && !isBlankFileContent(backup) ? backup : null
+  } catch {
+    return null
+  }
 }
 
 export async function writeGrokHookConfigIfUnchanged(

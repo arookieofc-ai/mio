@@ -9,9 +9,16 @@ import {
   findMiodMigrationImportReceipt,
   isMiodMigrationCommitDurable
 } from '../catalog-commit/miod-catalog-receipt-ledger'
-import { installMiodMigrationReceivedBlobs } from './miod-migration-blob-installers'
+import {
+  installMiodMigrationReceivedBlobs,
+  installMiodMigrationReceivedTerminalHistory,
+  type MiodMigrationBlobInstall
+} from './miod-migration-blob-installers'
 import { listMiodMigrationReceivedBlobNames } from './miod-migration-blob-staging'
-import type { MiodMigrationRequestIdentity } from './miod-migration-staged-file'
+import {
+  miodMigrationStagingKey,
+  type MiodMigrationRequestIdentity
+} from './miod-migration-staged-file'
 
 type MiodMigrationBlobInstallRuntime = Pick<
   StoreRuntimeState,
@@ -34,13 +41,26 @@ type InstallOptions = ClockOptions & {
 const miodMigrationBlobInstallContext = Symbol('MiodMigrationBlobInstallPersistence')
 type MiodMigrationBlobInstallContext = {
   runtime: MiodMigrationBlobInstallRuntime
+  /** One terminal-history install at a time, so two never race on a blob; it never rejects. */
+  terminalHistoryInstalls: Promise<void>
+  /** Migrations queued but not started: a repeated trigger (state polls) adds no second install. */
+  queuedTerminalHistory: Set<string>
 }
 
 export class MiodMigrationBlobInstallPersistence {
   readonly [miodMigrationBlobInstallContext]: MiodMigrationBlobInstallContext
 
   constructor(runtime: MiodMigrationBlobInstallRuntime) {
-    this[miodMigrationBlobInstallContext] = { runtime }
+    this[miodMigrationBlobInstallContext] = {
+      runtime,
+      terminalHistoryInstalls: Promise.resolve(),
+      queuedTerminalHistory: new Set()
+    }
+  }
+
+  /** Settles once every terminal-history install queued so far has finished or failed. */
+  whenMiodMigrationTerminalHistoryInstalled(): Promise<void> {
+    return this[miodMigrationBlobInstallContext].terminalHistoryInstalls
   }
 
   /** Wait for durable commit or a restart could lose both the catalog and its consumed blobs. */
@@ -55,18 +75,19 @@ export class MiodMigrationBlobInstallPersistence {
     if (receipt?.manifestSha256 !== manifest.manifestSha256) {
       return
     }
-    installCommitted(this[miodMigrationBlobInstallContext].runtime, manifest, options)
+    installCommitted(this[miodMigrationBlobInstallContext], manifest, options)
   }
 
   /** Recover interrupted installs; disk-loaded receipts already prove durability. */
   installPendingMiodMigrationReceivedBlobs(options: InstallOptions = {}): void {
-    const { runtime } = this[miodMigrationBlobInstallContext]
+    const context = this[miodMigrationBlobInstallContext]
+    const { runtime } = context
     for (const receipt of [
       ...(runtime.state.miodMigrationImportReceipts ?? []),
       ...(runtime.state.miodMigrationEvictedReceipts ?? [])
     ]) {
       try {
-        installCommitted(runtime, receipt, options)
+        installCommitted(context, receipt, options)
       } catch (error) {
         console.error(
           `[miod-migration] installing received blobs for ${receipt.migrationId} failed:`,
@@ -121,14 +142,46 @@ export class MiodMigrationBlobInstallPersistence {
 }
 
 function installCommitted(
-  runtime: MiodMigrationBlobInstallRuntime,
+  context: MiodMigrationBlobInstallContext,
   migration: MiodMigrationRequestIdentity,
   options: InstallOptions
 ): void {
-  if (!isMiodMigrationCommitDurable(runtime, migration)) {
+  if (!isMiodMigrationCommitDurable(context.runtime, migration)) {
     return
   }
-  installMiodMigrationReceivedBlobs({
+  const install = blobInstall(context.runtime, migration, options)
+  queueTerminalHistoryInstall(context, install)
+  installMiodMigrationReceivedBlobs(install)
+}
+
+function queueTerminalHistoryInstall(
+  context: MiodMigrationBlobInstallContext,
+  install: MiodMigrationBlobInstall
+): void {
+  const key = miodMigrationStagingKey(install.migration)
+  if (context.queuedTerminalHistory.has(key)) {
+    return
+  }
+  context.queuedTerminalHistory.add(key)
+  context.terminalHistoryInstalls = context.terminalHistoryInstalls.then(async () => {
+    context.queuedTerminalHistory.delete(key)
+    try {
+      await installMiodMigrationReceivedTerminalHistory(install)
+    } catch (error) {
+      console.error(
+        `[miod-migration] installing terminal history for ${install.migration.migrationId} failed:`,
+        error
+      )
+    }
+  })
+}
+
+function blobInstall(
+  runtime: MiodMigrationBlobInstallRuntime,
+  migration: MiodMigrationRequestIdentity,
+  options: InstallOptions
+): MiodMigrationBlobInstall {
+  return {
     migration,
     root: runtime.miodMigrationBlobRoot,
     terminalRestoreHints: runtime.miodTerminalRestoreHints,
@@ -140,7 +193,7 @@ function installCommitted(
     paneWorktreeId: (paneKey) => findPaneWorktreeId(runtime.state, paneKey),
     workspacePath: (worktreeId) => findWorkspacePath(runtime.state, worktreeId),
     now: clock(options)
-  })
+  }
 }
 
 function clock(options: ClockOptions): number {

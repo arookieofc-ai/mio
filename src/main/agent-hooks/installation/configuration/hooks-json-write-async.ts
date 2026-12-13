@@ -13,6 +13,7 @@ import {
 } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { isReplaceableReadOnlyBackup } from '../../../filesystem/rolling-file-backup'
+import { isBlankFileContent } from '../../../../shared/file-content/blank-file-content'
 
 export async function writeHooksJsonAsync(
   configPath: string,
@@ -46,7 +47,8 @@ export async function writeHooksJsonAsync(
     if (process.platform !== 'win32') {
       await chmod(tmp, mode)
     }
-    if (original !== null) {
+    // Any blank file (0-byte, whitespace or a crash's NULs, #18766) never replaces the last good backup.
+    if (original !== null && !isBlankFileContent(original)) {
       const backupLink = await lstat(backup).catch((error: unknown) => {
         if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
           return null

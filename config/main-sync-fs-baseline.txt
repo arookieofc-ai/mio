@@ -3,6 +3,7 @@
 # Startup-only or one-shot uses are fine to keep; per-RPC, per-spawn, per-focus or per-poll uses are the target.
 # This is a RATCHET: counts may only go DOWN.
 # Prune after removing calls: pnpm check:main-sync-fs-ratchet --prune
+1 src/main/agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup.ts # Check that the rolling backup is a regular file only during crash recovery (#54310)
 2 src/main/agent-hooks/installation/configuration/hook-config-write-path.ts
 6 src/main/agent-hooks/installation/configuration/hooks-json-write.ts
 6 src/main/agent-hooks/installation/scripts/locked-executable-rename.ts
@@ -43,8 +44,8 @@
 7 src/main/codex-accounts/runtime-home/credentials/runtime-home-service-auth-core.ts # +1 stat only before deleting a mirror login on a system logout, so an unreadable auth.json is not taken for one (#45264)
 4 src/main/codex-accounts/runtime-home/credentials/runtime-home-service-auth-provenance.ts
 13 src/main/codex-accounts/runtime-home/credentials/runtime-home-service-auth-sync.ts
-3 src/main/codex-accounts/runtime-home/credentials/runtime-home-system-default-auth-file.ts # split out of runtime-home-service-auth-sync; the system-default auth file ops were inside its upstream allowance (one-shot login/logout sync)
 1 src/main/codex-accounts/runtime-home/credentials/runtime-home-service-wsl-core.ts
+3 src/main/codex-accounts/runtime-home/credentials/runtime-home-system-default-auth-file.ts # split out of runtime-home-service-auth-sync; the system-default auth file ops were inside its upstream allowance (one-shot login/logout sync)
 2 src/main/codex-accounts/runtime-home/legacy-host/legacy-shared-auth-migration.ts
 17 src/main/codex-accounts/runtime-home/legacy-host/runtime-home-service-legacy-migration.ts
 1 src/main/codex-accounts/runtime-home/routing/runtime-home-service-managed-home.ts
@@ -91,7 +92,7 @@
 1 src/main/daemon/process-scopes/daemon-user-manager-lifetime.ts
 2 src/main/daemon/process-scopes/terminal-scopes.ts
 1 src/main/daemon/shell-readiness/shell-ready.ts
-2 src/main/devin/hook-config-json.ts
+1 src/main/devin/hook-config-json.ts
 3 src/main/dsh/dsh-hook-packages.ts
 1 src/main/emulator/android/android-sdk-host-discovery.ts
 13 src/main/filesystem/atomic-file-publication.ts
@@ -162,7 +163,7 @@
 7 src/main/persistence/migrating-miod-catalog/cutover-journals/migration-journal-directory.ts
 1 src/main/persistence/migrating-miod-catalog/terminal-history/miod-scrollback-snapshot-transfer.ts
 11 src/main/persistence/migrating-miod-catalog/terminal-history/miod-shell-history-installer.ts
-7 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-history-installer.ts
+1 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-history-installer.ts
 1 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-restore-hint-store.ts
 2 src/main/persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-store.ts # one read per load (retried on a wake only while unreadable) and one rename setting an unparseable file aside (#49980)
 5 src/main/persistence/preferences/active-view-preference.ts

@@ -91,6 +91,7 @@ export type RuntimeStore = {
   installPendingMiodMigrationReceivedBlobs?: Store['installPendingMiodMigrationReceivedBlobs']
   installDeferredMiodMigrationShellHistory?: Store['installDeferredMiodMigrationShellHistory']
   hasPendingMiodMigrationShellHistory?: Store['hasPendingMiodMigrationShellHistory']
+  whenMiodMigrationTerminalHistoryInstalled?: Store['whenMiodMigrationTerminalHistoryInstalled']
   peekMiodMigrationTerminalRestoreHint?: Store['peekMiodMigrationTerminalRestoreHint']
   consumeMiodMigrationTerminalRestoreHint?: Store['consumeMiodMigrationTerminalRestoreHint']
   persistPtyBinding?: Store['persistPtyBinding']
