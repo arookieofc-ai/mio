@@ -161,6 +161,7 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
       method,
       params,
       timeoutMs,
+      responseTimeoutMs,
       expectedEnvironmentPairingRevision,
       expectedEnvironmentRuntimeId,
       background,
@@ -176,6 +177,7 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
         undefined,
         {
           ...(expectedEnvironmentRuntimeId ? { expectedEnvironmentRuntimeId } : {}),
+          ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {}),
           ...(background !== undefined ? { background } : {}),
           ...(wake !== undefined ? { wake } : {})
         }

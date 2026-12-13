@@ -165,6 +165,8 @@ export type RuntimeApi = {
       method: string
       params?: unknown
       timeoutMs?: number
+      /** Reply budget once the host is reachable; timeoutMs still bounds connect. */
+      responseTimeoutMs?: number
       expectedEnvironmentPairingRevision?: number
       expectedEnvironmentRuntimeId?: string
       /** A poll: no use of an idle WSL host, and never wakes one Mio stopped idle. */
