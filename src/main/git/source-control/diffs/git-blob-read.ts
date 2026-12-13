@@ -10,7 +10,7 @@ import {
 import { gitExecFileAsyncBuffer } from '../../command-runner/git-exec-file'
 import { isMaxBufferOverflowError } from '../../command-runner/process-capture/max-buffer-overflow'
 import { MAX_GIT_SHOW_BYTES } from '../git-show-max-bytes'
-import { literalPathspec } from '../git-pathspec'
+import { gitReportedPath, literalPathspec } from '../git-pathspec'
 import { hasTextconvDriver, isImageOrPdfPreviewPath } from './textconv-driver'
 
 export type GitBlobReadResult = {
@@ -87,8 +87,8 @@ async function readGitBlob(
   options: GitRuntimeOptions,
   conversion: BlobConversion | undefined
 ): Promise<GitBlobReadResult> {
-  // Git blob syntax requires forward slashes, including on Windows.
-  const gitPath = filePath.replace(/\\/g, '/')
+  // Blob specs need '/', but only Windows and WSL treat '\' as a separator.
+  const gitPath = gitReportedPath(filePath, worktreePath, options)
   const spec = `${oid ?? ''}:${gitPath}`
   const readOptions = {
     ...gitReadOptionsForWorktree(worktreePath, options),

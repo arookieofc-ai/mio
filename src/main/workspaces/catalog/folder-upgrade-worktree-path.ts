@@ -46,3 +46,6 @@ export async function preserveFolderUpgradeWorktreePath(
     )
   )
 }
+
+/** Same rewrite; named for structured-session authority paths that must not share the sync slot. */
+export const preserveFolderUpgradeWorktreePathAsync = preserveFolderUpgradeWorktreePath

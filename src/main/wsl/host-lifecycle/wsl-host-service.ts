@@ -28,6 +28,7 @@ import { WslHostStatusBoard } from './wsl-host-status-board'
 import { withWslHostIds } from './wsl-host-records'
 import { wslHolderKeepPolicy } from './wsl-orphan-holder-release'
 import { readdPendingWslHost, removeWslHostServer } from './wsl-host-removal'
+import { forgetWslHostSwitchOffStateRead, wslHostFocusRefused } from './wsl-host-switch-off-gate'
 import type { WslMiodConnectionStatus } from '../miod/wsl-miod-connection-status'
 
 export class WslHostService {
@@ -165,6 +166,7 @@ export class WslHostService {
     }
     this.visible.delete(environmentId)
     this.parked.delete(environmentId)
+    forgetWslHostSwitchOffStateRead(environmentId)
     this.connectionChanges.delete(wslDistroHolderKey(record.distro))
     this.board.delete(environmentId)
     await this.deps.removed(environmentId)
@@ -231,22 +233,18 @@ export class WslHostService {
     })
   }
 
-  /**
-   * A workspace on this host became active: the user switched to it, or a launch restored it. That
-   * is navigation, never a start (E9): it re-checks a park and connects only to a running distro; a
-   * stopped one is published stopped, so its panes show Start. Start and a new terminal boot it.
-   */
+  /** A workspace became active (switched or launch-restored): navigation, never a start (E9), so it
+   *  connects only to a running distro; a stopped one is published stopped, so its panes show Start. */
   async focusHost(environmentId: string | null): Promise<void> {
     const record = environmentId ? await this.recordForEnvironment(environmentId) : null
-    if (!record || !this.mayWake(record)) {
+    const gate = { deps: this.deps, ready: this.readyGenerations }
+    if (!record || !this.mayWake(record) || wslHostFocusRefused(gate, record)) {
       return
     }
     this.parked.delete(record.environmentId)
-    // The focused workspace's work is visible even before the window re-reports it.
-    // Switching to it is the user's intent, so it wakes a host Mio stopped idle (#46567).
-    this.ensureForRuntimeCall(record.environmentId, () => true, true).catch(() => {
-      // Refused (stopped, settling, unconfirmed): the published status tells the panes.
-    })
+    // Visible before the window re-reports it; switching is intent, so it wakes an idle-stopped host.
+    // Refused (stopped, settling, unconfirmed): the published status tells the panes.
+    this.ensureForRuntimeCall(record.environmentId, () => true, true).catch(() => {})
   }
 
   /** E9: an enabled automation came due with the host off; boots the distro once, lifting a park. */
@@ -285,12 +283,10 @@ export class WslHostService {
   }
 
   /** Re-saves the live connection's pairing and ports, which the deployment link overlays onto. */
-  readonly resaveConnection = async (environmentId: string): Promise<void> =>
-    await saveWslHostConnection(
-      this.deps,
-      await this.recordForEnvironment(environmentId),
-      this.connector
-    )
+  readonly resaveConnection = async (environmentId: string): Promise<void> => {
+    const record = await this.recordForEnvironment(environmentId)
+    await saveWslHostConnection(this.deps, record, this.connector)
+  }
 
   /** Whether anything may still be started for this distro (spawn guard). */
   async isKnownDistro(distro: string): Promise<boolean> {

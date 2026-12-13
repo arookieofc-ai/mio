@@ -31,6 +31,7 @@ import {
   normalizeMobilePairingCustomAddress,
   normalizeMobilePairingCustomAddresses
 } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-custom-address'
+import { syncAutomaticUpdateSettingsWrites } from './automatic-update-settings-write'
 import {
   hydrateOwnerWorktreeVisibilityDefaults,
   type WorktreeVisibilityDefaultsByHost
@@ -129,6 +130,7 @@ function normalizeSettingsUpdates(
       updates.mobilePairingCustomAddresses
     )
   }
+  syncAutomaticUpdateSettingsWrites(sanitizedUpdates)
   return sanitizedUpdates
 }
 

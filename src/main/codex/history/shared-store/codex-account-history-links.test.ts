@@ -302,6 +302,21 @@ describe('unshareCodexAccountHistory', () => {
     expect(f.warnings.length).toBeGreaterThan(0)
     rmSync(target, { force: true })
   })
+
+  // Windows only grants file-symlink creation to privileged users.
+  it.skipIf(process.platform === 'win32')(
+    'keeps a user-made file symlink that resolves beside the store copy',
+    async () => {
+      const f = fixture()
+      writeFileSync(join(f.store, 'AGENTS.md'), 'shared instructions\n')
+      symlinkSync(join(f.store, 'AGENTS.md'), join(f.account, 'AGENTS.md'))
+
+      await f.unshare()
+
+      expect(lstatSync(join(f.account, 'AGENTS.md')).isSymbolicLink()).toBe(true)
+      expect(readFileSync(join(f.account, 'AGENTS.md'), 'utf8')).toBe('shared instructions\n')
+    }
+  )
 })
 
 describe('index-pending markers', () => {

@@ -4,7 +4,7 @@ import {
   type SshConfigHostSummary
 } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { normalizeSshConfigAlias } from '../../../shared/remote-runtime/ssh/ssh-config-alias'
-import type { SshConfigHost } from './ssh-config-parser'
+import { activeSshConfigProxy, type SshConfigHost } from './ssh-config-parser'
 import type { SshConnectionStore } from '../targets/ssh-connection-store'
 
 /** One host row for the picker: OpenSSH-effective fields plus how Mio's targets relate to the alias. */
@@ -14,14 +14,16 @@ export function toSshConfigHostSummary(
   deletedAliases: ReadonlySet<string>
 ): SshConfigHostSummary {
   const alias = normalizeSshConfigAlias(entry.host)
+  const proxyCommand = activeSshConfigProxy(entry.proxyCommand)
+  const jumpHost = activeSshConfigProxy(entry.proxyJump)
   return {
     alias: entry.host,
     hostname: entry.hostname || entry.host,
     port: entry.port ?? 22,
     username: entry.user ?? '',
     ...(entry.identityFile === undefined ? {} : { identityFile: entry.identityFile }),
-    ...(entry.proxyCommand === undefined ? {} : { proxyCommand: entry.proxyCommand }),
-    ...(entry.proxyJump === undefined ? {} : { jumpHost: entry.proxyJump }),
+    ...(proxyCommand === undefined ? {} : { proxyCommand }),
+    ...(jumpHost === undefined ? {} : { jumpHost }),
     alreadyInMio: mioAliases.has(alias),
     ...(deletedAliases.has(alias) ? { previouslyRemoved: true as const } : {})
   }

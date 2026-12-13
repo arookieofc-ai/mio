@@ -87,7 +87,12 @@ function splitGitHubReferenceText(value: string, defaultRepo: GitHubRepoReferenc
 
 /** Turns `#123` and `owner/repo#123` in an mdast tree's text into issue links, in place. */
 export function linkGitHubReferences(node: MarkdownNode, defaultRepo: GitHubRepoReference): void {
-  if (!node.children || node.type === 'link' || node.type === 'image') {
+  if (
+    !node.children ||
+    node.type === 'link' ||
+    node.type === 'linkReference' ||
+    node.type === 'image'
+  ) {
     return
   }
 

@@ -6,6 +6,8 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   getSshTargetIdForExecutionHost
 } from '../../../../shared/execution-host/execution-host'
+import { worktreeIdsEqual } from '../../../../shared/worktree/id'
+import { resolveLocalStructuredSessionSnapshotKey } from '../restoration/mobile-session-structured-alias-merge'
 import { retireStructuredAgentSessionTabFrom } from './structured-agent-session-tab-retirement'
 import { chatTabChangesMatchingIndex } from './structured-agent-session-tab-index-seed'
 import { chatTabId, type ChatTabChange } from './agent-session-tab-layout'
@@ -79,7 +81,7 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
     let retired = false
     for (const [worktreeId, snapshot] of this.mobileSessionTabsByWorktree) {
       if (
-        (expectedWorktreeId && expectedWorktreeId !== worktreeId) ||
+        (expectedWorktreeId && !worktreeIdsEqual(expectedWorktreeId, worktreeId)) ||
         !this.presentsLocalChat(worktreeId)
       ) {
         continue
@@ -118,7 +120,12 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
     ) {
       throw new Error('Chat presentation scope is unavailable')
     }
-    const snapshot = this.mobileSessionTabsByWorktree.get(record.location.workspaceId)
+    const snapshotWorktreeId = resolveLocalStructuredSessionSnapshotKey(
+      this.mobileSessionTabsByWorktree,
+      (id) => this.workspaceSessions.tryGetHostId(id),
+      record.location.workspaceId
+    )
+    const snapshot = this.mobileSessionTabsByWorktree.get(snapshotWorktreeId)
     if (!snapshot) {
       return null
     }
@@ -132,6 +139,6 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
       this.localStructuredTabs.set(snapshot, ids)
     }
     const tabId = ids.get(sessionId)
-    return tabId ? { worktreeId: record.location.workspaceId, tabId } : null
+    return tabId ? { worktreeId: snapshotWorktreeId, tabId } : null
   }
 }
