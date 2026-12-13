@@ -135,10 +135,20 @@ export function getDaemonHostRootDir(): string {
   return join(userDataPath, HOST_SUBDIR)
 }
 
-/** Require matching runtime and code inventory; app version alone cannot identify same-version builds. */
-export async function getRelocatedDaemonHost(): Promise<RelocatedDaemonHost | null> {
+let inFlightLookup: Promise<RelocatedDaemonHost | null> | null = null
+
+/** Find a published host without copying; concurrent callers share one verification pass. */
+export function getRelocatedDaemonHost(): Promise<RelocatedDaemonHost | null> {
+  inFlightLookup ??= findPublishedHost().finally(() => {
+    inFlightLookup = null
+  })
+  return inFlightLookup
+}
+
+// App version alone cannot identify same-version builds; require matching runtime and code inventory.
+async function findPublishedHost(): Promise<RelocatedDaemonHost | null> {
   const sources = await collectDaemonHostSources()
-  if (!sources) {
+  if (!sources || !(await hasBuildCandidates())) {
     return null
   }
   const inventory = await collectDaemonHostBuildInventoryAsync(sources)
@@ -244,25 +254,24 @@ async function hasBuildCandidates(): Promise<boolean> {
 }
 
 async function materializeOnce(): Promise<RelocatedDaemonHost | null> {
+  // Join (or start) the shared lookup so a hook refresh and this launch hash each tree once.
+  const existing = await getRelocatedDaemonHost()
   const sources = await collectDaemonHostSources()
-  if (!sources) {
-    return null
+  if (existing || !sources) {
+    return existing
   }
   // A torn or unreadable source manifest falls back like a missing inventory did.
   const roots = await inventoryRootsAsync(sources).catch(() => null)
+  if (!roots) {
+    return null
+  }
   // With no build to compare against, skip hashing sources up front; the copy fingerprints its own bytes.
-  if (roots && !(await hasBuildCandidates())) {
+  if (!(await hasBuildCandidates())) {
     return publishRelocatedHost(sources, null)
   }
-  const inventory = roots ? await collectDaemonHostBuildInventoryAsync(sources, roots) : null
-  const existing = await findRelocatedDaemonHostAsync(
-    sources,
-    currentBuildFingerprint(sources, inventory?.fingerprint ?? null)
-  )
-  if (existing || !roots || !inventory) {
-    return existing
-  }
-  return publishRelocatedHost(sources, inventory)
+  // The lookup already hashed these sources, so this pass is stat-only cache hits.
+  const inventory = await collectDaemonHostBuildInventoryAsync(sources, roots)
+  return inventory ? publishRelocatedHost(sources, inventory) : null
 }
 
 async function publishRelocatedHost(

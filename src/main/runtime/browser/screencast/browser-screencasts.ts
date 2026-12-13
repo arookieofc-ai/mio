@@ -24,6 +24,7 @@ import {
   applySharedScreencastFrameBudget,
   normalizeScreencastViewport,
   normalizeScreencastFrameBudget,
+  CLEARED_SCREENCAST_VIEWPORT,
   hasScreencastViewportSize
 } from './browser-screencast-budget'
 import type {
@@ -260,19 +261,21 @@ export class RuntimeBrowserScreencasts {
     active.subscribers.delete(subscriptionId)
     cancelScreencastSubscriberFrameRetry(subscriber)
     subscriber.resolveDone()
+    if (active.subscribers.size === 0) {
+      active.viewportOwnerSubscriptionId = null
+      active.stopping = true
+      session.stop()
+      return
+    }
     if (active.viewportOwnerSubscriptionId === subscriptionId) {
       const fallback = Array.from(active.subscribers.entries()).findLast(([, candidate]) =>
         hasScreencastViewportSize(candidate.viewport)
       )
       active.viewportOwnerSubscriptionId = fallback?.[0] ?? null
-      if (fallback) {
-        void session.updateViewport(fallback[1].viewport).catch(() => {})
-      }
-    }
-    if (active.subscribers.size === 0) {
-      active.stopping = true
-      session.stop()
-      return
+      // Clear emulation when the last sized owner leaves while sizeless viewers keep the stream open.
+      void session
+        .updateViewport(fallback?.[1].viewport ?? CLEARED_SCREENCAST_VIEWPORT)
+        .catch(() => {})
     }
     // Departed viewers must not pin the shared frame budget.
     void applySharedScreencastFrameBudget(active, session).catch(() => {})

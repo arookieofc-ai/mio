@@ -10,10 +10,9 @@ import type {
   RuntimeLeafRecord
 } from '../terminal/records/runtime-terminal-state-records'
 import type { AgentStatusIpcPayload } from '../../../shared/agent-status/contracts/agent-status-ipc-payload'
-import type { TerminalAgent } from '../../../shared/agent-status/identity/terminal-agent'
 import type { AgentStatus } from '../../../shared/agent-status/title/agent-title-core'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import type { TuiIdleHookTurn } from '../terminal/wait/tui-idle-hook-lane'
+import type { TerminalHandleAccess } from '../agent-senders/runtime-agent-sender-associations'
 import type { RuledScreen } from '../terminal/wait/screen-input-veto'
 import type {
   TerminalHandlePty,
@@ -107,17 +106,15 @@ export abstract class RuntimeConstructionServices extends RuntimeAgentStatusRead
   protected abstract readonly ptysById: ReadonlyMap<string, RuntimePtyWorktreeRecord>
   protected abstract repointPendingMessagesForHandle(handle: string): void
   protected abstract getPtyWriteHostPlatform(ptyId: string): NodeJS.Platform
-  protected abstract getPtyAgent(ptyId: string): TerminalAgent | null
-  protected abstract getAdoptedPtyExplicitIdleStatus(
-    pty: RuntimePtyWorktreeRecord
-  ): AgentStatus | null
-  protected abstract readTuiIdleHookTurnForPty(
-    ptyId: string,
-    agent: TuiAgent
-  ): TuiIdleHookTurn | null
   protected abstract readLiveTerminalScreenLines(ptyId: string | null | undefined): string[] | null
   protected abstract readCaughtUpRuledScreen(ptyId: string): RuledScreen | null
   protected abstract readCaughtUpComposerTypedText(ptyId: string): string | null
+  protected abstract hasUnexpectedLaunchComposerText(
+    ptyId: string,
+    readScreen?: () => readonly string[] | null
+  ): boolean
+  protected abstract claimIdleShellPromptForPty(ptyId: string): Promise<boolean>
+  protected abstract terminalHandleAccess(): TerminalHandleAccess
   protected abstract readScreenClearingBlockedTailForPty(ptyId: string): string | null
   protected abstract isAgentSettledForDelivery(ptyId: string): boolean
   protected abstract readRuledScreen(ptyId: string | null | undefined): RuledScreen | null

@@ -36,36 +36,72 @@ export abstract class MioRuntimeWithCrewOperations extends MioRuntimeWithWebhook
 
   protected bindCrewChanges(db: OrchestrationDb): void {
     this.unwatchCrewDb?.()
+    let closed = false
     let queued = false
     const publishSources = () => {
-      if (queued || !db.workerDockSources.hasChanges) {
+      if (closed || queued || !db.workerDockSources.hasChanges) {
         return
       }
       queued = true
       queueMicrotask(() => {
         queued = false
-        if (db.db.isTransaction) {
+        if (closed) {
           return
         }
-        const host = getStructuredAgentSessionHost()
-        for (const source of db.workerDockSources.changedSources()) {
-          // A cleared chat shows a later session of the source's lineage.
-          for (const sessionId of workerDockSourceSessions(source)) {
-            host?.publishBackgroundTasks(sessionId)
+        try {
+          if (db.db.isTransaction) {
+            return
           }
+          const host = getStructuredAgentSessionHost()
+          for (const source of db.workerDockSources.changedSources()) {
+            if (closed) {
+              return
+            }
+            let sessions: string[]
+            try {
+              // A cleared chat shows a later session of the source's lineage.
+              sessions = workerDockSourceSessions(source)
+            } catch (error) {
+              console.warn('[orchestration] resolving worker dock source sessions failed', error)
+              sessions = [source]
+            }
+            for (const sessionId of sessions) {
+              if (closed) {
+                return
+              }
+              try {
+                host?.publishBackgroundTasks(sessionId)
+              } catch (error) {
+                console.warn('[orchestration] publishing background tasks failed', error)
+              }
+            }
+          }
+        } catch (error) {
+          console.warn('[orchestration] publishing worker dock sources failed', error)
         }
       })
     }
     const unwatchSources = db.workerDockSources.watch(publishSources)
     const unwatchDb = db.crewChanges.subscribe((facets) => {
+      if (closed) {
+        return
+      }
       publishSources()
       this.orchestrationDbChanges.notify(facets)
       this.crewChanges.notify(facets)
     })
-    this.unwatchCrewDb = () => {
+    let unwatchClose: (() => void) | undefined
+    const teardown = () => {
+      if (closed) {
+        return
+      }
+      closed = true
+      unwatchClose?.()
       unwatchSources()
       unwatchDb()
     }
+    unwatchClose = db.onClose(teardown)
+    this.unwatchCrewDb = teardown
     this.orchestrationDbChanges.notify()
     this.crewChanges.notify()
     publishSources()

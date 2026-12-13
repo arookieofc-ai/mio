@@ -15,6 +15,34 @@ type ActivitySource = {
   subscribe: (wake: () => void) => () => void
 }
 
+function removeProducer(
+  sources: Map<string, Producer> | undefined,
+  key: string,
+  held: Producer
+): void {
+  if (sources?.get(key) === held) {
+    sources.delete(key)
+  }
+}
+
+function disposeListener(
+  sources: Map<string, Producer>,
+  key: string,
+  held: Producer,
+  emit: (value: WorkerDockSnapshot) => void
+): void {
+  if (!held.listeners.delete(emit)) {
+    return
+  }
+  if (!held.listeners.size) {
+    held.close()
+    removeProducer(sources, key, held)
+  } else if (held.detailed && ![...held.listeners.values()].some(Boolean)) {
+    held.detailed = false
+    held.snapshot = { ...held.snapshot, rows: [] }
+  }
+}
+
 /** Visible source consumers share one read; folded consumers request no row details. */
 export function subscribeWorkerDock(
   db: OrchestrationDb,
@@ -33,63 +61,83 @@ export function subscribeWorkerDock(
   }
   let producer = sources.get(key)
   if (!producer) {
+    let held: Producer
+    let closed = false
     let expiry: ReturnType<typeof setTimeout> | undefined
+    let aging: ReturnType<typeof setTimeout> | undefined
+    let unwatchActivity: (() => void) | undefined
+    let unwatchDb: (() => void) | undefined
+    let unwatchClose: (() => void) | undefined
+    let seen = 0
+    let queued = false
+    let activityChanged = false
+    const close = () => {
+      if (closed) {
+        return
+      }
+      closed = true
+      clearTimeout(expiry)
+      clearTimeout(aging)
+      expiry = aging = undefined
+      unwatchActivity?.()
+      unwatchDb?.()
+      unwatchClose?.()
+      unwatchActivity = unwatchDb = unwatchClose = undefined
+    }
     const refresh = () => {
       clearTimeout(expiry)
-      const deadline = activity?.refresh()
+      expiry = undefined
+      const deadline = closed ? null : activity?.refresh()
       if (deadline) {
         expiry = setTimeout(
           () => {
+            if (closed) {
+              return
+            }
             activityChanged = true
             schedule()
           },
           Math.max(1, deadline - Date.now() + 1)
         )
+        expiry.unref?.()
       }
     }
     const publish = () => {
-      for (const [listener, rows] of held.listeners) {
-        listener(rows ? held.snapshot : { ...held.snapshot, rows: [] })
+      for (const listener of Array.from(held.listeners.keys())) {
+        const rows = closed ? undefined : held.listeners.get(listener)
+        if (rows === undefined) {
+          continue
+        }
+        try {
+          listener(rows ? held.snapshot : { ...held.snapshot, rows: [] })
+        } catch (error) {
+          console.warn('[orchestration] a worker dock stream listener threw', error)
+        }
       }
     }
-    let activityChanged = false
-    refresh()
-    const held: Producer = {
-      listeners: new Map(),
-      detailed: includeRows,
-      snapshot: readWorkerDock(db, { party, direction: 'around', includeRows, currentOnly }),
-      upgrade: () => {
-        held.snapshot = readWorkerDock(db, {
-          party,
-          direction: 'around',
-          includeRows: true,
-          currentOnly
-        })
-        seen = db.workerDockSources.version(source)
-        armAging()
-        publish()
-      },
-      close: () => {}
-    }
-    let seen = db.workerDockSources.version(source)
     // Schedule the nearest expiry so idle sources need no periodic reads.
-    let aging: ReturnType<typeof setTimeout> | undefined
     function armAging(snapshot: WorkerDockSnapshot = held.snapshot) {
       clearTimeout(aging)
-      const deadline = snapshot.nextExpiry
-      if (deadline !== undefined) {
-        aging = setTimeout(
-          () => {
-            db.workerDockSources.invalidate(source, false)
-            schedule()
-          },
-          Math.max(1, deadline - Date.now())
-        )
+      aging = undefined
+      if (closed || snapshot.nextExpiry === undefined) {
+        return
       }
+      aging = setTimeout(
+        () => {
+          if (closed) {
+            return
+          }
+          db.workerDockSources.invalidate(source, false)
+          schedule()
+        },
+        Math.max(1, snapshot.nextExpiry - Date.now())
+      )
+      aging.unref?.()
     }
-    armAging()
-    let unwatchActivity: (() => void) | undefined
     const watchActivity = () => {
+      if (closed) {
+        return
+      }
       const live =
         held.snapshot.hasUnverifiedWorkers ||
         held.snapshot.identities.some(
@@ -100,6 +148,9 @@ export function subscribeWorkerDock(
         )
       if (live && !unwatchActivity) {
         unwatchActivity = activity?.subscribe(() => {
+          if (closed) {
+            return
+          }
           activityChanged = true
           schedule()
         })
@@ -108,15 +159,14 @@ export function subscribeWorkerDock(
         unwatchActivity = undefined
       }
     }
-    let queued = false
     function schedule() {
-      if (queued) {
+      if (closed || queued) {
         return
       }
       queued = true
       queueMicrotask(() => {
         queued = false
-        if (!held.listeners.size) {
+        if (closed || !held.listeners.size) {
           return
         }
         try {
@@ -142,45 +192,75 @@ export function subscribeWorkerDock(
             publish()
           }
         } catch {
+          if (closed || !held.listeners.size) {
+            return
+          }
           clearTimeout(expiry)
           expiry = setTimeout(schedule, 5000)
+          expiry.unref?.()
           held.snapshot = { ...held.snapshot, unavailable: true }
           publish()
         }
       })
     }
-    const unwatchDb = db.crewChanges.subscribe(() => {
-      if (db.workerDockSources.version(source) !== seen) {
-        activityChanged = true
-        schedule()
+    try {
+      refresh()
+      held = {
+        listeners: new Map(),
+        detailed: includeRows,
+        snapshot: readWorkerDock(db, { party, direction: 'around', includeRows, currentOnly }),
+        upgrade: () => {
+          const next = readWorkerDock(db, {
+            party,
+            direction: 'around',
+            includeRows: true,
+            currentOnly
+          })
+          if (closed) {
+            return
+          }
+          held.snapshot = next
+          held.detailed = true
+          seen = db.workerDockSources.version(source)
+          armAging()
+          publish()
+        },
+        close
       }
-    })
-    watchActivity()
-    held.close = () => {
-      unwatchDb()
-      unwatchActivity?.()
-      clearTimeout(expiry)
-      clearTimeout(aging)
+      seen = db.workerDockSources.version(source)
+      armAging()
+      watchActivity()
+      unwatchDb = db.crewChanges.subscribe(() => {
+        if (closed) {
+          return
+        }
+        if (db.workerDockSources.version(source) !== seen) {
+          activityChanged = true
+          schedule()
+        }
+      })
+      unwatchClose = db.onClose(() => {
+        close()
+        removeProducer(producers.get(db), key, held)
+      })
+      sources.set(key, held)
+    } catch (error) {
+      close()
+      throw error
     }
-    sources.set(key, held)
     producer = held
   }
   const held = producer
   held.listeners.set(emit, includeRows)
-  if (includeRows && !held.detailed) {
-    held.detailed = true
-    held.upgrade()
-  } else {
-    emit(includeRows ? held.snapshot : { ...held.snapshot, rows: [] })
-  }
-  return () => {
-    held.listeners.delete(emit)
-    if (!held.listeners.size) {
-      held.close()
-      sources.delete(key)
-    } else if (held.detailed && ![...held.listeners.values()].some(Boolean)) {
-      held.detailed = false
-      held.snapshot = { ...held.snapshot, rows: [] }
+  try {
+    if (includeRows && !held.detailed) {
+      held.upgrade()
+    } else {
+      emit(includeRows ? held.snapshot : { ...held.snapshot, rows: [] })
     }
+  } catch (error) {
+    disposeListener(sources, key, held, emit)
+    throw error
   }
+  return () => disposeListener(sources, key, held, emit)
 }

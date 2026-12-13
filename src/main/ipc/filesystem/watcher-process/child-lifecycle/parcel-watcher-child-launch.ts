@@ -43,6 +43,10 @@ export function launchWatcherChild(
     console.error('[parcel-watcher-process] failed to fork watcher process:', error)
     return null
   }
+  // Absorb async pipe errors (e.g. EPIPE if the child exits mid-write) so main never crashes.
+  child.stdin?.on('error', () => undefined)
+  child.stdout?.on('error', () => undefined)
+  child.stderr?.on('error', () => undefined)
   const faultHarnessPidFile = process.env.MIO_WATCHER_CHILD_PID_FILE
   if (faultHarnessPidFile && child.pid) {
     try {

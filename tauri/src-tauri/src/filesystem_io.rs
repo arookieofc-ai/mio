@@ -5,12 +5,16 @@ use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Mutex};
-use std::time::{Duration, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, State};
 
 const MAX_READ_FILE_BYTES: u64 = 10 * 1024 * 1024;
 const WATCH_BATCH_WINDOW_MS: u64 = 75;
+const WATCH_QUEUE_CAPACITY: usize = 8_192;
+// Match the renderer's bounded file-watch buffer.
+const MAX_PENDING_WATCH_EVENTS: usize = 5_000;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -254,6 +258,103 @@ fn map_notify_event(event: Event) -> Vec<FsChangeEventDto> {
         .collect()
 }
 
+fn push_bounded_watch_events(
+    pending: &mut Vec<FsChangeEventDto>,
+    events: Vec<FsChangeEventDto>,
+) -> bool {
+    if events.len() > MAX_PENDING_WATCH_EVENTS
+        || pending.len() + events.len() > MAX_PENDING_WATCH_EVENTS
+    {
+        pending.clear();
+        return true;
+    }
+    pending.extend(events);
+    false
+}
+
+fn take_watch_batch(
+    pending: &mut Vec<FsChangeEventDto>,
+    overflowed: &mut bool,
+    worktree_path: &str,
+) -> Vec<FsChangeEventDto> {
+    if std::mem::take(overflowed) {
+        pending.clear();
+        return vec![FsChangeEventDto {
+            kind: "overflow".to_string(),
+            absolute_path: worktree_path.to_string(),
+            old_absolute_path: None,
+            is_directory: None,
+        }];
+    }
+    std::mem::take(pending)
+}
+
+fn run_watch_delivery(
+    rx: mpsc::Receiver<notify::Result<Event>>,
+    stop_rx: mpsc::Receiver<()>,
+    overflow_pending: Arc<AtomicBool>,
+    worktree_path: &str,
+    batch_window: Duration,
+    mut emit: impl FnMut(Vec<FsChangeEventDto>),
+) {
+    let mut pending: Vec<FsChangeEventDto> = Vec::new();
+    let mut overflowed = false;
+    let mut flush_at: Option<Instant> = None;
+    let mut flush = |pending: &mut Vec<FsChangeEventDto>, overflowed: &mut bool| {
+        let batch = take_watch_batch(pending, overflowed, worktree_path);
+        if !batch.is_empty() {
+            emit(batch);
+        }
+    };
+
+    loop {
+        let stopping = match stop_rx.try_recv() {
+            Ok(()) | Err(mpsc::TryRecvError::Disconnected) => true,
+            Err(mpsc::TryRecvError::Empty) => false,
+        };
+        if overflow_pending.swap(false, Ordering::AcqRel) {
+            pending.clear();
+            overflowed = true;
+            flush_at.get_or_insert_with(|| Instant::now() + batch_window);
+        }
+        if stopping {
+            flush(&mut pending, &mut overflowed);
+            return;
+        }
+        // Check the deadline before receiving so sustained events cannot starve delivery.
+        if flush_at.is_some_and(|deadline| Instant::now() >= deadline) {
+            flush_at = None;
+            flush(&mut pending, &mut overflowed);
+            continue;
+        }
+        let timeout = flush_at
+            .map(|deadline| deadline.saturating_duration_since(Instant::now()))
+            .unwrap_or(batch_window)
+            // Never sleep past one batch window so stop requests are observed promptly.
+            .min(Duration::from_millis(WATCH_BATCH_WINDOW_MS));
+        match rx.recv_timeout(timeout) {
+            Ok(Ok(event)) => {
+                flush_at.get_or_insert_with(|| Instant::now() + batch_window);
+                if overflowed {
+                    continue;
+                }
+                let mapped = map_notify_event(event);
+                if mapped.is_empty() {
+                    continue;
+                }
+                if push_bounded_watch_events(&mut pending, mapped) {
+                    overflowed = true;
+                }
+            }
+            Ok(Err(_)) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                flush(&mut pending, &mut overflowed);
+                return;
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn mio_read_file(args: ReadFileArgs) -> Result<ReadFileResultDto, String> {
     let file_path = args.file_path;
@@ -298,11 +399,15 @@ pub fn mio_watch_worktree(
         return Err(format!("Worktree path does not exist: {worktree_path}"));
     }
 
-    let (ev_tx, ev_rx) = mpsc::channel::<notify::Result<Event>>();
+    let (ev_tx, ev_rx) = mpsc::sync_channel::<notify::Result<Event>>(WATCH_QUEUE_CAPACITY);
     let (stop_tx, stop_rx) = mpsc::channel::<()>();
+    let overflow_pending = Arc::new(AtomicBool::new(false));
+    let cb_overflow = overflow_pending.clone();
 
     let mut watcher = notify::recommended_watcher(move |res| {
-        let _ = ev_tx.send(res);
+        if let Err(mpsc::TrySendError::Full(_)) = ev_tx.try_send(res) {
+            cb_overflow.store(true, Ordering::Release);
+        }
     })
     .map_err(|err| format!("Failed to create watcher: {err}"))?;
 
@@ -312,34 +417,23 @@ pub fn mio_watch_worktree(
 
     let wt = worktree_path.clone();
     std::thread::spawn(move || {
-        let mut pending: Vec<FsChangeEventDto> = Vec::new();
-        loop {
-            if stop_rx.try_recv().is_ok() {
-                break;
-            }
-            match ev_rx.recv_timeout(Duration::from_millis(WATCH_BATCH_WINDOW_MS)) {
-                Ok(Ok(event)) => {
-                    pending.extend(map_notify_event(event));
-                    while let Ok(Ok(more)) = ev_rx.try_recv() {
-                        pending.extend(map_notify_event(more));
-                    }
-                }
-                Ok(Err(_)) => {}
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    if !pending.is_empty() {
-                        let batch = std::mem::take(&mut pending);
-                        let _ = app.emit(
-                            "fs:changed",
-                            FsChangedPayloadDto {
-                                worktree_path: wt.clone(),
-                                events: batch,
-                            },
-                        );
-                    }
-                }
-                Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            }
-        }
+        let emit_path = wt.clone();
+        run_watch_delivery(
+            ev_rx,
+            stop_rx,
+            overflow_pending,
+            &wt,
+            Duration::from_millis(WATCH_BATCH_WINDOW_MS),
+            move |events| {
+                let _ = app.emit(
+                    "fs:changed",
+                    FsChangedPayloadDto {
+                        worktree_path: emit_path.clone(),
+                        events,
+                    },
+                );
+            },
+        );
     });
 
     watches.insert(
@@ -408,5 +502,122 @@ mod tests {
         assert!(!st.is_directory);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn watch_delete_event(paths: Vec<String>) -> Event {
+        Event {
+            kind: EventKind::Remove(notify::event::RemoveKind::Any),
+            paths: paths.into_iter().map(PathBuf::from).collect(),
+            attrs: Default::default(),
+        }
+    }
+
+    fn spawn_test_delivery(
+        rx: mpsc::Receiver<notify::Result<Event>>,
+        stop_rx: mpsc::Receiver<()>,
+        overflow_pending: Arc<AtomicBool>,
+        window_ms: u64,
+        batches: mpsc::Sender<Vec<FsChangeEventDto>>,
+    ) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            run_watch_delivery(
+                rx,
+                stop_rx,
+                overflow_pending,
+                "/root",
+                Duration::from_millis(window_ms),
+                move |events| {
+                    let _ = batches.send(events);
+                },
+            )
+        })
+    }
+
+    #[test]
+    fn watch_delivery_flushes_pending_events_on_disconnect() {
+        let (tx, rx) = mpsc::channel();
+        let (_stop_tx, stop_rx) = mpsc::channel();
+        let (batches, received) = mpsc::channel();
+        let handle = spawn_test_delivery(rx, stop_rx, Arc::new(AtomicBool::new(false)), 5, batches);
+
+        tx.send(Ok(watch_delete_event(vec!["/root/a".into()])))
+            .unwrap();
+        tx.send(Ok(watch_delete_event(vec!["/root/b".into()])))
+            .unwrap();
+        drop(tx);
+
+        let batch = received.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(batch.len(), 2);
+        assert_eq!(batch[0].kind, "delete");
+        assert_eq!(batch[0].absolute_path, "/root/a");
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn watch_delivery_collapses_oversized_events_to_one_overflow() {
+        let (tx, rx) = mpsc::channel();
+        let (_stop_tx, stop_rx) = mpsc::channel();
+        let (batches, received) = mpsc::channel();
+        let handle = spawn_test_delivery(rx, stop_rx, Arc::new(AtomicBool::new(false)), 5, batches);
+
+        let paths: Vec<String> = (0..=MAX_PENDING_WATCH_EVENTS)
+            .map(|index| format!("/root/{index}"))
+            .collect();
+        tx.send(Ok(watch_delete_event(paths))).unwrap();
+        drop(tx);
+
+        let batch = received.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].kind, "overflow");
+        assert_eq!(batch[0].absolute_path, "/root");
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn watch_delivery_flushes_sustained_events_before_quiet() {
+        let (tx, rx) = mpsc::channel();
+        let (_stop_tx, stop_rx) = mpsc::channel();
+        let (batches, received) = mpsc::channel();
+        let handle =
+            spawn_test_delivery(rx, stop_rx, Arc::new(AtomicBool::new(false)), 10, batches);
+
+        for index in 0..100 {
+            tx.send(Ok(watch_delete_event(vec![format!("/root/{index}")])))
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(2));
+            if let Ok(batch) = received.try_recv() {
+                assert!(!batch.is_empty());
+                drop(tx);
+                handle.join().unwrap();
+                return;
+            }
+        }
+        panic!("sustained events were not flushed by the batch deadline");
+    }
+
+    #[test]
+    fn watch_delivery_stop_flushes_last_overflow() {
+        let (tx, rx) = mpsc::channel();
+        let (stop_tx, stop_rx) = mpsc::channel();
+        let (batches, received) = mpsc::channel();
+        let handle = spawn_test_delivery(
+            rx,
+            stop_rx,
+            Arc::new(AtomicBool::new(false)),
+            60_000,
+            batches,
+        );
+
+        let paths: Vec<String> = (0..=MAX_PENDING_WATCH_EVENTS)
+            .map(|index| format!("/root/{index}"))
+            .collect();
+        tx.send(Ok(watch_delete_event(paths))).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        stop_tx.send(()).unwrap();
+
+        let batch = received.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].kind, "overflow");
+        handle.join().unwrap();
     }
 }

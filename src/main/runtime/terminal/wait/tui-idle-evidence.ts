@@ -143,6 +143,7 @@ export type TuiIdleEvaluationInput = {
   readScreenInputVeto: () => boolean | null
   /** Reused-pane waits only: Claude's caught-up composer, painted by the running command, holds no text. */
   readReusableComposer?: () => boolean
+  readLaunchUnexpectedComposerText?: () => boolean
   /** Whether the tail rests at a screen where a human must sign in (agy's login menu). */
   readProgramSignInWaitScreen: () => boolean
   /** Whether the screen or tail is actively showing agy's transient `Signing in...` splash or an early startup idle. */
@@ -204,10 +205,21 @@ export function evaluateTuiIdle(input: TuiIdleEvaluationInput): TuiIdleVerdict {
   const verdict = rankTuiIdleEvidence(input)
   // Why over the verdict rather than per lane: an overlay or sign-in splash refuses input whichever
   // lane would settle, and only a ready verdict pays for the screen read.
-  return isTuiIdleReadyVerdict(verdict) &&
+  if (
+    isTuiIdleReadyVerdict(verdict) &&
     (input.readScreenInputVeto() === true || input.readProgramSigningIn?.() === true)
-    ? { kind: 'pending', quietForeground: 'closed' }
-    : verdict
+  ) {
+    return { kind: 'pending', quietForeground: 'closed' }
+  }
+  if (input.launchReadiness && verdict.kind !== 'blocked' && verdict.kind !== 'working') {
+    const quiet = hasQuietOutput(input.record, input.quiescenceMs)
+    if ((isTuiIdleReadyVerdict(verdict) || quiet) && input.readLaunchUnexpectedComposerText?.()) {
+      return quiet
+        ? { kind: 'blocked', reason: 'agent-unexpected-composer-text' }
+        : { kind: 'pending', quietForeground: 'closed' }
+    }
+  }
+  return verdict
 }
 
 function rankTuiIdleEvidence(input: TuiIdleEvaluationInput): TuiIdleVerdict {

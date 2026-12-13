@@ -11,6 +11,7 @@ import {
 } from '../../../orchestration/db/mutation-receipts/replay-only-request'
 import type { RpcRequest } from '../../core'
 import { isTerminalSendRefusedBeforeWake } from '../../methods/terminal/terminal-send-pre-wake-refusal'
+import { markEffectFreeRefusal } from '../../responses/effect-free-refusal'
 import {
   attachMutationReceipt,
   EFFECT_FREE_WORKER_DONE_CHECKPOINT,
@@ -20,6 +21,7 @@ import {
   markReplayedPromptIncarnationReplaced,
   readPromptBasePayloadHash,
   readPromptBindingPayloadHash,
+  readTerminalPromptBindingHash,
   replayStableCallerParams,
   shouldObserveCompletedMutation
 } from './orchestration-mutation-receipt'
@@ -83,15 +85,22 @@ export class OrchestrationMutationExecutor {
     const existingPromptReceipt = isPromptMutation
       ? db.getMutationReceipt(callerFingerprint, requestId)
       : undefined
-    const refusedBeforeWake =
-      isPromptMutation && !existingPromptReceipt && (await isTerminalSendRefusedBeforeWake(params))
-    // Input the handler always refuses keeps no receipt, so nothing binds to (or wakes) a slept agent; a replay gets the same refusal.
-    if (refusedBeforeWake) {
-      return await invoke()
-    }
+    let newPromptBindingHash: string | null = null
     if (isPromptMutation && !existingPromptReceipt) {
-      // A slept agent resumes in place first, so the prompt binds to its woken process.
-      await this.runtime.wakeSleptAgentHandle((params as { terminal: string }).terminal, {})
+      try {
+        // Input the handler always refuses keeps no receipt, so nothing binds to (or wakes) a slept agent; a replay gets the same refusal.
+        if (await isTerminalSendRefusedBeforeWake(params)) {
+          return await invoke()
+        }
+        // A slept agent resumes in place first, so the prompt binds to its woken process.
+        await this.runtime.wakeSleptAgentHandle((params as { terminal: string }).terminal, {})
+        newPromptBindingHash = hashCanonical(
+          this.runtime.getTerminalPromptRequestBinding((params as { terminal: string }).terminal)
+        )
+      } catch (error) {
+        // Nothing before the receipt begins can reach the terminal.
+        throw markEffectFreeRefusal(error)
+      }
     }
     if (
       existingPromptReceipt &&
@@ -100,7 +109,8 @@ export class OrchestrationMutationExecutor {
     ) {
       throw new OrchestrationError(
         'request_mismatch',
-        `Mutation request ${requestId} was already used with different input.`
+        `Mutation request ${requestId} was already used with different input.`,
+        { effectsApplied: false }
       )
     }
     const recordedPromptBindingHash = existingPromptReceipt
@@ -110,13 +120,11 @@ export class OrchestrationMutationExecutor {
     const promptBindingChanged =
       recordedPromptBindingHash !== null &&
       recordedPromptBindingHash !==
-        this.readTerminalPromptBindingHash((params as { terminal: string }).terminal)
+        readTerminalPromptBindingHash(this.runtime, (params as { terminal: string }).terminal)
     const payloadHash = existingPromptReceipt
       ? existingPromptReceipt.payload_hash
-      : isPromptMutation
-        ? `${basePayloadHash}:${hashCanonical(
-            this.runtime.getTerminalPromptRequestBinding((params as { terminal: string }).terminal)
-          )}`
+      : newPromptBindingHash !== null
+        ? `${basePayloadHash}:${newPromptBindingHash}`
         : basePayloadHash
     const identity = { callerFingerprint, requestId, method: request.method, payloadHash }
     const atomicWorkerAcceptance =
@@ -271,19 +279,12 @@ export class OrchestrationMutationExecutor {
         !(error instanceof OrchestrationError && error.code === 'operation_unknown')
       ) {
         db.discardPendingMutationReceipt(callerFingerprint, requestId)
+        // A prompt that kept no receipt was refused before any byte could reach its terminal.
+        throw isPromptMutation ? markEffectFreeRefusal(error) : error
       }
       throw error
     } finally {
       this.inFlight.delete(key)
-    }
-  }
-
-  // Gone or unreadable prompt terminals count as changed bindings.
-  private readTerminalPromptBindingHash(handle: string): string | null {
-    try {
-      return hashCanonical(this.runtime.getTerminalPromptRequestBinding(handle))
-    } catch {
-      return null
     }
   }
 
