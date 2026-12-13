@@ -2,7 +2,7 @@ import {
   buildOpenCodeSqliteCandidatePath,
   splitOpenCodeSqliteCandidate
 } from '../../../../../shared/agent-session/lifecycle/provider-handles/opencode-sqlite-session-path'
-import { columnExists } from '../../../../opencode-usage/schema-helpers'
+import { columnExists, tableExists } from '../../../../opencode-usage/schema-helpers'
 import type SyncDatabase from '../../../../sqlite/sync-database'
 import type { SessionFileCandidate } from '../../../session-scanner-types'
 import { scopedSessionRows } from '../../session-scanner-sqlite-scope-rows'
@@ -14,6 +14,40 @@ import {
 type SessionTimeRow = { time_created: number; time_updated: number }
 type SessionListRow = SessionTimeRow & { id: string; directory?: unknown }
 type OpenCodeSessionAgent = 'opencode' | 'opencode2' | 'zcode'
+
+/** When OpenCode 2.x finished importing V1 rows, or null if it has not (or the store predates kv). */
+function openCodeV1MigrationCompletedAt(db: SyncDatabase): number | null {
+  if (
+    !tableExists(db, 'kv') ||
+    !['key', 'value', 'time_updated'].every((column) => columnExists(db, 'kv', column))
+  ) {
+    return null
+  }
+  const row: unknown = db
+    .prepare("SELECT value, time_updated FROM kv WHERE key = 'migration.v1-v2' LIMIT 1")
+    .get()
+  if (
+    typeof row !== 'object' ||
+    row === null ||
+    !('value' in row) ||
+    typeof row.value !== 'string' ||
+    !('time_updated' in row) ||
+    typeof row.time_updated !== 'number'
+  ) {
+    return null
+  }
+  try {
+    const parsed: unknown = JSON.parse(row.value)
+    return typeof parsed === 'object' &&
+      parsed !== null &&
+      'phase' in parsed &&
+      parsed.phase === 'completed'
+      ? row.time_updated
+      : null
+  } catch {
+    return null
+  }
+}
 
 export function readOpenCodeSqliteSessionRows(
   db: SyncDatabase,
@@ -35,17 +69,28 @@ export function readOpenCodeSqliteSessionRows(
     options.deferSessionsToOpenCode2 && canReadOpenCodeSessions(db, 'session_v2')
       ? 'AND NOT EXISTS (SELECT 1 FROM session_v2 WHERE session_v2.id = session.id)'
       : ''
+  // OpenCode 2.x imports V1 rows but leaves the legacy table, so a deleted V2 row would resurrect
+  // its stale V1 copy. Rows 1.x wrote after the import exist only here and stay listed.
+  const migratedAt =
+    options.deferSessionsToOpenCode2 && table === 'session'
+      ? openCodeV1MigrationCompletedAt(db)
+      : null
   const directory = scoped && columnExists(db, table, 'directory') ? ', directory' : ''
   const statement = db.prepare(
     `SELECT id, time_created, time_updated${directory}
           FROM ${table}
           WHERE 1=1 ${parentId} ${archived} ${migratedToV2}
+            ${migratedAt !== null ? 'AND (time_created > ? OR time_updated > ?)' : ''}
           ORDER BY CASE WHEN time_updated > 0 THEN time_updated ELSE time_created END DESC
           ${limited ? 'LIMIT ?' : ''}`
   )
+  const params = [
+    ...(migratedAt !== null ? [migratedAt, migratedAt] : []),
+    ...(limited ? [limit] : [])
+  ]
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the query above selects exactly these metadata columns.
   const rows = (
-    limited ? statement.all(limit) : scoped ? statement.iterate() : statement.all()
+    scoped ? statement.iterate(...params) : statement.all(...params)
   ) as Iterable<SessionListRow>
   return scoped && scopePaths ? scopedSessionRows(rows, scopePaths, limit, dbPath) : rows
 }

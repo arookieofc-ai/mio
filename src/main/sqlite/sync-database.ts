@@ -4,6 +4,7 @@ import type { backup, BackupOptions, DatabaseSync, SQLInputValue } from 'node:sq
 import { refreshMapEntry } from '../../shared/collections/bounded-collection'
 import { hasNodeSqliteReaderApi } from './node-sqlite-reader-api'
 import { NodeSqliteStatement } from './node-sqlite-statement'
+import { classifySqliteReadFailure } from './sqlite-read-failure'
 import type { SqliteStatement } from './sqlite-statement'
 import { enterSyncCall, exitSyncCall } from '../diagnostics/main-sync-calls'
 
@@ -85,10 +86,47 @@ class SyncDatabase {
       throw new Error(`SQLite database does not exist: ${String(path)}`)
     }
     const DatabaseSync = loadDatabaseSync()
-    this.db = new DatabaseSync(path, {
-      readOnly: options.readonly,
-      timeout: options.timeout
-    })
+    const openDb = (readOnly: boolean | undefined): DatabaseSync =>
+      new DatabaseSync(path, { readOnly, timeout: options.timeout })
+    this.db = openDb(options.readonly)
+    // Bun's read-only handle cannot create a WAL database's missing -shm. A brief writable handle
+    // creates it, so this connection stays truly read-only (TEMP tables still work). existsSync:
+    // that writable open would create a file unlinked since the read-only open.
+    if (
+      'bun' in process.versions &&
+      options.readonly === true &&
+      this.isWalIndexMissing() &&
+      existsSync(path)
+    ) {
+      let bootstrap: DatabaseSync | undefined
+      try {
+        bootstrap = openDb(false)
+        this.readSchemaVersion(bootstrap)
+        // Attach to the -shm before the bootstrap's close, which would otherwise delete it.
+        this.readSchemaVersion(this.db)
+      } catch {
+        // Keep the read-only handle; its reads surface the failure as they do on Node.
+      } finally {
+        bootstrap?.close()
+      }
+    }
+  }
+
+  // A WAL connection opens its -shm on the first read.
+  private readSchemaVersion(db: DatabaseSync): void {
+    this.executeSql(db, 'PRAGMA schema_version')
+  }
+
+  private isWalIndexMissing(): boolean {
+    try {
+      this.readSchemaVersion(this.db)
+      return false
+    } catch (error) {
+      // The read-only open itself succeeded, which proves the file exists.
+      return (
+        classifySqliteReadFailure({ error, databaseFileExists: true }) === 'wal-index-unavailable'
+      )
+    }
   }
 
   exec(sql: string): void {
@@ -98,9 +136,13 @@ class SyncDatabase {
       this.lastPreparedSql = undefined
       this.lastPreparedStmt = undefined
     }
+    this.executeSql(this.db, sql)
+  }
+
+  private executeSql(db: DatabaseSync, sql: string): void {
     const call = enterSyncCall()
     try {
-      this.db.exec(sql)
+      db.exec(sql)
     } finally {
       exitSyncCall(call, this.label, sql)
     }

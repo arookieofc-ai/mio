@@ -1,9 +1,9 @@
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import type { AiVaultAgent } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import {
-  isAiVaultDeletableAgent,
+  isAiVaultFileDeletableAgent,
   isAiVaultSyntheticSessionPath,
-  type AiVaultDeletableAgent,
+  type AiVaultFileDeletableAgent,
   type AiVaultSessionDeleteRejectionCode,
   type AiVaultSessionDeleteRemoval,
   type AiVaultSessionDeleteValidationResult,
@@ -27,6 +27,8 @@ import {
 } from '../discovery/session-scanner-agent-sources'
 import { isDiscoverableSessionFile } from '../discovery/session-file-discovery'
 import {
+  ANTIGRAVITY_CHUNK_KINDS,
+  antigravityConversationDirFromTranscriptPath,
   antigravityConversationIdFromTranscriptPath,
   antigravitySiblingTranscriptPath
 } from '../scanners/antigravity/session-scanner-antigravity-paths'
@@ -34,7 +36,7 @@ import { subagentTranscriptsDirFor } from '../scanners/claude/session-scanner-su
 import type { AiVaultScanOptions } from '../session-scanner-types'
 
 // These sessions own their containing directory, including companion files.
-const AI_VAULT_WHOLE_DIRECTORY_DELETE_AGENTS = new Set<AiVaultDeletableAgent>([
+const AI_VAULT_WHOLE_DIRECTORY_DELETE_AGENTS = new Set<AiVaultFileDeletableAgent>([
   'rovo',
   'grok',
   'cline'
@@ -70,7 +72,8 @@ export function validateAiVaultSessionDeleteTarget(
   if (!filePath) {
     return rejected(agent, 'invalid-path')
   }
-  if (!isAiVaultDeletableAgent(agent)) {
+  // Codex rollouts and OpenCode rows are removed by their own stores, never as a single file.
+  if (!isAiVaultFileDeletableAgent(agent)) {
     return rejected(agent, 'unsupported-agent')
   }
   // Electron removal acts only on this host; remote paths require their own execution host.
@@ -132,7 +135,7 @@ export function validateAiVaultSessionDeleteTarget(
 
 // Remove companions before the transcript; preserve file-history rewind backups of the user's files.
 function sessionDeleteRemovals(args: {
-  agent: Exclude<AiVaultDeletableAgent, 'antigravity'>
+  agent: Exclude<AiVaultFileDeletableAgent, 'antigravity'>
   resolvedPath: string
   matchedRoot: string
   roots: readonly string[]
@@ -194,8 +197,9 @@ function antigravityDeletePlan(
       return { allowed: false, reason: 'invalid-path' }
     }
   }
-  const conversationDir = dirname(dirname(dirname(resolvedPath)))
+  const conversationDir = antigravityConversationDirFromTranscriptPath(resolvedPath)
   if (
+    !conversationDir ||
     normalizeRuntimePathForComparison(dirname(conversationDir)) !==
       normalizeRuntimePathForComparison(matchedRoot) ||
     basename(conversationDir) !== conversationId
@@ -222,11 +226,14 @@ function antigravityDeletePlan(
       join(logsDir, 'transcript.jsonl')
     ])
   ]
-  const witnesses: AiVaultSessionDeleteWitness[] = fileWitnessPaths.map((path) => ({
-    path,
-    kind: 'file' as const,
-    roots: [conversationDir]
-  }))
+  const witnesses: AiVaultSessionDeleteWitness[] = [
+    ...fileWitnessPaths.map((path) => ({ path, kind: 'file' as const, roots: [conversationDir] })),
+    ...ANTIGRAVITY_CHUNK_KINDS.map((chunkKind) => ({
+      path: join(logsDir, 'chunks', chunkKind),
+      kind: 'chunk-directory' as const,
+      roots: [conversationDir]
+    }))
+  ]
   return {
     allowed: true,
     removals: [...companions, { path: conversationDir, kind: 'directory', roots: [matchedRoot] }],

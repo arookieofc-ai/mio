@@ -9,6 +9,7 @@ import {
 import { ForeignSqliteReaderClient } from './foreign-sqlite-reader-client'
 import { resolveForeignSqliteReaderEntryPath } from './foreign-sqlite-reader-entry-path'
 import type { BinderSessionRow, OpenCodeSessionCursor } from './opencode-binder-sessions-result'
+import type { OpenCodeGoStoredCredentialRead } from './opencode-go-credential-result'
 import {
   openCodePromptFailureUnavailable,
   type OpenCodePromptFailureQuery,
@@ -143,6 +144,16 @@ export async function readOpenCodePromptFailure(
     return openCodePromptFailureUnavailable()
   }
   return getSharedClient().readOpenCodePromptFailure(query)
+}
+
+/** OpenCode writes this database during every session, so a stat stamp would rarely skip the worker. */
+export async function readOpenCodeGoCredential(
+  dbPath: string
+): Promise<OpenCodeGoStoredCredentialRead> {
+  if (!(await ensureWorkerEntryPath())) {
+    return { status: 'unreadable' }
+  }
+  return getSharedClient().readOpenCodeGoCredential(dbPath)
 }
 
 /** Return oldest-first rows after cursor; unreadable or unavailable readers answer []. */

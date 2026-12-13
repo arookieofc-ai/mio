@@ -17,7 +17,7 @@ run_pass() {
   while [ "$#" -gt 0 ]; do
     expected_kind=$1; root_count=$2; shift 2
     is_witness=0
-    case "$expected_kind" in 'witness file') is_witness=1; witness_seen=1 ;; esac
+    case "$expected_kind" in 'witness file'|'witness chunk-dir') is_witness=1; witness_seen=1 ;; esac
     if [ "$mode" = delete ] && [ "$is_witness" -eq 1 ]; then
       shift "$root_count"
       rel_count=$1; shift
@@ -65,11 +65,22 @@ run_pass() {
       reject inspection
     }
     case "$expected_kind:$(printf '%s' "$s" | cut -d: -f3-)" in
-      'directory:directory'|'regular file:regular file'|'regular file:regular empty file'|'witness file:regular file'|'witness file:regular empty file') ;;
+      'directory:directory'|'regular file:regular file'|'regular file:regular empty file'|'witness file:regular file'|'witness file:regular empty file'|'witness chunk-dir:directory') ;;
       *) reject kind ;;
     esac
     if [ "$expected_kind" = 'witness file' ]; then
       witness_found=1
+    elif [ "$expected_kind" = 'witness chunk-dir' ]; then
+      id=$(printf '%s' "$s" | cut -d: -f1-2)
+      cd -P -- "$leaf_path" || reject inspection
+      [ "$(stat -Lc '%d:%i' -- . 2>/dev/null)" = "$id" ] || reject race
+      cur=$(pwd -P) || reject inspection
+      case "$cur/" in "$root_physical/"*) ;; *) reject containment ;; esac
+      for chunk in ./*.[jJ][sS][oO][nN][lL] ./.*.[jJ][sS][oO][nN][lL]; do
+        [ -e "$chunk" ] || [ -L "$chunk" ] || continue
+        cs=$(stat -c '%F' -- "$chunk" 2>/dev/null) || reject inspection
+        case "$cs" in 'regular file'|'regular empty file') witness_found=1 ;; *) reject kind ;; esac
+      done
     else
       found_any=1
       if [ "$mode" = delete ]; then
@@ -121,7 +132,13 @@ export function containedBatchDeleteCommand(
     }
     const rootParts = matchedRoot.split('/').filter(Boolean)
     encoded.push(
-      witnessOnly ? 'witness file' : recursive ? 'directory' : 'regular file',
+      witnessOnly
+        ? recursive
+          ? 'witness chunk-dir'
+          : 'witness file'
+        : recursive
+          ? 'directory'
+          : 'regular file',
       String(rootParts.length),
       ...rootParts,
       String(relativeParts.length),

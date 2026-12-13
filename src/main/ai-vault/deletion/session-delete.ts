@@ -1,10 +1,12 @@
-import { lstat, realpath } from 'node:fs/promises'
+import { lstat, readdir, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
 import type {
   AiVaultDeleteSessionResult,
   AiVaultSessionDeleteRemoval,
   AiVaultSessionDeleteWitness
 } from '../../../shared/ai-vault/contracts/ai-vault-session-deletion'
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
+import { isAntigravityChunkFileName } from '../scanners/antigravity/session-scanner-antigravity-paths'
 import {
   validateAiVaultSessionDeleteTarget,
   type ValidateAiVaultSessionDeleteTargetArgs
@@ -92,8 +94,9 @@ async function inspectLocalWitnesses(
 ): Promise<'ready' | 'unexpected-target-kind' | 'path-outside-known-roots'> {
   let foundValid = false
   for (const witness of witnesses) {
+    const { path, roots } = witness
     const inspection = await inspectLocalRemoval(
-      { path: witness.path, kind: 'file', roots: witness.roots },
+      { path, kind: witness.kind === 'file' ? 'file' : 'directory', roots },
       realRootsCache
     )
     if (inspection === 'missing') {
@@ -102,7 +105,32 @@ async function inspectLocalWitnesses(
     if (inspection !== 'ready') {
       return inspection
     }
-    foundValid = true
+    if (witness.kind === 'file') {
+      foundValid = true
+      continue
+    }
+    let names: string[]
+    try {
+      names = await readdir(path)
+    } catch (error) {
+      if (isENOENT(error)) {
+        continue
+      }
+      throw error
+    }
+    for (const name of names.filter(isAntigravityChunkFileName)) {
+      const chunkInspection = await inspectLocalRemoval(
+        { path: join(path, name), kind: 'file', roots },
+        realRootsCache
+      )
+      if (chunkInspection === 'missing') {
+        continue
+      }
+      if (chunkInspection !== 'ready') {
+        return chunkInspection
+      }
+      foundValid = true
+    }
   }
   return foundValid ? 'ready' : 'unexpected-target-kind'
 }
