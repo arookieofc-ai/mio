@@ -24,6 +24,24 @@ import { DaemonRouterRetirement } from './daemon-router-retirement'
 import { routeSpawnOrHold } from './daemon-router-newer-daemon-hold'
 import { findLegacySessionOwner } from './daemon-router-legacy-owner'
 import { retireExitedLegacyAdapter, type ExitedLegacyVerdict } from './daemon-router-exited-legacy'
+import { dropRetiredLegacyAdapters } from './daemon-router-retired-legacy'
+import {
+  acknowledgeRoutedDaemonDataEvent,
+  clearRoutedDaemonBuffer,
+  getRoutedDaemonSessionCwd,
+  getRoutedDaemonSessionAppliedSize,
+  getRoutedDaemonSessionInitialCwd,
+  getRoutedDaemonBufferSnapshot,
+  hasRoutedDaemonChildProcesses,
+  pauseRoutedDaemonSessionProducer,
+  resetRoutedDaemonInputModes,
+  resizeRoutedDaemonSession,
+  resumeRoutedDaemonSessionProducer,
+  sendRoutedDaemonSessionSignal,
+  setRoutedDaemonSessionBackgrounded,
+  writeRoutedDaemonSession,
+  writeRoutedDaemonSessionWithSettlement
+} from './daemon-routed-session-io'
 import type { WriteSettlement } from '../../../../shared/terminal/pty/lifecycle/pty-write-settlement'
 import type { TerminalOscColorQueryReplyColors } from '../../../../shared/terminal/protocol/queries/terminal-osc-color-reply'
 
@@ -39,7 +57,8 @@ export class DaemonPtyRouter implements IPtyProvider {
 
   constructor(opts: { current: DaemonPtyAdapter; legacy: DaemonPtyAdapter[] }) {
     this.current = opts.current
-    this.legacy = opts.legacy
+    // Drop generations that finished retiring during an async restart handoff before mounting them.
+    this.legacy = opts.legacy.filter((adapter) => adapter.hasRetiredForIdle?.() !== true)
     for (const adapter of this.allAdapters()) {
       // A close that finds no session asks every daemon this router knows before ending history.
       if (typeof adapter.shareSessionListingWith === 'function') {
@@ -68,7 +87,9 @@ export class DaemonPtyRouter implements IPtyProvider {
   }
 
   async discoverLegacySessions(): Promise<void> {
+    this.dropAlreadyRetiredLegacy()
     await this.ownerResolver.discoverRoutes()
+    this.dropAlreadyRetiredLegacy()
     this.legacyExitProof.record(this.legacy)
   }
 
@@ -80,6 +101,7 @@ export class DaemonPtyRouter implements IPtyProvider {
     this.retirement.spawnInFlight++
     try {
       if (opts.attachOnly && opts.sessionId) {
+        this.dropAlreadyRetiredLegacy()
         return await this.ownerResolver.spawnAttachOnly({ ...opts, sessionId: opts.sessionId })
       }
       const adapter =
@@ -136,9 +158,7 @@ export class DaemonPtyRouter implements IPtyProvider {
     return this.current.supportsAgentSessionCreateOperations()
   }
 
-  async attach(id: string): ReturnType<IPtyProvider['attach']> {
-    return await this.adapterFor(id).attach(id)
-  }
+  attach = (id: string): ReturnType<IPtyProvider['attach']> => this.adapterFor(id).attach(id)
 
   hasPty(id: string): boolean {
     const routed = this.sessionAdapters.get(id)
@@ -148,37 +168,26 @@ export class DaemonPtyRouter implements IPtyProvider {
     return this.current.hasPty(id) || this.legacy.some((adapter) => adapter.hasPty(id))
   }
 
-  getPtyAvailability(id: string): boolean | null {
-    return this.adapterFor(id).getPtyAvailability(id)
-  }
+  getPtyAvailability = (id: string): boolean | null => this.adapterFor(id).getPtyAvailability(id)
 
   async probePtyLiveness(id: string): Promise<boolean | null> {
     return await this.ownerResolver.probe(id)
   }
 
-  write(id: string, data: string): boolean {
-    return this.adapterFor(id).write(id, data)
-  }
+  write = (id: string, data: string): boolean => writeRoutedDaemonSession(this.adapterFor, id, data)
 
-  writeWithSettlement(id: string, data: string): Promise<WriteSettlement> {
-    return this.adapterFor(id).writeWithSettlement(id, data)
-  }
+  writeWithSettlement = (id: string, data: string): Promise<WriteSettlement> =>
+    writeRoutedDaemonSessionWithSettlement(this.adapterFor, id, data)
 
-  resize(id: string, cols: number, rows: number): void {
-    this.adapterFor(id).resize(id, cols, rows)
-  }
+  resize = (id: string, cols: number, rows: number): void =>
+    resizeRoutedDaemonSession(this.adapterFor, id, cols, rows)
 
-  pauseProducer(id: string): void {
-    this.adapterFor(id).pauseProducer(id)
-  }
+  pauseProducer = (id: string): void => pauseRoutedDaemonSessionProducer(this.adapterFor, id)
 
-  resumeProducer(id: string): void {
-    this.adapterFor(id).resumeProducer(id)
-  }
+  resumeProducer = (id: string): void => resumeRoutedDaemonSessionProducer(this.adapterFor, id)
 
-  setPtyBackgrounded(id: string, background: boolean): void {
-    this.adapterFor(id).setPtyBackgrounded(id, background)
-  }
+  setPtyBackgrounded = (id: string, background: boolean): void =>
+    setRoutedDaemonSessionBackgrounded(this.adapterFor, id, background)
 
   shutdown = (id: string, opts: Parameters<IPtyProvider['shutdown']>[1]) =>
     shutdownRoutedDaemonSession(
@@ -190,41 +199,30 @@ export class DaemonPtyRouter implements IPtyProvider {
       this.ownerResolver
     )
 
-  async sendSignal(id: string, signal: string): Promise<void> {
-    await this.adapterFor(id).sendSignal(id, signal)
-  }
+  sendSignal = (id: string, signal: string): Promise<void> =>
+    sendRoutedDaemonSessionSignal(this.adapterFor, id, signal)
 
-  async getCwd(id: string): Promise<string> {
-    return this.adapterFor(id).getCwd(id)
-  }
+  getCwd = (id: string): Promise<string> => getRoutedDaemonSessionCwd(this.adapterFor, id)
 
-  async getInitialCwd(id: string): Promise<string> {
-    return this.adapterFor(id).getInitialCwd(id)
-  }
+  getInitialCwd = (id: string): Promise<string> =>
+    getRoutedDaemonSessionInitialCwd(this.adapterFor, id)
 
-  async getAppliedSize(id: string): Promise<{ cols: number; rows: number } | null> {
-    return (await this.adapterFor(id).getAppliedSize?.(id)) ?? null
-  }
+  getAppliedSize = (id: string): Promise<{ cols: number; rows: number } | null> =>
+    getRoutedDaemonSessionAppliedSize(this.adapterFor, id)
 
-  async getBufferSnapshot(id: string, opts?: PtyProviderBufferSnapshotOptions) {
-    return await this.adapterFor(id).getBufferSnapshot(id, opts)
-  }
+  getBufferSnapshot = (id: string, opts?: PtyProviderBufferSnapshotOptions) =>
+    getRoutedDaemonBufferSnapshot(this.adapterFor, id, opts)
 
-  supportsVisibleProjectionSnapshot(id: string): boolean {
-    return this.adapterFor(id).supportsVisibleProjectionSnapshot()
-  }
+  supportsVisibleProjectionSnapshot = (id: string): boolean =>
+    this.adapterFor(id).supportsVisibleProjectionSnapshot()
 
   canProvideAuthoritativeBufferSnapshot(id: string): boolean {
     return this.adapterFor(id).canProvideAuthoritativeBufferSnapshot(id)
   }
 
-  async clearBuffer(id: string): Promise<void> {
-    await this.adapterFor(id).clearBuffer(id)
-  }
+  clearBuffer = (id: string): Promise<void> => clearRoutedDaemonBuffer(this.adapterFor, id)
 
-  async resetInputModes(id: string): Promise<void> {
-    await this.adapterFor(id).resetInputModes(id)
-  }
+  resetInputModes = (id: string): Promise<void> => resetRoutedDaemonInputModes(this.adapterFor, id)
 
   reportFocusLost = async (id: string): Promise<void> => this.adapterFor(id).reportFocusLost?.(id)
   requestRepaint = async (id: string): Promise<void> => this.adapterFor(id).requestRepaint?.(id)
@@ -239,17 +237,14 @@ export class DaemonPtyRouter implements IPtyProvider {
     }
   }
 
-  acknowledgeDataEvent(id: string, charCount: number): void {
-    this.adapterFor(id).acknowledgeDataEvent(id, charCount)
-  }
+  acknowledgeDataEvent = (id: string, charCount: number): void =>
+    acknowledgeRoutedDaemonDataEvent(this.adapterFor, id, charCount)
 
-  async hasChildProcesses(id: string): Promise<boolean> {
-    return this.adapterFor(id).hasChildProcesses(id)
-  }
+  hasChildProcesses = (id: string): Promise<boolean> =>
+    hasRoutedDaemonChildProcesses(this.adapterFor, id)
 
-  async getForegroundProcess(id: string): Promise<string | null> {
-    return this.adapterFor(id).getForegroundProcess(id)
-  }
+  getForegroundProcess = (id: string): Promise<string | null> =>
+    this.adapterFor(id).getForegroundProcess(id)
 
   supportsForegroundObservation(id: string): boolean {
     return this.targetInspection.supportsForegroundObservation(id)
@@ -262,19 +257,16 @@ export class DaemonPtyRouter implements IPtyProvider {
     return this.targetInspection.inspectProcess(id, options)
   }
 
-  async confirmForegroundProcess(id: string): Promise<string | null> {
-    return this.adapterFor(id).confirmForegroundProcess(id)
-  }
+  confirmForegroundProcess = (id: string): Promise<string | null> =>
+    this.adapterFor(id).confirmForegroundProcess(id)
 
   async confirmShellForeground(id: string): Promise<boolean> {
     return (await this.adapterFor(id).confirmShellForeground?.(id)) ?? false
   }
 
-  async serialize(ids: string[]): Promise<string> {
-    return this.current.serialize(ids)
-  }
+  serialize = (ids: string[]): Promise<string> => this.current.serialize(ids)
 
-  async revive(state: string): Promise<void> {
+  revive = async (state: string): Promise<void> => {
     await this.current.revive(state)
   }
 
@@ -293,13 +285,17 @@ export class DaemonPtyRouter implements IPtyProvider {
     return retireExitedLegacyAdapter({ adapter, error, current, legacy, exitProof, subscriptions })
   }
 
-  async getDefaultShell(): Promise<string> {
-    return this.current.getDefaultShell()
+  private dropAlreadyRetiredLegacy(): void {
+    dropRetiredLegacyAdapters({
+      legacy: this.legacy,
+      subscriptions: this.subscriptions,
+      ownerResolver: this.ownerResolver
+    })
   }
 
-  async getProfiles(): Promise<{ name: string; path: string }[]> {
-    return this.current.getProfiles()
-  }
+  getDefaultShell = (): Promise<string> => this.current.getDefaultShell()
+
+  getProfiles = (): Promise<{ name: string; path: string }[]> => this.current.getProfiles()
 
   onData(callback: (payload: DaemonPtyRouterDataEvent) => void): () => void {
     return this.subscriptions.onData(callback)

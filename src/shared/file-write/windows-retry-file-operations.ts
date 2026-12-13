@@ -29,12 +29,12 @@ export function renameFileWithWindowsRetry(
 export async function renameFileWithWindowsRetryAsync(
   source: string,
   target: string,
-  isCurrent: () => boolean = () => true,
+  isCurrent: () => boolean | Promise<boolean> = () => true,
   { attempts = DEFAULT_ATTEMPTS, signal }: { attempts?: number; signal?: AbortSignal } = {}
 ): Promise<boolean> {
   for (let attempt = 1; ; attempt++) {
     signal?.throwIfAborted()
-    if (!isCurrent()) {
+    if (!(await isCurrent())) {
       return false
     }
     try {

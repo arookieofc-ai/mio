@@ -1,5 +1,8 @@
 import { applyLocalWorktreeMetadataSet } from './worktree-metadata-set-events'
-import { refreshLocalProjectCatalog } from './runtime-project-catalog-refresh'
+import {
+  fetchLocalReposAndListAdded,
+  refreshLocalProjectCatalog
+} from './runtime-project-catalog-refresh'
 import { applyWorktreeHeadIdentities } from '../../../store/slices/worktrees/listing/worktree-head-identity-apply'
 import type { WorktreeChangeRefreshQueue } from './worktree-change-refresh-queue'
 import { useAppStore } from '../../../store/index'
@@ -32,7 +35,7 @@ export function registerProjectCatalogIpcBridge(
       void state
         .fetchFolderWorkspaces(localOwner)
         .then(() => state.fetchWorktreeLineage({ forceLocalOwner: true }))
-      void state.fetchRepos(localOwner).then(remountTerminalTabsAwaitingHostHydration)
+      void fetchLocalReposAndListAdded().then(remountTerminalTabsAwaitingHostHydration)
     })
   )
 

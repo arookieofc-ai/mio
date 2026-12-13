@@ -7,7 +7,7 @@
 2 src/main/agent-hooks/installation/configuration/hook-config-write-path.ts
 6 src/main/agent-hooks/installation/configuration/hooks-json-write.ts
 6 src/main/agent-hooks/installation/scripts/locked-executable-rename.ts
-6 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts
+7 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts # one-shot stat guards the reinstall fast path against an unconditional chmod (+1, #61848)
 1 src/main/agent-launch/trust/agent-trust-ownership-ledger.ts
 2 src/main/agent-launch/trust/agent-trust-path-canonicalization.ts # moved out of agent-trust-presets.ts (its count dropped by 2) so the Codex trust worker shares it
 8 src/main/agent-launch/trust/agent-trust-presets.ts

@@ -7,8 +7,15 @@ const PERSIST_DEBOUNCE_MS = 400
 export function createPersistQueue(options: {
   post: (entries: MioPersistedEntry[]) => void
   report: (error: unknown) => void
-}): { add: (atom: MioAtom<unknown>) => void; flush: () => void } {
-  const pending = new Set<MioAtom<unknown>>()
+}): {
+  add: (atom: MioAtom<unknown>) => void
+  /** Whether a changed atom with this key waits for the next flush. */
+  holds: (key: string) => boolean
+  /** Forgets a waiting change of this key, so the next flush does not write it. */
+  drop: (key: string) => void
+  flush: () => void
+} {
+  const pending = new Map<string, MioAtom<unknown>>()
   let timer: ReturnType<typeof setTimeout> | null = null
 
   function flush(): void {
@@ -17,7 +24,7 @@ export function createPersistQueue(options: {
       timer = null
     }
     const entries: MioPersistedEntry[] = []
-    for (const target of pending) {
+    for (const target of pending.values()) {
       const entry = persistedEntry(target)
       if (!entry) {
         continue
@@ -37,8 +44,16 @@ export function createPersistQueue(options: {
 
   return {
     add(target) {
-      pending.add(target)
+      const key = persistedEntry(target)?.key
+      if (key === undefined) {
+        return
+      }
+      pending.set(key, target)
       timer ??= setTimeout(flush, PERSIST_DEBOUNCE_MS)
+    },
+    holds: (key) => pending.has(key),
+    drop: (key) => {
+      pending.delete(key)
     },
     flush
   }

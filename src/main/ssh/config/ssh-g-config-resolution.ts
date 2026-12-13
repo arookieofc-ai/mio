@@ -1,3 +1,4 @@
+import type { StdioOptions } from 'node:child_process'
 import { runProcess } from '@mio/process-host'
 import { access, readdir, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
@@ -31,6 +32,10 @@ export type SshResolvedConfig = {
 }
 
 const SSH_G_TIMEOUT_MS = 5000
+
+/** Win32-OpenSSH can stall after writing to a synchronous stderr pipe, seen when Mio runs under an sshd session (#61551); POSIX keeps 'pipe' for the worker launcher. */
+export const SSH_G_STDIO: StdioOptions =
+  process.platform === 'win32' ? ['pipe', 'pipe', 'overlapped'] : 'pipe'
 
 function passwdHomeSshConfigPath(): string {
   try {
@@ -207,6 +212,7 @@ export async function runSshG(args: string[]): Promise<SshResolvedConfig | null>
       // Honor the user's explicit ssh override; otherwise PATH ssh, which may be newer than the system one.
       program: process.env.MIO_SYSTEM_SSH_PATH || 'ssh',
       args,
+      stdio: SSH_G_STDIO,
       timeoutMs: SSH_G_TIMEOUT_MS
     })
     if (result.code !== 0 || result.timedOut) {

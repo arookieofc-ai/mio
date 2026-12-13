@@ -8,6 +8,7 @@ import {
 import type { OwnedWorktreeEvent } from '../../../store/host-catalog/endpoint-catalog-adoption'
 import { runtimeExecutionOwner } from '../../../../../shared/execution-host/local-proxy-runtime-environment'
 import { useAppStore } from '../../../store'
+import { listNonRuntimeReposAddedSince } from '../../../store/slices/worktrees/listing/added-repo-worktree-listing'
 import { refreshRemoteAgentOrchestration } from '@/runtime/agent-orchestration/remote-agent-orchestration'
 import {
   createRuntimeProjectRefreshScheduler,
@@ -40,10 +41,20 @@ export async function ensureRuntimeEventRepoKnown(
     : state.fetchRuntimeEnvironmentRepos(environmentId))
 }
 
+export async function fetchLocalReposAndListAdded(): Promise<void> {
+  const { repos, fetchRepos } = useAppStore.getState()
+  await fetchRepos({ runtimeEnvironmentId: null })
+  const state = useAppStore.getState()
+  // Before startup's scan settles the catalog may be partial; the scan itself lists repos added meanwhile.
+  if (state.startupWorktreeRefreshCompleted) {
+    listNonRuntimeReposAddedSince(state, repos)
+  }
+}
+
 export async function refreshLocalProjectCatalog(): Promise<void> {
+  await fetchLocalReposAndListAdded()
   const state = useAppStore.getState()
   const localOwner = { runtimeEnvironmentId: null }
-  await state.fetchRepos(localOwner)
   await state.fetchProjectGroups(localOwner)
   await state.fetchFolderWorkspaces(localOwner)
   await state.fetchWorktreeLineage({ forceLocalOwner: true })
