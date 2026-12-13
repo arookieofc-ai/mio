@@ -242,7 +242,7 @@ function ImageAttachmentContent({
   return (
     <Pressable
       style={({ pressed }) => pressed && pressedStyle}
-      onPress={() => openImage({ uri, label })}
+      onPress={() => openImage?.({ uri, label })}
       onLongPress={onLongPress}
       accessibilityRole="imagebutton"
       accessibilityLabel={label}

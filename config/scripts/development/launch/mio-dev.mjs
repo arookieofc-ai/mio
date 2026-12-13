@@ -11,7 +11,8 @@ const scriptDir = path.dirname(scriptPath)
 const repoRoot = path.resolve(scriptDir, '..', '..', '..', '..')
 const cliEntry = process.env.MIO_DEV_CLI_ENTRY_PATH ?? path.join(repoRoot, 'out', 'cli', 'index.js')
 
-handOffToSessionCli()
+// Why: a production `mio` launcher marks its hop with this; it means nothing to the dev CLI.
+delete process.env.MIO_CLI_HANDOFF
 
 if (!existsSync(cliEntry)) {
   console.error("mio-dev: CLI not built yet. Run 'pnpm run build:cli' first.")
@@ -20,6 +21,17 @@ if (!existsSync(cliEntry)) {
 
 // Why: target the profile this checkout's `pnpm dev` uses (per-worktree in linked worktrees).
 process.env.MIO_USER_DATA_PATH = resolveDevCliUserDataPath({ repoRoot })
+// Why: in a session this is easy to mistake for the session's own CLI; stderr keeps stdout parseable.
+if (process.env.MIO_CLI_COMMAND) {
+  console.error(
+    `mio-dev: running this checkout's dev build on profile ${process.env.MIO_USER_DATA_PATH}, not this session's CLI (MIO_CLI_COMMAND=${process.env.MIO_CLI_COMMAND})`
+  )
+  // Why: the CLI puts MIO_CLI_COMMAND in recovery commands; replay them through this launcher,
+  // not the session's CLI. Windows never forwarded to it, and a .mjs path is not runnable there.
+  if (process.platform !== 'win32') {
+    process.env.MIO_CLI_COMMAND = scriptPath
+  }
+}
 // Why: custom dev profiles do not necessarily contain "mio-dev" in their path; carry explicit provenance into the CLI.
 process.env.MIO_DEV_CLI_INVOCATION = '1'
 
@@ -67,30 +79,4 @@ function isRunnableFile(candidate) {
   } catch {
     return false
   }
-}
-
-// A login shell can put this launcher ahead of the session's own CLI on PATH; run the one the session
-// names. MIO_CLI_HANDOFF marks the hop so the named CLI never hands back. Windows shells keep the
-// session's directory first, and a .cmd target would need cmd.exe.
-function handOffToSessionCli() {
-  const sessionCli = process.env.MIO_CLI_COMMAND
-  const handOff =
-    process.platform !== 'win32' &&
-    sessionCli &&
-    path.isAbsolute(sessionCli) &&
-    process.env.MIO_CLI_HANDOFF !== sessionCli &&
-    isRunnableFile(sessionCli) &&
-    realpathSync(sessionCli) !== scriptPath
-  delete process.env.MIO_CLI_HANDOFF
-  if (!handOff) {
-    return
-  }
-  const result = spawnSync(sessionCli, process.argv.slice(2), {
-    stdio: 'inherit',
-    env: { ...process.env, MIO_CLI_HANDOFF: sessionCli }
-  })
-  if (result.signal) {
-    process.kill(process.pid, result.signal)
-  }
-  process.exit(result.status ?? (result.error ? 1 : 0))
 }

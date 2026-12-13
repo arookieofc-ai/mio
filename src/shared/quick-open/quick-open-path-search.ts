@@ -8,6 +8,8 @@ import {
   asciiIdentifierBoundaries,
   unicodeIdentifierBoundaries
 } from './quick-open-identifier-boundaries'
+import { composeQuickOpenText, NON_ASCII } from './composed-search-text'
+export { composeQuickOpenText, NON_ASCII } from './composed-search-text'
 
 export const QUICK_OPEN_RESULT_LIMIT = 50
 export const QUICK_OPEN_QUERY_MAX_BYTES = 2 * 1024
@@ -141,14 +143,6 @@ export class QuickOpenPathRanker {
 }
 
 type QuickOpenQueryTerm = { text: string; withoutSeparators: string | undefined }
-
-export const NON_ASCII = /[\u0080-\u{10ffff}]/u
-
-// Why: macOS often stores names decomposed (NFD) while keyboards type composed (NFC); recompose after
-// lowercasing too, since case mapping can leave a sequence decomposed (J\u030c → j\u030c, not ǰ).
-export function composeQuickOpenText(text: string): string {
-  return NON_ASCII.test(text) ? text.normalize('NFC') : text
-}
 
 function normalizeQuickOpenQuery(query: string): readonly QuickOpenQueryTerm[] {
   const lowerQuery = composeQuickOpenText(query.trim().replace(/\\/g, '/').toLowerCase())
