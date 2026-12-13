@@ -11,8 +11,13 @@ export type LocalBaseBranchGit = {
   exec: (args: string[], cwd: string) => Promise<{ stdout: string }>
   /** Whether a rebase or bisect reserves the branch (its worktree shows a detached HEAD), else the path of the worktree that has it checked out, as this host reports it; `sharedCheckout` when no one checkout of the branch itself can be fast-forwarded (several share it, or one has the branch it aliases). `occupancyOnly` callers only need to know it is checked out. */
   readBranchUse: (repo: string, ref: string, occupancyOnly?: boolean) => Promise<BranchUse>
-  /** Runs `update-ref args` unless the branch is in use, rechecked once admitted, just before Git starts; false when skipped. */
-  updateRefUnlessInUse: (repoPath: string, fullRef: string, args: string[]) => Promise<boolean>
+  /** Runs `update-ref args` (with `stdin` when given) unless the branch is in use, rechecked once admitted, just before Git starts; false when skipped. */
+  updateRefUnlessInUse: (
+    repoPath: string,
+    fullRef: string,
+    args: string[],
+    stdin?: string
+  ) => Promise<boolean>
 }
 
 export type LocalBaseBranchRefs = {
@@ -142,19 +147,29 @@ export async function fastForwardLocalBaseBranch(
   const { repoPath, fullRef, remoteTrackingRef } = refs
   const { localOid, remoteOid } = inspection
   try {
+    // One transaction pins the remote-tracking ref too: a fetch or prune between the inspection and the write
+    // fails the verify, so the branch never fast-forwards onto a tip the remote no longer has.
+    const stdin = `verify ${remoteTrackingRef} ${remoteOid}\nupdate ${fullRef} ${remoteOid} ${localOid}\n`
     // A checkout made after the last check would be stranded, so the check runs right before the write.
     const moved = await retryOnGitLockContention(() =>
-      git.updateRefUnlessInUse(repoPath, fullRef, [
-        'update-ref',
-        '-m',
-        `mio: fast-forward to ${remoteTrackingRef}`,
+      git.updateRefUnlessInUse(
+        repoPath,
         fullRef,
-        remoteOid,
-        localOid
-      ])
+        ['update-ref', '-m', `mio: fast-forward to ${remoteTrackingRef}`, '--stdin'],
+        stdin
+      )
     )
     return moved ? { status: 'updated' } : { status: 'nothing_to_do' }
   } catch {
+    // A moved or pruned remote ref fails the verify and aborts the transaction before any write; the next refresh re-reads the new tip.
+    try {
+      if ((await revParseCommit(git, repoPath, remoteTrackingRef)) !== remoteOid) {
+        return { status: 'nothing_to_do' }
+      }
+    } catch {
+      // Pruned or unreadable: the transaction aborted, so nothing was moved either way.
+      return { status: 'nothing_to_do' }
+    }
     // A concurrent pull/Mio update may already have moved local; a user commit leaves it diverged.
     try {
       if (await isAncestor(git, repoPath, remoteOid, fullRef)) {
