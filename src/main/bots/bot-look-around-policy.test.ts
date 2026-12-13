@@ -8,6 +8,11 @@ const BASH: readonly (readonly [string, string])[] = [
   ['gh pr view 12 --repo o/r', ALLOW],
   ['mio bot list', ALLOW],
   ['mio bot item show 3', ALLOW],
+  ['mio bot chats --bot ranger', ALLOW],
+  ['mio bot chats open chat:1 --bot ranger --focus', 'changes which tabs are open'],
+  ['mio bot chats --bot ranger open chat:1 --focus', 'changes which tabs are open'],
+  ['mio bot chats --json open chat:1', 'changes which tabs are open'],
+  ['mio bot chats --bot open', ALLOW],
   ['git log -3', ALLOW],
   ["gh pr list --search 'is:open draft'", ALLOW],
   ['gh pr list --author @me --json number,title', ALLOW],
@@ -221,5 +226,16 @@ describe('lookAroundToolDecision', () => {
   it('names a refused tool', () => {
     const answer = lookAroundToolDecision('WebFetch', { url: 'https://example.com' })
     expect(answer.decision === 'deny' && answer.reason).toContain('the WebFetch tool')
+  })
+
+  it('refuses global server selector flags on mio commands', () => {
+    for (const command of [
+      'mio bot list --pairing-code mio://pair?token=secret',
+      'mio bot suggest --title x --pairing-code=mio://pair?token=secret',
+      'mio worktree ps --environment other-server',
+      'mio bot list --environment=local'
+    ]) {
+      expect(lookAroundToolDecision('Bash', { command }).decision, command).toBe('deny')
+    }
   })
 })

@@ -261,6 +261,9 @@ export function createHarness(
     setCapabilities: (next: string[]) => {
       capabilities = next
     },
+    seedStoredHandle: (next: RemoteBrowserPageHandle | null) => {
+      storedHandle = next
+    },
     setViewportSize: (next: RemoteBrowserViewportSize | null) => {
       viewportSize = next
     },

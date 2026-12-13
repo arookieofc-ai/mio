@@ -4,7 +4,10 @@ import {
   isRemoteBrowserInputOpenedDialogError,
   isRemoteBrowserPageMissingError
 } from './remote-browser-stream-errors'
-import { useRemoteBrowserPageKeyboard } from './use-remote-browser-page-keyboard'
+import {
+  useRemoteBrowserPageKeyboard,
+  type RemoteBrowserKeyboardProxyHandlers
+} from './use-remote-browser-page-keyboard'
 import type { BrowserPageEditCommand } from '../assemble-chrome/context-menu/browser-page-context-menu-items'
 import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
 import type {
@@ -20,6 +23,11 @@ import {
   type RemoteBrowserPaneNotice,
   type RemoteBrowserRuntimeTarget
 } from './remote-browser-page-input-model'
+import {
+  activateRemoteBrowserTouchKeyboard,
+  focusRemoteBrowserOnPointerDown,
+  useRemoteBrowserTouchTapTracker
+} from './remote-browser-touch-keyboard-activation'
 
 export function useRemoteBrowserPageInputQueue(): {
   enqueueRemoteInput: (operation: () => Promise<void>) => Promise<void>
@@ -67,6 +75,7 @@ export function useRemoteBrowserPageInputQueue(): {
 export function useRemoteBrowserPageInput({
   busy,
   imageRef,
+  keyboardProxyRef,
   remoteViewportRef,
   remoteCssViewportSizeRef,
   remoteViewportSizeRef,
@@ -83,6 +92,7 @@ export function useRemoteBrowserPageInput({
 }: {
   busy: boolean
   imageRef: React.RefObject<HTMLImageElement | null>
+  keyboardProxyRef: React.RefObject<HTMLTextAreaElement | null>
   remoteViewportRef: React.RefObject<HTMLDivElement | null>
   remoteCssViewportSizeRef: React.MutableRefObject<RemoteBrowserViewportSize | null>
   remoteViewportSizeRef: React.MutableRefObject<RemoteBrowserViewportSize | null>
@@ -103,10 +113,12 @@ export function useRemoteBrowserPageInput({
   }) => { x: number; y: number } | null
   handleRemotePointerDown: (event: React.PointerEvent<HTMLImageElement>) => void
   handleRemotePointerUp: (event: React.PointerEvent<HTMLImageElement>) => void
-  handleRemoteScreenshotKeyDown: (event: React.KeyboardEvent<HTMLImageElement>) => void
-  handleRemoteScreenshotPaste: (event: React.ClipboardEvent<HTMLImageElement>) => void
+  handleRemotePointerMove: (event: React.PointerEvent<HTMLImageElement>) => void
+  attachKeyboardProxy: (node: HTMLTextAreaElement | null) => void
+  keyboardProxyHandlers: RemoteBrowserKeyboardProxyHandlers
   runRemoteEditCommand: (command: BrowserPageEditCommand) => void
 } {
+  const touchTapTracker = useRemoteBrowserTouchTapTracker(remoteViewportRef, imageRef)
   const getRemoteImagePoint = useCallback(
     (event: { clientX: number; clientY: number }): { x: number; y: number } | null => {
       const image = imageRef.current
@@ -145,7 +157,8 @@ export function useRemoteBrowserPageInput({
       return
     }
     event.preventDefault()
-    image.focus()
+    focusRemoteBrowserOnPointerDown(event.pointerType, keyboardProxyRef.current, image)
+    touchTapTracker.onPointerDown(event, button)
     // Why: a release over the letterbox gutter or outside the pane must still send mouseUp, or
     // the host page keeps the button held.
     if (typeof image.setPointerCapture === 'function') {
@@ -193,6 +206,7 @@ export function useRemoteBrowserPageInput({
   }
 
   const handleRemotePointerUp = (event: React.PointerEvent<HTMLImageElement>): void => {
+    const isTouchTap = touchTapTracker.onPointerUp(event)
     if (busy) {
       return
     }
@@ -208,6 +222,9 @@ export function useRemoteBrowserPageInput({
       return
     }
     event.preventDefault()
+    if (isTouchTap) {
+      activateRemoteBrowserTouchKeyboard(keyboardProxyRef.current, imageRef.current)
+    }
     setPaneNotice(null)
     enqueueRemoteInput(async () => {
       if (!isCurrentRemoteOperationToken(operationToken)) {
@@ -246,11 +263,16 @@ export function useRemoteBrowserPageInput({
     })
   }
 
-  const { handleRemoteScreenshotKeyDown, handleRemoteScreenshotPaste, runRemoteEditCommand } =
+  const handleRemotePointerMove = (event: React.PointerEvent<HTMLImageElement>): void => {
+    touchTapTracker.handleMoveEvent(event)
+  }
+
+  const { attachKeyboardProxy, keyboardProxyHandlers, runRemoteEditCommand } =
     useRemoteBrowserPageKeyboard({
       runtimeTarget,
       lifecycle,
       runtimeWorktree,
+      keyboardProxyRef,
       enqueueRemoteInput,
       createRemoteOperationToken,
       isCurrentRemoteOperationToken,
@@ -263,8 +285,9 @@ export function useRemoteBrowserPageInput({
     getRemoteImagePoint,
     handleRemotePointerDown,
     handleRemotePointerUp,
-    handleRemoteScreenshotKeyDown,
-    handleRemoteScreenshotPaste,
+    handleRemotePointerMove,
+    attachKeyboardProxy,
+    keyboardProxyHandlers,
     runRemoteEditCommand
   }
 }
