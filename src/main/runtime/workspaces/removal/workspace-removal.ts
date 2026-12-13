@@ -137,6 +137,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
         const removalHostId = repo ? (cleanupHostId ?? getRepoExecutionHostId(repo)) : cleanupHostId
         const purgeRemovedWorktree = (): Promise<void> =>
           this.purgeRemovedWorktree(store, removalTarget.id, removalTarget.repoId, removalHostId)
+        const stopPtys = this.removalPtyStop(removalTarget.id, options)
         const orphanOrFolderResult = await removeOrphanOrFolderWorktree({
           runtime: this,
           store,
@@ -201,10 +202,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             localOptions: localWorktreeGitOptions,
             store,
             acquireWatcherRemoval: this.acquireFileWatcherRemoval,
-            stopPtys: (worktreeId, allowUnverifiedPtyStop) =>
-              this.stopPtysForDestructiveWorktreeRemoval(worktreeId, {
-                allowUnverifiedStop: allowUnverifiedPtyStop
-              }),
+            stopPtys,
             finishRemoval: async () => {
               this.preservedBranchCleanup.delete(removalTarget.id, cleanupHostId)
               await purgeRemovedWorktree()
@@ -262,10 +260,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
           deleteBranch,
           requestedDeleteBranch: options.deleteBranch,
           acquireWatcherRemoval: this.acquireFileWatcherRemoval,
-          stopPtys: () =>
-            this.stopPtysForDestructiveWorktreeRemoval(removalTarget.id, {
-              allowUnverifiedStop: allowUnverifiedPtyStop
-            }),
+          stopPtys: () => stopPtys(),
           beforeCheckoutDelete: archiveMarkStep(options, store, removalTarget.id, removalHostId!),
           closeWatchers: (path) => this.closeFileWatchersForRemoval(path),
           preserveBranchHead: (result, fallbackHead) =>

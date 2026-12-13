@@ -126,7 +126,11 @@ describe('worktree removal against the real Git binary', () => {
 
     expect(existsSync(worktreePath)).toBe(false)
     expect(await isRegistered(worktreePath)).toBe(false)
-    expect(result).toEqual({ preservedBranch: { branchName: 'feature', head } })
+    expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
+      preservedBranch: { branchName: 'feature', head }
+    })
     expect((await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
   })
 
@@ -138,7 +142,11 @@ describe('worktree removal against the real Git binary', () => {
 
     const result = await removeWorktree(repoPath, worktreePath, false)
 
-    expect(result).toEqual({ preservedBranch: { branchName: 'feature', head } })
+    expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
+      preservedBranch: { branchName: 'feature', head }
+    })
     expect((await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
   })
 
@@ -148,7 +156,10 @@ describe('worktree removal against the real Git binary', () => {
     await git(['merge', '--squash', 'feature'], repoPath)
     await git(['commit', '-qm', 'squash feature'], repoPath)
 
-    expect(await removeWorktree(repoPath, worktreePath, false)).toEqual({})
+    expect(await removeWorktree(repoPath, worktreePath, false)).toEqual({
+      branchDeleted: true,
+      branchDeleteOutcome: 'deleted'
+    })
     expect(await git(['branch', '--list', 'feature'], repoPath)).toBe('')
   })
 
@@ -251,7 +262,11 @@ describe('worktree removal against the real Git binary', () => {
       deleteBranch: true
     })
 
-    expect(result).toEqual({ preservedBranch: { branchName: 'feature', head: row.head } })
+    expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
+      preservedBranch: { branchName: 'feature', head: row.head }
+    })
     expect(await readFile(markerPath, 'utf8')).toBe(marker)
     expect(await readFile(join(worktreePath, 'untracked.txt'), 'utf8')).toBe('keep this work\n')
     expect(await git(['rev-parse', 'refs/heads/feature'], repoPath)).toBe(`${row.head}\n`)

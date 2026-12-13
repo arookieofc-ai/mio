@@ -100,7 +100,9 @@ export function buildWslMarkerLastScript(
     'if [ "$mio_cur_root" != "$mio_root_meta" ]; then exit 4; fi;',
     'if ! LC_ALL=C rmdir -- "$mio_target"; then',
     'if LC_ALL=C stat -c \'%F\' -- "$mio_target/.git" >/dev/null 2>&1; then exit 4; fi;',
-    `if [ -n "$(LC_ALL=C ls -A -- "$mio_target" 2>/dev/null)" ]; then exit ${requireMarker ? '4' : '5'}; fi;`,
+    'mio_after_root=$(LC_ALL=C stat -c \'%F#%d:%i\' -- "$mio_target" 2>/dev/null || true);',
+    'if [ -n "$mio_after_root" ] && [ "$mio_after_root" != "$mio_root_meta" ]; then exit 4; fi;',
+    'if [ -n "$(LC_ALL=C ls -A -- "$mio_target" 2>/dev/null)" ]; then exit 5; fi;',
     'exit 1;',
     'fi'
   ]

@@ -1,3 +1,4 @@
+import type { DiscardStagedReceipt } from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { createGitCommitActionsApi } from './web-git-commit-actions-api'
 import { callGitWriteRpc } from './web-git-write-rpc'
 import { createGitHistoryApi } from './web-git-history-api'
@@ -221,10 +222,19 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       mutateGitPaths('git.bulkUnstage', worktreePath, filePaths),
     discard: async ({ worktreePath, filePath }) =>
       mutateGitPath('git.discard', worktreePath, filePath),
-    bulkDiscard: async ({ worktreePath, filePaths }) => {
+    bulkDiscard: async ({ worktreePath, filePaths, stagedPaths }) => {
+      if (stagedPaths) {
+        const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
+        return callRuntimeResult<DiscardStagedReceipt>('git.bulkDiscard', {
+          worktree: toRuntimeWorktreeSelector(worktree.id),
+          filePaths: [],
+          stagedPaths
+        })
+      }
       for (const filePath of filePaths) {
         await mutateGitPath('git.discard', worktreePath, filePath)
       }
+      return undefined
     },
     remoteFileUrl: async ({ worktreePath, relativePath, line, endLine }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)

@@ -38,7 +38,10 @@ import {
 import type { WorkspaceCleanupEvaluationInput } from '../../../shared/workspace-cleanup/workspace-cleanup-evaluation'
 import type { WorkspaceCleanupWorkspaceRef } from '../../../shared/workspace-cleanup/workspace-cleanup-run'
 import { shortWorkspaceCleanupBranchName } from '../../../shared/workspace-cleanup/workspace-cleanup-candidate-fields'
-import type { WorkspaceCleanupPaneAgentStates } from './workspace-cleanup-terminal-activity'
+import {
+  workspaceCleanupPaneAgentStates,
+  type WorkspaceCleanupPaneAgentStates
+} from './workspace-cleanup-terminal-activity'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const WORKTREE_PS_LIMIT = 100_000
@@ -128,7 +131,10 @@ function inputWithoutGit(summary: RuntimeWorktreePsSummary): WorkspaceCleanupEva
 }
 
 /** Every connected window, this host's own included, reports its unsaved buffers; the session adds drafts no window holds open. Keyed by identity so path spellings match. */
-function dirtyEditorWorktreeIds(store: RuntimeStore, runtime: MioRuntimeService): Set<string> {
+export function dirtyEditorWorktreeIds(
+  store: RuntimeStore,
+  runtime: MioRuntimeService
+): Set<string> {
   const session = store.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
   const ids = new Set([...listClientUnsavedEditorWorktreeIds(runtime)].map(worktreeIdentityKey))
   for (const [worktreeId, files] of Object.entries(session?.openFilesByWorktree ?? {})) {
@@ -165,14 +171,13 @@ async function scanTargets(
   return candidates
 }
 
-function withHostBlockers(
+export function withHostBlockers(
   input: WorkspaceCleanupEvaluationInput,
   summary: RuntimeWorktreePsSummary,
-  agentLive: boolean,
   dirtyEditor: boolean
 ): WorkspaceCleanupEvaluationInput {
   const blockers = [...input.blockers]
-  if (agentLive) {
+  if (summary.agents.some((agent) => LIVE_AGENT_STATES.has(agent.state))) {
     blockers.push('live-agent')
   }
   // The workspace a window or phone has open; removing it would pull it out from under the user.
@@ -251,8 +256,6 @@ export async function collectWorkspaceCleanupWorkspaces(args: {
   return summaries.map((summary) => {
     const repo = repos.get(summary.repoId)!
     const candidate = candidates.get(summary.worktreeId)
-    const agentLive = summary.agents.some((agent) => LIVE_AGENT_STATES.has(agent.state))
-    const paneAgentStates = new Map(summary.agents.map((agent) => [agent.paneKey, agent.state]))
     // A target Git no longer lists carries no evidence, so it can only be kept.
     const baseInput: WorkspaceCleanupEvaluationInput = candidate
       ? candidate
@@ -274,10 +277,9 @@ export async function collectWorkspaceCleanupWorkspaces(args: {
       input: withHostBlockers(
         baseInput,
         summary,
-        agentLive,
         dirtyEditors.has(worktreeIdentityKey(summary.worktreeId))
       ),
-      paneAgentStates,
+      paneAgentStates: workspaceCleanupPaneAgentStates(summary),
       removing: summary.removing === true,
       identity: summaryIdentity(summary),
       folderSiblings: membership.siblingsOf(summary),

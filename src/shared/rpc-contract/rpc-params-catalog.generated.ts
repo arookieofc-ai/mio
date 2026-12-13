@@ -775,7 +775,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.blame': Schema93.GitBlame,
   'git.branchCompare': Schema93.GitBranchCompare,
   'git.branchDiff': Schema93.GitBranchDiff,
-  'git.bulkDiscard': Schema94.GitBulkPaths,
+  'git.bulkDiscard': Schema94.GitBulkDiscard,
   'git.bulkStage': Schema94.GitBulkStage,
   'git.bulkUnstage': Schema94.GitBulkPaths,
   'git.cancelGenerateCommitMessage': Schema93.WorktreeSelector,

@@ -28,6 +28,8 @@ export type RemoveManagedWorktreeOptions = {
   waitForBackgroundRemoval?: boolean
   /** Archive marks the row after every refusal, before Git deletes the checkout; purge then keeps it. */
   archive?: { markArchived: (worktree: GitWorktreeInfo) => Promise<void> }
+  /** Unattended cleanup's idle proof, run just before PTY teardown; a throw keeps the checkout. */
+  beforePtyStop?: () => Promise<void>
 }
 
 export function getRuntimeWorktreeRemovalOptionsKey(
@@ -39,6 +41,7 @@ export function getRuntimeWorktreeRemovalOptionsKey(
     | 'allowFailedArchiveHook'
     | 'deleteBranch'
     | 'archive'
+    | 'beforePtyStop'
   >
 ): string {
   // Forced retries must not coalesce onto an attempt refusing unverified PTY stop.
@@ -52,7 +55,9 @@ export function getRuntimeWorktreeRemovalOptionsKey(
       : options.deleteBranch
         ? 'delete-branch'
         : 'keep-branch'
-  const removalKey = `${options.force ? 'force' : 'normal'}:${hooksKey}:${ptyKey}:${archiveKey}:${branchKey}`
+  // A removal a terminal can still veto must not answer one that cannot.
+  const vetoKey = options.beforePtyStop ? ':idle-veto' : ''
+  const removalKey = `${options.force ? 'force' : 'normal'}:${hooksKey}:${ptyKey}:${archiveKey}:${branchKey}${vetoKey}`
   // An archive keeps the metadata a plain delete purges; they must never share one reply.
   return options.archive ? `archive:${removalKey}` : removalKey
 }

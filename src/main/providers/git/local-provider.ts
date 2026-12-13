@@ -22,6 +22,7 @@ import {
   bulkDiscardChanges,
   discardChanges
 } from '../../git/source-control/mutations/discard-changes'
+import { discardStagedChanges } from '../../git/source-control/mutations/discard-staged-changes'
 import {
   bulkStageFiles,
   bulkUnstageFiles,
@@ -120,6 +121,8 @@ export function createLocalGitProvider(options: LocalGitProviderOptions = {}): L
     discardChanges: (worktreePath, filePath) => discardChanges(worktreePath, filePath, interactive),
     bulkDiscardChanges: (worktreePath, filePaths) =>
       bulkDiscardChanges(worktreePath, filePaths, interactive),
+    discardStagedChanges: (worktreePath, filePaths) =>
+      discardStagedChanges(worktreePath, filePaths, interactive),
     detectConflictOperation: (worktreePath) => detectConflictOperation(worktreePath, base),
     abortMerge: (worktreePath, request) => abortMerge(worktreePath, interactive, request),
     abortRebase: (worktreePath, request) => abortRebase(worktreePath, interactive, request),

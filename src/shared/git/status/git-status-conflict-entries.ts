@@ -1,22 +1,27 @@
-import { access } from 'node:fs/promises'
+import { lstat } from 'node:fs/promises'
 import * as path from 'node:path'
 import type { GitConflictKind, GitFileStatus, GitStatusEntry } from './git-status-types'
 import { decodeGitCQuotedPath } from '../paths/git-cquoted-path'
+import { joinWslUncGitPath } from '../../file-access/wsl-paths'
 
 const OCTAL_FILE_MODE = /^[0-7]{6}$/
+
+/** Porcelain v2 `u` records are space-separated (not tab); the path is field 10+ and may contain spaces. */
+export function unmergedRecordPath(line: string): string {
+  return decodeGitCQuotedPath(line.split(' ').slice(10).join(' '))
+}
 
 export async function parseUnmergedEntry(
   worktreePath: string,
   line: string
 ): Promise<GitStatusEntry | null> {
-  // Why: porcelain v2 `u` records are space-separated (not tab); path is field 10+ and may contain spaces, so join the tail.
   const parts = line.split(' ')
   const xy = parts[1]
   const modeStage1 = parts[3]
   const modeStage2 = parts[4]
   const modeStage3 = parts[5]
   const modeWorktree = parts[6]
-  const filePath = decodeGitCQuotedPath(parts.slice(10).join(' '))
+  const filePath = unmergedRecordPath(line)
   if (!filePath) {
     return null
   }
@@ -72,7 +77,7 @@ async function getConflictCompatibilityStatus(
   worktreePath: string,
   filePath: string,
   conflictKind: GitConflictKind,
-  modeWorktree: string
+  modeWorktree?: string
 ): Promise<GitFileStatus> {
   if (conflictKind === 'both_modified' || conflictKind === 'both_added') {
     return 'modified'
@@ -83,13 +88,13 @@ async function getConflictCompatibilityStatus(
   }
 
   // mW already contains snapshot-consistent presence (000000 means absent); reprobes cost a 9P/network trip per conflict.
-  if (OCTAL_FILE_MODE.test(modeWorktree)) {
+  if (modeWorktree !== undefined && OCTAL_FILE_MODE.test(modeWorktree)) {
     return modeWorktree === '000000' ? 'deleted' : 'modified'
   }
 
   // Why: only reachable on output no real Git emits (truncated/malformed `u` record).
   try {
-    await access(path.join(worktreePath, filePath))
+    await lstat(joinWslUncGitPath(worktreePath, filePath) ?? path.join(worktreePath, filePath))
     return 'modified'
   } catch (error) {
     // Only definite absence means deleted; other filesystem failures keep the row visible.

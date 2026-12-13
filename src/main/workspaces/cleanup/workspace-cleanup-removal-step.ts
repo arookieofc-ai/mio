@@ -16,14 +16,20 @@ import type { WorkspaceCleanupRules } from '../../../shared/workspace-cleanup/wo
 import type { WorkspaceCleanupRunRow } from '../../../shared/workspace-cleanup/workspace-cleanup-run'
 import {
   collectWorkspaceCleanupWorkspaces,
+  dirtyEditorWorktreeIds,
+  withHostBlockers,
   type WorkspaceCleanupWorkspace
 } from './workspace-cleanup-run-evidence'
 import {
   readPairedFolderChildren,
   type PairedFolderChildren
 } from './workspace-cleanup-paired-folder-children'
-import { readWorkspaceCleanupTerminalActivity } from './workspace-cleanup-terminal-activity'
+import {
+  readWorkspaceCleanupRemovalEvidence,
+  readWorkspaceCleanupTerminalActivity
+} from './workspace-cleanup-terminal-activity'
 import { keptRunOutcome } from './workspace-cleanup-run-summary'
+import { worktreeIdentityKey } from '../../../shared/worktree/id'
 
 function selectorFor(workspace: WorkspaceCleanupWorkspace): string {
   return `id:${workspace.ref.worktreeId}`
@@ -122,22 +128,60 @@ export type CleanupRemovalTarget<TRef> = {
   reason: NonNullable<WorkspaceCleanupRunRow['reason']>
 }
 
+class WorkspaceCleanupHold extends Error {
+  constructor(readonly keepCause: NonNullable<RemovalOutcome['keepCause']>) {
+    super(keepCause)
+  }
+}
+
 async function deleteCheckedWorkspace(
   runtime: MioRuntimeService,
+  store: RuntimeStore,
   workspace: WorkspaceCleanupWorkspace,
   recheck: Extract<WorkspaceCleanupEvaluation, { action: 'delete' | 'archive' }>,
+  now: () => number,
   signal?: AbortSignal
 ): Promise<RemovalOutcome> {
   if (signal?.aborted) {
     return { outcome: 'failed', error: 'Cleanup stopped before removing this workspace.' }
   }
   const selector = selectorFor(workspace)
+  // A terminal can resume while removal waits for its turn and does its Git checks; read it again last.
+  const beforePtyStop = async (): Promise<void> => {
+    const evidence = await readWorkspaceCleanupRemovalEvidence(runtime, workspace.ref.worktreeId)
+    if (signal?.aborted) {
+      throw new Error('Cleanup stopped before removing this workspace.')
+    }
+    if (!evidence) {
+      throw new WorkspaceCleanupHold('terminal-unknown')
+    }
+    const hostInput = withHostBlockers(
+      workspace.input,
+      evidence.summary,
+      dirtyEditorWorktreeIds(store, runtime).has(worktreeIdentityKey(workspace.ref.worktreeId))
+    )
+    const input = evidence.terminalBlocker
+      ? { ...hostInput, blockers: [...hostInput.blockers, evidence.terminalBlocker] }
+      : hostInput
+    const evaluation = evaluateWorkspaceCleanup(input, workspace.policy, now())
+    if (evaluation.action === 'keep') {
+      throw new WorkspaceCleanupHold(evaluation.cause)
+    }
+  }
   try {
     // Only reachable once WORKSPACE_ARCHIVE_SUPPORTED is on; archive keeps the branch and the row.
     if (recheck.action === 'archive') {
       const hostId = workspace.ref.executionHostId
-      const archived = await queueWorkspaceArchive(runtime, selector, hostId, () =>
-        runtime.archiveManagedWorktree(selector, hostId ? { hostId } : {})
+      const archived = await queueWorkspaceArchive(
+        runtime,
+        selector,
+        hostId,
+        () =>
+          runtime.archiveManagedWorktree(selector, {
+            ...(hostId ? { hostId } : {}),
+            beforePtyStop
+          }),
+        { beforePtyStop }
       )
       return { outcome: 'archived', reason: recheck.reason, branchKept: archived.branch }
     }
@@ -146,7 +190,7 @@ async function deleteCheckedWorkspace(
       runtime,
       selector,
       workspace.ref.executionHostId,
-      {},
+      { beforePtyStop },
       (removal) =>
         runtime.removeManagedWorktree(selector, { ...removal, waitForBackgroundRemoval: true })
     )
@@ -156,6 +200,9 @@ async function deleteCheckedWorkspace(
       ...(result.preservedBranch ? { branchKept: result.preservedBranch.branchName } : {})
     }
   } catch (error) {
+    if (error instanceof WorkspaceCleanupHold) {
+      return { outcome: 'kept', keepCause: error.keepCause, keptOnRecheck: true }
+    }
     return { outcome: 'failed', error: describeRemovalError(error) }
   }
 }
@@ -249,7 +296,7 @@ export async function removeWorkspacesForCleanup<TRef>(args: {
       results.push({ ref, reason, outcome })
       continue
     }
-    const outcome = await deleteCheckedWorkspace(runtime, workspace, entry, signal)
+    const outcome = await deleteCheckedWorkspace(runtime, store, workspace, entry, args.now, signal)
     results.push({ ref, reason, outcome })
   }
   return results

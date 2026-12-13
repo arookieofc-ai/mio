@@ -167,12 +167,12 @@ export function queueWorkspaceDelete<T>(
   selector: string,
   hostId: string | undefined,
   requested: Partial<Record<RemovalFlag, boolean>> &
-    Pick<RemoveManagedWorktreeOptions, 'deleteBranch'> & {
+    Pick<RemoveManagedWorktreeOptions, 'deleteBranch' | 'beforePtyStop'> & {
       approvedNestedWorktrees?: readonly NestedWorktreeRemovalApproval[]
     },
   run: (
     removal: Record<RemovalFlag, boolean> &
-      Pick<RemoveManagedWorktreeOptions, 'hostId' | 'deleteBranch'>
+      Pick<RemoveManagedWorktreeOptions, 'hostId' | 'deleteBranch' | 'beforePtyStop'>
   ) => Promise<T>
 ): Promise<T> {
   const removal = {
@@ -180,7 +180,8 @@ export function queueWorkspaceDelete<T>(
     force: requested.force === true,
     runHooks: requested.runHooks === true,
     allowUnverifiedPtyStop: requested.allowUnverifiedPtyStop === true,
-    allowFailedArchiveHook: requested.allowFailedArchiveHook === true
+    allowFailedArchiveHook: requested.allowFailedArchiveHook === true,
+    ...(requested.beforePtyStop ? { beforePtyStop: requested.beforePtyStop } : {})
   }
   const options: LifecycleDeleteOptions = {
     // A reviewed nested delete must not share a plain delete's reply, which refuses the nesting.
@@ -203,7 +204,8 @@ export function queueWorkspaceArchive<T>(
   runtime: LifecycleRuntime & ObservingRuntime,
   selector: string,
   hostId: string | undefined,
-  run: () => Promise<T>
+  run: () => Promise<T>,
+  options?: Pick<RemoveManagedWorktreeOptions, 'beforePtyStop'>
 ): Promise<T> {
   return submitCheckoutDelete(runtime, selector, hostId, {
     kind: 'delete',
@@ -211,7 +213,8 @@ export function queueWorkspaceArchive<T>(
     lostContact: deleteLostContact,
     observe: observeTerminals(runtime, selector),
     delete: {
-      key: 'archive',
+      // A cleanup archive a terminal can still veto must not join a manual one.
+      key: options?.beforePtyStop ? 'archive:idle-veto' : 'archive',
       force: false,
       label: getExplicitWorktreeIdSelector(selector) ?? selector
     }

@@ -19,6 +19,7 @@ const BLOCKER_SEVERITY: Record<WorkspaceCleanupBlocker, number> = {
   'active-workspace': 90,
   pinned: 85,
   'live-agent': 80,
+  'open-pr': 76,
   'running-terminal': 75,
   'dirty-editor-buffer': 70,
   'recent-visible-context': 60,

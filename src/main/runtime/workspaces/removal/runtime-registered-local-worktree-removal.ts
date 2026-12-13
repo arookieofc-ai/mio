@@ -42,6 +42,15 @@ import {
 } from '../../../workspaces/removal/worktree-background-removal'
 import { runSerializedWorktreeRemovalAcceptance } from '../../../workspaces/removal/worktree-removal-acceptance-queue'
 
+// Keep the removal's own warning (a detached HEAD's recovery command) beside an archive-skip one.
+function withArchiveFields(
+  result: RemoveWorktreeResult,
+  fields: Partial<RemoveWorktreeResult>
+): RemoveWorktreeResult {
+  const warning = [fields.warning, result.warning].filter(Boolean).join(' ')
+  return { ...result, ...fields, ...(warning ? { warning } : {}) }
+}
+
 /** Runs after the previous same-repo removal was accepted; see runSerializedWorktreeRemovalAcceptance. */
 export function removeRuntimeRegisteredLocalWorktree(
   args: Parameters<typeof acceptRuntimeRegisteredLocalWorktreeRemoval>[0]
@@ -199,7 +208,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     if (!background) {
       const result = await finishRuntimeLocalWorktreeRemoval(args, refreshed, gate)
       args.publish()
-      return { ...result, ...acceptedFields }
+      return withArchiveFields(result, acceptedFields)
     }
     // After all refusals, detach slow Git deletion so request timeout cannot cancel it; clients follow the removing marker.
     void startBackgroundWorktreeRemoval({

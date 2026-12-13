@@ -53,6 +53,7 @@ export type WorkspaceCleanupBlocker =
   | 'dirty-editor-buffer'
   | 'recent-visible-context'
   | 'live-agent'
+  | 'open-pr'
   | 'ssh-disconnected'
   | 'git-status-error'
   | 'dirty-files'
