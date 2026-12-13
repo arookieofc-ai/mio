@@ -22,7 +22,7 @@ const lastKnown = new Map<string, Known>()
 let answerSink: ((answers: WslMappedDriveAnswer[]) => void) | null = null
 let settledListeners: (() => void)[] = []
 
-function isWslShare(share: string | null): share is string {
+export function isWslShare(share: string | null): share is string {
   return share !== null && parseWslUncPath(share) !== null
 }
 

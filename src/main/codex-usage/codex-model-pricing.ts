@@ -11,6 +11,7 @@ export const MODEL_PRICING: Record<string, CodexModelPricing> = {
   'gpt-5.1': { input: 1.25, cachedInput: 0.125, output: 10 },
   'gpt-5.1-codex': { input: 1.25, cachedInput: 0.125, output: 10 },
   'gpt-5.1-codex-max': { input: 1.25, cachedInput: 0.125, output: 10 },
+  'gpt-5.1-codex-mini': { input: 0.25, cachedInput: 0.025, output: 2 },
   'gpt-5.2': { input: 1.75, cachedInput: 0.175, output: 14 },
   'gpt-5.2-pro': { input: 21, cachedInput: 21, output: 168 },
   'gpt-5.2-codex': { input: 1.75, cachedInput: 0.175, output: 14 },
@@ -131,6 +132,7 @@ function stripDashReasoningTiers(model: string): string {
 
 const MODEL_PRICING_PREFIXES = [
   'gpt-5.1-codex-max',
+  'gpt-5.1-codex-mini',
   'gpt-5.1-codex',
   'gpt-5.1',
   'gpt-5.2-pro',

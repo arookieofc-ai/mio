@@ -18,7 +18,8 @@ import {
   claudeDispatchInvokesSlashCommand,
   claudeDispatchRenamesSession,
   claudeDispatchMessageContent,
-  claudeDispatchRejection
+  claudeDispatchRejection,
+  rejectClaudeBuiltinReset
 } from './claude-structured-dispatch-content'
 import { dispatchWriteOutcomeUnknownReason } from '../../../native-chat/agent-session-journal/projection/journal-dispatch-doubt-reasons'
 import { DISPATCH_REJECTED_QUEUE_FULL } from '../../../../shared/agent-session/requests/structured-agent-session-dispatch-rejection'
@@ -141,6 +142,7 @@ export async function dispatchClaudeTurn(
   let content: unknown[]
   try {
     content = await claudeDispatchMessageContent(input.body)
+    rejectClaudeBuiltinReset(content, session.commands)
   } catch (error) {
     return { state: 'rejected', ...claudeDispatchContentRejection(error) }
   }

@@ -24,6 +24,7 @@ import {
 } from './deleted-workspace-native-chats'
 import { isChatStillIdleInGoneFolder } from './transcript-last-cwd'
 import { isCodexRolloutStillIdleInGoneFolder } from './codex-rollout-last-cwd'
+import { areSafeCleanupPaths } from './sweep-safe-paths'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import { deleteCodexRolloutsPermanently } from '../../../codex/history/cleanup/codex-rollout-permanent-delete'
 import { listHostCodexRolloutHomes } from '../../../codex/history/cleanup/codex-host-rollout-homes'
@@ -110,10 +111,14 @@ export async function sweepDeletedWorkspaceChatHistory(
   }
   const scope = { ...deps, listed, parentIds: parents.ids }
   const sessions = await listInScope(deps, parents.scopePaths)
+  const keptSessions = sessions.filter(
+    (session) =>
+      !isSweepableSession(session, deps.now) || areSafeCleanupPaths([session.cwd, session.filePath])
+  )
   const transcripts = await sweepGoneWorkspaceFolderGroups(
     scope,
     // The recorded cwd only: cached scope aliases can describe an earlier symlink target.
-    sessions.flatMap((session) =>
+    keptSessions.flatMap((session) =>
       session.cwd && isSweepableSession(session, deps.now)
         ? [{ path: session.cwd, chat: { agent: session.agent, filePath: session.filePath } }]
         : []
