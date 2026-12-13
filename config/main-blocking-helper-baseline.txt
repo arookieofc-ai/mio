@@ -325,8 +325,9 @@
 7 src/main/filesystem/owner-only-durable-file-write.ts # Windows only: the addon load (realpathSync, once per process) and a sync DACL read per staged file, plus a second after a failed check; I/O is async
 4 src/main/filesystem/rolling-file-backup.ts # stageRollingFileBackup + commit (same sync copy and rename); the staged-copy rmSync moved into removeFileWithWindowsRetry so Windows AV locks are retried
 1 src/main/git/command-runner/git-environment/git-ssh-policy-env.ts
+1 src/main/git/command-runner/git-exec-file-buffer.ts # execFileCapture moved from git-exec-file.ts with buffered reads
 1 src/main/git/command-runner/git-exec-file-sync.ts
-3 src/main/git/command-runner/git-exec-file.ts
+2 src/main/git/command-runner/git-exec-file.ts
 4 src/main/git/command-runner/host-routing/git-command-resolution.ts
 1 src/main/git/command-runner/host-routing/wsl-aware-spawn.ts
 4 src/main/git/command-runner/host-routing/wsl-command-resolution.ts
@@ -337,14 +338,15 @@
 2 src/main/git/command-runner/hosted-cli/gh-exec-file.ts
 2 src/main/git/command-runner/hosted-cli/gh-executable-absence-batch.ts
 2 src/main/git/command-runner/hosted-cli/glab-exec-file.ts
-4 src/main/git/command-runner/process-capture/command-exec-file.ts
+2 src/main/git/command-runner/process-capture/command-exec-file.ts
 1 src/main/git/command-runner/process-capture/exec-file-capture-to-termination.ts
 2 src/main/git/command-runner/process-capture/exec-file-capture.ts
+2 src/main/git/command-runner/process-capture/windows-abandoned-root-retirement.ts # Both identity checks share the cached Windows addon load. The fresh process snapshot runs asynchronously after exit or PID reuse.
+3 src/main/git/command-runner/process-capture/windows-pid-signal-admission.ts # one-shot: both Windows helpers reach the addon file read once on first load (cached); the per-PID check then opens one process (microseconds)
 1 src/main/git/command-runner/process-capture/wsl-process-group-termination.ts
 18 src/main/git/repositories/discovery/repo-detection.ts # main-checkout root lookup moved here from local-repo-registration.ts, which dropped to 1
 16 src/main/git/repositories/discovery/repo-git-marker-scan.ts
 3 src/main/git/worktrees/content-paths/worktree-shared-directories.ts
-1 src/main/github/repositories/github-ssh-host-alias-resolution.ts
 1 src/main/google/google-pdf-text-worker-entry.ts
 2 src/main/google/google-setup-runs.ts
 1 src/main/google/google-trigger-runtime.ts
@@ -926,13 +928,12 @@
 2 src/main/workspaces/removal/folder-workspace-archive-hook.ts
 1 src/main/workspaces/removal/retirement/worktree-retirement-discovery.ts
 1 src/main/workspaces/removal/worktree-removal-process-cleanup.ts
-9 src/main/wsl/discovery/distro-catalog.ts
-3 src/main/wsl/discovery/wsl-availability.ts
+5 src/main/wsl/discovery/distro-catalog.ts
+2 src/main/wsl/discovery/wsl-availability.ts
 2 src/main/wsl/discovery/wsl-console-running-distros.ts
 2 src/main/wsl/discovery/wsl-distro-boot-id.ts
 2 src/main/wsl/discovery/wsl-distro-holder-command.ts # moved from wsl-distro-holder.ts with spawnDetachedHolder (cached wsl.exe path, interop cwd stat)
 2 src/main/wsl/discovery/wsl-distro-holder.ts
-4 src/main/wsl/discovery/wsl-installation.ts
 1 src/main/wsl/discovery/wsl-registered-distro-fallback.ts
 2 src/main/wsl/execution/wsl-exe-process.ts
 3 src/main/wsl/execution/wsl-guest-environment.ts

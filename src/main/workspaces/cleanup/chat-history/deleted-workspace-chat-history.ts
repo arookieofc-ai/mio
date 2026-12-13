@@ -1,14 +1,8 @@
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
 import {
   AI_VAULT_SCOPE_PATHS_MAX_COUNT,
-  type AiVaultAgent,
   type AiVaultSession
 } from '../../../../shared/ai-vault/contracts/ai-vault-types'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  normalizeExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
-import { WORKSPACE_CLEANUP_RULE_GRACE_MS } from '../../../../shared/workspace-cleanup/workspace-cleanup-evaluation'
 import { listAiVaultSessions } from '../../../ai-vault/listing/cached-session-list'
 import { deleteHostAiVaultSessionsPermanently } from '../../../ai-vault/deletion/host-session-delete'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -25,7 +19,7 @@ import {
 import { isChatStillIdleInGoneFolder } from './transcript-last-cwd'
 import { isCodexRolloutStillIdleInGoneFolder } from './codex-rollout-last-cwd'
 import { areSafeCleanupPaths } from './sweep-safe-paths'
-import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
+import { classifySession } from './swept-transcript-eligibility'
 import { deleteCodexRolloutsPermanently } from '../../../codex/history/cleanup/codex-rollout-permanent-delete'
 import { listHostCodexRolloutHomes } from '../../../codex/history/cleanup/codex-host-rollout-homes'
 import { createCodexRolloutHistoryReferencesClient } from '../../../codex/history/cleanup/codex-rollout-history-references-client'
@@ -60,24 +54,8 @@ export type ChatHistorySweepDeps = {
   isEnabled: () => boolean
 }
 
-/**
- * Agents whose transcripts record the cwd on every message (Claude) or turn (Codex), so a chat
- * resumed in another workspace shows it. Agents that record it once (Pi, OMP, Copilot, Cursor)
- * can't prove that and are kept.
- */
-const SWEPT_AGENTS: ReadonlySet<AiVaultAgent> = new Set(['claude', 'codex'])
-
 function isSweepableSession(session: AiVaultSession, now: number): boolean {
-  const modifiedAt = Date.parse(session.modifiedAt)
-  return (
-    normalizeExecutionHostId(session.executionHostId) === LOCAL_EXECUTION_HOST_ID &&
-    SWEPT_AGENTS.has(session.agent) &&
-    // A WSL distro's history is its own to clean, and reading it can boot the distro.
-    !parseWslUncPath(session.filePath) &&
-    // Recently written history may belong to a workspace still in use or being recreated.
-    Number.isFinite(modifiedAt) &&
-    now - modifiedAt >= WORKSPACE_CLEANUP_RULE_GRACE_MS
-  )
+  return classifySession(session, now) === 'sweepable'
 }
 
 /** Scope-only listing caps its paths, so a host with many workspace directories lists in batches. */

@@ -2,11 +2,12 @@ import { lstat, readdir, readlink, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, sep } from 'node:path'
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
-import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
+import { isWslBackedPath } from '../../../wsl/filesystem/wsl-mapped-drive-last-known'
 import { splitWorktreeId } from '../../../../shared/worktree/id'
 import { buildKnownMioWorkspaceLayouts } from '../../../../shared/worktree/visibility/ownership'
 import { isPathAbsentError } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import { readAllWorktreeMetaForHost } from '../../../persistence/host-qualified-worktree-meta'
+import { presence } from './folder-presence'
 import { listWorkspaceCleanupOwnedRepos } from '../workspace-cleanup-run-evidence'
 
 // Folders are compared by filesystem identity, so symlinks, case and Unicode spellings are the OS's call.
@@ -25,14 +26,6 @@ async function identityOf(path: string): Promise<Identity | null> {
   return stat(path, { bigint: true }).then(
     (stats) => (stats.isDirectory() && stats.ino !== 0n ? `${stats.dev}:${stats.ino}` : null),
     () => null
-  )
-}
-
-/** Whether the path exists: a permission or I/O error is `unknown`, never absence. */
-async function presence(path: string): Promise<'present' | 'missing' | 'unknown'> {
-  return lstat(path).then(
-    () => 'present' as const,
-    (error: unknown) => (isPathAbsentError(error) ? 'missing' : 'unknown')
   )
 }
 
@@ -89,8 +82,8 @@ function listedPaths(store: RuntimeStore): string[] {
       }
     }
   }
-  // A WSL path can't protect a local parent, and touching it can boot a stopped distro.
-  return paths.filter((path) => !parseWslUncPath(path))
+  // A WSL path (UNC or a drive mapped there) can't protect a local parent, and touching it can boot a stopped distro.
+  return paths.filter((path) => !isWslBackedPath(path))
 }
 
 /** Changes whenever what Mio lists, or where it nests workspaces, changes: archive and rename both write rows. */
@@ -156,6 +149,10 @@ async function linkTargets(path: string): Promise<{ targets: string[]; complete:
     // in the target is the OS's to resolve, not a string operation's.
     const linkFolder = await realpath(dirname(existing)).catch(() => dirname(existing))
     current = [isAbsolute(link) ? link : `${linkFolder}${sep}${link}`, ...rest].join(sep)
+    // A link into WSL is never followed: reading its target can boot a stopped distro, so it's unknown.
+    if (isWslBackedPath(current)) {
+      return { targets, complete: false }
+    }
     targets.push(current)
   }
 }
@@ -245,11 +242,11 @@ export async function readWorkspaceParents(
     // This host's own path rules: a POSIX repo name can contain `\\`, as worktree creation keeps it.
     const repoName = basename(repo.path).replace(/\.git$/, '')
     // A WSL distro's transcripts carry Linux paths this process cannot check for absence.
-    if (!repoName || parseWslUncPath(repo.path)) {
+    if (!repoName || isWslBackedPath(repo.path)) {
       continue
     }
     for (const layout of buildKnownMioWorkspaceLayouts(settings, repo)) {
-      if (!layout.nestWorkspaces || parseWslUncPath(layout.path)) {
+      if (!layout.nestWorkspaces || isWslBackedPath(layout.path)) {
         continue
       }
       const directory = join(layout.path, repoName)

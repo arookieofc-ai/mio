@@ -243,11 +243,24 @@ function launchProcessSpecOnWorker(
             ([, guestEnded]) => guestEnded
           )
         : treeEnded
+    const verifiedTreeProof =
+      typeof barrier === 'object'
+        ? proven
+        : stopping
+          ? stopping.settled.then((verdict) => verdict === 'exited')
+          : rootExited
+            ? Promise.resolve(false)
+            : treeEnded
+    void verifiedTreeProof.then((verified) => {
+      if (verified) {
+        spec.onTreeTerminationVerified?.()
+      }
+    })
     if (lifetimeEndsOnLoss) {
       onTerminated()
       return
     }
-    reportWhenAbandonedRootEnds(child.pid, proven, onTerminated)
+    reportWhenAbandonedRootEnds(child, proven, onTerminated)
   })
   return {
     child: launched,

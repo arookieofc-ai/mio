@@ -1,4 +1,5 @@
 import { assertWslDistroAllowed } from '@mio/process-host/wsl-distro-allowlist'
+import { resolveWindowsPathExecutable } from '@mio/process-host/windows-path-executable'
 import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
 import { getDefaultWslDistro, listWslDistrosAsync } from '../../../wsl/discovery/distro-catalog'
 import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
@@ -22,11 +23,53 @@ import { resolveWslInteropSpawnCwd } from '../../../wsl/execution/wsl-interop-sp
 import { noteWslDistroLaunched } from '../../../wsl/discovery/wsl-background-distro-gate'
 import { OFFLINE_GIT_ENV } from '../git-environment/git-process-env'
 
+const WSL_GIT_ZERO_RESET_ENV_KEYS = [
+  'GIT_OPTIONAL_LOCKS',
+  'GIT_LITERAL_PATHSPECS',
+  'GIT_GLOB_PATHSPECS',
+  'GIT_NOGLOB_PATHSPECS',
+  'GIT_ICASE_PATHSPECS'
+] as const
+const WSL_GIT_ZERO_RESET_ENV_KEY_SET: ReadonlySet<string> = new Set(WSL_GIT_ZERO_RESET_ENV_KEYS)
+
 /** Git settings direct WSL reads pass on the command line, so they need no login shell to reach the distro. */
 export const WSL_DIRECT_GIT_FORWARDED_ENV: readonly string[] = [
-  'GIT_OPTIONAL_LOCKS',
+  ...WSL_GIT_ZERO_RESET_ENV_KEYS,
   ...Object.keys(OFFLINE_GIT_ENV)
 ]
+
+const OFFLINE_GIT_ENV_VALUES: Readonly<Record<string, string>> = OFFLINE_GIT_ENV
+
+function wslGitForwardedEnvValue(key: string, env: NodeJS.ProcessEnv | undefined): string | null {
+  const value = env?.[key]
+  if (value === undefined) {
+    return null
+  }
+  if (
+    value !== process.env[key] ||
+    // Forward explicit `'0'` resets even when the host matches so WSL guest profiles cannot override them.
+    (value === '0' && WSL_GIT_ZERO_RESET_ENV_KEY_SET.has(key)) ||
+    (Object.hasOwn(OFFLINE_GIT_ENV_VALUES, key) && value === OFFLINE_GIT_ENV_VALUES[key])
+  ) {
+    return value
+  }
+  return null
+}
+
+// Forward caller-supplied Git overrides and explicit `'0'` resets into WSL without leaking non-zero host defaults.
+function wslGitShellEnvPrefix(env: NodeJS.ProcessEnv | undefined): string {
+  if (!env) {
+    return ''
+  }
+  let prefix = ''
+  for (const key of WSL_GIT_ZERO_RESET_ENV_KEYS) {
+    const value = wslGitForwardedEnvValue(key, env)
+    if (value !== null) {
+      prefix += `${key}=${quotePosixShell(value)} `
+    }
+  }
+  return prefix
+}
 
 // Carry Git locale pins in the WSL command; these assignment values are shell-safe.
 const GIT_OUTPUT_LOCALE_SHELL_PREFIX = Object.entries(UNTRANSLATED_GIT_OUTPUT_ENV)
@@ -56,6 +99,8 @@ function wslGitObjectStorePrefix(env: NodeJS.ProcessEnv | undefined): string {
 
 export type ResolvedCommand = {
   binary: string
+  /** Original logical command name before Windows PATH resolution. */
+  command?: string
   args: string[]
   cwd: string | undefined
   wsl: WslPathInfo | null
@@ -98,7 +143,7 @@ export function resolveCommand(
   } = {}
 ): ResolvedCommand {
   if (process.platform !== 'win32') {
-    return { binary: command, args, cwd, wsl: null, wslMode: null }
+    return { binary: command, command, args, cwd, wsl: null, wslMode: null }
   }
 
   // Distro hints route global CLI calls that have no cwd to identify a WSL guest.
@@ -106,7 +151,14 @@ export function resolveCommand(
   const wsl: WslPathInfo | null =
     cwdWsl ?? (wslDistroOverride ? { distro: wslDistroOverride, linuxPath: '' } : null)
   if (!wsl) {
-    return { binary: command, args, cwd, wsl: null, wslMode: null }
+    return {
+      binary: resolveWindowsPathExecutable(command, options.env),
+      command,
+      args,
+      cwd,
+      wsl: null,
+      wslMode: null
+    }
   }
   const wslExe = windowsSystem32Binary('wsl.exe')
   // Every Git/gh/glab path into a distro resolves here, whichever spawn API then runs it.
@@ -135,7 +187,7 @@ export function resolveCommand(
   // WSL does not inherit unlisted Windows env vars; carry locale pins in the command.
   const localePrefix =
     command === 'git'
-      ? `${GIT_OUTPUT_LOCALE_SHELL_PREFIX} ${wslGitObjectStorePrefix(options.env)}`
+      ? `${GIT_OUTPUT_LOCALE_SHELL_PREFIX} ${wslGitObjectStorePrefix(options.env)}${wslGitShellEnvPrefix(options.env)}`
       : ''
   const editorPrefix =
     command === 'git' && options.env?.GIT_EDITOR !== undefined
@@ -157,9 +209,10 @@ export function resolveCommand(
       `HOME=${options.wslGitReadEnvironment.home}`,
       ...GIT_OUTPUT_LOCALE_ENV_ARGS,
       ...(options.env?.GIT_EDITOR !== undefined ? [`GIT_EDITOR=${options.env.GIT_EDITOR}`] : []),
-      ...WSL_DIRECT_GIT_FORWARDED_ENV.flatMap((key) =>
-        options.env?.[key] !== undefined ? [`${key}=${options.env[key]}`] : []
-      ),
+      ...WSL_DIRECT_GIT_FORWARDED_ENV.flatMap((key) => {
+        const value = wslGitForwardedEnvValue(key, options.env)
+        return value !== null ? [`${key}=${value}`] : []
+      }),
       options.wslGitReadEnvironment.gitPath
     ]
     // Plain argv when every path is already a guest path; a drive path needs a non-login shell to expand.

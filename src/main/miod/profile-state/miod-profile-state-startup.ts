@@ -38,6 +38,11 @@ export async function createMiodProfileStateStartup(
   initMioProfilePaths()
   const profile = ensureActiveMioProfile(userDataPath)
   await initializeTeamCapabilities(userDataPath, profile.profile)
+  // As main does: install the access gate's mapped-drive checks, then seed saved drive answers,
+  // before the store loads, so a backend or miod core gates a WSL-mapped project like main.
+  const { loadWslMappedDriveStartup } =
+    await import('../../wsl/filesystem/wsl-mapped-drive-startup')
+  const classifyProjectDrives = await loadWslMappedDriveStartup(userDataPath)
   // Real persistence avoids falsely empty RPCs; headless authority keeps automations owned by this host.
   const result = await createProfileStateStoreForStartup({
     userDataPath,
@@ -56,6 +61,8 @@ export async function createMiodProfileStateStartup(
     migrated: result.migrated
   }
   try {
+    // Before any scan, sweep or restore reads a project's drive: only a known WSL letter is gated.
+    await classifyProjectDrives(result.store)
     initSshHostKeyStoreFile(profile.dataFile)
     initMiodHeldFenceTokenFile(profile.dataFile)
     emitMiodProfileStateAuthoritySelected(authority)
