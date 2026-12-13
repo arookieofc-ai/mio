@@ -65,7 +65,7 @@ export function createPluginThemeRegistry(
         'theme',
         parsePluginAppThemeArtifact
       )
-      const image = resolvePluginThemeBackground(
+      const image = await resolvePluginThemeBackground(
         plugin,
         plugin.manifest.contributes.themes.indexOf(contribution),
         background

@@ -19,7 +19,8 @@ export type ZcodeUsageCredentialOptions = {
   credentialHost?: ZcodeCredentialHost
 }
 export type ZcodeUsageCredentialRead =
-  | { status: 'unavailable' | 'error' }
+  | { status: 'unavailable' }
+  | { status: 'error'; reason?: 'os-keychain' }
   | { status: 'ok'; credentials: ZcodeUsageCredentials; source: string }
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -105,7 +106,7 @@ export function readZcodeUsageCredentials(
       ? { status: 'absent' as const }
       : readZcodeV2PlanCredential(host)
   if (v2.status === 'error') {
-    return { status: 'error' }
+    return v2.reason ? { status: 'error', reason: v2.reason } : { status: 'error' }
   }
   if (v2.status === 'unavailable') {
     return { status: 'unavailable' }

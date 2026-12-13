@@ -9,7 +9,10 @@ import type { PluginVmRecipeIdentities } from '../../../shared/plugins/approval/
 import { pluginCatalogReleaseCompatibilityError } from '../../../shared/plugins/manifest/plugin-manifest-compatibility'
 import { isQualifiedPluginKey } from '../../../shared/plugins/manifest/plugin-manifest'
 import { getUserPluginsDir } from '../discovery/plugin-discovery'
-import { readPluginRollbackVersion } from '../installation/plugin-rollback-candidate'
+import {
+  readPluginRollbackVersion,
+  readPluginRolledBackFromVersion
+} from '../installation/plugin-rollback-candidate'
 import { checkoutPluginGitSource } from '../installation/plugin-git-repository'
 import {
   installPluginFromMarketplace,
@@ -22,6 +25,8 @@ import type {
   PluginMarketplaceListing,
   PluginMarketplaceService
 } from './plugin-marketplace-service'
+import { installedCatalogSource } from '../../../shared/plugins/catalog/plugin-installed-catalog'
+import { installedCatalogMissingError } from '../installation/plugin-catalog-install-guard'
 import {
   marketplaceInstallMoved,
   marketplaceInstallOf,
@@ -169,9 +174,8 @@ export class PluginMarketplaceInstaller {
     if (listing.marketplaceCommit !== preview.marketplaceCommit) {
       return { ok: false, error: 'marketplace changed after preview; review the plugin again' }
     }
-    const sourceState = (await this.marketplace.listSources()).find(
-      (source) => source.id === preview.marketplaceSourceId
-    )
+    const registeredCatalogs = await this.marketplace.listSources()
+    const sourceState = registeredCatalogs.find(({ id }) => id === preview.marketplaceSourceId)
     if (!sourceState) {
       return { ok: false, error: 'marketplace source is no longer configured' }
     }
@@ -190,6 +194,7 @@ export class PluginMarketplaceInstaller {
         ref: sourceState.source.ref,
         resolvedCommit: preview.marketplaceCommit
       },
+      registeredCatalogs,
       plugin: {
         url: listing.source.url,
         ref: listing.source.ref,
@@ -247,10 +252,15 @@ export class PluginMarketplaceInstaller {
     if (!installed) {
       throw new Error(`plugin ${pluginKey} was not installed from a marketplace`)
     }
-    return this.preview(installed.sourceId, pluginKey)
+    const sources = await this.marketplace.listSources()
+    const source = installedCatalogSource(installed.marketplace, sources)
+    if (!source) {
+      throw new Error(installedCatalogMissingError(pluginKey, installed.marketplace, sources))
+    }
+    return this.preview(source.id, pluginKey)
   }
 
-  /** The own-catalog listing an installed plugin would update from, read from caches only. */
+  /** The own-catalog listing an installed plugin may update from, read from caches only. */
   async findInstalledUpdateListing(
     pluginKey: string,
     lock?: PluginLockfile
@@ -258,16 +268,21 @@ export class PluginMarketplaceInstaller {
     listing: PluginMarketplaceListing
     officialCatalog: boolean
   } | null> {
-    const installed = await this.readMarketplaceInstall(pluginKey, lock)
-    const listing = installed
-      ? await this.marketplace.findPlugin(installed.sourceId, pluginKey)
-      : null
-    if (!installed || !listing) {
+    const from = (await this.readMarketplaceInstall(pluginKey, lock))?.marketplace
+    const source = from && installedCatalogSource(from, await this.marketplace.listSources())
+    const listing = source ? await this.marketplace.findPlugin(source.id, pluginKey) : null
+    if (!listing) {
       return null
     }
-    const source = (await this.marketplace.listSources()).find(
-      ({ id }) => id === installed.sourceId
-    )
+    // Why: the user rolled back from this release; only a newer one installs unasked.
+    if (
+      listing.release &&
+      (await readPluginRolledBackFromVersion(
+        join(getUserPluginsDir(this.userDataPath), pluginKey)
+      )) === listing.release.version
+    ) {
+      return null
+    }
     return { listing, officialCatalog: source?.official === true }
   }
 

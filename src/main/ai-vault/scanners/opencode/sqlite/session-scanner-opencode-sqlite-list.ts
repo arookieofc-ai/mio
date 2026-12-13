@@ -26,7 +26,10 @@ export async function listOpenCodeSqliteSessions(args: {
       const rows = readOpenCodeDatabase({
         dbPath,
         read: (db) =>
-          readOpenCodeSqliteSessionRows(db, 'session', args.limit, args.scopePaths, dbPath)
+          readOpenCodeSqliteSessionRows(db, 'session', args.limit, args.scopePaths, dbPath, {
+            // ZCode has no v2 scanner, so it must keep listing migrated rows.
+            deferSessionsToOpenCode2: agent === 'opencode'
+          })
       })
       for (const row of rows) {
         candidates.push(openCodeSqliteRowCandidate(row, dbPath, agent))

@@ -133,7 +133,6 @@
 3 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
 4 src/main/codex-accounts/legacy-wsl-auth-drain/legacy-wsl-runtime-auth-drain.ts
 3 src/main/codex-accounts/login/codex-login-session.ts # split: codex-login-spawn-environment carries 4 more; combined 7 does not exceed the pre-split upstream allowance of 10 (login-time only)
-4 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; login-spawn construction only, see the session row
 4 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; spawn-env helpers were inside its upstream allowance of 10
 2 src/main/codex-accounts/managed-homes/codex-config-mirror.ts
 5 src/main/codex-accounts/managed-homes/codex-managed-home-lifecycle.ts
@@ -169,20 +168,17 @@
 3 src/main/codex/configuration/homes/codex-real-home-path.ts
 1 src/main/codex/configuration/homes/codex-runtime-home-launch-preparation.ts # +1: the deferred config mirror now runs here from data (it was a closure built in runtime-home-service-*); main runs it only when the trust worker did not
 2 src/main/codex/configuration/settings/codex-config-guest-carry-forward.ts # writeFileAtomicallyIfUnchanged, writeCodexSettingsBaseline: one-time migration of kept values per WSL home, run by the guest helper inside the distro
-1 src/main/codex/configuration/settings/codex-config-mirror-merge.ts
-3 src/main/codex/configuration/settings/codex-config-mirror-source.ts # moved from codex-config-mirror.ts with the system-config preparation helpers; no new calls
-23 src/main/codex/configuration/settings/codex-config-mirror.ts
-2 src/main/codex/configuration/settings/codex-config-path-reference-rewrite.ts
+2 src/main/codex/configuration/settings/codex-config-mirror-source.ts # moved from codex-config-mirror.ts with the system-config preparation helpers; no new calls
+21 src/main/codex/configuration/settings/codex-config-mirror.ts
 1 src/main/codex/configuration/settings/codex-config-runtime-owned-values.ts
 1 src/main/codex/configuration/settings/codex-native-source-check.ts # retireCodexNativeSourceMark, only after the background ~/.codex check finds it now leads into a WSL distro (never on clean passes)
 5 src/main/codex/configuration/settings/config-settings-baseline.ts # same one sync write, now temp file plus rename so a cut-off write keeps the old baseline; +2 retireCodexNativeSourceMark: one baseline read plus a compare-and-swap write, only after a background check finds a trusted native ~/.codex now leads into a WSL distro
-11 src/main/codex/configuration/settings/config-settings-promotion.ts # +1 resolvesIntoWslShare: realpath.native of a drive root only on Windows for a drive-letter target in a write-back or held-back pass (#45247); +1 recoverInterruptedGuardedFileOperation of the baseline, only when it reads absent (fresh home, or a quit while retiring the native mark); +1 migrateGuestCarryForward, which writes only once per WSL home whose baseline still holds kept values from a one-way build (runs inside the distro)
+10 src/main/codex/configuration/settings/config-settings-promotion.ts # +1 resolvesIntoWslShare: realpath.native of a drive root only on Windows for a drive-letter target in a write-back or held-back pass (#45247); +1 recoverInterruptedGuardedFileOperation of the baseline, only when it reads absent (fresh home, or a quit while retiring the native mark); +1 migrateGuestCarryForward, which writes only once per WSL home whose baseline still holds kept values from a one-way build (runs inside the distro)
 1 src/main/codex/configuration/shared-server/codex-daemon-socket-path-guard.ts
 1 src/main/codex/configuration/shared-server/codex-shared-server-fix.ts
 3 src/main/codex/configuration/shared-server/codex-shared-server-pane.ts
 2 src/main/codex/configuration/shared-server/codex-shared-server-probe.ts
 8 src/main/codex/configuration/toml/config-toml-atomic-write.ts # compare-before-publish re-read of config.toml so a save made after Mio read it is never overwritten (moved here from the worker-only trust transaction); +1 resolvesIntoWslShare only with refuseWslTarget (promotion write-back), realpath.native only for a Windows drive-letter target (#45247)
-4 src/main/codex/configuration/toml/config-toml-runtime-owned-sections.ts
 7 src/main/codex/history/backfill/codex-session-backfill-marker.ts
 1 src/main/codex/history/backfill/codex-session-backfill.ts
 11 src/main/codex/history/bridges/codex-session-bridge.ts
@@ -657,8 +653,8 @@
 1 src/main/providers/shell-launch/windows/windows-interactive-login-spawn.ts
 1 src/main/pty/history/history-gc-worktree-ids.ts
 7 src/main/pty/history/terminal-history-deletion.ts # split: terminal-history-removal-queue carries 2 more; combined 9 is far below the pre-split upstream allowance of 23
-2 src/main/pty/history/terminal-history-removal-queue.ts # split out of terminal-history-deletion; see its row
 10 src/main/pty/history/terminal-history-gc.ts
+2 src/main/pty/history/terminal-history-removal-queue.ts # split out of terminal-history-deletion; see its row
 1 src/main/pty/history/terminal-history-session-folder-gc.ts
 6 src/main/pty/history/terminal-history.ts
 2 src/main/pty/process-retirement/posix-pty-process-groups.ts
