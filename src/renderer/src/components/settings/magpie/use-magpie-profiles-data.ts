@@ -2,6 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieAgentSummary,
   MagpieProfilesResponse,
@@ -62,39 +67,58 @@ export function useMagpieProfilesData(
   onAgentsApplied: (agents: MagpieAgentSummary[]) => void
 ) {
   const t = useTranslate()
-  const [profiles, setProfiles] = useState<MagpieProfileSummary[] | null>(null)
+  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const [profiles, setProfilesState] = useState<MagpieProfileSummary[] | null>(() =>
+    getMagpieCachedValue<MagpieProfileSummary[]>(buildTarget(environmentId), 'profiles')
+  )
   const [profilesLoading, setProfilesLoading] = useState(false)
   const [profilesError, setProfilesError] = useState<string | null>(null)
   const [profileActionBusy, setProfileActionBusy] = useState<string | null>(null)
 
-  const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const setProfiles = useCallback(
+    (next: MagpieProfileSummary[]) => {
+      setMagpieCachedValue(buildTarget(environmentId), 'profiles', next)
+      setProfilesState(next)
+    },
+    [environmentId]
+  )
 
   useEffect(() => {
-    const controller = new AbortController()
-    setProfilesLoading(true)
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const cached = getMagpieCachedValue<MagpieProfileSummary[]>(requestTarget, 'profiles')
+    if (cached) {
+      setProfilesState(cached)
+    }
+    const force = refreshNonce > 0
+    setProfilesLoading(force || cached === null)
     setProfilesError(null)
-    void callRuntimeRpc<MagpieProfilesResponse>(
-      buildTarget(environmentId),
-      'magpie.profiles',
-      {},
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setProfiles(res.profiles)
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey: 'profiles',
+      force,
+      loader: async () =>
+        (await callRuntimeRpc<MagpieProfilesResponse>(requestTarget, 'magpie.profiles', {}))
+          .profiles
+    })
+      .then((nextProfiles) => {
+        if (!cancelled) {
+          setProfilesState(nextProfiles)
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setProfilesError(toErrorMessage(cause))
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setProfilesLoading(false)
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce])
 
   const runAction = useCallback(
@@ -112,7 +136,7 @@ export function useMagpieProfilesData(
         }
       )
     },
-    [environmentId, onAgentsApplied, t]
+    [environmentId, onAgentsApplied, setProfiles, t]
   )
 
   const saveProfile = useCallback((name: string) => runAction({ kind: 'save', name }), [runAction])

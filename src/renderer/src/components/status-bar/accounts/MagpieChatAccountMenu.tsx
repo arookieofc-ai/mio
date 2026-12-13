@@ -10,6 +10,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  setMagpieCachedValue,
+  subscribeMagpieCache
+} from '@/runtime/magpie/magpie-query-cache'
 import { useAppStore } from '@/store/index'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type {
@@ -30,12 +36,18 @@ import {
 async function loadAntigravityMagpieAccounts(
   target: RuntimeClientTarget
 ): Promise<MagpieSubscriptionAccount[]> {
-  const response = await callRuntimeRpc<MagpieAccountsResponse>(target, 'magpie.accounts', {})
-  return filterMagpieAccountsForAgent(response.accounts, 'antigravity')
+  const accounts = await loadMagpieCached({
+    target,
+    sliceKey: 'accounts',
+    loader: async () =>
+      (await callRuntimeRpc<MagpieAccountsResponse>(target, 'magpie.accounts', {})).accounts
+  })
+  return filterMagpieAccountsForAgent(accounts, 'antigravity')
 }
 
 async function switchAntigravityMagpieAccount(args: {
   target: RuntimeClientTarget
+  switchAgent: string
   switchTarget: string
   chatAction: ChatAccountAction
   unavailableMessage: string
@@ -53,10 +65,11 @@ async function switchAntigravityMagpieAccount(args: {
       args.target,
       'magpie.switchAccount',
       {
-        agent: 'antigravity',
+        agent: args.switchAgent,
         target: args.switchTarget
       }
     )
+    setMagpieCachedValue(args.target, 'accounts', response.accounts)
     args.onAccounts(filterMagpieAccountsForAgent(response.accounts, 'antigravity'))
     toast.success(args.switchedMessage)
   } catch (cause) {
@@ -77,8 +90,13 @@ export function MagpieChatAccountMenu({
   const displayMode = normalizeUsagePercentageDisplay(
     useAppStore((state) => state.usagePercentageDisplay)
   )
-  const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[]>(() => {
+    const cached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(target, 'accounts')
+    return cached ? filterMagpieAccountsForAgent(cached, 'antigravity') : []
+  })
+  const [loaded, setLoaded] = useState(
+    () => getMagpieCachedValue<MagpieSubscriptionAccount[]>(target, 'accounts') !== null
+  )
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const mountedRef = useRef(true)
@@ -106,11 +124,22 @@ export function MagpieChatAccountMenu({
 
   useEffect(() => {
     mountedRef.current = true
+    const rpcTarget: RuntimeClientTarget = environmentId
+      ? { kind: 'environment', environmentId }
+      : { kind: 'local' }
+    const unsubscribe = subscribeMagpieCache(rpcTarget, 'accounts', () => {
+      const cached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(rpcTarget, 'accounts')
+      if (cached && mountedRef.current) {
+        setAccounts(filterMagpieAccountsForAgent(cached, 'antigravity'))
+        setLoaded(true)
+      }
+    })
     load()
     return () => {
       mountedRef.current = false
+      unsubscribe()
     }
-  }, [load])
+  }, [environmentId, load])
 
   const control = providerChatAccountControl(
     'antigravity',
@@ -123,7 +152,7 @@ export function MagpieChatAccountMenu({
     return control?.button ?? null
   }
 
-  const select = (switchTarget: string): void => {
+  const select = (switchAgent: string, switchTarget: string): void => {
     if (busy) {
       return
     }
@@ -133,6 +162,7 @@ export function MagpieChatAccountMenu({
       : { kind: 'local' }
     void switchAntigravityMagpieAccount({
       target: rpcTarget,
+      switchAgent,
       switchTarget,
       chatAction,
       unavailableMessage: t(
@@ -193,7 +223,7 @@ export function MagpieChatAccountMenu({
                 onSelect={(event) => {
                   event.preventDefault()
                   if (!account.active && account.on) {
-                    select(display.target)
+                    select(account.agent, display.target)
                   }
                 }}
               >

@@ -1,4 +1,4 @@
-import React, { useId } from 'react'
+import React, { useEffect, useId } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { TextTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -9,6 +9,9 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useIsMagpieAvailable } from '@/runtime/magpie/magpie-availability'
+import { loadMagpieCached } from '@/runtime/magpie/magpie-query-cache'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { MagpieAccountsResponse } from '../../../../shared/magpie/magpie-types'
 import { UsageRosterPanel } from './usage/UsageRosterPanel'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
 import { StatusBarUsageEmptyCta } from './usage/StatusBarUsageEmptyCta'
@@ -16,6 +19,7 @@ import { StatusBarUsageChangeNotices } from './usage/StatusBarUsageChangeNotices
 import { ClaudeSwitcherMenu } from './accounts/ClaudeSwitcherMenu'
 import { CodexSwitcherMenu } from './accounts/CodexSwitcherMenu'
 import { MagpieProviderAccountMenu } from './accounts/MagpieProviderAccountMenu'
+import { MagpieUsageRosterSection } from './accounts/MagpieUsageRosterSection'
 import { ProviderDetailsMenu } from './usage/ProviderDetailsMenu'
 import {
   ClippedRowProviderSegment,
@@ -70,6 +74,48 @@ export function StatusBarUsageArea({
   const magpieTarget =
     ownerUsage.owner && ownerUsage.owner.wslHostDistro === null ? ownerUsage.owner.target : null
   const magpieAvailable = useIsMagpieAvailable(magpieTarget)
+  const magpieEnvironmentId =
+    magpieTarget?.kind === 'environment' ? magpieTarget.environmentId : null
+  const magpieTargetKind = magpieTarget?.kind ?? null
+  useEffect(() => {
+    if (!magpieAvailable || !magpieTargetKind) {
+      return
+    }
+    const target =
+      magpieTargetKind === 'environment' && magpieEnvironmentId
+        ? ({ kind: 'environment', environmentId: magpieEnvironmentId } as const)
+        : ({ kind: 'local' } as const)
+    void loadMagpieCached({
+      target,
+      sliceKey: 'accounts',
+      loader: async () =>
+        (
+          await callRuntimeRpc<MagpieAccountsResponse>(
+            target,
+            'magpie.accounts',
+            {},
+            { background: true }
+          )
+        ).accounts
+    }).catch(() => {})
+  }, [magpieAvailable, magpieEnvironmentId, magpieTargetKind])
+  const actionsAvailable =
+    remoteOwner === null ||
+    remoteOwner.environmentId !== null ||
+    remoteOwner.wslDistro !== undefined
+  const handleRefreshAll = (): void => {
+    void handleRefresh()
+    if (magpieAvailable && magpieTarget) {
+      void loadMagpieCached({
+        target: magpieTarget,
+        sliceKey: 'accounts',
+        force: true,
+        loader: async () =>
+          (await callRuntimeRpc<MagpieAccountsResponse>(magpieTarget, 'magpie.accounts', {}))
+            .accounts
+      }).catch(() => {})
+    }
+  }
   const levelMode = (level: number) =>
     USAGE_ROW_LEVELS[level]?.tightestOnly ? 'compact' : statusBarUsageMode
   const chipFacts: UsageChipFacts[] = rosterProviders.map((p) => ({
@@ -177,22 +223,29 @@ export function StatusBarUsageArea({
               >
                 <UsageRosterPanel
                   // Why: a WSL distro's accounts are managed on this device, so its rows stay actionable.
-                  actionsAvailable={
-                    remoteOwner === null ||
-                    remoteOwner.environmentId !== null ||
-                    remoteOwner.wslDistro !== undefined
-                  }
+                  actionsAvailable={actionsAvailable}
                   providers={rosterProviders}
                   display={usagePercentageDisplay}
                   statusBarUsageMode={statusBarUsageMode}
                   onStatusBarUsageModeChange={setStatusBarUsageMode}
                   isRefreshing={isRefreshing || anyFetching}
-                  onRefresh={handleRefresh}
+                  onRefresh={handleRefreshAll}
                   onOpenProvider={handleOpenProviderAccounts}
                   onSignIn={handleOpenProviderAccounts}
                   canSignIn={canSignInFromUsageRow}
                   onManageAccounts={handleManageAccounts}
                   onUsageDetails={handleUsageDetails}
+                  extraContent={
+                    actionsAvailable && magpieAvailable && magpieTarget ? (
+                      <MagpieUsageRosterSection
+                        target={magpieTarget}
+                        representedProviders={rosterProviders.map((provider) => provider.provider)}
+                        display={usagePercentageDisplay}
+                        mode={statusBarUsageMode}
+                        onSwitched={() => void handleRefresh()}
+                      />
+                    ) : null
+                  }
                   renderRow={(p, rowNode) => {
                     // Why: a placeholder has nothing to drill into; its row opens the host's accounts.
                     if (isOwnerNotSetUpPlaceholder(p)) {
@@ -219,10 +272,10 @@ export function StatusBarUsageArea({
                         />
                       )
                     }
-                    if (p.provider === 'antigravity' && magpieAvailable && magpieTarget) {
+                    if (magpieAvailable && magpieTarget) {
                       return (
                         <MagpieProviderAccountMenu
-                          agent="antigravity"
+                          agent={p.provider}
                           target={magpieTarget}
                           provider={p}
                           asSubmenu
@@ -253,7 +306,7 @@ export function StatusBarUsageArea({
             <TooltipTrigger asChild>
               <button
                 data-usage-refresh=""
-                onClick={handleRefresh}
+                onClick={handleRefreshAll}
                 disabled={isRefreshing}
                 className="p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
                 aria-label={t(

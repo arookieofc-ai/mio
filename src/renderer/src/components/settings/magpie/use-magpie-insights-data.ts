@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
+import {
+  getMagpieCachedValue,
+  loadMagpieCached,
+  MAGPIE_CACHE_LIVE_TTL_MS
+} from '@/runtime/magpie/magpie-query-cache'
 import type {
   MagpieLogStreamEvent,
   MagpieLogsResponse,
@@ -34,31 +39,45 @@ export function useMagpieSessionsData(
   sessionsError: string | null
 } {
   const environmentId = target.kind === 'environment' ? target.environmentId : null
-  const [state, setState] = useState<SliceState<MagpieSessionsResponse>>({
-    value: null,
+  const [state, setState] = useState<SliceState<MagpieSessionsResponse>>(() => ({
+    value: getMagpieCachedValue<MagpieSessionsResponse>(
+      buildTarget(environmentId),
+      `sessions:${days}`
+    ),
     loading: false,
     error: null
-  })
+  }))
   useEffect(() => {
-    const controller = new AbortController()
-    setState((prev) => ({ ...prev, loading: true, error: null }))
-    void callRuntimeRpc<MagpieSessionsResponse>(
-      buildTarget(environmentId),
-      'magpie.sessions',
-      { days },
-      { signal: controller.signal }
-    )
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const sliceKey = `sessions:${days}`
+    const cached = getMagpieCachedValue<MagpieSessionsResponse>(requestTarget, sliceKey)
+    const force = refreshNonce > 0
+    setState((prev) => ({
+      value: cached ?? prev.value,
+      loading: force || cached === null,
+      error: null
+    }))
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey,
+      force,
+      loader: () =>
+        callRuntimeRpc<MagpieSessionsResponse>(requestTarget, 'magpie.sessions', { days })
+    })
       .then((value) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setState({ value, loading: false, error: null })
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setState((prev) => ({ ...prev, loading: false, error: toErrorMessage(cause) }))
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce, days])
   return {
     sessions: state.value,
@@ -95,11 +114,11 @@ export function useMagpieLogsData(
   options: { isOpen: boolean; liveTail: boolean }
 ) {
   const environmentId = target.kind === 'environment' ? target.environmentId : null
-  const [state, setState] = useState<SliceState<string[]>>({
-    value: null,
+  const [state, setState] = useState<SliceState<string[]>>(() => ({
+    value: getMagpieCachedValue<string[]>(buildTarget(environmentId), 'logs'),
     loading: false,
     error: null
-  })
+  }))
   const [streamConnected, setStreamConnected] = useState(false)
   const [logsRefreshNonce, setLogsRefreshNonce] = useState(0)
 
@@ -109,25 +128,37 @@ export function useMagpieLogsData(
     if (streaming) {
       return
     }
-    const controller = new AbortController()
-    setState((prev) => ({ ...prev, loading: true, error: null }))
-    void callRuntimeRpc<MagpieLogsResponse>(
-      buildTarget(environmentId),
-      'magpie.logs',
-      { lines: 50 },
-      { signal: controller.signal }
-    )
-      .then((value) => {
-        if (!controller.signal.aborted) {
-          setState({ value: value.lines, loading: false, error: null })
+    let cancelled = false
+    const requestTarget = buildTarget(environmentId)
+    const cached = getMagpieCachedValue<string[]>(requestTarget, 'logs')
+    const force = refreshNonce > 0 || logsRefreshNonce > 0
+    setState((prev) => ({
+      value: cached ?? prev.value,
+      loading: force || cached === null,
+      error: null
+    }))
+    void loadMagpieCached({
+      target: requestTarget,
+      sliceKey: 'logs',
+      ttlMs: MAGPIE_CACHE_LIVE_TTL_MS,
+      force,
+      loader: async () =>
+        (await callRuntimeRpc<MagpieLogsResponse>(requestTarget, 'magpie.logs', { lines: 50 }))
+          .lines
+    })
+      .then((lines) => {
+        if (!cancelled) {
+          setState({ value: lines, loading: false, error: null })
         }
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!cancelled) {
           setState((prev) => ({ ...prev, loading: false, error: toErrorMessage(cause) }))
         }
       })
-    return () => controller.abort()
+    return () => {
+      cancelled = true
+    }
   }, [environmentId, refreshNonce, logsRefreshNonce, streaming])
 
   useEffect(() => {
