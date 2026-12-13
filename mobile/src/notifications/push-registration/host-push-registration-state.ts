@@ -1,3 +1,4 @@
+import { MobilePushRegistrationRetry } from './mobile-push-registration-retry'
 import type { UnvalidatedRpcRequestPort } from '../../transport/rpc/unvalidated-rpc-request-port'
 
 export type HostPushState = {
@@ -9,6 +10,7 @@ export type HostPushState = {
   supported: boolean | null
   capabilityProbeStop: (() => void) | null
   chain: Promise<void>
+  retry: MobilePushRegistrationRetry
 }
 
 export type HostPushSupportCompletion = {
@@ -38,6 +40,7 @@ export function createHostPushState(): HostPushState {
     connection: { client: null, support: null },
     supported: null,
     capabilityProbeStop: null,
-    chain: Promise.resolve()
+    chain: Promise.resolve(),
+    retry: new MobilePushRegistrationRetry()
   }
 }

@@ -54,12 +54,17 @@ export const NOTIFICATION_METHODS = [
     name: 'notifications.subscribe',
     permission: 'workspace',
     params: NotificationsSubscribeParams,
-    handler: async (params, { runtime, connectionId }, emit) => {
+    handler: async (params, { runtime, connectionId, clientKind, pairedDeviceId }, emit) => {
+      const phoneId = clientKind === 'mobile' ? pairedDeviceId : undefined
       const shouldEmit = createNotificationStreamFilter(params?.includeDesktopSuppressed)
       await new Promise<void>((resolve) => {
         const unsubscribe = runtime.onNotificationDispatched((event) => {
           if (shouldEmit(event)) {
-            emit(event)
+            emit(
+              phoneId && event.type === 'notification'
+                ? { ...event, pushRegistered: runtime.hasActiveMobilePushRegistration(phoneId) }
+                : event
+            )
           }
         })
 

@@ -1,5 +1,4 @@
 // Push authenticates with host keys, independent of cloud sign-in; retain gateway registrations and durable cleanup for accountless hosts too.
-import { randomUUID } from 'node:crypto'
 import type {
   MobilePushTestResult,
   MobilePushRegisterInput,
@@ -13,7 +12,7 @@ import { PushDispatcher, type PushCoverageRequest } from './push-dispatcher'
 import { PushBadgeSync } from './push-badge-sync'
 import type { ExecutionHostPushCoverage } from './push-burst-slots'
 import { mobilePushTokenDigest } from './push-token-digest'
-import { pushTestResult, unregisteredTestResult } from './push-test-result'
+import { sendPushTest, unregisteredTestResult } from './push-test-result'
 import { PushGatewayClient } from './push-gateway-client'
 import { PushRegisterThrottle } from './push-register-throttle'
 import {
@@ -127,32 +126,28 @@ export class DesktopPushService {
     this.runtime.setMobilePushRegistrar(null)
   }
 
-  async test(deviceId: string): Promise<MobilePushTestResult> {
+  hasActiveRegistration(deviceId: string): boolean {
+    return !this.stopped && this.deliveryMode !== 'disabled' && !!this.activeRegistration(deviceId)
+  }
+
+  private activeRegistration(deviceId: string) {
     const device = this.registry.getDevice(deviceId)
     const registration = device?.pushRegistration
-    if (device?.scope !== 'mobile' || !registration || registration.expiresAt <= Date.now()) {
+    return device?.scope === 'mobile' && registration && registration.expiresAt > Date.now()
+      ? registration
+      : undefined
+  }
+
+  async test(deviceId: string): Promise<MobilePushTestResult> {
+    const registration = this.activeRegistration(deviceId)
+    if (!registration) {
       const live = !this.stopped && this.deliveryMode !== 'disabled'
       return unregisteredTestResult(live ? await this.client.currentClockSkewMs() : null)
     }
     if (this.stopped || this.deliveryMode === 'disabled') {
       return { accepted: false, reason: 'unavailable' }
     }
-    // Explicit tests target only the caller and bypass automatic activity filters.
-    const result = await this.client.send({
-      registrationIds: [registration.registrationId],
-      notification: {
-        source: 'terminal-bell',
-        agentState: null,
-        title: 'Test notification',
-        body: '',
-        notificationId: randomUUID(),
-        notificationEpoch: randomUUID(),
-        notificationSeq: 0,
-        expiresAt: Date.now() + 300_000,
-        sound: registration.filter.sound !== false
-      }
-    })
-    return pushTestResult(result, registration.registrationId)
+    return sendPushTest(this.client, registration)
   }
 
   async register(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult> {

@@ -1,6 +1,32 @@
-import type { MobilePushTestResult } from '../../../shared/notifications/mobile-push-contract'
+import { randomUUID } from 'node:crypto'
+import type {
+  MobilePushRegistration,
+  MobilePushTestResult
+} from '../../../shared/notifications/mobile-push-contract'
 import type { PushGatewayResult } from './push-gateway-response'
-import type { PushSendResult } from './push-gateway-client'
+import type { PushGatewayClient, PushSendResult } from './push-gateway-client'
+
+export async function sendPushTest(
+  client: PushGatewayClient,
+  registration: MobilePushRegistration
+): Promise<MobilePushTestResult> {
+  // A test targets only the caller and bypasses automatic activity filters.
+  const result = await client.send({
+    registrationIds: [registration.registrationId],
+    notification: {
+      source: 'terminal-bell',
+      agentState: null,
+      title: 'Test notification',
+      body: '',
+      notificationId: randomUUID(),
+      notificationEpoch: randomUUID(),
+      notificationSeq: 0,
+      expiresAt: Date.now() + 300_000,
+      sound: registration.filter.sound !== false
+    }
+  })
+  return pushTestResult(result, registration.registrationId)
+}
 
 /** What the phone's "send test notification" reports for the gateway's answer to its one registration. */
 export function pushTestResult(

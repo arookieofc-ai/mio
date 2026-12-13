@@ -33,13 +33,15 @@ export const pushRouteUnregister = bindDeferredRpcOperation(
   })
 )
 
-const REQUEST_TIMEOUT_MS = 5_000
+// A cold registration may need a gateway challenge, session and register request.
+const REGISTRATION_TIMEOUT_MS = 50_000
+type RegistrationAttempt = 'registered' | 'retry' | 'refused'
 
 export async function sendRegister(
   client: UnvalidatedRpcRequestPort,
   token: MobilePushToken,
   filter: MobilePushFilter
-): Promise<boolean> {
+): Promise<RegistrationAttempt> {
   const params: Omit<MobilePushRegisterInput, 'deviceId'> = {
     platform: token.platform,
     token: token.token,
@@ -47,13 +49,19 @@ export async function sendRegister(
     filter
   }
   const reply = await pushRouteRegister
-    .request(client, params, { timeoutMs: REQUEST_TIMEOUT_MS, failWhenDisconnected: true })
+    .request(client, params, { timeoutMs: REGISTRATION_TIMEOUT_MS, failWhenDisconnected: true })
     .catch(() => null)
   const registration = reply && pushRouteRegister.interpret(reply)
-  if (!registration?.accepted) {
-    return false
+  if (reply && !reply.ok && ['forbidden', 'method_not_found'].includes(reply.error?.code ?? '')) {
+    return 'refused'
   }
-  return registration.value?.registered === true
+  const result = registration?.accepted ? registration.value : undefined
+  if (result?.registered === true) {
+    return 'registered'
+  }
+  return result?.reason === 'not_mobile' || result?.reason === 'gateway_rejected'
+    ? 'refused'
+    : 'retry'
 }
 
 export async function sendUnregister(
