@@ -2,6 +2,7 @@ import {
   cpSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmdirSync,
@@ -26,8 +27,11 @@ const CODEX_GLOBAL_INSTRUCTIONS_ENTRY = 'AGENTS.md'
 export const CODEX_BUNDLED_MARKETPLACES_ENTRY = join('.tmp', 'bundled-marketplaces')
 export const CODEX_BUNDLED_MARKETPLACE_NAMES = ['openai-bundled', 'openai-bundled-alpha'] as const
 
+const CODEX_SKILLS_ENTRY = 'skills'
+const CODEX_SYSTEM_SKILLS_DIR = '.system'
+
 const CODEX_SYSTEM_RESOURCE_ENTRIES = [
-  'skills',
+  CODEX_SKILLS_ENTRY,
   'hooks',
   'plugins',
   'plugin-state',
@@ -121,13 +125,14 @@ function linkSystemCodexResource(
   if (sourceObservation.kind === 'indeterminate') {
     return
   }
-  if (sourceObservation.kind === 'absent') {
+  if (
+    sourceObservation.kind === 'absent' ||
+    (entryName === CODEX_GLOBAL_INSTRUCTIONS_ENTRY && !sourceObservation.value.isFile())
+  ) {
     removeCopiedResourceIfOwned(targetPath, managedHomePath, entryName, sourcePath)
-    return
-  }
-  if (entryName === CODEX_GLOBAL_INSTRUCTIONS_ENTRY && !sourceObservation.value.isFile()) {
-    removeCopiedResourceIfOwned(targetPath, managedHomePath, entryName, sourcePath)
-    console.warn('[codex-home] Ignoring non-file system Codex resource:', entryName)
+    if (sourceObservation.kind === 'present') {
+      console.warn('[codex-home] Ignoring non-file system Codex resource:', entryName)
+    }
     return
   }
 
@@ -142,13 +147,22 @@ function linkSystemCodexResource(
   if (targetObservation.kind === 'indeterminate') {
     return
   }
-  const shouldRefreshFallbackCopy =
-    targetObservation.kind === 'present' &&
-    targetIsOwnedFallbackCopy(targetPath, managedHomePath, entryName, sourcePath)
-  if (targetObservation.kind === 'present' && !shouldRefreshFallbackCopy) {
-    return
-  }
-  if (shouldRefreshFallbackCopy) {
+  if (targetObservation.kind === 'present') {
+    const isOwnedFallbackCopy = targetIsOwnedFallbackCopy(
+      targetPath,
+      managedHomePath,
+      entryName,
+      sourcePath
+    )
+    const isReplaceable =
+      isOwnedFallbackCopy ||
+      (entryName === CODEX_SKILLS_ENTRY &&
+        sourceObservation.value.isDirectory() &&
+        targetObservation.value.isDirectory() &&
+        holdsOnlyCodexSystemSkills(targetPath))
+    if (!isReplaceable) {
+      return
+    }
     // Avoid rewriting unchanged instructions across UNC on every WSL launch.
     if (entryName === CODEX_GLOBAL_INSTRUCTIONS_ENTRY) {
       const contentsMatch = copiedFileContentsMatch(sourcePath, targetPath)
@@ -157,7 +171,23 @@ function linkSystemCodexResource(
         return
       }
     }
-    rmSync(targetPath, { recursive: true, force: true })
+    try {
+      const replacePath = isOwnedFallbackCopy
+        ? targetPath
+        : join(targetPath, CODEX_SYSTEM_SKILLS_DIR)
+      rmSync(replacePath, { recursive: true, force: true })
+      if (!isOwnedFallbackCopy) {
+        // Preserve skills created between the listing and removal.
+        rmdirSync(targetPath)
+      }
+    } catch (error) {
+      if (isOwnedFallbackCopy) {
+        throw error
+      }
+      // Best-effort: a locked or concurrently rewritten .system must not block the Codex launch.
+      console.warn('[codex-home] Failed to replace Codex system skills folder:', targetPath, error)
+      return
+    }
   }
 
   mkdirSync(dirname(targetPath), { recursive: true })
@@ -175,6 +205,10 @@ function linkSystemCodexResource(
     )
     clearCopiedResourceMarker(managedHomePath, entryName)
   } catch (error) {
+    // Another session may have created its own entry before the link was installed.
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+      return
+    }
     // Windows may reject file symlinks; mark fallback copies so sync never replaces user-owned resources.
     copySystemCodexResourceAsOwnedFallback(
       sourcePath,
@@ -184,6 +218,17 @@ function linkSystemCodexResource(
       error
     )
   }
+}
+
+// `codex login` installs its regenerable skills/.system into a new home before Mio links the user's skills.
+function holdsOnlyCodexSystemSkills(skillsPath: string): boolean {
+  const listing = observe(() => readdirSync(skillsPath, { withFileTypes: true }))
+  if (listing.kind !== 'present' || listing.value.length !== 1) {
+    return false
+  }
+  const [entry] = listing.value
+  // Dirents report symlinks and junctions as links, so a linked .system is never removed.
+  return entry.name === CODEX_SYSTEM_SKILLS_DIR && entry.isDirectory()
 }
 
 function copySystemCodexResourceAsOwnedFallback(
@@ -265,7 +310,7 @@ function removeCopiedResourceIfOwned(
   entryName: string,
   sourcePath: string
 ): void {
-  if (removeSymlinkedResourceIfOwned(targetPath, sourcePath)) {
+  if (targetAlreadyPointsToSource(targetPath, sourcePath) && removeSymlinkEntry(targetPath)) {
     clearCopiedResourceMarker(managedHomePath, entryName)
     return
   }
@@ -274,20 +319,6 @@ function removeCopiedResourceIfOwned(
   }
   rmSync(targetPath, { recursive: true, force: true })
   clearCopiedResourceMarker(managedHomePath, entryName)
-}
-
-function removeSymlinkedResourceIfOwned(targetPath: string, sourcePath: string): boolean {
-  try {
-    if (!lstatSync(targetPath).isSymbolicLink()) {
-      return false
-    }
-    if (!linkTargetsMatch(readlinkSync(targetPath), sourcePath)) {
-      return false
-    }
-    return removeSymlinkEntry(targetPath)
-  } catch {
-    return false
-  }
 }
 
 function removeSymlinkEntry(targetPath: string): boolean {

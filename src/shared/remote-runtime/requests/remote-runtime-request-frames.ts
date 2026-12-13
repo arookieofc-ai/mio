@@ -4,7 +4,10 @@ import {
   isKeepaliveFrame
 } from '../rpc/runtime-rpc-envelope'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
-import { assertJsonTextStructureWithinLimits } from '../../json-stream/json-text-structure-limit'
+import {
+  assertJsonTextStructureWithinLimits,
+  type JsonTextStructureLimits
+} from '../../json-stream/json-text-structure-limit'
 import type {
   PairedE2EEAuthReply,
   PairedE2EEReadyVerdict
@@ -15,9 +18,24 @@ export const REMOTE_RUNTIME_JSON_STRUCTURE_LIMITS = {
   nestingDepth: 64
 } as const
 
+// A workspace listing within the 4 MiB frame cap can exceed the request token limit.
+const REMOTE_RUNTIME_REPLY_JSON_STRUCTURE_LIMITS = {
+  ...REMOTE_RUNTIME_JSON_STRUCTURE_LIMITS,
+  structuralTokens: 512 * 1024
+} as const
+
+function parseWithLimits(content: string, limits: JsonTextStructureLimits): unknown {
+  assertJsonTextStructureWithinLimits(content, limits)
+  const value: unknown = JSON.parse(content)
+  return value
+}
+
 export function parseRemoteRuntimeJsonText(content: string): unknown {
-  assertJsonTextStructureWithinLimits(content, REMOTE_RUNTIME_JSON_STRUCTURE_LIMITS)
-  return JSON.parse(content) as unknown
+  return parseWithLimits(content, REMOTE_RUNTIME_JSON_STRUCTURE_LIMITS)
+}
+
+export function parseRemoteRuntimeReplyText(content: string): unknown {
+  return parseWithLimits(content, REMOTE_RUNTIME_REPLY_JSON_STRUCTURE_LIMITS)
 }
 
 export type ParsedRemoteRuntimeFrame =
@@ -75,7 +93,7 @@ export function remoteRuntimeAuthReplyError(
 export function parseRemoteRuntimeRpcFrame(plaintext: string): ParsedRemoteRuntimeFrame {
   let raw: unknown
   try {
-    raw = parseRemoteRuntimeJsonText(plaintext)
+    raw = parseRemoteRuntimeReplyText(plaintext)
   } catch {
     return {
       type: 'error',

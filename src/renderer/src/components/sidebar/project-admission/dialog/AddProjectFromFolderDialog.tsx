@@ -152,7 +152,7 @@ const AddProjectFromFolderDialog = React.memo(function AddProjectFromFolderDialo
           </div>
         )}
 
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{error}</p>}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={isAdding}>

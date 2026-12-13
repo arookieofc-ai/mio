@@ -24,14 +24,18 @@ import { browserCookieImportFailureText } from '@/lib/browser/cookies/browser-co
 
 type BrowserUseCookieImportStepProps = {
   cookiesImported: boolean
-  isImportingDefault: boolean
+  profileId: string
+  profileLabel: string
+  isImporting: boolean
   sourceLabel: string | null
   onConfigureMoreBrowsers?: () => void
 }
 
 export function BrowserUseCookieImportStep({
   cookiesImported,
-  isImportingDefault,
+  profileId,
+  profileLabel,
+  isImporting,
   sourceLabel,
   onConfigureMoreBrowsers
 }: BrowserUseCookieImportStepProps): React.JSX.Element {
@@ -43,7 +47,6 @@ export function BrowserUseCookieImportStep({
     browserFamily: string,
     browserProfile?: string
   ): Promise<void> => {
-    const profileId = 'default'
     const result = await useAppStore
       .getState()
       .importCookiesFromBrowser(profileId, browserFamily, browserProfile)
@@ -68,7 +71,7 @@ export function BrowserUseCookieImportStep({
   }
 
   const handleImportFromFile = async (): Promise<void> => {
-    const result = await useAppStore.getState().importCookiesToProfile('default')
+    const result = await useAppStore.getState().importCookiesToProfile(profileId)
     if (result.ok) {
       emitBrowserCookieImportToast(
         result.summary,
@@ -97,7 +100,7 @@ export function BrowserUseCookieImportStep({
       <div className="flex items-start gap-3">
         <StepBadge
           index={2}
-          state={cookiesImported ? 'done' : isImportingDefault ? 'in-progress' : 'pending'}
+          state={cookiesImported ? 'done' : isImporting ? 'in-progress' : 'pending'}
         />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-sm font-medium">
@@ -105,8 +108,9 @@ export function BrowserUseCookieImportStep({
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              'auto.components.settings.BrowserUsePane.72d4815523',
-              'Bring your existing logins into Mio so agents can reach authenticated pages. Imports into the default profile.'
+              'settings.browserUse.importIntoNewTabs',
+              'Bring your existing logins into Mio so agents can reach authenticated pages. Imports into {{profile}}, the profile new tabs use.',
+              { profile: profileLabel }
             )}
           </p>
           {sourceLabel ? (
@@ -139,10 +143,10 @@ export function BrowserUseCookieImportStep({
             <Button
               variant={cookiesImported ? 'outline' : 'default'}
               size="sm"
-              disabled={isImportingDefault}
+              disabled={isImporting}
               className="gap-1.5"
             >
-              {isImportingDefault ? (
+              {isImporting ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <Import className="size-3.5" />
