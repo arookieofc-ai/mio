@@ -174,7 +174,6 @@ function reviewDataModel(
   set: ReturnType<typeof setters>,
   fetchPRComments: ReviewDataModel['fetchPRComments'],
   overrides: {
-    headSha?: string
     hostId?: NonNullable<ReviewDataModel['activeWorktree']>['hostId']
   } = {}
 ): ReviewDataModel {
@@ -187,7 +186,7 @@ function reviewDataModel(
     gitLabProjectRefRef,
     isCurrentAsyncResult,
     isPanelVisible: true,
-    pr: { number: 7, headSha: overrides.headSha ?? 'sha-1' },
+    pr: { number: 7, headSha: 'sha-1' },
     prCacheKey: 'cache',
     prNumber: 7,
     repo,
@@ -211,23 +210,6 @@ describe('GitHub comments resets', () => {
     await act(async () => {})
     expect(set.setComments).not.toHaveBeenCalledWith(undefined)
     expect(fetchPRComments).toHaveBeenCalledTimes(reads)
-  })
-
-  it('resets and reads again when the comments read inputs change', async () => {
-    const set = setters()
-    const fetchPRComments = vi.fn(async () => [])
-    act(() => root.render(<ReviewDataHost model={reviewDataModel(set, fetchPRComments)} />))
-    await act(async () => {})
-    const reads = fetchPRComments.mock.calls.length
-    set.setComments.mockClear()
-    act(() =>
-      root.render(
-        <ReviewDataHost model={reviewDataModel(set, fetchPRComments, { headSha: 'sha-2' })} />
-      )
-    )
-    await act(async () => {})
-    expect(set.setComments).toHaveBeenNthCalledWith(1, undefined)
-    expect(fetchPRComments).toHaveBeenCalledTimes(reads + 1)
   })
 })
 

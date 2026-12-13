@@ -20,7 +20,7 @@ The browser user agent is an app-wide choice because documents and web workers m
 
 ## Cookie import and Google sign-in
 
-Import cookies from Chrome or Edge (or from a cookie file) into a profile from Settings or the browser toolbar. Mio replaces existing cookies only for domains included in the import, so sign-ins for unrelated sites in the same profile stay intact. Google cookies are excluded — import menus show **Google logins aren't imported** and tell you to **Sign in to Google directly in Mio.** After an import that skipped Google cookies, a separate warning names the host that ran the import: open a browser in Mio on that host with the same profile, then sign in.
+Import cookies from Chrome or Edge (or from a cookie file) into a profile from Settings or the browser toolbar. Mio replaces existing cookies only for domains included in the import, so sign-ins for unrelated sites in the same profile stay intact. Google cookies are excluded — import menus show **Google logins aren't imported** and tell you to **Sign in to Google directly in Mio.** After an import that skipped Google cookies, the import notification names the host that ran the import: open a browser in Mio on that host with the same profile, then sign in.
 
 **Clear cookies…** in Settings › Browser removes every cookie in the active profile of the selected host after you confirm, signing you out of every site in that profile. For a paired Mio server it clears both of that profile's stores: the one this computer uses for its pages and the server's own, which streamed pages use. For an SSH host it clears the store this computer keeps for that host's pages. Other profiles and hosts keep their cookies.
 

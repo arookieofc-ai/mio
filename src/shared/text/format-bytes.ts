@@ -24,3 +24,9 @@ export function formatBytes(bytes: number): string {
 function precisionFor(value: number, unitIndex: number): number {
   return value >= 100 || unitIndex === 0 ? 0 : value >= 10 ? 1 : 2
 }
+
+/** Whole KB rounded up below a megabyte, e.g. "2 KB"; "1.9 MB" from it up, so 1048575 bytes reads "1.0 MB". */
+export function formatFileSize(bytes: number): string {
+  const kilobytes = Math.ceil(bytes / 1024)
+  return kilobytes < 1024 ? `${kilobytes} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}

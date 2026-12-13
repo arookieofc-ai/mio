@@ -44,7 +44,8 @@ export const RepoClone = lazyZodSchema(() =>
 export const RepoSetBaseRef = lazyZodSchema(() =>
   z.object({
     repo: requiredString('Missing repo selector'),
-    ref: requiredString('Missing base ref')
+    // A padded ref never resolves, so create would silently fall back to the default branch.
+    ref: requiredString('Missing base ref').pipe(z.string().trim().min(1, 'Missing base ref'))
   })
 )
 
