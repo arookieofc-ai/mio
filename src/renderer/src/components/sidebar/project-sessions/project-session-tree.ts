@@ -114,7 +114,8 @@ export function buildProjectSessionVirtualItems(args: {
   groups: readonly ActivityThreadGroup[]
   collapsedGroupKeys: ReadonlySet<string>
   parentPaneKeyByChild: ReadonlyMap<string, string>
-  collapsedSessionKeys: ReadonlySet<string>
+  expandedSessionKeys: ReadonlySet<string>
+  autoExpandAll?: boolean
 }): ActivityVirtualItemDescriptor[] {
   const items: ActivityVirtualItemDescriptor[] = []
 
@@ -150,7 +151,8 @@ export function buildProjectSessionVirtualItems(args: {
     ): void => {
       const key = projectSubagentItemKey(parentThread.paneKey, model.id)
       const hasChildren = model.owned.length > 0
-      const childrenCollapsed = hasChildren && args.collapsedSessionKeys.has(key)
+      const childrenCollapsed =
+        hasChildren && !args.autoExpandAll && !args.expandedSessionKeys.has(key)
       items.push({
         type: 'subagent',
         key,
@@ -176,7 +178,8 @@ export function buildProjectSessionVirtualItems(args: {
       const childThreads = childrenByParentPaneKey.get(thread.paneKey) ?? []
       const inlineSubagents = inlineByPaneKey.get(thread.paneKey) ?? []
       const childCount = childThreads.length + inlineSubagents.length
-      const childrenCollapsed = childCount > 0 && args.collapsedSessionKeys.has(thread.paneKey)
+      const childrenCollapsed =
+        childCount > 0 && !args.autoExpandAll && !args.expandedSessionKeys.has(thread.paneKey)
       items.push({
         type: 'thread',
         thread,

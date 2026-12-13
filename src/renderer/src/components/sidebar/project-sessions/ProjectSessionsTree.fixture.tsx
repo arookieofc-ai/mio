@@ -245,16 +245,21 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 150))
 
 export const expandedTree = defineFixture({
   width: 260,
-  render: () => <ProjectSessionsTreePreview />
+  render: () => <ProjectSessionsTreePreview />,
+  interact: async (frame) => {
+    await settle()
+    const parentToggle = frame.querySelector<HTMLButtonElement>('[data-session-children-toggle]')
+    parentToggle?.click()
+    await settle()
+    const inlineToggle = frame.querySelector<HTMLButtonElement>(
+      '[data-project-subagent-row] [data-session-children-toggle]'
+    )
+    inlineToggle?.click()
+    await settle()
+  }
 })
 
 export const collapsedParent = defineFixture({
   width: 260,
-  render: () => <ProjectSessionsTreePreview />,
-  interact: async (frame) => {
-    await settle()
-    const toggle = frame.querySelector<HTMLButtonElement>('[data-session-children-toggle]')
-    toggle?.click()
-    await settle()
-  }
+  render: () => <ProjectSessionsTreePreview />
 })
