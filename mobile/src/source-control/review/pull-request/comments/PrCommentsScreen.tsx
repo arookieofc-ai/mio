@@ -120,10 +120,7 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
   const openThread =
     openThreadId === null
       ? null
-      : (groups.find(
-          (group): group is Extract<PRCommentGroup, { kind: 'thread' }> =>
-            group.kind === 'thread' && group.threadId === openThreadId
-        ) ?? null)
+      : (groups.find((group) => getPRCommentGroupId(group) === openThreadId) ?? null)
   const row = (group: PRCommentGroup) => (
     <PrThreadRow
       key={getPRCommentGroupId(group)}
@@ -132,14 +129,10 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
       botAuthorOverrides={tab.botAuthorOverrides}
       now={now}
       onOpenFile={onOpenFile}
-      onOpenThread={
-        group.kind === 'thread'
-          ? (focus) => {
-              setFocusReply(focus)
-              setOpenThreadId(group.threadId)
-            }
-          : undefined
-      }
+      onOpenThread={(focus) => {
+        setFocusReply(focus)
+        setOpenThreadId(getPRCommentGroupId(group))
+      }}
       askToFix={askToFix(group)}
     />
   )

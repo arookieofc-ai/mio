@@ -34,15 +34,9 @@ export function useMonacoTheme(isDarkOverride?: boolean): string {
     if (!pluginTheme || definedThemes.has(pluginTheme.name)) {
       return
     }
-    let current = true
-    void definePluginMonacoTheme(pluginTheme).then(() => {
-      if (current) {
-        setDefined(new Set(definedThemes))
-      }
-    })
-    return () => {
-      current = false
-    }
+    // Why no cancel: themes are only ever added, so a late define is still true. Dropping it when the
+    // effect re-ran mid-load left this editor on the built-in theme for good.
+    void definePluginMonacoTheme(pluginTheme).then(() => setDefined(new Set(definedThemes)))
   }, [pluginTheme])
 
   // Why the built-in until defined: Monaco silently ignores a theme name it doesn't know yet.

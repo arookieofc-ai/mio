@@ -264,23 +264,20 @@ export class EmulatorBridge {
   }
 
   async destroyAllSessions(): Promise<void> {
-    const promises: Promise<unknown>[] = []
-    for (const session of this.sessionRegistry.listSessions()) {
-      if (!session.managed) {
-        continue
-      }
-      const backend = this.backendForKind(session.backend)
-      if (!backend) {
-        continue
-      }
-      promises.push(
-        backend
+    await Promise.allSettled(
+      this.sessionRegistry.listSessions().map(async (session) => {
+        const backend = this.backendForKind(session.backend)
+        if (!session.managed || !backend) {
+          return
+        }
+        await backend
           .stopHelperForDevice(session.deviceUdid, { helperPid: session.pid })
           .catch(() => {})
-          .then(() => backend.shutdownDevice(session.deviceUdid).catch(() => {}))
-      )
-    }
-    await Promise.allSettled(promises)
+        await backend
+          .shutdownDevice(session.deviceUdid, { onlyIfBootedByMio: true })
+          .catch(() => {})
+      })
+    )
     this.sessionRegistry.clear()
   }
 

@@ -33,7 +33,10 @@ export function webhookAgo(at: number, now: number, t: Translate): string {
 }
 
 export function webhookStarts(hook: PhoneWebhook, t: Translate): string {
-  return `“${hook.automationName}” · ${webhookResultsTo(hook.resultsTo, t)}`
+  return t('bots.webhooks.startsAutomation', '“{{automation}}” · {{results}}', {
+    automation: hook.automationName,
+    results: webhookResultsTo(hook.resultsTo, t)
+  })
 }
 
 function whereWords(where: WebhookWhere, t: Translate, intlLocale: string): string {
