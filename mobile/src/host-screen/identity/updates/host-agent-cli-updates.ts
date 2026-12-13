@@ -10,6 +10,7 @@ import {
   AGENT_CLI_UPDATE_RUN_TIMEOUT_MS,
   AGENT_CLI_UPDATES_AT_ONCE,
   agentCliUpdateRunAfter,
+  agentCliUpdateRunsAfterCheck,
   callAgentCliUpdateRun,
   sameAgentCliUpdates,
   type AgentCliUpdateHost,
@@ -23,6 +24,8 @@ import { agentCliUpdateRun, agentCliUpdatesCheck } from './agent-cli-update-oper
 /** A computer's CLIs as Edit computer shows them; `done` keeps "Updated to" rows until the screen opens again. */
 export type HostAgentCliUpdates = AgentCliUpdateHost & {
   done: Partial<Record<AgentCliUpdateAgent, string>>
+  /** Agents updated during this app session; persists across Edit computer visits until a check sees them behind again. */
+  updated?: Partial<Record<AgentCliUpdateAgent, true>>
 }
 
 // Reopening Edit computer soon after reuses the answer; the host reads up to 17 CLI versions per check.
@@ -137,29 +140,43 @@ function checkEntry(
     )
     .then((reply) => {
       // An update that landed after this check was sent is newer than the check's answer.
-      const updates = agentCliUpdatesCheck
-        .interpret(reply)
-        .filter((update) => (entry.updatedAt.get(update.agent) ?? 0) <= sentAt)
+      const answer = agentCliUpdatesCheck.interpret(reply)
+      const updates = answer.updates.filter(
+        (update) => (entry.updatedAt.get(update.agent) ?? 0) <= sentAt
+      )
       for (const [agent, row] of lost) {
         if (entry.unanswered.get(agent) === row) {
           entry.unanswered.delete(agent)
         }
       }
       write(hostId, entry, (host) => {
+        const runs = { ...agentCliUpdateRunsAfterCheck(host.runs, answer.current, sentAt) }
         // A run whose answer was lost is unknown, not failed: once the computer no longer offers that
         // update the row goes (its CLI may have updated, or no longer reads), never claiming success.
         // Only that run's own row goes; a retry's failure since then is the host's real answer.
-        const runs = { ...host.runs }
         for (const [agent, row] of lost) {
           if (runs[agent] === row && !updates.some((u) => u.agent === agent)) {
             delete runs[agent]
           }
         }
         const runsChanged = Object.keys(runs).length !== Object.keys(host.runs).length
-        if (!runsChanged && sameAgentCliUpdates(host.updates, updates)) {
+        const staleUpdated =
+          host.updated !== undefined && updates.some((u) => host.updated?.[u.agent])
+        if (!runsChanged && !staleUpdated && sameAgentCliUpdates(host.updates, updates)) {
           return host
         }
-        return { ...host, updates, runs }
+        const nextUpdated = host.updated ? { ...host.updated } : undefined
+        if (nextUpdated) {
+          for (const update of updates) {
+            delete nextUpdated[update.agent]
+          }
+        }
+        return {
+          updates,
+          runs,
+          done: host.done,
+          ...(nextUpdated && Object.keys(nextUpdated).length > 0 ? { updated: nextUpdated } : {})
+        }
       })
     })
     .catch(() => {
@@ -193,7 +210,8 @@ function settleRun(
     return {
       updates: host.updates.filter((u) => u.agent !== agent),
       runs,
-      done: { ...host.done, [agent]: latest }
+      done: { ...host.done, [agent]: latest },
+      updated: { ...host.updated, [agent]: true }
     }
   })
   return null

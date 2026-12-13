@@ -4,34 +4,94 @@ import {
   buildSidebarProjectCatalog,
   type PairedServerCatalog
 } from '../../../../shared/sidebar-list/catalog/sidebar-project-catalog'
+import { savedWorkspaceCatalog } from '../../../persistence/profile-save-domains'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import {
-  runtimeVisibleProjectGroups,
-  runtimeVisibleProjectHostSetups,
-  runtimeVisibleRepos
+  runtimeHiddenRetainedSourceTargetIds,
+  runtimeVisibleProjectCatalog
 } from '../../workspaces/catalog/runtime-visible-catalog'
 
 export type SidebarProjectCatalogStore = Pick<
   RuntimeStore,
   'getRepos' | 'getProjectGroups' | 'getFolderWorkspaces' | 'getSshTargets' | 'getProjectHostSetups'
 > &
-  Partial<Pick<RuntimeStore, 'getProjects'>> & {
+  Partial<Pick<RuntimeStore, 'getProjects' | 'onStateWritten' | 'onUIChanged'>> & {
     getUI?: () => Pick<PersistedUIState, 'manualRepoOrder' | 'projectOrderBy'>
   }
+
+type OwnCatalogCacheEntry = {
+  revision: number
+  cachedRevision: number
+  hiddenKey: string
+  catalog: MobileProjectSectionCatalog | null
+}
+
+const ownCatalogCache = new WeakMap<SidebarProjectCatalogStore, OwnCatalogCacheEntry>()
 
 /** This host's store as clients may list it, with its paired servers' catalogs. */
 export function readSidebarProjectCatalog(
   store: SidebarProjectCatalogStore,
-  servers: readonly PairedServerCatalog[]
+  servers: readonly PairedServerCatalog[],
+  precomputedHiddenTargets?: readonly string[]
 ): MobileProjectSectionCatalog {
+  const { repos, projectGroups, setups } = runtimeVisibleProjectCatalog(
+    store,
+    precomputedHiddenTargets
+  )
   return buildSidebarProjectCatalog(
     {
-      repos: runtimeVisibleRepos(store),
-      projectGroups: runtimeVisibleProjectGroups(store),
+      repos,
+      projectGroups,
       projects: store.getProjects?.() ?? [],
-      setups: runtimeVisibleProjectHostSetups(store)
+      setups
     },
     servers,
     store.getUI?.()
   )
+}
+
+/** Own-host catalog cached across polls/clients until catalog, UI, or retained-source visibility changes. */
+export function readOwnSidebarProjectCatalog(
+  store: SidebarProjectCatalogStore
+): MobileProjectSectionCatalog {
+  const canTrackWrites =
+    typeof store.onStateWritten === 'function' &&
+    (typeof store.getUI !== 'function' || typeof store.onUIChanged === 'function')
+  if (!canTrackWrites) {
+    return readSidebarProjectCatalog(store, [])
+  }
+  let entry = ownCatalogCache.get(store)
+  if (!entry) {
+    const created: OwnCatalogCacheEntry = {
+      revision: 0,
+      cachedRevision: -1,
+      hiddenKey: '',
+      catalog: null
+    }
+    store.onStateWritten?.((domains) => {
+      if (savedWorkspaceCatalog(domains)) {
+        created.revision += 1
+      }
+    })
+    store.onUIChanged?.(() => {
+      created.revision += 1
+    })
+    ownCatalogCache.set(store, created)
+    entry = created
+  }
+  const hiddenTargets = runtimeHiddenRetainedSourceTargetIds(store)
+  const hiddenKey = hiddenTargets.join('\0')
+  if (
+    entry.catalog !== null &&
+    entry.cachedRevision === entry.revision &&
+    entry.hiddenKey === hiddenKey
+  ) {
+    return entry.catalog
+  }
+  const revision = entry.revision
+  const catalog = readSidebarProjectCatalog(store, [], hiddenTargets)
+  entry.catalog = catalog
+  entry.cachedRevision = revision
+  entry.hiddenKey = hiddenKey
+  return catalog
 }

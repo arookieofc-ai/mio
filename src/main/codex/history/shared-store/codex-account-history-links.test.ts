@@ -287,4 +287,48 @@ describe('unshareCodexAccountHistory', () => {
       'pre-share index'
     )
   })
+
+  it('never writes through a hard-linked unshare-pending marker, failing the unshare instead', async () => {
+    const f = fixture()
+    writeFileSync(join(f.account, 'sessions', DAY, OTHER), 'shared earlier\n')
+    await f.share()
+    const target = join(f.store, '..', `${Date.now()}-victim.txt`)
+    writeFileSync(target, 'precious user data\n')
+    linkSync(target, join(f.account, '.mio-unshare-pending'))
+
+    await f.unshare()
+
+    expect(readFileSync(target, 'utf8')).toBe('precious user data\n')
+    expect(f.warnings.length).toBeGreaterThan(0)
+    rmSync(target, { force: true })
+  })
+})
+
+describe('index-pending markers', () => {
+  it('keeps a rollout home when a hard link aliases its marker instead of truncating it', async () => {
+    const f = fixture()
+    writeFileSync(join(f.account, 'sessions', DAY, OTHER), 'account only\n')
+    mkdirSync(f.pending, { recursive: true })
+    const target = join(f.account, 'victim.txt')
+    writeFileSync(target, 'precious user data\n')
+    linkSync(target, join(f.pending, OTHER))
+
+    await f.share()
+
+    expect(readFileSync(target, 'utf8')).toBe('precious user data\n')
+    expect(existsSync(join(f.account, 'sessions.mio-profile-merge', DAY, OTHER))).toBe(true)
+    expect(f.warnings.length).toBeGreaterThan(0)
+  })
+
+  it('accepts a legitimate empty marker left by an interrupted earlier pass', async () => {
+    const f = fixture()
+    writeFileSync(join(f.account, 'sessions', DAY, OTHER), 'account only\n')
+    mkdirSync(f.pending, { recursive: true })
+    writeFileSync(join(f.pending, OTHER), '')
+
+    expect(await f.share()).toBe('shared')
+
+    expect(readFileSync(join(f.store, 'sessions', DAY, OTHER), 'utf8')).toBe('account only\n')
+    expect(readdirSync(f.pending)).toEqual([OTHER])
+  })
 })
