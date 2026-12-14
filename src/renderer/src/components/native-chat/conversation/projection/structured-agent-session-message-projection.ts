@@ -11,7 +11,8 @@ import { createStructuredQuestionProjection } from '../../../../../../shared/nat
 import { projectStructuredMioCardItem } from '../../../../../../shared/structured-automation-saved-projection'
 
 export const desktopStructuredTranscript = createStructuredQuestionProjection(
-  projectStructuredMioCardItem
+  projectStructuredMioCardItem,
+  { memoizedJournalRows: true }
 )
 
 /** Keep host-recorded rejections in place as not sent unless a queue card owns them. */

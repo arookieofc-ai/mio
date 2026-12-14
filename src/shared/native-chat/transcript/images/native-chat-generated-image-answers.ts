@@ -100,6 +100,15 @@ function answerWithImages(
   return message
 }
 
+function hasGeneratedPreview(message: NativeChatMessage): boolean {
+  return (
+    message.role === 'assistant' &&
+    message.blocks.length >= 2 &&
+    message.blocks.some(isGeneratedImageOperation) &&
+    message.blocks.some((block) => block.type === 'image-ref')
+  )
+}
+
 /** Project completed output into its answer without rewriting the journal or moving viewed inputs. */
 export function nativeChatGeneratedImageAnswers(
   messages: readonly NativeChatMessage[],
@@ -107,6 +116,9 @@ export function nativeChatGeneratedImageAnswers(
   settledTurnKeys: ReadonlySet<string>,
   sources: NativeChatMarkdownImageSources
 ): readonly NativeChatMessage[] {
+  if (!settledTurnKeys.size || !messages.some(hasGeneratedPreview)) {
+    return messages
+  }
   let result: NativeChatMessage[] | undefined
   const turns = new Map<string, Map<string | undefined, Segment>>()
   const finish = (segment: Segment) => {
@@ -147,11 +159,7 @@ export function nativeChatGeneratedImageAnswers(
       segment = { images: [], answer: undefined }
       producers.set(message.agentId, segment)
     }
-    if (
-      message.role === 'assistant' &&
-      message.blocks.some(isGeneratedImageOperation) &&
-      message.blocks.some((block) => block.type === 'image-ref')
-    ) {
+    if (hasGeneratedPreview(message)) {
       segment.images.push(index)
     } else if (
       facts.rendersProse &&

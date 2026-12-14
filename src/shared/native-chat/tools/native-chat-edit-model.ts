@@ -1,4 +1,5 @@
 import { getRuntimePathBasename } from '../../file-access/cross-platform-path'
+import { splitDiffLines } from '../../source-control/diff/line-diff'
 
 /** Per-side diff rows: del lacks new number, add lacks old. gap marks skipped regions so concatenated snippets do not imply continuity. */
 export type NativeChatEditLineKind = 'context' | 'add' | 'del' | 'gap'
@@ -35,17 +36,9 @@ export type EditContentLines = { lines: string[]; truncated: boolean }
 
 /** Share CRLF-aware splitting so stray CR never reaches rendered rows, phantom-row checks or clipboard text. */
 export function splitEditContent(content: string): EditContentLines {
-  if (content.length === 0) {
-    return { lines: [], truncated: false }
-  }
   const truncated = content.length > MAX_EDIT_CHARS
   const body = truncated ? content.slice(0, MAX_EDIT_CHARS) : content
-  const lines = body.split(/\r?\n/)
-  // Check the clipped body; testing the original removed real partial lines after clipping.
-  if (body.endsWith('\n')) {
-    lines.pop()
-  }
-  return { lines, truncated }
+  return { lines: splitDiffLines(body), truncated }
 }
 
 /** The break between two regions of a file. Carries no text and no position. */

@@ -39,15 +39,14 @@ export async function mergeQuickOpenRecentCandidates(args: {
   if (args.cancelled()) {
     return
   }
-  const candidates = [...quickOpenRecentCandidateSet(args.candidatePaths)]
-  if (candidates.length === 0 || args.completeInventory) {
+  const requested = quickOpenRecentCandidateSet(args.candidatePaths)
+  if (requested.size === 0 || args.completeInventory) {
     return args.result
   }
   if (args.cache.current?.key !== args.key) {
     clearQuickOpenRecentCache(args.cache)
     const controller = new AbortController()
     const requestToken = createBrowserUuid()
-    const requested = new Set(candidates)
     let settled = false
     let started = false
     const load = debounceRuntimeFileRequest(200, controller.signal, () => {
@@ -56,8 +55,8 @@ export async function mergeQuickOpenRecentCandidates(args: {
         ...args.options,
         signal: controller.signal,
         requestToken,
-        candidatePaths: candidates,
-        maxResults: candidates.length
+        candidatePaths: [...requested],
+        maxResults: requested.size
       })
     })
       .then((paths) => ({ paths: paths.filter((path) => requested.has(path)) }))
@@ -93,18 +92,22 @@ export async function mergeQuickOpenRecentCandidates(args: {
   if (args.cancelled() || args.cache.current !== request) {
     return
   }
-  const requested = new Set(candidates)
   const allowed = new Set(eligible.paths)
+  const files = new Set(args.result.files)
+  if (!eligible.error) {
+    for (const path of requested) {
+      if (!allowed.has(path)) {
+        files.delete(path)
+      }
+    }
+  }
+  const retainedAll = files.size === args.result.files.length
+  for (const path of allowed) {
+    files.add(path)
+  }
   return {
     ...args.result,
-    files: [
-      ...new Set([
-        ...args.result.files.filter(
-          (path) => eligible.error || !requested.has(path) || allowed.has(path)
-        ),
-        ...eligible.paths
-      ])
-    ],
+    files: retainedAll && files.size === args.result.files.length ? args.result.files : [...files],
     recentError: eligible.error
   }
 }

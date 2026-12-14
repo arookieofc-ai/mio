@@ -23,6 +23,7 @@ import {
 import type { HostWorktreeTarget } from '../../../shared/worktree/host-qualified-identity'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { foldOccurrence, touchAutomation } from './automation-run-occurrence-folding'
+import { runsForAutomation, selectedAutomationRuns } from './automation-run-index'
 import {
   normalizeAutomationPrecheckResult,
   normalizeAutomationRunOutputSnapshot,
@@ -50,9 +51,7 @@ function normalizedNewestFirst(runs: readonly AutomationRun[]): AutomationRun[] 
 
 export function listAutomationRuns(state: PersistedState, automationId?: string): AutomationRun[] {
   const runs = state.automationRuns ?? []
-  return normalizedNewestFirst(
-    automationId ? runs.filter((run) => run.automationId === automationId) : runs
-  )
+  return normalizedNewestFirst(automationId ? runsForAutomation(runs, automationId) : runs)
 }
 
 /** Each named automation's runs, newest first, from one pass over the run history. */
@@ -60,14 +59,7 @@ export function listAutomationRunsByAutomation(
   state: PersistedState,
   automationIds: readonly string[]
 ): Map<string, AutomationRun[]> {
-  const wanted = new Set(automationIds)
-  if (wanted.size === 0) {
-    return new Map()
-  }
-  const grouped = Map.groupBy(
-    (state.automationRuns ?? []).filter((run) => wanted.has(run.automationId)),
-    (run) => run.automationId
-  )
+  const grouped = selectedAutomationRuns(state.automationRuns ?? [], automationIds)
   return new Map([...grouped].map(([id, runs]) => [id, normalizedNewestFirst(runs)]))
 }
 

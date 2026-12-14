@@ -6,6 +6,7 @@ import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-clien
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
 import type { RuntimeGitContext } from '@/runtime/source-control/git/runtime-git-client-context'
 import { findRepoForHost } from '@/store/repos/repo-host-identity'
+import { getIndexedReposById } from '@/store/repos/repository-catalog-index'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { GitStatusResult } from '../../../../../../shared/git/status/git-status-types'
@@ -22,7 +23,9 @@ export function resolveDeleteTargetGitContext(
   repos: readonly Repo[]
 ): RuntimeGitContext | null {
   const owner = target.hostId
-    ? findRepoForHost(repos, target.repoId, { hostId: target.hostId })
+    ? findRepoForHost(getIndexedReposById(repos, target.repoId), target.repoId, {
+        hostId: target.hostId
+      })
     : undefined
   const ownerTarget = target.hostId
     ? ipcOrRuntimeTargetForHostId(target.hostId)

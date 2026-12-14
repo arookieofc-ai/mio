@@ -1,5 +1,6 @@
 import { closedEditorFileSnapshot } from './closed-editor-file-snapshot'
-import { workspaceEditorFiles } from '../tabs/workspace-editor-files'
+import { editorPlacementIndex, workspaceEditorFiles } from '../tabs/workspace-editor-files'
+import { closeRetiringTabs } from '../../tabs/close-retiring-tabs'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import {
@@ -7,12 +8,8 @@ import {
   restoreRecentlyClosedTabPosition
 } from '../../tabs/recently-closed-tab-position'
 import { pushRecentlyClosedTabKind } from '../../tabs/recently-closed-tabs'
-import { notifyHostOfMirroredEditorClose } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
-import {
-  type ClosedEditorTabSnapshot,
-  MAX_RECENT_CLOSED_EDITOR_TABS,
-  type OpenFile
-} from '../types/open-file'
+import { mirroredEditorCloseNotifier } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
+import { MAX_RECENT_CLOSED_EDITOR_TABS, type OpenFile } from '../types/open-file'
 import { mayShareEditorBackingFile } from '../file-ids/editor-file-ids'
 import {
   deleteUntouchedUntitledFile,
@@ -89,18 +86,19 @@ export function createRecentlyClosedEditorTabs(
         ? workspaceEditorFiles(state.openFiles, state.unifiedTabsByWorktree[activeWorktreeId])
         : state.openFiles
       // closeAll bypasses closeFile; notify removed mirrors’ hosts or next snapshot reopens them.
+      const notifyClose = mirroredEditorCloseNotifier(state, closingFiles.length)
       for (const file of closingFiles) {
-        notifyHostOfMirroredEditorClose(state, file.worktreeId, file.id)
+        notifyClose(file.worktreeId, file.id)
       }
 
-      const closingItemIds = Object.values(state.unifiedTabsByWorktree ?? {})
+      const closingItems = Object.values(state.unifiedTabsByWorktree ?? {})
         .flat()
         .filter(
           (item) =>
             isEditorTabContentType(item.contentType) &&
             (!activeWorktreeId || item.worktreeId === activeWorktreeId)
         )
-        .map((item) => item.id)
+      const closingItemIds = closingItems.map((item) => item.id)
       // `recorded`: the store the reopen records are read from; `kept`: files a close left open.
       const cleanUp = (recorded: AppState | null, kept: ReadonlySet<string>): void => {
         set((s) => {
@@ -122,13 +120,22 @@ export function createRecentlyClosedEditorTabs(
               pendingEditorFocusRequest: null
             }
           }
+          const closedFileIds = new Set(closingFiles.map((file) => file.id))
+          const otherWorktreeEntities = new Set<string>()
+          for (const [workspaceId, tabs] of Object.entries(s.unifiedTabsByWorktree)) {
+            if (workspaceId !== activeWorktreeId) {
+              for (const tab of tabs) {
+                if (closedFileIds.has(tab.entityId)) {
+                  otherWorktreeEntities.add(tab.entityId)
+                }
+              }
+            }
+          }
           const newFiles = s.openFiles.filter(
             (f) =>
-              !closingFiles.some((file) => file.id === f.id) ||
+              !closedFileIds.has(f.id) ||
               kept.has(f.id) ||
-              Object.entries(s.unifiedTabsByWorktree).some(
-                ([id, tabs]) => id !== activeWorktreeId && tabs.some((tab) => tab.entityId === f.id)
-              ) ||
+              otherWorktreeEntities.has(f.id) ||
               hasPendingEntityTab(null, f.id)
           )
           const remainingFileIds = new Set(newFiles.map((f) => f.id))
@@ -148,7 +155,6 @@ export function createRecentlyClosedEditorTabs(
           newActiveTabTypeByWorktree[activeWorktreeId] =
             browserTabsForWorktree.length > 0 ? 'browser' : 'terminal'
           // Why: mirrored tabs use host tab ids in tab order while local entries use file ids; remove both shapes.
-          const closedFileIds = new Set(closingFiles.map((f) => f.id))
           const closedTabOrderIds = new Set([...closedFileIds, ...closingItemIds])
           const shouldDeactivateWorktree =
             browserTabsForWorktree.length === 0 &&
@@ -160,27 +166,22 @@ export function createRecentlyClosedEditorTabs(
           const capturedFiles = workspaceEditorFiles(
             records.openFiles,
             records.unifiedTabsByWorktree[activeWorktreeId]
-          ).filter((file) => !kept.has(file.id))
+          ).filter(
+            (file) =>
+              !kept.has(file.id) &&
+              !untitledIdsToDelete.has(file.id) &&
+              file.mode !== 'markdown-preview'
+          )
           let nextRecentClosed = s.recentlyClosedEditorTabsByWorktree[activeWorktreeId] ?? []
-          let capturedCloseCount = 0
-          // Share one position index or per-file tab/group rescans make close-all cubic.
-          const positionIndex = createRecentlyClosedTabPositionIndex(records, activeWorktreeId)
-          for (const f of [...capturedFiles].toReversed()) {
-            // Skip deleted empty placeholders, ephemeral previews and chat visuals so undo retains useful paths only.
-            if (untitledIdsToDelete.has(f.id) || f.mode === 'markdown-preview') {
-              continue
-            }
-            const snap = closedEditorFileSnapshot(f)
-            const position = positionIndex.positionFor(f.id)
-            nextRecentClosed = [
-              {
-                ...(snap as ClosedEditorTabSnapshot),
-                reopenId: f.id,
-                ...(position ? { position } : {})
-              },
-              ...nextRecentClosed
-            ].slice(0, MAX_RECENT_CLOSED_EDITOR_TABS)
-            capturedCloseCount += 1
+          if (capturedFiles.length > 0) {
+            const positions = createRecentlyClosedTabPositionIndex(records, activeWorktreeId)
+            const snapshots = capturedFiles
+              .slice(0, MAX_RECENT_CLOSED_EDITOR_TABS)
+              .map((file) => closedEditorFileSnapshot(file, positions.positionFor(file.id)))
+            nextRecentClosed = [...snapshots, ...nextRecentClosed].slice(
+              0,
+              MAX_RECENT_CLOSED_EDITOR_TABS
+            )
           }
 
           return {
@@ -220,7 +221,7 @@ export function createRecentlyClosedEditorTabs(
               s.recentlyClosedTabKindsByWorktree,
               activeWorktreeId,
               'editor',
-              capturedCloseCount
+              capturedFiles.length
             )
           }
         })
@@ -238,22 +239,16 @@ export function createRecentlyClosedEditorTabs(
           get().closeUnifiedTab?.(itemId, { editorRetirementHandled: true })
         }
         afterPendingTabs(closingItemIds, () => {
-          const tabsNow = get().unifiedTabsByWorktree
+          const remaining = editorPlacementIndex(get().unifiedTabsByWorktree).tabIdsByEntityId
           const kept = closingFiles.filter(
-            (file) =>
-              hasPendingEntityTab(null, file.id) ||
-              Object.values(tabsNow)
-                .flat()
-                .some((tab) => tab.entityId === file.id && isEditorTabContentType(tab.contentType))
+            (file) => hasPendingEntityTab(null, file.id) || remaining.has(file.id)
           )
           cleanUp(state, new Set(kept.map((file) => file.id)))
         })
         return
       }
       cleanUp(null, new Set())
-      for (const itemId of closingItemIds) {
-        get().closeUnifiedTab?.(itemId, { editorRetirementHandled: true })
-      }
+      closeRetiringTabs(set, get, closingItems)
     }
   }
 }

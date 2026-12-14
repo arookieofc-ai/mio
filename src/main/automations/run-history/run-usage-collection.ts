@@ -66,7 +66,7 @@ export async function writeAutomationRunUsage(input: {
 }): Promise<AutomationRun> {
   const { store, run } = input
   const usage = await collectAutomationRunUsage({
-    automation: store.listAutomations().find((entry) => entry.id === run.automationId),
+    automation: store.findListedAutomation(run.automationId),
     run,
     claudeUsage: input.claudeUsage,
     codexUsage: input.codexUsage

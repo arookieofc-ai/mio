@@ -2,7 +2,7 @@ import { access, readFile, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { constants } from 'node:os'
 import { spawnProcess } from '@mio/process-host'
-import { resolveMiodInstallRoot } from '../host-runtime/miod-app-paths'
+import { resolveMiodEntryScript } from '../host-runtime/miod-app-paths'
 import { MIOD_EXIT_CONFIGURATION } from '../serve-startup/miod-configuration-exit'
 import {
   MIOD_NODE_RUNTIME_MARKER_FILENAME,
@@ -61,7 +61,7 @@ export async function resolveBundledMiodRuntime(directory: string): Promise<stri
 }
 
 export async function resolveBundledMiodSlot(script = process.argv[1]): Promise<string> {
-  return resolveMiodInstallRoot(script ? await realpath(script) : script)
+  return dirname(await realpath(resolveMiodEntryScript(script)))
 }
 
 export async function isRunningAsBundledMiodRuntime(directory: string): Promise<boolean> {

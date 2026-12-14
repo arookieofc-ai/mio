@@ -135,8 +135,35 @@ export type NativeChatTurnStatus = {
 
 export type NativeChatTurnTimingByTurn = Readonly<Record<string, NativeChatTurnTiming>>
 
+const settledKeys = new WeakMap<
+  Readonly<Record<string, NativeChatTurnStatus>>,
+  ReadonlySet<string>
+>()
+
+export function nativeChatSettledTurnKeys(
+  completed: Readonly<Record<string, NativeChatTurnStatus>>
+): ReadonlySet<string> {
+  const cached = settledKeys.get(completed)
+  if (cached) {
+    return cached
+  }
+  const keys = new Set<string>()
+  for (const key of Object.keys(completed)) {
+    if (completed[key]!.workedSeconds != null) {
+      keys.add(key)
+    }
+  }
+  settledKeys.set(completed, keys)
+  return keys
+}
+
 /** The live turn's key when the transcript has no user message to hang it on. */
 export const NATIVE_CHAT_UNANCHORED_TURN_KEY = '__unanchored__'
+
+export function nativeChatTurnKeyLookup(turnKeys: readonly (string | undefined)[]) {
+  let keys: Set<string | undefined> | undefined
+  return { has: (key: string) => (keys ??= new Set(turnKeys)).has(key) }
+}
 
 /** Share start/stop reduction across platforms; unchanged timing retains reference for update bailouts. */
 export function reduceNativeChatTurnTiming(
@@ -152,7 +179,7 @@ export function reduceNativeChatTurnTiming(
     activeTurnKey: string
     /** Prior key of a replaced optimistic echo; carry timing only if that old key left the transcript. Omit for ordinary restart. */
     previousActiveTurnKey?: string
-    validTurnKeys: ReadonlySet<string>
+    validTurnKeys: Pick<ReadonlySet<string>, 'has'>
     isWorking: boolean
     workingStartedAt?: number | null
     now: number

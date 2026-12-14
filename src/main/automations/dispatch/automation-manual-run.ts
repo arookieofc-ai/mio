@@ -54,7 +54,7 @@ export async function createManualAutomationRun({
   allowRemoteHostScheduling: boolean
   launch(automation: Automation, run: AutomationRun, target: AutomationRunTargetResult): void
 }): Promise<AutomationRun> {
-  const listed = store.listAutomations().find((entry) => entry.id === automationId)
+  const listed = store.findListedAutomation(automationId)
   if (!listed) {
     throw new Error('Automation not found.')
   }

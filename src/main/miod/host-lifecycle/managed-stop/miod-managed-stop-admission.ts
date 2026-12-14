@@ -1,8 +1,13 @@
 import type { MiodManagedStopRequest } from '../../../../shared/remote-runtime/miod-lifecycle/miod-stop-request'
 import { persistMiodDaemonRetirementRecord } from './miod-completed-stop-receipt'
 import type { MiodDaemonRetirement } from '../../daemon/miod-daemon-retirement'
-import { stopMiodAutomationScheduler } from '../../host-runtime/miod-automations'
 import { holdMiodTerminalAdmissionUntilExit } from './miod-stop-terminal-admission'
+
+let stopMiodAutomationScheduler = (): void => {}
+
+export function bindMiodStopAutomationScheduler(stop: () => void): void {
+  stopMiodAutomationScheduler = stop
+}
 
 // Keep daemon imports lazy so entry loading cannot initialize native code.
 async function retireLazily(): Promise<MiodDaemonRetirement> {

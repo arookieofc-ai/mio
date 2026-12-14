@@ -1,7 +1,9 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import type { GitHubSlice } from '../github-slice-contract'
-import type { Worktree } from '../../../../../shared/worktree/types'
+import { hasWorktreeCatalogIndex } from '@/lib/workspace/ownership/worktree-catalog-locations'
+import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
+import { getIndexedReposById } from '../../repos/repository-catalog-index'
 import { getWorktreeGitHubIssueRepository } from '../../../../../shared/worktree/github-issue-repository'
 import { rightSidebarShowsPullRequestData } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { issueCacheKey } from '../cache/cache-identity'
@@ -10,27 +12,35 @@ import { settingsForGitHubRepoOwner } from '../work-items/work-item-routing'
 import { selectWorktreesByRepo } from '../../workspaces/catalog/workspace-record-fields'
 import { selectDrawsNewWorktreeCards } from '@/store/appearance/worktree-card-style'
 
+const queriedCatalogs = new WeakSet<AppState['worktreesByRepo']>()
+
+function findRefreshSource(state: AppState, worktreeId: string) {
+  const catalog = selectWorktreesByRepo(state)
+  if (!hasWorktreeCatalogIndex(catalog) && !queriedCatalogs.has(catalog)) {
+    queriedCatalogs.add(catalog)
+    for (const rows of Object.values(catalog)) {
+      const worktree = rows.find((row) => row.id === worktreeId)
+      if (worktree) {
+        return { worktree, repo: state.repos.find((row) => row.id === worktree.repoId) }
+      }
+    }
+    return undefined
+  }
+  const worktree = findFirstIndexedWorktree(catalog, worktreeId)
+  return worktree && { worktree, repo: getIndexedReposById(state.repos, worktree.repoId)[0] }
+}
+
 export const createStaleWorktreeRefreshActions = (
   get: Parameters<StateCreator<AppState>>[1]
 ): Pick<GitHubSlice, 'refreshGitHubForWorktreeIfStale'> => ({
   // Why: activation is the strongest freshness signal; route through the coordinator to keep coalescing/rate-limit guards.
   refreshGitHubForWorktreeIfStale: (worktreeId) => {
     const state = get()
-    let worktree: Worktree | undefined
-    for (const worktrees of Object.values(selectWorktreesByRepo(state))) {
-      worktree = worktrees.find((w) => w.id === worktreeId)
-      if (worktree) {
-        break
-      }
-    }
-    if (!worktree) {
+    const source = findRefreshSource(state, worktreeId)
+    if (!source?.repo) {
       return
     }
-
-    const repo = state.repos.find((r) => r.id === worktree.repoId)
-    if (!repo) {
-      return
-    }
+    const { worktree, repo } = source
 
     const now = Date.now()
     const branch = worktree.branch.replace(/^refs\/heads\//, '')

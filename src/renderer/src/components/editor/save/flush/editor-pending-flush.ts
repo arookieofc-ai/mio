@@ -137,6 +137,12 @@ export function hasEditorFrameFlush(state: EditorBufferViewIndex, fileId: string
   return frameFlushesOf(state, fileId).length > 0
 }
 
+export function hasEditorFlushHandler(state: EditorBufferViewIndex, fileId: string): boolean {
+  return editorBufferSiblingViewIds(state, fileId).some(
+    (id) => pendingEditorFlushes.has(id) || frameFlushes.has(id)
+  )
+}
+
 /** Runs `run` (a close or view switch that unmounts frames) once every frame view of these files
  *  handed over its pending edits, so a dirty check sees them; synchronous when none is mounted, else
  *  `deferred` (re-check what is still open). Each flush has its own deadline, bounding the delay. */

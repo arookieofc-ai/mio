@@ -13,11 +13,49 @@ export function runBenchmarkGit(root, args) {
   })
 }
 
+function benchmarkGitOutput(root, ...args) {
+  const result = runBenchmarkGit(root, args)
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(result.outputTruncated, false)
+  return result.stdout
+}
+
+export function resolveBenchmarkCommit(root, ref) {
+  return benchmarkGitOutput(
+    root,
+    'rev-parse',
+    '--verify',
+    '--end-of-options',
+    `${ref}^{commit}`
+  ).trim()
+}
+
+export function baselineTypeScriptSource(root, commit, roots = ['src']) {
+  const changed = new Set(
+    benchmarkGitOutput(root, 'diff', '--no-renames', '--name-only', commit, '--', ...roots).split(
+      /\r?\n/
+    )
+  )
+  return {
+    name: 'benchmark-baseline-typescript',
+    setup(builder) {
+      builder.onLoad({ filter: /\.tsx?$/ }, ({ path }) => {
+        const file = relative(root, path).split(sep).join('/')
+        if (!changed.has(file)) {
+          return undefined
+        }
+        return {
+          contents: benchmarkGitOutput(root, 'show', `${commit}:${file}`),
+          loader: file.endsWith('.tsx') ? 'tsx' : 'ts'
+        }
+      })
+    }
+  }
+}
+
 export function listBenchmarkModulePaths(root, commit, modulePaths) {
-  const listed = runBenchmarkGit(root, ['ls-tree', '--name-only', commit, '--', ...modulePaths])
-  assert.equal(listed.code, 0, listed.stderr)
-  assert.equal(listed.outputTruncated, false)
-  return new Set(listed.stdout.trim().split('\n'))
+  const listed = benchmarkGitOutput(root, 'ls-tree', '--name-only', commit, '--', ...modulePaths)
+  return new Set(listed.trim().split('\n'))
 }
 
 export function resolvePinnedBenchmarkSource(root, commit) {

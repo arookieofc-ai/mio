@@ -68,7 +68,7 @@ export function visibleReviewCardIds(args: {
 
 export function useVisiblePrRefreshReporting(args: {
   currentWorktreeId: string | null
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   groupBy: WorktreeGroupBy
   newCardStyle: boolean
   renderRows: RenderRow[]

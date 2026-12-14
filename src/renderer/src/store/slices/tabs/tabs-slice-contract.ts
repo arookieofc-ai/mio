@@ -102,6 +102,7 @@ export type TabsSlice = {
     opts?: { preservePreview?: boolean; worktreeId?: string; recordFocus?: boolean }
   ) => void
   closeUnifiedTabs: (tabIds: readonly string[]) => void
+  tryCloseCleanEditorTabs: (worktreeId: string, tabIds: readonly string[]) => boolean
   closeUnifiedTab: (
     tabId: string,
     opts?: {

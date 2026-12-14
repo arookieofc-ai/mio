@@ -212,7 +212,7 @@ function Panel(scenario: Scenario) {
               hostId="local"
               hostLabel="This Mac"
               workspaceLabel="settings-panel"
-              workspaces={new Map()}
+              workspaces={[]}
               onOpenWorkspace={() => {}}
               onSwitched={() => {}}
             />

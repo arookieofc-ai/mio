@@ -36,39 +36,37 @@ export function buildValidWorktreeIdsForSessionHydration(
   persistedWorktreeIds: Iterable<string>
 ): Set<string> {
   const worktreesByRepo = catalog.worktreesByRepo
-  const validWorktreeIds = new Set(
-    Object.values(worktreesByRepo)
-      .flat()
-      .map((worktree) => worktree.id)
-  )
-  const knownRepoIds = new Set(catalog.repos.map((repo) => repo.id))
-  const detectedWorktreesByRepo = catalog.detectedWorktreesByRepo ?? {}
-  const repoIdsWithLoadedWorktrees = new Set(
-    Object.entries(worktreesByRepo)
-      // Metadata fallbacks can omit host-less/scratch rows and cannot prove deletion (#1158). Explicitly non-authoritative listings disqualify a repo; no detection entry preserves legacy loaded status.
-      .filter(
-        ([repoId, worktrees]) =>
-          worktrees.length > 0 && detectedWorktreesByRepo[repoId]?.authoritative !== false
-      )
-      .map(([repoId]) => repoId)
-  )
-  const repoIdsWithAuthoritativeDetectedWorktrees = new Set(
-    Object.entries(detectedWorktreesByRepo)
-      .filter(([, detected]) => detected?.authoritative)
-      .map(([repoId]) => repoId)
-  )
+  const detectedWorktreesByRepo = catalog.detectedWorktreesByRepo
+  const validWorktreeIds = new Set<string>()
+  for (const repoId in worktreesByRepo) {
+    if (!Object.hasOwn(worktreesByRepo, repoId)) {
+      continue
+    }
+    for (const worktree of worktreesByRepo[repoId]) {
+      validWorktreeIds.add(worktree.id)
+    }
+  }
 
+  let knownRepoIds: Set<string> | undefined
   for (const worktreeId of persistedWorktreeIds) {
     if (validWorktreeIds.has(worktreeId) || parseWorkspaceKey(worktreeId)?.type === 'folder') {
       continue
     }
     const repoId = getRepoIdFromWorktreeId(worktreeId)
+    const authoritative = detectedWorktreesByRepo?.[repoId]?.authoritative
     // A failed scan cannot prove deletion; loaded rows or authoritative scans can (#1158).
     if (
-      knownRepoIds.has(repoId) &&
-      !repoIdsWithLoadedWorktrees.has(repoId) &&
-      !repoIdsWithAuthoritativeDetectedWorktrees.has(repoId)
+      (authoritative &&
+        detectedWorktreesByRepo &&
+        Object.hasOwn(detectedWorktreesByRepo, repoId)) ||
+      (authoritative !== false &&
+        Object.hasOwn(worktreesByRepo, repoId) &&
+        worktreesByRepo[repoId].length > 0)
     ) {
+      continue
+    }
+    knownRepoIds ??= new Set(catalog.repos.map((repo) => repo.id))
+    if (knownRepoIds.has(repoId)) {
       validWorktreeIds.add(worktreeId)
     }
   }

@@ -5,7 +5,7 @@ import {
 } from './ui-slice-hydration-values'
 import { getContextualTourProgressionForFeatureInteraction } from './ui-slice-contextual-tour-progression'
 import { getContextualTourStepIndex } from '../../../../../shared/feature-education/contextual-tours/contextual-tours'
-import type { FeatureInteractionState } from '../../../../../shared/feature-education/interactions/feature-interactions'
+import { incrementFeatureInteraction } from '../../../../../shared/feature-education/interactions/feature-interactions'
 import { getFeatureTipSeenId } from '../../../../../shared/feature-education/feature-tips'
 
 export function createUiFeatureActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
@@ -37,7 +37,7 @@ export function createUiFeatureActions(set: UISliceSet, get: UISliceGet): Partia
     setChatUiLaunchTipVariant: (variant) => set({ chatUiLaunchTipVariant: variant }),
     featureInteractions: {},
     workspaceBoardUsedBeforeLaunch: null,
-    recordFeatureInteraction: (id) => {
+    recordFeatureInteraction: (id, count = 1) => {
       let tourProgression: ReturnType<typeof getContextualTourProgressionForFeatureInteraction> =
         null
       let persistPromise = Promise.resolve()
@@ -46,18 +46,11 @@ export function createUiFeatureActions(set: UISliceSet, get: UISliceGet): Partia
           return s
         }
         tourProgression = getContextualTourProgressionForFeatureInteraction(s, id)
-        const existing = s.featureInteractions[id]
-        const next: FeatureInteractionState = {
-          ...s.featureInteractions,
-          [id]: {
-            firstInteractedAt: existing?.firstInteractedAt ?? Date.now(),
-            interactionCount: (existing?.interactionCount ?? 0) + 1
-          }
-        }
+        const next = incrementFeatureInteraction(s.featureInteractions, id, count)
         if (typeof window !== 'undefined') {
           const recordInteraction = window.api.ui.recordFeatureInteraction
           const persist = recordInteraction
-            ? recordInteraction(id).then((ui) => {
+            ? recordInteraction(id, count).then((ui) => {
                 set((current) => ({
                   featureInteractions: mergeFeatureInteractionState(
                     current.featureInteractions,

@@ -180,6 +180,8 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
   const oxfmt = resolveOxcCliInvocation('oxfmt', 'oxfmt', root)
   const existing = files.filter((file) => existsSync(path.join(root, file)))
   const step = (program, args) => ({ program, args })
+  const fileSteps = (program, args, paths) =>
+    chunkForCommandLine(paths).map((chunk) => step(program, [...args, ...chunk]))
   const tasks = []
 
   if (plan.typecheckProjects.length > 0) {
@@ -245,48 +247,40 @@ function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, transitive 
     if (existing.length > 0) {
       tasks.push({
         name: 'format',
-        steps: [
-          step(oxfmt.command, [
-            ...oxfmt.prefixArgs,
-            '--check',
-            '--no-error-on-unmatched-pattern',
-            ...(fitsCommandLine(existing) ? existing : ['.'])
-          ])
-        ]
+        steps: fileSteps(
+          oxfmt.command,
+          [...oxfmt.prefixArgs, '--check', '--no-error-on-unmatched-pattern'],
+          existing
+        )
       })
     }
     const lintable = existing.filter((file) => LINTABLE.test(file))
     if (lintable.length > 0) {
-      const wholeTree = !fitsCommandLine(lintable)
       const antiSlop = lintable.filter((file) =>
         ANTI_SLOP_ROOTS.some((root) => file.startsWith(root))
       )
-      tasks.push({
-        name: 'oxlint',
-        steps: [
-          step(oxlint.command, [
-            ...oxlint.prefixArgs,
-            '--quiet',
-            '--no-error-on-unmatched-pattern',
-            ...(wholeTree ? [] : lintable)
-          ]),
-          ...(antiSlop.length > 0
-            ? [
-                step(node, [
-                  'config/scripts/static-analysis/oxlint-contracts/sync-anti-slop-plugin.mjs'
-                ]),
-                step(bun(), [
-                  '--smol',
-                  ...oxlint.prefixArgs,
-                  '--config',
-                  'config/oxlint-anti-slop.json',
-                  '--deny-warnings',
-                  ...(wholeTree ? ANTI_SLOP_ROOTS : antiSlop)
-                ])
-              ]
-            : [])
-        ]
-      })
+      const steps = fileSteps(
+        oxlint.command,
+        [...oxlint.prefixArgs, '--quiet', '--no-error-on-unmatched-pattern'],
+        lintable
+      )
+      if (antiSlop.length > 0) {
+        steps.push(
+          step(node, ['config/scripts/static-analysis/oxlint-contracts/sync-anti-slop-plugin.mjs']),
+          ...fileSteps(
+            bun(),
+            [
+              '--smol',
+              ...oxlint.prefixArgs,
+              '--config',
+              'config/oxlint-anti-slop.json',
+              '--deny-warnings'
+            ],
+            antiSlop
+          )
+        )
+      }
+      tasks.push({ name: 'oxlint', steps })
     }
   }
   for (const check of plan.checks) {

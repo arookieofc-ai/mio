@@ -61,8 +61,13 @@ const subagentBlocks = new WeakMap<readonly NativeChatBlock[], NativeChatSubagen
 export function subagentItemBlock(
   message: Pick<NativeChatMessage, 'blocks'>
 ): NativeChatSubagentBlock | null {
-  if (subagentBlocks.has(message.blocks)) {
-    return subagentBlocks.get(message.blocks)!
+  if (message.blocks.length === 1) {
+    const block = message.blocks[0]!
+    return isSubagentBlock(block) ? block : null
+  }
+  const cached = subagentBlocks.get(message.blocks)
+  if (cached !== undefined) {
+    return cached
   }
   let found: NativeChatSubagentBlock | null = null
   for (const block of message.blocks) {

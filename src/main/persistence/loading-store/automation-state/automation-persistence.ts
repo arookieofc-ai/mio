@@ -30,6 +30,8 @@ import {
 } from '../../scheduling-automations/automation-context-migration'
 import {
   createAutomation as createAutomationOperation,
+  findListedAutomation,
+  listAutomationTickEntries,
   listAutomations as listAutomationsOperation,
   updateAutomation as updateAutomationOperation,
   type AutomationDefinitionOperations
@@ -101,6 +103,21 @@ export class AutomationPersistence {
 
   listAutomations(): Automation[] {
     return listAutomationsOperation(this[automationPersistenceContext].runtime.state)
+  }
+
+  hasEnabledAutomations(): boolean {
+    return (
+      this[automationPersistenceContext].runtime.state.automations?.some((row) => row.enabled) ??
+      false
+    )
+  }
+
+  listAutomationTickEntries(now: number) {
+    return listAutomationTickEntries(this[automationPersistenceContext].runtime.state, now)
+  }
+
+  findListedAutomation(id: string) {
+    return findListedAutomation(this[automationPersistenceContext].runtime.state, id)
   }
 
   listAutomationsForScope(params?: AutomationListParams | null): AutomationListResult {
@@ -226,40 +243,18 @@ export class AutomationPersistence {
   }
 
   advanceAutomationNextRun(id: string, now = Date.now()): Automation {
-    return advanceAutomationNextRunOperation(
-      this[automationPersistenceContext].runtime.state,
-      () => {
-        markAutomationDefinitionDomain(this)
-        this[automationPersistenceContext].flushBarriers.flush()
-      },
-      id,
-      this[automationPersistenceContext].runtime.storageAuthority,
-      now
-    )
+    const { state, flush, storageAuthority } = getAutomationDefinitionOperations(this)
+    return advanceAutomationNextRunOperation(state, flush, id, storageAuthority, now)
   }
 
   advanceAutomationNextRuns(ids: ReadonlySet<string>, now = Date.now()): number {
-    return advanceAutomationNextRunsOperation(
-      this[automationPersistenceContext].runtime.state,
-      () => {
-        markAutomationDefinitionDomain(this)
-        this[automationPersistenceContext].flushBarriers.flush()
-      },
-      ids,
-      this[automationPersistenceContext].runtime.storageAuthority,
-      now
-    )
+    const { state, flush, storageAuthority } = getAutomationDefinitionOperations(this)
+    return advanceAutomationNextRunsOperation(state, flush, ids, storageAuthority, now)
   }
 
   disableAutomations(ids: ReadonlySet<string>): number {
-    return disableAutomationsOperation(
-      this[automationPersistenceContext].runtime.state,
-      () => {
-        markAutomationDefinitionDomain(this)
-        this[automationPersistenceContext].flushBarriers.flush()
-      },
-      ids
-    )
+    const { state, flush } = getAutomationDefinitionOperations(this)
+    return disableAutomationsOperation(state, flush, ids)
   }
 
   getLatestAutomationOccurrence(automation: Automation, now = Date.now()): number | null {

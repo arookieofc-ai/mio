@@ -23,6 +23,8 @@ import {
   nativeChatRowHeightWithControlsInFlow
 } from '../../viewport/virtualization/native-chat-row-height-estimate'
 import type { NativeChatTranscriptSlotsInput } from './native-chat-transcript-input'
+import { onlyRunningCommandOutputChanged } from '../projection/native-chat-streamed-command-output'
+import { rebuildAppendedLiveTurn } from './native-chat-appended-turn'
 
 /** Where each row is drawn: a slot's own row or a work run's member (`member` its run position)
  *  by the slot's index; a note cluster's rows as -1. */
@@ -30,9 +32,24 @@ type SlotPlace = { at: number; inRun: boolean; member?: number }
 
 const slotIndexes = new WeakMap<readonly NativeChatTranscriptSlot[], Map<string, SlotPlace>>()
 
-function slotIndexById(slots: readonly NativeChatTranscriptSlot[]): Map<string, SlotPlace> {
+function streamedSlotPlace(
+  slots: readonly NativeChatTranscriptSlot[],
+  id: string
+): SlotPlace | undefined {
   let index = slotIndexes.get(slots)
   if (!index) {
+    const tail = slots.at(-1)
+    if (
+      tail?.kind === 'message' &&
+      !tail.itemNotes?.length &&
+      (tail.workRun?.at(-1) ?? tail.message).id === id
+    ) {
+      return {
+        at: slots.length - 1,
+        inRun: tail.workRun !== undefined,
+        member: tail.workRun && tail.workRun.length - 1
+      }
+    }
     index = new Map()
     for (const [at, slot] of slots.entries()) {
       if (slot.kind !== 'message') {
@@ -52,7 +69,7 @@ function slotIndexById(slots: readonly NativeChatTranscriptSlot[]): Map<string, 
     }
     slotIndexes.set(slots, index)
   }
-  return index
+  return index.get(id)
 }
 
 /** A run with `current` in place of `before`, or null when the run's drawing would change: its
@@ -61,18 +78,27 @@ function withStreamedRunMember(
   slot: NativeChatMessageSlot,
   at: number | undefined,
   before: NativeChatMessage,
-  current: NativeChatMessage
+  current: NativeChatMessage,
+  commandOutput: boolean
 ): NativeChatMessageSlot | null {
   const members = slot.workRun ?? []
   const isHead = slot.message === before
   if (at === undefined || members[at] !== before || before.state !== current.state) {
     return null
   }
-  if (isHead && nativeChatWorkRunMember(before, slot.receipt !== undefined, false) === 'lead') {
+  if (
+    !commandOutput &&
+    isHead &&
+    nativeChatWorkRunMember(before, slot.receipt !== undefined, false) === 'lead'
+  ) {
     return null
   }
   const workRun = members.slice()
   workRun[at] = current
+  const updated = { ...slot, workRun, message: isHead ? current : slot.message }
+  if (commandOutput) {
+    return updated
+  }
   // Only a thought's text changed, so the run's calls and header hold.
   noteStreamedTextStage(workRun, members)
   // The run's reader diffs against the laid-out run, so name every member changed since it.
@@ -81,7 +107,7 @@ function withStreamedRunMember(
   if (earlier) {
     noteRevisedInPlace(workRun, laidOut, earlier.includes(at) ? earlier : [...earlier, at])
   }
-  return { ...slot, workRun, message: isHead ? current : slot.message }
+  return updated
 }
 
 /** What a slot draws of its row: a streamed row that keeps these keeps its slot as built. */
@@ -171,10 +197,11 @@ export function withStreamedRows(
     if (before === current) {
       continue
     }
-    if (!sameBesideText(before, current)) {
+    const commandOutput = !sameBesideText(before, current)
+    if (commandOutput && !onlyRunningCommandOutputChanged(before, current)) {
       return null
     }
-    const place = slotIndexById(slots).get(current.id)
+    const place = streamedSlotPlace(slots, current.id)
     // A row with no slot is not drawn (folded, or the live line's reasoning).
     if (place === undefined) {
       continue
@@ -185,7 +212,7 @@ export function withStreamedRows(
       return null
     }
     if (place.inRun) {
-      const run = withStreamedRunMember(slot, place.member, before, current)
+      const run = withStreamedRunMember(slot, place.member, before, current, commandOutput)
       if (!run) {
         return null
       }
@@ -209,7 +236,10 @@ export function withStreamedRows(
     return slots
   }
   // A patch moves no slot, so its index holds; key readers keep what they built for `slots`.
-  slotIndexes.set(next, slotIndexById(slots))
+  const index = slotIndexes.get(slots)
+  if (index) {
+    slotIndexes.set(next, index)
+  }
   noteStreamedTextStage(next, slots)
   noteRevisedInPlace(next, slots, patchedAt)
   return next
@@ -231,16 +261,20 @@ export function createNativeChatStreamedTranscript(): (
     saved: readonly NativeChatMessage[]
     rows: readonly NativeChatMessage[]
     built: Built
+    translate?: Translate
   } | null = null
   // The last window's rows and slots: a window revising those rows in place patches only there.
   let last: { rows: readonly NativeChatMessage[]; slots: NativeChatTranscriptSlot[] } | null = null
   return (input, saved, rows, t) => {
-    if (!base || base.input !== input || base.saved !== saved) {
+    if (!base || base.input !== input || base.saved !== saved || base.translate !== t) {
+      const appended =
+        base && base.translate === t ? rebuildAppendedLiveTurn(base, input, saved, t) : undefined
       base = {
         input,
         saved,
         rows: saved,
-        built: buildNativeChatTranscript({ ...input, messages: saved }, t)
+        translate: t,
+        built: appended ?? buildNativeChatTranscript({ ...input, messages: saved }, t)
       }
       last = null
     }
@@ -257,7 +291,13 @@ export function createNativeChatStreamedTranscript(): (
       last = { rows, slots }
       return { ...base.built, slots }
     }
-    base = { input, saved, rows, built: buildNativeChatTranscript({ ...input, messages: rows }, t) }
+    base = {
+      input,
+      saved,
+      rows,
+      translate: t,
+      built: buildNativeChatTranscript({ ...input, messages: rows }, t)
+    }
     last = { rows, slots: base.built.slots }
     return base.built
   }

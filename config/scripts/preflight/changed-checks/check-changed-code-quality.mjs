@@ -7,7 +7,7 @@ import { runProcessSync } from '@mio/process-host'
 import { scanAstGrep } from '../../static-analysis/structural-scan/ast-grep-scan.mjs'
 import { resolveOxlintInvocation } from '../../tool-invocation/oxlint-cli-invocation.mjs'
 import { createExistingTypeAssertionMatcher } from '../../static-analysis/type-assertion-budget/existing-type-assertions.mjs'
-import { codeQualityScanPaths } from './changed-check-path-arguments.mjs'
+import { chunkForCommandLine } from './changed-check-path-arguments.mjs'
 import {
   collectAddedLineRanges,
   runGit,
@@ -135,7 +135,27 @@ function normalizedDiagnosticPath(root, filename) {
   return path.relative(root, absolutePath).split(path.sep).join('/')
 }
 
-function diagnosticLineRange(root, filename, span) {
+export function createDiagnosticSourceReader(root) {
+  let current
+  return (filename) => {
+    const absolutePath = path.isAbsolute(filename) ? filename : path.join(root, filename)
+    if (current?.absolutePath !== absolutePath) {
+      const bytes = readFileSync(absolutePath)
+      let lines
+      current = {
+        absolutePath,
+        bytes,
+        highlightedLines(range) {
+          lines ??= bytes.toString('utf8').split(/\r?\n/)
+          return lines.slice(range.start - 1, range.end)
+        }
+      }
+    }
+    return current
+  }
+}
+
+function diagnosticLineRange(readSource, filename, span) {
   const startLine = span.line
   if (!Number.isInteger(startLine)) {
     return null
@@ -143,9 +163,9 @@ function diagnosticLineRange(root, filename, span) {
   if (!Number.isInteger(span.offset) || !Number.isInteger(span.length) || span.length === 0) {
     return { start: startLine, end: startLine }
   }
-  const absolutePath = path.isAbsolute(filename) ? filename : path.join(root, filename)
-  const source = readFileSync(absolutePath)
-  const highlighted = source.subarray(span.offset, span.offset + span.length).toString('utf8')
+  const highlighted = readSource(filename)
+    .bytes.subarray(span.offset, span.offset + span.length)
+    .toString('utf8')
   return { start: startLine, end: startLine + (highlighted.match(/\n/g)?.length ?? 0) }
 }
 
@@ -267,12 +287,11 @@ export function isMovedCode(highlightedLines, baseBlocks) {
 }
 
 export function createMovedCodeMatcher(baseBlocks) {
-  // Base-revision blocks stay fixed for the gate run; normalize each visited block once.
-  const normalizedBlocks = new Map()
-  return (highlightedLines) => matchMovedCode(highlightedLines, baseBlocks, normalizedBlocks)
+  const indexedBlocks = new Map()
+  return (highlightedLines) => matchMovedCode(highlightedLines, baseBlocks, indexedBlocks)
 }
 
-function matchMovedCode(highlightedLines, baseBlocks, normalizedBlocks) {
+function matchMovedCode(highlightedLines, baseBlocks, indexedBlocks) {
   const needle = highlightedLines.map(normalizeSourceLine).filter((line) => line !== '')
   if (needle.length === 0) {
     return false
@@ -280,42 +299,37 @@ function matchMovedCode(highlightedLines, baseBlocks, normalizedBlocks) {
   // Moved diagnostics can extend into changed dependency arrays; require same base anchor, preserved order and near-complete span rather than exact whole-block equality.
   const MIN_COVERAGE = 0.9
   return baseBlocks.some((block) => {
-    let haystack = normalizedBlocks.get(block)
-    if (!haystack) {
-      haystack = block.map(normalizeSourceLine).filter((line) => line !== '')
-      normalizedBlocks.set(block, haystack)
-    }
-    for (let start = 0; start < haystack.length; start += 1) {
-      if (haystack[start] !== needle[0]) {
-        continue
-      }
-      let matched = 1
-      let cursor = start + 1
-      for (let index = 1; index < needle.length && cursor < haystack.length; index += 1) {
-        while (cursor < haystack.length && haystack[cursor] !== needle[index]) {
-          cursor += 1
-        }
-        if (cursor < haystack.length) {
-          matched += 1
-          cursor += 1
+    let indexed = indexedBlocks.get(block)
+    if (!indexed) {
+      const lines = block.map(normalizeSourceLine).filter(Boolean)
+      const firstIndex = new Map()
+      for (let index = 0; index < lines.length; index += 1) {
+        if (!firstIndex.has(lines[index])) {
+          firstIndex.set(lines[index], index)
         }
       }
-      if (matched / needle.length >= MIN_COVERAGE) {
-        return true
-      }
+      indexed = { lines, firstIndex }
+      indexedBlocks.set(block, indexed)
     }
-    return false
+    let cursor = indexed.firstIndex.get(needle[0])
+    if (cursor === undefined) {
+      return false
+    }
+    let matched = 1
+    while (matched < needle.length) {
+      cursor = indexed.lines.indexOf(needle[matched], cursor + 1)
+      if (cursor === -1) {
+        break
+      }
+      matched += 1
+    }
+    return matched / needle.length >= MIN_COVERAGE
   })
 }
 
-function diagnosticHighlightedLines(root, filename, span) {
-  const absolutePath = path.isAbsolute(filename) ? filename : path.join(root, filename)
-  const source = readFileSync(absolutePath, 'utf8').split(/\r?\n/)
-  const range = diagnosticLineRange(root, filename, span)
-  if (range === null) {
-    return []
-  }
-  return source.slice(range.start - 1, range.end)
+function diagnosticHighlightedLines(readSource, filename, span) {
+  const range = diagnosticLineRange(readSource, filename, span)
+  return range ? readSource(filename).highlightedLines(range) : []
 }
 
 export function diagnosticTouchesAddedLines(
@@ -324,7 +338,8 @@ export function diagnosticTouchesAddedLines(
   root = process.cwd(),
   baseBlocks = [],
   movedCodeMatcher = isMovedCode,
-  existingAssertionMatcher = () => false
+  existingAssertionMatcher = () => false,
+  readSource = createDiagnosticSourceReader(root)
 ) {
   const file = normalizedDiagnosticPath(root, diagnostic.filename)
   const ranges = rangesByFile.get(file)
@@ -332,17 +347,14 @@ export function diagnosticTouchesAddedLines(
     return false
   }
   return (diagnostic.labels ?? []).some((label) => {
-    const lineRange = diagnosticLineRange(root, diagnostic.filename, label.span)
+    const lineRange = diagnosticLineRange(readSource, diagnostic.filename, label.span)
     if (lineRange === null || !overlapsAddedLines(lineRange.start, lineRange.end, ranges)) {
       return false
     }
     if (diagnostic.code === 'typescript(consistent-type-assertions)') {
       const { offset, length } = label.span
       if (Number.isInteger(offset) && offset >= 0 && Number.isInteger(length) && length > 0) {
-        const absolute = path.isAbsolute(diagnostic.filename)
-          ? diagnostic.filename
-          : path.join(root, diagnostic.filename)
-        const source = readFileSync(absolute)
+        const source = readSource(diagnostic.filename).bytes
         if (offset + length <= source.length) {
           const fragment = source.subarray(offset, offset + length).toString('utf8')
           if (existingAssertionMatcher(fragment)) {
@@ -352,7 +364,7 @@ export function diagnosticTouchesAddedLines(
       }
     }
     return !movedCodeMatcher(
-      diagnosticHighlightedLines(root, diagnostic.filename, label.span),
+      readSource(diagnostic.filename).highlightedLines(lineRange),
       baseBlocks
     )
   })
@@ -379,19 +391,28 @@ function printDiagnostic(diagnostic, root) {
 // Why: only the casting scan enforces `assertionStyle: never`, so under the root config an
 // `as` cast is legal and the required SAFETY: directive reads as unused. The untyped
 // scan reports that as a warning, which the gate counts, so exempt exactly those directives.
-export function isCastingDirectiveUnusedWarning(diagnostic, root) {
+export function isCastingDirectiveUnusedWarning(
+  diagnostic,
+  root,
+  readSource = createDiagnosticSourceReader(root)
+) {
   if (!/^Unused (?:oxlint|eslint)-disable/.test(diagnostic.message ?? '')) {
     return false
   }
   return (diagnostic.labels ?? []).some((label) =>
-    diagnosticHighlightedLines(root, diagnostic.filename, label.span).some((line) =>
+    diagnosticHighlightedLines(readSource, diagnostic.filename, label.span).some((line) =>
       CASTING_DISABLE_PATTERN.test(line)
     )
   )
 }
 
 // Unloaded plugin directives are checked by their owning scan.
-export function isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scanLabel) {
+export function isUnloadedPluginDirectiveUnusedWarning(
+  diagnostic,
+  root,
+  scanLabel,
+  readSource = createDiagnosticSourceReader(root)
+) {
   if (!/^Unused (?:oxlint|eslint)-disable/.test(diagnostic.message ?? '')) {
     return false
   }
@@ -403,12 +424,9 @@ export function isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scanLab
         if (span.offset === undefined || span.length === undefined) {
           return false
         }
-        const file = path.isAbsolute(diagnostic.filename)
-          ? diagnostic.filename
-          : path.join(root, diagnostic.filename)
         // Oxlint spans use UTF-8 byte offsets, including before non-ASCII comments.
-        const directive = readFileSync(file)
-          .subarray(span.offset, span.offset + span.length)
+        const directive = readSource(diagnostic.filename)
+          .bytes.subarray(span.offset, span.offset + span.length)
           .toString('utf8')
         const rules = directive.split('--')[0]
         return EXPLICIT_DISABLE_RULE_PATTERN.test(rules) && !/\breact-doctor\//.test(rules)
@@ -416,7 +434,7 @@ export function isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scanLab
     )
   }
   return (diagnostic.labels ?? []).some((label) =>
-    diagnosticHighlightedLines(root, diagnostic.filename, label.span).some(
+    diagnosticHighlightedLines(readSource, diagnostic.filename, label.span).some(
       (line) =>
         ANTI_SLOP_DISABLE_PATTERN.test(line) ||
         REACT_DOCTOR_DISABLE_PATTERN.test(line) ||
@@ -521,31 +539,33 @@ export function main(
   }
 
   const baseSources = collectBaseSources(root, comparisonBase)
-  const baseBlocks = baseSources.map(({ source }) =>
-    source.split(/\r?\n/).map(normalizeSourceLine).filter(Boolean)
-  )
+  const baseBlocks = baseSources.map(({ source }) => source.split(/\r?\n/))
   const movedCodeMatcher = createMovedCodeMatcher(baseBlocks)
   const existingAssertionMatcher = createExistingTypeAssertionMatcher(
     assertionBaselineSources(root, comparisonBase, baseSources)
   )
 
-  const scanPaths = codeQualityScanPaths(files)
+  const batches = process.platform === 'win32' ? chunkForCommandLine(files) : [files]
   let failures = 0
   for (const scan of OXLINT_SCANS) {
-    const diagnostics = runOxlintScan(root, scan, scanPaths).filter(
-      (diagnostic) =>
-        !isSuppressedDiagnostic(diagnostic, root) &&
-        !isCastingDirectiveUnusedWarning(diagnostic, root) &&
-        !isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scan.label) &&
-        diagnosticTouchesAddedLines(
-          diagnostic,
-          rangesByFile,
-          root,
-          baseBlocks,
-          movedCodeMatcher,
-          existingAssertionMatcher
-        )
-    )
+    const readSource = createDiagnosticSourceReader(root)
+    const diagnostics = batches
+      .flatMap((batch) => runOxlintScan(root, scan, batch))
+      .filter(
+        (diagnostic) =>
+          !isSuppressedDiagnostic(diagnostic, root) &&
+          !isCastingDirectiveUnusedWarning(diagnostic, root, readSource) &&
+          !isUnloadedPluginDirectiveUnusedWarning(diagnostic, root, scan.label, readSource) &&
+          diagnosticTouchesAddedLines(
+            diagnostic,
+            rangesByFile,
+            root,
+            baseBlocks,
+            movedCodeMatcher,
+            existingAssertionMatcher,
+            readSource
+          )
+      )
     for (const diagnostic of diagnostics) {
       printDiagnostic(diagnostic, root)
     }
@@ -555,9 +575,20 @@ export function main(
     )
   }
 
-  const astGrepFindings = runAstGrepScan(root, scanPaths).filter((diagnostic) =>
-    diagnosticTouchesAddedLines(diagnostic, rangesByFile, root, baseBlocks, movedCodeMatcher)
-  )
+  const readAstSource = createDiagnosticSourceReader(root)
+  const astGrepFindings = batches
+    .flatMap((batch) => runAstGrepScan(root, batch))
+    .filter((diagnostic) =>
+      diagnosticTouchesAddedLines(
+        diagnostic,
+        rangesByFile,
+        root,
+        baseBlocks,
+        movedCodeMatcher,
+        undefined,
+        readAstSource
+      )
+    )
   for (const diagnostic of astGrepFindings) {
     printDiagnostic(diagnostic, root)
   }

@@ -2,7 +2,10 @@ import type {
   NativeChatBlock,
   NativeChatMessage
 } from '../../../../../../shared/native-chat/native-chat-types'
-import { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
+import {
+  nativeChatRowMarkdown,
+  nativeChatTextOrContent
+} from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
 import { withoutSentImagePromptMarkers } from '../../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { nativeChatBlocksInOwnWords } from '../../../../../../shared/native-chat/transcript/pending-sends/native-chat-stopped-before-start'
 import { nativeChatStoppedBeforeStartLabel } from './native-chat-stopped-before-start-row'
@@ -13,8 +16,7 @@ export function nativeChatMessageRowBlocks(
   message: NativeChatMessage,
   t?: Translate
 ): NativeChatBlock[] {
-  return nativeChatBlocksInOwnWords(
-    withoutSentImagePromptMarkers(message),
+  return nativeChatBlocksInOwnWords(withoutSentImagePromptMarkers(message), () =>
     nativeChatStoppedBeforeStartLabel(t)
   )
 }
@@ -24,13 +26,14 @@ export function nativeChatAgentRowWords(message: NativeChatMessage, t?: Translat
   // A thought heading a run reads inside it, so the row has no words of its own.
   return message.role === 'reasoning'
     ? ''
-    : deriveNativeChatRowContent(nativeChatMessageRowBlocks(message, t)).markdown
+    : nativeChatRowMarkdown(nativeChatMessageRowBlocks(message, t))
 }
 
 /** Whether an agent row draws images: a response with no words can still hold its turn's actions. */
 export function nativeChatAgentRowHasImages(message: NativeChatMessage, t?: Translate): boolean {
-  return (
-    message.role !== 'reasoning' &&
-    deriveNativeChatRowContent(nativeChatMessageRowBlocks(message, t)).hasImages
-  )
+  if (message.role === 'reasoning') {
+    return false
+  }
+  const content = nativeChatTextOrContent(nativeChatMessageRowBlocks(message, t))
+  return typeof content !== 'string' && content.hasImages
 }

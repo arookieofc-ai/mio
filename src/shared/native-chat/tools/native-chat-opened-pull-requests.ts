@@ -1,6 +1,6 @@
 import { parseGitHubIssueOrPRLink, type RepoSlug } from '../../github/repositories/links'
 import { parseGitLabIssueOrMRLink, type ProjectSlug } from '../../new-workspace/gitlab-links'
-import type { NativeChatMessage } from '../native-chat-types'
+import { isToolCallBlock, type NativeChatMessage } from '../native-chat-types'
 import { nativeChatToolCallScript } from './native-chat-tool-call-script'
 import { pairToolBlocks } from './native-chat-tool-pairs'
 
@@ -312,6 +312,9 @@ export function nativeChatTurnOpenedPullRequests(
   const clippedCreateOutputs: string[] = []
   let latestChangeKey: string | undefined
   for (const [index, message] of messages.entries()) {
+    if (!message.blocks.some(isToolCallBlock)) {
+      continue
+    }
     let evidence = options.cache?.get(message)
     if (!evidence) {
       evidence = messageEvidence(message, options.fullOutputs)

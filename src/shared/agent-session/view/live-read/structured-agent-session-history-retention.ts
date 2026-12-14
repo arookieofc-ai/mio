@@ -8,6 +8,18 @@ import {
 import { readAgentJournalTurn } from '../../lifecycle/records/agent-session-turn-record'
 import { agentSessionHasOlderTranscript } from '../../conversation-context/agent-session-context-clear'
 
+export function trimmedHistoryContainsTurn(
+  items: StructuredAgentSessionState['items'],
+  retainedCount: number
+): boolean {
+  for (let index = 0; index < items.length - retainedCount; index++) {
+    if (readAgentJournalTurn(items[index].body) !== null) {
+      return true
+    }
+  }
+  return false
+}
+
 export function trimStructuredAgentSessionHistory(
   state: StructuredAgentSessionState
 ): StructuredAgentSessionState {
@@ -19,9 +31,7 @@ export function trimStructuredAgentSessionHistory(
   ) {
     return state
   }
-  const lostTurnRow = state.items
-    .slice(0, state.items.length - items.length)
-    .some((item) => readAgentJournalTurn(item.body) !== null)
+  const lostTurnRow = trimmedHistoryContainsTurn(state.items, items.length)
   return {
     ...state,
     items,

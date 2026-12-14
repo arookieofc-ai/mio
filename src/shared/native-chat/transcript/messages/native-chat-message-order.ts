@@ -40,10 +40,17 @@ export function orderNativeChatDisplayEntries<T>(
   entries: readonly T[],
   messageOf: (entry: T) => NativeChatMessage
 ): T[] {
-  return [0, 1, 2, 3].flatMap((rank) => {
-    const tier = entries.filter((entry) => nativeChatDisplaySortRank(messageOf(entry)) === rank)
-    return rank === 0 ? orderNativeChatTranscriptEntries(tier, messageOf) : tier
-  })
+  const tiers: T[][] = [[], [], [], []]
+  for (const entry of entries) {
+    tiers[nativeChatDisplaySortRank(messageOf(entry))]!.push(entry)
+  }
+  const ordered = orderNativeChatTranscriptEntries(tiers[0]!, messageOf)
+  for (let rank = 1; rank < tiers.length; rank++) {
+    for (const entry of tiers[rank]!) {
+      ordered.push(entry)
+    }
+  }
+  return ordered
 }
 
 export function orderNativeChatDisplayMessages(

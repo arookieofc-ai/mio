@@ -5,7 +5,6 @@ import {
 } from '@/components/native-chat/session/status/structured-agent-session-tabs'
 import { useAppStore } from '@/store'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import type { AppState } from '@/store/types'
 import {
   getSettingsFocusedExecutionHostId,
@@ -41,7 +40,6 @@ export type AllAgentPaneThreadsStoreData = Pick<
   activityTabs: ActivityTabProjection
   /** Same list while no chat tab changes; the builder indexes it by pane key only when a pane needs it. */
   structuredTabs: readonly StructuredTab[]
-  worktreeMap: ReturnType<typeof getIndexedWorktreeMap>
   repoMap: ReturnType<typeof getIndexedRepoMap>
   generatedTitlesEnabled: boolean
 }
@@ -95,7 +93,6 @@ export function selectAllAgentPaneThreadStoreData(s: AppState): AllAgentPaneThre
     floatingWorkspacePath: s.floatingWorkspacePath,
     detectedWorktreesByRepo: selectDetectedWorktreesByRepo(s),
     getKnownWorktreeById: s.getKnownWorktreeById,
-    worktreeMap: getIndexedWorktreeMap(selectWorktreesByRepo(s)),
     repoMap: getIndexedRepoMap(s.repos),
     acknowledgedAgentsByPaneKey: s.acknowledgedAgentsByPaneKey,
     activityClearedAtByPaneKey: s.activityClearedAtByPaneKey,

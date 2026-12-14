@@ -52,10 +52,13 @@ export function emitAgentSubjectReads(
   captured?: readonly AgentSubjectRead[],
   intent: AgentSubjectReadIntent = 'view'
 ): void {
-  const reads =
-    captured === undefined
-      ? captureAgentSubjectReads(subjectKeys, intent)
-      : captured.filter((read) => subjectKeys.includes(read.subjectKey))
+  let reads: AgentSubjectRead[]
+  if (captured === undefined) {
+    reads = captureAgentSubjectReads(subjectKeys, intent)
+  } else {
+    const selected = new Set(subjectKeys)
+    reads = captured.filter((read) => selected.has(read.subjectKey))
+  }
   if (listeners.size === 0) {
     return
   }

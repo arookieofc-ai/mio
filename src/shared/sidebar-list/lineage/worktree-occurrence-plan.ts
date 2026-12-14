@@ -35,6 +35,16 @@ export type WorktreeOccurrencePlan<Row> = {
   preferredByIdentity: ReadonlyMap<string, WorktreeOccurrence<Row>>
 }
 
+export function registerPreferredOccurrence<Row>(
+  preferred: Map<string, WorktreeOccurrence<Row>>,
+  identity: string,
+  occurrence: WorktreeOccurrence<Row>
+): void {
+  if (occurrence.placement !== 'pinned' || !preferred.has(identity)) {
+    preferred.set(identity, occurrence)
+  }
+}
+
 /** Compute placement/disclosure before collapse removes occurrences. */
 export function buildWorktreeOccurrencePlan<
   Row,
@@ -71,7 +81,6 @@ export function buildWorktreeOccurrencePlan<
     sectionKey: string,
     placement: 'pinned' | 'natural',
     sectionPath: OccurrenceSectionPath,
-    isPinnedSection: boolean,
     row: Row,
     identity: string,
     isLastChild: boolean
@@ -89,9 +98,7 @@ export function buildWorktreeOccurrencePlan<
       isLastChild,
       showProjectName: false
     }
-    if (!isPinnedSection || !preferredByIdentity.has(identity)) {
-      preferredByIdentity.set(identity, occurrence)
-    }
+    registerPreferredOccurrence(preferredByIdentity, identity, occurrence)
     return occurrence
   }
   for (const section of sections) {
@@ -102,7 +109,6 @@ export function buildWorktreeOccurrencePlan<
     }
     const sectionPath = section.revealPath ?? { key: section.key }
     const placement = section.placement ?? 'natural'
-    const isPinnedSection = section.placement === 'pinned'
     let sectionHasLineageChild = false
     if (parentByIdentity) {
       for (const row of items) {
@@ -116,15 +122,7 @@ export function buildWorktreeOccurrencePlan<
       if (items.length === 1) {
         const row = items[0]
         bySection.set(section.key, [
-          makeFlatOccurrence(
-            section.key,
-            placement,
-            sectionPath,
-            isPinnedSection,
-            row,
-            identityOf(row),
-            true
-          )
+          makeFlatOccurrence(section.key, placement, sectionPath, row, identityOf(row), true)
         ])
         continue
       }
@@ -139,15 +137,7 @@ export function buildWorktreeOccurrencePlan<
         }
         emitted.add(identity)
         occurrences.push(
-          makeFlatOccurrence(
-            section.key,
-            placement,
-            sectionPath,
-            isPinnedSection,
-            row,
-            identity,
-            i === lastIndex
-          )
+          makeFlatOccurrence(section.key, placement, sectionPath, row, identity, i === lastIndex)
         )
       }
       bySection.set(section.key, occurrences)
@@ -204,9 +194,7 @@ export function buildWorktreeOccurrencePlan<
             args.projectIdOf(next.row) !== args.projectIdOf(next.parent.row)
         }
         occurrences.push(occurrence)
-        if (!isPinnedSection || !preferredByIdentity.has(identity)) {
-          preferredByIdentity.set(identity, occurrence)
-        }
+        registerPreferredOccurrence(preferredByIdentity, identity, occurrence)
         if (descendants) {
           for (let i = descendants.length - 1; i >= 0; i -= 1) {
             pending.push({
@@ -233,7 +221,6 @@ export function buildWorktreeOccurrencePlan<
             section.key,
             placement,
             sectionPath,
-            isPinnedSection,
             row,
             identity,
             i === lastRootIndex

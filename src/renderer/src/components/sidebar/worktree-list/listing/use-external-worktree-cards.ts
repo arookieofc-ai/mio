@@ -16,16 +16,71 @@ import {
 } from './new-external-worktrees-inbox-actions'
 import { buildNewExternalWorktreesInboxCandidates } from './new-external-worktrees-inbox-candidates'
 import { selectDetectedWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { getHiddenDetectedRowRevision } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import {
   indexHiddenProjects,
   withoutHiddenFilterRepoIds
 } from '../../../../../../shared/project/catalog/hidden-projects'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
+import type {
+  ImportedWorktreesCardCandidate,
+  NewExternalWorktreesInboxCandidate
+} from '../../../../../../shared/sidebar-list/row-types'
+import { reuseArrayIfEqual } from '../../workspace-card/activity/worktree-agent-row-selectors'
 
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 const EMPTY_IMPORTED_ACTION_STATE = new Map<string, ImportedWorktreeCardActionState>()
 const EMPTY_INBOX_ACTION_STATE = new Map<string, NewExternalWorktreesInboxActionState>()
 const EMPTY_FORCE_VISIBLE_REPO_IDS = new Set<string>()
+
+type Notice = ImportedWorktreesCardCandidate | NewExternalWorktreesInboxCandidate
+type DetectedCatalog = AppState['detectedWorktreesByRepo']
+
+function noticeRows(notice: Notice) {
+  return 'hiddenWorktrees' in notice ? notice.hiddenWorktrees : notice.inboxWorktrees
+}
+
+function sameNotices(previous: ReadonlyMap<string, Notice>, next: ReadonlyMap<string, Notice>) {
+  if (previous === next || (!previous.size && !next.size)) {
+    return true
+  }
+  if (previous.size !== next.size) {
+    return false
+  }
+  const entries = previous.entries()
+  for (const [id, notice] of next) {
+    const [priorId, prior] = entries.next().value!
+    const rows = noticeRows(prior)
+    if (
+      priorId !== id ||
+      prior.repo !== notice.repo ||
+      reuseArrayIfEqual(rows, noticeRows(notice)) !== rows
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function createNoticeSelector<Candidate extends Notice>() {
+  type Build = (catalog: DetectedCatalog) => Map<string, Candidate>
+  let previousBuild: Build | undefined
+  let previousRevision: symbol | undefined
+  let previous = new Map<string, Candidate>()
+  return (catalog: DetectedCatalog, build: Build) => {
+    const revision = getHiddenDetectedRowRevision(catalog)
+    if (revision === previousRevision && build === previousBuild) {
+      return previous
+    }
+    const next = build(catalog)
+    if (!sameNotices(previous, next)) {
+      previous = next
+    }
+    previousRevision = revision
+    previousBuild = build
+    return previous
+  }
+}
 
 export function useSidebarExternalWorktreeCards(args: {
   repos: readonly Repo[]
@@ -57,55 +112,55 @@ export function useSidebarExternalWorktreeCards(args: {
     string | null
   >(null)
 
-  const importedWorktreesByRepo = useMemo(() => {
-    let forceVisibleRepoIds = EMPTY_FORCE_VISIBLE_REPO_IDS
-    if (importedWorktreeCardActionState.size > 0) {
-      let nextSet: Set<string> | undefined
-      for (const [repoId, state] of importedWorktreeCardActionState) {
-        if (state.forceVisible) {
-          if (!nextSet) {
-            nextSet = new Set()
+  const importedCandidates = useCallback(
+    (catalog: DetectedCatalog) => {
+      let forceVisibleRepoIds = EMPTY_FORCE_VISIBLE_REPO_IDS
+      if (importedWorktreeCardActionState.size > 0) {
+        let nextSet: Set<string> | undefined
+        for (const [repoId, state] of importedWorktreeCardActionState) {
+          if (state.forceVisible) {
+            if (!nextSet) {
+              nextSet = new Set()
+            }
+            nextSet.add(repoId)
           }
-          nextSet.add(repoId)
+        }
+        if (nextSet) {
+          forceVisibleRepoIds = nextSet
         }
       }
-      if (nextSet) {
-        forceVisibleRepoIds = nextSet
-      }
-    }
-    return buildImportedWorktreesCardCandidates({
-      repos: visibleReposForRows,
-      detectedWorktreesByRepo,
-      filterRepoIds,
-      forceVisibleRepoIds,
-      settings,
-      visibilityDefaultsByHost
-    })
-  }, [
-    detectedWorktreesByRepo,
-    filterRepoIds,
-    importedWorktreeCardActionState,
-    settings,
-    visibilityDefaultsByHost,
-    visibleReposForRows
-  ])
-  const newExternalWorktreesInboxByRepo = useMemo(
-    () =>
-      buildNewExternalWorktreesInboxCandidates({
+      return buildImportedWorktreesCardCandidates({
         repos: visibleReposForRows,
-        detectedWorktreesByRepo,
+        detectedWorktreesByRepo: catalog,
         filterRepoIds,
+        forceVisibleRepoIds,
         settings,
         visibilityDefaultsByHost
-      }),
+      })
+    },
     [
-      detectedWorktreesByRepo,
       filterRepoIds,
+      importedWorktreeCardActionState,
       settings,
       visibilityDefaultsByHost,
       visibleReposForRows
     ]
   )
+  const inboxCandidates = useCallback(
+    (catalog: DetectedCatalog) =>
+      buildNewExternalWorktreesInboxCandidates({
+        repos: visibleReposForRows,
+        detectedWorktreesByRepo: catalog,
+        filterRepoIds,
+        settings,
+        visibilityDefaultsByHost
+      }),
+    [filterRepoIds, settings, visibilityDefaultsByHost, visibleReposForRows]
+  )
+  const [selectImported] = useState(createNoticeSelector<ImportedWorktreesCardCandidate>)
+  const [selectInbox] = useState(createNoticeSelector<NewExternalWorktreesInboxCandidate>)
+  const importedWorktreesByRepo = selectImported(detectedWorktreesByRepo, importedCandidates)
+  const newExternalWorktreesInboxByRepo = selectInbox(detectedWorktreesByRepo, inboxCandidates)
 
   const setImportedWorktreeCardState = useCallback(
     (projectId: string, state: ImportedWorktreeCardActionState | null) => {

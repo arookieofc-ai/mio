@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react'
 import { useAppStore } from '@/store'
 import { selectWorkspaceListOpen } from '@/components/app-rail/app-rail-layout'
-import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { useRepoMap } from '@/store/repos/use-repository-catalog'
 import { useWorkspaceStatusDocumentDrop } from '../../worktree-list/drag/use-workspace-status-drop'
 import { useWorkspaceKanbanAreaSelection } from '../selection/use-workspace-kanban-area-selection'
@@ -22,7 +22,10 @@ import { useWorkspaceKanbanBoardProjection } from '../projection/use-workspace-k
 import { useWorkspaceKanbanNativeDrag } from '../drag/use-workspace-kanban-native-drag'
 import { useWorkspaceKanbanRenderLifecycle } from './use-workspace-kanban-render-lifecycle'
 import { buildWorktreeManualOrderCatalog } from '../../worktree-list/drag/worktree-manual-order-catalog'
-import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import {
   useAllOfferedWorkspaceStatuses,
   useWorkspaceBoardStatuses
@@ -38,7 +41,8 @@ export default function WorkspaceKanbanDrawerContent({
   onOpenChange,
   onMenuOpenChange
 }: WorkspaceKanbanDrawerProps): React.JSX.Element {
-  const allWorktrees = useAllWorktrees()
+  const worktreesByRepo = useAppStore(selectWorktreesByRepo)
+  const allWorktrees = getIndexedAllWorktrees(worktreesByRepo)
   const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
   const repoMap = useRepoMap()
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
@@ -46,7 +50,7 @@ export default function WorkspaceKanbanDrawerContent({
   const updateWorktreeMeta = useAppStore((s) => s.updateWorktreeMeta)
   const updateWorktreesMeta = useAppStore((s) => s.updateWorktreesMeta)
   const localWorkspaceStatuses = useAppStore((s) => s.workspaceStatuses)
-  const boardStatuses = useWorkspaceBoardStatuses()
+  const boardStatuses = useWorkspaceBoardStatuses(worktreesByRepo, folderWorkspaces)
   const offeredStatuses = useAllOfferedWorkspaceStatuses()
   const setWorkspaceStatuses = useAppStore((s) => s.setWorkspaceStatuses)
   const syncTaskStatusFromWorkspaceBoard = useAppStore((s) => s.syncTaskStatusFromWorkspaceBoard)

@@ -2,13 +2,16 @@ import type { NativeChatBlock, NativeChatMessage } from '../../native-chat-types
 import { foldToolMessages, type NativeChatToolFoldKind } from '../../tools/native-chat-tool-fold'
 import {
   orphanRowId,
+  reservedOrphanRowIds,
   type NativeChatOrphanOrigin
 } from '../../tools/native-chat-folded-tool-results'
+
+const NO_ORPHANS: readonly NativeChatOrphanOrigin[] = []
 
 /** An assistant row with the tool rows it absorbs, or one standalone row; each surface finishes its own rows. */
 export type NativeChatFoldUnit = {
   sources: readonly NativeChatMessage[]
-  rows: NativeChatMessage[]
+  rows: readonly NativeChatMessage[]
   orphans: readonly NativeChatOrphanOrigin[]
 }
 
@@ -34,7 +37,6 @@ export function groupNativeChatFoldUnitMembers(
 
 export function buildNativeChatFoldUnit(
   sources: readonly NativeChatMessage[],
-  ids: ReadonlySet<string>,
   kinds: ReadonlyMap<NativeChatMessage, NativeChatToolFoldKind>,
   before: NativeChatFoldUnit | undefined,
   finish: NativeChatFoldUnitFinish
@@ -54,27 +56,32 @@ export function buildNativeChatFoldUnit(
   if (substituted) {
     return { sources, rows: finish(substituted), orphans: before!.orphans }
   }
-  const orphans: NativeChatOrphanOrigin[] = []
-  const rows = finish(foldToolMessages(sources, ids, kinds, (origin) => orphans.push(origin)))
-  return { sources, rows, orphans }
+  let orphans: NativeChatOrphanOrigin[] | undefined
+  const rows = finish(foldToolMessages(sources, kinds, (origin) => (orphans ??= []).push(origin)))
+  const unchanged = sources.length === 1 && rows.length === 1 && rows[0] === sources[0]
+  return { sources, rows: unchanged ? sources : rows, orphans: orphans ?? NO_ORPHANS }
 }
 
 export function buildNativeChatFoldUnits(
   grouped: readonly NativeChatMessage[],
   kinds: ReadonlyMap<NativeChatMessage, NativeChatToolFoldKind>,
   previous: ReadonlyMap<string, NativeChatFoldUnit>,
-  finish: NativeChatFoldUnitFinish,
-  ids: ReadonlySet<string> = new Set(grouped.map((row) => row.id))
+  finish: NativeChatFoldUnitFinish
 ): NativeChatFoldUnit[] {
   const units = groupNativeChatFoldUnitMembers(grouped, kinds).map((sources) =>
-    buildNativeChatFoldUnit(sources, ids, kinds, previous.get(sources[0]!.id), finish)
+    buildNativeChatFoldUnit(sources, kinds, previous.get(sources[0]!.id), finish)
   )
-  if (units.every((unit) => unit.orphans.length === 0)) {
+  const firstOrphan = units.findIndex((unit) => unit.orphans.length > 0)
+  if (firstOrphan === -1) {
     return units
   }
-  const allocated = new Set(ids)
+  const allocated = reservedOrphanRowIds(grouped)
   const occurrences = new Map<string, number>()
-  return units.map((unit) => {
+  for (let index = firstOrphan; index < units.length; index++) {
+    const unit = units[index]!
+    if (!unit.orphans.length) {
+      continue
+    }
     const renamed = new Map<NativeChatMessage, NativeChatMessage>()
     const orphans = unit.orphans.map((origin) => {
       const id = orphanRowId(origin.sourceId, allocated, occurrences)
@@ -86,14 +93,15 @@ export function buildNativeChatFoldUnits(
       renamed.set(origin.row, row)
       return { ...origin, row }
     })
-    return renamed.size === 0
-      ? unit
-      : {
-          ...unit,
-          orphans,
-          rows: unit.rows.map((row) => renamed.get(row) ?? row)
-        }
-  })
+    if (renamed.size > 0) {
+      units[index] = {
+        ...unit,
+        orphans,
+        rows: unit.rows.map((row) => renamed.get(row) ?? row)
+      }
+    }
+  }
+  return units
 }
 
 /** The one source index that differs, or null when none or several do. */

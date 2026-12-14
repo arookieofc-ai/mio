@@ -32,6 +32,45 @@ export const NO_STRUCTURED_AGENT_SUBAGENT_ROSTER: StructuredAgentSubagentRoster 
 /** Far above any one session's subagents; the oldest-named go first past it. */
 const MAX_ROSTER_AGENTS = 512
 
+type RosterUpdate = { item: AgentJournalRenderItem; entries: readonly NativeChatSubagentEntry[] }
+type RosterRevision = { revision: number; agents: string | ReadonlySet<string> }
+
+function removeMissingAgents(
+  roster: StructuredAgentSubagentRoster,
+  updates: readonly RosterUpdate[],
+  writable: () => Map<string, StructuredAgentSubagentRosterEntry>
+): void {
+  if (!roster.size || !updates.length) {
+    return
+  }
+  const byItem = new Map<string, RosterRevision[]>()
+  for (const { item, entries } of updates) {
+    const agents = entries.length === 1 ? entries[0]!.id : new Set(entries.map((entry) => entry.id))
+    const change = { revision: item.revision, agents }
+    const changes = byItem.get(item.itemId)
+    if (changes) {
+      changes.push(change)
+    } else {
+      byItem.set(item.itemId, [change])
+    }
+  }
+  for (const [agentId, held] of roster) {
+    const changes = byItem.get(held.rosterItemId)
+    if (!changes) {
+      continue
+    }
+    for (const { revision, agents } of changes) {
+      if (
+        revision > held.rosterRevision &&
+        (typeof agents === 'string' ? agentId !== agents : !agents.has(agentId))
+      ) {
+        writable().delete(agentId)
+        break
+      }
+    }
+  }
+}
+
 /** First naming roster wins; newer revisions update it. Preserve map identity when unchanged. */
 export function foldStructuredAgentSubagentRoster(
   roster: StructuredAgentSubagentRoster,
@@ -52,21 +91,19 @@ export function foldStructuredAgentSubagentRoster(
       }
     }
   }
+  const updates: RosterUpdate[] = []
   for (const item of items) {
-    const named = rosterAgentIds(item)
-    if (named === null) {
+    if (item.body.kind !== 'message' || !isRootAgentJournalItem(item)) {
       continue
     }
-    for (const [agentId, held] of draft.next ?? roster) {
-      if (
-        held.rosterItemId === item.itemId &&
-        item.revision > held.rosterRevision &&
-        !named.has(agentId)
-      ) {
-        writable().delete(agentId)
-      }
+    const { blocks } = item.body
+    const entries =
+      blocks.length === 1 ? namedSubagents(blocks[0]!) : blocks.flatMap(namedSubagents)
+    if (entries.length) {
+      updates.push({ item, entries })
     }
   }
+  removeMissingAgents(draft.next ?? roster, updates, writable)
   const take = (candidate: StructuredAgentSubagentRosterEntry): void => {
     const held = (draft.next ?? roster).get(candidate.entry.id)
     const order = held
@@ -88,11 +125,8 @@ export function foldStructuredAgentSubagentRoster(
       rosterRevision: named.revision
     })
   }
-  for (const item of items) {
-    if (!isRootAgentJournalItem(item) || item.body.kind !== 'message') {
-      continue
-    }
-    for (const entry of item.body.blocks.flatMap(namedSubagents)) {
+  for (const { item, entries } of updates) {
+    for (const entry of entries) {
       take({
         entry,
         rosterItemId: item.itemId,
@@ -112,14 +146,6 @@ export function foldStructuredAgentSubagentRoster(
     return new Map(newest.slice(0, MAX_ROSTER_AGENTS))
   }
   return next
-}
-
-function rosterAgentIds(item: AgentJournalRenderItem): ReadonlySet<string> | null {
-  if (!isRootAgentJournalItem(item) || item.body.kind !== 'message') {
-    return null
-  }
-  const named = item.body.blocks.flatMap(namedSubagents)
-  return named.length === 0 ? null : new Set(named.map((agent) => agent.id))
 }
 
 export function foldStructuredAgentSubagentRosterPage(

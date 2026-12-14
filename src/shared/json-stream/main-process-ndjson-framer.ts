@@ -163,7 +163,8 @@ export function createIncrementalNdjsonFramer(
           return
         }
       } else {
-        const segmentBytes = unbounded ? 0 : Buffer.byteLength(segment, 'utf8')
+        const fits = hasNewline && lineBytes + segment.length * 3 <= maxLineBytes
+        const segmentBytes = unbounded || fits ? 0 : Buffer.byteLength(segment, 'utf8')
         const nextLineBytes = lineBytes + segmentBytes
         if (nextLineBytes > maxLineBytes) {
           rememberPrefix(segment, segmentBytes)
@@ -185,9 +186,12 @@ export function createIncrementalNdjsonFramer(
           lineBytes = nextLineBytes
           return
         } else {
-          lineSegments.push(segment)
-          const line = lineSegments.length === 1 ? lineSegments[0] : lineSegments.join('')
-          clearLine()
+          let line = segment
+          if (lineSegments.length > 0) {
+            lineSegments.push(segment)
+            line = lineSegments.join('')
+            clearLine()
+          }
           if (!/^\s*$/.test(line) && (options.acceptLine?.(line) ?? true)) {
             let parsed: unknown
             try {
@@ -291,9 +295,11 @@ export function createIncrementalNdjsonFramer(
 
 export function encodeNdjson(msg: unknown, maxLineBytes = NDJSON_MAX_LINE_BYTES): string {
   const line = JSON.stringify(msg)
-  const lineBytes = Buffer.byteLength(line, 'utf8')
-  if (lineBytes > maxLineBytes) {
-    throw new NdjsonLineTooLongError(lineBytes, maxLineBytes)
+  if (line.length * 3 > maxLineBytes) {
+    const lineBytes = Buffer.byteLength(line, 'utf8')
+    if (lineBytes > maxLineBytes) {
+      throw new NdjsonLineTooLongError(lineBytes, maxLineBytes)
+    }
   }
   return `${line}\n`
 }

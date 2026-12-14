@@ -8,6 +8,7 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import type { PinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
+import { getSidebarLayoutRows } from '../listing/render-row'
 import { resolveCycledWorkspaceRow } from './worktree-keyboard-cycle'
 
 // Settle first so prewarm never competes with the switch that just happened or a key-repeat scan.
@@ -20,7 +21,8 @@ export function useWorkspaceNeighborPrewarm(args: {
   activeWorktreeId: string | null
   activeWorkspaceExecutionHostId: ExecutionHostId | null
 }): void {
-  const { rows, pinnedDisplayPolicy, activeWorktreeId, activeWorkspaceExecutionHostId } = args
+  const { pinnedDisplayPolicy, activeWorktreeId, activeWorkspaceExecutionHostId } = args
+  const rows = getSidebarLayoutRows(args.rows)
   useEffect(() => {
     if (activeWorktreeId === null) {
       setTerminalPrewarmWorktrees('neighbor', [])

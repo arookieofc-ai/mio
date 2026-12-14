@@ -49,14 +49,14 @@ function getSidebarLineageRowsByIdentityReadonly(
   return rowsByIdentity ?? baseRows
 }
 
-function hasAnyLineageSource(
+export function hasAnyLineageSource(
   worktrees: readonly Worktree[],
-  worktreeMap: ReadonlyMap<string, Worktree>,
   lineageById: Readonly<Record<string, WorktreeLineage>>,
-  lineageParentIdentities?: SidebarLineageParentIdentities
+  lineageParentIdentities?: SidebarLineageParentIdentities,
+  worktreeMap?: ReadonlyMap<string, Worktree>
 ): boolean {
-  if (lineageParentIdentities && lineageParentIdentities.size > 0) {
-    return true
+  if (lineageParentIdentities) {
+    return lineageParentIdentities.size > 0
   }
   for (const key in lineageById) {
     if (Object.hasOwn(lineageById, key)) {
@@ -69,10 +69,12 @@ function hasAnyLineageSource(
       return true
     }
   }
-  for (const worktree of worktreeMap.values()) {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: resolved rows may carry an inline lineage the Worktree type omits; it is only read.
-    if ((worktree as WorktreeWithInlineLineage).lineage) {
-      return true
+  if (worktreeMap) {
+    for (const worktree of worktreeMap.values()) {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: resolved rows may carry an inline lineage the Worktree type omits; it is only read.
+      if ((worktree as WorktreeWithInlineLineage).lineage) {
+        return true
+      }
     }
   }
   return false
@@ -88,7 +90,7 @@ export function getSidebarLineageChildren(
   lineageParentIdentities?: SidebarLineageParentIdentities,
   folderRows: readonly Worktree[] = []
 ): Map<string, Worktree[]> {
-  if (!hasAnyLineageSource(worktrees, worktreeMap, lineageById, lineageParentIdentities)) {
+  if (!hasAnyLineageSource(worktrees, lineageById, lineageParentIdentities, worktreeMap)) {
     return new Map<string, Worktree[]>()
   }
   const rowsByIdentity = getSidebarLineageRowsByIdentityReadonly(

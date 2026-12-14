@@ -1,4 +1,5 @@
 import { asRecord as record } from '../../../records/as-record'
+import type { NativeChatBlock } from '../../native-chat-types'
 
 export type NativeChatTaskStatus = 'pending' | 'in_progress' | 'completed'
 export type NativeChatTask = {
@@ -16,6 +17,10 @@ export type NativeChatTaskListTool = 'todowrite' | 'update_plan'
 export function nativeChatTaskListTool(name: string): NativeChatTaskListTool | null {
   const normalized = name.trim().toLowerCase()
   return normalized === 'todowrite' || normalized === 'update_plan' ? normalized : null
+}
+
+export function callsTaskList(block: NativeChatBlock): boolean {
+  return block.type === 'tool-call' && nativeChatTaskListTool(block.name) !== null
 }
 
 function nonemptyString(value: unknown): string | undefined {

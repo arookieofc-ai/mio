@@ -10,6 +10,8 @@ import {
   parseExecutionHostId,
   toSshExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import { createWorktreePlaceholderBuckets } from './workspace-terminal-placeholder-buckets'
+import { getIndexedReposById } from '../../repos/repository-catalog-index'
 
 type PlaceholderOwner = Pick<Worktree, 'hostId' | 'runtimeOwnerEnvironmentId'>
 
@@ -30,25 +32,19 @@ export function repoRowOwnerStamp(row: Repo): PlaceholderOwner {
 }
 
 /** Match listing host/proxy stamps; multi-host repo IDs stay unstamped rather than guessing a twin. */
-function placeholderOwner(repos: readonly Repo[], repoId: string): PlaceholderOwner {
-  const rows = repos.filter((repo) => repo.id === repoId)
-  return rows.length === 1 && rows[0].connectionId?.trim() ? repoRowOwnerStamp(rows[0]) : {}
-}
-
 export function addHydratedSshWorktreePlaceholders(
   repos: readonly Repo[],
   sourceWorktreesByRepo: Record<string, Worktree[]>,
   tabsByWorktree: Record<string, TerminalTab[]>
 ): Record<string, Worktree[]> {
-  const sshRepoIds = new Set(repos.filter((repo) => repo.connectionId).map((repo) => repo.id))
-  // Copy only on change; hydration writes this map directly and unchanged copies rerender every whole-map selector.
-  let worktreesByRepo = sourceWorktreesByRepo
+  const worktreeBuckets = createWorktreePlaceholderBuckets(sourceWorktreesByRepo)
   for (const worktreeId of Object.keys(tabsByWorktree)) {
     const repoId = getRepoIdFromWorktreeId(worktreeId)
-    if (!sshRepoIds.has(repoId)) {
+    const rows = getIndexedReposById(repos, repoId)
+    if (!rows.some((repo) => repo.connectionId)) {
       continue
     }
-    if ((worktreesByRepo[repoId] ?? []).some((worktree) => worktree.id === worktreeId)) {
+    if (worktreeBuckets.has(repoId, worktreeId)) {
       continue
     }
     // Strip synthetic folder suffixes so the placeholder path remains a valid cwd.
@@ -57,7 +53,7 @@ export function addHydratedSshWorktreePlaceholders(
     const placeholder: Worktree = {
       id: worktreeId,
       repoId,
-      ...placeholderOwner(repos, repoId),
+      ...(rows.length === 1 && rows[0].connectionId?.trim() ? repoRowOwnerStamp(rows[0]) : {}),
       displayName,
       comment: '',
       linkedIssue: null,
@@ -76,10 +72,7 @@ export function addHydratedSshWorktreePlaceholders(
       isBare: false,
       isMainWorktree: false
     }
-    if (worktreesByRepo === sourceWorktreesByRepo) {
-      worktreesByRepo = { ...sourceWorktreesByRepo }
-    }
-    worktreesByRepo[repoId] = [...(worktreesByRepo[repoId] ?? []), placeholder]
+    worktreeBuckets.append(repoId, placeholder)
   }
-  return worktreesByRepo
+  return worktreeBuckets.finish()
 }

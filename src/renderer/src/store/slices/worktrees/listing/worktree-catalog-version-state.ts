@@ -6,6 +6,7 @@ import {
   type WorktreeCatalogVersion
 } from '../../../../../../shared/worktree/catalog/catalog-version'
 import type { AppState } from '../../../types'
+import { withCatalogEntry } from '../../../../lib/catalog-reconciliation/catalog-record-reconciliation'
 
 /** Keep newest applied version per repo/host; delayed pre-create/remove listings must not undo replies, regardless of arrival order. */
 
@@ -48,6 +49,10 @@ export function appliedWorktreeCatalogVersionPatch(
     return {}
   }
   return {
-    worktreeCatalogVersionByRepoHost: { ...state.worktreeCatalogVersionByRepoHost, [key]: next }
+    worktreeCatalogVersionByRepoHost: withCatalogEntry(
+      state.worktreeCatalogVersionByRepoHost,
+      key,
+      next
+    )
   }
 }

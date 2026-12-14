@@ -20,8 +20,9 @@ export type VisibleSidebarWorktreeInputs = {
   rows: readonly Worktree[]
   /** Non-archived rows by host identity, the lineage ancestors a visible child may pull in. */
   ancestorByIdentity: ReadonlyMap<string, Worktree>
-  /** A row's place in the frozen sort order; unranked rows go last. */
-  rankOf: (worktree: Worktree) => number | undefined
+  lineageCandidateIds?: ReadonlySet<string>
+  /** Null when the input is already in frozen order and filtering only removes rows before ranking. */
+  rankOf: ((worktree: Worktree) => number | undefined) | null
   filters: WorkspaceRowFilters
   facts: WorkspaceRowFactReader<Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
@@ -37,6 +38,7 @@ export type VisibleSidebarWorktreeInputs = {
 export function selectVisibleSidebarWorktrees({
   rows,
   ancestorByIdentity: everyAncestorByIdentity,
+  lineageCandidateIds,
   rankOf,
   filters,
   facts: projectFacts,
@@ -83,10 +85,13 @@ export function selectVisibleSidebarWorktrees({
       ancestorByIdentity,
       worktreeLineageById,
       selectedRepoIds,
-      lineageParentIdentities
+      lineageParentIdentities,
+      lineageCandidateIds
     )
   }
-  all = sortWorktreesByRank(all, rankOf)
+  if (rankOf) {
+    all = sortWorktreesByRank(all, rankOf)
+  }
 
   return injectLineageAncestors === false || preserveLineageParentOrder
     ? all
@@ -95,7 +100,8 @@ export function selectVisibleSidebarWorktrees({
         ancestorByIdentity,
         worktreeLineageById,
         selectedRepoIds,
-        lineageParentIdentities
+        lineageParentIdentities,
+        lineageCandidateIds
       )
 }
 
@@ -204,7 +210,8 @@ function addVisibleLineageAncestors(
   ancestorByIdentity: ReadonlyMap<string, Worktree>,
   lineageById: Record<string, WorktreeLineage>,
   selectedRepoIds: ReadonlySet<string> | null,
-  lineageParentIdentities: SidebarLineageParentIdentities | undefined
+  lineageParentIdentities: SidebarLineageParentIdentities | undefined,
+  lineageCandidateIds: ReadonlySet<string> | undefined
 ): Worktree[] {
   const result: Worktree[] = []
   const included = new Set<string>()
@@ -215,6 +222,9 @@ function addVisibleLineageAncestors(
     lineageParentIdentities
   )
   if (parentByIdentity.size === 0) {
+    if (lineageCandidateIds) {
+      return worktrees
+    }
     for (const worktree of worktrees) {
       if (isWorktreeRetiredByRemoval(worktree)) {
         continue
@@ -254,7 +264,11 @@ function addVisibleLineageAncestors(
   }
 
   for (const worktree of worktrees) {
-    addWithAncestors(worktree)
+    if (lineageCandidateIds && !lineageCandidateIds.has(worktree.id)) {
+      result.push(worktree)
+    } else {
+      addWithAncestors(worktree)
+    }
   }
   return result
 }

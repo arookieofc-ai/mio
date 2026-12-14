@@ -6,10 +6,9 @@ import { fileListingCancellationError } from '../../../../shared/file-listing/fi
 import {
   buildExcludePathPrefixes,
   buildRgArgsForQuickOpen,
-  normalizeQuickOpenRgLine,
-  shouldExcludeQuickOpenRelPath,
-  shouldIncludeQuickOpenPath
+  normalizeQuickOpenRgLine
 } from '../../../../shared/quick-open/quick-open-filter'
+import { quickOpenListingPathFilter } from '../../../../shared/quick-open/quick-open-listing-path-filter'
 import {
   isQuickOpenQueryTooLarge,
   QuickOpenPathRanker
@@ -132,6 +131,7 @@ function scanRipgrepPaths(args: {
       finish(error)
     }, Boolean(args.wslDistroForOutput))
     const pathAccumulator = new QuickOpenSubprocessPathAccumulator(0)
+    const includePath = quickOpenListingPathFilter(args.excludePathPrefixes)
     let done = false
     let parseablePathCount = 0
     let processErrorObserved = false
@@ -167,10 +167,7 @@ function scanRipgrepPaths(args: {
         return
       }
       parseablePathCount++
-      if (
-        shouldIncludeQuickOpenPath(relPath) &&
-        !shouldExcludeQuickOpenRelPath(relPath, args.excludePathPrefixes)
-      ) {
+      if (includePath(relPath)) {
         args.ranker.consider(relPath)
       }
     }

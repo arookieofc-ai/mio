@@ -45,7 +45,7 @@ type UseVirtualizedScrollAnchorOptions<
   // Reuse a caller’s stable key/index map to avoid rebuilding it; it must agree with getRowKey over rows.
   rowIndexByKey?: ReadonlyMap<string, number>
   // Restore on structural signal changes or pending convergence; measurement churn belongs to the virtualizer.
-  restoreSignal?: string
+  restoreSignal?: string | readonly string[]
   rows: readonly TRow[]
   scrollElementRef: RefObject<TScrollElement | null>
   scrollOffsetRef: MutableRefObject<number>
@@ -154,7 +154,7 @@ export function useVirtualizedScrollAnchor<
   recordAnchorOnScrollRef.current = recordAnchorOnScroll
   const programmaticScrollMarksRef = useRef(programmaticScrollMarks)
   programmaticScrollMarksRef.current = programmaticScrollMarks
-  const prevRestoreSignalRef = useRef<string | undefined>(undefined)
+  const prevRestoreSignalRef = useRef<typeof restoreSignal>(undefined)
 
   useLayoutEffect(() => {
     const el = scrollElementRef.current

@@ -50,7 +50,7 @@ export type PendingSidebarRevealArgs = {
   worktrees: Worktree[]
   folderWorkspaces: readonly FolderWorkspace[]
   repoMap: Map<string, Repo>
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
   lineageParentIdentities?: SidebarLineageParentIdentities
   collapsedGroups: Set<string>

@@ -44,31 +44,52 @@ export function sameMarkers(
   )
 }
 
-function findTabOwner(
-  state: AttentionRemovalSnapshot,
-  tabId: string,
-  paneKey?: string
-): { workspaceId: string; structuredPaneKey: string | null } | null {
-  const sessionId = paneKey === undefined ? null : chatPaneKeySessionId(paneKey)
-  const isChatAddress = tabId.startsWith(CHAT_PANE_ADDRESS_PREFIX)
+type TabOwner = { workspaceId: string; sessionId: string | null }
+
+function tabOwnerLookup(state: AttentionRemovalSnapshot, batch: boolean) {
   const workspaceIds = new Set([
     ...Object.keys(state.tabsByWorktree),
     ...Object.keys(state.unifiedTabsByWorktree)
   ])
-  for (const workspaceId of workspaceIds) {
-    const tab = workspaceMarkerTabs(state, workspaceId, isChatAddress).find((candidate) =>
-      sessionId === null
-        ? candidate.id === tabId || (isChatAddress && markerTabAddressId(candidate) === tabId)
-        : candidate.sessionId === sessionId
-    )
-    if (tab) {
-      return {
-        workspaceId,
-        structuredPaneKey: tab.sessionId === null ? null : chatPaneKey(tab.sessionId)
+  const indexes = new Map<
+    boolean,
+    { byId: Map<string, TabOwner>; bySession: Map<string, TabOwner> }
+  >()
+  return (tabId: string, paneKey?: string): TabOwner | undefined => {
+    const sessionId = paneKey === undefined ? null : chatPaneKeySessionId(paneKey)
+    const isChatAddress = tabId.startsWith(CHAT_PANE_ADDRESS_PREFIX)
+    let index = indexes.get(isChatAddress)
+    if (!index) {
+      index = { byId: new Map(), bySession: new Map() }
+      for (const workspaceId of workspaceIds) {
+        for (const tab of workspaceMarkerTabs(state, workspaceId, isChatAddress)) {
+          if (!batch) {
+            if (
+              sessionId === null
+                ? tab.id === tabId || (isChatAddress && markerTabAddressId(tab) === tabId)
+                : tab.sessionId === sessionId
+            ) {
+              return { workspaceId, sessionId: tab.sessionId }
+            }
+            continue
+          }
+          const owner = { workspaceId, sessionId: tab.sessionId }
+          if (!index.byId.has(tab.id)) {
+            index.byId.set(tab.id, owner)
+          }
+          if (isChatAddress && tab.sessionId !== null && !index.bySession.has(tab.sessionId)) {
+            index.bySession.set(tab.sessionId, owner)
+            const address = markerTabAddressId(tab)
+            if (!index.byId.has(address)) {
+              index.byId.set(address, owner)
+            }
+          }
+        }
       }
+      indexes.set(isChatAddress, index)
     }
+    return sessionId === null ? index.byId.get(tabId) : index.bySession.get(sessionId)
   }
-  return null
 }
 
 function removedKeys(
@@ -89,15 +110,25 @@ export function collectRemovedAttention(
     return null
   }
   const removed: RemovedAttention = { workspaceIds: new Set(), paneKeys: new Set() }
-  for (const tabId of removedKeys(before, after, 'unreadTerminalTabs')) {
-    const owner = findTabOwner(before, tabId)
+  const removedTerminalTabs = removedKeys(before, after, 'unreadTerminalTabs')
+  const removedPaneKeys = [
+    ...removedKeys(before, after, 'unreadTerminalPanes'),
+    ...removedKeys(before, after, 'unreadAgentCompletionPanes')
+  ]
+  const batchSize = removedTerminalTabs.length + removedPaneKeys.length
+  if (batchSize === 0) {
+    return null
+  }
+  const findOwner = tabOwnerLookup(before, batchSize > 1)
+  for (const tabId of removedTerminalTabs) {
+    const owner = findOwner(tabId)
     if (!owner) {
       continue
     }
     removed.workspaceIds.add(owner.workspaceId)
     // Why every leaf: a tab-level bell has no pane marker naming the pane that rang.
-    if (owner.structuredPaneKey) {
-      removed.paneKeys.add(owner.structuredPaneKey)
+    if (owner.sessionId !== null) {
+      removed.paneKeys.add(chatPaneKey(owner.sessionId))
     }
     for (const leafId of collectLeafIds(before.terminalLayoutsByTabId[tabId]?.root)) {
       if (isTerminalLeafId(leafId)) {
@@ -105,13 +136,10 @@ export function collectRemovedAttention(
       }
     }
   }
-  for (const paneKey of [
-    ...removedKeys(before, after, 'unreadTerminalPanes'),
-    ...removedKeys(before, after, 'unreadAgentCompletionPanes')
-  ]) {
+  for (const paneKey of removedPaneKeys) {
     removed.paneKeys.add(paneKey)
     const tabId = paneKeyTabId(paneKey)
-    const owner = tabId === null ? null : findTabOwner(before, tabId, paneKey)
+    const owner = tabId === null ? null : findOwner(tabId, paneKey)
     if (owner) {
       removed.workspaceIds.add(owner.workspaceId)
     }

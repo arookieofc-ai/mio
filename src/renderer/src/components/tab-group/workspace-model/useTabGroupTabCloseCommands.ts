@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import { dispatchWorkspaceTabCommand } from '@/lib/workspace/tabs/workspace-tab-commands'
+import { useAppStore } from '@/store/index'
+import { closeTabSelection } from './close-tab-selection'
 
 export function useTabGroupTabCloseCommands({ worktreeId }: { worktreeId: string }) {
   return useMemo(
@@ -12,13 +14,13 @@ export function useTabGroupTabCloseCommands({ worktreeId }: { worktreeId: string
         })
       },
       closeMany: (tabIds: string[]) => {
-        for (const tabId of tabIds) {
+        closeTabSelection(useAppStore.getState(), worktreeId, tabIds, (tabId) => {
           dispatchWorkspaceTabCommand({
             type: 'close',
             target: { kind: 'tab', worktreeId, tabId },
             bulk: true
           })
-        }
+        })
       }
     }),
     [worktreeId]

@@ -15,21 +15,28 @@ import { isAdmissibleAgentSessionContextUsage } from '../../conversation-context
 import { agentTurnLifecycleText } from '../../../agent-status/presentation/agent-turn-lifecycle-text'
 import { tuiAgentDisplayName } from '../../../agent-launch/catalog/tui-agent-display-names'
 
+export function readAgentJournalTurnFields(
+  body: AgentJournalItemBody | undefined
+): Readonly<AgentJournalTurnLifecycle> | null {
+  return body?.kind === 'turn'
+    ? body
+    : body?.kind === 'status'
+      ? (body.turnLifecycle ?? null)
+      : null
+}
+
 export function readAgentJournalTurn(
   body: AgentJournalItemBody | undefined
 ): AgentJournalTurnLifecycle | null {
-  if (!body) {
-    return null
-  }
-  if (body.kind === 'turn') {
+  if (body?.kind === 'turn') {
     const { kind: _kind, ...turn } = body
     return turn
   }
-  return body.kind === 'status' ? (body.turnLifecycle ?? null) : null
+  return readAgentJournalTurnFields(body)
 }
 
 export function isRunningAgentJournalTurn(body: AgentJournalItemBody | undefined): boolean {
-  return readAgentJournalTurn(body)?.state === 'running'
+  return readAgentJournalTurnFields(body)?.state === 'running'
 }
 
 /** Decoded outcome is an unchecked open string despite canonical typing; narrow it through the reader below. */

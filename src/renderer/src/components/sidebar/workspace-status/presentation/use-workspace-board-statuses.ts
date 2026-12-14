@@ -6,19 +6,17 @@ import {
   selectWorkspaceStatusesForHost,
   type StatusColumnOwner
 } from '@/store/workspaces/status/host-workspace-status-columns'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
+import type { AppState } from '@/store/types'
 import type { WorkspaceStatusDefinition, Worktree } from '../../../../../../shared/worktree/types'
 
 /** The columns cards group by: local ones plus the paired hosts' columns their own cards use. Edits use the local list. */
-export function useWorkspaceBoardStatuses(): readonly WorkspaceStatusDefinition[] {
+export function useWorkspaceBoardStatuses(
+  worktreesByRepo: AppState['worktreesByRepo'],
+  folderWorkspaces: AppState['folderWorkspaces']
+): readonly WorkspaceStatusDefinition[] {
   const workspaceStatuses = useAppStore((s) => s.workspaceStatuses)
   const hostWorkspaceStatuses = useAppStore((s) => s.hostWorkspaceStatuses)
   const removedRuntimeEnvironmentIds = useAppStore((s) => s.removedRuntimeEnvironmentIds)
-  const worktreesByRepo = useAppStore(selectWorktreesByRepo)
-  const folderWorkspaces = useAppStore(selectFolderWorkspaces)
   return useMemo(
     () =>
       selectWorkspaceBoardStatuses({

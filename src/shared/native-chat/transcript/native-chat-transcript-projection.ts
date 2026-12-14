@@ -5,7 +5,7 @@ import { nativeChatSemanticRowId, type NativeChatMessage } from '../native-chat-
 import { compareAgentJournalPositions } from '../../agent-session/journal/agent-session-journal-position'
 import { agentJournalItemSubagentId } from '../../agent-session/journal/agent-session-journal-producer'
 import { stripNoiseMessages } from './messages/native-chat-noise'
-import { automationRunCoversWaitEnded } from '../../automations/automation-run-message'
+import { AutomationWaitCoverage } from '../../automations/automation-run-message'
 import type { WaitEnding } from '../../automation-once'
 import type { BotAutomationFacts } from '../../bots/bot-automation-rows'
 import { foldToolMessages } from '../tools/native-chat-tool-fold'
@@ -132,30 +132,31 @@ export function joinsAutomationRunFold(message: NativeChatMessage): boolean {
  *  sent again. A wait's creation row learns how it ended from its run or card. Applied to the
  *  conversation's rows before any scope folds them, by every projection (the phone's too). */
 export function foldAutomationRunCards(messages: NativeChatMessage[]): NativeChatMessage[] {
-  const runs = messages.flatMap((message) => {
-    const run = message.automationRun ?? message.automationRunNotStarted?.run
-    return run ? [run] : []
-  })
-  const endings = waitEndings(messages)
-  if (runs.length === 0 && endings.size === 0) {
+  if (!messages.some((row) => row.automationRun || row.automationRunNotStarted || row.waitEnded)) {
     return messages
   }
-  const sent = new Set(messages.flatMap((message) => message.automationRun?.runId ?? []))
-  return messages.flatMap((message) => {
+  const { sent, covered, endings } = waitEndings(messages)
+  const rows: NativeChatMessage[] = []
+  for (const message of messages) {
     const card = message.waitEnded
-    if (card && runs.some((run) => automationRunCoversWaitEnded(run, card))) {
-      return []
+    if (card && covered.covers(card.automation.id, card.ending)) {
+      continue
     }
     const ending = message.automationSaved?.automation.once
       ? endings.get(message.automationSaved.automation.id)
       : undefined
     if (ending) {
-      return [endedWait(message, ending.ending, ending.on)]
+      rows.push(endedWait(message, ending.ending, ending.on))
+    } else if (
+      message.automationRunNotStarted &&
+      sent.has(message.automationRunNotStarted.run.runId)
+    ) {
+      rows.push(sentAgain(message))
+    } else {
+      rows.push(message)
     }
-    return message.automationRunNotStarted && sent.has(message.automationRunNotStarted.run.runId)
-      ? [sentAgain(message)]
-      : [message]
-  })
+  }
+  return rows
 }
 
 type WaitEndingFacts = { ending: WaitEnding; on: BotAutomationFacts['on'] }
@@ -166,10 +167,19 @@ const NO_RULES: NonNullable<BotAutomationFacts['on']> = []
 
 /** How each wait in the chat ended, by automation id: its run that started, or its ended card, with
  *  the rules it had then, so every card of it tells the same outcome after an edit. */
-function waitEndings(messages: readonly NativeChatMessage[]): Map<string, WaitEndingFacts> {
+function waitEndings(messages: readonly NativeChatMessage[]) {
   const endings = new Map<string, WaitEndingFacts>()
+  const sent = new Set<string>()
+  const covered = new AutomationWaitCoverage()
   for (const message of messages) {
     const run = message.automationRun
+    if (run) {
+      sent.add(run.runId)
+    }
+    const attempt = run ?? message.automationRunNotStarted?.run
+    if (attempt?.wait) {
+      covered.add(attempt.automation.id, attempt.wait)
+    }
     if (run?.wait) {
       endings.set(run.automation.id, { ending: run.wait, on: run.automation.on ?? NO_RULES })
     } else if (message.waitEnded) {
@@ -177,7 +187,7 @@ function waitEndings(messages: readonly NativeChatMessage[]): Map<string, WaitEn
       endings.set(automation.id, { ending, on: automation.on ?? NO_RULES })
     }
   }
-  return endings
+  return { sent, covered, endings }
 }
 
 // One marked creation row per source row and ending, so a re-projection keeps its rendered row.

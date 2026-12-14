@@ -164,8 +164,8 @@ export class ProfilePreferences {
     updatePersistedUI(getUIUpdateOperations(this), updates)
   }
 
-  recordFeatureInteraction(id: FeatureInteractionId): PersistedState['ui'] {
-    return recordFeatureInteractionOperation(getFeatureInteractionOperations(this), id)
+  recordFeatureInteraction(id: FeatureInteractionId, count = 1): PersistedState['ui'] {
+    return recordFeatureInteractionOperation(getFeatureInteractionOperations(this), id, count)
   }
 
   getOnboarding(): PersistedState['onboarding'] {

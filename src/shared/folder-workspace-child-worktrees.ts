@@ -38,7 +38,7 @@ export function getFolderWorkspaceChildWorktrees(
 
 export function getLineageChildrenByParentIdentity(
   lineageById: Record<string, WorktreeLineage>,
-  worktreeById: Map<string, Worktree>,
+  worktreeById: ReadonlyMap<string, Worktree>,
   rootWorktreeIds: ReadonlySet<string>
 ): Map<string, Worktree[]> {
   const projectedChildrenByParentId = getProjectedWorktreeLineageChildrenByParentId(
@@ -116,7 +116,7 @@ function walkDescendants(
 /** Exported so the composer's parent picker offers exactly the roots this view attaches. */
 export function getLineageChildWorktree(
   lineage: WorkspaceLineage,
-  worktreeById: Map<string, Worktree>
+  worktreeById: ReadonlyMap<string, Worktree>
 ): Worktree | null {
   const childScope = parseWorkspaceKey(lineage.childWorkspaceKey)
   if (childScope?.type !== 'worktree') {

@@ -79,11 +79,15 @@ export type NativeChatBotCardKind = AnyBotCard['kind']
 
 export type NativeChatBotCardValues = { [C in AnyBotCard as C['kind']]: C['value'] }
 
+const statusLineReaders = Object.values(STATUS_LINE_CARDS)
+const messageReaders = Object.values(MESSAGE_CARDS)
+const directiveReaders = Object.values(DIRECTIVE_CARDS)
+
 function firstCard<Input, Card>(
-  readers: Record<string, (input: Input) => Card | null>,
+  readers: readonly ((input: Input) => Card | null)[],
   input: Input
 ): Card | null {
-  for (const read of Object.values(readers)) {
+  for (const read of readers) {
     const card = read(input)
     if (card) {
       return card
@@ -95,7 +99,7 @@ function firstCard<Input, Card>(
 /** Every card a status line carries, in reading order. Each client picks the kinds it draws. */
 export function nativeChatBotCardsOf(block: NativeChatBotCardFields): NativeChatBlockBotCard[] {
   const cards: NativeChatBlockBotCard[] = []
-  for (const read of Object.values(STATUS_LINE_CARDS)) {
+  for (const read of statusLineReaders) {
     const card = read(block)
     if (card) {
       cards.push(card)
@@ -106,19 +110,19 @@ export function nativeChatBotCardsOf(block: NativeChatBotCardFields): NativeChat
 
 /** The first card a status line carries, in reading order; the one the desktop draws. */
 export function nativeChatBotCardOf(block: NativeChatBotCardFields): NativeChatBlockBotCard | null {
-  return nativeChatBotCardsOf(block)[0] ?? null
+  return firstCard<NativeChatBotCardFields, NativeChatBlockBotCard>(statusLineReaders, block)
 }
 
 /** The card a whole message is drawn as, or null. The only reader of the message card fields. */
 export function nativeChatBotMessageCardOf(
   message: NativeChatBotMessageCardFields
 ): NativeChatMessageBotCard | null {
-  return firstCard<NativeChatBotMessageCardFields, NativeChatMessageBotCard>(MESSAGE_CARDS, message)
+  return firstCard(messageReaders, message)
 }
 
 /** The card a whole reply line names, or null. */
 export function nativeChatBotDirectiveCardOf(line: string): NativeChatDirectiveBotCard | null {
-  return firstCard<string, NativeChatDirectiveBotCard>(DIRECTIVE_CARDS, line)
+  return firstCard(directiveReaders, line)
 }
 
 /** The phone's renderer map: a kind without a renderer fails the typecheck; one returning null shows the host's line. */

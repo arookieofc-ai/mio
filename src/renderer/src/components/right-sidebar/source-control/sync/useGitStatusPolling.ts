@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useAppStore } from '@/store'
-import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useRepoMap } from '@/store/repos/use-repository-catalog'
 import {
   useWorktreeGitStatusObservation,
@@ -11,7 +11,7 @@ export function useGitStatusPolling(options: { enabled?: boolean } = {}): void {
   useWorktreeGitStatusObservation(null, options)
   const enabled = options.enabled ?? true
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const allWorktrees = useAllWorktrees()
+  const worktreesByRepo = useAppStore((state) => selectWorktreesByRepo(state))
   const repoMap = useRepoMap()
   const conflictOperationByWorktree = useAppStore((s) => s.gitConflictOperationByWorktree)
   const setConflictOperation = useAppStore((s) => s.setConflictOperation)
@@ -23,7 +23,7 @@ export function useGitStatusPolling(options: { enabled?: boolean } = {}): void {
   useStaleConflictOperationPolling({
     enabled,
     activeWorktreeId,
-    allWorktrees,
+    worktreesByRepo,
     repoMap,
     conflictOperationByWorktree,
     setConflictOperation,

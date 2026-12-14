@@ -32,15 +32,11 @@ export type FeatureWallSetupProgress = {
   coreTotal: number
 }
 
-function countAvailableNonMainWorktrees(worktreesByRepo: Record<string, Worktree[]>): number {
-  // Count imported worktrees, but exclude unhydrated placeholders without paths.
-  return Object.values(worktreesByRepo).reduce(
-    (sum, worktrees) =>
-      sum +
-      worktrees.filter(
-        (worktree) => !worktree.isMainWorktree && typeof worktree.path === 'string' && worktree.path
-      ).length,
-    0
+function hasAvailableNonMainWorktree(worktreesByRepo: Record<string, Worktree[]>): boolean {
+  return Object.values(worktreesByRepo).some((worktrees) =>
+    worktrees.some(
+      (worktree) => !worktree.isMainWorktree && typeof worktree.path === 'string' && worktree.path
+    )
   )
 }
 
@@ -73,7 +69,7 @@ export function hasCompletedPreBrowserSetup(input: FeatureWallSetupProgressInput
     input.settings?.notifications.enabled === true &&
     input.settings.notifications.agentTaskComplete === true &&
     hasFeatureInteraction(input.featureInteractions, 'terminal-pane-split') &&
-    countAvailableNonMainWorktrees(selectWorktreesByRepo(input)) >= 1 &&
+    hasAvailableNonMainWorktree(selectWorktreesByRepo(input)) &&
     input.hasConnectedTaskSource &&
     setupGuideAgentCapabilitiesDone(input) &&
     input.hasSetupScript
@@ -97,7 +93,7 @@ export function getFeatureWallSetupProgress(
     notifications:
       input.settings?.notifications.enabled === true &&
       input.settings.notifications.agentTaskComplete === true,
-    'two-worktrees': countAvailableNonMainWorktrees(selectWorktreesByRepo(input)) >= 1,
+    'two-worktrees': hasAvailableNonMainWorktree(selectWorktreesByRepo(input)),
     browser: hasFeatureInteraction(input.featureInteractions, 'browser'),
     'task-sources': input.hasConnectedTaskSource,
     'agent-capabilities': setupGuideAgentCapabilitiesDone(input),
