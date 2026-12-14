@@ -10,13 +10,21 @@ type SkillInstallProviderEntry = {
   homeEnv?: string
 }
 
+function canonicalProvider<Id extends TuiAgent>(
+  id: Id,
+  displayName: string
+): {
+  id: Id
+  displayName: string
+  globalSegments: null
+  workspaceSegments: null
+  homeEnv?: never
+} {
+  return { id, displayName, globalSegments: null, workspaceSegments: null }
+}
+
 export const SKILL_INSTALL_PROVIDERS = Object.freeze([
-  {
-    id: 'codex',
-    displayName: 'Codex',
-    globalSegments: null,
-    workspaceSegments: null
-  },
+  canonicalProvider('codex', 'Codex'),
   {
     id: 'claude',
     displayName: 'Claude Code',
@@ -62,12 +70,7 @@ export const SKILL_INSTALL_PROVIDERS = Object.freeze([
     globalSegments: ['.augment', 'skills'],
     workspaceSegments: ['.augment', 'skills']
   },
-  {
-    id: 'muse',
-    displayName: 'Muse',
-    globalSegments: null,
-    workspaceSegments: null
-  },
+  canonicalProvider('muse', 'Muse'),
   {
     id: 'zcode',
     displayName: 'ZCode',
@@ -101,168 +104,33 @@ export const SKILL_INSTALL_PROVIDERS = Object.freeze([
     workspaceSegments: ['.openclaude', 'skills'],
     homeEnv: 'OPENCLAUDE_CONFIG_DIR'
   },
-  {
-    id: 'autohand',
-    displayName: 'Autohand Code',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'goose',
-    displayName: 'Goose',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'crush',
-    displayName: 'Crush',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'command-code',
-    displayName: 'Command Code',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'mistral-vibe',
-    displayName: 'Mistral Vibe',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'qwen-code',
-    displayName: 'Qwen Code',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'rovo',
-    displayName: 'Rovo Dev',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'openclaw',
-    displayName: 'OpenClaw',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'devin',
-    displayName: 'Devin',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'opencode',
-    displayName: 'OpenCode',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'pi',
-    displayName: 'Pi',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'amp',
-    displayName: 'Amp',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'kilo',
-    displayName: 'Kilo Code',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'cline',
-    displayName: 'Cline',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'kimi',
-    displayName: 'Kimi',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'copilot',
-    displayName: 'GitHub Copilot',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'opencode2',
-    displayName: 'OpenCode 2',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'mimo-code',
-    displayName: 'MiMo Code',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'omp',
-    displayName: 'OMP',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'prime-agent',
-    displayName: 'Prime Agent',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'qoder',
-    displayName: 'Qoder',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'qoder-cn',
-    displayName: 'Qoder CN',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'codebuff',
-    displayName: 'Codebuff',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'freebuff',
-    displayName: 'Freebuff',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'ante',
-    displayName: 'Ante',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'jcode',
-    displayName: 'Jcode',
-    globalSegments: null,
-    workspaceSegments: null
-  },
-  {
-    id: 'dsh',
-    displayName: 'DeepSeek Harness',
-    globalSegments: null,
-    workspaceSegments: null
-  }
+  canonicalProvider('autohand', 'Autohand Code'),
+  canonicalProvider('goose', 'Goose'),
+  canonicalProvider('crush', 'Crush'),
+  canonicalProvider('command-code', 'Command Code'),
+  canonicalProvider('mistral-vibe', 'Mistral Vibe'),
+  canonicalProvider('qwen-code', 'Qwen Code'),
+  canonicalProvider('rovo', 'Rovo Dev'),
+  canonicalProvider('openclaw', 'OpenClaw'),
+  canonicalProvider('devin', 'Devin'),
+  canonicalProvider('opencode', 'OpenCode'),
+  canonicalProvider('pi', 'Pi'),
+  canonicalProvider('amp', 'Amp'),
+  canonicalProvider('kilo', 'Kilo Code'),
+  canonicalProvider('cline', 'Cline'),
+  canonicalProvider('kimi', 'Kimi'),
+  canonicalProvider('copilot', 'GitHub Copilot'),
+  canonicalProvider('opencode2', 'OpenCode 2'),
+  canonicalProvider('mimo-code', 'MiMo Code'),
+  canonicalProvider('omp', 'OMP'),
+  canonicalProvider('prime-agent', 'Prime Agent'),
+  canonicalProvider('qoder', 'Qoder'),
+  canonicalProvider('qoder-cn', 'Qoder CN'),
+  canonicalProvider('codebuff', 'Codebuff'),
+  canonicalProvider('freebuff', 'Freebuff'),
+  canonicalProvider('ante', 'Ante'),
+  canonicalProvider('jcode', 'Jcode'),
+  canonicalProvider('dsh', 'DeepSeek Harness')
 ] satisfies SkillInstallProviderEntry[])
 
 export type SkillInstallProviderDefinition = (typeof SKILL_INSTALL_PROVIDERS)[number]
