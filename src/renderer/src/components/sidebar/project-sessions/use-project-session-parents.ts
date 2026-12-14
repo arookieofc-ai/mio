@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getActivityThreadExecutionHostId } from '@/components/activity/thread-list/activity-thread-actions'
 import type { AgentPaneThread } from '@/components/activity/threads/activity-thread-types'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
@@ -11,9 +11,7 @@ import {
 } from '../../../../../shared/agent-session/view/chat-pane-address'
 import { appendToGroup } from '../../../../../shared/collections/grouped-by'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { reuseEqualJson } from '../../../../../shared/reuse-equal-json'
 
-type Requests = Record<string, string[]>
 type HostParents = ReadonlyMap<string, ReadonlyMap<string, string>>
 
 async function readParents(target: RuntimeClientTarget, ids: string[], signal: AbortSignal) {
@@ -42,8 +40,7 @@ export function useProjectSessionParents(
   known: ReadonlyMap<string, string>,
   enabled: boolean
 ): ReadonlyMap<string, string> {
-  const previous = useRef<Requests>({})
-  const requests = useMemo(() => {
+  const requestKey = useMemo(() => {
     const byHost = new Map<string, string[]>()
     if (enabled) {
       for (const thread of threads) {
@@ -57,12 +54,12 @@ export function useProjectSessionParents(
     for (const ids of byHost.values()) {
       ids.sort()
     }
-    return reuseEqualJson(previous.current, Object.fromEntries(byHost))
+    return JSON.stringify([...byHost].sort(([a], [b]) => a.localeCompare(b)))
   }, [threads, defaultHostId, known, enabled])
+  const requests = useMemo((): [string, string[]][] => JSON.parse(requestKey), [requestKey])
   const [parents, setParents] = useState<HostParents>(new Map())
   useEffect(() => {
-    previous.current = requests
-    const cleanups = Object.entries(requests).map(([host, ids]) => {
+    const cleanups = requests.map(([host, ids]) => {
       const target = structuredAgentSessionTargetForHost(host)
       if (!target) {
         return
@@ -101,7 +98,7 @@ export function useProjectSessionParents(
       return known
     }
     const merged = new Map(known)
-    for (const [host, ids] of Object.entries(requests)) {
+    for (const [host, ids] of requests) {
       const edges = parents.get(host)
       for (const id of ids) {
         const parent = edges?.get(id)
