@@ -101,10 +101,8 @@ function clamp(text: string, maxChars: number): string {
   if (chars.length <= maxChars) {
     return text
   }
-  return `${chars
-    .slice(0, maxChars - 1)
-    .join('')
-    .trimEnd()}…`
+  chars.length = maxChars - 1
+  return `${chars.join('').trimEnd()}…`
 }
 
 function absoluteUrl(href: string, base: URL): string | null {
