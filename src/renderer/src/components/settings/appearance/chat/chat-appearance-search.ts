@@ -5,6 +5,12 @@ import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import type { SettingsSearchEntry } from '../../search/settings-search'
 import { formatPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 
+const SHARED_SEARCH_KEYWORDS = {
+  chatUi: () => translateSearchKeyword('settings.appearance.chat.title', 'Chat UI'),
+  fontSize: () =>
+    translateSearchKeyword('auto.components.settings.terminal.search.8afdce471f', 'Font size')
+}
+
 export function chatTerminalControlledHint(t: Translate = translate): string {
   return t('settings.appearance.chat.terminalControlledHint', 'Set by terminal interface.')
 }
@@ -56,7 +62,7 @@ const getChatAppearanceCatalog = createLocalizedCatalog(
           'Font used for messages, activity, and the message box.'
         ),
         keywords: [
-          ...translateSearchKeyword('settings.appearance.chat.title', 'Chat UI'),
+          ...SHARED_SEARCH_KEYWORDS.chatUi(),
           ...translateSearchKeyword('settings.appearance.chat.fontFamily', 'Font family'),
           ...translateSearchKeyword('settings.appearance.chat.fontKeywordTypeface', 'typeface'),
           ...translateSearchKeyword('settings.appearance.chat.fontKeywordTypography', 'typography')
@@ -66,11 +72,8 @@ const getChatAppearanceCatalog = createLocalizedCatalog(
         targetSectionId: 'chat-text-size',
         title: translate('settings.appearance.chat.textSize', 'Text size'),
         keywords: [
-          ...translateSearchKeyword('settings.appearance.chat.title', 'Chat UI'),
-          ...translateSearchKeyword(
-            'auto.components.settings.terminal.search.8afdce471f',
-            'Font size'
-          ),
+          ...SHARED_SEARCH_KEYWORDS.chatUi(),
+          ...SHARED_SEARCH_KEYWORDS.fontSize(),
           ...translateSearchKeyword(
             'auto.components.settings.developer.permissions.search.08f8039ca9',
             'accessibility'
@@ -85,13 +88,7 @@ const getChatAppearanceCatalog = createLocalizedCatalog(
           'settings.appearance.chat.codeTextSizeDescription',
           'Code blocks, inline code, commands and tool output.'
         ),
-        keywords: [
-          ...translateSearchKeyword('settings.appearance.chat.title', 'Chat UI'),
-          ...translateSearchKeyword(
-            'auto.components.settings.terminal.search.8afdce471f',
-            'Font size'
-          )
-        ]
+        keywords: [...SHARED_SEARCH_KEYWORDS.chatUi(), ...SHARED_SEARCH_KEYWORDS.fontSize()]
       },
       lineHeight: {
         targetSectionId: 'chat-line-height',

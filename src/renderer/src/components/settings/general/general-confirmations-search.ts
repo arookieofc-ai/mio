@@ -2,6 +2,19 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+const skipConfirmationKeywords = () => [
+  ...translateSearchKeyword('auto.components.settings.general.search.9f8558233a', 'confirm'),
+  ...translateSearchKeyword('auto.components.settings.general.search.ca86dd6e27', 'dialog'),
+  ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
+  ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
+  ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before')
+]
+
+const confirmDeletionKeywords = () => [
+  ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
+  ...translateSearchKeyword('auto.components.settings.general.search.84c67d0108', 'delete')
+]
+
 export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => ({
   pinned: {
     title: translate('settings.general.confirmations.pinned', 'Closing a pinned tab'),
@@ -52,15 +65,10 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
     id: 'general-skip-delete-worktree-confirm',
     title: translate('settings.general.confirmations.workspace', 'Deleting a workspace'),
     keywords: [
-      ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
-      ...translateSearchKeyword('auto.components.settings.general.search.84c67d0108', 'delete'),
+      ...confirmDeletionKeywords(),
       ...translateSearchKeyword('auto.components.settings.general.search.df10666259', 'worktree'),
       ...translateSearchKeyword('auto.components.settings.general.search.7baf524b04', 'workspace'),
-      ...translateSearchKeyword('auto.components.settings.general.search.9f8558233a', 'confirm'),
-      ...translateSearchKeyword('auto.components.settings.general.search.ca86dd6e27', 'dialog'),
-      ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
-      ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
-      ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
+      ...skipConfirmationKeywords(),
       translate(
         'auto.components.settings.GeneralWorkspaceSettingsSection.c2d4beaf3a',
         'Ask before deleting workspaces'
@@ -75,14 +83,9 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       'Its run history is deleted too.'
     ),
     keywords: [
-      ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
-      ...translateSearchKeyword('auto.components.settings.general.search.84c67d0108', 'delete'),
+      ...confirmDeletionKeywords(),
       ...translateSearchKeyword('auto.components.settings.general.search.7edf4f69e2', 'automation'),
-      ...translateSearchKeyword('auto.components.settings.general.search.9f8558233a', 'confirm'),
-      ...translateSearchKeyword('auto.components.settings.general.search.ca86dd6e27', 'dialog'),
-      ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
-      ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
-      ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
+      ...skipConfirmationKeywords(),
       translate(
         'auto.components.settings.GeneralWorkspaceSettingsSection.3ae2a59ce9',
         'Ask before deleting automations'
@@ -93,14 +96,9 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
     id: 'general-skip-delete-chat-confirm',
     title: translate('settings.general.confirmations.chat', 'Deleting a chat'),
     keywords: [
-      ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
-      ...translateSearchKeyword('auto.components.settings.general.search.84c67d0108', 'delete'),
+      ...confirmDeletionKeywords(),
       ...translateSearchKeyword('components.settings.terminal.clipboard.search.chat', 'chat'),
-      ...translateSearchKeyword('auto.components.settings.general.search.9f8558233a', 'confirm'),
-      ...translateSearchKeyword('auto.components.settings.general.search.ca86dd6e27', 'dialog'),
-      ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
-      ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
-      ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before')
+      ...skipConfirmationKeywords()
     ]
   },
   artifact: {
@@ -111,16 +109,11 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       'Anyone with its public link loses access.'
     ),
     keywords: [
-      ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
-      ...translateSearchKeyword('auto.components.settings.general.search.84c67d0108', 'delete'),
+      ...confirmDeletionKeywords(),
       ...translateSearchKeyword('settings.general.search.keywords.artifact', 'artifact'),
       ...translateSearchKeyword('settings.general.search.keywords.share', 'share'),
       ...translateSearchKeyword('settings.general.search.keywords.link', 'link'),
-      ...translateSearchKeyword('auto.components.settings.general.search.9f8558233a', 'confirm'),
-      ...translateSearchKeyword('auto.components.settings.general.search.ca86dd6e27', 'dialog'),
-      ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
-      ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
-      ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
+      ...skipConfirmationKeywords(),
       translate(
         'auto.components.settings.GeneralWorkspaceSettingsSection.2ffd7c4fc8',
         'Ask before deleting artifacts'

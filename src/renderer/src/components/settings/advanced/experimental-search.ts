@@ -9,6 +9,14 @@ import { getEphemeralVmsSearchEntry } from '../virtual-machines/recipes/ephemera
 import { getWslHostsExperimentalSearchEntry } from '../wsl/hosts/wsl-hosts-experimental-search'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
+const SHARED_SEARCH_KEYWORDS = {
+  experimental: () =>
+    translateSearchKeyword(
+      'auto.components.settings.experimental.search.0d24759f14',
+      'experimental'
+    )
+}
+
 /** Only a desktop's own chats read the switch: a web client's chats run on a host the switch
  *  never reaches. */
 export function sharedCodexServersSettingAvailable(): boolean {
@@ -25,10 +33,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
           'Floating animated pet in the bottom-right corner.'
         ),
         keywords: [
-          ...translateSearchKeyword(
-            'auto.components.settings.experimental.search.0d24759f14',
-            'experimental'
-          ),
+          ...SHARED_SEARCH_KEYWORDS.experimental(),
           ...translateSearchKeyword(
             'auto.components.settings.experimental.search.051203d37c',
             'pet'
@@ -69,10 +74,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
           'Kanban board for monitoring agents across worktrees, in-window or as a pop-out.'
         ),
         keywords: [
-          ...translateSearchKeyword(
-            'auto.components.settings.experimental.search.0d24759f14',
-            'experimental'
-          ),
+          ...SHARED_SEARCH_KEYWORDS.experimental(),
           ...translateSearchKeyword(
             'auto.components.settings.experimental.search.agentDashboard.agent',
             'agent'
@@ -113,10 +115,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
           'Persistent pane highlight for terminal bell and agent-completion events.'
         ),
         keywords: [
-          ...translateSearchKeyword(
-            'auto.components.settings.experimental.search.0d24759f14',
-            'experimental'
-          ),
+          ...SHARED_SEARCH_KEYWORDS.experimental(),
           ...translateSearchKeyword(
             'auto.components.settings.experimental.search.9bb3bd5098',
             'terminal'
@@ -165,10 +164,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
           'Codex chats with the same setup share one background process instead of starting one per chat.'
         ),
         keywords: [
-          ...translateSearchKeyword(
-            'auto.components.settings.experimental.search.0d24759f14',
-            'experimental'
-          ),
+          ...SHARED_SEARCH_KEYWORDS.experimental(),
           ...translateSearchKeyword(
             'auto.components.settings.experimental.search.sharedCodexServers.codex',
             'codex'
@@ -189,10 +185,7 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
           'Stops idle background agent terminals after the configured idle window and resumes supported sessions when opened again. Agent sleep preserves launch options for agents started by Mio; manually started agents may resume with current Mio defaults.'
         ),
         keywords: [
-          ...translateSearchKeyword(
-            'auto.components.settings.experimental.search.0d24759f14',
-            'experimental'
-          ),
+          ...SHARED_SEARCH_KEYWORDS.experimental(),
           ...translateSearchKeyword(
             'auto.components.settings.experimental.search.agentHibernation.agent',
             'agent'

@@ -3,6 +3,11 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+const SHARED_SEARCH_KEYWORDS = {
+  sourceControl: () =>
+    translateSearchKeyword('auto.components.settings.git.search.sourceControl', 'source control')
+}
+
 export const getGitPaneSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate('auto.components.settings.git.search.25eac7e904', 'Branch prefix'),
@@ -77,10 +82,7 @@ export const getGitPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.git.search.untrackedFirst',
         'untracked first'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.git.search.sourceControl',
-        'source control'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.sourceControl(),
       ...translateSearchKeyword('auto.components.settings.git.search.gitChanges', 'git changes')
     ]
   },
@@ -126,10 +128,7 @@ export const getGitPaneSearchEntries = createLocalizedCatalog(() => [
         'committed changes'
       ),
       ...translateSearchKeyword('auto.components.settings.git.search.diffBase', 'diff base'),
-      ...translateSearchKeyword(
-        'auto.components.settings.git.search.sourceControl',
-        'source control'
-      )
+      ...SHARED_SEARCH_KEYWORDS.sourceControl()
     ]
   },
   ...getAutoRenameBranchSearchEntries()

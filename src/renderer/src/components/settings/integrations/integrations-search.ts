@@ -6,6 +6,32 @@ import {
   LINEAR_INTEGRATION_SECTION_ID
 } from '../../integrations/task-trackers/task-provider-integration-section-ids'
 
+const taskIntegrationKeywords = () => [
+  ...translateSearchKeyword(
+    'auto.components.settings.integrations.search.c450244ad7',
+    'integration'
+  ),
+  ...translateSearchKeyword(
+    'auto.components.settings.integrations.search.8c568d761c',
+    'pull request'
+  ),
+  ...translateSearchKeyword('auto.components.settings.integrations.search.2ec2bd328c', 'api token')
+]
+
+const SHARED_SEARCH_KEYWORDS = {
+  integration: () =>
+    translateSearchKeyword(
+      'auto.components.settings.integrations.search.c450244ad7',
+      'integration'
+    ),
+  connect: () =>
+    translateSearchKeyword('auto.components.settings.integrations.search.3c3d3d8ffa', 'connect'),
+  disconnect: () =>
+    translateSearchKeyword('auto.components.settings.integrations.search.a626990bd2', 'disconnect'),
+  credentials: () =>
+    translateSearchKeyword('auto.components.settings.integrations.search.20540996ef', 'credentials')
+}
+
 // Provider rows carry these ids so search results can scroll to and highlight them.
 export const INTEGRATION_SETTING_TARGET_IDS = {
   github: 'integrations-github',
@@ -34,10 +60,7 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'github'
       ),
       ...translateSearchKeyword('auto.components.settings.integrations.search.41ccade05c', 'gh'),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      )
+      ...SHARED_SEARCH_KEYWORDS.integration()
     ]
   },
   {
@@ -56,10 +79,7 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'gitlab'
       ),
       ...translateSearchKeyword('auto.components.settings.integrations.search.b40cbe5de4', 'glab'),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.integration(),
       ...translateSearchKeyword('auto.components.settings.integrations.search.581844769a', 'mr'),
       ...translateSearchKeyword(
         'auto.components.settings.integrations.search.371ee914d2',
@@ -82,30 +102,10 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.integrations.search.50d20817f7',
         'bitbucket'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.8c568d761c',
-        'pull request'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.2ec2bd328c',
-        'api token'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.3c3d3d8ffa',
-        'connect'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.a626990bd2',
-        'disconnect'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.20540996ef',
-        'credentials'
-      ),
+      ...taskIntegrationKeywords(),
+      ...SHARED_SEARCH_KEYWORDS.connect(),
+      ...SHARED_SEARCH_KEYWORDS.disconnect(),
+      ...SHARED_SEARCH_KEYWORDS.credentials(),
       ...translateSearchKeyword(
         'auto.components.settings.integrations.search.af5ae87847',
         'access token'
@@ -132,18 +132,7 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'azure repos'
       ),
       ...translateSearchKeyword('auto.components.settings.integrations.search.03a7b275be', 'ado'),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.8c568d761c',
-        'pull request'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.2ec2bd328c',
-        'api token'
-      )
+      ...taskIntegrationKeywords()
     ]
   },
   {
@@ -162,18 +151,7 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.integrations.search.33180e8c10',
         'self-hosted'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.8c568d761c',
-        'pull request'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.2ec2bd328c',
-        'api token'
-      )
+      ...taskIntegrationKeywords()
     ]
   },
   {
@@ -189,26 +167,14 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.integrations.search.7345b7c3e6',
         'atlassian'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.integration(),
       ...translateSearchKeyword(
         'auto.components.settings.integrations.search.2ec2bd328c',
         'api token'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.20540996ef',
-        'credentials'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.3c3d3d8ffa',
-        'connect'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.a626990bd2',
-        'disconnect'
-      )
+      ...SHARED_SEARCH_KEYWORDS.credentials(),
+      ...SHARED_SEARCH_KEYWORDS.connect(),
+      ...SHARED_SEARCH_KEYWORDS.disconnect()
     ]
   },
   {
@@ -226,22 +192,13 @@ export const getIntegrationsPaneSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.integrations.search.7319e3015b',
         'linear'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.c450244ad7',
-        'integration'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.integration(),
       ...translateSearchKeyword(
         'auto.components.settings.integrations.search.faa0b5a0d9',
         'api key'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.3c3d3d8ffa',
-        'connect'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.integrations.search.a626990bd2',
-        'disconnect'
-      )
+      ...SHARED_SEARCH_KEYWORDS.connect(),
+      ...SHARED_SEARCH_KEYWORDS.disconnect()
     ]
   }
 ])

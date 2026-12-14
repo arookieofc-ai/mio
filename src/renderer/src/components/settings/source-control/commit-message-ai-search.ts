@@ -2,6 +2,31 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+const SHARED_SEARCH_KEYWORDS = {
+  commit: () =>
+    translateSearchKeyword(
+      'auto.components.settings.commit.message.ai.search.127d512e75',
+      'commit'
+    ),
+  generate: () =>
+    translateSearchKeyword(
+      'auto.components.settings.commit.message.ai.search.8e9cc598d7',
+      'generate'
+    ),
+  agent: () =>
+    translateSearchKeyword('auto.components.settings.commit.message.ai.search.3766941527', 'agent'),
+  template: () =>
+    translateSearchKeyword(
+      'auto.components.settings.commit.message.ai.search.b7d50da4d8',
+      'template'
+    ),
+  pullRequest: () =>
+    translateSearchKeyword(
+      'auto.components.settings.commit.message.ai.search.110be48b81',
+      'pull request'
+    )
+}
+
 export const PR_CREATION_DEFAULTS_SETTING_ID = 'source-control-pr-creation-defaults'
 
 export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => [
@@ -19,22 +44,13 @@ export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => 
         'auto.components.settings.commit.message.ai.search.c33cb1b982',
         'ai'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.127d512e75',
-        'commit'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.commit(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.93e5210da8',
         'message'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.8e9cc598d7',
-        'generate'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.3766941527',
-        'agent'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.generate(),
+      ...SHARED_SEARCH_KEYWORDS.agent(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.f121bec167',
         'claude'
@@ -63,10 +79,7 @@ export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => 
       'Agent, CLI arguments, and command template used by each Source Control AI button.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.3766941527',
-        'agent'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.agent(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.0f29331fed',
         'arguments'
@@ -87,10 +100,7 @@ export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => 
         'auto.components.settings.commit.message.ai.search.8e0bcc5d99',
         'model'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.b7d50da4d8',
-        'template'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.template(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.402f101af8',
         'prompt'
@@ -111,14 +121,8 @@ export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => 
         'auto.components.settings.commit.message.ai.search.d22a6459e4',
         'conflicts'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.127d512e75',
-        'commit'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.110be48b81',
-        'pull request'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.commit(),
+      ...SHARED_SEARCH_KEYWORDS.pullRequest(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.d32936bb2a',
         'branch'
@@ -136,10 +140,7 @@ export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => 
       'Defaults used when the Create PR composer opens.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.110be48b81',
-        'pull request'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.pullRequest(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.b261c88609',
         'pr'
@@ -148,14 +149,8 @@ export const getCommitMessageAiPaneSearchEntries = createLocalizedCatalog(() => 
         'auto.components.settings.commit.message.ai.search.7e264b926b',
         'draft'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.b7d50da4d8',
-        'template'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.commit.message.ai.search.8e9cc598d7',
-        'generate'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.template(),
+      ...SHARED_SEARCH_KEYWORDS.generate(),
       ...translateSearchKeyword(
         'auto.components.settings.commit.message.ai.search.181cdb0637',
         'open'

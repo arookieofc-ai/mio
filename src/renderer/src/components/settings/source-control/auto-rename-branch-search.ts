@@ -3,6 +3,26 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+const SHARED_SEARCH_KEYWORDS = {
+  prompt: () =>
+    translateSearchKeyword(
+      'auto.components.settings.auto.rename.branch.search.40d21f2efc',
+      'prompt'
+    ),
+  command: () =>
+    translateSearchKeyword(
+      'auto.components.settings.auto.rename.branch.search.10485c4fc5',
+      'command'
+    ),
+  template: () =>
+    translateSearchKeyword(
+      'auto.components.settings.auto.rename.branch.search.7adefcdd94',
+      'template'
+    ),
+  slug: () =>
+    translateSearchKeyword('auto.components.settings.auto.rename.branch.search.a482f6a423', 'slug')
+}
+
 export const getAutoRenameBranchParentSearchEntry = createLocalizedCatalog(
   (): SettingsSearchEntry => ({
     title: translate(
@@ -34,26 +54,14 @@ export const getAutoRenameBranchParentSearchEntry = createLocalizedCatalog(
         'auto.components.settings.auto.rename.branch.search.3ef3cbe98c',
         'agent'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.40d21f2efc',
-        'prompt'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.10485c4fc5',
-        'command'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.7adefcdd94',
-        'template'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.prompt(),
+      ...SHARED_SEARCH_KEYWORDS.command(),
+      ...SHARED_SEARCH_KEYWORDS.template(),
       ...translateSearchKeyword(
         'auto.components.settings.auto.rename.branch.search.ed677944cc',
         'worktree'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.a482f6a423',
-        'slug'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.slug(),
       ...translateSearchKeyword(
         'auto.components.settings.auto.rename.branch.search.f41833025e',
         'generate'
@@ -76,10 +84,7 @@ export const getAutoRenameBranchAdvancedSearchEntries = createLocalizedCatalog((
       'Agent command template used when generating branch names.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.40d21f2efc',
-        'prompt'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.prompt(),
       ...translateSearchKeyword(
         'auto.components.settings.auto.rename.branch.search.502aa57681',
         'instructions'
@@ -88,18 +93,9 @@ export const getAutoRenameBranchAdvancedSearchEntries = createLocalizedCatalog((
         'auto.components.settings.auto.rename.branch.search.50139297e6',
         'built-in prompt'
       ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.10485c4fc5',
-        'command'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.7adefcdd94',
-        'template'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.auto.rename.branch.search.a482f6a423',
-        'slug'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.command(),
+      ...SHARED_SEARCH_KEYWORDS.template(),
+      ...SHARED_SEARCH_KEYWORDS.slug(),
       ...translateSearchKeyword(
         'auto.components.settings.auto.rename.branch.search.0971762141',
         'kebab-case'

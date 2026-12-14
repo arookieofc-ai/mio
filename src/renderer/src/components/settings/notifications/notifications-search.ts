@@ -2,6 +2,18 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+const SHARED_SEARCH_KEYWORDS = {
+  notifications: () =>
+    translateSearchKeyword(
+      'auto.components.settings.notifications.search.ca8faa40d7',
+      'notifications'
+    ),
+  agent: () =>
+    translateSearchKeyword('auto.components.settings.notifications.search.7fa07e9600', 'agent'),
+  sound: () =>
+    translateSearchKeyword('auto.components.settings.notifications.search.dc7d7c07cd', 'sound')
+}
+
 export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate(
@@ -13,10 +25,7 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Master switch for Mio desktop notifications.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.51ae2183e1',
         'desktop'
@@ -41,14 +50,8 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Notify when a coding agent transitions from working to idle.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.7fa07e9600',
-        'agent'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
+      ...SHARED_SEARCH_KEYWORDS.agent(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.5f7472d3fb',
         'complete'
@@ -67,14 +70,8 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Notify when a coding agent asks for permission or has a question.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.7fa07e9600',
-        'agent'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
+      ...SHARED_SEARCH_KEYWORDS.agent(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.b8bf5471d1',
         'permission'
@@ -93,10 +90,7 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Notify when a background terminal emits a bell character.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.c638ae989d',
         'terminal'
@@ -118,10 +112,7 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Notify when new pending GitLab to-dos arrive in the background.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
       ...translateSearchKeyword('auto.components.settings.notifications.search.gitlab', 'gitlab'),
       ...translateSearchKeyword('auto.components.settings.notifications.search.todos', 'todos'),
       ...translateSearchKeyword('auto.components.settings.notifications.search.inbox', 'inbox'),
@@ -138,10 +129,7 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Choose which machines can show notifications on this computer, such as SSH machines or paired servers.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
       ...translateSearchKeyword('auto.components.settings.notifications.search.host', 'host'),
       ...translateSearchKeyword('auto.components.settings.notifications.search.remote', 'remote'),
       ...translateSearchKeyword('auto.components.settings.notifications.search.ssh', 'ssh'),
@@ -158,10 +146,7 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Avoid notifying when Mio is focused on the active worktree.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.a4c3b29a3c',
         'focused'
@@ -186,14 +171,8 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Choose the built-in, system, or local audio file Mio plays for desktop notifications.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.dc7d7c07cd',
-        'sound'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
+      ...SHARED_SEARCH_KEYWORDS.sound(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.6e08f78315',
         'audio'
@@ -218,14 +197,8 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Playback volume for non-system notification sounds.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.dc7d7c07cd',
-        'sound'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
+      ...SHARED_SEARCH_KEYWORDS.sound(),
       ...translateSearchKeyword(
         'auto.components.settings.notifications.search.d58b64dddf',
         'volume'
@@ -268,10 +241,7 @@ export const getNotificationsPaneSearchEntries = createLocalizedCatalog(() => [
       'Trigger a sample desktop notification using the native delivery path.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.notifications.search.ca8faa40d7',
-        'notifications'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.notifications(),
       ...translateSearchKeyword('auto.components.settings.notifications.search.aa288005c3', 'test')
     ]
   }
