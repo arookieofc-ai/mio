@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Mio",
-  "version": "1.4.226",
+  "version": "1.4.227",
   "identifier": "com.arookieofc.mio",
   "build": {
     "beforeDevCommand": "pnpm exec vite --config vite.web.config.ts --host 127.0.0.1 --port 5174 --strictPort",
@@ -32,7 +32,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU2RUU0RDQzNjIwOTZGREUKUldUZWJ3bGlRMDN1Vm1QWGNjSUt6SGVlak9QL2pyTC9TNkt4SzAvVUx3a25hdjcraVgrckVFN0kK",
-      "endpoints": ["https://github.com/ely-xilian/mio/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/arookieofc-ai/mio/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "daemonProtocolVersion": 64
     }

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   enforce:
-    if: github.repository == 'ely-xilian/mio'
+    if: github.repository_id == '1485719618'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

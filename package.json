@@ -1,8 +1,8 @@
 {
   "name": "mio",
-  "version": "1.4.226",
+  "version": "1.4.227",
   "description": "Next-gen IDE for parallel agentic development",
-  "homepage": "https://github.com/ely-xilian/mio",
+  "homepage": "https://github.com/arookieofc-ai/mio",
   "license": "MIT",
   "author": "Mio contributors",
   "bin": {

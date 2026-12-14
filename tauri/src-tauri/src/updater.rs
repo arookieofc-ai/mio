@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::UpdaterExt;
 
-const RELEASE_REPOSITORY: &str = "ely-xilian/mio";
+const RELEASE_REPOSITORY: &str = "arookieofc-ai/mio";
 
 const GITHUB_RELEASES_PER_PAGE: u32 = 100;
 const GITHUB_API_TIMEOUT_SECS: u64 = 8;

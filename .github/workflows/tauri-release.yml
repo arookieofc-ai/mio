@@ -21,7 +21,7 @@ concurrency:
 jobs:
   release-version:
     if: >-
-      github.repository == 'ely-xilian/mio' &&
+      github.repository_id == '1485719618' &&
       ((github.event_name == 'push' && github.ref_type == 'tag' &&
         github.event.created && !github.event.deleted) ||
        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))

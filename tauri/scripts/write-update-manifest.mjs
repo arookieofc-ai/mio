@@ -46,7 +46,7 @@ for (const target of readdirSync(directory, { withFileTypes: true })) {
   }
   platforms[target.name] = {
     signature,
-    url: `https://github.com/${process.env.GITHUB_REPOSITORY || 'ely-xilian/mio'}/releases/download/${tag}/${encodeURIComponent(
+    url: `https://github.com/${process.env.GITHUB_REPOSITORY || 'arookieofc-ai/mio'}/releases/download/${tag}/${encodeURIComponent(
       basename(artifact)
     )}`
   }
