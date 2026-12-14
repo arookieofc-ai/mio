@@ -17,16 +17,9 @@ import { refreshSourceControlAfterRemoteAction, resolveRemoteActionError } from 
 import { mioRebaseMarkerFromResult } from './mio-rebase-marker'
 import type { SourceControlStatusRefresh } from './use-status-refresh'
 import { runWithFinally } from '@/lib/run-with-finally'
+import type { SourceControlRemoteOpKind } from '../../../../../../shared/source-control/decisions/source-control-primary-action-decision-types'
 
-export type SourceControlRemoteActionKind =
-  | 'push'
-  | 'force_push'
-  | 'pull'
-  | 'fast_forward'
-  | 'sync'
-  | 'fetch'
-  | 'publish'
-  | 'rebase'
+export type SourceControlRemoteActionKind = SourceControlRemoteOpKind
 
 // Distinguish failures from supersession/no-ops so Create PR cannot treat supersession as destructive failure.
 export type RunRemoteActionResult =

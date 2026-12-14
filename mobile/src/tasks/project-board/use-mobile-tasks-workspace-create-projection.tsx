@@ -12,7 +12,7 @@ import {
 import { deriveWorkspaceSshGate } from '../../new-workspace/creation/workspace-ssh-gate'
 import { parseSparsePresetDirectories } from '../../new-workspace/creation/sparse-preset-draft'
 import { readSparsePresetNameProblem } from '../../../../src/shared/worktree/creation/sparse-preset-draft-rules'
-import { resolveComposerBranchSelection } from '../../new-workspace/source-selection/mobile-composer-branch-selection'
+import { resolveComposerBranchSelection } from '../../../../src/shared/new-workspace/composer-branch-selection'
 import { useCallback, useMemo } from 'react'
 import { TUI_AGENT_AUTO_PICK_ORDER as MOBILE_TUI_AGENT_AUTO_PICK_ORDER } from '../../../../src/shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent'
@@ -231,7 +231,8 @@ export function useMobileTasksWorkspaceCreateProjection(model: ProjectMetadataLo
         refName: branch.refName,
         localBranchName: branch.localBranchName,
         currentName: workspaceNameDraft,
-        lastAutoName: workspaceLastAutoName
+        lastAutoName: workspaceLastAutoName,
+        matchNamePrefix: false
       })
       setWorkspaceBaseBranch(branch)
       setWorkspaceBranchAutoName(selection.branchAutoName)
