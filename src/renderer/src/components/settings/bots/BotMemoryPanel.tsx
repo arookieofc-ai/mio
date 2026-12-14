@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
+import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -54,11 +55,18 @@ export function BotMemoryPanel({
   }
   const edits = useMemo<BotMemoryEdits>(
     () => ({
-      add: (text) => editBotMemory(bot, text),
-      reword: (fact, text) => editBotMemory(bot, text, fact),
+      add: async (text) => {
+        const { alreadyInMemory } = await editBotMemory(bot, text)
+        if (alreadyInMemory) {
+          toast.info(t('settings.bots.memoryAlreadySaved', 'That fact is already in memory.'))
+        }
+      },
+      reword: async (fact, text) => {
+        await editBotMemory(bot, text, fact)
+      },
       forget: (fact) => forgetBotMemory(bot, fact)
     }),
-    [bot]
+    [bot, t]
   )
   const load = useCallback(() => readBotMemoryHistory(bot), [bot])
   const undo = useCallback((id: string) => undoBotMemoryChange(bot, id), [bot])

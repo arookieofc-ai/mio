@@ -12,9 +12,9 @@ import { miodWindowsSlotOpCommand } from '../install/miod-remote-windows-node'
 
 const OWNER_RECORD_MAX_BYTES = 64 * 1024
 
-type MiodInitialActivationAdmission =
+export type MiodInitialActivationAdmission =
   | { decision: 'proceed' }
-  | { decision: 'defer'; code: string; reason: string }
+  | { decision: 'defer'; code: string; reason: string; livePid?: string }
 
 /** Use the candidate's runtime so the host need not supply Node. */
 export function initialMiodActivationAdmissionCommand(
@@ -79,6 +79,7 @@ export function parseInitialMiodActivationAdmission(
     return {
       decision: 'defer',
       code: 'miod_initial_runtime_live',
+      livePid: live[2],
       reason:
         `An unmanaged runtime owner is still live according to ${live[1]} (pid ${live[2]}). ` +
         'Stop that Mio runtime before converting this data root to Mio’s server on the host.'

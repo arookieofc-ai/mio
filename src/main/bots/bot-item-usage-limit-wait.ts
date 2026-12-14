@@ -2,7 +2,10 @@
 // soonest continue, said in the text; once a worker isn't stopped, Mio's own wait goes back to In
 // progress. Driven by the chat host's status feed (the same stops the sidebar shows), worker and item
 // changes, and the automation scheduler's existing minute tick for a reset that passes unannounced.
-import type { AgentSessionStatusSummary } from '../../shared/agent-session/agent-session-wire'
+import type {
+  AgentSessionStatusEvent,
+  AgentSessionStatusSummary
+} from '../../shared/agent-session/agent-session-wire'
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { isLiveBotItemWorker } from '../../shared/bots/bot-items'
 import { usageLimitStopOf } from '../../shared/bots/bot-usage-limit-stop'
@@ -158,18 +161,15 @@ export class BotItemUsageLimitWaits {
     this.unwatch = null
   }
 
-  saw(
-    event:
-      | { type: 'snapshot'; sessions: AgentSessionStatusSummary[] }
-      | { type: 'status'; session: AgentSessionStatusSummary }
-      | { type: 'end' },
-    now = Date.now()
-  ): void {
+  saw(event: AgentSessionStatusEvent, now = Date.now()): void {
     if (event.type === 'snapshot') {
       this.summaries.clear()
       event.sessions.forEach((session) => this.summaries.set(session.sessionId, session))
     } else if (event.type === 'status') {
       this.summaries.set(event.session.sessionId, event.session)
+    } else if (event.type === 'removed') {
+      // A deleted chat's sessions: their roots' cuts are read again without them.
+      event.sessionIds.forEach((sessionId) => this.summaries.delete(sessionId))
     }
     // A snapshot always passes: a wait saved before a restart may outlive every stop.
     this.read(now, event.type === 'snapshot')

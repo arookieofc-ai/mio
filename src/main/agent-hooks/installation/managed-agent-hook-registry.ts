@@ -22,7 +22,11 @@ import { museHookService } from '../../muse/hook-service'
 import { openClaudeHookService } from '../../openclaude/hook-service'
 import { zcodeHookService } from '../../zcode/hook-service'
 
-export type ManagedAgentHookInstallOptions = { userInitiated?: boolean; cliVersion?: string }
+export type ManagedAgentHookInstallOptions = {
+  userInitiated?: boolean
+  cliVersion?: string
+  shouldContinue?: () => boolean
+}
 export type ManagedAgentHookInstaller = readonly [
   HookInstallAgent,
   (
@@ -64,8 +68,8 @@ const providersBeforeCommandCodeAndGrok: readonly HookProvider[] = [
   ['qoder-cn', qoderCnHookService],
   ['qwen-code', qwenCodeHookService],
   ['codebuddy', codebuddyHookService],
-  ['antigravity', antigravityHookService],
-  ['amp', ampHookService],
+  ['antigravity', antigravityHookService, (options) => antigravityHookService.install(options)],
+  ['amp', ampHookService, (options) => ampHookService.install(options)],
   ['cursor', cursorHookService],
   ['droid', droidHookService]
 ]

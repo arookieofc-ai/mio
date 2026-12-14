@@ -19,6 +19,32 @@ describe('runtime browser page registry', () => {
     expect(() => pages.publishClientPage(clientPage('page-b', 'worktree-a'))).not.toThrow()
   })
 
+  it('redacts chrome-extension:// URL, title, and favicon in paired-server metadata', () => {
+    const pages = new RuntimeBrowserPageRegistry()
+    const extUrl = 'chrome-extension://eiaeiblijfjekdanodkjadfinkhbfgcd/popup.html'
+    const page = pages.publishClientPage({
+      ...clientPage('page-ext', 'folder-a'),
+      url: 'about:blank'
+    })
+    const metadata = {
+      revision: 1,
+      url: extUrl,
+      title: 'Extension Secret Vault',
+      loading: false,
+      canGoBack: false,
+      canGoForward: false,
+      faviconUrl: 'data:image/png;base64,EXT'
+    }
+    expect(pages.updatePageMetadata('page-ext', page.placement, metadata)).toBe(true)
+    expect(pages.getPage('page-ext')).toEqual(
+      expect.objectContaining({
+        url: 'about:blank',
+        title: '',
+        faviconUrl: null
+      })
+    )
+  })
+
   // Replacement page revisions restart at zero; carrying old high-water rejects its first N publishes.
   it('restarts the metadata revision when a placement is replaced', () => {
     const pages = new RuntimeBrowserPageRegistry()

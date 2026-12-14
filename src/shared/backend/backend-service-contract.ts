@@ -24,6 +24,8 @@ export type UsageCall = z.infer<typeof UsageCallParams>
 export type AutomationUsageInput = {
   worktreeId: string | null
   terminalSessionId: string | null
+  /** The chat's provider-native session id (Claude's session id, Codex's thread id), when the run has a structured chat. */
+  providerSessionId?: string | null
   startedAt: number | null
   completedAt: number | null
 }

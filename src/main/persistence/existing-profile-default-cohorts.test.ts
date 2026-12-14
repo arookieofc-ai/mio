@@ -17,6 +17,7 @@ import {
   updateAgentHookSettingsFromProfileState,
   updateAgentHookSettingsInProfileState
 } from './profile-state/offline-access/profile-state-offline-settings'
+import { openProfileStateDatabase } from './profile-state/database/profile-state-database'
 import { initializeNewMioProfileState } from '../mio-profiles/storage/new-profile-state'
 import { getMioProfileDataFile } from '../mio-profiles/profile-storage-paths'
 
@@ -132,5 +133,87 @@ describe('existing-profile default cohorts', () => {
       true
     )
     expect(nativeChatMarksNewMessages(createStore().getSettings())).toBe(false)
+  })
+
+  it('starts Floating Workspace off and out of Settings for a new profile', async () => {
+    const fresh = createStore()
+    expect(fresh.getSettings().floatingTerminalEnabled).toBe(false)
+    expect(fresh.getSettings().floatingWorkspaceInSettings).toBe(false)
+    await fresh.flushAsync()
+    await closeTestStores()
+
+    const reopened = createStore()
+    expect(reopened.getSettings().floatingTerminalEnabled).toBe(false)
+    expect(reopened.getSettings().floatingWorkspaceInSettings).toBe(false)
+  })
+
+  it('keeps Floating Workspace on and in Settings for an existing profile, including an explicit off', async () => {
+    writeDataFile(legacyProfile({ theme: 'dark' }))
+    const existing = createStore()
+    expect(existing.getSettings().floatingTerminalEnabled).toBe(true)
+    expect(existing.getSettings().floatingWorkspaceInSettings).toBe(true)
+    await existing.flushAsync()
+    await closeTestStores()
+    expect(createStore().getSettings().floatingTerminalEnabled).toBe(true)
+    await closeTestStores()
+
+    writeDataFile(
+      legacyProfile({ floatingTerminalEnabled: false, floatingTerminalDefaultedForAllUsers: true })
+    )
+    const optedOut = createStore()
+    expect(optedOut.getSettings().floatingTerminalEnabled).toBe(false)
+    expect(optedOut.getSettings().floatingWorkspaceInSettings).toBe(true)
+  })
+
+  it('keeps Floating Workspace on for an existing profile after an offline write that spreads defaults', async () => {
+    writePersistedStateJson(dataFile(), JSON.stringify(legacyProfile({ theme: 'dark' })))
+    updateAgentHookSettingsInProfileState(
+      {
+        dataFile: dataFile(),
+        databaseFile: profileStateDatabaseFile(testState.dir),
+        profileId: 'persistence-test'
+      },
+      true
+    )
+    const settings = createStore().getSettings()
+    expect(settings.floatingTerminalEnabled).toBe(true)
+    expect(settings.floatingWorkspaceInSettings).toBe(true)
+  })
+
+  it('keeps Floating Workspace off for a profile created before its first load', async () => {
+    updateAgentHookSettingsFromProfileState(
+      {
+        dataFile: dataFile(),
+        databaseFile: profileStateDatabaseFile(testState.dir),
+        profileId: 'persistence-test'
+      },
+      true
+    )
+    const settings = createStore().getSettings()
+    expect(settings.floatingTerminalEnabled).toBe(false)
+    expect(settings.floatingWorkspaceInSettings).toBe(false)
+  })
+
+  it('keeps Floating Workspace off for an empty SQLite profile before its first write', () => {
+    const databaseFile = profileStateDatabaseFile(testState.dir)
+    const opened = openProfileStateDatabase(databaseFile, 'persistence-test')
+    opened.db.close()
+    updateAgentHookSettingsInProfileState(
+      {
+        dataFile: dataFile(),
+        databaseFile,
+        profileId: 'persistence-test'
+      },
+      true
+    )
+    const settings = createStore().getSettings()
+    expect(settings.floatingTerminalEnabled).toBe(false)
+    expect(settings.floatingWorkspaceInSettings).toBe(false)
+  })
+
+  it('ignores renderer writes to the main-owned Floating Workspace cohort', async () => {
+    const fresh = createStore()
+    fresh.updateSettings({ floatingWorkspaceInSettings: true })
+    expect(fresh.getSettings().floatingWorkspaceInSettings).toBe(false)
   })
 })

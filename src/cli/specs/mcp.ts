@@ -13,6 +13,7 @@ export const MCP_COMMAND_SPECS: CommandSpec[] = [
     summary: "Run one of this host's MCP servers over stdio for an agent's own MCP config",
     usage: 'mio mcp connect <id> --agent <agent> [--workspace <id> | --outside-workspace]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'id', 'agent', 'workspace', 'outside-workspace'],
+    booleanFlags: ['outside-workspace'],
     positionalArgs: ['id'],
     // Mio writes it into Grok's, Cursor's and Droid's MCP files; nobody types it.
     hidden: true
@@ -22,6 +23,7 @@ export const MCP_COMMAND_SPECS: CommandSpec[] = [
     summary: "Start one of this host's command MCP servers with its saved environment",
     usage: 'mio mcp exec <id> --agent <agent> [--workspace <id> | --outside-workspace]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'id', 'agent', 'workspace', 'outside-workspace'],
+    booleanFlags: ['outside-workspace'],
     positionalArgs: ['id'],
     // Mio writes it into an agent terminal's MCP config for a server with saved env; nobody types it.
     hidden: true
@@ -31,6 +33,7 @@ export const MCP_COMMAND_SPECS: CommandSpec[] = [
     summary: "Print a command MCP server's saved environment for a WSL terminal's wrapper",
     usage: 'mio mcp env <id> --agent <agent> [--workspace <id> | --outside-workspace]',
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'id', 'agent', 'workspace', 'outside-workspace'],
+    booleanFlags: ['outside-workspace'],
     positionalArgs: ['id'],
     // Mio's WSL wrapper reads its NUL-separated output from a pipe; nobody types it.
     hidden: true

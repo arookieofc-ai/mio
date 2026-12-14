@@ -1,6 +1,6 @@
 import type { TerminalIdentitySource } from '../terminal/identity/terminal-identity-source'
 import * as savedChatOpen from '../agent-session/records/local-agent-session-record-store-startup-open'
-import type { SessionTitlePublisher } from '../session-tabs/publication/session-title-publisher'
+import type { AcceptedRendererMobileSnapshot } from '../session-tabs/publication/accepted-renderer-mobile-snapshot'
 import { randomUUID } from 'node:crypto'
 import { mainBindsUnendedTerminal } from '../terminal/surface/main-pane-verdict'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
@@ -30,6 +30,7 @@ import { ClientHostedPageReconciliationWindow } from '../browser/client-pages/cl
 import { ClientSessionTabSelectionStore } from '../client/navigation/client-session-tab-selection'
 import { WorktreeTerminalMutationLock } from '../workspaces/lifecycle/worktree-terminal-mutation-lock'
 import { RemoteRuntimeTerminalCreateIdempotency } from '../terminal/identity/remote-runtime-terminal-create-idempotency'
+import { WorktreeCreateIdempotencyLedger } from '../workspaces/creation/worktree-create-idempotency'
 import type { PtyIncarnationId } from '../../../shared/terminal/pty/lifecycle/pty-incarnation'
 
 import type { KeyedTrailingEdgeCoalescer } from '../client/events/keyed-trailing-edge-coalescer'
@@ -58,7 +59,10 @@ import {
   type TerminalSpawnCommit
 } from '../terminal/lifecycle/terminal-run-facts'
 import type { TuiIdleEvidenceSource } from '../terminal/wait/tui-idle-evidence-source'
-import { hasTerminalCommandPainted } from '../terminal/input/terminal-command-paint-record'
+import {
+  hasTerminalCommandPainted,
+  isShellInFront
+} from '../terminal/input/terminal-command-paint-record'
 import {
   TUI_IDLE_POLL_INTERVAL_MS,
   TUI_IDLE_QUIESCENCE_MS
@@ -66,7 +70,6 @@ import {
 import { RuntimeTerminalWait as RuntimeTerminalWaitController } from '../terminal/wait/terminal-wait'
 import type { PtyLivenessVerdict } from '../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 import type { HostScopedWorktreeKey } from '../../../shared/worktree/host-qualified-identity'
-import type { TerminalHandleAccess } from '../agent-senders/runtime-agent-sender-associations'
 import type { MobileSessionTabSubscription } from './mobile-session-tab-subscription'
 export type { MobileSessionTabSubscription } from './mobile-session-tab-subscription'
 import { RuntimeBotConstructionHooks } from './runtime-bot-construction-hooks'
@@ -77,8 +80,6 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
   protected getLeafKey(tabId: string, leafId: string): string {
     return `${tabId}::${leafId}`
   }
-  protected abstract claimIdleShellPromptForPty(ptyId: string): Promise<boolean>
-  protected abstract terminalHandleAccess(): TerminalHandleAccess
   protected readonly runtimeId = randomUUID()
 
   protected readonly startedAt = Date.now()
@@ -167,13 +168,7 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
   // Its occupant and inventory let a later frame name that inventory instead of resending every row.
   protected acceptedRendererMobileSnapshotByWorktree = new Map<
     string,
-    {
-      publicationEpoch: string
-      rendererVersion: number
-      rendererTabCount: number
-      rendererTabIdentityKeys: ReadonlySet<string>
-      titlePublisher?: SessionTitlePublisher
-    } & Pick<RuntimeMobileSessionTabsSnapshot, 'worktreeInstanceId' | 'browserPageInventory'>
+    AcceptedRendererMobileSnapshot
   >()
 
   // Recreated path ids need occupant fences against pre-delete renderer frames.
@@ -214,8 +209,8 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
 
   protected terminalPaneRecoveryByIdentity = new Map<string, Promise<RuntimeTerminalResolvePane>>()
 
-  // Mobile connection migration retries reuse the same mutation's worktree create.
-  protected worktreeCreateByMutationId = new Map<string, Promise<unknown>>()
+  // Mobile connection migration and CLI timeout retries reuse the same mutation's worktree create.
+  protected readonly worktreeCreateIdempotency = new WorktreeCreateIdempotencyLedger()
 
   // #7587: hidden renderer graph-sync can time out after a live PTY spawns.
   // In-flight mobile creates let the spawn publish main-side; ordinary renderer spawns must not.
@@ -272,6 +267,13 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
   getPaneTerminalAgent(ptyId: string | null | undefined): TerminalAgent | null {
     const pty = ptyId ? this.ptysById.get(ptyId) : undefined
     return pty?.launchAgent ?? pty?.foregroundAgent ?? pty?.launchCommandAgent ?? null
+  }
+
+  /** Prompt permission may fall back to the launch command's agent only while no shell is in front. */
+  protected getPaneTerminalAgentOutsideShell(ptyId: string): TerminalAgent | null {
+    const pty = this.ptysById.get(ptyId)
+    const commandAgent = pty && !isShellInFront(pty) ? pty.launchCommandAgent : null
+    return pty?.launchAgent ?? pty?.foregroundAgent ?? commandAgent
   }
 
   protected getPaneAgentForTuiIdle(ptyId: string | null | undefined): TuiAgent | null {
@@ -339,10 +341,13 @@ export abstract class MioRuntimeWithRuntimeId extends RuntimeBotConstructionHook
     getHookTurn: (ptyId, agent) => this.readTuiIdleHookTurnForPty(ptyId, agent),
     readScreenLines: (ptyId) => this.readLiveTerminalScreenLines(ptyId),
     readRuledScreen: (ptyId) => this.readRuledScreen(ptyId),
+    readCaughtUpRuledScreen: (ptyId) => this.readCaughtUpRuledScreen(ptyId),
     getOutputClockAt: (ptyId) => this.readOutputClockAt(ptyId),
     isSettledForDelivery: (ptyId) => this.isAgentSettledForDelivery(ptyId),
     hasEmptyInputComposer: (ptyId) =>
       this.readCaughtUpComposerTypedText(ptyId) === '' && !this.isPtyAwaitingUserInput(ptyId),
+    hasUnexpectedLaunchComposerText: (ptyId, readScreen) =>
+      this.hasUnexpectedLaunchComposerText(ptyId, readScreen),
     readScreenClearingBlockedTail: (ptyId) => this.readScreenClearingBlockedTailForPty(ptyId)
   }
 

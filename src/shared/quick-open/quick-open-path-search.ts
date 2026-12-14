@@ -20,6 +20,7 @@ import { QuickOpenRankedResults } from './quick-open-ranked-results'
 
 export { composeQuickOpenText }
 export type { QuickOpenIndexedFile }
+export { NON_ASCII } from './composed-search-text'
 
 export const QUICK_OPEN_RESULT_LIMIT = 50
 export const QUICK_OPEN_RECENT_QUERY_LIMIT = 12

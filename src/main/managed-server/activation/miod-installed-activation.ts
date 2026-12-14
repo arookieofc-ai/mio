@@ -85,6 +85,19 @@ export async function activateInstalledMiod(
   if (refusal) {
     return notActivated(MIOD_ACTIVATION_POLICY_REFUSED_CODE, refusal)
   }
+  // Read the candidate's identity before any stop: a bundle without the Node launcher
+  // (e.g. a standalone Bun build) must refuse here, while the incumbent still serves.
+  let candidateBuildHash: string
+  try {
+    candidateBuildHash = computeLocalMiodBuildHash(options.localMiodDir)
+  } catch (error) {
+    return notActivated(
+      'miod_candidate_identity_unreadable',
+      `The ${fullVersion} bundle at ${options.localMiodDir} has no readable launcher to prove ` +
+        `which build a launch serves: ${errorMessage(error)} Nothing was stopped.`,
+      { startCheckFailed: true }
+    )
+  }
   const asksCandidate = asksCandidateForLiveDaemons(census, options.force)
   if (
     plan.action === 'defer' &&
@@ -246,7 +259,7 @@ export async function activateInstalledMiod(
   const { verdict, launchError } = await launchAndJudgeMiodSlot(options, {
     remoteInstallDir: remoteDir,
     fullVersion,
-    buildHash: computeLocalMiodBuildHash(options.localMiodDir)
+    buildHash: candidateBuildHash
   })
   if (verdict.decision === 'reject') {
     const [code, reason] =

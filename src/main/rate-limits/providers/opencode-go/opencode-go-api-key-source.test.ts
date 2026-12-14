@@ -9,6 +9,27 @@ import { resolveOpenCodeGoApiKey } from './opencode-go-api-key-source'
 vi.mock('../../../opencode/accounts/opencode-credential-backend', () => ({
   detectOpenCodeCredentialBackend: vi.fn()
 }))
+
+const loginShell = vi.hoisted((): { cached: NodeJS.ProcessEnv } => ({ cached: {} }))
+
+vi.mock('../../../startup/shell-environment/login-shell-environment', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // Only a cache-only read answers; awaiting a running capture hangs the test.
+  resolveLoginShellEnvironment: (options?: { cachedOnly?: boolean }) =>
+    options?.cachedOnly ? Promise.resolve(loginShell.cached) : new Promise(() => {})
+}))
+
+// Credential reads run in the foreign SQLite worker; exercise them through an in-process lane.
+vi.mock('../../../foreign-sqlite-readers/foreign-sqlite-reader-spawn', async () => {
+  const { ForeignSqliteReaderClient } =
+    await import('../../../foreign-sqlite-readers/foreign-sqlite-reader-client')
+  const { handleForeignSqliteReaderRequest } =
+    await import('../../../foreign-sqlite-readers/foreign-sqlite-reader-dispatch')
+  const { inProcessWorker } = await import('../../../worker-threads/in-process-worker.test-fixture')
+  const worker = inProcessWorker(handleForeignSqliteReaderRequest)
+  const client = new ForeignSqliteReaderClient({ workerFactory: worker.factory, log: () => {} })
+  return { readOpenCodeGoCredential: (path: string) => client.readOpenCodeGoCredential(path) }
+})
 const ENVIRONMENT_KEY = 'environment-placeholder-key'
 const AUTH_FILE_KEY = 'auth-file-placeholder-key'
 const DATABASE_KEY = 'database-placeholder-key'
@@ -51,7 +72,10 @@ describe('resolveOpenCodeGoApiKey', () => {
   }
 
   beforeEach(() => {
-    vi.mocked(detectOpenCodeCredentialBackend).mockReset().mockResolvedValue('v2')
+    vi.mocked(detectOpenCodeCredentialBackend)
+      .mockReset()
+      .mockResolvedValue({ backend: 'v2', managedCopy: false })
+    loginShell.cached = {}
     originalEnvironment = Object.fromEntries(ENVIRONMENT_KEYS.map((key) => [key, process.env[key]]))
     dataHome = mkdtempSync(join(tmpdir(), 'mio-opencode-go-key-'))
     process.env.XDG_DATA_HOME = dataHome
@@ -111,6 +135,22 @@ describe('resolveOpenCodeGoApiKey', () => {
       status: 'found',
       key: AUTH_FILE_KEY,
       tier: 'opencode-auth-file'
+    })
+  })
+
+  // #52298: a Finder- or systemd-started host has rc-file exports only in the login-shell capture.
+  it('fills OPENCODE_API_KEY from the login-shell capture, with the process key winning', async () => {
+    loginShell.cached = { OPENCODE_API_KEY: 'shell-key' }
+    await expect(resolveOpenCodeGoApiKey({})).resolves.toEqual({
+      status: 'found',
+      key: 'shell-key',
+      tier: 'environment'
+    })
+    process.env.OPENCODE_API_KEY = 'process-key'
+    await expect(resolveOpenCodeGoApiKey({})).resolves.toEqual({
+      status: 'found',
+      key: 'process-key',
+      tier: 'environment'
     })
   })
 })

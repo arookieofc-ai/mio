@@ -11,11 +11,15 @@ export function admitSelfInitiatedTreeKill(target: {
   site: string
   scope: SelfInitiatedTreeKillScope
 }): boolean {
-  // Windows PID reuse can target Chromium; POSIX groups contain only processes assigned to them (#10680).
-  const isOwnChromiumPid =
-    target.scope === 'win-taskkill-tree' && readMioChromiumProcessPids().has(target.pid)
+  let refused = false
+  if (target.scope === 'win-taskkill-tree') {
+    const ownChromiumPids = readMioChromiumProcessPids()
+    // Windows PID reuse can target Chromium; fail closed when metrics are unreadable (#10680).
+    refused =
+      ownChromiumPids === null || target.pid === process.pid || ownChromiumPids.has(target.pid)
+  }
   try {
-    if (isOwnChromiumPid) {
+    if (refused) {
       recordRefusedOwnChromiumTreeKill(target)
     } else {
       recordSelfInitiatedTreeKill(target)
@@ -23,5 +27,5 @@ export function admitSelfInitiatedTreeKill(target: {
   } catch {
     // Recording failures must neither interrupt termination nor change the guard’s decision.
   }
-  return !isOwnChromiumPid
+  return !refused
 }

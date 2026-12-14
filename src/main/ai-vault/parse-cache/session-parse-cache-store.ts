@@ -13,6 +13,21 @@ export const MAX_UNLISTED_ENTRIES = 1024
 // Dropping heavy parser state rereads only changed files; persisted session rows survive in cold tier.
 export const MAX_RESUME_ENTRIES = 256
 
+export type ChunkSeriesResumeFile = {
+  name: string
+  size: number
+  mtimeMs: number
+  dev: number
+  ino: number
+}
+
+export type ChunkSeriesResumePoint = {
+  /** Verified regular chunk files covered through the resume offset, in natural order. */
+  chunks: readonly ChunkSeriesResumeFile[]
+  /** Byte offset within the last entry of `chunks`. */
+  tailOffset: number
+}
+
 export type SessionParseResumePoint = {
   state: ResumableSessionParseState
   mtimeMs: number
@@ -25,6 +40,8 @@ export type SessionParseResumePoint = {
   skippedRecords: SkippedTranscriptRecord[]
   // Hash of bytes before byteOffset; null when the read that set this point did not hash.
   prefixHash: Hash | null
+  /** Present for multi-file chunked Antigravity transcripts. */
+  chunkSeries?: ChunkSeriesResumePoint
 }
 
 export type SessionParseCacheEntry = {

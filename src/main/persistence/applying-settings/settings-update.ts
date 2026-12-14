@@ -29,6 +29,7 @@ import { normalizeWorktreeVisibilityDefaults } from '../../../shared/worktree/vi
 import { normalizePRBotAuthorOverrides } from '../../../shared/source-control/review-comments/pr-bot-author-overrides'
 import { normalizeMachineName } from '../../../shared/remote-runtime/host-metadata/machine-name'
 import { normalizeWorkspaceCleanupRules } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
+import { normalizeAllowedUncHosts } from '../../../shared/file-access/unc-host'
 import type { PersistedState } from '../../../shared/mio-profiles/persisted-state-types'
 import {
   addMobilePairingCustomAddress,
@@ -62,7 +63,11 @@ export function updateSettings(
   updates: Partial<GlobalSettings>,
   options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
 ): GlobalSettings {
-  const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(updates))
+  // Only the profile loader writes the main-owned rollout flags.
+  const writableUpdates = { ...updates }
+  delete writableUpdates.floatingWorkspaceInSettings
+  delete writableUpdates.floatingTerminalDefaultedForAllUsers
+  const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(writableUpdates))
   applyProviderAccountOrderUpdate(operations.state.settings, sanitizedUpdates)
   if (
     'providerAccountOrder' in updates &&
@@ -82,6 +87,9 @@ export function updateSettings(
     sanitizedUpdates.windowBackgroundBlur = windowMaterial !== 'off'
   }
   // Normalize at the store boundary so every writer rejects truthy non-booleans.
+  if ('allowedUncHosts' in updates) {
+    sanitizedUpdates.allowedUncHosts = normalizeAllowedUncHosts(updates.allowedUncHosts)
+  }
   if ('minimizeToTrayOnClose' in updates) {
     sanitizedUpdates.minimizeToTrayOnClose = updates.minimizeToTrayOnClose === true
   }

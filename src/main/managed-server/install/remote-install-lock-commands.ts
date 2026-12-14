@@ -127,6 +127,17 @@ export function tryStealInstallLockCommand(
   return windowsStealInstallLockCommand(lockDir, staleAfterSeconds, owner, exitedOwner)
 }
 
+export function installLockStealReason(steal: string): string {
+  const result = steal.trim()
+  if (result.endsWith('REBOOT_OK')) {
+    return 'previous-boot'
+  }
+  if (result.endsWith('EXITED_OWNER_OK')) {
+    return 'exited-owner'
+  }
+  return result.endsWith('HOLDER_EXITED_OK') ? 'exited-holder' : 'stale'
+}
+
 function posixStealInstallLockCommand(
   host: RemoteHostPlatform,
   lockDir: string,

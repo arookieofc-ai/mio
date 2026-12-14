@@ -110,6 +110,9 @@ function mioHomeAccount(folderName: string, role: 'chat' | 'naming' = 'chat'): A
           ? await restoreSelectedAntigravityAccount(env)
           : undefined
       const copied = await copyAgyLoginIntoMioHome(home, user, isGoogle(auth.method))
+      if (copied === 'pending') {
+        throw new Error('Antigravity is switching accounts; try again in a moment.')
+      }
       // A fresh naming home has no earlier copy to fall back on.
       if (!copied && role === 'naming') {
         throw new Error("agy's login could not be copied into the naming home")

@@ -1,5 +1,6 @@
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import { holdBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
+import { confirmUncHostAccess } from '@/lib/files/access/unc-host-confirmation'
 import { resolveRuntimeFilePath } from '../workspaces/web-runtime-worktree-catalog'
 
 async function pathExistsOnRuntime(path: string): Promise<boolean> {
@@ -39,6 +40,7 @@ export function createShellApi(): NonNullable<Partial<PreloadApi>['shell']> {
     pathExists: async (path) => pathExistsOnRuntime(path),
     // Without this the fallback proxy answers `undefined` and the caller's batch rejects.
     pathsExist: (paths) => Promise.all(paths.map((path) => pathExistsOnRuntime(path))),
+    confirmUncHostAccess: (host) => confirmUncHostAccess(host),
     pickAttachment: () => Promise.resolve(null),
     // Tokens for the picked files, which the chat upload reads; a browser has no file paths.
     pickAttachments: async () => holdBrowserAttachmentFiles(await pickBrowserFiles()),

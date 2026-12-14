@@ -11,6 +11,7 @@ export type SshConfigHost = {
   port?: number
   user?: string
   identityFile?: string
+  identityFileNone?: boolean
   identityAgent?: string
   identitiesOnly?: boolean
   gssapiAuthentication?: boolean
@@ -87,10 +88,19 @@ export function parseSshConfig(content: string): SshConfigHost[] {
         }
         break
       case 'identityfile':
-        // `IdentityFile none` loads no key; keep the first real path, matching OpenSSH try order.
-        if (value && value.toLowerCase() !== 'none') {
-          for (const host of current) {
-            host.identityFile ??= resolveSshConfigHomePath(value)
+        if (value) {
+          if (value.toLowerCase() === 'none') {
+            for (const host of current) {
+              if (!host.identityFile) {
+                host.identityFileNone = true
+              }
+            }
+          } else {
+            const resolvedPath = resolveSshConfigHomePath(value)
+            for (const host of current) {
+              host.identityFile ??= resolvedPath
+              delete host.identityFileNone
+            }
           }
         }
         break
@@ -242,13 +252,20 @@ export function sshConfigHostsToTargets(
       port: entry.port ?? 22,
       username: entry.user ?? '',
       identityFile: entry.identityFile,
+      identityFileNone: entry.identityFileNone,
       identityAgent: entry.identityAgent,
       identitiesOnly: entry.identitiesOnly,
       gssapiAuthentication: entry.gssapiAuthentication,
-      proxyCommand: entry.proxyCommand,
-      jumpHost: entry.proxyJump
+      proxyCommand: activeSshConfigProxy(entry.proxyCommand),
+      jumpHost: activeSshConfigProxy(entry.proxyJump)
     })
   }
 
   return targets
+}
+
+// OpenSSH treats `none` (any case) as no proxy. Filtered at conversion, not parse, so a stored `none` still
+// blocks later values (first value wins).
+export function activeSshConfigProxy(value: string | undefined): string | undefined {
+  return value && /^none$/i.test(value) ? undefined : value
 }

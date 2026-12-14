@@ -296,9 +296,10 @@ export default function ProjectCombobox({
           ref={contentRef}
           align="start"
           sideOffset={4}
+          collisionPadding={8}
           // Use an opaque nonfading surface so dialog fields cannot show through during animation; match the primitive’s arbitrary background specificity.
           className={cn(
-            'flex w-[var(--radix-popover-trigger-width)] min-w-[17rem] flex-col p-0',
+            'flex w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-16px)] min-w-[17rem] flex-col',
             COMBOBOX_POPOVER_SURFACE
           )}
           // Keep focus in the search anchor; automatic open/close focus would move it away.
@@ -371,9 +372,7 @@ export default function ProjectCombobox({
                       ambiguous={ambiguous.has(scored.option.id)}
                       optionId={armedKey === scored.option.id ? `${listId}-armed` : undefined}
                       onArm={() => {
-                        if (cascadeOpen) {
-                          setCascadeOpen(false)
-                        }
+                        setCascadeOpen(false)
                         arm(scored.option.id)
                       }}
                       onCommit={() => commit(scored.option.id)}

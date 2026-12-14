@@ -14,7 +14,7 @@ it('closes more than 128 concurrent text blocks without dropping early late text
           assistantMessageEvent: { type: 'text_delta', contentIndex: index, delta: 'A' }
         },
         2
-      )
+      ).events
     ).toEqual([
       {
         type: 'text.delta',
@@ -31,16 +31,64 @@ it('closes more than 128 concurrent text blocks without dropping early late text
         assistantMessageEvent: { type: 'text_delta', contentIndex: 0, delta: 'B' }
       },
       3
-    )
+    ).events
   ).toEqual([
     { type: 'text.delta', item: { id: 'message:g:1:0:assistant' }, channel: 'assistant', text: 'B' }
   ])
   const closed = messages.message(
     { type: 'message_end', message: { role: 'assistant', content: [] } },
     4
-  )
+  ).events
   expect(closed).toHaveLength(160)
   expect(closed[0]).toEqual({ type: 'text.close', item: { id: 'message:g:1:0:assistant' } })
+})
+
+it('shows an extension message sent with display: true as its own system row', () => {
+  const messages = new PiRpcMessages('g', new PiRpcContextUsage())
+  const custom = (content: unknown, display: boolean): Record<string, unknown> => ({
+    role: 'custom',
+    customType: 'hello-msg',
+    content,
+    display,
+    timestamp: 1
+  })
+  const send = (message: Record<string, unknown>): ProviderTimelineEvent[] => [
+    ...messages.message({ type: 'message_start', message }, 1).events,
+    ...messages.message({ type: 'message_end', message }, 2).events
+  ]
+
+  expect(send(custom('hidden state', false))).toEqual([])
+  expect(send(custom('hello from an extension', true))).toEqual([
+    {
+      type: 'item.close',
+      item: 'custom:g:1',
+      body: {
+        kind: 'message',
+        role: 'system',
+        blocks: [{ type: 'text', text: 'hello from an extension' }]
+      }
+    }
+  ])
+})
+
+it('numbers extension rows apart from assistant messages', () => {
+  const messages = new PiRpcMessages('g', new PiRpcContextUsage())
+  messages.message({ type: 'message_start', message: { role: 'assistant', content: [] } }, 1)
+  messages.message(
+    {
+      type: 'message_end',
+      message: { role: 'custom', customType: 'hello', content: 'hi', display: true }
+    },
+    2
+  )
+  const reply = messages.message(
+    {
+      type: 'message_end',
+      message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] }
+    },
+    3
+  )
+  expect(reply.events[0]).toMatchObject({ item: { id: 'message:g:1:0:assistant' } })
 })
 
 it('closes completed Pi edit and write calls as file diffs', () => {

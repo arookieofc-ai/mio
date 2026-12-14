@@ -45,6 +45,7 @@ export type HeadlessEmulatorOptions = Pick<ITerminalOptions, 'windowsPty'> & {
   pathFlavor?: 'posix' | 'win32'
   remotePosixFileUriAuthority?: boolean
   wslDistro?: string
+  uncHost?: string | null
 }
 
 export type HeadlessEmulatorWriteOptions = {
@@ -66,7 +67,6 @@ export class HeadlessEmulator {
   protected serializer: SerializeAddon
   private oscText: TerminalOscCwdTitleScanner
   private readonly pathFlavor?: 'posix' | 'win32'
-  private readonly remotePosixFileUriAuthority: boolean
   private restoredOscLinks: TerminalOscLinkRange[] = []
   private disposed = false
   private onQueryReply: ((reply: string) => void) | null
@@ -79,11 +79,11 @@ export class HeadlessEmulator {
 
   constructor(opts: HeadlessEmulatorOptions) {
     this.pathFlavor = opts.pathFlavor
-    this.remotePosixFileUriAuthority = opts.remotePosixFileUriAuthority === true
     this.oscText = new TerminalOscCwdTitleScanner({
       pathFlavor: this.pathFlavor,
-      remotePosixAuthority: this.remotePosixFileUriAuthority,
-      wslDistro: opts.wslDistro
+      remotePosixAuthority: opts.remotePosixFileUriAuthority === true,
+      wslDistro: opts.wslDistro,
+      uncHost: opts.uncHost
     })
     this.terminal = new Terminal({
       cols: opts.cols,

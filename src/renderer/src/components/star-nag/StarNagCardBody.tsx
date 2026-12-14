@@ -5,6 +5,7 @@ import { Button } from '../ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 
 export type StarNagMode = 'gh' | 'web'
 
@@ -46,7 +47,7 @@ export function StarNagCardBody({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       // Why: menus, dialogs and the chat composer consume Escape with preventDefault but still bubble here.
-      if (event.key === 'Escape' && !event.defaultPrevented) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !isImeOwnedKeyboardEvent(event)) {
         handleClose()
       }
     }

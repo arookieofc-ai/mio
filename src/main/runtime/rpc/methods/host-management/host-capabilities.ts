@@ -2,8 +2,10 @@ import { defineMethod } from '../../core'
 import { isPwshAvailableAsync } from '../../../../pty/shell-startup/pwsh'
 import { isWslAvailableAsync } from '../../../../wsl/discovery/wsl-availability'
 import { listWslDistrosAsync } from '../../../../wsl/discovery/distro-catalog'
+import { confirmUnregisteredWslDistro } from '../../../../wsl/discovery/wsl-distro-registration-check'
 import { isGitBashAvailable } from '../../../../pty/shell-startup/git-bash'
 import { resolveNiubashPath } from '../../../../niubash'
+import { ConfirmUnregisteredWslDistroParams } from '../../../../../shared/rpc-contract/host-management/confirm-unregistered-wsl-distro-params'
 
 export const HOST_CAPABILITY_METHODS = [
   defineMethod({
@@ -30,6 +32,12 @@ export const HOST_CAPABILITY_METHODS = [
     permission: 'workspace',
     params: null,
     handler: async () => listWslDistrosAsync()
+  }),
+  defineMethod({
+    name: 'host.wsl.confirmUnregisteredDistro',
+    permission: 'workspace',
+    params: ConfirmUnregisteredWslDistroParams,
+    handler: async ({ distro }) => confirmUnregisteredWslDistro(distro)
   }),
   defineMethod({
     name: 'host.pwsh.isAvailable',

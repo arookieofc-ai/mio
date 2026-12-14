@@ -1,4 +1,3 @@
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
 import { setNativeChatPasteFailure } from '../composer/controls/native-chat-composer-notice'
 import { nativeChatLocalAttachmentUnsupportedNotice } from '../attachments/intake/native-chat-attachment-notices'
@@ -67,10 +66,10 @@ export async function saveNativeChatClipboardImage(
     ) => void
     /** The image has somewhere to go, now that any server it goes to has said it takes one. */
     ready?: () => void
-    /** The paste event's picture; saved instead of re-reading the clipboard. */
+    /** The paste event's picture; the web client's source and the desktop's fallback. */
     eventImage?: Blob
   }
-): Promise<{ status: 'saved'; tempPath: string } | { status: 'empty' | 'failed' }> {
+): Promise<{ status: 'saved'; tempPath: string } | { status: 'failed' }> {
   if (!ownerAcceptsClipboardImage(owner)) {
     report.setNotice(nativeChatLocalAttachmentUnsupportedNotice(), 'failed')
     return { status: 'failed' }
@@ -82,12 +81,17 @@ export async function saveNativeChatClipboardImage(
       return { status: 'failed' }
     }
     report.ready?.()
-    // Electron IPC cannot clone a Blob; desktop reads the native clipboard instead.
-    const eventImage = isWebClientLocation() ? report.eventImage : undefined
+    // Desktop implementations prefer the native clipboard and fall back to this picture when it has none.
+    const eventImage = report.eventImage
     const tempPath = await window.api.ui.saveClipboardImageAsTempFile(
       eventImage ? { ...target.args, eventImage } : target.args
     )
-    return tempPath ? { status: 'saved', tempPath } : { status: 'empty' }
+    if (tempPath) {
+      return { status: 'saved', tempPath }
+    }
+    // Its chip is dropped, so say why instead of losing the picture silently.
+    report.setNotice(nativeChatImagePasteFailedNotice(), 'failed')
+    return { status: 'failed' }
   } catch (error) {
     // Report failed saves; silent SSH disconnects would look like a broken paste.
     setNativeChatPasteFailure(

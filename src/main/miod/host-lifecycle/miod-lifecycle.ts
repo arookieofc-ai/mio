@@ -23,7 +23,11 @@ import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../../shared/app-l
 import { recordAgentSessionRuntimeEnd } from '../../runtime/agent-session/records/agent-session-runtime-end-record'
 import type { collectLocalSavedStructuredAgentSessionIds } from '../../runtime/agent-session/lifecycle/saved-structured-agent-session-restoration'
 import type { AgentSessionRecordStoreStartupOpen } from '../../runtime/agent-session/records/local-agent-session-record-store-startup-open'
-import { MIOD_SHUTDOWN_DEADLINE_MS } from './managed-stop/miod-stop-deadlines'
+import {
+  MIOD_MANAGED_STOP_PREPARE_DEADLINE_MS,
+  MIOD_SHUTDOWN_DEADLINE_MS
+} from './managed-stop/miod-stop-deadlines'
+import { runBoundedMiodStopPrepare } from './managed-stop/miod-bounded-stop-prepare'
 import { holdMiodTerminalAdmissionUntilExit } from './managed-stop/miod-stop-terminal-admission'
 import {
   acquireProfileStateRuntimeAdmission,
@@ -45,11 +49,17 @@ function createIdempotentMiodCleanup(cleanup: () => Promise<void>): () => Promis
   }
 }
 
+export type MiodShutdownBeforeStop = {
+  run: (signal: AbortSignal) => Promise<void>
+  deadlineMs?: number
+}
+
 /** Return whether this caller owns the stop; fatal faults supply a nonzero completed-stop code. */
 export type MiodShutdownTrigger = (
   reason: string,
   onFailed?: () => void,
-  stoppedExitCode?: number
+  stoppedExitCode?: number,
+  beforeStop?: MiodShutdownBeforeStop
 ) => boolean
 
 let installedShutdown: MiodShutdownTrigger | null = null
@@ -57,8 +67,10 @@ let installedShutdown: MiodShutdownTrigger | null = null
 /** Deduplicate launcher/child signals into one bounded stop; onFailed retracts clean-stop records. */
 export function installMiodShutdownSignals(
   stop: () => Promise<void>,
-  deadlineMs = MIOD_SHUTDOWN_DEADLINE_MS
+  deadlineMs = MIOD_SHUTDOWN_DEADLINE_MS,
+  options?: { exit?: (code: number) => void }
 ): MiodShutdownTrigger {
+  const exit = options?.exit ?? ((code: number) => process.exit(code))
   let stopping = false
   let exitCode = 0
   let failed = false
@@ -69,7 +81,7 @@ export function installMiodShutdownSignals(
       retractClean?.()
     }
   }
-  const shutdown: MiodShutdownTrigger = (signal, onFailed, stoppedExitCode = 0) => {
+  const shutdown: MiodShutdownTrigger = (signal, onFailed, stoppedExitCode = 0, beforeStop) => {
     // Yielding a lost lock is not a crash; the successor owns the lock now.
     if (stoppedExitCode !== 0 && stoppedExitCode !== SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE) {
       markMiodRunFailed()
@@ -89,17 +101,58 @@ export function installMiodShutdownSignals(
     holdMiodTerminalAdmissionUntilExit()
     exitCode = stoppedExitCode
     retractClean = onFailed
-    setTimeout(() => {
-      console.error(`miod: shutdown after ${signal} exceeded ${deadlineMs}ms — exiting`)
+    const prepareBudgetMs = beforeStop
+      ? Math.max(0, beforeStop.deadlineMs ?? MIOD_MANAGED_STOP_PREPARE_DEADLINE_MS)
+      : 0
+    const totalDeadlineMs = deadlineMs + prepareBudgetMs
+    const prepareController = beforeStop ? new AbortController() : null
+    let exited = false
+    let stopDeadlineTimer: ReturnType<typeof setTimeout> | undefined
+    const clearDeadlines = (): void => {
+      clearTimeout(deadlineTimer)
+      if (stopDeadlineTimer) {
+        clearTimeout(stopDeadlineTimer)
+      }
+    }
+    const finishExit = (code: number): void => {
+      if (exited) {
+        return
+      }
+      exited = true
+      clearDeadlines()
+      exit(code)
+    }
+    const expire = (exceededMs: number): void => {
+      prepareController?.abort()
+      console.error(`miod: shutdown after ${signal} exceeded ${exceededMs}ms — exiting`)
       markFailed()
-      process.exit(1)
-    }, deadlineMs)
-    stop()
-      .then(() => process.exit(exitCode))
+      finishExit(1)
+    }
+    const deadlineTimer = setTimeout(() => expire(totalDeadlineMs), totalDeadlineMs)
+    const run = async (): Promise<void> => {
+      if (beforeStop && prepareController) {
+        await runBoundedMiodStopPrepare(
+          beforeStop.run,
+          prepareBudgetMs,
+          `miod: managed stop preparation after ${signal} exceeded ${prepareBudgetMs}ms — continuing shutdown`,
+          prepareController
+        )
+        if (exited) {
+          return
+        }
+        // Enforce the shutdown budget from entry into stop() even when preparation finishes early.
+        stopDeadlineTimer = setTimeout(() => expire(deadlineMs), deadlineMs)
+      }
+      await stop()
+    }
+    run()
+      .then(() => {
+        finishExit(exitCode)
+      })
       .catch((error) => {
         console.error(`miod: shutdown after ${signal} failed:`, error)
         markFailed()
-        process.exit(resolveMiodExitCode(error))
+        finishExit(resolveMiodExitCode(error))
       })
     return true
   }

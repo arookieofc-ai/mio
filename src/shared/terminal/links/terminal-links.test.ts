@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { Terminal } from '@xterm/headless'
 import {
   TERMINAL_FILE_LINK_TAP_CONFORMANCE_CASES,
   columnForTerminalFileLinkTap
 } from './terminal-file-link-conformance'
 import { classifyTerminalOscLinkTarget } from './terminal-osc-link-target'
+import { findTerminalFileLinksAtBufferPosition } from './terminal-link-buffer-hit-testing'
 import {
   extractTerminalFileLinkReadings,
   extractTerminalFileLinks,
@@ -84,6 +86,14 @@ describe('terminal path helpers', () => {
       expect(paths).not.toContain('file.ts')
     })
 
+    it('links a grep location whose match text starts with an already-matched path', () => {
+      expect(pathTexts('notes.txt:3:/usr/local/bin/tool.ts:4 /usr/lib/a.ts:9:x')).toEqual([
+        'notes.txt',
+        '/usr/local/bin/tool.ts',
+        '/usr/lib/a.ts'
+      ])
+    })
+
     it('links compiler and test-runner locations that end in a colon', () => {
       const location = (lineText: string) =>
         extractTerminalFileLinks(lineText).map(({ pathText, line, column, displayText }) => ({
@@ -101,7 +111,63 @@ describe('terminal path helpers', () => {
       expect(location('Makefile:12: *** missing separator.  Stop.')).toEqual([
         { pathText: 'Makefile', line: 12, column: null, displayText: 'Makefile:12' }
       ])
+      expect(location('pkg/mod.py:1:0: C0114: Missing module docstring')).toEqual([
+        { pathText: 'pkg/mod.py', line: 1, column: null, displayText: 'pkg/mod.py:1:0' }
+      ])
+      expect(location('src/a.ts:0:0: Parsing error')).toEqual([
+        { pathText: 'src/a.ts', line: null, column: null, displayText: 'src/a.ts:0:0' }
+      ])
+      expect(location('makefile:2: *** missing separator.  Stop.')).toEqual([
+        { pathText: 'makefile', line: 2, column: null, displayText: 'makefile:2' }
+      ])
+      expect(location('GNUmakefile:2: *** missing separator.  Stop.')).toEqual([
+        { pathText: 'GNUmakefile', line: 2, column: null, displayText: 'GNUmakefile:2' }
+      ])
+      expect(location('Containerfile:7 DL3008 warning: Pin versions in apt get install')).toEqual([
+        { pathText: 'Containerfile', line: 7, column: null, displayText: 'Containerfile:7' }
+      ])
+      expect(location('——▶ justfile:3:7')).toEqual([
+        { pathText: 'justfile', line: 3, column: 7, displayText: 'justfile:3:7' }
+      ])
     })
+  })
+
+  it('hit-tests the location but not the match text in root-level grep output', async () => {
+    const terminal = new Terminal({ cols: 80, rows: 2, allowProposedApi: true })
+    try {
+      await new Promise<void>((resolve) => terminal.write('notes.txt:3:needle', resolve))
+      const linksAt = (x: number) =>
+        findTerminalFileLinksAtBufferPosition(terminal.buffer.active, { x, y: 1 }, terminal.cols)
+      expect(linksAt(11).links).toMatchObject([
+        { pathText: 'notes.txt', line: 3, column: null, displayText: 'notes.txt:3' }
+      ])
+      expect(linksAt(12)).toEqual({ links: [], guesses: [] })
+      expect(linksAt(13)).toEqual({ links: [], guesses: [] })
+    } finally {
+      terminal.dispose()
+    }
+  })
+
+  it('reads the line from Python traceback frames', () => {
+    expect(readingsAt('  File "/home/u/app/main.py", line 42, in <module>', 12)).toEqual([
+      { pathText: '/home/u/app/main.py', line: 42, column: null }
+    ])
+    expect(readingsAt('  File "main.py", line 7, in run', 9)).toEqual([
+      { pathText: 'main.py', line: 7, column: null }
+    ])
+    expect(
+      readingsAt('  File "/home/u/my project/main.py", line 42, in <module>', 20)
+    ).toContainEqual({ pathText: '/home/u/my project/main.py', line: 42, column: null })
+    expect(
+      readingsAt('  File "C:\\Program Files\\Python311\\Lib\\json\\decoder.py", line 337', 12)
+    ).toContainEqual({
+      pathText: 'C:\\Program Files\\Python311\\Lib\\json\\decoder.py',
+      line: 337,
+      column: null
+    })
+    expect(readingsAt('see "src/a.py" for details', 7)).toEqual([
+      { pathText: 'src/a.py', line: null, column: null }
+    ])
   })
 
   describe('extractTerminalFileLinks local path tokens', () => {
@@ -139,6 +205,88 @@ describe('terminal path helpers', () => {
     })
   })
 
+  it.each([
+    ['  in "/home/u/app/ci.yaml", line 12, column 5', 8, '/home/u/app/ci.yaml', 12, 5],
+    ['  File "/tmp/my proj/a.py", line 12, column 5', 10, '/tmp/my proj/a.py', 12, 5],
+    ['/home/u/app/a.js: line 12, col 5, Missing semicolon.', 3, '/home/u/app/a.js', 12, 5],
+    ['see src/a.ts line 3, column 5x', 5, 'src/a.ts', 3, null],
+    ['  in "/home/u/app/ci.yaml", line 12, column 5x', 8, '/home/u/app/ci.yaml', 12, null],
+    [
+      '  in "/home/u/app/ci.yaml", line 12, column 99999999999999999999',
+      8,
+      '/home/u/app/ci.yaml',
+      12,
+      null
+    ]
+  ])(
+    'reads the column printed after the line in %s',
+    (lineText, hoverColumn, pathText, line, column) => {
+      expect(readingsAt(lineText, hoverColumn)).toContainEqual({ pathText, line, column })
+    }
+  )
+
+  it.each([
+    ['src/a.cpp(12): error C2065: undeclared identifier', 3, 'src/a.cpp', 12, null],
+    ['C:\\src\\Program.cs(12,25): error CS0103: no such name', 4, 'C:\\src\\Program.cs', 12, 25],
+    ['src/a.cs(7): warning CS0168: unused', 3, 'src/a.cs', 7, null],
+    ['C:\\My App\\src\\a.cs(5,2): warning CS0168', 4, 'C:\\My App\\src\\a.cs', 5, 2],
+    ['see notes.txt (12)', 5, 'notes.txt', null, null],
+    ['app/(shop)/page.tsx', 2, 'app/(shop)/page.tsx', null, null],
+    ['foo.ts(12) bar', 2, 'foo.ts', null, null],
+    ['src/a.cs(12,9007199254740993): x', 3, 'src/a.cs', 12, null],
+    ['src/a.cs(9007199254740993): x', 3, 'src/a.cs(9007199254740993', null, null],
+    ['/home/u/app/a.nim(12, 5) Error: undeclared identifier', 3, '/home/u/app/a.nim', 12, 5],
+    ['/home/u/app/a.nim(3, 1) Hint: x is declared but not used', 3, '/home/u/app/a.nim', 3, 1],
+    ['/home/u/app/a.pas(12,5) Error: Identifier not found', 3, '/home/u/app/a.pas', 12, 5],
+    ['see math.ts(12, 5) for details', 5, 'math.ts', null, null],
+    ['/home/u/app/src/A.hs:(12,5)-(14,9): error: [GHC-83865]', 3, '/home/u/app/src/A.hs', 12, 5],
+    ['  f :: Int (bound at src/A.hs:(3,1)-(4,9))', 21, 'src/A.hs', 3, 1],
+    ['see src/a.hs:(12,5) for details', 5, 'src/a.hs', null, null]
+  ])(
+    'reads the line and column MSVC, dotnet, Nim, FreePascal and GHC print after %s',
+    (lineText, column, pathText, line, lineColumn) => {
+      const readings = readingsAt(lineText, column).filter((link) => link.pathText === pathText)
+      expect(readings).toEqual([{ pathText, line, column: lineColumn }])
+    }
+  )
+
+  it.each([
+    ['ERROR in ./src/index.js 3:0-24', 10, './src/index.js', 3],
+    ['WARNING in ./src/a.ts 12:5-14:2', 12, './src/a.ts', 12],
+    [' @ ./src/index.js 1:0-21', 4, './src/index.js', 1],
+    ['saved ./out/a.json 12:30:01', 8, './out/a.json', null]
+  ])('reads the line webpack prints after %s', (lineText, column, pathText, line) => {
+    expect(readingsAt(lineText, column)).toContainEqual({ pathText, line, column: null })
+  })
+
+  it.each([
+    ['[ERROR] /home/u/app/A.kt: (12, 5) Unresolved reference: x', 12, '/home/u/app/A.kt', 12, 5],
+    ['e: C:\\src\\app\\A.kt: (3, 14): Unresolved reference: x', 8, 'C:\\src\\app\\A.kt', 3, 14],
+    ['Changed src/a.ts: (12) files', 9, 'src/a.ts', null, null],
+    ['e: /src/A.kt: (99999999999999999999, 5): x', 5, '/src/A.kt', null, null]
+  ])(
+    'reads the line and column kotlinc prints after %s',
+    (lineText, column, pathText, line, col) => {
+      expect(readingsAt(lineText, column)).toContainEqual({ pathText, line, column: col })
+    }
+  )
+
+  it('reads the line from .NET stack frames and Maven compiler errors', () => {
+    expect(readingsAt('   at App.Main() in C:\\src\\App\\Program.cs:line 12', 30)).toEqual([
+      { pathText: 'C:\\src\\App\\Program.cs', line: 12, column: null },
+      { pathText: 'C:\\src\\App\\Program.cs:line 12', line: null, column: null }
+    ])
+    // Why: spaced-path growth swallows `:line`, so that reading must drop it to name the file.
+    expect(readingsAt('   at App.Main() in /home/u/my app/Program.cs:line 12', 22)).toContainEqual({
+      pathText: '/home/u/my app/Program.cs',
+      line: 12,
+      column: null
+    })
+    expect(readingsAt('[ERROR] /home/u/app/Foo.java:[12,5] cannot find symbol', 20)).toEqual([
+      { pathText: '/home/u/app/Foo.java', line: 12, column: 5 }
+    ])
+  })
+
   it('resolves tilde-prefixed paths against explicit terminal home when cwd is outside home', () => {
     expect(
       resolveTerminalFileLink(
@@ -166,6 +314,64 @@ describe('terminal path helpers', () => {
     )
     expect(links.map((link) => link.pathText)).toEqual(['~/x/notes.md', 'and/or'])
     expect(guesses.map((link) => link.pathText)).toContain('~/x/notes.md. It covers setup')
+  })
+
+  it.each([
+    ['docs/가이드.md와 docs/설치.md를 고쳤습니다', ['docs/가이드.md', 'docs/설치.md']],
+    ['package.json에 스크립트를 추가했습니다', ['package.json']],
+    ['见src/a.ts文件已改', ['src/a.ts']],
+    ['在src/config.json', ['src/config.json']],
+    ['ファイルはdocs/メモ/a.mdです', ['docs/メモ/a.md']],
+    ['在src/foo/메모', ['src/foo/메모']],
+    ['打开 作业1/main.py文件', ['作业1/main.py']],
+    ['資料2024/report.mdを開いて', ['資料2024/report.md']]
+  ])('offers the paths in %s without the prose glued onto them', (line, paths) => {
+    expect(pathTexts(line)).toEqual(expect.arrayContaining(paths))
+  })
+
+  it.each([
+    ['文档/README.md', '/README.md'],
+    ['文档\\README.md', '\\README.md'],
+    ['见//host/share/a.ts', '//host/share/a.ts']
+  ])('does not cut the folder name off %s into a root or share path', (line, cut) => {
+    expect(pathTexts(line)).not.toContain(cut)
+  })
+
+  it.each([
+    ['旧README.md', 'README.md'],
+    ['仕様書v2.md', 'v2.md'],
+    ['Übungen/blatt1.pdf', 'bungen/blatt1.pdf']
+  ])('does not cut %s into a different file name', (line, cut) => {
+    expect(pathTexts(line)).not.toContain(cut)
+  })
+
+  it('keeps a path cut from prose glued on its left a guess', () => {
+    const { links, guesses } = extractTerminalFileLinkReadings('见src/a.ts文件已改')
+    expect(links.map((link) => link.pathText)).not.toContain('src/a.ts')
+    expect(guesses.map((link) => link.pathText)).toContain('src/a.ts')
+  })
+
+  it('keeps a bare name with glued prose a guess so a tap on prose still reaches the TUI', () => {
+    const { links, guesses } = extractTerminalFileLinkReadings('console.log를 호출합니다')
+    expect(links).toEqual([])
+    expect(guesses.map((link) => link.pathText)).toEqual(['console.log'])
+  })
+
+  it.each([
+    ['.', '.'],
+    ['\\)', ')']
+  ])('preserves filename punctuation %s in a Markdown file URI', (suffix, filenameSuffix) => {
+    const destination = `file:///tmp/report.md${suffix}`
+    expect(extractTerminalFileLinks(`[Open report](${destination})`)).toEqual([
+      {
+        pathText: `/tmp/report.md${filenameSuffix}`,
+        line: null,
+        column: null,
+        startIndex: 14,
+        endIndex: 14 + destination.length,
+        displayText: destination
+      }
+    ])
   })
 
   it.each([
@@ -227,6 +433,37 @@ describe('terminal path helpers', () => {
       allowUncHost: false
     })
     expect(osc).toBeNull()
+  })
+
+  it.each([
+    '\\\\attacker.example\\share\\file.txt',
+    '//attacker.example/share/file.txt',
+    '\\\\?\\UNC\\attacker.example\\share\\file.txt',
+    'file://attacker.example/share/file.txt',
+    'file:////attacker.example/share/file.txt'
+  ])('rejects external UNC OSC hyperlink %s when not matching allowedUncHost', (target) => {
+    expect(
+      classifyTerminalOscLinkTarget(target, {
+        windowsPathsFirst: true,
+        allowUncHost: false,
+        allowedUncHost: 'fileserver'
+      })
+    ).toBeNull()
+  })
+
+  it.each([
+    '\\\\fileserver\\share\\file.ts',
+    'file://fileserver/share/file.ts',
+    '\\\\wsl.localhost\\Ubuntu\\home\\dev\\file.ts',
+    'file://wsl.localhost/Ubuntu/home/dev/file.ts'
+  ])('allows workspace UNC and WSL OSC hyperlink %s', (target) => {
+    expect(
+      classifyTerminalOscLinkTarget(target, {
+        windowsPathsFirst: true,
+        allowUncHost: false,
+        allowedUncHost: 'fileserver'
+      })
+    ).not.toBeNull()
   })
 
   describe('plain-text file:// URIs', () => {

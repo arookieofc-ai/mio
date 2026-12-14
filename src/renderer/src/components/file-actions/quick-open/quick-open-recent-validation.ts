@@ -1,6 +1,7 @@
 import { debounceRuntimeFileRequest } from '@/runtime/files/runtime-file-request-debounce'
 import { useEffect, useRef } from 'react'
 import { quickOpenRecentCandidateSet } from '../../../../../shared/quick-open/quick-open-recent-candidates'
+import { quickOpenCandidateMatcher } from '../../../../../shared/quick-open/quick-open-listing-path-filter'
 import {
   cancelRuntimeFileList,
   listRuntimeFiles
@@ -47,6 +48,8 @@ export async function mergeQuickOpenRecentCandidates(args: {
     clearQuickOpenRecentCache(args.cache)
     const controller = new AbortController()
     const requestToken = createBrowserUuid()
+    // The host decides which spellings name a requested file.
+    const isCandidate = quickOpenCandidateMatcher(requested, { foldsUnicodeSpellings: true })
     let settled = false
     let started = false
     const load = debounceRuntimeFileRequest(200, controller.signal, () => {
@@ -59,7 +62,7 @@ export async function mergeQuickOpenRecentCandidates(args: {
         maxResults: requested.size
       })
     })
-      .then((paths) => ({ paths: paths.filter((path) => requested.has(path)) }))
+      .then((paths) => ({ paths: paths.filter(isCandidate) }))
       .catch((error: unknown) => ({
         paths: [],
         error: translate(

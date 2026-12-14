@@ -1,6 +1,7 @@
 // Daemons outlive instance locks; pin their entry/runtime slots separately.
 import { readdirSync, readFileSync } from 'node:fs'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { resolveRealPathSync } from '../../../shared/file-access/real-path-sync'
 import { parseDaemonPidFile } from '../../daemon/endpoint/identity/daemon-pid-file-parse'
 import {
   hasErrorCode,
@@ -40,6 +41,7 @@ export function liveDaemonMiodSlots(
     return hasErrorCode(error, 'ENOENT') ? [] : null
   }
   const slots: string[] = []
+  let canonicalRoot: string | undefined
   for (const name of names.filter((candidate) => DAEMON_PID_FILE.test(candidate))) {
     let record
     try {
@@ -61,7 +63,14 @@ export function liveDaemonMiodSlots(
       continue
     }
     for (const path of [record.entryPath, record.spawnerExecPath]) {
-      const slot = path ? slotContaining(cacheRoot, path) : null
+      if (!path) {
+        continue
+      }
+      let slot = slotContaining(cacheRoot, path)
+      if (!slot) {
+        canonicalRoot ??= canonicalPathSync(cacheRoot)
+        slot = slotContaining(canonicalRoot, canonicalPathSync(path))
+      }
       if (slot) {
         slots.push(slot)
       }
@@ -70,8 +79,25 @@ export function liveDaemonMiodSlots(
   return slots
 }
 
+/** Resolves links via the nearest existing ancestor so another spelling of the root still contains the slot. */
+function canonicalPathSync(path: string): string {
+  const absolute = resolve(path)
+  let existing = absolute
+  for (;;) {
+    const real = resolveRealPathSync(existing)
+    if (real) {
+      return join(real, relative(existing, absolute))
+    }
+    const parent = dirname(existing)
+    if (parent === existing) {
+      return absolute
+    }
+    existing = parent
+  }
+}
+
 function slotContaining(cacheRoot: string, path: string): string | null {
-  const rel = relative(resolve(cacheRoot), resolve(path))
+  const rel = relative(cacheRoot, path)
   const [target, slot] = rel.split(sep)
   return rel && !isAbsolute(rel) && target !== '..' && target && slot ? slot : null
 }

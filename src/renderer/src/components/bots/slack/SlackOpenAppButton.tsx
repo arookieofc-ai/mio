@@ -25,20 +25,18 @@ export function SlackOpenAppButton({
   if (slack?.state !== 'installed') {
     return null
   }
+  const openSlack = async (): Promise<void> => {
+    const opened = await openBotHostPageOrSay(
+      bot.hostId,
+      slackAppMessagesUrl(slack.appId, slack.teamId),
+      { bot, local: 'system' }
+    )
+    if (opened === 'mio-browser') {
+      onOpenedInMio?.()
+    }
+  }
   return (
-    <Button
-      variant="outline"
-      onClick={() => {
-        const opened = openBotHostPageOrSay(
-          bot.hostId,
-          slackAppMessagesUrl(slack.appId, slack.teamId),
-          { bot, local: 'system' }
-        )
-        if (opened === 'mio-browser') {
-          onOpenedInMio?.()
-        }
-      }}
-    >
+    <Button variant="outline" onClick={() => void openSlack()}>
       {t('bots.slack.setup.openInSlack', 'Message it in Slack')}
       <ExternalLink />
     </Button>

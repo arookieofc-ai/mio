@@ -32,6 +32,8 @@ export type MioChatDeleteTarget = {
   sessionId: string
   /** The pairing that listed the chat (Session History's row); else the current one when asked. */
   pairingRevision?: number
+  /** Close the chat's tab after confirmation, before the host deletes the chat. */
+  onBeforeDelete?: () => void | Promise<void>
 }
 
 const SETTINGS_SECTION_ID = 'general-skip-delete-chat-confirm'
@@ -101,7 +103,7 @@ export function useDeleteMioChat(): (target: MioChatDeleteTarget) => Promise<boo
           description: hostLabel
             ? translate(
                 'chats.delete.descriptionHost',
-                "It's deleted permanently from {{host}}. This can't be undone.",
+                "Removes this chat from {{host}}. This can't be undone.",
                 { host: hostLabel }
               )
             : translate('chats.delete.undone', "This can't be undone."),
@@ -123,6 +125,7 @@ export function useDeleteMioChat(): (target: MioChatDeleteTarget) => Promise<boo
           return false
         }
       }
+      await target.onBeforeDelete?.()
       try {
         const result = await callStructuredAgentSession<MioChatDeleteResult>(
           callTarget,

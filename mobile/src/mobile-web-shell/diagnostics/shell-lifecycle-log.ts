@@ -129,13 +129,21 @@ export function shellStallLine(
   }
 }
 
+export function pageFaultSummary(error: BridgeErrmiopture): string {
+  const firstLine = (error.message.split(/\r?\n/, 1)[0] ?? '').trim()
+  const category = error.category.trim()
+  if (firstLine === '') {
+    return maskUserText(category)
+  }
+  const summary =
+    category === '' || firstLine.startsWith(`${category}:`)
+      ? firstLine
+      : `${category}: ${firstLine}`
+  return maskUserText(summary)
+}
+
 export function pageFaultLine(error: BridgeErrmiopture): ShellLifecycleLine {
-  const firstLine = error.message.split(/\r?\n/, 1)[0] ?? ''
-  return pageLine(
-    'warn',
-    'Web shell: page faulted',
-    `${error.category}: ${maskUserText(firstLine)}`
-  )
+  return pageLine('warn', 'Web shell: page faulted', pageFaultSummary(error))
 }
 
 export function hostProfileUnreadableLine(): ShellLifecycleLine {
@@ -245,12 +253,15 @@ function transitionLine(
         `reason=${after.verdict.reason}${side}`
       )
     }
-    case 'failed':
+    case 'failed': {
+      const cause = after.detailKind ? ` cause=${after.detailKind}` : ''
+      const sameBuild = after.sameBuildFailed ? ' sameBuild=yes' : ''
       return flowLine(
         'error',
         'Web shell: failed',
-        `reason=${after.reason} retried=${after.retriedOnce ? 'yes' : 'no'}`
+        `reason=${after.reason} retried=${after.retriedOnce ? 'yes' : 'no'}${cause}${sameBuild}`
       )
+    }
   }
 }
 

@@ -91,10 +91,18 @@ export function updateAgentHookSettingsInProfileState(
       nativeChatAutoContinueAfterUsageLimitDefaultedOn: _autoContinueMigrated,
       agentLaunchChoices: _launchChoices,
       artifactSharingEnabled: _artifactSharingEnabled,
+      // The loader derives this from the profile cohort; a missing key must stay missing here.
+      floatingTerminalDefaultedForAllUsers: _floatingTerminalDefaulted,
+      floatingTerminalEnabled: _floatingTerminalEnabled,
       ...settingsDefaults
     } = getDefaultPersistedState(homedir()).settings
+    const cohortSeeds =
+      domains.revision === 0 && persistedSettings === undefined
+        ? { floatingWorkspaceInSettings: false }
+        : {}
     const settings = {
       ...settingsDefaults,
+      ...cohortSeeds,
       ...(isRecord(persistedSettings) ? persistedSettings : {}),
       agentStatusHooksEnabled: enabled
     }
@@ -221,5 +229,12 @@ function readAgentHookSettingsFromSettingsValue(value: unknown): AgentHookSettin
 /** Seeds what the first load would for a new profile; once saved, a missing key reads as existing. */
 function newOfflineProfileState(): PersistedState {
   const defaults = getDefaultPersistedState(homedir())
-  return { ...defaults, settings: { ...defaults.settings, nativeChatMarkNewMessages: false } }
+  return {
+    ...defaults,
+    settings: {
+      ...defaults.settings,
+      nativeChatMarkNewMessages: false,
+      floatingWorkspaceInSettings: false
+    }
+  }
 }

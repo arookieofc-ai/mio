@@ -19,6 +19,10 @@ import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime
 import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import { getSettingsFocusedExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import {
+  readHiddenVmCheckouts,
+  withoutHiddenVmWorktrees
+} from '@/runtime/ephemeral-vm/vm-create-hidden-checkouts'
 import { computeRenderedSidebarWorktrees } from './rendered-sidebar-worktree-order'
 
 /** Publish rendered order for shortcut parity; [] means no visible rows, null means the list is unmounted. */
@@ -78,7 +82,7 @@ function computeUnmountedVisibleWorktrees(): Worktree[] {
 
   const visibleHostIds = getVisibleWorkspaceHostIdSet(state)
   const defaultHostId = getSettingsFocusedExecutionHostId(state.settings)
-  return computeVisibleWorktrees(selectWorktreesByRepo(state), sortedKeys, {
+  const visible = computeVisibleWorktrees(selectWorktreesByRepo(state), sortedKeys, {
     ...buildVisibleWorktreeOptionsFromState(state, readRuntimeStatuses(), repoMap),
     sortedByHostIdentity: true
   }).filter(
@@ -86,6 +90,8 @@ function computeUnmountedVisibleWorktrees(): Worktree[] {
       !worktree.isArchived &&
       worktreeMatchesVisibleHost(worktree, visibleHostIds, repoMap, defaultHostId)
   )
+  // The mounted lists hide a VM's checkout until its create finishes; digits must not reach it.
+  return withoutHiddenVmWorktrees(visible, readHiddenVmCheckouts())
 }
 
 export function getVisibleWorktreeShortcutTargets(): VisibleWorktreeShortcutTarget[] {

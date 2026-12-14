@@ -115,6 +115,9 @@ export async function callRuntimeEnvironment(
             method,
             params,
             timeoutMs: effectiveTimeoutMs,
+            ...(options?.responseTimeoutMs !== undefined
+              ? { responseTimeoutMs: options.responseTimeoutMs }
+              : {}),
             signal: options?.signal,
             prepareGuard: options?.prepareGuard,
             prepareRequest: options?.prepareRequest,
@@ -166,7 +169,8 @@ export async function callRuntimeEnvironment(
             options?.signal,
             ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES,
             options?.prepareRequest,
-            options?.prepareGuard
+            options?.prepareGuard,
+            options?.responseTimeoutMs
           )
           markEnvironmentUsedFromResponse(userDataPath, currentEnvironment.id, response)
           return response

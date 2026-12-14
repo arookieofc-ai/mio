@@ -20,7 +20,7 @@ export function commitSidebarReorderDrop(
 ): void {
   const rawDropPoint = getWorktreeReorderDropPoint(point, drop, ctx.scrollRef.current)
   const dropPoint =
-    ctx.captureFolderRetention?.(rawDropPoint, drag.pickedCopies, drag.sourceGroupKey) ??
+    ctx.captureParentRetention?.(rawDropPoint, drag.pickedCopies, drag.sourceGroupKey) ??
     rawDropPoint
   ctx.onReorderWorktrees({
     groups: ctx.getWorktreeDragGroups(),

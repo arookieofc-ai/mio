@@ -46,6 +46,7 @@ export const piRpcMessageSchema = lazyZodSchema(() =>
     timestamp: z.number().optional()
   })
 )
+export type PiRpcMessage = z.infer<typeof piRpcMessageSchema>
 export const piRpcMessageEventSchema = lazyZodSchema(() =>
   z.object({
     type: z.enum(['message_start', 'message_update', 'message_end']),
@@ -61,6 +62,7 @@ export const piRpcMessageEventSchema = lazyZodSchema(() =>
       .optional()
   })
 )
+export type PiRpcMessageEvent = z.infer<typeof piRpcMessageEventSchema>
 
 // The chat never shows these payloads; only their lifecycle step matters.
 const LIFECYCLE_ONLY_EVENTS: ReadonlySet<string> = new Set([

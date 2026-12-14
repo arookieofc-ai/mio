@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import type { OpenCodeUsageSnapshot } from '../../shared/agent-usage/analytics/opencode-usage-types'
 import type { UsageStoreHost } from '../usage/usage-store-host'
 import type { OpenCodeUsagePersistedState } from './types'
-import { openCodeUsageProvider } from './opencode-usage-provider'
 import { getDefaultState, normalizePersistedState } from './persisted-state-normalization'
 import {
   filterDailyAggregatesByScopeAndRange,
@@ -16,7 +15,10 @@ import {
   buildOpenCodeUsageSummary
 } from './snapshot-rollups'
 import { UsageReportingStore } from '../usage/provider-lifecycle/usage-reporting-store'
-import { splitUsageCacheFileViaWorker } from '../usage/scan-worker/usage-scan-worker-spawn'
+import {
+  scanOpenCodeUsageDatabasesViaWorker,
+  splitUsageCacheFileViaWorker
+} from '../usage/scan-worker/usage-scan-worker-spawn'
 
 export class OpenCodeUsageStore extends UsageReportingStore<
   'processedDatabases',
@@ -36,7 +38,11 @@ export class OpenCodeUsageStore extends UsageReportingStore<
       normalizeState: normalizePersistedState,
       sourceKey: 'processedDatabases',
       dataPresenceKey: 'hasAnyOpenCodeData',
-      scan: openCodeUsageProvider.scan,
+      scan: async (worktrees, sourceCache) => {
+        const accountDataDirs = await host.openCodeAccountDataDirs()
+        host.signal.throwIfAborted()
+        return scanOpenCodeUsageDatabasesViaWorker(worktrees, sourceCache, accountDataDirs)
+      },
       splitCacheFile: splitUsageCacheFileViaWorker,
       report: {
         summary: (state, scope, range) =>

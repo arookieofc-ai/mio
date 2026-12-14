@@ -5,6 +5,7 @@ import { translate as t } from '@/i18n/i18n'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { EditorFileHistoryRequest } from '@/store/code-intelligence/code-intelligence-types'
 import { toLf } from '../../../../../shared/editor/saving/editor-end-of-line'
+import { stripByteOrderMark } from '../../../../../shared/text/byte-order-mark'
 import type {
   OpenIdeaFileHistoryOperation,
   OpenIdeaFileHistoryResult
@@ -56,7 +57,7 @@ export function prepareFileHistoryRequest(
           if (result.kind !== 'read') {
             throw new Error('The workspace host did not return the selected revision.')
           }
-          return toLf(result.text)
+          return toLf(stripByteOrderMark(result.text))
         },
         restore: context.readOnly
           ? undefined

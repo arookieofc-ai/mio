@@ -223,11 +223,11 @@ export class ProviderRelayHost {
     return acked
   }
 
-  /** A closed chat wants nothing more from its agent, so the ended relay goes with its spool. */
+  /** Attached clients must still receive and acknowledge the final output. */
   async close(relayId: unknown, grace: unknown): Promise<void> {
     const relay = this.requireRelay(relayId)
     await relay.close(grace === 'brief' ? 'brief' : undefined)
-    if (!relay.live) {
+    if (!relay.live && (relay.attachedClientId === null || relay.finished)) {
       this.remove(relay)
     }
   }

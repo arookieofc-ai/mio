@@ -12,7 +12,10 @@ import { hostWorktreeTarget } from '../../../../shared/worktree/host-qualified-i
 import { assertWslMoveRepoWritable } from '../../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
 import { findPendingWorktreeRemovalConflict } from '../../../workspaces/removal/worktree-removal-table'
 import { withProjectWorktreeCreate } from '../../../workspaces/creation/worktree-create-in-flight'
-import { getExplicitWorktreeIdSelector } from '../catalog/runtime-worktree-selection'
+import {
+  getExplicitWorktreeIdSelector,
+  type RemoveManagedWorktreeOptions
+} from '../catalog/runtime-worktree-selection'
 import { createdWorktreeLifecycleIdentity } from '../lifecycle/worktree-lifecycle-event'
 import { RuntimeNestedWorktreeRemoval } from '../removal/runtime-nested-worktree-removal'
 
@@ -51,7 +54,7 @@ export abstract class RuntimeWorkspaceArchive extends RuntimeNestedWorktreeRemov
   /** Delete the checkout through the normal removal refusals, keeping the branch and every workspace record. */
   async archiveManagedWorktree(
     worktreeSelector: string,
-    options: { hostId?: string } = {}
+    options: Pick<RemoveManagedWorktreeOptions, 'hostId' | 'beforePtyStop'> = {}
   ): Promise<ArchiveManagedWorktreeResult> {
     const store = this.requireStore()
     const requiredHostId = parseExecutionHostId(options.hostId)?.id
@@ -73,7 +76,8 @@ export abstract class RuntimeWorkspaceArchive extends RuntimeNestedWorktreeRemov
           runHooks: true,
           deleteBranch: false,
           waitForBackgroundRemoval: true,
-          ...(options.hostId ? { hostId: options.hostId } : {})
+          ...(options.hostId ? { hostId: options.hostId } : {}),
+          beforePtyStop: options.beforePtyStop
         }))
       } catch (error) {
         await unmarkArchiveIfCheckoutRemains(store, target, hostId)

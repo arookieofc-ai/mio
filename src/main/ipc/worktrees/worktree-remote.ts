@@ -27,6 +27,7 @@ import {
   forkRemoteTrackingRefExists
 } from '../../git/refs/fork-remotes/fork-remote-refspec'
 import { migrateForkRemoteRefspecs } from '../../git/remotes/worktree-push-target-refspec-migration'
+import { isGitHubHostAuthenticated } from '../../github/repositories/github-enterprise-repository'
 import { isWslMoveWorktreeBlocked } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-background-backoff'
 import type { HostWorktreeTarget } from '../../../shared/worktree/host-qualified-identity'
 import { readAllWorktreeMetaForHost } from '../../persistence/host-qualified-worktree-meta'
@@ -66,7 +67,8 @@ export async function prepareWorktreePushTarget(
             repoId,
             hostId
           )
-        : false
+        : false,
+    (host) => isGitHubHostAuthenticated(host, repoPath, null, gitOptions)
   )
   // Narrow legacy fork remotes opportunistically without adding migration latency to creation.
   if (store && repoId) {

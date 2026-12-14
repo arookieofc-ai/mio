@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
+import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
+import { resolveAbsoluteDirOverride } from '../../../shared/file-access/absolute-dir-override'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
@@ -8,6 +10,7 @@ import { runExclusivelyForCodexTrustConfig } from '../../codex/trust/toml/codex-
 import { canonicalizeAgentTrustPath as canonicalize } from './agent-trust-path-canonicalization'
 import { recordMioCreatedAntigravityTrust } from './antigravity-workspace-trust-ownership'
 import type { TuiAgentConfig } from '../../../shared/agent-launch/catalog/tui-agent-config-types'
+import { cursorWorkspaceSlug } from '../../../shared/agent-launch/cursor-workspace-slug'
 
 export type AgentTrustPreset = NonNullable<TuiAgentConfig['preflightTrust']>
 
@@ -34,20 +37,32 @@ export function markCursorWorkspaceTrusted(workspacePath: string, home: string):
   writeFileAtomically(trustFile, `${payload}\n`)
 }
 
-export function markCopilotFolderTrusted(workspacePath: string, home: string): void {
+export function markCopilotFolderTrusted(
+  workspacePath: string,
+  home: string,
+  env?: Record<string, string | undefined>
+): void {
   const absPath = canonicalize(workspacePath)
-  const configDir = join(home, '.copilot')
+  const configDir = resolveAbsoluteDirOverride(env?.COPILOT_HOME, join(home, '.copilot'))
   const configPath = join(configDir, 'config.json')
+  let originalText: string | null = null
   let config: Record<string, unknown> = {}
   try {
-    const raw = readFileSync(configPath, 'utf-8')
-    const parsed: unknown = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      config = Object.fromEntries(Object.entries(parsed))
+    const raw = readFileSync(configPath, 'utf-8').replace(/^\uFEFF/, '')
+    const errors: ParseError[] = []
+    const parsed: unknown = parseJsonc(raw, errors, { allowTrailingComma: true })
+    if (errors.length > 0 || !parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      console.warn(`[agent-trust] skipping unparseable Copilot config at ${configPath}`)
+      return
     }
+    originalText = raw
+    config = Object.fromEntries(Object.entries(parsed))
   } catch (error) {
     if (!isDefinitiveAbsence(error)) {
-      // Preserve corrupt user config; the agent can repair it after manual trust approval.
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+      console.warn(
+        `[agent-trust] skipping unreadable Copilot config at ${configPath}${code ? ` (${code})` : ''}`
+      )
       return
     }
   }
@@ -59,10 +74,26 @@ export function markCopilotFolderTrusted(workspacePath: string, home: string): v
     return
   }
   const next = [...existing.filter((e) => typeof e === 'string'), absPath]
-  config.trustedFolders = next
+  let serialized: string
+  if (originalText === null) {
+    serialized = `${JSON.stringify({ trustedFolders: next }, null, 2)}\n`
+  } else {
+    const canAppendInPlace =
+      Array.isArray(config.trustedFolders) &&
+      config.trustedFolders.every((entry) => typeof entry === 'string')
+    const formattingOptions = { insertSpaces: true, tabSize: 2 }
+    const edits = canAppendInPlace
+      ? modify(originalText, ['trustedFolders', -1], absPath, {
+          formattingOptions,
+          isArrayInsertion: true
+        })
+      : modify(originalText, ['trustedFolders'], next, { formattingOptions })
+    const edited = applyEdits(originalText, edits)
+    serialized = edited.endsWith('\n') ? edited : `${edited}\n`
+  }
   mkdirSync(configDir, { recursive: true })
   // Copilot tokens require owner-only permissions, including on shared SSH hosts.
-  writeFileAtomically(configPath, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 })
+  writeFileAtomically(configPath, serialized, { mode: 0o600 })
 }
 
 /**
@@ -98,7 +129,7 @@ export function markAntigravityWorkspaceTrusted(
     return
   }
   config.trustedWorkspaces = [...existing.filter((e) => typeof e === 'string'), absPath]
-  mkdirSync(configDir, { recursive: true })
+  mkdirSync(configDir, { recursive: true, mode: 0o700 })
   writeFileAtomically(configPath, `${JSON.stringify(config, null, 2)}\n`)
   recordMioCreatedAntigravityTrust(configPath, workspacePath, absPath)
 }
@@ -142,12 +173,4 @@ export function markCodexProjectTrusted(
     () => grantCodexProjectTrustOffMain(configFiles, workspacePath)
   )
   return write()
-}
-
-function cursorWorkspaceSlug(absPath: string): string {
-  // Mirrors cursor-agent's project-directory name; any mismatch leaves the trust menu up.
-  return absPath
-    .replace(/[^a-zA-Z0-9]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
 }

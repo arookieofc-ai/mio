@@ -3,6 +3,7 @@ import { FISH_CWD_REPORT_BLOCK } from '../../../shared/shell/fish-cwd-report'
 import { getFishCodexShellLaunchPreflight } from '../../../shared/shell/launch/agents/codex-shell-function'
 import { getFishClaudeShellFunction } from '../../../shared/shell/launch/agents/claude-shell-function'
 import { MANAGED_DATA_ACCOUNT_FISH_RESTORE } from '../../../shared/shell/launch/agents/managed-data-account-shell'
+import { MIO_CLI_FISH_PATH_RESTORE } from '../../../shared/shell/launch/mio-cli-shell-path'
 import type { ShellWrapperFile } from './shell-wrapper-file-writer'
 
 /** Exactly what Mio prepended, so the snippet can remove that and nothing else. */
@@ -44,6 +45,13 @@ export function getFishXdgDataDirsLaunchEnv(
   }
 }
 
+function indentBlock(text: string, prefix: string): string {
+  return text
+    .split('\n')
+    .map((line) => (line ? `${prefix}${line}` : line))
+    .join('\n')
+}
+
 // Scope temporary variables to the function; only the restored env and hooks should survive.
 // Wait for fish_prompt so user-defined functions and PATH changes take precedence.
 export function getFishVendorConfSnippet(): string {
@@ -66,6 +74,7 @@ function __mio_fish_xdg_handoff
 ${FISH_CWD_REPORT_BLOCK}
     function __mio_define_codex --on-event fish_prompt
         functions -e __mio_define_codex
+${indentBlock(MIO_CLI_FISH_PATH_RESTORE, '        ')}
 ${MANAGED_DATA_ACCOUNT_FISH_RESTORE}
 ${getFishCodexShellLaunchPreflight()}${getFishClaudeShellFunction()}
     end

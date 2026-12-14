@@ -35,6 +35,8 @@ enum Frame {
     },
     #[serde(rename = "mio_desktop_mobile_devices_changed")]
     DevicesChanged,
+    #[serde(rename = "mio_desktop_owner_notice")]
+    OwnerNotice { notice: Value },
 }
 
 impl PairingPipe {
@@ -76,7 +78,12 @@ impl PairingPipe {
         Ok(request)
     }
 
-    pub fn receive(&self, line: &[u8], on_devices_changed: &impl Fn()) {
+    pub fn receive(
+        &self,
+        line: &[u8],
+        on_devices_changed: &impl Fn(),
+        on_owner_notice: &impl Fn(&Value),
+    ) {
         match serde_json::from_slice::<Frame>(line) {
             Ok(Frame::Reply { id, ok, value }) => {
                 if let Ok(mut pending) = self.pending.lock() {
@@ -91,6 +98,7 @@ impl PairingPipe {
                 }
             }
             Ok(Frame::DevicesChanged) => on_devices_changed(),
+            Ok(Frame::OwnerNotice { notice }) => on_owner_notice(&notice),
             Err(_) => {}
         }
     }

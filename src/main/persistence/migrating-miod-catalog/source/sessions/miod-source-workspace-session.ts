@@ -25,6 +25,7 @@ import {
   worktreeLabel
 } from './miod-source-workspace-session-eligibility'
 import { withoutLeftBehindSessionRows } from './miod-source-left-behind-session-rows'
+import { withoutWindowsShellChoices } from './miod-source-windows-shell-choices'
 import {
   collectOwnedTerminalTabIds,
   dropMiodMigrationTerminalBindings
@@ -251,9 +252,10 @@ function collectWorkspaceSession(
     return { payload: undefined, snapshots: [], blockedItems: duplicates, leftBehindItems }
   }
   // Keep draft contents desktop-side; commit retargets their records to the server.
-  return merged.session
+  const payload = merged.session ? withoutMiodMigrationDrafts(merged.session) : undefined
+  return payload
     ? {
-        payload: withoutMiodMigrationDrafts(merged.session),
+        payload: sourceScope.kind === 'local-wsl' ? withoutWindowsShellChoices(payload) : payload,
         snapshots,
         blockedItems: [],
         leftBehindItems

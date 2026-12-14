@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { cancelUnreadResponseBody } from '../../lib/unread-response-body'
+import { getMainHttpClient } from '../../network/http-client'
 import type { E2EEKeypair } from '../rpc/server/pairing/e2ee-keypair'
 import type {
   MobilePushAgentState,
@@ -71,7 +72,14 @@ export class PushGatewayClient {
 
   constructor(options: PushGatewayClientOptions) {
     this.origin = new URL(options.gatewayUrl).origin
-    this.fetchImpl = options.fetch ?? globalThis.fetch
+    this.fetchImpl =
+      options.fetch ??
+      ((input, init) =>
+        getMainHttpClient().fetch(String(input), {
+          ...init,
+          credentials: 'omit',
+          cache: 'no-store'
+        }))
     this.session = new PushGatewaySession({
       origin: this.origin,
       keypair: options.keypair,

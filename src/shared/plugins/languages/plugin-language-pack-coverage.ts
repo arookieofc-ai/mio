@@ -4,6 +4,10 @@ import { isProtectedPluginTranslationPath } from '../artifacts/plugin-language-p
  *  language, since switching to one would leave most of Mio in English. */
 export const PLUGIN_LANGUAGE_PACK_MIN_COVERAGE = 80
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function collectStringPaths(
   catalog: Record<string, unknown>,
   prefix: string,
@@ -15,8 +19,8 @@ function collectStringPaths(
       if (value.length > 0 && !isProtectedPluginTranslationPath(path)) {
         into.add(path)
       }
-    } else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      collectStringPaths(Object.fromEntries(Object.entries(value)), path, into)
+    } else if (isRecord(value)) {
+      collectStringPaths(value, path, into)
     }
   }
   return into

@@ -253,9 +253,12 @@ export function hasAutomationSchedule(automation: Pick<Automation, 'dtstart'>): 
 }
 
 /** Nothing but its webhook starts it, so the automation can't outlive the webhook. */
-export function webhookIsOnlyStart(automation: Pick<Automation, 'on' | 'dtstart'>): boolean {
+export function webhookIsOnlyStart(
+  automation: Pick<Automation, 'on' | 'dtstart' | 'once'>
+): boolean {
   return (
     !hasAutomationSchedule(automation) &&
+    automation.once?.by === undefined &&
     (automation.on ?? []).every((trigger) => isWebhookTrigger(trigger))
   )
 }
@@ -338,9 +341,12 @@ export function assertAutomationEventTriggers(automation: Automation): void {
       assertGoogleTrigger(trigger)
       continue
     }
+    if ([trigger.in, trigger.from].some((list) => (list?.length ?? 0) > MAX_TRIGGER_PLACES)) {
+      throw new Error(
+        `The ${trigger.source}.${trigger.event} trigger's filters take at most ${MAX_TRIGGER_PLACES} values each.`
+      )
+    }
     if (
-      (trigger.in?.length ?? 0) > MAX_TRIGGER_PLACES ||
-      (trigger.from?.length ?? 0) > MAX_TRIGGER_PLACES ||
       [trigger.id, ...(trigger.in ?? []), ...(trigger.from ?? [])].some(
         (id) => id.length > MAX_TRIGGER_ID_LENGTH
       ) ||

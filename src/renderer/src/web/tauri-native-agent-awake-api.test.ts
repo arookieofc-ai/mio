@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { installBrowserGlobals } from './testing/web-preload-api-test-harness'
+import {
+  installBrowserGlobals,
+  writeStoredRuntimeEnvironment
+} from './testing/web-preload-api-test-harness'
 
 vi.mock('./preload-api/runtime/web-runtime-api', () => ({
   createWebRuntimeApi: () => ({
@@ -27,7 +30,7 @@ function installTauriHost() {
     __TAURI_INTERNALS__: { invoke },
     __TAURI__: { event }
   })
-  return { invoke, listeners }
+  return { invoke, listeners, storage: globals.storage }
 }
 
 describe('createTauriNativeAgentAwakeApi', () => {
@@ -38,6 +41,11 @@ describe('createTauriNativeAgentAwakeApi', () => {
 
   it('reads status from Rust and forwards the miod verdict stream', async () => {
     const host = installTauriHost()
+    const { setLocalProxyRuntimeEnvironmentId } =
+      await import('../../../shared/execution-host/local-proxy-runtime-environment')
+    const { requireActiveEnvironment } = await import('./runtime/client/web-runtime-session')
+    writeStoredRuntimeEnvironment(host.storage)
+    setLocalProxyRuntimeEnvironmentId(requireActiveEnvironment().id)
     const { createTauriNativeAgentAwakeApi } = await import('./tauri-native-agent-awake-api')
     const api = createTauriNativeAgentAwakeApi()
     expect(api).toBeDefined()

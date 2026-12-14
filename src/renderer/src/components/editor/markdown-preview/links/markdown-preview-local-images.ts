@@ -1,8 +1,10 @@
+import type { Nodes as MarkdownImageAstNode } from 'mdast'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { resolveImageAbsolutePath } from '../../markdown/link-routing/markdown-preview-links'
+import { MARKDOWN_FRONT_MATTER_FORMATS } from '../../markdown/source-scanning/markdown-frontmatter'
 import {
   getLocalImageCacheKey,
   loadLocalImageAbsolutePath
@@ -21,14 +23,6 @@ export type MarkdownPreviewLocalImageCandidate = {
   absolutePath: string
   cacheKey: string
   rawSrc: string
-}
-
-type MarkdownImageAstNode = {
-  children?: MarkdownImageAstNode[]
-  identifier?: string
-  label?: string
-  type?: string
-  url?: string
 }
 
 type ExtractLocalImageCandidatesOptions = {
@@ -56,14 +50,10 @@ function collectImageDefinitions(
   node: MarkdownImageAstNode,
   definitions: Map<string, string>
 ): void {
-  if (
-    node.type === 'definition' &&
-    typeof node.identifier === 'string' &&
-    typeof node.url === 'string'
-  ) {
+  if (node.type === 'definition') {
     definitions.set(normalizeReferenceIdentifier(node.identifier), node.url)
   }
-  for (const child of node.children ?? []) {
+  for (const child of 'children' in node ? node.children : []) {
     collectImageDefinitions(child, definitions)
   }
 }
@@ -82,8 +72,8 @@ export function extractMarkdownPreviewLocalImageCandidates(
   const tree = unified()
     .use(remarkParse)
     .use(remarkGfm)
-    .use(remarkFrontmatter, ['yaml', 'toml'])
-    .parse(markdown) as MarkdownImageAstNode
+    .use(remarkFrontmatter, MARKDOWN_FRONT_MATTER_FORMATS)
+    .parse(markdown)
   const definitions = new Map<string, string>()
   const candidates: MarkdownPreviewLocalImageCandidate[] = []
   const seenCacheKeys = new Set<string>()
@@ -115,15 +105,15 @@ export function extractMarkdownPreviewLocalImageCandidates(
     if (candidates.length >= limit) {
       return
     }
-    if (node.type === 'image' && typeof node.url === 'string') {
+    if (node.type === 'image') {
       appendRawSrc(node.url)
-    } else if (node.type === 'imageReference' && typeof node.identifier === 'string') {
+    } else if (node.type === 'imageReference') {
       const rawSrc = definitions.get(normalizeReferenceIdentifier(node.identifier))
       if (rawSrc) {
         appendRawSrc(rawSrc)
       }
     }
-    for (const child of node.children ?? []) {
+    for (const child of 'children' in node ? node.children : []) {
       visit(child)
     }
   }

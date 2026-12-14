@@ -1,7 +1,7 @@
 import type { SetupTrustMismatch } from '../../../../src/shared/worktree/create-types'
 import { readSetupTrustMismatch } from './created-worktree-setup-review'
 import { EMPTY_MIO_HOOK_CONTENT_HASH } from '../../../../src/shared/hashing/mio-hook-content-hash'
-import { translate, type Translate } from '../../i18n/mobile-i18n'
+import { translate } from '../../i18n/mobile-i18n'
 import type { TuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { RpcResponse } from '../../transport/rpc/rpc-wire-types'
@@ -24,6 +24,7 @@ import {
 } from '../../session/agent-launch/agent-launch-request'
 import { isAgentLaunchReplayUnsupportedRefusal } from '../../../../src/shared/agent-launch/contracts/agent-launch-replay-refusal'
 import { structuredSessionOperationId } from '../../session/native-chat/agent-session/structured-session-operation-id'
+import { hostCreateCapacityMessage } from './runtime/new-workspace-create-copy'
 import { WORKTREE_CREATE_TIMEOUT_MS } from './workspace-create-timeout'
 import type { WorkspaceCreateParams } from './workspace-create-params'
 import type {
@@ -35,18 +36,10 @@ import {
   type AmbiguousDeliveryReplay
 } from './replay-on-ambiguous-delivery'
 
-// Branches and remote PRs outlive worktrees and escape local preflight dedupe; retry host collision errors with numeric suffixes.
-function branchChoiceHostOutdatedMessage(t: Translate = translate): string {
-  return t(
-    'workspace.branchChoice.hostUpdateRequired',
-    'Update Mio on the workspace host to reuse a branch or explicitly create a separate branch.'
-  )
-}
+/** The create's error when the workspace's host can't take a branch choice: a code, which the form shows as the update notice. */
+export const BRANCH_CHOICE_NEEDS_NEWER_HOST = 'branch_choice_needs_newer_host'
 
-/** The create was refused because the workspace's host can't take a branch choice; the form shows the update notice. */
-export function branchChoiceNeedsNewerHost(message: string, t: Translate): boolean {
-  return message === branchChoiceHostOutdatedMessage(t)
-}
+// Branches and remote PRs outlive worktrees and escape local preflight dedupe; retry host collision errors with numeric suffixes.
 
 export type WorktreeCreateResult =
   | { worktreeId: string; name: string; warning?: string; setupTrustMismatch?: SetupTrustMismatch }
@@ -99,7 +92,7 @@ export async function createWorktreeWithNameRetry(
     if (attempt === 0 && candidateParams.branchIntent) {
       if ((await args.branchIntentSupported) !== true) {
         return {
-          error: branchChoiceHostOutdatedMessage()
+          error: BRANCH_CHOICE_NEEDS_NEWER_HOST
         }
       }
     }
@@ -153,6 +146,11 @@ export async function createWorktreeWithNameRetry(
     }
     lastError = response.error.message
     lastReplayed = replayed
+    // The host's capacity text is English-only; replayed still marks an earlier send as uncertain.
+    if (response.error.code === 'mutation_ledger_full') {
+      lastError = hostCreateCapacityMessage()
+      break
+    }
     // A replayed refusal may follow a create whose reply was lost; another name could be a second worktree.
     if (
       replayed ||

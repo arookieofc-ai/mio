@@ -110,13 +110,9 @@ function composerChat(expanded: boolean, footer?: ReactNode) {
           Both fix workers are running in parallel; MIO-20 needs your approval.
         </p>
       </div>
+      {dock(expanded, rows)}
+      {footer}
       <NativeChatComposerField
-        dock={
-          <>
-            {dock(expanded, rows)}
-            {footer}
-          </>
-        }
         draftScopeKey="fixture:worker-dock-composer"
         textareaRef={{ current: null }}
         draft="Ship both fixes once MIO-20 is approved"
@@ -225,13 +221,14 @@ export const retryAfterSettle360 = defineFixture({
 // The real hand-off: Retry is focused and pressed, the line clears, then returns as final.
 function RetryThenSettled() {
   const handoff = useWorkerDockFailureFocusHandoff()
-  const [failure, setFailure] = useState<WorkerDockFailure | null>(() => ({
-    message: 'Connection dropped',
-    retry: () => {
+  // Both lines belong to one attempt, so the final one takes the focus the first left with.
+  const [failure, setFailure] = useState<WorkerDockFailure | null>(() => {
+    const attempt = () => {
       setFailure(null)
-      queueMicrotask(() => setFailure({ message: 'Already stopped' }))
+      queueMicrotask(() => setFailure({ message: 'Already stopped', attempt }))
     }
-  }))
+    return { message: 'Connection dropped', retry: attempt, attempt }
+  })
   return failure ? (
     <WorkerDockFailureStrip
       key={`${failure.message}\0${failure.retry ? 'retry' : 'final'}`}
@@ -258,4 +255,28 @@ export const retryFocusAfterSettle360 = defineFixture({
   width: 360,
   render: () => composerChat(true, <RetryThenSettled />),
   interact: pressFocusedRetry
+})
+
+// The folded island with one worker in each state, then two, at the narrowest chat width.
+const lone = worker(
+  5,
+  'MIO-22',
+  'Fix the sidebar keeping a reviewed notification after navigating away',
+  'running',
+  4
+)
+export const foldedOneRunning300 = defineFixture({ width: 300, render: () => dock(false, [lone]) })
+export const foldedOneNeedsYou300 = defineFixture({ width: 300, render: () => dock(false, [ask]) })
+export const foldedOneFailed300 = defineFixture({ width: 300, render: () => dock(false, [failed]) })
+export const foldedOneDone300 = defineFixture({
+  width: 300,
+  render: () => dock(false, [{ ...lone, state: 'idle', stoppable: false }])
+})
+export const foldedTwoOneNeedsYou300 = defineFixture({
+  width: 300,
+  render: () => dock(false, [rows[0], ask])
+})
+export const foldedTwoRunning300 = defineFixture({
+  width: 300,
+  render: () => dock(false, rows.slice(0, 2))
 })

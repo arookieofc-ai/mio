@@ -5,7 +5,6 @@ import {
   nativeWindowsMarkerMissing,
   usesNativeWindowsRemoval
 } from '../../../git/worktrees/removal/windows-worktree-removal'
-import { pruneGitWorktrees } from '../../../git/worktrees/removal/worktree-prune-guard'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import type { ArchiveHookOverride } from '../../../../shared/worktree/removal/archive-hook-removal-gate'
 import { gateWorktreeRemovalOnArchiveHook } from '../../../workspaces/removal/worktree-archive-hook-gate'
@@ -14,22 +13,23 @@ import { assertWorktreeUnlockedForRemoval } from '../../../../shared/worktree/re
 import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import { assertWorktreeCleanForRemoval } from '../../../git/worktrees/removal/worktree-removal-preflight'
 import { listWorktreesStrict } from '../../../git/worktrees/catalog/worktree-listing'
-import { removeWorktree } from '../../../git/worktrees/removal/worktree-removal'
+import { localBranchExists } from '../../../git/worktrees/removal/worktree-removal'
+import { isCheckoutMarkerAbsentForArchiveHook } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
+import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import { runHook, getEffectiveHooks } from '../../../workspace-hooks/hooks'
 import { findExistingWorktreeSymlinkPaths } from '../../../git/worktrees/content-paths/worktree-symlink-detection'
 import { removeWorktreeLinkedPaths } from '../../../ipc/worktrees/linked-paths/worktree-symlinks'
 import { cleanupRemovedWorktreePushTarget } from './runtime-worktree-push-target-cleanup'
 export { cleanupRemovedWorktreePushTarget } from './runtime-worktree-push-target-cleanup'
-import { runWorktreeChangeInvalidators } from '../../../ipc/worktrees/listing/worktree-change-invalidators'
 import {
   formatWorktreeRemovalError,
-  isOrphanCompatiblePreflightError,
-  isOrphanedWorktreeError
+  isOrphanCompatiblePreflightError
 } from '../../../ipc/worktrees/paths/worktree-logic'
-import { cleanupLocalOrphanedWorktreeDirectory } from '../../../workspaces/removal/local-orphaned-worktree-cleanup'
-import { recoverPartialLocalWorktreeRemoval } from '../../../workspaces/removal/local-worktree-removal-recovery'
-import { findRegisteredDeletableWorktree } from '../../../workspaces/removal/worktree-removal-safety'
+import {
+  findRegisteredDeletableWorktree,
+  isWorktreePathMissing
+} from '../../../workspaces/removal/worktree-removal-safety'
 import { CLIENT_REMOVAL_HOME } from '../../../workspaces/removal/worktree-removal-home-guard'
 import type { RuntimePreservedBranchCleanup } from '../../repositories/runtime-preserved-branch-cleanup'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
@@ -41,6 +41,19 @@ import {
   waitForWorktreeRemovalAcceptance
 } from '../../../workspaces/removal/worktree-background-removal'
 import { runSerializedWorktreeRemovalAcceptance } from '../../../workspaces/removal/worktree-removal-acceptance-queue'
+import { normalizeLocalBranchRef } from '../../../git/worktrees/worktree-operation-options'
+import { finishAlreadyRemovedLocalWorktree } from '../../../workspaces/removal/already-removed-local-worktree'
+import { getLocalWorktreePathAccess } from '../../../workspaces/removal/local-worktree-filesystem'
+import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-removal-finish'
+
+// Keep the removal's own warning (a detached HEAD's recovery command) beside an archive-skip one.
+function withArchiveFields(
+  result: RemoveWorktreeResult,
+  fields: Partial<RemoveWorktreeResult>
+): RemoveWorktreeResult {
+  const warning = [fields.warning, result.warning].filter(Boolean).join(' ')
+  return { ...result, ...fields, ...(warning ? { warning } : {}) }
+}
 
 /** Runs after the previous same-repo removal was accepted; see runSerializedWorktreeRemovalAcceptance. */
 export function removeRuntimeRegisteredLocalWorktree(
@@ -73,6 +86,8 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
   allowFailedArchiveHook: boolean
   allowUnverifiedPtyStop: boolean
   deleteBranch: boolean
+  /** This removal archives the workspace rather than deleting it. */
+  isArchive: boolean
   /** Legacy callers join accepted policy; explicit requests must match it. */
   requestedDeleteBranch?: boolean
   acquireWatcherRemoval: (path: string) => Promise<{ finish: (removed: boolean) => Promise<void> }>
@@ -100,7 +115,8 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
   if (
     hooks?.scripts.archive &&
     args.runHooks &&
-    !(await nativeWindowsMarkerMissing(canonicalPath, localOptions))
+    !(await nativeWindowsMarkerMissing(canonicalPath, localOptions)) &&
+    !(await isCheckoutMarkerAbsentForArchiveHook(canonicalPath, localOptions))
   ) {
     const result = await runHook(
       'archive',
@@ -115,7 +131,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
       result,
       allowFailure: args.allowFailedArchiveHook
     })
-  } else if (hooks?.scripts.archive) {
+  } else if (hooks?.scripts.archive && !args.runHooks) {
     warning = `mio.yaml archive hook skipped for ${canonicalPath}; pass --run-hooks to run it.`
     console.warn(`[hooks] ${warning}`)
   }
@@ -129,10 +145,50 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     refreshedWorktrees,
     CLIENT_REMOVAL_HOME
   )
+  const acceptedFields = {
+    ...(archiveHookOverride ? { archiveHookOverride } : {}),
+    ...(warning ? { warning } : {})
+  }
   if (!refreshed) {
-    throw new Error(
-      `Worktree registration changed during deletion: ${canonicalPath}. Retry deletion.`
+    const branch = normalizeLocalBranchRef(registeredWorktree.branch)
+    const holderStillRegistered = refreshedWorktrees.some(
+      (worktree) =>
+        normalizeLocalBranchRef(worktree.branch) === branch &&
+        (branch !== '' || worktree.head === registeredWorktree.head)
     )
+    const pathAccess = getLocalWorktreePathAccess(localOptions, canonicalPath)
+    if (
+      holderStillRegistered ||
+      !(await isWorktreePathMissing(canonicalPath, pathAccess.statPath))
+    ) {
+      throw new Error(
+        `Worktree registration changed during deletion: ${canonicalPath}. Retry deletion.`
+      )
+    }
+    // The hook removed the checkout; if it also deleted the branch, there is nothing to restore.
+    if (args.isArchive && !(await localBranchExists(repo.path, branch, localOptions))) {
+      throw new Error(`Branch "${branch}" no longer exists, so this workspace cannot be archived.`)
+    }
+    const result = await finishAlreadyRemovedLocalWorktree({
+      repoId: repo.id,
+      repoPath: repo.path,
+      worktree: registeredWorktree,
+      deleteBranch: args.deleteBranch,
+      localOptions,
+      acquireWatcherRemoval: args.acquireWatcherRemoval,
+      teardown: async () => {
+        await args.stopPtys()
+        await args.beforeCheckoutDelete?.(registeredWorktree)
+      }
+    })
+    try {
+      await cleanupRemovedWorktreePushTarget(args)
+    } finally {
+      clearFailedWorktreeRemovalRecord(args.target.id)
+      await args.finishRemoval(result, true, registeredWorktree.head)
+    }
+    args.publish()
+    return { ...result, ...acceptedFields }
   }
   try {
     assertWorktreeUnlockedForRemoval(refreshed)
@@ -192,14 +248,10 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
         await gate.finish(false)
       }
     }
-    const acceptedFields = {
-      ...(archiveHookOverride ? { archiveHookOverride } : {}),
-      ...(warning ? { warning } : {})
-    }
     if (!background) {
       const result = await finishRuntimeLocalWorktreeRemoval(args, refreshed, gate)
       args.publish()
-      return { ...result, ...acceptedFields }
+      return withArchiveFields(result, acceptedFields)
     }
     // After all refusals, detach slow Git deletion so request timeout cannot cancel it; clients follow the removing marker.
     void startBackgroundWorktreeRemoval({
@@ -237,76 +289,3 @@ export type RuntimeLocalWorktreeRemovalFinishArgs = Pick<
   | 'preserveBranchHead'
   | 'finishRemoval'
 > & { target: { id: string } }
-
-/** Git's delete and everything after it; the refusals and teardown before it already ran. */
-export async function finishRuntimeLocalWorktreeRemoval(
-  args: RuntimeLocalWorktreeRemovalFinishArgs,
-  refreshed: GitWorktreeInfo,
-  gate: { finish: (removed: boolean) => Promise<void> },
-  checkoutDeleteSignal?: AbortSignal
-): Promise<RemoveWorktreeResult> {
-  const { repo, localOptions } = args
-  const canonicalPath = refreshed.path
-  let removalResult: RemoveWorktreeResult | undefined
-  let completed = false
-  try {
-    try {
-      removalResult = args.preserveBranchHead(
-        await removeWorktree(repo.path, canonicalPath, args.force, {
-          ...(!args.deleteBranch ? { deleteBranch: args.deleteBranch } : {}),
-          knownRemovedWorktree: refreshed,
-          ...localOptions,
-          ...(checkoutDeleteSignal ? { checkoutDeleteSignal } : {})
-        }),
-        refreshed.head
-      )
-    } catch (error) {
-      if (usesNativeWindowsRemoval(canonicalPath, localOptions)) {
-        throw error
-      }
-      const recovered = await recoverPartialLocalWorktreeRemoval({
-        error,
-        force: args.force,
-        canonicalWorktreePath: canonicalPath,
-        repoPath: repo.path,
-        localWorktreeGitOptions: localOptions,
-        registeredWorktree: refreshed,
-        deleteBranch: args.deleteBranch,
-        closeWatcher: args.closeWatchers,
-        signal: checkoutDeleteSignal
-      })
-      if (recovered) {
-        removalResult = recovered
-        completed = true
-      } else if (isOrphanedWorktreeError(error)) {
-        await cleanupLocalOrphanedWorktreeDirectory(
-          repo.path,
-          canonicalPath,
-          localOptions,
-          args.closeWatchers,
-          checkoutDeleteSignal
-        )
-        await pruneGitWorktrees({ cwd: repo.path, ...localOptions }).catch(() => {})
-        await cleanupRemovedWorktreePushTarget(args)
-        await args.finishRemoval(undefined, false, refreshed.head)
-        completed = true
-        return {}
-      } else {
-        throw new Error(formatWorktreeRemovalError(error, canonicalPath, args.force))
-      }
-    }
-    // Removal overtakes earlier scans; invalidate their catalogs.
-    runWorktreeChangeInvalidators(repo.id)
-    completed = true
-    try {
-      await cleanupRemovedWorktreePushTarget(args)
-    } finally {
-      // Awaited so the removal result lands only after the host-state purge (and
-      // the Codex pretrust deletion inside it) has finished.
-      await args.finishRemoval(removalResult, true, refreshed.head)
-    }
-    return removalResult ?? {}
-  } finally {
-    await gate.finish(completed)
-  }
-}

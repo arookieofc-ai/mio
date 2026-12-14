@@ -11,10 +11,7 @@ import {
   createNewerMioChats,
   createStructuredAgentSessionRestartCandidateReaders
 } from './structured-agent-session-restart-candidates'
-import {
-  continuationFailureOutcome,
-  createStructuredAgentSessionRestartFailureLedger
-} from './structured-agent-session-restart-failure-ledger'
+import { createStructuredAgentSessionRestartFailureLedger } from './structured-agent-session-restart-failure-ledger'
 import { createStructuredAgentSessionRestartOperationQueue } from './structured-agent-session-restart-operation-queue'
 import { createStructuredAgentSessionRestartOfferRecords } from './structured-agent-session-restart-offer-records'
 import {
@@ -26,6 +23,7 @@ import {
   resumeStructuredAgentSessionsFromRestart,
   StructuredAgentSessionResumeAdmission
 } from './structured-agent-session-restart-resume-runner'
+import { createRestartVerdictTracker } from './structured-agent-session-restart-verdict-deadline'
 import type { StructuredAgentSessionRestartResume } from './structured-agent-session-restart-resume-contract'
 import {
   continuationDeps,
@@ -42,6 +40,7 @@ import {
 import type { StructuredAgentSessionRestartResumeSurfaces } from './structured-agent-session-restart-resume-wiring'
 import { createStructuredAgentSessionRestartWitnesses } from './structured-agent-session-restart-witnesses'
 import {
+  continuationFailuresBySession,
   remainingRestartRows,
   unstartedRestartRefusals
 } from './structured-agent-session-restart-action-result'
@@ -223,9 +222,13 @@ export function createStructuredAgentSessionRestartResume(
     options
   ) => {
     const progress = createRestartResumeProgress(sessions, surfaces.publishStatus, options)
+    const continued: StructuredAgentSessionContinuationOutcome[] = []
+    const recordOutcome = (outcome: StructuredAgentSessionContinuationOutcome): void => {
+      continued.push(outcome)
+      progress.verdict(outcome)
+    }
+    const verdictTracker = createRestartVerdictTracker(recordOutcome, surfaces.answerWaitMs)
     try {
-      const continued: StructuredAgentSessionContinuationOutcome[] = []
-      const verdicts: Promise<void>[] = []
       // Hold startup slots through handover/start failure, awaiting provider answers separately.
       const action = await run(
         sessionIds,
@@ -233,14 +236,17 @@ export function createStructuredAgentSessionRestartResume(
         audience,
         async (marker, continuationId) => {
           const started = await startStructuredAgentSessionContinuation(
-            continuationDeps(continuationHost, () => continuationHost.stillResumable(marker)),
+            continuationDeps(
+              continuationHost,
+              () => continuationHost.stillResumable(marker),
+              verdictTracker
+            ),
             marker.sessionId,
             marker,
             continuationId
           )
           if ('done' in started) {
-            continued.push(started.done)
-            progress.verdict(started.done)
+            recordOutcome(started.done)
             const { outcome, reason, refusal } = started.done
             if (outcome === 'refused') {
               // Preserve refusal details beside the filed code.
@@ -252,31 +258,19 @@ export function createStructuredAgentSessionRestartResume(
             }
             return
           }
-          verdicts.push(
-            started.verdict().then((outcome) => {
-              continued.push(outcome)
-              progress.verdict(outcome)
-            })
-          )
+          verdictTracker.track(marker.sessionId, started)
         },
         progress,
         options?.automatic === true,
         options?.recordedSince
       )
-      await Promise.all(verdicts)
+      await verdictTracker.settleWithinDeadline()
       const resumed = action?.outcomes ?? []
       if (action) {
         await failures.settle(action.operationId, resumed, {
           candidates: action.candidates,
           markers: action.markers,
-          failureAfterResume: (sessionId) => {
-            const outcome = continued.find((entry) => entry.sessionId === sessionId)
-            return outcome ? continuationFailureOutcome(outcome.outcome) : null
-          },
-          failureReason: (sessionId) => {
-            const outcome = continued.find((entry) => entry.sessionId === sessionId)
-            return outcome?.reason ?? outcome?.outcome ?? 'agent_session_continuation_unknown'
-          }
+          ...continuationFailuresBySession(continued)
         })
       }
       continued.push(...unstartedRestartRefusals(resumed, continued))
@@ -291,6 +285,7 @@ export function createStructuredAgentSessionRestartResume(
         ))
       }
     } finally {
+      verdictTracker.abort()
       progress.clear()
     }
   }

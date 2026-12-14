@@ -7,10 +7,12 @@ import { deleteChatHistoryOfDeletedWorkspaces } from './deleted-workspace-chat-h
 
 // Listing every transcript costs a stat and a cache read per file, so hourly runs sweep chats less often.
 const HOURLY_SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000
+const CHAT_HISTORY_SWEEP_BUDGET_MS = 5 * 60_000
 
 /** When a cleanup run also sweeps chat history of deleted workspaces, and the sweep itself. */
 export class ChatHistorySweepSchedule {
   private lastSweptAt = 0
+  private resumeAfter: string | null = null
 
   constructor(private readonly store: RuntimeStore) {}
 
@@ -20,13 +22,16 @@ export class ChatHistorySweepSchedule {
 
   isDue(trigger: WorkspaceCleanupRunTrigger, now: number): boolean {
     return (
-      this.isOn() && (trigger !== 'hourly' || now - this.lastSweptAt >= HOURLY_SWEEP_INTERVAL_MS)
+      this.isOn() &&
+      (trigger !== 'hourly' ||
+        this.resumeAfter !== null ||
+        now - this.lastSweptAt >= HOURLY_SWEEP_INTERVAL_MS)
     )
   }
 
   /** When an hourly run next sweeps; startup, settings, Clean up now and the CLI always do. */
   hourlyDueAt(): number {
-    return this.lastSweptAt + HOURLY_SWEEP_INTERVAL_MS
+    return this.resumeAfter !== null ? 0 : this.lastSweptAt + HOURLY_SWEEP_INTERVAL_MS
   }
 
   /** Undefined when not due or when the scan failed: that is not a failed cleanup run, and the next run tries again. */
@@ -39,9 +44,21 @@ export class ChatHistorySweepSchedule {
       return undefined
     }
     try {
-      const swept = await deleteChatHistoryOfDeletedWorkspaces(this.store, signal)
-      this.lastSweptAt = now
-      return swept
+      const started = performance.now()
+      const swept = await deleteChatHistoryOfDeletedWorkspaces(this.store, signal, {
+        resumeAfter: this.resumeAfter ?? undefined,
+        budgetEndsAt: started + CHAT_HISTORY_SWEEP_BUDGET_MS
+      })
+      this.resumeAfter = swept.resumeAfter ?? null
+      if (this.resumeAfter === null) {
+        this.lastSweptAt = now
+      }
+      return {
+        deleted: swept.deleted,
+        failed: swept.failed,
+        freedBytes: swept.freedBytes,
+        ...(swept.codexReconciliation ? { codexReconciliation: swept.codexReconciliation } : {})
+      }
     } catch (error) {
       console.warn('[workspace-cleanup] Chat history sweep failed', error)
       return undefined

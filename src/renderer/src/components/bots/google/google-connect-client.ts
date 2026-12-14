@@ -298,10 +298,21 @@ export async function connectGoogle(
         ? toRuntimeExecutionHostId(target.environmentId)
         : null
     const onServer =
-      serverHost !== null && openOnServer(serverHost, waiting.prompt.authorizeUrl, bot)
+      serverHost !== null &&
+      (await openOnServer(serverHost, waiting.prompt.authorizeUrl, bot, {
+        isCurrent: () => !run.cancelled
+      }))
+    if (run.cancelled) {
+      throw new Error(googleSignInRunError('cancelled'))
+    }
     // Its return reaches only the server's loopback, so it never reopens in the system browser.
     run.reopen = onServer
-      ? (url) => void openBotHostPageOrSay(serverHost, url, { bot, local: 'system' })
+      ? (url) =>
+          void openBotHostPageOrSay(serverHost, url, {
+            bot,
+            local: 'system',
+            isCurrent: () => !run.cancelled
+          })
       : run.reopen
     if (serverHost !== null && !onServer) {
       await callRuntimeRpc(target, 'google.signIn.cancel', { flowId: started.flowId }).catch(

@@ -6,6 +6,7 @@ import {
   trailingLineBreaks
 } from './html-inline-markdown'
 import { openingFence } from './markdown-code-fence'
+import { escapeBulletRuleText } from './markdown-list-parse'
 
 function itemInlineMarkdown(nodes: Iterable<Node>): string {
   const markdown = inlineNodesMarkdown(nodes, 'item')
@@ -134,6 +135,11 @@ function itemLine(prefix: string, text: string, isTask: boolean): string {
   return isTask && !text ? prefix.trimEnd() : prefix + text
 }
 
+// Nested lines are left as written because the reader keeps indented rule lines as items.
+function escapeRuleText(marker: string, text: string, depth: number): string {
+  return depth === 0 && marker === '- ' ? escapeBulletRuleText(text) : text
+}
+
 // Indent two spaces per list level; prefer markup item number over position to preserve pasted/split browser renumbering.
 export function listMarkdown(element: Element, depth: number): string {
   const tag = element.tagName.toLowerCase()
@@ -161,11 +167,11 @@ export function listMarkdown(element: Element, depth: number): string {
       const line = blocks
         ? indent +
           marker +
-          blocks
+          escapeRuleText(marker, blocks, depth)
             .split('\n')
             .map((text, lineIndex) => (lineIndex === 0 || !text ? text : continuation + text))
             .join('\n')
-        : itemLine(indent + marker, listItemText(item), isTask)
+        : itemLine(indent + marker, escapeRuleText(marker, listItemText(item), depth), isTask)
       // Children of a wide ordered marker start at its content column, or readers end the item.
       const nestedIndent = blocks
         ? ' '.repeat(Math.max(0, continuation.length - indent.length - 2))

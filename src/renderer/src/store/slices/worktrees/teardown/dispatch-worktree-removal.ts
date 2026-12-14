@@ -8,11 +8,17 @@ import { callRuntimeRpc } from '../../../../runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { toRuntimeWorktreeSelector } from '../../../../runtime/rpc/targets/runtime-worktree-selector'
 import type { RemoveWorktreeOptions } from './worktree-removal-options'
+import { warnIfDetachedCommitsNotSaved } from './unsaved-detached-commits-toast'
 import type { WorktreeSliceGet } from '../listing/worktree-slice-types'
 import {
   isWorktreeRemovalReplyLost,
   settleLostWorktreeRemovalReply
 } from './host-worktree-removal-state'
+import {
+  readStructuredSessionTeardownRefusal,
+  StructuredSessionTeardownRefusedError
+} from '../../../../../../shared/worktree/removal/structured-session-teardown-refusal'
+import { RuntimeRpcCallError } from '../../../../runtime/rpc/calls/runtime-rpc-result'
 import { worktreeRemovalReplyTimeoutMs } from '../../../../../../shared/worktree/removal/archive-hook-removal-gate'
 
 /** Carry hostId across every removal transport: repoId::path alone repeats across hosts and cannot identify the confirmed copy (STA-4343). */
@@ -27,11 +33,20 @@ export async function dispatchWorktreeRemoval(args: {
   /** Re-checks mid-flight ownership immediately before the destructive call. */
   assertCurrent: () => void
 }): Promise<RemoveWorktreeResult> {
+  let result: RemoveWorktreeResult
   try {
-    const result = await requestWorktreeRemoval(args)
-    showNestedWorktreePreservedBranchesToast(result?.nestedPreservedBranches)
-    return result
+    result = await requestWorktreeRemoval(args)
   } catch (error) {
+    // An RPC failure that carries proof is the host's answer, not a lost reply.
+    if (error instanceof RuntimeRpcCallError) {
+      const refusal = readStructuredSessionTeardownRefusal(error.response.error.data)
+      if (refusal) {
+        throw new StructuredSessionTeardownRefusedError(error.message, refusal.observation, {
+          cause: error
+        })
+      }
+    }
+    // Without valid proof, an RPC runtime_error or any other thrown error still faces lost-reply recovery.
     if (args.options?.mode === 'forget-local' || !isWorktreeRemovalReplyLost(error)) {
       throw error
     }
@@ -43,6 +58,9 @@ export async function dispatchWorktreeRemoval(args: {
     })
     return {}
   }
+  showNestedWorktreePreservedBranchesToast(result?.nestedPreservedBranches)
+  warnIfDetachedCommitsNotSaved(result)
+  return result
 }
 
 async function requestWorktreeRemoval(

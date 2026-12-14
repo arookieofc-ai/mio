@@ -59,6 +59,11 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword(
         'auto.components.settings.accounts.search.042885c07c',
         'out of date'
+      ),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.54c541fc6e',
+        'Codex accounts'
       )
     ]
   },
@@ -149,7 +154,15 @@ export const getAccountsMiniMaxSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.accounts.search.e949b08ffb',
         'rate limit'
       ),
-      ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.86edc96bc9',
+        'status bar'
+      ),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.9b6ce52c36',
+        'MiniMax usage'
+      )
     ]
   }
 ])
@@ -171,7 +184,15 @@ export const getAccountsGrokSearchEntries = createLocalizedCatalog(() => [
         'auto.components.settings.accounts.search.e949b08ffb',
         'rate limit'
       ),
-      ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.86edc96bc9',
+        'status bar'
+      ),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.f4a8c2e1b7',
+        'Grok (xAI) Usage'
+      )
     ]
   }
 ])

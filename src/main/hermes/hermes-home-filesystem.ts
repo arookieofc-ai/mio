@@ -1,8 +1,10 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { type ConfigParseResult, type HermesConfig, parseHermesConfig } from './hermes-config-yaml'
 import { getHermesHome } from './hermes-default-home'
+import { hermesActiveProfileName } from '../../shared/hermes/hermes-active-profile-home'
 import { resolveHooksJsonWritePath } from '../agent-hooks/installation/configuration/hook-config-write-path'
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
 import {
@@ -20,8 +22,8 @@ export function getPluginDir(home = getHermesHome()): string {
   return join(home, 'plugins', HERMES_PLUGIN_NAME)
 }
 
-/** Named profiles (`hermes -p <name>`) that carry an Mio-managed copy of the plugin. */
-export function listManagedProfileHomes(): string[] {
+/** The active profile is eligible only when it has no plugin or a Mio-managed copy. */
+export function listManagedProfileHomes(active: string | null): string[] {
   const profilesDir = join(getHermesHome(), 'profiles')
   let names: string[]
   try {
@@ -31,7 +33,20 @@ export function listManagedProfileHomes(): string[] {
   }
   return names
     .map((name) => join(profilesDir, name))
-    .filter((home) => getPluginFilesState(getPluginDir(home)).managed)
+    .filter((home) => {
+      const files = getPluginFilesState(getPluginDir(home))
+      return files.managed || (home === active && !files.present)
+    })
+}
+
+/** The named profile Hermes runs from the root (`hermes profile use`); it may not exist. */
+export async function getActiveProfileHome(root: string): Promise<string | null> {
+  try {
+    const name = hermesActiveProfileName(await readFile(join(root, 'active_profile'), 'utf-8'))
+    return name ? join(root, 'profiles', name) : null
+  } catch {
+    return null
+  }
 }
 
 function getManifestPath(pluginDir: string): string {

@@ -123,7 +123,7 @@ export function BotSlackCard({
           ? {
               label: t('bots.slack.connection.appSettings', 'Slack app settings'),
               onClick: () =>
-                openBotHostPageOrSay(bot.hostId, slackAppSettingsUrl(installed.appId), {
+                void openBotHostPageOrSay(bot.hostId, slackAppSettingsUrl(installed.appId), {
                   bot,
                   local: 'system'
                 })

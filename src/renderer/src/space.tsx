@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConfirmationDialogProvider } from './components/dismiss/confirmation/confirmation-dialog'
+import { UncHostConfirmationHost } from './components/files/UncHostConfirmationHost'
 import DeleteWorktreeDialog from './components/sidebar/workspace-actions/deletion/DeleteWorktreeDialog'
 import PreservedBranchBatchReviewModal from './components/sidebar/workspace-actions/deletion/PreservedBranchBatchReviewModal'
 import WorkspaceSpacePage from './components/workspace-space/WorkspaceSpacePage'
@@ -21,6 +22,7 @@ import { useAppStore } from './store/index'
 import { installBodyOverlayAttributes } from './lib/overlay-interaction/body-overlay-attributes'
 import { useReduceVisualEffects } from './hooks/theme/use-reduce-visual-effects'
 import { registerBackgroundWorkerPausedIpcBridge } from './hooks/ipc-events/native-app/background-worker-paused-ipc-bridge'
+import { useCompanionWindowZoom } from './app-shell/chrome/use-companion-window-zoom'
 
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
@@ -33,6 +35,7 @@ function SpaceWindowRoot(): React.JSX.Element {
   const activeModal = useAppStore((state) => state.activeModal)
   useReduceVisualEffects(settings?.reduceVisualEffects)
   useAppThemePaint()
+  useCompanionWindowZoom()
 
   useEffect(() => {
     const api = window.api.workspaceSpace
@@ -89,6 +92,7 @@ function SpaceWindowRoot(): React.JSX.Element {
     >
       <TooltipProvider>
         <ConfirmationDialogProvider>
+          <UncHostConfirmationHost />
           <div className="app-layout">
             <WorkspaceSpacePage />
           </div>

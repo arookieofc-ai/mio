@@ -1,6 +1,8 @@
 import { EditorState, Text, type EditorStateConfig } from '@codemirror/state'
 import { historyField, redoDepth, undoDepth } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
+import { stripByteOrderMark } from '../../../../../shared/text/byte-order-mark'
+import { initialFileFormat } from './codemirror-file-format'
 import { workspaceHistoryMarkerField } from './workspace-edit-history-markers'
 import {
   codeMirrorHistoryCache,
@@ -40,21 +42,23 @@ export function createCodeMirrorEditorState(
 ): EditorState {
   const key = owner ? historyCacheKey(owner) : null
   const saved = key ? codeMirrorHistoryCache.get(key) : undefined
+  const body = stripByteOrderMark(config.doc)
+  const extensions = [initialFileFormat(config.doc), config.extensions ?? []]
   if (!key || !saved) {
-    return EditorState.create(config)
+    return EditorState.create({ ...config, doc: body, extensions })
   }
   codeMirrorHistoryCache.delete(key)
-  const doc = Text.of(config.doc.split(/\r\n?|\n/))
+  const doc = Text.of(body.split(/\r\n?|\n/))
   // A background save or external edit may make old change offsets unsafe.
   if (!saved.doc.eq(doc)) {
-    return EditorState.create({ ...config, doc })
+    return EditorState.create({ ...config, doc, extensions })
   }
   return EditorState.create({
     ...config,
     doc,
     selection: saved.selection,
     extensions: [
-      config.extensions ?? [],
+      extensions,
       historyField.init(() => saved.history),
       saved.workspaceHistoryMarkers
         ? workspaceHistoryMarkerField.init(() => saved.workspaceHistoryMarkers!)

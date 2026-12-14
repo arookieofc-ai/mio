@@ -57,6 +57,18 @@ describe('tauri native shell open ownership', () => {
         if (command === 'mio_path_exists') {
           return typeof args.path === 'string' && existing.has(args.path)
         }
+        if (command === 'mio_open_path') {
+          return
+        }
+        if (command === 'mio_inspect_linked_file') {
+          return {
+            names: [args.path],
+            isFile: true,
+            isDirectory: false,
+            mode: 0o644,
+            headBase64: ''
+          }
+        }
         if (command === 'mio_paths_exist') {
           if (!Array.isArray(args.paths)) {
             throw new Error('expected paths array')
@@ -164,10 +176,6 @@ describe('tauri native shell open ownership', () => {
     existing.add('C:\\dl\\a.txt')
     const shell = requireShell()
     await expect(shell.openFilePath('C:\\dl\\a.txt', 'local')).resolves.toBe(true)
-    expect(native.plugin).toHaveBeenCalledWith('opener', 'open_path', {
-      path: 'C:\\dl\\a.txt',
-      with: null
-    })
     await expect(shell.openFilePath('C:\\missing\\a.txt', 'local')).resolves.toBe(false)
     await expect(shell.openFilePath('C:\\dl\\a.txt', 'ssh:target')).resolves.toBe(false)
   })

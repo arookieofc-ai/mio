@@ -18,6 +18,8 @@ const NODE_RUNTIME_INCLUDE = [
   // The relay's backpressure rides on Node's fetch; Bun's fetch reads a body ahead of its reader.
   'src/main/bots/tool-relay/bot-tool-relay.test.ts',
   'src/renderer/src/components/terminal-pane/pty-transport/input/pty-input-write-queue.test.ts',
+  // Node ws honors options.agent (matching Electron main and miod); Bun's built-in ws ignores agent.
+  'src/shared/network/websocket/env-proxy-websocket-agent.test.ts',
   // Asserts payloads are collected; Bun's GC scans the stack conservatively and may keep one alive.
   // Asserts an observer survives a forced collection; conservative retention would hide a lost one.
   'config/scripts/test-runtime/dom/happy-dom-mutation-observer-retention.test.ts',

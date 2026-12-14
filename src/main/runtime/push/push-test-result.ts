@@ -6,28 +6,6 @@ import type {
 import type { PushGatewayResult } from './push-gateway-response'
 import type { PushGatewayClient, PushSendResult } from './push-gateway-client'
 
-export async function sendPushTest(
-  client: PushGatewayClient,
-  registration: MobilePushRegistration
-): Promise<MobilePushTestResult> {
-  // A test targets only the caller and bypasses automatic activity filters.
-  const result = await client.send({
-    registrationIds: [registration.registrationId],
-    notification: {
-      source: 'terminal-bell',
-      agentState: null,
-      title: 'Test notification',
-      body: '',
-      notificationId: randomUUID(),
-      notificationEpoch: randomUUID(),
-      notificationSeq: 0,
-      expiresAt: Date.now() + 300_000,
-      sound: registration.filter.sound !== false
-    }
-  })
-  return pushTestResult(result, registration.registrationId)
-}
-
 /** What the phone's "send test notification" reports for the gateway's answer to its one registration. */
 export function pushTestResult(
   result: PushGatewayResult<{ results: readonly PushSendResult[] }>,
@@ -54,6 +32,35 @@ export function pushTestResult(
 /** A wrong host clock blocks the sign-in registration needs, so the phone can say so. */
 export function unregisteredTestResult(clockSkewMs: number | null): MobilePushTestResult {
   return { accepted: false, reason: 'not_registered', ...clockSkew(clockSkewMs ?? undefined) }
+}
+
+/** Sends an explicit test notification to one mobile device registration. */
+export async function sendMobilePushTestNotification(args: {
+  client: Pick<PushGatewayClient, 'send' | 'currentClockSkewMs'>
+  registration: MobilePushRegistration | undefined
+  active: boolean
+}): Promise<MobilePushTestResult> {
+  if (!args.registration) {
+    return unregisteredTestResult(args.active ? await args.client.currentClockSkewMs() : null)
+  }
+  if (!args.active) {
+    return { accepted: false, reason: 'unavailable' }
+  }
+  const result = await args.client.send({
+    registrationIds: [args.registration.registrationId],
+    notification: {
+      source: 'terminal-bell',
+      agentState: null,
+      title: 'Test notification',
+      body: '',
+      notificationId: randomUUID(),
+      notificationEpoch: randomUUID(),
+      notificationSeq: 0,
+      expiresAt: Date.now() + 300_000,
+      sound: args.registration.filter.sound !== false
+    }
+  })
+  return pushTestResult(result, args.registration.registrationId)
 }
 
 function clockSkew(skewMs: number | undefined): { clockSkewSeconds?: number } {

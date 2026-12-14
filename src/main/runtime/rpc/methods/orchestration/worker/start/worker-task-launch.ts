@@ -3,13 +3,13 @@ import { withRetryWorkerLaunchDefaults } from './worker-retry-launch-defaults'
 import type { TaskRow } from '../../../../../orchestration/db/orchestration-records'
 import type { WorkerStartInput } from './worker-start-input'
 
-export function withWorkerTaskLaunch(
+export async function withWorkerTaskLaunch(
   runtime: Parameters<typeof withRetryWorkerLaunchDefaults>[0],
   db: Parameters<typeof withRetryWorkerLaunchDefaults>[1],
   task: TaskRow | undefined,
   params: WorkerStartInput
-) {
-  const retry = withRetryWorkerLaunchDefaults(runtime, db, task?.id, params)
+): Promise<WorkerStartInput> {
+  const retry = await withRetryWorkerLaunchDefaults(runtime, db, task?.id, params)
   const launch = task && pipelineTaskNode(db, task)?.workerLaunch
   if (!launch) {
     return retry

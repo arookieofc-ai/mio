@@ -193,7 +193,8 @@ export function useWorktreeJumpPaletteOpenTabs({
       generatedTitlesEnabled: settings?.tabAutoGenerateTitle === true,
       chatNames,
       terminalLayoutsByTabId,
-      paneForegroundAgentByPaneKey
+      paneForegroundAgentByPaneKey,
+      t
     })
   }, [
     buildWorkspaceTabEntries,
@@ -220,7 +221,8 @@ export function useWorktreeJumpPaletteOpenTabs({
     tabsByWorktree,
     terminalLayoutsByTabId,
     unifiedTabsByWorktree,
-    worktreeOrder
+    worktreeOrder,
+    t
   ])
   const workspaceTabMatches = useMemo(
     () =>

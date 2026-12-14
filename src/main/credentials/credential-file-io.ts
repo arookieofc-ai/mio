@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { chmod, mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { chmod, lstat, mkdir, open, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { renameFileWithWindowsRetryAsync } from '../../shared/file-write/windows-retry-file-operations'
 import {
   DEFAULT_HARDENING_CACHE_BOUNDS,
   SecurePathHardeningCache
@@ -134,14 +135,9 @@ export async function stageCredentialFile(
         await handle.close()
       }
     }
-    const shouldPublish = options.shouldPublish?.()
-    if (
-      shouldPublish !== undefined &&
-      !(typeof shouldPublish === 'boolean' ? shouldPublish : await shouldPublish)
-    ) {
+    if (!(await renameFileWithWindowsRetryAsync(temp, path, options.shouldPublish))) {
       return false
     }
-    await rename(temp, path)
     if (options.durable) {
       await bestEffortFsyncDirectory(dir)
     }
@@ -149,6 +145,18 @@ export async function stageCredentialFile(
   } finally {
     await rm(temp, { force: true })
   }
+}
+
+/**
+ * Replace a regular file atomically (temp file + rename). A symlinked path is written in place
+ * through the link so the link and its target keep working; that write is not atomic.
+ */
+export async function replaceCredentialMetadataFile(path: string, data: string): Promise<void> {
+  if ((await lstat(path).catch(() => null))?.isSymbolicLink()) {
+    await writeFile(path, data, { encoding: 'utf-8', mode: 0o600 })
+    return
+  }
+  await stageCredentialFile(path, data)
 }
 
 export function writeCredentialEnvelope(

@@ -15,6 +15,7 @@ import {
 } from '../../navigate/reopen-on-server/ReopenBrowserPageOnServerButton'
 import '../../../../../../shared/remote-runtime/protocol/protocol-version'
 import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../../../shared/browser/runtime/browser-runtime-capabilities'
+import { ClientHostedBrowserHostRowPane } from './client-hosted-browser-host-row-pane'
 
 /** No guest exists here to retry; offer reopening on a capable server when hosting is unavailable or belongs to another desktop. */
 export function ClientHostedBrowserUnavailableNotice({
@@ -58,6 +59,14 @@ export function ClientHostedBrowserUnavailableNotice({
       void ensureBrowserClientHostOnRuntimeContact(state, runtimeEnvironmentId)
     }
   }, [onOtherDesktop, runtimeEnvironmentId])
+  // The page renders on another desktop and this runtime has no browser to take it back; say so instead of a failure.
+  if (onOtherDesktop && !runtimeCanHostPage) {
+    return (
+      <ClientHostedBrowserHostRowPane
+        row={{ url: reopenUrl, hostAbsent: false, hostDeviceName: null }}
+      />
+    )
+  }
   const description = onOtherDesktop
     ? t(
         'browser.clientHosted.unavailableOtherDesktopDescription',

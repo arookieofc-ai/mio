@@ -40,6 +40,8 @@ export function formatCleanupKeepCause(
   t: Translate = translate
 ): string {
   switch (cause) {
+    case 'open-pr':
+      return t('components.workspace.cleanup.candidateRow.openPrBlocker', 'Open pull request')
     case 'pinned':
       return t('components.settings.workspaceCleanup.keep.pinned', 'Pinned')
     case 'no-rule-matched':

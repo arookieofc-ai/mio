@@ -1,8 +1,32 @@
 import {
   getPreparedQuickOpenFiles,
+  NON_ASCII,
   rankQuickOpenFiles,
   QUICK_OPEN_RESULT_LIMIT
 } from '../../../../../shared/quick-open/quick-open-path-search'
+
+type ListedPaths = {
+  recent?: ListedHistory
+  exact: ReadonlySet<string>
+  /** Null when the listing's host keeps both spellings apart; unset until a history entry needs it. */
+  composed?: ReadonlyMap<string, string> | null
+}
+
+// One listing serves every keystroke; rebuilding its membership set per query scanned it all again.
+const listedPaths = new WeakMap<readonly string[], ListedPaths>()
+
+function composedListing(files: readonly string[]): ReadonlyMap<string, string> {
+  const composed = new Map<string, string>()
+  for (const file of files) {
+    if (NON_ASCII.test(file)) {
+      const key = file.normalize('NFC')
+      if (!composed.has(key)) {
+        composed.set(key, file)
+      }
+    }
+  }
+  return composed
+}
 
 type ListedHistory = {
   history: readonly string[]
@@ -10,53 +34,59 @@ type ListedHistory = {
   recency: ReadonlyMap<string, number>
 }
 
-const listedHistory = new WeakMap<readonly string[], ListedHistory>()
-
-function getListedHistory(files: readonly string[], history: readonly string[]): ListedHistory {
-  const cached = listedHistory.get(files)
-  if (cached?.history === history) {
-    return cached
+/** The listed spelling of each history entry, newest first. */
+function listedHistoryPaths(
+  files: readonly string[],
+  history: readonly string[],
+  hostFoldsUnicodeSpellings: () => boolean
+): ListedHistory {
+  let listed = listedPaths.get(files)
+  if (!listed) {
+    listed = { exact: new Set(files) }
+    listedPaths.set(files, listed)
   }
-  const known = new Set(cached?.history)
-  const missing = new Set(history.filter((path) => !known.has(path)))
-  if (missing.size === 1) {
-    const [path] = missing
-    if (files.includes(path)) {
-      missing.clear()
-    }
-  } else if (missing.size) {
-    for (const path of files) {
-      if (missing.delete(path) && missing.size === 0) {
-        break
+  if (listed.recent?.history === history) {
+    return listed.recent
+  }
+  const found = new Set<string>()
+  for (const path of history) {
+    if (listed.exact.has(path)) {
+      found.add(path)
+    } else if (NON_ASCII.test(path)) {
+      // A listing comes from one host, so its spelling rule is read once per listing, not per query.
+      if (listed.composed === undefined) {
+        listed.composed = hostFoldsUnicodeSpellings() ? composedListing(files) : null
+      }
+      const match = listed.composed?.get(path.normalize('NFC'))
+      if (match !== undefined) {
+        found.add(match)
       }
     }
   }
-  const eligible = history.filter((path) =>
-    known.has(path) ? cached?.recency.has(path) : !missing.has(path)
-  )
+  const eligible = [...found]
   const recency = new Map(eligible.map((path, index) => [path, index]))
-  const listed = { history, eligible, recency }
-  listedHistory.set(files, listed)
-  return listed
+  listed.recent = { history, eligible, recency }
+  return listed.recent
 }
 
 export function rankQuickOpenFilesWithHistory(
   query: string,
   files: readonly string[],
-  history: readonly string[]
+  history: readonly string[],
+  hostFoldsUnicodeSpellings: () => boolean
 ): { path: string; score: number }[] {
   if (!history.length) {
     return rankQuickOpenFiles(query, getPreparedQuickOpenFiles(files))
   }
-  const { eligible, recency } = getListedHistory(files, history)
+  const { eligible, recency } = listedHistoryPaths(files, history, hostFoldsUnicodeSpellings)
   const recent = query
     ? rankQuickOpenFiles(query, getPreparedQuickOpenFiles(eligible), eligible.length)
     : eligible.map((path) => ({ path, score: 0 }))
   if (!recent.length) {
     return rankQuickOpenFiles(query, getPreparedQuickOpenFiles(files))
   }
-  if (query || recency.size !== eligible.length) {
-    recent.sort((left, right) => recency.get(left.path)! - recency.get(right.path)!)
+  if (query) {
+    recent.sort((left, right) => (recency.get(left.path) ?? 0) - (recency.get(right.path) ?? 0))
   }
   if (recent.length >= QUICK_OPEN_RESULT_LIMIT) {
     return recent.slice(0, QUICK_OPEN_RESULT_LIMIT)

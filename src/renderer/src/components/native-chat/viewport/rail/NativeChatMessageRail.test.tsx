@@ -53,8 +53,10 @@ function Rail({ loaded, outline = 0, listEnabled = true, onSelect }: Props): Rea
     () =>
       Array.from({ length: outline }, (_, index) => ({
         id: `m${index}`,
+        slotIndex: null,
         text: `older ${index + 1}`,
-        hasImages: false
+        hasImages: false,
+        timestamp: null
       })),
     [outline]
   )
@@ -178,17 +180,6 @@ describe('NativeChatMessageRail in a tall pane', () => {
     expect(labels.at(-1)).toBe('Message 180 of 180: prompt 180')
   })
 
-  it('caps 20 loaded and 160 outline messages at 20 ticks with no list', () => {
-    render({ loaded: 20, outline: 160 })
-    expect(ticks()).toHaveLength(20)
-    hoverRail()
-    wait(400)
-    expect(panel()).toBeNull()
-    // An outline tick keeps today's jump, which pages history in.
-    act(() => ticks()[0]!.click())
-    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'm0', slotIndex: null }))
-  })
-
   it('closes the list and its timers when loaded history trims back to 20', () => {
     render({ loaded: 21 })
     hoverRail()
@@ -203,28 +194,6 @@ describe('NativeChatMessageRail in a tall pane', () => {
 })
 
 describe('rail keys', () => {
-  it('walks into unsampled outline ticks; Space jumps one; Alt+↓ lists only loaded', async () => {
-    const keys = user()
-    render({ loaded: 30, outline: 150 })
-    act(() => tabStop().focus())
-    await keys.keyboard('{Home}{ArrowDown}{ArrowDown}{ArrowDown}')
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Message 4 of 180: older 4')
-    await keys.keyboard(' ')
-    expect(onSelect).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'm3', slotIndex: null })
-    )
-    await keys.keyboard('{Alt>}{ArrowDown}{/Alt}')
-    expect(document.activeElement).toBe(filter())
-    expect(panel()?.getAttribute('role')).toBe('dialog')
-    // Only the 30 loaded prompts are listed; the 150 outline ones are not.
-    await keys.keyboard('p')
-    expect(panel()?.textContent).toContain('30 of 30')
-    // Esc clears the query, then returns to the outline tick that opened the list.
-    await keys.keyboard('{Escape}{Escape}')
-    expect(panel()).toBeNull()
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Message 4 of 180: older 4')
-  })
-
   it('Esc clears a query before closing; Tab and Shift+Tab leave and close', async () => {
     const keys = user()
     render({ loaded: 30 })

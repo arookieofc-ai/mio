@@ -63,7 +63,7 @@ function findTopLevelSqliteHomeLine(config: string): string | null {
   return null
 }
 
-function hasTopLevelSqliteHome(config: string): boolean {
+export function hasTopLevelSqliteHome(config: string): boolean {
   return findTopLevelSqliteHomeLine(config) !== null
 }
 

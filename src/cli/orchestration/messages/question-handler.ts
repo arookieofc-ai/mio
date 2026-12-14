@@ -1,5 +1,5 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
-import { getOptionalStringFlag } from '../../arguments/flags'
+import { getOptionalStringFlag, getPresentStringFlag } from '../../arguments/flags'
 import { printResult } from '../../output/command-result-output'
 import { renderCommand } from '../recovery/orchestration-mutation-recovery'
 import { RuntimeClientError } from '../../runtime/connection/types'
@@ -40,6 +40,8 @@ export const ORCHESTRATION_QUESTION_HANDLER: Record<string, CommandHandler> = {
       )
     }
     const timeoutMs = clampOrchestrationAskTimeoutMs(parsedTimeoutMs)
+    // An empty --to must not fall back to the coordinator while the caller named another run.
+    const to = getPresentStringFlag(flags, 'to')
     const from = await resolveOrchestrationTerminalHandle(flags, cwd, client, 'from')
     const question = getOptionalStringFlag(flags, 'question')
     const resume = getOptionalStringFlag(flags, 'resume')
@@ -77,7 +79,7 @@ export const ORCHESTRATION_QUESTION_HANDLER: Record<string, CommandHandler> = {
       flags,
       'orchestration.ask',
       {
-        to: getOptionalStringFlag(flags, 'to'),
+        to,
         run: getOptionalStringFlag(flags, 'run'),
         question,
         resume,

@@ -1,4 +1,5 @@
 import { isRecord as isObject } from '../../shared/validation/is-record'
+import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
@@ -85,9 +86,9 @@ function normalizeProfileIndex(raw: unknown): MioProfileIndex | null {
   }
 }
 
-function sanitizeProfileName(value: unknown): string {
+export function sanitizeProfileName(value: unknown, fallback = 'New Profile'): string {
   const trimmed = typeof value === 'string' ? value.trim() : ''
-  return trimmed.length > 0 ? trimmed.slice(0, 80) : 'New Profile'
+  return sliceAtCodeUnitLimit(trimmed || fallback, 80)
 }
 
 function readProfileIndexFile(indexPath: string): MioProfileIndex | null {

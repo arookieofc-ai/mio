@@ -72,29 +72,27 @@ export function NativeChatSearchResults({
     <ul className="space-y-0.5 rounded-lg border border-chat-code-border bg-chat-code-surface p-2 font-mono text-xs text-chat-foreground">
       {hits.map((hit) => (
         <li key={hit.url} className="min-w-0">
-          <TextTooltip text={hit.url}>
-            <a
-              href={hit.url}
-              target="_blank"
-              rel="noreferrer"
-              className="block truncate text-chat-foreground underline underline-offset-2 hover:text-chat-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={(event) => {
+          <a
+            href={hit.url}
+            target="_blank"
+            rel="noreferrer"
+            className="block truncate text-chat-foreground underline underline-offset-2 hover:text-chat-foreground-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={(event) => {
+              event.stopPropagation()
+              onLinkClick?.(event, hit.url)
+            }}
+            onAuxClick={(event) => {
+              if (event.button === 1) {
                 event.stopPropagation()
                 onLinkClick?.(event, hit.url)
-              }}
-              onAuxClick={(event) => {
-                if (event.button === 1) {
-                  event.stopPropagation()
-                  onLinkClick?.(event, hit.url)
-                }
-              }}
-            >
-              {hit.title}
-              {hit.title !== hit.url ? (
-                <span className="ml-1.5 text-xs text-chat-foreground-faint">{hit.url}</span>
-              ) : null}
-            </a>
-          </TextTooltip>
+              }
+            }}
+          >
+            {hit.title}
+            {hit.title !== hit.url ? (
+              <span className="ml-1.5 text-xs text-chat-foreground-faint">{hit.url}</span>
+            ) : null}
+          </a>
         </li>
       ))}
     </ul>

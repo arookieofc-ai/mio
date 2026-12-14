@@ -7,6 +7,7 @@ import { MioRuntimeWithApplyMobileSessionTabNavigation } from './apply-mobile-se
 import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
+import { refusesPaneResume } from '../../../agent-hooks/server/pane-agent-identity'
 import type {
   MobileTerminalResumeCommand,
   MioRuntimeWithResolveMobileSessionTerminalCommand as MobileTerminalStartup
@@ -71,7 +72,7 @@ export abstract class MioRuntimeWithAgentSessionResumeOwnership extends MioRunti
   ): Promise<PaneResumeStartup | Record<string, never> | undefined> {
     const stored = this.getPaneSleepingAgentRecord(worktreeId, tab)
     const identity = this.readPaneAgentIdentity(makePaneKey(tab.parentTabId, tab.leafId), stored)
-    if (identity?.ended || identity?.executionHost === 'shared') {
+    if (refusesPaneResume(identity)) {
       return {}
     }
     const record = stored

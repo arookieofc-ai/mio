@@ -3,6 +3,7 @@ import { useAppStore } from '@/store'
 import { getDefaultSettings } from '../../../../../../shared/mio-profiles/constants'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import type { Worktree } from '../../../../../../shared/worktree/types'
+import { lineageChildRef } from '../../../../../../shared/sidebar-list/sections/row-builders'
 import {
   FIXTURE_REPO,
   makeWorktree,
@@ -77,7 +78,7 @@ const rows: RenderRow[] = TREE.map(({ seed, depth }, index) => {
     groupDepth: 0,
     isLastLineageChild: false,
     lineageChildCount: children.length,
-    lineageChildWorktreeIds: children,
+    lineageChildRefs: children.map((id) => lineageChildRef(worktrees.get(id)!, FIXTURE_REPO)),
     lineageGroupKey: children.length > 0 ? seed.id : undefined,
     lineageCollapsed: false
   }

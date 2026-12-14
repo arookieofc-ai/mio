@@ -6,6 +6,10 @@ import {
 import { createPosixGroupTermination } from '@mio/process-host/posix-group-termination'
 import { spawnProcess } from '@mio/process-host'
 import {
+  isWindowsProcessStartTimeAvailable,
+  readWindowsProcessCreationTime
+} from '../windows/windows-process-table'
+import {
   toErrorPayload,
   type WorkerThreadChildEvent,
   type WorkerThreadChildRequest
@@ -48,7 +52,17 @@ export function serveWorkerThreadChildProcesses(port: WorkerThreadChildPort): vo
     }
     // A failed creation has no pid and reports through 'error'; Node's own 'spawn' event would come a turn later.
     if (child.pid !== undefined) {
-      port.postMessage({ type: 'spawn', id, pid: child.pid })
+      // Read Windows creation time synchronously before the event loop can reap the child handle and release its PID.
+      const creationTimeMs =
+        process.platform === 'win32' && isWindowsProcessStartTimeAvailable()
+          ? readWindowsProcessCreationTime(child.pid)
+          : undefined
+      port.postMessage({
+        type: 'spawn',
+        id,
+        pid: child.pid,
+        ...(creationTimeMs !== undefined ? { creationTimeMs } : {})
+      })
     }
     const state: NonNullable<ReturnType<typeof children.get>> = {
       child,

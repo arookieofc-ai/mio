@@ -13,6 +13,7 @@ import type {
   MobileDesktopRelayListing,
   MobileDesktopRelayHosts
 } from './mobile-desktop-relay-hosts'
+import { isWslMiodEnvironmentId } from '../../wsl/miod/wsl-miod-environment-id'
 
 export type DescribedRelayHost = MobileRelayHost & {
   environmentId: string
@@ -54,6 +55,7 @@ export function describeRelayHostListing(
       return []
     }
     const answer = lastVerifiedRuntimeStatus(listing.statusByEnvironmentId.get(host.environmentId))
+    const distro = wslDistroOf(identity)
     return [
       {
         hostId: host.hostId,
@@ -65,10 +67,17 @@ export function describeRelayHostListing(
         ...(host.installationId ? { installationId: host.installationId } : {}),
         ...(identity.stoppedOnDesktop ? { stoppedOnDesktop: true as const } : {}),
         ...(identity.unavailableOnDesktop ? { unavailableOnDesktop: true as const } : {}),
-        ...(publishesRowChanges(answer) ? { rowChanges: true as const } : {})
+        ...(publishesRowChanges(answer) ? { rowChanges: true as const } : {}),
+        ...(distro ? { wsl: { distro } } : {})
       }
     ]
   })
+}
+
+function wslDistroOf(identity: MobileDesktopRelayHostListing): string | undefined {
+  return isWslMiodEnvironmentId(identity.id)
+    ? identity.id.slice('wsl:'.length) || identity.name
+    : undefined
 }
 
 export function relayHostFence(identity: DescribedRelayHost['identity']): string {

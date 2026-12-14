@@ -30,19 +30,22 @@ import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from './web-runtime-request-regist
 export type WebRuntimeResultCaller = <TResult>(
   method: string,
   params?: unknown,
-  timeoutMs?: number
+  timeoutMs?: number,
+  responseTimeoutMs?: number
 ) => Promise<TResult>
 
 export type WebRuntimeEnvelopeCaller = <TResult>(
   method: string,
   params?: unknown,
-  timeoutMs?: number
+  timeoutMs?: number,
+  responseTimeoutMs?: number
 ) => Promise<RuntimeRpcResponse<TResult>>
 
 export async function callRuntimeEnvelope<TResult = unknown>(
   method: string,
   params?: unknown,
-  timeoutMs?: number
+  timeoutMs?: number,
+  responseTimeoutMs?: number
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = requireActiveEnvironment()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
@@ -55,7 +58,10 @@ export async function callRuntimeEnvelope<TResult = unknown>(
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         return Promise.resolve(manuallyDisconnectedResponse(environment))
       }
-      return getClientForEnvironment(environment).call(method, params, { timeoutMs })
+      return getClientForEnvironment(environment).call(method, params, {
+        timeoutMs,
+        ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {})
+      })
     },
     0,
     undefined,
@@ -117,13 +123,17 @@ async function callPinnedToRuntime(
   method: string,
   params: unknown,
   timeoutMs: number | undefined,
-  expectedEnvironmentRuntimeId: string | undefined
+  expectedEnvironmentRuntimeId: string | undefined,
+  responseTimeoutMs?: number
 ): Promise<RuntimeRpcResponse<unknown>> {
   if (method === 'status.get') {
     return probeRuntimeStatus(client, params, timeoutMs)
   }
   if (expectedEnvironmentRuntimeId === undefined) {
-    return client.call(method, params, { timeoutMs })
+    return client.call(method, params, {
+      timeoutMs,
+      ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {})
+    })
   }
   if (probedConnections.get(client)?.epoch !== client.connectionEpoch) {
     await probeRuntimeStatus(client, undefined, timeoutMs)
@@ -132,7 +142,11 @@ async function callPinnedToRuntime(
   if (probed?.runtimeId !== expectedEnvironmentRuntimeId) {
     throw new RuntimeConnectionChangedBeforeSendError(RUNTIME_CONNECTION_CHANGED_MESSAGE)
   }
-  return client.call(method, params, { timeoutMs, expectedConnectionEpoch: probed.epoch })
+  return client.call(method, params, {
+    timeoutMs,
+    ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {}),
+    expectedConnectionEpoch: probed.epoch
+  })
 }
 
 export async function callEnvironmentEnvelope<TResult = unknown>(
@@ -141,7 +155,8 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   params?: unknown,
   timeoutMs?: number,
   expectedEnvironmentPairingRevision?: number,
-  expectedEnvironmentRuntimeId?: string
+  expectedEnvironmentRuntimeId?: string,
+  responseTimeoutMs?: number
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = resolveEnvironment(selector)
   const assertPairing = () => assertEnvironmentPairing(selector, expectedEnvironmentPairingRevision)
@@ -162,7 +177,8 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
         method,
         params,
         timeoutMs,
-        expectedEnvironmentRuntimeId
+        expectedEnvironmentRuntimeId,
+        responseTimeoutMs
       )
     },
     0,
@@ -179,9 +195,12 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
 export async function callRuntimeResult<TResult>(
   method: string,
   params?: unknown,
-  timeoutMs?: number
+  timeoutMs?: number,
+  responseTimeoutMs?: number
 ): Promise<TResult> {
-  return unwrapRuntimeRpcResult(await callRuntimeEnvelope<TResult>(method, params, timeoutMs))
+  return unwrapRuntimeRpcResult(
+    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, responseTimeoutMs)
+  )
 }
 
 export async function callRuntimeResultWithOwner<TResult>(
@@ -246,6 +265,7 @@ export const callWebRuntimeEnvironment: PreloadApi['runtimeEnvironments']['call'
   method,
   params,
   timeoutMs,
+  responseTimeoutMs,
   expectedEnvironmentPairingRevision,
   expectedEnvironmentRuntimeId
 }) =>
@@ -255,7 +275,8 @@ export const callWebRuntimeEnvironment: PreloadApi['runtimeEnvironments']['call'
     params,
     timeoutMs,
     expectedEnvironmentPairingRevision,
-    expectedEnvironmentRuntimeId
+    expectedEnvironmentRuntimeId,
+    responseTimeoutMs
   )
 
 export const getWebRuntimeStatus: PreloadApi['runtimeEnvironments']['getStatus'] = ({

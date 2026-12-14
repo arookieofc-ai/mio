@@ -52,6 +52,24 @@ export function usesCustomNotificationSound(soundId: string | null | undefined):
   return !!soundId && soundId !== 'system' && soundId !== 'none'
 }
 
+export type OwnerNoticeSettings = Pick<NotificationSettings, 'enabled'> &
+  Partial<Pick<NotificationSettings, 'customSoundId' | 'customSoundPath' | 'customSoundVolume'>>
+
+export type OwnerNoticeSound = {
+  id: NotificationSettings['customSoundId']
+  volume: number
+  path?: string
+}
+
+export function getOwnerNoticeSound(settings: OwnerNoticeSettings | undefined): OwnerNoticeSound {
+  const id = settings?.customSoundId ?? (settings?.customSoundPath ? 'custom' : 'system')
+  return {
+    id,
+    volume: settings?.customSoundVolume ?? 100,
+    ...(id === 'custom' && settings?.customSoundPath ? { path: settings.customSoundPath } : {})
+  }
+}
+
 export type NotificationEventSource =
   | 'agent-task-complete'
   | 'terminal-bell'
@@ -110,6 +128,8 @@ export type NotificationDispatchRequest = {
   agentPrompt?: string
   agentToolName?: string
   agentToolInput?: string
+  /** What a blocked or waiting hook row waits on; the body names it before any prose. */
+  agentPendingPrompt?: { question: string } | { approval: true }
   agentLastAssistantMessage?: string
   /** The chat answers a Slack thread, so its reply is written in Slack's markup. */
   agentRepliesInSlack?: true

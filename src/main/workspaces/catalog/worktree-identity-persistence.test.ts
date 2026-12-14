@@ -3,6 +3,9 @@ import { rmSync, mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import '../../../shared/worktree/identity'
+import { getDefaultWorkspaceSession } from '../../../shared/mio-profiles/constants'
+import { terminalTab } from '../../persistence/__fixtures__/wsl-mover/wsl-mover-profile-rows'
+import { rekeyWindowsSeparatorWorktreesAtStartup } from './windows-separator-startup'
 import {
   composeWorktreeHostIdentity,
   hostWorktreeTarget
@@ -36,6 +39,47 @@ describe('host-qualified worktree metadata', () => {
     await closeTestStores()
     rmSync(testState.dir, { recursive: true, force: true })
   })
+  it('retains both sets of tabs and the active selection across a Windows path upgrade', async () => {
+    const path = process.platform === 'win32' ? testState.dir : 'C:\\dev\\project'
+    const oldId = `repo-1::${path}`
+    const listedId = oldId.replaceAll('\\', '/')
+    const seed = createStore()
+    seed.addRepo(makeRepo({ id: 'repo-1', path }))
+    seed.setWorktreeMeta(hostWorktreeTarget({ id: oldId, hostId: 'local' }), {
+      displayName: 'renamed-main',
+      lastActivityAt: 100
+    })
+    seed.setWorkspaceSession({
+      ...getDefaultWorkspaceSession(),
+      tabsByWorktree: {
+        [listedId]: [terminalTab('current', listedId, null, null)],
+        [oldId]: [terminalTab('previous', oldId, null, null)]
+      },
+      activeTabIdByWorktree: { [listedId]: 'current', [oldId]: 'previous' }
+    })
+    await seed.flushPendingOrThrowAsync()
+    await closeTestStores()
+
+    const upgraded = createStore()
+    await rekeyWindowsSeparatorWorktreesAtStartup(upgraded, async () => [])
+    await upgraded.flushPendingOrThrowAsync()
+    await closeTestStores()
+
+    const reloaded = createStore()
+    const session = reloaded.getWorkspaceSession()
+    expect(session.tabsByWorktree?.[oldId]).toBeUndefined()
+    expect(session.tabsByWorktree?.[listedId]?.map((tab) => tab.id)).toEqual([
+      'current',
+      'previous'
+    ])
+    expect(session.activeTabIdByWorktree?.[listedId]).toBe('current')
+    expect(reloaded.getWorktreeMetaForHost(listedId, 'local')).toMatchObject({
+      displayName: 'renamed-main',
+      priorWorktreeIds: [oldId]
+    })
+    expect((await rekeyWindowsSeparatorWorktreesAtStartup(reloaded, async () => [])).size).toBe(0)
+  })
+
   it('reloads host-specific metadata without collapsing it to the legacy locator', () => {
     const store = createStoreWithRepo()
     store.setWorktreeMeta(hostWorktreeTarget({ id: worktreeId, hostId: 'local' }), {

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { radii, spacing, typography, pressedStyle } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
@@ -39,13 +39,15 @@ export function MobileLinkPrForm({ client, worktreeId, onCancel, onLinked }: Pro
   const [input, setInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const submittingRef = useRef(false)
 
   const parsed = parsePrReference(input)
 
   const submit = useCallback(async () => {
-    if (!client || submitting || parsed === null) {
+    if (!client || submittingRef.current || parsed === null) {
       return
     }
+    submittingRef.current = true
     setSubmitting(true)
     setError(null)
     try {
@@ -58,9 +60,10 @@ export function MobileLinkPrForm({ client, worktreeId, onCancel, onLinked }: Pro
         setError(outcome.error)
       }
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
-  }, [client, onLinked, parsed, submitting, worktreeId])
+  }, [client, onLinked, parsed, worktreeId])
 
   return (
     <View>
@@ -70,7 +73,11 @@ export function MobileLinkPrForm({ client, worktreeId, onCancel, onLinked }: Pro
         </Text>
         <Pressable
           style={({ pressed }) => pressed && pressedStyle}
-          onPress={onCancel}
+          onPress={() => {
+            if (!submittingRef.current) {
+              onCancel()
+            }
+          }}
           disabled={submitting}
           accessibilityRole="button"
           accessibilityLabel={t('common.cancel', 'Cancel')}

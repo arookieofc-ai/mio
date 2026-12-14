@@ -11,12 +11,30 @@ import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/fo
 import type { ProjectGroup } from '../../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 
-export function repoBelongsToMiodSource(repo: Repo, targetId: string): boolean {
-  if (repo.connectionId === targetId) {
+function matchesMiodTarget(
+  candidate: string | null | undefined,
+  targets: string | ReadonlySet<string>
+): boolean {
+  if (typeof targets === 'string') {
+    return candidate === targets
+  }
+  return candidate !== null && candidate !== undefined && targets.has(candidate)
+}
+
+function repoMatchesMiodTargets(repo: Repo, targets: string | ReadonlySet<string>): boolean {
+  if (matchesMiodTarget(repo.connectionId, targets)) {
     return true
   }
   const host = parseExecutionHostId(getRepoExecutionHostId(repo))
-  return host?.kind === 'ssh' && host.targetId === targetId
+  return host?.kind === 'ssh' && matchesMiodTarget(host.targetId, targets)
+}
+
+export function repoBelongsToMiodSource(repo: Repo, targetId: string): boolean {
+  return repoMatchesMiodTargets(repo, targetId)
+}
+
+export function repoBelongsToAnyMiodSource(repo: Repo, targetIds: ReadonlySet<string>): boolean {
+  return repoMatchesMiodTargets(repo, targetIds)
 }
 
 export function projectGroupBelongsToMiodSource(
@@ -28,6 +46,17 @@ export function projectGroupBelongsToMiodSource(
   }
   const host = parseExecutionHostId(group.executionHostId)
   return host?.kind === 'ssh' && host.targetId === targetId
+}
+
+export function projectGroupBelongsToAnyMiodSource(
+  group: Pick<ProjectGroup, 'connectionId' | 'executionHostId'>,
+  targetIds: ReadonlySet<string>
+): boolean {
+  if (matchesMiodTarget(group.connectionId, targetIds)) {
+    return true
+  }
+  const host = parseExecutionHostId(group.executionHostId)
+  return host?.kind === 'ssh' && targetIds.has(host.targetId)
 }
 
 /** Resolve inferred folder ownership before removing repos. */

@@ -7,6 +7,7 @@ import { GIT_DIFF_METHODS } from './git-diff-methods'
 import {
   GitAbortOperation,
   GitBranchCompare,
+  GitBulkDiscard,
   GitBulkPaths,
   GitBulkStage,
   GitCheckIgnored,
@@ -247,9 +248,9 @@ export const GIT_METHODS = [
   defineMethod({
     name: 'git.bulkDiscard',
     permission: 'workspace',
-    params: GitBulkPaths,
+    params: GitBulkDiscard,
     handler: async (params, { runtime }) =>
-      runtime.bulkDiscardRuntimeGitPaths(params.worktree, params.filePaths)
+      runtime.bulkDiscardRuntimeGitPaths(params.worktree, params.filePaths, params.stagedPaths)
   }),
   defineMethod({
     name: 'git.remoteFileUrl',

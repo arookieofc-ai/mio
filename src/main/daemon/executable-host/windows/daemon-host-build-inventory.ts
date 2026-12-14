@@ -137,7 +137,7 @@ export async function daemonHostBuildInventoryMatchesAsync(
   inventory: DaemonHostBuildInventory
 ): Promise<boolean> {
   try {
-    // A mismatch stops admitting files, as the sync verifier's every() does.
+    // A mismatch stops admitting files.
     await mapWithConcurrencyUntilFailure(
       inventory.files,
       DAEMON_HOST_FS_CONCURRENCY,
@@ -157,22 +157,16 @@ export function daemonHostBuildRuntimeMatches(
   inventory: DaemonHostBuildInventory,
   sources: DaemonHostSources
 ): boolean {
+  // Compute expected paths once, not once per inventory file.
+  const registryRel = toPosixRelative(sources.appDir, daemonHostWindowsRegistryDir(sources))
+  const processHostManifest = `${toPosixRelative(sources.appDir, daemonHostProcessPackageDir(sources))}/package.json`
+  const hasFile = (path: string): boolean => inventory.files.some((file) => file.path === path)
   return (
     inventory.runtimeVersion === runtimeVersion() &&
     inventory.executableName === daemonHostExeName(sources.execPath) &&
     inventory.entryRelPath === sources.entryRelPath &&
-    WINDOWS_REGISTRY_REQUIRED.every((relative) =>
-      inventory.files.some(
-        (file) =>
-          file.path ===
-          `${toPosixRelative(sources.appDir, daemonHostWindowsRegistryDir(sources))}/${relative}`
-      )
-    ) &&
-    inventory.files.some(
-      (file) =>
-        file.path ===
-        `${toPosixRelative(sources.appDir, daemonHostProcessPackageDir(sources))}/package.json`
-    )
+    WINDOWS_REGISTRY_REQUIRED.every((relative) => hasFile(`${registryRel}/${relative}`)) &&
+    hasFile(processHostManifest)
   )
 }
 

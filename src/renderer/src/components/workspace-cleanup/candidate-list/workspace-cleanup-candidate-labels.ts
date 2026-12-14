@@ -51,6 +51,11 @@ export function getWorkspaceCleanupBlockerLabel(blocker: WorkspaceCleanupBlocker
         'auto.components.workspace.cleanup.candidateRow.liveAgentBlocker',
         'Active agent'
       )
+    case 'open-pr':
+      return translate(
+        'components.workspace.cleanup.candidateRow.openPrBlocker',
+        'Open pull request'
+      )
     case 'ssh-disconnected':
       return translate(
         'auto.components.workspace.cleanup.candidateRow.sshDisconnectedBlocker',

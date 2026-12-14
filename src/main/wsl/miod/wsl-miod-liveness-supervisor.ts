@@ -17,6 +17,7 @@ import {
   subscribeWake
 } from './wsl-miod-liveness-monitor'
 import {
+  deferSupervisedUntilRunning,
   disarmSupervised,
   isSupervisedSettling,
   isWatchOrHolderExit,
@@ -276,9 +277,8 @@ export class WslMiodLivenessSupervisor {
         return
       case 'distro-stopped':
         return this.onDistroStopped(entry)
+      // A restarted distro, like an exited miod, relaunches only for visible work and never after an idle stop.
       case 'distro-restarted':
-        disarmSupervised(entry)
-        return this.recover(entry, 'distro-restarted')
       case 'miod-exited': {
         disarmSupervised(entry)
         const generation = entry.generation
@@ -291,7 +291,7 @@ export class WslMiodLivenessSupervisor {
           this.publish(entry, { state: 'idle', terminals: 'unverifiable' })
           return this.deps.manager.retireListener(entry.distro)
         }
-        return this.recover(entry, 'miod-exited')
+        return this.recover(entry, verdict.kind)
       }
     }
   }
@@ -308,7 +308,7 @@ export class WslMiodLivenessSupervisor {
     // A confirmed stop stays down, even with visible work, until the user or a running distro (E9).
     const verify = () =>
       entry.generation === generation && this.trigger(entry, { source: 'verify' })
-    this.deps.deferUntilRunning(entry.distro, `wsl-miod-liveness:${entry.key}`, verify)
+    deferSupervisedUntilRunning(entry, this.deps, verify)
   }
 
   private async recover(entry: Supervised, reason: WslMiodRecoveryReason): Promise<void> {

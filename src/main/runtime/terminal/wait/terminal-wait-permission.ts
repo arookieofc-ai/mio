@@ -300,8 +300,7 @@ export abstract class MioRuntimeWithResolveAuthoritativeTerminalWaitPermission e
   }
 
   protected getPtyAgent(ptyId: string): TerminalAgent | null {
-    const pty = this.ptysById.get(ptyId)
-    return pty?.launchAgent ?? pty?.foregroundAgent ?? null
+    return this.getPaneTerminalAgentOutsideShell(ptyId)
   }
 
   protected isAgentPromptPermissionBlocked(

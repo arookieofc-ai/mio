@@ -11,6 +11,14 @@ type WebRuntimeRequestRegistryOptions = {
   sendEncrypted: (message: unknown) => boolean
 }
 
+export type WebRuntimeRequestCallOptions = {
+  timeoutMs?: number
+  /** Reply budget once connected; timeoutMs still bounds the connect wait. */
+  responseTimeoutMs?: number
+  signal?: AbortSignal
+  expectedConnectionEpoch?: number
+}
+
 export const RUNTIME_CONNECTION_CHANGED_MESSAGE = 'Runtime connection changed; try again.'
 
 export class WebRuntimeRequestRegistry {
@@ -46,7 +54,7 @@ export class WebRuntimeRequestRegistry {
   async call(
     method: string,
     params?: unknown,
-    callOptions?: { timeoutMs?: number; signal?: AbortSignal; expectedConnectionEpoch?: number }
+    callOptions?: WebRuntimeRequestCallOptions
   ): Promise<RuntimeRpcResponse<unknown>> {
     const signal = callOptions?.signal
     await this.options.waitForConnected(callOptions?.timeoutMs, signal)
@@ -60,7 +68,8 @@ export class WebRuntimeRequestRegistry {
     }
     return new Promise((resolve, reject) => {
       const id = this.options.nextId()
-      const timeoutMs = callOptions?.timeoutMs ?? REQUEST_TIMEOUT_MS
+      const timeoutMs =
+        callOptions?.responseTimeoutMs ?? callOptions?.timeoutMs ?? REQUEST_TIMEOUT_MS
       const timeout = window.setTimeout(() => {
         this.pending.delete(id)
         cleanup()

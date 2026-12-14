@@ -1,4 +1,5 @@
 import { RailPageScroll } from '@/components/rail-page/RailPage'
+import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
 import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
@@ -78,7 +79,11 @@ export function TaskPageGitLabItemList({
             }).map((_, i) => (
               <div
                 key={i}
-                className={cn('grid w-full gap-3 rail-page-row-gutter py-2', GRID_COLUMNS)}
+                className={cn(
+                  'grid gap-3 rail-page-row-gutter py-2',
+                  GRID_COLUMNS,
+                  LIST_TABLE_SPAN_TRACKS_CLASS
+                )}
               >
                 <div className="h-4 w-16 animate-pulse rounded bg-muted/70" />
                 <div>
@@ -123,8 +128,9 @@ export function TaskPageGitLabItemList({
                 }
               }}
               className={cn(
-                'grid w-full cursor-pointer gap-3 rail-page-row-gutter py-2 text-left hover:bg-muted/50',
-                GRID_COLUMNS
+                'grid cursor-pointer gap-3 rail-page-row-gutter py-2 text-left hover:bg-muted/50',
+                GRID_COLUMNS,
+                LIST_TABLE_SPAN_TRACKS_CLASS
               )}
             >
               <span className="font-mono text-xs text-muted-foreground">

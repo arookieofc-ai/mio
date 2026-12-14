@@ -106,7 +106,7 @@ function quoteMarkdown(element: Element): string {
   return blocks
     .join('\n\n')
     .split('\n')
-    .map((line) => `> ${line}`)
+    .map((line) => (line ? `> ${line}` : '>'))
     .join('\n')
 }
 

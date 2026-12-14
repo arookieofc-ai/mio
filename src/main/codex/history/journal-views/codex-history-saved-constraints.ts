@@ -4,10 +4,19 @@ import {
   codexItemBody,
   codexMessageBlocks
 } from '../../structured/items/codex-structured-item-translation'
-import { codexCommandOutput, mcpToolOutput } from '../../structured/items/codex-item-result-readers'
+import {
+  codexCommandOutput,
+  codexDynamicToolOutput,
+  mcpToolOutput
+} from '../../structured/items/codex-item-result-readers'
 import type { CodexThreadItem } from '../../structured/items/codex-thread-item-identity'
 import { readRecord } from '../../app-server/codex-item-field-readers'
-import { historyInvocationFields } from './codex-history-source-facts'
+import { capToolOutputText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
+import {
+  HISTORY_TOOL_CALL_TYPES,
+  historyInvocationFields,
+  STATUS_TRACKED_TOOL_TYPES
+} from './codex-history-source-facts'
 
 /** Saved presentation supplies only the constraints and sparse payload it actually retains. */
 export function constrainSavedHistoryItem(
@@ -27,12 +36,7 @@ export function constrainSavedHistoryItem(
   ) {
     return null
   }
-  if (
-    body.kind === 'tool-call' &&
-    !['commandExecution', 'mcpToolCall', 'webSearch', 'collabAgentToolCall', 'fileChange'].includes(
-      observed.type
-    )
-  ) {
+  if (body.kind === 'tool-call' && !HISTORY_TOOL_CALL_TYPES.includes(observed.type)) {
     return null
   }
   if (body.kind === 'diff' && observed.type !== 'fileChange') {
@@ -91,11 +95,13 @@ export function constrainSavedHistoryItem(
         item[key] = fields[key]
       }
     }
-    if (item.type === 'mcpToolCall') {
+    if (item.type === 'mcpToolCall' || item.type === 'dynamicToolCall') {
       if (Object.hasOwn(item, 'arguments') && !isDeepStrictEqual(body.input, item.arguments)) {
         return null
       }
       item.arguments = body.input
+    }
+    if (item.type === 'mcpToolCall') {
       for (const key of ['server', 'tool'] as const) {
         const value = body.mcpIdentity?.[key]
         if (value !== undefined && item[key] !== undefined && item[key] !== value) {
@@ -105,6 +111,9 @@ export function constrainSavedHistoryItem(
           item[key] = value
         }
       }
+    }
+    if (item.type === 'dynamicToolCall' && !constrainDynamicToolIdentity(item, body.name)) {
+      return null
     }
     if (item.type === 'fileChange' && item.changes === undefined && fields.changes !== undefined) {
       item.changes = fields.changes
@@ -131,7 +140,7 @@ export function constrainSavedHistoryItem(
         return null
       }
     }
-    if (['commandExecution', 'mcpToolCall', 'collabAgentToolCall'].includes(item.type)) {
+    if (STATUS_TRACKED_TOOL_TYPES.includes(item.type)) {
       if (body.state !== 'running' && item.status === 'inProgress') {
         return null
       }
@@ -156,22 +165,35 @@ export function constrainSavedHistoryItem(
       ) {
         return null
       }
-      if (item.type === 'commandExecution') {
-        if (body.exitCode !== undefined) {
-          item.exitCode = body.exitCode
-        }
-        if (body.durationMs !== undefined && item.durationMs === undefined) {
-          item.durationMs = body.durationMs
-        }
+      if (item.type === 'commandExecution' && body.exitCode !== undefined) {
+        item.exitCode = body.exitCode
+      }
+      if (
+        (item.type === 'commandExecution' || item.type === 'dynamicToolCall') &&
+        body.durationMs !== undefined &&
+        item.durationMs === undefined
+      ) {
+        item.durationMs = body.durationMs
       }
       const output =
         item.type === 'commandExecution'
           ? codexCommandOutput(item)
           : item.type === 'mcpToolCall'
             ? mcpToolOutput(item)
-            : null
+            : item.type === 'dynamicToolCall'
+              ? codexDynamicToolOutput(item)
+              : null
       if (body.output && !body.output.truncated) {
-        if (body.state !== 'running' && output !== null && output !== body.output.head) {
+        if (
+          body.state !== 'running' &&
+          output !== null &&
+          output !== body.output.head &&
+          // A catch-up source retains the cut copy of a row an earlier build saved whole.
+          !(
+            item.type === 'dynamicToolCall' &&
+            output === capToolOutputText(body.output.head, body.output.byteLength)
+          )
+        ) {
           return null
         }
         if (output === null || output === body.output.head) {
@@ -181,9 +203,38 @@ export function constrainSavedHistoryItem(
           if (item.type === 'mcpToolCall' && item.error == null) {
             item.result = { content: [{ type: 'text', text: body.output.head }] }
           }
+          if (item.type === 'dynamicToolCall') {
+            item.contentItems = [{ type: 'inputText', text: body.output.head }]
+          }
         }
       }
     }
   }
   return item
+}
+
+/** Restore sparse dynamicToolCall namespace/tool from saved name and reject conflicting identity. */
+function constrainDynamicToolIdentity(item: CodexThreadItem, savedName: string): boolean {
+  const slash = savedName.indexOf('/')
+  const savedNamespace =
+    slash > 0 && savedName.slice(0, slash) !== 'dynamic' ? savedName.slice(0, slash) : null
+  const savedTool =
+    slash !== -1 ? savedName.slice(slash + 1) : savedName === 'dynamic' ? null : savedName
+  if (item.namespace === undefined && savedNamespace !== null) {
+    item.namespace = savedNamespace
+  }
+  if (item.tool === undefined && savedTool !== null) {
+    item.tool = savedTool
+  }
+  const projected = codexItemBody({
+    ...historyInvocationFields(item),
+    type: item.type,
+    id: item.id
+  })
+  return (
+    projected?.kind === 'tool-call' &&
+    (projected.name === savedName ||
+      // Pre-qualification legacy rows stored bare `tool` without `dynamic/`.
+      (slash === -1 && projected.name === `dynamic/${savedName}`))
+  )
 }

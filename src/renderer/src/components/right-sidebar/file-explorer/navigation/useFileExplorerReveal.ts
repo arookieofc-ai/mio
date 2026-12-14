@@ -5,22 +5,19 @@ import { getRelativePathInsideRoot } from '@/lib/path'
 import { getExplorerDisplayDepth } from './file-explorer-display-root'
 import { FILE_EXPLORER_FULL_ROOT } from '../../../../../../shared/file-listing/file-explorer-display-root'
 import { useAppStore } from '@/store/index'
+import type { ExplorerDirState } from '@/store/slices/editor/explorer/explorer-dir-state'
 import { getRevealTarget } from './file-explorer-paths'
 import type { DirCache } from '../tree/file-explorer-types'
 import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
 import { fileExplorerRevealDirToReadOn } from '../tree/file-explorer-dir-pages'
+import { useRevealTargetRead } from './use-reveal-target-read'
 
 type UseFileExplorerRevealParams = {
   onRevealOutsideRoot?: () => void
   activeWorktreeId: string | null
   worktreePath: string | null
   displayRootPath?: string | null
-  pendingExplorerReveal: {
-    worktreeId: string
-    filePath: string
-    requestId: number
-    flash?: boolean
-  } | null
+  pendingExplorerReveal: ExplorerDirState['pendingExplorerReveal']
   clearPendingExplorerReveal: () => void
   expanded: Set<string>
   dirCache: Record<string, DirCache>
@@ -57,6 +54,11 @@ export function useFileExplorerReveal({
 }: UseFileExplorerRevealParams): () => void {
   const revealScrollFrameRef = useRef<number | null>(null)
   const revealScrollTimeoutRef = useRef<number | null>(null)
+  const ensureTargetRead = useRevealTargetRead(pendingExplorerReveal, {
+    dirCache,
+    loadDir,
+    worktreePath
+  })
 
   const cancelRevealScroll = useCallback((): void => {
     if (revealScrollFrameRef.current !== null) {
@@ -213,6 +215,15 @@ export function useFileExplorerReveal({
       return
     }
 
+    const parentDirPath = ancestorDirs.at(-1) ?? displayRootPath ?? worktreePath
+    if (
+      !rowProjection.hasPath(targetPath) &&
+      pendingExplorerReveal.flash === false &&
+      !ensureTargetRead(parentDirPath, targetPath)
+    ) {
+      return
+    }
+
     const fallbackPath = ancestorDirs.findLast((path) => rowProjection.hasPath(path))
     const revealPath = rowProjection.hasPath(targetPath) ? targetPath : fallbackPath
     if (!revealPath) {
@@ -251,6 +262,7 @@ export function useFileExplorerReveal({
     cancelRevealScroll,
     clearPendingExplorerReveal,
     dirCache,
+    ensureTargetRead,
     expanded,
     loadMoreDir,
     loadingDirPaths,

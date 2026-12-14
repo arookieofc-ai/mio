@@ -7,12 +7,12 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
+import { readGitCommandFailureStderr } from '../../../shared/git/commands/git-command-failure-text'
 import { getGitCloneFailureMessage } from '../../../shared/git/remotes/git-clone-failure-message'
 import type {
   CloneTargetArgs,
   CloneTargetCheck
 } from '../../../shared/git/clone/clone-target-check'
-import { runWithGitReadCacheInvalidation } from '../../git/source-control/git-read-cache-invalidation'
 import { invalidateAuthorizedRootsCache } from '../../ipc/worktrees/removal/registered-worktree-roots-cache'
 import { getRepoName } from '../../git/repositories/repository-name'
 import { prepareLocalWorktreeRootForRepo } from '../../workspaces/creation/worktree-root-preparation'
@@ -44,8 +44,6 @@ function findRegistrationCandidateAt(
 }
 
 export class RuntimeRepositoryCloneController {
-  private readonly inFlightByPath = new Map<string, Promise<void>>()
-
   constructor(private readonly deps: RuntimeRepositoryCloneDependencies) {}
 
   async checkTarget(
@@ -82,42 +80,38 @@ export class RuntimeRepositoryCloneController {
     if (!trimmedDestination) {
       throw new Error('Clone destination is required')
     }
-    const { deriveValidatedClonePath, getClonePathComparisonKey } =
-      await import('../../git/repositories/cloning/repo-clone-path')
+    const [{ deriveValidatedClonePath }, { runWithResolvedClonePathLock }] = await Promise.all([
+      import('../../git/repositories/cloning/repo-clone-path'),
+      import('../../git/repositories/cloning/clone-path-lock')
+    ])
     const clonePath = deriveValidatedClonePath({
       url: trimmedUrl,
       destination: trimmedDestination,
       folderName
     })
     await refuseWslHostWindowsDrivePath(trimmedDestination)
-    const clonePathKey = getClonePathComparisonKey(clonePath)
-    const previous = this.inFlightByPath.get(clonePathKey) ?? Promise.resolve()
-    let release!: () => void
-    const current = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const tail = previous.then(
-      () => current,
-      () => current
-    )
-    this.inFlightByPath.set(clonePathKey, tail)
-    try {
-      await previous
-      return await runWithGitReadCacheInvalidation(() =>
-        this.cloneAfterPathLock(trimmedUrl, trimmedDestination, clonePath, executionHostId)
-      )
-    } finally {
-      release()
-      if (this.inFlightByPath.get(clonePathKey) === tail) {
-        this.inFlightByPath.delete(clonePathKey)
+    return runWithResolvedClonePathLock(
+      clonePath,
+      async ({ resolvedDestination, resolvedClonePath }) => {
+        if (resolvedDestination !== trimmedDestination) {
+          await refuseWslHostWindowsDrivePath(resolvedDestination)
+        }
+        return this.cloneAfterPathLock(
+          trimmedUrl,
+          resolvedDestination,
+          resolvedClonePath,
+          clonePath,
+          executionHostId
+        )
       }
-    }
+    )
   }
 
   private async cloneAfterPathLock(
     trimmedUrl: string,
     trimmedDestination: string,
     clonePath: string,
+    typedClonePath: string,
     executionHostId?: ExecutionHostId | null
   ): Promise<Repo> {
     const store = this.deps.getStore()
@@ -125,29 +119,30 @@ export class RuntimeRepositoryCloneController {
       throw new Error('runtime_unavailable')
     }
     const [
+      { ensureCloneDestination, getClonePathComparisonKey, getSavedProjectPathKeys },
       {
-        cleanupClaimedCloneTarget,
-        claimCloneTarget,
-        ensureCloneDestination,
-        getClonePathComparisonKey,
-        getSavedProjectPathKeys
+        claimStagedCloneTarget,
+        cleanupFailedCloneTarget,
+        cloneTargetExists,
+        publishOrPreserveStagedCloneTarget
       },
       { reuseSavedCloneTarget },
-      { gitSpawnAfterWindowsEnvironmentReady },
+      { gitExecFileAsync },
       { promptGuardGitEnv },
       { resolveClonedFolderConversion },
       { inspectGitRepoForRegistrationAsync },
       { detectRepoLocalMetadata }
     ] = await Promise.all([
       import('../../git/repositories/cloning/repo-clone-path'),
+      import('../../git/repositories/cloning/staged-clone-target'),
       import('../../git/repositories/cloning/saved-clone-target'),
-      import('../../git/command-runner/git-spawn'),
+      import('../../git/command-runner/git-exec-file'),
       import('../../git/command-runner/git-environment/git-process-env'),
       import('../../workspaces/catalog/folder-repo-git-conversion'),
       import('../../git/repositories/discovery/repo-detection'),
       import('../../repository-icons/repo-icon-autodetect')
     ])
-    let savedPathKeys = await getSavedProjectPathKeys(clonePath)
+    let savedPathKeys = await getSavedProjectPathKeys(typedClonePath)
     const findSaved = (): Repo | undefined =>
       findRegistrationCandidateAt(store, savedPathKeys, getClonePathComparisonKey, executionHostId)
     const reused = await reuseSavedCloneTarget(findSaved, trimmedUrl, LOCAL_EXECUTION_HOST_ID)
@@ -156,54 +151,55 @@ export class RuntimeRepositoryCloneController {
     }
 
     await ensureCloneDestination(trimmedDestination)
-    const claimedTarget = await claimCloneTarget(clonePath)
-    let proc: Awaited<ReturnType<typeof gitSpawnAfterWindowsEnvironmentReady>>
-    try {
-      proc = await gitSpawnAfterWindowsEnvironmentReady(
-        ['clone', '--progress', '--', trimmedUrl, clonePath],
-        {
-          cwd: trimmedDestination,
-          // Host Git on purpose: the clone makes a new repo no project owns, even inside one.
-          hostGit: true,
-          admissionTier: 'interactive',
-          env: promptGuardGitEnv(),
-          stdio: ['ignore', 'ignore', 'pipe']
-        }
-      )
-    } catch (error) {
-      await cleanupClaimedCloneTarget(clonePath, claimedTarget)
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`Clone failed: ${message}`)
+    const targetExists = await cloneTargetExists(clonePath)
+    const staged = targetExists ? null : await claimStagedCloneTarget(trimmedDestination)
+    // When a folder already exists the clone targets it directly but must never delete foreign content.
+    const gitTargetPath = staged ? staged.stagingPath : clonePath
+    const claimedTarget = staged
+      ? staged.claimedTarget
+      : { canCleanup: false, ownedDirectoryIdentity: null }
+    const treeTermination: { promise: Promise<void> | null; settled: boolean } = {
+      promise: null,
+      settled: false
     }
-    await new Promise<void>((resolve, reject) => {
-      let stderrTail = ''
-      let settled = false
-      proc.stderr?.on('data', (chunk: Buffer) => {
-        stderrTail = (stderrTail + chunk.toString()).slice(-4096)
+    try {
+      await gitExecFileAsync(['clone', '--progress', '--', trimmedUrl, gitTargetPath], {
+        cwd: trimmedDestination,
+        // Host Git on purpose: the clone makes a new repo no project owns, even inside one.
+        hostGit: true,
+        admissionTier: 'interactive',
+        env: promptGuardGitEnv(),
+        allowTruncatedOutput: true,
+        maxBuffer: 64 * 1024,
+        terminationBarrier: 'wait-for-posix-group',
+        observeTreeTermination: (verified) => {
+          treeTermination.promise = verified
+          treeTermination.settled = false
+          void verified.then(() => {
+            if (treeTermination.promise === verified) {
+              treeTermination.settled = true
+            }
+          })
+        }
       })
-      const finish = async (code: number | null, signal: NodeJS.Signals | null, error?: Error) => {
-        if (settled) {
-          return
-        }
-        settled = true
-        if (error || code !== 0 || signal) {
-          await cleanupClaimedCloneTarget(clonePath, claimedTarget)
-        }
-        if (error) {
-          reject(new Error(`Clone failed: ${error.message}`))
-        } else if (signal === 'SIGTERM') {
-          reject(new Error('Clone aborted'))
-        } else if (code === 0) {
-          resolve()
-        } else {
-          reject(new Error(`Clone failed: ${getGitCloneFailureMessage(stderrTail, { clonePath })}`))
-        }
-      }
-      proc.on('error', (error) => void finish(null, null, error))
-      proc.on('close', (code, signal) => void finish(code, signal))
-    })
+    } catch (error) {
+      // Cleanup is ownership-verified: only the staging folder this clone created is removed.
+      await cleanupFailedCloneTarget({
+        gitTargetPath,
+        claimedTarget,
+        treeTermination
+      })
+      const stderr =
+        readGitCommandFailureStderr(error) ??
+        (error instanceof Error ? error.message : String(error))
+      throw new Error(`Clone failed: ${getGitCloneFailureMessage(stderr, { clonePath })}`)
+    }
+    if (staged) {
+      // Rename into the real path only after Git completed; foreign folders are never overwritten.
+      await publishOrPreserveStagedCloneTarget(staged, clonePath)
+    }
 
-    savedPathKeys = await getSavedProjectPathKeys(clonePath)
+    savedPathKeys = await getSavedProjectPathKeys(typedClonePath)
     const existing = findSaved()
     if (existing) {
       const conversion = await resolveClonedFolderConversion(store, existing)
@@ -243,7 +239,7 @@ export class RuntimeRepositoryCloneController {
     const repo: Repo = {
       id: randomUUID(),
       path: repoPath,
-      displayName: getRepoName(clonePath),
+      displayName: getRepoName(typedClonePath),
       badgeColor: DEFAULT_REPO_BADGE_COLOR,
       ...(executionHostId != null ? { executionHostId } : {}),
       ...detected,

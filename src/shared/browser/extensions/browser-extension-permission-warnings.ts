@@ -30,6 +30,7 @@ export function browserExtensionPermissionWarning(
   switch (permission) {
     case 'tabs':
     case 'webNavigation':
+    case 'declarativeNetRequestFeedback':
       return 'history'
     case 'history':
       return 'historyWrite'

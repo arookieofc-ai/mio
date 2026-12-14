@@ -21,6 +21,7 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { formatUpdateDelayDate } from './update-delay-copy'
 import { useNow } from '@/lib/window-activity/use-now'
 import { isDelayedUpdatePending } from '../../../../../shared/updater/update-delay'
+import { resolveAutomaticUpdateMode } from '../../../../../shared/updater/automatic-update-mode'
 import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
@@ -51,6 +52,7 @@ export function GeneralUpdateSettingsSection({
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const updateStatus = useAppStore((s) => s.updateStatus)
+  const automaticUpdateMode = useAppStore((s) => resolveAutomaticUpdateMode(s.settings))
   // Older hosts omit error versions; retain the target for accurate failure copy.
   const updateVersionRef = useRef<string | null>(null)
   if ('version' in updateStatus && updateStatus.version) {
@@ -237,10 +239,17 @@ export function GeneralUpdateSettingsSection({
         )}
         <p className="text-xs text-muted-foreground empty:hidden">
           {updateStatus.state === 'idle' &&
-            t(
-              'auto.components.settings.GeneralUpdateSettingsSection.d69a09b672',
-              'Updates are checked automatically on launch.'
-            )}
+            (automaticUpdateMode === 'off'
+              ? t('settings.automaticUpdates.idleOff', 'Automatic update checks are off.')
+              : automaticUpdateMode === 'auto'
+                ? t(
+                    'settings.automaticUpdates.idleAuto',
+                    'Updates are checked and installed automatically.'
+                  )
+                : t(
+                    'auto.components.settings.GeneralUpdateSettingsSection.d69a09b672',
+                    'Updates are checked automatically on launch.'
+                  ))}
           {updateStatus.state === 'checking' &&
             t(
               'auto.components.settings.GeneralUpdateSettingsSection.31fd7150cf',
@@ -320,17 +329,19 @@ export function GeneralUpdateSettingsSection({
               ? getUpdateInstallBlockGuidance(updateStatus.installBlock, t).explainer
               : updateStatus.recovery?.kind === 'linux-package-install'
                 ? updaterMessageText(updateStatus)
-                : updateVersionRef.current
-                  ? t(
-                      'auto.components.settings.GeneralUpdateSettingsSection.b9ad70c30d',
-                      'Update error. {{value0}}',
-                      { value0: updaterMessageText(updateStatus) }
-                    )
-                  : t(
-                      'auto.components.settings.GeneralUpdateSettingsSection.bd79d412f0',
-                      'Update check failed. {{value0}}',
-                      { value0: updaterMessageText(updateStatus) }
-                    ))}
+                : updateStatus.messageCode === 'releaseNotReady'
+                  ? t('updates.releaseNotReady.title', 'No update yet')
+                  : updateVersionRef.current
+                    ? t(
+                        'auto.components.settings.GeneralUpdateSettingsSection.b9ad70c30d',
+                        'Update error. {{value0}}',
+                        { value0: updaterMessageText(updateStatus) }
+                      )
+                    : t(
+                        'auto.components.settings.GeneralUpdateSettingsSection.bd79d412f0',
+                        'Update check failed. {{value0}}',
+                        { value0: updaterMessageText(updateStatus) }
+                      ))}
         </p>
       </SearchableSetting>
       {isWebClientLocation() ? null : <AutomaticUpdatesSetting />}

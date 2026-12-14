@@ -1,4 +1,5 @@
-import { createSourceSerializer, synchronizeCodeMirrorContent } from './codemirror-source-text'
+import { synchronizeCodeMirrorContent } from './codemirror-source-text'
+import { codeMirrorFileText } from './codemirror-file-format'
 import { debugFileKey } from '@/store/debug/debug-file-owner'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useLatestRefEffectAlways } from '@/hooks/useLatestRef'
@@ -20,6 +21,7 @@ import {
 } from '@/store/code-intelligence/use-code-intelligence-store'
 import { LARGE_FILE_HIGHLIGHT_LIMIT } from './codemirror-languages'
 import { createCodeMirrorPresentation } from './codemirror-presentation'
+import { mapLfPosition } from './codemirror-reveal-position'
 import {
   computeRevealSelectionRange,
   createCodeMirrorEditorState,
@@ -64,6 +66,7 @@ type OpenIdeaCodeEditorProps = {
   revealLine?: number
   revealColumn?: number
   revealMatchLength?: number
+  revealLfPosition?: boolean
   markdownDocuments?: MarkdownDocument[]
   worktreeId?: string
   noteSource?: WorkspaceResource
@@ -88,6 +91,7 @@ export default function OpenIdeaCodeEditor({
   revealLine,
   revealColumn,
   revealMatchLength,
+  revealLfPosition,
   worktreeId,
   noteSource,
   conflictDecorationsEnabled = false,
@@ -162,15 +166,14 @@ export default function OpenIdeaCodeEditor({
       return
     }
 
-    const serialize = createSourceSerializer(propsRef.current.content)
     const saveAndDebugKeymap = createSaveAndDebugKeymap(() => ({
       filePath: propsRef.current.filePath,
       fileKey: propsRef.current.fileKey,
       readOnly: propsRef.current.readOnly,
       launchDebug: launchDebugRef.current,
       onSave: (saved) => {
-        notifyLspDidSave(getNavCtx(), saved)
-        propsRef.current.onSave(serialize(saved, propsRef.current.content))
+        notifyLspDidSave(getNavCtx(), saved.doc.toString())
+        propsRef.current.onSave(codeMirrorFileText(saved))
       }
     }))
 
@@ -235,9 +238,7 @@ export default function OpenIdeaCodeEditor({
             !update.transactions.some((tr) => tr.annotation(externalSyncAnnotation)) &&
             !propsRef.current.readOnly
           ) {
-            propsRef.current.onContentChange(
-              serialize(update.state.doc.toString(), propsRef.current.content)
-            )
+            propsRef.current.onContentChange(codeMirrorFileText(update.state))
           }
           if (update.selectionSet && !propsRef.current.passiveMirror) {
             const head = update.state.selection.main.head
@@ -360,12 +361,8 @@ export default function OpenIdeaCodeEditor({
     if (!view || !revealLine || revealLine < 1) {
       return
     }
-    const range = computeRevealSelectionRange(
-      view.state.doc,
-      revealLine,
-      revealColumn,
-      revealMatchLength
-    )
+    const { line, column } = mapLfPosition(content, revealLine, revealColumn ?? 1, revealLfPosition)
+    const range = computeRevealSelectionRange(view.state.doc, line, column, revealMatchLength)
     view.dispatch({
       selection: range,
       effects: EditorView.scrollIntoView(range.anchor, { y: 'center' })
@@ -374,7 +371,7 @@ export default function OpenIdeaCodeEditor({
       view.focus()
       useAppStore.getState().setPendingEditorReveal(null)
     }
-  }, [passiveMirror, revealColumn, revealLine, revealMatchLength])
+  }, [content, passiveMirror, revealColumn, revealLfPosition, revealLine, revealMatchLength])
 
   const showDebugBar = !readOnly && !passiveMirror && !autoHeight
 

@@ -61,11 +61,27 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
   const menuPaneHasCustomTitle =
     contextMenu.menuPaneId !== null && Boolean(paneTitles[contextMenu.menuPaneId])
 
-  const { menuAgentSessionId, menuAgentIdAvailable, ...chat } = useTerminalPaneChatProjection(
-    controller,
-    activePane,
-    managedPanes
-  )
+  const {
+    menuAgentSessionId,
+    menuAgentIdAvailable,
+    chatLeafStillMounted,
+    chatPane,
+    chatPanePtyId,
+    chatPaneResolvedAgent,
+    chatPaneLaunchAgent,
+    chatPaneOwnsTabWideLaunchDraft,
+    activePaneIsChatLeaf,
+    activeAgentId,
+    resolveAgentForLeaf,
+    activePaneCanContinueInNewSession,
+    contextMenuCanContinueInNewSession,
+    activePaneCanResumeInChat,
+    contextMenuCanToggleChat,
+    contextMenuIsChatView,
+    handleContextMenuToggleNativeChat,
+    contextMenuCanResumeInChat,
+    handleContextMenuResumeInChat
+  } = useTerminalPaneChatProjection(controller, activePane, managedPanes)
   return {
     effectiveAppearance,
     terminalBackground,
@@ -82,6 +98,22 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     visibleTerminalError,
     menuPaneHasCustomTitle,
     menuAgentIds: { sessionId: menuAgentSessionId, agentIdAvailable: menuAgentIdAvailable },
-    ...chat
+    chatLeafStillMounted,
+    chatPane,
+    chatPanePtyId,
+    chatPaneResolvedAgent,
+    chatPaneLaunchAgent,
+    chatPaneOwnsTabWideLaunchDraft,
+    activePaneIsChatLeaf,
+    activeAgentId,
+    resolveAgentForLeaf,
+    activePaneCanContinueInNewSession,
+    contextMenuCanContinueInNewSession,
+    activePaneCanResumeInChat,
+    contextMenuCanToggleChat,
+    contextMenuIsChatView,
+    handleContextMenuToggleNativeChat,
+    contextMenuCanResumeInChat,
+    handleContextMenuResumeInChat
   }
 }

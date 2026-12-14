@@ -12,6 +12,7 @@ import type {
   RebaseFromBaseResult
 } from '../../../../shared/git/status/git-status-types'
 import type { GitPushTarget } from '../../../../shared/worktree/types'
+import { fetchGitHubForkParent } from '../../../github/client/fetch/repo-slug-upstream'
 import { materializeWorktreePushTargetRemote } from '../../../ipc/worktrees/worktree-remote'
 import { assertRuntimeReadWslDistroRunning } from './runtime-wsl-background-read-gate'
 import type { LocalGitProvider } from '../../../providers/git/local-provider'
@@ -111,9 +112,15 @@ export class RuntimeGitSyncCommands {
     expectedUpstream: GitForkSyncExpectedUpstream
   ): Promise<GitForkSyncResult> {
     const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
+    const localGitExecOptions = {
+      ...localGitOptionsForTarget(target),
+      admissionTier: 'interactive' as const
+    }
     return requireRuntimeGitProvider(target).syncForkDefaultBranch(
       target.worktree.path,
-      expectedUpstream
+      expectedUpstream,
+      (_originPath, signal) =>
+        fetchGitHubForkParent(target.worktree.path, null, { localGitExecOptions, signal })
     )
   }
 

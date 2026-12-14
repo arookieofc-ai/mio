@@ -4,10 +4,24 @@ import { noteQuestionEdge } from '../../db/messages/question-edges'
  *  so none is lost. While a pass runs, what it sends isn't in the chat's journal yet. */
 export class StructuredMailPasses {
   private readonly inFlight = new Set<string>()
+  private readonly idle = new Map<string, PromiseWithResolvers<void>>()
   private readonly rerun = new Map<string, Set<string>>()
 
   has(mailboxHandle: string): boolean {
     return this.inFlight.has(mailboxHandle)
+  }
+
+  /** Waits until the current pass and any queued reruns for this mailbox finish. */
+  whenIdle(mailboxHandle: string): Promise<void> {
+    if (!this.inFlight.has(mailboxHandle)) {
+      return Promise.resolve()
+    }
+    let idle = this.idle.get(mailboxHandle)
+    if (!idle) {
+      idle = Promise.withResolvers<void>()
+      this.idle.set(mailboxHandle, idle)
+    }
+    return idle.promise
   }
 
   async run(
@@ -37,6 +51,10 @@ export class StructuredMailPasses {
         this.rerun.delete(mailboxHandle)
         const again = rerun.size > 0 ? rerun : undefined
         void this.run(mailboxHandle, again, pass, failed).catch(() => undefined)
+      } else if (this.idle.size > 0) {
+        const idle = this.idle.get(mailboxHandle)
+        this.idle.delete(mailboxHandle)
+        idle?.resolve()
       }
     }
   }

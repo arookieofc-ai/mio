@@ -1,6 +1,64 @@
+import type { BrowserClientPageRetiredGuest } from '../../../../../../shared/browser/client-hosting/browser-client-page-renderer-protocol'
+import { retireBrowserGuestMetadata } from '../metadata/browser-guest-metadata-cache'
+import {
+  hasBrowserClientPageAttachedGuest,
+  readBrowserClientPageAttachedGuestId
+} from './browser-client-page-retained-elements'
 import type { BrowserClientRetainedRendererPage as RetainedPage } from './browser-client-page-retained-state'
+import { browserClientPageMetadataRevisions } from './browser-client-page-metadata-revisions'
+
+export function observeRetiredBrowserClientPageGuest(
+  page: RetainedPage
+): BrowserClientPageRetiredGuest {
+  return page.webContentsId !== null
+    ? { status: 'retiring', webContentsId: page.webContentsId }
+    : { status: 'unknown' }
+}
+
+export function retireBrowserClientRetainedRendererPage(
+  page: RetainedPage | undefined,
+  disconnect: (page: RetainedPage) => void,
+  release: (page: RetainedPage) => void
+): BrowserClientPageRetiredGuest {
+  if (!page) {
+    return { status: 'absent' }
+  }
+  if (page.status === 'retiring') {
+    return observeRetiredBrowserClientPageGuest(page)
+  }
+  const wasAttaching = page.status === 'attaching'
+  page.releasePreparation()
+  page.status = 'retiring'
+  clearTimeout(page.attachTimer)
+  if (wasAttaching) {
+    page.rejectMount(new Error('browser_client_page_renderer_page_retired'))
+  }
+  disconnect(page)
+  if (
+    wasAttaching &&
+    !page.attachmentObserved &&
+    page.webContentsId === null &&
+    !hasBrowserClientPageAttachedGuest(page.webview)
+  ) {
+    release(page)
+    return { status: 'absent' }
+  }
+  return observeRetiredBrowserClientPageGuest(page)
+}
+
+export function disconnectBrowserClientRetainedRendererPage(page: RetainedPage): void {
+  // Capture the guest ID before DOM removal clears the webview's guest binding.
+  page.webContentsId ??= readBrowserClientPageAttachedGuestId(page.webview)
+  retireBrowserGuestMetadata(page.webview, page.webContentsId)
+  // Registry disposal or guest loss may precede pane detach; stop rect reads for the disconnected host now.
+  page.visibleAttachment?.stopTrackingViewport()
+  page.visibleAttachment = null
+  page.webview.remove()
+  page.host.remove()
+}
 
 export function releaseBrowserClientRetainedRendererPage(page: RetainedPage): void {
+  browserClientPageMetadataRevisions.keep(page)
   clearTimeout(page.attachTimer)
   page.releasePreparation()
   page.releaseDragPassthroughSurface()

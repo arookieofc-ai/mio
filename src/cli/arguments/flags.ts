@@ -2,6 +2,11 @@ import { RuntimeClientError } from '../runtime/connection/types'
 import { REPEATED_FLAG_SEPARATOR } from './args'
 import { describeQuoteStrippedJsonFlag } from './quote-stripped-json-flag'
 import type { RepoKind } from '../../shared/repository/repo-types'
+import {
+  BROWSER_MOUSE_BUTTONS,
+  isBrowserMouseButton,
+  type BrowserMouseButton
+} from '../../shared/browser/browser-mouse-buttons'
 
 export function getOptionalRepoKind(flags: Map<string, string | boolean>): RepoKind | undefined {
   const kind = getOptionalStringFlag(flags, 'kind')
@@ -26,29 +31,49 @@ export function getOptionalImageFormatFlag(
   throw new RuntimeClientError('invalid_argument', `--${name} must be png or jpeg`)
 }
 
-function requireStringFlag(value: string | undefined, name: string): string {
-  if (value === undefined) {
-    throw new RuntimeClientError('invalid_argument', `Missing required --${name}`)
+export function getOptionalMouseButtonFlag(
+  flags: Map<string, string | boolean>,
+  name: string
+): BrowserMouseButton | undefined {
+  // Why: the browser presses left for any button it does not know, so a typo must fail here.
+  const button = getOptionalStringFlag(flags, name)?.toLowerCase()
+  if (button === undefined || isBrowserMouseButton(button)) {
+    return button
   }
-  return value
+  throw new RuntimeClientError(
+    'invalid_argument',
+    `--${name} must be one of: ${BROWSER_MOUSE_BUTTONS.join(', ')}`
+  )
 }
 
 export function getRequiredStringFlag(flags: Map<string, string | boolean>, name: string): string {
-  return requireStringFlag(getOptionalStringFlag(flags, name), name)
+  const value = flags.get(name)
+  rejectValuelessFlag(value, name)
+  if (typeof value === 'string' && value.length > 0) {
+    return value
+  }
+  throw new RuntimeClientError('invalid_argument', `Missing required --${name}`)
 }
 
 export function getRequiredStringFlagAllowingEmpty(
   flags: Map<string, string | boolean>,
   name: string
 ): string {
-  return requireStringFlag(getOptionalStringFlagAllowingEmpty(flags, name), name)
+  const value = flags.get(name)
+  rejectValuelessFlag(value, name)
+  if (typeof value === 'string') {
+    return value
+  }
+  throw new RuntimeClientError('invalid_argument', `Missing required --${name}`)
 }
 
 export function getOptionalStringFlag(
   flags: Map<string, string | boolean>,
   name: string
 ): string | undefined {
-  return getOptionalStringFlagAllowingEmpty(flags, name) || undefined
+  const value = flags.get(name)
+  rejectValuelessFlag(value, name)
+  return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
 // Clearing flags (e.g. `worktree set --comment ""`) must keep the empty value instead of dropping it.
@@ -73,6 +98,18 @@ export function getPresentStringFlag(
     return value
   }
   throw new RuntimeClientError('invalid_argument', `Missing value for --${name}`)
+}
+
+// A present but blank value (e.g. `--timezone "$UNSET"`) must fail, not fall back to the default.
+export function getPresentNonBlankStringFlag(
+  flags: Map<string, string | boolean>,
+  name: string
+): string | undefined {
+  const value = getPresentStringFlag(flags, name)?.trim()
+  if (value === '') {
+    throw new RuntimeClientError('invalid_argument', `Missing value for --${name}`)
+  }
+  return value
 }
 
 // A missing valued flag must fail: silently regenerating mutation IDs can submit prompts twice.
@@ -111,15 +148,36 @@ export function getRepeatedStringFlag(
     : value.split(REPEATED_FLAG_SEPARATOR).filter((entry) => entry.length > 0)
 }
 
+// A blank repeatable flag (`--skill "$NAME"`, unset var) must fail, not silently drop the entry.
+export function getPresentNonBlankRepeatedStringFlag(
+  flags: Map<string, string | boolean>,
+  name: string
+): string[] {
+  const raw = getOptionalStringFlagAllowingEmpty(flags, name)
+  if (raw === undefined) {
+    return []
+  }
+  const values = raw.split(REPEATED_FLAG_SEPARATOR)
+  if (values.some((value) => value.trim() === '')) {
+    throw new RuntimeClientError('invalid_argument', `Missing value for --${name}`)
+  }
+  return values
+}
+
 export function getOptionalNumberFlag(
   flags: Map<string, string | boolean>,
   name: string
 ): number | undefined {
-  const value = getOptionalStringFlag(flags, name)
-  if (value === undefined) {
+  const value = flags.get(name)
+  rejectValuelessFlag(value, name)
+  if (typeof value !== 'string' || value.length === 0) {
     return undefined
   }
-  const parsed = Number(value)
+  const trimmed = value.trim()
+  if (trimmed.length === 0) {
+    throw new RuntimeClientError('invalid_argument', `Invalid numeric value for --${name}`)
+  }
+  const parsed = Number(trimmed)
   if (!Number.isFinite(parsed)) {
     throw new RuntimeClientError('invalid_argument', `Invalid numeric value for --${name}`)
   }
@@ -170,8 +228,8 @@ export function getRequiredFiniteNumber(
   flags: Map<string, string | boolean>,
   name: string
 ): number {
-  const raw = getRequiredStringFlag(flags, name)
-  const value = Number(raw)
+  const raw = getRequiredStringFlag(flags, name).trim()
+  const value = raw.length === 0 ? Number.NaN : Number(raw)
   if (!Number.isFinite(value)) {
     throw new RuntimeClientError('invalid_argument', `--${name} must be a valid number`)
   }

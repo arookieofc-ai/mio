@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mio-inspect-linked-file"
+description = "Enables the mio_inspect_linked_file command without any pre-configured scope."
+commands.allow = ["mio_inspect_linked_file"]
+
+[[permission]]
+identifier = "deny-mio-inspect-linked-file"
+description = "Denies the mio_inspect_linked_file command without any pre-configured scope."
+commands.deny = ["mio_inspect_linked_file"]

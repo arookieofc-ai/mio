@@ -90,9 +90,9 @@ export function SlackConfigTokenForm({
     return kind !== null
   }
 
-  const openSlack = (): void => {
+  const openSlack = async (): Promise<void> => {
     awaitingCopy.current =
-      openBotHostPageOrSay(hostId, SLACK_APPS_URL, { local: 'system' }) !== 'unrouted'
+      (await openBotHostPageOrSay(hostId, SLACK_APPS_URL, { local: 'system' })) !== 'unrouted'
   }
 
   useEffect(
@@ -170,7 +170,7 @@ export function SlackConfigTokenForm({
       {compact ? (
         <ol className="list-decimal space-y-1 pl-5 text-sm">
           <li>
-            <Button type="button" variant="link" size="inline" onClick={openSlack}>
+            <Button type="button" variant="link" size="inline" onClick={() => void openSlack()}>
               {t('bots.slack.token.openSettings', 'Open Slack app settings')}
               <ExternalLink />
             </Button>
@@ -180,7 +180,12 @@ export function SlackConfigTokenForm({
         </ol>
       ) : (
         <>
-          <Button type="button" variant="outline" className="w-full" onClick={openSlack}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => void openSlack()}
+          >
             {t('bots.slack.token.open', 'Get config token')}
             <ExternalLink />
           </Button>

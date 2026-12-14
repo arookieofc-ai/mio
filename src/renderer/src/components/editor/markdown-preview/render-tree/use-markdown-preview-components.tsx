@@ -21,13 +21,11 @@ import {
   handleMarkdownPreviewLinkClick,
   isMarkdownPreviewExternalHttpHref
 } from '../links/markdown-preview-link-actions'
-import { isMarkdownPreviewOpenModifier } from '../../markdown/link-routing/markdown-preview-links'
 import type { MarkdownPreviewPositionNode } from './markdown-preview-types'
 import { useMarkdownPreviewAnnotations } from '../review/markdown-preview-annotation-context'
 import type { MarkdownPreviewFoundation } from '../surface/use-markdown-preview-foundation'
 import type { MarkdownPreviewViewport } from '../viewport/use-markdown-preview-viewport'
-import { useLocalImageSrc } from '../../document-images/useLocalImageSrc'
-import { documentResourceAccess } from '@/lib/files/access/local-file-access'
+import { MarkdownPreviewImage } from './MarkdownPreviewImage'
 import { MarkdownGitHubCallout } from '@/components/comment-markdown/markdown-github-callout'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import { readGitHubCalloutKind } from '../../../../../../shared/github/markdown/github-callouts'
@@ -184,7 +182,6 @@ export function useMarkdownPreviewComponents({
     activateMarkdownLink,
     isDark,
     isMac,
-    imageRuntimeContext,
     sourceRoutingWorktreeId,
     worktreeRoot,
     resolvedSourceRuntimeEnvironmentId,
@@ -203,8 +200,6 @@ export function useMarkdownPreviewComponents({
   const readWorktreeRouting = useLatestHandler(() => ({ worktreesByRepo, sourceWorktree }))
 
   return useMemo(() => {
-    // Why: preview images come from document text, so main limits them to the document's roots.
-    const imageAccess = documentResourceAccess(filePath)
     const linkContext = {
       isMac,
       sourceOwner,
@@ -293,36 +288,7 @@ export function useMarkdownPreviewComponents({
           </a>
         )
       },
-      img: function MarkdownImg({ src, alt, ...props }) {
-        const resolvedSrc = useLocalImageSrc(
-          src,
-          filePath,
-          undefined,
-          imageRuntimeContext,
-          imageAccess
-        )
-        const handleImageClick = (event: React.MouseEvent<HTMLImageElement>): void => {
-          if (!isMarkdownPreviewOpenModifier(event, isMac)) {
-            return
-          }
-
-          if (!src || !sourceRoutingWorktreeId || !worktreeRoot) {
-            return
-          }
-
-          event.preventDefault()
-          event.stopPropagation()
-          void activateMarkdownLink(src, {
-            sourceFilePath: filePath,
-            worktreeId: sourceRoutingWorktreeId,
-            worktreeRoot,
-            runtimeEnvironmentId: resolvedSourceRuntimeEnvironmentId,
-            sourceOwner
-          })
-        }
-
-        return <img {...props} src={resolvedSrc} alt={alt ?? ''} onClick={handleImageClick} />
-      },
+      img: MarkdownPreviewImage,
       code: ({ className, children, ...props }) => {
         if (hasMermaidCodeClass(className)) {
           return (
@@ -362,7 +328,6 @@ export function useMarkdownPreviewComponents({
     expandMermaidDiagram,
     isDark,
     isMac,
-    imageRuntimeContext,
     markdownDocumentIndex,
     onOpenDocument,
     openFile,

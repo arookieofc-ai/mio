@@ -80,8 +80,6 @@ export function useFileExplorerKeys(opts: {
   }, [opts.pathOwner])
   const startRenameRef = useRef(opts.startRename)
   startRenameRef.current = opts.startRename
-  const requestDeleteRef = useRef(opts.requestDelete)
-  requestDeleteRef.current = opts.requestDelete
   const requestDeleteAllRef = useRef(opts.requestDeleteAll)
   requestDeleteAllRef.current = opts.requestDeleteAll
   const activateNodeRef = useRef(opts.activateNode)
@@ -247,32 +245,25 @@ export function useFileExplorerKeys(opts: {
           return
         }
         // Rows listed through an outside folder link are browse-only; main refuses their writes.
-        if (node && !node.outsideProject) {
-          if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-            e.preventDefault()
-            startRenameRef.current(node)
-            return
-          }
-          const wantsDelete = keybindingMatchesAction(
-            'fileExplorer.delete',
-            e,
-            platform,
-            keybindings
-          )
-          if (wantsDelete) {
-            e.preventDefault()
-            const selectedNodes = rowProjectionRef.current
-              .getRowsByPaths(selectedPathsRef.current)
-              .filter((selected) => !selected.outsideProject)
-            requestDeleteAllRef.current(selectedNodes.length > 1 ? selectedNodes : [node])
-            return
-          }
+        if (
+          node &&
+          !node.outsideProject &&
+          e.key === 'Enter' &&
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          !e.shiftKey
+        ) {
+          e.preventDefault()
+          startRenameRef.current(node)
+          return
         }
       }
 
       if (!inExplorer) {
         return
       }
+      const wantsDelete = keybindingMatchesAction('fileExplorer.delete', e, platform, keybindings)
       const wantsCopyRelativePath = keybindingMatchesAction(
         'fileExplorer.copyRelativePath',
         e,
@@ -285,7 +276,7 @@ export function useFileExplorerKeys(opts: {
         platform,
         keybindings
       )
-      if (!wantsCopyRelativePath && !wantsCopyPath) {
+      if (!wantsDelete && !wantsCopyRelativePath && !wantsCopyPath) {
         return
       }
 
@@ -294,23 +285,30 @@ export function useFileExplorerKeys(opts: {
         (focused !== null ? rowProjectionRef.current.getRowAtIndex(focused) : null) ??
         selectedNodeRef.current
       const selectedNodes = rowProjectionRef.current.getRowsByPaths(selectedPathsRef.current)
-      const fallbackNodes = selectedNodes.length > 0 ? selectedNodes : node ? [node] : []
-      if (fallbackNodes.length === 0) {
+      // Act on the highlighted rows; the focused row can be one the user just deselected.
+      const targetNodes = selectedNodes.length > 0 ? selectedNodes : node ? [node] : []
+      if (wantsDelete) {
+        const deletableNodes = targetNodes.filter((target) => !target.outsideProject)
+        if (deletableNodes.length > 0) {
+          e.preventDefault()
+          requestDeleteAllRef.current(deletableNodes)
+        }
         return
       }
-      if (wantsCopyRelativePath) {
-        e.preventDefault()
-        window.api.ui.writeClipboardText(
-          formatFileExplorerPathsForClipboard(fallbackNodes, 'relative', pathOwnerRef.current)
-        )
+      if (targetNodes.length === 0) {
         return
       }
-      if (wantsCopyPath) {
-        e.preventDefault()
-        window.api.ui.writeClipboardText(
-          formatFileExplorerPathsForClipboard(fallbackNodes, 'absolute', pathOwnerRef.current)
+      e.preventDefault()
+      const pathKind = wantsCopyRelativePath ? 'relative' : 'absolute'
+      const text = formatFileExplorerPathsForClipboard(targetNodes, pathKind, pathOwnerRef.current)
+      void window.api.ui.writeClipboardText(text).catch(() => {
+        toast.error(
+          translate(
+            'explorerCopy.clipboardFailed',
+            'Could not copy the selected items to the clipboard.'
+          )
         )
-      }
+      })
     }
 
     addAppKeyListener('keydown', onKeyDown)

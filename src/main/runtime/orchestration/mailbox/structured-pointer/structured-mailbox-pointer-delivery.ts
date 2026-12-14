@@ -25,6 +25,7 @@ import { StructuredMailboxParking } from '../structured-mail/structured-mailbox-
 import { ownerAdjustedOwed, selectOwnedMail } from '../../structured-mail-owner-narrowing'
 import { StructuredMailSettledState } from '../structured-mail/structured-mail-settled-state'
 import * as mailCustody from '../structured-mail/structured-mail-custody'
+import { wakeRestoredMailQueueAfterPass } from './restored-mail-admission'
 
 export type StructuredPointerTarget = {
   sessionId: string
@@ -73,6 +74,12 @@ export class OrchestrationStructuredMailboxPointerDelivery<
     return target !== null
   }
 
+  /** Restored mail: re-settle the mailbox, then let an idle chat lift the restart hold it arrived under. */
+  deliverRestoredForHandle(mailboxHandle: string): boolean {
+    this.settledState.invalidate(mailboxHandle)
+    return wakeRestoredMailQueueAfterPass(this, this.deps.host, this.passes, mailboxHandle)
+  }
+
   /** The chat a pass would hand this mailbox's mail to now: it owns the mailbox, is attached, and
    *  isn't holding agent mail. Null when a pass would park it instead. */
   receiving(mailboxHandle: string): string | null {
@@ -86,9 +93,7 @@ export class OrchestrationStructuredMailboxPointerDelivery<
 
   /** A pass is handing this mailbox's mail to its chat now: what it sends isn't in the chat's
    *  journal yet. Ends with the pass, however it ends. */
-  handingOver(mailboxHandle: string): boolean {
-    return this.passes.has(mailboxHandle)
-  }
+  handingOver = (mailboxHandle: string): boolean => this.passes.has(mailboxHandle)
 
   /** Retry mail parked on this session's settlement or reattach journal edge. */
   onJournalActivity(sessionId: string): void {

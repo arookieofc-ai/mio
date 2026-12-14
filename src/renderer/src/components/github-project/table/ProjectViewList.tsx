@@ -3,6 +3,7 @@ import { toggleSetValue } from '../../../../../shared/collections/toggle-set-val
 import { flushSync } from 'react-dom'
 import { VirtualizedList } from '@/components/ui/virtualized-list'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
+import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
 import ProjectRow, { ProjectGroupRow, ProjectHeaderRow, type ProjectTableSort } from './ProjectRow'
 import { ProjectItemsEmptyState } from '../view/ProjectViewStates'
 import {
@@ -348,64 +349,67 @@ export default function ProjectViewList({
         }
       }}
     >
-      <ProjectHeaderRow
-        fields={fields}
-        availableFields={availableFields}
-        hidden={hidden}
-        onToggleColumn={toggleColumn}
-        activeSort={activeSort}
-        onSortClick={handleSortClick}
-        widths={widths}
-        gridTemplate={gridTemplate}
-        onResizeColumn={setColumnPair}
-      />
-      <div role="rowgroup" className="shrink-0">
-        <VirtualizedList
-          rows={entries}
-          getRowKey={(entry) => entry.key}
-          scrollElement={scrollElement}
-          estimateRowHeightPx={40}
-          activeRowKey={focusedRowKey}
-          renderRow={(entry) => {
-            if (entry.kind === 'group') {
+      {/* Why: one shared width keeps header, group bands and rows aligned across the scrolled width. */}
+      <div className={LIST_TABLE_SPAN_TRACKS_CLASS}>
+        <ProjectHeaderRow
+          fields={fields}
+          availableFields={availableFields}
+          hidden={hidden}
+          onToggleColumn={toggleColumn}
+          activeSort={activeSort}
+          onSortClick={handleSortClick}
+          widths={widths}
+          gridTemplate={gridTemplate}
+          onResizeColumn={setColumnPair}
+        />
+        <div role="rowgroup" className="shrink-0">
+          <VirtualizedList
+            rows={entries}
+            getRowKey={(entry) => entry.key}
+            scrollElement={scrollElement}
+            estimateRowHeightPx={40}
+            activeRowKey={focusedRowKey}
+            renderRow={(entry) => {
+              if (entry.kind === 'group') {
+                return (
+                  <ProjectGroupRow
+                    key={entry.key}
+                    rowIndex={entry.rowIndex}
+                    columnCount={fields.length + 1}
+                    group={entry.group}
+                    groupFieldName={groupField?.name ?? ''}
+                    expanded={entry.expanded}
+                    onToggle={() => toggleGroup(entry.group.key)}
+                  />
+                )
+              }
+              const { row } = entry
               return (
-                <ProjectGroupRow
+                <ProjectRow
                   key={entry.key}
+                  row={row}
                   rowIndex={entry.rowIndex}
-                  columnCount={fields.length + 1}
-                  group={entry.group}
-                  groupFieldName={groupField?.name ?? ''}
-                  expanded={entry.expanded}
-                  onToggle={() => toggleGroup(entry.group.key)}
+                  fields={fields}
+                  gridTemplate={gridTemplate}
+                  widths={widths}
+                  onResizeColumn={setColumnPair}
+                  editable
+                  onOpenDialog={
+                    onOpenDialog && canOpenProjectRow(row) ? () => onOpenDialog(row) : undefined
+                  }
+                  onEditField={(fieldId, value) => onEditField?.(row, fieldId, value)}
+                  onEditAssignees={(add, remove) => onEditAssignees?.(row, add, remove)}
+                  onEditLabels={(add, remove) => onEditLabels?.(row, add, remove)}
+                  onEditIssueType={(issueType) => onEditIssueType?.(row, issueType)}
+                  onStartWork={onStartWork ? () => onStartWork(row) : undefined}
+                  onOpenInBrowser={onOpenInBrowser ? () => onOpenInBrowser(row) : undefined}
+                  sourceHost={table.project.host}
+                  sourceTarget={sourceTarget}
                 />
               )
-            }
-            const { row } = entry
-            return (
-              <ProjectRow
-                key={entry.key}
-                row={row}
-                rowIndex={entry.rowIndex}
-                fields={fields}
-                gridTemplate={gridTemplate}
-                widths={widths}
-                onResizeColumn={setColumnPair}
-                editable
-                onOpenDialog={
-                  onOpenDialog && canOpenProjectRow(row) ? () => onOpenDialog(row) : undefined
-                }
-                onEditField={(fieldId, value) => onEditField?.(row, fieldId, value)}
-                onEditAssignees={(add, remove) => onEditAssignees?.(row, add, remove)}
-                onEditLabels={(add, remove) => onEditLabels?.(row, add, remove)}
-                onEditIssueType={(issueType) => onEditIssueType?.(row, issueType)}
-                onStartWork={onStartWork ? () => onStartWork(row) : undefined}
-                onOpenInBrowser={onOpenInBrowser ? () => onOpenInBrowser(row) : undefined}
-                sourceHost={table.project.host}
-                sourceTarget={sourceTarget}
-              />
-            )
-          }}
-        />
+            }}
+          />
+        </div>
       </div>
     </div>
   )

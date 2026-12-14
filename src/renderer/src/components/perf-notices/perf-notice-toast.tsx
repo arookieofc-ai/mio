@@ -5,11 +5,12 @@ import { useAppStore } from '@/store/index'
 import { TRAILING_ACTIONS_CLASS_NAMES } from '@/components/ui/sonner'
 import { getEffectiveBrowserMemorySaverHours } from '../../../../shared/browser/guest-lifecycle/browser-memory-saver'
 import { withPerfNoticeOff } from '../../../../shared/perf-notices/perf-notice-settings'
+import { formatBytes } from '../../../../shared/text/format-bytes'
 import { recordPerfNoticeShown, snoozePerfNotice } from './perf-notice-ledger'
 
 export type PerfNotice =
   | { id: 'hidden-browser-tabs'; count: number; hours: number }
-  | { id: 'disk-almost-full' }
+  | { id: 'disk-almost-full'; freeBytes: number }
 
 type Copy = {
   title: string
@@ -63,8 +64,9 @@ function copyFor(notice: PerfNotice): Copy {
       return {
         title: translate('perfNotices.disk.title', 'Your disk is almost full'),
         description: translate(
-          'perfNotices.disk.description',
-          'Find workspaces you no longer need in Settings > Workspace Cleanup.'
+          'perfNotices.disk.descriptionWithFreeSpace',
+          'Your disk has {{size}} left. Delete workspaces you no longer need to free up space.',
+          { size: formatBytes(notice.freeBytes) }
         ),
         action: {
           // Why: the arrow marks a button that opens another page, as Mio's other "go to" buttons do.

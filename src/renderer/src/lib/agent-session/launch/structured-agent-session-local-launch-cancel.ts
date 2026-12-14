@@ -34,6 +34,7 @@ export function cancelStructuredAgentLaunchOnLocalHost(
     target: { kind: 'local' },
     worktreeId,
     sessionId,
+    provisional: true,
     onError: (error) => {
       // A create that has not landed has no host tab yet; main still heard the close.
       if (!hasRuntimeRpcErrorCode(error, 'tab_not_found')) {

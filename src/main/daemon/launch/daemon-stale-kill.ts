@@ -29,8 +29,8 @@ async function waitForProcessExit(pid: number, timeoutMs: number): Promise<boole
   for (;;) {
     try {
       process.kill(pid, 0)
-    } catch {
-      return true
+    } catch (error) {
+      return isNoSuchProcessError(error)
     }
     if (Date.now() >= deadline) {
       return false
@@ -98,17 +98,7 @@ export async function killStaleDaemon(
           return { killed: false, liveOwnerSurvived: true }
         }
       }
-      const deadline = Date.now() + KILL_WAIT_MS
-      let exited = false
-      while (Date.now() < deadline) {
-        try {
-          process.kill(pid, 0)
-        } catch {
-          exited = true
-          break
-        }
-        await new Promise((resolve) => setTimeout(resolve, KILL_POLL_MS))
-      }
+      let exited = await waitForProcessExit(pid, KILL_WAIT_MS)
       if (!exited) {
         // Recheck identity after waiting so PID reuse cannot direct SIGKILL at an unrelated process.
         const recheck = await inspectDaemonProcessIdentity(pid, socketPath, tokenPath, startedAtMs)
@@ -129,8 +119,8 @@ export async function killStaleDaemon(
         } else {
           try {
             process.kill(pid, 'SIGKILL')
-          } catch {
-            exited = true
+          } catch (error) {
+            exited = isNoSuchProcessError(error)
           }
           // A process in an uninterruptible syscall may survive SIGKILL until the syscall returns.
           exited = exited || (await waitForProcessExit(pid, SIGKILL_CONFIRM_WAIT_MS))

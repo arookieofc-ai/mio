@@ -27,6 +27,7 @@ export type WorkspaceCleanupKeepCause =
   | 'recently-active'
   | 'active-workspace'
   | 'agent-running'
+  | 'open-pr'
   | 'terminal-running'
   | 'terminal-unknown'
   | 'unsaved-editor-changes'
@@ -66,6 +67,7 @@ const NOT_REMOVABLE_BLOCKERS: ReadonlySet<WorkspaceCleanupBlocker> = new Set([
 const PROTECTIONS: readonly [WorkspaceCleanupBlocker, WorkspaceCleanupKeepCause][] = [
   ['active-workspace', 'active-workspace'],
   ['live-agent', 'agent-running'],
+  ['open-pr', 'open-pr'],
   ['running-terminal', 'terminal-running'],
   ['terminal-liveness-unknown', 'terminal-unknown'],
   ['dirty-editor-buffer', 'unsaved-editor-changes'],

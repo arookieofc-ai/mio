@@ -33,7 +33,8 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU2RUU0RDQzNjIwOTZGREUKUldUZWJ3bGlRMDN1Vm1QWGNjSUt6SGVlak9QL2pyTC9TNkt4SzAvVUx3a25hdjcraVgrckVFN0kK",
       "endpoints": ["https://github.com/ely-xilian/mio/releases/latest/download/latest.json"],
-      "requireSignedVersion": true
+      "requireSignedVersion": true,
+      "daemonProtocolVersion": 64
     }
   },
   "bundle": {

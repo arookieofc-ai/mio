@@ -16,6 +16,8 @@ export type JournalSqlRequest = {
     | { type: 'close' }
     /** Mark a chat's already queued writes urgent; no reply. */
     | { type: 'promote'; sessionId: string }
+    /** Admit deferred index builds once the host reaches its serving milestone; no reply. */
+    | { type: 'start-deferred-indexes' }
 }
 
 /** Where one request's time went inside the writer; `op` is a closed operation-kind word. */

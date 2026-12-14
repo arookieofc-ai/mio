@@ -107,6 +107,7 @@ export function runLocalSourceControlPlan(
       const timeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
       const deadline = Date.now() + timeoutMs
       const stdoutDecoder = new StringDecoder('utf8')
+      const stderrDecoder = new StringDecoder('utf8')
       let stdout = ''
       let stderr = ''
       let stdoutBytes = 0
@@ -186,7 +187,7 @@ export function runLocalSourceControlPlan(
           startTermination()
           return
         }
-        stderr += chunk.toString('utf-8')
+        stderr += stderrDecoder.write(chunk)
       }
       const onError = (error: Error): void => {
         if (!child.pid) {
@@ -232,7 +233,7 @@ export function runLocalSourceControlPlan(
           finalizeFromAgentOutput({
             code,
             stdout: stdout + stdoutDecoder.end(),
-            stderr,
+            stderr: stderr + stderrDecoder.end(),
             label: plan.label,
             outputFormat: plan.outputFormat,
             operation

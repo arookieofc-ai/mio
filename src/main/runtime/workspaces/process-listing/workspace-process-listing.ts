@@ -47,14 +47,16 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
     limit = 200,
     sourceDefaultsSupported = true,
     includeAgentWait = false,
-    worktreeId?: string
+    worktreeId?: string,
+    { includeSidebarHidden = false }: { includeSidebarHidden?: boolean } = {}
   ): Promise<RuntimeWorktreePsResult> {
     if (!Number.isInteger(limit) || limit <= 0) {
       throw new Error('invalid_limit')
     }
     const { worktrees: resolvedWorktrees, platformByRepoId } = this.visibleResolvedWorktreeSnapshot(
       await this.listResolvedWorktreeSnapshot(),
-      sourceDefaultsSupported
+      sourceDefaultsSupported,
+      includeSidebarHidden
     )
     const freshPtyLiveness = await this.refreshPtyWorktreeRecordsFromController(resolvedWorktrees)
     const summaries = buildRuntimeWorktreePsSummaries({
@@ -68,6 +70,7 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
       buildRuntimeWorktreeSummaryPathIndex(summaries, platformByRepoId)
     )
     const session = this.store?.getWorkspaceSession?.()
+    const readStructuredSummary = getStructuredAgentSessionHost()?.readStatusSummary
     const countedPtyIds = new Set<string>()
     const terminalTitleEvidenceByRow = applyRuntimeWorktreePsTerminalActivity({
       freshPtyLiveness,
@@ -97,13 +100,14 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
         tabs: this.tabs,
         paneOf: (pty) => this.paneOfPty(pty),
         getTerminalHandlesForPty: (ptyId) => this.getExistingTerminalHandlesForPtyId(ptyId),
+        readChatStatus: readStructuredSummary,
         getSummary
       })
     const rowSources = collectRuntimeWorktreeAgentSources({
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
       hookSnapshots: this.paneAgentStatuses(undefined, savedAgentRecords),
-      readStructuredSummary: getStructuredAgentSessionHost()?.readStatusSummary
+      readStructuredSummary
     })
     attachRuntimeWorktreeAgentRows({
       summaries,
@@ -124,17 +128,23 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
     return includeAgentWait ? attachRuntimeWorktreeAgentRowWaits(page, rowSources, this) : page
   }
 
-  /** Match desktop visibility, including imported worktrees, through the worktree.list gate. */
+  /**
+   * Match desktop visibility, including imported worktrees, through the worktree.list gate.
+   * `includeSidebarHidden` skips only the sidebar filter; hidden repos and ambiguous owners stay out.
+   */
   protected visibleResolvedWorktreeSnapshot(
     snapshot: ResolvedWorktreeSnapshot,
-    sourceDefaultsSupported = true
+    sourceDefaultsSupported = true,
+    includeSidebarHidden = false
   ): ResolvedWorktreeSnapshot {
     const visibilitySettings = this.store?.getSettings()
-    const sourceMatchersByRepoId = this.buildRuntimeVisibilitySourceMatchersByRepoId(
-      snapshot.worktrees,
-      sourceDefaultsSupported,
-      visibilitySettings
-    )
+    const sourceMatchersByRepoId = includeSidebarHidden
+      ? undefined
+      : this.buildRuntimeVisibilitySourceMatchersByRepoId(
+          snapshot.worktrees,
+          sourceDefaultsSupported,
+          visibilitySettings
+        )
     const hiddenRepos = runtimeHiddenRepos(this.store)
     const repos = this.store?.getRepos() ?? []
     const repoOwners = createRepoRowExecutionHostLookup(repos)
@@ -145,10 +155,15 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
         if (owner.kind === 'ambiguous' || hiddenRepos.hasWorktree(worktree)) {
           return false
         }
+        if (includeSidebarHidden) {
+          return true
+        }
         return this.isRuntimeWorktreeVisible(
           worktree,
           owner.kind === 'resolved'
-            ? sourceMatchersByRepoId.get(getRepoHostIdentityForParts(worktree.repoId, owner.hostId))
+            ? sourceMatchersByRepoId?.get(
+                getRepoHostIdentityForParts(worktree.repoId, owner.hostId)
+              )
             : undefined,
           sourceDefaultsSupported,
           visibilitySettings,

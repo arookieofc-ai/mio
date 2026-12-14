@@ -35,7 +35,7 @@ vi.mock('./serve-sim-execution', async (importOriginal) => ({
 }))
 
 vi.mock('./simctl-simulator-devices', () => ({
-  ensureSimulatorBooted: vi.fn(async () => {}),
+  ensureSimulatorBooted: vi.fn(async () => true),
   listSimulatorDevices: listSimulatorDevicesMock,
   resolveSimulatorUdid: vi.fn(async (device: string) => device),
   shutdownSimulatorDevice: shutdownSimulatorDeviceMock
@@ -111,13 +111,23 @@ describe('EmulatorBridge helper ownership', () => {
   })
 
   it('only kills Mio-managed helpers during app shutdown cleanup', async () => {
-    const bridge = new EmulatorBridge()
+    const bridge = new EmulatorBridge({ waitForEndpointReady: async () => true })
+    // A managed registration only exists after startSession booted the device.
+    execServeSimCommandMock.mockImplementation(async (_exe?: unknown, args: string[] = []) =>
+      args[0] === '--detach'
+        ? {
+            device: 'device-managed',
+            wsUrl: 'ws://127.0.0.1:3100/device-managed',
+            streamUrl: 'http://127.0.0.1:3100/device-managed/stream.mjpeg'
+          }
+        : {}
+    )
+    await bridge.listBackends()[0].startSession('device-managed')
     bridge.registerActiveEmulator('wt-managed', session('device-managed'), { managed: true })
     bridge.registerActiveEmulator('wt-external', session('device-external'))
 
     await bridge.destroyAllSessions()
 
-    expect(execServeSimCommandMock).toHaveBeenCalledTimes(1)
     expect(execServeSimCommandMock).toHaveBeenCalledWith(
       { command: '/serve-sim', env: {} },
       ['--kill=device-managed', '-q'],

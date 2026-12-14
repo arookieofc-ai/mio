@@ -20,6 +20,7 @@ CREATE INDEX IF NOT EXISTS journal_submission_provider_item
 CREATE INDEX IF NOT EXISTS journal_items_send_place
   ON journal_items(session_id, epoch, sequence, item_id) WHERE ${SEND_PLACE_ROW_SQL};`
 
+/** Baseline lookup indexes are INDEXED BY pins in operation-window reads, so they stay eager: a pin on a missing index errors the read. */
 export function ensureJournalSubmissionWindowIndexes(db: Database.Database): void {
   db.exec(JOURNAL_SUBMISSION_WINDOW_INDEXES)
 }

@@ -134,6 +134,7 @@ export function registerMiodRuntimeShutdownSteps(
 ): void {
   // Run after RPC stops; later dismissal records save synchronously until exit.
   registerCleanup(() => runtime.closeNotificationDismissals())
+  registerCleanup(() => runtime.releaseUsageLimitStalls())
   // Stop recovery retries before final profile flush.
   registerCleanup(() => runtime.stopLegacyWorkerTerminalRecovery())
   registerCleanup(async () => {

@@ -24,6 +24,7 @@ export const WORKSPACE_CLEANUP_KEEP_CAUSE_LABELS: Record<WorkspaceCleanupKeepCau
   'recently-active': 'used recently',
   'active-workspace': 'active workspace',
   'agent-running': 'agent running',
+  'open-pr': 'pull request still open',
   'terminal-running': 'terminal running a process',
   'terminal-unknown': 'terminal state unknown',
   'unsaved-editor-changes': 'unsaved editor changes',

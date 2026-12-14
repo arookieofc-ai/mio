@@ -1,16 +1,8 @@
-//! System font family enumeration, mirroring Electron main.
-//!
-//! Electron shells out to PowerShell and its InstalledFontCollection on
-//! Windows. The Tauri shell enumerates families in-process through GDI
-//! instead, so no child process is spawned for a settings convenience call.
-//! The contract matches listSystemFontFamilies: sorted, unique, leading-dot
-//! names dropped, with the same Windows fallback when nothing enumerates.
+//! Cached system font suggestions for Settings, using GDI on Windows and AppKit on macOS.
 
-use std::sync::{LazyLock, Mutex};
+use tokio::sync::OnceCell;
 
-// Why: font discovery backs a settings suggestion list, so enumerate once
-// per process like Electron caches after its first successful load.
-static CACHED_FONTS: LazyLock<Mutex<Option<Vec<String>>>> = LazyLock::new(|| Mutex::new(None));
+static CACHED_FONTS: OnceCell<Vec<String>> = OnceCell::const_new();
 
 fn fallback_fonts() -> Vec<String> {
     [
@@ -34,6 +26,17 @@ fn unique_sorted(values: Vec<String>) -> Vec<String> {
     cleaned.sort();
     cleaned.dedup();
     cleaned
+}
+
+#[cfg(target_os = "macos")]
+const MAC_APPKIT_FONT_LIST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[cfg(target_os = "macos")]
+const MAC_APPKIT_FONT_FAMILIES_SCRIPT: &str = "ObjC.import(\"AppKit\"); JSON.stringify(ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies))";
+
+#[cfg(any(target_os = "macos", test))]
+fn parse_font_families_output(output: &str) -> Vec<String> {
+    serde_json::from_str(output).unwrap_or_default()
 }
 
 #[cfg(windows)]
@@ -91,31 +94,54 @@ fn enumerate_windows_fonts() -> Vec<String> {
     names
 }
 
-#[cfg(not(windows))]
-fn enumerate_windows_fonts() -> Vec<String> {
+#[cfg(target_os = "macos")]
+async fn enumerate_system_fonts() -> Vec<String> {
+    use std::process::Stdio;
+    use tokio::process::Command;
+
+    let mut command = Command::new("/usr/bin/osascript");
+    command
+        .args(["-l", "JavaScript", "-e", MAC_APPKIT_FONT_FAMILIES_SCRIPT])
+        .stdin(Stdio::null())
+        .kill_on_drop(true);
+    match tokio::time::timeout(MAC_APPKIT_FONT_LIST_TIMEOUT, command.output()).await {
+        Ok(Ok(output)) if output.status.success() => {
+            parse_font_families_output(&String::from_utf8_lossy(&output.stdout))
+        }
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(windows)]
+async fn enumerate_system_fonts() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(enumerate_windows_fonts)
+        .await
+        .unwrap_or_default()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+async fn enumerate_system_fonts() -> Vec<String> {
     Vec::new()
 }
 
 #[tauri::command]
-pub(crate) fn mio_list_system_fonts() -> Vec<String> {
-    if let Some(cached) = CACHED_FONTS.lock().ok().and_then(|guard| guard.clone()) {
-        return cached;
-    }
-    let enumerated = unique_sorted(enumerate_windows_fonts());
-    let fonts = if enumerated.is_empty() {
-        fallback_fonts()
-    } else {
-        enumerated
-    };
-    if let Ok(mut guard) = CACHED_FONTS.lock() {
-        *guard = Some(fonts.clone());
-    }
-    fonts
+pub(crate) async fn mio_list_system_fonts() -> Vec<String> {
+    CACHED_FONTS
+        .get_or_init(|| async {
+            let fonts = unique_sorted(enumerate_system_fonts().await);
+            if fonts.is_empty() {
+                fallback_fonts()
+            } else {
+                fonts
+            }
+        })
+        .await
+        .clone()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{fallback_fonts, unique_sorted};
+    use super::{fallback_fonts, parse_font_families_output, unique_sorted};
 
     #[test]
     fn drops_blank_and_leading_dot_names_then_sorts_unique() {
@@ -127,6 +153,17 @@ mod tests {
             "Consolas".to_string(),
         ]);
         assert_eq!(fonts, vec!["Arial".to_string(), "Consolas".to_string()]);
+    }
+
+    #[test]
+    fn parses_only_an_all_string_family_array() {
+        assert_eq!(
+            parse_font_families_output(r#"["Helvetica Neue","Arial"]"#),
+            vec!["Helvetica Neue".to_string(), "Arial".to_string()]
+        );
+        assert!(parse_font_families_output(r#"["Arial",42]"#).is_empty());
+        assert!(parse_font_families_output(r#"{"family":"Arial"}"#).is_empty());
+        assert!(parse_font_families_output("not json").is_empty());
     }
 
     #[test]

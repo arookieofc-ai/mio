@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import type * as OsModule from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadUserSshConfig, parseSshConfig } from './ssh-config-parser'
+import { toSshConfigHostSummary } from './ssh-config-host-listing'
+import { loadUserSshConfig, parseSshConfig, sshConfigHostsToTargets } from './ssh-config-parser'
 
 const { homedirMock, hostnameMock, userInfoMock } = vi.hoisted(() => ({
   homedirMock: vi.fn(() => '/home/testuser'),
@@ -263,7 +264,7 @@ describe('ssh config flag values', () => {
 })
 
 describe('ssh config IdentityFile', () => {
-  it('ignores IdentityFile none and keeps the first real identity file', () => {
+  it('records IdentityFile none unless an explicit key is configured and propagates it to targets', () => {
     const hosts = parseSshConfig(
       [
         'Host no-key',
@@ -276,15 +277,39 @@ describe('ssh config IdentityFile', () => {
         '  IdentityFile /keys/fallback',
         'Host none-then-key',
         '  IdentityFile none',
-        '  IdentityFile /keys/explicit'
+        '  IdentityFile /keys/explicit',
+        'Host key-then-none',
+        '  IdentityFile /keys/explicit',
+        '  IdentityFile none'
       ].join('\n')
     )
 
-    expect(hosts.map((entry) => ({ host: entry.host, identityFile: entry.identityFile }))).toEqual([
-      { host: 'no-key', identityFile: undefined },
-      { host: 'no-key-caps', identityFile: undefined },
-      { host: 'multi-key', identityFile: '/keys/primary' },
-      { host: 'none-then-key', identityFile: '/keys/explicit' }
+    expect(
+      hosts.map((entry) => ({
+        host: entry.host,
+        identityFile: entry.identityFile,
+        identityFileNone: entry.identityFileNone
+      }))
+    ).toEqual([
+      { host: 'no-key', identityFile: undefined, identityFileNone: true },
+      { host: 'no-key-caps', identityFile: undefined, identityFileNone: true },
+      { host: 'multi-key', identityFile: '/keys/primary', identityFileNone: undefined },
+      { host: 'none-then-key', identityFile: '/keys/explicit', identityFileNone: undefined },
+      { host: 'key-then-none', identityFile: '/keys/explicit', identityFileNone: undefined }
+    ])
+
+    expect(
+      sshConfigHostsToTargets(hosts, new Set()).map((target) => ({
+        label: target.label,
+        identityFile: target.identityFile,
+        identityFileNone: target.identityFileNone
+      }))
+    ).toEqual([
+      { label: 'no-key', identityFile: undefined, identityFileNone: true },
+      { label: 'no-key-caps', identityFile: undefined, identityFileNone: true },
+      { label: 'multi-key', identityFile: '/keys/primary', identityFileNone: undefined },
+      { label: 'none-then-key', identityFile: '/keys/explicit', identityFileNone: undefined },
+      { label: 'key-then-none', identityFile: '/keys/explicit', identityFileNone: undefined }
     ])
   })
 })
@@ -306,5 +331,45 @@ describe('ssh config boolean flag spellings', () => {
       gssapiAuthentication: true,
       proxyUseFdpass: true
     })
+  })
+})
+
+describe('ssh config proxy opt-out', () => {
+  it('imports ProxyJump/ProxyCommand none as no proxy, even ahead of a later value', () => {
+    const hosts = parseSshConfig(
+      [
+        'Host bastion',
+        '  HostName bastion.example.com',
+        '  ProxyJump none',
+        '  ProxyJump later-jump',
+        'Host direct',
+        '  ProxyCommand None',
+        'Host web',
+        '  ProxyJump bastion'
+      ].join('\n')
+    )
+
+    const expected = [
+      { alias: 'bastion', jumpHost: undefined, proxyCommand: undefined },
+      { alias: 'direct', jumpHost: undefined, proxyCommand: undefined },
+      { alias: 'web', jumpHost: 'bastion', proxyCommand: undefined }
+    ]
+    expect(
+      sshConfigHostsToTargets(hosts, new Set()).map((target) => ({
+        alias: target.label,
+        jumpHost: target.jumpHost,
+        proxyCommand: target.proxyCommand
+      }))
+    ).toEqual(expected)
+    expect(
+      hosts.map((entry) => {
+        const summary = toSshConfigHostSummary(entry, new Set(), new Set())
+        return {
+          alias: summary.alias,
+          jumpHost: summary.jumpHost,
+          proxyCommand: summary.proxyCommand
+        }
+      })
+    ).toEqual(expected)
   })
 })

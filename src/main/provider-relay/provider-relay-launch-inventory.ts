@@ -9,6 +9,7 @@ import {
   providerRelayRunAskUnfenced,
   providerRelayRunUnknown
 } from './provider-relay-run-verdicts'
+import { dropUnattachedProviderRelaySpawn } from './provider-relay-unattached-spawns'
 export {
   beginProviderRelayRunAsk,
   forgetIdleProviderRelayRunVerdict,
@@ -342,6 +343,7 @@ export function keptRunningProviderRelayPid(chatKey: string): number | null {
 export function dropListedProviderRelay(chatKey: string, keepUnread = false): void {
   if (!keepUnread) {
     forgetProviderRelayRunVerdict(chatKey)
+    dropUnattachedProviderRelaySpawn(chatKey)
   }
   const relay = keptProviderRelay(chatKey)
   if (relay) {

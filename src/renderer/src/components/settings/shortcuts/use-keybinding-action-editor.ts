@@ -18,6 +18,7 @@ import type {
   KeybindingOverrides
 } from '../../../../../shared/keybindings/types'
 import { useAppStore } from '../../../store/index'
+import { areFloatingWorkspaceShortcutsActive } from '../../../../../shared/settings/floating-workspace-cohort'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { useEditablePluginCommands } from '@/store/plugins/catalog/plugin-contribution-catalog'
@@ -47,6 +48,9 @@ export function useKeybindingActionEditor() {
   const platform = SHORTCUT_EDITOR_PLATFORM
   const keybindings = useAppStore((state) => state.keybindings)
   const keybindingSnapshot = useAppStore((state) => state.keybindingSnapshot)
+  const floatingWorkspaceShortcutsActive = useAppStore((state) =>
+    areFloatingWorkspaceShortcutsActive(state.settings)
+  )
   const disabledTuiAgents = useAppStore(
     (state) => state.settings?.disabledTuiAgents ?? EMPTY_DISABLED_TUI_AGENTS
   )
@@ -70,12 +74,14 @@ export function useKeybindingActionEditor() {
           keybindings,
           platform,
           macCapturedDigitChords,
-          missionControlConflictMessage
+          missionControlConflictMessage,
+          floatingWorkspaceShortcutsActive
         },
         t
       ),
     [
       disabledTuiAgents,
+      floatingWorkspaceShortcutsActive,
       keybindings,
       macCapturedDigitChords,
       missionControlConflictMessage,

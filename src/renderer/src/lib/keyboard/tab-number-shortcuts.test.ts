@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
-import { resolveTabNumberShortcutTarget } from './tab-number-shortcuts'
+import { useAppStore } from '@/store/index'
+import { activateTabNumberShortcut, resolveTabNumberShortcutTarget } from './tab-number-shortcuts'
+
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({
+  callRuntimeRpc: async () => ({})
+}))
 
 const WORKTREE = 'folder:bot-home'
 
@@ -57,5 +62,33 @@ describe('resolveTabNumberShortcutTarget', () => {
 
   it('keeps the stored order off a bot page', () => {
     expect(resolveTabNumberShortcutTarget(state, 0, () => null)?.id).toBe('side-a')
+  })
+})
+
+describe('activateTabNumberShortcut', () => {
+  it('keeps the selected group and workspace in sync with the active chat', ({
+    onTestFinished
+  }) => {
+    const previousState = useAppStore.getState()
+    onTestFinished(() => useAppStore.setState(previousState, true))
+    const worktreeId = 'wt-chats'
+    useAppStore.setState({ activeView: 'terminal', activeWorktreeId: worktreeId })
+    useAppStore.getState().createUnifiedTab(worktreeId, 'agent-session', {
+      entityId: 'chat-a',
+      label: 'A',
+      activate: false
+    })
+    const second = useAppStore.getState().createUnifiedTab(worktreeId, 'agent-session', {
+      entityId: 'chat-b',
+      label: 'B',
+      activate: false
+    })
+
+    expect(activateTabNumberShortcut(1)).toBe(true)
+
+    const state = useAppStore.getState()
+    expect(state.groupsByWorktree[worktreeId]?.[0]?.activeTabId).toBe(second.id)
+    expect(state.activeTabTypeByWorktree[worktreeId]).toBe('agent-session')
+    expect(state.activeTabType).toBe('agent-session')
   })
 })

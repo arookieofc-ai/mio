@@ -16,7 +16,7 @@ import {
   isJetBrainsConsoleShim,
   resolveColocatedJetBrainsGuiExecutable
 } from './jetbrains-windows-gui-launchers'
-import { findInstalledVsCodeCli } from './vscode-cli-install-paths'
+import { findBundledEditorCli } from './editor-bundled-cli-paths'
 import {
   getCmdExePath,
   getSpawnArgsForWindows
@@ -145,7 +145,7 @@ async function resolveEditorCliCommand(
 ): Promise<string> {
   const resolved = resolveCliCommand(command, { platform })
   return resolved === command
-    ? ((await findInstalledVsCodeCli(command, platform, fileExists)) ?? command)
+    ? ((await findBundledEditorCli(command, platform, fileExists)) ?? command)
     : resolved
 }
 

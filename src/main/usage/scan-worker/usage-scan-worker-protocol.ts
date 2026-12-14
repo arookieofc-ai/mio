@@ -14,19 +14,34 @@ import type {
 /** Plugin providers supply their own scan functions and cannot be named in this bundled-worker protocol. */
 export type UsageScanWorkerProviderId = 'claude' | 'codex' | 'opencode' | 'muse'
 
-type ProviderScanBody<Provider extends UsageScanWorkerProviderId> = {
-  operation: 'scan'
-  providerId: Provider
-  worktrees: UsageScanWorktreeRef[]
-  sourceCache: UsageSourceCacheRef
-}
-
 /** Worker-owned sourceCache records never cross to main. */
 export type UsageScanWorkerScanBody =
-  | (ProviderScanBody<'claude'> & { profileDirs?: string[] })
-  | ProviderScanBody<'codex'>
-  | ProviderScanBody<'opencode'>
-  | ProviderScanBody<'muse'>
+  | {
+      operation: 'scan'
+      providerId: 'claude'
+      profileDirs?: string[]
+      worktrees: UsageScanWorktreeRef[]
+      sourceCache: UsageSourceCacheRef
+    }
+  | {
+      operation: 'scan'
+      providerId: 'codex'
+      worktrees: UsageScanWorktreeRef[]
+      sourceCache: UsageSourceCacheRef
+    }
+  | {
+      operation: 'scan'
+      providerId: 'opencode'
+      accountDataDirs?: string[]
+      worktrees: UsageScanWorktreeRef[]
+      sourceCache: UsageSourceCacheRef
+    }
+  | {
+      operation: 'scan'
+      providerId: 'muse'
+      worktrees: UsageScanWorktreeRef[]
+      sourceCache: UsageSourceCacheRef
+    }
 
 export type UsageScanWorkerRequestBody =
   | UsageScanWorkerScanBody
@@ -34,19 +49,32 @@ export type UsageScanWorkerRequestBody =
 
 export type UsageScanWorkerRequest = UsageScanWorkerRequestBody & { id: number }
 
-type ProviderScanValue<Provider extends UsageScanWorkerProviderId, Session, Daily> = {
-  operation: 'scan'
-  providerId: Provider
-  sessions: Session[]
-  dailyAggregates: Daily[]
-}
-
 /** Scan result per provider: only the projections main reports from. */
 export type UsageScanWorkerScanValue =
-  | ProviderScanValue<'claude', ClaudeUsageSession, ClaudeUsageDailyAggregate>
-  | ProviderScanValue<'codex', CodexUsageSession, CodexUsageDailyAggregate>
-  | ProviderScanValue<'opencode', OpenCodeUsageSession, OpenCodeUsageDailyAggregate>
-  | ProviderScanValue<'muse', MuseUsageSession, MuseUsageDailyAggregate>
+  | {
+      operation: 'scan'
+      providerId: 'claude'
+      sessions: ClaudeUsageSession[]
+      dailyAggregates: ClaudeUsageDailyAggregate[]
+    }
+  | {
+      operation: 'scan'
+      providerId: 'codex'
+      sessions: CodexUsageSession[]
+      dailyAggregates: CodexUsageDailyAggregate[]
+    }
+  | {
+      operation: 'scan'
+      providerId: 'opencode'
+      sessions: OpenCodeUsageSession[]
+      dailyAggregates: OpenCodeUsageDailyAggregate[]
+    }
+  | {
+      operation: 'scan'
+      providerId: 'muse'
+      sessions: MuseUsageSession[]
+      dailyAggregates: MuseUsageDailyAggregate[]
+    }
 
 export type UsageScanWorkerValue =
   | UsageScanWorkerScanValue

@@ -76,4 +76,6 @@ export type PtySpawnResult = TerminalLaunchResult & {
     rows?: number
     oscLinks?: TerminalOscLinkRange[]
   }
+  /** Main-only flag: daemon holds seeded scrollback from a replaced session; prefer daemon snapshots without re-parsing on main. */
+  historySeeded?: true
 }

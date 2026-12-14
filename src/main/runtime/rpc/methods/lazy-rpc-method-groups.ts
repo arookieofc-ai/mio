@@ -5,6 +5,7 @@ import { AGENT_SESSION_AVAILABILITY_METHOD } from '../../../../shared/agent-sess
 import { prefixRpcMethodGroup, type LazyRpcMethodGroup } from '../lazy-rpc-method-group'
 import { LAZY_BROWSER_RPC_METHOD_GROUPS } from './lazy-browser-rpc-method-groups'
 import { LAZY_INTEGRATION_RPC_METHOD_GROUPS } from './lazy-integration-rpc-method-groups'
+import { LAZY_WORKSPACE_CLEANUP_RPC_METHOD_GROUPS } from './lazy-workspace-cleanup-rpc-method-groups'
 
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
@@ -172,12 +173,7 @@ export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     ['reference.'],
     async () => (await import('./reference/reference')).REFERENCE_METHODS
   ),
-  prefixRpcMethodGroup(
-    ['workspaceCleanup.'],
-    async () =>
-      (await import('./workspaces/workspace-cleanup-runner-methods'))
-        .WORKSPACE_CLEANUP_RUNNER_METHODS
-  ),
+  ...LAZY_WORKSPACE_CLEANUP_RPC_METHOD_GROUPS,
   prefixRpcMethodGroup(
     [],
     async () => (await import('./workspaces/worktree-archive-methods')).WORKTREE_ARCHIVE_METHODS,

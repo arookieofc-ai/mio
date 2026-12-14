@@ -17,11 +17,11 @@ afterEach(() => {
 
 const input = { provider: 'gitea', base: 'main', head: 'feature', title: 'A change' } as const
 
-function stubFetch(createResponse: () => Response): void {
+function stubFetch(createResponse: (init?: RequestInit) => Response): void {
   vi.stubEnv('MIO_GITEA_TOKEN', 'test-token')
   vi.stubGlobal('fetch', async (_input: string | URL, init?: RequestInit) =>
     init?.method === 'POST'
-      ? createResponse()
+      ? createResponse(init)
       : Response.json([
           {
             number: 17,
@@ -63,4 +63,20 @@ it('does not suggest creation completed when a success response is a non-JSON pa
     ok: false,
     code: 'unknown'
   })
+})
+
+it('marks a draft with the WIP: title prefix, since Gitea has no draft field', async () => {
+  const sent: unknown[] = []
+  stubFetch((init) => {
+    sent.push(JSON.parse(String(init?.body)))
+    return Response.json({ number: 5, state: 'open' }, { status: 201 })
+  })
+
+  await createGiteaPullRequest('/repo', { ...input, draft: true }, 'local')
+  await createGiteaPullRequest('/repo', { ...input, title: '[wip] A change', draft: true }, 'local')
+
+  expect(sent).toEqual([
+    { base: 'main', head: 'feature', title: 'WIP: A change', body: '' },
+    { base: 'main', head: 'feature', title: '[wip] A change', body: '' }
+  ])
 })

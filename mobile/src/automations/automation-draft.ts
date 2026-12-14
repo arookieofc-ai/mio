@@ -14,6 +14,7 @@ import {
 } from './automation-target-inventory'
 import { acceptsAutomationDraftSchedule } from '../../../src/shared/automations/scheduling/automation-schedule-input-gate'
 import { isValidAutomationSchedule } from '../../../src/shared/automations/scheduling/automation-schedule-parsing'
+import { canonicalAutomationSchedule } from '../../../src/shared/automations/scheduling/automation-schedule-canonical-form'
 import { MAX_AUTOMATION_PRECHECK_TIMEOUT_SECONDS } from '../../../src/shared/automations/launch/automation-precheck'
 
 export type AutomationDraft = {
@@ -181,7 +182,7 @@ function editableFields(draft: AutomationDraft) {
     prompt: draft.prompt.trim(),
     // A saved agent this build doesn't know is never written back.
     ...(isTuiAgent(draft.agentId) ? { agentId: draft.agentId } : {}),
-    rrule: draft.rrule,
+    rrule: canonicalAutomationSchedule(draft.rrule),
     timezone: draft.timezone,
     baseBranch: draft.baseBranch || null,
     setupDecision: draft.setupDecision,
@@ -223,7 +224,7 @@ export function automationDraftPatch(
       Object.assign(patch, { [key]: fields[key] })
     }
   }
-  return patch
+  return patch.timezone === undefined ? patch : { ...patch, timezoneExplicit: true }
 }
 
 type AutomationTarget = Pick<
@@ -280,10 +281,11 @@ export function automationCreateParams(
     agentId: draft.agentId,
     creationKey,
     ...target,
-    rrule: draft.rrule,
     dtstart: Date.now(),
     enabled: true,
-    timezone: draft.timezone
+    ...(draft.timezone !== Intl.DateTimeFormat().resolvedOptions().timeZone
+      ? { timezoneExplicit: true }
+      : {})
   }
 }
 

@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import type { ExecutionHostId } from '../../shared/execution-host/execution-host'
 import type { RepoKind } from '../../shared/repository/repo-types'
+import { stripByteOrderMark } from '../../shared/text/byte-order-mark'
 import { faviconUrlFromWebsite, type RepoIcon } from '../../shared/repository/appearance/repo-icon'
 import { resolveFilesystemRouteForHost } from '../providers/execution-host-provider-dispatch'
 import { detectGitRemoteIdentity } from '../workspaces/catalog/repo-git-remote-identity'
@@ -44,7 +45,9 @@ async function detectLocalPackageHomepageIcon(repoPath: string): Promise<RepoIco
     if (!info.isFile() || info.size > 128 * 1024) {
       return null
     }
-    return packageHomepageIcon(JSON.parse(await readFile(packageJsonPath, 'utf8')))
+    return packageHomepageIcon(
+      JSON.parse(stripByteOrderMark(await readFile(packageJsonPath, 'utf8')))
+    )
   } catch {
     return null
   }
