@@ -1144,7 +1144,8 @@
   padding: 26px 16px 12px;
 }
 
-.mobile-page-root .mp-app-brand {
+.mobile-page-root .mp-app-brand,
+.mobile-page-root .mp-wl-name-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1558,12 +1559,6 @@
 .mobile-page-root .mp-wl-main {
   flex: 1;
   min-width: 0;
-}
-
-.mobile-page-root .mp-wl-name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .mobile-page-root .mp-wl-name {
