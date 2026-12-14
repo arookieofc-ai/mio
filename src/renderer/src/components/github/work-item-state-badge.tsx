@@ -1,10 +1,7 @@
 import React from 'react'
 import { cn } from '@/lib/class-names'
 import { getStateLabel } from '@/components/github/work-item-state-presentation'
-import {
-  getReviewStateTone,
-  OPEN_REVIEW_STATE_TONE
-} from '@/components/github/review-state-presentation'
+import { getReviewStateTone } from '@/components/github/review-state-presentation'
 import type { GitHubWorkItem } from '../../../../shared/github/work-items/work-item-types'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -15,12 +12,10 @@ export function getWorkItemStateTone(item: GitHubWorkItem, closedIssue: ClosedIs
   if (item.type === 'pr') {
     return getReviewStateTone(item.state)
   }
-  if (item.state === 'closed') {
-    return closedIssue === 'neutral'
-      ? 'border-ring/50 bg-primary/10 text-foreground'
-      : 'border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-300'
-  }
-  return OPEN_REVIEW_STATE_TONE
+  const state = item.state === 'closed' ? 'closed' : 'open'
+  return state === 'closed' && closedIssue === 'neutral'
+    ? 'border-ring/50 bg-primary/10 text-foreground'
+    : getReviewStateTone(state)
 }
 
 export function WorkItemStateBadge({
