@@ -1,4 +1,6 @@
 import { join } from 'node:path'
+import { isLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { ClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-router'
 import { AgentSessionPreSpawnError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { resolveSessionFilePath } from '../../../native-chat/session-file-resolver'
@@ -13,6 +15,12 @@ export async function resolveClaudeStructuredLaunchHome(
   return (await prepareClaudeLaunchAccount(router, env, recordHome)).home
 }
 
+/** Where the chat last ran; launches follow the selection, so it can differ from the record's home. */
+export function claudeLastLaunchedHome(record: AgentSessionRecord): string | undefined {
+  const launched = record.launchedAccount?.accountHome
+  return launched && isLegacyAgentSessionAccountHome(launched) ? launched.path : undefined
+}
+
 async function claudeTranscriptExists(input: {
   providerSessionId: string
   claudeConfigDir: string
@@ -25,17 +33,37 @@ async function claudeTranscriptExists(input: {
   return path !== null
 }
 
-/** A stored leaf implies resume; refuse known history in another account instead of starting fresh. */
-export async function claudeLaunchResumesTranscript(input: {
+export type ClaudeTranscriptResumeInput = {
   router: ClaudeProfileRouter | undefined
   leafUuid: string | null
   providerSessionId: string
   claudeConfigDir: string
   recordHome: string
+  /** The home the chat last ran in, which may hold its transcript or rewind fork. */
+  launchedHome?: string
   /** The launch cwd; Claude keeps its transcript in this folder's project bucket. */
   cwd?: string
   hasTranscript?: typeof claudeTranscriptExists
-}): Promise<boolean> {
+}
+
+export type ClaudeResumeCheck = Omit<
+  ClaudeTranscriptResumeInput,
+  'leafUuid' | 'providerSessionId' | 'claudeConfigDir'
+>
+
+/** A resume and its fork-source check both search the home the chat last launched in. */
+export function claudeResumeCheck(
+  record: AgentSessionRecord,
+  input: ClaudeResumeCheck
+): ClaudeResumeCheck {
+  const launchedHome = claudeLastLaunchedHome(record)
+  return launchedHome ? { ...input, launchedHome } : input
+}
+
+/** A stored leaf implies resume; refuse known history in another account instead of starting fresh. */
+export async function claudeLaunchResumesTranscript(
+  input: ClaudeTranscriptResumeInput
+): Promise<boolean> {
   const { router, providerSessionId, claudeConfigDir, cwd } = input
   if (!router && input.leafUuid !== null) {
     return true
@@ -47,10 +75,11 @@ export async function claudeLaunchResumesTranscript(input: {
   if (input.leafUuid === null) {
     return false
   }
+  const chatHomes = [input.recordHome, ...(input.launchedHome ? [input.launchedHome] : [])]
   const otherHomes = router
-    ? [input.recordHome, ...router.accountHomes(), router.systemDefaultHome()]
+    ? [...chatHomes, ...router.accountHomes(), router.systemDefaultHome()]
     : []
-  for (const home of otherHomes.filter((home) => home !== claudeConfigDir)) {
+  for (const home of new Set(otherHomes.filter((home) => home !== claudeConfigDir))) {
     if (await hasTranscript({ providerSessionId, claudeConfigDir: home, cwd })) {
       throw new AgentSessionPreSpawnError(
         new Error('claude transcript is not in the selected account'),

@@ -1,5 +1,8 @@
 import { fileVersionStamp, type SessionFileCandidate } from '../../ai-vault/session-scanner-types'
-import type { SessionParseReadRequirement } from '../../ai-vault/parse-cache/session-scanner-parse-cache'
+import {
+  resumableStateFactoryFor,
+  type SessionParseReadRequirement
+} from '../../ai-vault/parse-cache/session-scanner-parse-cache'
 import {
   requiresWholeRead,
   type SessionSearchIndexedFile
@@ -31,7 +34,8 @@ export function sessionSearchReadDecision(
     return 'skip'
   }
   if (!row) {
-    return 'any'
+    // A parse resume point can outlive the search row, and the index declines an append it holds no cursor for.
+    return resumableStateFactoryFor(candidate) ? 'whole' : 'any'
   }
   if (heldOut(row, file.mtimeMs)) {
     return 'skip'

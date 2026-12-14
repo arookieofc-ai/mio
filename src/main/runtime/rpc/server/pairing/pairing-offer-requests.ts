@@ -210,7 +210,9 @@ export async function createOwnerPairingOffer(
       return {
         available: false,
         reason: offer.reason,
-        guidance: ownerRelayGuidance(offer.relayFailure, isLoopbackPinned(server)) ?? offer.guidance
+        guidance:
+          ownerRelayGuidance(offer.relayFailure, isLoopbackPinned(server)) ?? offer.guidance,
+        ...(offer.relayFailure ? { relayFailure: offer.relayFailure } : {})
       }
     }
     return {

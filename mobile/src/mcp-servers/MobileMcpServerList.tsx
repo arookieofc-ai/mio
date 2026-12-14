@@ -21,9 +21,9 @@ import {
   mcpAgentsValue,
   mcpServerAddress,
   mcpServerTitle,
-  mcpWorkspacesValue
+  mcpWorkspacesValue,
+  mcpAgentName
 } from './mcp-server-words'
-import { mcpAgentName } from './use-mcp-server-actions'
 
 export function MobileMcpServerList(props: {
   servers: readonly PhoneMcpServer[]
@@ -111,8 +111,11 @@ function McpServerRow(props: {
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
   const { server, problem } = props
-  const needsSignIn = server.signIn !== undefined && server.signIn.state !== 'signed-in'
-  const failed = !needsSignIn && problem?.kind === 'failed'
+  // Only the host says a key is missing: an older host's unreadable entry may still be a sign-in.
+  const keyMissing = server.keyMissing === true
+  const needsSignIn =
+    !keyMissing && server.signIn !== undefined && server.signIn.state !== 'signed-in'
+  const failed = !keyMissing && !needsSignIn && problem?.kind === 'failed'
   const where = isAllMcpWorkspaces(server.workspaces)
     ? null
     : mcpWorkspacesValue(server.workspaces, props.workspaceNames, t, intlLocale)
@@ -122,16 +125,18 @@ function McpServerRow(props: {
     <ListRow
       title={mcpServerTitle(server)}
       subtitle={
-        needsSignIn
-          ? botToolSignInUnreadable(server.signIn)
-            ? t('mcpServers.signInAgain', 'Sign in again')
-            : t('mcpServers.needsSignIn', 'Needs sign-in')
-          : failed
-            ? t('mcpServers.wontStart', 'Won’t start')
-            : line
+        keyMissing
+          ? t('bots.tools.keyMissing', 'Saved key is missing')
+          : needsSignIn
+            ? botToolSignInUnreadable(server.signIn) || server.signIn?.state === 'lost'
+              ? t('mcpServers.signInAgain', 'Sign in again')
+              : t('mcpServers.needsSignIn', 'Needs sign-in')
+            : failed
+              ? t('mcpServers.wontStart', 'Won’t start')
+              : line
       }
       subtitleIcon={
-        needsSignIn ? (
+        keyMissing || needsSignIn ? (
           <McpStatusDot tone="amber" />
         ) : failed ? (
           <McpStatusDot tone="red" />

@@ -3,6 +3,7 @@ import {
   RPC_RECONNECT_ATTEMPT_LIMIT,
   RpcClientReconnectSchedule
 } from './rpc-client-reconnect-schedule'
+import { recordSocketDeadlineAppState } from '../connection/socket-deadline-clock'
 
 it('gives a dormant Tailscale host a separate retry on app return', () => {
   vi.useFakeTimers()
@@ -77,6 +78,58 @@ it('uses a fixed network-hint window and advances cold Tailscale hosts to dorman
     expect(reconnect.getAttempt()).toBe(RPC_RECONNECT_ATTEMPT_LIMIT)
     expect(reconnect.canRetryFromHint('network-change', 0)).toBe(false)
   } finally {
+    reconnect.cancel()
+    vi.useRealTimers()
+  }
+})
+
+it('arms one 4s follow-up on a single hint and cancels it on auth', () => {
+  vi.useFakeTimers()
+  const retries: boolean[] = []
+  const noop = () => {}
+  const reconnect = new RpcClientReconnectSchedule({
+    tailnetEndpoint: false,
+    openConnection: noop,
+    rejectConnectWaiters: noop,
+    emitLog: noop
+  })
+  const hint = (waitingInBackoff: boolean) =>
+    reconnect.retryAfterNetworkHint((followUp) => retries.push(followUp), waitingInBackoff)
+  try {
+    hint(true)
+    vi.advanceTimersByTime(6_000)
+    hint(false)
+    vi.advanceTimersByTime(4_000)
+    expect(retries).toEqual([false, true, true])
+    vi.advanceTimersByTime(30_000)
+    retries.length = 0
+    hint(true)
+    reconnect.authenticated()
+    vi.advanceTimersByTime(4_000)
+    expect(retries).toEqual([false])
+  } finally {
+    reconnect.cancel()
+    vi.useRealTimers()
+  }
+})
+
+it('ignores network hints while backgrounded', () => {
+  vi.useFakeTimers()
+  const retries: boolean[] = []
+  const noop = () => {}
+  const reconnect = new RpcClientReconnectSchedule({
+    tailnetEndpoint: false,
+    openConnection: noop,
+    rejectConnectWaiters: noop,
+    emitLog: noop
+  })
+  try {
+    recordSocketDeadlineAppState('background')
+    reconnect.retryAfterNetworkHint((followUp) => retries.push(followUp), true)
+    vi.advanceTimersByTime(10_000)
+    expect([retries, vi.getTimerCount()]).toEqual([[], 0])
+  } finally {
+    recordSocketDeadlineAppState('active')
     reconnect.cancel()
     vi.useRealTimers()
   }

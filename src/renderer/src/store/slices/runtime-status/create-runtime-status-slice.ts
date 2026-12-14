@@ -21,7 +21,10 @@ import {
   showRuntimeDisconnectedToast
 } from './runtime-environment-disconnect-toast'
 import { reconcileCatalogRows } from '../../../../../shared/collections/catalog-row-reconcile'
-import { createRuntimeStatusHydration } from './runtime-status-hydration'
+import {
+  createRuntimeStatusHydration,
+  createUnprobedRuntimeStatusProbe
+} from './runtime-status-hydration'
 import { refreshRuntimeEnvironmentStatus } from './runtime-status-refresh'
 import * as runtimeStatusConnectionGeneration from './runtime-status-connection-generation'
 import { replayClientHostedBrowserCloseIntents } from '@/runtime/browser/closing/client-hosted-browser-close-intent-replay'
@@ -293,5 +296,12 @@ export const createRuntimeStatusSlice: (
       get().refreshRuntimeEnvironmentStatus(environmentId),
     // Why: failed reads release catalog waiters without claiming routing is safe.
     markCatalogSettled: () => set({ runtimeEnvironmentCatalogSettled: true })
+  }),
+
+  probeUnprobedRuntimeEnvironments: createUnprobedRuntimeStatusProbe({
+    getCurrentEnvironments: () => get().runtimeEnvironments,
+    getStatuses: () => get().runtimeStatusByEnvironmentId,
+    refreshEnvironmentStatus: (environmentId) =>
+      get().refreshRuntimeEnvironmentStatus(environmentId)
   })
 })

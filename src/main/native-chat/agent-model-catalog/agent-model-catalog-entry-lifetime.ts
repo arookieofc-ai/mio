@@ -1,4 +1,6 @@
 import {
+  EXPIRING_AGENT_MODEL_LISTING_TTL_MS,
+  expiresAgentModelListing,
   independentAgentModelCatalog,
   usesModelSpecificAcpEfforts
 } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
@@ -20,7 +22,13 @@ export function agentModelCatalogEntryIsStale(
   due: boolean,
   now: number
 ): boolean {
-  return due || !entry.discovered || now >= (entry.seen?.relistAfter ?? Infinity)
+  return (
+    due ||
+    !entry.discovered ||
+    (expiresAgentModelListing(entry.agent) &&
+      now >= entry.fetchedAt + EXPIRING_AGENT_MODEL_LISTING_TTL_MS) ||
+    now >= (entry.seen?.relistAfter ?? Infinity)
+  )
 }
 
 export function recordAgentModelCatalogPartialAttempt(

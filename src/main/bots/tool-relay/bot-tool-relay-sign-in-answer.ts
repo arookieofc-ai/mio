@@ -65,22 +65,30 @@ const MISSING = {
 } as const
 const UNREADABLE =
   'Mio can’t open this server’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Mio’s MCP servers settings.'
+const HOST_LOST_LOGIN =
+  'Mio can’t find this server’s saved sign-in or key on this computer. Sign in again, or enter its key again, in Mio’s MCP servers settings.'
 
 /**
- * A tool its folder no longer names gets a 404, as before. A host-list server whose saved entry
- * won't open here is answered per request, as a sign-in is, so the agent shows why and its
- * Settings row offers Sign in again.
+ * A tool its folder no longer names gets a 404, as before. One whose saved entry won't open here,
+ * or isn't stored here at all, is answered per request, as a sign-in is, so the agent shows why
+ * and its row offers to sign in or enter the key again.
  */
 export function answerToolGone(
   req: IncomingMessage,
   res: ServerResponse,
   body: Buffer | undefined,
   scope: 'bot' | 'host',
-  kind: 'missing' | 'unreadable'
+  kind: 'missing' | 'unreadable' | 'lost'
 ): void {
   // A bot's Tools rows can't sign in over such an entry: it reads as missing there, as it always has.
-  if (kind === 'unreadable' && scope === 'host') {
-    answerEachRequest(req, res, body, UNAVAILABLE_CODE, UNREADABLE)
+  if (kind !== 'missing' && scope === 'host') {
+    answerEachRequest(
+      req,
+      res,
+      body,
+      UNAVAILABLE_CODE,
+      kind === 'lost' ? HOST_LOST_LOGIN : UNREADABLE
+    )
     return
   }
   res.writeHead(404, { 'content-type': 'application/json' })

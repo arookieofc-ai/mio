@@ -23,6 +23,8 @@ export const TERMINAL_SHORTCUT_STORAGE_KEYS = [
 
 export const TERMINAL_SETTINGS_STORAGE_KEYS = [
   ...TERMINAL_SHORTCUT_STORAGE_KEYS,
+  'mio:defaultSessionView',
+  'mio:newAgentSurface',
   'mio:terminalTextScale',
   'mio:terminalFontStyle',
   'mio:terminalAutocompleteEnabled',

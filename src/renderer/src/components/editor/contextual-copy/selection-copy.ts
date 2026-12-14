@@ -18,11 +18,9 @@ export function formatCopiedSelectionWithContext({
   }
   const { startLine, endLine } = getContextualCopyLineRange(selection)
 
-  const codeFenceLanguage = getCodeFenceLanguage(language)
-  const codeBlock = selectedText.endsWith('\n') ? selectedText : `${selectedText}\n`
   const lineLabel = startLine === endLine ? `Line: ${startLine}` : `Lines: ${startLine}-${endLine}`
 
-  return `File: ${relativePath}\n${lineLabel}\n\n\`\`\`${codeFenceLanguage}\n${codeBlock}\`\`\``
+  return `File: ${relativePath}\n${lineLabel}\n\n${fencedCode(selectedText, getCodeFenceLanguage(language))}`
 }
 
 /** A fence longer than any backtick run in the text, so the text can't close it. */

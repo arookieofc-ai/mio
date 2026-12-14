@@ -2,19 +2,23 @@
 // telling clients when one changes outside an mcpServers.* call.
 import { resolve } from 'node:path'
 import type { McpServer } from '../../shared/mcp-servers/mcp-servers'
-import { botToolSignInUnreadable } from '../../shared/bot-tool-sign-in'
 import {
   botToolCredentialsReader,
   botToolCredentialsTransaction,
   commitBotToolOAuth
 } from '../bots/bot-tool-credentials'
-import { onBotToolSignInChanged } from '../bots/bot-tool-sign-in-changed'
+import {
+  onBotToolSignInChanged,
+  type BotToolSignInChangeMeta
+} from '../bots/bot-tool-sign-in-changed'
 import {
   BotToolSignInError,
   discoveryOptions,
   type BotToolOAuthKey
 } from '../bots/tool-oauth/bot-tool-oauth'
 import { discoverBotToolAuth } from '../bots/tool-oauth/bot-tool-oauth-discovery'
+import { lostBotToolLogin } from '../bots/tool-oauth/bot-tool-lost-login'
+import { botToolUrlOf } from '../bots/bot-tools-path'
 import { signOutBotTool } from '../bots/tool-oauth/bot-tool-oauth-revoke'
 import { entryById, storedView } from './mcp-host-list'
 import { mcpHostListFolder } from './mcp-host-list-folder'
@@ -25,10 +29,10 @@ export const noSignIn = (): McpServersError =>
   new McpServersError('mcp_server_no_sign_in', 'Mio doesn’t sign in to this server.')
 
 /**
- * The server's sign-in, when Mio signs in to it. `starting`: a new sign-in starts on it, so a saved
- * entry that doesn't open here (a reset keychain) is replaced with a signed-out sign-in, but only
- * when the address asks for one: a key server keeps its entry for Edit. Throws
- * `BotToolSignInError` when the address can't be signed in to.
+ * The server's sign-in, when Mio signs in to it. `starting`: a new sign-in starts on it, so a
+ * lost or unreadable saved entry is replaced with a signed-out sign-in, but only when the address
+ * asks for one: a key server keeps its entry for Edit. Throws `BotToolSignInError` when the
+ * address can't be signed in to.
  */
 export async function mcpServerSignInKey(
   id: string,
@@ -45,19 +49,30 @@ export async function mcpServerSignInKey(
   if (stored.oauth(credentialId)) {
     return key
   }
-  if (!starting || !stored.unreadable(credentialId)) {
+  const lost = starting ? lostBotToolLogin(stored, server) : null
+  if (!lost) {
     return null
   }
-  const need = await discoverBotToolAuth(server.url, discoveryOptions(starting.signal))
+  const url = server.url
+  const need = await discoverBotToolAuth(url, {
+    ...discoveryOptions(starting?.signal),
+    clientRefusalIsUnsupported: true
+  })
   if (need.kind !== 'oauth') {
     throw new BotToolSignInError(need.kind === 'unavailable' ? 'unavailable' : 'unsupported')
   }
-  const url = server.url
-  const replaced = await botToolCredentialsTransaction(folder, () =>
-    commitBotToolOAuth(folder, credentialId, () => ({ url, grant: 0, record: { resource: url } }), {
-      replaceUnreadable: true
-    })
-  )
+  const replaced = await botToolCredentialsTransaction(folder, async () => {
+    // Re-check inside the transaction: a concurrent remove or edit must not be resurrected.
+    if ((await botToolUrlOf(folder, credentialId)) !== url) {
+      return undefined
+    }
+    return commitBotToolOAuth(
+      folder,
+      credentialId,
+      (current) => (current ? undefined : { url, grant: 0, record: { resource: url } }),
+      { replaceUnreadable: lost === 'unreadable' }
+    )
+  })
   // Not replaced: it opens again, or went, since it was read; the next press reads it afresh.
   return replaced ? key : null
 }
@@ -72,18 +87,20 @@ export async function signOutMcpServer(
     await signOutBotTool(key)
   }
   const view = await storedView(folder, id)
-  // One whose saved entry doesn't open here has no sign-in to end; an older phone still offers it.
-  if (!key && !botToolSignInUnreadable(view.signIn)) {
+  // One whose saved entry is lost or doesn't open here has no sign-in to end; an older phone still offers it.
+  if (!key && view.signIn?.state !== 'lost') {
     throw noSignIn()
   }
   return view
 }
 
 /** Calls `changed` when a sign-in in the host's list changes what its row shows, while the switch is on. */
-export function onMcpHostListSignInChanged(changed: () => void): () => void {
-  return onBotToolSignInChanged((folder) => {
+export function onMcpHostListSignInChanged(
+  changed: (meta?: BotToolSignInChangeMeta) => void
+): () => void {
+  return onBotToolSignInChanged((folder, meta) => {
     if (isMcpServersFeatureEnabled() && folder === resolve(mcpHostListFolder())) {
-      changed()
+      changed(meta)
     }
   })
 }

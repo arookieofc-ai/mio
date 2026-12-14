@@ -113,14 +113,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     ...(provisionalLaunch.launch ? { launch: provisionalLaunch.launch } : {})
   })
   useRecheckNativeChatFileLinksWhenTurnEnds(controller.isWorking)
-  const { composerError, reportComposerError } = useNativeChatComposerError(
-    controller.commandRefusalCauses
-  )
   const [optionPickerRequest, setOptionPickerRequest] =
     useState<NativeChatOptionPickerRequest | null>(null)
   const historyPhase = structuredChatHistoryPhase(provisionalLaunch, controller.status)
   const hostOutage = useNativeChatHostOutage(props.target)
   const hostNotice = useNativeChatHostOutageNotice(hostOutage)
+  const errorState = useNativeChatComposerError(controller.commandRefusalCauses, hostNotice?.text)
   const session = useStructuredChatLiveSession(
     controller,
     historyPhase,
@@ -211,7 +209,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     worktreeId: ownerWorktreeId ?? undefined,
     optionPickerRequest,
     setOptionPickerRequest,
-    onError: reportComposerError,
+    onError: errorState.reportComposerError,
     reveal: submits,
     sendBlockedReason: hostSendGate.sendBlockedReason ?? install.sendBlockedReason
   })
@@ -221,7 +219,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     agent: props.agent,
     sessionId: props.sessionId,
     isWorking: controller.isWorking || hostHeld,
-    reportComposerError,
+    reportComposerError: errorState.reportComposerError,
     focusComposer,
     transport
   })
@@ -240,7 +238,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     agentLabel,
     viewState,
     readFailure,
-    composerError,
+    composerError: errorState.composerError,
     install,
     hostSendGate,
     hostNotice: botServerDown ? null : hostNotice,

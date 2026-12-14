@@ -2,7 +2,11 @@ import { statSync } from 'node:fs'
 import { mkdir, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deriveCloneOwnerFromUrl, ensureCloneDestination } from './repo-clone-path'
+import {
+  deriveCloneOwnerFromUrl,
+  deriveCloneRepoNameFromUrl,
+  ensureCloneDestination
+} from './repo-clone-path'
 
 vi.mock('node:fs/promises', () => ({
   lstat: vi.fn(),
@@ -54,5 +58,14 @@ describe('deriveCloneOwnerFromUrl', () => {
         deriveCloneOwnerFromUrl
       )
     ).toEqual(['_git', '_git', '_git'])
+  })
+})
+
+describe('Windows clone source path parsing', () => {
+  it('strips .git followed by trailing backslashes on drive and UNC clone paths', () => {
+    expect(deriveCloneRepoNameFromUrl('C:\\Users\\team\\my-app.git\\')).toBe('my-app')
+    expect(deriveCloneRepoNameFromUrl('\\\\server\\share\\team\\my-app.git\\')).toBe('my-app')
+    expect(deriveCloneRepoNameFromUrl('C:\\Users\\team\\my-app\\.git\\')).toBe('my-app')
+    expect(deriveCloneOwnerFromUrl('C:\\Users\\team\\my-app\\.git\\')).toBe('team')
   })
 })

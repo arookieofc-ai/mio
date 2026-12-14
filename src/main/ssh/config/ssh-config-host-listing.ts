@@ -52,8 +52,8 @@ export function listClaimedConfigAliases(store: SshConnectionStore): Set<string>
 }
 
 /**
- * Read the store's parsed config into picker rows. The route snapshot deduplicates aliases the
- * parser repeats and is refreshed through the same queue imports use, so a list never races one.
+ * Read the store's parsed config into picker rows. The route snapshot is refreshed through the
+ * same queue imports use, so a list never races one.
  */
 export async function listSshConfigHostsForPicker(
   store: SshConnectionStore,
@@ -66,7 +66,7 @@ export async function listSshConfigHostsForPicker(
   const deletedAliases = new Set(
     store.listSuppressedSshConfigAliases().map((alias) => normalizeSshConfigAlias(alias))
   )
-  // Drop parser-level repeats of one alias; the first Host block carries OpenSSH's effective values.
+  // Case-variant aliases normalize to one row; keep the first.
   const seen = new Set<string>()
   const rows: SshConfigHostSummary[] = []
   for (const entry of snapshot.configHosts) {

@@ -1,7 +1,13 @@
 import {
   createSessionSearchClient,
+  isUnknownSessionSearchMethod,
   unavailableSessionSearchStatus
 } from '../../../../../shared/ai-vault/search/ai-vault-search-client'
+import { AiVaultSearchStatusSchema } from '../../../../../shared/ai-vault/search/ai-vault-search-contract'
+import type { AiVaultSearchStatus } from '../../../../../shared/ai-vault/search/ai-vault-search-types'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { isTauriNativeHost } from '../../tauri-native-host'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import type {
   AiVaultPrepareSessionResumeRequest,
@@ -26,11 +32,15 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId,
   normalizeExecutionHostScope,
+  parseRoutableExecutionHostId,
   toRuntimeExecutionHostId,
   type ExecutionHostId,
   type ExecutionHostScope
 } from '../../../../../shared/execution-host/execution-host'
-import { runtimeExecutionOwner } from '../../../../../shared/execution-host/local-proxy-runtime-environment'
+import {
+  isLocalProxyRuntimeEnvironmentId,
+  runtimeExecutionOwner
+} from '../../../../../shared/execution-host/local-proxy-runtime-environment'
 
 import {
   assertEnvironmentPairing,
@@ -45,23 +55,72 @@ import { requireActiveEnvironment } from '../../runtime/client/web-runtime-sessi
 import { noopUnsubscribe } from '../web-storage'
 import { translate } from '@/i18n/i18n'
 
+function pairedSearchTarget(hostId: ExecutionHostScope | undefined): RuntimeClientTarget | null {
+  const host = parseRoutableExecutionHostId(hostId)
+  if (
+    !isTauriNativeHost() ||
+    host?.kind !== 'runtime' ||
+    isLocalProxyRuntimeEnvironmentId(host.environmentId)
+  ) {
+    return null
+  }
+  return { kind: 'environment', environmentId: host.environmentId }
+}
+
+async function pairedSearchStatus(
+  target: RuntimeClientTarget,
+  enabled?: boolean
+): Promise<AiVaultSearchStatus> {
+  try {
+    const status =
+      enabled === undefined
+        ? await callRuntimeRpc(
+            target,
+            'aiVault.searchStatus',
+            {},
+            { background: true, wake: false }
+          )
+        : await callRuntimeRpc(target, 'aiVault.setSearchEnabled', { enabled })
+    return AiVaultSearchStatusSchema.parse(status)
+  } catch (error) {
+    if (isUnknownSessionSearchMethod(error)) {
+      throw new Error('host-too-old', { cause: error })
+    }
+    throw error
+  }
+}
+
 export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
   const search = createSessionSearchClient(
     (method, params) => callRuntimeResult(method, params),
     'relay'
   )
   return {
-    // A browser searches only its selected paired runtime.
-    searchSessions: (request, executionHostScope) =>
-      addressesOwnRuntime(executionHostScope)
+    searchSessions: (request, executionHostScope) => {
+      const target = pairedSearchTarget(executionHostScope)
+      if (target) {
+        return createSessionSearchClient(
+          (method, params) => callRuntimeRpc(target, method, params),
+          'runtime'
+        ).searchSessions(request)
+      }
+      return addressesOwnRuntime(executionHostScope)
         ? search.searchSessions(request)
-        : Promise.resolve({ kind: 'unavailable', reason: 'no-service' }),
-    searchStatus: (executionHostScope) =>
-      addressesOwnRuntime(executionHostScope)
+        : Promise.resolve({ kind: 'unavailable', reason: 'no-service' })
+    },
+    searchStatus: (executionHostScope) => {
+      const target = pairedSearchTarget(executionHostScope)
+      if (target) {
+        return pairedSearchStatus(target)
+      }
+      return addressesOwnRuntime(executionHostScope)
         ? search.searchStatus()
-        : Promise.resolve(unavailableSessionSearchStatus()),
-    // Host-index consent requires the desktop operator’s settings surface.
-    setSearchEnabled: () => Promise.reject(new Error('unsupported')),
+        : Promise.resolve(unavailableSessionSearchStatus())
+    },
+    setSearchEnabled: (hostId, enabled) => {
+      const target = pairedSearchTarget(hostId)
+      return target ? pairedSearchStatus(target, enabled) : Promise.reject(new Error('unsupported'))
+    },
     clearSearchIndex: () =>
       Promise.reject(new Error('Clearing Agent Session History is unavailable in the browser.')),
     buildHandoffPack: () => Promise.reject(new Error('unsupported')),

@@ -53,6 +53,7 @@ export function McpServersSettings({
       target={target}
       hostName={hostName}
       serverId={subPage.id}
+      enterKey={subPage.enterKey === true}
       onTitle={onTitle}
       onBack={back}
     />
@@ -60,7 +61,9 @@ export function McpServersSettings({
     <McpServersPane
       target={target}
       hostName={hostName}
-      onOpenServer={(id, title) => onSubPage({ id, title, host })}
+      onOpenServer={(id, title, intent) =>
+        onSubPage({ id, title, host, ...(intent?.enterKey ? { enterKey: true } : {}) })
+      }
     />
   )
 }

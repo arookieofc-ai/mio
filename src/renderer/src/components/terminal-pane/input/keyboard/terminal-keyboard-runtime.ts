@@ -22,6 +22,7 @@ import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
 import { resolveWindowsShiftEnterEncodingForPane } from './terminal-windows-shift-enter'
 import { hasCtrlEnterCsiUAuthorityForPane } from './terminal-ctrl-enter'
+import { resolveCtrlDeleteEncodingForPane } from './terminal-ctrl-delete'
 import { titleHasExplicitAgentIdentity } from '../../titles/title-agent-identity'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTerminalInputHostPlatform } from '../terminal-input-host-platform'
@@ -135,9 +136,12 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
   const isLocalWindowsConptyPane = windowsProbes.isLocalWindowsConptyPane
   const isWindowsCmdPromptPane = (): boolean =>
     windowsProbes.isWindowsCmdPromptPane(isActivePaneWindowsTerminalHost)
-  const getActivePaneWindowsShiftEnterEncoding = () => {
+  const getActivePane = () => {
     const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
+    return manager?.getActivePane() ?? manager?.getPanes()[0]
+  }
+  const getActivePaneWindowsShiftEnterEncoding = () => {
+    const pane = getActivePane()
     if (!pane) {
       return 'alt-enter' as const
     }
@@ -150,8 +154,7 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
     )
   }
   const isActivePaneWindowsTerminalHost = (): boolean => {
-    const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
+    const pane = getActivePane()
     return (
       resolveTerminalInputHostPlatform({
         clientPlatform: shortcutPlatform,
@@ -163,18 +166,15 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
     )
   }
   const getKittyKeyboardFlagsActivePane = (): number => {
-    const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
+    const pane = getActivePane()
     return pane ? (paneKittyKeyboardModesRef?.current.get(pane.id)?.flags ?? 0) : 0
   }
   const getModifyOtherKeysActivePane = (): number => {
-    const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
+    const pane = getActivePane()
     return pane ? (paneKittyKeyboardModesRef?.current.get(pane.id)?.modifyOtherKeys ?? 0) : 0
   }
   const hasActivePaneCtrlEnterCsiUAuthority = (): boolean => {
-    const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
+    const pane = getActivePane()
     if (!pane) {
       return false
     }
@@ -186,8 +186,7 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
     )
   }
   const isActivePaneNonAgentFullScreen = (): boolean => {
-    const manager = managerRef.current
-    const pane = manager?.getActivePane() ?? manager?.getPanes()[0]
+    const pane = getActivePane()
     if (pane?.terminal.buffer.active.type !== 'alternate') {
       return false
     }
@@ -225,7 +224,8 @@ export function createTerminalKeyboardRuntime(options: RuntimeOptions) {
       hasActivePaneCtrlEnterCsiUAuthority,
       getModifyOtherKeysActivePane,
       isActivePaneNonAgentFullScreen,
-      isWindowsCmdPromptPane
+      isWindowsCmdPromptPane,
+      () => resolveCtrlDeleteEncodingForPane(useAppStore.getState(), tabId, getActivePane())
     )
   const createCapturedInputSender = (pane: { id: number; leafId: string }, data: string) => {
     const capturedTransport = paneTransportsRef.current.get(pane.id)

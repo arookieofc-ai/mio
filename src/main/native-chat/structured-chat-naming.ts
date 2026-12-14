@@ -16,6 +16,7 @@ import {
 } from '../../shared/source-control/ai/generation/conversation-name-generation'
 import { hasStructuredChatPromptText } from '../../shared/agent-session/requests/structured-agent-session-first-prompt'
 import { sliceAtCodeUnitLimit } from '../../shared/text/surrogate-safe-text-slice'
+import { resolveStructuredChatProviderName } from './conversation-naming/structured-chat-provider-name'
 import {
   formatAgentGenerationFailureOutputForDisplay,
   type AgentGenerationFailureOutput
@@ -27,7 +28,6 @@ import type {
 import { neverThrowingStructuredAgentSessionLogger } from './agent-session-wire/host/structured-agent-session-logger'
 
 const GENERATION_RETRY_DELAYS_MS = [2000, 4000]
-const NAMING_ERROR_LIMIT = 1024
 const FAILURE_OUTPUT_ENTRIES = 32
 
 const waitFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -103,7 +103,7 @@ export function createStructuredChatNamingHandler(deps: StructuredChatNamingDeps
     failureOutputs.delete(sessionId)
   }
   const fail = (record: AgentSessionRecord, forName: string, failure: NamingRunFailure) => {
-    const message = sliceAtCodeUnitLimit(failure.error, NAMING_ERROR_LIMIT)
+    const message = sliceAtCodeUnitLimit(failure.error, 1024)
     // Distinguish actual failures even when their short messages are identical.
     const failedAt = Math.max(now(), (failures.get(record.sessionId)?.failure.failedAt ?? 0) + 1)
     failures.set(record.sessionId, {
@@ -270,8 +270,27 @@ export function createStructuredChatNamingHandler(deps: StructuredChatNamingDeps
       work.run(record, false)
       return true
     },
-    // Not a job: a pending generation must not swallow the user's rename. The record's 'user'
-    // source is what makes that generation's later write refuse.
+    setProviderName: async (sessionId, name) => {
+      const store = deps.getStore()
+      const record = store?.getRecord(sessionId),
+        normalized = record && resolveStructuredChatProviderName(record, name, deps)
+      if (!store || !record || !normalized) {
+        return false
+      }
+      const named = await store.compareAndSetConversationName(
+        sessionId,
+        normalized,
+        record.conversationName ?? null,
+        contextId(record)
+      )
+      if (!named) {
+        return false
+      }
+      forget(sessionId)
+      refresh(named.location.workspaceId, named.sessionId)
+      return true
+    },
+    // A user rename must not be swallowed by a pending generation.
     setUserName: async (sessionId, name, write, onApplied) => {
       const store = deps.getStore()
       if (!store?.getRecord(sessionId)) {

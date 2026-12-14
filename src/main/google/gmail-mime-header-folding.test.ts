@@ -88,3 +88,26 @@ it('leaves a header whose value is one over-long token as is', () => {
   expect(headers).toContain(`In-Reply-To: ${token}`)
   expect(headers).toContain(`References: <short@example.com> ${token}`)
 })
+
+it('folds a recipient list of over-wide addresses under the 998-byte limit', () => {
+  const address = `${'a'.repeat(64)}@${'b'.repeat(30)}.com`
+  const recipients = Array<string>(12).fill(address)
+  const emptyDraft = { ...draft, to: [] }
+  const message = buildMimeMessage({ ...emptyDraft, to: recipients })
+  const headers = message.slice(0, message.indexOf('\r\n\r\n'))
+  expect(
+    Math.max(...headers.split('\r\n').map((line) => Buffer.byteLength(line)))
+  ).toBeLessThanOrEqual(998)
+  expect(headers.replace(/\r\n(?=[ \t])/g, '')).toContain(`To: ${recipients.join(', ')}\r\n`)
+})
+
+it.each([
+  { idBytes: 986, max: 998, separate: false },
+  { idBytes: 987, max: 988, separate: true }
+])('folds a $idBytes-byte message id under the $max-byte limit', ({ idBytes, max, separate }) => {
+  const id = `<${'x'.repeat(idBytes - 8)}@e.com>`
+  const message = buildMimeMessage({ ...draft, to: [], references: id })
+  const headers = message.slice(0, message.indexOf('\r\n\r\n'))
+  expect(Math.max(...headers.split('\r\n').map((line) => Buffer.byteLength(line)))).toBe(max)
+  expect(headers.split('\r\n')).toContain(separate ? ` ${id}` : `References: ${id}`)
+})

@@ -1,9 +1,8 @@
 // One server's page: how it connects (its account, or its command or address), where it's on, a
 // switch per installed agent, and Remove. A server from a plugin is the plugin's to change or remove.
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pressable, Text, type HostInstance } from 'react-native'
 import { LogOut, MoreHorizontal, RefreshCw } from 'lucide-react-native'
-import type { BotToolDetails } from '../../../src/shared/bot-tools'
 import { botToolSignInUnreadable } from '../../../src/shared/bot-tool-sign-in'
 import { ListRow, SectionHeader } from '../components/list/ListGroup'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
@@ -17,15 +16,17 @@ import { SettingsNote, SettingsSection } from '../settings/settings-screen-frame
 import { pressedStyle } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import {
-  mcpServerDetailsRead,
-  type PhoneMcpServer,
-  type PhoneMcpServerList
-} from './mcp-server-operations'
-import { McpDetailRow, McpStatusDot } from './mcp-server-row-parts'
+import type { PhoneMcpServer, PhoneMcpServerList } from './mcp-server-operations'
+import { MobileMcpServerDetails, useServerDetails } from './MobileMcpServerDetails'
+import { McpStatusDot } from './mcp-server-row-parts'
 import { McpPageFrame } from './McpPageFrame'
-import { mcpServerAddress, mcpServerTitle, mcpWorkspacesValue } from './mcp-server-words'
-import { mcpAgentName, type useMcpServerActions } from './use-mcp-server-actions'
+import {
+  mcpAgentName,
+  mcpServerAddress,
+  mcpServerTitle,
+  mcpWorkspacesValue
+} from './mcp-server-words'
+import type { useMcpServerActions } from './use-mcp-server-actions'
 
 type Actions = ReturnType<typeof useMcpServerActions>
 
@@ -47,18 +48,19 @@ export function MobileMcpServerPage(props: {
   const styles = useThemedStyles(stylesSheet)
   const { server, actions, list } = props
   const title = mcpServerTitle(server)
-  const details = useServerDetails(props.client, server)
+  const { details, refresh } = useServerDetails(props.client, server, props.online)
   const moreRef = useRef<HostInstance>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const signIn = server.signIn
-  const needsSignIn = signIn !== undefined && signIn.state !== 'signed-in'
+  const keyMissing = server.keyMissing === true
+  const needsSignIn = !keyMissing && signIn !== undefined && signIn.state !== 'signed-in'
   const locked = !props.online
   const agents = props.agents ?? []
   const off = agents.filter((agent) => server.agentsOff.includes(agent))
   const unreadable = botToolSignInUnreadable(signIn)
   // An entry that doesn't open has no sign-in to sign out of; the footer signs in over it.
   const menu =
-    signIn && signIn.state !== 'signed-out' && !unreadable
+    signIn && !keyMissing && signIn.state !== 'signed-out' && !unreadable
       ? [
           {
             id: 'again',
@@ -104,7 +106,7 @@ export function MobileMcpServerPage(props: {
         ) : undefined
       }
       footer={
-        needsSignIn ? (
+        needsSignIn && server.transport === 'http' ? (
           <SheetPrimaryButton
             label={t('mcpServers.signIn', 'Sign in')}
             disabled={locked}
@@ -113,29 +115,50 @@ export function MobileMcpServerPage(props: {
         ) : undefined
       }
     >
-      {signIn ? (
+      {signIn || keyMissing ? (
         <SettingsSection first>
           <ListRow
             key="account"
-            title={t('mcpServers.account', 'Account')}
-            subtitle={
-              unreadable
-                ? t('mcpServers.unreadable', 'Saved sign-in or key can’t be opened. Sign in again.')
-                : needsSignIn
-                  ? t('mcpServers.needsSignIn', 'Needs sign-in')
-                  : undefined
+            title={
+              unreadable || keyMissing
+                ? t('mcpServers.credentials', 'Credentials')
+                : t('mcpServers.account', 'Account')
             }
-            subtitleIcon={needsSignIn ? <McpStatusDot tone="amber" /> : undefined}
-            value={needsSignIn ? undefined : t('mcpServers.signedIn', 'Signed in')}
+            subtitle={
+              keyMissing
+                ? t('bots.tools.keyMissing', 'Saved key is missing')
+                : unreadable
+                  ? t(
+                      'mcpServers.unreadable',
+                      'Saved sign-in or key can’t be opened. Sign in again.'
+                    )
+                  : signIn?.state === 'lost'
+                    ? t('mcpServers.signInAgain', 'Sign in again')
+                    : needsSignIn
+                      ? t('mcpServers.needsSignIn', 'Needs sign-in')
+                      : undefined
+            }
+            subtitleIcon={needsSignIn || keyMissing ? <McpStatusDot tone="amber" /> : undefined}
+            value={needsSignIn || keyMissing ? undefined : t('mcpServers.signedIn', 'Signed in')}
           />
+          {unreadable || keyMissing ? null : workspacesRow}
+        </SettingsSection>
+      ) : null}
+      {details ? (
+        <MobileMcpServerDetails
+          key={JSON.stringify([server.id, server.detail, details.version])}
+          server={server}
+          details={details}
+          online={props.online}
+          update={actions.update}
+          onSaved={refresh}
+        />
+      ) : null}
+      {!signIn || unreadable || keyMissing ? (
+        <SettingsSection first={!signIn && !keyMissing && !details}>
           {workspacesRow}
         </SettingsSection>
-      ) : (
-        <>
-          {details ? <SettingsSection first>{detailRows(details, t)}</SettingsSection> : null}
-          <SettingsSection first={!details}>{workspacesRow}</SettingsSection>
-        </>
-      )}
+      ) : null}
       <SectionHeader
         title={t('mcpServers.agents', 'Agents')}
         trailing={
@@ -233,58 +256,6 @@ export function MobileMcpServerPage(props: {
       />
     </McpPageFrame>
   )
-}
-
-/** How a server Mio doesn't sign in to runs: its command or address, with secrets as names only. */
-function detailRows(details: BotToolDetails, t: ReturnType<typeof useMobileTranslation>) {
-  const { server } = details
-  if ('url' in server) {
-    return [
-      <McpDetailRow key="url" label={t('mcpServers.url', 'URL')} value={server.url} />,
-      ...server.headers.map((header) => (
-        <McpDetailRow key={`h:${header.key}`} label={header.key} value="" secret />
-      ))
-    ]
-  }
-  return [
-    <McpDetailRow
-      key="command"
-      label={t('mcpServers.command', 'Command')}
-      value={server.command}
-    />,
-    ...(server.args.length > 0
-      ? [
-          <McpDetailRow
-            key="args"
-            label={t('mcpServers.arguments', 'Arguments')}
-            value={server.args.join(' ')}
-          />
-        ]
-      : []),
-    ...server.env.map((env) => (
-      <McpDetailRow key={`e:${env.key}`} label={env.key} value="" secret />
-    ))
-  ]
-}
-
-/** The saved command or address, read again when the server changes; null until read. */
-function useServerDetails(client: RpcClient | null, server: PhoneMcpServer): BotToolDetails | null {
-  const [details, setDetails] = useState<BotToolDetails | null>(null)
-  const signsIn = server.signIn !== undefined
-  useEffect(() => {
-    if (!client || signsIn) {
-      return undefined
-    }
-    let live = true
-    void mcpServerDetailsRead
-      .request(client, { id: server.id })
-      .then((reply) => live && setDetails(mcpServerDetailsRead.interpret(reply)))
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [client, server.id, server.detail, signsIn])
-  return signsIn ? null : details
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({

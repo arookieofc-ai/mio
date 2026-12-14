@@ -1,3 +1,6 @@
+import type { Bot } from '../../../../shared/bot-types'
+import { botOfHomeWorkspace } from '../../../../shared/bots/bot-homes'
+import { createChatMioSessionIdResolver } from '../../orchestration/addressing/session-lineage/canonical-mio-session-id'
 import { normalizeSourceControlAiSettings } from '../../../../shared/source-control/ai/settings/source-control-ai-settings'
 import { resolveSourceControlActionRecipe } from '../../../../shared/source-control/ai/source-control-ai-operation-policy'
 import { normalizeSourceControlActionRecipe } from '../../../../shared/source-control/ai/recipes/source-control-ai-actions'
@@ -28,11 +31,13 @@ type StructuredChatNamingRuntime = {
   resolveNamingEnvironment: (agent: string) => Promise<Record<string, string>>
   getAgentEnvResolvers: () => CommitMessageAgentEnvironmentResolvers | undefined
   workerTaskTitle: StructuredChatNamingDeps['workerTaskTitle']
+  isWorkerChat?: StructuredChatNamingDeps['isWorkerChat']
   retitleOpenTab: StructuredChatNamingDeps['onNamed']
 }
 
 export function structuredChatNamingDeps(
   getStore: () => {
+    getBots?: () => readonly Bot[]
     getSettings: () => Parameters<typeof resolveTextGenerationParams>[0] &
       AgentLaunchProfileSettings &
       ReturnType<StructuredChatNamingDeps['getSettings']> &
@@ -53,6 +58,23 @@ export function structuredChatNamingDeps(
       return host ? host.namingPrompt(sessionId) : ''
     },
     workerTaskTitle: runtime.workerTaskTitle,
+    isWorkerChat: runtime.isWorkerChat,
+    isBotHomeChat: (record) => {
+      const bot = botOfHomeWorkspace(getStore().getBots?.() ?? [], record.location.workspaceId)
+      const homeSessionId = bot?.chatSessionId
+      if (!homeSessionId) {
+        return false
+      }
+      const store = getStructuredAgentSessionHost()?.deps.store
+      if (!store) {
+        return homeSessionId === record.sessionId
+      }
+      const rootOf = createChatMioSessionIdResolver({
+        listRecords: store.listConversations,
+        lineageRevision: store.lineageRevision
+      })
+      return rootOf(homeSessionId) === rootOf(record.sessionId)
+    },
     generate: async (record, firstPrompt, shouldExecute) => {
       // Unsupported execution contexts keep the seed regardless of native naming settings.
       if (record.location.wslDistro !== null) {

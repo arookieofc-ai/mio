@@ -78,11 +78,14 @@ export function openTerminalHtmlFileInBrowser(params: TerminalHtmlFileBrowserTar
     return false
   }
   if (!params.linkContext) {
-    activateAndRevealWorkspace(params.worktreeId, { providesInitialSurface: true })
+    activateAndRevealWorkspace(params.placementWorkspaceId ?? params.worktreeId, {
+      providesInitialSurface: true
+    })
   }
   openFileInBrowserTab({
     filePath: params.filePath,
     worktreeId: params.worktreeId,
+    placementWorkspaceId: params.placementWorkspaceId,
     ...(params.linkContext ? { fileExecutionHostId: params.fileExecutionHostId } : {}),
     ...(params.linkContext
       ? {

@@ -10,7 +10,7 @@ import {
   ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY
 } from '../../../../../../../shared/orchestration/orchestration-runtime-capabilities'
 import { WorkerStartParams } from '../../../../../../../shared/rpc-contract/orchestration/orchestration-worker-start-params'
-import { peerCoordinatmioller } from '../../../../../orchestration/addressing/orchestration-caller-identity'
+import { peerCoordinatorCaller } from '../../../../../orchestration/addressing/orchestration-caller-identity'
 import { startRemoteOwnedWorker } from '../../../../../orchestration/federation/remote-owned/remote-owned-start'
 import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
 import { eraseRpcMethods, isStreamingMethod, type RpcContext } from '../../../../core'
@@ -723,7 +723,7 @@ describe('worker-start --retry-of launch preference rehydration', () => {
               ]
             }
           }
-          const caller = peerCoordinatmioller(
+          const caller = peerCoordinatorCaller(
             peer.db.admitPeerRun({
               peerFingerprint: 'home_fp',
               peerRun: meta!.orchestrationPeerRun!

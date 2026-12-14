@@ -68,6 +68,24 @@ describe('a login refreshed on this host', () => {
     expect(due.forms).toHaveLength(1)
   })
 
+  it('forces a refresh when joining a non-forced check that returns fresh', async () => {
+    const { refresher, deps, forms } = setup({
+      rotates: false,
+      login: { expiresAt: NOW + 60 * 60_000 }
+    })
+
+    const nonForced = refresher.refresh('a', deps, false)
+    const forcedFirst = refresher.refresh('a', deps, true)
+    const forcedSecond = refresher.refresh('a', deps, true)
+
+    expect(await Promise.all([nonForced, forcedFirst, forcedSecond])).toEqual([
+      'fresh',
+      'refreshed',
+      'refreshed'
+    ])
+    expect(forms).toHaveLength(1)
+  })
+
   it('sends a client secret only for a login that has one', async () => {
     const plain = setup({ rotates: true })
     plain.answer(() => json(200, { access_token: 'a2', refresh_token: 'r2', expires_in: 60 }))

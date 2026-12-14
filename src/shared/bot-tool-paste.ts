@@ -40,8 +40,14 @@ export function parseBotToolPaste(
     }
     return result.data
   }
-  const parsed = tokenizeCustomCommandTemplate(text, platform === 'win32' ? 'literal' : 'escape')
-  if (!parsed.ok || parsed.spans.some((span) => span.divergesFromShell) || /[\r\n]/.test(text)) {
+  // A continued line pastes as one command; anything else with a newline is several commands.
+  const lines = joinLineContinuations(text, platform !== 'win32')
+  const single = lines.length === 1 && !/[\r\n]/.test(lines[0]) ? lines[0] : null
+  const parsed =
+    single === null
+      ? { ok: false as const }
+      : tokenizeCustomCommandTemplate(single, platform === 'win32' ? 'literal' : 'escape')
+  if (!parsed.ok || parsed.spans.some((span) => span.divergesFromShell)) {
     throw new Error(
       t(
         'bots.tools.paste.badCommand',

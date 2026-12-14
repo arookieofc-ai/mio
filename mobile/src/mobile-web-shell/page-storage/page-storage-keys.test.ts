@@ -101,3 +101,22 @@ describe('what init may carry', () => {
     expect(pageStorageEntriesForInit(at)).toEqual({ entries: at, dropped: [], oversize: [] })
   })
 })
+
+it('refreshes both session preferences in a mounted session page', async () => {
+  const page = await import('../bridge/page-storage/page-async-storage')
+  const keys = ['mio:newAgentSurface', 'mio:defaultSessionView']
+  page.publishPageStorage(
+    { 'mio:newAgentSurface': 'terminal' },
+    () => true,
+    'host-1',
+    SESSION_ROUTE
+  )
+  page.refreshPageTerminalSettings(
+    { 'mio:newAgentSurface': 'chat', 'mio:defaultSessionView': 'chat' },
+    []
+  )
+  expect(await page.default.multiGet(keys)).toEqual([
+    ['mio:newAgentSurface', 'chat'],
+    ['mio:defaultSessionView', 'chat']
+  ])
+})

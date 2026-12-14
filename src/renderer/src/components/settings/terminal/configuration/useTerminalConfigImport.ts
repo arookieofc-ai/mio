@@ -8,6 +8,9 @@ import type {
 } from '../../../../../../shared/terminal/appearance/terminal-config-import-preview'
 import { getSystemPrefersDark } from '@/lib/terminal/appearance/terminal-theme'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import { useAppStore } from '@/store/index'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { useTranslate } from '@/i18n/use-translate'
 
 export type UseTerminalConfigImportReturn = {
   format: TerminalConfigImportFormat
@@ -24,10 +27,10 @@ export type UseTerminalConfigImportReturn = {
 }
 
 export function useTerminalConfigImport(
-  updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>,
   // Accept unloaded settings so the parent retains stable hook order; defer applying until settings exist.
   settings: GlobalSettings | null
 ): UseTerminalConfigImportReturn {
+  const t = useTranslate()
   const [format, setFormat] = useState<TerminalConfigImportFormat>('ghostty')
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<TerminalConfigImportPreview | null>(null)
@@ -105,12 +108,14 @@ export function useTerminalConfigImport(
     setApplyError(null)
     try {
       // Await persistence before marking applied so rejected IPC cannot report success.
-      await updateSettings(merged)
+      await useAppStore.getState().updateSettingsOrThrow(merged)
       if (mountedRef.current && requestId === requestIdRef.current) {
         setApplied(true)
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to apply settings'
+      const message =
+        readIpcErrorDetail(err) ??
+        t('auto.components.settings.TerminalConfigImport.applyFailed', 'Failed to apply settings')
       if (mountedRef.current) {
         setApplyError(message)
       }

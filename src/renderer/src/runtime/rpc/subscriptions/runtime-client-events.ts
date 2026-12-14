@@ -10,6 +10,10 @@ import { getRuntimeEnvironmentRevision } from '../environment-revisions/runtime-
 import { subscribeRuntimeEnvironment } from '../environment-revisions/runtime-environment-pairing-refresh'
 import { answerBrowserClientHostRequest } from '../../browser/client-hosting/browser-client-host-request-answer'
 import { readHostPRAutoRefreshCadence } from '@/store/github/refresh/remote-host-pr-auto-refresh-cadence-sync'
+import {
+  beginSleptRemoteMirroredPtyDropBatch,
+  flushSleptRemoteMirroredPtyDropBatch
+} from '../../web-session-tabs-sync/snapshots/slept-remote-pty-drop-batch'
 
 export type RuntimeClientEventSubscription = {
   unsubscribe: () => void
@@ -24,30 +28,51 @@ export async function subscribeRuntimeClientEvents(
   // Managed SSH hosts reach this desktop's browser through the desktop browser bridge instead.
   options: { hostsBrowserPages: boolean; onClose?: () => void } = { hostsBrowserPages: false }
 ): Promise<RuntimeClientEventSubscription> {
-  const handle = await subscribeRuntimeEnvironment(
-    {
-      selector: environmentId,
-      method: 'runtime.clientEvents.subscribe',
-      // Older servers ignore params; newer ones ask only sockets advertising host requests.
-      ...(options.hostsBrowserPages ? { params: { browserHostRequests: true } } : {}),
-      timeoutMs: 15_000,
-      expectedEnvironmentPairingRevision: getRuntimeEnvironmentRevision(environmentId)
-    },
-    {
-      onResponse: (response) => {
-        handleRuntimeClientEventResponse(
-          environmentId,
-          response,
-          onEvent,
-          onError,
-          onReplayedAfterReconnect
-        )
+  const sleepDropBatchToken = beginSleptRemoteMirroredPtyDropBatch(environmentId)
+  const flushSleepDrops = (): void =>
+    flushSleptRemoteMirroredPtyDropBatch(environmentId, sleepDropBatchToken)
+  let handle: Awaited<ReturnType<typeof subscribeRuntimeEnvironment>>
+  try {
+    handle = await subscribeRuntimeEnvironment(
+      {
+        selector: environmentId,
+        method: 'runtime.clientEvents.subscribe',
+        // Older servers ignore params; newer ones ask only sockets advertising host requests.
+        ...(options.hostsBrowserPages ? { params: { browserHostRequests: true } } : {}),
+        timeoutMs: 15_000,
+        expectedEnvironmentPairingRevision: getRuntimeEnvironmentRevision(environmentId)
       },
-      onError,
-      onClose: options.onClose
+      {
+        onResponse: (response) => {
+          handleRuntimeClientEventResponse(
+            environmentId,
+            response,
+            onEvent,
+            onError,
+            flushSleepDrops,
+            onReplayedAfterReconnect
+          )
+        },
+        onError: (error) => {
+          flushSleepDrops()
+          onError(error)
+        },
+        onClose: () => {
+          flushSleepDrops()
+          options.onClose?.()
+        }
+      }
+    )
+  } catch (error) {
+    flushSleepDrops()
+    throw error
+  }
+  return {
+    unsubscribe: () => {
+      flushSleepDrops()
+      handle.unsubscribe()
     }
-  )
-  return { unsubscribe: handle.unsubscribe }
+  }
 }
 
 function handleRuntimeClientEventResponse(
@@ -55,9 +80,11 @@ function handleRuntimeClientEventResponse(
   response: RuntimeRpcResponse<unknown>,
   onEvent: (event: RuntimeClientEvent) => void,
   onError: (error: unknown) => void,
+  flushSleepDrops: () => void,
   onReplayedAfterReconnect?: () => void
 ): void {
   if (response.ok === false) {
+    flushSleepDrops()
     onError(response.error)
     return
   }
@@ -66,6 +93,7 @@ function handleRuntimeClientEventResponse(
   }
   const message = response.result as RuntimeClientEventStreamMessage
   if (message.type === 'ready') {
+    flushSleepDrops()
     for (const sshState of message.snapshot?.sshStates ?? []) {
       const state = admitSshConnectionState(sshState.state, sshState.targetId)
       if (state) {
@@ -77,6 +105,7 @@ function handleRuntimeClientEventResponse(
     return
   }
   if (message.type === 'end') {
+    flushSleepDrops()
     return
   }
   if (message.type === 'browserHostRequested') {

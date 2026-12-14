@@ -8,12 +8,12 @@ import type { ProviderProcessLaunch } from '../../provider-process/provider-proc
 import { buildCodexAppServerExitError } from './codex-app-server-exit-error'
 import { withProviderSpawnAbsence } from '../../provider-process/provider-executable-missing'
 import { afterProviderOutputDrains } from '../../provider-process/provider-exit-output-drain'
-import { initializeCodexAppServerConnection } from './codex-app-server-handshake'
-import { CodexAppServerHandshakeExitUnprovenError } from './codex-app-server-handshake-exit-proof'
 import {
-  CodexAppServerTimeoutError,
-  CodexAppServerUnsupportedError
-} from './codex-app-server-session'
+  initializeCodexAppServerConnection,
+  isCodexHandshakeRequestError
+} from './codex-app-server-handshake'
+import { CodexAppServerHandshakeExitUnprovenError } from './codex-app-server-handshake-exit-proof'
+import { CodexAppServerTimeoutError } from './codex-app-server-request-error'
 import { createCodexAppServerRecordDispatcher } from './codex-app-server-record-dispatch'
 import { createCodexRecordReader } from './codex-agent-message-delta-merging'
 import { withProviderRequestTimeout } from '../../provider-process/provider-request-timeout'
@@ -287,10 +287,12 @@ async function connectCodexAppServer(
 
   let handshaking = false
   try {
-    // A spawn that failed has no pid; the handshake below reports why.
+    // A spawn that failed has no pid; its error is already recorded.
     await awaitProviderChildSpawn(child)
     if (child.pid !== undefined) {
       await handlers.onSpawned?.(child.pid)
+    } else if (terminalError) {
+      throw terminalError
     }
     if (initialize) {
       handshaking = true
@@ -301,9 +303,7 @@ async function connectCodexAppServer(
     if ((await close()) !== true) {
       throw new CodexAppServerHandshakeExitUnprovenError(connection, error)
     }
-    throw !handshaking ||
-      error instanceof CodexAppServerUnsupportedError ||
-      error instanceof CodexAppServerTimeoutError
+    throw !handshaking || isCodexHandshakeRequestError(error)
       ? error
       : buildExitError(error instanceof Error ? error : new Error(String(error)))
   }

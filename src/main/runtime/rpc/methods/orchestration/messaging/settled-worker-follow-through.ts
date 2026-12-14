@@ -12,7 +12,7 @@ import {
 import { FOLLOW_UP_MESSAGE_TYPES } from '../../../../orchestration/db/dispatch-context/worker-follow-up-plan'
 import {
   peerCoordinatorAddress,
-  peerCoordinatmioller,
+  peerCoordinatorCaller,
   type OrchestrationEntryCaller
 } from '../../../../orchestration/addressing/orchestration-caller-identity'
 import { resolveMioSessionParty } from '../../../../orchestration/addressing/orchestration-party'
@@ -316,7 +316,7 @@ function senderCaller(
 ): OrchestrationEntryCaller | undefined {
   const peerRun = db.getPeerRun(message.run_id)
   if (peerRun && message.from_handle === peerCoordinatorAddress(peerRun.conversation_id)) {
-    return peerCoordinatmioller(peerRun)
+    return peerCoordinatorCaller(peerRun)
   }
   const from = message.from_handle
   const sessionId = parseMioSessionAddress(from)

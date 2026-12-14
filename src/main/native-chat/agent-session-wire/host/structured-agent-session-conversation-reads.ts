@@ -41,7 +41,7 @@ type ReadContext = {
   readCommands: StructuredAgentSessionClientDelivery['readCommandsSettled']
   conversation: (id: string) => Promise<StructuredAgentSessionHostSession>
   publishStatus: (id: string) => void
-  runtimeState: Pick<StructuredAgentSessionHostRuntimeState, 'startFlights'>
+  runtimeState: Pick<StructuredAgentSessionHostRuntimeState, 'startFlights' | 'currentEventSink'>
 }
 
 /** Readers share the conversation owner; inventory never founds a journal or prepares a provider. */
@@ -91,7 +91,7 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
     /** Opened at rest; pending prompts wait only while the conversation can answer them. */
     agentReadPage: async (sessionId: string, limit: number): Promise<AgentReadJournalPage> => {
       const journal = await journalOf(sessionId)
-      const { deps, sessions } = context()
+      const { deps, sessions, runtimeState } = context()
       const work = await hostStructuredAgentSessionCurrentWork(
         { store: deps.store, sessions },
         sessionId
@@ -100,7 +100,8 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
       const page = await readAgentJournalPage(
         journal,
         { sessionId, limit },
-        (itemId) => actionable?.has(itemId) ?? true
+        (itemId) => actionable?.has(itemId) ?? true,
+        (readers) => runtimeState.currentEventSink(sessionId)?.liveText(readers) ?? []
       )
       const record = deps.store.getRecord(sessionId)
       const session = sessions.get(sessionId)

@@ -1,7 +1,7 @@
 // A server page's own details, edited in place like an agent's launch fields: Launch (command, its
 // arguments and environment) for a command server, Connection (URL and headers) for an HTTP one
 // Mio doesn't sign in to. A change saves when focus leaves the card.
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -10,6 +10,7 @@ import { BotToolSecretRows } from '@/components/bots/BotToolSecretRows'
 import { botToolErrorMessage } from '@/components/bots/bot-tools-client'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   botToolDraftError,
   botToolDraftInput,
@@ -51,13 +52,16 @@ export function McpServerLaunchGroup({
   target,
   server,
   platform,
-  readOnly
+  readOnly,
+  promptHeaderCount = 0
 }: {
   target: RuntimeClientTarget
   server: McpServerView
   platform: NodeJS.Platform
   /** A plugin's server: its details are the plugin's. */
   readOnly: boolean
+  /** Incremented when the user clicks Enter key to jump straight to Headers. */
+  promptHeaderCount?: number
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [details, setDetails] = useState<McpServerDetails | null>(null)
@@ -65,6 +69,9 @@ export function McpServerLaunchGroup({
   const [argsLine, setArgsLine] = useState('')
   const [revision, setRevision] = useState(0)
   const [saving, setSaving] = useState(false)
+  const headersRef = useRef<HTMLDivElement>(null)
+  const handledPromptRef = useRef(0)
+  const [seededHeaderId, setSeededHeaderId] = useState<string | null>(null)
   const { id } = server
   useEffect(() => {
     let live = true
@@ -90,6 +97,33 @@ export function McpServerLaunchGroup({
     // A save elsewhere changes the row; read the details again with it.
   }, [target, id, platform, revision, server.detail])
 
+  useEffect(() => {
+    if (
+      !promptHeaderCount ||
+      promptHeaderCount === handledPromptRef.current ||
+      !draft ||
+      draft.mode === 'command' ||
+      readOnly
+    ) {
+      return
+    }
+    if (draft.headers.length === 0) {
+      // Seed a blank header and handle the prompt on the next run, once its input exists.
+      const rowId = createBrowserUuid()
+      setSeededHeaderId(rowId)
+      setDraft({ ...draft, headers: [{ id: rowId, key: '', value: '', configured: false }] })
+      return
+    }
+    handledPromptRef.current = promptHeaderCount
+    const raf = requestAnimationFrame(() => {
+      headersRef.current?.scrollIntoView({ block: 'nearest' })
+      const inputs = headersRef.current?.querySelectorAll<HTMLInputElement>('input')
+      const target = inputs ? Array.from(inputs).find((input) => !input.value) : undefined
+      ;(target ?? inputs?.[0])?.focus()
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [draft, promptHeaderCount, readOnly])
+
   if (!details || !draft) {
     return null
   }
@@ -106,11 +140,24 @@ export function McpServerLaunchGroup({
     command && args && !argsFixed
       ? { ...base, args: args.map((value, index) => ({ id: String(index), value })) }
       : base
+  const seededRow = !command && draft.headers.length === 1 ? draft.headers[0] : undefined
+  const untouchedSeededHeader =
+    seededRow?.id === seededHeaderId &&
+    !seededRow.key &&
+    !seededRow.value &&
+    draft.name === details.server.name &&
+    'url' in details.server &&
+    draft.url === details.server.url
   const save = (base: BotToolDraft = draft): void => {
     const next = withArgs(base)
     const input = botToolDraftInput(next)
     const saved = botToolDraftInput(draftFromServer(details.server))
-    if (saving || (command && !args) || JSON.stringify(input) === JSON.stringify(saved)) {
+    if (
+      saving ||
+      untouchedSeededHeader ||
+      (command && !args) ||
+      JSON.stringify(input) === JSON.stringify(saved)
+    ) {
       return
     }
     const invalid = botToolDraftError(next, platform, t, details)
@@ -226,15 +273,17 @@ export function McpServerLaunchGroup({
             </Field>
             <Field label={t('settings.mcpServers.connection.headers', 'Headers')}>
               {() => (
-                <BotToolSecretRows
-                  kind="header"
-                  dense
-                  locked
-                  rows={draft.headers}
-                  onChange={(headers) =>
-                    change({ ...draft, headers }, headers.length < draft.headers.length)
-                  }
-                />
+                <div ref={headersRef}>
+                  <BotToolSecretRows
+                    kind="header"
+                    dense
+                    locked
+                    rows={draft.headers}
+                    onChange={(headers) =>
+                      change({ ...draft, headers }, headers.length < draft.headers.length)
+                    }
+                  />
+                </div>
               )}
             </Field>
           </>

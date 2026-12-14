@@ -133,6 +133,7 @@ patchedDependencies:
   '@xterm/addon-serialize@0.15.0-beta.330': config/patches/@xterm__addon-serialize@0.15.0-beta.330.patch
   '@xterm/xterm@6.1.0-beta.336': config/patches/@xterm__xterm@6.1.0-beta.336.patch
   lint-staged@16.4.0: config/patches/lint-staged@16.4.0.patch
+  marked@17.0.6: config/patches/marked@17.0.6.patch
   '@vscode/windows-process-tree@0.8.0': config/patches/@vscode__windows-process-tree@0.8.0.patch
   i18next-cli@1.74.2: config/patches/i18next-cli@1.74.2.patch
   ws@8.23.1: config/patches/ws@8.23.1.patch

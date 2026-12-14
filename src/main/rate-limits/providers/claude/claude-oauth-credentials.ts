@@ -19,6 +19,7 @@ export type ClaudeOAuthCredentialReadResult = {
   hasRefreshableCredentials: boolean
   /** Epoch ms; Claude Code 2.1.x records it beside the refresh token. */
   refreshTokenExpiresAt?: number
+  accessTokenExpiresAt?: number
   /** Last plan Claude Code wrote beside this token, e.g. "pro" or "max_20x"; not live billing. */
   planType?: string
   source: ClaudeOAuthCredentialSource
@@ -37,6 +38,7 @@ const schema = lazyZodSchema(() =>
       .object({
         accessToken: z.string().optional(),
         refreshToken: z.string().optional(),
+        expiresAt: z.unknown().optional(),
         refreshTokenExpiresAt: z.unknown().optional(),
         // Plan metadata never decides whether the token is usable.
         subscriptionType: z.unknown().optional(),
@@ -56,6 +58,7 @@ export function parseClaudeOAuthCredentialsJson(
     return {
       token: oauth?.accessToken || null,
       hasRefreshableCredentials: Boolean(oauth?.refreshToken),
+      ...(typeof oauth?.expiresAt === 'number' ? { accessTokenExpiresAt: oauth.expiresAt } : {}),
       ...(typeof oauth?.refreshTokenExpiresAt === 'number'
         ? { refreshTokenExpiresAt: oauth.refreshTokenExpiresAt }
         : {}),

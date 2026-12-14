@@ -1,5 +1,10 @@
 import type { LinearSaveIssueRequest } from '../../shared/linear/agent-access'
-import { getOptionalStringFlag, getRepeatedStringFlag } from '../arguments/flags'
+import {
+  getOptionalStringFlag,
+  getOptionalStringFlagAllowingEmpty,
+  getPresentStringFlag,
+  getRepeatedStringFlag
+} from '../arguments/flags'
 import {
   buildLinearCurrentContext,
   getDueDateFlag,
@@ -23,7 +28,7 @@ export async function buildSaveIssueRequest(
     throw new RuntimeClientError('invalid_argument', 'Pass either <id> or --current, not both')
   }
   const body = await readLinearBody(flags, cwd, { required: false })
-  const description = getOptionalStringFlag(flags, 'description')
+  const description = getOptionalStringFlagAllowingEmpty(flags, 'description')
   if (body !== undefined && description !== undefined) {
     throw new RuntimeClientError('invalid_argument', 'Use either --description or --body, not both')
   }
@@ -51,7 +56,7 @@ function getNullableStringFlag(
   flags: Map<string, string | boolean>,
   name: string
 ): string | null | undefined {
-  const value = getOptionalStringFlag(flags, name)
+  const value = getPresentStringFlag(flags, name)
   return value === 'null' ? null : value
 }
 

@@ -18,13 +18,7 @@ import {
   readLocalRuntimeCapabilityObservation,
   subscribeLocalRuntimeCapabilityObservation
 } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
-import { hostWorktreeTarget } from '../../../../shared/worktree/host-qualified-identity'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { selectWorkspaceByHostTarget } from '@/store/workspaces/selection/workspace-host-target'
-import {
-  selectWorktreesByRepo,
-  selectFolderWorkspaces
-} from '@/store/workspaces/catalog/workspace-record-fields'
 import { useEffect, useMemo } from 'react'
 import { readHostAgentLaunchDefaults } from '../../runtime/agent-launch-settings/agent-launch-settings-transport'
 import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
@@ -51,6 +45,10 @@ import {
   agentPickerEntriesFromRows,
   type AgentPickerEntry
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
+import {
+  resolveAgentPickerWorkspaceId,
+  useAgentPickerConcreteWorkspace
+} from './agent-picker-workspace-scope'
 
 export { useAgentPickerInventoryEntries, type AgentPickerInventorySource }
 export function useAgentLaunchPickerInventory(
@@ -88,8 +86,10 @@ export function useAgentLaunchPickerInventorySource(
       }
     })
   const executionHostId = context?.executionHostId ?? pickerRoute().executionHostId
+  const parsedExecutionHost = parseExecutionHostId(executionHostId)
   const target = structuredAgentSessionTargetForHost(executionHostId)
   const agentsVersion = useHostStructuredAgentsVersion()
+  const runtimeHost = parsedExecutionHost?.kind === 'runtime'
   const registeredAgents = recomputeOn(
     [agentsVersion, executionHostId, target?.kind, context?.runtimeId],
     () =>
@@ -101,23 +101,17 @@ export function useAgentLaunchPickerInventorySource(
   const repo = context?.workspace.repoId
     ? store.getState().repos.find((candidate) => candidate.id === context.workspace.repoId)
     : undefined
-  const workspaceId = worktreeId ?? context?.workspace.worktreeId
+  const workspaceId = resolveAgentPickerWorkspaceId({
+    worktreeId,
+    contextWorktreeId: context?.workspace.worktreeId,
+    runtimeHost
+  })
   const selector = workspaceId ? `id:${workspaceId}` : repo ? `path:${repo.path}` : undefined
-  const state = store.getState()
-  const hostId = parseExecutionHostId(executionHostId)?.id
-  const worktrees = selectWorktreesByRepo(state)
-  const folders = selectFolderWorkspaces(state)
-  const selectedWorkspace = useMemo(
-    () =>
-      workspaceId &&
-      hostId &&
-      selectWorkspaceByHostTarget(
-        { worktreesByRepo: worktrees ?? {}, folderWorkspaces: folders ?? [] },
-        hostWorktreeTarget({ id: workspaceId, hostId })
-      ),
-    [workspaceId, hostId, worktrees, folders]
+  const concreteWorkspace = useAgentPickerConcreteWorkspace(
+    store.getState(),
+    workspaceId,
+    parsedExecutionHost?.id
   )
-  const concreteWorkspace = !!selectedWorkspace
   const hostCapabilities =
     target?.kind === 'local'
       ? localCapabilities.state === 'known'

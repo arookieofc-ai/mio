@@ -184,11 +184,12 @@ patchedDependencies:
   '@xterm/addon-ligatures@0.11.0-beta.330': 47405b9994b5acf1b4e90b49250358c1ca03649854d59560e7732b72fe336920
   '@xterm/addon-search@0.17.0-beta.330': eee5338dd2621ece46e79c61ec06766cd7fadaf79ffdb24e2a8ab68e97ef31f0
   '@xterm/addon-serialize@0.15.0-beta.330': 5b1715404c974b396e162f76ebfcc7c97f495adea5bf455084a3c6d4cab2dc53
-  '@xterm/addon-webgl@0.20.0-beta.329': 39debe328e33ecae016b8434ba7636ec56cdf3386aa8451b8347f039a7541fe6
+  '@xterm/addon-webgl@0.20.0-beta.329': 6c0fd256417edfc7c4806b7bb445de51907843530cfaa98d4bd42d9b30637c06
   '@xterm/xterm@6.1.0-beta.336': 41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9
   glob@13.0.6: 163edae2cab27bf7a8cf791c9a0ee368b596bfef898e490b3b77e7e44a8f0223
   i18next-cli@1.74.2: 2ee32eef742615cd133e1a6940f027deb3723a8430bb7953bba3a6769b0aac47
   lint-staged@16.4.0: ad726b4f6967085fe1c1227b01618ee1d9c5d4146460238fb77957baa857fa7f
+  marked@17.0.6: 9758c95fa4f1279066cd64484e81668d79021b6d18fdec15703ea82e109d266d
   mermaid@11.17.2: eca98bdc7624d4074bc520d90046001ab0fd9e2446da76893b2a91b651430c8c
   minimatch@10.2.5: 4324868e550a69eee9addc4801001bee415e98339c9b2b88d6ab4fc6028741c6
   minimatch@10.2.6: 4324868e550a69eee9addc4801001bee415e98339c9b2b88d6ab4fc6028741c6
@@ -511,7 +512,7 @@ importers:
         version: 0.13.0-beta.330(@xterm/xterm@6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9))
       '@xterm/addon-webgl':
         specifier: 0.20.0-beta.329
-        version: 0.20.0-beta.329(patch_hash=39debe328e33ecae016b8434ba7636ec56cdf3386aa8451b8347f039a7541fe6)(@xterm/xterm@6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9))
+        version: 0.20.0-beta.329(patch_hash=6c0fd256417edfc7c4806b7bb445de51907843530cfaa98d4bd42d9b30637c06)(@xterm/xterm@6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9))
       '@xterm/xterm':
         specifier: 6.1.0-beta.336
         version: 6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9)
@@ -598,7 +599,7 @@ importers:
         version: 3.0.4
       marked:
         specifier: ^17.0.1
-        version: 17.0.6
+        version: 17.0.6(patch_hash=9758c95fa4f1279066cd64484e81668d79021b6d18fdec15703ea82e109d266d)
       mermaid:
         specifier: ^11.17.2
         version: 11.17.2(patch_hash=eca98bdc7624d4074bc520d90046001ab0fd9e2446da76893b2a91b651430c8c)
@@ -10490,7 +10491,7 @@ snapshots:
     dependencies:
       '@tiptap/core': 3.31.3(@tiptap/pm@3.31.3)
       '@tiptap/pm': 3.31.3
-      marked: 17.0.6
+      marked: 17.0.6(patch_hash=9758c95fa4f1279066cd64484e81668d79021b6d18fdec15703ea82e109d266d)
 
   '@tiptap/pm@3.31.3':
     dependencies:
@@ -10962,7 +10963,7 @@ snapshots:
     dependencies:
       '@xterm/xterm': 6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9)
 
-  '@xterm/addon-webgl@0.20.0-beta.329(patch_hash=39debe328e33ecae016b8434ba7636ec56cdf3386aa8451b8347f039a7541fe6)(@xterm/xterm@6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9))':
+  '@xterm/addon-webgl@0.20.0-beta.329(patch_hash=6c0fd256417edfc7c4806b7bb445de51907843530cfaa98d4bd42d9b30637c06)(@xterm/xterm@6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9))':
     dependencies:
       '@xterm/xterm': 6.1.0-beta.336(patch_hash=41c52c0a2a63007b053fe77416120f1c3075ebc25bc9318dfa547dfc5f6721e9)
 
@@ -12437,7 +12438,7 @@ snapshots:
 
   marked@16.4.2: {}
 
-  marked@17.0.6: {}
+  marked@17.0.6(patch_hash=9758c95fa4f1279066cd64484e81668d79021b6d18fdec15703ea82e109d266d): {}
 
   math-intrinsics@1.1.0: {}
 

@@ -13,6 +13,7 @@ import {
   isRuntimeHostContactRevoked,
   lastVerifiedRuntimeStatus
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
+import { nativeChatHostUnreachableNotice } from '../../host-access/native-chat-host-unreachable-notice'
 
 /** Check attachment capability and receiving process before uploading; older hosts need an update, never a client-local path. */
 export async function prepareNativeChatSessionAttachmentUpload(
@@ -20,12 +21,22 @@ export async function prepareNativeChatSessionAttachmentUpload(
 ): Promise<
   { ok: true; target: AgentSessionAttachmentUploadTarget } | { ok: false; notice: string }
 > {
-  const status = await callRuntimeRpc<RuntimeStatus>(
-    { kind: 'environment', environmentId: owner.environmentId },
-    'status.get',
-    undefined,
-    { timeoutMs: 15_000, expectedEnvironmentPairingRevision: owner.pairingRevision }
-  )
+  const verified = cachedNativeChatPasteUploadTarget(owner)
+  if (verified) {
+    return { ok: true, target: verified }
+  }
+  let status: RuntimeStatus
+  try {
+    status = await callRuntimeRpc<RuntimeStatus>(
+      { kind: 'environment', environmentId: owner.environmentId },
+      'status.get',
+      undefined,
+      { timeoutMs: 15_000, expectedEnvironmentPairingRevision: owner.pairingRevision }
+    )
+  } catch {
+    // Still a failure, never "too old"; the chat says which host it could not reach.
+    throw new Error(nativeChatHostUnreachableNotice(owner.environmentId))
+  }
   if (!status.capabilities?.includes(AGENT_SESSION_ATTACHMENTS_RUNTIME_CAPABILITY)) {
     // The same words as any write a server too old for it refuses.
     return {

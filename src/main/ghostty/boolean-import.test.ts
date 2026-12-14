@@ -34,3 +34,26 @@ it('still reports a boolean spelling Ghostty rejects', () => {
   const parsed = parseGhosttyConfig('mouse-hide-while-typing = yes\n')
   expect(mapGhosttyToMio(parsed).unsupportedKeys).toEqual(['mouse-hide-while-typing'])
 })
+
+it('reads a bare boolean key as true and ignores a bare non-boolean key, as Ghostty does', () => {
+  const parsed = parseGhosttyConfig(
+    [
+      'mouse-hide-while-typing',
+      'focus-follows-mouse',
+      'cursor-style-blink',
+      'cursor-style-blink = false',
+      'background-blur-radius',
+      'font-family',
+      'macos-option-as-alt'
+    ].join('\n')
+  )
+  expect(mapGhosttyToMio(parsed, true)).toEqual({
+    diff: {
+      terminalMouseHideWhileTyping: true,
+      terminalFocusFollowsMouse: true,
+      terminalCursorBlink: false,
+      windowMaterial: 'blur'
+    },
+    unsupportedKeys: []
+  })
+})

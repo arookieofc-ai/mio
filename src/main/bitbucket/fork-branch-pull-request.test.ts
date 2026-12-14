@@ -10,10 +10,10 @@ vi.mock('./repository-ref', async (importOriginal) => ({
   getBitbucketRepoRef: async () => ({ workspace: 'team', repoSlug: 'repo' })
 }))
 
-const review = (id: number, sourceRepo: string | null, baseRepo = 'team/repo') => ({
+const review = (id: number, sourceRepo: string | null, baseRepo = 'team/repo', state = 'OPEN') => ({
   id,
   title: 'Review',
-  state: 'OPEN',
+  state,
   links: { html: { href: `https://bitbucket.org/team/repo/pull-requests/${id}` } },
   source: {
     branch: { name: 'fix' },
@@ -28,8 +28,12 @@ function servePulls(...pulls: ReturnType<typeof review>[]): void {
     const url = new URL(input)
     const query = url.searchParams.get('q') ?? ''
     const clauses = [...query.matchAll(/source\.repository\.full_name (=|~) "([^"]+)"/g)]
+    const openOnly = query.split(' AND ').includes('state = "OPEN"')
     const values = pulls.filter((pull) => {
       const name = pull.source.repository?.full_name ?? ''
+      if (openOnly && pull.state !== 'OPEN') {
+        return false
+      }
       return (
         clauses.length === 0 ||
         clauses.some(([, op, value]) =>
@@ -68,6 +72,31 @@ it('finds the PR of the fork this branch pushes to', async () => {
   getReviewBranchSource.mockResolvedValue({ urls: ['git@bitbucket.org:me/repo.git'] })
   servePulls(review(9, 'stranger/repo'), review(5, 'me/repo'))
   await expect(lookup()).resolves.toMatchObject({ number: 5 })
+})
+
+it.each(['MERGED', 'DECLINED'])(
+  'finds the open PR behind a newer one that is %s',
+  async (state) => {
+    servePulls(review(9, 'team/repo', 'team/repo', state), review(5, 'team/repo'))
+    await expect(lookup()).resolves.toMatchObject({ number: 5, state: 'open' })
+  }
+)
+
+it('finds an open PR older than a full page of closed ones', async () => {
+  const closed = Array.from({ length: 12 }, (_, index) =>
+    review(20 - index, 'team/repo', 'team/repo', 'DECLINED')
+  )
+  servePulls(...closed, review(5, 'team/repo'))
+  await expect(lookup()).resolves.toMatchObject({ number: 5, state: 'open' })
+})
+
+it("finds the own open PR behind a stranger's and a newer own closed one", async () => {
+  servePulls(
+    review(9, 'stranger/repo'),
+    review(8, 'team/repo', 'team/repo', 'DECLINED'),
+    review(5, 'team/repo')
+  )
+  await expect(lookup()).resolves.toMatchObject({ number: 5, state: 'open' })
 })
 
 it('prefers the own fork PR over a newer one whose fork is gone', async () => {

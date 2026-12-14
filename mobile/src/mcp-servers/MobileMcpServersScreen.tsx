@@ -198,7 +198,7 @@ export function MobileMcpServersScreen() {
                 setAdding(false)
                 data.applyServer(server)
                 open(server)
-                if (server.signIn && server.signIn.state !== 'signed-in') {
+                if (!server.keyMissing && server.signIn && server.signIn.state !== 'signed-in') {
                   signInAfterAdd.current = server
                 }
               }}

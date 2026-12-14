@@ -1,5 +1,7 @@
 // How an MCP server reads on the phone: its address cut to what a row has room for, and the agents
 // and workspaces it's on for, in the mocks' words.
+import { MCP_FILE_AGENTS, type McpFileAgent } from '../../../src/shared/mcp-servers/mcp-servers'
+import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
 import { botToolSubtitle, botToolTitle } from '../../../src/shared/bots/bot-tool-labels'
 import {
   MCP_SERVER_CATALOG,
@@ -9,6 +11,22 @@ import type { Translate } from '../i18n/mobile-i18n'
 import type { PhoneMcpServer, PhoneMcpWorkspaces } from './mcp-server-operations'
 
 export const ALL_MCP_WORKSPACES: PhoneMcpWorkspaces = { later: true, on: [], off: [] }
+
+export const MCP_AGENT_FILES: Record<McpFileAgent, string> = {
+  grok: '~/.grok/config.toml',
+  cursor: '~/.cursor/mcp.json',
+  droid: '~/.factory/mcp.json'
+}
+
+export const isMcpFileAgent = (agent: string): agent is McpFileAgent =>
+  MCP_FILE_AGENTS.some((fileAgent) => fileAgent === agent)
+
+// Gemini CLI isn't an agent Mio launches, but its settings can still hold servers.
+const AGENT_NAMES: Partial<Record<string, string>> = { claude: 'Claude Code', gemini: 'Gemini CLI' }
+
+/** An agent as the bots and the mocks name it: "Claude Code", "GitHub Copilot". */
+export const mcpAgentName = (agent: string): string =>
+  AGENT_NAMES[agent] ?? formatAgentTypeLabel(agent)
 
 function listOf(names: readonly string[], intlLocale: string): string {
   return new Intl.ListFormat(intlLocale, { type: 'unit', style: 'short' }).format(names)

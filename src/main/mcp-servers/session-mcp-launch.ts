@@ -22,8 +22,12 @@ import { isMcpServersFeatureEnabled } from './mcp-servers-feature'
 import { SessionMcpTools, type SessionHostMcpServers } from './session-mcp-tools'
 
 // An Mio sign-in to a host-list server is a list change its chats compare: only one whose server
-// it is restarts (its digest names the grant, never a token refresh or a lost sign-in).
-onMcpHostListSignInChanged(() => advanceBotToolsEpoch(mcpHostListFolder()))
+// it is restarts (its digest names the grant, never a token refresh or a lost-login probe).
+onMcpHostListSignInChanged((meta) => {
+  if (!meta?.displayOnly) {
+    advanceBotToolsEpoch(mcpHostListFolder())
+  }
+})
 
 type LaunchRecord = { provider: string; location: { workspaceId: string } }
 type HostWorkspace = { key: string | null } | 'any'

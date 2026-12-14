@@ -147,10 +147,11 @@ export function isHostPtySleepPending(
   )
 }
 
+/** Returns remote PTY IDs accepted under the generation fence for committed, cancelled, or woken phases. */
 export function applyHostWorktreeTerminalSleepState(
   runtimeEnvironmentId: string,
   event: Extract<RuntimeClientEvent, { type: 'worktreeTerminalSleepState' }>
-): void {
+): readonly string[] {
   pruneHostSleepDispositions()
   const remotePtyIds = event.terminalHandles.map((handle) =>
     toRemoteRuntimePtyId(handle, runtimeEnvironmentId)
@@ -184,7 +185,7 @@ export function applyHostWorktreeTerminalSleepState(
         ptyId
       })
     }
-    return
+    return []
   }
   if (event.phase === 'committed') {
     // Why: commit is self-contained so a client that subscribed after `started` still classifies the ordered terminal exit as reversible.
@@ -212,8 +213,9 @@ export function applyHostWorktreeTerminalSleepState(
       committedPtyIds.push(ptyId)
     }
     settleDeferredPtyShutdownExits(committedPtyIds, 'committed')
-    return
+    return committedPtyIds
   }
+  const acceptedPtyIds: string[] = []
   const committedOnWakePtyIds: string[] = []
   const rolledBackPtyIds: string[] = []
   for (const ptyId of remotePtyIds) {
@@ -222,6 +224,7 @@ export function applyHostWorktreeTerminalSleepState(
     if (!shouldApplyHostSleepPhase(key, event.generation, event.phase, disposition)) {
       continue
     }
+    acceptedPtyIds.push(ptyId)
     if (disposition?.generation !== event.generation) {
       continue
     }
@@ -243,6 +246,7 @@ export function applyHostWorktreeTerminalSleepState(
   }
   settleDeferredPtyShutdownExits(committedOnWakePtyIds, 'committed')
   settleDeferredPtyShutdownExits(rolledBackPtyIds, 'rolled-back')
+  return acceptedPtyIds
 }
 
 function hostSleepPtyKey(runtimeEnvironmentId: string, ptyId: string): string {

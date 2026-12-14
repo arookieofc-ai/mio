@@ -2,7 +2,10 @@
 
 import type { AppState } from '@/store/types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
-import type { WorkspaceLayoutCache } from '@/store/workspace-layout/workspace-layout-cache'
+import {
+  frameSleptPtyBindingsPatch,
+  type WorkspaceLayoutCache
+} from '@/store/workspace-layout/workspace-layout-cache'
 import { buildLayoutFrameSlices } from '@/store/workspace-layout/frames/workspace-layout-frame-slices'
 import {
   buildLayoutFrameStorePatch,
@@ -106,6 +109,8 @@ export function layoutFrameFlushPatch(
 ): LayoutFrameBuildPatch {
   let patch: LayoutFrameBuildPatch =
     fullBuilt.length > 0 ? fullLayoutFrameBuildPatch(state, cache, fullBuilt, holds) : {}
+  const isHeld = (key: string, tabId: string): boolean =>
+    holds.keepsTerminalLayout(tabId) || holds.held.isTabHeld(key, tabId)
   if (rebound.size > 0) {
     let layouts = { ...state, ...patch }.terminalLayoutsByTabId
     for (const [key, tabIds] of rebound) {
@@ -124,6 +129,17 @@ export function layoutFrameFlushPatch(
       ...patch,
       ...workspaceLayoutFrameBuildPatch({ ...state, ...patch }, cache, workspaceBuilt, holds)
     }
+  }
+  const builtKeys = new Set([...fullBuilt, ...workspaceBuilt, ...rebound.keys()])
+  if (builtKeys.size > 0) {
+    const slept = frameSleptPtyBindingsPatch(
+      { ...state, ...patch },
+      cache,
+      builtKeys,
+      isHeld,
+      state.terminalLayoutsByTabId
+    )
+    Object.assign(patch, slept)
   }
   return patch
 }

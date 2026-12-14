@@ -12,7 +12,7 @@ import type { GitAdmissionTier } from '../../../../shared/rpc-contract/source-co
 
 import {
   capturesOnWorker,
-  observeCapturedStderr,
+  observeCapturedOutput,
   spawnedExecFile,
   workerExecFile
 } from './worker-exec-file'
@@ -44,6 +44,8 @@ export type ExecFileCaptureOptions = Omit<ExecFileOptions, 'timeout'> & {
   ownedPosixGroup?: boolean
   /** Rechecked synchronously at the spawn call, after any async executable resolution (so it keeps POSIX launches on main). */
   canStart?: () => boolean
+  /** Windows only: force output pipes closed shortly after the child exits, or a pipe-holding descendant blocks close. */
+  boundOutputAfterExit?: boolean
 }
 
 export { execFileCaptureToTermination } from './exec-file-capture-to-termination'
@@ -244,7 +246,7 @@ export function execFileCapture(
             ...(process.platform === 'win32' ? { onOverflow: stop } : {})
           }
           child = useWorker
-            ? workerExecFile(command, args, workerOptions, complete)
+            ? workerExecFile(command, args, workerOptions, complete, options.boundOutputAfterExit)
             : ownedPosixGroup
               ? spawnedExecFile(command, captureOptions, complete, () =>
                   spawnNativeProcess(
@@ -300,9 +302,7 @@ export function execFileCapture(
       } else {
         child.once('close', reportChildTerminated)
       }
-      if (options.onStderr) {
-        observeCapturedStderr(child, options.onStderr)
-      }
+      observeCapturedOutput(child, options)
 
       // Non-interactive signers must see EOF instead of waiting on an open pipe.
       if ('id' in child) {

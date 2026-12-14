@@ -87,13 +87,15 @@ export abstract class RuntimeWorkspaceCatalogEvents extends MioRuntimeWithGetSta
   }
 
   // A sign-in finishing, failing to start or getting lost changes a row outside mcpServers.* calls.
-  protected readonly stopMcpServerSignInWatch = onMcpHostListSignInChanged(() =>
-    this.notifyMcpServersChanged()
+  protected readonly stopMcpServerSignInWatch = onMcpHostListSignInChanged((meta) =>
+    this.notifyMcpServersChanged(meta)
   )
 
   /** This host's MCP server list changed; its windows and every other client re-read it. */
-  notifyMcpServersChanged(): void {
-    noteMcpHostListChanged()
+  notifyMcpServersChanged(meta?: { displayOnly?: boolean }): void {
+    if (!meta?.displayOnly) {
+      noteMcpHostListChanged()
+    }
     this.notifier?.mcpServersChanged?.()
     this.emitClientEvent({ type: 'mcpServersChanged' })
   }

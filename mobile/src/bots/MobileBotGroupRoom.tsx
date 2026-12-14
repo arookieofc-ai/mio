@@ -113,7 +113,7 @@ export function MobileBotGroupRoom({
   const messages = data?.messages
   const orderedMessages = useMemo(() => botGroupRoomOrder(messages ?? []), [messages])
   const group = data?.group
-  const { recipientId, roomMentions, faces, audience, photos, attachPhotos } =
+  const { recipientId, roomMentions, faces, audience, photos, attachPhotos, imageSource } =
     useMobileBotGroupComposer(
       group,
       bots,
@@ -280,6 +280,7 @@ export function MobileBotGroupRoom({
             disabled={!connected}
             onAttachImage={attachPhotos}
             attachments={[...photos.images]}
+            imageSource={imageSource}
             onRemoveAttachment={photos.remove}
             isAttaching={photos.uploading}
             roomMentions={roomMentions}

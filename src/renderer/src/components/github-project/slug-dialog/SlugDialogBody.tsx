@@ -171,6 +171,7 @@ export function SlugDialogBody({
             {editingTitle ? (
               <Input
                 autoFocus
+                data-project-item-title-editor
                 readOnly={titleSaving}
                 value={titleDraft}
                 onChange={(e) => setTitleDraft(e.target.value)}
@@ -181,7 +182,9 @@ export function SlugDialogBody({
                     void commitTitle()
                   } else if (e.key === 'Escape') {
                     e.preventDefault()
-                    setEditingTitle(false)
+                    if (!titleSaving) {
+                      setEditingTitle(false)
+                    }
                   }
                 }}
                 className="mt-1 h-8"
@@ -375,7 +378,9 @@ export function SlugDialogBody({
                   host={host}
                   comments={details.comments}
                   sourceTarget={sourceTarget}
-                  onChange={(next) => setDetails((d) => (d ? { ...d, comments: next } : d))}
+                  onChange={(update) =>
+                    setDetails((d) => (d ? { ...d, comments: update(d.comments) } : d))
+                  }
                 />
                 <NewCommentForm
                   owner={owner}

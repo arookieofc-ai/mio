@@ -22,6 +22,7 @@ import {
 import { NativeChatComposer } from '../native-chat/composer/NativeChatComposer'
 import { NativeChatPaneFileDropSurface } from '../native-chat/attachments/intake/NativeChatPaneFileDropSurface'
 import { useBotGroupComposerRoom } from './use-bot-group-composer-room'
+import { useBotGroupRoomNotices } from './use-bot-group-room-notices'
 import { useBotGroupComposerTransport } from './use-bot-group-composer-transport'
 import { useBotTranscriptFollow } from './use-bot-transcript-follow'
 import { NativeChatMentionNamesContext } from '../native-chat/native-chat-markdown-mentions'
@@ -77,7 +78,7 @@ export function BotGroupChat({
   }, [tabId, roomName])
   const bots = useBots()
 
-  const [error, setError] = useState<string | null>(null)
+  const { notices, setError } = useBotGroupRoomNotices(placeGroup)
   const [sessions, setSessions] = useState<ReadonlyMap<string, BotGroupSession>>(() => new Map())
   const report = useCallback(
     (sessionId: string, session: BotGroupSession | null) =>
@@ -366,7 +367,7 @@ export function BotGroupChat({
           isWorking={working}
           canSend={Boolean(group)}
           onStop={() => stop()}
-          notices={error ? [{ key: 'bot-group-error', kind: 'error', text: error }] : []}
+          notices={notices}
         />
       </NativeChatSurface>
     </NativeChatPaneFileDropSurface>

@@ -127,7 +127,7 @@ export function getOptionalJsonFlag(
   flags: Map<string, string | boolean>,
   name: string
 ): string | undefined {
-  const value = getOptionalStringFlag(flags, name)
+  const value = getPresentStringFlag(flags, name)
   if (value === undefined) {
     return undefined
   }
@@ -208,6 +208,21 @@ export function getOptionalNonNegativeIntegerFlag(
   }
   if (!Number.isInteger(value) || value < 0) {
     throw new RuntimeClientError('invalid_argument', `Invalid non-negative integer for --${name}`)
+  }
+  return value
+}
+
+// A present but blank numeric selector (e.g. `--window-id "$ID"`) must fail, not target another window.
+export function getPresentNonNegativeIntegerFlag(
+  flags: Map<string, string | boolean>,
+  name: string
+): number | undefined {
+  if (!flags.has(name)) {
+    return undefined
+  }
+  const value = getOptionalNonNegativeIntegerFlag(flags, name)
+  if (value === undefined) {
+    throw new RuntimeClientError('invalid_argument', `Missing value for --${name}`)
   }
   return value
 }

@@ -28,6 +28,7 @@ export async function ensureRuntimeEnvironmentCompatible(
     reuseRecentCompatibilityFailure?: boolean
     expectedEnvironmentPairingRevision?: number
     admissionSignal?: AbortSignal
+    background?: boolean
     /** The caller's own wake intent: the probe is what reaches an idle-stopped WSL host first. */
     wake?: boolean
   } = {}
@@ -52,6 +53,7 @@ export async function ensureRuntimeEnvironmentCompatible(
       params: undefined,
       timeoutMs: options.timeoutMs,
       expectedEnvironmentPairingRevision: options.expectedEnvironmentPairingRevision,
+      background: options.background,
       wake: options.wake
     })
     const status = unwrapRuntimeRpcResult<RuntimeStatus>(

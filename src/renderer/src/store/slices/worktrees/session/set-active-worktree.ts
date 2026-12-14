@@ -19,13 +19,57 @@ import {
 } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { findKnownWorktreeById } from '../listing/detected-worktree-meta'
 import { resolveActivatedWorktreeSurface } from './active-worktree-surface'
-import { clearWorktreeSleepIntent } from '@/lib/workspace/sleep/worktree-sleep-intent'
+import {
+  clearWorktreeSleepIntent,
+  hasWorktreeSleepIntent
+} from '@/lib/workspace/sleep/worktree-sleep-intent'
+import { isHostTerminalCurrentlySlept } from '@/components/terminal-pane/pty-transport/remote-runtime/attachment/host-slept-terminals'
+import { parseRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/remote-runtime-pty-id'
+import { paneKeyOf } from '../../../../../../shared/workspace-layout/workspace-layout-model'
+import { collectLeafIds } from '../../../../../../shared/workspace-layout/terminal-topology/terminal-pane-layout-tree'
+import type { AppState } from '../../../types'
 import {
   pendingActivationTerminalPrepCancels,
   shouldDeferActivationTerminalPrep
 } from './activation-terminal-prep'
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
+
+function isRemotePtyCurrentlySlept(ptyId: string | null | undefined): boolean {
+  const parsed = ptyId ? parseRemoteRuntimePtyId(ptyId) : null
+  return Boolean(
+    parsed?.environmentId && isHostTerminalCurrentlySlept(parsed.environmentId, parsed.handle)
+  )
+}
+
+function hasSleptWakeablePane(
+  state: AppState,
+  worktreeId: string,
+  wakeable: readonly { id: string; ptyId: string | null }[]
+): boolean {
+  if (hasWorktreeSleepIntent(worktreeId)) {
+    return true
+  }
+  for (const tab of wakeable) {
+    if (isRemotePtyCurrentlySlept(tab.ptyId)) {
+      return true
+    }
+    const layout = state.terminalLayoutsByTabId[tab.id]
+    if (Object.values(layout?.ptyIdsByLeafId ?? {}).some(isRemotePtyCurrentlySlept)) {
+      return true
+    }
+    for (const leafId of collectLeafIds(layout?.root)) {
+      const paneKey = paneKeyOf(tab.id, leafId)
+      if (
+        state.terminalPaneStartsByPaneKey[paneKey]?.status === 'sleeping' ||
+        Boolean(state.agentStatusByPaneKey.get(paneKey)?.paneSleep)
+      ) {
+        return true
+      }
+    }
+  }
+  return false
+}
 
 export function createSetActiveWorktree(
   set: WorktreeSliceSet,
@@ -186,6 +230,10 @@ export function createSetActiveWorktree(
             return s
           }
           const allDead = wakeable.every((tab) => !tabHasLivePty(s.ptyIdsByTabId, tab.id))
+          // Why: a workspace slept after activation must not remount and self-wake, while non-sleep deaths still recover.
+          if (allDead && hasSleptWakeablePane(s, worktreeId, wakeable)) {
+            return s
+          }
           if (!allDead && !shouldTagTerminalTabs) {
             return s
           }

@@ -5,6 +5,7 @@ import type {
   NativeChatToolResultBlock
 } from '../native-chat-types'
 import { buildEditSummaries, normalizedToolEditFiles } from './native-chat-edit-cards'
+import { companionDiffFiles } from './native-chat-companion-diff'
 
 export type NativeChatDiffTarget = {
   messageId: string
@@ -59,6 +60,7 @@ export function nativeChatTurnDiffs(
   fileKey: (path: string) => string = identityFileKey
 ): Map<string, NativeChatTurnDiff> {
   const turns = new Map<string, Map<string, NativeChatTurnDiffFile>>()
+  const calledFiles = companionDiffFiles()
   let editOrder = 0
   for (const [index, message] of messages.entries()) {
     const turnKey = turnKeys[index]
@@ -72,7 +74,7 @@ export function nativeChatTurnDiffs(
         files = new Map()
         turns.set(turnKey, files)
       }
-      for (const [fileIndex, file] of edit.files.entries()) {
+      for (const [fileIndex, file] of calledFiles.count(call, edit.files, turnKey, fileKey)) {
         const key = fileKey(file.path)
         const oldKey = file.oldPath ? fileKey(file.oldPath) : key
         const previous = files.get(key)

@@ -53,7 +53,7 @@ export function normalizeRuntimePathSeparators(value: string): string {
 }
 
 /** Probe // before the dominant FS-event scan; includes is ~30x cheaper than unconditional replacement. */
-function collapseRuntimePathSlashes(value: string): string {
+export function collapseRuntimePathSlashes(value: string): string {
   return value.includes('//') ? value.replace(/\/+/g, '/') : value
 }
 
@@ -198,7 +198,7 @@ function sliceCandidatePastRootSegments(root: string, candidate: string): string
   return ''
 }
 
-function trimRuntimePathTrailingSlash(value: string): string {
+export function trimRuntimePathTrailingSlash(value: string): string {
   // Nothing to trim, and neither preserved-root case can match, unless the value ends in `/`.
   if (!value.endsWith('/')) {
     return value

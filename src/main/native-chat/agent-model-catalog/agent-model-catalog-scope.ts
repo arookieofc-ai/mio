@@ -60,7 +60,7 @@ export async function resolveAgentModelCatalogScope(
     if (resolved?.inputStamp !== undefined) {
       deps.store.observeInputs(fingerprint, resolved.inputStamp)
     }
-    if (!savedOnly() && deps.store.probeDue(fingerprint)) {
+    if (!savedOnly() && (params.relistRequested() || deps.store.probeDue(fingerprint))) {
       resolved = await probe?.resolveLegacy?.(home, operation, 'recover').catch(() => null)
     }
     if (!current()) {
@@ -88,7 +88,7 @@ export async function resolveAgentModelCatalogScope(
     if (resolved?.inputStamp !== undefined) {
       deps.store.observeInputs(base, resolved.inputStamp)
     }
-    if (!savedOnly() && deps.store.probeDue(base)) {
+    if (!savedOnly() && (params.relistRequested() || deps.store.probeDue(base))) {
       resolved = await probe?.resolve?.(home, cwd ?? '', 'recover', operation).catch(() => null)
     }
     if (!current()) {

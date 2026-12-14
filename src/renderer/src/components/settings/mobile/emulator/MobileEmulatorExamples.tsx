@@ -1,10 +1,11 @@
 import { Copy, Sparkles } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { Button } from '../../../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../ui/tooltip'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import { copyTextWithErrorToast } from '@/components/clipboard/copy-text-with-toast'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
 const EMULATOR_EXAMPLE_PROMPTS = [
   'Using Mio CLI, attach to the active iPhone simulator, sign in with the test account, complete onboarding, and tell me where the flow feels confusing.',
@@ -12,15 +13,22 @@ const EMULATOR_EXAMPLE_PROMPTS = [
   'Using Mio CLI, grant camera permission, scan a test QR code or inject a camera fixture, finish the account-linking flow, and report whether the app reaches the success state.'
 ] as const
 
-const copyPrompt = (prompt: string): Promise<void> =>
-  copyTextWithErrorToast(
-    prompt,
-    translate('auto.components.settings.MobileEmulatorExamples.2b077b5544', 'Copied prompt.'),
-    translate(
-      'auto.components.settings.MobileEmulatorExamples.1f608e7d60',
-      'Failed to copy prompt.'
+async function copyPrompt(prompt: string): Promise<void> {
+  try {
+    await window.api.ui.writeClipboardText(prompt)
+    toast.success(
+      translate('auto.components.settings.MobileEmulatorExamples.2b077b5544', 'Copied prompt.')
     )
-  )
+  } catch (error) {
+    toast.error(
+      readIpcErrorDetail(error) ??
+        translate(
+          'auto.components.settings.MobileEmulatorExamples.1f608e7d60',
+          'Failed to copy prompt.'
+        )
+    )
+  }
+}
 
 type MobileEmulatorExamplesProps = {
   variant?: 'card' | 'inline'

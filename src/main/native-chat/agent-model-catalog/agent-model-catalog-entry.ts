@@ -161,7 +161,8 @@ export function agentModelCatalogEntry(
       discovered,
       live,
       configured,
-      modelCatalogOwnership.usesModelSpecificAcpEfforts(agent)
+      modelCatalogOwnership.usesModelSpecificAcpEfforts(agent),
+      agent === 'pi'
     ).map((model) =>
       modelCatalogOwnership.independentAgentModelCatalog(agent) && discovered?.complete !== true
         ? { ...model, isDefault: false }
@@ -242,7 +243,7 @@ export function agentModelCatalogEntryWithSuccess(
       const facts = configuredDefaultFacts({ modelId: model, effort }, configured)
       configured = facts && { ...facts, at }
     }
-    return agentModelCatalogEntry(agent, fingerprint, listing, null, configured)
+    return agentModelCatalogEntry(agent, fingerprint, listing, previous?.live ?? null, configured)
   }
   return source === 'discovery'
     ? agentModelCatalogEntry(agent, fingerprint, listing, previous?.live ?? null, configured)

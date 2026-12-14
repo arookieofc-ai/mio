@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMcpServersPaste } from './bot-tool-paste'
+import { parseBotToolPaste, parseMcpServersPaste } from './bot-tool-paste'
 
 const paste = (text: string) => parseMcpServersPaste(text, 'darwin')
 
@@ -143,5 +143,30 @@ describe('parseMcpServersPaste', () => {
     ).toThrow(/\$VARIABLES/)
     expect(() => paste('{"mcpServers": ')).toThrow(/doesn’t parse/)
     expect(() => paste('claude mcp add onlyname')).toThrow(/mcp add command/)
+  })
+})
+
+describe('parseBotToolPaste', () => {
+  it('joins a backslash-continued start command but still refuses several commands', () => {
+    expect(parseBotToolPaste('FOO=1 npx -y \\\n  @scope/server-postgres', 'darwin')).toEqual({
+      name: 'postgres',
+      command: 'npx',
+      args: ['-y', '@scope/server-postgres'],
+      env: { FOO: '1' }
+    })
+    expect(parseBotToolPaste('npx -y \\\r\n  @scope/server-postgres', 'win32')).toEqual({
+      name: 'postgres',
+      command: 'npx',
+      args: ['-y', '@scope/server-postgres']
+    })
+    expect(() =>
+      parseBotToolPaste('npx -y @scope/server-postgres\nnpx -y @scope/server-github', 'darwin')
+    ).toThrow('balanced quotes')
+    expect(() =>
+      parseBotToolPaste('npx -y @scope/server-postgres\rnpx -y @scope/server-github', 'darwin')
+    ).toThrow('balanced quotes')
+    expect(() =>
+      parseBotToolPaste('claude mcp add a node x\rclaude mcp add b node y', 'darwin')
+    ).toThrow('balanced quotes')
   })
 })

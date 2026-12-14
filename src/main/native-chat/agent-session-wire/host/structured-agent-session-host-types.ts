@@ -316,6 +316,8 @@ export type StructuredAgentSessionConversationNaming = {
     write: AgentSessionUserNameWrite,
     onApplied?: (record: AgentSessionRecord) => void
   ) => Promise<{ name: string | null; applied: boolean } | null>
+  /** Applies a provider title unless automatic naming is off, the chat is user-named or worker-owned, or it is the bot Home. */
+  setProviderName: (sessionId: string, name: string) => Promise<boolean>
 }
 
 export type AgentSessionHandoverContext = StructuredAgentSessionCommandHandoverContext & {

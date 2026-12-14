@@ -1,15 +1,18 @@
 import { createReadStream } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import {
   agentSessionProviderHandleChainHead,
   type AgentSessionProviderHandle
 } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionRewindFork } from '../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
+import type { ClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-router'
 import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import type { StructuredAgentSessionAdapter } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { resolveSessionFilePath } from '../../native-chat/session-file-resolver'
 import { splitTranscriptStreamLines } from '../../native-chat/transcript-streaming/transcript-stream-lines'
+import { claudeLastLaunchedHome } from '../structured/launch/claude-structured-launch-home'
 import { claudeSessionIdForRewind } from '../structured/lifecycle/claude-structured-session-id'
 import { materializeClaudeRewindTranscript } from './claude-rewind-transcript'
 
@@ -129,6 +132,25 @@ export async function resolveClaudeRewindFork(input: {
   return null
 }
 
+/** Rewind writes and searches where the chat continues: its last launch, then where it started. */
+export function claudeRewindForkHomes(
+  record: AgentSessionRecord,
+  router: ClaudeProfileRouter | undefined
+): { destination: string; search: readonly string[] } {
+  const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome).path
+  const destination = claudeLastLaunchedHome(record) ?? recordHome
+  return {
+    destination,
+    search: [
+      ...new Set([
+        destination,
+        recordHome,
+        ...(router ? [...router.accountHomes(), router.systemDefaultHome()] : [])
+      ])
+    ]
+  }
+}
+
 /** Search all known account homes because the chat's account may have changed. */
 export const claudeForkForRewind: NonNullable<
   StructuredAgentSessionAdapter['forkForRewind']
@@ -138,16 +160,14 @@ export const claudeForkForRewind: NonNullable<
     return { ok: false, reason: 'invalid-target' }
   }
   const router = getClaudeProfileRouter()
+  const homes = claudeRewindForkHomes(record, router)
   const fork = await resolveClaudeRewindFork({
     mioSessionId: record.sessionId,
     rewindOperationId,
     head,
     prompt: beforeMessage,
-    destinationConfigDir: requireLegacyAgentSessionAccountHome(record.accountHome).path,
-    claudeConfigDirs: [
-      requireLegacyAgentSessionAccountHome(record.accountHome).path,
-      ...(router ? [...router.accountHomes(), router.systemDefaultHome()] : [])
-    ]
+    destinationConfigDir: homes.destination,
+    claudeConfigDirs: homes.search
   })
   return fork ? { ok: true, fork } : { ok: false, reason: 'invalid-target' }
 }

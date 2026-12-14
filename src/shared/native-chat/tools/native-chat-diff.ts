@@ -9,7 +9,19 @@ export type NativeChatDiffLine = {
 }
 
 /** Tools whose call carries the edit itself, so its row is a file change. */
-export const EDIT_TOOL_NAMES = new Set(['Edit', 'MultiEdit', 'Write', 'str_replace', 'apply_patch'])
+export const EDIT_TOOL_NAMES = new Set([
+  'Edit',
+  'MultiEdit',
+  'Write',
+  'str_replace',
+  'apply_patch',
+  // ACP edit tools, so their edits open the diff card instead of printing their arguments.
+  'write_to_file',
+  'write_file',
+  'replace_file_content',
+  'multi_replace_file_content',
+  'edit_file'
+])
 const MAX_DIFF_CHARS = 32_000
 const DEFAULT_MAX_DIFF_LINES = 120
 const DIFF_TRUNCATED_LINE: NativeChatDiffLine = {
