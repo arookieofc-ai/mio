@@ -1,3 +1,4 @@
+import { disabledPrimaryAction, primaryAction } from './source-control-primary-action-presentation'
 import type {
   SourceControlPrimaryActionDecision,
   SourceControlPrimaryActionDecisionInputs
@@ -12,36 +13,16 @@ export function resolveUnpublishedSourceControlPrimaryAction({
   'hasCurrentBranch' | 'isPRStateLoading' | 'prState'
 >): SourceControlPrimaryActionDecision {
   if (!hasCurrentBranch) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'checkout_branch_before_publish',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'checkout_branch_before_publish')
   }
 
   if (isPRStateLoading) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'checking_review_status',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'checking_review_status')
   }
 
   if (prState === 'merged') {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'review_already_merged',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'review_already_merged')
   }
 
-  return {
-    kind: 'publish',
-    labelIntent: 'publish',
-    titleIntent: 'publish_branch',
-    disabled: false
-  }
+  return primaryAction('publish', 'publish_branch')
 }
