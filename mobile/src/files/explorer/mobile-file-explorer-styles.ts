@@ -1,6 +1,14 @@
 import { feedback, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
+function explorerMetaText(color: string) {
+  return { color, fontSize: typography.metaSize }
+}
+
+function explorerTextAction(color: string) {
+  return { color, fontSize: 15, fontWeight: '500' as const }
+}
+
 export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
@@ -82,25 +90,15 @@ export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.sm,
     paddingRight: spacing.md
   },
-  inlineStatusText: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize
-  },
+  inlineStatusText: explorerMetaText(colors.textSecondary),
   inlineStatusFill: {
     flex: 1,
     minWidth: 0,
     color: colors.textSecondary,
     fontSize: typography.metaSize
   },
-  showMoreText: {
-    color: colors.accentBlue,
-    fontSize: 15,
-    fontWeight: '500'
-  },
-  entryCount: {
-    color: colors.textMuted,
-    fontSize: typography.metaSize
-  },
+  showMoreText: explorerTextAction(colors.accentBlue),
+  entryCount: explorerMetaText(colors.textMuted),
   inlineErrorText: {
     flex: 1,
     minWidth: 0,
@@ -113,9 +111,5 @@ export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm
   },
-  inlineRetryText: {
-    color: colors.accentBlue,
-    fontSize: 15,
-    fontWeight: '500'
-  }
+  inlineRetryText: explorerTextAction(colors.accentBlue)
 }))
