@@ -1,5 +1,8 @@
 import { translate } from '@/i18n/i18n'
 
+const defaultAgentTitle = (): string =>
+  translate('auto.components.onboarding.OnboardingFlow.198b148b3c', 'Pick your default agent')
+
 export const stepCopy = {
   agent_surface: {
     get title() {
@@ -17,10 +20,7 @@ export const stepCopy = {
   },
   agent_chat: {
     get title() {
-      return translate(
-        'auto.components.onboarding.OnboardingFlow.198b148b3c',
-        'Pick your default agent'
-      )
+      return defaultAgentTitle()
     },
     get subtitle() {
       return translate(
@@ -31,10 +31,7 @@ export const stepCopy = {
   },
   agent: {
     get title() {
-      return translate(
-        'auto.components.onboarding.OnboardingFlow.198b148b3c',
-        'Pick your default agent'
-      )
+      return defaultAgentTitle()
     },
     get subtitle() {
       return translate(
