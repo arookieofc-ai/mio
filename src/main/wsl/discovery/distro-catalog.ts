@@ -23,6 +23,11 @@ import {
 import { getCachedWslHome, rememberWslHome } from './wsl-home-cache'
 import { notifyWslDiscoveryChanged } from './wsl-discovery-change'
 import {
+  noteWslDistroForgotten,
+  settleForgottenWslDistros,
+  takeForgottenWslDistroRecheck
+} from './wsl-forgotten-distros'
+import {
   peekWslInstallation,
   peekWslInstallationAndRefreshIfDue,
   readWslInstallation
@@ -87,6 +92,7 @@ function cacheWslDistroList(rawDistros: string[], probeSequence: number): string
     return wslDistroCache
   }
   wslDistroCacheSequence = probeSequence
+  settleForgottenWslDistros(userDistros)
   const changed = wslDistroCache?.join('\0') !== userDistros.join('\0')
   wslDistroCache = userDistros
   // After the list is written, so route reconciliation never sees half-updated discovery.
@@ -160,7 +166,8 @@ export async function listWslDistrosAsync(): Promise<string[]> {
     return wslDistroCache ?? []
   }
 
-  if (wslDistroCache !== null && wslDistroCache.length > 0) {
+  const recheck = takeForgottenWslDistroRecheck()
+  if (wslDistroCache !== null && wslDistroCache.length > 0 && !recheck) {
     return wslDistroCache
   }
   // Join before checking negative cache: a sync empty result can arm backoff while a newer probe is pending.
@@ -168,7 +175,7 @@ export async function listWslDistrosAsync(): Promise<string[]> {
     return wslDistroListInFlight
   }
 
-  if (shouldReuseCachedWslDistros()) {
+  if (shouldReuseCachedWslDistros() && !recheck) {
     return wslDistroCache ?? []
   }
 
@@ -245,6 +252,23 @@ async function runningFromList(output: string): Promise<string[]> {
 
 export function hasCachedWslDistros(): boolean {
   return wslDistroCache !== null
+}
+
+/** The registry confirmed `distro` unregistered: drop it from the lifetime list until it is listed again. */
+export function forgetUnregisteredWslDistro(distro: string): void {
+  const key = distro.trim().toLowerCase()
+  const remaining = wslDistroCache?.filter((name) => name.trim().toLowerCase() !== key)
+  if (!remaining || remaining.length === wslDistroCache?.length) {
+    return
+  }
+  noteWslDistroForgotten(distro)
+  wslDistroCache = remaining
+  // Newer than any probe in flight, so a late answer that still lists it can't restore it.
+  wslDistroCacheSequence = ++wslDistroProbeSequence
+  if (remaining.length === 0) {
+    armWslDistroListRetry()
+  }
+  notifyWslDiscoveryChanged()
 }
 
 // Preserve stale answers for repair prompts; normal discovery refreshes them after backoff.

@@ -32,7 +32,8 @@ type MiodProfileStateStartup = {
 }
 
 export async function createMiodProfileStateStartup(
-  userDataPath: string
+  userDataPath: string,
+  desktopLauncher: boolean
 ): Promise<MiodProfileStateStartup> {
   await migratePreviousProfileFiles(userDataPath)
   initMioProfilePaths()
@@ -63,6 +64,13 @@ export async function createMiodProfileStateStartup(
   try {
     // Before any scan, sweep or restore reads a project's drive: only a known WSL letter is gated.
     await classifyProjectDrives(result.store)
+    if (process.platform === 'win32' && desktopLauncher) {
+      await import('../../workspaces/catalog/windows-separator-startup')
+        .then(({ rekeyWindowsSeparatorWorktreesAtStartup }) =>
+          rekeyWindowsSeparatorWorktreesAtStartup(result.store)
+        )
+        .catch((error: unknown) => console.error('[worktrees] startup re-key failed:', error))
+    }
     initSshHostKeyStoreFile(profile.dataFile)
     initMiodHeldFenceTokenFile(profile.dataFile)
     emitMiodProfileStateAuthoritySelected(authority)

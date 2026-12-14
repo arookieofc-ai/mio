@@ -185,6 +185,10 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     wsl: {
       isAvailable: () => callRuntimeResult<boolean>('host.wsl.isAvailable').catch(() => false),
       listDistros: () => callRuntimeResult<string[]>('host.wsl.listDistros').catch(() => []),
+      confirmUnregisteredDistro: (distro) =>
+        callRuntimeResult<boolean>('host.wsl.confirmUnregisteredDistro', { distro }, 5_000).catch(
+          () => false
+        ),
       // A web client picks no local Windows folders.
       resolveMappedDrivePath: () => Promise.resolve(null)
     },

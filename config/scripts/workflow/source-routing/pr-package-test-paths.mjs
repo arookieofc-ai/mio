@@ -197,7 +197,10 @@ export const WINDOWS_BOUNDARY_TESTS = [
   'src/main/cli/wsl/wsl-cli-powershell-boundary.test.ts',
   'src/main/mio-profiles/profile-index-store.test.ts',
   'src/shared/secure-storage/secure-path-windows-acl.win32.test.ts',
-  'src/main/runtime/rpc/server/pairing/unreadable-secret-store-preservation.win32.test.ts'
+  'src/shared/agent-session/lifecycle/launch/agent-session-setup-commands.windows.test.ts',
+  'src/main/runtime/rpc/server/pairing/unreadable-secret-store-preservation.win32.test.ts',
+  'src/cli/orchestration/recovery/orchestration-mutation-recovery.test.ts',
+  'src/main/cli/launchers/cli-dev-launcher.win32.test.ts'
 ]
 
 const WINDOWS_BOUNDARY_PREFIXES = [
@@ -227,6 +230,9 @@ const WINDOWS_BOUNDARY_PREFIXES = [
   'native/windows-security/',
   ...NATIVE_RUNTIME_PREFIXES,
   'src/packages/process-host/',
+  'src/cli/orchestration/recovery/orchestration-mutation-recovery',
+  'src/main/cli/command-paths/cli-install-path-format',
+  'src/main/cli/launchers/cli-dev-launcher',
   'src/main/cli/wsl/',
   'src/main/codex/hooks/',
   'src/main/external-editors/external-editor-launch',
@@ -236,6 +242,7 @@ const WINDOWS_BOUNDARY_PREFIXES = [
   'src/main/runtime/rpc/server/pairing/',
   'src/main/windows/',
   'src/shared/agent-launch/startup/setup-agent-sequencing',
+  'src/shared/agent-session/lifecycle/launch/agent-session-setup-commands',
   'src/shared/file-watch/windows-',
   'src/shared/file-write/windows-',
   'src/shared/mio-profiles/',

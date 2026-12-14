@@ -4,6 +4,7 @@ import { wslDistroForCommand } from '../../../../shared/file-access/wsl-paths'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import { isWslDirectGitReadCommand } from '../../../../shared/git/commands/git-command-classification'
+import { withWindowsLongPathGitArgs } from '../../../../shared/git/compatibility/windows-long-path-git-args'
 import { withFetchSkipAutoMaintenanceArgs } from '../../../../shared/git/fetch/git-fetch-auto-maintenance'
 import {
   disableWslGitReadEnvironment,
@@ -47,7 +48,7 @@ export function resolveGitCommand(
     // Why: WSL Git resolves a Windows-authored linked-worktree pointer relative to cwd.
     return {
       binary: resolveWindowsPathExecutable('git', options.env),
-      args: spawnGitArgs(args, options),
+      args: withWindowsLongPathGitArgs(spawnGitArgs(args, options)),
       cwd: options.cwd,
       wsl: null,
       wslMode: null

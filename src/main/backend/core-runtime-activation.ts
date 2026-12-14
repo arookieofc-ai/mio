@@ -114,7 +114,7 @@ export async function activateBackendRuntime(
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
   const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
-    createMiodProfileStateStartup(runtimeUserDataPath)
+    createMiodProfileStateStartup(runtimeUserDataPath, desktopLauncherChannel)
   )
   profileShutdown.store = profileStore
   const { installMiodUsageService } = await import('../miod/host-runtime/miod-usage-service')

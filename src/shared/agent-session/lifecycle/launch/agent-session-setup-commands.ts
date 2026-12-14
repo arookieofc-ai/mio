@@ -185,7 +185,12 @@ function claudeSystemSignInCommand(shell: AgentStartupShell): string {
     ].join(' ')
   }
   if (shell === 'cmd') {
-    return 'if defined MIO_CLAUDE_INJECTED_CONFIG_DIR if "%CLAUDE_CONFIG_DIR%"=="%MIO_CLAUDE_INJECTED_CONFIG_DIR%" set "CLAUDE_CONFIG_DIR=%MIO_CLAUDE_USER_CONFIG_DIR%" & set "MIO_CLAUDE_INJECTED_CONFIG_DIR=" & set "MIO_CLAUDE_PROFILE_POINTER=" & claude auth login'
+    // Why parentheses: cmd makes every `&` command after an `if` part of its body, and login must always run.
+    return (
+      '(if defined MIO_CLAUDE_INJECTED_CONFIG_DIR if "%CLAUDE_CONFIG_DIR%"=="%MIO_CLAUDE_INJECTED_CONFIG_DIR%" ' +
+      '(if defined MIO_CLAUDE_USER_CONFIG_DIR (set "CLAUDE_CONFIG_DIR=%MIO_CLAUDE_USER_CONFIG_DIR%") else (set "CLAUDE_CONFIG_DIR="))) ' +
+      '& set "MIO_CLAUDE_INJECTED_CONFIG_DIR=" & set "MIO_CLAUDE_PROFILE_POINTER=" & claude auth login'
+    )
   }
   const script =
     'if [ -n "${MIO_CLAUDE_INJECTED_CONFIG_DIR:-}" ] && [ "${CLAUDE_CONFIG_DIR:-}" = "$MIO_CLAUDE_INJECTED_CONFIG_DIR" ]; then ' +
