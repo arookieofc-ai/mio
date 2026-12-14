@@ -76,18 +76,15 @@ function elementParents(elements: ComputerTreeElement[]): Map<number, number | u
 function formatIndexRanges(indexes: number[]): string {
   const sorted = [...indexes].sort((a, b) => a - b)
   const ranges: string[] = []
-  let start = sorted[0]
-  let end = start
-  for (const index of sorted.slice(1)) {
-    if (index === end + 1) {
-      end = index
-      continue
+  let i = 0
+  do {
+    const start = sorted[i]
+    while (i + 1 < sorted.length && sorted[i + 1] === sorted[i] + 1) {
+      i++
     }
+    const end = sorted[i]
     ranges.push(start === end ? String(start) : `${start}-${end}`)
-    start = index
-    end = index
-  }
-  ranges.push(start === end ? String(start) : `${start}-${end}`)
+  } while (++i < sorted.length)
   return ranges.join(', ')
 }
 
