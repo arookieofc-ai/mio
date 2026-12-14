@@ -150,9 +150,8 @@ export function diffStoredSession(
   const before = diskRecords(stored)
   const after = diskRecords(saved)
   const changes: LayoutLoadChange[] = []
-  const afterByTable = new Map(Object.entries(after))
   for (const [table, oldRecords] of Object.entries(before)) {
-    const newRecords = afterByTable.get(table)!
+    const newRecords = after[table as DiskTable]
     for (const record of new Set([...oldRecords.keys(), ...newRecords.keys()])) {
       const old = oldRecords.get(record)
       const next = newRecords.get(record)
