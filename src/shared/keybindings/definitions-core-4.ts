@@ -1,91 +1,79 @@
 import { DEFINITION_GROUP_SCOPES } from './definition-group-scopes'
 import type { KeybindingDefinition } from './types'
-import { platformBindings } from './definitions-support'
+import {
+  defineCoreKeybindings,
+  platformBindings,
+  platformBindingsWithMacOverride
+} from './definitions-support'
 
 const WINDOWS_LINUX_TOGGLE_BINDINGS = ['Mod+Shift+F11', 'Mod+Shift+J']
 
-export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
-  {
-    id: 'terminal.paste',
+const definitions = defineCoreKeybindings({
+  'terminal.paste': {
     title: 'Paste into terminal',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'paste', 'clipboard'],
-    defaultBindings: {
-      darwin: ['Mod+V'],
-      linux: ['Ctrl+V', 'Ctrl+Shift+V', 'Shift+Insert'],
-      win32: ['Ctrl+V', 'Ctrl+Shift+V', 'Shift+Insert']
-    }
+    defaultBindings: platformBindingsWithMacOverride(
+      ['Mod+V'],
+      ['Ctrl+V', 'Ctrl+Shift+V', 'Shift+Insert']
+    )
   },
-  {
-    id: 'terminal.search',
+  'terminal.search': {
     title: 'Search active pane',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'search', 'find'],
     defaultBindings: platformBindings(['Mod+F'])
   },
-  {
-    id: 'terminal.clear',
+  'terminal.clear': {
     title: 'Clear active pane',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'clear'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'terminal.focusNextPane',
+  'terminal.focusNextPane': {
     title: 'Focus next pane',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'focus', 'next'],
     defaultBindings: platformBindings(['Mod+BracketRight'])
   },
-  {
-    id: 'terminal.focusPreviousPane',
+  'terminal.focusPreviousPane': {
     title: 'Focus previous pane',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'focus', 'previous'],
     defaultBindings: platformBindings(['Mod+BracketLeft'])
   },
-  {
-    id: 'terminal.equalizePaneSizes',
+  'terminal.equalizePaneSizes': {
     title: 'Equalize pane sizes',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'split', 'equalize', 'resize', 'balance', 'size'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'terminal.expandPane',
+  'terminal.expandPane': {
     title: 'Expand / collapse pane',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'expand', 'collapse'],
     defaultBindings: platformBindings(['Mod+Shift+Enter'])
   },
-  {
-    id: 'terminal.setTitle',
+  'terminal.setTitle': {
     title: 'Set Title…',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'pane', 'set title', 'title', 'rename'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'sidebar.projects.toggleCollapse',
+  'sidebar.projects.toggleCollapse': {
     title: 'Collapse / Expand All Projects',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'projects', 'collapse', 'expand', 'all'],
-    defaultBindings: {
-      darwin: ['Mod+Alt+P'],
-      linux: ['Mod+Shift+H'],
-      win32: ['Mod+Shift+H']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+P'], ['Mod+Shift+H'])
   },
-  {
-    id: 'chat.find',
+  'chat.find': {
     title: 'Find in chat',
     group: 'Chat',
     scope: 'chat',
     searchKeywords: ['shortcut', 'chat', 'find', 'search'],
     defaultBindings: platformBindings(['Mod+F'])
   },
-  {
-    id: 'terminal.toggleNativeChat',
+  'terminal.toggleNativeChat': {
     title: 'Switch between Chat UI and terminal',
     group: 'Chat',
     scope: 'terminal',
@@ -101,8 +89,7 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
       win32: WINDOWS_LINUX_TOGGLE_BINDINGS
     }
   },
-  {
-    id: 'sidebar.childWorkspaces.toggle',
+  'sidebar.childWorkspaces.toggle': {
     title: 'Toggle Child Workspaces',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -122,51 +109,37 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     // Why: ship unbound like the sleeping toggle, so no existing chord is claimed on any platform.
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'terminal.clearPaneTitle',
+  'terminal.clearPaneTitle': {
     title: 'Clear Pane Title',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'pane', 'clear title', 'remove title', 'title'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'terminal.copySessionId',
+  'terminal.copySessionId': {
     title: 'Copy Session ID',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'pane', 'agent', 'copy', 'session id', 'fork'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'terminal.closePane',
+  'terminal.closePane': {
     title: 'Close active pane',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'close'],
     defaultBindings: platformBindings(['Mod+W'])
   },
-  {
-    id: 'terminal.splitRight',
+  'terminal.splitRight': {
     title: 'Split terminal right',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'split', 'right'],
-    defaultBindings: {
-      darwin: ['Mod+D'],
-      linux: ['Mod+Shift+D'],
-      win32: ['Mod+Shift+D']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+D'], ['Mod+Shift+D'])
   },
-  {
-    id: 'terminal.splitDown',
+  'terminal.splitDown': {
     title: 'Split terminal down',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'pane', 'split', 'down'],
-    defaultBindings: {
-      darwin: ['Mod+Shift+D'],
-      linux: ['Alt+Shift+D'],
-      win32: ['Alt+Shift+D']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Shift+D'], ['Alt+Shift+D'])
   },
-  {
-    id: 'terminal.switchInputSource',
+  'terminal.switchInputSource': {
     title: 'Switch input source / language (native)',
     ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: [
@@ -181,44 +154,32 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
       'hangul',
       'layout'
     ],
-    defaultBindings: {
-      darwin: [],
-      linux: [],
-      win32: []
-    },
+    defaultBindings: platformBindingsWithMacOverride([]),
     // Why: macOS uses Shift+Space as an input-source shortcut; Mio otherwise rejects Shift-only bindings to avoid stealing typed text.
     allowShiftOnlyKeybindings: true
   },
-  {
-    id: 'tab.moveLeft',
+  'tab.moveLeft': {
     title: 'Move active tab left',
     ...DEFINITION_GROUP_SCOPES.tabs,
     searchKeywords: ['shortcut', 'tab', 'move', 'left', 'reorder'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'tab.moveRight',
+  'tab.moveRight': {
     title: 'Move active tab right',
     ...DEFINITION_GROUP_SCOPES.tabs,
     searchKeywords: ['shortcut', 'tab', 'move', 'right', 'reorder'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'botItem.back',
+  'botItem.back': {
     title: 'Back to Items',
     ...DEFINITION_GROUP_SCOPES.bots,
     // Why: global and tab chords run first wherever focus is, so a rebind there would shadow this.
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'back', 'list'],
     // Browser back's chords: Ctrl+[ is the terminal's previous-pane key off Mac.
-    defaultBindings: {
-      darwin: ['Mod+BracketLeft'],
-      linux: ['Alt+ArrowLeft'],
-      win32: ['Alt+ArrowLeft']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+BracketLeft'], ['Alt+ArrowLeft'])
   },
-  {
-    id: 'botItem.previous',
+  'botItem.previous': {
     title: 'Previous item',
     ...DEFINITION_GROUP_SCOPES.bots,
     // Why: global and tab chords run first wherever focus is, so a rebind there would shadow this.
@@ -226,12 +187,14 @@ export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'previous', 'up'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowUp'])
   },
-  {
-    id: 'botItem.next',
+  'botItem.next': {
     title: 'Next item',
     ...DEFINITION_GROUP_SCOPES.bots,
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])
   }
-]
+})
+
+export type KeybindingCoreIds4 = (typeof definitions)[number]['id']
+export const KEYBINDING_DEFINITION_CORE_4: readonly KeybindingDefinition[] = definitions

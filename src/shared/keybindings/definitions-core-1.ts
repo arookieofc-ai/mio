@@ -1,44 +1,43 @@
 // definitions.ts concatenates core-1..4 in palette order; slices follow line limits, so thematic regrouping would reorder commands.
 import { DEFINITION_GROUP_SCOPES } from './definition-group-scopes'
 import type { KeybindingDefinition } from './types'
-import { platformBindings } from './definitions-support'
+import {
+  defineCoreKeybindings,
+  platformBindings,
+  platformBindingsWithMacOverride
+} from './definitions-support'
 
-export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
-  {
-    id: 'worktree.quickOpen',
+const definitions = defineCoreKeybindings({
+  'worktree.quickOpen': {
     title: 'Go to File',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'global', 'file', 'quick open'],
     defaultBindings: platformBindings(['Mod+P'])
   },
-  {
-    id: 'app.settings',
+  'app.settings': {
     title: 'Open Settings',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'settings', 'preferences'],
     // macOS convention: ⌘, opens Settings; keep Ctrl+, on Windows/Linux for terminal apps such as Codex.
-    defaultBindings: { darwin: ['Mod+Comma'], linux: [], win32: [] },
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Comma']),
     // Why: ⌘, was unbound from #23136 until now, so a user may have assigned it to another action.
     implicitDefaultYields: true,
     conflictGroup: 'menu'
   },
-  {
-    id: 'app.forceReload',
+  'app.forceReload': {
     title: 'Force Reload',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'reload', 'refresh', 'force'],
     defaultBindings: platformBindings(['Mod+Shift+R']),
     conflictGroup: 'menu'
   },
-  {
-    id: 'worktree.palette',
+  'worktree.palette': {
     title: 'Search everything',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'global', 'search', 'palette', 'switch worktree', 'jump'],
     defaultBindings: platformBindings(['Mod+K'])
   },
-  {
-    id: 'worktree.navigateUp',
+  'worktree.navigateUp': {
     title: 'Previous worktree',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'global', 'worktree', 'previous', 'up'],
@@ -47,8 +46,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     allowInTextField: 'non-default-chords',
     runsInChatPrompt: true
   },
-  {
-    id: 'worktree.navigateDown',
+  'worktree.navigateDown': {
     title: 'Next worktree',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'global', 'worktree', 'next', 'down'],
@@ -57,28 +55,21 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     allowInTextField: 'non-default-chords',
     runsInChatPrompt: true
   },
-  {
-    id: 'workspace.create',
+  'workspace.create': {
     title: 'Create worktree',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'global', 'worktree', 'create', 'new workspace'],
     defaultBindings: platformBindings(['Mod+N', 'Mod+Shift+N'])
   },
-  {
-    id: 'workspace.rename',
+  'workspace.rename': {
     title: 'Rename worktree',
     ...DEFINITION_GROUP_SCOPES.global,
     conflictGroup: 'workspace-shell',
     searchKeywords: ['shortcut', 'global', 'worktree', 'rename', 'workspace', 'title'],
     // Why: macOS only — Windows/Linux Ctrl+Alt+R has no safe default (Ctrl+R reverse-search, Ctrl+Shift+R reload are taken).
-    defaultBindings: {
-      darwin: ['Mod+Alt+R'],
-      linux: [],
-      win32: []
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+R'])
   },
-  {
-    id: 'workspace.delete',
+  'workspace.delete': {
     title: 'Delete Selected Workspace',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -95,8 +86,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     // Why: Backspace avoids the terminal pane's D-based split shortcuts on every platform.
     defaultBindings: platformBindings(['Mod+Shift+Backspace'])
   },
-  {
-    id: 'workspace.openBoard',
+  'workspace.openBoard': {
     title: 'Toggle Workspace Board',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -114,8 +104,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings([]),
     allowInTerminal: true
   },
-  {
-    id: 'dashboard.toggle',
+  'dashboard.toggle': {
     title: 'Toggle Agent Dashboard',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -134,8 +123,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings([]),
     allowInTerminal: true
   },
-  {
-    id: 'workspace.selectByIndex',
+  'workspace.selectByIndex': {
     title: 'Select Workspace 1–9',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -153,82 +141,67 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     // Why: one remappable row covers the whole 1-9 range (stored chord is a representative; any of 1-9 fires it).
     defaultBindings: platformBindings(['Mod+1'])
   },
-  {
-    id: 'voice.dictation',
+  'voice.dictation': {
     title: 'Dictation',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'dictation', 'voice', 'speech', 'microphone'],
     defaultBindings: platformBindings(['Mod+E'])
   },
-  {
-    id: 'view.tasks',
+  'view.tasks': {
     title: 'Open Tasks',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'tasks', 'github issues', 'linear'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'view.plugins',
+  'view.plugins': {
     title: 'Open Plugins',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'plugins', 'extensions', 'marketplace'],
-    defaultBindings: { darwin: ['Mod+Alt+X'], linux: ['Mod+Shift+Y'], win32: ['Mod+Shift+Y'] }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+X'], ['Mod+Shift+Y'])
   },
-  {
-    id: 'sidebar.left.toggle',
+  'sidebar.left.toggle': {
     title: 'Toggle Sidebar',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'left'],
     defaultBindings: platformBindings(['Mod+B'])
   },
-  {
-    id: 'sidebar.right.toggle',
+  'sidebar.right.toggle': {
     title: 'Toggle Right Sidebar',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'right'],
     defaultBindings: platformBindings(['Mod+L'])
   },
-  {
-    id: 'sidebar.explorer.toggle',
+  'sidebar.explorer.toggle': {
     title: 'Show Explorer',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'explorer', 'files'],
     defaultBindings: platformBindings(['Mod+Shift+E'])
   },
-  {
-    id: 'sidebar.search.toggle',
+  'sidebar.search.toggle': {
     title: 'Show Search',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'search'],
     defaultBindings: platformBindings(['Mod+Shift+F'])
   },
-  {
-    id: 'sidebar.sourceControl.toggle',
+  'sidebar.sourceControl.toggle': {
     title: 'Show Source Control',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'source control', 'git'],
     defaultBindings: platformBindings(['Mod+Shift+G'])
   },
-  {
-    id: 'sidebar.checks.toggle',
+  'sidebar.checks.toggle': {
     title: 'Show Checks',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'checks', 'ci'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'sidebar.ports.toggle',
+  'sidebar.ports.toggle': {
     title: 'Show Ports',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'ports'],
-    defaultBindings: {
-      darwin: ['Mod+Shift+I'],
-      linux: [],
-      win32: []
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Shift+I'])
   },
-  {
-    id: 'sidebar.sleepingWorkspaces.toggle',
+  'sidebar.sleepingWorkspaces.toggle': {
     title: 'Toggle Sleeping Workspaces',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -245,24 +218,21 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     // Why: ship unbound (issue #5209 asks users to assign it), avoiding a claimed cross-platform chord.
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'sidebar.focusWorktreeList',
+  'sidebar.focusWorktreeList': {
     title: 'Focus worktree list',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'sidebar', 'worktree', 'focus'],
     // Why: keep zoom.reset on the browser-standard Mod+0; this chord was unreachable while it shared that default (#8584).
     defaultBindings: platformBindings(['Mod+Shift+0'])
   },
-  {
-    id: 'floatingTerminal.toggle',
+  'floatingTerminal.toggle': {
     title: 'Toggle Floating Terminal',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'floating terminal', 'terminal'],
     defaultBindings: platformBindings(['Mod+Alt+A']),
     allowInTerminal: true
   },
-  {
-    id: 'floatingWorkspace.maximize',
+  'floatingWorkspace.maximize': {
     title: 'Maximize Floating Workspace Panel',
     ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: [
@@ -276,11 +246,10 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
       'expand'
     ],
     // Why: pairs with floatingTerminal.toggle (Cmd+Opt+A) so maximize stays one-handed; macOS-only, Linux/Windows unbound.
-    defaultBindings: {
-      darwin: ['Mod+Alt+Shift+A'],
-      linux: [],
-      win32: []
-    },
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+Shift+A']),
     allowInTerminal: true
   }
-]
+})
+
+export type KeybindingCoreIds1 = (typeof definitions)[number]['id']
+export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = definitions
