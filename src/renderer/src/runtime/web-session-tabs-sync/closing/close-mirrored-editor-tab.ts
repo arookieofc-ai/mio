@@ -5,10 +5,23 @@ import { isServerFrameDrawnWorkspace } from '../frame-drawn/frame-drawn-server-w
 import { toHostSessionTabId } from '../../../../../shared/workspace-layout/terminal-surface-id'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import { buildByIdIndex } from '../../../../../shared/collections/first-row-by-id-index'
+import { groupedBy } from '../../../../../shared/collections/grouped-by'
 
 export type MirroredEditorCloseState = WorktreeOperationRouteState & {
   openFiles: readonly OpenFile[]
   unifiedTabsByWorktree: Record<string, Tab[]>
+}
+
+export function mirroredEditorCloseNotifier(state: MirroredEditorCloseState, count: number) {
+  const files = count > 1 ? buildByIdIndex(state.openFiles) : undefined
+  const tabsByWorkspace = new Map<string, Map<string, Tab[]>>()
+  return (worktreeId: string, fileId: string, tabId?: string): boolean => {
+    if (!files) {
+      return notifyHostOfMirroredEditorClose(state, worktreeId, fileId, tabId)
+    }
+    return notifyMirroredFile(state, worktreeId, files.get(fileId), tabId, tabsByWorkspace)
+  }
 }
 
 // Mirrored editors republish after local-only close; host RPC retires its tab and intent suppresses stale snapshots. Callers still close locally; only mirrored/frame-drawn files notify the host.
@@ -23,11 +36,24 @@ export function notifyHostOfMirroredEditorClose(
     return false
   }
   const file = state.openFiles.find((candidate) => candidate.id === fileId)
+  return notifyMirroredFile(state, worktreeId, file, tabId)
+}
+
+function notifyMirroredFile(
+  state: MirroredEditorCloseState,
+  worktreeId: string,
+  file: OpenFile | undefined,
+  tabId: string | undefined,
+  tabsByWorkspace?: Map<string, Map<string, Tab[]>>
+): boolean {
+  if (!worktreeId || !file) {
+    return false
+  }
   // A server's frames list only its own tabs, so every editor tab they draw is the server's.
   const frameDrawn =
-    file?.runtimeEnvironmentId != null &&
+    file.runtimeEnvironmentId != null &&
     isServerFrameDrawnWorkspace(file.runtimeEnvironmentId, worktreeId)
-  if (!file || (!file.mirroredFromRuntimeSession && !frameDrawn)) {
+  if (!file.mirroredFromRuntimeSession && !frameDrawn) {
     return false
   }
   // Only legacy records need catalog inference; snapshots capture their authoritative runtime owner.
@@ -40,10 +66,19 @@ export function notifyHostOfMirroredEditorClose(
     return false
   }
   // A mirrored unified tab carries the host's tab id as `id` and the local file id as `entityId`; the host close RPC resolves by id.
-  const unifiedTabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
+  let candidates = state.unifiedTabsByWorktree[worktreeId] ?? []
+  if (tabsByWorkspace) {
+    let byFile = tabsByWorkspace.get(worktreeId)
+    if (!byFile) {
+      byFile = groupedBy(candidates, (tab) => tab.entityId)
+      tabsByWorkspace.set(worktreeId, byFile)
+    }
+    candidates = byFile.get(file.id) ?? []
+  }
+  const unifiedTabs = candidates.filter(
     (tab) =>
       tab.contentType === 'editor' &&
-      tab.entityId === fileId &&
+      tab.entityId === file.id &&
       (tabId === undefined || tab.id === tabId)
   )
   if (unifiedTabs.length === 0) {

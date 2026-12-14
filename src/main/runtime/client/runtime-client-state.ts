@@ -248,11 +248,11 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
     this.setAgentListPublication(await this.notifier.applyAgentPaneActivity(change))
   }
 
-  recordFeatureInteraction(id: FeatureInteractionId): PersistedUIState {
+  recordFeatureInteraction(id: FeatureInteractionId, count = 1): PersistedUIState {
     if (!this.store?.recordFeatureInteraction) {
       throw new Error('runtime_unavailable')
     }
-    return this.store.recordFeatureInteraction(id)
+    return this.store.recordFeatureInteraction(id, count)
   }
 
   getClientSettings() {

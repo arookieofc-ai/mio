@@ -7,6 +7,7 @@ import { displayedTabOrder } from '../../bots/bot-home-tab-order'
 import { selectWorktreeAgentOrchestration } from '../../sidebar/workspace-card/activity/worktree-agent-orchestration-index'
 import { isHiddenSubagentTab } from '../../tab-bar/model/tab-bar-subagent-filter'
 import { directionalCloseIds } from './directional-close-ids'
+import { closeTabSelection } from './close-tab-selection'
 import type { BulkTabCloseScope } from '../../../../../shared/workspace-layout/tab-groups/bulk-tab-close-confirmation'
 
 export function useTabGroupCloseScopeCommands({
@@ -60,12 +61,11 @@ export function useTabGroupCloseScopeCommands({
 
   const closeGroup = useCallback(() => {
     const whenEmptied = captureWorkspaceEmptiedReaction(worktreeId)
-    const items = [...(useAppStore.getState().unifiedTabsByWorktree[worktreeId] ?? [])].filter(
-      (item) => item.groupId === groupId
-    )
-    for (const item of items) {
-      closeItem(item.id, { skipEmptyCheck: true })
-    }
+    const state = useAppStore.getState()
+    const ids = (state.unifiedTabsByWorktree[worktreeId] ?? [])
+      .filter((item) => item.groupId === groupId)
+      .map((item) => item.id)
+    closeTabSelection(state, worktreeId, ids, (id) => closeItem(id, { skipEmptyCheck: true }))
     // Why: closing tabs doesn't remove the group shell; empty split groups are layout state, collapse the placeholder pane here.
     closeEmptyGroup(worktreeId, groupId)
     whenEmptied()
@@ -76,12 +76,11 @@ export function useTabGroupCloseScopeCommands({
       'editors',
       () => selectTabIds('editors'),
       (ids) => {
-        for (const id of ids) {
-          closeItem(id)
-        }
+        const whenEmptied = captureWorkspaceEmptiedReaction(worktreeId)
+        closeTabSelection(useAppStore.getState(), worktreeId, ids, closeItem, whenEmptied)
       }
     )
-  }, [closeItem, confirmBulkClose, selectTabIds])
+  }, [closeItem, confirmBulkClose, selectTabIds, worktreeId])
 
   const closeOthers = useCallback(
     (itemId: string) => {

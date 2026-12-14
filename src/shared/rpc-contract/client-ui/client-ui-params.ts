@@ -12,7 +12,10 @@ import {
   STATIC_RIGHT_SIDEBAR_TABS,
   type StaticRightSidebarTab
 } from '../../ui-chrome/ui-chrome-types'
-import { isFeatureInteractionId } from '../../feature-education/interactions/feature-interactions'
+import {
+  isFeatureInteractionId,
+  MAX_FEATURE_INTERACTION_BATCH
+} from '../../feature-education/interactions/feature-interactions'
 import type { FeatureInteractionId } from '../../feature-education/interactions/feature-interaction-catalog'
 import {
   ACTIVITY_GROUP_BY_VALUES,
@@ -90,11 +93,15 @@ export const FeatureInteractions = lazyZodSchema(() =>
   })
 )
 
-export const FeatureInteractionIdParam = lazyZodSchema(() =>
-  z.custom<FeatureInteractionId>(isFeatureInteractionId, {
+export const FeatureInteractionIdParam = lazyZodSchema(() => {
+  const id = z.custom<FeatureInteractionId>(isFeatureInteractionId, {
     message: 'Unknown feature interaction id'
   })
-)
+  return z.union([
+    id,
+    z.strictObject({ id, count: z.number().int().min(2).max(MAX_FEATURE_INTERACTION_BATCH) })
+  ])
+})
 
 export const TopLevelViewSchema = lazyZodSchema(() =>
   z

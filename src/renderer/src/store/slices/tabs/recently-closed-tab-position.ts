@@ -1,6 +1,7 @@
 import { recordLayoutApply } from '@/runtime/workspace-layout/commands/layout-apply-send'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { tabOrderAnchor } from '../../../../../shared/workspace-layout/tab-groups/tab-order'
+import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { AppState } from '../../types'
 
 export type RecentlyClosedTabPosition = {
@@ -18,10 +19,18 @@ export function createRecentlyClosedTabPositionIndex(
   state: Pick<AppState, 'tabBarOrderByWorktree' | 'groupsByWorktree' | 'unifiedTabsByWorktree'>,
   worktreeId: string
 ): RecentlyClosedTabPositionIndex {
-  const tabBarOrder = state.tabBarOrderByWorktree?.[worktreeId]
-  const unifiedTabs = state.unifiedTabsByWorktree?.[worktreeId] ?? []
-  const groups = state.groupsByWorktree?.[worktreeId] ?? []
+  return indexTabPositions(
+    state.tabBarOrderByWorktree?.[worktreeId],
+    state.unifiedTabsByWorktree?.[worktreeId] ?? [],
+    state.groupsByWorktree?.[worktreeId] ?? []
+  )
+}
 
+function indexTabPositions(
+  tabBarOrder: readonly string[] | undefined,
+  unifiedTabs: readonly Tab[],
+  groups: readonly TabGroup[]
+): RecentlyClosedTabPositionIndex {
   // First occurrence wins everywhere, matching the `indexOf`/`find` scans this replaces.
   const tabBarIndexByEntityId = new Map<string, number>()
   const tabByEntityId = new Map<string, (typeof unifiedTabs)[number]>()
@@ -97,6 +106,90 @@ export function createRecentlyClosedTabPositionIndex(
       }
     }
   }
+}
+
+function alignedTabOrder(state: AppState, worktreeId: string): readonly string[] | undefined {
+  const groups = state.groupsByWorktree[worktreeId]
+  const group = groups[0]
+  const tabs = state.unifiedTabsByWorktree[worktreeId]
+  const bar = state.tabBarOrderByWorktree?.[worktreeId]
+  if (
+    groups.length !== 1 ||
+    !group.id ||
+    group.tabOrder.length !== tabs.length ||
+    bar?.length !== tabs.length
+  ) {
+    return undefined
+  }
+  const keys = new Set<string>()
+  for (const [index, tab] of tabs.entries()) {
+    if (
+      tab.groupId !== group.id ||
+      tab.id !== group.tabOrder[index] ||
+      tab.entityId !== bar[index] ||
+      keys.has(tab.id) ||
+      keys.has(tab.entityId)
+    ) {
+      return undefined
+    }
+    keys.add(tab.id)
+    keys.add(tab.entityId)
+  }
+  return group.tabOrder
+}
+
+export function sequentialClosePositions(
+  state: AppState,
+  worktreeId: string,
+  tabs: readonly Tab[],
+  limit: number
+): RecentlyClosedTabPositionIndex {
+  const positions = new Map<string, RecentlyClosedTabPosition | undefined>()
+  const result: RecentlyClosedTabPositionIndex = {
+    positionFor: (_, tabId) => (tabId ? positions.get(tabId) : undefined)
+  }
+  if (!tabs.length || limit <= 0) {
+    return result
+  }
+  const removedTabs = new Set<string>()
+  const order = alignedTabOrder(state, worktreeId)
+  if (order) {
+    const start = Math.max(0, Math.ceil(tabs.length - limit))
+    for (let index = 0; index < start; index++) {
+      removedTabs.add(tabs[index].id)
+    }
+    const remaining = order.filter((id) => !removedTabs.has(id))
+    for (let index = start; index < tabs.length; index++) {
+      const tab = tabs[index]
+      const groupIndex = remaining.indexOf(tab.id)
+      if (groupIndex === -1) {
+        positions.delete(tab.id)
+        continue
+      }
+      positions.set(tab.id, { tabBarIndex: groupIndex, groupId: tab.groupId, groupIndex })
+      remaining.splice(groupIndex, 1)
+    }
+    return result
+  }
+  const removedKeys = new Set<string>()
+  for (const [index, tab] of tabs.entries()) {
+    if (index >= tabs.length - limit) {
+      const remaining = indexTabPositions(
+        state.tabBarOrderByWorktree?.[worktreeId]?.filter((id) => !removedKeys.has(id)),
+        state.unifiedTabsByWorktree[worktreeId].filter((row) => !removedTabs.has(row.id)),
+        state.groupsByWorktree[worktreeId].map((group) =>
+          group.id === tab.groupId
+            ? { ...group, tabOrder: group.tabOrder.filter((id) => !removedTabs.has(id)) }
+            : group
+        )
+      )
+      positions.set(tab.id, remaining.positionFor(tab.entityId, tab.id))
+    }
+    removedTabs.add(tab.id)
+    removedKeys.add(tab.id)
+    removedKeys.add(tab.entityId)
+  }
+  return result
 }
 
 export function getRecentlyClosedTabPosition(

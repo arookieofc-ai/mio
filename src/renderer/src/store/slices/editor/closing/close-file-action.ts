@@ -1,23 +1,17 @@
 import { closedEditorFileSnapshot } from './closed-editor-file-snapshot'
 import { closedEditorTabOrder } from './recently-closed-editor-tabs'
-import { findAdjacentOpenFileId } from '../tabs/editor-tab-close-target'
-import {
-  editorContentIsReferenced,
-  editorPlacementIndex,
-  workspaceEditorFiles
-} from '../tabs/workspace-editor-files'
+import { closedEditorContent } from './closed-editor-content'
+import { editorContentIsReferenced, editorPlacementIndex } from '../tabs/workspace-editor-files'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import { getRecentlyClosedTabPosition } from '../../tabs/recently-closed-tab-position'
 import { pushRecentlyClosedTabKind } from '../../tabs/recently-closed-tabs'
 import { notifyHostOfMirroredEditorClose } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
-import { type ClosedEditorTabSnapshot, MAX_RECENT_CLOSED_EDITOR_TABS } from '../types/open-file'
-import { removeMarkdownVisibilityKeys } from '../tabs/workspace-editor-item'
+import { MAX_RECENT_CLOSED_EDITOR_TABS } from '../types/open-file'
 import {
   deleteUntouchedUntitledFile,
   shouldDeleteUntouchedUntitledFile
 } from '../tabs/untitled-file-cleanup'
-import { unifiedTabsKeepWorktreeSelected } from '../tabs/unified-tabs-keep-worktree-selected'
 import { mayShareEditorBackingFile } from '../file-ids/editor-file-ids'
 import { isSameOwnedDocument } from '../file-ids/same-owned-editor-document'
 import { isEditorTabContentType } from '../tabs/editor-tab-content-type'
@@ -114,124 +108,10 @@ export function createCloseFileAction(
           const closedFile =
             s.openFiles.find((f) => f.id === fileId) ??
             (MIO_LAYOUT_OWNER_IS_MAIN ? preClose : undefined)
-          const newFiles = s.openFiles.filter((f) => !fileIdsToClose.has(f.id))
-          const newEditorDrafts = { ...s.editorDrafts }
-          const newMarkdownViewMode = { ...s.markdownViewMode }
-          const newMarkdownRichModeSizeOverride = { ...s.markdownRichModeSizeOverride }
-          const newEditorViewMode = { ...s.editorViewMode }
-          const newEditorCursorLine = { ...s.editorCursorLine }
-          for (const id of fileIdsToClose) {
-            delete newEditorDrafts[id]
-            delete newMarkdownViewMode[id]
-            delete newMarkdownRichModeSizeOverride[id]
-            delete newEditorViewMode[id]
-            // Why: editorCursorLine is keyed by fileId and grows unbounded across a long session without cleanup on close.
-            delete newEditorCursorLine[id]
-          }
-          const markdownVisibilityKeys = new Set(fileIdsToClose)
-          for (const file of preCloseFiles) {
-            if (file.markdownPreviewSourceFileId) {
-              markdownVisibilityKeys.add(file.markdownPreviewSourceFileId)
-            }
-          }
-          const visibilityKeysToRemove = [...markdownVisibilityKeys].filter(
-            (key) =>
-              !newFiles.some((file) => file.id === key || file.markdownPreviewSourceFileId === key)
-          )
-          const newMarkdownFrontmatterVisible =
-            visibilityKeysToRemove.length > 0
-              ? removeMarkdownVisibilityKeys(s.markdownFrontmatterVisible, visibilityKeysToRemove)
-              : s.markdownFrontmatterVisible
-          const newMarkdownTableOfContentsVisible =
-            visibilityKeysToRemove.length > 0
-              ? removeMarkdownVisibilityKeys(
-                  s.markdownTableOfContentsVisible,
-                  visibilityKeysToRemove
-                )
-              : s.markdownTableOfContentsVisible
-          let newActiveId = s.activeFileId
-          const newActiveFileIdByWorktree = { ...s.activeFileIdByWorktree }
-
-          if (s.activeFileId && fileIdsToClose.has(s.activeFileId)) {
-            const worktreeId = placementId ?? closedFile?.worktreeId ?? s.activeWorktreeId
-            const worktreeFiles = worktreeId
-              ? workspaceEditorFiles(s.openFiles, s.unifiedTabsByWorktree[worktreeId])
-              : s.openFiles
-            newActiveId = findAdjacentOpenFileId(worktreeFiles, fileIdsToClose, s.activeFileId)
-          }
-
-          const closedWorktreeId = placementId ?? closedFile?.worktreeId
-          if (closedWorktreeId) {
-            const worktreeFiles = workspaceEditorFiles(
-              s.openFiles,
-              s.unifiedTabsByWorktree[closedWorktreeId]
-            )
-            const worktreeActiveFileId = s.activeFileIdByWorktree[closedWorktreeId]
-            if (worktreeActiveFileId && fileIdsToClose.has(worktreeActiveFileId)) {
-              newActiveFileIdByWorktree[closedWorktreeId] = findAdjacentOpenFileId(
-                worktreeFiles,
-                fileIdsToClose,
-                worktreeActiveFileId
-              )
-            } else if (s.activeFileId && fileIdsToClose.has(s.activeFileId)) {
-              newActiveFileIdByWorktree[closedWorktreeId] = newActiveId
-            }
-          }
-
-          // Why: editors share a mixed tab strip with browser tabs; closing the last editor should reveal a browser tab before falling back to a terminal.
-          const activeWorktreeId = s.activeWorktreeId
-          const remainingForWorktree = activeWorktreeId
-            ? workspaceEditorFiles(newFiles, s.unifiedTabsByWorktree[activeWorktreeId])
-            : newFiles
-          const browserTabsForWorktree = activeWorktreeId
-            ? (s.browserTabsByWorktree[activeWorktreeId] ?? [])
-            : []
-          const terminalTabsForWorktree = activeWorktreeId
-            ? (s.tabsByWorktree[activeWorktreeId] ?? [])
-            : []
-          const fallbackBrowserTabId =
-            activeWorktreeId && browserTabsForWorktree.length > 0
-              ? (s.activeBrowserTabIdByWorktree[activeWorktreeId] ??
-                browserTabsForWorktree[0]?.id ??
-                null)
-              : s.activeBrowserTabId
-          // Why: closing a background workspace's file must not change what the focused one shows.
-          const closesBackgroundFile =
-            activeWorktreeId !== null &&
-            closedWorktreeId !== undefined &&
-            closedWorktreeId !== activeWorktreeId
-          const newActiveTabType =
-            remainingForWorktree.length > 0 || closesBackgroundFile
-              ? s.activeTabType
-              : browserTabsForWorktree.length > 0
-                ? 'browser'
-                : 'terminal'
-          const newActiveTabTypeByWorktree = { ...s.activeTabTypeByWorktree }
-          if (activeWorktreeId && remainingForWorktree.length === 0 && !closesBackgroundFile) {
-            newActiveTabTypeByWorktree[activeWorktreeId] =
-              browserTabsForWorktree.length > 0 ? 'browser' : 'terminal'
-          }
-          // Structured chats have no legacy terminal row to keep their workspace selected.
-          const hasRemainingUnifiedTabs =
-            activeWorktreeId !== null &&
-            unifiedTabsKeepWorktreeSelected(
-              s.unifiedTabsByWorktree?.[activeWorktreeId],
-              fileIdsToClose
-            )
-          const shouldDeactivateWorktree =
-            activeWorktreeId !== null &&
-            !closesBackgroundFile &&
-            remainingForWorktree.length === 0 &&
-            browserTabsForWorktree.length === 0 &&
-            terminalTabsForWorktree.length === 0 &&
-            !hasRemainingUnifiedTabs
-
-          // Why: prune the closed id from tabBarOrderByWorktree so stale ids don't shift positions on the next reconcile.
-          const worktreeId = placementId ?? closedFile?.worktreeId ?? activeWorktreeId
-
           let nextRecentlyClosed = s.recentlyClosedEditorTabsByWorktree
           let nextRecentlyClosedKinds = s.recentlyClosedTabKindsByWorktree
           const wtRecent = placementId ?? closedFile?.worktreeId
+          const worktreeId = wtRecent ?? s.activeWorktreeId
           // Exclude deleted empty placeholders, ephemeral previews and chat visuals from undo; they have no useful reopen target.
           if (
             closedFile &&
@@ -240,21 +120,16 @@ export function createCloseFileAction(
             !shouldDeleteFromDisk &&
             closedFile.mode !== 'markdown-preview'
           ) {
-            const snap = closedEditorFileSnapshot(closedFile)
             const stack = s.recentlyClosedEditorTabsByWorktree[wtRecent] ?? []
             const position = MIO_LAYOUT_OWNER_IS_MAIN
               ? closedPosition
               : getRecentlyClosedTabPosition(s, wtRecent, fileId)
             nextRecentlyClosed = {
               ...s.recentlyClosedEditorTabsByWorktree,
-              [wtRecent]: [
-                {
-                  ...(snap as ClosedEditorTabSnapshot),
-                  reopenId: fileId,
-                  ...(position ? { position } : {})
-                },
-                ...stack
-              ].slice(0, MAX_RECENT_CLOSED_EDITOR_TABS)
+              [wtRecent]: [closedEditorFileSnapshot(closedFile, position), ...stack].slice(
+                0,
+                MAX_RECENT_CLOSED_EDITOR_TABS
+              )
             }
             nextRecentlyClosedKinds = pushRecentlyClosedTabKind(
               s.recentlyClosedTabKindsByWorktree,
@@ -264,34 +139,11 @@ export function createCloseFileAction(
           }
 
           return {
-            openFiles: newFiles,
-            editorDrafts: newEditorDrafts,
-            editorCursorLine: newEditorCursorLine,
-            activeFileId: newActiveId,
-            // Why: if the last editor closes with no browser/terminal surface left, return to the landing state like the terminal/browser close handlers do.
-            activeWorktreeId: shouldDeactivateWorktree ? null : s.activeWorktreeId,
-            activeBrowserTabId: shouldDeactivateWorktree
-              ? null
-              : activeWorktreeId && remainingForWorktree.length === 0
-                ? fallbackBrowserTabId
-                : s.activeBrowserTabId,
-            activeTabType: newActiveTabType,
-            activeFileIdByWorktree: newActiveFileIdByWorktree,
-            activeTabTypeByWorktree: newActiveTabTypeByWorktree,
-            markdownViewMode: newMarkdownViewMode,
-            markdownRichModeSizeOverride: newMarkdownRichModeSizeOverride,
-            editorViewMode: newEditorViewMode,
-            markdownFrontmatterVisible: newMarkdownFrontmatterVisible,
-            markdownTableOfContentsVisible: newMarkdownTableOfContentsVisible,
+            ...closedEditorContent(s, fileIdsToClose, preCloseFiles, wtRecent),
             ...closedEditorTabOrder(
               s,
               worktreeId ? new Map([[worktreeId, closedTabOrderIds]]) : new Map()
             ),
-            pendingEditorReveal: null,
-            pendingEditorFocusRequest:
-              s.pendingEditorFocusRequest && fileIdsToClose.has(s.pendingEditorFocusRequest.fileId)
-                ? null
-                : s.pendingEditorFocusRequest,
             recentlyClosedEditorTabsByWorktree: nextRecentlyClosed,
             recentlyClosedTabKindsByWorktree: nextRecentlyClosedKinds,
             editorBufferKeepRequest: opts?.keepEditorBuffer
