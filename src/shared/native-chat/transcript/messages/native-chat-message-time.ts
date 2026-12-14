@@ -3,23 +3,19 @@ const timeFormat: Intl.DateTimeFormatOptions = {
   minute: '2-digit'
 }
 
+const shortDateFormat = { month: 'short', day: 'numeric' } as const
+
 function createNativeChatMessageTimeFormatter(locale: string | undefined, timeZone: string) {
   const time = new Intl.DateTimeFormat(locale, { ...timeFormat, timeZone })
-  const dateOptions: Intl.DateTimeFormatOptions = {
-    ...timeFormat,
-    timeZone,
-    month: 'short',
-    day: 'numeric'
-  }
+  const dateOptions = { ...timeFormat, timeZone, ...shortDateFormat }
   const dateTime = new Intl.DateTimeFormat(locale, dateOptions)
   const dateTimeWithYear = new Intl.DateTimeFormat(locale, { ...dateOptions, year: 'numeric' })
   const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeStyle: 'long', timeZone })
-  const day = new Intl.DateTimeFormat(locale, { timeZone, month: 'short', day: 'numeric' })
+  const day = new Intl.DateTimeFormat(locale, { timeZone, ...shortDateFormat })
   const dayWithYear = new Intl.DateTimeFormat(locale, {
     timeZone,
     year: 'numeric',
-    month: 'short',
-    day: 'numeric'
+    ...shortDateFormat
   })
 
   return {
