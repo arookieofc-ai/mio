@@ -215,7 +215,7 @@ compare({
   after: () => buildSourceControlTree('unstaged', changedEntries)
 })
 
-const { getRepoHeaderSectionEndByRepoId } = await importRenderer(
+const { getWorktreeHeaderSections } = await importRenderer(
   'components/sidebar/worktree-list/viewport/worktree-header-section-boundaries.ts'
 )
 const { estimateRenderRowSize } = await importRenderer(
@@ -243,6 +243,7 @@ const headerRepoIds = sidebarRows.filter((row) => row.type === 'header').map((ro
 const boundaryArgs = {
   rows: sidebarRows,
   firstHeaderIndex: 0,
+  hasProjectGroups: false,
   // What `getSidebarOrderedRepoHeaderIdsByBucket` yields for repos outside any project group.
   sidebarRepoHeaderIdsByBucket: new Map([['ungrouped', headerRepoIds]]),
   repoHeaderBucketByRepoId: new Map(headerRepoIds.map((id) => [id, 'ungrouped']))
@@ -293,7 +294,7 @@ compare({
   scale: `${SIDEBAR_REPOS} repos x ${SIDEBAR_ROWS} rows`,
   drives: 'production',
   before: repeat(50, () => [...getRepoHeaderSectionEndByRepoIdBefore(boundaryArgs)]),
-  after: repeat(50, () => [...getRepoHeaderSectionEndByRepoId(boundaryArgs)])
+  after: repeat(50, () => [...getWorktreeHeaderSections(boundaryArgs).repoHeaderSectionEndByRepoId])
 })
 
 console.log('Renderer quadratic-scan removals\n')
