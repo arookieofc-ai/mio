@@ -12,25 +12,13 @@ export const UI_LANGUAGE_RUSSIAN = 'ru'
 export const UI_LANGUAGE_TURKISH = 'tr'
 export const UI_LANGUAGE_GERMAN = 'de'
 
-export type BuiltInUiLanguage =
-  | typeof UI_LANGUAGE_SYSTEM
-  | typeof UI_LANGUAGE_ENGLISH
-  | typeof UI_LANGUAGE_CHINESE
-  | typeof UI_LANGUAGE_CHINESE_TRADITIONAL
-  | typeof UI_LANGUAGE_KOREAN
-  | typeof UI_LANGUAGE_JAPANESE
-  | typeof UI_LANGUAGE_SPANISH
-  | typeof UI_LANGUAGE_FRENCH
-  | typeof UI_LANGUAGE_PORTUGUESE
-  | typeof UI_LANGUAGE_RUSSIAN
-  | typeof UI_LANGUAGE_TURKISH
-  | typeof UI_LANGUAGE_GERMAN
+export type BuiltInUiLanguage = keyof typeof UI_LANGUAGE_NATIVE_NAMES
 
 export type PluginUiLanguage = `plugin:${string}`
 export type UiLanguage = BuiltInUiLanguage | PluginUiLanguage
 
 // Each language in its own script, so someone stuck in a language they cannot read can find theirs.
-export const UI_LANGUAGE_NATIVE_NAMES: Record<BuiltInUiLanguage, string> = {
+export const UI_LANGUAGE_NATIVE_NAMES = {
   [UI_LANGUAGE_SYSTEM]: 'System',
   [UI_LANGUAGE_ENGLISH]: 'English',
   [UI_LANGUAGE_CHINESE]: '中文（简体）',
@@ -43,7 +31,7 @@ export const UI_LANGUAGE_NATIVE_NAMES: Record<BuiltInUiLanguage, string> = {
   [UI_LANGUAGE_RUSSIAN]: 'Русский',
   [UI_LANGUAGE_TURKISH]: 'Türkçe',
   [UI_LANGUAGE_GERMAN]: 'Deutsch'
-}
+} satisfies Record<string, string>
 
 const UI_LANGUAGE_VALUES = new Set(Object.keys(UI_LANGUAGE_NATIVE_NAMES))
 
