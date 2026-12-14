@@ -29,6 +29,8 @@ const AGENT_STATUS_TOOLTIP_STATUSES = new Set<Status>([
   'done'
 ])
 
+const INDICATOR_CLASS = 'inline-flex h-3 w-3 shrink-0 items-center justify-center'
+
 const StatusIndicator = React.memo(function StatusIndicator({
   status,
   className,
@@ -42,66 +44,45 @@ const StatusIndicator = React.memo(function StatusIndicator({
 
   if (status === 'working') {
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <AgentWorkingSpinner className="size-2" />
       </span>
     )
   } else if (status === 'monitoring') {
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <Activity className="size-3 text-agent-working" aria-hidden="true" />
       </span>
     )
   } else if (status === 'failed') {
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <span className="block size-1.5 rounded-full bg-red-500" />
       </span>
     )
   } else if (status === 'interrupted') {
     // User-requested Stop is neutral rather than failure or completion.
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <span className="block size-1.5 rounded-full bg-muted-foreground" />
       </span>
     )
   } else if (status === 'unconfirmed') {
     // Reuse the missing-evidence glyph/tone without nesting its tooltip.
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <AgentStateDot state="unconfirmed" size="md" title={null} />
       </span>
     )
   } else if (status === 'permission') {
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <AgentQuestionIcon className="size-3" />
       </span>
     )
   } else {
     indicator = (
-      <span
-        className={cn('inline-flex h-3 w-3 shrink-0 items-center justify-center', className)}
-        {...rest}
-      >
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
         <span
           className={cn(
             'block size-2 rounded-full',
