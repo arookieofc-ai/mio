@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { Check, ChevronDown, ChevronRight } from 'lucide-react-native'
 import { DisclosureChevron } from './DisclosureChevron'
 import { triggerSelection } from '../../platform/haptics/haptics'
-import { feedback, radii, spacing, typography } from '../../theme/mobile-theme'
+import { feedback, radii, spacing, typography, type MobilePalette } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
@@ -11,6 +11,19 @@ export const LIST_ROW_PADDING = spacing.lg
 export const LIST_LEADING_SLOT = 24
 /** Where hairlines start in a group whose rows carry a leading icon, so they line up with the text. */
 export const LIST_LEADING_INSET = LIST_ROW_PADDING + LIST_LEADING_SLOT + spacing.md
+
+function groupedListTitleStyle(color: string) {
+  return { fontSize: 13, fontWeight: '500' as const, color }
+}
+
+/** The heading over a group's first row in a list drawer. */
+export function listDrawerHeadingStyles(colors: MobilePalette) {
+  return {
+    header: { paddingHorizontal: LIST_ROW_PADDING, paddingBottom: spacing.sm },
+    title: groupedListTitleStyle(colors.textSecondary),
+    subtitle: { fontSize: typography.metaSize, color: colors.textMuted, marginTop: 2 }
+  }
+}
 
 type ListGroupProps = {
   children: ReactNode
@@ -123,7 +136,7 @@ const sectionHeaderStylesSheet = themedStyleSheet((colors) => ({
   toggle: { minHeight: 44, paddingBottom: spacing.xs },
   first: { paddingTop: spacing.xs },
   pressed: { opacity: 0.6 },
-  title: { fontSize: 13, fontWeight: '500', color: colors.textSecondary, flexShrink: 1 },
+  title: { ...groupedListTitleStyle(colors.textSecondary), flexShrink: 1 },
   spacer: { flex: 1 }
 }))
 
