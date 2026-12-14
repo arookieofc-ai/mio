@@ -147,6 +147,17 @@ export abstract class DaemonPtySessionInventory extends DaemonPtyProcessInspecti
     return [...this.activeSessionIds]
   }
 
+  protected clearCheckpointBookkeeping(): void {
+    this.dirtySessionVersions.clear()
+    this.lastFullCheckpointAt.clear()
+    this.sessionsNeedingFullCheckpoint.clear()
+    this.sessionsNeedingLiveCheckpoint.clear()
+    this.sessionsNeedingContinuityCheckpoint.clear()
+    this.overlayDeadlineWarnedSessionIds.clear()
+    this.periodicDeadlineWarnedSessionIds.clear()
+    this.nonFinalAdmissionDeniedSessionIds.clear()
+  }
+
   // Daemon shutdown suppresses exit fanout; notify panes before teardown so they stop writing to dead PTYs.
   fanoutSyntheticExits(
     code: number,
@@ -157,14 +168,7 @@ export abstract class DaemonPtySessionInventory extends DaemonPtyProcessInspecti
     this.ptyInventory.reset()
     this.sessionsAwaitingDaemonRecovery.clear()
     this.writeRecoveryAttempted = false
-    this.dirtySessionVersions.clear()
-    this.lastFullCheckpointAt.clear()
-    this.sessionsNeedingFullCheckpoint.clear()
-    this.sessionsNeedingLiveCheckpoint.clear()
-    this.sessionsNeedingContinuityCheckpoint.clear()
-    this.overlayDeadlineWarnedSessionIds.clear()
-    this.periodicDeadlineWarnedSessionIds.clear()
-    this.nonFinalAdmissionDeniedSessionIds.clear()
+    this.clearCheckpointBookkeeping()
     this.pausedProducerSessionIds.clear()
     this.producerResumesOwedOnReconnect.clear()
     this.stopCheckpointTimer()
