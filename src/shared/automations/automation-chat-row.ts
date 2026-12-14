@@ -223,3 +223,17 @@ export function waitRowThen(
   const time = wording.formatTime(once.by)
   return wording.say(isReminder(automation) ? 'thenAt' : 'thenOnceBy', { time })
 }
+
+/** Platform-neutral display properties for an automation timeline row frame. */
+export type AutomationChatRowFrameDisplay<Content> = {
+  mark: AutomationRowMark
+  lead: string
+  name: string
+  status?: string | null
+  leadIsVerb?: boolean
+  /** A red ✕ on the mark: it couldn't start or finish. */
+  failed?: boolean
+  timestamp: number | null
+  /** Right after the words, such as Send again. */
+  action?: Content
+}
