@@ -100,6 +100,18 @@ export function getPresentStringFlag(
   throw new RuntimeClientError('invalid_argument', `Missing value for --${name}`)
 }
 
+// A present but blank value (e.g. `--timezone "$UNSET"`) must fail, not fall back to the default.
+export function getPresentNonBlankStringFlag(
+  flags: Map<string, string | boolean>,
+  name: string
+): string | undefined {
+  const value = getPresentStringFlag(flags, name)?.trim()
+  if (value === '') {
+    throw new RuntimeClientError('invalid_argument', `Missing value for --${name}`)
+  }
+  return value
+}
+
 // A missing valued flag must fail: silently regenerating mutation IDs can submit prompts twice.
 export function rejectValuelessFlag(value: string | boolean | undefined, name: string): void {
   if (value === true) {
@@ -161,7 +173,11 @@ export function getOptionalNumberFlag(
   if (typeof value !== 'string' || value.length === 0) {
     return undefined
   }
-  const parsed = Number(value)
+  const trimmed = value.trim()
+  if (trimmed.length === 0) {
+    throw new RuntimeClientError('invalid_argument', `Invalid numeric value for --${name}`)
+  }
+  const parsed = Number(trimmed)
   if (!Number.isFinite(parsed)) {
     throw new RuntimeClientError('invalid_argument', `Invalid numeric value for --${name}`)
   }
@@ -212,8 +228,8 @@ export function getRequiredFiniteNumber(
   flags: Map<string, string | boolean>,
   name: string
 ): number {
-  const raw = getRequiredStringFlag(flags, name)
-  const value = Number(raw)
+  const raw = getRequiredStringFlag(flags, name).trim()
+  const value = raw.length === 0 ? Number.NaN : Number(raw)
   if (!Number.isFinite(value)) {
     throw new RuntimeClientError('invalid_argument', `--${name} must be a valid number`)
   }

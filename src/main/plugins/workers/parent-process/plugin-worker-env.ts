@@ -36,6 +36,8 @@ const WORKER_ENV_ALLOWLIST = [
   // Windows profile folders (paths, not credentials): the `mio` CLI finds the running app under %APPDATA%.
   'APPDATA',
   'LOCALAPPDATA',
+  // Windows OpenSSH exits at startup without %ProgramData%.
+  'PROGRAMDATA',
   // The profile Mio runs from (a path, not a credential), so a worker's `mio` CLI reaches this app.
   'MIO_USER_DATA_PATH',
   // The user's TLS trust settings (paths and a flag, not credentials), so corporate CAs verify

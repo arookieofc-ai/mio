@@ -1,23 +1,11 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { withBrowserPageTarget } from './browser-page-target'
+import { BROWSER_IDENTITY_COMMAND_SPECS } from './browser-identity'
 import { BROWSER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/browser/automation/browser-wait-timeout'
 
 export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget([
-  {
-    path: ['browser', 'identity', 'get'],
-    summary: 'Show the browser identity configured on this Mio host',
-    usage: 'mio browser identity get [--json]',
-    aliases: [['browser', 'identity', 'show']],
-    allowedFlags: [...GLOBAL_FLAGS]
-  },
-  {
-    path: ['browser', 'identity', 'set'],
-    summary: 'Choose the browser identity for pages this Mio host renders',
-    usage: 'mio browser identity set --mode <clean|native> [--reset] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'mode', 'reset'],
-    notes: ["Pages a paired desktop renders for this host use that desktop's identity."]
-  },
+  ...BROWSER_IDENTITY_COMMAND_SPECS,
   {
     path: ['open-url'],
     summary: 'Open a URL on the paired client that hosts this terminal',

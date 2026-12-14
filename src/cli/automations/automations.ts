@@ -25,8 +25,10 @@ import { printResult } from '../output/command-result-output'
 import {
   getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
+  getPresentStringFlag,
   getRequiredStringFlag
 } from '../arguments/flags'
+import { getOptionalPositiveIntegerValueFlag } from '../orchestration/numeric-flags'
 import { resolveAutomationDestination, routeAutomationCreate } from './automation-destination'
 import {
   AUTOMATION_RUNS_PAGE_SIZE,
@@ -37,12 +39,14 @@ import {
 import { RuntimeClientError } from '../runtime/connection/types'
 import { getExplicitTarget, resolveDefaultTarget } from './automation-target-flags'
 import {
+  getBaseBranchFlag,
   getEnabledFlag,
   getOptionalPromptFlag,
   getOptionalProviderFlag,
   getPromptFlag,
   getProviderFlag,
   getReuseSessionFlag,
+  getScheduleFlag,
   getSourceContextFlag,
   getWorkspaceModeFlag
 } from './automation-handler-flags'
@@ -65,7 +69,6 @@ import { printSavedAutomation } from '../webhooks/webhooks'
 import {
   AUTOMATION_EVENT_TRIGGER_HANDLERS,
   getCreateScheduleFlag,
-  getEditScheduleFlag,
   getEventTriggersFlag,
   withWontFire
 } from './automation-event-triggers-cli'
@@ -151,7 +154,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       repo: target.repo,
       workspace: target.workspace,
       workspaceMode,
-      baseBranch: getOptionalStringFlag(flags, 'base-branch'),
+      baseBranch: getBaseBranchFlag(flags) ?? undefined,
       reuseSession: getReuseSessionFlag(flags),
       ...getTimezoneFlags(flags),
       enabled: getEnabledFlag(flags),
@@ -185,7 +188,8 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
   'automations edit': async ({ flags, client, cwd, json }) => {
     const setupDecision = getAutomationSetupFlag(flags)
     const target = await getExplicitTarget(flags, cwd, client)
-    const schedule = getEditScheduleFlag(flags)
+    // `--trigger none` on edit leaves only the automation's events to start it.
+    const schedule = getScheduleFlag(flags, { allowEventOnly: true })
     const on = getEventTriggersFlag(flags)
     const once = getOnceFlags(flags)
     const botEdits = getBotTargetEditFlags(flags)
@@ -206,7 +210,7 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
       repo: target.repo,
       workspace: target.workspace,
       workspaceMode: getWorkspaceModeFlag(flags),
-      baseBranch: getOptionalStringFlag(flags, 'base-branch'),
+      baseBranch: getBaseBranchFlag(flags),
       reuseSession: getReuseSessionFlag(flags),
       ...getTimezoneFlags(flags),
       enabled: getEnabledFlag(flags),
@@ -282,9 +286,9 @@ export const AUTOMATION_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'automations runs': async ({ flags, client, json }) => {
-    const automationId = getOptionalStringFlag(flags, 'id')
-    const limit = getOptionalPositiveIntegerFlag(flags, 'limit')
-    const cursor = getOptionalStringFlag(flags, 'cursor')
+    const automationId = getPresentStringFlag(flags, 'id')
+    const limit = getOptionalPositiveIntegerValueFlag(flags, 'limit')
+    const cursor = getPresentStringFlag(flags, 'cursor')
     const rpc = automationRunsRpc(client)
     if (limit === undefined && cursor === undefined) {
       return printResult(await readAllAutomationRuns(rpc, automationId), json, formatAutomationRuns)
