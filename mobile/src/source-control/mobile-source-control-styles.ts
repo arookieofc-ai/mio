@@ -3,6 +3,7 @@ import { spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, themedStyles } from '../theme/themed-styles'
 import { diffStylesSheet } from './changes/mobile-source-control-diff-styles'
 import { listStylesSheet } from './changes/mobile-source-control-list-styles'
+import { reviewLabel, reviewRow } from './source-control-style-builders'
 
 const baseStylesSheet = themedStyleSheet((colors) => ({
   container: {
@@ -14,24 +15,18 @@ const baseStylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.bgBase
   },
   statusLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     paddingTop: spacing.xs
   },
   // A 44 pt row target, as tall as the touch it takes.
   branchButton: {
     flexShrink: 1,
     minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
+    ...reviewRow<'center', number>('center', 6)
   },
   branchText: {
     flexShrink: 1,
-    color: colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '500'
+    ...reviewLabel<'500', number>(colors.textPrimary, 15, '500')
   },
   conflictNote: {
     paddingBottom: spacing.sm,
@@ -40,9 +35,7 @@ const baseStylesSheet = themedStyleSheet((colors) => ({
   },
   commitsRow: {
     minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle
   },
@@ -61,9 +54,7 @@ const baseStylesSheet = themedStyleSheet((colors) => ({
   },
   // One quiet line for every state and error above the list: no boxes, no borders.
   feedbackLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     paddingTop: spacing.sm
   },
   feedbackText: {

@@ -1,5 +1,6 @@
 import { spacing, radii, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
+import { reviewLabel, reviewRow } from '../../source-control-style-builders'
 
 export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) => ({
   diffCommentAddButton: {
@@ -30,16 +31,12 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
     paddingVertical: spacing.xs
   },
   diffCommentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    ...reviewRow('center', spacing.xs),
     marginBottom: 2
   },
   diffCommentMeta: {
     flex: 1,
-    color: colors.textMuted,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
+    ...reviewLabel(colors.textMuted, typography.metaSize, '600')
   },
   diffCommentDeleteButton: {
     width: 22,
@@ -87,9 +84,7 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
   },
   markdownFloatingButton: {
     minHeight: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    ...reviewRow('center', spacing.xs),
     backgroundColor: colors.bgPanel,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
@@ -100,9 +95,5 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
   markdownSaveButton: {
     backgroundColor: colors.bgRaised
   },
-  markdownFloatingButtonText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600'
-  }
+  markdownFloatingButtonText: reviewLabel<'600', number>(colors.textPrimary, 13, '600')
 }))

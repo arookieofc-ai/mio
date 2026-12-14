@@ -1,6 +1,7 @@
 import { Platform, StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
+import { reviewLabel, reviewRetryStyles, reviewRow } from '../../source-control-style-builders'
 
 export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
   screen: { flex: 1 },
@@ -8,11 +9,7 @@ export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
     flex: 1,
     backgroundColor: colors.bgBase
   },
-  staleText: {
-    color: colors.statusAmber,
-    fontSize: typography.metaSize,
-    fontWeight: '700'
-  },
+  staleText: reviewLabel(colors.statusAmber, typography.metaSize, '700'),
   fileNotes: {
     gap: spacing.xs,
     marginTop: spacing.sm
@@ -61,9 +58,7 @@ export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
   foldBody: {
     flex: 1,
     minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     paddingHorizontal: spacing.sm
   },
   foldText: {
@@ -105,9 +100,7 @@ export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.md
   },
   stateTitle: {
-    color: colors.textPrimary,
-    fontSize: typography.titleSize,
-    fontWeight: '700',
+    ...reviewLabel(colors.textPrimary, typography.titleSize, '700'),
     textAlign: 'center'
   },
   stateText: {
@@ -116,18 +109,5 @@ export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
     textAlign: 'center',
     lineHeight: 20
   },
-  retryButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.bgRaised
-  },
-  retryText: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '700'
-  }
+  ...reviewRetryStyles(colors)
 }))

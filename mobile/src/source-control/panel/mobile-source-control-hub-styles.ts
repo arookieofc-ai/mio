@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
+import { reviewLabel, reviewRow } from '../source-control-style-builders'
 
 export const hubStylesSheet = themedStyleSheet((colors) => ({
   // Inset like the Tasks and Agent History switches in their NavBar accessory rows.
@@ -10,9 +11,7 @@ export const hubStylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.bgPanel
   },
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     marginTop: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -25,11 +24,7 @@ export const hubStylesSheet = themedStyleSheet((colors) => ({
     width: 18,
     alignItems: 'center'
   },
-  chipNumber: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '700'
-  },
+  chipNumber: reviewLabel(colors.textPrimary, typography.bodySize, '700'),
   statePill: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 1,
@@ -40,34 +35,18 @@ export const hubStylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.metaSize,
     fontWeight: '700'
   },
-  rollup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4
-  },
+  rollup: reviewRow<'center', number>('center', 4),
   rollupText: {
     fontSize: typography.metaSize,
     fontWeight: '600'
   },
-  comment: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4
-  },
-  commentText: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
-  },
+  comment: reviewRow<'center', number>('center', 4),
+  commentText: reviewLabel(colors.textSecondary, typography.metaSize, '600'),
   chipSpacer: {
     flex: 1,
     minWidth: spacing.sm
   },
-  chipCreateText: {
-    color: colors.accentBlue,
-    fontSize: typography.bodySize,
-    fontWeight: '600'
-  },
+  chipCreateText: reviewLabel(colors.accentBlue, typography.bodySize, '600'),
   chipMutedText: {
     flex: 1,
     color: colors.textMuted,
