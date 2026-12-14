@@ -1,7 +1,6 @@
 import { Check, LoaderCircle, Pencil, X } from 'lucide-react'
 import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { Button } from '@/components/ui/button'
-import { TabsContent } from '@/components/ui/tabs'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -46,7 +45,7 @@ function formatGitLabApprovalSummary(
   })
 }
 
-export function GitLabDescriptionTab({ item, state, detailsEditing, reviewActions }: Props) {
+export function GitLabDescription({ item, state, detailsEditing, reviewActions }: Props) {
   const t = useTranslate()
   const {
     bodyDraft,
@@ -85,7 +84,7 @@ export function GitLabDescriptionTab({ item, state, detailsEditing, reviewAction
   const approvalState = details?.approvalState
 
   return (
-    <TabsContent value="description" className="mt-0">
+    <>
       {details && isMR ? (
         <div className="mb-4 rounded-md border border-border/50 bg-muted/20 p-3">
           <div className="flex items-center justify-between gap-2">
@@ -343,6 +342,6 @@ export function GitLabDescriptionTab({ item, state, detailsEditing, reviewAction
           </p>
         </div>
       )}
-    </TabsContent>
+    </>
   )
 }
