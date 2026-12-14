@@ -1,6 +1,6 @@
 import type { SettingsSearchEntry } from '../../search/settings-search'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../../search/settings-search-keywords'
+import { experimentalKeyword, translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
 export const getWslHostsExperimentalSearchEntry = createLocalizedCatalog(
@@ -11,10 +11,7 @@ export const getWslHostsExperimentalSearchEntry = createLocalizedCatalog(
       'Run Mio’s server inside a WSL 2 distro, so git, files and terminals run natively in Linux.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.experimental.search.0d24759f14',
-        'experimental'
-      ),
+      ...experimentalKeyword(),
       ...translateSearchKeyword('auto.components.settings.wslHostsExperimental.keywordWsl', 'wsl'),
       ...translateSearchKeyword(
         'auto.components.settings.wslHostsExperimental.keywordLinux',

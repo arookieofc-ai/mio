@@ -1,6 +1,9 @@
 import type { SettingsSearchEntry } from '../settings/search/settings-search'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../settings/search/settings-search-keywords'
+import {
+  experimentalKeyword,
+  translateSearchKeyword
+} from '../settings/search/settings-search-keywords'
 
 export function getAppRailSearchEntry(): SettingsSearchEntry {
   return {
@@ -10,10 +13,7 @@ export function getAppRailSearchEntry(): SettingsSearchEntry {
       'Icon bar on the left edge for switching between workspaces and other pages.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.experimental.search.0d24759f14',
-        'experimental'
-      ),
+      ...experimentalKeyword(),
       ...translateSearchKeyword(
         'auto.components.settings.experimental.search.appRail.rail',
         'rail'

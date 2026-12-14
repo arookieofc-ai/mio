@@ -25,6 +25,14 @@ export function translateSearchKeyword(
   return uniqueKeywords([localized, fallback, ...(options?.aliases ?? [])])
 }
 
+/** Shared by cards, app rail, and setup entries in the experimental settings group. */
+export function experimentalKeyword(): string[] {
+  return translateSearchKeyword(
+    'auto.components.settings.experimental.search.0d24759f14',
+    'experimental'
+  )
+}
+
 export type SearchKeywordTranslator = (
   key: string,
   fallback: string,
