@@ -1,14 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpDown, RefreshCw, Repeat } from 'lucide-react'
 import { toast } from 'sonner'
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
   getMagpieCachedValue,
@@ -16,6 +18,7 @@ import {
   setMagpieCachedValue,
   subscribeMagpieCache
 } from '@/runtime/magpie/magpie-query-cache'
+import { useMagpieAutoFailoverEnabled } from '@/runtime/magpie/magpie-auto-failover'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type {
   MagpieAccountsResponse,
@@ -24,102 +27,36 @@ import type {
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '../composition/status-bar-context-menu-policy'
-import { UsageBar, UsageValue } from '../usage/usage-meter'
+import { useResetCountdownClock } from '../usage/useResetCountdownClock'
 import { AccountSwitchList } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
+import { MagpieAgentRowContent } from './MagpieAgentRowContent'
 import {
-  formatMagpieWindowSummary,
-  getMagpieWindowUsedPercent,
+  getMagpieRosterSortLabel,
+  MagpieAccountRowUsage,
+  MagpieAccountSortButton
+} from './MagpieAccountRowUsage'
+import {
   groupMagpieAccountsByAgent,
   openMagpieAccountsSettings,
-  parseMagpieAccountDisplay,
-  type MagpieAgentAccountGroup
+  parseMagpieAccountDisplay
 } from './magpie-account-menu-format'
+import {
+  cycleMagpieRosterSortMode,
+  reorderMagpieAgentOrder,
+  sortMagpieAccounts,
+  sortMagpieAgentGroups,
+  useMagpieAccountSortMode,
+  useMagpieRosterSort
+} from './magpie-account-sorting'
+import { collectMagpieResetTimestamps } from './magpie-account-usage-sync'
+import {
+  formatMagpieAccountTooltip,
+  formatMagpieAccountWindowLines
+} from './magpie-account-window-format'
 
 function buildTarget(environmentId: string | null): RuntimeClientTarget {
   return environmentId ? { kind: 'environment', environmentId } : { kind: 'local' }
-}
-
-function MagpieAgentRowContent({
-  group,
-  display,
-  mode
-}: {
-  group: MagpieAgentAccountGroup
-  display: UsagePercentageDisplay
-  mode: StatusBarUsageMode
-}): React.JSX.Element {
-  const activeDisplay = parseMagpieAccountDisplay(group.activeAccount)
-  const measuredWindows = group.activeAccount.windows
-    .map((window) => ({ window, usedPercent: getMagpieWindowUsedPercent(window) }))
-    .filter(
-      (
-        entry
-      ): entry is { window: (typeof group.activeAccount.windows)[number]; usedPercent: number } =>
-        entry.usedPercent !== null
-    )
-  const primaryWindow = measuredWindows[0] ?? null
-  const showDetails = mode === 'verbose' && measuredWindows.length > 0
-
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 px-1.5 py-0.5">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-[10px] font-semibold uppercase text-muted-foreground">
-          {group.displayName.charAt(0)}
-        </span>
-        <span className="min-w-0 shrink truncate text-[13px] font-medium text-foreground">
-          {group.displayName}
-          {group.activeAccount.plan ? (
-            <span className="font-normal text-muted-foreground"> · {group.activeAccount.plan}</span>
-          ) : null}
-        </span>
-        {group.accounts.length > 1 ? (
-          <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted-foreground">
-            {group.accounts.length}
-          </span>
-        ) : null}
-        {showDetails ? (
-          <span className="ml-auto min-w-0 truncate text-[11px] text-muted-foreground">
-            {activeDisplay.label}
-          </span>
-        ) : primaryWindow ? (
-          <span className="ml-auto flex shrink-0 items-center gap-2">
-            <UsageBar
-              usedPercent={primaryWindow.usedPercent}
-              display={display}
-              className="h-[5px] w-[30px]"
-            />
-            <UsageValue
-              usedPercent={primaryWindow.usedPercent}
-              display={display}
-              className="w-9 text-right text-[12px] font-medium"
-            />
-          </span>
-        ) : (
-          <span className="ml-auto min-w-0 truncate text-[11px] text-muted-foreground">
-            {activeDisplay.label}
-          </span>
-        )}
-      </div>
-      {showDetails ? (
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-[30px]">
-          {measuredWindows.slice(0, 3).map(({ window, usedPercent }) => (
-            <span
-              key={window.name}
-              title={window.display ?? undefined}
-              className="flex shrink-0 items-center gap-1.5"
-            >
-              <span className="max-w-24 truncate text-[10px] text-muted-foreground">
-                {window.name}
-              </span>
-              <UsageBar usedPercent={usedPercent} display={display} className="h-[5px] w-7" />
-              <UsageValue usedPercent={usedPercent} display={display} className="text-[11px]" />
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 export function MagpieUsageRosterSection({
@@ -136,13 +73,25 @@ export function MagpieUsageRosterSection({
   onSwitched?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const environmentId = target.kind === 'environment' ? target.environmentId : null
   const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[] | null>(() =>
     getMagpieCachedValue<MagpieSubscriptionAccount[]>(buildTarget(environmentId), 'accounts')
   )
   const [loading, setLoading] = useState(() => accounts === null)
   const [busy, setBusy] = useState(false)
+  const [draggingAgent, setDraggingAgent] = useState<string | null>(null)
+  const [dragOverAgent, setDragOverAgent] = useState<string | null>(null)
   const mountedRef = useRef(true)
+
+  const {
+    mode: rosterSortMode,
+    manualOrder,
+    setMode: setRosterSortMode,
+    setManualOrder
+  } = useMagpieRosterSort()
+  const [accountSortMode, setAccountSortMode] = useMagpieAccountSortMode()
+  const [autoFailoverEnabled, setAutoFailoverEnabled] = useMagpieAutoFailoverEnabled()
 
   useEffect(() => {
     mountedRef.current = true
@@ -241,86 +190,220 @@ export function MagpieUsageRosterSection({
       })
   }, [busy, environmentId, onSwitched, t])
 
-  const groups = groupMagpieAccountsByAgent(accounts ?? [], representedProviders)
+  const rawGroups = useMemo(
+    () => groupMagpieAccountsByAgent(accounts ?? [], representedProviders),
+    [accounts, representedProviders]
+  )
+  const now = useResetCountdownClock(collectMagpieResetTimestamps(accounts ?? []))
+  const groups = useMemo(
+    () => sortMagpieAgentGroups(rawGroups, rosterSortMode, manualOrder, now),
+    [rawGroups, rosterSortMode, manualOrder, now]
+  )
+
   if (!loading && groups.length === 0) {
     return null
   }
 
+  const canReorder = groups.length > 1
+  const rosterSortLabel = getMagpieRosterSortLabel(rosterSortMode, t)
+  const rosterSortTitle = t('settings.magpie.sort.cycleRosterSort', 'Sort providers: {{mode}}', {
+    mode: rosterSortLabel
+  })
+
   return (
     <>
       <div className="border-t border-border/70" />
-      <div className="flex items-center justify-between px-3.5 pb-1 pt-2">
-        <span className="text-[11px] font-medium text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 px-3.5 pb-1 pt-2">
+        <span className="text-2xs font-medium text-muted-foreground">
           {t('settings.magpie.switcher.heading', 'Magpie accounts')}
         </span>
-        {loading ? <RefreshCw size={11} className="animate-spin text-muted-foreground" /> : null}
+        <div className="flex items-center gap-1.5">
+          {canReorder ? (
+            <button
+              type="button"
+              title={rosterSortTitle}
+              aria-label={rosterSortTitle}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setRosterSortMode(cycleMagpieRosterSortMode(rosterSortMode, manualOrder.length > 0))
+              }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-2xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <ArrowUpDown className="size-3 shrink-0" />
+              <span>{rosterSortLabel}</span>
+            </button>
+          ) : null}
+          {loading ? <RefreshCw size={11} className="animate-spin text-muted-foreground" /> : null}
+        </div>
       </div>
       {groups.length > 0 ? (
         <div className="max-h-[min(240px,35vh)] overflow-y-auto scrollbar-sleek">
-          {groups.map((group) => (
-            <DropdownMenuSub key={group.agent}>
-              <DropdownMenuSubTrigger className="w-full items-center">
-                <MagpieAgentRowContent group={group} display={display} mode={mode} />
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent
-                {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
-                collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
-                scrollable
-                className="w-[360px] max-w-[calc(100vw-1rem)]"
+          {groups.map((group) => {
+            const sortedAccounts = sortMagpieAccounts(group.accounts, accountSortMode, now)
+            const isDropTarget =
+              dragOverAgent === group.agent &&
+              draggingAgent !== null &&
+              draggingAgent !== group.agent
+            return (
+              <div
+                key={group.agent}
+                draggable={canReorder}
+                onDragStart={(event) => {
+                  if (!canReorder) {
+                    return
+                  }
+                  setDraggingAgent(group.agent)
+                  event.dataTransfer.effectAllowed = 'move'
+                  event.dataTransfer.setData('text/plain', group.agent)
+                }}
+                onDragOver={(event) => {
+                  if (!draggingAgent || draggingAgent === group.agent) {
+                    return
+                  }
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                  if (dragOverAgent !== group.agent) {
+                    setDragOverAgent(group.agent)
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOverAgent === group.agent) {
+                    setDragOverAgent(null)
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  const fromAgent = draggingAgent || event.dataTransfer.getData('text/plain')
+                  setDraggingAgent(null)
+                  setDragOverAgent(null)
+                  if (!fromAgent || fromAgent === group.agent) {
+                    return
+                  }
+                  const nextOrder = reorderMagpieAgentOrder(
+                    groups.map((item) => item.agent),
+                    fromAgent,
+                    group.agent
+                  )
+                  setManualOrder(nextOrder)
+                }}
+                onDragEnd={() => {
+                  setDraggingAgent(null)
+                  setDragOverAgent(null)
+                }}
+                className={cn(
+                  draggingAgent === group.agent && 'opacity-50',
+                  isDropTarget && 'border-t-2 border-ring'
+                )}
               >
-                <AccountSwitchList heading={group.displayName}>
-                  {group.accounts.map((account) => {
-                    const accountDisplay = parseMagpieAccountDisplay(account)
-                    const detail = !account.on
-                      ? accountDisplay.detail
-                        ? `${accountDisplay.detail} · ${t('settings.magpie.accounts.off', 'off')}`
-                        : t('settings.magpie.accounts.off', 'off')
-                      : accountDisplay.detail
-                    const windowSummary = formatMagpieWindowSummary(account.windows, display)
-                    return (
-                      <AccountSwitchRowItem
-                        key={`${account.agent}:${account.user}`}
-                        label={accountDisplay.label}
-                        detail={detail}
-                        active={account.active}
-                        disabled={busy || account.active || !account.on}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className="w-full items-center">
+                    <MagpieAgentRowContent
+                      group={group}
+                      display={display}
+                      mode={mode}
+                      now={now}
+                      draggable={canReorder}
+                    />
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent
+                    {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
+                    collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
+                    scrollable
+                    className="w-[400px] max-w-[calc(100vw-1rem)]"
+                  >
+                    <AccountSwitchList
+                      heading={group.displayName}
+                      headerAction={
+                        sortedAccounts.length > 1 ? (
+                          <MagpieAccountSortButton
+                            mode={accountSortMode}
+                            onChange={setAccountSortMode}
+                          />
+                        ) : undefined
+                      }
+                    >
+                      {sortedAccounts.map((account) => {
+                        const accountDisplay = parseMagpieAccountDisplay(account)
+                        const detail = !account.on
+                          ? accountDisplay.detail
+                            ? `${accountDisplay.detail} · ${t('settings.magpie.accounts.off', 'off')}`
+                            : t('settings.magpie.accounts.off', 'off')
+                          : accountDisplay.detail
+                        const windowLines = formatMagpieAccountWindowLines(
+                          account.windows,
+                          display,
+                          now,
+                          intlLocale,
+                          t
+                        )
+                        const tooltip = formatMagpieAccountTooltip(
+                          account,
+                          display,
+                          now,
+                          intlLocale,
+                          t
+                        )
+                        return (
+                          <AccountSwitchRowItem
+                            key={`${account.agent}:${account.user}`}
+                            label={accountDisplay.label}
+                            detail={detail}
+                            tooltip={tooltip}
+                            usageClassName="w-auto max-w-56"
+                            active={account.active}
+                            disabled={busy || account.active || !account.on}
+                            onSelect={(event) => {
+                              event.preventDefault()
+                              if (!account.active && account.on) {
+                                handleSwitch(account.agent, accountDisplay.target)
+                              }
+                            }}
+                          >
+                            <MagpieAccountRowUsage lines={windowLines} />
+                          </AccountSwitchRowItem>
+                        )
+                      })}
+                    </AccountSwitchList>
+                    <DropdownMenuSeparator />
+                    {sortedAccounts.length > 1 ? (
+                      <DropdownMenuCheckboxItem
+                        checked={autoFailoverEnabled}
                         onSelect={(event) => {
                           event.preventDefault()
-                          if (!account.active && account.on) {
-                            handleSwitch(account.agent, accountDisplay.target)
-                          }
+                          setAutoFailoverEnabled(!autoFailoverEnabled)
                         }}
                       >
-                        {windowSummary ? (
-                          <span className="block truncate text-right text-[11px] text-muted-foreground tabular-nums">
-                            {windowSummary}
-                          </span>
-                        ) : null}
-                      </AccountSwitchRowItem>
-                    )
-                  })}
-                </AccountSwitchList>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={busy}
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    handleRefreshSignIns()
-                  }}
-                >
-                  <RefreshCw className="size-3.5" />
-                  {t('settings.magpie.accounts.refreshSignIns', 'Refresh sign-ins')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    openMagpieAccountsSettings(buildTarget(environmentId))
-                  }}
-                >
-                  {t('settings.magpie.switcher.manageInMagpie', 'Manage in Magpie Gateway…')}
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ))}
+                        <Repeat className="size-3.5" />
+                        {t(
+                          'settings.magpie.accounts.autoSwitchOnExhausted',
+                          'Auto-switch when quota runs out'
+                        )}
+                      </DropdownMenuCheckboxItem>
+                    ) : null}
+                    <DropdownMenuItem
+                      disabled={busy}
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        handleRefreshSignIns()
+                      }}
+                    >
+                      <RefreshCw className="size-3.5" />
+                      {t('settings.magpie.accounts.refreshSignIns', 'Refresh sign-ins')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        openMagpieAccountsSettings(buildTarget(environmentId))
+                      }}
+                    >
+                      {t('settings.magpie.switcher.manageInMagpie', 'Manage in Magpie Gateway…')}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </div>
+            )
+          })}
         </div>
       ) : null}
     </>
