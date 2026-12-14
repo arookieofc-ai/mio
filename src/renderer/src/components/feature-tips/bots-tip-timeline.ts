@@ -123,13 +123,9 @@ export function itemsSubtitle(t: number): ItemsSubtitle {
 }
 
 /** How many items each group of the Items list holds at `t`. */
-export function itemsGroupCounts(t: number): {
-  needsYou: number
-  inProgress: number
-  closed: number
-} {
+export function itemsGroupCounts(t: number) {
   const p = ITEMS_PAGE
-  const needsYou = cueOn(t, p.safariAsked, p.safariResumed) ? 1 : 0
+  const needsYou: number = cueOn(t, p.safariAsked, p.safariResumed) ? 1 : 0
   const inProgress =
     (cueOn(t, p.csvAdded, p.csvDone) ? 1 : 0) +
     (cueOn(t, p.safariAdded, p.safariAsked) || cueOn(t, p.safariResumed, p.safariDone) ? 1 : 0) +
