@@ -1,135 +1,110 @@
 import { translate } from '@/i18n/i18n'
 
-const KNOWN_CLI_DETAILS: {
+type CliDetail = {
   test: RegExp | string
   key: string
   fallback: string
   vars?: (match: RegExpMatchArray | null, raw: string) => Record<string, string | number>
-}[] = [
-  {
-    test: 'Development mode uses a generated launcher for validation only.',
-    key: 'auto.lib.cli.detail.devLauncherOnly',
-    fallback: 'Development mode uses a generated launcher for validation only.'
-  },
-  {
-    test: 'The bundled CLI launcher is missing from this Mio build.',
-    key: 'auto.lib.cli.detail.launcherMissing',
-    fallback: 'The bundled CLI launcher is missing from this Mio build.'
-  },
-  {
-    test: 'CLI registration is not implemented on this platform.',
-    key: 'auto.lib.cli.detail.platformUnsupported',
-    fallback: 'CLI registration is not implemented on this platform.'
-  },
-  {
-    test: 'CLI registration is unavailable on this build.',
-    key: 'auto.lib.cli.detail.registrationUnavailable',
-    fallback: 'CLI registration is unavailable on this build.'
-  },
-  {
-    test: 'WSL CLI registration is unavailable.',
-    key: 'auto.lib.cli.detail.wslRegistrationUnavailable',
-    fallback: 'WSL CLI registration is unavailable.'
-  },
-  {
-    test: 'WSL CLI registration is only available on Windows.',
-    key: 'auto.lib.cli.detail.wslWindowsOnly',
-    fallback: 'WSL CLI registration is only available on Windows.'
-  },
-  {
-    test: 'No WSL distribution is available.',
-    key: 'auto.lib.cli.detail.noWslDistro',
-    fallback: 'No WSL distribution is available.'
-  },
-  {
-    test: 'The Windows Mio CLI launcher is missing.',
-    key: 'auto.lib.cli.detail.windowsLauncherMissing',
-    fallback: 'The Windows Mio CLI launcher is missing.'
-  },
-  {
-    test: 'Unable to resolve the WSL home directory.',
-    key: 'auto.lib.cli.detail.wslHomeUnresolved',
-    fallback: 'Unable to resolve the WSL home directory.'
-  },
-  {
-    test: 'Could not reach the WSL distro. Try again.',
-    key: 'auto.lib.cli.detail.wslDistroUnreachable',
-    fallback: 'Could not reach the WSL distro. Try again.'
-  },
-  {
-    test: 'WSL Windows interop is unavailable; Mio cannot launch the Windows CLI from WSL.',
-    key: 'auto.lib.cli.detail.wslInteropUnavailable',
-    fallback: 'WSL Windows interop is unavailable; Mio cannot launch the Windows CLI from WSL.'
-  },
-  {
-    test: 'The Mio launcher exists, but Mio could not check your Windows user PATH.',
-    key: 'auto.lib.cli.detail.windowsPathCheckFailed',
-    fallback: 'The Mio launcher exists, but Mio could not check your Windows user PATH.'
-  },
-  {
-    test: /WSL command timed out after (\d+)ms\.?/i,
-    key: 'auto.lib.cli.detail.wslCommandTimedOut',
-    fallback: 'WSL command timed out after {{ms}}ms.',
-    vars: (match) => ({ ms: match?.[1] ?? '10000' })
-  },
-  {
-    test: /Windows PATH command timed out after (\d+)ms\.?/i,
-    key: 'auto.lib.cli.detail.windowsPathTimedOut',
-    fallback: 'Windows PATH command timed out after {{ms}}ms.',
-    vars: (match) => ({ ms: match?.[1] ?? '10000' })
-  },
-  {
-    test: /^EACCES:\s*permission denied,\s*readlink\s+['"](.+)['"]$/i,
-    key: 'auto.lib.cli.detail.readlinkPermissionDenied',
-    fallback:
-      'Mio does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.',
-    vars: (match) => ({ path: match?.[1] ?? 'mio' })
-  },
-  {
-    test: /Registered at (.+)\.?$/,
-    key: 'auto.lib.cli.detail.registeredAt',
-    fallback: 'Registered at {{path}}.',
-    vars: (match) => ({ path: (match?.[1] ?? '').replace(/\.$/, '') })
-  },
-  {
-    test: /Registered in (.+) at (.+)\.?$/,
-    key: 'auto.lib.cli.detail.registeredInDistroAt',
-    fallback: 'Registered in {{distro}} at {{path}}.',
-    vars: (match) => ({
+}
+function pattern(test: RegExp, key: string, fallback: string, vars?: CliDetail['vars']): CliDetail {
+  return { test, key, fallback, ...(vars ? { vars } : {}) }
+}
+const exact = (key: string, fallback: string): CliDetail => ({ test: fallback, key, fallback })
+
+const KNOWN_CLI_DETAILS: CliDetail[] = [
+  exact(
+    'auto.lib.cli.detail.devLauncherOnly',
+    'Development mode uses a generated launcher for validation only.'
+  ),
+  exact(
+    'auto.lib.cli.detail.launcherMissing',
+    'The bundled CLI launcher is missing from this Mio build.'
+  ),
+  exact(
+    'auto.lib.cli.detail.platformUnsupported',
+    'CLI registration is not implemented on this platform.'
+  ),
+  exact(
+    'auto.lib.cli.detail.registrationUnavailable',
+    'CLI registration is unavailable on this build.'
+  ),
+  exact('auto.lib.cli.detail.wslRegistrationUnavailable', 'WSL CLI registration is unavailable.'),
+  exact('auto.lib.cli.detail.wslWindowsOnly', 'WSL CLI registration is only available on Windows.'),
+  exact('auto.lib.cli.detail.noWslDistro', 'No WSL distribution is available.'),
+  exact('auto.lib.cli.detail.windowsLauncherMissing', 'The Windows Mio CLI launcher is missing.'),
+  exact('auto.lib.cli.detail.wslHomeUnresolved', 'Unable to resolve the WSL home directory.'),
+  exact('auto.lib.cli.detail.wslDistroUnreachable', 'Could not reach the WSL distro. Try again.'),
+  exact(
+    'auto.lib.cli.detail.wslInteropUnavailable',
+    'WSL Windows interop is unavailable; Mio cannot launch the Windows CLI from WSL.'
+  ),
+  exact(
+    'auto.lib.cli.detail.windowsPathCheckFailed',
+    'The Mio launcher exists, but Mio could not check your Windows user PATH.'
+  ),
+  pattern(
+    /WSL command timed out after (\d+)ms\.?/i,
+    'auto.lib.cli.detail.wslCommandTimedOut',
+    'WSL command timed out after {{ms}}ms.',
+    (match) => ({ ms: match?.[1] ?? '10000' })
+  ),
+  pattern(
+    /Windows PATH command timed out after (\d+)ms\.?/i,
+    'auto.lib.cli.detail.windowsPathTimedOut',
+    'Windows PATH command timed out after {{ms}}ms.',
+    (match) => ({ ms: match?.[1] ?? '10000' })
+  ),
+  pattern(
+    /^EACCES:\s*permission denied,\s*readlink\s+['"](.+)['"]$/i,
+    'auto.lib.cli.detail.readlinkPermissionDenied',
+    'Mio does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.',
+    (match) => ({ path: match?.[1] ?? 'mio' })
+  ),
+  pattern(
+    /Registered at (.+)\.?$/,
+    'auto.lib.cli.detail.registeredAt',
+    'Registered at {{path}}.',
+    (match) => ({ path: (match?.[1] ?? '').replace(/\.$/, '') })
+  ),
+  pattern(
+    /Registered in (.+) at (.+)\.?$/,
+    'auto.lib.cli.detail.registeredInDistroAt',
+    'Registered in {{distro}} at {{path}}.',
+    (match) => ({
       distro: match?.[1] ?? '',
       path: (match?.[2] ?? '').replace(/\.$/, '')
     })
-  },
-  {
-    test: /(.+) exists but is not an Mio launcher script\.?$/,
-    key: 'auto.lib.cli.detail.notMioLauncherScript',
-    fallback: '{{path}} exists but is not a Mio launcher script.',
-    vars: (match) => ({ path: match?.[1] ?? '' })
-  },
-  {
-    test: /(.+) exists but is not an Mio symlink\.?$/,
-    key: 'auto.lib.cli.detail.notMioSymlink',
-    fallback: '{{path}} exists but is not a Mio symlink.',
-    vars: (match) => ({ path: match?.[1] ?? '' })
-  },
-  {
-    test: /(.+) points to a different launcher\.?$/,
-    key: 'auto.lib.cli.detail.differentLauncher',
-    fallback: '{{path}} points to a different launcher.',
-    vars: (match) => ({ path: match?.[1] ?? '' })
-  },
-  {
-    test: /(.+) contains an older Mio launcher\.?$/,
-    key: 'auto.lib.cli.detail.olderLauncher',
-    fallback: '{{path}} contains an older Mio launcher.',
-    vars: (match) => ({ path: match?.[1] ?? '' })
-  },
-  {
-    test: /^(.+) cannot be read\. Register again to repair it\.?$/i,
-    key: 'auto.lib.cli.detail.unreadableSymlink',
-    fallback: '{{path}} cannot be read. Register again to repair it.',
-    vars: (match) => ({ path: match?.[1] ?? 'mio' })
-  }
+  ),
+  pattern(
+    /(.+) exists but is not an Mio launcher script\.?$/,
+    'auto.lib.cli.detail.notMioLauncherScript',
+    '{{path}} exists but is not a Mio launcher script.',
+    (match) => ({ path: match?.[1] ?? '' })
+  ),
+  pattern(
+    /(.+) exists but is not an Mio symlink\.?$/,
+    'auto.lib.cli.detail.notMioSymlink',
+    '{{path}} exists but is not a Mio symlink.',
+    (match) => ({ path: match?.[1] ?? '' })
+  ),
+  pattern(
+    /(.+) points to a different launcher\.?$/,
+    'auto.lib.cli.detail.differentLauncher',
+    '{{path}} points to a different launcher.',
+    (match) => ({ path: match?.[1] ?? '' })
+  ),
+  pattern(
+    /(.+) contains an older Mio launcher\.?$/,
+    'auto.lib.cli.detail.olderLauncher',
+    '{{path}} contains an older Mio launcher.',
+    (match) => ({ path: match?.[1] ?? '' })
+  ),
+  pattern(
+    /^(.+) cannot be read\. Register again to repair it\.?$/i,
+    'auto.lib.cli.detail.unreadableSymlink',
+    '{{path}} cannot be read. Register again to repair it.',
+    (match) => ({ path: match?.[1] ?? 'mio' })
+  )
 ]
 
 function stripElectronInvokePrefix(raw: string): string {
