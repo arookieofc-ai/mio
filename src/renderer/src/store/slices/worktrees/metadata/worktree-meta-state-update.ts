@@ -5,8 +5,8 @@ import {
   selectDetectedWorktreesByRepo
 } from '../../../workspaces/catalog/workspace-record-fields'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import { applyWorktreeUpdates } from './worktree-meta-update-application'
-import { applyDetectedWorktreeUpdates } from '../listing/detected-worktree-meta'
+import { prepareWorktreeMetaUpdate } from './worktree-meta-update-application'
+import { applyWorktreeCatalogMetaBatch } from '../listing/detected-worktree-meta'
 import { getHostedReviewCacheKey } from '../../hosted-review/hosted-review-cache-identity'
 import { getGitHubPRCacheKeyCandidates } from '../../../../../../shared/github/cache/github-cache-key'
 
@@ -21,12 +21,11 @@ export function buildWorktreeMetaStateUpdate(
 ) {
   const worktreesByRepo = selectWorktreesByRepo(s)
   const detectedWorktreesByRepo = selectDetectedWorktreesByRepo(s)
-  const nextWorktrees = applyWorktreeUpdates(worktreesByRepo, worktreeId, updates, executionHostId)
-  const nextDetectedWorktrees = applyDetectedWorktreeUpdates(
+  const changes = [prepareWorktreeMetaUpdate({ worktreeId, updates, executionHostId })]
+  const { nextWorktrees, nextDetectedWorktrees } = applyWorktreeCatalogMetaBatch(
+    worktreesByRepo,
     detectedWorktreesByRepo,
-    worktreeId,
-    updates,
-    executionHostId
+    changes
   )
   const cacheKey =
     reviewRepo && reviewBranch

@@ -48,7 +48,10 @@ function failStartup(error: unknown): void {
 // A resolved plain-Node module graph proves the build guard; skip probes, ports and data-root locks.
 if (process.argv.includes('--miod-smoke-load-check')) {
   // Activation loads lazily at startup; load it here so the guard still covers its graph.
-  void import('../backend/core-runtime-activation').then(() => process.exit(0), failStartup)
+  void Promise.all([
+    import('../backend/core-runtime-activation'),
+    import('./host-runtime/miod-schedulers')
+  ]).then(() => process.exit(0), failStartup)
 } else if (process.argv[2] === '--miod-structured-provider-load-check') {
   // One-shot launch and stop commands must skip server startup and preflights.
   void import('./native-runtime/miod-structured-provider-smoke')

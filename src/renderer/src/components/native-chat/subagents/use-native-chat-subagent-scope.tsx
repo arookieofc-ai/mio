@@ -46,6 +46,7 @@ import {
   rowsBesideStreamedText,
   stageBesideStreamedText
 } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
+import { messagesBesideStreamedTextAndCommands } from '../conversation/projection/native-chat-streamed-command-output'
 
 const NO_MESSAGES: readonly NativeChatMessage[] = []
 const NO_SUBAGENT_ROWS: readonly NativeChatSubagentRow[] = []
@@ -96,7 +97,10 @@ export function useNativeChatSubagentScope({
   const agentId = view?.agentId ?? null
   // Entries, heads and child rows in order read no reply text, so they hold while a reply or a
   // child streams; drawn rows still come from the current lists.
-  const savedConversation = projectionBesideStreamedText(conversation)
+  const savedConversation =
+    agentId === null
+      ? messagesBesideStreamedTextAndCommands(conversation)
+      : projectionBesideStreamedText(conversation)
   const subagentStructure = stageBesideStreamedText(subagentRows)
   const savedJournal = journalItems && rowsBesideStreamedText(journalItems)
   // The conversation names its subagents only for heads, which need rows; a subagent's header lists them all.

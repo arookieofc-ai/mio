@@ -3,7 +3,6 @@ import type { VirtualItem } from '@tanstack/react-virtual'
 import type { AppState } from '@/store/types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
-import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { isActiveSidebarWorkspace } from '../../../../../../shared/sidebar-list/selection/active-workspace'
 
 import {
@@ -11,8 +10,8 @@ import {
   isConfirmedStaleFolderPathStatus
 } from '../../../../../../shared/folder-workspaces/folder-workspace-path-status'
 import {
-  folderWorkspaceToWorktree,
-  getFolderWorkspaceHostIdentity
+  getFolderWorkspaceHostIdentity,
+  getFolderWorkspaceWorktree
 } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import WorktreeCard from '../../workspace-card/surface/WorktreeCard'
 import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
@@ -39,7 +38,7 @@ export type FolderWorkspaceRowContext = {
   currentWorktreeId: string | null
   selectedWorktreeIds: ReadonlySet<string>
   repoMap: Map<string, Repo>
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   /** selectSidebarChildrenByParentIdentity */
   childrenByParentIdentity: ReadonlyMap<string, readonly Worktree[]>
   prCache: AppState['prCache'] | null
@@ -70,7 +69,7 @@ export type FolderRowLineage = {
 }
 
 /** Without `vItem`, the option sits inside a lineage group's frame instead of owning one. */
-export function renderFolderWorkspaceOption(args: {
+export function FolderWorkspaceOption(args: {
   ctx: FolderWorkspaceRowContext
   row: FolderWorkspaceItemRow
   vItem?: VirtualItem
@@ -79,8 +78,8 @@ export function renderFolderWorkspaceOption(args: {
   lineage?: FolderRowLineage
 }): React.JSX.Element {
   const { ctx, row, vItem, lineage, frame } = args
-  const folderWorktree = folderWorkspaceToWorktree(row.folderWorkspace)
-  const folderWorktreeIdentity = getWorktreeHostIdentity(folderWorktree)
+  const folderWorktree = getFolderWorkspaceWorktree(row.folderWorkspace)
+  const folderWorktreeIdentity = getFolderWorkspaceHostIdentity(row.folderWorkspace)
   const isActiveWorktree = isActiveSidebarWorkspace(folderWorktree, {
     worktreeId: ctx.activeWorktreeId,
     hostId: ctx.activeWorkspaceExecutionHostId ?? null
@@ -92,14 +91,26 @@ export function renderFolderWorkspaceOption(args: {
   const activationDisabled =
     pathStatus?.exists === false &&
     (isConfirmedStaleFolderPathStatus(pathStatus) || pathStatus.reason === 'ambiguous-connection')
-  const folderPrDisplay = getFolderWorkspaceCardPrDisplay({
-    folderIdentity: getFolderWorkspaceHostIdentity(row.folderWorkspace),
-    childrenByParentIdentity: ctx.childrenByParentIdentity,
-    repoMap: ctx.repoMap,
-    hostedReviewCache: ctx.hostedReviewCache,
-    prCache: ctx.prCache,
-    settings: ctx.settings
-  })
+  const { childrenByParentIdentity, repoMap, hostedReviewCache, prCache, settings } = ctx
+  const folderPrDisplay = React.useMemo(
+    () =>
+      getFolderWorkspaceCardPrDisplay({
+        folderIdentity: folderWorktreeIdentity,
+        childrenByParentIdentity,
+        repoMap,
+        hostedReviewCache,
+        prCache,
+        settings
+      }),
+    [
+      folderWorktreeIdentity,
+      childrenByParentIdentity,
+      repoMap,
+      hostedReviewCache,
+      prCache,
+      settings
+    ]
+  )
   const geometry = getFolderWorkspaceRowGeometry({
     experimentalNewWorktreeCardStyle: ctx.newCardStyle,
     isFolderBackedWorkspaceChild:
@@ -150,7 +161,7 @@ export function renderFolderWorkspaceOption(args: {
           nativeDragEnabled={false}
           onImmediateActivate={activationDisabled ? undefined : ctx.onImmediateActivate}
           activationRowKey={folderWorktreeIdentity}
-          onSelectionGesture={(event) => ctx.onSelectionGesture(event, folderWorktree)}
+          onSelectionGesture={ctx.onSelectionGesture}
           onContextMenuSelect={ctx.onContextMenuSelect}
           statusPrDisplay={folderPrDisplay}
           hostContextLabel={row.hostContextLabel}

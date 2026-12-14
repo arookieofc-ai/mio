@@ -8,11 +8,39 @@ import {
   FileInventoryCapacityError
 } from '../../../../../shared/file-listing/file-inventory-budget'
 import { isUtf8ByteLengthWithinLimit } from '../../../../../shared/text/utf8-byte-limits'
+import { QUICK_OPEN_LISTING_MAX_RESULTS } from '../../../../../shared/quick-open/quick-open-listing-limits'
+
+export type LegacyInventory = { result: RuntimeFileListResult; retainedBytes: number }
+export const LEGACY_INVENTORY_CACHE_LIMIT = 8
+const INDEX_BUDGET_BYTES = FILE_INVENTORY_MAX_BYTES / LEGACY_INVENTORY_CACHE_LIMIT
+export const MAX_INVENTORY_BYTES_WITH_INDEX = FILE_INVENTORY_MAX_BYTES - INDEX_BUDGET_BYTES
+
+export function canIndexLegacyInventory(
+  inventory: LegacyInventory,
+  prefixes: readonly string[],
+  entries: Iterable<{ retainedBytes: number }>
+): boolean {
+  if (inventory.result.files.length > QUICK_OPEN_LISTING_MAX_RESULTS) {
+    return false
+  }
+  let indexBytes = inventory.retainedBytes
+  for (const prefix of prefixes) {
+    indexBytes += 64 + prefix.length * 2
+  }
+  if (indexBytes > INDEX_BUDGET_BYTES) {
+    return false
+  }
+  let bytes = 0
+  for (const entry of entries) {
+    bytes += entry.retainedBytes
+  }
+  return bytes <= MAX_INVENTORY_BYTES_WITH_INDEX
+}
 
 export function decodeLegacyQuickOpenInventory(
   value: unknown,
   maxBytes = FILE_INVENTORY_MAX_BYTES
-): { result: RuntimeFileListResult; retainedBytes: number } {
+): LegacyInventory {
   if (
     typeof value !== 'object' ||
     value === null ||
@@ -78,7 +106,7 @@ export function pruneLegacyInventoryCache<T extends { retainedBytes: number }>(
   cache: Map<string, T>,
   maxEntries: number,
   maxBytes = FILE_INVENTORY_MAX_BYTES
-): void {
+): number {
   let bytes = Array.from(cache.values()).reduce((sum, entry) => sum + entry.retainedBytes, 0)
   while (cache.size > maxEntries || bytes > maxBytes) {
     const oldest = cache.entries().next().value
@@ -88,4 +116,5 @@ export function pruneLegacyInventoryCache<T extends { retainedBytes: number }>(
     bytes -= oldest[1].retainedBytes
     cache.delete(oldest[0])
   }
+  return bytes
 }

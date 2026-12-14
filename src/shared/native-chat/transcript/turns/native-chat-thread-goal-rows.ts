@@ -78,17 +78,6 @@ export class NativeChatGoalRows {
   }
 }
 
-/** Show goal transitions in the banner only; retain them in the journal. */
-export function omitNativeChatThreadGoalRows(
-  messages: readonly NativeChatMessage[]
-): NativeChatMessage[] {
-  const rows = new NativeChatGoalRows()
-  for (const message of messages) {
-    rows.append(message)
-  }
-  return rows.finish()
-}
-
 export function isNativeChatThreadGoalRow(message: NativeChatMessage): boolean {
   return (
     message.role === 'system' &&

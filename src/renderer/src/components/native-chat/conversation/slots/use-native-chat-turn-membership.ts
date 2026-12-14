@@ -1,19 +1,17 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import type { AgentSessionLatestTurn } from '../../../../../../shared/agent-session/agent-session-wire'
-import { nativeChatTurnMembership } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-membership'
+import { createNativeChatTurnMembershipSelector } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-membership'
 import {
   nativeChatRowsInDrawOrder,
   nativeChatRevisedRowsInDrawOrder
 } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-grouping'
-import {
-  projectionBesideStreamedText,
-  rowsBesideStreamedText
-} from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
+import { rowsBesideStreamedTextAndToolOutput } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
+import { messagesBesideStreamedTextAndCommands } from '../projection/native-chat-streamed-command-output'
 
 export type NativeChatTurnRows = {
   messages: readonly NativeChatMessage[]
@@ -23,8 +21,6 @@ export type NativeChatTurnRows = {
   /** The live turn, when only its tail is loaded (`NativeChatTurnMembership.partialTurnKey`). */
   partialTurnKey?: string
   unresolvedRowIds?: ReadonlySet<string>
-  /** `messages` as of their last change other than a streaming reply's text; scans that read
-   *  no reply text (turn diffs, opened pull requests) hold across live windows. */
   structureMessages?: readonly NativeChatMessage[]
 }
 
@@ -36,14 +32,14 @@ export function useNativeChatTurnMembership(
   latestTurn?: AgentSessionLatestTurn | null
 ): NativeChatTurnRows {
   // Membership reads message order and turns, never reply text, so it holds while one streams.
-  const structure = projectionBesideStreamedText(messages)
-  const items = journalItems && rowsBesideStreamedText(journalItems)
+  const structure = messagesBesideStreamedTextAndCommands(messages)
+  const items = journalItems && rowsBesideStreamedTextAndToolOutput(journalItems)
+  const [selectMembership] = useState(createNativeChatTurnMembershipSelector)
   const membership = useMemo(() => {
-    const { turnKeys, liveTurnKey, drawOrder, partialTurnKey, unresolvedRowIds } =
-      nativeChatTurnMembership(
-        structure,
-        items ? { items, submissions: journalSubmissions ?? [], latestTurn } : null
-      )
+    const { turnKeys, liveTurnKey, drawOrder, partialTurnKey, unresolvedRowIds } = selectMembership(
+      structure,
+      items ? { items, submissions: journalSubmissions ?? [], latestTurn } : null
+    )
     return {
       drawOrder,
       structureMessages: nativeChatRowsInDrawOrder(structure, drawOrder),
@@ -52,7 +48,7 @@ export function useNativeChatTurnMembership(
       unresolvedRowIds,
       ...(partialTurnKey !== undefined ? { partialTurnKey } : {})
     }
-  }, [items, journalSubmissions, latestTurn, structure])
+  }, [items, journalSubmissions, latestTurn, selectMembership, structure])
   return useMemo(() => {
     const { drawOrder, ...turns } = membership
     return { ...turns, messages: nativeChatRevisedRowsInDrawOrder(messages, drawOrder) }

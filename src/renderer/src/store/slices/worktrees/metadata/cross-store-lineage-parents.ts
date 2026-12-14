@@ -21,11 +21,15 @@ import type { AppState } from '../../../types'
 import type { RuntimeStatuses } from '../../runtime-status/views/runtime-status-owner'
 import {
   buildRowsByHostIdentity,
+  collectLineageReplacements,
   hasAnyOwnKey,
   hasCrossStoreRecords,
   hasFolderParentRecords,
   hasInlineParent,
-  type CrossStoreLineageInputs
+  replaceSidebarChildren,
+  type CrossStoreLineageInputs,
+  type SidebarChildPosition,
+  type SidebarChildren
 } from './cross-store-lineage-records'
 
 function buildView(
@@ -65,12 +69,9 @@ type LineageCoreSnapshot = {
   folders: readonly FolderWorkspace[] | undefined
 }
 
-let cached:
-  | (LineageCoreSnapshot & { identityKey: string; parents: SidebarLineageParentIdentities })
-  | null = null
-
 let lastCall:
   | (LineageCoreSnapshot & {
+      identityKey: string | undefined
       ownLineageInstallationId: AppState['ownLineageInstallationId']
       statuses: RuntimeStatuses
       removedRuntimeEnvironmentIds: AppState['removedRuntimeEnvironmentIds']
@@ -103,18 +104,25 @@ export function selectSidebarLineageParentIdentities(
   // Every subscriber runs this on unrelated writes; unchanged inputs skip the record scans.
   const worktreeMap = selectWorktreesByRepo(state)
   const folders = selectFolderWorkspaces(state)
-  const previous = lastCall
+  const previous = lastCall && matchesCore(lastCall, state, worktreeMap, folders) ? lastCall : null
   if (
     previous &&
-    matchesCore(previous, state, worktreeMap, folders) &&
-    previous.ownLineageInstallationId === state.ownLineageInstallationId &&
-    previous.statuses === statuses &&
-    previous.removedRuntimeEnvironmentIds === state.removedRuntimeEnvironmentIds
+    (previous.identityKey === undefined ||
+      (previous.ownLineageInstallationId === state.ownLineageInstallationId &&
+        previous.statuses === statuses &&
+        previous.removedRuntimeEnvironmentIds === state.removedRuntimeEnvironmentIds))
   ) {
     return previous.result
   }
-  const result = resolveSidebarParents(state, statuses, worktreeMap, folders)
+  const crossStore = previous ? previous.identityKey !== undefined : hasCrossStoreRecords(state)
+  const view = crossStore ? buildView(state, statuses) : undefined
+  const identityKey = view && storeIdentityKey(view)
+  const result =
+    previous && previous.identityKey === identityKey
+      ? previous.result
+      : resolveSidebarParents(state, view, worktreeMap, folders)
   lastCall = {
+    identityKey,
     worktreeMap,
     worktreeLineageById: state.worktreeLineageById,
     crossStoreLineageByStoreKey: state.crossStoreLineageByStoreKey,
@@ -130,28 +138,17 @@ export function selectSidebarLineageParentIdentities(
 
 function resolveSidebarParents(
   state: CrossStoreLineageInputs,
-  statuses: RuntimeStatuses,
+  view: CrossStoreLineageView | undefined,
   worktreeMap: WorktreesByRepoMap,
   folders: readonly FolderWorkspace[] | undefined
 ): SidebarLineageParentIdentities | undefined {
-  const crossStore = hasCrossStoreRecords(state)
   const folderParents = hasFolderParentRecords(state, worktreeMap, folders)
-  if (!crossStore && !folderParents) {
+  if (!view && !folderParents) {
     return undefined
-  }
-  const view = crossStore ? buildView(state, statuses) : undefined
-  const identityKey = view ? storeIdentityKey(view) : ''
-  // Status probes churn the status map; only store identities change resolution.
-  if (
-    cached &&
-    cached.identityKey === identityKey &&
-    matchesCore(cached, state, worktreeMap, folders)
-  ) {
-    return cached.parents
   }
   const rows = buildRowsByHostIdentity(worktreeMap, folders)
   const workspaceLineage = state.workspaceLineageByChildKey ?? {}
-  const parents = resolveSidebarLineageParentIdentities(
+  return resolveSidebarLineageParentIdentities(
     state.worktreeLineageById,
     rows,
     view,
@@ -159,29 +156,53 @@ function resolveSidebarParents(
       ? (row) => pickFolderLineageRecord(workspaceLineage[workspaceKeyOfRow(row)], row)
       : undefined
   )
-  cached = {
-    worktreeMap,
-    worktreeLineageById: state.worktreeLineageById,
-    crossStoreLineageByStoreKey: state.crossStoreLineageByStoreKey,
-    workspaceLineageByChildKey: state.workspaceLineageByChildKey,
-    folders,
-    identityKey,
-    parents
-  }
-  return parents
 }
 
 type FolderChildrenInputs = CrossStoreLineageInputs & Pick<AppState, 'folderWorkspaces'>
 
-const NO_SIDEBAR_CHILDREN: ReadonlyMap<string, readonly Worktree[]> = new Map()
+const NO_SIDEBAR_CHILDREN: SidebarChildren = new Map()
 
 let lastSidebarChildren: {
   parentIdentities: SidebarLineageParentIdentities | undefined
   worktreeMap: WorktreesByRepoMap
   folders: readonly FolderWorkspace[] | undefined
   worktreeLineageById: AppState['worktreeLineageById']
-  result: ReadonlyMap<string, readonly Worktree[]>
+  positions: ReadonlyMap<string, SidebarChildPosition>
+  pending?: Map<SidebarChildPosition, Worktree>
+  result: SidebarChildren
 } | null = null
+
+export function carrySidebarLineage(
+  previous: WorktreesByRepoMap,
+  next: WorktreesByRepoMap,
+  changes: readonly { worktreeId: string }[]
+): void {
+  if (lastCall?.worktreeMap !== previous || next === previous) {
+    return
+  }
+  const replacements: Worktree[] = []
+  for (const { worktreeId } of changes) {
+    if (!collectLineageReplacements(previous, next, worktreeId, replacements)) {
+      return
+    }
+  }
+  lastCall.worktreeMap = next
+  const children = lastSidebarChildren
+  if (children?.worktreeMap !== previous) {
+    return
+  }
+  children.worktreeMap = next
+  if (children.positions.size === 0) {
+    return
+  }
+  for (const row of replacements) {
+    const position = children.positions.get(getWorktreeHostIdentity(row))
+    if (position && children.result.get(position.parent)?.[position.index] !== row) {
+      children.pending ??= new Map()
+      children.pending.set(position, row)
+    }
+  }
+}
 
 /** Every row's children under the parent the sidebar draws it beneath, by parent host identity, as
  * the folder panels and Bots section read them. Keyed on the resolved parents, so a status update
@@ -201,13 +222,18 @@ export function selectSidebarChildrenByParentIdentity(
     previous.folders === folders &&
     previous.worktreeLineageById === state.worktreeLineageById
   ) {
+    if (previous.pending) {
+      previous.result = replaceSidebarChildren(previous.result, previous.pending)
+      previous.pending = undefined
+    }
     return previous.result
   }
   const hasLineage =
     Boolean(parentIdentities) ||
     hasAnyOwnKey(state.worktreeLineageById) ||
     hasInlineParent(worktreeMap)
-  let shared: ReadonlyMap<string, readonly Worktree[]> = NO_SIDEBAR_CHILDREN
+  const positions = new Map<string, SidebarChildPosition>()
+  let shared = NO_SIDEBAR_CHILDREN
   if (hasLineage) {
     const rows = buildRowsByHostIdentity(worktreeMap, folders)
     const result = new Map<string, Worktree[]>()
@@ -219,6 +245,7 @@ export function selectSidebarChildrenByParentIdentity(
       const child = rows.get(identity)!
       const parentIdentity = getWorktreeHostIdentity(parent)
       const siblings = result.get(parentIdentity)
+      positions.set(identity, { parent: parentIdentity, index: siblings?.length ?? 0 })
       if (siblings) {
         siblings.push(child)
       } else {
@@ -232,6 +259,7 @@ export function selectSidebarChildrenByParentIdentity(
     worktreeMap,
     folders,
     worktreeLineageById: state.worktreeLineageById,
+    positions,
     result: shared
   }
   return shared
@@ -240,9 +268,9 @@ export function selectSidebarChildrenByParentIdentity(
 /** Worktree writes (activity bumps, unread flags) rebuild the rows; keep each unchanged child list,
  * and the whole map when none changed, so subscribers skip their re-render. */
 function shareUnchangedChildren(
-  previous: ReadonlyMap<string, readonly Worktree[]> | undefined,
+  previous: SidebarChildren | undefined,
   next: Map<string, readonly Worktree[]>
-): ReadonlyMap<string, readonly Worktree[]> {
+): SidebarChildren {
   if (next.size === 0) {
     return NO_SIDEBAR_CHILDREN
   }

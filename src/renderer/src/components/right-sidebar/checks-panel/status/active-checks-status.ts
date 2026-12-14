@@ -2,7 +2,7 @@ import { selectWorktreesByRepo } from '../../../../store/workspaces/catalog/work
 import { getProviderChecksOutcome } from '../../../../../../shared/source-control/checks/provider-check-summary'
 import type { AppState } from '../../../../store/types'
 import { getIndexedRepoMap } from '../../../../store/repos/repository-catalog-index'
-import { getIndexedWorktreeMap } from '../../../../store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '../../../../store/slices/worktrees/listing/worktree-catalog-index'
 import type { CheckStatus as CoarseCheckStatus } from '../../../../../../shared/github/pull-requests/pull-request-types'
 type CheckStatus = CoarseCheckStatus | 'cancelled'
 import { getGitHubPRCacheKey } from '../../../../../../shared/github/cache/github-cache-key'
@@ -66,7 +66,7 @@ export function getActiveChecksStatus(state: ActiveChecksStatusState): CheckStat
 
 function computeActiveChecksStatus(state: ActiveChecksStatusState): CheckStatus | null {
   const activeWorktree = state.activeWorktreeId
-    ? (getIndexedWorktreeMap(selectWorktreesByRepo(state)).get(state.activeWorktreeId) ?? null)
+    ? (getIndexedWorktreeById(selectWorktreesByRepo(state), state.activeWorktreeId) ?? null)
     : null
   if (!activeWorktree) {
     return null

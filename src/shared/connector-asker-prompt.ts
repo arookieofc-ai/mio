@@ -349,16 +349,13 @@ export function connectorMessageShown(message: ShownMessage): {
   drawnMarkdown?: string
 } {
   const { role, blocks } = message
-  const textBlocks = blocks.filter((block) => block.type === 'text')
-  const [only] = textBlocks
+  if (message.origin !== 'connector' || role !== 'user') {
+    return { blocks }
+  }
+  const [only, second] = blocks.filter((block) => block.type === 'text')
   const onlyTextAndImages =
-    textBlocks.length === 1 &&
-    only !== undefined &&
-    blocks.every((block) => block.type === 'text' || block.type === 'image-ref')
-  const shown =
-    message.origin === 'connector' && role === 'user' && onlyTextAndImages
-      ? connectorMessageShownText(only.text)
-      : null
+    only && !second && blocks.every((block) => block.type === 'text' || block.type === 'image-ref')
+  const shown = onlyTextAndImages ? connectorMessageShownText(only.text) : null
   if (shown === null || !only) {
     return { blocks }
   }

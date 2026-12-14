@@ -82,24 +82,19 @@ export function nativeChatActivityRowJoins(
   hidden: (index: number) => boolean,
   apart: (index: number) => { above?: boolean; below?: boolean } = () => ({})
 ): Map<number, NativeChatActivityJoin> {
-  const marks = messages.map((_, index) => apart(index))
-  // A row whose turn bar or diff draws counts even when it draws nothing else, so rows don't join across it.
-  const drawn = messages.flatMap((message, index) =>
-    marks[index]!.above || marks[index]!.below || (!hidden(index) && !rowDrawsNothing(message))
-      ? [index]
-      : []
-  )
-  const edges = drawn.map((index) => {
-    const own = nativeChatActivityEdges(messages[index]!)
-    return { top: own.top && !marks[index]!.above, bottom: own.bottom && !marks[index]!.below }
-  })
   const joins = new Map<number, NativeChatActivityJoin>()
-  drawn.forEach((index, at) => {
-    const above = edges[at]!.top && edges[at - 1]?.bottom === true
-    const below = edges[at]!.bottom && edges[at + 1]?.top === true
-    if (above || below) {
-      joins.set(index, above && below ? 'both' : above ? 'above' : 'below')
+  let previousBottom = -1
+  messages.forEach((message, index) => {
+    const mark = apart(index)
+    if (!mark.above && !mark.below && (hidden(index) || rowDrawsNothing(message))) {
+      return
     }
+    const edges = nativeChatActivityEdges(message)
+    if (previousBottom >= 0 && edges.top && !mark.above) {
+      joins.set(previousBottom, joins.has(previousBottom) ? 'both' : 'below')
+      joins.set(index, 'above')
+    }
+    previousBottom = edges.bottom && !mark.below ? index : -1
   })
   return joins
 }

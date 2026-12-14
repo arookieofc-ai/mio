@@ -1,5 +1,5 @@
-import { shouldExcludeQuickOpenRelPath, shouldIncludeQuickOpenPath } from './quick-open-filter'
-import { composeQuickOpenText, NON_ASCII } from './quick-open-path-search'
+import { createQuickOpenExclusionMatcher, shouldIncludeQuickOpenPath } from './quick-open-filter'
+import { composeQuickOpenText, NON_ASCII } from './composed-search-text'
 import { quickOpenRecentCandidateSet } from './quick-open-recent-candidates'
 
 export function quickOpenCandidateMatcher(
@@ -28,8 +28,10 @@ export function quickOpenListingPathFilter(
       : quickOpenCandidateMatcher(quickOpenRecentCandidateSet(candidatePaths), {
           foldsUnicodeSpellings: process.platform === 'darwin'
         })
+  if (!isCandidate && excluded.length === 0) {
+    return shouldIncludeQuickOpenPath
+  }
+  const isExcluded = createQuickOpenExclusionMatcher(excluded)
   return (path) =>
-    shouldIncludeQuickOpenPath(path) &&
-    !shouldExcludeQuickOpenRelPath(path, excluded) &&
-    (!isCandidate || isCandidate(path))
+    (!isCandidate || isCandidate(path)) && shouldIncludeQuickOpenPath(path) && !isExcluded(path)
 }

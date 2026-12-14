@@ -1,11 +1,19 @@
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { AppState } from '../../../types'
+import {
+  collectWorktreeCatalogRows,
+  getWorktreeLocationIndex,
+  shareWorktreeLocations,
+  worktreeLocations,
+  type WorktreeLocation
+} from '@/lib/workspace/ownership/worktree-catalog-locations'
 
 type WorktreeSnapshot = {
   allWorktrees: Worktree[]
-  worktreeMap: Map<string, Worktree>
-  duplicatesById: Map<string, Worktree[]> | null
-  singleArrayById: Map<string, Worktree[]> | null
+  worktreeMap: ReadonlyMap<string, Worktree> | undefined
+  slots?: Uint32Array
+  liveCount?: number
+  consumed: boolean
 }
 
 const EMPTY_WORKTREES: Worktree[] = []
@@ -13,81 +21,145 @@ const EMPTY_WORKTREES: Worktree[] = []
 // Why: Zustand reruns selectors on every write, so identity projections need
 // cross-render caching without pinning replaced store snapshots in memory.
 const worktreeSnapshotCache = new WeakMap<AppState['worktreesByRepo'], WorktreeSnapshot>()
+const rowsById = new WeakMap<AppState['worktreesByRepo'], Map<string, Worktree[]>>()
+type Rows = readonly Worktree[]
+const singleReplacements = new WeakMap<Rows, WeakMap<Rows, number>>()
 
-function replaceAllWorktreesEntry(
-  allWorktrees: Worktree[],
-  previous: Worktree,
-  next: Worktree
-): void {
-  const index = allWorktrees.indexOf(previous)
-  if (index !== -1) {
-    allWorktrees[index] = next
-  }
+export function getSingleWorktreeReplacementIndex(
+  previous: Rows,
+  current: Rows
+): number | undefined {
+  return singleReplacements.get(current)?.get(previous)
 }
 
-function getWorktreeSnapshot(worktreesByRepo: AppState['worktreesByRepo']): WorktreeSnapshot {
+function compactHostDuplicates(
+  rows: Worktree[],
+  locations: ReturnType<typeof getWorktreeLocationIndex>
+): Uint32Array {
+  const slots = new Uint32Array(rows.length)
+  for (const matches of locations.values()) {
+    if (!Array.isArray(matches)) {
+      continue
+    }
+    const first = matches[0].ordinal
+    const firstHost = rows[first].hostId ?? ''
+    let extraHosts: Map<string, number> | undefined
+    for (let offset = 1; offset < matches.length; offset++) {
+      const ordinal = matches[offset].ordinal
+      const host = rows[ordinal].hostId ?? ''
+      if (host === firstHost) {
+        slots[ordinal] = first + 1
+      } else if (matches.length > 2) {
+        extraHosts ??= new Map()
+        const prior = extraHosts.get(host)
+        if (prior === undefined) {
+          extraHosts.set(host, ordinal)
+        } else {
+          slots[ordinal] = prior + 1
+        }
+      }
+    }
+  }
+  let size = 0
+  for (let ordinal = 0; ordinal < rows.length; ordinal++) {
+    const prior = slots[ordinal] - 1
+    const slot = prior < 0 ? size++ : slots[prior]
+    slots[ordinal] = slot
+    rows[slot] = rows[ordinal]
+  }
+  rows.length = size
+  return slots
+}
+
+function getWorktreeSnapshot(
+  worktreesByRepo: AppState['worktreesByRepo'],
+  consume = true
+): WorktreeSnapshot {
   const cachedSnapshot = worktreeSnapshotCache.get(worktreesByRepo)
   if (cachedSnapshot) {
+    cachedSnapshot.consumed ||= consume
     return cachedSnapshot
   }
 
   // Deduplicate same-host create/fetch races in place (last wins) while retaining cross-host collisions (STA-4343).
-  const allWorktrees: Worktree[] = []
-  const worktreeMap = new Map<string, Worktree>()
-  let duplicatesById: Map<string, Worktree[]> | null = null
-  for (const repoId in worktreesByRepo) {
-    if (!Object.hasOwn(worktreesByRepo, repoId)) {
-      continue
-    }
-    for (const worktree of worktreesByRepo[repoId]) {
-      const worktreeId = worktree.id
-      const existing = worktreeMap.get(worktreeId)
-      if (existing === undefined) {
-        worktreeMap.set(worktreeId, worktree)
-        allWorktrees.push(worktree)
-        continue
-      }
-      const duplicateRows = duplicatesById?.get(worktreeId)
-      if (!duplicateRows) {
-        if ((existing.hostId ?? '') === (worktree.hostId ?? '')) {
-          worktreeMap.set(worktreeId, worktree)
-          replaceAllWorktreesEntry(allWorktrees, existing, worktree)
-        } else {
-          duplicatesById ??= new Map()
-          duplicatesById.set(worktreeId, [existing, worktree])
-          allWorktrees.push(worktree)
-        }
-        continue
-      }
-      const rawHost = worktree.hostId ?? ''
-      let matchedIndex = -1
-      for (let index = 0; index < duplicateRows.length; index++) {
-        if ((duplicateRows[index].hostId ?? '') === rawHost) {
-          matchedIndex = index
-          break
-        }
-      }
-      if (matchedIndex !== -1) {
-        const previous = duplicateRows[matchedIndex]
-        duplicateRows[matchedIndex] = worktree
-        if (matchedIndex === 0) {
-          worktreeMap.set(worktreeId, worktree)
-        }
-        replaceAllWorktreesEntry(allWorktrees, previous, worktree)
-      } else {
-        duplicateRows.push(worktree)
-        allWorktrees.push(worktree)
-      }
-    }
-  }
-  const snapshot: WorktreeSnapshot = {
-    allWorktrees,
-    worktreeMap,
-    duplicatesById,
-    singleArrayById: null
-  }
+  const { locations, allWorktrees } = collectWorktreeCatalogRows(worktreesByRepo)
+  const slots =
+    locations.size === allWorktrees.length
+      ? undefined
+      : compactHostDuplicates(allWorktrees, locations)
+  const snapshot = { allWorktrees, worktreeMap: undefined, slots, consumed: consume }
   worktreeSnapshotCache.set(worktreesByRepo, snapshot)
   return snapshot
+}
+
+export function carryWorktreeSnapshot(
+  previous: AppState['worktreesByRepo'],
+  next: AppState['worktreesByRepo'],
+  changes: readonly { worktreeId: string }[]
+): void {
+  const snapshot = worktreeSnapshotCache.get(previous)
+  if (!snapshot || next === previous) {
+    return
+  }
+  if (!shareWorktreeLocations(previous, next)) {
+    return
+  }
+  const locations = getWorktreeLocationIndex(previous)
+  const { slots } = snapshot
+  let { liveCount } = snapshot
+  const single =
+    snapshot.consumed && changes.length === 1 ? locations.get(changes[0].worktreeId) : undefined
+  const bucketRows = !slots && single && !Array.isArray(single) ? next[single.bucket] : undefined
+  const shared = bucketRows?.length === snapshot.allWorktrees.length
+  const allWorktrees = shared
+    ? bucketRows
+    : snapshot.consumed
+      ? snapshot.allWorktrees.slice()
+      : snapshot.allWorktrees
+  const priorRows = shared ? snapshot.allWorktrees : allWorktrees
+  if (!snapshot.consumed) {
+    worktreeSnapshotCache.delete(previous)
+    singleReplacements.delete(allWorktrees)
+  }
+  function replace({ ordinal, bucket, position }: WorktreeLocation): number {
+    const index = slots?.[ordinal] ?? ordinal
+    const row = next[bucket][position]
+    if (liveCount !== undefined) {
+      liveCount += Number(!row.isArchived) - Number(!priorRows[index].isArchived)
+    }
+    if (!shared) {
+      allWorktrees[index] = row
+    }
+    return index
+  }
+  for (const change of changes) {
+    const location = single ?? locations.get(change.worktreeId)
+    if (Array.isArray(location)) {
+      for (const entry of location) {
+        replace(entry)
+      }
+    } else if (location) {
+      const index = replace(location)
+      if (snapshot.consumed && changes.length === 1) {
+        singleReplacements.set(allWorktrees, new WeakMap([[snapshot.allWorktrees, index]]))
+      }
+    }
+  }
+  worktreeSnapshotCache.set(next, {
+    allWorktrees,
+    worktreeMap: undefined,
+    slots,
+    liveCount,
+    consumed: shared
+  })
+}
+
+export function getIndexedLiveWorktreeCount(worktreesByRepo: AppState['worktreesByRepo']): number {
+  const snapshot = getWorktreeSnapshot(worktreesByRepo, false)
+  return (snapshot.liveCount ??= snapshot.allWorktrees.reduce(
+    (count, row) => count + Number(!row.isArchived),
+    0
+  ))
 }
 
 export function getIndexedAllWorktrees(worktreesByRepo: AppState['worktreesByRepo']): Worktree[] {
@@ -97,8 +169,48 @@ export function getIndexedAllWorktrees(worktreesByRepo: AppState['worktreesByRep
 /** Legacy bare-ID view cannot prove ownership amid collisions; destructive paths need explicit WorktreeRemovalTarget hosts and getIndexedWorktreesById. */
 export function getIndexedWorktreeMap(
   worktreesByRepo: AppState['worktreesByRepo']
-): Map<string, Worktree> {
-  return getWorktreeSnapshot(worktreesByRepo).worktreeMap
+): ReadonlyMap<string, Worktree> {
+  const snapshot = getWorktreeSnapshot(worktreesByRepo)
+  if (snapshot.worktreeMap) {
+    return snapshot.worktreeMap
+  }
+  const { allWorktrees: rows, slots } = snapshot
+  const locations = getWorktreeLocationIndex(worktreesByRepo)
+  function firstRow(location: WorktreeLocation | WorktreeLocation[]) {
+    const { ordinal } = Array.isArray(location) ? location[0] : location
+    return rows[slots?.[ordinal] ?? ordinal]
+  }
+  function* firstRows(): MapIterator<Worktree> {
+    for (const location of locations.values()) {
+      yield firstRow(location)
+    }
+  }
+  const values = () => (slots ? firstRows() : rows.values())
+  const view: ReadonlyMap<string, Worktree> = {
+    size: locations.size,
+    get(id) {
+      const location = locations.get(id)
+      return location && firstRow(location)
+    },
+    has: (id) => locations.has(id),
+    keys: () => locations.keys(),
+    values,
+    *entries(): MapIterator<[string, Worktree]> {
+      for (const row of values()) {
+        yield [row.id, row]
+      }
+    },
+    [Symbol.iterator]() {
+      return this.entries()
+    },
+    forEach(callback, thisArg) {
+      for (const row of values()) {
+        callback.call(thisArg, row, row.id, this)
+      }
+    }
+  }
+  snapshot.worktreeMap = view
+  return view
 }
 
 /** Every host's row for one id, in `worktreesByRepo` order. */
@@ -106,29 +218,59 @@ export function getIndexedWorktreesById(
   worktreesByRepo: AppState['worktreesByRepo'],
   worktreeId: string
 ): Worktree[] {
-  const snapshot = getWorktreeSnapshot(worktreesByRepo)
-  const duplicates = snapshot.duplicatesById?.get(worktreeId)
-  if (duplicates) {
-    return duplicates
+  let index = rowsById.get(worktreesByRepo)
+  const cached = index?.get(worktreeId)
+  if (cached) {
+    return cached
   }
-  const single = snapshot.worktreeMap.get(worktreeId)
-  if (!single) {
-    return EMPTY_WORKTREES
+  const snapshot = worktreeSnapshotCache.get(worktreesByRepo)
+  let rows: Worktree[]
+  if (snapshot?.worktreeMap && !snapshot.slots) {
+    const single = snapshot.worktreeMap.get(worktreeId)
+    if (!single) {
+      return EMPTY_WORKTREES
+    }
+    rows = [single]
+  } else {
+    const locations = worktreeLocations(worktreesByRepo, worktreeId)
+    if (!locations) {
+      return EMPTY_WORKTREES
+    }
+    if (Array.isArray(locations)) {
+      const byHost = new Map<string, Worktree>()
+      for (const { bucket, position } of locations) {
+        const row = worktreesByRepo[bucket][position]
+        byHost.set(row.hostId ?? '', row)
+      }
+      rows = [...byHost.values()]
+    } else {
+      rows = [worktreesByRepo[locations.bucket][locations.position]]
+    }
   }
-  snapshot.singleArrayById ??= new Map()
-  let cached = snapshot.singleArrayById.get(worktreeId)
-  if (!cached) {
-    cached = [single]
-    snapshot.singleArrayById.set(worktreeId, cached)
+  if (!index) {
+    index = new Map()
+    rowsById.set(worktreesByRepo, index)
   }
-  return cached
+  index.set(worktreeId, rows)
+  return rows
 }
 
 export function getIndexedWorktreeById(
   worktreesByRepo: AppState['worktreesByRepo'],
   worktreeId: string
 ): Worktree | undefined {
-  return getWorktreeSnapshot(worktreesByRepo).worktreeMap.get(worktreeId)
+  const snapshot = worktreeSnapshotCache.get(worktreesByRepo)
+  if (snapshot?.worktreeMap) {
+    return snapshot.worktreeMap.get(worktreeId)
+  }
+  const locations = worktreeLocations(worktreesByRepo, worktreeId)
+  if (!locations) {
+    return undefined
+  }
+  if (!Array.isArray(locations)) {
+    return worktreesByRepo[locations.bucket][locations.position]
+  }
+  return getIndexedWorktreesById(worktreesByRepo, worktreeId)[0]
 }
 
 const hasAnyWorktreesCache = new WeakMap<AppState['worktreesByRepo'], boolean>()

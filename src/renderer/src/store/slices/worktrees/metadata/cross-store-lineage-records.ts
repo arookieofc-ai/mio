@@ -2,8 +2,10 @@ import { getFolderWorkspaceWorktree } from '../../../../../../shared/folder-work
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { readInlineFolderLineage } from '../../../../../../shared/worktree/lineage/folder-lineage-parents'
-import { getIndexedAllWorktrees } from '../listing/worktree-catalog-index'
+import { getIndexedAllWorktrees, getIndexedWorktreesById } from '../listing/worktree-catalog-index'
 import type { AppState } from '../../../types'
+import { worktreeLocations } from '@/lib/workspace/ownership/worktree-catalog-locations'
+import type { WorktreeWithInlineLineage } from '../../../../../../shared/worktree/lineage/workspace-lineage-graph'
 
 export type CrossStoreLineageInputs = Pick<
   AppState,
@@ -14,6 +16,52 @@ export type CrossStoreLineageInputs = Pick<
   | 'removedRuntimeEnvironmentIds'
 > &
   Partial<Pick<AppState, 'workspaceLineageByChildKey' | 'folderWorkspaces'>>
+
+type LineageRow = WorktreeWithInlineLineage & { workspaceLineage?: unknown }
+
+export function collectLineageReplacements(
+  previous: AppState['worktreesByRepo'],
+  next: AppState['worktreesByRepo'],
+  worktreeId: string,
+  replacements: Worktree[]
+): boolean {
+  const locations = worktreeLocations(previous, worktreeId)
+  if (!locations || worktreeId.startsWith('folder:')) {
+    return false
+  }
+  if (Array.isArray(locations)) {
+    for (const { bucket, position } of locations) {
+      if (!preservesLineage(previous[bucket][position], next[bucket][position])) {
+        return false
+      }
+    }
+    for (const row of getIndexedWorktreesById(next, worktreeId)) {
+      replacements.push(row)
+    }
+    return true
+  }
+  const { bucket, position } = locations
+  const row = next[bucket][position]
+  if (!preservesLineage(previous[bucket][position], row)) {
+    return false
+  }
+  replacements.push(row)
+  return true
+}
+
+function preservesLineage(before: LineageRow, after: LineageRow): boolean {
+  return (
+    before === after ||
+    (before.id === after.id &&
+      before.path === after.path &&
+      before.hostId === after.hostId &&
+      before.instanceId === after.instanceId &&
+      before.runtimeOwnerEnvironmentId === after.runtimeOwnerEnvironmentId &&
+      before.isArchived === after.isArchived &&
+      before.lineage === after.lineage &&
+      before.workspaceLineage === after.workspaceLineage)
+  )
+}
 
 export function hasAnyOwnKey(record: Record<string, unknown> | undefined): boolean {
   if (!record) {
@@ -96,4 +144,25 @@ export function buildRowsByHostIdentity(
     }
   }
   return rows
+}
+
+export type SidebarChildPosition = { parent: string; index: number }
+export type SidebarChildren = ReadonlyMap<string, readonly Worktree[]>
+
+export function replaceSidebarChildren(
+  previous: SidebarChildren,
+  pending: ReadonlyMap<SidebarChildPosition, Worktree>
+): SidebarChildren {
+  const result = new Map(previous)
+  const updated = new Map<string, Worktree[]>()
+  for (const [{ parent, index }, row] of pending) {
+    let siblings = updated.get(parent)
+    if (!siblings) {
+      siblings = previous.get(parent)!.slice()
+      updated.set(parent, siblings)
+      result.set(parent, siblings)
+    }
+    siblings[index] = row
+  }
+  return result
 }

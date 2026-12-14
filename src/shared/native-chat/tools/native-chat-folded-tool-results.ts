@@ -17,7 +17,6 @@ export class FoldedToolResultSources {
 
   constructor(
     private readonly sourceMessages: readonly NativeChatMessage[],
-    private readonly allocatedIds?: ReadonlySet<string>,
     private readonly recordOrphan?: (origin: NativeChatOrphanOrigin) => void
   ) {}
 
@@ -62,7 +61,7 @@ export class FoldedToolResultSources {
       return rows
     }
     const orphans = new Map<number, NativeChatMessage[]>()
-    const allocatedIds = new Set(this.sourceMessages.map((message) => message.id))
+    const allocatedIds = reservedOrphanRowIds(this.sourceMessages)
     const occurrences = new Map<string, number>()
     for (const [rowIndex, unpaired] of unpairedByRow) {
       const message = rows[rowIndex]!
@@ -88,7 +87,7 @@ export class FoldedToolResultSources {
         const sourceStillDraws =
           contribution.sourceRow !== undefined && retained[contribution.sourceRow] !== null
         const id = sourceStillDraws
-          ? orphanRowId(contribution.source.id, allocatedIds, occurrences, this.allocatedIds)
+          ? orphanRowId(contribution.source.id, allocatedIds, occurrences)
           : contribution.source.id
         allocatedIds.add(id)
         const orphan: NativeChatMessage = {
@@ -128,15 +127,24 @@ export function isOrphanRowId(id: string): boolean {
   return id.startsWith(ORPHAN_ROW_ID_PREFIX)
 }
 
+export function reservedOrphanRowIds(messages: readonly NativeChatMessage[]): Set<string> {
+  const reserved = new Set<string>()
+  for (const { id } of messages) {
+    if (isOrphanRowId(id)) {
+      reserved.add(id)
+    }
+  }
+  return reserved
+}
+
 export function orphanRowId(
   sourceId: string,
   allocated: ReadonlySet<string>,
-  occurrences: Map<string, number>,
-  reserved?: ReadonlySet<string>
+  occurrences: Map<string, number>
 ): string {
   let occurrence = occurrences.get(sourceId) ?? 0
   let id = `${ORPHAN_ROW_ID_PREFIX}${JSON.stringify([sourceId, occurrence])}`
-  while (allocated.has(id) || reserved?.has(id)) {
+  while (allocated.has(id)) {
     occurrence += 1
     id = `${ORPHAN_ROW_ID_PREFIX}${JSON.stringify([sourceId, occurrence])}`
   }

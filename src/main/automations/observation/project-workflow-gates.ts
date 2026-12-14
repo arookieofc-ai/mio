@@ -77,13 +77,23 @@ export async function executeProjectWorkflowGate(
       if (destination.connectionId) {
         throw new Error('Run the review on the host that owns the workspace.')
       }
+      const authorNode = graph.nodes.find((node) => !node.testGate && !node.githubGate)
+      const authorAgent =
+        authorNode?.workerLaunch?.agent ?? authorNode?.agent ?? graph.defaults?.agent
+      const authorModel =
+        authorNode?.workerLaunch?.model ?? authorNode?.model ?? graph.defaults?.model
       const review = await runOpenCodeReview({
         workdir: destination.cwd,
+        authorAgent,
+        authorModel,
         signal,
         timeoutMs: gate.timeoutSeconds * 1000
       })
       return review.verdict === 'pass'
-        ? successfulResult(gate, startedAt, review.report)
+        ? {
+            ...successfulResult(gate, startedAt, review.report),
+            ...(review.summary ? { reviewSummary: review.summary } : {})
+          }
         : {
             ...failedPrecheckResult(
               gate,
@@ -92,7 +102,8 @@ export async function executeProjectWorkflowGate(
                 ? 'The review requests changes.'
                 : 'The review did not produce a conclusive verdict.'
             ),
-            stdout: review.report.slice(-4000)
+            stdout: review.report.slice(-4000),
+            ...(review.summary ? { reviewSummary: review.summary } : {})
           }
     }
     if (!runtime || !target || !graph.harnessPolicy) {

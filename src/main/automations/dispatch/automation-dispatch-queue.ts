@@ -66,7 +66,7 @@ export function createAutomationDispatchQueue(ctx: LaunchContext) {
       if (!ctx.isActive(generation)) {
         return
       }
-      const automation = ctx.store.listAutomations().find(({ id }) => id === run.automationId)
+      const automation = ctx.store.findListedAutomation(run.automationId)
       if (
         !automation ||
         isMiodFencedAutomation(ctx.store, automation) ||

@@ -56,19 +56,22 @@ export const worktree = makeWorktree('workspace', 'Workspace', {
   creatorProvenance: { kind: 'paired-device', deviceId: 'mine' }
 })
 export function sectionArgs(): Parameters<typeof useSidebarSectionRows>[0] {
+  const catalog = useAppStore.getState()
   return {
     groupBy: 'repo',
     sortBy: 'recent',
     projectOrderBy: 'manual',
     pinnedDisplayPolicy: 'single-location',
     defaultHostId: 'local',
+    allWorktrees: [worktree],
     worktrees: [worktree],
     repos: [repo],
     repoMap,
     worktreeMap: new Map([[worktree.id, worktree]]),
     worktreeLineageById: {},
     prCache: null,
-    settings: useAppStore.getState().settings,
+    catalog,
+    settings: catalog.settings,
     workspaceStatuses: [],
     effectiveCollapsedGroups: new Set(),
     projectGrouping: { projects: [], projectHostSetups: [] },
@@ -132,6 +135,7 @@ export function sidebarCorpus(repoCount: number, hostCount: number) {
     ...sectionArgs(),
     repos,
     repoMap,
+    allWorktrees: worktrees,
     worktrees,
     worktreeMap: new Map(worktrees.map((item) => [item.id, item])),
     visibleReposForRows: repos,

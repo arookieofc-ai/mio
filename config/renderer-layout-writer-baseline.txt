@@ -46,7 +46,7 @@
 4 src/renderer/src/store/slices/browser/tabs/browser-tab-focus-actions.ts
 5 src/renderer/src/store/slices/browser/tabs/browser-tab-open-view.ts # extracted from browser-tab-actions.ts
 9 src/renderer/src/store/slices/editor/checks/check-run-details-actions.ts
-6 src/renderer/src/store/slices/editor/closing/close-file-action.ts
+2 src/renderer/src/store/slices/editor/closing/closed-editor-content.ts # extracted from close-file-action.ts (6 -> 2)
 10 src/renderer/src/store/slices/editor/closing/recently-closed-editor-tabs.ts
 1 src/renderer/src/store/slices/editor/file-ids/hydrated-editor-file-ids.ts
 2 src/renderer/src/store/slices/editor/file-ids/hydrated-editor-file-selection.ts

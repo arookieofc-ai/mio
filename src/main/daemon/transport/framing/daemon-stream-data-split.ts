@@ -37,6 +37,9 @@ function streamDataEventLineBytes(sessionId: string, data: string, rawLength?: n
   return Buffer.byteLength(encodeStreamDataEvent(sessionId, data, rawLength), 'utf8')
 }
 
+const EMPTY_DATA_LINE_BYTES = streamDataEventLineBytes('', '')
+const MAX_JSON_BYTES_PER_CODE_UNIT = 6
+
 /** Align synchronized-output frames before clamping surrogates so held tails cannot strand the closing DEC 2026 marker. */
 export function clampToSafeBulkWriteSplitIndex(value: string, end: number): number {
   // A surrogate clamp can return zero; force progress to prevent an infinite drain loop.
@@ -211,6 +214,17 @@ export function writeStreamDataEvents(
     return
   }
   const carriesMetadata = explicitRawLength !== undefined || seq !== undefined
+  const dataLimit = carriesMetadata ? Math.max(1, maxLineBytes - 96) : maxLineBytes
+  if (
+    explicitRawLength === undefined &&
+    EMPTY_DATA_LINE_BYTES + (sessionId.length + data.length) * MAX_JSON_BYTES_PER_CODE_UNIT <=
+      dataLimit
+  ) {
+    streamSocket.write(
+      encodeStreamDataEvent(sessionId, data, seq === undefined ? undefined : data.length, seq)
+    )
+    return
+  }
   let chunks: string[]
   if (!carriesMetadata) {
     const line = encodeStreamDataEvent(sessionId, data)
@@ -220,12 +234,7 @@ export function writeStreamDataEvents(
     }
     chunks = splitOversizedStreamDataForNdjson(sessionId, data, maxLineBytes)
   } else {
-    chunks = splitStreamDataForNdjson(
-      sessionId,
-      data,
-      Math.max(1, maxLineBytes - 96),
-      explicitRawLength
-    )
+    chunks = splitStreamDataForNdjson(sessionId, data, dataLimit, explicitRawLength)
   }
   let consumed = 0
   for (const chunk of chunks) {

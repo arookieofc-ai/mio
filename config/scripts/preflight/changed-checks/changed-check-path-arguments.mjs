@@ -18,11 +18,3 @@ export function chunkForCommandLine(files) {
   }
   return chunks
 }
-
-// Change-line filtering still checks the original file set after a directory scan.
-export function codeQualityScanPaths(files, platform = process.platform) {
-  if (platform !== 'win32' || fitsCommandLine(files)) {
-    return files
-  }
-  return [...new Set(files.map((file) => file.split('/', 1)[0]))]
-}

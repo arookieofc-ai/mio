@@ -8,7 +8,6 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
 import { worktreeParentPlacementFor } from '../../workspace-actions/parenting/worktree-parent-candidates'
 import { showCrossStoreParentError } from '../../workspace-actions/parenting/worktree-parent-selection'
-import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import { isCrossStoreParent } from '@/store/slices/worktrees/metadata/cross-store-parent-ref'
 import type { DraggedWorktreeCopies } from './dragged-worktree-copies'
@@ -48,8 +47,9 @@ function getCachedRowsByIdentity(worktrees: readonly Worktree[]): Map<string, Wo
 }
 
 export function useWorktreeLineageDropCommit(args: {
+  worktrees: readonly Worktree[]
   repoMap: Map<string, Repo>
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
   getWorktreeDragGroups: () => readonly WorktreeDragGroup[]
   keepsParent: (identity: string, point: WorktreeReorderDropPoint | undefined) => boolean
@@ -58,8 +58,14 @@ export function useWorktreeLineageDropCommit(args: {
     parents: ReadonlySet<string>
   ) => WorktreeReorderDropPoint | undefined
 }) {
-  const { repoMap, worktreeMap, worktreeLineageById, getWorktreeDragGroups, keepsParent } = args
-  const worktrees = useAllWorktrees()
+  const {
+    worktrees,
+    repoMap,
+    worktreeMap,
+    worktreeLineageById,
+    getWorktreeDragGroups,
+    keepsParent
+  } = args
   const parentIdentities = useAppStoreWithHostStatuses(selectSidebarLineageParentIdentities)
   const folderParentOf = useCallback(
     (identity: string) => {

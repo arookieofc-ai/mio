@@ -2,7 +2,7 @@
 
 import { isToolCallBlock, type NativeChatMessage } from '../../native-chat-types'
 import { isNativeChatMioCard } from '../../native-chat-mio-card'
-import { deriveNativeChatRowContent } from '../row-content/native-chat-row-content'
+import { nativeChatTextOrContent } from '../row-content/native-chat-row-content'
 import type { NativeChatResolvedPrompt } from '../../input/questions/native-chat-resolution-receipt'
 
 /** Whether a row moves its agent past the run above it. An approval's receipt
@@ -22,6 +22,8 @@ export function nativeChatRowSpeaksOrActs(
 }
 
 export function nativeChatRowRendersProse(message: NativeChatMessage): boolean {
-  const content = deriveNativeChatRowContent(message.blocks)
-  return content.hasText || content.hasImages
+  const content = nativeChatTextOrContent(message.blocks)
+  return typeof content === 'string'
+    ? content.trim().length > 0
+    : content.hasText || content.hasImages
 }

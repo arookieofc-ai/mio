@@ -111,6 +111,7 @@ export const MIOD_LINEAR_SDK_ENTRY = 'node_modules/@linear/sdk/index.js'
 export const MIOD_VERSION = '0.1.0'
 export const MIOD_LAUNCHER_FILENAME = 'miod.js'
 export const MIOD_SERVER_ENTRY_FILENAME = 'miod-server.js'
+export const MIOD_STARTUP_PREFLIGHT_ENTRY = 'miod-startup-preflight-entry.js'
 
 // Equals FOREIGN_SQLITE_READER_ENTRY_FILENAME; that module is not loadable under type stripping.
 export const MIOD_FOREIGN_SQLITE_READER_ENTRY = 'foreign-sqlite-reader-entry.js'
@@ -240,6 +241,7 @@ export const MIOD_ARTIFACTS: readonly MiodArtifact[] = [
   { filename: MIOD_CLI_PACKAGE_FILENAME },
   { filename: MIOD_LAUNCHER_FILENAME },
   { filename: MIOD_SERVER_ENTRY_FILENAME },
+  { filename: MIOD_STARTUP_PREFLIGHT_ENTRY },
   // Forked so a native @parcel/watcher fault kills the child, not the server.
   { filename: 'parcel-watcher-process-entry.js' },
   // Forked so PTYs outlive the runtime process; its absence makes every restart destructive.

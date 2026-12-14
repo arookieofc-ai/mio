@@ -7,8 +7,9 @@ import type {
 } from '../../journal/agent-session-journal-types'
 import type { NativeChatBlock, NativeChatMessage } from '../../../native-chat/native-chat-types'
 import {
-  deriveNativeChatRowContent,
-  nativeChatRowRendersContent
+  nativeChatRowMarkdown,
+  nativeChatRowRendersContent,
+  nativeChatTextOrContent
 } from '../../../native-chat/transcript/row-content/native-chat-row-content'
 import { withoutSentImagePromptMarkers } from '../../../native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { iterateProcessOutputLines } from '../../../process-observation/process-output-field-scanner'
@@ -59,10 +60,15 @@ export function nativeChatUserMessagePreview(
   if (cached) {
     return cached
   }
-  const content = deriveNativeChatRowContent(withoutSentImagePromptMarkers(message))
+  const content = nativeChatTextOrContent(withoutSentImagePromptMarkers(message))
+  const textOnly = typeof content === 'string'
+  const markdown = textOnly ? content : content.markdown
   const preview = {
-    text: content.markdown.replace(/\s+/g, ' ').trim(),
-    imageCount: content.prose.filter((block) => block.type === 'image-ref').length
+    text: (/[^\S ]|  /.test(markdown) ? markdown.replace(/\s+/g, ' ') : markdown).trim(),
+    imageCount:
+      !textOnly && content.hasImages
+        ? content.prose.filter((block) => block.type === 'image-ref').length
+        : 0
   }
   previews.set(message.blocks, preview)
   return preview
@@ -81,7 +87,7 @@ export function assistantReplyProse(blocks: readonly NativeChatBlock[]): string 
   let length = 0
   const fences = createMarkdownFenceTracker()
   // Lazily, stopping at the cap: a reply can be many thousands of lines.
-  for (const raw of iterateProcessOutputLines(deriveNativeChatRowContent(blocks).markdown)) {
+  for (const raw of iterateProcessOutputLines(nativeChatRowMarkdown(blocks))) {
     const line = raw.trim()
     if (fences.consume(line) || fences.insideFence) {
       continue

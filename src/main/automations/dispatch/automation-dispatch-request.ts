@@ -98,7 +98,7 @@ export async function requestAutomationDispatch(
       throw new AutomationDispatchCancelledError('Mio stopped before this automation could launch.')
     }
     const current = ctx.store.listAutomationRuns(automation.id).find((entry) => entry.id === run.id)
-    if (!current || !ctx.store.listAutomations().some((entry) => entry.id === automation.id)) {
+    if (!current || !ctx.store.findListedAutomation(automation.id)) {
       throw new AutomationDispatchCancelledError(
         'The automation was removed before it could launch.'
       )
@@ -110,7 +110,7 @@ export async function requestAutomationDispatch(
     return current
   }
   const resolveCurrentTarget = (): AutomationRunTargetResult => {
-    const current = ctx.store.listAutomations().find((entry) => entry.id === automation.id)
+    const current = ctx.store.findListedAutomation(automation.id)
     if (!current || !isDeepStrictEqual(expectedDefinition, definition(current))) {
       return { ok: false, ...automationRunFailure('automationChanged') }
     }
@@ -269,7 +269,7 @@ export async function runAutomationRequestPrecheck(
   runId: string,
   resolveTarget: (automation: Automation) => AutomationRunTargetResult
 ): Promise<AutomationPrecheckResult | null> {
-  const automation = store.listAutomations().find((entry) => entry.id === automationId)
+  const automation = store.findListedAutomation(automationId)
   if (!automation) {
     throw new Error('Automation not found.')
   }

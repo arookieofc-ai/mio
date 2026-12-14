@@ -265,6 +265,9 @@ export function computeIncrementalNativeChatTurnDiffs(
       continue
     }
     const message = messages[index]!
+    if (buildEditSummaries(message.blocks).size === 0) {
+      continue
+    }
     let bucket = bucketed.get(turnKey)
     if (!bucket) {
       bucket = { messages: [], sections: [] }
@@ -277,7 +280,15 @@ export function computeIncrementalNativeChatTurnDiffs(
   const nextEntries = new Map<string, CachedTurnDiffEntry>()
   const nextDiffsMap = new Map<string, NativeChatTurnDiff>()
 
-  for (const [turnKey, bucket] of bucketed) {
+  for (let index = 0; index < turnKeys.length && nextEntries.size < bucketed.size; index++) {
+    const turnKey = turnKeys[index]
+    if (!turnKey || (index > 0 && turnKey === turnKeys[index - 1])) {
+      continue
+    }
+    const bucket = bucketed.get(turnKey)
+    if (!bucket || nextEntries.has(turnKey)) {
+      continue
+    }
     const partial = turnKey === partialTurnKey
     const cached = previous?.entries.get(turnKey)
     let diff: NativeChatTurnDiff | undefined
@@ -296,13 +307,7 @@ export function computeIncrementalNativeChatTurnDiffs(
           ? cached.diff
           : computed
     }
-    nextEntries.set(turnKey, {
-      messages: bucket.messages,
-      partial,
-      sections: bucket.sections,
-      fileKey,
-      diff
-    })
+    nextEntries.set(turnKey, { ...bucket, partial, fileKey, diff })
     if (diff) {
       nextDiffsMap.set(turnKey, diff)
     }

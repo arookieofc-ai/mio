@@ -5,7 +5,7 @@ import {
 // Share desktop/mobile turn ownership, bar placement and row order.
 
 import type { AgentJournalRenderItem } from '../../../agent-session/journal/agent-session-journal-types'
-import { readAgentJournalTurn } from '../../../agent-session/lifecycle/records/agent-session-turn-record'
+import { readAgentJournalTurnFields } from '../../../agent-session/lifecycle/records/agent-session-turn-record'
 import type { NativeChatMessage, NativeChatRole } from '../../native-chat-types'
 import { isNativeChatProviderTurnStart } from './native-chat-provider-turn-start'
 
@@ -54,13 +54,43 @@ export function nativeChatPositionalTurnKeys(
   )
 }
 
+/** Legacy root records without named openers own no rows; preserve positional grouping. */
+export function nativeChatJournalOrderTurns(
+  items: readonly AgentJournalRenderItem[],
+  anchors: ReadonlyMap<string, string>
+) {
+  const recordKeys = new Map<string, string | null>()
+  for (const item of items) {
+    const anchor = anchors.get(item.itemId)
+    if (anchor !== undefined) {
+      recordKeys.set(
+        item.itemId,
+        readAgentJournalTurnFields(item.body)?.userItemId === undefined ? null : anchor
+      )
+    }
+  }
+  const openers = journalTurnOpeners(recordKeys)
+  const journalKeys = nativeChatJournalOrderTurnKeys(items, recordKeys, openers)
+  return { recordKeys, openers, journalKeys }
+}
+
+function journalTurnOpeners(recordKeys: ReadonlyMap<string, string | null>): ReadonlySet<string> {
+  const openers = new Set<string>()
+  for (const key of recordKeys.values()) {
+    if (key !== null) {
+      openers.add(key)
+    }
+  }
+  return openers
+}
+
 /** Legacy unscoped hosts assign rows between root records to that turn’s mapped opener. Openers key themselves;
  * steers inherit only after later turn content proves continuation, so fresh tail sends keep waiting. Rows before the first record remain unmapped. */
 export function nativeChatJournalOrderTurnKeys(
   items: readonly AgentJournalRenderItem[],
-  recordKeys: ReadonlyMap<string, string | null>
+  recordKeys: ReadonlyMap<string, string | null>,
+  openers = journalTurnOpeners(recordKeys)
 ): ReadonlyMap<string, string> {
-  const openers = new Set([...recordKeys.values()].filter((key) => key !== null))
   const keys = new Map<string, string>()
   let currentKey: string | null = null
   // User items folded into the current turn, held until a later row proves the turn continued.
@@ -71,7 +101,7 @@ export function nativeChatJournalOrderTurnKeys(
       pendingUserItemIds = []
       continue
     }
-    if (readAgentJournalTurn(item.body)) {
+    if (readAgentJournalTurnFields(item.body)) {
       continue
     }
     if (item.body.kind === 'message' && item.body.role === 'user') {
@@ -114,10 +144,40 @@ export function nativeChatTurnDrawOrder(
   turnKeys: readonly (string | undefined)[],
   openers: ReadonlySet<string>
 ): number[] | null {
+  return nativeChatTurnLayout(messages, turnKeys, openers).drawOrder
+}
+
+export function nativeChatTurnLayout(
+  messages: readonly NativeChatTurnRow[],
+  turnKeys: readonly (string | undefined)[],
+  openers: ReadonlySet<string>,
+  orderedPrefix = 0
+): { drawOrder: number[] | null; orderedPrefix: number } {
   const opensTurn = (index: number): boolean =>
     messages[index]?.role === 'user' &&
     turnKeys[index] === messages[index].id &&
     openers.has(messages[index].id)
+  for (let index = Math.max(0, orderedPrefix - 1); index + 1 < messages.length; index++) {
+    const message = messages[index]!
+    if (
+      message.role === 'user' &&
+      (turnKeys[index + 1] !== message.id || opensTurn(index + 1)) &&
+      opensTurn(index)
+    ) {
+      return {
+        drawOrder: orderDeferredOpeners(messages, turnKeys, opensTurn),
+        orderedPrefix: index + 1
+      }
+    }
+  }
+  return { drawOrder: null, orderedPrefix: messages.length }
+}
+
+function orderDeferredOpeners(
+  messages: readonly NativeChatTurnRow[],
+  turnKeys: readonly (string | undefined)[],
+  opensTurn: (index: number) => boolean
+): number[] | null {
   const firstRow = new Map<string, number>()
   turnKeys.forEach((turnKey, index) => {
     if (turnKey !== undefined && !firstRow.has(turnKey)) {

@@ -11,7 +11,6 @@ import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import {
   collectAcknowledgedAgentNotificationId,
   latestAgentTurnTimestamp,
-  resolvePaneKeyWorktreeIdFromTabs,
   usableTimestamp
 } from './ui-slice-agent-notification-acknowledgement'
 
@@ -39,7 +38,15 @@ export function createUiActivityActions(set: UISliceSet, _get: UISliceGet): Acti
           return s
         }
         const now = Date.now()
-        const migrationUnsupported = Object.values(s.migrationUnsupportedByPtyId ?? {})
+        const migrationUpdatedAt = new Map<string, number>()
+        for (const entry of Object.values(s.migrationUnsupportedByPtyId ?? {})) {
+          if (entry.paneKey !== undefined) {
+            migrationUpdatedAt.set(
+              entry.paneKey,
+              Math.max(migrationUpdatedAt.get(entry.paneKey) ?? 0, usableTimestamp(entry.updatedAt))
+            )
+          }
+        }
         const ack = recordDraft(s.acknowledgedAgentsByPaneKey)
         const manual = recordDraft(s.manuallyUnreadTurnsByPaneKey)
         let nextUnreadCompletions: Record<string, StoredAgentAttentionUnread> | null = null
@@ -51,23 +58,18 @@ export function createUiActivityActions(set: UISliceSet, _get: UISliceGet): Acti
             delete nextUnreadCompletions[key]
           }
           const prev = s.acknowledgedAgentsByPaneKey[key] ?? 0
-          let known = 0
+          let known = migrationUpdatedAt.get(key) ?? 0
           const liveEntry = s.agentStatusByPaneKey.get(key)
           if (liveEntry) {
             collectAcknowledgedAgentNotificationId({
               state: s,
               ids: notificationIdsToDismiss,
-              worktreeId: resolvePaneKeyWorktreeIdFromTabs(s, key) ?? liveEntry.worktreeId,
+              fallbackWorktreeId: liveEntry.worktreeId,
               paneKey: key,
               stateStartedAt: liveEntry.stateStartedAt,
               previousAckAt: prev
             })
-            known = latestAgentTurnTimestamp(liveEntry)
-          }
-          for (const unsupported of migrationUnsupported) {
-            if (unsupported.paneKey === key) {
-              known = Math.max(known, usableTimestamp(unsupported.updatedAt))
-            }
+            known = Math.max(known, latestAgentTurnTimestamp(liveEntry))
           }
           // A stamp already covering every known turn changes no reader; re-stamping costs a persisted UI write per click.
           // Refresh it once a day anyway so hydration's newest-entries cap can't drop a stamp the user keeps renewing.

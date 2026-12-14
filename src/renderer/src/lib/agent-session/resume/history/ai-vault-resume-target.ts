@@ -5,7 +5,7 @@ import {
   type AiVaultResumeTargetStatus
 } from '../../../../../../shared/ai-vault/resume/ai-vault-resume-target'
 import type { AppState } from '@/store/types'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -36,6 +36,6 @@ function resumeWorkspaceCatalog(state: AiVaultResumeWorkspaceState) {
     projectGroups: state.projectGroups,
     repos: state.repos,
     findWorktree: (worktreeId: string) =>
-      getIndexedWorktreeMap(selectWorktreesByRepo(state) ?? {}).get(worktreeId)
+      getIndexedWorktreeById(selectWorktreesByRepo(state) ?? {}, worktreeId)
   }
 }

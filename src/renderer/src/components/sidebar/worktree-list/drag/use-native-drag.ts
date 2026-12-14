@@ -55,10 +55,9 @@ export function useWorktreeNativeDrag(args: {
           .closest<HTMLElement>('[data-worktree-host-identity]')
           ?.getAttribute('data-worktree-host-identity') ??
         uniqueDraggedKeys(draggedCopies.filter((copy) => copy.id === worktreeId))[0]
-      const { getWorktreeDragGroups } = ctx
       const sourceGroupKey = worktreeKey
-        ? (getWorktreeDragGroups().find((group) => group.worktreeIds.includes(worktreeKey))?.key ??
-          null)
+        ? (session.getWorktreeDragGroups().find((group) => group.worktreeIds.includes(worktreeKey))
+            ?.key ?? null)
         : null
       if (!worktreeKey || !sourceGroupKey) {
         return
@@ -99,7 +98,7 @@ export function useWorktreeNativeDrag(args: {
         pointerY: null
       })
     },
-    [ctx, scrollRef, session, setWorktreeDragState]
+    [scrollRef, session, setWorktreeDragState]
   )
 
   const handleWorktreeDragOver = useCallback(

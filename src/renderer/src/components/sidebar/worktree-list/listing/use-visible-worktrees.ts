@@ -12,7 +12,10 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import './visible-worktrees'
-import { computeVisibleWorktrees } from './compute-visible-worktrees'
+import {
+  createVisibleWorktreeSelector,
+  hasVisibleActivityChange
+} from './compute-visible-worktrees'
 import {
   EMPTY_PAIRED_DEVICE_IDS_BY_ENVIRONMENT,
   getPairedDeviceIdsByEnvironment
@@ -60,6 +63,7 @@ function createSidebarPairedDeviceIdsSelector(enabled: boolean) {
 
 // Share visibility filtering with shortcuts so displayed order and Cmd+1–9 numbering agree.
 export function useVisibleSidebarWorktrees(args: {
+  catalog: Pick<AppState, 'worktreesByRepo'>
   filterState: SidebarWorktreeFilters['filterState']
   sortBy: SortBy
   sortedIds: string[]
@@ -82,7 +86,7 @@ export function useVisibleSidebarWorktrees(args: {
     visibleWorkspaceHostIds,
     workspaceHostScope
   } = filterState
-  const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
+  const worktreesByRepo = selectWorktreesByRepo(args.catalog)
   const botListedWorktreeIdentities = useBotListedWorktreeIdentities()
   const repos = useAppStore((s) => s.repos)
   const agentStatusEpoch = useAppStore((s) => (!showSleepingWorkspaces ? s.agentStatusEpoch : 0))
@@ -95,12 +99,11 @@ export function useVisibleSidebarWorktrees(args: {
   const pairedDeviceIdsByEnvironment = useAppStoreWithHostStatuses(selectPairedDevices)
   const lineageParentIdentities = useAppStoreWithHostStatuses(selectSidebarLineageParentIdentities)
 
-  const needsActivityMaps = !showSleepingWorkspaces || sortBy === 'smart'
   const tabsByWorktree = useAppStore((s) =>
-    needsActivityMaps ? getVisibleWorktreeTerminalActivityTabs(s.tabsByWorktree) : null
+    !showSleepingWorkspaces ? getVisibleWorktreeTerminalActivityTabs(s.tabsByWorktree) : null
   )
   const ptyIdsByTabId = useAppStore((s) =>
-    needsActivityMaps ? getVisibleWorktreeLivePtyTabs(s.ptyIdsByTabId) : null
+    !showSleepingWorkspaces ? getVisibleWorktreeLivePtyTabs(s.ptyIdsByTabId) : null
   )
   const browserTabsByWorktree = useAppStore((s) =>
     !showSleepingWorkspaces ? getVisibleWorktreeBrowserActivityTabs(s.browserTabsByWorktree) : null
@@ -137,8 +140,8 @@ export function useVisibleSidebarWorktrees(args: {
   })
 
   const hiddenVmCheckouts = useSyncExternalStore(subscribeHiddenVmCheckouts, readHiddenVmCheckouts)
-  const recomputedVisibleWorktrees = useMemo(() => {
-    const visible = computeVisibleWorktrees(worktreesByRepo, sortedIds, {
+  const selectVisible = useMemo(() => {
+    return createVisibleWorktreeSelector(sortedIds, {
       filterRepoIds,
       showSleepingWorkspaces,
       tabsByWorktree,
@@ -169,9 +172,7 @@ export function useVisibleSidebarWorktrees(args: {
         ? [args.agentSendTargetWorktreeId]
         : undefined
     })
-    return withoutHiddenVmWorktrees(visible, hiddenVmCheckouts)
   }, [
-    hiddenVmCheckouts,
     args.agentSendTargetWorktreeId,
     worktreeIdsWithLiveAgent,
     sleepingSweepExemptWorktreeIds,
@@ -196,12 +197,18 @@ export function useVisibleSidebarWorktrees(args: {
     sortBy,
     worktreeLineageById,
     lineageParentIdentities,
-    worktreesByRepo,
     pairedDeviceIdsByEnvironment,
     worktreeIdsWithStructuredChat
   ])
+  const recomputedVisibleWorktrees = useMemo(
+    () => withoutHiddenVmWorktrees(selectVisible(worktreesByRepo), hiddenVmCheckouts),
+    [selectVisible, worktreesByRepo, hiddenVmCheckouts]
+  )
   // Reuse equal visibility results across epochs to avoid churning the entire row-model chain.
-  const visibleWorktrees = useReusedArrayIdentity(recomputedVisibleWorktrees)
+  const visibleWorktrees = useReusedArrayIdentity(
+    recomputedVisibleWorktrees,
+    hasVisibleActivityChange
+  )
 
   return { visibleWorktrees, pairedDeviceIdsByEnvironment, botListedWorktreeIdentities }
 }

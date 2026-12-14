@@ -3,10 +3,13 @@ import { MountedTerminalWorktrees } from '../workspace-mounting/split-group-moun
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import { useAppStore } from '../../../store/index'
-import { useWorktreeMap } from '../../../store/slices/worktrees/listing/use-worktree-catalog'
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/workspace/ownership/resolved-worktree-execution-host'
 import type { WorktreeTabBucketProjection } from '@/lib/workspace/tabs/worktree-tab-bucket-projection'
-import { projectWorkspaceSurfaces } from '../workspace-mounting/workspace-surface-projection'
+import {
+  createFolderSurfaceSelector,
+  getWorktreeSurfaces,
+  projectWorkspaceSurfaces
+} from '../workspace-mounting/workspace-surface-projection'
 import {
   parseWslMovedSurfacesKey,
   selectWslMovedSurfacesKey
@@ -19,7 +22,7 @@ import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { selectKnownWorktreeById } from '@/store/workspaces/selection/known-worktree-selection'
 import { isFloatingWorkspaceId } from '../../../../../shared/workspace/identity/floating-workspace-worktree'
 import type { AppState } from '../../../store/types'
@@ -29,7 +32,7 @@ function selectUnlistedActiveWorktreePath(state: AppState): string | null {
   const worktreeId = state.activeWorktreeId
   if (
     !worktreeId ||
-    getIndexedWorktreeMap(selectWorktreesByRepo(state)).has(worktreeId) ||
+    getIndexedWorktreeById(selectWorktreesByRepo(state), worktreeId) ||
     isFloatingWorkspaceId(worktreeId) ||
     parseWorkspaceKey(worktreeId)?.type === 'folder'
   ) {
@@ -50,8 +53,11 @@ export function useTerminalWorkspaceFoundation() {
   const measuringTerminalWorktreeIdsRef = useRef(new Set<string>())
   const terminalWorktreeParkCooldownUntilRef = useRef(new Map<string, number>())
   const terminalWorktreeParkingTimersRef = useRef(new Map<string, number>())
-  const worktreesById = useWorktreeMap()
-  const folderWorkspaces = useAppStore((state) => selectFolderWorkspaces(state))
+  const worktreeSurfaces = useAppStore((state) => getWorktreeSurfaces(selectWorktreesByRepo(state)))
+  const selectFolderSurfaces = useMemo(() => createFolderSurfaceSelector(), [])
+  const folderWorkspaces = useAppStore((state) =>
+    selectFolderSurfaces(selectFolderWorkspaces(state))
+  )
   const activeWorktreeId = useAppStore((state) => state.activeWorktreeId)
   const renderedActiveWorktreeId = activeWorktreeId
   const activeWorktreeDeferralHostId = useAppStore((state) =>
@@ -70,7 +76,7 @@ export function useTerminalWorkspaceFoundation() {
   const unlistedActiveId = unlistedActivePath ? renderedActiveWorktreeId : null
   const workspaceSurfaces = useMemo(() => {
     const surfaces = projectWorkspaceSurfaces({
-      worktreesById,
+      worktreeSurfaces,
       folderWorkspaces,
       activeWorkspaceId: activeFolderSurfaceId,
       activeWorkspaceResolvedHostId: activeFolderSurfaceHostId
@@ -86,7 +92,7 @@ export function useTerminalWorkspaceFoundation() {
     }
     return unlisted.length > 0 ? [...surfaces, ...unlisted] : surfaces
   }, [
-    worktreesById,
+    worktreeSurfaces,
     folderWorkspaces,
     activeFolderSurfaceId,
     activeFolderSurfaceHostId,
@@ -132,7 +138,6 @@ export function useTerminalWorkspaceFoundation() {
     measuringTerminalWorktreeIdsRef,
     terminalWorktreeParkCooldownUntilRef,
     terminalWorktreeParkingTimersRef,
-    folderWorkspaces,
     workspaceSurfaces,
     workspaceSurfaceIds,
     workspaceSurfaceIdSet,

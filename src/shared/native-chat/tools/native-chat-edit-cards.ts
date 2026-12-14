@@ -90,6 +90,7 @@ const diffSummaries = new WeakMap<
 >()
 
 const rowEditSummaries = new WeakMap<NativeChatBlock[], ReturnType<typeof deriveEditSummaries>>()
+const noEdits: ReturnType<typeof deriveEditSummaries> = new Map()
 
 export function buildEditSummaries(
   blocks: NativeChatBlock[]
@@ -99,6 +100,9 @@ export function buildEditSummaries(
 > {
   let summaries = rowEditSummaries.get(blocks)
   if (!summaries) {
+    if (!blocks.some((block) => block.type === 'tool-call')) {
+      return noEdits
+    }
     summaries = deriveEditSummaries(blocks)
     rowEditSummaries.set(blocks, summaries)
   }

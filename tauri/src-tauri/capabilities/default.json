@@ -3,9 +3,6 @@
   "identifier": "default",
   "description": "Native capabilities used by the Mio desktop shell.",
   "windows": ["main", "workspace-space"],
-  "remote": {
-    "urls": ["http://127.0.0.1:5174", "http://localhost:5174"]
-  },
   "permissions": [
     "core:default",
     "core:image:default",

@@ -50,13 +50,28 @@ export function getKnownSidebarWorktreeById(
   worktrees?: readonly Worktree[],
   executionHostId?: ExecutionHostId | null
 ): Worktree | null {
+  return resolveSidebarWorktree(
+    worktreeId,
+    folderWorkspaces,
+    executionHostId,
+    (workspaceId, hostId) =>
+      hostId
+        ? worktrees?.find(
+            (candidate) => candidate.id === workspaceId && candidate.hostId === hostId
+          )
+        : worktreeMap.get(workspaceId)
+  )
+}
+
+export function resolveSidebarWorktree(
+  worktreeId: string,
+  folderWorkspaces: readonly FolderWorkspace[],
+  executionHostId: ExecutionHostId | null | undefined,
+  lookup: (workspaceId: string, hostId: ExecutionHostId | null | undefined) => Worktree | undefined
+): Worktree | null {
   const workspaceId = normalizeWorkspaceSessionKeyToWorkspaceId(worktreeId)
   const ownerHostId = getExecutionHostIdFromWorktreeHostIdentity(worktreeId) ?? executionHostId
-  const worktree = ownerHostId
-    ? (worktrees?.find(
-        (candidate) => candidate.id === workspaceId && candidate.hostId === ownerHostId
-      ) ?? null)
-    : worktreeMap.get(workspaceId)
+  const worktree = lookup(workspaceId, ownerHostId)
   if (worktree) {
     return worktree
   }

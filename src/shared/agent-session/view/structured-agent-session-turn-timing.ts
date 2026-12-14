@@ -4,17 +4,22 @@ import { agentJournalSubmissionKey } from '../journal/agent-session-journal-item
 import type {
   AgentJournalRenderItem,
   AgentJournalSubmission,
+  AgentJournalTurnLifecycle,
   AgentJournalTurnLifecycleState
 } from '../journal/agent-session-journal-types'
+import { appendedOutsideTurnAnchors } from './structured-agent-session-turn-append'
 import {
-  readAgentJournalTurn,
+  readAgentJournalTurnFields,
   readAgentJournalTurnOutcome
 } from '../lifecycle/records/agent-session-turn-record'
 import {
   agentTurnVerdict,
   type AgentTurnOutcome
 } from '../../agent-status/lifecycle/agent-turn-outcome'
-import { structuredAgentTurnAnchors } from '../../native-chat/transcript/turns/native-chat-turn-membership'
+import {
+  selectStructuredAgentTurnAnchors,
+  structuredAgentTurnAnchors
+} from '../../native-chat/transcript/turns/native-chat-turn-membership'
 import type {
   NativeChatSettledTurn,
   NativeChatSettledTurns
@@ -38,12 +43,9 @@ export type StructuredAgentTurnTiming = {
 }
 
 function readTiming(
-  item: Pick<AgentJournalRenderItem, 'body' | 'observedAt'>
+  turn: AgentJournalTurnLifecycle,
+  observedAt: number
 ): StructuredAgentTurnTiming | null {
-  const turn = readAgentJournalTurn(item.body)
-  if (!turn) {
-    return null
-  }
   const { state, startedAt, requestedAt, completedAt, durationMs } = turn
   if (startedAt === undefined || !Number.isFinite(startedAt) || startedAt <= 0) {
     return null
@@ -67,38 +69,9 @@ function readTiming(
     ...(requested !== undefined ? { requestedAt: requested } : {}),
     ...(end !== undefined ? { completedAt: end } : {}),
     ...(measured !== undefined ? { durationMs: measured } : {}),
-    observedAt: item.observedAt,
+    observedAt,
     ...(verdict ? { verdict } : {})
   }
-}
-
-/** One root-turn scan, indexed by provider ID and opener/self anchor (structuredAgentTurnAnchors).
- * Omit untimed anchor rows unless explicitly unverifiable (null). */
-type StructuredAgentJournalTurns = {
-  byAnchor: ReadonlyMap<string, StructuredAgentTurnTiming | null>
-  byTurnId: ReadonlyMap<string, StructuredAgentTurnTiming | null>
-}
-
-function readStructuredAgentJournalTurns(
-  items: readonly AgentJournalRenderItem[],
-  submissions: readonly AgentJournalSubmission[] = []
-): StructuredAgentJournalTurns {
-  const anchors = structuredAgentTurnAnchors(items, submissions)
-  const byAnchor = new Map<string, StructuredAgentTurnTiming | null>()
-  const byTurnId = new Map<string, StructuredAgentTurnTiming | null>()
-  for (const item of items) {
-    const anchor = anchors.get(item.itemId)
-    const turn = anchor === undefined ? null : readAgentJournalTurn(item.body)
-    if (anchor === undefined || !turn) {
-      continue
-    }
-    const timing = readTiming(item)
-    byTurnId.set(turn.turnId, timing)
-    if (timing || turn.state === 'unverifiable') {
-      byAnchor.set(anchor, timing)
-    }
-  }
-  return { byAnchor, byTurnId }
 }
 
 /** The turn's opening send still awaits the host's answer, so its clock has not started. */
@@ -150,15 +123,34 @@ export function structuredAgentTurnLocalStartedAt(
   return firstSeenAt - Math.max(0, hostElapsed)
 }
 
-function settledTurnsOf(
-  turns: StructuredAgentJournalTurns,
-  submissions: readonly AgentJournalSubmission[]
-): NativeChatSettledTurns {
-  const settled = new Map<string, NativeChatSettledTurn | null>()
-  for (const [userItemId, timing] of turns.byAnchor) {
+function turnBarsFromAnchors(
+  items: readonly AgentJournalRenderItem[],
+  submissions: readonly AgentJournalSubmission[],
+  turnId: string | null,
+  latestTurn: AgentSessionLatestTurn | null | undefined,
+  anchors: ReadonlyMap<string, string>
+) {
+  const settledTurns = new Map<string, NativeChatSettledTurn | null>()
+  let runningTiming: StructuredAgentTurnTiming | null | undefined
+  for (const item of items) {
+    const turn = readAgentJournalTurnFields(item.body)
+    if (!turn) {
+      continue
+    }
+    const anchor = anchors.get(item.itemId)
+    if (anchor === undefined) {
+      continue
+    }
+    const timing = readTiming(turn, item.observedAt)
+    if (turnId !== null && turn.turnId === turnId) {
+      runningTiming = timing
+    }
+    if (!timing && turn.state !== 'unverifiable') {
+      continue
+    }
     const workedSeconds = completedStructuredAgentTurnSeconds(timing)
-    settled.set(
-      userItemId,
+    settledTurns.set(
+      anchor,
       workedSeconds === null || timing === null
         ? null
         : {
@@ -170,11 +162,14 @@ function settledTurnsOf(
   }
   for (const submission of submissions) {
     const userItemId = agentJournalSubmissionKey(submission.clientMessageId)
-    if (submission.dispatchState === 'rejected' && !settled.has(userItemId)) {
-      settled.set(userItemId, null)
+    if (submission.dispatchState === 'rejected' && !settledTurns.has(userItemId)) {
+      settledTurns.set(userItemId, null)
     }
   }
-  return settled
+  if (runningTiming === undefined && turnId !== null && latestTurn?.turn.turnId === turnId) {
+    runningTiming = readTiming(latestTurn.turn, latestTurn.observedAt)
+  }
+  return { settledTurns, runningTiming: runningTiming ?? null }
 }
 
 /** Scan once for settled/running timings; nativeChatTurnMembership separately chooses the running bar. */
@@ -188,17 +183,34 @@ export function selectStructuredAgentTurnBars(
   settledTurns: NativeChatSettledTurns
   runningTiming: StructuredAgentTurnTiming | null
 } {
-  const turns = readStructuredAgentJournalTurns(items, submissions)
-  const unloaded =
-    turnId !== null && !turns.byTurnId.has(turnId) && latestTurn?.turn.turnId === turnId
-      ? latestTurn
-      : null
-  return {
-    settledTurns: settledTurnsOf(turns, submissions),
-    runningTiming: unloaded
-      ? readTiming({ body: { kind: 'turn', ...unloaded.turn }, observedAt: unloaded.observedAt })
-      : turnId === null
-        ? null
-        : (turns.byTurnId.get(turnId) ?? null)
+  const anchors = structuredAgentTurnAnchors(items, submissions)
+  return turnBarsFromAnchors(items, submissions, turnId, latestTurn, anchors)
+}
+
+export function createTurnBarSelector(): typeof selectStructuredAgentTurnBars {
+  let prior:
+    | {
+        items: readonly AgentJournalRenderItem[]
+        submissions: readonly AgentJournalSubmission[]
+        turnId: string | null
+        latestTurn?: AgentSessionLatestTurn | null
+        bars: ReturnType<typeof selectStructuredAgentTurnBars>
+      }
+    | undefined
+  return (items, submissions, turnId, latestTurn) => {
+    if (
+      prior &&
+      prior.turnId === turnId &&
+      prior.latestTurn === latestTurn &&
+      prior.submissions === submissions &&
+      (prior.items === items || appendedOutsideTurnAnchors(prior.items, items, submissions))
+    ) {
+      prior.items = items
+      return prior.bars
+    }
+    const anchors = selectStructuredAgentTurnAnchors(items, submissions)
+    const bars = turnBarsFromAnchors(items, submissions, turnId, latestTurn, anchors)
+    prior = { items, submissions, turnId, latestTurn, bars }
+    return bars
   }
 }

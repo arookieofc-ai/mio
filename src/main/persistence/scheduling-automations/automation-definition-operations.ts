@@ -1,4 +1,5 @@
 import { automationFolderWorkflowId } from '../../../shared/automations/ownership/folder-workflow'
+import { onceDueAt } from '../../../shared/automation-once'
 import { resolveAutomationWorkspaceHost } from '../../../shared/automations/ownership/automation-workspace-pin'
 import {
   getRepoSshConnectionId,
@@ -57,10 +58,46 @@ export type AutomationDefinitionOperations = {
   recordAutomationRunsMutation?: (runs: readonly AutomationRun[]) => void
 }
 
+function byName(left: Automation, right: Automation): number {
+  return left.name.localeCompare(right.name)
+}
+
+function listedAutomation(automation: Automation): Automation {
+  return automationWithLaunchSetup(normalizeAutomationSessionReuse(automation))
+}
+
 export function listAutomations(state: PersistedState): Automation[] {
-  return (state.automations ?? [])
-    .map((automation) => automationWithLaunchSetup(normalizeAutomationSessionReuse(automation)))
-    .sort((left, right) => left.name.localeCompare(right.name))
+  return (state.automations ?? []).map(listedAutomation).sort(byName)
+}
+
+const definitionsById = new WeakMap<readonly Automation[], Map<string, Automation>>()
+
+export function findListedAutomation(state: PersistedState, id: string): Automation | undefined {
+  const rows = state.automations ?? []
+  let byId = definitionsById.get(rows)
+  if (!byId) {
+    byId = new Map()
+    for (const row of rows) {
+      const first = byId.get(row.id)
+      if (!first || byName(row, first) < 0) {
+        byId.set(row.id, row)
+      }
+    }
+    definitionsById.set(rows, byId)
+  }
+  const found = byId.get(id)
+  return found && listedAutomation(found)
+}
+
+export function listAutomationTickEntries(state: PersistedState, now: number) {
+  return (state.automations ?? []).toSorted(byName).map((automation) => ({
+    id: automation.id,
+    wait: Boolean(automation.once),
+    due:
+      !automation.enabled || (onceDueAt(automation) ?? automation.nextRunAt) > now
+        ? undefined
+        : listedAutomation(automation)
+  }))
 }
 
 export function createAutomation(

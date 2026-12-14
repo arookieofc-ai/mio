@@ -1,4 +1,7 @@
-import { trimStructuredAgentSessionHistory } from './structured-agent-session-history-retention'
+import {
+  trimmedHistoryContainsTurn,
+  trimStructuredAgentSessionHistory
+} from './structured-agent-session-history-retention'
 import type { AgentSessionCurrentRequestsMarker } from '../../requests/agent-session-current-requests-wire'
 import {
   hostClockField,
@@ -43,7 +46,6 @@ import {
   ownItemCount,
   trimRetainedItems
 } from '../structured-agent-session-item-retention'
-import { readAgentJournalTurn } from '../../lifecycle/records/agent-session-turn-record'
 import { agentSessionHasOlderTranscript } from '../../conversation-context/agent-session-context-clear'
 import { queuePublicationRetainingMail } from './retain-queued-mail-blocks'
 import {
@@ -236,7 +238,7 @@ export function reduceStructuredAgentSession(
   const activity = event.activity !== undefined ? event.activity : state.activity
   const promptSuggestion =
     event.promptSuggestion !== undefined ? event.promptSuggestion : state.promptSuggestion
-  const liveItems = liveItemsWithinWindow(state, event.batch.items)
+  const { liveItems, skippedTurn } = liveItemsWithinWindow(state, event.batch.items)
   // Fold every roster revision even outside the window; trimmed rows retain their sequence.
   const subagentRoster = foldStructuredAgentSubagentRoster(
     state.subagentRoster ?? NO_STRUCTURED_AGENT_SUBAGENT_ROSTER,
@@ -281,13 +283,7 @@ export function reduceStructuredAgentSession(
         state.retainedItemCap,
         LIVE_TRIM_SLACK_OWN_ITEMS
       )
-  const outsideWindow = [
-    ...(liveItems.length < event.batch.items.length
-      ? event.batch.items.filter((item) => !liveItems.includes(item))
-      : []),
-    ...merged.slice(0, merged.length - items.length)
-  ]
-  const lostTurnRow = outsideWindow.some((item) => readAgentJournalTurn(item.body) !== null)
+  const lostTurnRow = skippedTurn || trimmedHistoryContainsTurn(merged, items.length)
   return {
     ...state,
     ...requests,

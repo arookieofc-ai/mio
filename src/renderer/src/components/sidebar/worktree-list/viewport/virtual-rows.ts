@@ -110,18 +110,28 @@ export function pruneStaleVirtualRowElementCache<TElement extends Element>({
   }
 }
 
-export function getStickyHeaderIndexes(rows: readonly RenderRow[]): number[] {
-  const indexes: number[] = []
-  rows.forEach((row, index) => {
-    // Pin top-level project groups rather than nested repo headers.
-    if (
-      row.type === 'host-header' ||
-      (row.type === 'header' && (row.projectGroupDepth ?? 0) === 0)
-    ) {
-      indexes.push(index)
+type StickyHeaderIndexes = {
+  all: readonly number[]
+  hosts: readonly number[]
+  groups: readonly number[]
+}
+
+export function getStickyHeaderIndexes(rows: readonly RenderRow[]): StickyHeaderIndexes {
+  const all: number[] = []
+  const hosts: number[] = []
+  let groups: number[] | undefined
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]
+    if (row.type === 'host-header') {
+      groups ??= all.slice()
+      hosts.push(index)
+      all.push(index)
+    } else if (row.type === 'header' && (row.projectGroupDepth ?? 0) === 0) {
+      groups?.push(index)
+      all.push(index)
     }
-  })
-  return indexes
+  }
+  return { all, hosts, groups: groups ?? all }
 }
 
 // Keep pinned host height in sync with HostSectionHeader; its group tier pins one pixel up.
@@ -158,103 +168,98 @@ export function getStickyHeaderRowProps(
   return { style, 'data-worktree-sticky-push': '' }
 }
 
-function getHostStickyIndexes(rows: readonly RenderRow[], sticky: readonly number[]): number[] {
-  return sticky.filter((index) => rows[index]?.type === 'host-header')
+function headerPositionAtOrBefore(indexes: readonly number[], row: number): number {
+  let low = 0
+  let high = indexes.length
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if (indexes[middle] <= row) {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+  return low - 1
 }
 
 /** Keep the host pinned while groups hand off below it; without hosts, use a single sticky tier. */
 export function getActiveStickyIndexesForScroll(args: {
-  rows: readonly RenderRow[]
   rangeStartIndex: number
   scrollOffset: number
-  stickyHeaderIndexes: readonly number[]
+  stickyHeaderIndexes: StickyHeaderIndexes
   virtualItems: readonly VirtualItem[]
 }): ActiveStickyIndexes {
-  const hostIndexes = getHostStickyIndexes(args.rows, args.stickyHeaderIndexes)
-  const virtualItemsByIndex = new Map(args.virtualItems.map((item) => [item.index, item]))
+  const { hosts, groups } = args.stickyHeaderIndexes
+  const { rangeStartIndex, virtualItems } = args
 
   const resolveWithHandoff = (
     candidates: readonly number[],
     pinnedOffset: number,
-    fallbackToCandidate: boolean
-  ): number | null => {
-    // The group slot can reach a header before the viewport's range start does.
-    const candidateIndex =
-      candidates.findLast(
-        (index) =>
-          index <= args.rangeStartIndex ||
-          (virtualItemsByIndex.get(index)?.start ?? Number.POSITIVE_INFINITY) <=
-            args.scrollOffset + pinnedOffset
-      ) ?? null
-    if (candidateIndex === null) {
-      return null
+    host = -1,
+    end = Number.POSITIVE_INFINITY
+  ): number => {
+    if (candidates.length === 0) {
+      return -1
     }
-    const candidate = virtualItemsByIndex.get(candidateIndex)
-    if (!candidate) {
-      // Reveal may precede mounting; prefer previous measured stickies, and defer group pinning without geometry.
-      const previous = getPreviousStickyHeaderIndex(candidates, candidateIndex)
-      if (previous !== null) {
-        const previousItem = virtualItemsByIndex.get(previous)
-        if (previousItem) {
-          return previous
+    const offset = args.scrollOffset + pinnedOffset
+    let position = headerPositionAtOrBefore(candidates, Math.min(rangeStartIndex, end - 1))
+    // The group slot can reach a header before the viewport's range start does.
+    for (const item of virtualItems) {
+      if (item.index > rangeStartIndex && item.index < end && item.start <= offset) {
+        const visible = headerPositionAtOrBefore(candidates, item.index)
+        if (visible > position && candidates[visible] === item.index) {
+          position = visible
         }
       }
-      return fallbackToCandidate ? candidateIndex : null
+    }
+    const candidateIndex = candidates[position]
+    if (position < 0 || candidateIndex <= host) {
+      return -1
+    }
+    const candidate = virtualItems.find((item) => item.index === candidateIndex)
+    const previous = candidates[position - 1]
+    const fallback = host === -1 ? position : -1
+    if (!candidate) {
+      // Reveal may precede mounting; prefer previous measured stickies, and defer group pinning without geometry.
+      return previous > host && virtualItems.some((item) => item.index === previous)
+        ? position - 1
+        : fallback
     }
     // Hand off when the incoming header reaches its pinned slot, including any host offset.
-    if (args.scrollOffset + pinnedOffset >= candidate.start) {
-      return candidateIndex
-    }
-    const previous = getPreviousStickyHeaderIndex(candidates, candidateIndex)
-    if (previous !== null) {
-      return previous
+    if (offset >= candidate.start) {
+      return position
     }
     // The first group stays in flow until it reaches the host’s lower edge; only hosts retain the legacy fallback.
-    return fallbackToCandidate ? candidateIndex : null
+    return previous > host ? position - 1 : fallback
   }
 
-  const hostIndex = resolveWithHandoff(hostIndexes, 0, true)
-
-  const hostPosition = hostIndex === null ? -1 : hostIndexes.indexOf(hostIndex)
-  const nextHostIndex =
-    hostPosition >= 0 ? (hostIndexes[hostPosition + 1] ?? Number.POSITIVE_INFINITY) : null
-  const groupIndexes = args.stickyHeaderIndexes.filter((index) => {
-    if (args.rows[index]?.type !== 'header') {
-      return false
-    }
-    // Only groups inside the current pinned host’s section may pin beneath it.
-    if (hostIndex !== null) {
-      return index > hostIndex && index < (nextHostIndex ?? Number.POSITIVE_INFINITY)
-    }
-    return true
-  })
-  const groupIndex = resolveWithHandoff(
-    groupIndexes,
-    hostIndex !== null ? HOST_STICKY_PINNED_HEIGHT : 0,
+  const hostPosition = resolveWithHandoff(hosts, 0)
+  const hostIndex = hosts[hostPosition] ?? null
+  const groupPosition =
     hostIndex === null
-  )
-
+      ? resolveWithHandoff(groups, 0)
+      : resolveWithHandoff(groups, HOST_STICKY_PINNED_HEIGHT, hostIndex, hosts[hostPosition + 1])
+  const groupIndex = groups[groupPosition] ?? null
+  const nextHostIndex = hosts[hostPosition + 1] ?? null
+  const nextGroupIndex = groups[groupPosition + 1]
   // An incoming host (z-30) paints over the pinned headers, leaving a strip of the outgoing label above it.
   // Incoming groups slide under the pinned tiers instead; pushing for them would expose the incoming group
   // under the host until a range render re-pins it.
   const pushBy = (nextHost: number | null, pinnedBottom: number) => {
-    const next = nextHost === null ? undefined : virtualItemsByIndex.get(nextHost)
+    const next =
+      nextHost === null ? undefined : virtualItems.find((item) => item.index === nextHost)
     return next ? { start: next.start - pinnedBottom, end: next.start } : null
   }
   const hostPush = pushBy(nextHostIndex, HOST_STICKY_PINNED_HEIGHT)
-  // Not nextHostIndex: a global group above the first host pins with no host, and that host still pushes it.
-  const nextStickyAfterGroup =
-    groupIndex === null
-      ? undefined
-      : args.stickyHeaderIndexes[args.stickyHeaderIndexes.indexOf(groupIndex) + 1]
   const groupPush =
-    nextStickyAfterGroup !== undefined && args.rows[nextStickyAfterGroup]?.type === 'host-header'
+    groupIndex !== null &&
+    nextHostIndex !== null &&
+    (nextGroupIndex === undefined || nextHostIndex < nextGroupIndex)
       ? pushBy(
-          nextStickyAfterGroup,
+          nextHostIndex,
           (hostIndex !== null ? HOST_STICKY_PINNED_HEIGHT : 0) + GROUP_HEADER_ROW_HEIGHT
         )
       : null
-
   return { hostIndex, groupIndex, hostPush, groupPush }
 }
 
@@ -262,21 +267,15 @@ export function getActiveStickyHeaderIndex(
   stickyHeaderIndexes: readonly number[],
   rangeStartIndex: number
 ): number | null {
-  for (let index = stickyHeaderIndexes.length - 1; index >= 0; index--) {
-    const headerIndex = stickyHeaderIndexes[index]
-    if (headerIndex <= rangeStartIndex) {
-      return headerIndex
-    }
-  }
-  return null
+  return stickyHeaderIndexes[headerPositionAtOrBefore(stickyHeaderIndexes, rangeStartIndex)] ?? null
 }
 
 export function getPreviousStickyHeaderIndex(
   stickyHeaderIndexes: readonly number[],
   headerIndex: number
 ): number | null {
-  const currentPosition = stickyHeaderIndexes.indexOf(headerIndex)
-  if (currentPosition <= 0) {
+  const currentPosition = headerPositionAtOrBefore(stickyHeaderIndexes, headerIndex)
+  if (currentPosition <= 0 || stickyHeaderIndexes[currentPosition] !== headerIndex) {
     return null
   }
   return stickyHeaderIndexes[currentPosition - 1] ?? null
@@ -284,32 +283,26 @@ export function getPreviousStickyHeaderIndex(
 
 export function extractWorktreeVirtualRowIndexes(args: {
   range: Range
-  stickyHeaderIndexes: readonly number[]
-  rows?: readonly RenderRow[]
+  stickyHeaderIndexes: StickyHeaderIndexes
 }): number[] {
-  const activeStickyHeaderIndex = getActiveStickyHeaderIndex(
-    args.stickyHeaderIndexes,
-    args.range.startIndex
-  )
-  if (activeStickyHeaderIndex === null) {
-    return defaultRangeExtractor(args.range)
+  const { all, hosts } = args.stickyHeaderIndexes
+  const indexes = defaultRangeExtractor(args.range)
+  const active = headerPositionAtOrBefore(all, args.range.startIndex)
+  if (active < 0) {
+    return indexes
   }
-
-  const previousStickyHeaderIndex = getPreviousStickyHeaderIndex(
-    args.stickyHeaderIndexes,
-    activeStickyHeaderIndex
-  )
+  if (all[active] < indexes[0]) {
+    indexes.unshift(all[active])
+  }
+  if (active > 0 && all[active - 1] < indexes[0]) {
+    indexes.unshift(all[active - 1])
+  }
   // Keep the pinned host mounted even when it is far above the visible group range.
-  const hostIndexes = args.rows ? getHostStickyIndexes(args.rows, args.stickyHeaderIndexes) : []
-  const activeHostIndex = getActiveStickyHeaderIndex(hostIndexes, args.range.startIndex)
-  return Array.from(
-    new Set([
-      activeStickyHeaderIndex,
-      ...(previousStickyHeaderIndex === null ? [] : [previousStickyHeaderIndex]),
-      ...(activeHostIndex === null ? [] : [activeHostIndex]),
-      ...defaultRangeExtractor(args.range)
-    ])
-  ).sort((a, b) => a - b)
+  const activeHost = getActiveStickyHeaderIndex(hosts, args.range.startIndex)
+  if (activeHost !== null && activeHost < indexes[0]) {
+    indexes.unshift(activeHost)
+  }
+  return indexes
 }
 
 export function getActiveStickyHeaderIndexForScroll(args: {

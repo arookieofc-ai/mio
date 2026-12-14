@@ -10,13 +10,12 @@ import { AGENT_SESSION_MIO_STOP_PRESENTATION } from '../../../agent-session/life
 import { AGENT_SESSION_TURN_NOTICE_PRESENTATION } from '../../../agent-session/journal/agent-session-turn-notice'
 import { NATIVE_CHAT_ADVISOR_PRESENTATION } from '../notices/native-chat-notice'
 import {
-  deriveNativeChatRowContent,
-  nativeChatRowRendersContent
+  nativeChatContentDraws,
+  nativeChatTextOrContent
 } from '../row-content/native-chat-row-content'
 import { isStoppedBeforeStartBlock } from '../pending-sends/native-chat-stopped-before-start'
-import { nativeChatRowRendersProse } from './native-chat-trailing-run'
 import { isGeneratedImageOperation, isImageOperation } from '../images/native-chat-generated-image'
-import { hasNativeChatAskCall } from '../../input/questions/native-chat-ask-row'
+import { isNativeChatAskCall } from '../../input/questions/native-chat-ask-row'
 import type { NativeChatResolvedPrompt } from '../../input/questions/native-chat-resolution-receipt'
 import {
   isBackgroundTaskBlock,
@@ -72,10 +71,16 @@ export function nativeChatTurnFoldRow(
   turnKey: string | undefined,
   receipt: NativeChatResolvedPrompt | undefined
 ): NativeChatTurnFoldRow {
+  if (receipt === undefined && message.blocks.length === 1 && message.blocks[0]?.type === 'text') {
+    return deriveTurnFoldRow(message, turnKey)
+  }
   let facts = rowFacts.get(message)
   if (!facts) {
-    facts = deriveTurnFoldRow(message, undefined, false)
+    facts = deriveTurnFoldRow(message, turnKey)
     rowFacts.set(message, facts)
+  }
+  if (facts.turnKey === turnKey && receipt === undefined) {
+    return facts
   }
   return {
     ...facts,
@@ -87,71 +92,76 @@ export function nativeChatTurnFoldRow(
 
 function deriveTurnFoldRow(
   message: NativeChatMessage,
-  turnKey: string | undefined,
-  hasReceipt: boolean
+  turnKey: string | undefined
 ): NativeChatTurnFoldRow {
-  const content = deriveNativeChatRowContent(message.blocks)
-  const facts = {
+  const content = nativeChatTextOrContent(message.blocks)
+  const textOnly = typeof content === 'string'
+  const hasText = textOnly ? content.trim().length > 0 : content.hasText
+  const hasTools = !textOnly && content.tools.length > 0
+  const card = isNativeChatMioCard(message)
+  const facts: NativeChatTurnFoldRow = {
     goalCheckAnswer: message.goalCheckAnswer === true,
     turnKey,
     role: message.role,
-    rendersProse: nativeChatRowRendersProse(message) && !message.blocks.some(isImageOperation),
-    draws:
-      hasReceipt || isNativeChatMioCard(message) || nativeChatRowRendersContent(message.blocks),
-    // Use raw roster blocks: empty rosters render no block, making their plain-text twin the sole spawn record.
-    outlivesTurn:
-      isNativeChatMioCard(message) ||
-      message.blocks.some(
-        (block) =>
-          isSubagentGroupBlock(block) ||
-          isBackgroundTaskBlock(block) ||
-          isStoppedBeforeStartBlock(block)
-      ),
-    // A row about Mio's own stop is stored red for clients that predate it; it reports no failure.
-    reportsFailure: message.blocks.some(
-      (block) =>
-        block.type === 'text' &&
-        (block.tone === 'error' || block.failure?.kind === 'usageLimitReached') &&
-        block.presentation !== AGENT_SESSION_MIO_STOP_PRESENTATION &&
-        !isFailedHookBlock(block)
-    ),
-    explainsTurn:
-      message.blocks.some(
-        (block) =>
-          block.type === 'text' &&
-          (block.presentation === 'plan-document' ||
-            block.presentation === 'compaction' ||
-            block.presentation === AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION ||
-            block.presentation === AGENT_SESSION_MIO_STOP_PRESENTATION ||
-            block.presentation === AGENT_SESSION_TURN_NOTICE_PRESENTATION ||
-            block.presentation === AGENT_SESSION_HOOK_SENT_BACK_PRESENTATION ||
-            block.presentation === AGENT_SESSION_GOAL_CHECK_PRESENTATION ||
-            block.presentation === NATIVE_CHAT_GOAL_CHECK_SUMMARY)
-      ) ||
-      (message.blocks.some(isGeneratedImageOperation) &&
-        message.blocks.some((block) => block.type === 'image-ref')),
+    rendersProse: hasText || (!textOnly && content.hasImages),
+    draws: card || (textOnly ? hasText : nativeChatContentDraws(content)),
+    outlivesTurn: card,
+    reportsFailure: false,
+    explainsTurn: false,
     // Another agent's message and an orphaned tool result are work inside the turn, not a person's boundary.
-    endsAnswer:
-      (message.role === 'user' && message.from === undefined && content.tools.length === 0) ||
-      message.blocks.some(
-        (block) =>
-          block.type === 'text' &&
-          (block.presentation === AGENT_SESSION_HOOK_SENT_BACK_PRESENTATION ||
-            block.presentation === AGENT_SESSION_GOAL_CHECK_PRESENTATION)
-      ),
-    endsWordsReply: message.blocks.some(
-      (block) => block.type === 'text' && block.presentation === NATIVE_CHAT_ADVISOR_PRESENTATION
-    ),
-    failedHook: message.blocks.some(isFailedHookBlock),
-    asks: hasNativeChatAskCall(message.blocks)
+    endsAnswer: message.role === 'user' && message.from === undefined && !hasTools,
+    endsWordsReply: false,
+    failedHook: false,
+    asks: false,
+    replyEnd: undefined
   }
-  const speaks =
+  let generatedImage = false
+  for (const block of message.blocks) {
+    if (block.type !== 'text') {
+      // Use raw roster blocks: empty rosters render no block, making their plain-text twin the sole spawn record.
+      facts.outlivesTurn ||= isSubagentGroupBlock(block) || isBackgroundTaskBlock(block)
+      facts.asks ||= isNativeChatAskCall(block)
+      continue
+    }
+    const { presentation } = block
+    // A row about Mio's own stop is stored red for clients that predate it; it reports no failure.
+    if (block.tone === 'error' || block.failure?.kind === 'usageLimitReached') {
+      const failedHook = isFailedHookBlock(block)
+      facts.failedHook ||= failedHook
+      facts.reportsFailure ||= presentation !== AGENT_SESSION_MIO_STOP_PRESENTATION && !failedHook
+    }
+    if (presentation === undefined) {
+      continue
+    }
+    const closesAnswer =
+      presentation === AGENT_SESSION_HOOK_SENT_BACK_PRESENTATION ||
+      presentation === AGENT_SESSION_GOAL_CHECK_PRESENTATION
+    facts.endsAnswer ||= closesAnswer
+    facts.endsWordsReply ||= presentation === NATIVE_CHAT_ADVISOR_PRESENTATION
+    facts.outlivesTurn ||= isStoppedBeforeStartBlock(block)
+    facts.rendersProse &&= !isImageOperation(block)
+    generatedImage ||= isGeneratedImageOperation(block)
+    facts.explainsTurn ||=
+      closesAnswer ||
+      presentation === 'plan-document' ||
+      presentation === 'compaction' ||
+      presentation === AGENT_SESSION_COMPACTION_SKIPPED_PRESENTATION ||
+      presentation === AGENT_SESSION_MIO_STOP_PRESENTATION ||
+      presentation === AGENT_SESSION_TURN_NOTICE_PRESENTATION ||
+      presentation === NATIVE_CHAT_GOAL_CHECK_SUMMARY
+  }
+  facts.explainsTurn ||=
+    generatedImage && message.blocks.some((block) => block.type === 'image-ref')
+  if (
     message.role === 'assistant' &&
     facts.rendersProse &&
-    content.hasText &&
+    hasText &&
     !facts.outlivesTurn &&
     !facts.explainsTurn
-  return { ...facts, replyEnd: speaks ? (content.tools.length > 0 ? 'work' : 'words') : undefined }
+  ) {
+    facts.replyEnd = hasTools ? 'work' : 'words'
+  }
+  return facts
 }
 
 export type NativeChatTurnFold = {
@@ -164,6 +174,36 @@ export type NativeChatTurnFold = {
 export const NATIVE_CHAT_EMPTY_TURN_FOLD: NativeChatTurnFold = {
   foldedRows: new Set(),
   foldableTurnKeys: new Set()
+}
+
+function isAnswerCandidate(row: NativeChatTurnFoldRow): boolean {
+  return (
+    row.rendersProse && (row.role === 'assistant' || (row.role === 'system' && row.reportsFailure))
+  )
+}
+
+function canFoldRow(row: NativeChatTurnFoldRow): boolean {
+  return row.role !== 'user' && row.draws && !row.outlivesTurn && !row.explainsTurn
+}
+
+function hasWorkBeforeFinalAnswers(
+  rows: readonly NativeChatTurnFoldRow[],
+  settledTurnKeys: ReadonlySet<string>
+): boolean {
+  const answered = new Set<string>()
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index]!
+    const { turnKey } = row
+    if (turnKey === undefined || row.role === 'user' || !settledTurnKeys.has(turnKey)) {
+      continue
+    }
+    if (isAnswerCandidate(row) && !answered.has(turnKey)) {
+      answered.add(turnKey)
+    } else if (canFoldRow(row)) {
+      return true
+    }
+  }
+  return false
 }
 
 /** Last assistant prose/system failure per turn, before each steer or send-back, leading into each question, and before another reply; no answer means fold all work. */
@@ -206,10 +246,7 @@ export function nativeChatTurnAnswerRows(
       }
       previousDrawn.set(row.turnKey, index)
     }
-    const isCandidate =
-      row.rendersProse &&
-      (row.role === 'assistant' || (row.role === 'system' && row.reportsFailure))
-    if (isCandidate) {
+    if (isAnswerCandidate(row)) {
       latest.set(row.turnKey, index)
     }
     // Words lead into a question from its own row or the row drawn just before it.
@@ -240,6 +277,9 @@ export function nativeChatTurnFold({
   settledTurnKeys: ReadonlySet<string>
   expandedTurnKeys: ReadonlySet<string>
 }): NativeChatTurnFold {
+  if (!settledTurnKeys.size || !hasWorkBeforeFinalAnswers(rows, settledTurnKeys)) {
+    return NATIVE_CHAT_EMPTY_TURN_FOLD
+  }
   const answers = nativeChatTurnAnswerRows(rows)
   const lastWorkByTurn = new Map<string, number>()
   for (const [index, row] of rows.entries()) {
@@ -252,14 +292,7 @@ export function nativeChatTurnFold({
   for (const [index, row] of rows.entries()) {
     const { turnKey } = row
     // User anchors, durable task/roster reports and turn explanations remain outside the fold.
-    if (
-      turnKey === undefined ||
-      row.role === 'user' ||
-      !row.draws ||
-      row.outlivesTurn ||
-      row.explainsTurn ||
-      !settledTurnKeys.has(turnKey)
-    ) {
+    if (turnKey === undefined || !canFoldRow(row) || !settledTurnKeys.has(turnKey)) {
       continue
     }
     // No-prose turns fold wholly behind the status anchor instead of leaving every command expanded.

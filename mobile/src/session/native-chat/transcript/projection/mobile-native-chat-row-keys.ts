@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
+import { positionsRevisedFrom } from '../../../../../../src/shared/agent-session/view/revised-in-place-lists'
 import { setBoundedScopeCacheEntry } from '../../../../../../src/shared/native-chat/input/composer/native-chat-scope-cache'
 import { MAX_CACHED_TRANSCRIPTS } from '../persistence/mobile-native-chat-transcript-cache'
 import {
@@ -103,9 +104,13 @@ function sameRowIds(
   previous: readonly NativeChatMessage[],
   rows: readonly NativeChatMessage[]
 ): boolean {
-  return (
-    previous.length === rows.length && previous.every((row, index) => row.id === rows[index]!.id)
-  )
+  if (previous === rows) {
+    return true
+  }
+  const revised = positionsRevisedFrom(rows, previous)
+  return revised
+    ? revised.every((index) => previous[index]!.id === rows[index]!.id)
+    : previous.length === rows.length && previous.every((row, index) => row.id === rows[index]!.id)
 }
 
 export function assignMobileNativeChatRowKeys(

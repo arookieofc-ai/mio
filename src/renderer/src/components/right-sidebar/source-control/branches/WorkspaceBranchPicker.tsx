@@ -7,8 +7,7 @@ import { useAppStore } from '@/store/index'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import type { AppState } from '@/store/types'
 import { worktreeGitCopyHostId } from '@/lib/workspace/ownership/worktree-git-copy'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { useWorktreesForRepo } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import {
   getExecutionHostLabel,
   type ExecutionHostId
@@ -89,8 +88,7 @@ export function WorkspaceBranchPicker({
     [environmentId]
   )
   const environmentName = useAppStore(selectEnvironmentName)
-  // Workspace rows need every worktree, not a folder section's owner-only map.
-  const worktreeMap = useAppStore((state) => getIndexedWorktreeMap(selectWorktreesByRepo(state)))
+  const workspaces = useWorktreesForRepo(open ? repoId : null)
   const agentWorking = useAppStore(
     (state) => selectWorktreeAgentActivitySummary(state, worktreeId).hasLiveWorking
   )
@@ -171,7 +169,7 @@ export function WorkspaceBranchPicker({
       hostId={hostId}
       hostLabel={hostLabel}
       workspaceLabel={workspaceLabel}
-      workspaces={worktreeMap}
+      workspaces={workspaces}
       onOpenWorkspace={openBranchWorkspace}
       onSwitched={onSwitched}
     />

@@ -123,32 +123,51 @@ function isImagePromptTurn(message: NativeChatMessage | undefined): message is N
   return message?.role === 'user' && hasImagePromptMarker(message)
 }
 
+export function mayNeedImageNormalization(message: NativeChatMessage): boolean {
+  if (message.role !== 'user') {
+    return false
+  }
+  let firstText = true
+  for (const block of message.blocks) {
+    if (!isTextBlock(block)) {
+      continue
+    }
+    if ((firstText && !block.text.trim()) || block.text.includes('[Image')) {
+      return true
+    }
+    firstText = false
+  }
+  return false
+}
+
+function imageTranscriptUnitEnd(messages: readonly NativeChatMessage[], start: number): number {
+  const first = messages[start]!
+  let end = start + 1
+  const sourceFirst = isImageSourceUserTurn(first)
+  if (!sourceFirst && !isImagePromptTurn(first)) {
+    return end
+  }
+  while (end < messages.length) {
+    const next = messages[end]!
+    if (next.source !== first.source || !isImageSourceUserTurn(next)) {
+      break
+    }
+    end++
+  }
+  const prompt = messages[end]
+  return sourceFirst && prompt?.source === first.source && isImagePromptTurn(prompt) ? end + 1 : end
+}
+
 /** Consecutive source turns and their prompt form one preparation dependency. Claude writes the
  *  prompt first and its source turns right after; a prompt following its sources is also folded. */
 export function nativeChatImageTranscriptUnits(
   messages: readonly NativeChatMessage[]
 ): NativeChatMessage[][] {
   const units: NativeChatMessage[][] = []
-  for (let index = 0; index < messages.length; index += 1) {
-    const first = messages[index]!
-    const members = [first]
-    const sourceFirst = isImageSourceUserTurn(first)
-    if (sourceFirst || isImagePromptTurn(first)) {
-      while (index + 1 < messages.length) {
-        const next = messages[index + 1]!
-        if (next.source !== first.source || !isImageSourceUserTurn(next)) {
-          break
-        }
-        members.push(next)
-        index += 1
-      }
-      const prompt = messages[index + 1]
-      if (sourceFirst && prompt?.source === first.source && isImagePromptTurn(prompt)) {
-        members.push(prompt)
-        index += 1
-      }
-    }
-    units.push(members)
+  for (let index = 0; index < messages.length;) {
+    const end = imageTranscriptUnitEnd(messages, index)
+    units.push(messages.slice(index, end))
+    index = end
   }
   return units
 }
@@ -156,12 +175,32 @@ export function nativeChatImageTranscriptUnits(
 /** Claude records image paths as source turns next to a prompt carrying image
  *  markers. Merge the whole run back into one native user turn. */
 export function normalizeImageTranscriptMessages(
-  messages: readonly NativeChatMessage[]
+  messages: readonly NativeChatMessage[],
+  normalizeUnit: (
+    members: NativeChatMessage[]
+  ) => NativeChatMessage[] = normalizeImageTranscriptUnit
 ): NativeChatMessage[] {
-  const rows = nativeChatImageTranscriptUnits(messages).flatMap(normalizeImageTranscriptUnit)
-  return rows.length === messages.length && rows.every((row, index) => row === messages[index])
-    ? (messages as NativeChatMessage[])
-    : rows
+  let rows: NativeChatMessage[] | undefined
+  for (let index = 0; index < messages.length;) {
+    const message = messages[index]!
+    if (!mayNeedImageNormalization(message)) {
+      rows?.push(message)
+      index++
+      continue
+    }
+    const end = imageTranscriptUnitEnd(messages, index)
+    const normalized = normalizeUnit(messages.slice(index, end))
+    if (!rows && normalized.length === 1 && end === index + 1 && normalized[0] === message) {
+      index = end
+      continue
+    }
+    rows ??= messages.slice(0, index)
+    for (const row of normalized) {
+      rows.push(row)
+    }
+    index = end
+  }
+  return rows ?? (messages as NativeChatMessage[])
 }
 
 /** The unit's one non-source row, wherever Claude wrote it relative to its sources. */

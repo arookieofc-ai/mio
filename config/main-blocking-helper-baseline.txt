@@ -485,15 +485,13 @@
 7 src/main/miod/instance-lock/miod-process-start-time.ts
 12 src/main/miod/instance-lock/miod-stale-lock-reclaim.ts
 1 src/main/miod/instance-lock/miod-wsl-holder-release.ts
-1 src/main/miod/launcher.ts
-3 src/main/miod/main.ts
+2 src/main/miod/main.ts
 1 src/main/miod/migration/miod-migration-destination-capabilities.ts
 3 src/main/miod/migration/miod-migration-wsl-destination.ts
 6 src/main/miod/native-runtime/miod-runtime-native-preflight.ts
 2 src/main/miod/profile-state/miod-host-identity-reset.ts
 3 src/main/miod/profile-state/miod-profile-state-startup.ts
-2 src/main/miod/runtime-launch/miod-bundled-runtime.ts
-5 src/main/miod/runtime-launch/miod-profile-preflight.ts
+2 src/main/miod/runtime-launch/miod-profile-preflight.ts
 6 src/main/miod/serve-startup/miod-cli-launcher.ts
 3 src/main/miod/serve-startup/miod-command-startup.ts
 1 src/main/muse/hook-config-json.ts # Only a crash-blanked config needs the rolling backup (#54310)

@@ -1,15 +1,33 @@
 import {
   composeQuickOpenText,
-  QuickOpenPathRanker,
+  QUICK_OPEN_RECENT_QUERY_LIMIT,
+  QUICK_OPEN_RESULT_LIMIT,
   rankQuickOpenFiles,
   type QuickOpenIndexedFile
 } from '../../../../../shared/quick-open/quick-open-path-search'
+import {
+  getQuickOpenPathMasks,
+  quickOpenCharacterMask
+} from '../../../../../shared/quick-open/quick-open-path-text'
+import { QuickOpenRankedResults } from '../../../../../shared/quick-open/quick-open-ranked-results'
+import {
+  refreshMapEntry,
+  setBoundedMapEntry
+} from '../../../../../shared/collections/bounded-collection'
 
 export type ExistingFileMatch = {
   kind: 'existing-file'
   matchKind: 'exact-path' | 'exact-basename' | 'literal-basename' | 'fuzzy'
   relativePath: string
 }
+
+type FileMatches = {
+  prefix: string
+  candidates: readonly QuickOpenIndexedFile[]
+  recent: Map<string, ExistingFileMatch[]>
+}
+
+const matchesByListing = new WeakMap<readonly QuickOpenIndexedFile[], FileMatches>()
 
 function normalizeFileMatchQuery(query: string): string {
   return query.trim().replace(/\\/g, '/')
@@ -40,27 +58,6 @@ export function isLikelyNewFileIntent(query: string): boolean {
   return hasFilenameExtension(trimmed) || /^\.[^.].*$/.test(trimmed)
 }
 
-function findLiteralFilenameMatches(
-  query: string,
-  files: readonly QuickOpenIndexedFile[],
-  limit: number
-): ExistingFileMatch[] {
-  // Natural ordering avoids arbitrary fuzzy scores among literal filename matches.
-  const ranker = new QuickOpenPathRanker('', limit)
-  const seen = new Set<string>()
-  for (const file of files) {
-    if (file.lowerFilename.includes(query) && !seen.has(file.path)) {
-      seen.add(file.path)
-      ranker.consider(file.path)
-    }
-  }
-  return ranker.result().paths.map((relativePath) => ({
-    kind: 'existing-file',
-    matchKind: 'literal-basename',
-    relativePath
-  }))
-}
-
 function dedupeMatches(matches: ExistingFileMatch[]): ExistingFileMatch[] {
   const seen = new Set<string>()
   return matches.filter((match) => {
@@ -81,30 +78,82 @@ export function findExistingFileMatches(
   if (!normalizedQuery || limit <= 0) {
     return []
   }
+  let listing = matchesByListing.get(indexedFiles)
+  if (!listing) {
+    listing = { prefix: '', candidates: indexedFiles, recent: new Map() }
+    matchesByListing.set(indexedFiles, listing)
+  }
+  const key = `${limit}:${normalizedQuery}`
+  let matches = refreshMapEntry(listing.recent, key)
+  if (!matches) {
+    matches = rankExistingFiles(normalizedQuery, indexedFiles, limit, listing)
+    if (limit > QUICK_OPEN_RESULT_LIMIT) {
+      return matches
+    }
+    setBoundedMapEntry(listing.recent, key, matches, QUICK_OPEN_RECENT_QUERY_LIMIT)
+  }
+  return matches.map((match) => ({ ...match }))
+}
+
+function rankExistingFiles(
+  normalizedQuery: string,
+  indexedFiles: readonly QuickOpenIndexedFile[],
+  limit: number,
+  listing: FileMatches
+): ExistingFileMatch[] {
   const lowerQuery = composeQuickOpenText(normalizedQuery.toLowerCase())
-  const exactPathMatches = indexedFiles
-    .filter((file) => file.lowerPath === lowerQuery)
-    .map((file) => ({
-      kind: 'existing-file' as const,
-      matchKind: 'exact-path' as const,
-      relativePath: file.path
-    }))
-  const exactBasenameMatches = indexedFiles
-    .filter((file) => file.lowerFilename === lowerQuery)
-    .map((file) => ({
-      kind: 'existing-file' as const,
-      matchKind: 'exact-basename' as const,
-      relativePath: file.path
-    }))
+  const files = lowerQuery.startsWith(listing.prefix) ? listing.candidates : indexedFiles
+  const candidates: QuickOpenIndexedFile[] = []
+  const exactPathMatches: ExistingFileMatch[] = []
+  const exactBasenameMatches: ExistingFileMatch[] = []
+  const literals =
+    !isLikelyNewFileIntent(normalizedQuery) && !/\s/.test(normalizedQuery)
+      ? new QuickOpenRankedResults(limit)
+      : undefined
+  const required =
+    files === indexedFiles && listing.prefix && files.length > 500
+      ? quickOpenCharacterMask(lowerQuery)
+      : 0
+  const masks = (required & (required - 1)) !== 0 ? getQuickOpenPathMasks(files) : undefined
+  for (let index = 0; index < files.length; index++) {
+    if (masks && (masks[index]! & required) !== required) {
+      continue
+    }
+    const file = files[index]!
+    if (file.lowerFilename.includes(lowerQuery)) {
+      literals?.addDistinctPath(file.path)
+    } else if (!file.lowerPath.startsWith(lowerQuery)) {
+      continue
+    }
+    candidates.push(file)
+    if (file.lowerPath === lowerQuery) {
+      exactPathMatches.push({
+        kind: 'existing-file',
+        matchKind: 'exact-path',
+        relativePath: file.path
+      })
+    } else if (file.lowerFilename === lowerQuery) {
+      exactBasenameMatches.push({
+        kind: 'existing-file',
+        matchKind: 'exact-basename',
+        relativePath: file.path
+      })
+    }
+  }
+  listing.prefix = lowerQuery
+  listing.candidates = candidates.length === files.length ? files : candidates
   const exactMatches = dedupeMatches([...exactPathMatches, ...exactBasenameMatches])
   if (exactMatches.length >= limit) {
     return exactMatches.slice(0, limit)
   }
-  const preferFilenames = !isLikelyNewFileIntent(normalizedQuery) && !/\s/.test(normalizedQuery)
-  const preferredMatches = preferFilenames
+  const preferredMatches = literals
     ? dedupeMatches([
         ...exactMatches,
-        ...findLiteralFilenameMatches(lowerQuery, indexedFiles, limit)
+        ...literals.sorted().map(({ path }) => ({
+          kind: 'existing-file' as const,
+          matchKind: 'literal-basename' as const,
+          relativePath: path
+        }))
       ])
     : exactMatches
   if (preferredMatches.length >= limit) {

@@ -1,4 +1,5 @@
 import type { SidebarListModel, SidebarListModelArgs } from './sidebar-list-model'
+import { selectDetectedWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useSidebarExternalWorktreeCards } from './use-external-worktree-cards'
 import { useSidebarHostVisibleScope } from './use-host-visible-scope'
 import { useSidebarSectionRows } from './use-section-rows'
@@ -18,6 +19,7 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     pairedDeviceIdsByEnvironment,
     botListedWorktreeIdentities
   } = useVisibleSidebarWorktrees({
+    catalog: args.catalog,
     filterState,
     sortBy,
     sortedIds,
@@ -45,15 +47,17 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
   const externalWorktreeCards = useSidebarExternalWorktreeCards({
     repos,
     visibleReposForRows: visibleScope.visibleReposForRows,
-    detectedWorktreesByRepo: args.detectedWorktreesByRepo,
+    detectedWorktreesByRepo: selectDetectedWorktreesByRepo(args.catalog),
     filterRepoIds: filterState.filterRepoIds
   })
   const rowModel = useSidebarSectionRows({
+    catalog: args.catalog,
     groupBy: args.groupBy,
     sortBy: args.sortBy,
     projectOrderBy: args.projectOrderBy,
     pinnedDisplayPolicy: args.pinnedDisplayPolicy,
     defaultHostId,
+    allWorktrees: args.allWorktrees,
     worktrees: visibleWorktrees,
     repos,
     repoMap,

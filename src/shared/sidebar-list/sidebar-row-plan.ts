@@ -56,7 +56,7 @@ export type SidebarRowPlanInputs = SidebarGroupOrdering & {
   lineageById: Record<string, WorktreeLineage>
   /** Parents resolved once over every visible store's complete rows; nesting reuses them. */
   lineageParentIdentities?: SidebarLineageParentIdentities
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   nestLineage: boolean
   projectGroups: readonly ProjectGroup[]
   pendingCreations: readonly PendingCreationRef[]
@@ -128,7 +128,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         folders.rows
       )
     : EMPTY_LINEAGE_CHILDREN
-  const occurrencePlan = buildWorktreeOccurrencePlan({
+  const initialOccurrences = buildWorktreeOccurrencePlan({
     rows: folders.withPlacedRows(worktrees, lineageChildren),
     identityOf: getWorktreeHostIdentity,
     childrenByParentIdentity: lineageChildren,
@@ -150,16 +150,15 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
         projectGroupPaths
       })
   })
-  const pinnedSectionWorktrees =
-    occurrencePlan.sections.find((section) => section.key === PINNED_GROUP_KEY)?.group.items ?? []
-  const orderedGroups: OrderedGroupEntry[] = []
-  for (let i = 0; i < occurrencePlan.sections.length; i += 1) {
-    const section = occurrencePlan.sections[i]
-    if (section.key !== PINNED_GROUP_KEY && !isFolderLaneSectionKey(section.key)) {
-      orderedGroups.push([section.key, section.group])
+  const render = (collapsedGroups: Set<string>, occurrencePlan = initialOccurrences): Row[] => {
+    const pinnedSectionWorktrees =
+      occurrencePlan.sections.find((section) => section.key === PINNED_GROUP_KEY)?.group.items ?? []
+    const orderedGroups: OrderedGroupEntry[] = []
+    for (const section of occurrencePlan.sections) {
+      if (section.key !== PINNED_GROUP_KEY && !isFolderLaneSectionKey(section.key)) {
+        orderedGroups.push([section.key, section.group])
+      }
     }
-  }
-  const render = (collapsedGroups: Set<string>): Row[] => {
     const result: Row[] = []
     if (groupBy !== 'repo') {
       for (const creation of pendingCreations) {
@@ -275,5 +274,5 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
 
     return result
   }
-  return { occurrencePlan, render }
+  return { occurrencePlan: initialOccurrences, render }
 }

@@ -16,7 +16,7 @@ import {
 import { isRootAgentJournalItem } from '../../../agent-session/journal/agent-session-journal-producer'
 import type { AgentJournalRenderItem } from '../../../agent-session/journal/agent-session-journal-types'
 import {
-  readAgentJournalTurn,
+  readAgentJournalTurnFields,
   readAgentJournalTurnOutcome
 } from '../../../agent-session/lifecycle/records/agent-session-turn-record'
 import { agentTurnVerdict } from '../../../agent-status/lifecycle/agent-turn-outcome'
@@ -43,7 +43,7 @@ type CutTurnNoticeContext = Pick<AgentSessionFailureWordsContext, 'agentName'>
 function rootTurnVerdict(
   item: AgentJournalRenderItem
 ): ReturnType<typeof agentTurnVerdict> | 'none' {
-  const turn = readAgentJournalTurn(item.body)
+  const turn = readAgentJournalTurnFields(item.body)
   return turn && isRootAgentJournalItem(item)
     ? agentTurnVerdict({ state: turn.state, outcome: readAgentJournalTurnOutcome(turn) })
     : 'none'
@@ -62,7 +62,7 @@ function stopExplanation(
 ): 'exit' | 'owner-death' | 'not-continued' | null {
   if (
     item.body.kind !== 'status' ||
-    readAgentJournalTurn(item.body) ||
+    readAgentJournalTurnFields(item.body) ||
     isStructuredAgentSessionStartFailureRow(item.itemId)
   ) {
     return null
@@ -132,7 +132,7 @@ function lastRowOfTurn(
       }
       continue
     }
-    if (readAgentJournalTurn(item.body) && isRootAgentJournalItem(item)) {
+    if (readAgentJournalTurnFields(item.body) && isRootAgentJournalItem(item)) {
       break
     }
     if (!(item.body.kind === 'message' && item.body.role === 'user')) {
@@ -183,7 +183,7 @@ function cutTurnNotice(
     // Just after the turn's last row and before anything the journal wrote next.
     sequence: after.sequence,
     sequenceIndex: (after.sequenceIndex ?? 0) + 0.5,
-    observedAt: readAgentJournalTurn(turnItem.body)?.completedAt ?? after.observedAt,
+    observedAt: readAgentJournalTurnFields(turnItem.body)?.completedAt ?? after.observedAt,
     // A scope on a journal that states none would change how every other row is placed.
     ...(statesScopes ? { turnScope: { kind: 'turn' as const, turnItemId: turnItem.itemId } } : {})
   }

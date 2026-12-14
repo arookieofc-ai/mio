@@ -1,4 +1,5 @@
 import type { AppState } from '../../../types'
+import { withCatalogEntry } from '../../../../lib/catalog-reconciliation/catalog-record-reconciliation'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { splitWorktreeId, worktreeIdsEqual } from '../../../../../../shared/worktree/id'
 import { structuralValuesEqualIgnoringUndefined } from '../../../../../../shared/collections/structural-value-equality'
@@ -48,7 +49,7 @@ export function appliedWorktreeCatalogAuthorityPatch(
       : undefined
   return structuralValuesEqualIgnoringUndefined(catalogs[key], authority)
     ? null
-    : { worktreeCatalogAuthorityByRepoHost: { ...catalogs, [key]: authority } }
+    : { worktreeCatalogAuthorityByRepoHost: withCatalogEntry(catalogs, key, authority) }
 }
 
 export function worktreeCatalogConfirmsAbsence(

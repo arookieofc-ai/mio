@@ -1,4 +1,5 @@
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
+import { revisedInPlace } from '../../../../../../src/shared/agent-session/view/revised-in-place-lists'
 import type { NativeChatResolvedPrompt } from '../../../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
 import { splitNativeChatBlocks } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-fold'
 import { nativeChatWorkRunEntries } from '../../../../../../src/shared/native-chat/transcript/folding/native-chat-work-run'
@@ -66,6 +67,33 @@ function sameList<T>(left: readonly T[] | undefined, right: readonly T[] | undef
   )
 }
 
+function unchangedPrefix(
+  before: readonly NativeChatMessage[],
+  rows: readonly NativeChatMessage[]
+): number {
+  if (before === rows) {
+    return rows.length
+  }
+  const revision = revisedInPlace(rows)
+  if (!revision) {
+    return 0
+  }
+  let first = rows.length
+  if (revision.from !== before) {
+    const prior = revisedInPlace(before)
+    if (prior?.from !== revision.from) {
+      return 0
+    }
+    for (const index of prior.at) {
+      first = Math.min(first, index)
+    }
+  }
+  for (const index of revision.at) {
+    first = Math.min(first, index)
+  }
+  return first
+}
+
 // Earliest row whose run may differ: its inputs changed, or it holds a block whose owning message changed.
 function firstChangedRun(
   previous: MobileNativeChatRunHistory,
@@ -78,7 +106,8 @@ function firstChangedRun(
   }
   const { rows, workRuns, turnKeys } = presentation
   const limit = Math.min(rows.length, old.rows.length)
-  let from = 0
+  let from =
+    turnKeys === old.turnKeys && workRuns === old.workRuns ? unchangedPrefix(old.rows, rows) : 0
   while (
     from < limit &&
     rows[from] === old.rows[from] &&
@@ -88,8 +117,11 @@ function firstChangedRun(
   ) {
     from += 1
   }
-  let same = 0
+  if (!previous.runs.length || previous.runs[0]!.index >= from) {
+    return from
+  }
   const was = previous.messages
+  let same = unchangedPrefix(was, messages)
   while (same < was.length && same < messages.length && was[same] === messages[same]) {
     same += 1
   }

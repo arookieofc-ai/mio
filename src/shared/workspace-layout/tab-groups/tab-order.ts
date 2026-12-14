@@ -1,3 +1,4 @@
+import { keepLongestIncreasing } from '../../collections/longest-increasing-subsequence'
 import type { Tab } from './tab-types'
 
 type PinnedTab = Pick<Tab, 'id' | 'isPinned'>
@@ -15,6 +16,32 @@ export function dedupeTabOrder(tabIds: string[]): string[] {
   return deduped
 }
 
+function sameOtherTabs(from: readonly string[], to: readonly string[], tabId: string): boolean {
+  const source = from.indexOf(tabId)
+  const target = to.indexOf(tabId)
+  if (source === -1 || target === -1 || from.length !== to.length) {
+    return false
+  }
+  for (let index = 0; index < from.length - 1; index++) {
+    if (from[index < source ? index : index + 1] !== to[index < target ? index : index + 1]) {
+      return false
+    }
+  }
+  return true
+}
+
+function earliestProjectedAnchors(
+  visible: readonly string[],
+  positions: ReadonlyMap<string, number>,
+  movingTabId: string
+): Set<string> {
+  const reversed = visible.toReversed()
+  const kept = keepLongestIncreasing(
+    reversed.map((id) => (id === movingTabId ? undefined : -positions.get(id)!))
+  )
+  return new Set(reversed.filter((_, index) => kept[index] !== undefined))
+}
+
 /** A projected reorder changes current placement without replacing omitted canonical members. */
 export function reorderProjectedTabOrder(
   order: string[],
@@ -28,33 +55,34 @@ export function reorderProjectedTabOrder(
   if (visible.every((id, index) => id === requested[index])) {
     return order
   }
-  const candidates = visible.flatMap((id) => {
-    const position = positions.get(id)
-    return id === movingTabId || position === undefined ? [] : [{ id, position }]
-  })
-  const lengths = candidates.map(() => 1)
-  for (let i = candidates.length - 1; i >= 0; i--) {
-    for (let j = i + 1; j < candidates.length; j++) {
-      if (candidates[j].position > candidates[i].position) {
-        lengths[i] = Math.max(lengths[i], 1 + lengths[j])
+  const unique = visible.length === positions.size && requested.length === positions.size
+  const anchors =
+    unique && sameOtherTabs(visible, requested, movingTabId)
+      ? null
+      : earliestProjectedAnchors(visible, positions, movingTabId)
+  const isAnchor = (id: string): boolean => (anchors ? anchors.has(id) : id !== movingTabId)
+  if (unique) {
+    const reordered: string[] = []
+    let next = 0
+    for (const id of order) {
+      const position = positions.get(id)
+      if (position === undefined) {
+        reordered.push(id)
+      } else if (isAnchor(id)) {
+        while (next <= position) {
+          reordered.push(requested[next++])
+        }
       }
     }
-  }
-  let remaining = Math.max(0, ...lengths)
-  let previousPosition = -1
-  const anchors = new Set<string>()
-  for (let i = 0; i < candidates.length; i++) {
-    const candidate = candidates[i]
-    if (candidate.position > previousPosition && lengths[i] === remaining) {
-      anchors.add(candidate.id)
-      previousPosition = candidate.position
-      remaining--
+    while (next < requested.length) {
+      reordered.push(requested[next++])
     }
+    return reordered
   }
-  const result = order.filter((id) => !positions.has(id) || anchors.has(id))
+  const result = order.filter((id) => !positions.has(id) || isAnchor(id))
   let successor: string | undefined
   for (const id of requested.toReversed()) {
-    if (!anchors.has(id)) {
+    if (!isAnchor(id)) {
       result.splice(successor === undefined ? result.length : result.indexOf(successor), 0, id)
     }
     successor = id
@@ -131,30 +159,36 @@ export function tabOrderAnchor(order: readonly string[], index: number): string 
   return index <= 0 ? null : order[index - 1]
 }
 
-const sameOrder = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((id, index) => id === b[index])
-
 /** Emit one move for a single-tab change, otherwise moves per misplaced slot; refuse different membership with no moves. */
 export function tabOrderMoves(from: readonly string[], to: readonly string[]): TabOrderMove[] {
-  const held = new Set(from)
-  if (held.size !== from.length || !sameOrder([...held].sort(), [...to].sort())) {
+  if (from.length !== to.length) {
     return []
   }
-  if (sameOrder(from, to)) {
+  const first = from.findIndex((id, index) => id !== to[index])
+  if (first === -1) {
     return []
   }
-  for (const [index, tabId] of to.entries()) {
-    const others = (order: readonly string[]) => order.filter((id) => id !== tabId)
-    if (sameOrder(others(from), others(to))) {
-      return [{ tabId, index }]
-    }
+  const remaining = new Set(from)
+  if (remaining.size !== from.length) {
+    return []
   }
-  const current = [...from]
+  if (sameOtherTabs(from, to, to[first])) {
+    return [{ tabId: to[first], index: first }]
+  }
+  if (sameOtherTabs(from, to, from[first])) {
+    return [{ tabId: from[first], index: to.indexOf(from[first]) }]
+  }
+
+  const pending = remaining.values()
+  let current = pending.next().value
   const moves: TabOrderMove[] = []
   for (const [index, tabId] of to.entries()) {
-    if (current[index] !== tabId) {
-      current.splice(current.indexOf(tabId), 1)
-      current.splice(index, 0, tabId)
+    if (!remaining.delete(tabId)) {
+      return []
+    }
+    if (current === tabId) {
+      current = pending.next().value
+    } else {
       moves.push({ tabId, index })
     }
   }

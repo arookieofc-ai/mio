@@ -1,14 +1,17 @@
 import { useAppStore } from '@/store'
 import { useMemo } from 'react'
-import { createStringListFingerprinter } from '../../../../../../shared/text/string-fingerprint'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
-import { getRenderRowKey, type RenderRow } from './render-row'
+import {
+  buildOccurrencesByIdentity,
+  createSidebarRowIndex,
+  getSidebarLayoutRows,
+  type RenderRow
+} from './render-row'
+import { getProjectRowPermutation } from './project-row-permutation'
 import {
   composeWorktreeHostIdentity,
-  getWorktreeHostIdentity,
   getWorktreeIdFromHostIdentity
 } from '../../../../../../shared/worktree/host-qualified-identity'
-import { getFolderWorkspaceHostIdentity } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
 import {
   getFolderWorkspaceRowGeometry,
@@ -56,24 +59,43 @@ const BRANCH_END_INSET = WORKTREE_CARD_SURFACE_MARGIN + 1
 
 export type LineageRowProjection = ReturnType<typeof buildLineageRowProjection>
 
+const projectFrames = new WeakMap<
+  readonly RenderRow[],
+  { frames: LineageRowFrame[]; newCardStyle: boolean; statusLane: boolean; hasFamily: boolean }
+>()
+
 export function buildLineageRowProjection(
   rows: readonly RenderRow[],
   groupBy: WorktreeGroupBy,
   newCardStyle: boolean,
   statusLane = newCardStyle
 ) {
-  const rowIndexByKey = new Map<string, number>()
-  const restoreFingerprinter = createStringListFingerprinter()
-  const frames: LineageRowFrame[] = []
+  const rowIndex = createSidebarRowIndex(rows)
+  const order = groupBy === 'repo' ? getProjectRowPermutation(rows) : undefined
+  const cached = order && projectFrames.get(order.original)
+  const original = cached?.newCardStyle === newCardStyle ? cached : undefined
+  const fixed = order?.sameGeometry && original?.statusLane === statusLane ? original : undefined
+  const flatFrames = original && !original.hasFamily ? original.frames : undefined
+  const frames: LineageRowFrame[] = fixed?.frames ?? flatFrames?.slice() ?? []
   const stack: number[] = []
   const isGrouped = groupBy !== 'none'
   let hasNestedLineage = false
   let hasCollapsedLineage = false
-  for (let index = 0; index < rows.length; index += 1) {
+  const count = fixed || flatFrames ? rowIndex.count : rows.length
+  for (let index = 0; index < count; index += 1) {
     const row = rows[index]
-    const key = getRenderRowKey(row)
-    restoreFingerprinter.push(key)
-    rowIndexByKey.set(key, index)
+    rowIndex.add(row, index)
+    if (fixed) {
+      continue
+    }
+    if (flatFrames && order) {
+      const slot = flatFrames[index]
+      const source = flatFrames[order.originalIndex[index] ?? index]
+      if (slot.left !== source.left || slot.contentIndent !== source.contentIndent) {
+        frames[index] = { ...source, root: index, end: index }
+      }
+      continue
+    }
     const isWorkspace = row.type === 'item' || row.type === 'folder-workspace'
     while (stack.length > 0) {
       const top = stack.at(-1)!
@@ -94,9 +116,7 @@ export function buildLineageRowProjection(
     let contentIndent = 0
     let before = 0
     if (isWorkspace) {
-      if (row.lineageCollapsed === true) {
-        hasCollapsedLineage = true
-      }
+      hasCollapsedLineage ||= row.lineageCollapsed === true
       if (parent !== null) {
         hasNestedLineage = true
         const ancestor = frames[parent]
@@ -196,41 +216,24 @@ export function buildLineageRowProjection(
       }
     }
   }
-  let cachedOccurrencesByIdentity: Map<string, number[]> | null = null
-  const hasAnyLineageFamily = hasNestedLineage || hasCollapsedLineage
+  let cachedOccurrencesByIdentity: Map<string, number[]> | undefined
+  let familyOccurrences: Map<string, number[]> | undefined
+  const hasAnyLineageFamily = fixed?.hasFamily ?? (hasNestedLineage || hasCollapsedLineage)
+  if (groupBy === 'repo' && !order) {
+    projectFrames.set(rows, { frames, newCardStyle, statusLane, hasFamily: hasAnyLineageFamily })
+  }
   return {
+    ...rowIndex.finish(),
     frames,
     hasAnyLineageFamily,
-    get occurrencesByIdentity(): Map<string, number[]> {
-      if (!cachedOccurrencesByIdentity) {
-        cachedOccurrencesByIdentity = buildOccurrencesByIdentity(rows)
-      }
-      return cachedOccurrencesByIdentity
+    getFamilyCandidates() {
+      return (familyOccurrences ??=
+        cachedOccurrencesByIdentity ?? buildOccurrencesByIdentity(rows, frames))
     },
-    rowIndexByKey,
-    restoreSignal: restoreFingerprinter.digest()
-  }
-}
-
-function buildOccurrencesByIdentity(rows: readonly RenderRow[]): Map<string, number[]> {
-  const occurrencesByIdentity = new Map<string, number[]>()
-  for (let index = 0; index < rows.length; index += 1) {
-    const row = rows[index]
-    if (row.type !== 'item' && row.type !== 'folder-workspace') {
-      continue
-    }
-    const identity =
-      row.type === 'item'
-        ? getWorktreeHostIdentity(row.worktree)
-        : getFolderWorkspaceHostIdentity(row.folderWorkspace)
-    const occurrences = occurrencesByIdentity.get(identity)
-    if (occurrences) {
-      occurrences.push(index)
-    } else {
-      occurrencesByIdentity.set(identity, [index])
+    get occurrencesByIdentity(): Map<string, number[]> {
+      return (cachedOccurrencesByIdentity ??= buildOccurrencesByIdentity(rows))
     }
   }
-  return occurrencesByIdentity
 }
 
 const EMPTY_SUBTREE_RANGES: readonly { start: number; end: number }[] = []
@@ -279,14 +282,12 @@ export function getActiveFamilyRoots(
       }
     }
   }
+  const candidates = projection.getFamilyCandidates()
   if (activeWorkspaceExecutionHostId) {
-    addRoots(
-      projection.occurrencesByIdentity.get(
-        composeWorktreeHostIdentity(activeWorkspaceExecutionHostId, activeWorktreeId)
-      ) ?? []
-    )
+    const identity = composeWorktreeHostIdentity(activeWorkspaceExecutionHostId, activeWorktreeId)
+    addRoots(candidates.get(identity) ?? [])
   } else {
-    for (const [identity, occurrences] of projection.occurrencesByIdentity) {
+    for (const [identity, occurrences] of candidates) {
       if (getWorktreeIdFromHostIdentity(identity) === activeWorktreeId) {
         addRoots(occurrences)
       }
@@ -302,7 +303,8 @@ export function useLineageRowProjection(args: {
   activeWorktreeId: string | null
   activeWorkspaceExecutionHostId: ExecutionHostId | null
 }) {
-  const { rows, groupBy, newCardStyle, activeWorktreeId, activeWorkspaceExecutionHostId } = args
+  const { groupBy, newCardStyle, activeWorktreeId, activeWorkspaceExecutionHostId } = args
+  const rows = getSidebarLayoutRows(args.rows)
   const statusLane = useAppStore((s) =>
     newCardStyle ? s.worktreeCardProperties.includes('status') : false
   )

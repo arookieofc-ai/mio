@@ -6,15 +6,16 @@ import type {
 } from '../../../../../../shared/native-chat/native-chat-types'
 import { nativeChatAutomationTurnKeys } from '../../../../../../shared/native-chat/transcript/turns/native-chat-automation-turns'
 import { nativeChatActingTurnKeys } from '../../../../../../shared/native-chat/transcript/turns/native-chat-acting-turns'
-import { isNativeChatMioCard } from '../../../../../../shared/native-chat/native-chat-mio-card'
-import type { NativeChatTurnStatus } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
+import {
+  nativeChatSettledTurnKeys,
+  type NativeChatTurnStatus
+} from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 import { isNativeChatRowInLiveWorkingTurn } from '../../../../../../shared/native-chat/transcript/turns/native-chat-live-turn-membership'
 import { nativeChatTurnBarRows } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-grouping'
 import {
   nativeChatTurnFold,
   nativeChatTurnFoldRow
 } from '../../../../../../shared/native-chat/transcript/folding/native-chat-turn-fold'
-import { nativeChatRowRendersContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
 import { nativeChatMarkdownImageSources } from '../../markdown/native-chat-markdown-image-sources'
 import { NATIVE_CHAT_SUBAGENT_HEAD_PX } from '../../viewport/virtualization/native-chat-row-height-estimate'
 import { nativeChatMessageSlotHeight } from './native-chat-message-slot-height'
@@ -112,6 +113,20 @@ export type NativeChatMessageSlot = {
 
 const NO_SUBAGENT_HEADS: readonly NativeChatSubagentHead[] = []
 
+export function transcriptForkPoint(
+  slots: readonly NativeChatTranscriptSlot[],
+  { forkOffer, isWorking, lifecycleWorking }: Omit<NativeChatTranscriptSlotsInput, 'messages'>
+): NativeChatSideChatForkPoint | null {
+  if (!forkOffer) {
+    return null
+  }
+  const newest = slots.findLast(
+    (slot): slot is NativeChatMessageSlot =>
+      slot.kind === 'message' && nativeChatSlotOffersFork(slot, forkOffer)
+  )
+  return nativeChatSideChatForkPoint(newest, isWorking || lifecycleWorking)
+}
+
 export function buildNativeChatTranscriptSlots(
   input: NativeChatTranscriptSlotsInput,
   t?: Translate
@@ -142,14 +157,9 @@ export function buildNativeChatTranscript(
     isWorking,
     lifecycleWorking,
     subagentHeads = NO_SUBAGENT_HEADS,
-    liveReasoningId = null,
-    forkOffer
+    liveReasoningId = null
   } = input
-  const settledTurnKeys = new Set(
-    Object.entries(turnStatuses.completedByTurn)
-      .filter(([, status]) => status.workedSeconds != null)
-      .map(([turnKey]) => turnKey)
-  )
+  const settledTurnKeys = nativeChatSettledTurnKeys(turnStatuses.completedByTurn)
   const { quiet, leaving, messages } = nativeChatShownRows(input, settledTurnKeys, imageSources)
   // Share row rendering facts with fold selection so answer detection agrees with visible prose.
   const foldRows = messages.map((message, index) =>
@@ -170,11 +180,13 @@ export function buildNativeChatTranscript(
   const introTurn = nativeChatBotIntroTurn(input, messages)
   // Turn rows can interleave with other prompts; emit one rollup after their last row.
   const lastRowByTurn = new Map<string, number>()
-  turnKeys.forEach((turnKey, index) => {
-    if (turnKey !== undefined) {
-      lastRowByTurn.set(turnKey, index)
-    }
-  })
+  if (openedPullRequestsByTurn?.size) {
+    turnKeys.forEach((turnKey, index) => {
+      if (turnKey !== undefined && openedPullRequestsByTurn.has(turnKey)) {
+        lastRowByTurn.set(turnKey, index)
+      }
+    })
+  }
   const slots: NativeChatTranscriptSlot[] = []
   let nextHead = 0
   /** Heads whose first row comes before `message`; undefined flushes the rest. */
@@ -222,7 +234,7 @@ export function buildNativeChatTranscript(
       receipt !== undefined ||
       (!folded &&
         message.mergedInto === undefined &&
-        (isNativeChatMioCard(message) || nativeChatRowRendersContent(message.blocks)) &&
+        foldRows[index]!.draws &&
         message.id !== liveReasoningId)
     if (drawsRow || status || openedPullRequests) {
       slots.push({
@@ -260,13 +272,9 @@ export function buildNativeChatTranscript(
   // its last drawn image response. Tools and thoughts never hold them.
   const lastWordsByTurn = new Map<string, NativeChatMessageSlot>()
   const lastImageByTurn = new Map<string, NativeChatMessageSlot>()
-  let newestOffered: NativeChatMessageSlot | undefined
   for (const slot of drawn) {
     if (slot.kind !== 'message') {
       continue
-    }
-    if (forkOffer && nativeChatSlotOffersFork(slot, forkOffer)) {
-      newestOffered = slot
     }
     if (slot.turnKey === undefined) {
       continue
@@ -326,8 +334,6 @@ export function buildNativeChatTranscript(
   return {
     slots: drawn,
     quietTurnKeys: leaving.turns.size ? new Set([...quiet.turns, ...leaving.turns]) : quiet.turns,
-    forkPoint: forkOffer
-      ? nativeChatSideChatForkPoint(newestOffered, isWorking || lifecycleWorking)
-      : null
+    forkPoint: transcriptForkPoint(drawn, input)
   }
 }

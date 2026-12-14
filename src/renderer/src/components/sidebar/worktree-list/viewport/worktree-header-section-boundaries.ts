@@ -4,65 +4,73 @@ import {
 } from '../drag/root-project-header-drop'
 import { estimateRenderRowSize } from './virtual-rows'
 import type { RenderRow } from '../listing/render-row'
-import { getHeaderDragRepo } from '../../../../../../shared/sidebar-list/row-types'
+import {
+  getHeaderDragRepo,
+  type GroupHeaderRow
+} from '../../../../../../shared/sidebar-list/row-types'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 
-function getEstimatedRenderRowStarts(
-  rows: readonly RenderRow[],
+type Header = Extract<RenderRow, { type: 'header' | 'host-header' }>
+
+export function getWorktreeHeaderSections({
+  rows,
+  firstHeaderIndex,
+  hasProjectGroups
+}: {
+  rows: readonly RenderRow[]
   firstHeaderIndex: number
-): number[] {
-  const starts: number[] = []
+  hasProjectGroups: boolean
+}) {
+  const headers: Header[] = []
+  const projectHeaders: GroupHeaderRow[] = []
+  const orderedHostIds: ExecutionHostId[] = []
+  const headerStarts: number[] = []
   let offset = 0
   for (let index = 0; index < rows.length; index++) {
-    starts[index] = offset
+    const row = rows[index]
+    if (row.type === 'header' || row.type === 'host-header') {
+      headers.push(row)
+      headerStarts.push(offset)
+      if (row.type === 'host-header') {
+        orderedHostIds.push(row.hostId)
+      } else {
+        projectHeaders.push(row)
+      }
+    }
     offset += estimateRenderRowSize(rows, index, firstHeaderIndex, null)
   }
-  starts[rows.length] = offset
-  return starts
-}
-
-function findNextHeaderRenderRowIndex(rows: readonly RenderRow[], startIndex: number): number {
-  for (let index = startIndex; index < rows.length; index++) {
-    const row = rows[index]
-    if (row?.type === 'header' || row?.type === 'host-header') {
-      return index
+  headerStarts.push(offset)
+  const repoHeaderSectionEndByRepoId = new Map<string, number>()
+  for (let index = 0; index < headers.length; index++) {
+    const row = headers[index]
+    const repoId = row.type === 'header' ? getHeaderDragRepo(row)?.id : undefined
+    if (repoId) {
+      repoHeaderSectionEndByRepoId.set(repoId, headerStarts[index + 1])
     }
   }
-  return rows.length
-}
-
-export function getRepoHeaderSectionEndByRepoId(args: {
-  rows: readonly RenderRow[]
-  firstHeaderIndex: number
-}): Map<string, number> {
-  const rowStarts = getEstimatedRenderRowStarts(args.rows, args.firstHeaderIndex)
-  const sectionEndByRepoId = new Map<string, number>()
-  for (let index = 0; index < args.rows.length; index++) {
-    const row = args.rows[index]
-    const repoId = row?.type === 'header' ? getHeaderDragRepo(row)?.id : undefined
-    if (!repoId) {
-      continue
-    }
-    const endIndex = findNextHeaderRenderRowIndex(args.rows, index + 1)
-    sectionEndByRepoId.set(
-      repoId,
-      rowStarts[endIndex >= 0 ? endIndex : args.rows.length] ?? rowStarts[args.rows.length] ?? 0
-    )
+  return {
+    headers,
+    orderedHostIds,
+    projectHeaders,
+    repoHeaderSectionEndByRepoId,
+    projectGroupHeaderSectionEndByGroupId: getProjectGroupHeaderSectionEndByGroupId(
+      headers,
+      headerStarts
+    ),
+    rootProjectHeaderSectionEndByKey: hasProjectGroups
+      ? getRootProjectHeaderSectionEndByKey(headers, headerStarts)
+      : new Map<string, number>()
   }
-  return sectionEndByRepoId
 }
 
-export function getProjectGroupHeaderSectionEndByGroupId(args: {
-  rows: readonly RenderRow[]
-  firstHeaderIndex: number
-}): Map<string, number> {
-  const rowStarts = getEstimatedRenderRowStarts(args.rows, args.firstHeaderIndex)
+function getProjectGroupHeaderSectionEndByGroupId(
+  rows: readonly Header[],
+  rowStarts: readonly number[]
+): Map<string, number> {
   const sectionEndByGroupId = new Map<string, number>()
   const pendingGroups: { groupId: string; depth: number }[] = []
-  for (let index = 0; index < args.rows.length; index++) {
-    const row = args.rows[index]
-    if (row.type !== 'header' && row.type !== 'host-header') {
-      continue
-    }
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]
     const depth =
       row.type === 'host-header' || (!row.repo && !row.projectGroup)
         ? Number.NEGATIVE_INFINITY
@@ -77,18 +85,17 @@ export function getProjectGroupHeaderSectionEndByGroupId(args: {
     }
     if (row.type === 'header' && !row.repo && !row.repeated && row.projectGroup?.id) {
       const groupId = row.projectGroup.id
-      sectionEndByGroupId.set(groupId, rowStarts[args.rows.length])
+      sectionEndByGroupId.set(groupId, rowStarts[rows.length])
       pendingGroups.push({ groupId, depth: row.projectGroupDepth ?? 0 })
     }
   }
   return sectionEndByGroupId
 }
 
-export function getRootProjectHeaderSectionEndByKey(
-  rows: readonly RenderRow[],
-  firstHeaderIndex: number
+function getRootProjectHeaderSectionEndByKey(
+  rows: readonly Header[],
+  rowStarts: readonly number[]
 ): Map<string, number> {
-  const rowStarts = getEstimatedRenderRowStarts(rows, firstHeaderIndex)
   const ends = new Map<string, number>()
   let pendingKey: string | undefined
   for (const [index, row] of rows.entries()) {

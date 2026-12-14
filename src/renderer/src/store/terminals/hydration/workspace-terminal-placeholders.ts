@@ -8,6 +8,8 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import { repoRowOwnerStamp } from './workspace-terminal-ssh-placeholders'
+import { createWorktreePlaceholderBuckets } from './workspace-terminal-placeholder-buckets'
+import { getIndexedReposById } from '../../repos/repository-catalog-index'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { splitWorktreeIdForFilesystem } from '../../../../../shared/worktree/id'
 
@@ -15,15 +17,6 @@ export function getPathDisplayName(path: string, fallback: string): string {
   const normalized = path.trim().replace(/[\\/]+$/g, '')
   const basename = normalized.split(/[\\/]/).findLast(Boolean)?.trim()
   return basename || fallback
-}
-
-function runtimePlaceholderOwner(
-  repos: readonly Repo[],
-  repoId: string,
-  hostId: ExecutionHostId
-): Pick<Worktree, 'hostId' | 'runtimeOwnerEnvironmentId'> {
-  const row = repos.find((repo) => repo.id === repoId && getRepoExecutionHostId(repo) === hostId)
-  return row ? repoRowOwnerStamp(row) : { hostId }
 }
 
 export function buildRuntimeSessionPlaceholders({
@@ -38,9 +31,8 @@ export function buildRuntimeSessionPlaceholders({
   repos: readonly Repo[]
   worktreesByRepo: Record<string, Worktree[]>
 } {
-  // Hydration writes these directly; copy only on change to avoid rerendering every whole-array/map selector.
-  let nextRepos: readonly Repo[] = repos
-  let nextWorktreesByRepo = worktreesByRepo
+  const addedRepos = new Map<string, Repo>()
+  const worktreeBuckets = createWorktreePlaceholderBuckets(worktreesByRepo)
   for (const workspaceSessionKey of Object.keys(runtimeHostIdByWorkspaceSessionKey)) {
     const hostId = runtimeHostIdByWorkspaceSessionKey[workspaceSessionKey]
     if (parseExecutionHostId(hostId)?.kind !== 'runtime') {
@@ -57,30 +49,27 @@ export function buildRuntimeSessionPlaceholders({
     if (!parsed) {
       continue
     }
-    const existingRepo = nextRepos.some((repo) => repo.id === parsed.repoId)
-    if (!existingRepo) {
+    const rows = getIndexedReposById(repos, parsed.repoId)
+    if (rows.length === 0 && !addedRepos.has(parsed.repoId)) {
       // Why: remote catalogs load after hydration but host-split session writes need owner metadata; skip if the repo id already exists to avoid duplicates.
-      nextRepos = [
-        ...nextRepos,
-        {
-          id: parsed.repoId,
-          path: parsed.worktreePath,
-          displayName: getPathDisplayName(parsed.worktreePath, parsed.repoId),
-          badgeColor: DEFAULT_REPO_BADGE_COLOR,
-          addedAt: 0,
-          connectionId: null,
-          executionHostId: hostId
-        }
-      ]
+      addedRepos.set(parsed.repoId, {
+        id: parsed.repoId,
+        path: parsed.worktreePath,
+        displayName: getPathDisplayName(parsed.worktreePath, parsed.repoId),
+        badgeColor: DEFAULT_REPO_BADGE_COLOR,
+        addedAt: 0,
+        connectionId: null,
+        executionHostId: hostId
+      })
     }
-    const current = nextWorktreesByRepo[parsed.repoId] ?? []
-    if (current.some((worktree) => worktree.id === worktreeId)) {
+    if (worktreeBuckets.has(parsed.repoId, worktreeId)) {
       continue
     }
+    const ownerRow = rows.find((repo) => getRepoExecutionHostId(repo) === hostId)
     const placeholder: Worktree = {
       id: worktreeId,
       repoId: parsed.repoId,
-      ...runtimePlaceholderOwner(nextRepos, parsed.repoId, hostId),
+      ...(ownerRow ? repoRowOwnerStamp(ownerRow) : { hostId }),
       displayName: getPathDisplayName(parsed.worktreePath, parsed.repoId),
       comment: '',
       linkedIssue: null,
@@ -99,9 +88,10 @@ export function buildRuntimeSessionPlaceholders({
       isBare: false,
       isMainWorktree: false
     }
-    nextWorktreesByRepo =
-      nextWorktreesByRepo === worktreesByRepo ? { ...worktreesByRepo } : nextWorktreesByRepo
-    nextWorktreesByRepo[parsed.repoId] = [...current, placeholder]
+    worktreeBuckets.append(parsed.repoId, placeholder)
   }
-  return { repos: nextRepos, worktreesByRepo: nextWorktreesByRepo }
+  return {
+    repos: addedRepos.size ? [...repos, ...addedRepos.values()] : repos,
+    worktreesByRepo: worktreeBuckets.finish()
+  }
 }

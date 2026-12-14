@@ -1,6 +1,15 @@
-import type { PendingStreamDataBatch } from './daemon-stream-data-batch'
-import type { StreamFrames, StreamWriteChunk } from '../framing/daemon-stream-data-split'
-import { accountDaemonStreamEntry } from './daemon-stream-entry-accounting'
+import type { PendingStreamDataBatch, StreamQueueEntry } from './daemon-stream-data-batch'
+import {
+  clampToSafeBulkWriteSplitIndex,
+  type StreamFrames,
+  type StreamWriteChunk
+} from '../framing/daemon-stream-data-split'
+import {
+  accountDaemonStreamEntry,
+  releaseDaemonStreamEntry
+} from './daemon-stream-entry-accounting'
+
+const BULK_WRITE_SLICE_CHARS = 64 * 1024
 
 export type DaemonStreamEnqueueOptions = {
   flushImmediately?: boolean
@@ -48,21 +57,81 @@ export function appendDaemonStreamData(
   return queuedAfter
 }
 
-function takeDaemonStreamSession(
+export function takeDaemonStreamDataSlice(
+  batch: PendingStreamDataBatch,
+  entry: StreamQueueEntry
+): { data: string; sequenceChars: number; complete: boolean } {
+  const end =
+    entry.transformed || entry.data.length <= BULK_WRITE_SLICE_CHARS
+      ? entry.data.length
+      : clampToSafeBulkWriteSplitIndex(entry.data, BULK_WRITE_SLICE_CHARS)
+  const data = entry.data.slice(0, end)
+  const entrySequenceChars = entry.sequenceChars ?? entry.data.length
+  const sequenceChars = entry.transformed
+    ? entrySequenceChars
+    : entrySequenceChars === 0
+      ? 0
+      : data.length
+  const complete = end >= entry.data.length
+  if (complete) {
+    releaseDaemonStreamEntry(batch, entry)
+  } else {
+    entry.data = entry.data.slice(end)
+    const remainingSequenceChars = entrySequenceChars - sequenceChars
+    entry.sequenceChars =
+      remainingSequenceChars === entry.data.length ? undefined : remainingSequenceChars
+  }
+  batch.queuedChars -= data.length
+  const remaining = (batch.queuedCharsBySession.get(entry.sessionId) ?? data.length) - data.length
+  if (remaining <= 0) {
+    batch.queuedCharsBySession.delete(entry.sessionId)
+    batch.droppableQueuedSessionIds.delete(entry.sessionId)
+  } else {
+    batch.queuedCharsBySession.set(entry.sessionId, remaining)
+  }
+  return { data, sequenceChars, complete }
+}
+
+function removeSessionEntries(
   batch: PendingStreamDataBatch,
   sessionId: string
-): PendingStreamDataBatch['queue'] {
-  const flushed: PendingStreamDataBatch['queue'] = []
-  const retained: PendingStreamDataBatch['queue'] = []
+): StreamQueueEntry[] {
+  let start = batch.queue.length
+  let tailBytes = 0
+  while (start > 0 && batch.queue[start - 1].sessionId === sessionId) {
+    start--
+    tailBytes += batch.queue[start].retainedBytes ?? 0
+  }
+  if (start === 0) {
+    const entries = batch.queue
+    batch.queue = []
+    return entries
+  }
+  if (tailBytes === batch.queuedMetadataBytesBySession.get(sessionId)) {
+    return batch.queue.splice(start)
+  }
+
+  const flushed: StreamQueueEntry[] = []
+  let retained = 0
   for (const entry of batch.queue) {
     if (entry.sessionId === sessionId) {
       flushed.push(entry)
-      batch.queuedChars -= entry.data.length
     } else {
-      retained.push(entry)
+      batch.queue[retained++] = entry
     }
   }
-  batch.queue = retained
+  batch.queue.length = retained
+  return flushed
+}
+
+function takeDaemonStreamSession(
+  batch: PendingStreamDataBatch,
+  sessionId: string
+): StreamQueueEntry[] {
+  const flushed = removeSessionEntries(batch, sessionId)
+  for (const entry of flushed) {
+    batch.queuedChars -= entry.data.length
+  }
   batch.queuedCharsBySession.delete(sessionId)
   batch.queuedMetadataBytesBySession.delete(sessionId)
   batch.droppableQueuedSessionIds.delete(sessionId)

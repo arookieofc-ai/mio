@@ -138,15 +138,32 @@ export function automationRunInstructions(text: string, run: AutomationRunMessag
 
 /** A run's Wait over card says what the run row already does: same automation, same ending. Expiry
  *  runs nothing, and a run with no ending (Run now) never stands for a card. */
-export function automationRunCoversWaitEnded(
-  run: { automation: { id: string }; wait?: WaitEnding },
-  card: { automation: { id: string }; ending: WaitEnding }
-): boolean {
-  return (
-    card.ending.kind !== 'expired' &&
-    run.wait !== undefined &&
-    run.automation.id === card.automation.id &&
-    run.wait.kind === card.ending.kind &&
-    run.wait.at === card.ending.at
-  )
+export class AutomationWaitCoverage {
+  private readonly times = {
+    event: new Map<string, number | Set<number>>(),
+    deadline: new Map<string, number | Set<number>>()
+  }
+
+  add(automationId: string, ending: WaitEnding): void {
+    if (ending.kind === 'expired' || Number.isNaN(ending.at)) {
+      return
+    }
+    const byId = this.times[ending.kind]
+    const prior = byId.get(automationId)
+    if (prior === undefined) {
+      byId.set(automationId, ending.at)
+    } else if (typeof prior !== 'number') {
+      prior.add(ending.at)
+    } else if (prior !== ending.at) {
+      byId.set(automationId, new Set([prior, ending.at]))
+    }
+  }
+
+  covers(automationId: string, ending: WaitEnding): boolean {
+    if (ending.kind === 'expired') {
+      return false
+    }
+    const times = this.times[ending.kind].get(automationId)
+    return typeof times === 'number' ? times === ending.at : times?.has(ending.at) === true
+  }
 }

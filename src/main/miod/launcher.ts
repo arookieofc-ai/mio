@@ -8,7 +8,7 @@ import {
   handoffToBundledMiod
 } from './runtime-launch/miod-bundled-runtime'
 import { MIOD_EXIT_CONFIGURATION } from './serve-startup/miod-configuration-exit'
-import { enableManagedMiodCompileCache } from './runtime-launch/miod-compile-cache'
+import { enableMiodCompileCache } from './runtime-launch/miod-compile-cache'
 
 declare const MIOD_SERVER_SHA256: string
 
@@ -26,7 +26,7 @@ async function launchMiod(): Promise<void> {
   ) {
     throw new Error('The Mio server does not match its launcher')
   }
-  enableManagedMiodCompileCache(dirname(entry))
+  await enableMiodCompileCache(dirname(entry))
   createRequire(entry)(server)
 }
 

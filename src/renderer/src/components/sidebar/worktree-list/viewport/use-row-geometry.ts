@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import type React from 'react'
-import type { RenderRow } from '../listing/render-row'
+import { getSidebarLayoutRows, type RenderRow } from '../listing/render-row'
 import type { LineageRowProjection } from '../listing/lineage-row-projection'
 import type { WorktreeListVirtualizer } from './use-virtualizer'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
@@ -151,7 +151,8 @@ export function useWorktreeRowGeometry(args: {
   virtualization: WorktreeListVirtualizer
   scrollRef: React.RefObject<HTMLDivElement | null>
 }) {
-  const { rows, projection, virtualization, scrollRef } = args
+  const { projection, virtualization, scrollRef } = args
+  const rows = getSidebarLayoutRows(args.rows)
   const indexes = useMemo(() => getWorktreeDragIndexes(rows), [rows])
   const getUnits = useCallback(
     (draggingWorktreeId: string | null) =>

@@ -8,7 +8,10 @@ const indexes = new WeakMap<readonly OpenFile[], Map<string, OpenFile>>()
 export function openFileIndex(files: readonly OpenFile[]): ReadonlyMap<string, OpenFile> {
   let index = indexes.get(files)
   if (!index) {
-    index = new Map(files.map((file) => [file.id, file]))
+    index = new Map()
+    for (const file of files) {
+      index.set(file.id, file)
+    }
     indexes.set(files, index)
   }
   return index
@@ -43,20 +46,22 @@ export function editorContentIsReferenced(
 type PlacementIndex = {
   tabById: Map<string, Tab>
   workspaceByTabId: Map<string, string>
-  workspacesByEntityId: Map<string, Set<string>>
+  workspacesByEntityId: ReadonlyMap<string, ReadonlySet<string>>
   tabIdsByEntityId: Map<string, Set<string>>
 }
 const placementIndexes = new WeakMap<AppState['unifiedTabsByWorktree'], PlacementIndex>()
 export function editorPlacementIndex(tabs: AppState['unifiedTabsByWorktree']): PlacementIndex {
   let index = placementIndexes.get(tabs)
   if (!index) {
+    const workspacesByEntityId = new Map<string, Set<string>>()
     index = {
       tabById: new Map(),
       workspaceByTabId: new Map(),
-      workspacesByEntityId: new Map(),
+      workspacesByEntityId,
       tabIdsByEntityId: new Map()
     }
     for (const [workspaceId, rows] of Object.entries(tabs)) {
+      let onlyWorkspace: Set<string> | undefined
       for (const tab of rows) {
         index.tabById.set(tab.id, tab)
         index.workspaceByTabId.set(tab.id, workspaceId)
@@ -66,9 +71,15 @@ export function editorPlacementIndex(tabs: AppState['unifiedTabsByWorktree']): P
         const tabIds = index.tabIdsByEntityId.get(tab.entityId) ?? new Set<string>()
         tabIds.add(tab.id)
         index.tabIdsByEntityId.set(tab.entityId, tabIds)
-        const owners = index.workspacesByEntityId.get(tab.entityId) ?? new Set<string>()
-        owners.add(workspaceId)
-        index.workspacesByEntityId.set(tab.entityId, owners)
+        const owners = workspacesByEntityId.get(tab.entityId)
+        if (!owners) {
+          onlyWorkspace ??= new Set([workspaceId])
+          workspacesByEntityId.set(tab.entityId, onlyWorkspace)
+        } else if (!owners.has(workspaceId)) {
+          const expanded = owners.size === 1 ? new Set(owners) : owners
+          expanded.add(workspaceId)
+          workspacesByEntityId.set(tab.entityId, expanded)
+        }
       }
     }
     placementIndexes.set(tabs, index)

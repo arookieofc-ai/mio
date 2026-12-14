@@ -65,11 +65,10 @@ export function createTabsCloseActions(
         group?.tabOrder ?? (state.unifiedTabsByWorktree[worktreeId] ?? []).map((item) => item.id)
 
       const dedupedGroupOrder = dedupeTabOrder(groupOrder)
-      const remainingOrder = dedupeTabOrder(dedupedGroupOrder.filter((id) => id !== tabId))
+      const remainingOrder = dedupedGroupOrder.filter((id) => id !== tabId)
+      const wasLastTab = remainingOrder.length === 0
 
       if (tab.contentType === 'terminal' && !opts?.terminalRetirementHandled) {
-        const wasLastTab =
-          dedupeTabOrder(dedupedGroupOrder.filter((id) => id !== tabId)).length === 0
         // Why: unified-only hydrated tabs still own provider sessions without a legacy row, so retire every terminal close by entity id.
         get().closeTab(tab.entityId, {
           recordInteraction: opts?.recordInteraction,
@@ -78,7 +77,6 @@ export function createTabsCloseActions(
         return { closedTabId: tabId, wasLastTab, worktreeId }
       }
 
-      const wasLastTab = remainingOrder.length === 0
       const retainedChatView =
         tab.contentType === 'agent-session' &&
         opts?.preserveAgentSession &&

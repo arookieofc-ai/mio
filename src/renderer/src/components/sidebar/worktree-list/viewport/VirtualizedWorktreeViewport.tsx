@@ -11,6 +11,7 @@ import { renderWorktreeSidebarDropIndicators } from './drop-indicators'
 import { useWorktreeListScrollToTop } from './use-scroll-to-top'
 import { getActiveDescendantOptionId } from '../navigation/active-descendant-option'
 import { useDraggedSubtreeRanges, useLineageRowProjection } from '../listing/lineage-row-projection'
+import { getSidebarHeaderLayout, getSidebarLayoutRows } from '../listing/render-row'
 import { useFolderWorkspacePathStatusRows } from '../listing/use-folder-path-statuses'
 import { useGroupToggleWithScrollAnchor } from './use-group-toggle'
 import { usePendingSidebarReveal } from '../navigation/use-pending-reveal'
@@ -74,8 +75,10 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   const settings = useAppStore((s) => s.settings)
   const worktreeVisibilityDefaultsByHost = useAppStore((s) => s.worktreeVisibilityDefaultsByHost)
   const lineageParentIdentities = useAppStoreWithHostStatuses(selectSidebarLineageParentIdentities)
+  const layoutRows = getSidebarLayoutRows(rows)
+  const headerRows = getSidebarHeaderLayout(rows)
   const projectHeaderHostContexts = useProjectHeaderHostContexts({
-    rows,
+    rows: headerRows,
     visibleProjectRepoIdsBySection: props.visibleProjectRepoIdsBySection,
     hosts: props.hostOptions ?? EMPTY_HOST_OPTIONS,
     repoMap,
@@ -137,8 +140,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   })
 
   const headerDrag = useWorktreeSidebarHeaderDrag({
-    rows,
-    renderRows,
+    renderRows: headerRows,
     firstHeaderIndex,
     allRepoIds: props.allRepoIds,
     repoMap,
@@ -161,8 +163,9 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   })
   const rowGeometry = useWorktreeRowGeometry({ rows, projection, virtualization, scrollRef })
 
-  const session = useWorktreeDragSession({ rows, scrollRef, geometry: rowGeometry })
+  const session = useWorktreeDragSession({ rows: layoutRows, scrollRef, geometry: rowGeometry })
   const lineageDrop = useWorktreeLineageDropCommit({
+    worktrees: props.allWorktrees,
     repoMap,
     worktreeMap,
     worktreeLineageById,
@@ -177,7 +180,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   })
 
   const primaryActive = usePrimaryActiveWorktreeRow({
-    rows,
+    rows: layoutRows,
     activeWorktreeId,
     activeWorkspaceExecutionHostId: props.activeWorkspaceExecutionHostId,
     pinnedDisplayPolicy,

@@ -4,6 +4,8 @@ import {
   type FeatureInteractionUsageBucket
 } from './feature-interaction-usage-buckets'
 
+export const MAX_FEATURE_INTERACTION_BATCH = 1024
+
 export type FeatureInteractionRecord = {
   /** Unix timestamp in milliseconds for the first local interaction. */
   firstInteractedAt: number
@@ -13,6 +15,24 @@ export type FeatureInteractionRecord = {
 export type FeatureInteractionState = Partial<
   Record<FeatureInteractionId, FeatureInteractionRecord>
 >
+
+export function incrementFeatureInteraction(
+  current: FeatureInteractionState,
+  id: FeatureInteractionId,
+  count: number
+): FeatureInteractionState {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_FEATURE_INTERACTION_BATCH) {
+    throw new RangeError('Invalid feature interaction count')
+  }
+  const existing = current[id]
+  return {
+    ...current,
+    [id]: {
+      firstInteractedAt: existing?.firstInteractedAt ?? Date.now(),
+      interactionCount: (existing?.interactionCount ?? 0) + count
+    }
+  }
+}
 
 export type FeatureInteractionTelemetryBucketState = Partial<
   Record<FeatureInteractionId, FeatureInteractionUsageBucket>

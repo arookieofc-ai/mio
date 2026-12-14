@@ -8,7 +8,7 @@ import { openBotHome, readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import { activateAndRevealFolderWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 import { useAppStore } from '@/store'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -51,7 +51,7 @@ function resolveWorkspace(workspaceId: string): { id: string; root: string } | n
     ? Object.values(worktrees)
         .flat()
         .find((entry) => entry.identity?.key === identity)
-    : getIndexedWorktreeMap(worktrees).get(workspaceId)
+    : getIndexedWorktreeById(worktrees, workspaceId)
   return worktree ? { id: worktree.id, root: worktree.path } : null
 }
 

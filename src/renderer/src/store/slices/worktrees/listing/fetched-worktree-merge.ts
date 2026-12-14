@@ -10,6 +10,7 @@ import {
   worktreesDifferOnlyInSortOrder
 } from './worktree-catalog-visibility'
 import { catalogRowsEqual } from '../../../../lib/catalog-reconciliation/catalog-row-reconciliation'
+import { withCatalogEntry } from '../../../../lib/catalog-reconciliation/catalog-record-reconciliation'
 import { mergeDetectedWorktreesForHost } from './detected-worktree-host-merge'
 import {
   getRemovedWorktreeIdsAfterAuthoritativeScan,
@@ -112,27 +113,26 @@ export function mergeFetchedWorktrees(
       incoming,
       s.worktreesByRepo[args.repoId]
     )
-    const currentForHost = (s.worktreesByRepo[args.repoId] ?? []).filter((worktree) =>
-      worktreeMatchesHost(worktree, args.hostId, matchOptions)
-    )
+    const detected = s.detectedWorktreesByRepo
     const mergedDetected = mergeDetectedWorktreesForHost(
-      s.detectedWorktreesByRepo[args.repoId],
+      detected[args.repoId],
       refreshResult,
       args.hostId,
       args,
       matchOptions
     )
-    const detectedChanged = !areDetectedWorktreeResultsEqual(
-      s.detectedWorktreesByRepo[args.repoId],
-      mergedDetected
-    )
+    const detectedChanged = !areDetectedWorktreeResultsEqual(detected[args.repoId], mergedDetected)
     const detectedPatch = detectedChanged
-      ? { detectedWorktreesByRepo: { ...s.detectedWorktreesByRepo, [args.repoId]: mergedDetected } }
+      ? { detectedWorktreesByRepo: withCatalogEntry(detected, args.repoId, mergedDetected) }
       : null
     const authorityPatch = appliedWorktreeCatalogAuthorityPatch(s, args.repoId, args.refresh)
     // Stored rows from a stopped WSL distro lack branch state the scanned rows already have.
     const keepCurrent = worktrees.length === 0 || !!args.refresh.result.wslDistroStopped
-    if (!args.refresh.result.authoritative && keepCurrent && currentForHost.length > 0) {
+    if (
+      !args.refresh.result.authoritative &&
+      keepCurrent &&
+      currentWorktrees?.some((worktree) => worktreeMatchesHost(worktree, args.hostId, matchOptions))
+    ) {
       return authorityPatch || detectedPatch ? { ...authorityPatch, ...detectedPatch } : s
     }
     const mergedWorktrees = mergeWorktreesForHost(
@@ -175,10 +175,7 @@ export function mergeFetchedWorktrees(
       ...authorityPatch,
       ...(worktreesChanged
         ? {
-            worktreesByRepo: {
-              ...s.worktreesByRepo,
-              [args.repoId]: mergedWorktrees
-            },
+            worktreesByRepo: withCatalogEntry(s.worktreesByRepo, args.repoId, mergedWorktrees),
             // Why: an order save re-reads as a sortOrder-only change; re-sorting on it would schedule the next save (#27268).
             ...(worktreesDifferOnlyInSortOrder(s.worktreesByRepo[args.repoId], mergedWorktrees)
               ? { sortOrderEpoch: s.sortOrderEpoch + 1 }

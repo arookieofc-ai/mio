@@ -22,6 +22,7 @@ import {
   buildFeedHostOptions,
   feedPairedDeviceIdsByEnvironment,
   feedWorktreeHostId,
+  getFeedPlanningIndex,
   indexSidebarFeed,
   rankSidebarFeedWorktrees,
   type SidebarFeedIndex
@@ -47,6 +48,7 @@ import {
 import type { PinnedWorktreeDisplayPolicy, Row, WorktreeGroupBy } from '../row-types'
 import type { SidebarFeedWindowExtras } from '../sidebar-feed-extras'
 import type { SidebarFeedDomains } from './sidebar-feed-domains'
+import type { SidebarFeedWorkspace } from './sidebar-feed-worktrees'
 import { planSidebarRows } from '../sidebar-row-plan'
 import type { FeedLineagePolicy } from './sidebar-feed-lineage-parents'
 import type { WorkspaceSortBy as SortBy } from '../../workspace-view/workspace-row-sort'
@@ -96,7 +98,7 @@ export type SidebarFeedRows = {
 export type SidebarFeedPlan = {
   visibleWorktrees: Worktree[]
   plan: ReturnType<typeof planSidebarRows>
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   lineageById: Record<string, WorktreeLineage>
   placeholderRepoIds: Set<string>
   visibleProjectGroups: readonly ProjectGroup[]
@@ -119,29 +121,16 @@ export function planSidebarFeedRows(
   const { repos, projectGroups } = catalog
   const { defaultHostId, groupBy } = view
   const { workspaces, worktrees: allWorktrees, folderWorkspaces, repoMap } = index
-  const byIdentity = new Map(workspaces.map((entry) => [entry.identity, entry]))
-  const worktreeMap = new Map<string, Worktree>()
-  const ancestorByIdentity = new Map<string, Worktree>()
-  const worktreesByRepo: Record<string, Worktree[]> = {}
-  for (const worktree of allWorktrees) {
-    if (!worktreeMap.has(worktree.id)) {
-      worktreeMap.set(worktree.id, worktree)
-    }
-    if (!worktree.isArchived) {
-      ancestorByIdentity.set(getWorktreeHostIdentity(worktree), worktree)
-    }
-    const repoWorktrees = worktreesByRepo[worktree.repoId]
-    if (repoWorktrees) {
-      repoWorktrees.push(worktree)
-    } else {
-      worktreesByRepo[worktree.repoId] = [worktree]
-    }
-  }
+  const { worktreeMap, ancestorByIdentity, worktreesByRepo } = getFeedPlanningIndex(allWorktrees)
   // Each row carries its own edge (sidebar-feed-worktrees.ts); an id-keyed map would keep one host's.
   const lineageById = NO_LINEAGE_MAP
   const retained = new Set(domains.retention?.retainedIds)
   const rankByIdentity = new Map(rankedIdentities.map((identity, rank) => [identity, rank]))
-  const factsOf = (worktree: Worktree) => byIdentity.get(getWorktreeHostIdentity(worktree))?.facts
+  let byIdentity: Map<string, SidebarFeedWorkspace> | undefined
+  const factsOf = (worktree: Worktree) => {
+    byIdentity ??= new Map(workspaces.map((entry) => [entry.identity, entry]))
+    return byIdentity.get(getWorktreeHostIdentity(worktree))?.facts
+  }
   const pairedDeviceIdsByEnvironment = feedPairedDeviceIdsByEnvironment(domains)
   const hiddenProjects = indexHiddenProjects(repos, defaultHostId)
 
@@ -198,9 +187,11 @@ export function planSidebarFeedRows(
     visibleHostIdSet,
     defaultHostId
   )
-  const listed = new Set(workspaces.map((entry) => entry.worktree.id))
+  const listed = domains.creations.size
+    ? new Set(workspaces.map((entry) => entry.worktree.id))
+    : null
   const pendingCreations = [...domains.creations].flatMap(([creationId, creation]) =>
-    creation.worktreeId !== undefined && listed.has(creation.worktreeId)
+    creation.worktreeId !== undefined && listed?.has(creation.worktreeId)
       ? []
       : [{ creationId, repoId: creation.repoId }]
   )

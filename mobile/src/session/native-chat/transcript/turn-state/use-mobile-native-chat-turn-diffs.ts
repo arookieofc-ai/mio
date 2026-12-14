@@ -19,6 +19,9 @@ export function useMobileNativeChatTurnDiffs(
     }
     const keys = structured ? turnKeys : nativeChatTurnMembership(rows, null).turnKeys
     const diffs = nativeChatTurnDiffs(rows, keys, undefined, partialTurnKey)
+    if (!diffs.size) {
+      return diffs
+    }
     const lastRows = new Map<string, string>()
     rows.forEach((row, index) => {
       const key = keys[index]

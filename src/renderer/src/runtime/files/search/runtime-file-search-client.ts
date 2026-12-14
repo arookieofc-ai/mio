@@ -13,12 +13,14 @@ import {
   shouldExcludeQuickOpenRelPath
 } from '../../../../../shared/quick-open/quick-open-filter'
 import type { RuntimeFileOperationArgs } from '../runtime-file-client-types'
+import { debounceRuntimeFileRequest } from '../runtime-file-request-debounce'
 import {
   createEmptyRuntimeFileSearchResult,
   getRuntimeFileSearchRejectedField
 } from './runtime-file-search-bounds'
 import {
   hasCachedLegacyQuickOpenInventory,
+  searchIndexedLegacyInventory,
   searchLegacyQuickOpenInventory,
   validateLegacyQuickOpenRecentCandidates
 } from './runtime-legacy-quick-open-inventory'
@@ -177,14 +179,36 @@ export async function searchRuntimeFilePaths(
     excludePaths?: string[]
     requestToken?: string
     signal?: AbortSignal
-  }
+  },
+  scanDelayMs = 0
 ): Promise<{ files: string[]; truncated: boolean }> {
   const target = context.target
+  const limit = args.limit ?? 32
+  const allowCached = args.includeIgnored !== false && !args.followSymlinks
+  const legacy =
+    target.kind === 'environment' && context.worktreeId
+      ? {
+          ...args,
+          target,
+          limit,
+          worktreePath: context.worktreePath,
+          worktreeSelector: toRuntimeWorktreeSelector(context.worktreeId)
+        }
+      : undefined
+  if (scanDelayMs && args.signal) {
+    const cached =
+      legacy && allowCached && !args.signal.aborted && searchIndexedLegacyInventory(legacy)
+    if (cached) {
+      return cached
+    }
+    return debounceRuntimeFileRequest(scanDelayMs, args.signal, () =>
+      searchRuntimeFilePaths(context, args)
+    )
+  }
   if (target.kind !== 'environment') {
     if (!context.connectionId || !context.worktreePath) {
       return { files: [], truncated: false }
     }
-    const limit = args.limit ?? 32
     const files = await window.api.fs.listFiles({
       rootPath: context.worktreePath,
       connectionId: context.connectionId,
@@ -198,24 +222,13 @@ export async function searchRuntimeFilePaths(
     })
     return { files: files.slice(0, limit), truncated: files.length > limit }
   }
-  if (!context.worktreeId) {
+  if (!legacy) {
     return { files: [], truncated: false }
   }
-  const worktreeSelector = toRuntimeWorktreeSelector(context.worktreeId)
-  const limit = args.limit ?? 32
-  const searchLegacy = () =>
-    searchLegacyQuickOpenInventory({
-      target,
-      worktreeSelector,
-      query: args.query,
-      limit,
-      worktreePath: context.worktreePath,
-      excludePaths: args.excludePaths,
-      signal: args.signal
-    })
+  const { worktreeSelector } = legacy
   const searchLegacyOrRequireUpdate = async () => {
     try {
-      return await searchLegacy()
+      return await searchLegacyQuickOpenInventory(legacy)
     } catch (error) {
       if (error instanceof RuntimeRpcCallError && error.code === 'method_not_found') {
         throw new Error(QUICK_OPEN_REMOTE_UPDATE_REQUIRED_MESSAGE)
@@ -224,11 +237,10 @@ export async function searchRuntimeFilePaths(
     }
   }
   if (
-    args.includeIgnored !== false &&
-    !args.followSymlinks &&
+    allowCached &&
     hasCachedLegacyQuickOpenInventory(target, worktreeSelector, context.worktreePath)
   ) {
-    return searchLegacy()
+    return searchLegacyQuickOpenInventory(legacy)
   }
   let result: RuntimeFileListResult
   try {

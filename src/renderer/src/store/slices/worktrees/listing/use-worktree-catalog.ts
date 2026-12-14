@@ -14,7 +14,7 @@ export const useWorktreesForRepo = (repoId: string | null) =>
   )
 
 export const useAllWorktrees = () =>
-  useAppStore((s) => getCachedAllWorktrees(selectWorktreesByRepo(s)))
+  getCachedAllWorktrees(useAppStore((s) => selectWorktreesByRepo(s)))
 
 export const useWorktreeMap = () =>
-  useAppStore((s) => getCachedWorktreeMap(selectWorktreesByRepo(s)))
+  getCachedWorktreeMap(useAppStore((s) => selectWorktreesByRepo(s)))

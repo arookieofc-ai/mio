@@ -37,6 +37,9 @@ function retainedStart(
   cap: number
 ): number {
   const start = Math.max(0, items.length - cap)
+  if (items.length - start <= ownLimit) {
+    return start
+  }
   let own = 0
   for (let index = items.length - 1; index >= start; index -= 1) {
     if (!isRootAgentJournalItem(items[index])) {
@@ -62,6 +65,9 @@ export function mergeSubmissions(
     byId.set(submission.clientMessageId, submission)
   }
   const sorted = [...byId.values()].sort((left, right) => left.submittedAt - right.submittedAt)
+  if (sorted.length <= MAX_RETAINED_SUBMISSIONS) {
+    return sorted
+  }
   const itemIds = new Set(
     items
       .filter((item) => item.body.kind === 'message' && item.body.role === 'user')

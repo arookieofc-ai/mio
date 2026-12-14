@@ -25,8 +25,15 @@ export function nativeChatWorkRunMember(
     // Live thinking stays separate; ended thoughts join runs, including textless thoughts that render nothing.
     return scopeIsWorking && message.state === 'running' ? null : 'thought'
   }
-  if (memberFacts.has(message)) {
-    return memberFacts.get(message)!
+  if (
+    message.role !== 'assistant' ||
+    (message.blocks.length === 1 && message.blocks[0]?.type === 'text')
+  ) {
+    return null
+  }
+  const cached = memberFacts.get(message)
+  if (cached !== undefined) {
+    return cached
   }
   const member = deriveWorkRunMember(message)
   memberFacts.set(message, member)
@@ -36,7 +43,6 @@ export function nativeChatWorkRunMember(
 function deriveWorkRunMember(message: NativeChatMessage): NativeChatWorkRunMember | null {
   const content = deriveNativeChatRowContent(message.blocks)
   if (
-    message.role !== 'assistant' ||
     content.tools.length === 0 ||
     content.subagentGroups.length > 0 ||
     content.backgroundTasks.length > 0 ||
@@ -67,6 +73,9 @@ export function nativeChatWorkRunSpans(rows: readonly NativeChatWorkRunRow[]): n
   let hasCall = false
   let scope: string | undefined
   const close = (): void => {
+    if (open.length === 0) {
+      return
+    }
     if (open.length > 1 && hasCall) {
       spans.push(open)
     }

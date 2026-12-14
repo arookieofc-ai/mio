@@ -7,6 +7,10 @@ import type {
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
 import { tabHasProtectedTitle } from '../../../../../../shared/agent-status/presentation/agent-generated-tab-title-rules'
 import type { AgentStatusTabPrefixDropState } from '../retirement/agent-status-drop-reducer'
+import {
+  getFirstTerminalTab,
+  getFirstTerminalTabOwnerWorktreeId
+} from '../../../terminals/ownership/terminal-tab-owner-index'
 
 export function paneKeyMatchesAnyTabPrefix(paneKey: string, tabPrefixes: string[]): boolean {
   for (const prefix of tabPrefixes) {
@@ -39,18 +43,10 @@ export function agentStatusTabAlreadyHasProtectedOrGeneratedTitle(
     return false
   }
   const ownerTabs = worktreeId ? state.tabsByWorktree[worktreeId] : undefined
-  if (ownerTabs) {
-    const tab = ownerTabs.find((candidate) => candidate.id === tabId)
-    return Boolean(tab && (tabHasProtectedTitle(tab) || tab.generatedTitle?.trim()))
-  }
-  for (const tabs of Object.values(state.tabsByWorktree)) {
-    const tab = tabs.find((candidate) => candidate.id === tabId)
-    if (!tab) {
-      continue
-    }
-    return Boolean(tabHasProtectedTitle(tab) || tab.generatedTitle?.trim())
-  }
-  return false
+  const tab = ownerTabs
+    ? ownerTabs.find((candidate) => candidate.id === tabId)
+    : getFirstTerminalTab(state.tabsByWorktree, tabId)
+  return Boolean(tab && (tabHasProtectedTitle(tab) || tab.generatedTitle?.trim()))
 }
 
 export function getLeafIdFromPaneKey(paneKey: string): string | null {
@@ -131,12 +127,7 @@ export function findAgentPaneWorktreeId(
   if (!tabId) {
     return null
   }
-  for (const [worktreeId, tabs] of Object.entries(state.tabsByWorktree)) {
-    if (tabs.some((tab) => tab.id === tabId)) {
-      return worktreeId
-    }
-  }
-  return null
+  return getFirstTerminalTabOwnerWorktreeId(state.tabsByWorktree, tabId)
 }
 
 export function findTabForAgentEntry(

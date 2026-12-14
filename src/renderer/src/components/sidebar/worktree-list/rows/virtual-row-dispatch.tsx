@@ -22,7 +22,7 @@ import type { ImportedWorktreeCardActionState } from '../listing/imported-worktr
 import type { NewExternalWorktreesInboxActionState } from '../listing/new-external-worktrees-inbox-actions'
 import type { useHostHeaderDrag } from '../drag/host-header-drag'
 import { HostSectionHeader } from './HostSectionHeader'
-import { renderFolderWorkspaceOption, type FolderWorkspaceRowContext } from './folder-row'
+import { FolderWorkspaceOption, type FolderWorkspaceRowContext } from './folder-row'
 import type { LineageToggleHandler } from '../../workspace-card/identity/worktree-lineage-toggle-handler-cache'
 import {
   renderImportedWorktreesVirtualRow,
@@ -254,19 +254,16 @@ export function renderWorktreeVirtualRow(
           />
         )}
         <div className={cn('relative', sourceHidden && 'pointer-events-none opacity-0')}>
-          {folder
-            ? renderFolderWorkspaceOption({
-                ctx: ctx.folderWorkspace,
-                row,
-                frame,
-                lineage: { onToggle: folderLineageToggle(ctx, row), childIsActive: activeFamily }
-              })
-            : renderWorktreeItemRow(
-                ctx.item,
-                row,
-                frame,
-                activeFamily && frame.root === vItem.index
-              )}
+          {folder ? (
+            <FolderWorkspaceOption
+              ctx={ctx.folderWorkspace}
+              row={row}
+              frame={frame}
+              lineage={{ onToggle: folderLineageToggle(ctx, row), childIsActive: activeFamily }}
+            />
+          ) : (
+            renderWorktreeItemRow(ctx.item, row, frame, activeFamily && frame.root === vItem.index)
+          )}
         </div>
       </div>
     </div>

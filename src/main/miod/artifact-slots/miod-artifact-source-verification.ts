@@ -1,7 +1,6 @@
-import { createHash, type Hash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { mapWithConcurrencyUntilFailure } from '../../../shared/concurrency/map-with-concurrency'
 import {
   MIOD_VERSION,
   MIOD_VERSION_FILENAME
@@ -11,7 +10,8 @@ import {
   writeMiodArtifactVerificationRecord,
   type MiodArtifactVerificationRecord
 } from './miod-artifact-verification-record'
-import { fileSha256 } from '../../node-runtime/pinned-runtime-materializer'
+import { verifyFileSha256 } from '../../node-runtime/pinned-runtime-materializer'
+import { readMiodArtifactDigest } from './miod-artifact-identity'
 
 export type ArtifactSource = { filename: string; path: string; executable?: boolean }
 export type ExpectedSha256 = { sha256: string; label: string }
@@ -59,51 +59,39 @@ export async function verifiedArtifactIdentity(
       signed: record.sources
     }
   }
-  const combined = createHash('sha256')
   const sourceHashes = new Map<string, string>()
   const signed: SignedSource[] = []
-  for (const [index, source] of sources.entries()) {
-    const want = expected.get(source.filename)
-    if (!want) {
-      throw new Error(`Packaged miod template manifest omits ${source.filename}`)
+  const contentDigest = await readMiodArtifactDigest(
+    sources.map((source) => source.path),
+    (index, actual) => {
+      const source = sources[index]
+      const want = expected.get(source.filename)
+      if (!want) {
+        throw new Error(`Packaged miod template manifest omits ${source.filename}`)
+      }
+      if (actual !== want.sha256) {
+        throw new Error(
+          `${want.label} checksum mismatch: expected ${want.sha256}, got ${actual ?? 'missing'}`
+        )
+      }
+      sourceHashes.set(source.filename, actual)
+      const signature = signatures[index]
+      if (signature?.settled) {
+        signed.push({
+          filename: source.filename,
+          path: source.path,
+          signature: signature.signature,
+          sha256: actual
+        })
+      }
     }
-    const actual = await hashSourceInto(source.path, combined)
-    if (actual !== want.sha256) {
-      throw new Error(
-        `${want.label} checksum mismatch: expected ${want.sha256}, got ${actual ?? 'missing'}`
-      )
-    }
-    sourceHashes.set(source.filename, actual)
-    const signature = signatures[index]
-    if (signature?.settled) {
-      signed.push({
-        filename: source.filename,
-        path: source.path,
-        signature: signature.signature,
-        sha256: actual
-      })
-    }
-  }
-  const contentDigest = combined.digest('hex').slice(0, 12)
+  )
   return {
     fullVersion: `${MIOD_VERSION}+${contentDigest}`,
     contentDigest,
     sourceHashes,
     signed: signed.length === sources.length ? signed : null
   }
-}
-
-async function hashSourceInto(path: string, combined: Hash): Promise<string | null> {
-  const own = createHash('sha256')
-  try {
-    for await (const chunk of createReadStream(path)) {
-      combined.update(chunk)
-      own.update(chunk)
-    }
-  } catch {
-    return null
-  }
-  return own.digest('hex')
 }
 
 export function sameHashes(
@@ -197,11 +185,13 @@ export async function isCompleteArtifact(
     if ((await readFile(join(dir, MIOD_VERSION_FILENAME), 'utf8')).trim() !== fullVersion) {
       return false
     }
-    for (const source of sources) {
-      if ((await fileSha256(join(dir, source.filename))) !== sourceHashes.get(source.filename)) {
-        return false
+    await mapWithConcurrencyUntilFailure(sources, 8, async ({ filename }) => {
+      const expected = sourceHashes.get(filename)
+      if (!expected) {
+        throw new Error(`Missing miod artifact checksum for ${filename}`)
       }
-    }
+      await verifyFileSha256(join(dir, filename), expected, filename)
+    })
     return true
   } catch {
     return false

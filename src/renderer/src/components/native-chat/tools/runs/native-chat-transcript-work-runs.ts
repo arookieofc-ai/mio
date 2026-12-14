@@ -17,15 +17,18 @@ import type {
   NativeChatTranscriptSlot
 } from '../../conversation/slots/native-chat-transcript-slots'
 
+const STANDALONE_ROW: NativeChatWorkRunRow = { member: null, draws: true, scope: undefined }
+
 function workRunRow(slot: NativeChatTranscriptSlot): NativeChatWorkRunRow {
-  if (slot.kind !== 'message') {
-    return { member: null, draws: true, scope: undefined }
+  if (slot.kind !== 'message' || !slot.drawsMessage) {
+    return STANDALONE_ROW
+  }
+  const member = nativeChatWorkRunMember(slot.message, slot.receipt !== undefined, false)
+  if (member === null) {
+    return STANDALONE_ROW
   }
   return {
-    member: slot.drawsMessage
-      ? // The live line owns the open thought.
-        nativeChatWorkRunMember(slot.message, slot.receipt !== undefined, false)
-      : null,
+    member,
     draws: true,
     scope: `${agentJournalItemSubagentId(slot.message)}:${slot.turnKey}`
   }
@@ -64,9 +67,13 @@ export function nativeChatTranscriptWorkRuns(
   typography?: NativeChatRowTypography
 ): NativeChatTranscriptSlot[] {
   const rows = slots.map(workRunRow)
+  const spans = nativeChatWorkRunSpans(rows)
+  if (spans.length === 0) {
+    return slots.slice()
+  }
   const runAt = new Map<number, NativeChatMessageSlot[]>()
   const joined = new Set<number>()
-  for (const span of nativeChatWorkRunSpans(rows)) {
+  for (const span of spans) {
     runAt.set(
       span[0]!,
       span.flatMap((index) => {

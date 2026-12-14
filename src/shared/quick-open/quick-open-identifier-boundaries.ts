@@ -1,11 +1,43 @@
+import type { QuickOpenSearchPath } from './quick-open-path-score'
+import { hasStableQuickOpenOffsets } from './quick-open-path-text'
+
 const isUpper = (code: number): boolean => code >= 65 && code <= 90
 const isLower = (code: number): boolean => code >= 97 && code <= 122
 
-/** Where camelCase words start; in ASCII each character keeps its offset in the lowercased path. */
-export function asciiIdentifierBoundaries(searchPath: string): Set<number> | undefined {
+const cachedBoundaries = new WeakMap<QuickOpenSearchPath, ReadonlySet<number> | null>()
+
+export function getIdentifierBoundaries(
+  file: QuickOpenSearchPath
+): ReadonlySet<number> | undefined {
+  if (file.path === file.lowerPath) {
+    return undefined
+  }
+  const indexed = file.lowerFilename !== undefined
+  const cached = indexed ? cachedBoundaries.get(file) : undefined
+  if (cached !== undefined) {
+    return cached ?? undefined
+  }
+  const stable = hasStableQuickOpenOffsets(file.path)
+  const path = stable ? file.path : file.path.replace(/\\/g, '/').normalize('NFC')
+  if (!/[A-Z]/.test(path)) {
+    return undefined
+  }
+  const boundaries = identifierBoundaries(path, stable)
+  if (indexed) {
+    cachedBoundaries.set(file, boundaries ?? null)
+  }
+  return boundaries
+}
+
+function identifierBoundaries(searchPath: string, stable: boolean): Set<number> | undefined {
   let boundaries: Set<number> | undefined
-  for (let index = 1; index < searchPath.length; index++) {
-    if (!isUpper(searchPath.charCodeAt(index))) {
+  let extra = 0
+  for (let index = 0; index < searchPath.length; index++) {
+    const code = searchPath.charCodeAt(index)
+    if (code > 0xff && !stable) {
+      extra += searchPath[index].toLowerCase().length - 1
+    }
+    if (!isUpper(code) || index === 0) {
       continue
     }
     const previous = searchPath.charCodeAt(index - 1)
@@ -14,25 +46,8 @@ export function asciiIdentifierBoundaries(searchPath: string): Set<number> | und
       (previous >= 48 && previous <= 57) ||
       (isUpper(previous) && isLower(searchPath.charCodeAt(index + 1)))
     ) {
-      ;(boundaries ??= new Set()).add(index)
+      ;(boundaries ??= new Set()).add(index + extra)
     }
   }
   return boundaries
-}
-
-export function unicodeIdentifierBoundaries(searchPath: string): Set<number> | undefined {
-  const boundaries = new Set<number>()
-  let lowerOffset = 0
-  for (let index = 0; index < searchPath.length; index++) {
-    if (
-      index > 0 &&
-      /[A-Z]/.test(searchPath[index]) &&
-      (/[a-z0-9]/.test(searchPath[index - 1]) ||
-        (/[A-Z]/.test(searchPath[index - 1]) && /[a-z]/.test(searchPath[index + 1] ?? '')))
-    ) {
-      boundaries.add(lowerOffset)
-    }
-    lowerOffset += searchPath[index].toLowerCase().length
-  }
-  return boundaries.size > 0 ? boundaries : undefined
 }

@@ -2,6 +2,8 @@ import type { AppState } from '../../../types'
 import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
 import type { DetectedWorktreeListResult, Worktree } from '../../../../../../shared/worktree/types'
 import { findRepoForHost } from '../../../repos/repo-host-identity'
+import { getIndexedReposById } from '../../../repos/repository-catalog-index'
+import { groupedBy } from '../../../../../../shared/collections/grouped-by'
 import { reuseEqualCatalogRows } from '../../../../lib/catalog-reconciliation/catalog-row-reconciliation'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import {
@@ -14,7 +16,7 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import { toVisibleWorktree } from './worktree-catalog-visibility'
 import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
-import type { WorktreeHostMatchOptions, RepoHostSummary } from './worktree-slice-types'
+import type { WorktreeHostMatchOptions } from './worktree-slice-types'
 import {
   selectDetectedWorktreesByRepo,
   selectWorktreesByRepo
@@ -62,7 +64,10 @@ export function repoHostId(
   repoId: string,
   hostId?: ExecutionHostId | null
 ): ExecutionHostId {
-  const repo = findRepoForHost(state.repos, repoId, { hostId, settings: state.settings })
+  const repo = findRepoForHost(getIndexedReposById(state.repos, repoId), repoId, {
+    hostId,
+    settings: state.settings
+  })
   if (repo) {
     return getRepoExecutionHostId(repo)
   }
@@ -80,7 +85,7 @@ export function repoHasExactlyOneExecutionHostOwner(
   hostId: ExecutionHostId,
   ownerWasMissingAtStart: boolean
 ): boolean {
-  const repoOwners = state.repos.filter((repo) => repo.id === repoId)
+  const repoOwners = getIndexedReposById(state.repos, repoId)
   if (repoOwners.length === 0) {
     return ownerWasMissingAtStart
   }
@@ -124,42 +129,43 @@ export function toVisibleWorktrees(
   return visible
 }
 
+const setupsByRepo = new WeakMap<readonly ProjectHostSetup[], Map<string, ProjectHostSetup[]>>()
+
 export function getProjectHostSetupForRepoHost(
   state: Partial<Pick<AppState, 'projectHostSetups'>>,
   repoId: string,
   hostId: ExecutionHostId
 ): ProjectHostSetup | undefined {
-  return state.projectHostSetups?.find(
-    (setup) => setup.repoId === repoId && setup.hostId === hostId
-  )
+  const setups = state.projectHostSetups
+  if (!setups?.length) {
+    return undefined
+  }
+  let index = setupsByRepo.get(setups)
+  if (!index) {
+    index = groupedBy(setups, (setup) => setup.repoId)
+    setupsByRepo.set(setups, index)
+  }
+  return index.get(repoId)?.find((setup) => setup.hostId === hostId)
 }
+
+const hydratedIdsByRepo = new WeakMap<AppState['tabsByWorktree'], Map<string, string[]>>()
 
 export function getHydratedSessionWorktreeIdsForRepo(state: AppState, repoId: string): string[] {
-  return Object.keys(state.tabsByWorktree).filter((id) => getRepoIdFromWorktreeId(id) === repoId)
+  const tabs = state.tabsByWorktree
+  let index = hydratedIdsByRepo.get(tabs)
+  if (!index) {
+    index = groupedBy(Object.keys(tabs), getRepoIdFromWorktreeId)
+    hydratedIdsByRepo.set(tabs, index)
+  }
+  return index.get(repoId)?.slice() ?? []
 }
 
-export const repoHostSummariesByRepos = new WeakMap<
-  AppState['repos'],
-  Map<string, RepoHostSummary>
->()
-
-export function getRepoHostSummaries(repos: AppState['repos']): Map<string, RepoHostSummary> {
-  const cached = repoHostSummariesByRepos.get(repos)
-  if (cached) {
-    return cached
-  }
-
-  const summaries = new Map<string, RepoHostSummary>()
-  for (const repo of repos) {
-    const current = summaries.get(repo.id)
-    if (current) {
-      summaries.set(repo.id, { count: current.count + 1 })
-    } else {
-      summaries.set(repo.id, { count: 1, onlyHostId: getRepoExecutionHostId(repo) })
-    }
-  }
-  repoHostSummariesByRepos.set(repos, summaries)
-  return summaries
+export function soleRepoExecutionHostId(
+  repos: AppState['repos'],
+  repoId: string
+): ExecutionHostId | undefined {
+  const owners = getIndexedReposById(repos, repoId)
+  return owners.length === 1 ? getRepoExecutionHostId(owners[0]) : undefined
 }
 
 export function unhostedWorktreesMatchRefreshHost(
@@ -171,8 +177,8 @@ export function unhostedWorktreesMatchRefreshHost(
     return true
   }
 
-  const summary = getRepoHostSummaries(state.repos).get(repoId)
-  return summary?.count === 1 && summary.onlyHostId === hostId
+  const owner = soleRepoExecutionHostId(state.repos, repoId)
+  return owner !== undefined && owner === hostId
 }
 
 export function worktreeHostMatchOptions(
@@ -266,17 +272,13 @@ export function getKnownWorktreeIdsForPurge(
   const detected = selectDetectedWorktreesByRepo(state)[repoId]
   const knownIds = new Set<string>()
   const matchOptions = worktreeHostMatchOptions(state, repoId, hostId)
-  if (detected?.authoritative === true) {
-    for (const worktree of detected.worktrees) {
-      if (worktreeMatchesHost(worktree, hostId, matchOptions)) {
-        knownIds.add(worktree.id)
-      }
-    }
-  } else {
-    for (const worktree of selectWorktreesByRepo(state)[repoId] ?? []) {
-      if (worktreeMatchesHost(worktree, hostId, matchOptions)) {
-        knownIds.add(worktree.id)
-      }
+  const rows =
+    detected?.authoritative === true
+      ? detected.worktrees
+      : (selectWorktreesByRepo(state)[repoId] ?? [])
+  for (const worktree of rows) {
+    if (worktreeMatchesHost(worktree, hostId, matchOptions)) {
+      knownIds.add(worktree.id)
     }
   }
   if (!state.hasHydratedWorktreePurge && matchOptions.unhostedWorktreesMatchHost === true) {
