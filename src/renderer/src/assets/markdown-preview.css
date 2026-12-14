@@ -163,13 +163,6 @@
   color: var(--foreground);
 }
 
-.markdown-toc-header > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .markdown-toc-list {
   min-height: 0;
   flex: 1;
@@ -228,6 +221,7 @@
   text-align: left;
 }
 
+.markdown-toc-header > span,
 .markdown-toc-title {
   min-width: 0;
   overflow: hidden;
@@ -467,17 +461,14 @@
     margin-right: 0;
   }
 
-  .markdown-annotation-controls {
+  .markdown-annotation-controls,
+  .markdown-annotation-composer,
+  .markdown-annotation-note-stack {
     margin-top: 6px;
   }
 
   .markdown-annotation-add {
     position: static;
-  }
-
-  .markdown-annotation-composer,
-  .markdown-annotation-note-stack {
-    margin-top: 6px;
   }
 }
 

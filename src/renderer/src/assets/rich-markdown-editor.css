@@ -1475,7 +1475,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.rich-markdown-editor .rich-markdown-doc-link {
+/* Match committed doc-link styling while [[target]] is still being typed to avoid a visual jump. */
+.rich-markdown-editor .rich-markdown-doc-link,
+.rich-markdown-editor .rich-markdown-doc-link-preview {
   color: var(--text-link, #0969da);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
@@ -1499,14 +1501,6 @@
   .rich-markdown-editor
   .rich-markdown-doc-link.rich-markdown-doc-link--missing {
   cursor: default;
-}
-
-/* Match committed doc-link styling while [[target]] is still being typed to avoid a visual jump. */
-.rich-markdown-editor .rich-markdown-doc-link-preview {
-  color: var(--text-link, #0969da);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
-  text-underline-offset: 0.25em;
 }
 
 .dark .rich-markdown-editor .rich-markdown-doc-link-preview {
