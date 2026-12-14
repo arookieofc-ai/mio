@@ -3,11 +3,10 @@ import type { AiVaultSession, AiVaultSessionPreviewMessage } from '../contracts/
 
 const CONVERSATION_ROLES = new Set<AiVaultSessionPreviewMessage['role']>(['user', 'assistant'])
 
-export type AiVaultSessionDisplayTurn = {
-  role: AiVaultSessionPreviewMessage['role']
-  text: string
-  timestamp: string | null
-}
+export type AiVaultSessionDisplayTurn = Pick<
+  AiVaultSessionPreviewMessage,
+  'role' | 'text' | 'timestamp'
+>
 
 export type AiVaultSessionPromptPreview = {
   text: string
