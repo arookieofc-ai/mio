@@ -1,6 +1,5 @@
 import type { CurrentActionSelection } from '../../../../../../shared/source-control/ai/recipes/source-control-action-selection'
 import React from 'react'
-import type { RuntimeGitContext } from '@/runtime/source-control/git/runtime-git-client-context'
 import {
   Dialog,
   DialogContent,
@@ -8,54 +7,28 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import type {
-  SourceControlActionRecipe,
-  SourceControlLaunchActionId
-} from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
+import type { SourceControlActionRecipe } from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
-import type { RunSourceControlAgentActionStartArgs } from './runSourceControlAgentActionStart'
-import type { LaunchSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
-import type { SourceControlAiWriteTarget } from '../../../../../../shared/source-control/ai/settings/source-control-ai-recipe-save'
+import type { SourceControlAgentLaunchOptions } from './runSourceControlAgentActionStart'
 import { SourceControlAgentActionDialogForm } from './SourceControlAgentActionDialogForm'
 import { useSourceControlAgentActionDialog } from './useSourceControlAgentActionDialog'
 import { useTranslate } from '@/i18n/use-translate'
 
-export type SourceControlAgentActionDialogProps = {
+export type SourceControlAgentActionDialogProps = SourceControlAgentLaunchOptions & {
   open: boolean
   initialRecipe?: SourceControlActionRecipe
   initialSelection?: CurrentActionSelection
   onOpenChange: (open: boolean) => void
-  actionId: SourceControlLaunchActionId
   title: string
   description: string
   baseCommandInput: string
   savedCommandInputTemplate?: string | null
   savedAgentArgs?: string | null
-  worktreeId?: string | null
-  groupId?: string | null
-  placementWorkspaceId?: string
-  initialCwd?: string
   connectionId?: string | null
-  repoId?: string | null
   promptDelivery?: 'auto-submit' | 'draft' | 'submit-after-ready'
-  launchPlatform?: NodeJS.Platform
-  launchSource: LaunchSource
-  /** Set only for paused-operation recovery, which must not start over Mio's own running Git work. */
-  recoveryContext?: RuntimeGitContext | null
   savedAgentId?: TuiAgent | null
-  onSaveAgentDefault?: (
-    target: SourceControlAiWriteTarget,
-    actionId: SourceControlLaunchActionId,
-    recipe: SourceControlActionRecipe
-  ) => void | Promise<void>
   onOpenSettings?: () => void
-  /** Tab creation precedes prompt delivery: use reversible bookkeeping here; host writes belong in onLaunched. */
-  onLaunchAccepted?: () => void
-  /** Fires when an accepted launch later failed to deliver its prompt. */
-  onLaunchAborted?: () => void
-  onLaunched?: RunSourceControlAgentActionStartArgs['onLaunched']
   startLabel?: string
-  onStart?: RunSourceControlAgentActionStartArgs['onStart']
 }
 
 export function SourceControlAgentActionDialog(
