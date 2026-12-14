@@ -11,7 +11,8 @@ import {
   useReconnectAttempt
 } from '../transport/connection/client-context-connection-metrics'
 import { useResponsiveLayout } from '../layout/responsive-layout'
-import { type ActivePanel, canDockSessionPanel } from './session-panel-host'
+import { canFitDockedPanel } from '../layout/docked-panel-width'
+import type { ActivePanel } from './session-panel-host'
 import { useMobilePrBranchContext } from '../source-control/review/pull-request/use-mobile-pr-branch-context'
 import { isFloatingWorkspaceWorktreeId } from './floating-workspace'
 import { useLiveWorktreeName } from '../worktree/row-presentation/use-live-worktree-name'
@@ -82,7 +83,7 @@ export function useMobileSessionFoundation() {
   const [sessionContentRowWidth, setSessionContentRowWidth] = useState(0)
   const canDockPanel =
     !isFloatingWorkspaceRoute &&
-    canDockSessionPanel({
+    canFitDockedPanel({
       isWideLayout,
       availableWidth: sessionContentRowWidth,
       dockWidth: HOST_DOCK_MIN_WIDTH

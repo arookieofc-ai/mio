@@ -11,8 +11,6 @@ export type PanelAction =
   | { kind: 'dock'; next: ActivePanel }
   | { kind: 'push'; panel: Exclude<ActivePanel, null> }
 
-export const SESSION_DOCK_MIN_MAIN_WIDTH = 360
-
 export function shouldShowSessionHeaderChecksAction(args: {
   isFolderWorkspaceRoute: boolean
   repoContextLoaded: boolean
@@ -20,18 +18,6 @@ export function shouldShowSessionHeaderChecksAction(args: {
 }): boolean {
   // Offer hosted checks only for supported providers; otherwise the panel guard would silently close them.
   return !args.isFolderWorkspaceRoute && args.repoContextLoaded && args.hostedChecksSupported
-}
-
-export function canDockSessionPanel(args: {
-  isWideLayout: boolean
-  availableWidth: number
-  dockWidth: number
-  minMainWidth?: number
-}): boolean {
-  return (
-    args.isWideLayout &&
-    args.availableWidth >= args.dockWidth + (args.minMainWidth ?? SESSION_DOCK_MIN_MAIN_WIDTH)
-  )
 }
 
 export function resolvePanelAction(args: {

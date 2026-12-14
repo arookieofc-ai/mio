@@ -4,20 +4,6 @@ import type { PrSidebarState } from './mobile-pr-sidebar-state'
 
 export type PrSidebarPresentationMode = 'inline' | 'overlay'
 
-export const PR_SIDEBAR_MIN_MAIN_WIDTH = 360
-
-export function canDockPrSidebar(args: {
-  isWideLayout: boolean
-  availableWidth: number
-  dockWidth: number
-  minMainWidth?: number
-}): boolean {
-  return (
-    args.isWideLayout &&
-    args.availableWidth >= args.dockWidth + (args.minMainWidth ?? PR_SIDEBAR_MIN_MAIN_WIDTH)
-  )
-}
-
 // Dock only when measured wide row preserves usable main column; otherwise overlay.
 export function resolvePresentationMode(
   isWideLayout: boolean,
