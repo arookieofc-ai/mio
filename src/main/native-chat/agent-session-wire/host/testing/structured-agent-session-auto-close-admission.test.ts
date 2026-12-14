@@ -15,56 +15,49 @@ afterEach(async () => {
   rig = null
 })
 
-async function restingChatWithPersonSend(): Promise<{ sentAt: number; rig: QueuedMessageTestRig }> {
+async function restingChatWithPersonSend(loaded: boolean): Promise<number> {
   const current = await createQueuedMessageTestRig()
   rig = current
   const sent = await current.workingSend()
   await current.settleAccepted(sent, 'person-follow-up')
   const journal = current.host.collaboratorsForTests().sessions.get(SESSION)!.journal
   const sentAt = await journal.reads.latestPersonAcceptedAt()
-  expect(sentAt).not.toBeNull()
-  return { sentAt: sentAt!, rig: current }
+  if (sentAt === null) {
+    throw new Error('Expected the journal to contain an accepted person send')
+  }
+  // A restart releases the owner even when delivery is still winding down after acceptance.
+  await current.restartHostProcess()
+  if (loaded) {
+    await current.host.history({ sessionId: SESSION, direction: 'tail' })
+  }
+  expect(current.host.collaboratorsForTests().sessions.has(SESSION)).toBe(loaded)
+  setStructuredAgentSessionHost(current.host)
+  return sentAt
 }
 
-describe('automatic chat close admission', () => {
-  it('keeps a loaded resting chat open when a person send was accepted after the cut-off', async () => {
-    const { sentAt, rig: current } = await restingChatWithPersonSend()
-    setStructuredAgentSessionHost(current.host)
+describe.each([{ loaded: true }, { loaded: false }])(
+  'automatic chat close (loaded=$loaded)',
+  ({ loaded }) => {
+    it('keeps a chat open when a person send was accepted after the cut-off', async () => {
+      const sentAt = await restingChatWithPersonSend(loaded)
 
-    const outcome = await closeStructuredAgentSessionChild(SESSION, {
-      admitClose: (work) => work.state === 'idle',
-      keepPersonInputAfter: sentAt - 1
+      const outcome = await closeStructuredAgentSessionChild(SESSION, {
+        admitClose: (work) => work.state === 'idle',
+        keepPersonInputAfter: sentAt - 1
+      })
+
+      expect(outcome.stopped).toBe(false)
     })
 
-    expect(outcome.stopped).toBe(false)
-    expect(current.host.collaboratorsForTests().sessions.has(SESSION)).toBe(true)
-  })
+    it('closes a chat when no person send came after the cut-off', async () => {
+      const sentAt = await restingChatWithPersonSend(loaded)
 
-  it('keeps an unloaded chat open when a person send was accepted after the cut-off', async () => {
-    const { sentAt, rig: current } = await restingChatWithPersonSend()
-    await current.host.releaseIdleSession(SESSION, true)
-    expect(current.host.collaboratorsForTests().sessions.has(SESSION)).toBe(false)
-    setStructuredAgentSessionHost(current.host)
+      const outcome = await closeStructuredAgentSessionChild(SESSION, {
+        admitClose: (work) => work.state === 'idle',
+        keepPersonInputAfter: sentAt + 1
+      })
 
-    const outcome = await closeStructuredAgentSessionChild(SESSION, {
-      admitClose: (work) => work.state === 'idle',
-      keepPersonInputAfter: sentAt - 1
+      expect(outcome.stopped).toBe(true)
     })
-
-    expect(outcome.stopped).toBe(false)
-  })
-
-  it('closes an unloaded chat when no person send came after the cut-off', async () => {
-    const { sentAt, rig: current } = await restingChatWithPersonSend()
-    await current.host.releaseIdleSession(SESSION, true)
-    expect(current.host.collaboratorsForTests().sessions.has(SESSION)).toBe(false)
-    setStructuredAgentSessionHost(current.host)
-
-    const outcome = await closeStructuredAgentSessionChild(SESSION, {
-      admitClose: (work) => work.state === 'idle',
-      keepPersonInputAfter: sentAt + 1
-    })
-
-    expect(outcome.stopped).toBe(true)
-  })
-})
+  }
+)
