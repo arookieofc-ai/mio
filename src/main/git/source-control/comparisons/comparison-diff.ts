@@ -3,7 +3,7 @@ import { stableInFlightKey } from '../../../../shared/concurrency/in-flight-prom
 import type { GitRuntimeOptions } from '../../command-runner/git-runtime-options'
 import { gitRuntimeOptionsKey } from '../git-runtime-options-cache-key'
 import { gitDiffReadDedupe } from '../git-read-cache-invalidation'
-import { buildDiffResult } from '../diffs/diff-result'
+import { buildDiffResult, emptyTextDiffResult } from '../diffs/diff-result'
 import {
   blobConversion,
   readGitBlobAtOidPath,
@@ -92,12 +92,6 @@ async function loadComparisonDiff(
       leftBlob.tooLarge === true || rightBlob.tooLarge === true
     )
   } catch {
-    return {
-      kind: 'text',
-      originalContent: '',
-      modifiedContent: '',
-      originalIsBinary: false,
-      modifiedIsBinary: false
-    }
+    return emptyTextDiffResult()
   }
 }
