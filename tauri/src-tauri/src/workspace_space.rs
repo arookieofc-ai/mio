@@ -256,57 +256,33 @@ fn base_row(repo: &ScanRepo, worktree: &ScanWorktree, scanned_at: u128, host_id:
     })
 }
 
-fn unavailable_row(
+fn workspace_row(
     repo: &ScanRepo,
     worktree: &ScanWorktree,
     scanned_at: u128,
     host_id: &str,
-    status: &str,
-    error: &str,
+    measurement: Result<EntryScan, (&str, &str)>,
 ) -> Value {
+    let (status, error, size, skipped, (items, omitted_count, omitted_size)) = match measurement {
+        Ok(root) => (
+            "ok",
+            None,
+            root.size_bytes,
+            root.skipped_entry_count,
+            compact_items(&root.children),
+        ),
+        Err((status, error)) => (status, Some(error), 0, 0, (Vec::new(), 0, 0)),
+    };
     let mut row = base_row(repo, worktree, scanned_at, host_id);
     if let Some(object) = row.as_object_mut() {
+        let reclaimable = if worktree.is_main_worktree { 0 } else { size };
         object.extend([
             ("status".to_string(), json!(status)),
             ("error".to_string(), json!(error)),
-            ("sizeBytes".to_string(), json!(0)),
-            ("reclaimableBytes".to_string(), json!(0)),
-            ("skippedEntryCount".to_string(), json!(0)),
-            ("topLevelItems".to_string(), json!([])),
-            ("omittedTopLevelItemCount".to_string(), json!(0)),
-            ("omittedTopLevelSizeBytes".to_string(), json!(0)),
-        ]);
-    }
-    row
-}
-
-fn scanned_row(
-    repo: &ScanRepo,
-    worktree: &ScanWorktree,
-    scanned_at: u128,
-    host_id: &str,
-    root: EntryScan,
-) -> Value {
-    let (top_level_items, omitted_count, omitted_size) = compact_items(&root.children);
-    let mut row = base_row(repo, worktree, scanned_at, host_id);
-    if let Some(object) = row.as_object_mut() {
-        object.extend([
-            ("status".to_string(), json!("ok")),
-            ("error".to_string(), Value::Null),
-            ("sizeBytes".to_string(), json!(root.size_bytes)),
-            (
-                "reclaimableBytes".to_string(),
-                json!(if worktree.is_main_worktree {
-                    0
-                } else {
-                    root.size_bytes
-                }),
-            ),
-            (
-                "skippedEntryCount".to_string(),
-                json!(root.skipped_entry_count),
-            ),
-            ("topLevelItems".to_string(), json!(top_level_items)),
+            ("sizeBytes".to_string(), json!(size)),
+            ("reclaimableBytes".to_string(), json!(reclaimable)),
+            ("skippedEntryCount".to_string(), json!(skipped)),
+            ("topLevelItems".to_string(), json!(items)),
             ("omittedTopLevelItemCount".to_string(), json!(omitted_count)),
             ("omittedTopLevelSizeBytes".to_string(), json!(omitted_size)),
         ]);
@@ -468,13 +444,15 @@ fn analyze_workspace_space(app: AppHandle, input: ScanInput, token: Arc<AtomicBo
                 let host = host_id(repo, worktree);
                 let row = if host != "local" {
                     unavailable_worktree_count += 1;
-                    unavailable_row(
+                    workspace_row(
                         repo,
                         worktree,
                         scanned_at,
                         &host,
-                        "unavailable",
-                        &format!("Host {host} is not reachable from the local Tauri process."),
+                        Err((
+                            "unavailable",
+                            &format!("Host {host} is not reachable from the local Tauri process."),
+                        )),
                     )
                 } else {
                     let mut entry_count = 0;
@@ -491,20 +469,19 @@ fn analyze_workspace_space(app: AppHandle, input: ScanInput, token: Arc<AtomicBo
                     match result {
                         Ok(root) => {
                             scanned_worktree_count += 1;
-                            scanned_row(repo, worktree, scanned_at, &host, root)
+                            workspace_row(repo, worktree, scanned_at, &host, Ok(root))
                         }
                         Err(failure) if failure.error == "Workspace Space scan cancelled." => {
                             return json!({ "ok": false, "cancelled": true });
                         }
                         Err(failure) => {
                             unavailable_worktree_count += 1;
-                            unavailable_row(
+                            workspace_row(
                                 repo,
                                 worktree,
                                 scanned_at,
                                 &host,
-                                failure.status,
-                                &failure.error,
+                                Err((failure.status, &failure.error)),
                             )
                         }
                     }

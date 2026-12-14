@@ -14,133 +14,128 @@ const legacy = (id: Parameters<typeof getSpeechModelDownloadMetadata>[0]) => ({
   legacyDownloadFiles: getSpeechModelDownloadMetadata(id).downloadFiles
 })
 
-export const SPEECH_MODEL_CATALOG: SpeechModelManifest[] = [
+function cloudSpeechModel(
+  id: string,
+  label: string,
+  provider: 'openai' | 'openai-compatible' = 'openai',
+  replacedBy?: string
+): SpeechModelManifest {
+  return {
+    id,
+    label,
+    type: 'openai',
+    provider,
+    language: 'multilingual',
+    dictationLanguages: DICTATION_LANGUAGES,
+    languages: DICTATION_LANGUAGES,
+    sampleRate: 16000,
+    streaming: false,
+    ...(replacedBy === undefined ? {} : { replacedBy })
+  }
+}
+
+function localSpeechModel(
+  id: string,
+  label: string,
+  type: SpeechModelManifest['type'],
   {
-    id: 'parakeet-tdt-0.6b-v3-int8',
-    label: 'Parakeet TDT v3',
-    type: 'transducer',
+    streaming,
+    recommended,
+    replacedBy,
+    ...details
+  }: Omit<SpeechModelManifest, 'id' | 'label' | 'type' | 'provider' | 'sampleRate'>
+): SpeechModelManifest {
+  return {
+    id,
+    label,
+    type,
     provider: 'local',
+    ...details,
+    sampleRate: 16000,
+    streaming,
+    ...(recommended === undefined ? {} : { recommended }),
+    ...(replacedBy === undefined ? {} : { replacedBy })
+  }
+}
+
+export const SPEECH_MODEL_CATALOG: SpeechModelManifest[] = [
+  localSpeechModel('parakeet-tdt-0.6b-v3-int8', 'Parakeet TDT v3', 'transducer', {
     language: 'multilingual',
     ...getGgufSpeechModelDownload('parakeet-tdt-0.6b-v3-int8'),
     ...legacy('parakeet-tdt-0.6b-v3-int8'),
     languages: PARAKEET_V3_LANGUAGES,
     ...getSpeechModelErrorRates('parakeet-tdt-0.6b-v3-int8'),
     licence: 'CC-BY-4.0',
-    sampleRate: 16000,
     streaming: false,
     recommended: true
-  },
-  {
-    // Ahead of v2, which measures the same, so it wins the tie as the most accurate English pick.
-    id: 'parakeet-unified-en-0.6b',
-    label: 'Parakeet Unified EN',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  // Ahead of v2, which measures the same, so it wins the tie as the most accurate English pick.
+  localSpeechModel('parakeet-unified-en-0.6b', 'Parakeet Unified EN', 'transducer', {
     language: 'en',
     ...getGgufSpeechModelDownload('parakeet-unified-en-0.6b'),
     languages: ['en'],
     ...getSpeechModelErrorRates('parakeet-unified-en-0.6b'),
     licence: 'NVIDIA Open Model License',
-    sampleRate: 16000,
     streaming: true
-  },
-  {
-    id: 'parakeet-tdt-0.6b-v2-int8',
-    label: 'Parakeet TDT v2',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  localSpeechModel('parakeet-tdt-0.6b-v2-int8', 'Parakeet TDT v2', 'transducer', {
     language: 'en',
     ...getGgufSpeechModelDownload('parakeet-tdt-0.6b-v2-int8'),
     ...legacy('parakeet-tdt-0.6b-v2-int8'),
     languages: ['en'],
     ...getSpeechModelErrorRates('parakeet-tdt-0.6b-v2-int8'),
     licence: 'CC-BY-4.0',
-    sampleRate: 16000,
     streaming: false
-  },
-  {
-    id: 'zipformer-bilingual-zh-en',
-    label: 'Zipformer Bilingual',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  localSpeechModel('zipformer-bilingual-zh-en', 'Zipformer Bilingual', 'transducer', {
     language: 'zh-en',
     ...getSpeechModelDownloadMetadata('zipformer-bilingual-zh-en'),
     languages: ['zh', 'en'],
-    sampleRate: 16000,
     streaming: true,
     // transcribe-cpp has no zipformer; SenseVoice covers Chinese and English.
     replacedBy: 'sense-voice-zh-en-ja-ko-yue'
-  },
-  {
-    id: 'paraformer-bilingual-zh-en',
-    label: 'Paraformer Bilingual',
-    type: 'paraformer',
-    provider: 'local',
+  }),
+  localSpeechModel('paraformer-bilingual-zh-en', 'Paraformer Bilingual', 'paraformer', {
     language: 'zh-en',
     ...getSpeechModelDownloadMetadata('paraformer-bilingual-zh-en'),
     languages: ['zh', 'en'],
-    sampleRate: 16000,
     streaming: true,
     // transcribe-cpp has no paraformer; SenseVoice covers Chinese and English.
     replacedBy: 'sense-voice-zh-en-ja-ko-yue'
-  },
-  {
-    id: 'zipformer-streaming-en-20m',
-    label: 'Zipformer Streaming EN',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  localSpeechModel('zipformer-streaming-en-20m', 'Zipformer Streaming EN', 'transducer', {
     language: 'en',
     ...getSpeechModelDownloadMetadata('zipformer-streaming-en-20m'),
     languages: ['en'],
-    sampleRate: 16000,
     streaming: true,
     // The model itself loses the first words of every utterance.
     replacedBy: 'parakeet-tdt-0.6b-v2-int8'
-  },
-  {
-    id: 'zipformer-streaming-zh-14m',
-    label: 'Zipformer Streaming ZH',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  localSpeechModel('zipformer-streaming-zh-14m', 'Zipformer Streaming ZH', 'transducer', {
     language: 'zh',
     ...getSpeechModelDownloadMetadata('zipformer-streaming-zh-14m'),
     languages: ['zh'],
-    sampleRate: 16000,
     streaming: true,
     // transcribe-cpp has no zipformer; SenseVoice beat Nemotron 3.5 on Korean and Chinese.
     replacedBy: 'sense-voice-zh-en-ja-ko-yue'
-  },
-  {
-    id: 'zipformer-streaming-korean',
-    label: 'Zipformer Streaming KO',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  localSpeechModel('zipformer-streaming-korean', 'Zipformer Streaming KO', 'transducer', {
     language: 'ko',
     ...getSpeechModelDownloadMetadata('zipformer-streaming-korean'),
     languages: ['ko'],
-    sampleRate: 16000,
     streaming: true,
     // transcribe-cpp has no zipformer; SenseVoice beat Nemotron 3.5 on Korean and Chinese.
     replacedBy: 'sense-voice-zh-en-ja-ko-yue'
-  },
-  {
-    id: 'parakeet-tdt-ctc-0.6b-ja-int8',
-    label: 'Parakeet TDT-CTC JA',
-    type: 'nemo-ctc',
-    provider: 'local',
+  }),
+  localSpeechModel('parakeet-tdt-ctc-0.6b-ja-int8', 'Parakeet TDT-CTC JA', 'nemo-ctc', {
     language: 'ja',
     ...getSpeechModelDownloadMetadata('parakeet-tdt-ctc-0.6b-ja-int8'),
     languages: ['ja'],
-    sampleRate: 16000,
     streaming: false,
     // No GGUF conversion exists; SenseVoice covers Japanese.
     replacedBy: 'sense-voice-zh-en-ja-ko-yue'
-  },
-  {
-    id: 'whisper-tiny',
-    label: 'Whisper Tiny',
-    type: 'whisper',
-    provider: 'local',
+  }),
+  localSpeechModel('whisper-tiny', 'Whisper Tiny', 'whisper', {
     language: 'multilingual',
     ...getGgufSpeechModelDownload('whisper-tiny'),
     ...legacy('whisper-tiny'),
@@ -148,28 +143,18 @@ export const SPEECH_MODEL_CATALOG: SpeechModelManifest[] = [
     languages: WHISPER_LANGUAGES,
     ...getSpeechModelErrorRates('whisper-tiny'),
     licence: 'Apache-2.0',
-    sampleRate: 16000,
     streaming: false
-  },
-  {
-    id: 'whisper-large-v3-turbo',
-    label: 'Whisper Large v3 Turbo',
-    type: 'whisper',
-    provider: 'local',
+  }),
+  localSpeechModel('whisper-large-v3-turbo', 'Whisper Large v3 Turbo', 'whisper', {
     language: 'multilingual',
     ...getGgufSpeechModelDownload('whisper-large-v3-turbo'),
     dictationLanguages: DICTATION_LANGUAGES,
     languages: [...WHISPER_LANGUAGES, 'yue'],
     ...getSpeechModelErrorRates('whisper-large-v3-turbo'),
     licence: 'MIT',
-    sampleRate: 16000,
     streaming: false
-  },
-  {
-    id: 'sense-voice-zh-en-ja-ko-yue',
-    label: 'SenseVoice',
-    type: 'senseVoice',
-    provider: 'local',
+  }),
+  localSpeechModel('sense-voice-zh-en-ja-ko-yue', 'SenseVoice', 'senseVoice', {
     language: 'multilingual',
     ...getGgufSpeechModelDownload('sense-voice-zh-en-ja-ko-yue'),
     ...legacy('sense-voice-zh-en-ja-ko-yue'),
@@ -179,70 +164,32 @@ export const SPEECH_MODEL_CATALOG: SpeechModelManifest[] = [
     licence: 'FunASR Model License',
     // Turbo scores better here but is 3.5x the download and takes seconds per phrase on a CPU.
     suggestedFor: ['zh', 'ja', 'ko', 'yue'],
-    sampleRate: 16000,
     streaming: false
-  },
-  {
-    id: 'nemotron-3.5-asr-streaming-0.6b',
-    label: 'Nemotron 3.5',
-    type: 'transducer',
-    provider: 'local',
+  }),
+  localSpeechModel('nemotron-3.5-asr-streaming-0.6b', 'Nemotron 3.5', 'transducer', {
     language: 'multilingual',
     ...getGgufSpeechModelDownload('nemotron-3.5-asr-streaming-0.6b'),
     dictationLanguages: NEMOTRON_DICTATION_LANGUAGES,
     languages: NEMOTRON_DICTATION_LANGUAGES,
     ...getSpeechModelErrorRates('nemotron-3.5-asr-streaming-0.6b'),
     licence: 'OpenMDW-1.1',
-    sampleRate: 16000,
     streaming: true
-  },
-  {
-    id: 'openai-gpt-transcribe',
-    label: 'GPT Transcribe',
-    type: 'openai',
-    provider: 'openai',
-    language: 'multilingual',
-    dictationLanguages: DICTATION_LANGUAGES,
-    languages: DICTATION_LANGUAGES,
-    sampleRate: 16000,
-    streaming: false
-  },
-  {
-    id: 'openai-compatible',
-    label: 'OpenAI-compatible',
-    type: 'openai',
-    provider: 'openai-compatible',
-    language: 'multilingual',
-    dictationLanguages: DICTATION_LANGUAGES,
-    languages: DICTATION_LANGUAGES,
-    sampleRate: 16000,
-    streaming: false
-  },
-  {
-    id: 'openai-gpt-4o-mini-transcribe',
-    label: 'GPT-4o mini Transcribe',
-    type: 'openai',
-    provider: 'openai',
-    language: 'multilingual',
-    dictationLanguages: DICTATION_LANGUAGES,
-    languages: DICTATION_LANGUAGES,
-    sampleRate: 16000,
-    streaming: false,
-    // OpenAI shuts the gpt-4o transcribe models down on 2027-02-26.
-    replacedBy: 'openai-gpt-transcribe'
-  },
-  {
-    id: 'openai-gpt-4o-transcribe',
-    label: 'GPT-4o Transcribe',
-    type: 'openai',
-    provider: 'openai',
-    language: 'multilingual',
-    dictationLanguages: DICTATION_LANGUAGES,
-    languages: DICTATION_LANGUAGES,
-    sampleRate: 16000,
-    streaming: false,
-    replacedBy: 'openai-gpt-transcribe'
-  }
+  }),
+  cloudSpeechModel('openai-gpt-transcribe', 'GPT Transcribe'),
+  cloudSpeechModel('openai-compatible', 'OpenAI-compatible', 'openai-compatible'),
+  // OpenAI shuts the gpt-4o transcribe models down on 2027-02-26.
+  cloudSpeechModel(
+    'openai-gpt-4o-mini-transcribe',
+    'GPT-4o mini Transcribe',
+    'openai',
+    'openai-gpt-transcribe'
+  ),
+  cloudSpeechModel(
+    'openai-gpt-4o-transcribe',
+    'GPT-4o Transcribe',
+    'openai',
+    'openai-gpt-transcribe'
+  )
 ]
 
 export function getCatalogModel(id: string): SpeechModelManifest | undefined {

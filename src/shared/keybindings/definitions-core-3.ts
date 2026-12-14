@@ -1,3 +1,4 @@
+import { DEFINITION_GROUP_SCOPES } from './definition-group-scopes'
 import type { KeybindingDefinition } from './types'
 import { platformBindings } from './definitions-support'
 
@@ -5,40 +6,35 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'browser.reload',
     title: 'Reload Browser Page',
-    group: 'Browser',
-    scope: 'browser',
+    ...DEFINITION_GROUP_SCOPES.browser,
     searchKeywords: ['shortcut', 'browser', 'reload', 'refresh'],
     defaultBindings: platformBindings(['Mod+R'])
   },
   {
     id: 'browser.hardReload',
     title: 'Hard Reload Browser Page',
-    group: 'Browser',
-    scope: 'browser',
+    ...DEFINITION_GROUP_SCOPES.browser,
     searchKeywords: ['shortcut', 'browser', 'reload', 'refresh', 'cache'],
     defaultBindings: platformBindings(['Mod+Shift+R'])
   },
   {
     id: 'browser.focusAddressBar',
     title: 'Focus Browser Address Bar',
-    group: 'Browser',
-    scope: 'browser',
+    ...DEFINITION_GROUP_SCOPES.browser,
     searchKeywords: ['shortcut', 'browser', 'address', 'url', 'location'],
     defaultBindings: platformBindings(['Mod+L'])
   },
   {
     id: 'browser.grabElement',
     title: 'Grab Page Element',
-    group: 'Browser',
-    scope: 'browser',
+    ...DEFINITION_GROUP_SCOPES.browser,
     searchKeywords: ['shortcut', 'browser', 'grab', 'copy', 'element'],
     defaultBindings: platformBindings(['Mod+C'])
   },
   {
     id: 'browser.annotateElement',
     title: 'Annotate Page Element',
-    group: 'Browser',
-    scope: 'browser',
+    ...DEFINITION_GROUP_SCOPES.browser,
     searchKeywords: ['shortcut', 'browser', 'annotate', 'comment', 'element'],
     // Why: Ctrl+Shift+C is terminal copy on Linux/Windows, including web terminals in the page.
     defaultBindings: {
@@ -50,16 +46,14 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.find',
     title: 'Find in editor',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'find', 'search'],
     defaultBindings: platformBindings(['Mod+F'])
   },
   {
     id: 'editor.replace',
     title: 'Replace in editor',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'replace', 'find', 'search'],
     // Why: match the source editor's native replace shortcut per platform.
     defaultBindings: {
@@ -71,24 +65,21 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.save',
     title: 'Save File',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'save'],
     defaultBindings: platformBindings(['Mod+S'])
   },
   {
     id: 'editor.markdownPreview',
     title: 'Show Markdown Preview',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'markdown', 'preview'],
     defaultBindings: platformBindings(['Mod+Shift+V'])
   },
   {
     id: 'editor.toggleWordWrap',
     title: 'Toggle Word Wrap',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'word wrap', 'wrap', 'long lines', 'soft wrap'],
     // Why: Alt+Z matches VS Code; bare Alt+letter is not AltGr, so it stays cross-platform (#9974).
     defaultBindings: platformBindings(['Alt+Z'])
@@ -96,8 +87,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.toggleChangesView',
     title: 'Toggle Changes View',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'changes', 'diff', 'diff viewer', 'uncommitted', 'edit'],
     // Why: unbound by default so it never collides with existing chords; users opt in via Settings.
     defaultBindings: platformBindings([])
@@ -105,8 +95,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.copyContext',
     title: 'Copy Context',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'copy', 'context'],
     defaultBindings: platformBindings(['Mod+Alt+C'])
   },
@@ -114,8 +103,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.previousChange',
     title: 'Go to Previous Change',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'diff', 'change', 'hunk', 'previous'],
     defaultBindings: platformBindings(['Shift+F7']),
     allowBareKeybindings: true
@@ -123,8 +111,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.nextChange',
     title: 'Go to Next Change',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'diff', 'change', 'hunk', 'next'],
     defaultBindings: platformBindings(['F7']),
     allowBareKeybindings: true
@@ -132,8 +119,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'editor.addReviewNote',
     title: 'Add Review Note',
-    group: 'Editors',
-    scope: 'editor',
+    ...DEFINITION_GROUP_SCOPES.editors,
     searchKeywords: ['shortcut', 'editor', 'markdown', 'note', 'comment', 'annotation', 'review'],
     // Why: Ctrl+Alt+letter is AltGr text input on Windows/Linux, so an editor default must not reserve chars like Polish `ń`.
     defaultBindings: platformBindings(['Mod+Shift+A'])
@@ -141,8 +127,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'sourceControl.sendReviewNotes',
     title: 'Send Review Notes to Agent',
-    group: 'Global',
-    scope: 'global',
+    ...DEFINITION_GROUP_SCOPES.global,
     // Global capture also fires in editors; include editor collisions such as Add Review Note in Settings warnings.
     conflictGroup: 'editor',
     searchKeywords: [
@@ -161,16 +146,14 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'fileExplorer.undo',
     title: 'Undo file operation',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'undo'],
     defaultBindings: platformBindings(['Mod+Z'])
   },
   {
     id: 'fileExplorer.redo',
     title: 'Redo file operation',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'redo'],
     defaultBindings: {
       darwin: ['Mod+Shift+Z'],
@@ -181,8 +164,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'fileExplorer.copyPath',
     title: 'Copy file path',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'copy', 'path'],
     defaultBindings: {
       darwin: ['Mod+Alt+C'],
@@ -193,40 +175,35 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'fileExplorer.copyRelativePath',
     title: 'Copy relative file path',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'copy', 'relative', 'path'],
     defaultBindings: platformBindings(['Mod+Alt+Shift+C'])
   },
   {
     id: 'fileExplorer.copyFiles',
     title: 'Copy',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'copy', 'clipboard'],
     defaultBindings: platformBindings(['Mod+C'])
   },
   {
     id: 'fileExplorer.cutFiles',
     title: 'Cut',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'cut', 'move', 'clipboard'],
     defaultBindings: platformBindings(['Mod+X'])
   },
   {
     id: 'fileExplorer.pasteFiles',
     title: 'Paste Files',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'paste', 'clipboard'],
     defaultBindings: platformBindings(['Mod+V'])
   },
   {
     id: 'fileExplorer.moveToFolder',
     title: 'Move to Folder',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'move', 'folder'],
     defaultBindings: platformBindings(['F6']),
     allowBareKeybindings: true
@@ -234,8 +211,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'fileExplorer.delete',
     title: 'Delete file',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: ['shortcut', 'file explorer', 'delete', 'remove', 'trash'],
     defaultBindings: {
       darwin: ['Mod+Backspace', 'Delete'],
@@ -247,8 +223,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'fileExplorer.toggleDotfiles',
     title: 'Toggle dotfiles',
-    group: 'File Explorer',
-    scope: 'fileExplorer',
+    ...DEFINITION_GROUP_SCOPES.fileExplorer,
     searchKeywords: [
       'shortcut',
       'file explorer',
@@ -274,16 +249,14 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'page.search',
     title: 'Search this page',
-    group: 'Global',
-    scope: 'global',
+    ...DEFINITION_GROUP_SCOPES.global,
     searchKeywords: ['shortcut', 'search', 'find', 'filter', 'tasks', 'skills', 'automations'],
     defaultBindings: platformBindings(['Mod+F'])
   },
   {
     id: 'terminal.copySelection',
     title: 'Copy terminal selection',
-    group: 'Terminal Panes',
-    scope: 'terminal',
+    ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'copy', 'selection'],
     defaultBindings: {
       darwin: ['Mod+C'],
@@ -294,8 +267,7 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
     id: 'terminal.selectAll',
     title: 'Select all terminal text',
-    group: 'Terminal Panes',
-    scope: 'terminal',
+    ...DEFINITION_GROUP_SCOPES.terminalPanes,
     searchKeywords: ['shortcut', 'terminal', 'select', 'all'],
     defaultBindings: {
       darwin: ['Mod+A'],
