@@ -1,5 +1,5 @@
 {
-  "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
+  "extends": "../config/tsconfig.base.json",
   "compilerOptions": {
     "strict": true,
     "noImplicitAny": true,
@@ -11,7 +11,7 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["node", "react", "react-dom", "electron-vite/node"],
+    "types": ["node", "react", "react-dom"],
     "customConditions": [],
     "paths": {
       "@mio/test-mobile/*": ["./node_modules/.cache/phone-host-contract-types/mobile/src/*"],

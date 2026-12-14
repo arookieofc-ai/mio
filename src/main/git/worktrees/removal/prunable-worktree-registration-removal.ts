@@ -6,10 +6,7 @@ import {
   isSubmoduleWorktreeRemovalRefusal
 } from '../../../../shared/worktree/removal/removal'
 import { readCheckoutMarkerState } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
-import {
-  isCheckoutMissingGitLink,
-  tryRemoveEmptyHostDirectory
-} from '../../../workspaces/removal/worktree-markerless-leftover'
+import { tryRemoveEmptyHostDirectory } from '../../../workspaces/removal/worktree-markerless-leftover'
 import type { GitWorktreeExecOptions } from '../worktree-operation-options'
 import {
   assertWorktreeAdminHasNoSubmodules,
@@ -135,7 +132,7 @@ export async function tryRecoverMissingGitLinkRemovalError(args: {
     return false
   }
   try {
-    if (await isCheckoutMissingGitLink(targetPath, options)) {
+    if ((await readCheckoutMarkerState(targetPath, options)).kind === 'absent') {
       await beforeCheckoutDelete?.()
       const outcome = await removePrunableWorktreeRegistration(repoPath, targetPath, options)
       if (outcome === 'removed') {

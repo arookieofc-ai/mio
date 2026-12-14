@@ -12,7 +12,7 @@ type MobileFilePreviewSyntax = {
   segments: MobileSyntaxSegment[]
 }
 
-function buildMobileFilePreviewSyntax(
+export function buildMobileFilePreviewSyntax(
   relativePath: string,
   content: string
 ): MobileFilePreviewSyntax {

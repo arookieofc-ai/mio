@@ -306,7 +306,10 @@ describe('worktree removal against the real Git binary', () => {
       await removeTree(worktreePath)
       await mkdir(worktreePath, { recursive: true })
 
-      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
+      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
 
       expect(existsSync(worktreePath)).toBe(false)
       expect(await isRegistered(worktreePath)).toBe(false)
@@ -329,7 +332,11 @@ describe('worktree removal against the real Git binary', () => {
 
       const result = await removeWorktree(repoPath, worktreePath, false)
 
-      expect(result).toEqual({ preservedBranch: { branchName: 'feature', head } })
+      expect(result).toEqual({
+        branchDeleted: false,
+        branchDeleteOutcome: 'preserved',
+        preservedBranch: { branchName: 'feature', head }
+      })
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(await readFile(join(worktreePath, 'leftover.txt'), 'utf8')).toBe('do not delete\n')
       expect(await git(['rev-parse', 'refs/heads/feature'], repoPath)).toBe(`${head}\n`)
@@ -362,7 +369,10 @@ describe('worktree removal against the real Git binary', () => {
       await removeTree(worktreePath)
       await symlink(targetDir, worktreePath)
 
-      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
+      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
 
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(existsSync(worktreePath)).toBe(true)
@@ -414,7 +424,7 @@ describe('worktree removal against the real Git binary', () => {
 
       await expect(
         removeWorktree(repoPath, worktreePath, true, { forbidAnyMarker: true })
-      ).resolves.toEqual({})
+      ).resolves.toEqual({ branchDeleted: true, branchDeleteOutcome: 'deleted' })
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(await readFile(join(worktreePath, 'leftover.txt'), 'utf8')).toBe('keep\n')
     }
@@ -439,7 +449,10 @@ describe('worktree removal against the real Git binary', () => {
       await removeTree(worktreePath)
       await writeFile(worktreePath, 'regular file\n')
 
-      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
+      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(await readFile(worktreePath, 'utf8')).toBe('regular file\n')
     }
@@ -463,7 +476,7 @@ describe('worktree removal against the real Git binary', () => {
 
       await expect(
         removeWorktree(repoPath, relativeWorktree, false, { forbidAnyMarker: true })
-      ).resolves.toEqual({})
+      ).resolves.toEqual({ branchDeleted: true, branchDeleteOutcome: 'deleted' })
       expect(await isRegistered(relativeWorktree)).toBe(false)
       expect(existsSync(resolvedAdmin)).toBe(false)
       expect(await readFile(join(relativeWorktree, 'keep.txt'), 'utf8')).toBe('relative keep\n')

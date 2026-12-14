@@ -8,6 +8,7 @@ import { legacyCopyAsideNames } from './codex-rollout-legacy-copy-names'
 import { codexRolloutThreadId, resolveRolloutStem, rolloutNames } from './codex-rollout-names'
 import {
   checkFoundRolloutNamesEligible,
+  freedBytesOf,
   readName,
   readNames,
   removeRolloutCopyMarker,
@@ -42,31 +43,6 @@ export type CodexRolloutDeleteContext = {
   deletedPaths: string[]
   released: CodexRolloutWaitKey[]
   signal?: AbortSignal
-}
-
-type FreedFile = { content: string | null; size: number; nlink: bigint }
-
-function freedBytesOfRemovedFiles(files: readonly FreedFile[]): number {
-  const linksByContent = new Map<string, { size: number; nlink: bigint; removed: number }>()
-  for (const file of files) {
-    if (file.content === null) {
-      continue
-    }
-    const tally = linksByContent.get(file.content) ?? {
-      size: file.size,
-      nlink: file.nlink,
-      removed: 0
-    }
-    tally.removed += 1
-    linksByContent.set(file.content, tally)
-  }
-  let bytes = 0
-  for (const { size, nlink, removed } of linksByContent.values()) {
-    if (BigInt(removed) >= nlink) {
-      bytes += size
-    }
-  }
-  return bytes
 }
 
 export async function deleteCodexRolloutTarget(
@@ -187,6 +163,22 @@ export async function deleteCodexRolloutTarget(
       removedByCli.push(...found.filter((_, index) => remaining[index] === null))
       if (removedByCli.length > 0) {
         cliDeleted = true
+        // A CLI deletion can leave an unchanged symlink dangling before our final unlink.
+        const deletedContent = new Set(
+          removedByCli.filter((file) => file.isHardLink).map((file) => file.content)
+        )
+        remaining.forEach((state, index) => {
+          const original = found[index]
+          if (
+            state?.content === null &&
+            !original.isHardLink &&
+            original.content &&
+            deletedContent.has(original.content) &&
+            state.entryVersion === original.entryVersion
+          ) {
+            versions.set(state.path, state.version)
+          }
+        })
         removedByCli.forEach((state) => ctx.deletedPaths.push(state.path))
       }
       for (const file of reconciliation.trackedChildren ?? []) {
@@ -211,9 +203,9 @@ export async function deleteCodexRolloutTarget(
       })
       outcome = unlinked.outcome
     } finally {
-      ctx.result.freedBytes += freedBytesOfRemovedFiles([
+      ctx.result.freedBytes += freedBytesOf([
         ...removedByCli,
-        ...trackedRemovedByCli,
+        ...trackedRemovedByCli.map((file) => ({ ...file, isHardLink: true })),
         ...removed
       ])
     }

@@ -128,7 +128,7 @@ function MobileTasksCreateDrawer({ model }: { model: ConnectionPresentationModel
                 />
               ) : undefined
             }
-            picker
+            navigates
             disabled={!taskUiReady}
             onPress={() => setShowCreateTargetPicker(true)}
           />
@@ -137,7 +137,7 @@ function MobileTasksCreateDrawer({ model }: { model: ConnectionPresentationModel
               key="file-in"
               title={t('tasks.tasksCreateDrawers.fileInRow', 'File in')}
               value={fileInSlug(selectedCreateIssuePreference)}
-              picker
+              navigates
               onPress={() => setPickingFileIn(true)}
             />
           ) : null}

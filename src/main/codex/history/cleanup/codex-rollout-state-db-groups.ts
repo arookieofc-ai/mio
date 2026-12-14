@@ -2,7 +2,10 @@ import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { normalizeRuntimePathForComparison as norm } from '../../../../shared/file-access/cross-platform-path'
-import { readCodexConfiguredSqliteHome } from '../../configuration/toml/config-toml-shared-sqlite-home'
+import {
+  hasTopLevelSqliteHome,
+  readCodexConfiguredSqliteHome
+} from '../../configuration/toml/config-toml-shared-sqlite-home'
 import { isEmptyLegacyCopyName } from './codex-rollout-legacy-copy-names'
 import type { NameState } from './codex-rollout-name-states'
 
@@ -70,6 +73,9 @@ export async function readHomeStateDbStatus(homePath: string): Promise<HomeState
     }
   }
   const configuredHome = readCodexConfiguredSqliteHome(config)
+  if (!configuredHome && hasTopLevelSqliteHome(config)) {
+    return unreadable('Unparsable sqlite_home in config.toml.')
+  }
   const environmentHome = configuredHome ? undefined : process.env.CODEX_SQLITE_HOME?.trim()
   if (environmentHome && !isAbsolute(environmentHome)) {
     return unreadable('Relative CODEX_SQLITE_HOME cannot be resolved safely.')

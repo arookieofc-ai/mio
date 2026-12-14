@@ -13,6 +13,7 @@ export type NameState = {
   isHardLink: boolean
   /** dev:ino of the file it reads; null for a dangling link. */
   content: string | null
+  entryVersion: string
   version: string
   size: number
   nlink: bigint
@@ -48,6 +49,7 @@ export async function readName(name: RolloutName): Promise<NameState | null> {
         throw error
       })
     : entry
+  const entryVersion = [entry.dev, entry.ino, entry.size, entry.mtimeNs].join(':')
   return {
     name,
     path: name.path,
@@ -58,14 +60,8 @@ export async function readName(name: RolloutName): Promise<NameState | null> {
         ? `path:${name.path}`
         : `${target.dev}:${target.ino}`
       : null,
-    version: [
-      entry.ino,
-      entry.size,
-      entry.mtimeNs,
-      target?.ino,
-      target?.size,
-      target?.mtimeNs
-    ].join(':'),
+    entryVersion,
+    version: [entryVersion, target?.dev, target?.ino, target?.size, target?.mtimeNs].join(':'),
     size: Number(target?.size ?? 0n),
     nlink: entry.nlink
   }
@@ -82,9 +78,11 @@ export async function readNames(names: readonly RolloutName[]): Promise<NameStat
   return states
 }
 
+type RemovedFile = Pick<NameState, 'content' | 'nlink' | 'size' | 'isHardLink'>
+
 /** Space returns only when a file's last link goes, so each file counts once and only then. */
-export function freedBytesOf(removed: readonly NameState[]): number {
-  const linksByContent = new Map<string, { state: NameState; removed: number }>()
+export function freedBytesOf(removed: readonly RemovedFile[]): number {
+  const linksByContent = new Map<string, { state: RemovedFile; removed: number }>()
   for (const state of removed) {
     if (state.isHardLink && state.content) {
       const tally = linksByContent.get(state.content) ?? { state, removed: 0 }
