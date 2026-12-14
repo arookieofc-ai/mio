@@ -302,7 +302,8 @@
     color 140ms ease;
 }
 
-.mobile-page-root .mp-primary-action svg {
+.mobile-page-root .mp-primary-action svg,
+.mobile-page-root .mp-flow-continue svg {
   width: 13px;
   height: 13px;
 }
@@ -441,11 +442,6 @@
     opacity 140ms ease;
 }
 
-.mobile-page-root .mp-flow-continue svg {
-  width: 13px;
-  height: 13px;
-}
-
 .mobile-page-root .mp-flow-back {
   display: inline-flex;
   align-items: center;
@@ -466,7 +462,8 @@
   color: var(--foreground);
 }
 
-.mobile-page-root .mp-flow-back svg {
+.mobile-page-root .mp-flow-back svg,
+.mobile-page-root .mp-ghost-action svg {
   width: 12px;
   height: 12px;
 }
@@ -550,11 +547,6 @@
 
 .mobile-page-root .mp-ghost-action:hover {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
-}
-
-.mobile-page-root .mp-ghost-action svg {
-  width: 12px;
-  height: 12px;
 }
 
 .mobile-page-root .mp-qr {
