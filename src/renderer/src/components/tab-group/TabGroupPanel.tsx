@@ -49,6 +49,8 @@ export default function TabGroupPanel({
   isVisible,
   isFocused,
   hasSplitGroups,
+  sidebarDocked = false,
+  sidebarDockedAction,
   tabStrip = 'attached',
   markdownAnnotationsEnabled = true,
   touchesRightEdge,
@@ -65,6 +67,9 @@ export default function TabGroupPanel({
   isVisible: boolean
   isFocused: boolean
   hasSplitGroups: boolean
+  /** True when this chat group is hosted in the right sidebar rail slot beside center content. */
+  sidebarDocked?: boolean
+  sidebarDockedAction?: React.ReactNode
   tabStrip?: TabGroupPanelTabStrip
   /** Off for scratch workspaces (the floating panel) whose markdown is not a review surface. */
   markdownAnnotationsEnabled?: boolean
@@ -249,10 +254,10 @@ export default function TabGroupPanel({
   // Why: actions hide before the tab bar's floor is reached; clipping is only a backstop.
   const actionChromeClassName = cn(
     'flex min-w-0 items-center gap-0.5 overflow-hidden pl-1.5 pr-0.5 transition-opacity duration-150',
-    !isFocused && 'opacity-50 hover:opacity-100 focus-within:opacity-100'
+    !sidebarDocked && !isFocused && 'opacity-50 hover:opacity-100 focus-within:opacity-100'
   )
   const splitFocusStyle =
-    hasSplitGroups && !isFocused && !backdropActive
+    !sidebarDocked && hasSplitGroups && !isFocused && !backdropActive
       ? { opacity: UNFOCUSED_SPLIT_GROUP_OPACITY }
       : undefined
   const holdTabStripPointerGesture = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -313,29 +318,35 @@ export default function TabGroupPanel({
                 className={actionChromeClassName}
                 style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
               >
-                <div ref={setDebugLaunchTarget} className="shrink-0 empty:hidden" />
-                {/* Why: drop an action whole once it cannot fit beside the tab floor. */}
-                <div
-                  ref={quickCommandsSlotRef}
-                  className="contents @max-[163px]/tab-strip:invisible @max-[163px]/tab-strip:absolute @max-[163px]/tab-strip:end-0 @max-[163px]/tab-strip:top-0 @max-[163px]/tab-strip:block group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:invisible group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:absolute group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:end-0 group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:top-0 group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:block"
-                >
-                  <TabBarQuickCommandsButton
-                    worktreeId={worktreeId}
-                    groupId={groupId}
-                    isFocused={isFocused}
-                  />
-                </div>
-                {hasSplitGroups ? (
-                  <div className="contents @max-[114px]/tab-strip:hidden group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[154px]/tab-strip:hidden">
-                    <TabGroupPaneActionsMenu
-                      isFocused={isFocused}
-                      onCloseGroup={commands.closeGroup}
-                      worktreeId={worktreeId}
-                      groupId={groupId}
-                      quickCommandsSlotRef={quickCommandsSlotRef}
-                    />
-                  </div>
-                ) : null}
+                {sidebarDocked ? (
+                  (sidebarDockedAction ?? null)
+                ) : (
+                  <>
+                    <div ref={setDebugLaunchTarget} className="shrink-0 empty:hidden" />
+                    {/* Why: drop an action whole once it cannot fit beside the tab floor. */}
+                    <div
+                      ref={quickCommandsSlotRef}
+                      className="contents @max-[163px]/tab-strip:invisible @max-[163px]/tab-strip:absolute @max-[163px]/tab-strip:end-0 @max-[163px]/tab-strip:top-0 @max-[163px]/tab-strip:block group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:invisible group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:absolute group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:end-0 group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:top-0 group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[203px]/tab-strip:block"
+                    >
+                      <TabBarQuickCommandsButton
+                        worktreeId={worktreeId}
+                        groupId={groupId}
+                        isFocused={isFocused}
+                      />
+                    </div>
+                    {hasSplitGroups ? (
+                      <div className="contents @max-[114px]/tab-strip:hidden group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[154px]/tab-strip:hidden">
+                        <TabGroupPaneActionsMenu
+                          isFocused={isFocused}
+                          onCloseGroup={commands.closeGroup}
+                          worktreeId={worktreeId}
+                          groupId={groupId}
+                          quickCommandsSlotRef={quickCommandsSlotRef}
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                )}
               </div>
             </div>
             {/* Why: this no-drag spacer keeps right-sidebar controls clickable. */}

@@ -4,6 +4,7 @@ import { useAppStore } from '../../store/index'
 import TabGroupPanel, { type TabGroupPanelTabStrip } from './TabGroupPanel'
 import type { HoveredTabInsertion } from './drag/tab-insertion'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
+import { countVisibleLayoutGroups, hasVisibleLayoutGroup } from '@/app-shell/sidebar-chat-dock'
 import { setGroupRatioThroughLayoutOwner } from '../../runtime/workspace-layout/commands/tab-group-layout-owner-commands'
 import '../browser-pane/host-guest/drag/webview-drag-passthrough'
 
@@ -14,6 +15,7 @@ function SplitNode({
   nodePath,
   worktreeId,
   focusedGroupId,
+  hiddenGroupId,
   isWorktreeActive,
   hasSplitGroups,
   tabStrip,
@@ -30,6 +32,7 @@ function SplitNode({
   nodePath: string
   worktreeId: string
   focusedGroupId?: string
+  hiddenGroupId?: string | null
   isWorktreeActive: boolean
   hasSplitGroups: boolean
   tabStrip: TabGroupPanelTabStrip
@@ -41,11 +44,14 @@ function SplitNode({
   suppressRightBorder: boolean
   isTabDragActive: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const setTabGroupSplitRatio = useAppStore((state) => state.setTabGroupSplitRatio)
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
 
   if (node.type === 'leaf') {
+    if (hiddenGroupId && node.groupId === hiddenGroupId) {
+      return null
+    }
     return (
       <TabGroupPanel
         groupId={node.groupId}
@@ -70,6 +76,36 @@ function SplitNode({
     )
   }
 
+  const firstPath = nodePath.length > 0 ? `${nodePath}.first` : 'first'
+  const secondPath = nodePath.length > 0 ? `${nodePath}.second` : 'second'
+  const firstVisible = hasVisibleLayoutGroup(node.first, hiddenGroupId)
+  const secondVisible = hasVisibleLayoutGroup(node.second, hiddenGroupId)
+  if (!firstVisible && !secondVisible) {
+    return null
+  }
+  if (!firstVisible || !secondVisible) {
+    return (
+      <SplitNode
+        node={firstVisible ? node.first : node.second}
+        nodePath={firstVisible ? firstPath : secondPath}
+        worktreeId={worktreeId}
+        focusedGroupId={focusedGroupId}
+        hiddenGroupId={hiddenGroupId}
+        isWorktreeActive={isWorktreeActive}
+        hasSplitGroups={hasSplitGroups}
+        tabStrip={tabStrip}
+        markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+        touchesTopEdge={touchesTopEdge}
+        touchesRightEdge={touchesRightEdge}
+        touchesLeftEdge={touchesLeftEdge}
+        suppressLeftBorder={suppressLeftBorder}
+        suppressRightBorder={suppressRightBorder}
+        isTabDragActive={isTabDragActive}
+        hoveredTabInsertion={hoveredTabInsertion}
+      />
+    )
+  }
+
   const isHorizontal = node.direction === 'horizontal'
   const ratio = node.ratio ?? 0.5
 
@@ -81,9 +117,10 @@ function SplitNode({
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${ratio} 1 0%` }}>
         <SplitNode
           node={node.first}
-          nodePath={nodePath.length > 0 ? `${nodePath}.first` : 'first'}
+          nodePath={firstPath}
           worktreeId={worktreeId}
           focusedGroupId={focusedGroupId}
+          hiddenGroupId={hiddenGroupId}
           isWorktreeActive={isWorktreeActive}
           hasSplitGroups={hasSplitGroups}
           tabStrip={tabStrip}
@@ -113,9 +150,10 @@ function SplitNode({
       <div className="flex min-w-0 min-h-0 overflow-hidden" style={{ flex: `${1 - ratio} 1 0%` }}>
         <SplitNode
           node={node.second}
-          nodePath={nodePath.length > 0 ? `${nodePath}.second` : 'second'}
+          nodePath={secondPath}
           worktreeId={worktreeId}
           focusedGroupId={focusedGroupId}
+          hiddenGroupId={hiddenGroupId}
           isWorktreeActive={isWorktreeActive}
           hasSplitGroups={hasSplitGroups}
           tabStrip={tabStrip}
@@ -138,6 +176,7 @@ export function TabGroupSplitNodeTree({
   layout,
   worktreeId,
   focusedGroupId,
+  hiddenGroupId = null,
   isWorktreeActive,
   isTabDragActive,
   hoveredTabInsertion,
@@ -147,21 +186,24 @@ export function TabGroupSplitNodeTree({
   layout: TabGroupLayoutNode
   worktreeId: string
   focusedGroupId?: string
+  /** Group hosted outside the center split tree (e.g. docked chat sidebar) while keeping store paths intact. */
+  hiddenGroupId?: string | null
   isWorktreeActive: boolean
   isTabDragActive: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
   tabStrip?: TabGroupPanelTabStrip
   /** Off for scratch workspaces (the floating panel) whose markdown is not a review surface. */
   markdownAnnotationsEnabled?: boolean
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   return (
     <SplitNode
       node={layout}
       nodePath=""
       worktreeId={worktreeId}
       focusedGroupId={focusedGroupId}
+      hiddenGroupId={hiddenGroupId}
       isWorktreeActive={isWorktreeActive}
-      hasSplitGroups={layout.type === 'split'}
+      hasSplitGroups={countVisibleLayoutGroups(layout, hiddenGroupId) > 1}
       tabStrip={tabStrip}
       markdownAnnotationsEnabled={markdownAnnotationsEnabled}
       touchesTopEdge={true}

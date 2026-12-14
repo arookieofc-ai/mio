@@ -5,14 +5,16 @@ import {
   CalendarClock,
   Files,
   List,
+  MessageSquare,
   Smartphone,
   Workflow
 } from 'lucide-react'
 import type { AppRailDestinationId } from './app-rail-layout'
 
-export type RailEntry = AppRailDestinationId | 'bots' | 'workbench'
+export type RailEntry = AppRailDestinationId | 'chat' | 'bots' | 'workbench'
 
 const entryIcons = {
+  chat: MessageSquare,
   workbench: Workflow,
   bots: Bot,
   tasks: List,

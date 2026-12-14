@@ -5,6 +5,7 @@ import { leaveSettingsThen } from '@/components/settings/page/settings-leave-gua
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
+import { selectChatRailPanel, selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
 
 type PageCloseActions = Pick<
   UISlice,
@@ -79,9 +80,28 @@ export function returnToTerminalView(store: RailNavigationStore): void {
   }
 }
 
+function focusVisibleNonChatGroupIfDockedChatFocused(state: AppState): void {
+  const worktreeId = state.activeWorktreeId
+  if (!worktreeId) {
+    return
+  }
+  const dock = selectWorkspaceChatDock(state, worktreeId)
+  if (
+    dock.isDocked &&
+    dock.chatGroupId &&
+    dock.firstNonChatGroupId &&
+    state.activeGroupIdByWorktree[worktreeId] === dock.chatGroupId
+  ) {
+    state.focusGroup(worktreeId, dock.firstNonChatGroupId)
+  }
+}
+
 export function isWorkspacesRailItemActive(state: AppState): boolean {
   return (
-    state.activeView === 'terminal' && state.sidebarBody !== 'agents' && !selectBotsRailPanel(state)
+    state.activeView === 'terminal' &&
+    state.sidebarBody !== 'agents' &&
+    !selectBotsRailPanel(state) &&
+    !selectChatRailPanel(state)
   )
 }
 
@@ -93,14 +113,68 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
     return
   }
   returnToTerminalView(store)
+  focusVisibleNonChatGroupIfDockedChatFocused(getState())
   if (getState().sidebarBotsSelected) {
     getState().setSidebarBotsSelected(false)
+  }
+  if (getState().sidebarChatSelected) {
+    getState().setSidebarChatSelected(false)
   }
   if (getState().sidebarBody === 'agents') {
     getState().setSidebarBody('sessions')
   }
   if (!getState().sidebarOpen) {
     getState().setSidebarOpen(true)
+  }
+}
+
+export function collapseDockedChatSidebar(store: RailNavigationStore): void {
+  const state = store.getState()
+  focusVisibleNonChatGroupIfDockedChatFocused(state)
+  if (state.sidebarOpen) {
+    state.setSidebarOpen(false)
+  }
+}
+
+/** Open, toggle, or focus Chat: docks into the right sidebar when non-chat tabs are open, else focuses the center chat. */
+export function activateChatRailItem(store: RailNavigationStore): void {
+  const { getState } = store
+  const wasTerminalView = getState().activeView === 'terminal'
+  if (!wasTerminalView) {
+    returnToTerminalView(store)
+  }
+  const state = getState()
+  const worktreeId = state.activeWorktreeId
+  const dock = selectWorkspaceChatDock(state, worktreeId)
+  if (dock.canShowChatInSidebar) {
+    if (wasTerminalView && selectChatRailPanel(state)) {
+      if (state.sidebarOpen) {
+        collapseDockedChatSidebar(store)
+      } else {
+        state.setSidebarOpen(true)
+        if (worktreeId && dock.chatGroupId) {
+          state.focusGroup(worktreeId, dock.chatGroupId)
+        }
+      }
+      return
+    }
+    state.setSidebarChatSelected(true)
+    if (!state.sidebarOpen) {
+      state.setSidebarOpen(true)
+    }
+    if (worktreeId && dock.chatGroupId) {
+      state.focusGroup(worktreeId, dock.chatGroupId)
+    }
+    return
+  }
+  if (state.sidebarBotsSelected) {
+    state.setSidebarBotsSelected(false)
+  }
+  if (state.sidebarChatSelected) {
+    state.setSidebarChatSelected(false)
+  }
+  if (worktreeId && dock.chatGroupId) {
+    state.focusGroup(worktreeId, dock.chatGroupId)
   }
 }
 
@@ -115,6 +189,7 @@ export function activateBotsRailItem(store: RailNavigationStore): void {
     return
   }
   returnToTerminalView(store)
+  focusVisibleNonChatGroupIfDockedChatFocused(getState())
   getState().setSidebarBotsSelected(true)
   if (!getState().sidebarOpen) {
     getState().setSidebarOpen(true)
@@ -156,7 +231,8 @@ export function listHiddenByRailPage(state = useAppStore.getState()): boolean {
   return (
     state.activeView === 'workbench' ||
     selectRailPageHidesWorkspaceList(state) ||
-    selectBotsRailPanel(state)
+    selectBotsRailPanel(state) ||
+    selectChatRailPanel(state)
   )
 }
 

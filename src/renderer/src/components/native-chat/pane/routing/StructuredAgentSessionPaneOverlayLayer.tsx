@@ -1,6 +1,21 @@
-import { Activity, memo, Suspense, useCallback, useId, useLayoutEffect, useMemo } from 'react'
+import {
+  Activity,
+  memo,
+  Suspense,
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo
+} from 'react'
+import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import {
+  ChatOverlayHostContext,
+  selectDockedChatGroupId,
+  selectDockedChatSidebarVisible
+} from '@/app-shell/sidebar-chat-dock'
 import type { Tab, TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '@/store'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
@@ -140,11 +155,21 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
     worktreeId: string
     isWorktreeActive: boolean
   }): React.JSX.Element {
-    const { unifiedTabs, groups, activeGroupId, preparingHandoff } = useAppStore(
+    const chatOverlayHost = useContext(ChatOverlayHostContext)
+    const {
+      unifiedTabs,
+      groups,
+      activeGroupId,
+      preparingHandoff,
+      dockedChatGroupId,
+      dockedChatSidebarVisible
+    } = useAppStore(
       useShallow((state) => ({
         unifiedTabs: state.unifiedTabsByWorktree[worktreeId] ?? EMPTY_UNIFIED_TABS,
         groups: state.groupsByWorktree[worktreeId] ?? EMPTY_GROUPS,
         activeGroupId: state.activeGroupIdByWorktree[worktreeId],
+        dockedChatGroupId: selectDockedChatGroupId(state, worktreeId),
+        dockedChatSidebarVisible: selectDockedChatSidebarVisible(state),
         preparingHandoff: Boolean(
           state.activeView === 'terminal' &&
           state.activePendingCreationId &&
@@ -171,8 +196,14 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
       () => unifiedTabs.filter((tab) => tab.contentType === 'room'),
       [unifiedTabs]
     )
+    const isGroupVisibleOnScreen = (groupId: string): boolean =>
+      dockedChatGroupId !== null && groupId === dockedChatGroupId ? dockedChatSidebarVisible : true
     const isActive = (tab: Tab) =>
-      Boolean(isWorktreeActive && groupActiveTabById.get(tab.groupId) === tab.id)
+      Boolean(
+        isWorktreeActive &&
+        groupActiveTabById.get(tab.groupId) === tab.id &&
+        isGroupVisibleOnScreen(tab.groupId)
+      )
     const layerId = useId()
     const tabIndexById = useMemo(
       () => new Map(structuredTabs.map((tab, index) => [tab.id, index] as const)),
@@ -182,6 +213,7 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
     const shownKey =
       isWorktreeActive || preparingHandoff
         ? groups
+            .filter((group) => preparingHandoff || isGroupVisibleOnScreen(group.id))
             .map((group) => group.activeTabId)
             .filter((id): id is string => id !== null && tabIndexById.has(id))
             .join('\n')
@@ -206,36 +238,40 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
       .sort((a, b) => a - b)
       .map((index) => structuredTabs[index]!)
 
-    return (
+    const visibleGroupCount = dockedChatGroupId
+      ? groups.filter((group) => group.id !== dockedChatGroupId).length
+      : groups.length
+    const content = (
       <>
-        {mountedTabs.map((tab) => (
-          <StructuredAgentSessionOverlaySlot
-            key={tab.id}
-            tab={tab}
-            groupId={tab.groupId}
-            isActive={Boolean(isWorktreeActive && groupActiveTabById.get(tab.groupId) === tab.id)}
-            preparingHandoff={preparingHandoff && groupActiveTabById.get(tab.groupId) === tab.id}
-            isFocusedGroup={Boolean(
-              isWorktreeActive &&
-              groupActiveTabById.get(tab.groupId) === tab.id &&
-              tab.groupId === activeGroupId
-            )}
-            hasSplitGroups={groups.length > 1}
-            onFocusOwningGroup={focusOwningGroup}
-          />
-        ))}
+        {mountedTabs.map((tab) => {
+          const isDocked = dockedChatGroupId !== null && tab.groupId === dockedChatGroupId
+          const tabVisible = isActive(tab)
+          return (
+            <StructuredAgentSessionOverlaySlot
+              key={tab.id}
+              tab={tab}
+              groupId={tab.groupId}
+              isActive={tabVisible}
+              preparingHandoff={preparingHandoff && groupActiveTabById.get(tab.groupId) === tab.id}
+              isFocusedGroup={Boolean(tabVisible && tab.groupId === activeGroupId)}
+              hasSplitGroups={!isDocked && visibleGroupCount > 1}
+              onFocusOwningGroup={focusOwningGroup}
+            />
+          )
+        })}
         {roomTabs.map((tab) => (
           <RoomOverlaySlot
             key={tab.id}
             tab={tab}
             isActive={isActive(tab)}
             isFocusedGroup={isActive(tab) && tab.groupId === activeGroupId}
-            hasSplitGroups={groups.length > 1}
+            hasSplitGroups={visibleGroupCount > 1}
             onFocusOwningGroup={focusOwningGroup}
           />
         ))}
       </>
     )
+    return chatOverlayHost ? createPortal(content, chatOverlayHost) : content
   }
 )
 

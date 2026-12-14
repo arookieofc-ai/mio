@@ -43,16 +43,14 @@ import {
 } from '../../../../../shared/workspace/status/workspace-statuses'
 import { createHostWorkspaceStatusActions } from './ui-slice-host-workspace-statuses'
 import { createUiBotPreferenceActions } from './ui-slice-bot-preference-actions'
+import { createUiSidebarPanelActions } from './ui-slice-sidebar-panel-actions'
 import { toggleCollapsedGroupSet } from './collapsed-group-toggle'
 
 /** Builds preference defaults and setters for the UI slice, leaving durable writes to the persistence layer. */
 export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
     gitGraphFiltersByWorktree: {},
-    sidebarBody: 'sessions',
-    setSidebarBody: (body) => set({ sidebarBody: body, sidebarBotsSelected: false }),
-    sidebarBotsSelected: false,
-    setSidebarBotsSelected: (selected) => set({ sidebarBotsSelected: selected }),
+    ...createUiSidebarPanelActions(set),
 
     groupBy: 'repo',
     // Why: group keys are mode-specific, so clear collapsed state on mode switch — stale keys are meaningless and accumulate.
