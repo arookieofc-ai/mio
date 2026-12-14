@@ -45,17 +45,20 @@ export function newestActivityHistoryEntries(
   return newest.toReversed()
 }
 
-type PaneEventInputs = {
+export type PaneEventState = {
   entry: AgentStatusEntry
   worktree: Worktree
   repo: Repo | null
   tab: TerminalTab
-  agentType: AgentStatusEntry['agentType']
   agentAlive: boolean
   acknowledgedAt: number
   clearedAt: number
   liveState: ActivityLiveAgentState | null
   migrationUnsupportedPtyId?: string
+}
+
+type PaneEventInputs = PaneEventState & {
+  agentType: AgentStatusEntry['agentType']
 }
 
 /** Build one pane's activity events (bounded by the per-pane cap, cutoff applied). */

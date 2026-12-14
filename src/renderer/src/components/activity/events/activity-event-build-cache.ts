@@ -1,3 +1,4 @@
+import type { PaneEventState } from './activity-pane-events'
 import { entryWithRuntimeOrchestration } from '../../sidebar/workspace-card/activity/worktree-agent-row-orchestration'
 import type {
   AgentStatusEntry,
@@ -7,11 +8,7 @@ import type {
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import type {
-  ActivityEvent,
-  ActivityLiveAgentSnapshot,
-  ActivityLiveAgentState
-} from '../threads/activity-thread-types'
+import type { ActivityEvent, ActivityLiveAgentSnapshot } from '../threads/activity-thread-types'
 import { buildPaneActivityEvents } from './activity-pane-events'
 import {
   buildActivityTabContext,
@@ -162,20 +159,11 @@ export function resolveActivityTabIndexes(
   return next
 }
 
-export type PaneBuildRequest = {
+export type PaneBuildRequest = PaneEventState & {
   cacheKey: string
   source: unknown
-  entry: AgentStatusEntry
   orchestration: AgentStatusOrchestrationContext | undefined
-  worktree: Worktree
-  repo: Repo | null
-  tab: TerminalTab
   agentType: AgentType
-  agentAlive: boolean
-  acknowledgedAt: number
-  clearedAt: number
-  migrationUnsupportedPtyId?: string
-  liveState: ActivityLiveAgentState | null
 }
 
 export function resolvePaneBuild(
