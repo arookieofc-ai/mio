@@ -33,9 +33,12 @@ export function mapGitLabReview(mr: MRInfo): HostedReviewInfo {
   }
 }
 
-export function mapBitbucketReview(pr: BitbucketPullRequestInfo): HostedReviewInfo {
+function mapReviewWithChecks(
+  provider: 'bitbucket' | 'azure-devops',
+  pr: BitbucketPullRequestInfo | AzureDevOpsPullRequestInfo
+): HostedReviewInfo {
   return {
-    provider: 'bitbucket',
+    provider,
     number: pr.number,
     title: pr.title,
     state: pr.state,
@@ -48,19 +51,12 @@ export function mapBitbucketReview(pr: BitbucketPullRequestInfo): HostedReviewIn
   }
 }
 
+export function mapBitbucketReview(pr: BitbucketPullRequestInfo): HostedReviewInfo {
+  return mapReviewWithChecks('bitbucket', pr)
+}
+
 export function mapAzureDevOpsReview(pr: AzureDevOpsPullRequestInfo): HostedReviewInfo {
-  return {
-    provider: 'azure-devops',
-    number: pr.number,
-    title: pr.title,
-    state: pr.state,
-    url: pr.url,
-    status: pr.status,
-    ...(pr.checksSummary ? { checksSummary: pr.checksSummary } : {}),
-    updatedAt: pr.updatedAt,
-    mergeable: pr.mergeable,
-    ...(pr.headSha ? { headSha: pr.headSha } : {})
-  }
+  return mapReviewWithChecks('azure-devops', pr)
 }
 
 export function mapGiteaReview(pr: GiteaPullRequestInfo): HostedReviewInfo {
