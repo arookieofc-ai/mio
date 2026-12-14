@@ -13,7 +13,8 @@ export function getRenderRowSidebarKey(row: HostSectionRow): string | null {
       return getFolderWorkspaceHostIdentity(row.folderWorkspace)
     case 'pending-creation':
       return `pending:${row.creationId}`
-    default:
+    case 'host-header':
       return null
   }
+  return null
 }

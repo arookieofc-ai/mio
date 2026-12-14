@@ -75,16 +75,16 @@ function presentAutoMergeAction(
 }
 
 function desktopGitHubBadgeLabel(kind: GitHubPRMergeChipKind, t: Translate): string {
-  switch (kind) {
-    case 'draft':
-      return t('auto.components.github.pr.merge.state.ec8e2cebaa', 'Draft')
-    case 'merge_status_unavailable':
-      return t('auto.components.github.pr.merge.state.bd4f27b50e', 'Merge')
-    case 'checks_passed':
-      return t('auto.components.github.pr.merge.state.a5b66afb58', 'Checks passed')
-    default:
-      return hostedGitHubBadgeLabel(kind, t)
+  if (kind === 'draft') {
+    return t('auto.components.github.pr.merge.state.ec8e2cebaa', 'Draft')
   }
+  if (kind === 'merge_status_unavailable') {
+    return t('auto.components.github.pr.merge.state.bd4f27b50e', 'Merge')
+  }
+  if (kind === 'checks_passed') {
+    return t('auto.components.github.pr.merge.state.a5b66afb58', 'Checks passed')
+  }
+  return hostedGitHubBadgeLabel(kind, t)
 }
 
 function githubBadgeTooltip(kind: GitHubPRMergeChipKind, t: Translate): string {
