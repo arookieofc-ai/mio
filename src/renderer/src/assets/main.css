@@ -2812,13 +2812,11 @@ html.native-shell .app-layout {
     opacity: 0;
   }
 
-  .agent-disclosure-row:hover .agent-child-disclosure-time,
-  .agent-disclosure-row:focus-within .agent-child-disclosure-time {
+  .agent-disclosure-row:is(:hover, :focus-within) .agent-child-disclosure-time {
     visibility: hidden;
   }
 
-  .agent-disclosure-row:hover [data-agent-child-disclosure-button],
-  .agent-disclosure-row:focus-within [data-agent-child-disclosure-button] {
+  .agent-disclosure-row:is(:hover, :focus-within) [data-agent-child-disclosure-button] {
     opacity: 1;
   }
 }
