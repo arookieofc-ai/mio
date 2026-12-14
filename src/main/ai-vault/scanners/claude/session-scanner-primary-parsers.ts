@@ -21,7 +21,7 @@ import { addSessionContent } from '../../parsing/session-scanner-messages'
 import { countSubagentTranscripts } from './session-scanner-subagent-transcripts'
 import { claudeHarnessTurnTitle } from './claude-harness-turn-title'
 import { asRecord } from '../../parsing/session-record-fields'
-import { claudeUsageTotal } from '../../parsing/session-scanner-token-values'
+import { claudeResponseUsageDelta, type ClaudeUsageTokens } from './claude-response-usage'
 import {
   extractMessageText,
   normalizeTitleText
@@ -42,6 +42,8 @@ export type ClaudeSessionParseState = {
   generatedTitle: string | null
   firstUserTitle: string | null
   afterLocalCommandCaveat: boolean
+  // Usage already counted per recent response; one response spans several lines.
+  responseUsage: Map<string, ClaudeUsageTokens>
 }
 
 export function createClaudeSessionParseState(
@@ -58,7 +60,8 @@ export function createClaudeSessionParseState(
     metaTitle: null,
     generatedTitle: null,
     firstUserTitle: null,
-    afterLocalCommandCaveat: false
+    afterLocalCommandCaveat: false,
+    responseUsage: new Map()
   }
 }
 
@@ -73,7 +76,8 @@ export function cloneClaudeSessionParseState(
     metaTitle: state.metaTitle,
     generatedTitle: state.generatedTitle,
     firstUserTitle: state.firstUserTitle,
-    afterLocalCommandCaveat: state.afterLocalCommandCaveat
+    afterLocalCommandCaveat: state.afterLocalCommandCaveat,
+    responseUsage: new Map(state.responseUsage)
   }
 }
 
@@ -91,6 +95,7 @@ const CLAUDE_RECORD_FIELDS: ReadonlySet<string> = new Set([
   'content',
   'lastPrompt',
   'isMeta',
+  'requestId',
   'message',
   ...CLAUDE_SYNTHETIC_METADATA_FIELDS
 ])
@@ -221,7 +226,7 @@ export function consumeClaudeSessionRecord(
     if (model && model !== CLAUDE_SYNTHETIC_MODEL) {
       accumulator.model = model
     }
-    accumulator.totalTokens += claudeUsageTotal(message?.usage)
+    accumulator.totalTokens += claudeResponseUsageDelta(state.responseUsage, record, message)
   }
 }
 

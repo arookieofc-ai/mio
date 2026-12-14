@@ -253,7 +253,7 @@ async function findFirstInDirs(
   for (const dir of dirs) {
     try {
       const hit = isWslUncPath(dir)
-        ? await findWslSessionPath(agent, dir, sessionId, signal)
+        ? await findWslSessionPath(agent, dir, sessionId, signal, options.includeCompressed)
         : await findHostSessionFile(agent, dir, sessionId, options)
       if (hit) {
         return hit
@@ -328,5 +328,5 @@ async function findHostSessionFile(
     }
   }
   signal?.throwIfAborted()
-  return hit && preferPlainRolloutTwin(hit)
+  return hit && (compressed ? preferPlainRolloutTwin(hit) : hit)
 }

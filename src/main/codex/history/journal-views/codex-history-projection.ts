@@ -12,6 +12,7 @@ import { codexItemRunState } from '../../structured/items/codex-item-run-state'
 import type { CodexThreadItem } from '../../structured/items/codex-thread-item-identity'
 import { STATUS_TRACKED_TOOL_TYPES } from './codex-history-source-facts'
 import { generatedImageBlocks } from '../../../../shared/native-chat/transcript/images/native-chat-generated-image'
+import { capToolOutputText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 
 export function preserveSavedHistoryPayload(
   item: CodexThreadItem,
@@ -60,6 +61,18 @@ export function preserveSavedHistoryPayload(
     item.failure == null
   ) {
     translated = { ...old, blocks: generatedImageBlocks(old.blocks) }
+  }
+  if (
+    item.type === 'dynamicToolCall' &&
+    old?.kind === 'tool-call' &&
+    translated.kind === 'tool-call' &&
+    old.output !== undefined &&
+    !old.output.truncated &&
+    translated.output !== undefined &&
+    // The source retains a cut copy; rewriting would discard output the row already holds whole.
+    translated.output.head === capToolOutputText(old.output.head, old.output.byteLength)
+  ) {
+    translated = { ...translated, output: old.output }
   }
   if (
     old?.kind === 'tool-call' &&

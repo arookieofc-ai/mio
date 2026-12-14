@@ -50,7 +50,7 @@ export async function parseSessionCandidates(args: {
   selectCandidate?: (candidate: SessionFileCandidate) => Promise<boolean>
   admitSession?: (session: AiVaultSession) => boolean
   listed?: boolean
-  settled?: (candidate: SessionFileCandidate, parsed: boolean) => void
+  settled?: (choice: SessionFileChoice, parsed: boolean) => void
 }): Promise<AiVaultSession[]> {
   const sessions = new ScannedSessionCollection()
   let nextYieldIndex = 256
@@ -122,6 +122,10 @@ export async function parseSessionCandidates(args: {
             break
           }
           if (args.admitSession && !args.admitSession(result.session)) {
+            // Antigravity aliases take one cwd from history, so the compact fallback would be rejected too.
+            if (candidate.agent === 'antigravity') {
+              break
+            }
             continue
           }
           const parsed = { candidate, session: result.session }

@@ -8,10 +8,8 @@ import type {
   AiVaultSession
 } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { yieldToEventLoop } from '../../../shared/concurrency/event-loop-yield'
 import { throwIfAiVaultScanCancelled } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import {
-  lookupSessionScopeCwds,
   clearSessionScopeCwdKnowledge,
   pruneSessionScopeCwds,
   resolveSessionScopeCwd,
@@ -28,6 +26,7 @@ import {
 import type { SessionParseStats } from '../parse-cache/session-scanner-parse-cache'
 import {
   inventoryCwdBucketFiles,
+  lookupScopeCwds,
   selectCwdBucketFiles,
   yieldScanInventory,
   type CwdBucketInventory
@@ -38,9 +37,11 @@ import {
 } from '../scan-lifecycle/ai-vault-scan-progress'
 import {
   fileVersionStamp,
+  physicalSessionCandidates,
   type AiVaultScanOptions,
   type FileWithMtime,
   type SessionFileCandidate,
+  type SessionFileChoice,
   type SessionFileDiscovery
 } from '../session-scanner-types'
 import {
@@ -51,7 +52,7 @@ import {
 } from './session-scope-cwd'
 import { isMioJournalSessionPath } from '../../../shared/ai-vault/session-display/mio-journal-session-path'
 import { sidecarUnchanged } from '../parse-cache/session-sidecar-stat'
-import { prioritizeAntigravityTranscriptCandidates } from '../scanners/antigravity/antigravity-transcript-candidates'
+import { pairAntigravityTranscriptCandidates } from '../scanners/antigravity/antigravity-transcript-candidates'
 
 type ScopeScanArgs = {
   inventory: CwdBucketInventory[]
@@ -144,7 +145,7 @@ async function walkInScopeSessions(
     antigravityWorkspaceResolver: args.antigravityWorkspaceResolver,
     signal,
     listed: false,
-    settled: (candidate, parsed) => aiVaultScanWorkload(signal)?.settle(candidate, 'walk', parsed),
+    settled: (choice, parsed) => settleWalkChoice(aiVaultScanWorkload(signal), choice, parsed),
     selectCandidate: (candidate) => mayBeInScope(candidate, inScope, args.platform, signal),
     admitSession: (session) => inScope(session.cwd, session.filePath)
   })
@@ -175,9 +176,7 @@ async function walkInventory(
         }
       }
     }
-    for (const candidate of discoveryFileCandidates(discovery, files, args.options)) {
-      all.push(candidate)
-    }
+    all.push(...discoveryFileCandidates(discovery, files, args.options))
   }
   return { candidates: dropCodexHardlinkAliases(all), seenPaths }
 }
@@ -185,23 +184,33 @@ async function walkInventory(
 async function walkCandidates(
   args: ScopeScanArgs,
   scopePaths: readonly string[]
-): Promise<SessionFileCandidate[]> {
+): Promise<SessionFileChoice[]> {
   const { candidates, seenPaths } = await walkInventory(args, scopePaths)
   pruneSessionScopeCwds(seenPaths)
   const workload = aiVaultScanWorkload(args.options.signal)
-  const remaining: SessionFileCandidate[] = []
-  for (const [index, candidate] of candidates.entries()) {
+  // Pair like the global pass so a compact Antigravity transcript is read only as its full sibling's fallback.
+  const remaining: SessionFileChoice[] = []
+  for (const [index, choice] of pairAntigravityTranscriptCandidates(candidates).entries()) {
     await yieldScanInventory(index, args.options.signal)
-    if (args.alreadyParsedFilePaths.has(candidate.file.path)) {
-      workload?.settle(candidate, 'walk', false)
+    const aliases = physicalSessionCandidates(choice)
+    const settled = aliases.some((alias) => args.alreadyParsedFilePaths.has(alias.file.path))
+    if (settled) {
+      settleWalkChoice(workload, choice, false)
     } else {
-      remaining.push(candidate)
+      remaining.push(choice)
     }
   }
-  return prioritizeAntigravityTranscriptCandidates(
-    remaining,
-    (candidate) => candidate.agent === 'antigravity'
-  )
+  return remaining
+}
+
+function settleWalkChoice(
+  workload: ReturnType<typeof aiVaultScanWorkload>,
+  choice: SessionFileChoice,
+  parsed: boolean
+) {
+  for (const alias of physicalSessionCandidates(choice)) {
+    workload?.settle(alias, 'walk', parsed)
+  }
 }
 
 export async function prepareScopeScan(
@@ -251,24 +260,6 @@ export async function prepareScopeScan(
     }
   }
   return inventories
-}
-
-// Yield between database lookup batches to keep scanner requests responsive.
-const SCOPE_LOOKUP_BATCH = 500
-
-async function lookupScopeCwds(
-  candidates: readonly SessionFileCandidate[],
-  signal: AbortSignal | undefined
-): Promise<void> {
-  // The Antigravity fold has no cwd until the per-scan history join runs.
-  const paths = candidates
-    .filter((candidate) => !candidate.antigravityHistoryPath)
-    .map((candidate) => candidate.file.path)
-  for (let start = 0; start < paths.length; start += SCOPE_LOOKUP_BATCH) {
-    throwIfAiVaultScanCancelled(signal)
-    lookupSessionScopeCwds(paths.slice(start, start + SCOPE_LOOKUP_BATCH))
-    await yieldToEventLoop()
-  }
 }
 
 /** Skip known absent or out-of-scope cwds; cache readable versions to avoid repeated header reads. */

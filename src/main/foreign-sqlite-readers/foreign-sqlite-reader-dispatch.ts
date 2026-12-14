@@ -7,6 +7,8 @@ import { readOpenCodeBinderSessions } from './readers/opencode-binder-sessions'
 import { readOpenCodePromptFailure } from './readers/opencode-prompt-failure'
 import { readOpenCodeGoStoredCredential } from './readers/opencode-go-credential'
 import { readOrcaProfileState } from './readers/orca-profile-state'
+import { readCodexStateDbBackfillInWorker } from './readers/codex-state-db-backfill'
+import { readCodexStateThreadInfo } from './readers/codex-state-thread-info'
 
 /** Structured-clone requests may carry unknown kinds despite the static type. */
 export function handleForeignSqliteReaderRequest(
@@ -26,6 +28,14 @@ export function handleForeignSqliteReaderRequest(
         return { id, ok: true, value: readOpenCodeGoStoredCredential(request.dbPath) }
       case 'orcaProfileState':
         return { id, ok: true, value: readOrcaProfileState(request.dbPath) }
+      case 'codexStateThreadInfo':
+        return {
+          id,
+          ok: true,
+          value: readCodexStateThreadInfo(request.dbPath, request.threadId)
+        }
+      case 'codexStateDbBackfill':
+        return { id, ok: true, value: readCodexStateDbBackfillInWorker(request) }
     }
     return unknownKind(id, kind)
   } catch (err) {

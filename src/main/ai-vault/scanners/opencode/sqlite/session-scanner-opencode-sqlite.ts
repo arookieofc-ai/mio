@@ -25,6 +25,7 @@ import { zcodeVisibleMessageFilter } from '../../zcode/session-scanner-zcode-vis
 import { zcodeTranscriptOrder } from '../../zcode/session-scanner-zcode-order'
 import type SyncDatabase from '../../../../sqlite/sync-database'
 import { columnExists } from '../../../../opencode-usage/schema-helpers'
+import { sessionTokenTotal } from '../../../../opencode-usage/opencode-usage-row-queries'
 
 const OPENCODE_SQLITE_PREVIEW_LIMIT = 5
 // Bound previews to recent messages to avoid scanning large historical tool blobs; worker timeout caps residual work.
@@ -71,6 +72,7 @@ function buildSessionQuery(db: SyncDatabase, agent: 'opencode' | 'zcode'): strin
                  ${sessionNumberColumnSelect(db, 'tokens_output')} AS tokens_output,
                  ${sessionNumberColumnSelect(db, 'tokens_reasoning')} AS tokens_reasoning,
                  ${sessionNumberColumnSelect(db, 'tokens_cache_read')} AS tokens_cache_read,
+                 ${sessionNumberColumnSelect(db, 'tokens_cache_write')} AS tokens_cache_write,
                  ${sessionNumberColumnSelect(db, 'cost')} AS cost,
                  ${messageCountSubquery} AS message_count
           FROM session s
@@ -264,8 +266,7 @@ export function readOpenCodeSqliteSession(args: {
   accumulator.title = normalizeTitleText(row.title ?? '')
   accumulator.cwd = row.directory
   accumulator.model = extractModelId(row.model_json)
-  accumulator.totalTokens =
-    (row.tokens_input ?? 0) + (row.tokens_output ?? 0) + (row.tokens_reasoning ?? 0)
+  accumulator.totalTokens = sessionTokenTotal(row)
   accumulator.messageCount = row.message_count ?? 0
   updateTimeline(accumulator, row.time_created)
   updateTimeline(accumulator, row.time_updated)

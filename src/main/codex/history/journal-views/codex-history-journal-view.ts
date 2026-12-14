@@ -31,6 +31,8 @@ export type CodexHistoryJournalView = {
   known: ReadonlySet<string>
   terminal?: ReadonlySet<string>
   assistants?: ReadonlySet<string>
+  /** Settled turns whose pre-upgrade dynamic tool diagnostic can settle from a later read. */
+  openTools?: ReadonlySet<string>
   /** Latest represented turn by journal position, including within a batch. */
   latest: string | null
   latestPosition: AgentJournalPosition | null
@@ -52,6 +54,9 @@ export async function readCodexHistoryJournalView(
     const nativePromptKeys = new Set<string>()
     const lifecycles = new Set<string>()
     const assistants = new Set<string>()
+    /** Dynamic tool diagnostics' turn rows: the diagnostic's own key names no provider turn. */
+    const openScopes = new Set<string>()
+    const turnOfRow = new Map<string, string>()
     let latest: string | null = null
     let latestPosition: AgentJournalPosition | null = null
     const positions = new Map<string, AgentJournalPosition>()
@@ -95,8 +100,20 @@ export async function readCodexHistoryJournalView(
           if (identity?.provider === 'mio' && body.kind === 'message' && body.role === 'user') {
             nativePromptKeys.add(itemId)
           }
+          const scope = attribution.turnScope
+          if (
+            body.kind === 'status' &&
+            body.providerFrame?.provider === 'codex' &&
+            body.providerFrame.kind === 'item:dynamicToolCall' &&
+            scope?.kind === 'turn'
+          ) {
+            openScopes.add(scope.turnItemId)
+          }
           const turnId = codexTurnIdOfRow(itemId, body, threadId)
           if (turnId) {
+            if (body.kind === 'turn') {
+              turnOfRow.set(itemId, turnId)
+            }
             if (body.kind === 'message' && body.role === 'assistant') {
               assistants.add(turnId)
             }
@@ -155,6 +172,7 @@ export async function readCodexHistoryJournalView(
       known,
       terminal: lifecycles,
       assistants,
+      openTools: new Set([...openScopes].flatMap((row) => turnOfRow.get(row) ?? [])),
       latest,
       latestPosition,
       hasRows,
