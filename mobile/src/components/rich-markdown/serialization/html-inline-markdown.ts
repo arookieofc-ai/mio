@@ -1,6 +1,15 @@
 import { codeFenceFor } from './markdown-code-fence'
 import { BARE_URL_LINK_ATTRIBUTE, WORKSPACE_IMAGE_PATH_ATTRIBUTE } from './markdown-inline-render'
 
+export function pushChildNodesInReverse(parent: Node, pending: (Node | null)[]): void {
+  for (let index = parent.childNodes.length - 1; index >= 0; index -= 1) {
+    const child = parent.childNodes.item(index)
+    if (child) {
+      pending.push(child)
+    }
+  }
+}
+
 function renderedText(node: Node): string {
   if (node.nodeType === Node.COMMENT_NODE) {
     return ''
