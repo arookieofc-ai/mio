@@ -10,6 +10,8 @@ const worktreeFieldLabel = (color: string) => ({
   marginBottom: 6
 })
 
+const worktreeFormDot = (size: number) => ({ width: size, height: size, borderRadius: radii.pill })
+
 export const newWorktreeFormStylesSheet = themedStyleSheet((colors) => ({
   header: {
     marginTop: -spacing.xs
@@ -29,11 +31,7 @@ export const newWorktreeFormStylesSheet = themedStyleSheet((colors) => ({
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs
   },
-  repoDot: {
-    width: 10,
-    height: 10,
-    borderRadius: radii.pill
-  },
+  repoDot: worktreeFormDot(10),
   disabled: {
     opacity: 0.55
   },
@@ -54,11 +52,7 @@ export const newWorktreeFormStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.md
   },
-  sshDot: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill
-  },
+  sshDot: worktreeFormDot(8),
   sshDotConnected: {
     backgroundColor: colors.statusGreen
   },
