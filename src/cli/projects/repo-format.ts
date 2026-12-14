@@ -1,3 +1,4 @@
+import { formatFieldLine } from '../output/key-value-text'
 import { branchRefLabels } from '../../shared/git/refs/branch-ref-label'
 import type {
   RuntimeRepoList,
@@ -17,12 +18,7 @@ export function formatRepoList(result: RuntimeRepoList): string {
 }
 
 export function formatRepoShow(result: { repo: Record<string, unknown> }): string {
-  return Object.entries(result.repo)
-    .map(
-      ([key, value]) =>
-        `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`
-    )
-    .join('\n')
+  return Object.entries(result.repo).map(formatFieldLine).join('\n')
 }
 
 export function formatRepoRefs(result: RuntimeRepoSearchRefs): string {
