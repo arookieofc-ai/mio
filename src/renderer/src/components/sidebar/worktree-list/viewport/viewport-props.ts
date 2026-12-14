@@ -1,21 +1,10 @@
-import type { WorktreeOccurrencePlan } from '../../../../../../shared/sidebar-list/lineage/worktree-occurrence-plan'
 import type React from 'react'
 import type { AppState } from '@/store/types'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
-import type {
-  PendingSidebarRowReveal,
-  PendingSidebarWorktreeReveal
-} from '@/store/slices/ui/ui-slice-contract-core'
-import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type { ProjectOrderBy } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { WorktreeLineage } from '../../../../../../shared/worktree/lineage-types'
-import type {
-  WorkspaceStatus,
-  WorkspaceStatusDefinition,
-  Worktree
-} from '../../../../../../shared/worktree/types'
+import type { WorkspaceStatus, Worktree } from '../../../../../../shared/worktree/types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
@@ -27,27 +16,18 @@ import type {
   WorktreeReorderArgs,
   WorktreeStatusDropAtIndexArgs
 } from '../drag/drop-commit-context'
-import type { ProjectGroupingModel } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
-import type {
-  PinnedWorktreeDisplayPolicy,
-  WorktreeGroupBy
-} from '../../../../../../shared/sidebar-list/row-types'
+import type { SidebarRevealContext } from '../navigation/pending-reveal-inputs'
 
 export const EMPTY_PROJECT_GROUPS: readonly ProjectGroup[] = []
-export type VirtualizedWorktreeViewportProps = {
-  occurrencePlan?: WorktreeOccurrencePlan<Worktree>
+export type VirtualizedWorktreeViewportProps = SidebarRevealContext & {
   visibleProjectRepoIdsBySection?: ReadonlyMap<string, ReadonlySet<string>>
   rows: HostSectionRow[]
   hostOptions?: readonly ExecutionHostRegistryEntry[]
   activeWorktreeId: string | null
   activeWorkspaceExecutionHostId: ExecutionHostId | null
   currentWorktreeId: string | null
-  groupBy: WorktreeGroupBy
-  pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
   projectOrderBy: ProjectOrderBy
-  toggleGroup: (key: string) => void
   onToggleAllProjects?: () => void
-  collapsedGroups: Set<string>
   handleCreateForRepo: (repo: Repo, options: { pinHost: boolean }) => void
   handleOpenRepoSettings: (projectId: string, sectionId?: string) => void
   handleOpenWorktreeVisibility: (repo: Repo) => void
@@ -65,13 +45,6 @@ export type VirtualizedWorktreeViewportProps = {
   handleRefreshProjectGroup?: (projectGroup: ProjectGroup) => void
   handleCreateFolderWorkspace: (projectGroup: ProjectGroup) => void
   activeModal: string
-  pendingRevealWorktree: PendingSidebarWorktreeReveal | null
-  pendingRevealSidebarRow: PendingSidebarRowReveal | null
-  clearPendingRevealWorktreeId: (expected?: PendingSidebarWorktreeReveal | null) => void
-  clearPendingRevealSidebarRow: (expected?: PendingSidebarRowReveal | null) => void
-  agentSendTargetWorktreeId: string | null
-  worktrees: Worktree[]
-  folderWorkspaces: readonly FolderWorkspace[]
   selectedWorktreeIds: ReadonlySet<string>
   selectedWorktrees: readonly Worktree[]
   focusedWorktree?: Worktree | null
@@ -83,20 +56,13 @@ export type VirtualizedWorktreeViewportProps = {
     event: React.MouseEvent<HTMLElement>,
     worktree: Worktree
   ) => readonly Worktree[]
-  repoMap: Map<string, Repo>
-  defaultHostId: ExecutionHostId
-  worktreeMap: Map<string, Worktree>
-  worktreeLineageById: Record<string, WorktreeLineage>
   /** selectSidebarChildrenByParentIdentity */
   childrenByParentIdentity: ReadonlyMap<string, readonly Worktree[]>
   // Full canonical repo-id order; must include hidden repos or a reorder silently drops them.
   allRepoIds: string[]
   onReorderHostSections: (orderedHostIds: ExecutionHostId[]) => void
   onHostDragActiveChange: (active: boolean) => void
-  prCache: AppState['prCache'] | null
   hostedReviewCache: AppState['hostedReviewCache'] | null
-  workspaceStatuses: readonly WorkspaceStatusDefinition[]
-  projectGrouping?: ProjectGroupingModel
   projectGroups?: readonly ProjectGroup[]
   /** The host-filtered groups the rows were built from; reveal must walk the same parents. */
   visibleProjectGroups?: readonly ProjectGroup[]

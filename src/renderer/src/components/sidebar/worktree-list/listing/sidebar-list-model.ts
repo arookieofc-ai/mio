@@ -19,26 +19,32 @@ import type { useSidebarExternalWorktreeCards } from './use-external-worktree-ca
 import type { useSidebarHostVisibleScope } from './use-host-visible-scope'
 import type { useSidebarSectionRows } from './use-section-rows'
 
-export type SidebarListModelArgs = {
-  filterState: SidebarWorktreeFilters['filterState']
-  sortBy: SortBy
+export type SidebarRowContext = {
   groupBy: WorktreeGroupBy
-  projectOrderBy: ProjectOrderBy
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
   defaultHostId: ExecutionHostId
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
-  settings: AppState['settings']
-  collapsedGroups: Set<string>
-  repos: readonly Repo[]
   repoMap: Map<string, Repo>
-  allWorktrees: readonly Worktree[]
   worktreeMap: Map<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
+  prCache: AppState['prCache'] | null
+}
+
+type SidebarListingContext = SidebarRowContext & {
+  sortBy: SortBy
+  projectOrderBy: ProjectOrderBy
+  settings: AppState['settings']
+  repos: readonly Repo[]
+  projectGrouping: ProjectGroupingModel
+}
+
+export type SidebarListModelArgs = SidebarListingContext & {
+  filterState: SidebarWorktreeFilters['filterState']
+  collapsedGroups: Set<string>
+  allWorktrees: readonly Worktree[]
   projectGroups: readonly ProjectGroup[]
   folderWorkspaces: readonly FolderWorkspace[]
-  projectGrouping: ProjectGroupingModel
   detectedWorktreesByRepo: AppState['detectedWorktreesByRepo']
-  prCache: AppState['prCache'] | null
   agentSendTargetWorktreeId: string | null
   /** Session-local text query; blank means no filtering. */
   textQuery?: string
@@ -53,23 +59,10 @@ export type SidebarListModel = {
   textSearchHitLimit: boolean
 }
 
-export type SectionRowsArgs = {
+export type SectionRowsArgs = SidebarListingContext & {
   agentSendTargetWorktreeId?: string | null
-  groupBy: WorktreeGroupBy
-  sortBy: SortBy
-  projectOrderBy: ProjectOrderBy
-  pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
-  defaultHostId: ExecutionHostId
   worktrees: Worktree[]
-  repos: readonly Repo[]
-  repoMap: Map<string, Repo>
-  worktreeMap: Map<string, Worktree>
-  worktreeLineageById: Record<string, WorktreeLineage>
-  prCache: AppState['prCache'] | null
-  settings: AppState['settings']
-  workspaceStatuses: readonly WorkspaceStatusDefinition[]
   effectiveCollapsedGroups: Set<string>
-  projectGrouping: ProjectGroupingModel
   visibleReposForRows: readonly Repo[]
   visibleProjectGroupsForRows: readonly ProjectGroup[]
   visibleFolderWorkspacesForRows: readonly FolderWorkspace[]
