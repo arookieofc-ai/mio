@@ -17,6 +17,7 @@ import {
 } from '@/lib/work-items/jira/jira-board-drag-payload'
 import type { JiraBoardIssueDragRef } from '@/lib/work-items/jira/jira-board-drag-payload'
 import type { JiraIssue, JiraProjectStatusOrder } from '../../../../../../shared/jira/jira-types'
+import { isSelectedIssue } from '../task-page-jira-selection-match'
 import {
   buildJiraBoardSections,
   type TaskPageJiraBoardSection
@@ -52,13 +53,6 @@ type TaskPageJiraBoardProps = {
   statusDirection?: 'asc' | 'desc'
   statusOrder: JiraProjectStatusOrder | null
   updatingIssueKeys: ReadonlySet<string>
-}
-
-function isSelectedIssue(issue: JiraIssue, selectedIssue: JiraIssue | null): boolean {
-  if (!selectedIssue || issue.key !== selectedIssue.key) {
-    return false
-  }
-  return !selectedIssue.siteId || !issue.siteId || selectedIssue.siteId === issue.siteId
 }
 
 export function TaskPageJiraBoard({

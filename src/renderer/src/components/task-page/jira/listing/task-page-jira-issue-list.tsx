@@ -10,6 +10,7 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 import { jiraListColumnVisibility, type JiraListColumn } from './jira-list-columns'
 import { JiraIssueCell, JiraPriorityText, unassignedLabel } from './task-page-jira-issue-cells'
 import type { JiraIssue, JiraProjectStatusOrder } from '../../../../../../shared/jira/jira-types'
+import { isSelectedIssue } from '../task-page-jira-selection-match'
 import {
   renderJiraOpenIssueLink,
   renderJiraStartWorkspaceAction
@@ -85,13 +86,6 @@ export function groupJiraIssuesByStatus(
     return rankA === rankB ? a.label.localeCompare(b.label) : rankA - rankB
   })
   return statusDirection === 'desc' ? sortedSections.toReversed() : sortedSections
-}
-
-function isSelectedIssue(issue: JiraIssue, selectedIssue: JiraIssue | null): boolean {
-  if (!selectedIssue || issue.key !== selectedIssue.key) {
-    return false
-  }
-  return !selectedIssue.siteId || !issue.siteId || selectedIssue.siteId === issue.siteId
 }
 
 function JiraIssueRow({
