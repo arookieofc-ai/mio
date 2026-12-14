@@ -1,4 +1,4 @@
-import type { ContextualTour } from '../../feature-education/contextual-tours/contextual-tours'
+import type { ContextualTourDefinition } from '../../feature-education/contextual-tours/contextual-tours'
 
 export const BROWSER_EXTENSION_DISCOVERY_TOUR = {
   id: 'browser-extensions',
@@ -18,4 +18,4 @@ export const BROWSER_EXTENSION_DISCOVERY_TOUR = {
       advanceOnFeatureInteraction: 'browser-extensions'
     }
   ]
-} as const satisfies ContextualTour
+} as const satisfies ContextualTourDefinition<string>
