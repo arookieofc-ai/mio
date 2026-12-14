@@ -12,6 +12,7 @@ import {
 } from './usage-provider-normalization'
 import { getIntlLocale } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { formatTokens } from './usage-formatters'
 
 export { formatCost as formatUsageCost } from './usage-formatters'
 
@@ -85,11 +86,5 @@ export function formatUsageTokens(value: number, intlLocale: string = getIntlLoc
   if (value >= 1_000_000_000) {
     return `${(value / 1_000_000_000).toFixed(1)}B`
   }
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}k`
-  }
-  return value.toLocaleString(intlLocale)
+  return formatTokens(value, intlLocale)
 }
