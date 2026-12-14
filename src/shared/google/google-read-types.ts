@@ -21,6 +21,8 @@ export type GmailSearchView = {
 
 export type GmailAttachment = { ref: string; name: string; type?: string; size?: number }
 
+export type GoogleTextPart = { from: number; to: number; of: number }
+
 export type GmailMessageView = {
   ref: string
   from: string
@@ -29,7 +31,7 @@ export type GmailMessageView = {
   at: number
   body: string
   /** Set when only part of this body is on the page: its character range and length. */
-  part?: { from: number; to: number; of: number }
+  part?: GoogleTextPart
   attachments: GmailAttachment[]
 }
 
@@ -65,22 +67,25 @@ export type CalendarEventSummary = {
   status?: string
 }
 
-export type CalendarListView = {
+export type CalendarViewClock = {
   account: string
   /** Epoch ms and the calendar's own time zone, so every answer starts from "Now". */
   now: number
   timeZone: string
+}
+
+export type CalendarViewContext = CalendarViewClock & {
   calendar: { id: string; name: string }
+}
+
+export type CalendarListView = CalendarViewContext & {
   from: string
   to: string
   events: CalendarEventSummary[]
   nextPageToken?: string
 }
 
-export type CalendarEventView = Omit<
-  CalendarListView,
-  'events' | 'from' | 'to' | 'nextPageToken'
-> & {
+export type CalendarEventView = CalendarViewContext & {
   event: CalendarEventSummary & {
     description?: string
     organizer?: string
@@ -88,10 +93,7 @@ export type CalendarEventView = Omit<
   }
 }
 
-export type CalendarsView = {
-  account: string
-  now: number
-  timeZone: string
+export type CalendarsView = CalendarViewClock & {
   calendars: { id: string; name: string; primary: boolean; access: string }[]
 }
 

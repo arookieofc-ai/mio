@@ -1,16 +1,12 @@
 // What the Google write commands return over RPC; the CLI prints them.
-import type { CalendarEventSummary } from './google-read-types'
+import type {
+  CalendarEventSummary,
+  CalendarViewClock,
+  CalendarViewContext
+} from './google-read-types'
 
-export type GmailDraftView = {
-  account: string
+export type GmailDraftView = GmailWriteMessageFields & {
   ref: string
-  /** The draft's message, for the link that opens it in Gmail. */
-  messageRef: string
-  threadRef: string
-  to: string[]
-  cc: string[]
-  bcc: string[]
-  subject: string
   kind: 'new' | 'reply' | 'forward'
   /** True when --draft revised an existing draft. */
   updated: boolean
@@ -18,8 +14,11 @@ export type GmailDraftView = {
   link: string
 }
 
-export type GmailSendView = {
+export type GmailSendView = GmailWriteMessageFields
+
+type GmailWriteMessageFields = {
   account: string
+  /** The message ref, including the one that opens a draft in Gmail. */
   messageRef: string
   threadRef: string
   to: string[]
@@ -37,11 +36,7 @@ export type GmailModifyView = {
   created: string[]
 }
 
-export type CalendarWriteView = {
-  account: string
-  now: number
-  timeZone: string
-  calendar: { id: string; name: string }
+export type CalendarWriteView = CalendarViewContext & {
   action: 'created' | 'updated' | 'deleted' | 'responded'
   event: CalendarEventSummary
   /** True when the change applied to every occurrence of a repeating event. */
@@ -55,10 +50,7 @@ export type CalendarWriteView = {
 
 export type FreeSlot = { start: string; end: string }
 
-export type CalendarSuggestView = {
-  account: string
-  now: number
-  timeZone: string
+export type CalendarSuggestView = CalendarViewClock & {
   durationMinutes: number
   hours: { from: string; to: string }
   from: string
