@@ -15,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import type { WorkspaceStatusDefinition } from '../../../../../../shared/worktree/types'
 import { getWorkspaceStatusVisualMeta } from '../../workspace-status/presentation/workspace-status'
 import WorkspaceStatusAppearancePopover from '../../workspace-status/presentation/WorkspaceStatusAppearancePopover'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateWorkspaceBoardStatusLabel } from '../../workspace-status/presentation/workspace-board-status-label'
 
 export type WorkspaceKanbanSettings = {
@@ -31,6 +31,9 @@ export type WorkspaceKanbanSettings = {
 }
 
 type WorkspaceKanbanSettingsMenuProps = WorkspaceKanbanSettings & {}
+
+const syncStatusLabel = (t: Translate): string =>
+  t('auto.components.sidebar.WorkspaceKanbanSettingsMenu.87d24a0c2f', 'Sync board and issue status')
 
 export default function WorkspaceKanbanSettingsMenu({
   workspaceStatuses,
@@ -88,10 +91,7 @@ export default function WorkspaceKanbanSettingsMenu({
           <div className="flex items-start justify-between gap-3 rounded-md px-1.5 py-1.5 hover:bg-worktree-sidebar-accent/70">
             <span className="min-w-0 space-y-0.5">
               <span className="block text-[12px] font-medium leading-4 text-foreground">
-                {t(
-                  'auto.components.sidebar.WorkspaceKanbanSettingsMenu.87d24a0c2f',
-                  'Sync board and issue status'
-                )}
+                {syncStatusLabel(t)}
               </span>
               <span className="block text-[11px] leading-4 text-muted-foreground">
                 {t(
@@ -105,10 +105,7 @@ export default function WorkspaceKanbanSettingsMenu({
               onCheckedChange={() =>
                 onSyncTaskStatusFromWorkspaceBoardChange(!syncTaskStatusFromWorkspaceBoard)
               }
-              aria-label={t(
-                'auto.components.sidebar.WorkspaceKanbanSettingsMenu.87d24a0c2f',
-                'Sync board and issue status'
-              )}
+              aria-label={syncStatusLabel(t)}
             />
           </div>
         </div>
