@@ -1,4 +1,5 @@
 import type { AppState } from '../../types'
+import { getFirstTerminalTabOwnerWorktreeId } from '../../terminals/ownership/terminal-tab-owner-index'
 import { buildAgentNotificationId } from '../../../../../shared/agent-status/presentation/agent-notification-id'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { resolveTerminalNotificationOwner } from '@/attention/notification-subject-owner'
@@ -7,21 +8,15 @@ import { notificationDeliveryId } from '../../../../../shared/notifications/noti
 
 export function resolvePaneKeyWorktreeIdFromTabs(state: AppState, paneKey: string): string | null {
   const parsed = parsePaneKey(paneKey)
-  if (!parsed) {
-    return null
-  }
-  for (const [worktreeId, tabs] of Object.entries(state.tabsByWorktree ?? {})) {
-    if (tabs.some((tab) => tab.id === parsed.tabId)) {
-      return worktreeId
-    }
-  }
-  return null
+  return parsed && state.tabsByWorktree
+    ? getFirstTerminalTabOwnerWorktreeId(state.tabsByWorktree, parsed.tabId)
+    : null
 }
 
 export function collectAcknowledgedAgentNotificationId({
   state,
   ids,
-  worktreeId,
+  fallbackWorktreeId,
   paneKey,
   ptyId,
   stateStartedAt,
@@ -29,13 +24,17 @@ export function collectAcknowledgedAgentNotificationId({
 }: {
   state: AppState
   ids: Set<string>
-  worktreeId: string | null | undefined
+  fallbackWorktreeId: string | null | undefined
   paneKey: string
   ptyId?: string | null
   stateStartedAt: number | null | undefined
   previousAckAt: number
 }): void {
-  if (!worktreeId || typeof stateStartedAt !== 'number' || previousAckAt >= stateStartedAt) {
+  if (typeof stateStartedAt !== 'number' || previousAckAt >= stateStartedAt) {
+    return
+  }
+  const worktreeId = resolvePaneKeyWorktreeIdFromTabs(state, paneKey) ?? fallbackWorktreeId
+  if (!worktreeId) {
     return
   }
   const id = buildAgentNotificationId({ worktreeId, paneKey, stateStartedAt })
