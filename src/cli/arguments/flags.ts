@@ -26,34 +26,29 @@ export function getOptionalImageFormatFlag(
   throw new RuntimeClientError('invalid_argument', `--${name} must be png or jpeg`)
 }
 
-export function getRequiredStringFlag(flags: Map<string, string | boolean>, name: string): string {
-  const value = flags.get(name)
-  rejectValuelessFlag(value, name)
-  if (typeof value === 'string' && value.length > 0) {
-    return value
+function requireStringFlag(value: string | undefined, name: string): string {
+  if (value === undefined) {
+    throw new RuntimeClientError('invalid_argument', `Missing required --${name}`)
   }
-  throw new RuntimeClientError('invalid_argument', `Missing required --${name}`)
+  return value
+}
+
+export function getRequiredStringFlag(flags: Map<string, string | boolean>, name: string): string {
+  return requireStringFlag(getOptionalStringFlag(flags, name), name)
 }
 
 export function getRequiredStringFlagAllowingEmpty(
   flags: Map<string, string | boolean>,
   name: string
 ): string {
-  const value = flags.get(name)
-  rejectValuelessFlag(value, name)
-  if (typeof value === 'string') {
-    return value
-  }
-  throw new RuntimeClientError('invalid_argument', `Missing required --${name}`)
+  return requireStringFlag(getOptionalStringFlagAllowingEmpty(flags, name), name)
 }
 
 export function getOptionalStringFlag(
   flags: Map<string, string | boolean>,
   name: string
 ): string | undefined {
-  const value = flags.get(name)
-  rejectValuelessFlag(value, name)
-  return typeof value === 'string' && value.length > 0 ? value : undefined
+  return getOptionalStringFlagAllowingEmpty(flags, name) || undefined
 }
 
 // Clearing flags (e.g. `worktree set --comment ""`) must keep the empty value instead of dropping it.
@@ -120,9 +115,8 @@ export function getOptionalNumberFlag(
   flags: Map<string, string | boolean>,
   name: string
 ): number | undefined {
-  const value = flags.get(name)
-  rejectValuelessFlag(value, name)
-  if (typeof value !== 'string' || value.length === 0) {
+  const value = getOptionalStringFlag(flags, name)
+  if (value === undefined) {
     return undefined
   }
   const parsed = Number(value)

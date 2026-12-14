@@ -52,32 +52,18 @@ export function subagentStateLabel(
   if (state === 'completed') {
     return say('stateCompleted')
   }
-  if (groupTotal <= 1) {
-    switch (state) {
-      case 'working':
-        return say('stateWorking')
-      case 'idle':
-        return say('stateIdle')
-      case 'failed':
-        return say('stateFailed')
-      case 'stopped':
-        return say('stateStopped')
-      case 'unverifiable':
-        return say('stateUnverifiable')
-    }
-  }
-  const value = { count }
+  const omitCount = groupTotal <= 1
   switch (state) {
     case 'working':
-      return say('stateWorkingCount', value)
+      return omitCount ? say('stateWorking') : say('stateWorkingCount', { count })
     case 'idle':
-      return say('stateIdleCount', value)
+      return omitCount ? say('stateIdle') : say('stateIdleCount', { count })
     case 'failed':
-      return say('stateFailedCount', value)
+      return omitCount ? say('stateFailed') : say('stateFailedCount', { count })
     case 'stopped':
-      return say('stateStoppedCount', value)
+      return omitCount ? say('stateStopped') : say('stateStoppedCount', { count })
     case 'unverifiable':
-      return say('stateUnverifiableCount', value)
+      return omitCount ? say('stateUnverifiable') : say('stateUnverifiableCount', { count })
   }
 }
 
