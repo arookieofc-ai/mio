@@ -56,6 +56,7 @@ export type TextGenerationOperation =
   | 'bot-suggestions'
   | 'dictation-cleanup'
   | 'github-reading-translation'
+  | 'code-review'
 
 export type CommitMessageGenerationTarget =
   | { kind: 'local'; cwd: string; env?: NodeJS.ProcessEnv; wslDistro?: string; laneId?: string }

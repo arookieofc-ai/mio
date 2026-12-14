@@ -49,6 +49,8 @@ export function PipelineEvidenceWalkthrough({
   }
 
   const commitTest = commitVisit?.test
+  const reviewSummary = state.visits.findLast((visit) => visit.test?.reviewSummary)?.test
+    ?.reviewSummary
   const commitParts = splitCommitSubjectAndWhy(commitTest?.commitMessage)
   const changedPaths = commitTest?.commitPaths ?? []
   const orderedPaths = orderWalkthroughPaths(changedPaths)
@@ -172,6 +174,68 @@ export function PipelineEvidenceWalkthrough({
                 )
               })}
             </ul>
+          </div>
+        ) : null}
+
+        {reviewSummary ? (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className={labelClass}>
+                {t('automations.evidence.reviewHeading', 'Code review')}
+              </h4>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {reviewSummary.model ? (
+                  <Badge variant="outline">
+                    <code className="font-mono">{reviewSummary.model}</code>
+                  </Badge>
+                ) : null}
+                {reviewSummary.heterogeneous ? (
+                  <Badge variant="secondary">
+                    {t('automations.evidence.heterogeneous', 'Heterogeneous')}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+            {reviewSummary.findings.length > 0 ? (
+              <ul className="space-y-1.5">
+                {reviewSummary.findings.slice(0, 10).map((finding) => (
+                  <li
+                    key={`${finding.path}:${finding.line}:${finding.severity}:${finding.message}`}
+                    className="space-y-1 rounded-md border border-border/60 bg-muted/20 px-2.5 py-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant={
+                          finding.severity === 'critical' || finding.severity === 'high'
+                            ? 'destructive'
+                            : finding.severity === 'medium'
+                              ? 'warning'
+                              : 'outline'
+                        }
+                      >
+                        {finding.severity}
+                      </Badge>
+                      <code className="font-mono text-2xs text-foreground">
+                        {finding.path}:{finding.line}
+                      </code>
+                      <span className="text-3xs text-muted-foreground">{finding.category}</span>
+                    </div>
+                    <p className="text-muted-foreground">{finding.message}</p>
+                    {finding.suggestion ? (
+                      <p className="text-2xs text-foreground/80">{finding.suggestion}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">
+                {t(
+                  'automations.evidence.reviewClean',
+                  'No blocking defects across {{count}} reviewed file(s).',
+                  { count: reviewSummary.reviewedFiles }
+                )}
+              </p>
+            )}
           </div>
         ) : null}
 
