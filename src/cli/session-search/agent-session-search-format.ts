@@ -35,21 +35,17 @@ function formatHit(hit: AiVaultSearchHit): string {
 
 function formatTruncation(truncated: SessionSearchResults['truncated']): string[] {
   return [
-    ...(truncated.candidates
-      ? ['ranking saw only the first batch of candidate sessions, so a better match may be missing']
-      : []),
-    ...(truncated.query ? ['query was cut'] : []),
-    ...(truncated.freshness
-      ? ['freshness wait timed out; these results come from the index as it stood']
-      : []),
-    ...(truncated.snippets > 0
-      ? [
-          truncated.snippets === 1
-            ? '1 snippet was shortened'
-            : `${truncated.snippets} snippets were shortened`
-        ]
-      : [])
-  ]
+    truncated.candidates &&
+      'ranking saw only the first batch of candidate sessions, so a better match may be missing',
+    truncated.query && 'query was cut',
+    truncated.freshness &&
+      'freshness wait timed out; these results come from the index as it stood',
+    truncated.snippets > 0
+      ? truncated.snippets === 1
+        ? '1 snippet was shortened'
+        : `${truncated.snippets} snippets were shortened`
+      : false
+  ].filter((line): line is string => !!line)
 }
 
 function formatDebug(debug: SessionSearchResults['debug']): string[] {
