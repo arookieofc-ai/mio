@@ -9,7 +9,7 @@ import type { BotItemStatus } from '../../../../../shared/bots/bot-items'
 // Every glyph shares the spinner's 10 px box and 2 px stroke, so a group's rows read at one weight.
 const BOX = 'size-2.5 shrink-0'
 const RING = `${BOX} rounded-full border-2`
-const LUCIDE = { size: 10, strokeWidth: 2, absoluteStrokeWidth: true } as const
+const LUCIDE = { 'aria-hidden': true, size: 10, strokeWidth: 2, absoluteStrokeWidth: true } as const
 
 export function BotItemStatusIcon({
   status,
@@ -64,20 +64,8 @@ export function BotItemStatusIcon({
         />
       )
     case 'done':
-      return (
-        <CircleCheck
-          aria-hidden
-          {...LUCIDE}
-          className={cn(BOX, 'text-status-success', className)}
-        />
-      )
+      return <CircleCheck {...LUCIDE} className={cn(BOX, 'text-status-success', className)} />
     case 'canceled':
-      return (
-        <CircleSlash
-          aria-hidden
-          {...LUCIDE}
-          className={cn(BOX, 'text-muted-foreground', className)}
-        />
-      )
+      return <CircleSlash {...LUCIDE} className={cn(BOX, 'text-muted-foreground', className)} />
   }
 }
