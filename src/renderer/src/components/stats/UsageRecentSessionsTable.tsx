@@ -1,6 +1,8 @@
 import { formatSessionTime, formatTokens, formatUsageProjectLabel } from './usage-formatters'
 import { useIntlLocale } from '../../i18n/use-translate'
 
+const MUTED_CELL_CLASS = 'px-2 py-2 text-muted-foreground'
+
 type UsageRecentSession = {
   sessionId: string
   lastActiveAt: string
@@ -62,24 +64,20 @@ export function UsageRecentSessionsTable<Row extends UsageRecentSession>({
           <tbody>
             {rows.map((row) => (
               <tr key={row.sessionId} className="border-b border-border/40 last:border-b-0">
-                <td className="px-2 py-2 text-muted-foreground">
+                <td className={MUTED_CELL_CLASS}>
                   {formatSessionTime(row.lastActiveAt, intlLocale)}
                 </td>
                 <td className="px-2 py-2 text-foreground">
                   {formatUsageProjectLabel(row.projectLabel)}
                 </td>
-                <td className="px-2 py-2 text-muted-foreground">
+                <td className={MUTED_CELL_CLASS}>
                   {row.model ?? unknownModel}
                   {getModelSuffix?.(row)}
                 </td>
-                <td className="px-2 py-2 text-muted-foreground">{getActivity(row)}</td>
-                <td className="px-2 py-2 text-muted-foreground">
-                  {formatTokens(row.inputTokens, intlLocale)}
-                </td>
-                <td className="px-2 py-2 text-muted-foreground">
-                  {formatTokens(row.outputTokens, intlLocale)}
-                </td>
-                <td className="px-2 py-2 text-muted-foreground">
+                <td className={MUTED_CELL_CLASS}>{getActivity(row)}</td>
+                <td className={MUTED_CELL_CLASS}>{formatTokens(row.inputTokens, intlLocale)}</td>
+                <td className={MUTED_CELL_CLASS}>{formatTokens(row.outputTokens, intlLocale)}</td>
+                <td className={MUTED_CELL_CLASS}>
                   {formatTokens(getTrailingTokens(row), intlLocale)}
                 </td>
               </tr>
