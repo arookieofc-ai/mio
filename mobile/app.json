@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mio",
     "slug": "mio-mobile",
-    "version": "0.0.71",
+    "version": "0.0.72",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -98,7 +98,7 @@
         "android.permission.USE_FINGERPRINT"
       ],
       "package": "com.arookieofc.mio.app",
-      "versionCode": 35,
+      "versionCode": 36,
       "googleServicesFile": "./google-services.json"
     },
     "plugins": [
