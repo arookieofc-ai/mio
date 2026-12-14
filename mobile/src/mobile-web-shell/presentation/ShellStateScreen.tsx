@@ -14,7 +14,7 @@ import type {
 } from '../session/mobile-web-shell-session-contract'
 import { PageRouteUnavailableScreen } from './PageRouteUnavailableScreen'
 import { ShellDownloadProgress } from './ShellDownloadProgress'
-import { ShellWaitingFrame } from './ShellWaitingFrame'
+import { ShellWaitingFrame, shellWaitingSurface, shellWaitingLabel } from './ShellWaitingFrame'
 
 function failureMessage(reason: MobileWebShellFailureCause, t: Translate): string {
   switch (reason) {
@@ -165,17 +165,9 @@ export function ShellStateScreen({
 const stylesSheet = themedStyleSheet((colors) => ({
   centered: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bgBase,
-    paddingHorizontal: spacing.lg
+    ...shellWaitingSurface(colors.bgBase)
   },
-  waitingLabel: {
-    fontSize: typography.bodySize,
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    textAlign: 'center'
-  },
+  waitingLabel: shellWaitingLabel(colors.textSecondary),
   failedMessage: {
     fontSize: typography.bodySize,
     color: colors.textPrimary,

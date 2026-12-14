@@ -79,13 +79,20 @@ export function ShellPageCover({ visible }: { visible: boolean }) {
   )
 }
 
+export function shellWaitingSurface(backgroundColor: string) {
+  const alignItems = 'center' as const
+  return { alignItems, justifyContent: alignItems, backgroundColor, paddingHorizontal: spacing.lg }
+}
+
+export function shellWaitingLabel(color: string) {
+  const { bodySize: fontSize } = typography
+  return { fontSize, color, marginTop: spacing.md, textAlign: 'center' as const }
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   cover: {
     ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.bgBase,
-    paddingHorizontal: spacing.lg
+    ...shellWaitingSurface(colors.bgBase)
   },
   indicatorSlot: {
     height: 20,
@@ -94,12 +101,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   labelRow: {
     alignSelf: 'stretch'
   },
-  label: {
-    fontSize: typography.bodySize,
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    textAlign: 'center'
-  },
+  label: shellWaitingLabel(colors.textSecondary),
   // Keep captions out of flow so frames with and without them center at the same height.
   caption: {
     position: 'absolute',
