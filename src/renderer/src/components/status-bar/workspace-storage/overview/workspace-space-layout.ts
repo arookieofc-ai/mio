@@ -72,32 +72,19 @@ function layoutTreemapRecursive(
   const firstSize = sumSizes(first)
   const ratio = firstSize / total
 
-  if (bounds.width >= bounds.height) {
-    const firstWidth = bounds.width * ratio
-    layoutTreemapRecursive(first, { ...bounds, width: firstWidth }, depth + 1, output)
-    layoutTreemapRecursive(
-      second,
-      {
-        x: bounds.x + firstWidth,
-        y: bounds.y,
-        width: bounds.width - firstWidth,
-        height: bounds.height
-      },
-      depth + 1,
-      output
-    )
-    return
-  }
-
-  const firstHeight = bounds.height * ratio
-  layoutTreemapRecursive(first, { ...bounds, height: firstHeight }, depth + 1, output)
+  const { x, y, width, height } = bounds
+  const wide = width >= height
+  const size = (wide ? width : height) * ratio
+  const firstWidth = wide ? size : width
+  const firstHeight = wide ? height : size
+  layoutTreemapRecursive(first, { x, y, width: firstWidth, height: firstHeight }, depth + 1, output)
   layoutTreemapRecursive(
     second,
     {
-      x: bounds.x,
-      y: bounds.y + firstHeight,
-      width: bounds.width,
-      height: bounds.height - firstHeight
+      x: wide ? x + size : x,
+      y: wide ? y : y + size,
+      width: wide ? width - size : width,
+      height: wide ? height : height - size
     },
     depth + 1,
     output
