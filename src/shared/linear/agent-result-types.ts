@@ -8,12 +8,10 @@ import type {
 import type { LinearInlineMedia } from './inline-media'
 import type { LinearPriorityLabel } from './priority-label'
 import type { LinearIssueActivityEntry } from './issue-activity'
+import type { LinearIssueIdentity } from './issue-types'
+import type { LinearProjectSummary } from './project-types'
 
-export type LinearIssueSummary = {
-  id: string
-  identifier: string
-  title: string
-  url: string
+export type LinearIssueSummary = LinearIssueIdentity & {
   description?: string | null
   state?: LinearNamedEntity | null
   team?: (LinearNamedEntity & { key?: string | null }) | null
@@ -75,7 +73,7 @@ export type LinearIssueRelation = {
   type?: string | null
   direction: 'outbound' | 'inbound'
   relationship: 'blocks' | 'blockedBy' | 'relatedTo' | 'duplicateOf' | 'duplicatedBy' | 'similar'
-  relatedIssue?: Pick<LinearIssueSummary, 'id' | 'identifier' | 'title' | 'url'> | null
+  relatedIssue?: LinearIssueIdentity | null
 }
 
 export type LinearCollectionMeta = {
@@ -136,25 +134,30 @@ export type LinearSearchIssueSummary = Pick<
   | 'dueDate'
   | 'updatedAt'
 > & {
-  workspace: {
-    id: string
-    name: string
-  }
+  workspace: LinearWorkspaceCandidate
+}
+
+type LinearWorkspaceReadMeta = {
+  workspaceId?: (string & {}) | 'all'
+  returned: number
+  partial: boolean
+  workspaceErrors: LinearWorkspaceReadError[]
+}
+
+type LinearWorkspacePageMeta = LinearWorkspaceReadMeta & {
+  limit: number | null
+  hasMore: boolean
 }
 
 export type LinearSearchResult = {
   issues: LinearSearchIssueSummary[]
   truncated?: boolean
-  meta: {
+  meta: LinearWorkspaceReadMeta & {
     query: string
-    workspaceId?: (string & {}) | 'all'
     limit: number
-    returned: number
     /** Linear's match count before the limit; absent when any workspace could not report one. */
     total?: number
     limitReached: boolean
-    partial: boolean
-    workspaceErrors: LinearWorkspaceReadError[]
   }
 }
 export type LinearWorkspaceCandidate = {
@@ -168,11 +171,7 @@ export type LinearWorkspaceReadError = {
   message: string
 }
 
-export type LinearWriteIssueRef = {
-  id: string
-  identifier: string
-  url: string
-}
+export type LinearWriteIssueRef = Pick<LinearIssueIdentity, 'id' | 'identifier' | 'url'>
 
 export type LinearTeamSummary = {
   id: string
@@ -184,12 +183,7 @@ export type LinearTeamSummary = {
 
 export type LinearTeamListResult = {
   teams: LinearTeamSummary[]
-  meta: {
-    workspaceId?: (string & {}) | 'all'
-    returned: number
-    partial: boolean
-    workspaceErrors: LinearWorkspaceReadError[]
-  }
+  meta: LinearWorkspaceReadMeta
 }
 
 export type LinearTeamMembersResult = {
@@ -213,43 +207,21 @@ export type LinearTeamLabelsResult = {
 export type LinearIssueListResult = {
   issues: LinearSearchIssueSummary[]
   truncated?: boolean
-  meta: {
+  meta: LinearWorkspacePageMeta & {
     filter: LinearIssueListFilter
-    workspaceId?: (string & {}) | 'all'
     team?: LinearTeamSummary
-    limit: number | null
-    returned: number
-    hasMore: boolean
-    partial: boolean
-    workspaceErrors: LinearWorkspaceReadError[]
   }
 }
 
-export type LinearAgentProjectSummary = {
-  id: string
-  name: string
-  url?: string
-  workspaceId?: string
-  workspaceName?: string
-  teams?: {
-    id: string
-    name: string
-    key?: string
-  }[]
-}
+export type LinearAgentProjectSummary = Pick<
+  LinearProjectSummary,
+  'id' | 'name' | 'url' | 'workspaceId' | 'workspaceName' | 'teams'
+>
 
 export type LinearProjectListResult = {
   projects: LinearAgentProjectSummary[]
   truncated?: boolean
-  meta: {
-    query?: string
-    workspaceId?: (string & {}) | 'all'
-    limit: number | null
-    returned: number
-    hasMore: boolean
-    partial: boolean
-    workspaceErrors: LinearWorkspaceReadError[]
-  }
+  meta: LinearWorkspacePageMeta & { query?: string }
 }
 
 export type LinearStatusSetResult = {
@@ -259,23 +231,15 @@ export type LinearStatusSetResult = {
   meta: { workspaceId: string; alreadyInState: boolean }
 }
 
+type LinearIssueAttributeSnapshot = Partial<
+  Pick<LinearIssueSummary, 'assignee' | 'priority' | 'estimate' | 'dueDate' | 'labels'>
+>
+
 export type LinearIssueTaskUpdateResult = {
   issue: LinearWriteIssueRef
   operation: LinearIssueTaskUpdateRequest['operation']
-  previous: {
-    assignee?: LinearUserSummary | null
-    priority?: number | null
-    estimate?: number | null
-    dueDate?: string | null
-    labels?: LinearNamedEntity[]
-  }
-  current: {
-    assignee?: LinearUserSummary | null
-    priority?: number | null
-    estimate?: number | null
-    dueDate?: string | null
-    labels?: LinearNamedEntity[]
-  }
+  previous: LinearIssueAttributeSnapshot
+  current: LinearIssueAttributeSnapshot
   meta: { workspaceId: string; alreadySet: boolean }
 }
 
@@ -292,22 +256,14 @@ export type LinearAttachResult = {
 }
 
 export type LinearCreateResult = {
-  issue: {
-    id: string
-    identifier: string
-    title: string
-    url: string
-    team: { id: string; key: string; name: string }
-    state: { id: string; name: string } | null
-    parent: { id: string; identifier: string } | null
-    project?: LinearNamedEntity | null
-    assignee?: LinearUserSummary | null
-    priority?: number | null
-    estimate?: number | null
-    dueDate?: string | null
-    labels?: LinearNamedEntity[]
-    labelIds?: string[] | null
-  }
+  issue: LinearIssueIdentity &
+    LinearIssueAttributeSnapshot & {
+      team: { id: string; key: string; name: string }
+      state: { id: string; name: string } | null
+      parent: { id: string; identifier: string } | null
+      project?: LinearNamedEntity | null
+      labelIds?: string[] | null
+    }
   meta: { workspaceId: string; writeId: string; deduplicated: boolean }
 }
 
