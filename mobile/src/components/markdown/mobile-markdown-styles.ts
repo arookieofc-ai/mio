@@ -5,15 +5,17 @@ import { themedStyleSheet, themedStyles } from '../../theme/themed-styles'
 /** Lifts the 13pt base to 14pt body text for documents (file preview, PR bodies); headings scale with it. */
 export const MOBILE_MARKDOWN_DOCUMENT_SCALE = 14 / 13
 
+const markdownBody = (color: string) => ({ fontSize: 13, lineHeight: 21, color })
+
+function markdownUnderline(textDecorationColor: string) {
+  return { textDecorationLine: 'underline' as const, textDecorationColor }
+}
+
 export const stylesSheet = themedStyleSheet((colors) => ({
   root: {
     gap: spacing.lg
   },
-  paragraph: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: colors.textPrimary
-  },
+  paragraph: markdownBody(colors.textPrimary),
   heading: {
     fontSize: 14,
     lineHeight: 21,
@@ -39,10 +41,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     textDecorationLine: 'line-through'
   },
   // In the text's own colour, told apart by a muted underline rather than the accent.
-  link: {
-    textDecorationLine: 'underline',
-    textDecorationColor: colors.textMuted
-  },
+  link: markdownUnderline(colors.textMuted),
   // A soft fill without an edge, a step smaller than the text around it; translucent so it reads in
   // your bubble, quotes and tables too.
   inlineCode: {
@@ -65,10 +64,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.translucentFill,
     borderRadius: radii.mark
   },
-  inlineCodeLink: {
-    textDecorationLine: 'underline',
-    textDecorationColor: colors.textMuted
-  },
+  inlineCodeLink: markdownUnderline(colors.textMuted),
   callout: {
     borderLeftWidth: 2,
     borderTopRightRadius: radii.surface,
@@ -90,11 +86,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     paddingVertical: spacing.sm,
     gap: spacing.sm
   },
-  quoteText: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: colors.textSecondary
-  },
+  quoteText: markdownBody(colors.textSecondary),
   codeBlock: {
     backgroundColor: colors.editorSurface,
     borderWidth: 1,
@@ -242,11 +234,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   taskMarker: { minWidth: 22, justifyContent: 'center' },
-  listText: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: colors.textPrimary
-  },
+  listText: markdownBody(colors.textPrimary),
   footnoteReference: {
     color: colors.accentBlue
   },
