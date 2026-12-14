@@ -1,25 +1,14 @@
 import type { GlobalSettings } from '../../settings/global-settings-types'
 import type {
   AppThemeSlotSelection,
-  CodeEditorThemeChoice
+  CodeEditorThemeChoice,
+  PluginAppearanceSettings
 } from './plugin-appearance-settings-types'
 import type { TerminalPluginPalette } from '../../terminal-themes/terminal-color-overrides'
 import {
   hasUsableTerminalThemeColors,
   normalizeTerminalColorOverrides
 } from '../../terminal-themes/terminal-custom-themes'
-
-type PluginThemeSettings = Pick<
-  GlobalSettings,
-  | 'pluginAppTheme'
-  | 'pluginAppThemeLight'
-  | 'pluginAppThemeDark'
-  | 'editorThemeLight'
-  | 'editorThemeDark'
-  | 'pluginIconTheme'
-  | 'themeBeforePlugin'
-  | 'terminalPluginPalettes'
->
 
 /** The app theme slot value that paints Mio from the active terminal theme's colors. */
 export const MATCH_TERMINAL_APP_THEME = 'match-terminal' satisfies AppThemeSlotSelection
@@ -78,13 +67,13 @@ function appThemeSlot(value: unknown): AppThemeSlotSelection | null {
 }
 
 /** Unvalidated plugin theme keys as a settings write or load carries them. */
-export type PluginThemeSettingsInput = { [Key in keyof PluginThemeSettings]?: unknown }
+export type PluginThemeSettingsInput = { [Key in keyof PluginAppearanceSettings]?: unknown }
 
 /** Bounds plugin theme settings on every write and load; only keys present in `input` return. */
 export function normalizePluginThemeSettings(
   input: PluginThemeSettingsInput
-): Partial<PluginThemeSettings> {
-  const result: Partial<PluginThemeSettings> = {}
+): Partial<PluginAppearanceSettings> {
+  const result: Partial<PluginAppearanceSettings> = {}
   if ('pluginAppTheme' in input) {
     result.pluginAppTheme = contentId(input.pluginAppTheme)
   }
