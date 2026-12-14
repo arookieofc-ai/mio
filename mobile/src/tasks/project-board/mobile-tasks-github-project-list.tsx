@@ -1,4 +1,6 @@
 import { toggleSetValue } from '../../../../src/shared/collections/toggle-set-value'
+import type { GitHubProjectRow, GitHubProjectTable } from '../mobile-tasks-view-state-types'
+import type { Translate } from '../../i18n/mobile-i18n'
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
 import { View, Text, Pressable, FlatList } from 'react-native'
 import { spacing, type MobileColorScheme, pressedStyle } from '../../theme/mobile-theme'
@@ -18,6 +20,24 @@ import {
 } from './mobile-tasks-project-fields'
 import { formatUpdatedAt, projectRowStatusLabel } from '../item-detail/mobile-tasks-item-mapping'
 import { getRepoBadgeColor } from '../repositories/mobile-tasks-repository-presentation'
+
+function projectRowSubtitle(row: GitHubProjectRow, table: GitHubProjectTable, t: Translate) {
+  const pullRequest = row.itemType === 'PULL_REQUEST'
+  const issue = !pullRequest && row.itemType === 'ISSUE'
+  const values = {
+    repository: row.content.repository ?? table.project.title,
+    number: row.content.number ? ` #${row.content.number}` : ''
+  }
+  return pullRequest
+    ? t(
+        'tasks.githubProjectList.pullRequestSubtitle',
+        'Pull request · {{repository}}{{number}}',
+        values
+      )
+    : issue
+      ? t('tasks.githubProjectList.issueSubtitle', 'Issue · {{repository}}{{number}}', values)
+      : t('tasks.githubProjectList.itemSubtitle', 'Project item · {{repository}}{{number}}', values)
+}
 
 export function renderMobileTasksGitHubProjectList(
   model: ConnectionPresentationModel,
@@ -164,32 +184,7 @@ export function renderMobileTasksGitHubProjectList(
                   ]}
                 />
                 <Text style={styles.subtitle} numberOfLines={1}>
-                  {row.itemType === 'PULL_REQUEST'
-                    ? t(
-                        'tasks.githubProjectList.pullRequestSubtitle',
-                        'Pull request · {{repository}}{{number}}',
-                        {
-                          repository: row.content.repository ?? githubProjectTable.project.title,
-                          number: row.content.number ? ` #${row.content.number}` : ''
-                        }
-                      )
-                    : row.itemType === 'ISSUE'
-                      ? t(
-                          'tasks.githubProjectList.issueSubtitle',
-                          'Issue · {{repository}}{{number}}',
-                          {
-                            repository: row.content.repository ?? githubProjectTable.project.title,
-                            number: row.content.number ? ` #${row.content.number}` : ''
-                          }
-                        )
-                      : t(
-                          'tasks.githubProjectList.itemSubtitle',
-                          'Project item · {{repository}}{{number}}',
-                          {
-                            repository: row.content.repository ?? githubProjectTable.project.title,
-                            number: row.content.number ? ` #${row.content.number}` : ''
-                          }
-                        )}
+                  {projectRowSubtitle(row, githubProjectTable, t)}
                 </Text>
               </View>
               {githubProjectSummaryFields.length > 0 ? (
