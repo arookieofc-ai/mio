@@ -10,7 +10,6 @@ import type {
   PinnedWorktreeDisplayPolicy,
   WorktreeRow
 } from '../../../../../../shared/sidebar-list/row-types'
-import { getNaturalWorktreeKeys } from '../listing/natural-worktree-keys'
 
 export type RenderedWorkspaceRow = Pick<WorktreeRow, 'worktree' | 'repo' | 'rowKey'>
 
@@ -22,10 +21,19 @@ function forEachRenderedWorkspaceRow(
 ): void {
   let nonPinnedIdentities: Set<string> | null = null
   if (pinnedDisplayPolicy !== 'single-location') {
+    let hasPinned = false
     for (const row of rows) {
       if (row.type === 'item' && row.sectionKey === PINNED_GROUP_KEY) {
-        nonPinnedIdentities = getNaturalWorktreeKeys(rows)
+        hasPinned = true
         break
+      }
+    }
+    if (hasPinned) {
+      nonPinnedIdentities = new Set<string>()
+      for (const row of rows) {
+        if (row.type === 'item' && row.sectionKey !== PINNED_GROUP_KEY) {
+          nonPinnedIdentities.add(getWorktreeHostIdentity(row.worktree))
+        }
       }
     }
   }
