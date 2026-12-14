@@ -19,15 +19,16 @@ function binaryName(command: string): string {
 export function classifySubprocessCommand(command: string, args: readonly string[]): string {
   let binary = binaryName(command)
   const rest = [...args]
+  let start = 0
   if (binary === 'wsl') {
     // Accept external WSL invocations using -- or -e as well as Mio's --exec.
-    while (rest.length > 0) {
-      const arg = rest.shift()
+    while (start < rest.length) {
+      const arg = rest[start++]
       if (arg === '--' || arg === '--exec' || arg === '-e') {
         break
       }
     }
-    const unwrapped = rest.shift()
+    const unwrapped = start < rest.length ? rest[start++] : undefined
     if (!unwrapped) {
       return 'wsl'
     }
@@ -36,21 +37,16 @@ export function classifySubprocessCommand(command: string, args: readonly string
   if (!SUBCOMMAND_BINARIES.has(binary)) {
     return binary
   }
-  let subcommand: string | null = null
-  for (let i = 0; i < rest.length; i++) {
+  for (let i = start; i < rest.length; i++) {
     const arg = rest[i]
     if (!arg.startsWith('-')) {
-      subcommand = arg
-      break
+      return arg ? `${binary} ${arg.slice(0, 40)}` : binary
     }
     if (binary === 'git' && GIT_VALUE_FLAGS.has(arg)) {
       i++
     }
   }
-  if (!subcommand) {
-    return binary
-  }
-  return `${binary} ${subcommand.slice(0, 40)}`
+  return binary
 }
 
 export type SubprocessSpawnStats = {
