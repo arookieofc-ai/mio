@@ -93,11 +93,8 @@ export function summarizeWorkspaceCleanupRun(
     finishedAt: args.finishedAt,
     counts,
     freedBytes,
-    rows: rows
-      .map((row, index) => ({ row, index }))
-      .sort((a, b) => rowRank(a.row) - rowRank(b.row) || a.index - b.index)
-      .slice(0, WORKSPACE_CLEANUP_REPORT_ROW_LIMIT)
-      .map(({ row }) => row),
+    // The filtered array is ours; stable sort retains receipt order within each rank.
+    rows: rows.sort((a, b) => rowRank(a) - rowRank(b)).slice(0, WORKSPACE_CLEANUP_REPORT_ROW_LIMIT),
     ...(args.chatHistory ? { chatHistory: args.chatHistory } : {}),
     ...(args.error ? { error: args.error } : {})
   }
