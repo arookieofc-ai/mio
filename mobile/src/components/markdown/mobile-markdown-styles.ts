@@ -272,28 +272,25 @@ export type MarkdownTone = {
 
 export type MarkdownToneName = 'default' | 'userMessage' | 'reply' | 'strong' | 'medium' | 'muted'
 
-export const DEFAULT_MARKDOWN_TONE: MarkdownTone = {
-  text: null,
+const textOnlyTone = (text: MarkdownTone['text']): MarkdownTone => ({
+  text,
   secondary: null,
   link: null,
   inlineCode: null
-}
+})
+
+export const DEFAULT_MARKDOWN_TONE = textOnlyTone(null)
 
 /** Colours and weight over the styles above, for one surface. The default tone overrides nothing. */
 export const markdownTonesSheet = themedStyles(
   (colors): Record<MarkdownToneName, MarkdownTone> => ({
     default: DEFAULT_MARKDOWN_TONE,
     // A card's title: the question an agent asks.
-    strong: { text: { fontWeight: '600' }, secondary: null, link: null, inlineCode: null },
+    strong: textOnlyTone({ fontWeight: '600' }),
     // The answer card's question: body size, lighter than its options' bold labels.
-    medium: { text: { fontWeight: '500' }, secondary: null, link: null, inlineCode: null },
+    medium: textOnlyTone({ fontWeight: '500' }),
     // Settled text beside a receipt's muted answer.
-    muted: {
-      text: { color: colors.textMuted },
-      secondary: null,
-      link: null,
-      inlineCode: null
-    },
+    muted: textOnlyTone({ color: colors.textMuted }),
     // An agent's reply in the chat: desktop's softer strong chat foreground, headings at full strength.
     reply: {
       text: { color: colors.chatForegroundStrong },
@@ -303,11 +300,6 @@ export const markdownTonesSheet = themedStyles(
       heading: { color: colors.textPrimary }
     },
     // Desktop's user bubble only strengthens the text; links and code keep their chat colors.
-    userMessage: {
-      text: { color: colors.chatForegroundStrong },
-      secondary: null,
-      link: null,
-      inlineCode: null
-    }
+    userMessage: textOnlyTone({ color: colors.chatForegroundStrong })
   })
 )
