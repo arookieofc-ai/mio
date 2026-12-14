@@ -83,9 +83,42 @@ jobs:
             exit 1
           fi
 
-  ide-service:
+  reuse-ide:
     needs: release-version
     if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      hit: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check the previous release for matching IDE packages
+        id: restore
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash config/scripts/miod-distribution/prebuilds/reuse-openidea-release.sh
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: steps.restore.outcome == 'success'
+        with:
+          name: ide-verified
+          path: out/openidea-release/openidea-server-*
+          if-no-files-found: error
+          compression-level: 0
+
+  ide-service:
+    needs: [release-version, reuse-ide]
+    if: needs.reuse-ide.outputs.hit != 'true' && (github.event_name == 'push' || inputs.publish)
     strategy:
       fail-fast: false
       matrix: &desktop-matrix
@@ -132,7 +165,11 @@ jobs:
       ref: ${{ github.sha }}
 
   build:
-    needs: [release-version, ide-service, server-template]
+    needs: [release-version, reuse-ide, ide-service, server-template]
+    if: >-
+      !cancelled() && needs.release-version.result == 'success' &&
+      needs.server-template.result == 'success' &&
+      (needs.reuse-ide.outputs.hit == 'true' || needs.ide-service.result == 'success')
     env:
       MIO_MIOD_TEMPLATE_PATH: out/miod-template
     strategy:
@@ -205,7 +242,7 @@ jobs:
 
   publish:
     needs: [release-version, build]
-    if: needs.release-version.outputs.signed == 'true'
+    if: "!cancelled() && needs.build.result == 'success' && needs.release-version.outputs.signed == 'true'"
     runs-on: ubuntu-24.04
     permissions:
       contents: write
