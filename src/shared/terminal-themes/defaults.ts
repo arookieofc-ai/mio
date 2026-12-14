@@ -1,15 +1,11 @@
+import { terminalThemeSurface } from './terminal-theme-surface'
 import type { TerminalThemeMap } from './types'
 
 export const DEFAULT_TERMINAL_THEMES: TerminalThemeMap = {
   // Most colors come from Ghostty. Mio raises dark selection contrast because Ghostty's
   // original #3e4451 blends into Codex-style gray instruction blocks.
   'Ghostty Default Style Dark': {
-    background: '#282c34',
-    foreground: '#ffffff',
-    cursor: '#ffffff',
-    cursorAccent: '#282c34',
-    selectionBackground: '#5a7898',
-    selectionForeground: '#ffffff',
+    ...terminalThemeSurface('#282c34', '#ffffff', '#5a7898'),
     black: '#1d1f21',
     red: '#cc6666',
     green: '#b5bd68',
@@ -29,12 +25,7 @@ export const DEFAULT_TERMINAL_THEMES: TerminalThemeMap = {
   },
 
   'Builtin Tango Light': {
-    background: '#ffffff',
-    foreground: '#2e3434',
-    cursor: '#2e3434',
-    cursorAccent: '#ffffff',
-    selectionBackground: '#accef7',
-    selectionForeground: '#2e3434',
+    ...terminalThemeSurface('#ffffff', '#2e3434', '#accef7'),
     black: '#2e3436',
     red: '#cc0000',
     green: '#4e9a06',
