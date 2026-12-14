@@ -160,15 +160,19 @@ fn upstream_status(repo: &gix::Repository) -> Option<GitUpstreamStatusDto> {
     })
 }
 
-fn count_lines_diff(old_bytes: &[u8], new_bytes: &[u8]) -> Option<(u32, u32)> {
+fn count_lines_diff(old_bytes: &[u8], new_bytes: &[u8]) -> (Option<u32>, Option<u32>) {
     if old_bytes.contains(&0) || new_bytes.contains(&0) {
-        return None;
+        return (None, None);
     }
     if old_bytes.len() > MAX_DIFF_BYTES || new_bytes.len() > MAX_DIFF_BYTES {
-        return None;
+        return (None, None);
     }
-    let old_str = std::str::from_utf8(old_bytes).ok()?;
-    let new_str = std::str::from_utf8(new_bytes).ok()?;
+    let Ok(old_str) = std::str::from_utf8(old_bytes) else {
+        return (None, None);
+    };
+    let Ok(new_str) = std::str::from_utf8(new_bytes) else {
+        return (None, None);
+    };
     let old_lines: Vec<&str> = old_str.split_inclusive('\n').collect();
     let new_lines: Vec<&str> = new_str.split_inclusive('\n').collect();
     let mut input: InternedInput<&str> = InternedInput::default();
@@ -183,7 +187,7 @@ fn count_lines_diff(old_bytes: &[u8], new_bytes: &[u8]) -> Option<(u32, u32)> {
         removed += h.before.end - h.before.start;
         added += h.after.end - h.after.start;
     }
-    Some((added, removed))
+    (Some(added), Some(removed))
 }
 
 fn read_head_blob(repo: &gix::Repository, rel_path: &str) -> Option<Vec<u8>> {
@@ -279,8 +283,6 @@ fn git_status_sync(args: GitStatusArgs) -> Result<GitStatusResultDto, String> {
                             read_worktree_bytes(&worktree_root, &path).unwrap_or_default()
                         };
                         count_lines_diff(&old, &new)
-                            .map(|(a, r)| (Some(a), Some(r)))
-                            .unwrap_or((None, None))
                     } else {
                         (None, None)
                     };
@@ -302,8 +304,6 @@ fn git_status_sync(args: GitStatusArgs) -> Result<GitStatusResultDto, String> {
                     let (added, removed) = if include_line_stats {
                         let new = read_worktree_bytes(&worktree_root, &path).unwrap_or_default();
                         count_lines_diff(&[], &new)
-                            .map(|(a, r)| (Some(a), Some(r)))
-                            .unwrap_or((None, None))
                     } else {
                         (None, None)
                     };
@@ -362,8 +362,6 @@ fn git_status_sync(args: GitStatusArgs) -> Result<GitStatusResultDto, String> {
                         read_index_blob(&repo, &path).unwrap_or_default()
                     };
                     count_lines_diff(&old, &new)
-                        .map(|(a, r)| (Some(a), Some(r)))
-                        .unwrap_or((None, None))
                 } else {
                     (None, None)
                 };

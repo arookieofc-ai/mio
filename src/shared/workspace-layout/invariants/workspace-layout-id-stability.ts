@@ -1,3 +1,4 @@
+import { setsEqual } from '../../collections/sets-equal'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import {
   collectTerminalLeafOwners,
@@ -34,10 +35,6 @@ function indexEntities({ owners, groups }: LayoutEntities): EntityIndex {
   return { leafByTerminal: owners, leavesByTab, tabsByGroup }
 }
 
-function sameSet(left: ReadonlySet<string>, right: ReadonlySet<string>): boolean {
-  return left.size === right.size && [...left].every((id) => right.has(id))
-}
-
 /** Entities that vanished and reappeared whole under a new id: a remount, not an edit. */
 function replacedIds(
   before: Map<string, Set<string>>,
@@ -49,7 +46,7 @@ function replacedIds(
       continue
     }
     for (const [newId, newMembers] of after) {
-      if (!before.has(newId) && sameSet(members, newMembers)) {
+      if (!before.has(newId) && setsEqual(members, newMembers)) {
         replaced.push([oldId, newId])
       }
     }

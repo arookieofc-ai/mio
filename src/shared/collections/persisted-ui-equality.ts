@@ -1,18 +1,12 @@
+import { setsEqual } from './sets-equal'
+
 export function persistedUIValuesEqual(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) {
     return true
   }
 
   if (left instanceof Set || right instanceof Set) {
-    if (!(left instanceof Set) || !(right instanceof Set) || left.size !== right.size) {
-      return false
-    }
-    for (const value of left) {
-      if (!right.has(value)) {
-        return false
-      }
-    }
-    return true
+    return left instanceof Set && right instanceof Set && setsEqual(left, right)
   }
 
   if (Array.isArray(left) || Array.isArray(right)) {
