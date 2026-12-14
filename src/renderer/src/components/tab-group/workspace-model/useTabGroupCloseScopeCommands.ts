@@ -4,6 +4,8 @@ import { captureWorkspaceEmptiedReaction } from '../../../lib/workspace/tabs/clo
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { useBulkTabCloseConfirmation } from '../../terminal/tab-lifecycle/use-bulk-tab-close-confirmation'
 import { displayedTabOrder } from '../../bots/bot-home-tab-order'
+import { selectWorktreeAgentOrchestration } from '../../sidebar/workspace-card/activity/worktree-agent-orchestration-index'
+import { isHiddenSubagentTab } from '../../tab-bar/model/tab-bar-subagent-filter'
 import { directionalCloseIds } from './directional-close-ids'
 import type { BulkTabCloseScope } from '../../../../../shared/workspace-layout/tab-groups/bulk-tab-close-confirmation'
 
@@ -40,13 +42,15 @@ export function useTabGroupCloseScopeCommands({
       if (itemId === undefined || !tabs.some((tab) => tab.id === itemId)) {
         return []
       }
+      const orchestration = selectWorktreeAgentOrchestration(state, worktreeId)
+      const visibleTabs = tabs.filter((tab) => !isHiddenSubagentTab(tab, orchestration))
       if (scope === 'others') {
-        return tabs.filter((tab) => tab.id !== itemId && !tab.isPinned).map((tab) => tab.id)
+        return visibleTabs.filter((tab) => tab.id !== itemId && !tab.isPinned).map((tab) => tab.id)
       }
       // Left and right of a tab as the bar draws them, with a bot's pinned Home first wherever it is stored.
       return directionalCloseIds(
-        displayedTabOrder(group.tabOrder, tabs, worktreeId),
-        tabs,
+        displayedTabOrder(group.tabOrder, visibleTabs, worktreeId),
+        visibleTabs,
         itemId,
         scope
       )
