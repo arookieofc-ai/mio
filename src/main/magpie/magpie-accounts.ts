@@ -119,7 +119,7 @@ export async function listMagpieAccounts(
   options: MagpieAccountsOptions = {}
 ): Promise<MagpieSubscriptionAccount[]> {
   const args = agent ? ['accounts', agent, '--json'] : ['accounts', '--json']
-  const output = await runMagpieCli(args, { ...options, timeoutMs: ACCOUNTS_TIMEOUT_MS })
+  const output = await runMagpieCli(args, { timeoutMs: ACCOUNTS_TIMEOUT_MS, ...options })
   setMagpieAccountAuthority(true)
   return parseMagpieAccountsJson(output)
 }
