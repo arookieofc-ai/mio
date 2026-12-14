@@ -133,6 +133,10 @@ function bannerMotion(progress: Animated.Value) {
   }
 }
 
+function sampleBannerTitle<Size extends number>(color: string, fontSize: Size) {
+  return { color, fontSize, fontWeight: '600' as const }
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   stack: {
     width: '100%',
@@ -169,20 +173,12 @@ const stylesSheet = themedStyleSheet((colors) => ({
     justifyContent: 'space-between',
     marginBottom: 2
   },
-  appName: {
-    color: colors.textMuted,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
-  },
+  appName: sampleBannerTitle(colors.textMuted, typography.metaSize),
   now: {
     color: colors.textMuted,
     fontSize: typography.metaSize
   },
-  cardTitle: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '600'
-  },
+  cardTitle: sampleBannerTitle(colors.textPrimary, typography.bodySize),
   cardBody: {
     color: colors.textSecondary,
     fontSize: typography.metaSize,
