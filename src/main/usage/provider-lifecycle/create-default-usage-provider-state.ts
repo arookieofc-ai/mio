@@ -16,3 +16,13 @@ export function createDefaultUsageProviderState(schemaVersion: number) {
     }
   }
 }
+
+export function preserveUsageTrackingPreference<State extends { scanState: { enabled: boolean } }>(
+  defaults: State,
+  enabled: boolean | null | undefined
+): State {
+  return {
+    ...defaults,
+    scanState: { ...defaults.scanState, enabled: enabled ?? defaults.scanState.enabled }
+  }
+}

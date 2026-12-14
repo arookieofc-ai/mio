@@ -1,3 +1,8 @@
+import type {
+  UsageProviderStoreState,
+  UsageResumableFileStamp
+} from '../usage/provider-lifecycle/usage-provider-store-contract'
+import type { UsageEventAttribution } from '../usage/worktree-attribution/usage-event-attribution'
 import type { CodexUsageRawUsage } from './codex-usage-token-delta'
 import type { AgentUsageTokenTotals } from '../../shared/agent-usage/analytics/usage-analytics-types'
 import type {
@@ -15,14 +20,7 @@ export type CodexLongContextTokens = {
   longContextOutputTokens: number
 }
 
-export type CodexUsageProcessedFile = {
-  path: string
-  mtimeMs: number
-  size: number
-  /** Absent in older caches; identifies the file that produced this projection. */
-  physicalFileId?: string | null
-  ctimeMs?: number
-}
+export type CodexUsageProcessedFile = UsageResumableFileStamp
 
 export type CodexUsageParseResumeState = {
   /** Offset after the last newline; partial trailing rows must be read again. */
@@ -64,19 +62,12 @@ export type CodexUsagePersistedFile = CodexUsageProcessedFile & {
   parseResumeState?: CodexUsageParseResumeState | null
 }
 
-export type CodexUsagePersistedState = {
-  schemaVersion: number
-  worktreeFingerprint: string | null
-  processedFiles: CodexUsagePersistedFile[]
-  sessions: CodexUsageSession[]
-  dailyAggregates: CodexUsageDailyAggregate[]
-  scanState: {
-    enabled: boolean
-    lastScanStartedAt: number | null
-    lastScanCompletedAt: number | null
-    lastScanError: string | null
-  }
-}
+export type CodexUsagePersistedState = UsageProviderStoreState<
+  'processedFiles',
+  CodexUsagePersistedFile,
+  CodexUsageSession,
+  CodexUsageDailyAggregate
+>
 
 export type CodexUsageParsedEvent = AgentUsageTokenTotals &
   CodexUsageMetric & {
@@ -88,10 +79,4 @@ export type CodexUsageParsedEvent = AgentUsageTokenTotals &
     cwd: string | null
   }
 
-export type CodexUsageAttributedEvent = CodexUsageParsedEvent & {
-  day: string
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-}
+export type CodexUsageAttributedEvent = CodexUsageParsedEvent & UsageEventAttribution

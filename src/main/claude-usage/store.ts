@@ -1,15 +1,6 @@
 import { claudeTokenDays } from '../usage/reporting/token-usage/agent-token-usage'
 import { join } from 'node:path'
-import type {
-  ClaudeUsageBreakdownKind,
-  ClaudeUsageBreakdownRow,
-  ClaudeUsageDailyPoint,
-  ClaudeUsageRange,
-  ClaudeUsageScope,
-  ClaudeUsageSessionRow,
-  ClaudeUsageSnapshot,
-  ClaudeUsageSummary
-} from '../../shared/agent-usage/analytics/claude-usage-types'
+import type { ClaudeUsageSnapshot } from '../../shared/agent-usage/analytics/claude-usage-types'
 import type { AutomationRunUsage } from '../../shared/automations/history/automation-run'
 import type { UsageStoreHost } from '../usage/usage-store-host'
 import type { ClaudeUsagePersistedState } from './types'
@@ -17,7 +8,7 @@ import {
   scanClaudeUsageFilesViaWorker,
   splitUsageCacheFileViaWorker
 } from '../usage/scan-worker/usage-scan-worker-spawn'
-import { UsageProviderStoreLifecycle } from '../usage/provider-lifecycle/usage-provider-store-lifecycle'
+import { UsageReportingStore } from '../usage/provider-lifecycle/usage-reporting-store'
 import { buildBreakdown, buildDaily, buildSummary } from './claude-usage-report-aggregation'
 import { buildRecentSessions } from './claude-usage-session-rows'
 import type { AutomationUsageLookupInput } from './claude-usage-automation-attribution'
@@ -27,7 +18,10 @@ import {
   readClaudeUsageReportFile,
   serializeClaudeUsageReport
 } from './persisted-usage-report'
-import { createDefaultUsageProviderState } from '../usage/provider-lifecycle/create-default-usage-provider-state'
+import {
+  createDefaultUsageProviderState,
+  preserveUsageTrackingPreference
+} from '../usage/provider-lifecycle/create-default-usage-provider-state'
 
 // Pre-v6 totals lack stable fork ownership or the 1-hour cache-write split and must be rescanned.
 // v7 stores protected column checkpoints on the worker and a separately protected report.
@@ -41,20 +35,14 @@ function normalizePersistedState(state: ClaudeUsagePersistedState): ClaudeUsageP
     return state
   }
   // Scanner changes invalidate totals, but preserving enabled keeps existing tracking on.
-  const defaults = getDefaultState()
-  return {
-    ...defaults,
-    scanState: {
-      ...defaults.scanState,
-      enabled: state.scanState.enabled ?? defaults.scanState.enabled
-    }
-  }
+  return preserveUsageTrackingPreference(getDefaultState(), state.scanState.enabled)
 }
 
-export class ClaudeUsageStore extends UsageProviderStoreLifecycle<
+export class ClaudeUsageStore extends UsageReportingStore<
   'processedFiles',
   ClaudeUsagePersistedState,
-  'hasAnyClaudeData'
+  'hasAnyClaudeData',
+  ClaudeUsageSnapshot
 > {
   constructor(host: UsageStoreHost) {
     super(host, {
@@ -77,54 +65,15 @@ export class ClaudeUsageStore extends UsageProviderStoreLifecycle<
         host.signal.throwIfAborted()
         return scanClaudeUsageFilesViaWorker(worktrees, sourceCache, profileDirs)
       },
-      splitCacheFile: splitUsageCacheFileViaWorker
+      splitCacheFile: splitUsageCacheFileViaWorker,
+      report: {
+        summary: buildSummary,
+        daily: buildDaily,
+        breakdown: buildBreakdown,
+        recentSessions: buildRecentSessions,
+        recentQueryLimit: 12
+      }
     })
-  }
-
-  getSnapshot(
-    scope: ClaudeUsageScope,
-    range: ClaudeUsageRange,
-    recentSessionLimit = 10
-  ): ClaudeUsageSnapshot {
-    return {
-      scanState: this.getScanState(),
-      summary: buildSummary(this.state, scope, range),
-      daily: buildDaily(this.state, scope, range),
-      modelBreakdown: buildBreakdown(this.state, scope, range, 'model'),
-      projectBreakdown: buildBreakdown(this.state, scope, range, 'project'),
-      recentSessions: buildRecentSessions(this.state, scope, range, recentSessionLimit)
-    }
-  }
-
-  async getSummary(scope: ClaudeUsageScope, range: ClaudeUsageRange): Promise<ClaudeUsageSummary> {
-    await this.refresh(false)
-    return buildSummary(this.state, scope, range)
-  }
-
-  async getDaily(
-    scope: ClaudeUsageScope,
-    range: ClaudeUsageRange
-  ): Promise<ClaudeUsageDailyPoint[]> {
-    await this.refresh(false)
-    return buildDaily(this.state, scope, range)
-  }
-
-  async getBreakdown(
-    scope: ClaudeUsageScope,
-    range: ClaudeUsageRange,
-    kind: ClaudeUsageBreakdownKind
-  ): Promise<ClaudeUsageBreakdownRow[]> {
-    await this.refresh(false)
-    return buildBreakdown(this.state, scope, range, kind)
-  }
-
-  async getRecentSessions(
-    scope: ClaudeUsageScope,
-    range: ClaudeUsageRange,
-    limit = 12
-  ): Promise<ClaudeUsageSessionRow[]> {
-    await this.refresh(false)
-    return buildRecentSessions(this.state, scope, range, limit)
   }
 
   async getAutomationRunUsage(input: AutomationUsageLookupInput): Promise<AutomationRunUsage> {

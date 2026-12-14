@@ -1,11 +1,9 @@
-export type ClaudeUsageProcessedFile = {
-  path: string
-  mtimeMs: number
-  size: number
-  lineCount: number
-  physicalFileId?: string | null
-  ctimeMs?: number
-}
+import type {
+  UsageProviderStoreState,
+  UsageResumableFileStamp
+} from '../usage/provider-lifecycle/usage-provider-store-contract'
+import type { UsageEventAttribution } from '../usage/worktree-attribution/usage-event-attribution'
+export type ClaudeUsageProcessedFile = UsageResumableFileStamp & { lineCount: number }
 
 export type ClaudeUsageLocationBreakdown = ClaudeUsageTokenTotals & {
   locationKey: string
@@ -48,20 +46,12 @@ export type ClaudeUsageDailyAggregate = ClaudeUsageTokenTotals & {
   longContext?: ClaudeUsageTokenTotals
 }
 
-export type ClaudeUsagePersistedState = {
-  schemaVersion: number
-  usageIntegrity?: string
-  worktreeFingerprint: string | null
-  processedFiles: ClaudeUsagePersistedFile[]
-  sessions: ClaudeUsageSession[]
-  dailyAggregates: ClaudeUsageDailyAggregate[]
-  scanState: {
-    enabled: boolean
-    lastScanStartedAt: number | null
-    lastScanCompletedAt: number | null
-    lastScanError: string | null
-  }
-}
+export type ClaudeUsagePersistedState = UsageProviderStoreState<
+  'processedFiles',
+  ClaudeUsagePersistedFile,
+  ClaudeUsageSession,
+  ClaudeUsageDailyAggregate
+> & { usageIntegrity?: string }
 
 export type ClaudeUsagePersistedFile = ClaudeUsageProcessedFile & {
   sessions: ClaudeUsageSession[]
@@ -89,13 +79,7 @@ export type ClaudeUsageParsedTurn = {
   cacheWrite1hTokens: number
 }
 
-export type ClaudeUsageAttributedTurn = ClaudeUsageParsedTurn & {
-  day: string
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-}
+export type ClaudeUsageAttributedTurn = ClaudeUsageParsedTurn & UsageEventAttribution
 import type { JsonlFileCheckpoint } from '../usage/source-input/jsonl/jsonl-file-checkpoint'
 
 export type ClaudeUsageTokenTotals = Pick<

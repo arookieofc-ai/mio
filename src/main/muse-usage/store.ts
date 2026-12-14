@@ -1,16 +1,11 @@
 import { join } from 'node:path'
 import type {
-  MuseUsageBreakdownKind,
-  MuseUsageBreakdownRow,
-  MuseUsageDailyPoint,
-  MuseUsageRange,
   MuseUsageScope,
-  MuseUsageSessionRow,
-  MuseUsageSnapshot,
-  MuseUsageSummary
+  MuseUsageRange,
+  MuseUsageSnapshot
 } from '../../shared/agent-usage/analytics/muse-usage-types'
 import type { UsageStoreHost } from '../usage/usage-store-host'
-import { UsageProviderStoreLifecycle } from '../usage/provider-lifecycle/usage-provider-store-lifecycle'
+import { UsageReportingStore } from '../usage/provider-lifecycle/usage-reporting-store'
 import { splitUsageCacheFileViaWorker } from '../usage/scan-worker/usage-scan-worker-spawn'
 import {
   filterUsageDaily,
@@ -24,12 +19,13 @@ import {
   buildMuseUsageRecentSessions,
   buildMuseUsageSummary
 } from './snapshot-rollups'
-import type { MuseUsageDailyAggregate, MuseUsagePersistedState, MuseUsageSession } from './types'
+import type { MuseUsagePersistedState } from './types'
 
-export class MuseUsageStore extends UsageProviderStoreLifecycle<
+export class MuseUsageStore extends UsageReportingStore<
   'processedFiles',
   MuseUsagePersistedState,
-  'hasAnyMuseData'
+  'hasAnyMuseData',
+  MuseUsageSnapshot
 > {
   constructor(host: UsageStoreHost) {
     super(host, {
@@ -40,17 +36,37 @@ export class MuseUsageStore extends UsageProviderStoreLifecycle<
       sourceKey: 'processedFiles',
       dataPresenceKey: 'hasAnyMuseData',
       scan: museUsageProvider.scan,
-      splitCacheFile: splitUsageCacheFileViaWorker
+      splitCacheFile: splitUsageCacheFileViaWorker,
+      report: {
+        summary: (state, scope, range) =>
+          buildMuseUsageSummary(
+            scope,
+            range,
+            filterUsageDaily(state.dailyAggregates, scope, range),
+            filterUsageSessions(state.sessions, scope, range)
+          ),
+        daily: (state, scope, range) =>
+          buildMuseUsageDailyPoints(filterUsageDaily(state.dailyAggregates, scope, range)),
+        breakdown: (state, scope, range, kind) =>
+          buildMuseUsageBreakdownRows(
+            kind,
+            scope,
+            filterUsageDaily(state.dailyAggregates, scope, range),
+            filterUsageSessions(state.sessions, scope, range)
+          ),
+        recentSessions: (state, scope, range, limit) =>
+          buildMuseUsageRecentSessions(filterUsageSessions(state.sessions, scope, range), limit)
+      }
     })
   }
 
-  getSnapshot(
+  override getSnapshot(
     scope: MuseUsageScope,
     range: MuseUsageRange,
     recentSessionLimit = 10
   ): MuseUsageSnapshot {
-    const daily = this.getFilteredDaily(scope, range)
-    const sessions = this.getFilteredSessions(scope, range)
+    const daily = filterUsageDaily(this.state.dailyAggregates, scope, range)
+    const sessions = filterUsageSessions(this.state.sessions, scope, range)
     return {
       scanState: this.getScanState(),
       summary: buildMuseUsageSummary(scope, range, daily, sessions),
@@ -59,66 +75,5 @@ export class MuseUsageStore extends UsageProviderStoreLifecycle<
       projectBreakdown: buildMuseUsageBreakdownRows('project', scope, daily, sessions),
       recentSessions: buildMuseUsageRecentSessions(sessions, recentSessionLimit)
     }
-  }
-
-  async getSummary(scope: MuseUsageScope, range: MuseUsageRange): Promise<MuseUsageSummary> {
-    await this.refresh(false)
-    return this.buildSummary(scope, range)
-  }
-
-  async getDaily(scope: MuseUsageScope, range: MuseUsageRange): Promise<MuseUsageDailyPoint[]> {
-    await this.refresh(false)
-    return buildMuseUsageDailyPoints(this.getFilteredDaily(scope, range))
-  }
-
-  async getBreakdown(
-    scope: MuseUsageScope,
-    range: MuseUsageRange,
-    kind: MuseUsageBreakdownKind
-  ): Promise<MuseUsageBreakdownRow[]> {
-    await this.refresh(false)
-    return this.buildBreakdown(scope, range, kind)
-  }
-
-  async getRecentSessions(
-    scope: MuseUsageScope,
-    range: MuseUsageRange,
-    limit = 10
-  ): Promise<MuseUsageSessionRow[]> {
-    await this.refresh(false)
-    return buildMuseUsageRecentSessions(this.getFilteredSessions(scope, range), limit)
-  }
-
-  private buildSummary(scope: MuseUsageScope, range: MuseUsageRange): MuseUsageSummary {
-    return buildMuseUsageSummary(
-      scope,
-      range,
-      this.getFilteredDaily(scope, range),
-      this.getFilteredSessions(scope, range)
-    )
-  }
-
-  private buildBreakdown(
-    scope: MuseUsageScope,
-    range: MuseUsageRange,
-    kind: MuseUsageBreakdownKind
-  ): MuseUsageBreakdownRow[] {
-    return buildMuseUsageBreakdownRows(
-      kind,
-      scope,
-      this.getFilteredDaily(scope, range),
-      this.getFilteredSessions(scope, range)
-    )
-  }
-
-  private getFilteredDaily(
-    scope: MuseUsageScope,
-    range: MuseUsageRange
-  ): MuseUsageDailyAggregate[] {
-    return filterUsageDaily(this.state.dailyAggregates, scope, range)
-  }
-
-  private getFilteredSessions(scope: MuseUsageScope, range: MuseUsageRange): MuseUsageSession[] {
-    return filterUsageSessions(this.state.sessions, scope, range)
   }
 }

@@ -1,17 +1,14 @@
 /** Event providers share token rollups but keep their extra metric generic: Codex pricing and OpenCode cost need no nullable union. */
 
 import type { AgentUsageTokenTotals } from '../../../shared/agent-usage/analytics/usage-analytics-types'
+import type { UsageEventAttribution } from '../worktree-attribution/usage-event-attribution'
 
-export type UsageAttributedEventFields = AgentUsageTokenTotals & {
-  sessionId: string
-  timestamp: string
-  model: string | null
-  day: string
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-}
+export type UsageAttributedEventFields = AgentUsageTokenTotals &
+  UsageEventAttribution & {
+    sessionId: string
+    timestamp: string
+    model: string | null
+  }
 
 export type UsageLocationBreakdown<TMetric> = AgentUsageTokenTotals & {
   locationKey: string
@@ -57,15 +54,11 @@ export type UsageSession<TMetric> = {
   locationModelBreakdown: UsageLocationModelBreakdown<TMetric>[]
 } & TMetric
 
-export type UsageDailyAggregate<TMetric> = AgentUsageTokenTotals & {
-  day: string
-  model: string | null
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-  eventCount: number
-} & TMetric
+export type UsageDailyAggregate<TMetric> = AgentUsageTokenTotals &
+  UsageEventAttribution & {
+    model: string | null
+    eventCount: number
+  } & TMetric
 
 /** How a provider seeds, reads, and combines its one extra metric. */
 export type UsageMetricFold<TEvent, TMetric> = {
