@@ -9,15 +9,7 @@ import { encodeRawMarkdownHtmlForRichEditor } from '../raw-source/raw-markdown-h
 import { normalizeEmptyListItems } from '../schema/rich-markdown-normalize'
 import { autoFocusRichEditor } from './rich-markdown-auto-focus'
 import { syncSlashMenu } from '../commands/rich-markdown-slash-commands'
-import type {
-  SlashCommand,
-  SlashMenuState
-} from '../commands/rich-markdown-slash-command-primitives'
-import {
-  syncDocLinkMenu,
-  type DocLinkMenuRow,
-  type DocLinkMenuState
-} from '../doc-links/rich-markdown-commands'
+import { syncDocLinkMenu, type DocLinkMenuState } from '../doc-links/rich-markdown-commands'
 import { isSingleEmptyTopLevelOrderedList } from '../lists/rich-markdown-list-continuation'
 import type { LinkBubbleState } from '../links/RichMarkdownLinkBubble'
 import {
@@ -26,6 +18,7 @@ import {
 } from '../links/rich-markdown-editor-click-routing'
 import { createRichMarkdownLinkDomEventHandlers } from '../links/rich-markdown-link-dom-events'
 import { createRichMarkdownKeyHandler } from '../commands/rich-markdown-key-handler'
+import type { RichMarkdownEditorInputContext } from '../commands/rich-markdown-key-handler-context'
 import { captureViewEditGeneration } from '../../save/flush/editor-stale-view-edit'
 import {
   createRichMarkdownImageResolverContext,
@@ -36,43 +29,22 @@ import { getRichMarkdownSpellcheckAttribute } from './rich-markdown-spellcheck'
 import type { MutableRefObject, Dispatch, SetStateAction } from 'react'
 import type { DiffComment } from '../../../../../../shared/file-review/diff-comment-types'
 import type { RichMarkdownEditorCodec } from '../document/rich-markdown-source-transport'
-import type { RichMarkdownHtmlSuperscriptLinkContext } from '../citations/rich-markdown-html-superscript-link-context'
 import { openSelectedHtmlSuperscriptLink } from '../links/rich-markdown-selected-link-actions'
 
-export type EditorConfigParams = {
+export type EditorConfigParams = RichMarkdownEditorInputContext & {
   codec: RichMarkdownEditorCodec
-  htmlSuperscriptLinkContext: RichMarkdownHtmlSuperscriptLinkContext
   content: string
   filePath: string
   worktreeId: string
   worktreeRoot: string | null
   externalSshTargetId?: string
   runtimeEnvironmentId?: string | null
-  isMac: boolean
   richMarkdownSpellcheckEnabled: boolean
   /** The document owner's transport, for image reads. */
   runtimeTarget: RuntimeClientTarget | null
   activateMarkdownLink: ActivateMarkdownLink
-  rootRef: MutableRefObject<HTMLDivElement | null>
-  editorRef: MutableRefObject<Editor | null>
-  lastCommittedMarkdownRef: MutableRefObject<string>
-  originalSourceRef: MutableRefObject<string>
-  baseCanonicalRef: MutableRefObject<string>
-  reconcileRoundTripRef: MutableRefObject<(markdown: string) => string | null>
-  onContentChangeRef: MutableRefObject<(content: string) => void>
   onDirtyStateHintRef: MutableRefObject<(dirty: boolean) => void>
-  onSaveRef: MutableRefObject<(content: string) => void>
   onOpenDocLinkRef: MutableRefObject<((target: string) => void) | undefined>
-  isEditingLinkRef: MutableRefObject<boolean>
-  slashMenuRef: MutableRefObject<SlashMenuState | null>
-  filteredSlashCommandsRef: MutableRefObject<SlashCommand[]>
-  selectedCommandIndexRef: MutableRefObject<number>
-  docLinkMenuRef: MutableRefObject<DocLinkMenuState | null>
-  filteredDocLinkRowsRef: MutableRefObject<DocLinkMenuRow[]>
-  selectedDocLinkIndexRef: MutableRefObject<number>
-  handleLocalImagePickRef: MutableRefObject<() => void>
-  handleEmojiPickRef: MutableRefObject<(menu: SlashMenuState) => void>
-  typedEmptyOrderedListMarkerRef: MutableRefObject<boolean>
   cancelAutoFocusRef: MutableRefObject<(() => void) | null>
   fileId: string
   serializeTimerRef: MutableRefObject<number | null>
@@ -82,18 +54,11 @@ export type EditorConfigParams = {
   isApplyingProgrammaticUpdateRef: MutableRefObject<boolean>
   markdownCommentsRef: MutableRefObject<DiffComment[]>
   markdownSourceLineOffsetRef: MutableRefObject<number>
-  /** Returns true when the pending edit was rejected instead of committed. */
-  flushPendingSerialization: () => boolean
-  openSearchRef: MutableRefObject<() => void>
-  openAnnotationPopoverRef: MutableRefObject<(requireLiveSelection?: boolean) => boolean>
   syncAnnotationTarget: (editor: Editor) => void
   clearAnnotationTarget: () => void
   scrollRichMarkdownReviewNoteCardIntoView: (commentId: string) => void
   setIsEditingLink: Dispatch<SetStateAction<boolean>>
   setLinkBubble: Dispatch<SetStateAction<LinkBubbleState | null>>
-  setSelectedCommandIndex: Dispatch<SetStateAction<number>>
-  setSelectedDocLinkIndex: Dispatch<SetStateAction<number>>
-  setSlashMenu: Dispatch<SetStateAction<SlashMenuState | null>>
   setDocLinkMenu: Dispatch<SetStateAction<DocLinkMenuState | null>>
 }
 
