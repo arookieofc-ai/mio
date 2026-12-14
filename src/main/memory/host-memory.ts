@@ -20,29 +20,27 @@ export async function collectHostMemory(): Promise<HostMemory> {
   const free = Math.min(total, nonNegativeResourceMetric(os.freemem()))
   const preferred = await readAvailableMemory(os.platform(), total)
   const available = Math.min(total, Math.max(free, preferred?.bytes ?? free))
-  const used = Math.max(0, total - available)
-
-  return {
-    totalMemory: total,
-    freeMemory: free,
-    availableMemory: available,
-    availableMemorySource: preferred?.source ?? 'free-memory',
-    usedMemory: used,
-    memoryUsagePercent: total > 0 ? (used / total) * 100 : 0,
-    cpuCoreCount: Math.max(1, os.cpus().length),
-    loadAverage1m: nonNegativeResourceMetric(os.loadavg()[0])
-  }
+  return hostMemoryMetrics(total, free, available, preferred)
 }
 
 export function fallbackHostMemory(): HostMemory {
   const total = nonNegativeResourceMetric(os.totalmem())
   const free = Math.min(total, nonNegativeResourceMetric(os.freemem()))
-  const used = Math.max(0, total - free)
+  return hostMemoryMetrics(total, free, free)
+}
+
+function hostMemoryMetrics(
+  total: number,
+  free: number,
+  available: number,
+  preferred: { source: HostAvailableMemorySource } | null = null
+): HostMemory {
+  const used = Math.max(0, total - available)
   return {
     totalMemory: total,
     freeMemory: free,
-    availableMemory: free,
-    availableMemorySource: 'free-memory',
+    availableMemory: available,
+    availableMemorySource: preferred?.source ?? 'free-memory',
     usedMemory: used,
     memoryUsagePercent: total > 0 ? (used / total) * 100 : 0,
     cpuCoreCount: Math.max(1, os.cpus().length),
