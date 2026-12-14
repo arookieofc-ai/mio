@@ -10,6 +10,9 @@ import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { selectBotsRailPanel, WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
 import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
+import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { AppRailBotsItem } from './AppRailBotsItem'
 import {
   activateBotsRailItem,
   activateChatRailItem,
@@ -36,6 +39,7 @@ import { useWorkspaceListRegionPresent } from './workspace-list-region-presence'
 import {
   APP_RAIL_DESTINATION_IDS,
   activateRailDestination,
+  getRailEntryLabel,
   selectCurrentRailDestination,
   selectShownRailDestinationsKey,
   setRailDestinationShown,
@@ -61,6 +65,11 @@ export function AppRail({
   const settingsActive = useAppStore((s) => s.activeView === 'settings')
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const botsEnabled = useAppStore(selectBotsEnabled)
+  const botsDockedLeft = useAppStore(selectBotsDockedLeft)
+  const canDockBotsLeft = useAppStore(
+    (s) => s.activityBarPosition === 'side' && canShowRightSidebarForView(s.activeView)
+  )
+  const showBotsInAppRail = botsEnabled && !botsDockedLeft
   const listShowsBots = useAppStore(selectBotsRailPanel)
   const listShowsChat = useAppStore(selectChatRailPanel)
   const botsActive = useAppStore((s) => s.activeView === 'terminal' && selectBotsRailPanel(s))
@@ -127,9 +136,13 @@ export function AppRail({
         if (
           toolbarRef.current &&
           (state.settings !== prev.settings ||
-            state.mioProfileAuthStatus !== prev.mioProfileAuthStatus) &&
+            state.mioProfileAuthStatus !== prev.mioProfileAuthStatus ||
+            state.activityBarSideById !== prev.activityBarSideById ||
+            state.activityBarPosition !== prev.activityBarPosition ||
+            state.activeView !== prev.activeView) &&
           (selectShownRailDestinationsKey(state) !== selectShownRailDestinationsKey(prev) ||
-            selectBotsEnabled(state) !== selectBotsEnabled(prev))
+            selectBotsEnabled(state) !== selectBotsEnabled(prev) ||
+            selectBotsDockedLeft(state) !== selectBotsDockedLeft(prev))
         ) {
           // A second change before the commit must not drop the owner the first one sampled.
           transitionOwnerRef.current =
@@ -140,7 +153,7 @@ export function AppRail({
   )
   // Hidden destinations are left out before partitioning; hidden is never folded.
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
-  const railEntries: RailEntry[] = botsEnabled
+  const railEntries: RailEntry[] = showBotsInAppRail
     ? ['chat', 'workbench', 'bots', ...shownDestinations]
     : ['chat', 'workbench', ...shownDestinations]
   const partition = partitionAppRail(railEntries.length, capacity)
@@ -207,7 +220,7 @@ export function AppRail({
     })
     return () => cancelAnimationFrame(frame)
     // The shown set is a dep so a sample taken for a change that moved nothing on the rail is consumed, not kept.
-  }, [renderedKey, shownDestinationsKey, botsEnabled])
+  }, [renderedKey, shownDestinationsKey, showBotsInAppRail])
 
   // Turning the experiment off unmounts the rail (cleanup runs before its nodes leave the DOM): if a rail button or a
   // menu opened from one has focus, hand it to the titlebar's sidebar toggle, else blur. Other focus is untouched.
@@ -234,28 +247,7 @@ export function AppRail({
   const toolsLabel = t('appRail.toolsLabel', 'App tools')
   const workspacesLabel = t('appRail.workspaces', 'Workspaces')
   // The list rows' labels and icons, so the rail reads the same.
-  const destinationLabel = (id: RailEntry): string => {
-    switch (id) {
-      case 'chat':
-        return t('appRail.chat', 'Chat')
-      case 'workbench':
-        return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
-      case 'bots':
-        return t('bots.section.title', 'Bots')
-      case 'tasks':
-        return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
-      case 'automations':
-        return t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')
-      case 'artifacts':
-        return t('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')
-      case 'skills':
-        return t('auto.components.sidebar.SidebarNav.skills', 'Skills')
-      case 'plugins':
-        return t('auto.components.settings.PluginsSettingsSection.title', 'Plugins')
-      case 'mobile':
-        return t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Mio Mobile')
-    }
-  }
+  const destinationLabel = (id: RailEntry): string => getRailEntryLabel(id, t)
   const activateEntry = (id: RailEntry): void => {
     if (id === 'chat') {
       navigateFromRail(() => activateChatRailItem(useAppStore))
@@ -364,6 +356,22 @@ export function AppRail({
                 (id === 'chat' && listShowsChat && !workbenchActive) ||
                 (id === 'bots' && listShowsBots && !workbenchActive) ||
                 (id === 'workbench' && workbenchActive)
+              if (id === 'bots') {
+                return (
+                  <AppRailBotsItem
+                    key={id}
+                    label={destinationLabel(id)}
+                    active={destinationActive(id)}
+                    ownsList={ownsList}
+                    listVisible={listVisible}
+                    listRegionPresent={listRegionPresent}
+                    tabStop={tabStopItem === id}
+                    canMoveLeft={canDockBotsLeft}
+                    onActivate={() => activateEntry(id)}
+                    onMoveLeft={() => useAppStore.getState().setAppRailBotsSide('left')}
+                  />
+                )
+              }
               return (
                 <RailItem key={id} tooltip={destinationLabel(id)}>
                   <AppRailButton

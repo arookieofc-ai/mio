@@ -43,6 +43,7 @@ export type RightSidebarActivityItems = {
   pluginFetchStatus: PluginPanelsFetchStatus
   installedPluginTabKeys: Set<string>
   isBotPage: boolean
+  isBotSurface: boolean
 }
 
 export function useRightSidebarActivityItems({
@@ -198,6 +199,7 @@ export function useRightSidebarActivityItems({
     pluginSystemEnabled,
     pluginFetchStatus,
     installedPluginTabKeys,
-    isBotPage: isBot
+    isBotPage: isBot,
+    isBotSurface: isBot || isGroupHome
   }
 }

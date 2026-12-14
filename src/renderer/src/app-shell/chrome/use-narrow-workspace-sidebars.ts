@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { useAppStore } from '@/store'
+import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
 import { selectAppRailWidth } from '@/components/app-rail/app-rail-layout'
 import {
   RIGHT_SIDEBAR_MIN_WIDTH,
@@ -23,7 +24,10 @@ export function useNarrowWorkspaceSidebars(
       }
       const appRailWidth = selectAppRailWidth(state)
       const standaloneRightRail =
-        appRailWidth === 0 && Object.values(state.activityBarSideById).includes('right')
+        appRailWidth === 0 &&
+        Object.entries(state.activityBarSideById).some(
+          ([id, side]) => id !== APP_RAIL_BOTS_DOCK_ID && side === 'right'
+        )
       const rail =
         state.activityBarPosition === 'side'
           ? RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH * (standaloneRightRail ? 2 : 1)

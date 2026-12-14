@@ -33,6 +33,7 @@ type LayoutTabFields = {
   viewMode?: 'terminal' | 'chat'
   isPreview?: boolean
   agentSessionAgent?: AgentType
+  chatPanelDocked?: boolean
 }
 
 export type LayoutTerminalCreation = Pick<TerminalTab, (typeof TERMINAL_CREATION_FIELDS)[number]>

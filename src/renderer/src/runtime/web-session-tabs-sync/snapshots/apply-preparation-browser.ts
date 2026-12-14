@@ -246,6 +246,11 @@ export function prepareWebSessionTabsSnapshotBrowser(
       .filter((tab) => tab.contentType === 'terminal' && tab.viewMode)
       .map((tab) => [tab.id, tab.viewMode] as const)
   )
+  const existingChatPanelDockedByTabId = new Set(
+    currentUnifiedTabs
+      .filter((tab) => tab.contentType === 'terminal' && tab.chatPanelDocked === true)
+      .map((tab) => tab.id)
+  )
   return {
     ...base,
     targetGroupId,
@@ -274,6 +279,7 @@ export function prepareWebSessionTabsSnapshotBrowser(
     nextWorktreeOpenFileIds,
     nextOpenFiles,
     retainedUnifiedTabs,
-    existingViewModeByTabId
+    existingViewModeByTabId,
+    existingChatPanelDockedByTabId
   }
 }

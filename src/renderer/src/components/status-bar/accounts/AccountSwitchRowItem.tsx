@@ -7,20 +7,26 @@ import { cn } from '@/lib/class-names'
 export function AccountSwitchRowItem({
   label,
   detail,
+  tooltip,
   active,
   children,
   action,
+  usageClassName,
   className,
   ...props
 }: Omit<React.ComponentProps<typeof DropdownMenuItem>, 'children'> & {
   label: string
   /** Secondary line, e.g. workspace or the ID that tells same-email accounts apart. */
   detail?: string | null
+  /** Optional custom hover tooltip; falls back to label + detail. */
+  tooltip?: string
   active: boolean
   /** Usage shown in the fixed-width right column so rows line up. */
   children?: React.ReactNode
   /** Rendered beside the item, not inside it, so its own menu item stays separately focusable. */
   action?: React.ReactNode
+  /** Override width constraints on the right-side usage column. */
+  usageClassName?: string
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -30,7 +36,7 @@ export function AccountSwitchRowItem({
       className="flex items-center rounded-[8px] data-[current=true]:bg-accent not-data-[current=true]:hover:has-[[role=menuitem]:not([data-disabled])]:bg-black/8 not-data-[current=true]:has-[[data-highlighted]]:bg-black/8 dark:not-data-[current=true]:hover:has-[[role=menuitem]:not([data-disabled])]:bg-white/14 dark:not-data-[current=true]:has-[[data-highlighted]]:bg-white/14"
     >
       <DropdownMenuItem
-        title={detail ? `${label}\n${detail}` : label}
+        title={tooltip ?? (detail ? `${label}\n${detail}` : label)}
         {...props}
         aria-current={active ? 'true' : undefined}
         data-current={active ? 'true' : undefined}
@@ -53,7 +59,9 @@ export function AccountSwitchRowItem({
             <span className="truncate text-2xs text-muted-foreground">{detail}</span>
           ) : null}
         </span>
-        {children ? <div className="w-1/2 max-w-48 shrink-0 text-xs">{children}</div> : null}
+        {children ? (
+          <div className={cn('w-1/2 max-w-48 shrink-0 text-xs', usageClassName)}>{children}</div>
+        ) : null}
       </DropdownMenuItem>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>

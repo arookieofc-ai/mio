@@ -109,6 +109,36 @@ function resolveGroupTreeEdges(
   return { roots, childrenByParentPaneKey }
 }
 
+/** Follow `parentPaneKeyByChild` across folders so children group with their highest visible ancestor. */
+export function resolveAncestorGroupKey(
+  paneKey: string,
+  ownGroupKeyByPaneKey: ReadonlyMap<string, string>,
+  parentPaneKeyByChild: ReadonlyMap<string, string> | undefined
+): string | undefined {
+  const ownKey = ownGroupKeyByPaneKey.get(paneKey)
+  if (!parentPaneKeyByChild) {
+    return ownKey
+  }
+  let resolvedKey = ownKey
+  let cursor = paneKey
+  const visited = new Set<string>([paneKey])
+  while (true) {
+    const parentKey = parentPaneKeyByChild.get(cursor)
+    if (!parentKey) {
+      return resolvedKey
+    }
+    if (visited.has(parentKey)) {
+      return ownKey
+    }
+    visited.add(parentKey)
+    const parentGroupKey = ownGroupKeyByPaneKey.get(parentKey)
+    if (parentGroupKey !== undefined) {
+      resolvedKey = parentGroupKey
+    }
+    cursor = parentKey
+  }
+}
+
 /** Flatten grouped project sessions into a parent-first indented hierarchy with inline subagents. */
 export function buildProjectSessionVirtualItems(args: {
   groups: readonly ActivityThreadGroup[]
@@ -118,6 +148,25 @@ export function buildProjectSessionVirtualItems(args: {
   autoExpandAll?: boolean
 }): ActivityVirtualItemDescriptor[] {
   const items: ActivityVirtualItemDescriptor[] = []
+  const ownGroupKeyByPaneKey = new Map<string, string>()
+  for (const group of args.groups) {
+    for (const thread of group.threads) {
+      if (!ownGroupKeyByPaneKey.has(thread.paneKey)) {
+        ownGroupKeyByPaneKey.set(thread.paneKey, group.key)
+      }
+    }
+  }
+  const threadsByGroupKey = new Map<string, AgentPaneThread[]>(
+    args.groups.map((group) => [group.key, []])
+  )
+  for (const group of args.groups) {
+    for (const thread of group.threads) {
+      const targetGroupKey =
+        resolveAncestorGroupKey(thread.paneKey, ownGroupKeyByPaneKey, args.parentPaneKeyByChild) ??
+        group.key
+      threadsByGroupKey.get(targetGroupKey)?.push(thread)
+    }
+  }
 
   for (const group of args.groups) {
     items.push({ type: 'header', group })
@@ -125,12 +174,13 @@ export function buildProjectSessionVirtualItems(args: {
       continue
     }
 
+    const groupThreads = threadsByGroupKey.get(group.key) ?? group.threads
     const { roots, childrenByParentPaneKey } = resolveGroupTreeEdges(
-      group.threads,
+      groupThreads,
       args.parentPaneKeyByChild
     )
     const inlineByPaneKey = new Map<string, AgentChildRowModel[]>()
-    for (const thread of group.threads) {
+    for (const thread of groupThreads) {
       const childThreads = childrenByParentPaneKey.get(thread.paneKey) ?? []
       const childIds = childThreads.length > 0 ? orchestrationChildIds(childThreads) : null
       const inline = extractInlineSubagentsForThread(thread).filter(

@@ -40,6 +40,8 @@ export type QuickLaunchAgentMenuItemsProps = {
   onPromptHandedOff?: (delivered: Promise<unknown>) => void
   /** Nothing to send: e.g. every note is already on its way, so no agent is started. */
   disabled?: boolean
+  /** Keep terminal CLI launches docked inside the workspace's Chat sidebar. */
+  dockTerminalInChatPanel?: boolean
 }
 
 export function getCatalogEntry(agent: TuiAgent): { id: TuiAgent; label: string } | null {
@@ -57,6 +59,7 @@ export function useTabAgentMenuLaunch({
   onPromptDelivered,
   onPromptHandedOff,
   disabled,
+  dockTerminalInChatPanel,
   onFocusHostTerminal,
   onFocusChat
 }: QuickLaunchAgentMenuItemsProps & {
@@ -104,6 +107,7 @@ export function useTabAgentMenuLaunch({
           : {}),
         worktreeId,
         groupId,
+        ...(dockTerminalInChatPanel ? { chatPanelDocked: true } : {}),
         // A caller's prompt (notes) owns the launch; otherwise the picker panel's typed one.
         ...(prompt !== undefined ? { prompt } : draft?.prompt ? { prompt: draft.prompt } : {}),
         ...(promptDelivery !== undefined ? { promptDelivery } : {}),
@@ -156,6 +160,7 @@ export function useTabAgentMenuLaunch({
       onPromptDelivered,
       onPromptHandedOff,
       disabled,
+      dockTerminalInChatPanel,
       onFocusHostTerminal,
       onFocusChat
     ]

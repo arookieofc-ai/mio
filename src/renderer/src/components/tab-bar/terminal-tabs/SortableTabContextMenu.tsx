@@ -1,4 +1,14 @@
-import { CopyX, Pencil, Pin, PinOff, SquareTerminal, Timer, X } from 'lucide-react'
+import {
+  CopyX,
+  PanelLeft,
+  PanelRight,
+  Pencil,
+  Pin,
+  PinOff,
+  SquareTerminal,
+  Timer,
+  X
+} from 'lucide-react'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -6,7 +16,10 @@ import {
   ContextMenuContent
 } from '@/components/ui/context-menu'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { useAppStore } from '../../../store/index'
+import { toggleTerminalChatSidebarDock } from '@/components/app-rail/app-rail-navigation'
+import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import { formatShortcutLabel, useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -144,6 +157,15 @@ export function SortableTabContextMenu({
 }: SortableTabContextMenuProps): React.JSX.Element {
   const t = useTranslate()
   const keybindings = useAppStore((state) => state.keybindings)
+  const canDockTerminalInChatSidebar =
+    nativeChat === undefined && tab.worktreeId !== FLOATING_TERMINAL_WORKTREE_ID
+  const isInChatPanel = useAppStore((state) =>
+    canDockTerminalInChatSidebar
+      ? (state.groupsByWorktree[tab.worktreeId] ?? []).some(
+          (group) => group.id === groupId && group.isChatPanel === true
+        )
+      : false
+  )
   const canClose = closable && !isPinned
   const splitRightShortcut = formatShortcutLabel('terminal.splitRight', keybindings)
   const splitDownShortcut = formatShortcutLabel('terminal.splitDown', keybindings)
@@ -176,6 +198,30 @@ export function SortableTabContextMenu({
         splitDownShortcut={splitDownShortcut}
         showTerminalSplit={canSplitTerminal}
       />
+      {canDockTerminalInChatSidebar ? (
+        <ContextMenuItem
+          onSelect={() => {
+            if (toggleTerminalChatSidebarDock(useAppStore, unifiedTabId, !isInChatPanel)) {
+              focusTerminalTabSurface(tab.id)
+            }
+          }}
+        >
+          {isInChatPanel ? (
+            <PanelLeft className="size-3.5 shrink-0" />
+          ) : (
+            <PanelRight className="size-3.5 shrink-0" />
+          )}
+          {isInChatPanel
+            ? t(
+                'components.tab.bar.SortableTabContextMenu.moveTerminalToMainArea',
+                'Move to Main Area'
+              )
+            : t(
+                'components.tab.bar.SortableTabContextMenu.dockTerminalInChatSidebar',
+                'Dock in Chat Sidebar'
+              )}
+        </ContextMenuItem>
+      ) : null}
       {showTerminalViewSwitch ? (
         <>
           <ContextMenuSeparator />

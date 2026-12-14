@@ -19,6 +19,7 @@ import { isRepoHidden } from '../../../../../shared/project/catalog/hidden-proje
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { composeWorktreeHostIdentity } from '../../../../../shared/worktree/host-qualified-identity'
+import { resolveAncestorGroupKey } from './project-session-tree'
 
 export type ProjectSessionTarget =
   | { kind: 'repo'; repo: Repo }
@@ -37,7 +38,8 @@ export function buildProjectSessionGroups(
   threads: readonly AgentPaneThread[],
   query: string,
   botHomeOwners: readonly BotHomeOwner[],
-  proxyRuntimeHostId?: ExecutionHostId
+  proxyRuntimeHostId?: ExecutionHostId,
+  parentPaneKeyByChild?: ReadonlyMap<string, string>
 ): ProjectSessionGroup[] {
   const groups = new Map<string, ProjectSessionGroup>()
   for (const repo of data.repos) {
@@ -103,11 +105,16 @@ export function buildProjectSessionGroups(
     folderGroupKeys.set(identity, key)
   }
 
+  const ownGroupKeyByPaneKey = new Map<string, string>()
+  const botHomePaneKeys = new Set<string>()
   for (const thread of threads) {
     const hostId = getActivityThreadExecutionHostId(thread, data.defaultHostId)
-    const folderGroup = folderGroupKeys.get(
-      composeWorktreeHostIdentity(catalogHost(hostId), thread.worktree.id)
-    )
+    const threadIdentity = composeWorktreeHostIdentity(catalogHost(hostId), thread.worktree.id)
+    if (botHomes.has(threadIdentity)) {
+      botHomePaneKeys.add(thread.paneKey)
+      continue
+    }
+    const folderGroup = folderGroupKeys.get(threadIdentity)
     if (!folderGroup && thread.worktree.id.startsWith('folder:')) {
       continue
     }
@@ -120,6 +127,16 @@ export function buildProjectSessionGroups(
           isExecutionHostAliasForWorktree(getRepoExecutionHostId(repo), thread.worktree)))
         ? getRepoRowIdentity(repo)
         : null)
+    if (key && groups.has(key) && !ownGroupKeyByPaneKey.has(thread.paneKey)) {
+      ownGroupKeyByPaneKey.set(thread.paneKey, key)
+    }
+  }
+
+  for (const thread of threads) {
+    if (botHomePaneKeys.has(thread.paneKey)) {
+      continue
+    }
+    const key = resolveAncestorGroupKey(thread.paneKey, ownGroupKeyByPaneKey, parentPaneKeyByChild)
     if (key) {
       groups.get(key)?.threads.push(thread)
     }

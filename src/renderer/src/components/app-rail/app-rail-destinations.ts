@@ -1,5 +1,6 @@
 import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store/index'
+import type { Translate } from '@/i18n/use-translate'
 import {
   shouldShowArtifactsButton,
   shouldShowAutomationsButton,
@@ -9,6 +10,7 @@ import {
 import { navigateFromRail } from './app-rail-navigation'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 import { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
+import type { RailEntry } from './app-rail-entry-icons'
 
 export { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
 
@@ -64,6 +66,29 @@ function isRailDestinationId(value: string): value is AppRailDestinationId {
 /** Shown destinations in rail order, joined into one string so the subscription compares a primitive. */
 export const selectShownRailDestinationsKey = (s: Pick<AppState, 'settings'>): string =>
   APP_RAIL_DESTINATION_IDS.filter((id) => DESTINATION_VISIBLE[id](s.settings)).join(',')
+
+export function getRailEntryLabel(id: RailEntry, t: Translate): string {
+  switch (id) {
+    case 'chat':
+      return t('appRail.chat', 'Chat')
+    case 'workbench':
+      return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
+    case 'bots':
+      return t('bots.section.title', 'Bots')
+    case 'tasks':
+      return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
+    case 'automations':
+      return t('auto.components.sidebar.SidebarNav.f323383e9a', 'Automations')
+    case 'artifacts':
+      return t('auto.components.sidebar.SidebarNav.artifacts', 'Artifacts')
+    case 'skills':
+      return t('auto.components.sidebar.SidebarNav.skills', 'Skills')
+    case 'plugins':
+      return t('auto.components.settings.PluginsSettingsSection.title', 'Plugins')
+    case 'mobile':
+      return t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Mio Mobile')
+  }
+}
 
 export function shownRailDestinationsFromKey(key: string): AppRailDestinationId[] {
   const shown = key.split(',')

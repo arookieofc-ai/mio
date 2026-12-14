@@ -6,16 +6,14 @@ import { useAppStore } from '@/store/index'
 import { useShallow } from 'zustand/react/shallow'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
-import { DndContext, PointerSensor, useSensor, useSensors, closestCenter } from '@dnd-kit/core'
 import { getTopActivityBarLayout } from './activity-bar/activity-bar-overflow'
 import { measureTabTitle } from './right-sidebar-tab-title-width'
-import { RightSidebarSideActivityBar } from './activity-bar/RightSidebarSideActivityBar'
-import { activityBarSideFor } from './activity-bar/activity-bar-docking'
 import {
-  dockCollisionDetection,
-  finishActivityBarDrag,
-  SideActivityDragOverlay
-} from './activity-bar/activity-bar-drag'
+  RightSidebarSideActivityBar,
+  useDockedLeftBotsRailEntry
+} from './activity-bar/RightSidebarSideActivityBar'
+import { activityBarSideFor } from './activity-bar/activity-bar-docking'
+import { finishActivityBarDrag, SideActivityDragOverlay } from './activity-bar/activity-bar-drag'
 import { activityOrderForPage, arrangeActivityItems } from './activity-bar/activity-bar-arrangement'
 import { getActiveChecksStatus } from './checks-panel/status/active-checks-status'
 import {
@@ -25,6 +23,7 @@ import {
   RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH as ACTIVITY_BAR_SIDE_WIDTH
 } from './layout/right-sidebar-width'
 import { APP_RAIL_WIDTH } from '@/components/app-rail/app-rail-layout'
+import { RightSidebarRailDndHost } from '@/app-shell/WorkspaceRailDndContext'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { RightSidebarPanelContent } from './right-sidebar-panel-content'
@@ -38,7 +37,6 @@ import {
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { RightSidebarTopActivityBar } from './activity-bar/right-sidebar-top-activity-bar'
 import { cancelActivityBarFocusHandoff } from './activity-bar/activity-bar-focus-handoff'
-import { activityBarDragAnnouncements } from './activity-bar/activity-bar-drag-announcements'
 import {
   RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING,
   RIGHT_SIDEBAR_WINDOWS_TOP_ACTIVITY_STRIP_PADDING
@@ -101,8 +99,15 @@ function RightSidebarInner({
     pluginSystemEnabled,
     pluginFetchStatus,
     installedPluginTabKeys,
-    isBotPage
+    isBotPage,
+    isBotSurface
   } = useRightSidebarActivityItems({ rightSidebarOpen, keepRailVisible: vertical })
+  const setRightSidebarIsBotSurface = useAppStore((s) => s.setRightSidebarIsBotSurface)
+  useLayoutEffect(() => {
+    setRightSidebarIsBotSurface(isBotSurface)
+    return () => setRightSidebarIsBotSurface(false)
+  }, [isBotSurface, setRightSidebarIsBotSurface])
+  const dockedLeftBots = useDockedLeftBotsRailEntry(vertical)
   const { effectiveTab, selectActivityTab } = useRightSidebarTabRouting({
     visibleItems: availableItems,
     activeFolderWorkspaceKey,
@@ -122,7 +127,9 @@ function RightSidebarInner({
     }))
   )
   const setSide = useAppStore((s) => s.setActivityBarSide)
-  const side = vertical ? activityBarSideFor(effectiveTab, sideById, defaultSide) : defaultSide
+  const side = vertical
+    ? activityBarSideFor(effectiveTab, sideById, defaultSide, isBotSurface)
+    : defaultSide
   const onLeft = side === 'left'
   const panelDock = onLeft ? leftDock : rightDock
   useLayoutEffect(() => {
@@ -145,7 +152,6 @@ function RightSidebarInner({
   const hiddenActiveItem = orderedItems.find(
     (item) => item.id === effectiveTab && hidden.includes(item.id) && item.pluginKey
   )
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
   useEffect(() => cancelActivityBarFocusHandoff, [])
 
   useEffect(() => {
@@ -189,13 +195,17 @@ function RightSidebarInner({
 
   const rightInAppRail = rightRailDock !== undefined
   const leftItems = visibleItems.filter(
-    (item) => activityBarSideFor(item.id, sideById, defaultSide) === 'left'
+    (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'left'
   )
   const rightItems = visibleItems.filter(
-    (item) => activityBarSideFor(item.id, sideById, defaultSide) === 'right'
+    (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'right'
   )
   const activityBarSideWidth = vertical
-    ? Number(leftItems.length > 0 || (hiddenActiveItem !== undefined && onLeft)) *
+    ? Number(
+        leftItems.length > 0 ||
+          dockedLeftBots !== undefined ||
+          (hiddenActiveItem !== undefined && onLeft)
+      ) *
         ACTIVITY_BAR_SIDE_WIDTH +
       (rightInAppRail
         ? APP_RAIL_WIDTH
@@ -281,6 +291,8 @@ function RightSidebarInner({
     ]
   )
 
+  const handleMoveItem = (tab: typeof effectiveTab, targetSide: ActivityBarSide): void =>
+    setSide(tab, targetSide, { isBotSurface })
   const closeButton = rightSidebarOpen ? <RightSidebarToggle side={side} /> : null
   const renderRail = (
     railSide: ActivityBarSide,
@@ -298,9 +310,10 @@ function RightSidebarInner({
             isBotPage={isBotPage}
             checksStatus={checksStatus}
             inAppRail={inAppRail}
+            dockedBots={railSide === 'left' ? dockedLeftBots : undefined}
             onSelect={selectActivityTab}
             onUseTop={() => setActivityBarPosition('top')}
-            onMoveItem={setSide}
+            onMoveItem={handleMoveItem}
           />,
           dock
         )
@@ -376,18 +389,16 @@ function RightSidebarInner({
   )
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={vertical ? dockCollisionDetection : closestCenter}
-      modifiers={vertical ? undefined : [(args) => ({ ...args.transform, y: 0 })]}
-      accessibility={{ announcements: activityBarDragAnnouncements(orderedItems, t) }}
+    <RightSidebarRailDndHost
+      orderedItems={orderedItems}
       onDragEnd={(event) =>
         finishActivityBarDrag(
           event,
           visibleItems,
           vertical ? null : new Set(topActivityLayout.visibleItems.map((item) => item.id)),
           defaultSide,
-          isBotPage
+          isBotPage,
+          isBotSurface
         )
       }
     >
@@ -395,7 +406,7 @@ function RightSidebarInner({
       {renderRail('left', leftDock)}
       {renderRail('right', rightInAppRail ? rightRailDock : rightDock, rightInAppRail)}
       {vertical ? <SideActivityDragOverlay items={visibleItems} /> : null}
-    </DndContext>
+    </RightSidebarRailDndHost>
   )
 }
 

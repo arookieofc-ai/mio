@@ -5,7 +5,7 @@ export const TAB_DISPLAY_FIELDS = [
   'isPinned',
   'viewMode'
 ] as const
-export const TAB_BAR_ONLY_FIELDS = ['isPreview', 'agentSessionAgent'] as const
+export const TAB_BAR_ONLY_FIELDS = ['isPreview', 'agentSessionAgent', 'chatPanelDocked'] as const
 export const TAB_BAR_DISPLAY_FIELDS = [...TAB_DISPLAY_FIELDS, ...TAB_BAR_ONLY_FIELDS] as const
 export const TERMINAL_ROW_DISPLAY_FIELDS = [...TAB_DISPLAY_FIELDS, 'generatedTitle'] as const
 

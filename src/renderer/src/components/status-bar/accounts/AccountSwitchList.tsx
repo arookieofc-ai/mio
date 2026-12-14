@@ -11,9 +11,11 @@ import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usa
 
 export function AccountSwitchList({
   heading,
+  headerAction,
   children
 }: {
   heading: string
+  headerAction?: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
@@ -25,6 +27,7 @@ export function AccountSwitchList({
       <DropdownMenuLabel>
         <span className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate">{heading}</span>
+          {headerAction ? <span className="shrink-0">{headerAction}</span> : null}
           <span className="flex shrink-0 items-end gap-1 text-right">
             <span className="min-w-9 whitespace-nowrap">
               {display === 'used'
@@ -55,12 +58,14 @@ export function AccountSwitchSignedOutHeading(): React.JSX.Element {
  */
 export function AccountSwitchSection({
   heading,
+  headerAction,
   targets,
   panelShowsActiveAccount,
   onOpenSettings,
   children
 }: {
   heading: string
+  headerAction?: React.ReactNode
   targets: readonly { active: boolean }[]
   panelShowsActiveAccount: boolean
   onOpenSettings: () => void
@@ -80,7 +85,9 @@ export function AccountSwitchSection({
   }
   return (
     <>
-      <AccountSwitchList heading={heading}>{children}</AccountSwitchList>
+      <AccountSwitchList heading={heading} headerAction={headerAction}>
+        {children}
+      </AccountSwitchList>
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={onOpenSettings}>
         {t('auto.components.status.bar.StatusBar.75ded02687', 'Manage Accounts…')}

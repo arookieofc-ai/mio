@@ -15,6 +15,10 @@ import { findGroupAndWorktree, findGroupForTab, findTabAndWorktree } from './tab
 import { pickNextActiveTab, pushRecentTabId, sanitizeRecentTabIds } from './tab-selection-history'
 import { dedupeTabOrder } from '../../../../../shared/workspace-layout/tab-groups/tab-order'
 import {
+  canLiveInChatPanel,
+  withTerminalChatPanelDocked
+} from '../../../../../shared/workspace-layout/tab-groups/chat-panel-tabs'
+import {
   replaceRecordEntries,
   replaceTabBuckets
 } from '../../record-transitions/keyed-record-transitions'
@@ -39,7 +43,7 @@ export function createTabsDropActions(
         if (
           !target.splitDirection &&
           targetGroup.isChatPanel &&
-          tab.contentType !== 'agent-session'
+          !canLiveInChatPanel(tab.contentType)
         ) {
           return state
         }
@@ -178,7 +182,12 @@ export function createTabsDropActions(
           [
             worktreeId,
             (state.unifiedTabsByWorktree[worktreeId] ?? []).map((candidate) =>
-              candidate.id === tabId ? { ...candidate, groupId: resolvedTargetGroupId } : candidate
+              candidate.id === tabId
+                ? withTerminalChatPanelDocked(
+                    { ...candidate, groupId: resolvedTargetGroupId },
+                    !isSplitDrop && targetGroup.isChatPanel === true
+                  )
+                : candidate
             )
           ]
         ])

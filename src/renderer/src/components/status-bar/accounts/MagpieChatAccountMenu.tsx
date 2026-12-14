@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   DropdownMenu,
@@ -8,7 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
   getMagpieCachedValue,
@@ -24,14 +24,24 @@ import type {
 } from '../../../../../shared/magpie/magpie-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useStatusBarMenuFocusHandoff } from '../usage/ProviderDetailsMenu'
+import { useResetCountdownClock } from '../usage/useResetCountdownClock'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { providerChatAccountControl, type ChatAccountAction } from './ProviderAccountChatButton'
+import { MagpieAccountRowUsage, MagpieAccountSortButton } from './MagpieAccountRowUsage'
 import {
   filterMagpieAccountsForAgent,
-  formatMagpieWindowSummary,
   openMagpieAccountsSettings,
   parseMagpieAccountDisplay
 } from './magpie-account-menu-format'
+import { sortMagpieAccounts, useMagpieAccountSortMode } from './magpie-account-sorting'
+import {
+  collectMagpieResetTimestamps,
+  reconcileMagpieAccountsWithProvider
+} from './magpie-account-usage-sync'
+import {
+  formatMagpieAccountTooltip,
+  formatMagpieAccountWindowLines
+} from './magpie-account-window-format'
 
 async function loadAntigravityMagpieAccounts(
   target: RuntimeClientTarget
@@ -87,9 +97,12 @@ export function MagpieChatAccountMenu({
   chatAction: ChatAccountAction
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const displayMode = normalizeUsagePercentageDisplay(
     useAppStore((state) => state.usagePercentageDisplay)
   )
+  const localAntigravityLimits = useAppStore((state) => state.rateLimits.antigravity)
+  const [sortMode, setSortMode] = useMagpieAccountSortMode()
   const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[]>(() => {
     const cached = getMagpieCachedValue<MagpieSubscriptionAccount[]>(target, 'accounts')
     return cached ? filterMagpieAccountsForAgent(cached, 'antigravity') : []
@@ -141,11 +154,24 @@ export function MagpieChatAccountMenu({
     }
   }, [environmentId, load])
 
+  const reconciledAccounts = useMemo(
+    () =>
+      environmentId === null
+        ? reconcileMagpieAccountsWithProvider(accounts, localAntigravityLimits)
+        : accounts,
+    [accounts, environmentId, localAntigravityLimits]
+  )
+  const now = useResetCountdownClock(collectMagpieResetTimestamps(reconciledAccounts))
+  const sortedAccounts = useMemo(
+    () => sortMagpieAccounts(reconciledAccounts, sortMode, now),
+    [reconciledAccounts, sortMode, now]
+  )
+
   const control = providerChatAccountControl(
     'antigravity',
     chatAction,
     loaded,
-    accounts.length,
+    reconciledAccounts.length,
     busy
   )
   if (!control || control.add) {
@@ -202,22 +228,38 @@ export function MagpieChatAccountMenu({
         side="top"
         align="start"
         sideOffset={8}
-        className="w-72 max-w-[calc(100vw-1rem)]"
+        className="w-80 max-w-[calc(100vw-1rem)]"
         onPointerDownOutside={focusHandoff.onPointerDownOutside}
         onCloseAutoFocus={focusHandoff.onCloseAutoFocus}
       >
         <DropdownMenuLabel>
-          {t('settings.magpie.switcher.heading', 'Magpie accounts')}
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate">
+              {t('settings.magpie.switcher.heading', 'Magpie accounts')}
+            </span>
+            {sortedAccounts.length > 1 ? (
+              <MagpieAccountSortButton mode={sortMode} onChange={setSortMode} />
+            ) : null}
+          </span>
         </DropdownMenuLabel>
         <div className="max-h-[min(300px,40vh)] overflow-y-auto pb-1 scrollbar-sleek">
-          {accounts.map((account) => {
+          {sortedAccounts.map((account) => {
             const display = parseMagpieAccountDisplay(account)
-            const windowSummary = formatMagpieWindowSummary(account.windows, displayMode)
+            const windowLines = formatMagpieAccountWindowLines(
+              account.windows,
+              displayMode,
+              now,
+              intlLocale,
+              t
+            )
+            const tooltip = formatMagpieAccountTooltip(account, displayMode, now, intlLocale, t)
             return (
               <AccountSwitchRowItem
                 key={`${account.agent}:${account.user}`}
                 label={display.label}
                 detail={display.detail}
+                tooltip={tooltip}
+                usageClassName="w-auto max-w-44"
                 active={account.active}
                 disabled={busy || account.active || !account.on}
                 onSelect={(event) => {
@@ -227,11 +269,7 @@ export function MagpieChatAccountMenu({
                   }
                 }}
               >
-                {windowSummary ? (
-                  <span className="block truncate text-right text-[11px] text-muted-foreground tabular-nums">
-                    {windowSummary}
-                  </span>
-                ) : null}
+                <MagpieAccountRowUsage lines={windowLines} />
               </AccountSwitchRowItem>
             )
           })}

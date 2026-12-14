@@ -2,6 +2,14 @@ import type { Tab, TabGroup, TabGroupLayoutNode } from './tab-types'
 import { createNonSecureContextUuid } from '../../identifiers/non-secure-context-uuid'
 import { applyTabOrderSortValues } from './tab-order'
 
+/** Whether a tab belongs in the Chat panel during automatic separation and hydration. */
+export function isChatPanelTab(tab: Pick<Tab, 'contentType' | 'chatPanelDocked'>): boolean {
+  return (
+    tab.contentType === 'agent-session' ||
+    (tab.contentType === 'terminal' && tab.chatPanelDocked === true)
+  )
+}
+
 /** Window-partition slice the fixed panel separates; the runtime owns the saved layout. */
 export type ChatPanelSeparationState = {
   unifiedTabsByWorktree: Record<string, Tab[]>
@@ -41,9 +49,7 @@ export function separateChatPanelGroups(
   for (const group of state.groupsByWorktree[worktreeId] ?? []) {
     const tabs = next.unifiedTabsByWorktree[worktreeId] ?? []
     const chatIds = new Set(
-      tabs
-        .filter((tab) => tab.groupId === group.id && tab.contentType === 'agent-session')
-        .map((tab) => tab.id)
+      tabs.filter((tab) => tab.groupId === group.id && isChatPanelTab(tab)).map((tab) => tab.id)
     )
     if (chatIds.size === 0) {
       continue

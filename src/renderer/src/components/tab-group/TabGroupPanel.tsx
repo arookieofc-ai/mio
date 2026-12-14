@@ -359,6 +359,7 @@ export default function TabGroupPanel({
       <div
         ref={setBodyRef}
         data-tab-group-body-id={groupId}
+        data-sidebar-docked={sidebarDocked ? 'true' : undefined}
         data-translucent-tab-body={
           activeTab?.contentType === 'terminal' ||
           (activeTab && isStructuredTab(activeTab) && backdropActive)

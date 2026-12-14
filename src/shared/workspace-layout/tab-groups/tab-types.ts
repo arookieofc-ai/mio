@@ -86,6 +86,8 @@ export type Tab = {
   agentSessionAgent?: AgentType
   /** Chat overlays retain the mounted terminal; missing/legacy mode uses raw xterm. */
   viewMode?: 'terminal' | 'chat'
+  /** Explicitly docked into the workspace's Chat panel (used for CLI/agent terminals). */
+  chatPanelDocked?: boolean
   /** Timestamp when the tab was last focused / activated by the user. */
   lastFocusedAt?: number
 }

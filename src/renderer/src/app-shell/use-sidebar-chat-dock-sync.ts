@@ -42,7 +42,7 @@ export function useSidebarChatDockSync(): void {
       const chatTabs =
         worktreeId && dock.chatGroupId
           ? (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
-              (tab) => tab.groupId === dock.chatGroupId && tab.contentType === 'agent-session'
+              (tab) => tab.groupId === dock.chatGroupId
             ).length
           : 0
       return {

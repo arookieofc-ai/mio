@@ -1,109 +1,40 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { RefreshCw, UserPlus } from 'lucide-react'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { useTranslate } from '@/i18n/use-translate'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import {
-  getMagpieCachedValue,
-  loadMagpieCached,
-  setMagpieCachedValue,
-  subscribeMagpieCache
-} from '@/runtime/magpie/magpie-query-cache'
+import { RefreshCw, Repeat, UserPlus } from 'lucide-react'
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { getMagpieCachedValue, subscribeMagpieCache } from '@/runtime/magpie/magpie-query-cache'
+import { useMagpieAutoFailoverEnabled } from '@/runtime/magpie/magpie-auto-failover'
 import { useAppStore } from '@/store/index'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import type {
-  MagpieAccountsResponse,
-  MagpieSubscriptionAccount
-} from '../../../../../shared/magpie/magpie-types'
+import type { MagpieSubscriptionAccount } from '../../../../../shared/magpie/magpie-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
+import { useResetCountdownClock } from '../usage/useResetCountdownClock'
 import { AccountSwitchSection } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { providerChatAccountControl, type ChatAccountAction } from './ProviderAccountChatButton'
+import { MagpieAccountRowUsage, MagpieAccountSortButton } from './MagpieAccountRowUsage'
 import {
   filterMagpieAccountsForAgent,
-  formatMagpieWindowSummary,
   openMagpieAccountsSettings,
   parseMagpieAccountDisplay
 } from './magpie-account-menu-format'
-
-async function loadAgentAccounts(
-  target: RuntimeClientTarget,
-  agent: string
-): Promise<MagpieSubscriptionAccount[]> {
-  const accounts = await loadMagpieCached({
-    target,
-    sliceKey: 'accounts',
-    loader: async () =>
-      (await callRuntimeRpc<MagpieAccountsResponse>(target, 'magpie.accounts', {})).accounts
-  })
-  return filterMagpieAccountsForAgent(accounts, agent)
-}
-
-async function runSwitchAccountAction(args: {
-  target: RuntimeClientTarget
-  providerAgent: string
-  switchAgent: string
-  switchTarget: string
-  chatAction?: ChatAccountAction
-  unavailableMessage: string
-  switchedMessage: string
-  onAccounts: (accounts: MagpieSubscriptionAccount[]) => void
-  onSwitched?: () => void
-  onError: (message: string) => void
-  onDone: () => void
-}): Promise<void> {
-  try {
-    if (args.chatAction && !(await args.chatAction.canSwitch())) {
-      toast.error(args.unavailableMessage)
-      return
-    }
-    const response = await callRuntimeRpc<MagpieAccountsResponse>(
-      args.target,
-      'magpie.switchAccount',
-      {
-        agent: args.switchAgent,
-        target: args.switchTarget
-      }
-    )
-    setMagpieCachedValue(args.target, 'accounts', response.accounts)
-    args.onAccounts(filterMagpieAccountsForAgent(response.accounts, args.providerAgent))
-    toast.success(args.switchedMessage)
-    args.onSwitched?.()
-  } catch (cause) {
-    args.onError(cause instanceof Error ? cause.message : String(cause))
-  } finally {
-    args.onDone()
-  }
-}
-
-async function runRefreshAccountsAction(args: {
-  target: RuntimeClientTarget
-  agent: string
-  refreshedMessage: string
-  onAccounts: (accounts: MagpieSubscriptionAccount[]) => void
-  onSwitched?: () => void
-  onError: (message: string) => void
-  onDone: () => void
-}): Promise<void> {
-  try {
-    const response = await callRuntimeRpc<MagpieAccountsResponse>(
-      args.target,
-      'magpie.refreshAccounts',
-      {}
-    )
-    setMagpieCachedValue(args.target, 'accounts', response.accounts)
-    args.onAccounts(filterMagpieAccountsForAgent(response.accounts, args.agent))
-    toast.success(args.refreshedMessage)
-    args.onSwitched?.()
-  } catch (cause) {
-    args.onError(cause instanceof Error ? cause.message : String(cause))
-  } finally {
-    args.onDone()
-  }
-}
+import { sortMagpieAccounts, useMagpieAccountSortMode } from './magpie-account-sorting'
+import {
+  collectMagpieResetTimestamps,
+  reconcileMagpieAccountsWithProvider
+} from './magpie-account-usage-sync'
+import {
+  formatMagpieAccountTooltip,
+  formatMagpieAccountWindowLines
+} from './magpie-account-window-format'
+import {
+  loadAgentAccounts,
+  runRefreshAccountsAction,
+  runSwitchAccountAction
+} from './magpie-account-menu-actions'
 
 export function MagpieProviderAccountMenu({
   agent,
@@ -125,9 +56,12 @@ export function MagpieProviderAccountMenu({
   onSwitched?: () => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const displayMode = normalizeUsagePercentageDisplay(
     useAppStore((state) => state.usagePercentageDisplay)
   )
+  const [sortMode, setSortMode] = useMagpieAccountSortMode()
+  const [autoFailoverEnabled, setAutoFailoverEnabled] = useMagpieAutoFailoverEnabled()
   const environmentId = target.kind === 'environment' ? target.environmentId : null
   const [open, setOpen] = useState(false)
   const [accounts, setAccounts] = useState<MagpieSubscriptionAccount[]>(() => {
@@ -139,25 +73,36 @@ export function MagpieProviderAccountMenu({
   )
   const [busy, setBusy] = useState(false)
   const mountedRef = useRef(true)
+  const knownAgentKeyRef = useRef<string | undefined>(accounts[0]?.agent)
 
-  const refreshList = useCallback(() => {
-    const rpcTarget: RuntimeClientTarget = environmentId
-      ? { kind: 'environment', environmentId }
-      : { kind: 'local' }
-    void loadAgentAccounts(rpcTarget, agent)
-      .then((next) => {
-        if (mountedRef.current) {
-          setAccounts(next)
-          setLoaded(true)
-        }
+  useEffect(() => {
+    knownAgentKeyRef.current = accounts[0]?.agent
+  }, [accounts])
+
+  const refreshList = useCallback(
+    (preferLiveAgentRefresh = false) => {
+      const rpcTarget: RuntimeClientTarget = environmentId
+        ? { kind: 'environment', environmentId }
+        : { kind: 'local' }
+      void loadAgentAccounts(rpcTarget, agent, {
+        preferLiveAgentRefresh,
+        knownAgentKey: knownAgentKeyRef.current
       })
-      .catch((error: unknown) => {
-        if (mountedRef.current) {
-          setLoaded(true)
-        }
-        console.error(`Failed to load Magpie ${agent} accounts:`, error)
-      })
-  }, [agent, environmentId])
+        .then((next) => {
+          if (mountedRef.current) {
+            setAccounts(next)
+            setLoaded(true)
+          }
+        })
+        .catch((error: unknown) => {
+          if (mountedRef.current) {
+            setLoaded(true)
+          }
+          console.error(`Failed to load Magpie ${agent} accounts:`, error)
+        })
+    },
+    [agent, environmentId]
+  )
 
   useEffect(() => {
     mountedRef.current = true
@@ -180,7 +125,7 @@ export function MagpieProviderAccountMenu({
       }
     })
     if (chatAction) {
-      refreshList()
+      refreshList(false)
     }
     return () => {
       mountedRef.current = false
@@ -192,7 +137,7 @@ export function MagpieProviderAccountMenu({
     (nextOpen: boolean) => {
       setOpen(nextOpen)
       if (nextOpen) {
-        refreshList()
+        refreshList(true)
       }
     },
     [refreshList]
@@ -266,15 +211,25 @@ export function MagpieProviderAccountMenu({
     openMagpieAccountsSettings(target)
   }
 
+  const reconciledAccounts = useMemo(
+    () => reconcileMagpieAccountsWithProvider(accounts, provider),
+    [accounts, provider]
+  )
+  const now = useResetCountdownClock(collectMagpieResetTimestamps(reconciledAccounts))
+  const sortedAccounts = useMemo(
+    () => sortMagpieAccounts(reconciledAccounts, sortMode, now),
+    [reconciledAccounts, sortMode, now]
+  )
+
   const chatControl =
     chatAction && (agent === 'claude' || agent === 'antigravity')
-      ? providerChatAccountControl(agent, chatAction, loaded, accounts.length, busy)
+      ? providerChatAccountControl(agent, chatAction, loaded, reconciledAccounts.length, busy)
       : undefined
   if (chatAction && (!chatControl || chatControl.add)) {
     return chatControl?.button ?? null
   }
 
-  const activeAccount = accounts.find((account) => account.active)
+  const activeAccount = reconciledAccounts.find((account) => account.active)
   const activeLabel = activeAccount ? parseMagpieAccountDisplay(activeAccount).label : undefined
   const ariaLabel =
     agent === 'claude'
@@ -302,7 +257,7 @@ export function MagpieProviderAccountMenu({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      {loaded && accounts.length === 0 ? (
+      {loaded && reconciledAccounts.length === 0 ? (
         <div className="space-y-1 p-1">
           <div className="px-2 py-1 text-xs text-muted-foreground">
             {t(
@@ -320,23 +275,37 @@ export function MagpieProviderAccountMenu({
         <>
           <AccountSwitchSection
             heading={t('settings.magpie.switcher.heading', 'Magpie accounts')}
-            targets={accounts}
+            headerAction={
+              reconciledAccounts.length > 1 ? (
+                <MagpieAccountSortButton mode={sortMode} onChange={setSortMode} />
+              ) : undefined
+            }
+            targets={sortedAccounts}
             panelShowsActiveAccount={!chatAction && Boolean(activeAccount)}
             onOpenSettings={handleManageAccounts}
           >
-            {accounts.map((account) => {
+            {sortedAccounts.map((account) => {
               const display = parseMagpieAccountDisplay(account)
               const detail = !account.on
                 ? display.detail
                   ? `${display.detail} · ${t('settings.magpie.accounts.off', 'off')}`
                   : t('settings.magpie.accounts.off', 'off')
                 : display.detail
-              const windowSummary = formatMagpieWindowSummary(account.windows, displayMode)
+              const windowLines = formatMagpieAccountWindowLines(
+                account.windows,
+                displayMode,
+                now,
+                intlLocale,
+                t
+              )
+              const tooltip = formatMagpieAccountTooltip(account, displayMode, now, intlLocale, t)
               return (
                 <AccountSwitchRowItem
                   key={`${account.agent}:${account.user}`}
                   label={display.label}
                   detail={detail}
+                  tooltip={tooltip}
+                  usageClassName="w-auto max-w-56"
                   active={account.active}
                   disabled={busy || account.active || !account.on}
                   onSelect={(event) => {
@@ -346,15 +315,26 @@ export function MagpieProviderAccountMenu({
                     }
                   }}
                 >
-                  {windowSummary ? (
-                    <span className="block truncate text-right text-[11px] text-muted-foreground tabular-nums">
-                      {windowSummary}
-                    </span>
-                  ) : null}
+                  <MagpieAccountRowUsage lines={windowLines} />
                 </AccountSwitchRowItem>
               )
             })}
           </AccountSwitchSection>
+          {reconciledAccounts.length > 1 ? (
+            <DropdownMenuCheckboxItem
+              checked={autoFailoverEnabled}
+              onSelect={(event) => {
+                event.preventDefault()
+                setAutoFailoverEnabled(!autoFailoverEnabled)
+              }}
+            >
+              <Repeat className="size-3.5" />
+              {t(
+                'settings.magpie.accounts.autoSwitchOnExhausted',
+                'Auto-switch when quota runs out'
+              )}
+            </DropdownMenuCheckboxItem>
+          ) : null}
           <DropdownMenuItem
             disabled={busy}
             onSelect={(event) => {

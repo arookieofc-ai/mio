@@ -195,10 +195,20 @@ function SidebarAgentsListBody({
             visibleThreads,
             query,
             [...bots, ...botGroups],
-            proxyRuntimeHostId
+            proxyRuntimeHostId,
+            threads.parentPaneKeyByChild
           )
         : [],
-    [projectSessions, storeData, visibleThreads, query, bots, botGroups, proxyRuntimeHostId]
+    [
+      projectSessions,
+      storeData,
+      visibleThreads,
+      query,
+      bots,
+      botGroups,
+      proxyRuntimeHostId,
+      threads.parentPaneKeyByChild
+    ]
   )
   const projectGroupsByKey = useMemo(
     () => new Map(projectGroups.map((group) => [group.key, group])),

@@ -104,6 +104,28 @@ describe('readSessionWorkerParentLineage', () => {
     ).toBe(false)
   })
 
+  it('resolves parent lineage for remote SSH workers recorded in remote_dispatches', () => {
+    const run = db.createRun({
+      objective: 'remote',
+      coordinatorHandle: null,
+      coordinatorPaneKey: null,
+      coordinatorMioSessionId: testMioSessionId('session-coordinator')
+    })
+    const task = db.createTask({ spec: 'remote work', runId: run.id })
+    const workerSessionId = testMioSessionId('session-remote-worker')
+    const creatorSessionId = testMioSessionId('session-local-parent')
+    db.db
+      .prepare(
+        `INSERT INTO remote_dispatches
+          (dispatch_id, conversation_id, run_id, environment_id, task_id, status, creator_mio_session_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'dispatched', ?, datetime('now'), datetime('now'))`
+      )
+      .run('disp-remote-1', workerSessionId, run.id, 'env-ssh-1', task.id, creatorSessionId)
+
+    const lineage = readSessionWorkerParentLineage(db, [workerSessionId])
+    expect(lineage.get(workerSessionId)).toBe(creatorSessionId)
+  })
+
   it('ignores sessions with no dispatch rows', () => {
     expect(readSessionWorkerParentLineage(db, ['session-unknown']).size).toBe(0)
     expect(readSessionWorkerParentLineage(db, []).size).toBe(0)

@@ -13,10 +13,10 @@ export function createActiveWorkspaceTerminalActions(
   get: TerminalStoreGet
 ): Pick<TerminalSlice, 'openNewTerminalTabInActiveWorkspace'> {
   return {
-    openNewTerminalTabInActiveWorkspace: async (groupId) => {
+    openNewTerminalTabInActiveWorkspace: async (groupId, options) => {
       const worktreeId = get().activeWorktreeId
       if (worktreeId) {
-        await openNewTerminalTabInWorkspace(get, worktreeId, groupId)
+        await openNewTerminalTabInWorkspace(get, worktreeId, groupId, options)
       }
     }
   }
@@ -26,10 +26,19 @@ export async function openNewTerminalTabInWorkspace(
   get: TerminalStoreGet,
   worktreeId: string,
   groupId?: string,
-  options: { split?: TabSplitTarget; shell?: string } = {}
+  options: { split?: TabSplitTarget; shell?: string; chatPanelDocked?: boolean } = {}
 ): Promise<void> {
-  const { split, shell } = options
+  const { split, shell, chatPanelDocked } = options
   const state = get()
+  const dockInChat =
+    chatPanelDocked === true ||
+    Boolean(
+      !split &&
+      groupId &&
+      (state.groupsByWorktree[worktreeId] ?? []).some(
+        (group) => group.id === groupId && group.isChatPanel
+      )
+    )
   const workspaceScope = parseWorkspaceKey(worktreeId)
   const worktreeRoute =
     worktreeId === FLOATING_TERMINAL_WORKTREE_ID || workspaceScope?.type === 'folder'
@@ -59,7 +68,7 @@ export async function openNewTerminalTabInWorkspace(
     try {
       const { createWebRuntimeSessionTerminal } =
         await import('@/runtime/hosted-terminals/creation/web-runtime-terminal-creation')
-      await createWebRuntimeSessionTerminal(
+      const outcome = await createWebRuntimeSessionTerminal(
         {
           worktreeId,
           environmentId: runtimeEnvironmentId,
@@ -70,6 +79,9 @@ export async function openNewTerminalTabInWorkspace(
         },
         { userAct: true }
       )
+      if (dockInChat && outcome.status === 'created' && outcome.mirroredTabId) {
+        get().setTabChatPanelDocked(outcome.mirroredTabId, true)
+      }
     } finally {
       // Host acceptance can settle before its tab is mirrored; keep only a populated split.
       closeEmptySplit()
@@ -79,7 +91,11 @@ export async function openNewTerminalTabInWorkspace(
   if (isWebClientLocation() && worktreeId !== FLOATING_TERMINAL_WORKTREE_ID) {
     return
   }
-  const terminal = get().createTab(worktreeId, groupId, shell, split ? { split } : undefined)
+  const createOptions =
+    split || dockInChat
+      ? { ...(split ? { split } : {}), ...(dockInChat ? { chatPanelDocked: true } : {}) }
+      : undefined
+  const terminal = get().createTab(worktreeId, groupId, shell, createOptions)
   get().setActiveTab(terminal.id)
   get().setActiveTabType('terminal', worktreeId)
   const latest = get()

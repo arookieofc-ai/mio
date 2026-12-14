@@ -1,5 +1,22 @@
-import { useState } from 'react'
-import { useTranslate } from '@/i18n/use-translate'
+import { useMemo, useState } from 'react'
+import { ArrowUpDown, Repeat } from 'lucide-react'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { useMagpieAutoFailoverEnabled } from '@/runtime/magpie/magpie-auto-failover'
+import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
+import { formatResetsInCaption } from '@/components/status-bar/usage/usage-reset-caption'
+import {
+  cycleMagpieAccountSortMode,
+  sortMagpieAccounts,
+  useMagpieAccountSortMode
+} from '@/components/status-bar/accounts/magpie-account-sorting'
+import {
+  collectMagpieResetTimestamps,
+  extractRateLimitStateProviders,
+  parseMagpieResetAtMs,
+  reconcileMagpieAccountsWithProviders
+} from '@/components/status-bar/accounts/magpie-account-usage-sync'
+import { getMagpieAccountSortLabel } from '@/components/status-bar/accounts/MagpieAccountRowUsage'
 import type { MagpieSubscriptionAccount } from '../../../../../shared/magpie/magpie-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { Badge } from '../../ui/badge'
@@ -65,14 +82,39 @@ export function MagpieAccountsCard({
   onAccountsUpdated
 }: MagpieAccountsCardProps): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
+  const rateLimits = useAppStore((state) => (target.kind === 'local' ? state.rateLimits : null))
   const [addOpen, setAddOpen] = useState(false)
+  const [sortMode, setSortMode] = useMagpieAccountSortMode()
+  const [autoFailoverEnabled, setAutoFailoverEnabled] = useMagpieAutoFailoverEnabled()
   const [forgetTarget, setForgetTarget] = useState<{
     agent: string
     target: string
     label: string
   } | null>(null)
-  const groups = accounts ? groupByAgent(accounts) : null
+  const reconciledAccounts = useMemo(() => {
+    if (!accounts) {
+      return null
+    }
+    if (!rateLimits) {
+      return accounts
+    }
+    return reconcileMagpieAccountsWithProviders(
+      accounts,
+      extractRateLimitStateProviders(rateLimits)
+    )
+  }, [accounts, rateLimits])
+  const now = useResetCountdownClock(collectMagpieResetTimestamps(reconciledAccounts ?? []))
+  const groups = useMemo(
+    () => (reconciledAccounts ? groupByAgent(reconciledAccounts) : null),
+    [reconciledAccounts]
+  )
+  const hasMultiAccountGroup = useMemo(
+    () => (groups ? [...groups.values()].some((list) => list.length > 1) : false),
+    [groups]
+  )
   const refreshing = busyKey === 'refresh'
+  const sortLabel = getMagpieAccountSortLabel(sortMode, t)
 
   return (
     <SettingsGroup
@@ -85,6 +127,33 @@ export function MagpieAccountsCard({
       wrapAction
       action={
         <div className="flex flex-wrap items-center gap-1.5">
+          {hasMultiAccountGroup ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setSortMode(cycleMagpieAccountSortMode(sortMode))}
+                title={t('settings.magpie.sort.cycleAccountSort', 'Sort accounts: {{mode}}', {
+                  mode: sortLabel
+                })}
+              >
+                <ArrowUpDown className="size-3.5" />
+                {sortLabel}
+              </Button>
+              <Button
+                size="sm"
+                variant={autoFailoverEnabled ? 'secondary' : 'outline'}
+                aria-pressed={autoFailoverEnabled}
+                onClick={() => setAutoFailoverEnabled(!autoFailoverEnabled)}
+              >
+                <Repeat className="size-3.5" />
+                {t(
+                  'settings.magpie.accounts.autoSwitchOnExhausted',
+                  'Auto-switch when quota runs out'
+                )}
+              </Button>
+            </>
+          ) : null}
           <Button
             size="sm"
             variant="default"
@@ -120,7 +189,8 @@ export function MagpieAccountsCard({
         ) : (
           <div className="space-y-4">
             {groups
-              ? [...groups.entries()].map(([agent, list]) => {
+              ? [...groups.entries()].map(([agent, rawList]) => {
+                  const list = sortMagpieAccounts(rawList, sortMode, now)
                   const canSwitchNext = SWITCH_NEXT_AGENTS.has(agent) && list.length > 1
                   return (
                     <div key={agent} className="space-y-2">
@@ -202,7 +272,15 @@ export function MagpieAccountsCard({
                               {account.windows.length > 0 ? (
                                 <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
                                   {account.windows.map((window) => {
-                                    const reset = formatWindowReset(window.resetsAt)
+                                    const resetMs = parseMagpieResetAtMs(window.resetsAt)
+                                    const relativeReset =
+                                      resetMs !== null
+                                        ? formatResetsInCaption(resetMs, now, intlLocale, t)
+                                        : null
+                                    const fallbackReset =
+                                      relativeReset === null
+                                        ? formatWindowReset(window.resetsAt)
+                                        : null
                                     return (
                                       <span key={window.name} className="tabular-nums">
                                         {window.name}:{' '}
@@ -216,9 +294,11 @@ export function MagpieAccountsCard({
                                                 }
                                               )
                                             : '')}
-                                        {reset
-                                          ? ` · ${t('settings.magpie.accounts.resetsAt', 'resets {{time}}', { time: reset })}`
-                                          : ''}
+                                        {relativeReset
+                                          ? ` · ${relativeReset}`
+                                          : fallbackReset
+                                            ? ` · ${t('settings.magpie.accounts.resetsAt', 'resets {{time}}', { time: fallbackReset })}`
+                                            : ''}
                                       </span>
                                     )
                                   })}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Power } from 'lucide-react'
 import { toast } from 'sonner'
+import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
 import type {
   ActivityBarPosition,
   ActivityBarSide,
@@ -50,6 +51,7 @@ export type ActivityBarPositionMenuProps = {
   stripItemIds?: ReadonlySet<string>
   dockSide?: ActivityBarSide
   onMoveItem?: (tab: ActiveRightSidebarTab, side: ActivityBarSide) => void
+  onMoveBots?: (side: ActivityBarSide) => void
 }
 
 export function ActivityBarPositionMenu({
@@ -61,7 +63,8 @@ export function ActivityBarPositionMenu({
   isBotPage = false,
   stripItemIds,
   dockSide,
-  onMoveItem
+  onMoveItem,
+  onMoveBots
 }: ActivityBarPositionMenuProps): React.JSX.Element {
   const t = useTranslate()
   const hidden = useAppStore((s) => s.activityBarHidden)
@@ -176,6 +179,16 @@ export function ActivityBarPositionMenu({
           <ContextMenuSeparator />
         </>
       )}
+      {itemId === APP_RAIL_BOTS_DOCK_ID && dockSide && onMoveBots ? (
+        <>
+          <ContextMenuItem onSelect={() => onMoveBots(dockSide === 'left' ? 'right' : 'left')}>
+            {dockSide === 'left'
+              ? t('activityBar.moveToRight', 'Move to right')
+              : t('activityBar.moveToLeft', 'Move to left')}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+        </>
+      ) : null}
       {selected && dockSide && onMoveItem ? (
         <>
           <ContextMenuItem
