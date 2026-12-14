@@ -128,22 +128,15 @@ export function useTaskPageGitHubMutationState(model: TaskPageLinearCreationStat
     scheduleQuietRevalidate,
     taskSource
   ])
-  const nextModel = model as typeof model & {
-    activeGithubTaskKind: typeof activeGithubTaskKind
-    appliedTaskQuery: typeof appliedTaskQuery
-    githubWorkItemMutationQueryKey: typeof githubWorkItemMutationQueryKey
-    scheduleQuietRevalidate: typeof scheduleQuietRevalidate
-    patchCoordinatedGitHubWorkItem: typeof patchCoordinatedGitHubWorkItem
-    githubWorkItemMutation: typeof githubWorkItemMutation
-    observedQuietScopeRef: typeof observedQuietScopeRef
-  }
-  nextModel.activeGithubTaskKind = activeGithubTaskKind
-  nextModel.appliedTaskQuery = appliedTaskQuery
-  nextModel.githubWorkItemMutationQueryKey = githubWorkItemMutationQueryKey
-  nextModel.scheduleQuietRevalidate = scheduleQuietRevalidate
-  nextModel.patchCoordinatedGitHubWorkItem = patchCoordinatedGitHubWorkItem
-  nextModel.githubWorkItemMutation = githubWorkItemMutation
-  nextModel.observedQuietScopeRef = observedQuietScopeRef
+  const nextModel = Object.assign(model, {
+    activeGithubTaskKind,
+    appliedTaskQuery,
+    githubWorkItemMutationQueryKey,
+    scheduleQuietRevalidate,
+    patchCoordinatedGitHubWorkItem,
+    githubWorkItemMutation,
+    observedQuietScopeRef
+  })
   return useTaskPageSourceDisplay(nextModel)
 }
 export type TaskPageGitHubMutationStateModel = ReturnType<typeof useTaskPageGitHubMutationState>

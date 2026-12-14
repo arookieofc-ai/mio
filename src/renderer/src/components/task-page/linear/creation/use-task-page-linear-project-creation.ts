@@ -152,10 +152,8 @@ export function useTaskPageLinearProjectCreation(model: TaskPageGitHubIssueCreat
     setNewLinearProjectSubmitting,
     setAppliedLinearProjectSearch
   ])
-  const nextModel = model as typeof model & {
-    handleCreateNewLinearProject: typeof handleCreateNewLinearProject
-  }
-  nextModel.handleCreateNewLinearProject = handleCreateNewLinearProject
-  return nextModel
+  return Object.assign(model, {
+    handleCreateNewLinearProject
+  })
 }
 export type TaskPageLinearProjectCreationModel = ReturnType<typeof useTaskPageLinearProjectCreation>

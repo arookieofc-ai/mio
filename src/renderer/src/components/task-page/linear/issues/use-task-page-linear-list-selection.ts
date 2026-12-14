@@ -204,49 +204,28 @@ export function useTaskPageLinearListSelectionPrelude<Model extends TaskPageProv
       reconcileLinearTeamSelection(linearTeamOptions, defaultLinearTeamSelection)
     )
   }
-  const nextModel = model as typeof model & {
-    defaultLinearTeamSelection: typeof defaultLinearTeamSelection
-    linearTeamSelection: typeof linearTeamSelection
-    setLinearTeamSelection: typeof setLinearTeamSelection
-    activeLinearIssues: typeof activeLinearIssues
-    activeLinearIssueLoading: typeof activeLinearIssueLoading
-    activeLinearIssueError: typeof activeLinearIssueError
-    activeLinearIssueCollectionErrors: typeof activeLinearIssueCollectionErrors
-    activeLinearIssueHasCollectionError: typeof activeLinearIssueHasCollectionError
-    activeLinearIssueContextLabel: typeof activeLinearIssueContextLabel
-    canLoadMorePlainLinearIssues: typeof canLoadMorePlainLinearIssues
-    canLoadMoreLinearProjectIssues: typeof canLoadMoreLinearProjectIssues
-    canLoadMoreLinearCustomViewIssues: typeof canLoadMoreLinearCustomViewIssues
-    activeLinearIssuePage: typeof activeLinearIssuePage
-    activeLinearIssueLoadingTargetPage: typeof activeLinearIssueLoadingTargetPage
-    activeLinearIssueCanLoadMore: typeof activeLinearIssueCanLoadMore
-    activeLinearIssueCanRequestMore: typeof activeLinearIssueCanRequestMore
-    activeLinearIssueLimit: typeof activeLinearIssueLimit
-    displayedLinearIssues: typeof displayedLinearIssues
-    linearIssueTeams: typeof linearIssueTeams
-    linearTeamOptions: typeof linearTeamOptions
-  }
-  nextModel.defaultLinearTeamSelection = defaultLinearTeamSelection
-  nextModel.linearTeamSelection = linearTeamSelection
-  nextModel.setLinearTeamSelection = setLinearTeamSelection
-  nextModel.activeLinearIssues = activeLinearIssues
-  nextModel.activeLinearIssueLoading = activeLinearIssueLoading
-  nextModel.activeLinearIssueError = activeLinearIssueError
-  nextModel.activeLinearIssueCollectionErrors = activeLinearIssueCollectionErrors
-  nextModel.activeLinearIssueHasCollectionError = activeLinearIssueHasCollectionError
-  nextModel.activeLinearIssueContextLabel = activeLinearIssueContextLabel
-  nextModel.canLoadMorePlainLinearIssues = canLoadMorePlainLinearIssues
-  nextModel.canLoadMoreLinearProjectIssues = canLoadMoreLinearProjectIssues
-  nextModel.canLoadMoreLinearCustomViewIssues = canLoadMoreLinearCustomViewIssues
-  nextModel.activeLinearIssuePage = activeLinearIssuePage
-  nextModel.activeLinearIssueLoadingTargetPage = activeLinearIssueLoadingTargetPage
-  nextModel.activeLinearIssueCanLoadMore = activeLinearIssueCanLoadMore
-  nextModel.activeLinearIssueCanRequestMore = activeLinearIssueCanRequestMore
-  nextModel.activeLinearIssueLimit = activeLinearIssueLimit
-  nextModel.displayedLinearIssues = displayedLinearIssues
-  nextModel.linearIssueTeams = linearIssueTeams
-  nextModel.linearTeamOptions = linearTeamOptions
-  return nextModel
+  return Object.assign(model, {
+    defaultLinearTeamSelection,
+    linearTeamSelection,
+    setLinearTeamSelection,
+    activeLinearIssues,
+    activeLinearIssueLoading,
+    activeLinearIssueError,
+    activeLinearIssueCollectionErrors,
+    activeLinearIssueHasCollectionError,
+    activeLinearIssueContextLabel,
+    canLoadMorePlainLinearIssues,
+    canLoadMoreLinearProjectIssues,
+    canLoadMoreLinearCustomViewIssues,
+    activeLinearIssuePage,
+    activeLinearIssueLoadingTargetPage,
+    activeLinearIssueCanLoadMore,
+    activeLinearIssueCanRequestMore,
+    activeLinearIssueLimit,
+    displayedLinearIssues,
+    linearIssueTeams,
+    linearTeamOptions
+  })
 }
 export function useTaskPageLinearListSelection(model: TaskPageGitLabLoadingModel) {
   const preludeModel = useTaskPageLinearListSelectionPrelude(model)

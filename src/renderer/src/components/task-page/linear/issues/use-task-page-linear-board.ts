@@ -186,21 +186,14 @@ export function useTaskPageLinearBoard(model: TaskPageLinearListProjectionModel)
     },
     [setLinearTeamPropertyTouched, setLinearDisplayProperties]
   )
-  const nextModel = model as typeof model & {
-    linearBoardSections: typeof linearBoardSections
-    linearStatusBoardEnabled: typeof linearStatusBoardEnabled
-    handleLinearBoardCardDragStart: typeof handleLinearBoardCardDragStart
-    handleLinearBoardDragOver: typeof handleLinearBoardDragOver
-    handleLinearBoardDrop: typeof handleLinearBoardDrop
-    toggleLinearDisplayProperty: typeof toggleLinearDisplayProperty
-  }
-  nextModel.linearBoardSections = linearBoardSections
-  nextModel.linearStatusBoardEnabled = linearStatusBoardEnabled
-  nextModel.handleLinearBoardCardDragStart = handleLinearBoardCardDragStart
-  nextModel.handleLinearBoardDragOver = handleLinearBoardDragOver
-  nextModel.handleLinearBoardDrop = handleLinearBoardDrop
-  nextModel.toggleLinearDisplayProperty = toggleLinearDisplayProperty
-  return nextModel
+  return Object.assign(model, {
+    linearBoardSections,
+    linearStatusBoardEnabled,
+    handleLinearBoardCardDragStart,
+    handleLinearBoardDragOver,
+    handleLinearBoardDrop,
+    toggleLinearDisplayProperty
+  })
 }
 export type TaskPageLinearBoardModel = ReturnType<typeof useTaskPageLinearBoard>
 
