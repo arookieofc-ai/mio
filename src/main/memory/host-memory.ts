@@ -6,6 +6,7 @@ import type {
   HostAvailableMemorySource,
   HostMemory
 } from '../../shared/diagnostics/process-stats-types'
+import { nonNegativeResourceMetric } from './resource-metric-value'
 
 const MEMORY_PRESSURE_TIMEOUT_MS = 1_000
 const MEMORY_PRESSURE_MAX_BUFFER = 64 * 1024
@@ -15,8 +16,8 @@ let darwinAvailabilitySupported = true
 let linuxAvailabilitySupported = true
 
 export async function collectHostMemory(): Promise<HostMemory> {
-  const total = nonNegativeNumber(os.totalmem())
-  const free = Math.min(total, nonNegativeNumber(os.freemem()))
+  const total = nonNegativeResourceMetric(os.totalmem())
+  const free = Math.min(total, nonNegativeResourceMetric(os.freemem()))
   const preferred = await readAvailableMemory(os.platform(), total)
   const available = Math.min(total, Math.max(free, preferred?.bytes ?? free))
   const used = Math.max(0, total - available)
@@ -29,13 +30,13 @@ export async function collectHostMemory(): Promise<HostMemory> {
     usedMemory: used,
     memoryUsagePercent: total > 0 ? (used / total) * 100 : 0,
     cpuCoreCount: Math.max(1, os.cpus().length),
-    loadAverage1m: nonNegativeNumber(os.loadavg()[0])
+    loadAverage1m: nonNegativeResourceMetric(os.loadavg()[0])
   }
 }
 
 export function fallbackHostMemory(): HostMemory {
-  const total = nonNegativeNumber(os.totalmem())
-  const free = Math.min(total, nonNegativeNumber(os.freemem()))
+  const total = nonNegativeResourceMetric(os.totalmem())
+  const free = Math.min(total, nonNegativeResourceMetric(os.freemem()))
   const used = Math.max(0, total - free)
   return {
     totalMemory: total,
@@ -45,7 +46,7 @@ export function fallbackHostMemory(): HostMemory {
     usedMemory: used,
     memoryUsagePercent: total > 0 ? (used / total) * 100 : 0,
     cpuCoreCount: Math.max(1, os.cpus().length),
-    loadAverage1m: nonNegativeNumber(os.loadavg()[0])
+    loadAverage1m: nonNegativeResourceMetric(os.loadavg()[0])
   }
 }
 
@@ -120,8 +121,4 @@ async function readLinuxAvailableMemory(): Promise<number | null> {
   }
   linuxAvailabilitySupported = false
   return null
-}
-
-function nonNegativeNumber(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
 }
