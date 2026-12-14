@@ -86,6 +86,33 @@ export async function runSwitchAccountAction(args: {
   }
 }
 
+export async function runMagpieAccountsMutation(args: {
+  target: RuntimeClientTarget
+  method: 'magpie.switchAccount' | 'magpie.refreshAccounts'
+  params: Record<string, unknown>
+  successMessage: string
+  onAccounts: (accounts: MagpieSubscriptionAccount[]) => void
+  onSwitched?: () => void
+  onError: (message: string) => void
+  onDone: () => void
+}): Promise<void> {
+  try {
+    const response = await callRuntimeRpc<MagpieAccountsResponse>(
+      args.target,
+      args.method,
+      args.params
+    )
+    setMagpieCachedValue(args.target, 'accounts', response.accounts)
+    args.onAccounts(response.accounts)
+    toast.success(args.successMessage)
+    args.onSwitched?.()
+  } catch (cause) {
+    args.onError(cause instanceof Error ? cause.message : String(cause))
+  } finally {
+    args.onDone()
+  }
+}
+
 export async function runRefreshAccountsAction(args: {
   target: RuntimeClientTarget
   agent: string

@@ -16,6 +16,7 @@ import type {
   MagpieWebControlPlaneInfo
 } from '../../shared/magpie/magpie-types'
 import { magpieAgentMatchesProvider } from '../../shared/magpie/magpie-agent-provider'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { AGY_HOST_SELECTION } from '../antigravity/agy-account-selection'
 import { listMagpieAccounts, refreshMagpieAccounts, switchMagpieAccount } from './magpie-accounts'
 import {
@@ -175,15 +176,20 @@ export async function getMagpieAccounts(agent?: string): Promise<MagpieAccountsR
   return { accounts }
 }
 
+const accountSwitches = new Map<string, Promise<void>>()
+
 export async function applyMagpieAccountSwitch(args: {
   agent: string
   target: string
 }): Promise<MagpieAccountsResponse> {
   const agent = assertMagpieAgentName(args.agent)
-  await switchMagpieAccount(agent, args.target)
-  if (magpieAgentMatchesProvider(agent, 'antigravity')) {
-    AGY_HOST_SELECTION.switchedMagpieAccount(args.target)
-  }
+  const switchAccount = () => switchMagpieAccount(agent, args.target)
+  await (magpieAgentMatchesProvider(agent, 'antigravity')
+    ? runKeyedSerializedOperation(accountSwitches, 'antigravity', async () => {
+        await switchAccount()
+        AGY_HOST_SELECTION.switchedMagpieAccount(args.target)
+      })
+    : switchAccount())
   return getMagpieAccounts()
 }
 

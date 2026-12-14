@@ -15,7 +15,6 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import {
   getMagpieCachedValue,
   loadMagpieCached,
-  setMagpieCachedValue,
   subscribeMagpieCache
 } from '@/runtime/magpie/magpie-query-cache'
 import { useMagpieAutoFailoverEnabled } from '@/runtime/magpie/magpie-auto-failover'
@@ -31,6 +30,7 @@ import { useResetCountdownClock } from '../usage/useResetCountdownClock'
 import { AccountSwitchList } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { MagpieAgentRowContent } from './MagpieAgentRowContent'
+import { runMagpieAccountsMutation } from './magpie-account-menu-actions'
 import {
   getMagpieRosterSortLabel,
   MagpieAccountRowUsage,
@@ -134,61 +134,57 @@ export function MagpieUsageRosterSection({
     }
   }, [environmentId])
 
-  const handleSwitch = useCallback(
-    (switchAgent: string, switchTarget: string) => {
+  const runRosterAccountMutation = useCallback(
+    (
+      method: 'magpie.switchAccount' | 'magpie.refreshAccounts',
+      params: Record<string, unknown>,
+      successMessage: string
+    ) => {
       if (busy) {
         return
       }
       setBusy(true)
-      const rpcTarget = buildTarget(environmentId)
-      void callRuntimeRpc<MagpieAccountsResponse>(rpcTarget, 'magpie.switchAccount', {
-        agent: switchAgent,
-        target: switchTarget
-      })
-        .then((response) => {
-          setMagpieCachedValue(rpcTarget, 'accounts', response.accounts)
+      void runMagpieAccountsMutation({
+        target: buildTarget(environmentId),
+        method,
+        params,
+        successMessage,
+        onAccounts: (next) => {
           if (mountedRef.current) {
-            setAccounts(response.accounts)
+            setAccounts(next)
           }
-          toast.success(t('settings.magpie.accounts.switched', 'Account switched.'))
-          onSwitched?.()
-        })
-        .catch((cause: unknown) => {
-          toast.error(cause instanceof Error ? cause.message : String(cause))
-        })
-        .finally(() => {
+        },
+        onSwitched,
+        onError: (message) => toast.error(message),
+        onDone: () => {
           if (mountedRef.current) {
             setBusy(false)
           }
-        })
+        }
+      })
     },
-    [busy, environmentId, onSwitched, t]
+    [busy, environmentId, onSwitched]
   )
 
-  const handleRefreshSignIns = useCallback(() => {
-    if (busy) {
-      return
-    }
-    setBusy(true)
-    const rpcTarget = buildTarget(environmentId)
-    void callRuntimeRpc<MagpieAccountsResponse>(rpcTarget, 'magpie.refreshAccounts', {})
-      .then((response) => {
-        setMagpieCachedValue(rpcTarget, 'accounts', response.accounts)
-        if (mountedRef.current) {
-          setAccounts(response.accounts)
-        }
-        toast.success(t('settings.magpie.accounts.refreshed', 'Sign-ins refreshed.'))
-        onSwitched?.()
-      })
-      .catch((cause: unknown) => {
-        toast.error(cause instanceof Error ? cause.message : String(cause))
-      })
-      .finally(() => {
-        if (mountedRef.current) {
-          setBusy(false)
-        }
-      })
-  }, [busy, environmentId, onSwitched, t])
+  const handleSwitch = useCallback(
+    (switchAgent: string, switchTarget: string) =>
+      runRosterAccountMutation(
+        'magpie.switchAccount',
+        { agent: switchAgent, target: switchTarget },
+        t('settings.magpie.accounts.switched', 'Account switched.')
+      ),
+    [runRosterAccountMutation, t]
+  )
+
+  const handleRefreshSignIns = useCallback(
+    () =>
+      runRosterAccountMutation(
+        'magpie.refreshAccounts',
+        {},
+        t('settings.magpie.accounts.refreshed', 'Sign-ins refreshed.')
+      ),
+    [runRosterAccountMutation, t]
+  )
 
   const rawGroups = useMemo(
     () => groupMagpieAccountsByAgent(accounts ?? [], representedProviders),

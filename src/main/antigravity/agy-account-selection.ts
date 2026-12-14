@@ -94,7 +94,7 @@ export class AgyAccountSelection {
         .then((accounts) => this.seedMagpieAccount(accounts))
         .catch(() => undefined)
         .finally(() => {
-          this.magpieKey ??= 'magpie:system'
+          this.magpieKey ??= NONE
           this.magpieRead = undefined
         })
       await this.magpieRead

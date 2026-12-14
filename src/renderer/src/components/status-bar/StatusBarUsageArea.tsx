@@ -10,6 +10,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useIsMagpieAvailable } from '@/runtime/magpie/magpie-availability'
 import { loadMagpieCached } from '@/runtime/magpie/magpie-query-cache'
+import { useMagpieProactiveAutoFailover } from '@/runtime/magpie/use-magpie-proactive-auto-failover'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { MagpieAccountsResponse } from '../../../../shared/magpie/magpie-types'
 import { UsageRosterPanel } from './usage/UsageRosterPanel'
@@ -103,6 +104,12 @@ export function StatusBarUsageArea({
     remoteOwner === null ||
     remoteOwner.environmentId !== null ||
     remoteOwner.wslDistro !== undefined
+  useMagpieProactiveAutoFailover({
+    target: magpieTarget,
+    enabled: actionsAvailable && magpieAvailable,
+    providers: rosterProviders,
+    onSwitched: () => void handleRefresh()
+  })
   const handleRefreshAll = (): void => {
     void handleRefresh()
     if (magpieAvailable && magpieTarget) {

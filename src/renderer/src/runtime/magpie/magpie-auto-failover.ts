@@ -33,7 +33,7 @@ const AGENT_FAILOVER_COOLDOWN_MS = 60_000
 const ACCOUNT_RETRY_COOLDOWN_MS = 10 * 60_000
 
 const autoFailoverListeners = new Set<() => void>()
-const inFlightSwitches = new Set<string>()
+const inFlightSwitches = new Map<string, Promise<MagpieAutoFailoverResult>>()
 const lastAgentSwitchAt = new Map<string, number>()
 const failedOutAccountUntil = new Map<string, number>()
 
@@ -132,8 +132,9 @@ export async function tryMagpieAutoFailover(args: {
   const now = args.now ?? Date.now()
   const targetKey = getMagpieAvailabilityTargetKey(args.target)
   const agentKey = `${targetKey}\0${args.agent.trim().toLowerCase()}`
-  if (inFlightSwitches.has(agentKey)) {
-    return { switched: false }
+  const existingInFlight = inFlightSwitches.get(agentKey)
+  if (existingInFlight) {
+    return existingInFlight
   }
   const lastAt = lastAgentSwitchAt.get(agentKey) ?? 0
   if (!args.forceActiveExhausted && now - lastAt < AGENT_FAILOVER_COOLDOWN_MS) {
@@ -153,53 +154,56 @@ export async function tryMagpieAutoFailover(args: {
 
   const fromDisplay = parseMagpieAccountDisplay(selection.active)
   const toDisplay = parseMagpieAccountDisplay(selection.candidate)
-  inFlightSwitches.add(agentKey)
-  try {
-    const response = await callRuntimeRpc<MagpieAccountsResponse>(
-      args.target,
-      'magpie.switchAccount',
-      {
+  const run = (async (): Promise<MagpieAutoFailoverResult> => {
+    try {
+      const response = await callRuntimeRpc<MagpieAccountsResponse>(
+        args.target,
+        'magpie.switchAccount',
+        {
+          agent: selection.candidate.agent,
+          target: toDisplay.target
+        }
+      )
+      lastAgentSwitchAt.set(agentKey, now)
+      failedOutAccountUntil.set(
+        `${targetKey}\0${magpieAccountIdentityKey(selection.active)}`,
+        computeExhaustedCooldownUntil(selection.active, now)
+      )
+      setMagpieCachedValue(args.target, 'accounts', response.accounts)
+      args.onSwitched?.(response.accounts)
+
+      const providerName = formatMagpieAgentDisplayName(selection.candidate.agent)
+      toast.info(
+        args.chatContinuing
+          ? translate(
+              'settings.magpie.accounts.autoSwitchedContinue',
+              '{{agent}} quota exhausted — switched to {{account}} and continuing',
+              { agent: providerName, account: toDisplay.label }
+            )
+          : translate(
+              'settings.magpie.accounts.autoSwitched',
+              '{{agent}} quota exhausted — switched to {{account}}',
+              { agent: providerName, account: toDisplay.label }
+            )
+      )
+
+      return {
+        switched: true,
         agent: selection.candidate.agent,
-        target: toDisplay.target
+        fromLabel: fromDisplay.label,
+        toLabel: toDisplay.label,
+        accounts: response.accounts
       }
-    )
-    lastAgentSwitchAt.set(agentKey, now)
-    failedOutAccountUntil.set(
-      `${targetKey}\0${magpieAccountIdentityKey(selection.active)}`,
-      computeExhaustedCooldownUntil(selection.active, now)
-    )
-    setMagpieCachedValue(args.target, 'accounts', response.accounts)
-    args.onSwitched?.(response.accounts)
-
-    const providerName = formatMagpieAgentDisplayName(selection.candidate.agent)
-    toast.info(
-      args.chatContinuing
-        ? translate(
-            'settings.magpie.accounts.autoSwitchedContinue',
-            '{{agent}} quota exhausted — switched to {{account}} and continuing',
-            { agent: providerName, account: toDisplay.label }
-          )
-        : translate(
-            'settings.magpie.accounts.autoSwitched',
-            '{{agent}} quota exhausted — switched to {{account}}',
-            { agent: providerName, account: toDisplay.label }
-          )
-    )
-
-    return {
-      switched: true,
-      agent: selection.candidate.agent,
-      fromLabel: fromDisplay.label,
-      toLabel: toDisplay.label,
-      accounts: response.accounts
+    } catch (error) {
+      console.warn(`Magpie auto-failover failed for ${args.agent}:`, error)
+      lastAgentSwitchAt.set(agentKey, now)
+      return { switched: false }
+    } finally {
+      inFlightSwitches.delete(agentKey)
     }
-  } catch (error) {
-    console.warn(`Magpie auto-failover failed for ${args.agent}:`, error)
-    lastAgentSwitchAt.set(agentKey, now)
-    return { switched: false }
-  } finally {
-    inFlightSwitches.delete(agentKey)
-  }
+  })()
+  inFlightSwitches.set(agentKey, run)
+  return run
 }
 
 export function resetMagpieAutoFailoverStateForTests(): void {
