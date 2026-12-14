@@ -7,6 +7,10 @@ export type TroubleshootSection = {
   steps: string[]
 }
 
+function section(id: string, title: string, ...steps: string[]): TroubleshootSection {
+  return { id, title, steps }
+}
+
 export function troubleshootCommonIssues(
   t: Translate,
   endpoints: readonly string[] = []
@@ -35,30 +39,28 @@ export function troubleshootCommonIssues(
     ports.add('6768')
   }
   return [
-    {
-      id: 'wifi',
-      title: t('diagnostics.troubleshootCommonIssues.wifiIssue', 'Not on the same Wi-Fi'),
-      steps: [
-        t(
-          'diagnostics.troubleshootCommonIssues.sameNetwork',
-          'Both devices must be on the same LAN (unless connected through Tailscale).'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.sameSubnet',
-          'Ethernet and WiFi must share the same subnet.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.reconnectWifi',
-          'Try reconnecting WiFi on both devices.'
-        )
-      ]
-    },
-    ...Array.from(ports, (port) => ({
-      id: `firewall-${port}`,
-      title: t('diagnostics.troubleshootCommonIssues.firewallIssue', 'Port {{port}} is blocked', {
-        port
-      }),
-      steps: [
+    section(
+      'wifi',
+      t('diagnostics.troubleshootCommonIssues.wifiIssue', 'Not on the same Wi-Fi'),
+      t(
+        'diagnostics.troubleshootCommonIssues.sameNetwork',
+        'Both devices must be on the same LAN (unless connected through Tailscale).'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.sameSubnet',
+        'Ethernet and WiFi must share the same subnet.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.reconnectWifi',
+        'Try reconnecting WiFi on both devices.'
+      )
+    ),
+    ...Array.from(ports, (port) =>
+      section(
+        `firewall-${port}`,
+        t('diagnostics.troubleshootCommonIssues.firewallIssue', 'Port {{port}} is blocked', {
+          port
+        }),
         t(
           'diagnostics.troubleshootCommonIssues.macosFirewall',
           'macOS: System Settings → Network → Firewall — allow Mio.'
@@ -74,99 +76,83 @@ export function troubleshootCommonIssues(
           'diagnostics.troubleshootCommonIssues.restrictedNetwork',
           'Corporate/school networks may block P2P — try a personal hotspot.'
         )
-      ]
-    })),
-    {
-      id: 'desktop',
-      title: t(
-        'diagnostics.troubleshootCommonIssues.desktopIssue',
-        'Mio isn’t running on the computer'
+      )
+    ),
+    section(
+      'desktop',
+      t('diagnostics.troubleshootCommonIssues.desktopIssue', 'Mio isn’t running on the computer'),
+      t(
+        'diagnostics.troubleshootCommonIssues.openDesktop',
+        'Mio must be open on your desktop to accept connections.'
       ),
-      steps: [
-        t(
-          'diagnostics.troubleshootCommonIssues.openDesktop',
-          'Mio must be open on your desktop to accept connections.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.restartDesktop',
-          'Try restarting Mio — the companion server starts on launch.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.pairAfterUpdate',
-          'After an update, you may need to re-pair via QR code.'
-        )
-      ]
-    },
-    {
-      id: 'timeout',
-      title: t('diagnostics.troubleshootCommonIssues.timeoutIssue', 'The connection times out'),
-      steps: [
-        t(
-          'diagnostics.troubleshootCommonIssues.wifiSignal',
-          'Check WiFi signal strength on your phone.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.retryHost',
-          'Go back to the host list and tap your host to retry.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.restartBothApps',
-          'Restart both apps if timeouts persist.'
-        )
-      ]
-    },
-    {
-      id: 'tailscale',
-      title: t('diagnostics.troubleshootCommonIssues.tailscaleIssue', 'Tailscale can’t reach it'),
-      steps: [
-        t(
-          'diagnostics.troubleshootCommonIssues.keepTailscaleOn',
-          'Host addresses like 100.x.x.x or *.ts.net connect through Tailscale — keep it ON.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.restartTailscale',
-          'iOS/Android can silently wedge the tunnel: toggle Tailscale off and back on in the Tailscale app.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.checkTailnet',
-          'Check the desktop is awake and shows as connected in your tailnet.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.updateTailscale',
-          'Update the Tailscale app — recent releases fix reconnect bugs.'
-        )
-      ]
-    },
-    {
-      id: 'vpn',
-      title: t('diagnostics.troubleshootCommonIssues.vpnIssue', 'Another VPN is on'),
-      steps: [
-        t(
-          'diagnostics.troubleshootCommonIssues.vpnRouting',
-          'Non-Tailscale VPNs can route local traffic through a remote server.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.disableVpn',
-          'Disable that VPN or enable split tunneling / "Allow LAN".'
-        )
-      ]
-    },
-    {
-      id: 'notifications',
-      title: t(
-        'diagnostics.troubleshootCommonIssues.notificationsIssue',
-        'Notifications don’t arrive'
+      t(
+        'diagnostics.troubleshootCommonIssues.restartDesktop',
+        'Try restarting Mio — the companion server starts on launch.'
       ),
-      steps: [
-        t(
-          'diagnostics.troubleshootCommonIssues.allowNotifications',
-          'Check that system settings allow Mio notifications and that Focus or Do Not Disturb is off.'
-        ),
-        t(
-          'diagnostics.troubleshootCommonIssues.notificationNetwork',
-          'Try cellular or another Wi-Fi network. If alerts arrive after switching, your network may be delaying delivery.'
-        )
-      ]
-    }
+      t(
+        'diagnostics.troubleshootCommonIssues.pairAfterUpdate',
+        'After an update, you may need to re-pair via QR code.'
+      )
+    ),
+    section(
+      'timeout',
+      t('diagnostics.troubleshootCommonIssues.timeoutIssue', 'The connection times out'),
+      t(
+        'diagnostics.troubleshootCommonIssues.wifiSignal',
+        'Check WiFi signal strength on your phone.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.retryHost',
+        'Go back to the host list and tap your host to retry.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.restartBothApps',
+        'Restart both apps if timeouts persist.'
+      )
+    ),
+    section(
+      'tailscale',
+      t('diagnostics.troubleshootCommonIssues.tailscaleIssue', 'Tailscale can’t reach it'),
+      t(
+        'diagnostics.troubleshootCommonIssues.keepTailscaleOn',
+        'Host addresses like 100.x.x.x or *.ts.net connect through Tailscale — keep it ON.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.restartTailscale',
+        'iOS/Android can silently wedge the tunnel: toggle Tailscale off and back on in the Tailscale app.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.checkTailnet',
+        'Check the desktop is awake and shows as connected in your tailnet.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.updateTailscale',
+        'Update the Tailscale app — recent releases fix reconnect bugs.'
+      )
+    ),
+    section(
+      'vpn',
+      t('diagnostics.troubleshootCommonIssues.vpnIssue', 'Another VPN is on'),
+      t(
+        'diagnostics.troubleshootCommonIssues.vpnRouting',
+        'Non-Tailscale VPNs can route local traffic through a remote server.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.disableVpn',
+        'Disable that VPN or enable split tunneling / "Allow LAN".'
+      )
+    ),
+    section(
+      'notifications',
+      t('diagnostics.troubleshootCommonIssues.notificationsIssue', 'Notifications don’t arrive'),
+      t(
+        'diagnostics.troubleshootCommonIssues.allowNotifications',
+        'Check that system settings allow Mio notifications and that Focus or Do Not Disturb is off.'
+      ),
+      t(
+        'diagnostics.troubleshootCommonIssues.notificationNetwork',
+        'Try cellular or another Wi-Fi network. If alerts arrive after switching, your network may be delaying delivery.'
+      )
+    )
   ]
 }
