@@ -38,7 +38,8 @@ export function compileWorkflowPipeline(
   preset: WorkflowPreset,
   harnessPolicy: HarnessPolicy,
   selection: WorkflowAgentSelection,
-  labelOf: (node: WorkflowNodeDef) => string
+  labelOf: (node: WorkflowNodeDef) => string,
+  detectedVerifyCommand?: string | null
 ) {
   if (preset.configurationError) {
     throw new Error(preset.configurationError)
@@ -48,7 +49,7 @@ export function compileWorkflowPipeline(
       preset.regression ?? 'from-run',
       selection,
       harnessPolicy,
-      preset.projectVerify
+      preset.projectVerify ?? detectedVerifyCommand ?? undefined
     )
   }
   if (new Set(preset.nodes.map((node) => node.id)).size !== preset.nodes.length) {
@@ -142,7 +143,12 @@ export function compileWorkflowPipeline(
       prompt: node.defaultDescription,
       testGate: {
         command:
-          node.kind === 'accept' ? 'ocr review' : node.instruction?.trim() || 'pnpm check:changed',
+          node.kind === 'accept'
+            ? 'ocr review'
+            : node.instruction?.trim() ||
+              detectedVerifyCommand ||
+              harnessPolicy.rules.preCommitGate.commands[0] ||
+              'pnpm check:changed',
         workingTree: true,
         shell: node.shell,
         ...(node.kind === 'cli' ? { replay: 'never' as const } : {}),

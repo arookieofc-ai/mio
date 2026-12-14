@@ -2,17 +2,16 @@ import { posix } from 'node:path'
 import { parse } from 'yaml'
 import * as z from 'zod'
 import type { BugfixRisk, BugfixRiskFinding } from '../../../shared/automations/bugfix-risk'
+import {
+  isDocChangePath,
+  isProtectedChangePath
+} from '../../../shared/automations/change-risk-classification'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { gitExecFileAsync, gitExecFileAsyncBuffer } from '../../git/command-runner/git-exec-file'
 
 const ADAPTER_PATH = 'pipeline.yaml'
 const MAX_POLICY_BYTES = 64 * 1024
 const NORMAL_MODES = new Set(['000000', '100644', '100755'])
-const PROTECTED_SEGMENT =
-  /(?:^|[/._-])(?:auth|authentication|authorization|permissions?|security|billing|payments?|migrations?|deploy(?:ment)?s?|releases?)(?:$|[/._-])/i
-const PROTECTED_METADATA =
-  /^(?:\.github\/|\.mio\/|\.gitlab-ci\.yml$|pipeline\.yaml$)|(?:^|\/)(?:jenkinsfile|package-lock\.json|pnpm-lock\.yaml|npm-shrinkwrap\.json)$|\.lock(?:b)?$/i
-const DOC_FILE = /\.(?:md|rst|adoc)$/i
 
 const protectedPathsSchema = lazyZodSchema(() =>
   z
@@ -76,17 +75,16 @@ function classifyDiff(diff: string, protectedPaths: string[]): BugfixRisk {
       !NORMAL_MODES.has(after) ||
       status === 'T' ||
       (status === 'M' && before !== after)
-    const protectedPath =
-      PROTECTED_METADATA.test(path) ||
-      PROTECTED_SEGMENT.test(path) ||
-      protectedPaths.some((glob) => posix.matchesGlob(path, glob))
+    const protectedPath = isProtectedChangePath(path, (normalized) =>
+      protectedPaths.some((glob) => posix.matchesGlob(normalized, glob))
+    )
     if (changedType || protectedPath) {
       reviewCount++
       if (findings.length < 8) {
         findings.push({ path, reason: protectedPath ? 'protected-path' : 'git-entry' })
       }
     }
-    docsOnly &&= after === '100644' && DOC_FILE.test(path)
+    docsOnly &&= after === '100644' && isDocChangePath(path)
   }
   return reviewCount > 0
     ? { level: 'L2', fileCount, reviewCount, findings }

@@ -19,6 +19,7 @@ async function executeProjectWorkflowStart({
   prompt,
   selection,
   harnessPolicy,
+  detectedVerifyCommand,
   labelOf,
   nameOf,
   requestRef,
@@ -32,6 +33,7 @@ async function executeProjectWorkflowStart({
   prompt: string
   selection: WorkflowAgentSelection
   harnessPolicy: HarnessPolicy
+  detectedVerifyCommand?: string | null
   labelOf: (node: WorkflowNodeDef) => string
   nameOf: (preset: WorkflowPreset) => string
   requestRef: { current: { key: string; id: string } | null }
@@ -49,6 +51,7 @@ async function executeProjectWorkflowStart({
       prompt,
       selection,
       harnessPolicy,
+      detectedVerifyCommand,
       labelOf,
       nameOf
     })
@@ -77,6 +80,7 @@ export function useProjectWorkflowStart({
   startFolderWorkflow,
   host,
   harnessPolicy,
+  detectedVerifyCommand,
   labelOf,
   nameOf
 }: {
@@ -91,6 +95,7 @@ export function useProjectWorkflowStart({
   ) => void
   host: ExecutionHostId
   harnessPolicy: HarnessPolicy
+  detectedVerifyCommand?: string | null
   labelOf: (node: WorkflowNodeDef) => string
   nameOf: (preset: WorkflowPreset) => string
 }) {
@@ -136,6 +141,7 @@ export function useProjectWorkflowStart({
       prompt,
       selection,
       harnessPolicy,
+      detectedVerifyCommand,
       labelOf,
       nameOf,
       requestRef: request,

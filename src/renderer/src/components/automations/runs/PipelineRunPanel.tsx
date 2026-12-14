@@ -20,6 +20,7 @@ import { getAutomationAuthorityTarget } from '../hosts/automation-host-client'
 
 import { PipelineRunApprovalHistory } from './PipelineRunApprovalHistory'
 import { BugfixRunEvidence } from './BugfixRunEvidence'
+import { PipelineEvidenceWalkthrough } from './PipelineEvidenceWalkthrough'
 import { PipelineCurrentWork } from './PipelineCurrentWork'
 import { PipelineActivityTimeline } from './PipelineActivityTimeline'
 import { GitHubWorkflowRunEvidence } from './GitHubWorkflowRunEvidence'
@@ -287,11 +288,12 @@ export function PipelineRunPanel({
       )}
     </section>
   )
+  const hasRegressionGate = Boolean(
+    snapshot.pipeline?.graph.nodes.some((node) => node.testGate && 'regression' in node.testGate)
+  )
   return (
     <>
-      {snapshot.pipeline?.graph.nodes.some(
-        (node) => node.testGate && 'regression' in node.testGate
-      ) && (
+      {hasRegressionGate && snapshot.pipeline && (
         <BugfixRunEvidence
           state={snapshot.pipeline}
           objective={snapshot.objective}
@@ -299,6 +301,9 @@ export function PipelineRunPanel({
           active={run.status === 'pending' || run.status === 'dispatched'}
           decision={run.status === 'dispatched' ? (decision?.node ?? decision?.kind) : undefined}
         />
+      )}
+      {!hasRegressionGate && snapshot.pipeline && (
+        <PipelineEvidenceWalkthrough state={snapshot.pipeline} objective={snapshot.objective} />
       )}
       {coordinatorPanel}
     </>

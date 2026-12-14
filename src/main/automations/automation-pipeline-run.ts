@@ -1,3 +1,8 @@
+import {
+  formatIntentLedgerPromptSection,
+  selectRelevantIntentEntries
+} from '../../shared/intent-ledger/intent-ledger'
+import { readWorkspaceIntentLedger } from '../intent-ledger/intent-ledger-store'
 import { captureAutomationRunMessage } from './automation-run-message-capture'
 import { automationRunMemoryLabel } from '../bots/bot-turn-source'
 import { randomUUID } from 'node:crypto'
@@ -115,6 +120,13 @@ export function pipelineDispatcher(
           ? automationDeadlinePrompt('', automation.once.by, Boolean(automation.on?.length))
           : automationRunPrompt('', run.event, asker)
         ).trimStart()
+    const intentEntries = !target.connectionId
+      ? await readWorkspaceIntentLedger(target.cwd).catch(() => [])
+      : []
+    const intentContext = formatIntentLedgerPromptSection(
+      selectRelevantIntentEntries(intentEntries, { objective: automation.prompt })
+    )
+    const combinedContext = [eventContext, intentContext].filter(Boolean).join('\n\n')
     const instructions = buildPipelineCoordinatorInstructions({
       automationPrompt: automation.prompt,
       runId,
@@ -122,7 +134,7 @@ export function pipelineDispatcher(
       defaults,
       overrides,
       githubIssue: Boolean(githubIssue),
-      eventContext
+      eventContext: combinedContext
     })
     const automationRun = captureAutomationRunMessage(automation, run, instructions, asker)
     const send = await sessions.startConversation(target.bot, {

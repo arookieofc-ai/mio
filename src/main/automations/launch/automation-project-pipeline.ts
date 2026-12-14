@@ -15,6 +15,11 @@ import type {
   AutomationChatAgentLaunch,
   AutomationChatLaunchRequest
 } from './automation-chat-agent-launch'
+import {
+  formatIntentLedgerPromptSection,
+  selectRelevantIntentEntries
+} from '../../../shared/intent-ledger/intent-ledger'
+import { readWorkspaceIntentLedger } from '../../intent-ledger/intent-ledger-store'
 import { pipelineCoordinatorPrompt } from './pipeline-coordinator-prompt'
 import { AUTOMATION_AGENT_CALLER, automationRunOperationId } from './automation-run-operation'
 import { selfSentRunReceipt } from '../observation/self-sent-run-restart-recovery'
@@ -59,11 +64,18 @@ export async function launchAutomationProjectPipeline(
     }
   }
   const sessionId = createMioSessionId(randomUUID)
+  const intentEntries = !runtimeFileSshTargetId(workspace)
+    ? await readWorkspaceIntentLedger(workspace.worktree.path).catch(() => [])
+    : []
+  const intentContext = formatIntentLedgerPromptSection(
+    selectRelevantIntentEntries(intentEntries, { objective: automation.prompt })
+  )
   const instructions = pipelineCoordinatorPrompt({
     runId: pipelineRunId,
     objective: automation.prompt,
     agent: automation.agentId,
-    pipeline
+    pipeline,
+    context: intentContext
   })
   const { chatSessionOptions } = automationLaunchInputs(
     automation.agentId,

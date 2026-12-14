@@ -39,6 +39,8 @@ export type PipelineRouteResult = {
   task: TaskRow
   stopped: string | undefined
   hold?: string
+  resolvedHold?: { question: string; answer: string }
+  runtimeCwd?: string
   github?: GitHubWorkflowEvidence
 }
 

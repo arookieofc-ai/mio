@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { bugfixRegressionSchema, type RegressionEvidence } from './bugfix-regression'
+import type { BugfixRisk } from './bugfix-risk'
 import type { AutomationPrecheckResult } from './history/automation-run'
 import {
   DEFAULT_AUTOMATION_PRECHECK_TIMEOUT_SECONDS,
@@ -69,6 +70,8 @@ export type PipelineTestEvidence = AutomationPrecheckResult & {
   headSha?: string
   commitSha?: string
   commitPaths?: string[]
+  commitMessage?: string
+  commitRisk?: BugfixRisk
   shellFiles?: PipelineShellFileEvidence
 }
 export type PipelineRuntimeTarget = { cwd: string; connectionId?: string; workspaceId?: string }
