@@ -32,11 +32,28 @@ import type { EditorReloadUi } from '../../external-changes/reload-from-disk/edi
 
 const NO_CUSTOM_EDITOR_TITLES: Readonly<Record<CustomEditorToggleValue, string>> = {}
 
-type EditorPanelHeaderProps = {
+export type EditorPanelHeaderControls = {
   activeFile: OpenFile
+  copiedPathVisible: boolean
+  showMarkdownTableOfContents: boolean
+  canShowMarkdownFrontmatterToggle: boolean
+  markdownFrontmatterVisible: boolean
+  sideBySide: boolean
+  onCopyPath: () => void
+  onOpenDiffTargetFile: (preferredMarkdownViewMode?: 'rich') => void
+  onOpenPreview: () => void
+  onOpenMarkdownPreview: () => void
+  onToggleSideBySide: () => void
+  onEditorToggleChange: (next: EditorToggleValue) => void
+  onToggleMarkdownTableOfContents: () => void
+  onToggleMarkdownFrontmatter: () => void
+  onExportMarkdownToPdf: () => void
+  createArtifactRequest?: () => Promise<ArtifactWriteRequest>
+}
+
+type EditorPanelHeaderProps = EditorPanelHeaderControls & {
   /** The tab showing this file; a floating split closes it from here. */
   viewStateId: string
-  copiedPathVisible: boolean
   isSingleDiff: boolean
   isDiffSurface: boolean
   isMarkdown: boolean
@@ -54,21 +71,7 @@ type EditorPanelHeaderProps = {
   isMarkdownTableOfContentsDisabled: boolean
   shouldShowMarkdownExportAction: boolean
   canExportMarkdownToPdf: boolean
-  showMarkdownTableOfContents: boolean
-  canShowMarkdownFrontmatterToggle: boolean
-  markdownFrontmatterVisible: boolean
-  sideBySide: boolean
   openFileState: EditorHeaderOpenFileState
-  onCopyPath: () => void
-  onOpenDiffTargetFile: (preferredMarkdownViewMode?: 'rich') => void
-  onOpenPreview: () => void
-  onOpenMarkdownPreview: () => void
-  onToggleSideBySide: () => void
-  onEditorToggleChange: (next: EditorToggleValue) => void
-  onToggleMarkdownTableOfContents: () => void
-  onToggleMarkdownFrontmatter: () => void
-  onExportMarkdownToPdf: () => void
-  createArtifactRequest?: () => Promise<ArtifactWriteRequest>
   /** Reload from Disk; absent where the panel can't reload (e.g. fixtures without a panel). */
   onReloadFromDisk?: (ui?: EditorReloadUi) => void
 }

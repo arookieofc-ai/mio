@@ -3,30 +3,22 @@ import { useAppStore } from '@/store/index'
 import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import { EditorContent } from '../EditorContent'
-import { EditorPanelHeader } from './header/EditorPanelHeader'
+import { EditorPanelHeader, type EditorPanelHeaderControls } from './header/EditorPanelHeader'
 import { UntitledFileRenameDialog } from './untitled-rename/UntitledFileRenameDialog'
 import type { getEditorPanelRenderModel } from './editor-panel-render-model'
 import type { DiffContent, FileContent } from '../loading/editor-panel-content-types'
-import type { EditorToggleValue } from '../view-mode/EditorViewToggle'
 import { shouldShowEditorPanelHeader } from './header/editor-header'
 import { getUntitledFileRoot } from './untitled-rename/untitled-file-rename-path'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ArtifactWriteRequest } from '../../../../../shared/artifacts/artifacts'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { EditorReloadUi } from '../external-changes/reload-from-disk/editor-reload-from-disk-feedback'
 
 type EditorPanelRenderModel = ReturnType<typeof getEditorPanelRenderModel>
 
-type EditorPanelShellProps = {
+type EditorPanelShellProps = EditorPanelHeaderControls & {
   panelRef: Ref<HTMLDivElement>
-  activeFile: OpenFile
   activeViewStateId: string | null | undefined
   model: EditorPanelRenderModel
-  copiedPathVisible: boolean
-  showMarkdownTableOfContents: boolean
-  canShowMarkdownFrontmatterToggle: boolean
-  markdownFrontmatterVisible: boolean
-  sideBySide: boolean
   openFiles: OpenFile[]
   fileContents: Record<string, FileContent>
   diffContents: Record<string, DiffContent>
@@ -35,16 +27,6 @@ type EditorPanelShellProps = {
   renameDialogFile: OpenFile | null
   renameError: string | null
   disableRenameBrowse: boolean
-  onCopyPath: () => void
-  onOpenDiffTargetFile: (preferredMarkdownViewMode?: 'rich') => void
-  onOpenPreview: () => void
-  onOpenMarkdownPreview: () => void
-  onToggleSideBySide: () => void
-  onEditorToggleChange: (next: EditorToggleValue) => void
-  onToggleMarkdownTableOfContents: () => void
-  onToggleMarkdownFrontmatter: () => void
-  onExportMarkdownToPdf: () => void
-  createArtifactRequest?: () => Promise<ArtifactWriteRequest>
   onContentChange: (content: string) => void
   onContentChangeForFile: (file: OpenFile, content: string) => void
   onDirtyStateHint: (dirty: boolean) => void
