@@ -61,16 +61,29 @@ export function buildMainDeliveryDiagnostics(session: PtyIpcSession): PtyMainDel
   }
 }
 
-export function readCurrentPtyRendererDeliveryDebugSnapshot(
-  session: PtyIpcSession
-): PtyRendererDeliveryDebugSnapshot {
+function pendingDataLengths(pendingData: PtyIpcSession['pendingData']) {
   let pendingChars = 0
   let maxPendingCharsByPty = 0
-  for (const pending of session.pendingData.values()) {
+  for (const pending of pendingData.values()) {
     const chars = pending.data.length
     pendingChars += chars
     maxPendingCharsByPty = Math.max(maxPendingCharsByPty, chars)
   }
+  return { pendingChars, maxPendingCharsByPty }
+}
+
+function countHiddenPtys(ids: Iterable<string>): number {
+  let count = 0
+  for (const id of ids) {
+    count += isHiddenRendererPty(id) ? 1 : 0
+  }
+  return count
+}
+
+export function readCurrentPtyRendererDeliveryDebugSnapshot(
+  session: PtyIpcSession
+): PtyRendererDeliveryDebugSnapshot {
+  const { pendingChars, maxPendingCharsByPty } = pendingDataLengths(session.pendingData)
   const hiddenDeliveryDebug = getHiddenRendererPtyDeliveryDebug()
   let rendererInFlightPtyCount = 0
   let maxRendererInFlightCharsByPty = 0
@@ -82,18 +95,8 @@ export function readCurrentPtyRendererDeliveryDebugSnapshot(
     maxRendererInFlightCharsByPty = Math.max(maxRendererInFlightCharsByPty, inFlight)
   }
   // Hidden gating on a renderer-reported visible pane indicates starvation.
-  let hiddenDeliveryGatedVisiblePtyCount = 0
-  for (const id of visibleRendererPtys) {
-    if (isHiddenRendererPty(id)) {
-      hiddenDeliveryGatedVisiblePtyCount++
-    }
-  }
-  let hiddenDeliveryGatedActivePtyCount = 0
-  for (const id of activeRendererPtys) {
-    if (isHiddenRendererPty(id)) {
-      hiddenDeliveryGatedActivePtyCount++
-    }
-  }
+  const hiddenDeliveryGatedVisiblePtyCount = countHiddenPtys(visibleRendererPtys)
+  const hiddenDeliveryGatedActivePtyCount = countHiddenPtys(activeRendererPtys)
   return {
     pendingPtyCount: session.pendingData.size,
     pendingChars,
@@ -121,13 +124,7 @@ export function readCurrentPtyRendererDeliveryDebugSnapshot(
 }
 
 export function seedPtyRendererDeliveryPeaksFromCurrentState(session: PtyIpcSession): void {
-  let pendingChars = 0
-  let maxPendingCharsByPty = 0
-  for (const pending of session.pendingData.values()) {
-    const chars = pending.data.length
-    pendingChars += chars
-    maxPendingCharsByPty = Math.max(maxPendingCharsByPty, chars)
-  }
+  const { pendingChars, maxPendingCharsByPty } = pendingDataLengths(session.pendingData)
   session.peakPendingChars = pendingChars
   session.peakMaxPendingCharsByPty = maxPendingCharsByPty
   session.peakRendererInFlightChars = session.rendererInFlightTotalChars
