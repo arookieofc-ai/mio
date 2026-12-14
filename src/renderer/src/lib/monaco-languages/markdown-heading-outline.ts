@@ -42,13 +42,13 @@ function frontMatterEnd(lines: readonly string[]): number {
   return 0
 }
 
-type FlatHeading = Omit<MarkdownHeadingSection, 'endLine' | 'children'>
-
-// Why: a line scan keeps sticky scroll cheap on every edit; a full remark parse would block typing in large files.
-function scanHeadings(lines: readonly string[]): FlatHeading[] {
-  const headings: FlatHeading[] = []
+/** Heading sections nested by level, each spanning until the next heading of the same or a higher level. */
+export function buildMarkdownHeadingSections(lines: readonly string[]): MarkdownHeadingSection[] {
+  const roots: MarkdownHeadingSection[] = []
+  const open: MarkdownHeadingSection[] = []
   let fence: string | null = null
   let previousIsParagraph = false
+  // Why: a line scan keeps sticky scroll cheap on every edit; a full remark parse would block typing in large files.
   for (let index = frontMatterEnd(lines); index < lines.length; index += 1) {
     const line = lines[index]
     if (fence) {
@@ -69,44 +69,30 @@ function scanHeadings(lines: readonly string[]): FlatHeading[] {
       continue
     }
     const atx = line.match(ATX_HEADING)
-    if (atx) {
-      headings.push({
-        level: atx[1].length,
-        title: (atx[2] ?? '').trim(),
-        startLine: index + 1,
-        headingEndLine: index + 1
-      })
-      previousIsParagraph = false
+    const underline = atx ? undefined : line.match(SETEXT_UNDERLINE)?.[1]
+    if (!atx && (!underline || !previousIsParagraph)) {
+      previousIsParagraph = line.trim() !== '' && !NON_PARAGRAPH_START.test(line)
       continue
     }
-    const underline = line.match(SETEXT_UNDERLINE)?.[1]
-    if (underline && previousIsParagraph) {
-      headings.push({
-        level: underline[0] === '=' ? 1 : 2,
-        title: lines[index - 1].trim(),
-        startLine: index,
-        headingEndLine: index + 1
-      })
-      previousIsParagraph = false
-      continue
-    }
-    previousIsParagraph = line.trim() !== '' && !NON_PARAGRAPH_START.test(line)
-  }
-  return headings
-}
 
-/** Heading sections nested by level, each spanning until the next heading of the same or a higher level. */
-export function buildMarkdownHeadingSections(lines: readonly string[]): MarkdownHeadingSection[] {
-  const roots: MarkdownHeadingSection[] = []
-  const open: MarkdownHeadingSection[] = []
-  for (const heading of scanHeadings(lines)) {
-    for (let last = open.at(-1); last && last.level >= heading.level; last = open.at(-1)) {
-      last.endLine = heading.startLine - 1
+    const level = atx ? atx[1].length : underline?.[0] === '=' ? 1 : 2
+    const title = atx ? (atx[2] ?? '').trim() : lines[index - 1].trim()
+    const startLine = atx ? index + 1 : index
+    for (let last = open.at(-1); last && last.level >= level; last = open.at(-1)) {
+      last.endLine = startLine - 1
       open.pop()
     }
-    const section: MarkdownHeadingSection = { ...heading, endLine: lines.length, children: [] }
+    const section: MarkdownHeadingSection = {
+      level,
+      title,
+      startLine,
+      headingEndLine: index + 1,
+      endLine: lines.length,
+      children: []
+    }
     ;(open.at(-1)?.children ?? roots).push(section)
     open.push(section)
+    previousIsParagraph = false
   }
   return roots
 }
