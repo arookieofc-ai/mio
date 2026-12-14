@@ -1,8 +1,11 @@
 import { defineMethod } from '../../core'
+import { readAgentOrchestrationProjectionRecords } from '../../../orchestration/addressing/orchestration-fleet-agent-status-snapshot'
+import { readSessionParents } from '../../../orchestration/crew/session-worker-parent-lineage'
 import {
   AGENT_ACTIVITY_ORCHESTRATION_METHOD,
   AgentActivityClearParams,
   AgentActivityOrchestrationParams,
+  AgentActivitySessionParentsParams,
   AgentActivitySetReadParams,
   type AgentActivityOrchestrationResult
 } from '../../../../../shared/rpc-contract/agent-activity/agent-activity-params'
@@ -32,6 +35,17 @@ export const AGENT_ACTIVITY_METHODS = [
       await runtime.applyAgentPaneActivity({ kind: 'clear', paneKeys: params.paneKeys })
       return { applied: true }
     }
+  }),
+  defineMethod({
+    name: 'agentActivity.sessionParents',
+    permission: 'workspace',
+    params: AgentActivitySessionParentsParams,
+    handler: async ({ sessionIds }, { runtime }) =>
+      readSessionParents(
+        runtime.getExistingOrchestrationDb(),
+        readAgentOrchestrationProjectionRecords(),
+        sessionIds
+      )
   }),
   // Paired desktops nest this host's workers by these; their own graph reply knows only their own Dispatches.
   defineMethod({

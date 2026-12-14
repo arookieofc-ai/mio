@@ -1,5 +1,9 @@
 import type { OrchestrationDb } from '../db/orchestration-db'
 import { currentRunCoordinatorMioSessionIdSql } from '../db/runs/run-coordinator-mio-session'
+import {
+  createCanonicalSessionResolver,
+  type AgentSessionRecordReader
+} from '../addressing/session-lineage/structured-session-lineage'
 
 type SessionParentRow = {
   session: string
@@ -40,4 +44,37 @@ export function readSessionWorkerParentLineage(
     }
   }
   return parents
+}
+
+/** Open and retained chats can be absent from the recent history page. */
+export function readSessionParents(
+  db: OrchestrationDb | null,
+  records: AgentSessionRecordReader | null,
+  sessionIds: readonly string[]
+): Record<string, string> {
+  if (!db) {
+    return {}
+  }
+  const resolve = createCanonicalSessionResolver(records)
+  const requested = new Set(sessionIds)
+  const candidates = new Set(requested)
+  for (const id of candidates) {
+    for (const previous of records?.listClearedFrom?.(id) ?? []) {
+      candidates.add(previous)
+    }
+  }
+  const lineage = readSessionWorkerParentLineage(db, [...candidates])
+  const parents = new Map<string, string>()
+  for (const id of candidates) {
+    const parent = lineage.get(id)
+    if (!parent) {
+      continue
+    }
+    const childId = resolve(id)
+    const parentId = resolve(parent)
+    if (requested.has(childId) && childId !== parentId && !parents.has(childId)) {
+      parents.set(childId, parentId)
+    }
+  }
+  return Object.fromEntries(parents)
 }
