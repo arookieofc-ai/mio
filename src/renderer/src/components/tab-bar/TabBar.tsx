@@ -7,6 +7,8 @@ import { useTabBarRuntimeModel } from './model/use-tab-bar-runtime-model'
 import { useTabBarCreateMenuController } from './create-menu/use-tab-bar-create-menu-controller'
 import { usePluginNewFileMenuOptions } from './create-menu/use-plugin-new-file-menu-options'
 import { useTabBarItemProjection } from './model/use-tab-bar-item-projection'
+import { useAppStore } from '../../store/index'
+import { selectWorktreeAgentOrchestration } from '../sidebar/workspace-card/activity/worktree-agent-orchestration-index'
 import { renderTabBarSurface } from './strip/tab-bar-surface'
 import { useTabBarItemActions } from './model/use-tab-bar-item-actions'
 import { useActiveClientHostedBrowserRowId } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
@@ -95,13 +97,17 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     createMenuOptions: pluginCreateMenu.menuOptions,
     handleSelectCreateMenuOption: pluginCreateMenu.onSelectMenuOption
   }
+  const worktreeOrchestration = useAppStore((state) =>
+    selectWorktreeAgentOrchestration(state, worktreeId)
+  )
   const projectedItems = useTabBarItemProjection({
     props,
     resolvedGroupId: runtime.resolvedGroupId,
     unifiedTabs: runtime.unifiedTabs,
     unifiedTabByVisibleId: runtime.unifiedTabByVisibleId,
     generatedTabTitlesEnabled: runtime.generatedTabTitlesEnabled,
-    statusByRelativePath: runtime.statusByRelativePath
+    statusByRelativePath: runtime.statusByRelativePath,
+    worktreeOrchestration
   })
   const botsEnabled = useBotsEnabled()
   const bots = useBots(botsEnabled && parseWorkspaceKey(worktreeId)?.type === 'folder')
