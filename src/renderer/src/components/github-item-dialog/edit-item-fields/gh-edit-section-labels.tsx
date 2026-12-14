@@ -22,6 +22,66 @@ const checkIcon = (
   </svg>
 )
 
+type LabelsPickerProps = {
+  localLabels: string[]
+  repoLabels: { data: string[]; loading: boolean; error: string | null }
+  repositoryLabelsUrl: string | null
+  isPending: boolean
+  popoverOpen: boolean
+  onPopoverOpenChange: (open: boolean) => void
+  onToggle: (label: string) => void
+}
+
+function renderLabelsPicker(
+  layout: 'sidebar' | 'column' | 'pill',
+  localLabels: LabelsPickerProps['localLabels'],
+  repoLabels: LabelsPickerProps['repoLabels'],
+  repositoryLabelsUrl: LabelsPickerProps['repositoryLabelsUrl'],
+  onPopoverOpenChange: LabelsPickerProps['onPopoverOpenChange'],
+  onToggle: LabelsPickerProps['onToggle']
+): React.JSX.Element {
+  const sidebar = layout === 'sidebar'
+  return (
+    <GHEditSectionMetadataPickerContent align={layout === 'pill' ? 'start' : 'end'}>
+      {repoLabels.error ? (
+        <div className="px-2 py-3 text-center text-[12px] text-destructive">{repoLabels.error}</div>
+      ) : null}
+      {!repoLabels.error ? (
+        <div>
+          {repoLabels.data.map((label) => {
+            const selected = localLabels.includes(label)
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => onToggle(label)}
+                aria-pressed={sidebar ? selected : undefined}
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-[12px] hover:bg-accent"
+              >
+                <span
+                  className={cn(
+                    'flex size-3.5 items-center justify-center rounded-sm border',
+                    sidebar && 'shrink-0',
+                    selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input'
+                  )}
+                >
+                  {selected && checkIcon}
+                </span>
+                {sidebar ? <span className="min-w-0 wrap-anywhere text-left">{label}</span> : label}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+      <GitHubLabelsSettingsLink
+        url={repositoryLabelsUrl}
+        separated={!repoLabels.error && repoLabels.data.length > 0}
+        onOpen={() => onPopoverOpenChange(false)}
+      />
+    </GHEditSectionMetadataPickerContent>
+  )
+}
+
 export function GHEditSectionLabelsColumn({
   sidebar,
   localLabels,
@@ -31,16 +91,7 @@ export function GHEditSectionLabelsColumn({
   popoverOpen,
   onPopoverOpenChange,
   onToggle
-}: {
-  sidebar: boolean
-  localLabels: string[]
-  repoLabels: { data: string[]; loading: boolean; error: string | null }
-  repositoryLabelsUrl: string | null
-  isPending: boolean
-  popoverOpen: boolean
-  onPopoverOpenChange: (open: boolean) => void
-  onToggle: (label: string) => void
-}): React.JSX.Element {
+}: LabelsPickerProps & { sidebar: boolean }): React.JSX.Element {
   const t = useTranslate()
   return (
     <section className="min-w-0">
@@ -55,51 +106,14 @@ export function GHEditSectionLabelsColumn({
             isPending={isPending}
             disabled={isPending || repoLabels.loading}
           />
-          <GHEditSectionMetadataPickerContent align="end">
-            {repoLabels.error ? (
-              <div className="px-2 py-3 text-center text-[12px] text-destructive">
-                {repoLabels.error}
-              </div>
-            ) : null}
-            {!repoLabels.error ? (
-              <div>
-                {repoLabels.data.map((label) => {
-                  const selected = localLabels.includes(label)
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => onToggle(label)}
-                      aria-pressed={sidebar ? selected : undefined}
-                      className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-[12px] hover:bg-accent"
-                    >
-                      <span
-                        className={cn(
-                          'flex size-3.5 items-center justify-center rounded-sm border',
-                          sidebar && 'shrink-0',
-                          selected
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-input'
-                        )}
-                      >
-                        {selected && checkIcon}
-                      </span>
-                      {sidebar ? (
-                        <span className="min-w-0 wrap-anywhere text-left">{label}</span>
-                      ) : (
-                        label
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            ) : null}
-            <GitHubLabelsSettingsLink
-              url={repositoryLabelsUrl}
-              separated={!repoLabels.error && repoLabels.data.length > 0}
-              onOpen={() => onPopoverOpenChange(false)}
-            />
-          </GHEditSectionMetadataPickerContent>
+          {renderLabelsPicker(
+            sidebar ? 'sidebar' : 'column',
+            localLabels,
+            repoLabels,
+            repositoryLabelsUrl,
+            onPopoverOpenChange,
+            onToggle
+          )}
         </Popover>
       </GHEditSectionMetadataHeading>
       {localLabels.length === 0 ? (
@@ -135,15 +149,7 @@ export function GHEditSectionLabelsPill({
   popoverOpen,
   onPopoverOpenChange,
   onToggle
-}: {
-  localLabels: string[]
-  repoLabels: { data: string[]; loading: boolean; error: string | null }
-  repositoryLabelsUrl: string | null
-  isPending: boolean
-  popoverOpen: boolean
-  onPopoverOpenChange: (open: boolean) => void
-  onToggle: (label: string) => void
-}): React.JSX.Element {
+}: LabelsPickerProps): React.JSX.Element {
   const t = useTranslate()
   return (
     <Popover open={popoverOpen} onOpenChange={onPopoverOpenChange}>
@@ -171,42 +177,14 @@ export function GHEditSectionLabelsPill({
           )}
         </button>
       </PopoverTrigger>
-      <GHEditSectionMetadataPickerContent align="start">
-        {repoLabels.error ? (
-          <div className="px-2 py-3 text-center text-[12px] text-destructive">
-            {repoLabels.error}
-          </div>
-        ) : null}
-        {!repoLabels.error ? (
-          <div>
-            {repoLabels.data.map((label) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => onToggle(label)}
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-[12px] hover:bg-accent"
-              >
-                <span
-                  className={cn(
-                    'flex size-3.5 items-center justify-center rounded-sm border',
-                    localLabels.includes(label)
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-input'
-                  )}
-                >
-                  {localLabels.includes(label) && checkIcon}
-                </span>
-                {label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <GitHubLabelsSettingsLink
-          url={repositoryLabelsUrl}
-          separated={!repoLabels.error && repoLabels.data.length > 0}
-          onOpen={() => onPopoverOpenChange(false)}
-        />
-      </GHEditSectionMetadataPickerContent>
+      {renderLabelsPicker(
+        'pill',
+        localLabels,
+        repoLabels,
+        repositoryLabelsUrl,
+        onPopoverOpenChange,
+        onToggle
+      )}
     </Popover>
   )
 }
