@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { ChevronRight, Flame } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { requestChatDiffReveal } from '@/store/native-chat/chat-turn-diffs-focus'
 import type { ChatTurnDiffSessionRecord } from '@/store/native-chat/chat-turn-diffs-store'
@@ -24,6 +24,21 @@ function tileShade(proportion: number): string {
   return `color-mix(in srgb, var(--chart-1) ${8 + Math.round(proportion * 18)}%, var(--card))`
 }
 
+type HotspotLabelValues = { file: string; added: number; removed: number; turns: number }
+
+const hotspotTileLabel = (t: Translate, values: HotspotLabelValues): string =>
+  t(
+    'components.rightSidebar.chatChanges.hotspotTileLabel',
+    '{{file}}, added {{added}} lines, removed {{removed}} lines, turns touched {{turns}}',
+    values
+  )
+
+const hotspotTitle = (t: Translate): string =>
+  t(
+    'components.rightSidebar.chatChanges.hotspotTitle',
+    'Changed-file hotspots · area = touch volume'
+  )
+
 function HotspotListRow({
   tile,
   canOpen,
@@ -40,16 +55,12 @@ function HotspotListRow({
       disabled={!canOpen}
       onClick={() => onReveal(tile)}
       title={tile.relativePath}
-      aria-label={t(
-        'components.rightSidebar.chatChanges.hotspotTileLabel',
-        '{{file}}, added {{added}} lines, removed {{removed}} lines, turns touched {{turns}}',
-        {
-          file: tile.relativePath,
-          added: tile.added,
-          removed: tile.removed,
-          turns: tile.turnCount
-        }
-      )}
+      aria-label={hotspotTileLabel(t, {
+        file: tile.relativePath,
+        added: tile.added,
+        removed: tile.removed,
+        turns: tile.turnCount
+      })}
       className="flex w-full min-w-0 cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent motion-reduce:transition-none"
     >
       <span className="min-w-0 flex-1 truncate text-2xs">
@@ -89,16 +100,12 @@ function HotspotTile({
       disabled={!canOpen}
       onClick={() => onReveal(tile)}
       title={tile.relativePath}
-      aria-label={t(
-        'components.rightSidebar.chatChanges.hotspotTileLabel',
-        '{{file}}, added {{added}} lines, removed {{removed}} lines, turns touched {{turns}}',
-        {
-          file: tile.relativePath,
-          added: tile.added,
-          removed: tile.removed,
-          turns: tile.turnCount
-        }
-      )}
+      aria-label={hotspotTileLabel(t, {
+        file: tile.relativePath,
+        added: tile.added,
+        removed: tile.removed,
+        turns: tile.turnCount
+      })}
       style={{
         left: `${tile.x}%`,
         top: `${tile.y}%`,
@@ -187,15 +194,9 @@ export function ChatChangesHotspotMap({
           <Flame aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span
             className="min-w-0 truncate text-2xs font-medium text-muted-foreground"
-            title={t(
-              'components.rightSidebar.chatChanges.hotspotTitle',
-              'Changed-file hotspots · area = touch volume'
-            )}
+            title={hotspotTitle(t)}
           >
-            {t(
-              'components.rightSidebar.chatChanges.hotspotTitle',
-              'Changed-file hotspots · area = touch volume'
-            )}
+            {hotspotTitle(t)}
           </span>
           <span className="hidden shrink-0 text-3xs tabular-nums text-muted-foreground @[18rem]:inline">
             {t('components.rightSidebar.chatChanges.hotspotFiles', '{{count}} files', {
