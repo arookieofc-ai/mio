@@ -29,11 +29,8 @@ const LEVEL_GLYPH: Record<ConnectionLogEntry['level'], string> = {
 function formatTime(ts: number, baseTs: number): string {
   // Elapsed seconds expose connection stalls better than wall-clock time.
   const elapsed = Math.max(0, ts - baseTs) / 1000
-  if (elapsed < 10) {
-    return `+${elapsed.toFixed(2)}s`
-  }
   if (elapsed < 100) {
-    return `+${elapsed.toFixed(1)}s`
+    return `+${elapsed.toFixed(elapsed < 10 ? 2 : 1)}s`
   }
   return `+${Math.round(elapsed)}s`
 }
