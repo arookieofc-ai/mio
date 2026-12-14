@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { preflightProfileStateRuntime } from '../../persistence/profile-state/startup/profile-state-runtime-preflight'
+import { fileSha256 } from '../../node-runtime/pinned-runtime-materializer'
 import {
-  MIOD_STARTUP_PREFLIGHT_FLAG,
   MIOD_PROFILE_PREFLIGHT_TIMEOUT_MS,
   parseMiodProfilePreflight,
   miodProfilePreflightResponseSchema,
@@ -13,7 +13,7 @@ import {
 import { readMiodArtifactIdentity } from '../artifact-slots/miod-artifact-identity'
 import { MIOD_EXIT_CONFIGURATION } from '../serve-startup/miod-configuration-exit'
 import {
-  MIOD_SERVER_ENTRY_FILENAME,
+  MIOD_STARTUP_PREFLIGHT_ENTRY,
   MIOD_VERSION_FILENAME
 } from '../../../shared/remote-runtime/miod-distribution/miod-artifacts'
 import { MIOD_NODE_RUNTIME_IDENTITY } from '../../../shared/remote-runtime/miod-distribution/miod-node-runtime-identity'
@@ -32,6 +32,8 @@ import {
   MiodBundledRuntimeError,
   resolveBundledMiodSlot
 } from './miod-bundled-runtime'
+
+declare const MIOD_STARTUP_PREFLIGHT_SHA256: string
 
 let pendingQualification: { directory: string; key: string } | null = null
 // The last marker write; recording fails open, so it never rejects.
@@ -82,12 +84,15 @@ export function forgetBundledMiodStartupQualification(): void {
 }
 
 async function runStartupPreflightChild(directory: string, identity: string): Promise<void> {
+  const entry = join(directory, MIOD_STARTUP_PREFLIGHT_ENTRY)
+  if ((await fileSha256(entry)) !== MIOD_STARTUP_PREFLIGHT_SHA256) {
+    throw new MiodBundledRuntimeError('The startup preflight does not match the Mio server')
+  }
   const nonce = randomUUID()
   // Keep disposable SQLite ownership and native state out of the serving process.
   const result = await runProcess({
     program: process.execPath,
-    args: [join(directory, MIOD_SERVER_ENTRY_FILENAME), MIOD_STARTUP_PREFLIGHT_FLAG, nonce],
-    // Reuse the serving runtime code cache for this identical bundle.
+    args: [entry, nonce],
     env: { ...process.env, MIO_BACKGROUND_LAUNCH: '1', ...miodCompileCacheEnv(directory) },
     timeoutMs: MIOD_PROFILE_PREFLIGHT_TIMEOUT_MS,
     maxOutputBytes: 64 * 1024,
