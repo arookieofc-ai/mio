@@ -24,7 +24,13 @@ export function agentMessagePreviewLine(text: string): AgentMessagePreviewLine {
     }
     const plain = plainMarkdownLine(line)
     if (/[\p{L}\p{N}]/u.test(plain)) {
-      const cut = cutAtCodePoint(plain, PREVIEW_MAX_CHARS)
+      let cut = plain
+      if (plain.length > PREVIEW_MAX_CHARS) {
+        // Do not leave half of an emoji at the end of the preview.
+        const last = plain.charCodeAt(PREVIEW_MAX_CHARS - 1)
+        const end = last >= 0xd800 && last <= 0xdbff ? PREVIEW_MAX_CHARS - 1 : PREVIEW_MAX_CHARS
+        cut = `${plain.slice(0, end).trimEnd()}…`
+      }
       // A bare web address is a link only in the open message, so the row must open to reach it.
       const bareAddress = /(?:https?:\/\/|www\.)\S/.test(plain)
       return { line: cut, more: cut !== whole || bareAddress }
@@ -59,14 +65,4 @@ function plainMarkdownLine(line: string): string {
       .replace(/\s+/g, ' ')
       .trim()
   )
-}
-
-/** Cuts on a code-point boundary so a clipped emoji never leaves a lone surrogate. */
-function cutAtCodePoint(text: string, maxChars: number): string {
-  if (text.length <= maxChars) {
-    return text
-  }
-  const last = text.charCodeAt(maxChars - 1)
-  const end = last >= 0xd800 && last <= 0xdbff ? maxChars - 1 : maxChars
-  return `${text.slice(0, end).trimEnd()}…`
 }
