@@ -30,13 +30,12 @@ function cloneNode(node: GitHistoryGraphNode): GitHistoryGraphNode {
   return { id: node.id, color: node.color }
 }
 
-function resolveNodeColor(
-  id: string,
+export function getGitHistoryLaneColor(
+  inputIndex: number,
   hasParents: boolean,
   inputSwimlanes: GitHistoryGraphNode[],
   outputSwimlanes: GitHistoryGraphNode[]
 ): GitHistoryGraphColorId {
-  const inputIndex = inputSwimlanes.findIndex((node) => node.id === id)
   const circleIndex = inputIndex !== -1 ? inputIndex : inputSwimlanes.length
   // A root ends its own lane, so its output slot may now belong to another history.
   if (!hasParents && inputIndex !== -1) {
@@ -155,8 +154,8 @@ export function appendGitHistoryViewModels(
       .map((ref) => {
         let color = colorMap.get(ref.id)
         if (colorMap.has(ref.id) && color === undefined) {
-          color = resolveNodeColor(
-            historyItemId,
+          color = getGitHistoryLaneColor(
+            inputSwimlanes.findIndex((node) => node.id === historyItemId),
             firstParentId !== undefined,
             inputSwimlanes,
             outputSwimlanes
@@ -176,22 +175,6 @@ export function appendGitHistoryViewModels(
   }
 
   return viewModels
-}
-
-export function getGitHistoryItemColor(viewModel: GitHistoryItemViewModel): GitHistoryGraphColorId {
-  return resolveNodeColor(
-    viewModel.historyItem.id,
-    viewModel.historyItem.parentIds.length > 0,
-    viewModel.inputSwimlanes,
-    viewModel.outputSwimlanes
-  )
-}
-
-export function getGitHistoryItemLaneIndex(viewModel: GitHistoryItemViewModel): number {
-  const inputIndex = viewModel.inputSwimlanes.findIndex(
-    (node) => node.id === viewModel.historyItem.id
-  )
-  return inputIndex !== -1 ? inputIndex : viewModel.inputSwimlanes.length
 }
 
 export function buildDefaultGitHistoryColorMap(input: {
