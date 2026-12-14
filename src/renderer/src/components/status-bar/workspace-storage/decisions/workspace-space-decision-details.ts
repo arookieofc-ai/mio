@@ -1,3 +1,4 @@
+import type { WorkspaceDeletionReadiness } from '../manager/workspace-space-presentation'
 import type { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import type { MigrationUnsupportedPtyEntry } from '../../../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
@@ -20,22 +21,13 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { getWorktreeGitHubIssueRepository } from '../../../../../../shared/worktree/github-issue-repository'
 
-export type WorkspaceDecisionDetails = {
-  isActive: boolean
+export type WorkspaceDecisionDetails = WorkspaceDeletionReadiness & {
   canOpenWorkspace: boolean
   terminalTabCount: number
-  liveTerminalCount: number
-  activeAgentCount: number
   openEditorFileCount: number
-  dirtyEditorBufferCount: number
-  browserTabCount: number
-  changedFileCount: number | null
   branchStatus: string | null
-  reviewLabel: string | null
-  issueLabel: string | null
   /** Cache key of the shown linked issue; changes when the link or its owning host changes. */
   issueCacheKey: string | null
-  linearIssueLabel: string | null
 }
 
 export type WorkspaceDecisionInputs = {
