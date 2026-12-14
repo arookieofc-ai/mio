@@ -1,7 +1,12 @@
 import type {
+  AutomationPipelineNode,
   PipelineExecution,
   PipelineVisit
 } from '../../../../../shared/automations/automation-pipeline'
+import {
+  assessAnalysisShiftLeftAlignment,
+  formatShiftLeftHoldRequirementError
+} from '../../../../../shared/automations/shift-left-alignment'
 import type { GitHubWorkflowEvidence } from '../../../../../shared/automations/github-workflow-gate'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import type { OrchestrationDbConnection } from '../orchestration-db'
@@ -58,10 +63,19 @@ export function recordPipelineRouteActivity(
 }
 
 export function resolvePipelineHoldAnswer(
+  node: AutomationPipelineNode | undefined,
   visit: PipelineVisit,
+  next: readonly string[],
   question: string | undefined,
-  decision: PipelineRoute
+  decision: PipelineRoute,
+  taskResult: string | null | undefined
 ): void {
+  if (node?.alignOnHighRisk && next.length > 0 && !question) {
+    const alignment = assessAnalysisShiftLeftAlignment(taskResult ?? '')
+    if (alignment.requiresAlignment) {
+      throw new Error(formatShiftLeftHoldRequirementError(alignment))
+    }
+  }
   if (question && 'next' in decision && decision.reason?.trim()) {
     visit.resolvedHold = { question, answer: decision.reason.trim() }
   }

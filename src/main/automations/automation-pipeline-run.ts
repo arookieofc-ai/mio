@@ -8,6 +8,7 @@ import { automationRunMemoryLabel } from '../bots/bot-turn-source'
 import { randomUUID } from 'node:crypto'
 import { githubWorkflowIssueFromUrl } from '../../shared/automations/github-workflow-gate'
 import { runtimePipelineNode } from '../../shared/automations/pipeline-runtime'
+import { COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE } from '../../shared/automations/shift-left-alignment'
 import {
   pipelineWorkerFailureStops,
   type AutomationPipeline
@@ -51,9 +52,8 @@ export function buildPipelineCoordinatorInstructions(args: {
 }): string {
   const { automationPrompt, runId, pipeline, defaults, overrides, githubIssue, eventContext } = args
   const hasRuntimeSteps = pipeline.nodes.some(runtimePipelineNode)
-  const hasManualGitHubGates = pipeline.nodes.some(
-    (node) => node.githubGate && !node.githubGate.automatic
-  )
+  const hasManualGitHubGates = pipeline.nodes.some((n) => n.githubGate && !n.githubGate.automatic)
+  const hasShiftLeft = pipeline.nodes.some((n) => n.alignOnHighRisk)
   const defaultFlags = formatPipelineWorkerStartFlags(defaults).join(' ')
   const customNodeSummaries = pipeline.nodes
     .filter((node) => !runtimePipelineNode(node))
@@ -81,6 +81,7 @@ export function buildPipelineCoordinatorInstructions(args: {
     hasRuntimeSteps
       ? 'Mio executes testGate and automatic githubGate visits and routes them from recorded evidence. Leave those visits to Mio and start only agent visits.'
       : undefined,
+    hasShiftLeft ? COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE : undefined,
     githubIssue && hasManualGitHubGates
       ? 'On a node with githubGate, use mio orchestration task-route --verify-github --run <runId> --id <taskId>. On the first checks visit include --pr <number> from the worker report. Mio routes from verified GitHub results. If the gate is waiting, verify again after the checks or user action. Leave merging to the user.'
       : undefined,

@@ -5,6 +5,7 @@ import {
   type AutomationPipelineNode,
   type PipelineEdge
 } from '../../../../shared/automations/automation-pipeline'
+import { ANALYZE_SHIFT_LEFT_PROMPT_GUIDANCE } from '../../../../shared/automations/shift-left-alignment'
 import type { HarnessPolicy } from '../../../../shared/harness/harness-policy'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { WorkflowAgentSelection } from './workflow-agent-turn'
@@ -73,17 +74,16 @@ export function compileWorkflowPipeline(
       index + 1 < primary.length ? `step-${index + 2}` : needCompletion ? 'completion' : undefined
     const label = labelOf(node)
     if (node.kind === 'analyze' || node.kind === 'implement') {
-      nodes.push(
-        workerNode(
-          id,
-          label,
-          node,
-          selection,
-          node.kind === 'analyze'
-            ? 'Inspect the workspace and report an implementation plan. Leave files and Git history untouched.'
-            : 'Implement the required changes in this workspace. Leave changes uncommitted for verification.'
-        )
+      const compiled = workerNode(
+        id,
+        label,
+        node,
+        selection,
+        node.kind === 'analyze'
+          ? ANALYZE_SHIFT_LEFT_PROMPT_GUIDANCE
+          : 'Implement the required changes in this workspace. Leave changes uncommitted for verification.'
       )
+      nodes.push(node.kind === 'analyze' ? { ...compiled, alignOnHighRisk: true } : compiled)
       addEdge(id, next)
       continue
     }

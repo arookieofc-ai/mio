@@ -45,6 +45,7 @@ export type AutomationPipelineNode = {
   dependsOn?: string[]
   githubGate?: GitHubWorkflowGate
   testGate?: PipelineTestGate
+  alignOnHighRisk?: boolean
   workerAttempts?: number
   workerLaunch?: { agent: TuiAgent; model?: string }
 }
@@ -140,6 +141,7 @@ export const AutomationPipelineSchema = lazyZodSchema(() => {
             dependsOn: z.array(id).max(MAX_AUTOMATION_PIPELINE_NODES).optional(),
             githubGate: GitHubWorkflowGateSchema.optional(),
             testGate: pipelineTestGateSchema(id).optional(),
+            alignOnHighRisk: z.boolean().optional(),
             workerAttempts: z.number().int().min(2).max(5).optional(),
             workerLaunch: z
               .strictObject({

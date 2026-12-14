@@ -1,5 +1,6 @@
 import type { AutomationPipeline } from '../../../shared/automations/automation-pipeline'
 import { runtimePipelineNode } from '../../../shared/automations/pipeline-runtime'
+import { COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE } from '../../../shared/automations/shift-left-alignment'
 
 export function pipelineCoordinatorPrompt({
   runId,
@@ -21,6 +22,9 @@ export function pipelineCoordinatorPrompt({
     `After a completed visit, read its report and outgoing edges. For matching edges run mio orchestration task-route --run ${runId} --id <completedTaskId> --next <targetNodeId[,targetNodeId...]> --reason "<evidence for the route>" once. A back edge starts a fresh round. Use --finish to end that branch early or --hold "<question>" to wait for the user's decision. A leaf ends automatically. Read ready Tasks again after routing. Report a failure or step limit and summarize when finished.`,
     pipeline.nodes.some(runtimePipelineNode)
       ? 'Mio executes managed visits and routes them from recorded evidence. Start only agent visits. If only managed visits are ready, end this turn now so Mio can execute them and wake you.'
+      : undefined,
+    pipeline.nodes.some((node) => node.alignOnHighRisk)
+      ? COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE
       : undefined,
     pipeline.nodes.some((node) => node.testGate && 'regression' in node.testGate)
       ? "If expected behavior is ambiguous, route --hold with one specific question. After the user answers, include their answer in --reason when routing. If they decline to continue a held Run-scoped defect, --finish --reason records a stopped, unverified Run and releases the checkout. Otherwise proceed. On a Run-scoped reproduction, Mio accepts the preparation worker's JSON report or your --acceptance-file <path|-> on task-route --next reproduce. If the report is incomplete, inspect the committed check, assemble its criterion, command, inputs, failure, success and verify as JSON in a temporary file outside the checkout, and retry that route. Mio runs the check."
