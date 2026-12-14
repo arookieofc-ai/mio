@@ -5,8 +5,7 @@ import type {
 import type { UsageEventAttribution } from '../usage/worktree-attribution/usage-event-attribution'
 export type ClaudeUsageProcessedFile = UsageResumableFileStamp & { lineCount: number }
 
-export type ClaudeUsageLocationBreakdown = ClaudeUsageTokenTotals & {
-  locationKey: string
+type ClaudeUsageProjectTotals = ClaudeUsageTokenTotals & {
   projectLabel: string
   repoId: string | null
   worktreeId: string | null
@@ -14,6 +13,8 @@ export type ClaudeUsageLocationBreakdown = ClaudeUsageTokenTotals & {
   /** Subset from requests over the model's long-context threshold. */
   longContext?: ClaudeUsageTokenTotals
 }
+
+export type ClaudeUsageLocationBreakdown = ClaudeUsageProjectTotals & { locationKey: string }
 
 export type ClaudeUsageSession = {
   sessionId: string
@@ -33,17 +34,11 @@ export type ClaudeUsageSession = {
   locationBreakdown: ClaudeUsageLocationBreakdown[]
 }
 
-export type ClaudeUsageDailyAggregate = ClaudeUsageTokenTotals & {
+export type ClaudeUsageDailyAggregate = ClaudeUsageProjectTotals & {
   day: string
   model: string | null
   projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-  turnCount: number
   zeroCacheReadTurnCount: number
-  /** Subset from requests over the model's long-context threshold. */
-  longContext?: ClaudeUsageTokenTotals
 }
 
 export type ClaudeUsagePersistedState = UsageProviderStoreState<
