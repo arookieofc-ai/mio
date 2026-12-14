@@ -6,7 +6,6 @@ import type {
   WorkspaceCleanupPresence,
   WorkspaceCleanupReviewState,
   WorkspaceCleanupSortDirectionState,
-  WorkspaceCleanupSortField,
   WorkspaceCleanupTicketSource,
   WorkspaceCleanupTriState
 } from './workspace-cleanup-filter-model'
@@ -89,7 +88,7 @@ export const WORKSPACE_CLEANUP_SORT_DIRECTION_VALUES: WorkspaceCleanupSortDirect
   'asc',
   'desc'
 ]
-export const WORKSPACE_CLEANUP_SORT_FIELD_VALUES: WorkspaceCleanupSortField[] = [
+const SORT_FIELDS = [
   'last-activity',
   'last-visited',
   'created',
@@ -108,7 +107,10 @@ export const WORKSPACE_CLEANUP_SORT_FIELD_VALUES: WorkspaceCleanupSortField[] = 
   'ticket',
   'local-context',
   'blocker-count'
-]
+] as const satisfies string[]
+
+export type WorkspaceCleanupSortField = (typeof SORT_FIELDS)[number]
+export const WORKSPACE_CLEANUP_SORT_FIELD_VALUES: WorkspaceCleanupSortField[] = SORT_FIELDS
 
 export function getWorkspaceCleanupBlockerSeverity(blocker: WorkspaceCleanupBlocker): number {
   return BLOCKER_SEVERITY[blocker] ?? 0
