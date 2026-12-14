@@ -7,31 +7,21 @@ import {
 } from 'lucide-react-native'
 import type { MobileStatusToken } from '../pull-request/checks/pr-checks-presentation'
 
-// Share status tokens between workspace PR badge and sidebar to prevent color drift, matching desktop ReviewIcon.
-// Accept raw generic hosted-review strings across providers: merged purple, open green, closed red, draft/unknown muted.
+type PRStateVisual = { token: MobileStatusToken; icon: () => LucideIcon }
+
+// Desktop tones and glyphs, shared by the workspace badge and PR sidebar.
+const PR_STATE_VISUALS = new Map<string, PRStateVisual>([
+  ['merged', { token: 'statusPurple', icon: () => GitMerge }],
+  ['open', { token: 'statusGreen', icon: () => GitPullRequest }],
+  ['closed', { token: 'statusRed', icon: () => GitPullRequestClosed }],
+  ['draft', { token: 'textSecondary', icon: () => GitPullRequestDraft }]
+])
+
 export function prStateToken(state: string): MobileStatusToken {
-  switch (state.toLowerCase()) {
-    case 'merged':
-      return 'statusPurple'
-    case 'open':
-      return 'statusGreen'
-    case 'closed':
-      return 'statusRed'
-    default:
-      return 'textSecondary'
-  }
+  return PR_STATE_VISUALS.get(state.toLowerCase())?.token ?? 'textSecondary'
 }
 
-// Glyph per state, like GitHub and desktop's getReviewStateIcon; open and unknown keep the plain PR glyph.
 export function prStateIcon(state: string): LucideIcon {
-  switch (state.toLowerCase()) {
-    case 'merged':
-      return GitMerge
-    case 'closed':
-      return GitPullRequestClosed
-    case 'draft':
-      return GitPullRequestDraft
-    default:
-      return GitPullRequest
-  }
+  const visual = PR_STATE_VISUALS.get(state.toLowerCase())
+  return visual ? visual.icon() : GitPullRequest
 }
