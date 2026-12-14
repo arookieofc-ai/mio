@@ -4,10 +4,8 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../../src/shared/execution-host/execution-host'
-import { chatPaneKey } from '../../../../../../src/shared/agent-session/view/structured-agent-session-projection'
-import { botHomeWorktreeId, hostBotsKey } from '../../../../bots/host-bots-read'
+import { hostBotsKey } from '../../../../bots/host-bots-read'
 import { useOpenBotHome } from '../../../../bots/use-open-bot-home'
-import { openMobileStructuredSession } from '../../agent-session/open-mobile-structured-session'
 import { useOpenMobileSession } from '../../../use-open-mobile-session'
 import { useOpenMobileAutomations } from '../../../../automations/use-open-mobile-automations'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
@@ -19,7 +17,7 @@ import {
   type MobileBotCardHost,
   type MobileBotCardOfferEdit
 } from './mobile-bot-card-host'
-import { botCardChatOpener } from './mobile-bot-card-chat-open'
+import { useMobileBotChatOpener } from './use-mobile-bot-chat-opener'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 
 /** Gives a chat's bot cards their host, and holds New bot for an offer card's Edit: the computer is
@@ -45,37 +43,12 @@ export function MobileBotCardHostProvider({
   const openMobileSession = useOpenMobileSession()
   const openMobileAutomations = useOpenMobileAutomations()
   const openBotHome = useOpenBotHome()
-  const chatOpener = useMemo(
-    () =>
-      botCardChatOpener({
-        ready: async (bot, chatId, current) =>
-          client
-            ? openMobileStructuredSession({
-                client,
-                current,
-                source: {
-                  kind: 'history',
-                  structuredSession: { sessionId: chatId, workspaceId: botHomeWorktreeId(bot) }
-                }
-              })
-            : { kind: 'superseded' },
-        show: (bot, chatId, opened) =>
-          openMobileSession({
-            hostId: pairedHostId,
-            ...(executionHost ? { executionHost } : {}),
-            worktreeId: opened.worktreeId,
-            paneKey: chatPaneKey(chatId),
-            name: bot.name
-          }),
-        // Every bot a card names runs on this chat's computer, so its Home opens here, not through link lookup.
-        home: (bot, current) =>
-          openBotHome(
-            { pairedHostId, executionHost: executionHost ?? LOCAL_EXECUTION_HOST_ID },
-            bot,
-            { current }
-          )
-      }),
-    [client, pairedHostId, executionHost, openMobileSession, openBotHome]
+  const chatOpener = useMobileBotChatOpener(
+    client,
+    pairedHostId,
+    executionHost,
+    openMobileSession,
+    openBotHome
   )
   // Leaving this chat drops an open still waiting on the host.
   useFocusEffect(useCallback(() => chatOpener.cancel, [chatOpener]))
