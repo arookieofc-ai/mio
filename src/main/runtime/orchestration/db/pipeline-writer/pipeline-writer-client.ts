@@ -16,6 +16,7 @@ import {
 import { WorkerThreadRequestQueue } from '../../../../worker-threads/worker-thread-request-queue'
 import { spawnWorkerThread } from '../../../../worker-threads/worker-thread-spawn'
 import { OrchestrationError } from '../../orchestration-error'
+import { recordWorkspaceIntentEntry } from '../../../../intent-ledger/intent-ledger-store'
 import type { OrchestrationDb } from '../orchestration-db'
 import type { PipelineRuntimeTarget } from '../../../../../shared/automations/pipeline-runtime'
 import type {
@@ -135,6 +136,16 @@ export async function routePipelineVisit(
   })
   if (!result || !('task' in result)) {
     throw new Error('Missing workflow route result.')
+  }
+  if (result.resolvedHold && result.runtimeCwd) {
+    // Capture human decisions made on held workflow questions for future runs in this workspace.
+    void recordWorkspaceIntentEntry(result.runtimeCwd, {
+      source: 'hold-decision',
+      paths: [],
+      decision: result.resolvedHold.answer,
+      why: result.resolvedHold.question,
+      runId: run.id
+    }).catch(() => {})
   }
   notifyPipelineTopologyChanged(db, run.id)
   return result

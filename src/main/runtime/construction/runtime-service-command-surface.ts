@@ -46,6 +46,7 @@ export type RuntimeServiceCommandSurface = {
   dispatchPluginNotification: RuntimeMobileNotificationController['dispatchPlugin']
   dispatchOwnerNotice: RuntimeMobileNotificationController['dispatchOwnerNotice']
   setMobilePushRegistrar: RuntimeMobileNotificationController['setPushRegistrar']
+  hasActiveMobilePushRegistration: RuntimeMobileNotificationController['hasActivePushRegistration']
   testMobilePushDevice: RuntimeMobileNotificationController['testPushDevice']
   registerMobilePushDevice: RuntimeMobileNotificationController['registerPushDevice']
   unregisterMobilePushDevice: RuntimeMobileNotificationController['unregisterPushDevice']
@@ -171,6 +172,7 @@ export function installRuntimeServiceCommandSurface(
     dispatchPluginNotification: notifications.dispatchPlugin.bind(notifications),
     dispatchOwnerNotice: notifications.dispatchOwnerNotice.bind(notifications),
     setMobilePushRegistrar: notifications.setPushRegistrar.bind(notifications),
+    hasActiveMobilePushRegistration: notifications.hasActivePushRegistration.bind(notifications),
     testMobilePushDevice: notifications.testPushDevice.bind(notifications),
     registerMobilePushDevice: notifications.registerPushDevice.bind(notifications),
     unregisterMobilePushDevice: notifications.unregisterPushDevice.bind(notifications),

@@ -7,7 +7,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { ProviderUsageWindows } from './ProviderUsageWindows'
 import { UsageStatusNote } from './usage/UsageStatusNote'
-import { getOtherUsageProviders } from './usage/usage-selectors'
+import { getAntigravityUsage, getOtherUsageProviders } from './usage/usage-selectors'
 import {
   ManagedDataAccountSection,
   managedDataBusyId,
@@ -110,6 +110,8 @@ export function ProviderAccountSections({
         : null}
       <AntigravityAccountSection
         state={accountSwitch.antigravity}
+        usage={getAntigravityUsage(snapshot)}
+        now={now}
         busyAccountId={busyAccountId}
         switchBlocked={switchBlocked}
         onSelect={selectAntigravity}

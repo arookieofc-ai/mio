@@ -12,7 +12,7 @@ export function openIdeaCargoInstallArgs(install: string, target: string): strin
     'install',
     '--locked',
     '--git',
-    'https://github.com/arookieofc/openidea.git',
+    'https://github.com/l0ng-ai/openidea.git',
     '--rev',
     OPENIDEA_REVISION,
     '--target',

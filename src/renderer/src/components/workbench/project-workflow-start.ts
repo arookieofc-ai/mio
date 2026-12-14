@@ -14,7 +14,8 @@ export function projectWorkflowInput({
   selection,
   harnessPolicy,
   labelOf,
-  nameOf
+  nameOf,
+  detectedVerifyCommand
 }: {
   workspaceId: string
   preset: WorkflowPreset
@@ -23,6 +24,7 @@ export function projectWorkflowInput({
   harnessPolicy: HarnessPolicy
   labelOf: (node: WorkflowNodeDef) => string
   nameOf: (preset: WorkflowPreset) => string
+  detectedVerifyCommand?: string | null
 }) {
   return {
     workspace: `id:${workspaceId}`,
@@ -32,7 +34,13 @@ export function projectWorkflowInput({
     ...(selection.draft?.agent === selection.agent
       ? { launchSetupPatch: { choices: selection.draft.choices } }
       : {}),
-    pipeline: compileWorkflowPipeline(preset, harnessPolicy, selection, labelOf)
+    pipeline: compileWorkflowPipeline(
+      preset,
+      harnessPolicy,
+      selection,
+      labelOf,
+      detectedVerifyCommand
+    )
   }
 }
 

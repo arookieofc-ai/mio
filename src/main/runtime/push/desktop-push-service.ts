@@ -129,12 +129,20 @@ export class DesktopPushService {
     this.runtime.setMobilePushRegistrar(null)
   }
 
-  test(deviceId: string): Promise<MobilePushTestResult> {
+  hasActiveRegistration(deviceId: string): boolean {
+    return !this.stopped && this.deliveryMode !== 'disabled' && !!this.activeRegistration(deviceId)
+  }
+
+  private activeRegistration(deviceId: string) {
     const device = this.registry.getDevice(deviceId)
+    const registration = device?.scope === 'mobile' ? device.pushRegistration : undefined
+    return registration && registration.expiresAt > Date.now() ? registration : undefined
+  }
+
+  test(deviceId: string): Promise<MobilePushTestResult> {
     return sendMobilePushTestNotification({
       client: this.client,
-      registration: device?.pushRegistration,
-      isMobile: device?.scope === 'mobile',
+      registration: this.activeRegistration(deviceId),
       active: !this.stopped && this.deliveryMode !== 'disabled'
     })
   }

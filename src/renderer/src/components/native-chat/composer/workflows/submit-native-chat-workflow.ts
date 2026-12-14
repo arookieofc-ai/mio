@@ -7,7 +7,7 @@ import {
   WORKFLOW_PRESETS
 } from '../../../workbench/workflow-presets'
 import { loadRepoYamlWorkflows, projectBugfixPreset } from '../../../workbench/workflow-yaml'
-import { loadHarnessPolicy } from '../../../workbench/harness-policy-io'
+import { loadEffectiveHarnessPolicy } from '../../../workbench/harness-policy-io'
 import {
   projectWorkflowInput,
   startProjectWorkflow
@@ -47,10 +47,12 @@ export async function submitChatWorkflow(
     )
   }
   const overrides = saved.overrides[workflowCatalogKey(owner.host, owner.path)]?.[base.id]
+  const loadedHarness = await loadEffectiveHarnessPolicy(owner.path, undefined, reader)
   const input = projectWorkflowInput({
     workspaceId: owner.workspaceId,
     preset: overrides && !base.filePath ? { ...base, nodes: overrides } : base,
-    harnessPolicy: await loadHarnessPolicy(owner.path, undefined, reader.read),
+    harnessPolicy: loadedHarness.policy,
+    detectedVerifyCommand: loadedHarness.profile.verifyCommand,
     selection: { agent },
     prompt,
     labelOf: (n) => resolveNodeLabel(n, translate),

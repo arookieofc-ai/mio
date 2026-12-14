@@ -29,7 +29,11 @@ import {
 } from '../../../../../shared/automations/pipeline-runtime'
 import { readPipelineExecution } from '../tasks/pipeline-execution'
 import { appendPipelineActivity } from '../tasks/pipeline-activity-store'
-import { recordPipelineRouteActivity } from './pipeline-route-activity'
+import {
+  buildPipelineRouteResult,
+  recordPipelineRouteActivity,
+  resolvePipelineHoldAnswer
+} from './pipeline-route-activity'
 import type {
   PipelineCoordinator,
   PipelineRoute,
@@ -269,6 +273,7 @@ export function routePipelineVisit(
         bindRunRegressionAcceptance(state, visit, next, decision.acceptance, task.result)
       }
       const question = visit.hold
+      resolvePipelineHoldAnswer(visit, question, decision)
       visit.next = next
       delete visit.hold
       const starts = next.flatMap((id) => {
@@ -295,11 +300,6 @@ export function routePipelineVisit(
     )
     saveVisits(db, runId, state)
     assertOpen()
-    return {
-      task: db.getTask(taskId)!,
-      stopped: state.stopped,
-      hold: visit.hold,
-      github: visit.github
-    }
+    return buildPipelineRouteResult(db.getTask(taskId)!, state, visit, decision)
   })
 }

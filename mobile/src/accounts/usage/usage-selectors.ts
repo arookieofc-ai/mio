@@ -85,11 +85,20 @@ export function getWindowResetLabel(window: RateLimitWindow | null, now: number)
   return formatResetCountdown(window.resetsAt - now)
 }
 
+export function getAntigravityUsage(snapshot: AccountsSnapshot): ProviderRateLimits | null {
+  const parsed = ProviderRateLimitsSchema.safeParse(snapshot.rateLimits.antigravity)
+  if (!parsed.success || parsed.data.provider !== 'antigravity') {
+    return null
+  }
+  const limits = parsed.data
+  return hasUsageData(limits) || (limits.status === 'error' && limits.error) ? limits : null
+}
+
 /** Every other provider the host reports usage for, in the host's order; Claude and Codex have their own sections. */
 export function getOtherUsageProviders(snapshot: AccountsSnapshot): ProviderRateLimits[] {
   const providers: ProviderRateLimits[] = []
   for (const [slot, value] of Object.entries(snapshot.rateLimits)) {
-    // Older hosts still publish Antigravity usage, which Mio no longer shows.
+    // These providers have dedicated sections.
     if (slot === 'claude' || slot === 'codex' || slot === 'antigravity') {
       continue
     }

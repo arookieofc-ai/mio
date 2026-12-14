@@ -38,10 +38,9 @@ export function unregisteredTestResult(clockSkewMs: number | null): MobilePushTe
 export async function sendMobilePushTestNotification(args: {
   client: Pick<PushGatewayClient, 'send' | 'currentClockSkewMs'>
   registration: MobilePushRegistration | undefined
-  isMobile: boolean
   active: boolean
 }): Promise<MobilePushTestResult> {
-  if (!args.isMobile || !args.registration || args.registration.expiresAt <= Date.now()) {
+  if (!args.registration) {
     return unregisteredTestResult(args.active ? await args.client.currentClockSkewMs() : null)
   }
   if (!args.active) {

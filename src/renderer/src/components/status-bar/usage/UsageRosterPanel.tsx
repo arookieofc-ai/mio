@@ -263,7 +263,8 @@ export function UsageRosterPanel({
   onManageAccounts,
   onUsageDetails,
   actionsAvailable = true,
-  renderRow
+  renderRow,
+  extraContent
 }: {
   providers: ProviderRateLimits[]
   display: UsagePercentageDisplay
@@ -279,6 +280,7 @@ export function UsageRosterPanel({
   onUsageDetails: () => void
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (p: ProviderRateLimits, row: React.ReactNode) => React.ReactNode
+  extraContent?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
@@ -388,6 +390,7 @@ export function UsageRosterPanel({
           </DropdownMenuItem>
         )
       })}
+      {extraContent}
       <div className="border-t border-border/70" />
       <DropdownMenuItem
         disabled={!actionsAvailable}

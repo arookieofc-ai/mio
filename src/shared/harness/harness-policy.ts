@@ -70,7 +70,7 @@ export const HARNESS_PRESETS: Record<Exclude<HarnessPolicyPresetId, 'custom'>, H
       preCommitGate: {
         mode: 'block',
         forbidNoVerify: true,
-        commands: ['pnpm exec oxlint', 'pnpm tc:web']
+        commands: []
       }
     }
   }

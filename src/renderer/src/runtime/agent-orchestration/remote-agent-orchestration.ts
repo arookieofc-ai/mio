@@ -4,7 +4,8 @@ import { isRecord } from '../../../../shared/validation/is-record'
 import { useAppStore } from '@/store'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
-import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { runtimeExecutionOwner } from '../../../../shared/execution-host/local-proxy-runtime-environment'
 import type { AgentStatusOrchestrationContext } from '../../../../shared/agent-status/contracts/agent-status-types'
 import { parseOrchestration } from '../../../../shared/agent-status/store/agent-status-store-status-codec'
 import {
@@ -129,10 +130,13 @@ async function readHost(environmentId: string, read: HostRead, attempt: number):
   }
   read.reading = true
   let failed = false
-  const hostId = toRuntimeExecutionHostId(environmentId)
+  const hostId = runtimeExecutionOwner(environmentId)
   const connectionGeneration = getRuntimeEnvironmentConnectionGeneration(environmentId)
+  const storeState = useAppStore.getState()
   const hasCachedContexts =
-    useAppStore.getState().remoteAgentOrchestrationByHost[hostId] !== undefined
+    hostId === LOCAL_EXECUTION_HOST_ID
+      ? Object.keys(storeState.runtimeAgentOrchestrationByPaneKey).length > 0
+      : storeState.remoteAgentOrchestrationByHost[hostId] !== undefined
   const sinceRevision =
     read.revision !== null &&
     read.revisionAt === connectionGeneration &&

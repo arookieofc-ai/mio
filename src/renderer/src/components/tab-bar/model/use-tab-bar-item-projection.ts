@@ -1,6 +1,7 @@
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { useMemo, useState } from 'react'
 import type { GitFileStatus } from '../../../../../shared/git/status/git-status-types'
+import type { AgentStatusOrchestrationContext } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TabBarProps } from '../tab-bar-props'
 import {
@@ -10,6 +11,7 @@ import {
   findActiveVisibleTabId,
   type TabBarItem
 } from './tab-bar-item-model'
+import { filterSubagentTabBarItems } from './tab-bar-subagent-filter'
 import type { DropIndicator } from '../strip/drop-indicator'
 import type { HoveredTabInsertion } from '../../tab-group/drag/tab-insertion'
 import { sameStringArray } from '@/runtime/web-session-tabs-sync/snapshots/state-equality-core'
@@ -31,7 +33,8 @@ export function useTabBarItemProjection({
   unifiedTabs,
   unifiedTabByVisibleId,
   generatedTabTitlesEnabled,
-  statusByRelativePath
+  statusByRelativePath,
+  worktreeOrchestration
 }: {
   props: TabBarProps
   resolvedGroupId: string
@@ -39,6 +42,7 @@ export function useTabBarItemProjection({
   unifiedTabByVisibleId: Map<string, Tab>
   generatedTabTitlesEnabled: boolean
   statusByRelativePath: Map<string, GitFileStatus>
+  worktreeOrchestration: Readonly<Record<string, AgentStatusOrchestrationContext>>
 }): TabBarItemProjection {
   const {
     tabs,
@@ -93,20 +97,23 @@ export function useTabBarItemProjection({
   )
   const orderedItems = useMemo(
     () =>
-      buildOrderedTabItems({
-        tabBarOrder,
-        terminalIds,
-        editorFileIds,
-        browserTabIds,
-        simulatorTabIds,
-        roomTabIds,
-        agentSessionTabIds,
-        terminalMap,
-        editorMap,
-        browserMap,
-        agentSessionMap,
-        unifiedTabByVisibleId
-      }),
+      filterSubagentTabBarItems(
+        buildOrderedTabItems({
+          tabBarOrder,
+          terminalIds,
+          editorFileIds,
+          browserTabIds,
+          simulatorTabIds,
+          roomTabIds,
+          agentSessionTabIds,
+          terminalMap,
+          editorMap,
+          browserMap,
+          agentSessionMap,
+          unifiedTabByVisibleId
+        }),
+        worktreeOrchestration
+      ),
     [
       tabBarOrder,
       terminalIds,
@@ -119,7 +126,8 @@ export function useTabBarItemProjection({
       editorMap,
       browserMap,
       agentSessionMap,
-      unifiedTabByVisibleId
+      unifiedTabByVisibleId,
+      worktreeOrchestration
     ]
   )
   const orderedIds = useMemo(() => orderedItems.map((item) => item.id), [orderedItems])

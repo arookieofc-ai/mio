@@ -34,6 +34,8 @@ export type MobileNotificationDispatchEvent = {
   legacySocketAllowed?: boolean
   desktopAllowed?: boolean
   desktopAway?: boolean
+  /** Set only on the live stream for its authenticated phone. */
+  pushRegistered?: boolean
   emittedAt?: number
   source: 'agent-task-complete' | 'terminal-bell' | 'test' | 'plugin'
   title: string
@@ -68,6 +70,7 @@ export type MobileNotificationEvent =
 
 /** The desktop push service, once it exists; absent on hosts that never started one. */
 export type MobilePushRegistrar = {
+  hasActiveRegistration(deviceId: string): boolean
   test(deviceId: string): Promise<MobilePushTestResult>
   register(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult>
   unregister(deviceId: string): Promise<{ unregistered: boolean }>
@@ -119,6 +122,10 @@ export class RuntimeMobileNotificationController {
 
   setPushRegistrar(registrar: MobilePushRegistrar | null): void {
     this.pushRegistrar = registrar
+  }
+
+  hasActivePushRegistration(deviceId: string): boolean {
+    return this.pushRegistrar?.hasActiveRegistration(deviceId) ?? false
   }
 
   async registerPushDevice(input: MobilePushRegisterInput): Promise<MobilePushRegisterResult> {

@@ -11,6 +11,8 @@ import {
   chatPaneKey,
   structuredAgentSessionTabId
 } from '../../../../shared/agent-session/view/structured-agent-session-projection'
+import { setLocalProxyRuntimeEnvironmentId } from '../../../../shared/execution-host/local-proxy-runtime-environment'
+import { applyOrchestrationReply } from '@/runtime/sync-runtime-graph/orchestration-graph-revision'
 import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   canonicalOrchestrationForRow,
@@ -80,6 +82,7 @@ describe('remote host worker lineage', () => {
   })
 
   afterEach(() => {
+    setLocalProxyRuntimeEnvironmentId(undefined)
     vi.useRealTimers()
   })
 
@@ -272,6 +275,14 @@ describe('remote host worker lineage', () => {
 })
 
 describe('this computer’s rows while a remote host has lineage', () => {
+  beforeEach(() => {
+    callRuntimeRpc.mockReset()
+  })
+
+  afterEach(() => {
+    setLocalProxyRuntimeEnvironmentId(undefined)
+  })
+
   it('reads a local chat worker’s context unchanged, even when its parent key names a remote chat', () => {
     const localWorker = makeStructuredChatTab({
       id: structuredAgentSessionTabId('local-worker'),
@@ -298,5 +309,68 @@ describe('this computer’s rows while a remote host has lineage', () => {
     expect(rows[localKey]).toBe(useAppStore.getState().runtimeAgentOrchestrationByPaneKey[localKey])
     expect(rows[localKey]?.parentPaneKey).toBe(ASSISTANT)
     expect(rows[WORKER]?.parentPaneKey).toBe(ORCHESTRATOR)
+  })
+
+  it('routes Tauri local-proxy orchestration to local ownership and preserves it across stub graph replies', async () => {
+    const localProxyEnv = 'tauri-local-proxy'
+    setLocalProxyRuntimeEnvironmentId(localProxyEnv)
+    const localChat = (sessionId: string) =>
+      makeStructuredChatTab({
+        id: structuredAgentSessionTabId(sessionId),
+        entityId: sessionId,
+        worktreeId: 'wt-local',
+        agentSessionAgent: 'codex',
+        executionHostId: 'local'
+      })
+    useAppStore.setState({
+      runtimeAgentOrchestrationByPaneKey: {},
+      remoteAgentOrchestrationByHost: {},
+      removedRuntimeEnvironmentIds: new Set(),
+      unifiedTabsByWorktree: {
+        'wt-local': [localChat('assistant'), localChat('orchestrator'), localChat('worker')]
+      }
+    })
+    callRuntimeRpc
+      .mockResolvedValueOnce({ revision: 2, contexts: structuredClone(HOST_CONTEXTS) })
+      .mockResolvedValueOnce({ revision: 2, unchanged: true })
+
+    refreshRemoteAgentOrchestration(localProxyEnv)
+    await settle()
+
+    // Stub web-runtime syncWindowGraph replies carry no orchestration fields and must not clear local proxy lineage.
+    const stateBeforeGraph = useAppStore.getState()
+    applyOrchestrationReply(
+      stateBeforeGraph,
+      stateBeforeGraph,
+      undefined,
+      connectedRuntimeStatus('local-runtime', 0).status ?? undefined
+    )
+
+    const state = useAppStore.getState()
+    expect(
+      state.remoteAgentOrchestrationByHost[toRuntimeExecutionHostId(localProxyEnv)]
+    ).toBeUndefined()
+    expect(state.runtimeAgentOrchestrationByPaneKey[WORKER]?.parentPaneKey).toBe(ORCHESTRATOR)
+    const tree = sidebarTree()
+    expect(tree.rootRows.map((row) => row.paneKey)).toEqual([ASSISTANT])
+    expect(tree.childrenByParentPaneKey.get(ASSISTANT)?.map((row) => row.paneKey)).toEqual([
+      ORCHESTRATOR
+    ])
+    expect(tree.childrenByParentPaneKey.get(ORCHESTRATOR)?.map((row) => row.paneKey)).toEqual([
+      WORKER
+    ])
+
+    refreshRemoteAgentOrchestration(localProxyEnv)
+    await settle()
+    expect(callRuntimeRpc).toHaveBeenNthCalledWith(
+      2,
+      { kind: 'environment', environmentId: localProxyEnv },
+      'agentActivity.orchestration',
+      { sinceRevision: 2 },
+      expect.objectContaining({ background: true })
+    )
+    expect(useAppStore.getState().runtimeAgentOrchestrationByPaneKey[WORKER]?.parentPaneKey).toBe(
+      ORCHESTRATOR
+    )
   })
 })
