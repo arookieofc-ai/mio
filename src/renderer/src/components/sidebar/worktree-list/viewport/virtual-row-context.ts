@@ -1,9 +1,8 @@
+import type { WorkspaceRowRenderContext } from '../rows/virtual-row-dispatch'
 import type React from 'react'
 import type { AppState } from '@/store/types'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type { Worktree } from '../../../../../../shared/worktree/types'
-import type { LineageRowProjection } from '../listing/lineage-row-projection'
-import type { RenderRow } from '../listing/render-row'
 import type { LineageToggleHandler } from '../../workspace-card/identity/worktree-lineage-toggle-handler-cache'
 import type { SidebarRevealHighlight } from '../navigation/use-reveal-highlight'
 import type { WorktreeDragRuntime } from '../drag/use-runtime'
@@ -20,17 +19,10 @@ import type { RepoHeaderProjectActions } from '../rows/repo-header-project-actio
 
 import type { ProjectHeaderHostContext } from '../rows/project-header-host-context'
 
-type BuildArgs = {
+type BuildArgs = WorkspaceRowRenderContext & {
   props: VirtualizedWorktreeViewportProps
   projectGroups: readonly ProjectGroup[]
-  dragUnitsByRow: ReadonlyMap<number, { identity: string }>
-  hiddenDragRanges: readonly { start: number; end: number }[]
-  projection: LineageRowProjection
-  activeFamilyRoots: ReadonlySet<number>
-  renderRows: RenderRow[]
-  firstHeaderIndex: number
   virtualization: WorktreeListVirtualizer
-  measureVirtualRowElement: (element: HTMLDivElement | null) => void
   settings: AppState['settings']
   projectActions: RepoHeaderProjectActions
   newCardStyle: boolean
@@ -44,7 +36,6 @@ type BuildArgs = {
   headerDrag: WorktreeSidebarHeaderDrag
   getCachedFolderWorkspacePathStatus: ReturnType<typeof useFolderWorkspacePathStatusRows>
   getLineageToggleHandler: (groupKey: string) => LineageToggleHandler
-  toggleGroupWithScrollAnchor: (groupKey: string) => void
   onRowClickCapture: (event: React.MouseEvent<HTMLDivElement>) => void
   onRowPointerDown: (
     event: React.PointerEvent<HTMLDivElement>,
