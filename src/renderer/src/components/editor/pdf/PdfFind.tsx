@@ -1,7 +1,7 @@
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronUp, ChevronDown, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FIND_BUTTONS } from '@/components/ui/find-navigation-buttons'
 import type { EventBus } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { useTranslate } from '@/i18n/use-translate'
 import { getFindRequestQuery } from '@/lib/text-search/find-query-bounds'
@@ -136,36 +136,24 @@ export default function PdfFind({
       ) : null}
       <div className="mx-0.5 h-4 w-px bg-zinc-700" />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.previous}
         onClick={findPrevious}
         className="flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 hover:text-zinc-200"
         title={t('auto.components.editor.PdfFind.30de726ad0', 'Previous match')}
-      >
-        <ChevronUp size={14} />
-      </Button>
+      />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.next}
         onClick={findNext}
         className="flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 hover:text-zinc-200"
         title={t('auto.components.editor.PdfFind.eeba2547a1', 'Next match')}
-      >
-        <ChevronDown size={14} />
-      </Button>
+      />
       <div className="mx-0.5 h-4 w-px bg-zinc-700" />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.close}
         onClick={onClose}
         className="flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 hover:text-zinc-200"
         title={t('auto.components.editor.PdfFind.cd65b1d6b0', 'Close')}
-      >
-        <X size={14} />
-      </Button>
+      />
     </div>
   )
 }

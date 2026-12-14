@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './native-chat-find.css'
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FIND_BUTTONS } from '@/components/ui/find-navigation-buttons'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatFind } from './use-native-chat-find'
@@ -88,41 +88,21 @@ export function NativeChatFindBar({
       </span>
       <div className="mx-0.5 h-4 w-px bg-border" />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.previous}
         onClick={() => step(-1)}
         disabled={matchCount === 0}
-        className="shrink-0"
         title={previousLabel}
         aria-label={previousLabel}
-      >
-        <ChevronUp size={14} />
-      </Button>
+      />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.next}
         onClick={() => step(1)}
         disabled={matchCount === 0}
-        className="shrink-0"
         title={nextLabel}
         aria-label={nextLabel}
-      >
-        <ChevronDown size={14} />
-      </Button>
+      />
       <div className="mx-0.5 h-4 w-px bg-border" />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        onClick={close}
-        className="shrink-0"
-        title={closeLabel}
-        aria-label={closeLabel}
-      >
-        <X size={14} />
-      </Button>
+      <Button {...FIND_BUTTONS.close} onClick={close} title={closeLabel} aria-label={closeLabel} />
     </div>
   )
 }

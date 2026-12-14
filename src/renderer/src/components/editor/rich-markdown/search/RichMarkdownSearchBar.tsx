@@ -3,13 +3,12 @@ import {
   CaseSensitive,
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   Replace,
   ReplaceAll,
-  WholeWord,
-  X
+  WholeWord
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FIND_BUTTONS } from '@/components/ui/find-navigation-buttons'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { isImeCompositionKeyDown } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -180,9 +179,7 @@ export function RichMarkdownSearchBar({
               : `${noMatches ? 0 : activeMatchIndex + 1}/${matchCount}`}
           </div>
           <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
+            {...FIND_BUTTONS.previous}
             onMouseDown={keepSearchFocus}
             onClick={() => onMoveToMatch(-1)}
             disabled={noMatches}
@@ -192,27 +189,19 @@ export function RichMarkdownSearchBar({
               'Previous match'
             )}
             className="rich-markdown-search-button"
-          >
-            <ChevronUp size={14} />
-          </Button>
+          />
           <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
+            {...FIND_BUTTONS.next}
             onMouseDown={keepSearchFocus}
             onClick={() => onMoveToMatch(1)}
             disabled={noMatches}
             title={t('auto.components.editor.RichMarkdownSearchBar.f7bcecbe26', 'Next match')}
             aria-label={t('auto.components.editor.RichMarkdownSearchBar.f7bcecbe26', 'Next match')}
             className="rich-markdown-search-button"
-          >
-            <ChevronDown size={14} />
-          </Button>
+          />
           <div className="rich-markdown-search-divider" />
           <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
+            {...FIND_BUTTONS.close}
             onMouseDown={keepSearchFocus}
             onClick={onClose}
             title={t('auto.components.editor.RichMarkdownSearchBar.de68b75bde', 'Close search')}
@@ -221,9 +210,7 @@ export function RichMarkdownSearchBar({
               'Close search'
             )}
             className="rich-markdown-search-button"
-          >
-            <X size={14} />
-          </Button>
+          />
         </div>
         {isReplaceMode ? (
           <div className="rich-markdown-search-row">

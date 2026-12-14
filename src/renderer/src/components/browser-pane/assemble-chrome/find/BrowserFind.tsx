@@ -5,8 +5,8 @@ import type {
 } from '../../../../../../shared/desktop-api/browser-webview-element'
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronUp, ChevronDown, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FIND_BUTTONS } from '@/components/ui/find-navigation-buttons'
 import { useTranslate } from '@/i18n/use-translate'
 import { getFindRequestQuery } from '@/lib/text-search/find-query-bounds'
 import { useFindKeyboardShortcuts } from '@/lib/text-search/use-find-keyboard-shortcuts'
@@ -217,39 +217,27 @@ export default function BrowserFind({
       <div className="mx-0.5 h-4 w-px bg-zinc-700" />
 
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.previous}
         onClick={findPrevious}
         className="flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 hover:text-zinc-200"
         title={t('auto.components.browser.pane.BrowserFind.ca7aebbd7f', 'Previous match')}
-      >
-        <ChevronUp size={14} />
-      </Button>
+      />
 
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.next}
         onClick={findNext}
         className="flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 hover:text-zinc-200"
         title={t('auto.components.browser.pane.BrowserFind.5c0c02ae76', 'Next match')}
-      >
-        <ChevronDown size={14} />
-      </Button>
+      />
 
       <div className="mx-0.5 h-4 w-px bg-zinc-700" />
 
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.close}
         onClick={onClose}
         className="flex size-6 shrink-0 items-center justify-center rounded text-zinc-400 hover:text-zinc-200"
         title={t('auto.components.browser.pane.BrowserFind.c9d5f63fdc', 'Close')}
-      >
-        <X size={14} />
-      </Button>
+      />
     </div>
   )
 }
