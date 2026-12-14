@@ -96,7 +96,8 @@ export function tabEqual(a: Tab, b: Tab): boolean {
     a.sortOrder === b.sortOrder &&
     a.createdAt === b.createdAt &&
     a.isPreview === b.isPreview &&
-    a.isPinned === b.isPinned
+    a.isPinned === b.isPinned &&
+    a.chatPanelDocked === b.chatPanelDocked
   )
 }
 
@@ -113,6 +114,7 @@ export function groupEqual(a: TabGroup, b: TabGroup): boolean {
   return (
     a.id === b.id &&
     a.worktreeId === b.worktreeId &&
+    a.isChatPanel === b.isChatPanel &&
     a.activeTabId === b.activeTabId &&
     sameStringArray(a.tabOrder, b.tabOrder) &&
     sameStringArray(a.recentTabIds ?? [], b.recentTabIds ?? [])

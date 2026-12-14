@@ -1,9 +1,16 @@
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback, useContext, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { useAppStore } from '../../../store/index'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
+import {
+  ChatOverlayHostContext,
+  selectDockedChatGroupId,
+  selectDockedChatSidebarVisible
+} from '@/app-shell/sidebar-chat-dock'
 import {
   findActivityTerminalPortal,
   type ActivityTerminalPortalTarget
@@ -59,12 +66,22 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
   /** Grant global keyboard chords to one workspace even when another overlay workspace remains visible. */
   ownsNativeChatToggleShortcut?: boolean
 }): React.JSX.Element | null {
-  const { terminalTabs, unifiedTabs, groups, activeGroupId } = useAppStore(
+  const chatOverlayHost = useContext(ChatOverlayHostContext)
+  const {
+    terminalTabs,
+    unifiedTabs,
+    groups,
+    activeGroupId,
+    dockedChatGroupId,
+    dockedChatSidebarVisible
+  } = useAppStore(
     useShallow((state) => ({
       terminalTabs: state.tabsByWorktree[worktreeId] ?? EMPTY_TERMINAL_TABS,
       unifiedTabs: state.unifiedTabsByWorktree[worktreeId] ?? EMPTY_UNIFIED_TABS,
       groups: state.groupsByWorktree[worktreeId] ?? EMPTY_GROUPS,
-      activeGroupId: state.activeGroupIdByWorktree[worktreeId]
+      activeGroupId: state.activeGroupIdByWorktree[worktreeId],
+      dockedChatGroupId: selectDockedChatGroupId(state, worktreeId),
+      dockedChatSidebarVisible: selectDockedChatSidebarVisible(state)
     }))
   )
   const focusGroup = useAppStore((state) => state.focusGroup)
@@ -141,11 +158,22 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
     return null
   }
 
-  return (
+  const isGroupVisibleOnScreen = (groupId: string | undefined): boolean =>
+    dockedChatGroupId !== null && groupId === dockedChatGroupId ? dockedChatSidebarVisible : true
+  const visibleGroupCount = dockedChatGroupId
+    ? groups.filter((group) => group.id !== dockedChatGroupId).length
+    : groups.length
+
+  const content = (
     <>
       {terminalTabs.map((terminalTab) => {
         const assignment = assignments.get(terminalTab.id)
-        const isVisible = Boolean(isWorktreeActive && assignment?.isActiveInGroup)
+        const isDocked = dockedChatGroupId !== null && assignment?.groupId === dockedChatGroupId
+        const isVisible = Boolean(
+          isWorktreeActive &&
+          assignment?.isActiveInGroup &&
+          isGroupVisibleOnScreen(assignment?.groupId)
+        )
         if (!shouldMountBackgroundWorktreeTab(backgroundMountTabIds, terminalTab.id)) {
           // Only startup holds remain visible here; other visible deferred tabs are admitted in this render.
           return isVisible ? (
@@ -181,7 +209,7 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
             isActive={isActive}
             hiddenPrewarm={assignment?.isActiveInGroup === true ? hiddenTerminalPrewarm : null}
             // Why not over a backdrop: group dimming also fades terminal and chat text.
-            dimmed={groups.length > 1 && isVisible && !isActive && !backdropActive}
+            dimmed={!isDocked && visibleGroupCount > 1 && isVisible && !isActive && !backdropActive}
             activityTerminalPortal={activityTerminalPortal}
             onFocusOwningGroup={focusOwningGroup}
             consumeSuppressedPtyExit={consumeSuppressedPtyExit}
@@ -191,6 +219,10 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
       })}
     </>
   )
+  // Portal workspace terminals into the shared shell host so docked CLI terminals anchor in the right sidebar without remounting.
+  return chatOverlayHost && worktreeId !== FLOATING_TERMINAL_WORKTREE_ID
+    ? createPortal(content, chatOverlayHost)
+    : content
 })
 
 export default TerminalPaneOverlayLayer

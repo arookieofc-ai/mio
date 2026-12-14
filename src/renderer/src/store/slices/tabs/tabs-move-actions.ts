@@ -5,6 +5,10 @@ import { findGroupAndWorktree, findGroupForTab, findTabAndWorktree } from './tab
 import { pickNextActiveTab, pushRecentTabId, sanitizeRecentTabIds } from './tab-selection-history'
 import { dedupeTabOrder } from '../../../../../shared/workspace-layout/tab-groups/tab-order'
 import {
+  canLiveInChatPanel,
+  withTerminalChatPanelDocked
+} from '../../../../../shared/workspace-layout/tab-groups/chat-panel-tabs'
+import {
   replaceRecordEntries,
   replaceTabBuckets
 } from '../../record-transitions/keyed-record-transitions'
@@ -28,7 +32,7 @@ export function createTabsMoveActions(
         }
         const sourceGroup = findGroupForTab(state.groupsByWorktree, worktreeId, tab.groupId)
         const targetGroup = foundTarget.group
-        if (targetGroup.isChatPanel && tab.contentType !== 'agent-session') {
+        if (targetGroup.isChatPanel && !canLiveInChatPanel(tab.contentType)) {
           return state
         }
         if (!sourceGroup) {
@@ -115,7 +119,12 @@ export function createTabsMoveActions(
           [
             worktreeId,
             (state.unifiedTabsByWorktree[worktreeId] ?? []).map((candidate) =>
-              candidate.id === tabId ? { ...candidate, groupId: targetGroupId } : candidate
+              candidate.id === tabId
+                ? withTerminalChatPanelDocked(
+                    { ...candidate, groupId: targetGroupId },
+                    targetGroup.isChatPanel === true
+                  )
+                : candidate
             )
           ]
         ])

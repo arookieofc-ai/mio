@@ -13,6 +13,8 @@ import { isRuntimeCompatBlockError } from '@/runtime/rpc/compatibility/runtime-p
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { pairedAgentLaunchInputs } from '../routing/paired-agent-launch-inputs'
 import { createWebRuntimeSessionTerminalResult } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-create-operation'
+import { webTerminalMirroredTabId } from '@/runtime/hosted-terminals/placement/web-session-terminal-placement'
+import { useAppStore } from '@/store/index'
 import { toast } from 'sonner'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { completeWebHostAgentLaunch } from '@/lib/agent-session/launch/new-tab/web-host-agent-launch-completion'
@@ -40,6 +42,7 @@ export async function launchAgentInWebHostTab(args: {
   workspaceExecutionHostId?: LaunchAgentInNewTabArgs['workspaceExecutionHostId']
   environmentId: string | null
   groupId?: string
+  chatPanelDocked?: boolean
   cwd?: string | null
   trustWorktreeId?: string
   sessionOptions?: Readonly<Record<string, SessionOptionValue>>
@@ -243,6 +246,17 @@ export async function launchAgentInWebHostTab(args: {
   const created = await createWebRuntimeSessionTerminalResult(launch)
   if (args.isCancelled?.()) {
     return { delivered: false, failureNotified: false, outcome: created.outcome }
+  }
+  const shouldDockInChat =
+    args.chatPanelDocked === true ||
+    Boolean(
+      groupId &&
+      (useAppStore.getState().groupsByWorktree[worktreeId] ?? []).some(
+        (group) => group.id === groupId && group.isChatPanel
+      )
+    )
+  if (shouldDockInChat && created.outcome.status === 'created' && created.hostTabId) {
+    useAppStore.getState().setTabChatPanelDocked(webTerminalMirroredTabId(created.hostTabId), true)
   }
   const promptDelivered =
     hasPrompt &&

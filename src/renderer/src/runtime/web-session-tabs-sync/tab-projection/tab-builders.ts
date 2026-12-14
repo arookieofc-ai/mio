@@ -16,7 +16,8 @@ export function buildTerminalUnifiedTab(
   groupId: string,
   environmentId: string,
   // Why: viewMode is host-tracked but the client's optimistic toggle must win during the echo window; callers pass the reconciled value.
-  viewMode?: Tab['viewMode']
+  viewMode?: Tab['viewMode'],
+  chatPanelDocked = false
 ): Tab {
   return {
     id: tab.id,
@@ -35,7 +36,8 @@ export function buildTerminalUnifiedTab(
     createdAt: tab.createdAt,
     isPreview: false,
     isPinned: tab.isPinned === true,
-    ...(viewMode ? { viewMode } : {})
+    ...(viewMode ? { viewMode } : {}),
+    ...(chatPanelDocked ? { chatPanelDocked: true } : {})
   }
 }
 

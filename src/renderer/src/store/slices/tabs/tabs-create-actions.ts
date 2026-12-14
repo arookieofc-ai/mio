@@ -138,6 +138,7 @@ export function createTabsCreateActions(
           // Why: creating an active tab is a focus event; Cmd+J recency reads lastFocusedAt.
           ...(recordsFocus ? { lastFocusedAt: createdAt } : {}),
           ...createdTabPreviewFlag(init?.isPreview),
+          ...(init?.chatPanelDocked ? { chatPanelDocked: true } : {}),
           isPinned: init?.isPinned
         }
 
@@ -242,6 +243,7 @@ export function createTabsCreateActions(
           // Why: creating an active tab is a focus event; Cmd+J recency reads lastFocusedAt.
           ...(shouldActivate ? { lastFocusedAt: createdAt } : {}),
           ...createdTabPreviewFlag(init?.isPreview),
+          ...(init?.chatPanelDocked ? { chatPanelDocked: true } : {}),
           isPinned: init?.isPinned
         }
         const newGroup: TabGroup = {

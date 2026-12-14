@@ -89,7 +89,8 @@ export const tabSchema = lazyZodSchema(() =>
     isPreview: z.boolean().optional(),
     isPinned: z.boolean().optional(),
     // Preserve chat mode on restore; unknown future values degrade to terminal and missing legacy values remain absent.
-    viewMode: z.enum(['terminal', 'chat']).catch('terminal').optional()
+    viewMode: z.enum(['terminal', 'chat']).catch('terminal').optional(),
+    chatPanelDocked: z.boolean().optional().catch(undefined)
   })
 )
 
@@ -97,6 +98,7 @@ export const tabGroupSchema = lazyZodSchema(() =>
   z.object({
     id: z.string(),
     worktreeId: z.string(),
+    isChatPanel: z.boolean().optional().catch(undefined),
     activeTabId: z.string().nullable(),
     tabOrder: z.array(z.string()),
     recentTabIds: z.array(z.string()).optional()

@@ -189,6 +189,7 @@ function openAgentInNewTab(
       environmentId: runtimeEnvironmentId,
       workspaceExecutionHostId: args.workspaceExecutionHostId,
       groupId,
+      ...(args.chatPanelDocked ? { chatPanelDocked: true } : {}),
       cwd: initialCwd,
       ...(trustWorktreeId ? { trustWorktreeId } : {}),
       sessionOptions,
@@ -251,6 +252,7 @@ function openAgentInNewTab(
   const tab = store.createTab(worktreeId, groupId, undefined, {
     launchAgent: agent,
     quickCommandLabel,
+    ...(args.chatPanelDocked ? { chatPanelDocked: true } : {}),
     ...(initialCwd?.trim() ? { startupCwd: initialCwd } : {}),
     ...(pendingActivationSpawn ? { pendingActivationSpawn: true } : {}),
     ...(activate === false ? { activate: false } : {}),

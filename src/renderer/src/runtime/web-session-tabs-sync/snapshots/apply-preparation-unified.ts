@@ -35,6 +35,7 @@ export function prepareWebSessionTabsSnapshotUnified(
     nextWorktreeOpenFileIds,
     retainedUnifiedTabs,
     existingViewModeByTabId,
+    existingChatPanelDockedByTabId,
     hostGroupIdByTabId,
     targetGroupId,
     mayAdoptInitialHostGroups,
@@ -46,7 +47,8 @@ export function prepareWebSessionTabsSnapshotUnified(
       entry.tab,
       hostGroupIdByTabId.get(entry.hostTabId) ?? targetGroupId,
       environmentId,
-      entry.tab.viewMode ?? existingViewModeByTabId.get(entry.tab.id)
+      entry.tab.viewMode ?? existingViewModeByTabId.get(entry.tab.id),
+      existingChatPanelDockedByTabId.has(entry.tab.id)
     )
   )
   const mirroredBrowserUnifiedTabs = mirroredBrowserTabs.map((entry) => entry.unifiedTab)

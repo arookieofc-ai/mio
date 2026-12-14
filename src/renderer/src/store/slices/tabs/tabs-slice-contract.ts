@@ -48,6 +48,7 @@ export type TabsSlice = {
         | 'color'
         | 'isPreview'
         | 'isPinned'
+        | 'chatPanelDocked'
       > & {
         validatePlacement: (state: AppState) => void
         targetGroupId: string
@@ -82,6 +83,7 @@ export type TabsSlice = {
         | 'color'
         | 'isPreview'
         | 'isPinned'
+        | 'chatPanelDocked'
       > & {
         activate: boolean
         recordInteraction: boolean
@@ -130,6 +132,8 @@ export type TabsSlice = {
   setTabViewMode: (tabId: string, mode: 'terminal' | 'chat') => void
   /** Flip a tab between terminal and native-chat renderings; the live TerminalPane stays mounted. */
   toggleTabViewMode: (tabId: string) => void
+  /** Dock or undock a terminal tab in the workspace's Chat panel without remounting its PTY. */
+  setTabChatPanelDocked: (tabId: string, docked: boolean) => boolean
   setTabCustomLabel: (
     tabId: string,
     label: string | null,

@@ -147,15 +147,30 @@ export function createTerminalTabCreationActions(
           requestedGroupId && worktreeGroups?.some((group) => group.id === requestedGroupId)
             ? requestedGroupId
             : undefined
+        const explicitTargetGroup =
+          !split && targetGroupId
+            ? worktreeGroups?.find((candidate) => candidate.id === targetGroupId)
+            : undefined
+        const chatPanelDocked =
+          options?.chatPanelDocked === true || explicitTargetGroup?.isChatPanel === true
+        const fallbackGroupId = validTargetGroupId ?? worktreeActiveGroupId
+        const fallbackGroup = fallbackGroupId
+          ? worktreeGroups?.find((candidate) => candidate.id === fallbackGroupId)
+          : undefined
+        // Avoid mixing a non-docked terminal into an existing Chat panel when a content group is already open.
+        const routedGroupId =
+          !split && !chatPanelDocked && fallbackGroup?.isChatPanel
+            ? (worktreeGroups?.find((candidate) => !candidate.isChatPanel)?.id ?? fallbackGroupId)
+            : fallbackGroupId
         // Per-worktree group result; the records are built once in the patch below.
         const { group, created: createdGroup } = ensureWorktreeGroup(
           worktreeGroups,
           worktreeId,
-          validTargetGroupId ?? worktreeActiveGroupId
+          routedGroupId
         )
         const nextActiveGroupId =
-          shouldActivate && validTargetGroupId
-            ? validTargetGroupId
+          shouldActivate && (validTargetGroupId || routedGroupId !== fallbackGroupId)
+            ? group.id
             : createdGroup
               ? group.id
               : worktreeActiveGroupId
@@ -189,7 +204,8 @@ export function createTerminalTabCreationActions(
           sortOrder: cleanedGroupOrder.length,
           createdAt: tab.createdAt,
           // Why: omit for non-agent tabs so they keep the implicit 'terminal' view mode.
-          ...(options?.viewMode ? { viewMode: options.viewMode } : {})
+          ...(options?.viewMode ? { viewMode: options.viewMode } : {}),
+          ...(chatPanelDocked ? { chatPanelDocked: true } : {})
         }
         const nextGroupOrder = dedupeTabOrder([...cleanedGroupOrder, unifiedTab.id])
         const nextRecent = shouldActivate
