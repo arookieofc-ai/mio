@@ -1,3 +1,4 @@
+import type { EditorFileTabActions } from './editor-file-tab-props'
 import { Copy, CopyX, ExternalLink, Eye, ListX, Pencil, Pin, PinOff, X } from 'lucide-react'
 import {
   ContextMenuItem,
@@ -7,7 +8,6 @@ import {
 } from '@/components/ui/context-menu'
 import { useAppStore } from '@/store/index'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
-import type { OpenFile } from '../../../store/slices/editor/types/open-file'
 import { useTranslate } from '@/i18n/use-translate'
 import { LocalOnlyMenuHint } from '@/components/ui/local-only-menu-hint'
 import {
@@ -22,29 +22,16 @@ import { CopyTabIdMenuItem } from '../pane-actions/CopyTabIdMenuItem'
 import { isVirtualEditorFile } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { CloseSplitPaneMenuItem } from '../pane-actions/CloseSplitPaneMenuItem'
 
-type EditorFileTabContextMenuProps = {
-  file: OpenFile & { tabId?: string }
+type EditorFileTabContextMenuProps = EditorFileTabActions & {
   unifiedTabId: string
   groupId: string
-  isPinned: boolean
   isRenaming: boolean
-  hasTabsToRight: boolean
-  hasTabsToLeft: boolean
-  tabCount: number
   canRename: boolean
   canShowMarkdownPreview: boolean
   resolvedLanguage: string
   repoConnectionId: string | null
   skipMenuFocusRestoreRef: React.MutableRefObject<boolean>
-  onActivate: () => void
   onOpenRenameInput: () => void
-  onTogglePin: () => void
-  onClose: () => void
-  onCloseOthers: () => void
-  onCloseAll: () => void
-  onCloseToRight: () => void
-  onCloseToLeft: () => void
-  onCloseSplitPane?: () => void
   onOpenMarkdownPreview: (
     file: {
       filePath: string

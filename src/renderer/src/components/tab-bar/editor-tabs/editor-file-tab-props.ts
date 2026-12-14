@@ -3,14 +3,12 @@ import type { OpenFile } from '../../../store/slices/editor/types/open-file'
 import type { TabDragItemData } from '../../tab-group/drag/tab-drag-data'
 import type { DropIndicator } from '../strip/drop-indicator'
 
-export type EditorFileTabProps = {
+export type EditorFileTabActions = {
   file: OpenFile & { tabId?: string }
-  isActive: boolean
   isPinned: boolean
   hasTabsToRight: boolean
   hasTabsToLeft: boolean
   tabCount: number
-  gitStatus: GitFileStatus | null
   onActivate: () => void
   onClose: () => void
   onCloseOthers: () => void
@@ -18,8 +16,13 @@ export type EditorFileTabProps = {
   onCloseToLeft: () => void
   onCloseSplitPane?: () => void
   onCloseAll: () => void
-  onMakePermanent?: () => void
   onTogglePin: () => void
+}
+
+export type EditorFileTabProps = EditorFileTabActions & {
+  isActive: boolean
+  gitStatus: GitFileStatus | null
+  onMakePermanent?: () => void
   dragData: TabDragItemData
   dropIndicator?: DropIndicator
   includeTopTabBorder?: boolean
