@@ -2,6 +2,8 @@ import { StyleSheet } from 'react-native'
 
 import { themedStyleSheet } from '../theme/themed-styles'
 
+const paneCanvas = (backgroundColor: string) => ({ flex: 1, minHeight: 0, backgroundColor })
+
 export const mobileSessionFrameStylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
@@ -46,16 +48,8 @@ export const mobileSessionFrameStylesSheet = themedStyleSheet((colors) => ({
   terminalWebView: {
     flex: 1
   },
-  markdownFrame: {
-    flex: 1,
-    minHeight: 0,
-    backgroundColor: colors.bgBase
-  },
-  browserFrame: {
-    flex: 1,
-    minHeight: 0,
-    backgroundColor: colors.bgBase
-  },
+  markdownFrame: paneCanvas(colors.bgBase),
+  browserFrame: paneCanvas(colors.bgBase),
   markdownEditor: {
     flex: 1,
     position: 'relative'
