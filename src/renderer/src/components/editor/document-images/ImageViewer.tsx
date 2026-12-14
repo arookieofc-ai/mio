@@ -1,3 +1,4 @@
+import { formatByteSize } from '@/lib/files/file-byte-size'
 import { Image as ImageIcon, Maximize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { type JSX, type SyntheticEvent, useMemo, useState } from 'react'
 import { cn } from '@/lib/class-names'
@@ -40,16 +41,6 @@ type ImageViewerProps = {
   /** A writable tab's id; only then can a PDF's form fields be filled in and saved. */
   editFileId?: string | null
   focusPane?: ViewerFocusPane | null
-}
-
-function formatByteSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 export default function ImageViewer({
