@@ -1,8 +1,7 @@
 import { escapeMarkdownLinkDestination } from './adf-media-destination'
 import { renderAdfInline } from './adf-text-marks'
 import { markdownTable } from 'markdown-table'
-
-type JiraAdfRecord = Record<string, unknown>
+import { adfChildren, adfRecord, adfString, type AdfRecord } from './adf-nodes'
 
 type MarkdownBlock = {
   kind: 'block' | 'list'
@@ -23,17 +22,7 @@ export type AdfToMarkdownOptions = {
   resolveMedia?: JiraAdfMediaResolver
 }
 
-function asRecord(value: unknown): JiraAdfRecord {
-  return value && typeof value === 'object' ? (value as JiraAdfRecord) : {}
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
-
-function asString(value: unknown): string {
-  return typeof value === 'string' ? value : ''
-}
+const markdownBlock = (text: string): MarkdownBlock => ({ kind: 'block', text })
 
 function positiveInteger(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : fallback
@@ -47,13 +36,13 @@ export function escapeMarkdownAlt(text: string): string {
   return text.replace(/[[\]]/g, '')
 }
 
-function mediaAttrsFromRecord(record: JiraAdfRecord): JiraAdfMediaAttrs {
-  const attrs = asRecord(record.attrs)
+function mediaAttrsFromRecord(record: AdfRecord): JiraAdfMediaAttrs {
+  const attrs = adfRecord(record.attrs)
   return {
-    id: asString(attrs.id) || undefined,
-    url: asString(attrs.url) || undefined,
-    alt: asString(attrs.alt) || asString(attrs.name) || undefined,
-    type: asString(attrs.type) || undefined
+    id: adfString(attrs.id) || undefined,
+    url: adfString(attrs.url) || undefined,
+    alt: adfString(attrs.alt) || adfString(attrs.name) || undefined,
+    type: adfString(attrs.type) || undefined
   }
 }
 
@@ -77,7 +66,7 @@ export function collectAdfMediaAttrs(value: unknown): JiraAdfMediaAttrs[] {
       }
       return
     }
-    const record = node as JiraAdfRecord
+    const record = node as AdfRecord
     if (record.type === 'media' || record.type === 'mediaInline') {
       collected.push(mediaAttrsFromRecord(record))
     }
@@ -88,10 +77,7 @@ export function collectAdfMediaAttrs(value: unknown): JiraAdfMediaAttrs[] {
   return collected
 }
 
-function renderMediaMarkdown(
-  record: JiraAdfRecord,
-  options: AdfToMarkdownOptions | undefined
-): string {
+function renderMediaMarkdown(record: AdfRecord, options: AdfToMarkdownOptions | undefined): string {
   const attrs = mediaAttrsFromRecord(record)
   const resolved = options?.resolveMedia?.(attrs)
   if (resolved) {
@@ -114,7 +100,7 @@ function renderInline(
   heading = false
 ): string {
   return renderAdfInline(
-    asArray(value),
+    adfChildren(value),
     (node) => renderMediaMarkdown(node, options),
     inTable,
     heading
@@ -129,13 +115,13 @@ function joinBlocks(blocks: MarkdownBlock[]): string {
 }
 
 function renderBlocks(content: unknown, options?: AdfToMarkdownOptions): MarkdownBlock[] {
-  return asArray(content)
+  return adfChildren(content)
     .map((node) => renderBlock(node, options))
     .filter((block) => block.text.length > 0)
 }
 
 function renderListItem(node: unknown, prefix: string, options?: AdfToMarkdownOptions): string {
-  const blocks = renderBlocks(asRecord(node).content, options)
+  const blocks = renderBlocks(adfRecord(node).content, options)
   if (blocks.length === 0) {
     return prefix.trimEnd()
   }
@@ -143,16 +129,11 @@ function renderListItem(node: unknown, prefix: string, options?: AdfToMarkdownOp
   const lines: string[] = []
   const continuationIndent = ' '.repeat(prefix.length)
   blocks.forEach((block, blockIndex) => {
-    const blockLines = block.text.split('\n')
+    let blockLines = block.text.split('\n')
     if (blockIndex === 0) {
       lines.push(`${prefix}${blockLines[0] ?? ''}`)
-      blockLines.slice(1).forEach((line) => {
-        lines.push(line ? `${continuationIndent}${line}` : '')
-      })
-      return
-    }
-
-    if (block.kind !== 'list' && !block.text.startsWith('```')) {
+      blockLines = blockLines.slice(1)
+    } else if (block.kind !== 'list' && !block.text.startsWith('```')) {
       lines.push('')
     }
     blockLines.forEach((line) => {
@@ -163,30 +144,26 @@ function renderListItem(node: unknown, prefix: string, options?: AdfToMarkdownOp
   return lines.join('\n')
 }
 
-function renderList(
-  record: JiraAdfRecord,
-  ordered: boolean,
-  options?: AdfToMarkdownOptions
-): string {
-  const order = asRecord(record.attrs).order
+function renderList(record: AdfRecord, ordered: boolean, options?: AdfToMarkdownOptions): string {
+  const order = adfRecord(record.attrs).order
   const start =
     ordered && typeof order === 'number' && Number.isInteger(order) && order >= 0 ? order : 1
-  return asArray(record.content)
+  return adfChildren(record.content)
     .map((item, index) => renderListItem(item, ordered ? `${start + index}. ` : '- ', options))
     .join('\n')
 }
 
-function renderCodeBlock(record: JiraAdfRecord): MarkdownBlock {
-  const text = asArray(record.content)
-    .map((child) => asString(asRecord(child).text))
+function renderCodeBlock(record: AdfRecord): MarkdownBlock {
+  const text = adfChildren(record.content)
+    .map((child) => adfString(adfRecord(child).text))
     .join('')
   let longest = 2
   for (const match of text.matchAll(/`+/g)) {
     longest = Math.max(longest, match[0].length)
   }
   const fence = '`'.repeat(longest + 1)
-  const language = asString(asRecord(record.attrs).language).replace(/[\r\n`]/g, '')
-  return { kind: 'block', text: `${fence}${language}\n${text}\n${fence}` }
+  const language = adfString(adfRecord(record.attrs).language).replace(/[\r\n`]/g, '')
+  return markdownBlock(`${fence}${language}\n${text}\n${fence}`)
 }
 
 function escapeTablePipes(value: string): string {
@@ -202,23 +179,23 @@ function escapeTablePipes(value: string): string {
   return result.join('')
 }
 
-function renderTable(record: JiraAdfRecord, options?: AdfToMarkdownOptions): string | null {
+function renderTable(record: AdfRecord, options?: AdfToMarkdownOptions): string | null {
   const rows: string[][] = []
-  for (const rawRow of asArray(record.content)) {
+  for (const rawRow of adfChildren(record.content)) {
     const cells: string[] = []
-    for (const rawCell of asArray(asRecord(rawRow).content)) {
-      const cell = asRecord(rawCell)
-      const attrs = asRecord(cell.attrs)
-      const blocks = asArray(cell.content)
+    for (const rawCell of adfChildren(adfRecord(rawRow).content)) {
+      const cell = adfRecord(rawCell)
+      const attrs = adfRecord(cell.attrs)
+      const blocks = adfChildren(cell.content)
       if (
         positiveInteger(attrs.colspan, 1) !== 1 ||
         positiveInteger(attrs.rowspan, 1) !== 1 ||
         blocks.length !== 1 ||
-        asRecord(blocks[0]).type !== 'paragraph'
+        adfRecord(blocks[0]).type !== 'paragraph'
       ) {
         return null
       }
-      const text = renderInline(asRecord(blocks[0]).content, options, true)
+      const text = renderInline(adfRecord(blocks[0]).content, options, true)
       cells.push(escapeTablePipes(text))
     }
     if (cells.length) {
@@ -228,48 +205,43 @@ function renderTable(record: JiraAdfRecord, options?: AdfToMarkdownOptions): str
   return rows.length ? markdownTable(rows, { alignDelimiters: false }) : ''
 }
 
-function renderBlockquote(record: JiraAdfRecord, options?: AdfToMarkdownOptions): MarkdownBlock {
+function renderBlockquote(record: AdfRecord, options?: AdfToMarkdownOptions): MarkdownBlock {
   const text = joinBlocks(renderBlocks(record.content, options))
-  return {
-    kind: 'block',
-    text: text
+  return markdownBlock(
+    text
       .split('\n')
       .map((line) => (line ? `> ${line}` : '>'))
       .join('\n')
-  }
+  )
 }
 
 function renderBlock(node: unknown, options?: AdfToMarkdownOptions): MarkdownBlock {
   if (typeof node === 'string') {
-    return { kind: 'block', text: node }
+    return markdownBlock(node)
   }
   if (Array.isArray(node)) {
-    return { kind: 'block', text: joinBlocks(renderBlocks(node, options)) }
+    return markdownBlock(joinBlocks(renderBlocks(node, options)))
   }
   if (!node || typeof node !== 'object') {
-    return { kind: 'block', text: '' }
+    return markdownBlock('')
   }
 
-  const record = node as JiraAdfRecord
-  const type = asString(record.type)
-  if (type === 'doc') {
-    return { kind: 'block', text: joinBlocks(renderBlocks(record.content, options)) }
+  const record = node as AdfRecord
+  const type = adfString(record.type)
+  if (type === 'doc' || type === 'mediaSingle' || type === 'mediaGroup') {
+    return markdownBlock(joinBlocks(renderBlocks(record.content, options)))
   }
   if (type === 'paragraph') {
-    return { kind: 'block', text: renderInline(record.content, options) }
+    return markdownBlock(renderInline(record.content, options))
   }
   if (type === 'heading') {
-    const prefix = '#'.repeat(headingLevel(asRecord(record.attrs).level))
-    return {
-      kind: 'block',
-      text: `${prefix} ${renderInline(record.content, options, false, true).trim()}`.trim()
-    }
+    const prefix = '#'.repeat(headingLevel(adfRecord(record.attrs).level))
+    return markdownBlock(
+      `${prefix} ${renderInline(record.content, options, false, true).trim()}`.trim()
+    )
   }
-  if (type === 'bulletList') {
-    return { kind: 'list', text: renderList(record, false, options) }
-  }
-  if (type === 'orderedList') {
-    return { kind: 'list', text: renderList(record, true, options) }
+  if (type === 'bulletList' || type === 'orderedList') {
+    return { kind: 'list', text: renderList(record, type === 'orderedList', options) }
   }
   if (type === 'listItem') {
     return { kind: 'list', text: renderListItem(record, '- ', options) }
@@ -281,41 +253,34 @@ function renderBlock(node: unknown, options?: AdfToMarkdownOptions): MarkdownBlo
     return renderBlockquote(record, options)
   }
   if (type === 'expand' || type === 'nestedExpand') {
-    const title = asString(asRecord(record.attrs).title).trim()
-    return {
-      kind: 'block',
-      text: joinBlocks([
-        {
-          kind: 'block',
-          text: title
+    const title = adfString(adfRecord(record.attrs).title).trim()
+    return markdownBlock(
+      joinBlocks([
+        markdownBlock(
+          title
             ? renderInline([{ type: 'text', text: title, marks: [{ type: 'strong' }] }], options)
             : ''
-        },
+        ),
         ...renderBlocks(record.content, options)
       ])
-    }
+    )
   }
   if (type === 'table') {
     const table = renderTable(record, options)
     if (table !== null) {
-      return { kind: 'block', text: table }
+      return markdownBlock(table)
     }
   }
   if (type === 'rule') {
-    return { kind: 'block', text: '---' }
-  }
-  if (type === 'mediaSingle' || type === 'mediaGroup') {
-    const mediaMarkdown = joinBlocks(renderBlocks(record.content, options))
-    return { kind: 'block', text: mediaMarkdown }
+    return markdownBlock('---')
   }
   if (type === 'media' || type === 'mediaInline') {
-    return { kind: 'block', text: renderMediaMarkdown(record, options) }
+    return markdownBlock(renderMediaMarkdown(record, options))
   }
 
-  return {
-    kind: 'block',
-    text: joinBlocks(renderBlocks(record.content, options)) || renderInline([record], options)
-  }
+  return markdownBlock(
+    joinBlocks(renderBlocks(record.content, options)) || renderInline([record], options)
+  )
 }
 
 export function adfToMarkdownText(value: unknown, options?: AdfToMarkdownOptions): string {
