@@ -36,210 +36,81 @@ type SessionFieldDisposition = {
   onWorkspaceRemoval: SessionFieldWorkspaceRemovalDisposition
 }
 
+function profileLocal<W extends SessionFieldWorkspaceRemovalDisposition>(onWorkspaceRemoval: W) {
+  return {
+    onRepoRemoval: 'notRepoScoped',
+    onTransfer: 'notTransferred',
+    onWorkspaceRemoval
+  } as const
+}
+
+function bespokeTransfer<W extends SessionFieldWorkspaceRemovalDisposition>(onWorkspaceRemoval: W) {
+  return {
+    onRepoRemoval: 'prunedByBespokeRule',
+    onTransfer: 'copiedByBespokeRule',
+    onWorkspaceRemoval
+  } as const
+}
+
+function ownerKeyed<
+  T extends SessionFieldTransferDisposition,
+  W extends SessionFieldWorkspaceRemovalDisposition
+>(onTransfer: T, onWorkspaceRemoval: W) {
+  return { onRepoRemoval: 'prunedByOwnerKey', onTransfer, onWorkspaceRemoval } as const
+}
+
 /** Classify every persisted field so owner-keyed pruning/transfer cannot omit additions.
  * Transferable additions still require manual updates to mergeWorkspaceSessions. */
 export const WORKSPACE_SESSION_FIELD_DISPOSITION = {
   // Residue: renderer reads validate this ID against live repos, so dead IDs resolve to none.
-  activeRepoId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  activeWorkspaceKey: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  activeWorkspaceExecutionHostId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  activeWorktreeId: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
+  activeRepoId: profileLocal('kept'),
+  activeWorkspaceKey: bespokeTransfer('bespoke'),
+  activeWorkspaceExecutionHostId: profileLocal('kept'),
+  activeWorktreeId: bespokeTransfer('bespoke'),
   // Owner removal clears this when its tab dies; repo removal can leave it stale.
-  activeTabId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  tabsByWorktree: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
+  activeTabId: profileLocal('bespoke'),
+  tabsByWorktree: bespokeTransfer('bespoke'),
   // Follow tab IDs removed or carried by terminal maps.
-  terminalLayoutsByTabId: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerTabKey'
-  },
-  localOnlyScrollbackByTabId: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerTabKey'
-  },
-  activeWorktreeIdsOnShutdown: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  openFilesByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  activeFileIdByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  markdownFrontmatterVisible: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  browserTabsByWorktree: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
+  terminalLayoutsByTabId: bespokeTransfer('ownerTabKey'),
+  localOnlyScrollbackByTabId: bespokeTransfer('ownerTabKey'),
+  activeWorktreeIdsOnShutdown: bespokeTransfer('bespoke'),
+  openFilesByWorktree: ownerKeyed('copiedByBespokeRule', 'ownerKey'),
+  activeFileIdByWorktree: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
+  markdownFrontmatterVisible: bespokeTransfer('bespoke'),
+  browserTabsByWorktree: bespokeTransfer('bespoke'),
   // Follow browser workspace IDs resolved above.
-  browserPagesByWorkspace: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  activeBrowserTabIdByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
+  browserPagesByWorkspace: bespokeTransfer('bespoke'),
+  activeBrowserTabIdByWorktree: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
   // Paired devices/browser profiles are source-scoped; copying rows would strand unavailable tabs.
-  clientHostedBrowserPagesByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerKey'
-  },
+  clientHostedBrowserPagesByWorktree: ownerKeyed('notTransferred', 'ownerKey'),
   // Environment cleanup debt outlives individual repos.
-  clientHostedBrowserCloseIntentsByEnvironment: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  pairedTerminalTabCloseIntentsByEnvironment: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  activeTabTypeByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  browserUrlHistory: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  workspaceDocHistory: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  activeTabIdByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  unifiedTabs: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  tabGroups: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  tabGroupLayouts: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  activeGroupIdByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  activeConnectionIdsAtShutdown: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
+  clientHostedBrowserCloseIntentsByEnvironment: profileLocal('kept'),
+  pairedTerminalTabCloseIntentsByEnvironment: profileLocal('kept'),
+  activeTabTypeByWorktree: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
+  browserUrlHistory: profileLocal('kept'),
+  workspaceDocHistory: profileLocal('kept'),
+  activeTabIdByWorktree: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
+  unifiedTabs: ownerKeyed('copiedByBespokeRule', 'ownerKey'),
+  tabGroups: ownerKeyed('copiedByBespokeRule', 'ownerKey'),
+  tabGroupLayouts: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
+  activeGroupIdByWorktree: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
+  activeConnectionIdsAtShutdown: profileLocal('kept'),
   // Residue: neither path prunes removed tabs’ remote session IDs.
-  remoteSessionIdsByTabId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerTabKey'
-  },
-  desktopRelayOwnerByTabId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerTabKey'
-  },
-  desktopRelayAdoptionVersion: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'kept'
-  },
-  lastVisitedAtByWorktreeId: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  defaultTerminalTabsAppliedByWorktreeId: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
+  remoteSessionIdsByTabId: profileLocal('ownerTabKey'),
+  desktopRelayOwnerByTabId: profileLocal('ownerTabKey'),
+  desktopRelayAdoptionVersion: profileLocal('kept'),
+  lastVisitedAtByWorktreeId: ownerKeyed('copiedByOwnerKey', 'bespoke'),
+  defaultTerminalTabsAppliedByWorktreeId: ownerKeyed('copiedByOwnerKey', 'ownerKey'),
   // Owner scans prune by worktreeId, but cross-profile source removal has no scan and leaves residue.
-  sleepingAgentSessionsByPaneKey: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerRow'
-  },
-  terminalPtyIncarnationsByPaneKey: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerPaneKey'
-  },
+  sleepingAgentSessionsByPaneKey: profileLocal('ownerRow'),
+  terminalPtyIncarnationsByPaneKey: bespokeTransfer('ownerPaneKey'),
   // Owner-key helpers also accept bare repo IDs.
-  terminalTopologyRevisionByRepoId: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'bespoke'
-  },
-  terminalSurfaceTombstonesByPaneKey: {
-    onRepoRemoval: 'prunedByBespokeRule',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerRow'
-  },
+  terminalTopologyRevisionByRepoId: ownerKeyed('copiedByOwnerKey', 'bespoke'),
+  terminalSurfaceTombstonesByPaneKey: bespokeTransfer('ownerRow'),
   // Pruned by worktreeId during owner removal; transferred source residue clears on next profile load.
-  closedTerminalTabTombstonesByTabId: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerRow'
-  },
+  closedTerminalTabTombstonesByTabId: profileLocal('ownerRow'),
   // Owner removal prunes by worktreeId; closed panes do not transfer.
-  closedTerminalPanesByPaneKey: {
-    onRepoRemoval: 'notRepoScoped',
-    onTransfer: 'notTransferred',
-    onWorkspaceRemoval: 'ownerRow'
-  }
+  closedTerminalPanesByPaneKey: profileLocal('ownerRow')
 } as const satisfies Record<keyof WorkspaceSessionState, SessionFieldDisposition>
 
 // Missing classifications would leak state belonging to removed projects.
