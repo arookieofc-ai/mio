@@ -171,13 +171,12 @@ export function buildMobileCommitDetail(
 ): MobileCommitDetail {
   const lines = (item.message ?? item.subject ?? '').split(/\r?\n/)
   const coAuthors: string[] = []
-  const bodyLines = lines.slice(1).filter((line) => {
+  const bodyLines: string[] = []
+  for (let index = 1; index < lines.length; index += 1) {
+    const line = lines[index]!
     const coAuthor = CO_AUTHOR_TRAILER.exec(line)?.[1]
-    if (coAuthor) {
-      coAuthors.push(coAuthor)
-    }
-    return !coAuthor
-  })
+    ;(coAuthor ? coAuthors : bodyLines).push(coAuthor || line)
+  }
   const author = item.author ?? ''
   return {
     subject: item.subject || t('sourceControl.gitHistory.noCommitMessage', '(no commit message)'),
