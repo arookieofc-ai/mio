@@ -25,16 +25,15 @@ export function workspaceCleanupRowDetails(
   const review = input.git.merge?.mergedReview
   const files = input.git.atRiskLocalFiles
   return {
-    ...(review?.containsHead ? { prNumber: review.number } : {}),
-    ...(files && hasWorktreeAtRiskLocalFiles(files)
-      ? {
-          ignoredFiles: {
-            count: files.count,
-            samplePaths: files.samplePaths.slice(0, WORKSPACE_CLEANUP_ROW_IGNORED_FILE_LIMIT),
-            complete: files.complete
-          }
+    ...(review?.containsHead && { prNumber: review.number }),
+    ...(files &&
+      hasWorktreeAtRiskLocalFiles(files) && {
+        ignoredFiles: {
+          count: files.count,
+          samplePaths: files.samplePaths.slice(0, WORKSPACE_CLEANUP_ROW_IGNORED_FILE_LIMIT),
+          complete: files.complete
         }
-      : {})
+      })
   }
 }
 
