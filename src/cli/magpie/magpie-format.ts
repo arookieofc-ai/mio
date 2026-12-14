@@ -24,47 +24,34 @@ export function formatCost(value: number): string {
   return value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`
 }
 
+function formatMagpieServiceStatus(
+  label: string,
+  status: Pick<MagpieWebControlPlaneInfo, 'running' | 'managedByMio' | 'error'>,
+  formatDetails: () => string[]
+): string {
+  return [
+    `${label}: ${status.running ? 'running' : 'stopped'}`,
+    ...formatDetails(),
+    ...(status.running ? [status.managedByMio ? 'Managed by Mio' : 'Not managed by Mio'] : []),
+    ...(status.error ? [`Error: ${status.error}`] : [])
+  ].join('\n')
+}
+
 export function formatMagpieWeb(web: MagpieWebControlPlaneInfo): string {
-  const lines = [web.running ? 'Web UI: running' : 'Web UI: stopped']
-  if (web.url) {
-    lines.push(`URL: ${web.url}`)
-  }
-  if (web.pid !== null) {
-    lines.push(`PID: ${web.pid}`)
-  }
-  if (web.port !== null) {
-    lines.push(`Port: ${web.port}`)
-  }
-  if (web.running) {
-    lines.push(web.managedByMio ? 'Managed by Mio' : 'Not managed by Mio')
-  }
-  if (web.error) {
-    lines.push(`Error: ${web.error}`)
-  }
-  return lines.join('\n')
+  return formatMagpieServiceStatus('Web UI', web, () => [
+    ...(web.url ? [`URL: ${web.url}`] : []),
+    ...(web.pid !== null ? [`PID: ${web.pid}`] : []),
+    ...(web.port !== null ? [`Port: ${web.port}`] : [])
+  ])
 }
 
 export function formatMagpieGateway(gateway: MagpieGatewayControlPlaneInfo): string {
-  const lines = [gateway.running ? 'Gateway: running' : 'Gateway: stopped']
-  if (gateway.baseUrl) {
-    lines.push(`URL: ${gateway.baseUrl}`)
-  }
-  if (gateway.port !== null) {
-    lines.push(`Port: ${gateway.port}`)
-  }
-  if (gateway.pid !== null) {
-    lines.push(`PID: ${gateway.pid}`)
-  }
-  if (gateway.role) {
-    lines.push(`Role: ${gateway.role}`)
-  }
-  if (gateway.running) {
-    lines.push(gateway.managedByMio ? 'Managed by Mio' : 'Not managed by Mio')
-  }
-  if (gateway.error) {
-    lines.push(`Error: ${gateway.error}`)
-  }
-  return lines.join('\n')
+  return formatMagpieServiceStatus('Gateway', gateway, () => [
+    ...(gateway.baseUrl ? [`URL: ${gateway.baseUrl}`] : []),
+    ...(gateway.port !== null ? [`Port: ${gateway.port}`] : []),
+    ...(gateway.pid !== null ? [`PID: ${gateway.pid}`] : []),
+    ...(gateway.role ? [`Role: ${gateway.role}`] : [])
+  ])
 }
 
 export function formatMagpieStatus(status: MagpieStatusSnapshot): string {
