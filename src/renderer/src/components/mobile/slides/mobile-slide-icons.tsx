@@ -1,3 +1,13 @@
+import type { CSSProperties, ReactNode } from 'react'
+
+export function mobileSlideGlyph(children: ReactNode, style?: CSSProperties): React.JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style={style}>
+      {children}
+    </svg>
+  )
+}
+
 export function ChevronLeftIcon(): React.JSX.Element {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
