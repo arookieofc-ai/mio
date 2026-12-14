@@ -24,16 +24,18 @@ function cellContentWidth(text: string): number {
   return Math.max(columns * AVERAGE_GLYPH_WIDTH, longestWord * WIDEST_GLYPH_WIDTH)
 }
 
-/** One width per header column, sized to the column's widest cell. `rows` holds each cell's
- *  drawn text, header row first. The reader's zoom scales the text, not the cell padding. */
-export function mobileMarkdownTableColumnWidths(
-  rows: readonly string[][],
-  textScale: number
+/** One width per header column, using a pure projection of each cell's drawn text.
+ *  The reader's zoom scales the text, not the cell padding. */
+export function mobileMarkdownTableColumnWidths<Cell>(
+  rows: readonly (readonly Cell[])[],
+  textScale: number,
+  cellText: (cell: Cell) => string
 ): number[] {
   return (rows[0] ?? []).map((_, column) => {
     let widest = 0
     for (const row of rows) {
-      widest = Math.max(widest, cellContentWidth(row[column] ?? ''))
+      const text = column in row ? cellText(row[column]!) : ''
+      widest = Math.max(widest, cellContentWidth(text ?? ''))
     }
     return Math.min(
       MAX_COLUMN_WIDTH * textScale,
