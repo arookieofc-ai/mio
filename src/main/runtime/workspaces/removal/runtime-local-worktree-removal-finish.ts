@@ -10,6 +10,7 @@ import {
 } from '../../../ipc/worktrees/paths/worktree-logic'
 import { cleanupLocalOrphanedWorktreeDirectory } from '../../../workspaces/removal/local-orphaned-worktree-cleanup'
 import { recoverPartialLocalWorktreeRemoval } from '../../../workspaces/removal/local-worktree-removal-recovery'
+import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import type { RuntimeLocalWorktreeRemovalFinishArgs } from './runtime-registered-local-worktree-removal'
 import { cleanupRemovedWorktreePushTarget } from './runtime-worktree-push-target-cleanup'
 
@@ -78,6 +79,7 @@ export async function finishRuntimeLocalWorktreeRemoval(
     } finally {
       // Awaited so the removal result lands only after the host-state purge (and
       // the Codex pretrust deletion inside it) has finished.
+      clearFailedWorktreeRemovalRecord(args.target.id)
       await args.finishRemoval(removalResult, true, refreshed.head)
     }
     return removalResult ?? {}

@@ -13,7 +13,10 @@ import {
 } from '../../../../shared/git/metadata/git-common-directory'
 import { resolveGitMetadataPath } from '../../../../shared/git/metadata/git-metadata-path'
 import { findLinkedWorktreeGitDirectory } from '../../../../shared/git/worktrees/git-worktree-admin'
-import { SUBMODULE_REMOVAL_REFUSAL } from '../../../../shared/worktree/removal/removal'
+import {
+  SUBMODULE_REMOVAL_REFUSAL,
+  createLockedWorktreeRemovalError
+} from '../../../../shared/worktree/removal/removal'
 import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
 import { getLocalWorktreePathAccess } from '../../../workspaces/removal/local-worktree-filesystem'
 import { isWorktreePathMissing } from '../../../workspaces/removal/worktree-removal-safety'
@@ -23,7 +26,7 @@ import { bumpWorktreeScanGeneration } from '../catalog/worktree-scan-cache'
 import { invalidateSparseCheckoutState } from '../sparse-checkout/worktree-sparse-checkout-cache'
 import type { GitWorktreeExecOptions } from '../worktree-operation-options'
 
-function buildWorktreeAdminOptions(
+export function buildWorktreeAdminOptions(
   repoPath: string,
   options: GitWorktreeExecOptions
 ): { wslRepo: ReturnType<typeof parseWslPath>; adminOptions: GitAdminReadOptions } {
@@ -38,7 +41,7 @@ function buildWorktreeAdminOptions(
   }
 }
 
-async function resolveLinkedWorktreeAdminDir(
+export async function resolveLinkedWorktreeAdminDir(
   repoPath: string,
   worktreePath: string,
   options: GitWorktreeExecOptions
@@ -60,7 +63,10 @@ async function resolveLinkedWorktreeAdminDir(
   return { adminDir, adminOptions }
 }
 
-async function assertWorktreeAdminUnlocked(adminDir: string, signal?: AbortSignal): Promise<void> {
+export async function assertWorktreeAdminUnlocked(
+  adminDir: string,
+  signal?: AbortSignal
+): Promise<void> {
   const lockedPath = join(adminDir, 'locked')
   try {
     await waitForPromiseWithSignal(lstat(lockedPath), signal)
@@ -71,14 +77,10 @@ async function assertWorktreeAdminUnlocked(adminDir: string, signal?: AbortSigna
     throw error
   }
   const reason = (await readGitAdminFile(lockedPath, signal).catch(() => null))?.trim()
-  throw new Error(
-    reason
-      ? `cannot remove a locked working tree, lock reason: ${reason}`
-      : 'cannot remove a locked working tree'
-  )
+  throw createLockedWorktreeRemovalError(reason || undefined)
 }
 
-async function assertWorktreeAdminHasNoSubmodules(
+export async function assertWorktreeAdminHasNoSubmodules(
   adminDir: string,
   force: boolean,
   signal?: AbortSignal
@@ -110,7 +112,7 @@ async function linkedWorktreeAdminMatchesPath(
   )
 }
 
-async function stageAndDisposeLinkedWorktreeAdminDir(args: {
+export async function stageAndDisposeLinkedWorktreeAdminDir(args: {
   repoPath: string
   worktreePath: string
   adminDir: string
@@ -118,8 +120,18 @@ async function stageAndDisposeLinkedWorktreeAdminDir(args: {
   options: GitWorktreeExecOptions
   force: boolean
   verifyPathMissing: () => Promise<void>
+  verifyAfterStage?: () => Promise<void>
 }): Promise<void> {
-  const { repoPath, worktreePath, adminDir, adminOptions, options, force, verifyPathMissing } = args
+  const {
+    repoPath,
+    worktreePath,
+    adminDir,
+    adminOptions,
+    options,
+    force,
+    verifyPathMissing,
+    verifyAfterStage
+  } = args
   await verifyPathMissing()
   if (!(await linkedWorktreeAdminMatchesPath(adminDir, worktreePath, adminOptions))) {
     throw new Error(
@@ -142,6 +154,7 @@ async function stageAndDisposeLinkedWorktreeAdminDir(args: {
     throw error
   }
   try {
+    await verifyAfterStage?.()
     if (!(await linkedWorktreeAdminMatchesPath(stagedDir, worktreePath, adminOptions, adminDir))) {
       throw new Error(
         `Worktree registration changed during deletion: ${worktreePath}. Retry deletion.`
@@ -161,7 +174,7 @@ async function stageAndDisposeLinkedWorktreeAdminDir(args: {
   bumpWorktreeScanGeneration(repoPath)
 }
 
-async function verifyRegistrationRemovedFromGit(
+export async function verifyRegistrationRemovedFromGit(
   repoPath: string,
   worktreePath: string,
   options: GitWorktreeExecOptions

@@ -1,4 +1,9 @@
 import { lstat } from 'node:fs/promises'
+import {
+  throwIfSignalAborted,
+  waitForPromiseWithSignal
+} from '../../../shared/concurrency/abort-signal-reason'
+import { parseWslPath } from '../../wsl/filesystem/unc-path-access'
 import { differentCheckoutAtPathError } from '../../../shared/worktree/removal/removal'
 import { describeNonEmptyLeftoverFailure } from '../../filesystem/host-tree-removal-failure'
 import { removeHostEmptyDirectory } from '../../filesystem/host-tree-removal'
@@ -37,16 +42,17 @@ export async function assertUnregisteredCheckoutMarkerAbsent(
 }
 
 /** Best-effort empty rmdir of a markerless folder, reporting whether anything still sits at the path. */
-async function tryRemoveEmptyHostDirectory(
+export async function tryRemoveEmptyHostDirectory(
   worktreePath: string,
-  options: LocalWorktreeFilesystemOptions = {}
+  options: LocalWorktreeFilesystemOptions & { signal?: AbortSignal } = {}
 ): Promise<'absent' | 'removed' | 'not-directory' | 'remains' | 'skipped'> {
-  if (options.wslDistro) {
+  throwIfSignalAborted(options.signal)
+  if (options.wslDistro || parseWslPath(worktreePath)) {
     return 'skipped'
   }
   let entry
   try {
-    entry = await lstat(worktreePath)
+    entry = await waitForPromiseWithSignal(lstat(worktreePath), options.signal)
   } catch (error) {
     const code = getErrorCode(error)
     if (code === 'ENOENT' || code === 'ENOTDIR') {
@@ -58,7 +64,9 @@ async function tryRemoveEmptyHostDirectory(
   if (!entry.isDirectory() || entry.isSymbolicLink()) {
     return 'not-directory'
   }
+  throwIfSignalAborted(options.signal)
   try {
+    // Hold the gate through the non-cancellable rmdir even if the caller aborts.
     await removeHostEmptyDirectory(worktreePath)
     return 'removed'
   } catch (error) {

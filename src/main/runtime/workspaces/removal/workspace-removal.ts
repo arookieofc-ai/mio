@@ -33,6 +33,7 @@ import { authorizeUnregisteredWindowsRemoval } from '../../../git/worktrees/remo
 import { findRegisteredDeletableWorktree } from '../../../workspaces/removal/worktree-removal-safety'
 import { removeRuntimeUnregisteredWorktree } from './runtime-unregistered-worktree-removal'
 import { removeStaleLocalWorktreeRegistration } from '../../../workspaces/removal/local-worktree-removal-recovery'
+import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import { cleanupUnusedWorktreePushTargetRemote } from '../../../ipc/worktrees/worktree-remote'
 import { removeRuntimeRegisteredLocalWorktree } from './runtime-registered-local-worktree-removal'
 import { removeOrphanOrFolderWorktree } from './workspace-registration-removal'
@@ -176,7 +177,8 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
           repo!.path,
           removalTarget.path,
           force,
-          localWorktreeGitOptions
+          localWorktreeGitOptions,
+          Boolean(removedMeta)
         )
         if (
           await this.retryFailedRemoval(
@@ -241,6 +243,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             registeredWorktree.head,
             removedPushTarget
           )
+          clearFailedWorktreeRemovalRecord(removalTarget.id)
           await purgeRemovedWorktree()
           this.notifyWorktreesChanged(repo!.id)
           return removalResult ?? {}

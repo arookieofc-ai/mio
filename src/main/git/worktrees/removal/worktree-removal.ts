@@ -33,6 +33,17 @@ import { listWorktreesStrict } from '../catalog/worktree-listing'
 import { isWorktreePathMissing } from '../../../workspaces/removal/worktree-removal-safety'
 import { readCheckoutRootState } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import { runKeyedSerializedOperation } from '../../../../shared/concurrency/keyed-serialized-operations'
+import { removeMissingWorktreeRegistration } from './missing-worktree-registration-removal'
+import {
+  assertMarkerlessAdmissionUnreplaced,
+  combineRemovalSignals,
+  isGitFileWorktreePath,
+  removeMarkerlessWorktreeDirectly,
+  removePrunableWorktreeRegistration,
+  tryRecoverMissingGitLinkRemovalError
+} from './prunable-worktree-registration-removal'
+
+export { removeMissingWorktreeRegistration, removePrunableWorktreeRegistration }
 
 const branchCleanupQueueByRepo = new Map<string, Promise<void>>()
 
@@ -46,16 +57,7 @@ export async function removeWorktree(
   options: RemoveWorktreeOptions = {}
 ): Promise<RemoveWorktreeResult> {
   const writers: Promise<void>[] = []
-  const observe = options.observeChildTermination
-  options = removalWorkerOptions({
-    ...options,
-    observeChildTermination: (terminated, writes) => {
-      observe?.(terminated, writes)
-      if (writes) {
-        writers.push(terminated)
-      }
-    }
-  })
+  options = withObservedChildWriters(removalWorkerOptions(options), writers)
   let removeError: unknown
   try {
     // Wait out ref packing before deleting branches; concurrent pruning can finish safely.
@@ -64,6 +66,10 @@ export async function removeWorktree(
         performRemoveWorktree(repoPath, worktreePath, force, options)
       )
     )
+    // Markerless admissions preserve non-empty folders, but still refuse if a live checkout appeared meanwhile.
+    if (options.forbidAnyMarker) {
+      await assertMarkerlessAdmissionUnreplaced(worktreePath, options)
+    }
     return result
   } catch (error) {
     removeError = error
@@ -113,9 +119,25 @@ async function performRemoveWorktree(
     args.push('--force')
   }
   args.push(worktreePath)
+  const targetPath =
+    removedWorktree && 'path' in removedWorktree && typeof removedWorktree.path === 'string'
+      ? removedWorktree.path
+      : worktreePath
+  const combinedSignal = combineRemovalSignals(options.signal, options.checkoutDeleteSignal)
+  const cleanupOptions = {
+    ...options,
+    force,
+    ...(combinedSignal ? { signal: combinedSignal } : {})
+  }
+
   await runUnderWorktreeDeleteLimit(async () => {
     // Inside the slot: a checkout swapped in while this request queued must still be refused.
     await options.beforeCheckoutDelete?.()
+    // Markerless admissions never invoke Git or native recursive deletion so a restored checkout cannot be deleted.
+    if (options.forbidAnyMarker && !isGitFileWorktreePath(targetPath)) {
+      await removeMarkerlessWorktreeDirectly(repoPath, targetPath, cleanupOptions)
+      return
+    }
     detachedHead = await readDetachedHeadBeforeRemoval(worktreePath, detachedHead, options)
     // The re-read HEAD is a fresh verification of this checkout; the stale listing head would trip the Windows swap guard.
     const verifiedRemovedWorktree =
@@ -148,12 +170,26 @@ async function performRemoveWorktree(
         options.wslDistro || parseWslPath(worktreePath)
           ? undefined
           : await readCheckoutRootState(worktreePath)
-      await gitExecFileAsync(args, execOptions)
-      await removeCheckoutLeftByGit(
-        worktreePath,
-        options,
-        root?.kind === 'directory' ? root.identity : undefined
-      )
+      try {
+        await gitExecFileAsync(args, execOptions)
+        await removeCheckoutLeftByGit(
+          worktreePath,
+          options,
+          root?.kind === 'directory' ? root.identity : undefined
+        )
+      } catch (error) {
+        if (
+          await tryRecoverMissingGitLinkRemovalError({
+            repoPath,
+            targetPath,
+            options: cleanupOptions,
+            beforeCheckoutDelete: options.beforeCheckoutDelete
+          })
+        ) {
+          return
+        }
+        throw error
+      }
     }
   })
 
@@ -196,16 +232,7 @@ export async function finishUnregisteredWorktreeRemoval(
   options: RemoveWorktreeOptions = {}
 ): Promise<RemoveWorktreeResult> {
   const writers: Promise<void>[] = []
-  const observe = options.observeChildTermination
-  options = removalWorkerOptions({
-    ...options,
-    observeChildTermination: (terminated, writes) => {
-      observe?.(terminated, writes)
-      if (writes) {
-        writers.push(terminated)
-      }
-    }
-  })
+  options = withObservedChildWriters(removalWorkerOptions(options), writers)
   try {
     await assertCheckoutGone()
     await pruneGitWorktrees(gitExecOptions(repoPath, options)).catch((error: unknown) =>
@@ -225,16 +252,7 @@ export async function deleteBranchOfUnregisteredWorktree(
   options: RemoveWorktreeOptions = {}
 ): Promise<RemoveWorktreeResult> {
   const writers: Promise<void>[] = []
-  const observe = options.observeChildTermination
-  options = removalWorkerOptions({
-    ...options,
-    observeChildTermination: (terminated, writes) => {
-      observe?.(terminated, writes)
-      if (writes) {
-        writers.push(terminated)
-      }
-    }
-  })
+  options = withObservedChildWriters(removalWorkerOptions(options), writers)
   try {
     if (!branch?.name) {
       return { branchDeleted: false, branchDeleteOutcome: 'detached' }
@@ -255,16 +273,25 @@ export async function deleteBranchOfUnregisteredWorktree(
   }
 }
 
+function withObservedChildWriters(
+  options: RemoveWorktreeOptions,
+  writers: Promise<void>[]
+): RemoveWorktreeOptions {
+  const observe = options.observeChildTermination
+  return {
+    ...options,
+    observeChildTermination: (terminated, writes) => {
+      observe?.(terminated, writes)
+      if (writes) {
+        writers.push(terminated)
+      }
+    }
+  }
+}
+
 function removalWorkerOptions(options: RemoveWorktreeOptions): RemoveWorktreeOptions {
   // uv_spawn can block even for async Git; keep native process creation off Electron's UI loop.
   return process.platform === 'darwin' ? { ...options, spawnOnWorkerThread: true } : options
-}
-
-function combineRemovalSignals(first?: AbortSignal, second?: AbortSignal): AbortSignal | undefined {
-  if (first && second && first !== second) {
-    return AbortSignal.any([first, second])
-  }
-  return second ?? first
 }
 
 // Git can exit 0 leaving the emptied checkout directory; finish that accepted delete.

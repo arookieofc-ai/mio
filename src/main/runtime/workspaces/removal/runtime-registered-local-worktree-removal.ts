@@ -14,6 +14,8 @@ import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/executi
 import { assertWorktreeCleanForRemoval } from '../../../git/worktrees/removal/worktree-removal-preflight'
 import { listWorktreesStrict } from '../../../git/worktrees/catalog/worktree-listing'
 import { localBranchExists } from '../../../git/worktrees/removal/worktree-removal'
+import { isCheckoutMarkerAbsentForArchiveHook } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
+import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import { runHook, getEffectiveHooks } from '../../../workspace-hooks/hooks'
 import { findExistingWorktreeSymlinkPaths } from '../../../git/worktrees/content-paths/worktree-symlink-detection'
@@ -113,7 +115,8 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
   if (
     hooks?.scripts.archive &&
     args.runHooks &&
-    !(await nativeWindowsMarkerMissing(canonicalPath, localOptions))
+    !(await nativeWindowsMarkerMissing(canonicalPath, localOptions)) &&
+    !(await isCheckoutMarkerAbsentForArchiveHook(canonicalPath, localOptions))
   ) {
     const result = await runHook(
       'archive',
@@ -128,7 +131,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
       result,
       allowFailure: args.allowFailedArchiveHook
     })
-  } else if (hooks?.scripts.archive) {
+  } else if (hooks?.scripts.archive && !args.runHooks) {
     warning = `mio.yaml archive hook skipped for ${canonicalPath}; pass --run-hooks to run it.`
     console.warn(`[hooks] ${warning}`)
   }
@@ -181,6 +184,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     try {
       await cleanupRemovedWorktreePushTarget(args)
     } finally {
+      clearFailedWorktreeRemovalRecord(args.target.id)
       await args.finishRemoval(result, true, registeredWorktree.head)
     }
     args.publish()
