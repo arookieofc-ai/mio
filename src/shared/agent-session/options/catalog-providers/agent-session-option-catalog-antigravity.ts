@@ -1,3 +1,4 @@
+import { catalogEffortOption } from './catalog-effort-option'
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionOptionCatalog, CatalogOption } from './agent-session-option-catalog-types'
 
@@ -22,20 +23,14 @@ export function composeAntigravityLaunchModel(modelId: string, effort: unknown):
   return typeof effort === 'string' && match && match[2] !== effort ? match[1] : modelId
 }
 
-const ANTIGRAVITY_EFFORT: CatalogOption = {
-  id: 'effort',
-  label: 'Reasoning effort',
-  category: 'thought_level',
-  kind: {
-    type: 'select',
-    choices: [
-      { value: 'low', label: 'Low' },
-      { value: 'medium', label: 'Medium' },
-      { value: 'high', label: 'High' }
-    ],
-    defaultValue: 'high'
-  },
-  apply: {
+const ANTIGRAVITY_EFFORT: CatalogOption = catalogEffortOption(
+  [
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' }
+  ],
+  'high',
+  {
     ...agentChoiceCliApply(
       'antigravity',
       [
@@ -49,7 +44,7 @@ const ANTIGRAVITY_EFFORT: CatalogOption = {
     ),
     midSession: { kind: 'command', build: (value) => `/effort ${String(value)}` }
   }
-}
+)
 
 export const ANTIGRAVITY_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
   supportsWorkerLaunchPreferences: true,
