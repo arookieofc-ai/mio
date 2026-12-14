@@ -13,6 +13,7 @@ import { CodexRuntimeHomeLaunch } from '../codex-accounts/runtime-home/routing/r
 import { applyManagedDataAccountEnvironment } from '../managed-data-accounts/launch-environment'
 import { MANAGED_DATA_ACCOUNT_RESUME_ENV } from '../../shared/agent-launch/environment/managed-data-account-resume'
 import { prepareAntigravityAccountForLaunch } from '../antigravity/native-account-launch'
+import { AgyAccountSelection } from '../antigravity/agy-account-selection'
 
 const tempDirs: string[] = []
 
@@ -160,13 +161,20 @@ describe('magpie-account-precedence', () => {
     expect(fakeService.environmentForAccount).toHaveBeenCalledWith('opencode', 'acc-1')
   })
 
-  it('returns empty string for Antigravity launch restore when Magpie is active', async () => {
+  it('keeps a Magpie Antigravity launch eligible for sends until native routing resumes', async () => {
+    const selection = new AgyAccountSelection()
+    selection.note({ selectedAccountId: 'a', accounts: [] })
     setMagpieAccountAuthority(true)
-    const result = await prepareAntigravityAccountForLaunch({
+    const key = await prepareAntigravityAccountForLaunch({
       launchAgent: 'antigravity',
-      env: {}
+      envIsComplete: true
     })
-    // On Windows platform Antigravity native restore returns undefined earlier; on mac/linux it returns ''.
-    expect(result === '' || (process.platform === 'win32' && result === undefined)).toBe(true)
+    expect(key).toBe('')
+    expect(await selection.atLaunch()).toBe(key)
+    selection.note({ selectedAccountId: 'b', accounts: [] })
+    expect(selection.target()).toBe(key)
+
+    setMagpieAccountAuthority(false)
+    expect(selection.target()).toBe('b')
   })
 })

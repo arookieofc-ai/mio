@@ -2,6 +2,8 @@
 // inside one home, so the home can't tell; the selected saved account names it. A chat that
 // launched on another account moves to the selected one at its next send.
 
+import { isMagpieAccountAuthorityActive } from '../magpie/magpie-account-precedence'
+
 type SelectionChangedListener = (committed: () => boolean) => void
 type Vault = {
   selectedAccountId: string | null
@@ -51,15 +53,19 @@ export class AgyAccountSelection {
 
   /** What a start records: the account it launches on. */
   readonly atLaunch = async (): Promise<string> => {
-    if (this.selected === undefined) {
+    if (this.current() === null) {
       await this.readVault?.().catch(() => undefined)
     }
-    return this.selected ?? NONE
+    return this.current() ?? NONE
   }
 
-  /** What a running child should match; null until the selection is known. */
-  readonly current = (): string | null =>
-    this.selected === undefined ? null : (this.selected ?? NONE)
+  /** Magpie launches on the system login even when the native vault has a selection. */
+  readonly current = (): string | null => {
+    if (isMagpieAccountAuthorityActive()) {
+      return NONE
+    }
+    return this.selected === undefined ? null : (this.selected ?? NONE)
+  }
 
   /** What a running child should match: the selection, or null while moving to it is known to
    *  fail. In memory only, so a send's check does no IO. */
