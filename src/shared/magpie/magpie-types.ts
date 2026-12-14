@@ -1,3 +1,10 @@
+type MagpieUsageTokenCounts = {
+  input: number
+  output: number
+  cacheRead: number
+  cacheWrite: number
+}
+
 export type MagpieUsagePeriod = 'today' | 'week' | 'month' | 'all'
 
 export type MagpieBinaryInfo = {
@@ -147,32 +154,24 @@ export type MagpieQuotasResponse = {
   quotas: MagpieQuotaEntry[]
 }
 
-export type MagpieUsageGroup = {
+export type MagpieUsageGroup = MagpieUsageTokenCounts & {
   id: string
   provider: string | null
   model: string | null
   calls: number
   errors: number
   retried: number
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
   reasoning: number
   cost: number
 }
 
-export type MagpieUsageSummary = {
+export type MagpieUsageSummary = MagpieUsageTokenCounts & {
   period: string
   since: string | null
   calls: number
   errors: number
   retried: number
   canceled: number
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
   reasoning: number
   cost: number
   unpriced: number
@@ -223,32 +222,20 @@ export type MagpieProvidersResponse = {
   providers: MagpieProviderSummary[]
 }
 
-export type MagpieSessionsDay = {
+export type MagpieSessionsDay = MagpieUsageTokenCounts & {
   date: string
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
   cost: number
   active: number
 }
 
-export type MagpieSessionsModel = {
+export type MagpieSessionsModel = MagpieUsageTokenCounts & {
   name: string
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
   cost: number
 }
 
-export type MagpieSessionsSummary = {
+export type MagpieSessionsSummary = MagpieUsageTokenCounts & {
   from: string | null
   to: string | null
-  input: number
-  output: number
-  cacheRead: number
-  cacheWrite: number
   cost: number
   active: number
   daysUsed: number
