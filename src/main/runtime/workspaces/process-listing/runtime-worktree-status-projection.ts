@@ -118,12 +118,7 @@ export function getLeafWorktreeStatus(
   tabTitle: string | null
 ): RuntimeWorktreeStatus {
   // Recompute without sticky state so worktree.ps mirrors desktop getWorktreeStatus.
-  const titleCandidates = [
-    { title: leaf.paneTitle, updatedAt: leaf.paneTitleUpdatedAt },
-    { title: leaf.lastOscTitle, updatedAt: leaf.lastOscTitleAt },
-    { title: tabTitle, updatedAt: 0 }
-  ]
-  const latestTitle = getLatestAgentCandidateTitle(...titleCandidates)
+  const latestTitle = getLatestLeafTitle(leaf, tabTitle)
   const detected = latestTitle ? detectAgentStatusFromTitle(latestTitle) : leaf.lastAgentStatus
   return getDetectedWorktreeStatus(detected, leaf.ptyId !== null)
 }
@@ -262,17 +257,12 @@ export function mergeWorktreeSummaryStatus(
 ): void {
   const currentPriority = WORKTREE_STATUS_PRIORITY[summary.status]
   const nextPriority = WORKTREE_STATUS_PRIORITY[next]
-  if (nextPriority > currentPriority) {
+  const outranksCurrent = nextPriority > currentPriority
+  if (outranksCurrent) {
     summary.status = next
-    if (next === 'working' && nextWorkingMode === 'monitoring') {
-      summary.workingMode = 'monitoring'
-    } else {
-      delete summary.workingMode
-    }
-    return
   }
-  if (nextPriority === currentPriority && next === 'working') {
-    if (nextWorkingMode === 'monitoring') {
+  if (outranksCurrent || (nextPriority === currentPriority && next === 'working')) {
+    if (next === 'working' && nextWorkingMode === 'monitoring') {
       summary.workingMode = 'monitoring'
     } else {
       delete summary.workingMode
