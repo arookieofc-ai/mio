@@ -162,6 +162,7 @@ export function FileExplorerRow({
       onNativeDragExpandDir,
       onMoveDrop
     })
+  const visibleDepth = getFileExplorerRowDepth(node) - displayDepthOffset
 
   return (
     <ContextMenu
@@ -209,9 +210,7 @@ export function FileExplorerRow({
           )}
           style={{
             height: FILE_EXPLORER_ROW_HEIGHT,
-            paddingLeft: getFileExplorerRowPadding(
-              getFileExplorerRowDepth(node) - displayDepthOffset
-            )
+            paddingLeft: getFileExplorerRowPadding(visibleDepth)
           }}
           ref={setRowDragNode}
           // The OS-drop owner reads the target folder here at drop time.
@@ -254,10 +253,7 @@ export function FileExplorerRow({
           onClick={(e) => onClick(e)}
           onDoubleClick={onDoubleClick}
         >
-          <FileExplorerIndentGuides
-            depth={getFileExplorerRowDepth(node) - displayDepthOffset}
-            highlightedLevel={highlightedGuideLevel}
-          />
+          <FileExplorerIndentGuides depth={visibleDepth} highlightedLevel={highlightedGuideLevel} />
           {node.isDirectory ? (
             <>
               <ChevronRight
