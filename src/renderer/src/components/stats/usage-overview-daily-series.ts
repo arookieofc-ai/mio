@@ -1,3 +1,5 @@
+import { formatLocalDay } from '../../../../shared/text/format-local-day'
+
 import type { ClaudeUsageDailyPoint } from '../../../../shared/agent-usage/analytics/claude-usage-types'
 import type { UsageOverviewDailyPoint, UsageOverviewInput } from './usage-overview-types'
 
@@ -82,12 +84,7 @@ export function buildDailyOverview(input: UsageOverviewInput): UsageOverviewDail
     }))
 }
 
-export function formatLocalDay(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+export { formatLocalDay }
 
 export function getRecentUsageDays(
   daily: UsageOverviewDailyPoint[],

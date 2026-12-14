@@ -1,3 +1,4 @@
+import { formatLocalDay } from '../../../../../../shared/text/format-local-day'
 import { translate } from '@/i18n/i18n'
 import {
   composePaletteEvidence,
@@ -50,10 +51,7 @@ function toIsoDate(epochMs: number | undefined): string {
   if (!epochMs || !Number.isFinite(epochMs)) {
     return ''
   }
-  const date = new Date(epochMs)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
+  return formatLocalDay(new Date(epochMs))
 }
 
 export function buildWorktreeCommentEvidence(comment: string): PaletteComposedEvidence | null {
