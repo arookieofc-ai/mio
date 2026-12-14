@@ -215,6 +215,10 @@ function FileRow({
   )
 }
 
+function treeNameStyle<Size extends number>(color: string, fontSize: Size) {
+  return { flex: 1, minWidth: 0, color, fontSize }
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   sheet: {
     flex: 1,
@@ -231,12 +235,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs,
     paddingRight: spacing.lg
   },
-  folderName: {
-    flex: 1,
-    minWidth: 0,
-    color: colors.textSecondary,
-    fontSize: typography.metaSize
-  },
+  folderName: treeNameStyle(colors.textSecondary, typography.metaSize),
   count: {
     color: colors.textMuted,
     fontSize: typography.metaSize
@@ -264,12 +263,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.metaSize,
     fontWeight: '600'
   },
-  fileName: {
-    flex: 1,
-    minWidth: 0,
-    color: colors.textPrimary,
-    fontSize: typography.bodySize
-  },
+  fileName: treeNameStyle(colors.textPrimary, typography.bodySize),
   deletedName: {
     color: colors.textMuted,
     textDecorationLine: 'line-through'
