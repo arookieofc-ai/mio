@@ -56,16 +56,24 @@ export type BrowserWaitOptions = {
   state?: string
 }
 
+// Like optional parameters, optional tuple slots also accept an explicit undefined.
+type CallArgs<T extends unknown[]> = {
+  [P in keyof T]: T[P] | ({} extends Pick<T, P> ? undefined : never)
+}
+
+type BrowserTargetArgs<Before extends unknown[] = [], After extends unknown[] = []> = CallArgs<
+  [...Before, worktreeId?: string, browserPageId?: string, ...After]
+>
+
 /** Structural contract for the optional legacy embedded-browser bridge; headless/Tauri hosts leave it null. */
 export type RuntimeAgentBrowserBridge = {
   getRegisteredTabs(worktreeId?: string): Map<string, number>
   getRegisteredPageWebContentsId(browserPageId: string, worktreeId?: string): number | undefined
   getRoutedPageId(worktreeId?: string): string | null
-  getActivePageId(worktreeId?: string, browserPageId?: string): string | null
+  getActivePageId(...args: BrowserTargetArgs): string | null
   getActiveWebContentsId(): number | null
   getPageInfo(
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs
   ): { browserPageId: string; url: string; title: string } | null
   getPageNavigationState?(browserPageId: string):
     | {
@@ -79,183 +87,92 @@ export type RuntimeAgentBrowserBridge = {
   setActiveTab(webContentsId: number, worktreeId?: string): void
   tabList(worktreeId?: string): BrowserTabListResult
   tabSwitch(
-    index?: number,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[index?: number]>
   ): Promise<Omit<BrowserTabSwitchResult, 'switched'> & { switched?: number }>
   snapshot(
-    worktreeId?: string,
-    browserPageId?: string,
-    options?: BrowserSnapshotOptions
+    ...args: BrowserTargetArgs<[], [options?: BrowserSnapshotOptions]>
   ): Promise<BrowserSnapshotResult>
-  click(element: string, worktreeId?: string, browserPageId?: string): Promise<BrowserClickResult>
+  click(...args: BrowserTargetArgs<[element: string]>): Promise<BrowserClickResult>
   goto(
-    url: string,
-    worktreeId?: string,
-    browserPageId?: string,
-    options?: { reportEffects?: boolean }
+    ...args: BrowserTargetArgs<[url: string], [options?: { reportEffects?: boolean }]>
   ): Promise<BrowserGotoResult>
-  back(worktreeId?: string, browserPageId?: string): Promise<BrowserBackResult>
-  reload(worktreeId?: string, browserPageId?: string): Promise<BrowserReloadResult>
-  forward(worktreeId?: string, browserPageId?: string): Promise<unknown>
-  fill(
-    element: string,
-    value: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserFillResult>
-  type(input: string, worktreeId?: string, browserPageId?: string): Promise<BrowserTypeResult>
-  select(
-    element: string,
-    value: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserSelectResult>
+  back(...args: BrowserTargetArgs): Promise<BrowserBackResult>
+  reload(...args: BrowserTargetArgs): Promise<BrowserReloadResult>
+  forward(...args: BrowserTargetArgs): Promise<unknown>
+  fill(...args: BrowserTargetArgs<[element: string, value: string]>): Promise<BrowserFillResult>
+  type(...args: BrowserTargetArgs<[input: string]>): Promise<BrowserTypeResult>
+  select(...args: BrowserTargetArgs<[element: string, value: string]>): Promise<BrowserSelectResult>
   scroll(
-    direction: 'up' | 'down',
-    amount?: number,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[direction: 'up' | 'down', amount?: number]>
   ): Promise<BrowserScrollResult>
-  hover(element: string, worktreeId?: string, browserPageId?: string): Promise<BrowserHoverResult>
-  drag(
-    from: string,
-    to: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserDragResult>
+  hover(...args: BrowserTargetArgs<[element: string]>): Promise<BrowserHoverResult>
+  drag(...args: BrowserTargetArgs<[from: string, to: string]>): Promise<BrowserDragResult>
   upload(
-    element: string,
-    filePaths: string[],
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[element: string, filePaths: string[]]>
   ): Promise<BrowserUploadResult>
-  wait(
-    options?: BrowserWaitOptions,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserWaitResult>
+  wait(...args: BrowserTargetArgs<[options?: BrowserWaitOptions]>): Promise<BrowserWaitResult>
   check(
-    element: string,
-    checked: boolean,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[element: string, checked: boolean]>
   ): Promise<BrowserCheckResult>
-  focus(element: string, worktreeId?: string, browserPageId?: string): Promise<BrowserFocusResult>
-  clear(element: string, worktreeId?: string, browserPageId?: string): Promise<BrowserClearResult>
-  selectAll(
-    element: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserSelectAllResult>
-  keypress(key: string, worktreeId?: string, browserPageId?: string): Promise<BrowserKeypressResult>
-  dblclick(element: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  scrollIntoView(element: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  get(
-    what: string,
-    selector?: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<unknown>
-  is(what: string, selector: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
+  focus(...args: BrowserTargetArgs<[element: string]>): Promise<BrowserFocusResult>
+  clear(...args: BrowserTargetArgs<[element: string]>): Promise<BrowserClearResult>
+  selectAll(...args: BrowserTargetArgs<[element: string]>): Promise<BrowserSelectAllResult>
+  keypress(...args: BrowserTargetArgs<[key: string]>): Promise<BrowserKeypressResult>
+  dblclick(...args: BrowserTargetArgs<[element: string]>): Promise<unknown>
+  scrollIntoView(...args: BrowserTargetArgs<[element: string]>): Promise<unknown>
+  get(...args: BrowserTargetArgs<[what: string, selector?: string]>): Promise<unknown>
+  is(...args: BrowserTargetArgs<[what: string, selector: string]>): Promise<unknown>
   find(
-    locator: string,
-    value: string,
-    action: string,
-    text?: string,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[locator: string, value: string, action: string, text?: string]>
   ): Promise<unknown>
-  highlight(selector: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  exec(command: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  keyboardInsertText(text: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  mouseMove(x: number, y: number, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  mouseDown(button?: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
+  highlight(...args: BrowserTargetArgs<[selector: string]>): Promise<unknown>
+  exec(...args: BrowserTargetArgs<[command: string]>): Promise<unknown>
+  keyboardInsertText(...args: BrowserTargetArgs<[text: string]>): Promise<unknown>
+  mouseMove(...args: BrowserTargetArgs<[x: number, y: number]>): Promise<unknown>
+  mouseDown(...args: BrowserTargetArgs<[button?: string]>): Promise<unknown>
   mouseClick(
-    x: number,
-    y: number,
-    button?: string,
-    worktreeId?: string,
-    browserPageId?: string,
-    radius?: number,
-    modifiers?: ('cmd' | 'ctrl' | 'alt' | 'shift')[]
+    ...args: BrowserTargetArgs<
+      [x: number, y: number, button?: string],
+      [radius?: number, modifiers?: ('cmd' | 'ctrl' | 'alt' | 'shift')[]]
+    >
   ): Promise<unknown>
-  mouseUp(button?: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  mouseWheel(dy: number, dx?: number, worktreeId?: string, browserPageId?: string): Promise<unknown>
+  mouseUp(...args: BrowserTargetArgs<[button?: string]>): Promise<unknown>
+  mouseWheel(...args: BrowserTargetArgs<[dy: number, dx?: number]>): Promise<unknown>
   screenshot(
-    options: BrowserScreenshotOptions,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[options: BrowserScreenshotOptions]>
   ): Promise<BrowserScreenshotResult>
-  pdf(worktreeId?: string, browserPageId?: string): Promise<BrowserPdfResult>
+  pdf(...args: BrowserTargetArgs): Promise<BrowserPdfResult>
   fullPageScreenshot(
-    format?: string,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[format?: string]>
   ): Promise<BrowserScreenshotResult>
-  captureStart(worktreeId?: string, browserPageId?: string): Promise<BrowserCaptureStartResult>
-  captureStop(worktreeId?: string, browserPageId?: string): Promise<BrowserCaptureStopResult>
-  consoleLog(
-    limit?: number,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserConsoleResult>
+  captureStart(...args: BrowserTargetArgs): Promise<BrowserCaptureStartResult>
+  captureStop(...args: BrowserTargetArgs): Promise<BrowserCaptureStopResult>
+  consoleLog(...args: BrowserTargetArgs<[limit?: number]>): Promise<BrowserConsoleResult>
   evaluate(
-    expression: string,
-    worktreeId?: string,
-    browserPageId?: string,
-    signal?: AbortSignal
+    ...args: BrowserTargetArgs<[expression: string], [signal?: AbortSignal]>
   ): Promise<BrowserEvalResult>
-  networkLog(
-    limit?: number,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserNetworkLogResult>
-  cookieGet(
-    url?: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserCookieGetResult>
+  networkLog(...args: BrowserTargetArgs<[limit?: number]>): Promise<BrowserNetworkLogResult>
+  cookieGet(...args: BrowserTargetArgs<[url?: string]>): Promise<BrowserCookieGetResult>
   cookieSet(
-    cookie: Partial<BrowserCookie>,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[cookie: Partial<BrowserCookie>]>
   ): Promise<BrowserCookieSetResult>
   cookieDelete(
-    name: string,
-    domain?: string,
-    url?: string,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[name: string, domain?: string, url?: string]>
   ): Promise<BrowserCookieDeleteResult>
   setViewport(
-    width: number,
-    height: number,
-    scale?: number,
-    mobile?: boolean,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[width: number, height: number, scale?: number, mobile?: boolean]>
   ): Promise<BrowserViewportResult>
   setGeolocation(
-    latitude: number,
-    longitude: number,
-    accuracy?: number,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[latitude: number, longitude: number, accuracy?: number]>
   ): Promise<BrowserGeolocationResult>
   interceptEnable(
-    patterns?: string[],
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[patterns?: string[]]>
   ): Promise<BrowserInterceptEnableResult>
-  interceptDisable(
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserInterceptDisableResult>
-  interceptList(worktreeId?: string, browserPageId?: string): Promise<{ requests: unknown[] }>
-  setDevice(name: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  setOffline(state?: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  setHeaders(headers: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
+  interceptDisable(...args: BrowserTargetArgs): Promise<BrowserInterceptDisableResult>
+  interceptList(...args: BrowserTargetArgs): Promise<{ requests: unknown[] }>
+  setDevice(...args: BrowserTargetArgs<[name: string]>): Promise<unknown>
+  setOffline(...args: BrowserTargetArgs<[state?: string]>): Promise<unknown>
+  setHeaders(...args: BrowserTargetArgs<[headers: string]>): Promise<unknown>
   setCredentials(
     user: string,
     pass: string,
@@ -263,39 +180,17 @@ export type RuntimeAgentBrowserBridge = {
     browserPageId?: string
   ): Promise<unknown>
   setMedia(
-    colorScheme?: string,
-    reducedMotion?: string,
-    worktreeId?: string,
-    browserPageId?: string
+    ...args: BrowserTargetArgs<[colorScheme?: string, reducedMotion?: string]>
   ): Promise<unknown>
-  download(
-    selector: string,
-    path: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<unknown>
-  clipboardRead(worktreeId?: string, browserPageId?: string): Promise<unknown>
-  clipboardWrite(text: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  dialogAccept(
-    text?: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserDialogAnswer>
-  dialogDismiss(worktreeId?: string, browserPageId?: string): Promise<BrowserDialogAnswer>
-  storageLocalGet(key: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  storageLocalSet(
-    key: string,
-    value: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<unknown>
-  storageLocalClear(worktreeId?: string, browserPageId?: string): Promise<unknown>
-  storageSessionGet(key: string, worktreeId?: string, browserPageId?: string): Promise<unknown>
-  storageSessionSet(
-    key: string,
-    value: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<unknown>
-  storageSessionClear(worktreeId?: string, browserPageId?: string): Promise<unknown>
+  download(...args: BrowserTargetArgs<[selector: string, path: string]>): Promise<unknown>
+  clipboardRead(...args: BrowserTargetArgs): Promise<unknown>
+  clipboardWrite(...args: BrowserTargetArgs<[text: string]>): Promise<unknown>
+  dialogAccept(...args: BrowserTargetArgs<[text?: string]>): Promise<BrowserDialogAnswer>
+  dialogDismiss(...args: BrowserTargetArgs): Promise<BrowserDialogAnswer>
+  storageLocalGet(...args: BrowserTargetArgs<[key: string]>): Promise<unknown>
+  storageLocalSet(...args: BrowserTargetArgs<[key: string, value: string]>): Promise<unknown>
+  storageLocalClear(...args: BrowserTargetArgs): Promise<unknown>
+  storageSessionGet(...args: BrowserTargetArgs<[key: string]>): Promise<unknown>
+  storageSessionSet(...args: BrowserTargetArgs<[key: string, value: string]>): Promise<unknown>
+  storageSessionClear(...args: BrowserTargetArgs): Promise<unknown>
 }
