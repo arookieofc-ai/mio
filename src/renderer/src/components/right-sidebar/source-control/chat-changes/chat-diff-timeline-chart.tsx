@@ -96,24 +96,17 @@ export function ChatDiffTimelineChart({
       {steps.map((step, index) => {
         const active = index === selectedIndex
         const radius = active ? 3.2 : 2
+        const x = getX(index)
+        const addedY = getY(step.cumulativeAdded)
+        const removedY = getY(step.cumulativeRemoved)
         return (
           <g key={step.turnKey}>
-            <circle
-              cx={getX(index)}
-              cy={getY(step.cumulativeAdded)}
-              r={radius}
-              fill="var(--diff-added)"
-            />
-            <circle
-              cx={getX(index)}
-              cy={getY(step.cumulativeRemoved)}
-              r={radius}
-              fill="var(--diff-removed)"
-            />
+            <circle cx={x} cy={addedY} r={radius} fill="var(--diff-added)" />
+            <circle cx={x} cy={removedY} r={radius} fill="var(--diff-removed)" />
             {active ? (
               <>
-                <circle cx={getX(index)} cy={getY(step.cumulativeAdded)} {...SELECTED_RING} />
-                <circle cx={getX(index)} cy={getY(step.cumulativeRemoved)} {...SELECTED_RING} />
+                <circle cx={x} cy={addedY} {...SELECTED_RING} />
+                <circle cx={x} cy={removedY} {...SELECTED_RING} />
               </>
             ) : null}
           </g>
