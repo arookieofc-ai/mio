@@ -9,35 +9,30 @@ import {
 } from './native-chat-picker-skill-selection'
 
 export type NativeChatPickerItem =
-  | {
+  | (Pick<Commands.SlashCommandSuggestion, 'description' | 'argumentHint'> & {
       kind: 'command'
       id: string
       name: string
       /** Exactly what a pick inserts — the form the agent invokes. */
       token: string
-      description?: string
-      /** How the provider says the command is invoked, e.g. `<objective>`. */
-      argumentHint?: string
       aliases?: readonly string[]
       skillCollision: boolean
       mioOwned?: true
       /** The provider reported this as its built-in command. */
       builtin?: true
-    }
-  | {
+    })
+  | (Pick<Commands.NativeChatSessionSkill, 'argumentHint'> & {
       kind: 'skill'
       id: string
       name: string
       token: string
       description: string | null
-      /** How the session says the skill is invoked, e.g. `<target>`. */
-      argumentHint?: string
       sources: { sourceKind: SkillSourceKind; skillFilePath: string }[]
       /** The file the agent selects this skill by, when the agent reported it; a pick sends it. */
       path?: string
       /** Distinguishes same-named reported files independently of description or scanner scope. */
       location?: string
-    }
+    })
 
 export type NativeChatSkillDiscoverySnapshot = {
   status: 'idle' | 'loading' | 'ready' | 'error'
