@@ -1,61 +1,29 @@
+import { terminalAnsiPalette } from './terminal-ansi-palette'
 import { terminalThemeSurface } from './terminal-theme-surface'
-import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const CLASSIC_TERMINAL_THEMES: TerminalThemeMap = {
   'Tango Dark': {
     ...terminalThemeSurface('#000000', '#d3d7cf', '#555753', { selectionForeground: '#eeeeec' }),
-    black: '#2e3436',
-    red: '#cc0000',
-    green: '#4e9a06',
-    yellow: '#c4a000',
-    blue: '#3465a4',
-    magenta: '#75507b',
-    cyan: '#06989a',
-    white: '#d3d7cf',
-    brightBlack: '#555753',
-    brightRed: '#ef2929',
-    brightGreen: '#8ae234',
-    brightYellow: '#fce94f',
-    brightBlue: '#729fcf',
-    brightMagenta: '#ad7fa8',
-    brightCyan: '#34e2e2',
-    brightWhite: '#eeeeec'
+    ...terminalAnsiPalette(
+      ['#2e3436', '#cc0000', '#4e9a06', '#c4a000', '#3465a4', '#75507b', '#06989a', '#d3d7cf'],
+      ['#555753', '#ef2929', '#8ae234', '#fce94f', '#729fcf', '#ad7fa8', '#34e2e2', '#eeeeec']
+    )
   },
 
   Homebrew: {
     ...terminalThemeSurface('#000000', '#00ff00', '#005500'),
-    black: '#000000',
-    red: '#990000',
-    green: '#00a600',
-    yellow: '#999900',
-    blue: '#0000b2',
-    magenta: '#b200b2',
-    cyan: '#00a6b2',
-    white: '#bfbfbf',
-    brightBlack: '#666666',
-    brightRed: '#e50000',
-    brightGreen: '#00d900',
-    brightYellow: '#e5e500',
-    brightBlue: '#0000ff',
-    brightMagenta: '#e500e5',
-    brightCyan: '#00e5e5',
-    brightWhite: '#e5e5e5'
+    ...terminalAnsiPalette(
+      ['#000000', '#990000', '#00a600', '#999900', '#0000b2', '#b200b2', '#00a6b2', '#bfbfbf'],
+      ['#666666', '#e50000', '#00d900', '#e5e500', '#0000ff', '#e500e5', '#00e5e5', '#e5e5e5']
+    )
   },
 
   Snazzy: {
     ...terminalThemeSurface('#282a36', '#eff0eb', '#3e404a', { cursor: '#97979b' }),
-    ...terminalPaletteWithSharedBrightAccents({
-      black: '#282a36',
-      red: '#ff5c57',
-      green: '#5af78e',
-      yellow: '#f3f99d',
-      blue: '#57c7ff',
-      magenta: '#ff6ac1',
-      cyan: '#9aedfe',
-      white: '#f1f1f0',
-      brightBlack: '#686868',
-      brightWhite: '#f1f1f0'
-    })
+    ...terminalAnsiPalette(
+      ['#282a36', '#ff5c57', '#5af78e', '#f3f99d', '#57c7ff', '#ff6ac1', '#9aedfe', '#f1f1f0'],
+      { brightBlack: '#686868', brightWhite: '#f1f1f0' }
+    )
   }
 }
