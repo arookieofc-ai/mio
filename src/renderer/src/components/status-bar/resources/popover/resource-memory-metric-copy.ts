@@ -17,16 +17,8 @@ export function getResourceMemoryMetricCopy(
       summaryLabel: t('auto.components.status.bar.resource.memory.metric.memorySummary', 'Σ Memory')
     }
   }
-  if (metric === 'working-set') {
-    return {
-      columnLabel: 'WS',
-      summaryLabel: 'Σ WS'
-    }
-  }
-  return {
-    columnLabel: 'RSS',
-    summaryLabel: 'Σ RSS'
-  }
+  const columnLabel = metric === 'working-set' ? 'WS' : 'RSS'
+  return { columnLabel, summaryLabel: `Σ ${columnLabel}` }
 }
 
 /** Tint Mio’s tracked commit share of physical RAM; missing host commit charge/limit prevents predicting system-wide paging. */
