@@ -1,6 +1,7 @@
 import type { ExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
 import type { RuntimeWorktreePsSummary } from '../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import type { ProjectSectionRepo } from '../../../../src/shared/sidebar-list/sections/project-section-grouping'
+import type { Repo } from '../../../../src/shared/repository/repo-types'
 import type { WorkspaceRowFilters } from '../../../../src/shared/workspace-view/workspace-row-filters'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import type {
@@ -81,13 +82,10 @@ export type FilterState = WorkspaceRowFilters
 
 // Catalog repo or fallback from a workspace row.
 // repoIcon stays unread wire data until drawn (readMobileRepoIcon).
-export type SectionRepo = ProjectSectionRepo & {
-  badgeColor?: string
-  repoIcon?: unknown
-  projectGroupId?: string | null
-  projectGroupOrder?: number
-  hiddenAt?: number
-}
+export type SectionRepo = ProjectSectionRepo &
+  Partial<Pick<Repo, 'badgeColor' | 'projectGroupId' | 'projectGroupOrder' | 'hiddenAt'>> & {
+    repoIcon?: unknown
+  }
 
 // Pending creations name only their project; null belongs under the list’s own header.
 export type SectionPendingCreation = { key: string; repoName: string | null }
