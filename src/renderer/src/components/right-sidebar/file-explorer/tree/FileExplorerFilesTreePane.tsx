@@ -1,3 +1,4 @@
+import type { FileExplorerTreeContext } from './use-file-explorer-tree-pane-state'
 import type React from 'react'
 import { getExplorerDisplayDepth } from '../navigation/file-explorer-display-root'
 import { Button } from '@/components/ui/button'
@@ -6,39 +7,26 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { RuntimeFileListState } from '@/components/file-actions/quick-open/quick-open-file-list'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { RightSidebarExplorerView } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 import { FileExplorerTreeStatus } from './FileExplorerTreeStatus'
 import { FileExplorerTransferDialog } from '../mutations/FileExplorerTransferDialog'
 import { FileExplorerVirtualRows } from '../panel/FileExplorerVirtualRows'
 import { canShowAddAsProjectAction } from '../navigation/file-explorer-add-project-action'
 import type { FileExplorerNameFilterProjectionSource } from './file-explorer-name-filter-projection'
-import type { FileExplorerRowProjection } from './file-explorer-row-projection'
 import type { TreeNode } from './file-explorer-types'
-import type { useFileExplorerSelection } from '../selection/useFileExplorerSelection'
-import type { useFileExplorerTree } from './useFileExplorerTree'
 import type { useFileExplorerTreePaneState } from './use-file-explorer-tree-pane-state'
 import type { WslHostUnavailableReason } from '../../../../runtime/hosts/wsl/wsl-host-availability'
 import type { WslHostReadOutage } from '../../../wsl-host-stopped/use-stopped-wsl-host'
 
-type FileExplorerFilesTreePaneProps = {
-  activeRepo: Repo | null
-  worktreePath: string | null
+type FileExplorerFilesTreePaneProps = FileExplorerTreeContext & {
   onFocusFolder: (node: TreeNode) => boolean
-  displayRootPath: string | null
   explorerView: RightSidebarExplorerView
   activeEditorFilePath: string | null
-  hasNameFilter: boolean
   nameFilterSource: FileExplorerNameFilterProjectionSource | null
   nameFilterFiles: RuntimeFileListState
   handleExpandNameFilterDir: (dirPath: string) => void
-  tree: ReturnType<typeof useFileExplorerTree>
-  selection: ReturnType<typeof useFileExplorerSelection>
   paneState: ReturnType<typeof useFileExplorerTreePaneState>
-  rowProjection: FileExplorerRowProjection
   ignoredByRelativePath: Set<string>
-  rowExpandedPaths: Set<string>
-  visibleRowCount: number
   handleExplorerBackgroundContextMenuCapture: (event: React.MouseEvent<HTMLDivElement>) => void
   handleExplorerBackgroundDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => void
   wslHostUnavailable?: WslHostUnavailableReason | null

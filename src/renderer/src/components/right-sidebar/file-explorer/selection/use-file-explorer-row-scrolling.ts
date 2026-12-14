@@ -1,32 +1,21 @@
+import type { FileExplorerDirectoryScrollState } from '../navigation/useFileExplorerReveal'
+import type { FileExplorerDirectoryView } from '../navigation/useFileExplorerReveal'
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
 import { useAppStore } from '@/store/index'
 import { FILE_EXPLORER_ROW_HEIGHT } from '../../file-explorer-row-layout'
-import type { DirCache } from '../tree/file-explorer-types'
-import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
 import { useFileExplorerAutoReveal } from '../navigation/useFileExplorerAutoReveal'
 import { useFileExplorerReveal } from '../navigation/useFileExplorerReveal'
 
-type UseFileExplorerRowScrollingParams = {
-  visibleRowCount: number
-  inlineInputIndex: number
-  rowProjection: FileExplorerRowProjection
-  scrollRef: RefObject<HTMLDivElement | null>
-  onRevealOutsideRoot?: () => void
-  activeWorktreeId: string | null
-  worktreePath: string | null
-  displayRootPath?: string | null
-  expanded: Set<string>
-  dirCache: Record<string, DirCache>
-  loadingDirPaths: ReadonlySet<string>
-  rootCache: DirCache | undefined
-  loadDir: (dirPath: string, depth: number, options?: { force?: boolean }) => Promise<boolean>
-  loadMoreDir?: (dirPath: string) => Promise<void>
-  selectedPath: string | null
-  setSelectedPath: (path: string | null) => void
-  hasNameFilterQuery: boolean
-}
+type UseFileExplorerRowScrollingParams = FileExplorerDirectoryView &
+  FileExplorerDirectoryScrollState & {
+    visibleRowCount: number
+    inlineInputIndex: number
+    scrollRef: RefObject<HTMLDivElement | null>
+    selectedPath: string | null
+    hasNameFilterQuery: boolean
+  }
 
 type UseFileExplorerRowScrollingResult = {
   virtualizer: Virtualizer<HTMLDivElement, Element>
