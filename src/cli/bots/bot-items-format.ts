@@ -1,5 +1,6 @@
 // `mio bot item`: one short line per write, one row per item, and an item with its activity.
 import { formatLocalTime } from '../output/local-time'
+import { formatActivityAge } from '../output/activity-age'
 import {
   botItemCommentImages,
   BOT_ITEM_STATUSES,
@@ -102,15 +103,6 @@ function linkSummary(links: readonly BotItemLinkView[]): string[] {
   ]
 }
 
-function age(at: number, now: number): string {
-  const minutes = Math.max(0, Math.round((now - at) / 60_000))
-  if (minutes < 60) {
-    return `${minutes}m`
-  }
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`
-}
-
 /** What the bot reads on a snoozed item, in list and show: it carries the guidance, not the Rules. */
 function snoozedWords(until: string): string {
   return `by your owner until ${until}: don't ask about it before then; comments and worker results stay hidden from them until then, and setting it to Needs you or closing it brings it back now`
@@ -129,7 +121,7 @@ export function formatBotItemRow(item: BotItem, now: number): string {
   const snoozed = until ? `\n    snoozed ${snoozedWords(until)}` : ''
   const question = item.question ? `\n    asks: ${item.question.text.split('\n')[0]}` : ''
   const wait = item.wait ? `\n    waits on: ${item.wait.text}` : ''
-  return `${item.number}  ${STATUS_WORDS[item.status]}  ${what}  ${chatWords(item)}  ${age(item.updatedAt, now)}${snoozed}${question}${wait}`
+  return `${item.number}  ${STATUS_WORDS[item.status]}  ${what}  ${chatWords(item)}  ${formatActivityAge(item.updatedAt, now)}${snoozed}${question}${wait}`
 }
 
 export function formatBotItemList(view: BotItemListView, now: number): string {
