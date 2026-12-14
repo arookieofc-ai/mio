@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { VIRTUALIZED_SCROLL_ANCHOR_RECORD_EVENT } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import type { MarkdownDocument } from '../../../../../../shared/file-listing/file-document'
 import { MarkdownPreviewSurface } from './MarkdownPreviewSurface'
@@ -6,6 +6,8 @@ import type { MarkdownPreviewProps } from '../render-tree/markdown-preview-types
 import { useMarkdownPreviewAnnotationRenderers } from '../review/use-markdown-preview-annotation-renderers'
 import { MarkdownPreviewAnnotationContext } from '../review/markdown-preview-annotation-context'
 import { useMarkdownPreviewComponents } from '../render-tree/use-markdown-preview-components'
+import { MarkdownPreviewImageContext } from '../render-tree/MarkdownPreviewImage'
+import { isMarkdownPreviewOpenModifier } from '../../markdown/link-routing/markdown-preview-links'
 import { useMarkdownPreviewFoundation } from './use-markdown-preview-foundation'
 import { useMarkdownPreviewReviewActions } from '../review/use-markdown-preview-review-actions'
 import { exceedsMarkdownRichModeSizeLimit } from '../../markdown/render-mode/markdown-rich-size-limit'
@@ -88,6 +90,34 @@ export default function MarkdownPreview({
     filePath,
     onOpenDocument
   })
+  const onImageModifierClick = useCallback(
+    (event: React.MouseEvent<HTMLImageElement>, src?: string): boolean => {
+      if (!isMarkdownPreviewOpenModifier(event, foundation.isMac)) {
+        return false
+      }
+      if (!src || !foundation.sourceRoutingWorktreeId || !foundation.worktreeRoot) {
+        return false
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      void foundation.activateMarkdownLink(src, {
+        sourceFilePath: filePath,
+        worktreeId: foundation.sourceRoutingWorktreeId,
+        worktreeRoot: foundation.worktreeRoot,
+        runtimeEnvironmentId: foundation.resolvedSourceRuntimeEnvironmentId,
+        sourceOwner: foundation.sourceOwner
+      })
+      return true
+    },
+    [foundation, filePath]
+  )
+  const imagePreviewContext = useMemo(
+    () => ({
+      imageContext: { filePath, runtimeContext: foundation.imageRuntimeContext },
+      onModifierClick: onImageModifierClick
+    }),
+    [filePath, foundation.imageRuntimeContext, onImageModifierClick]
+  )
 
   // The open file's own workspace and path, so folder workspaces get the action too.
   const chatWorktreeId = sourceWorktreeId
@@ -95,39 +125,41 @@ export default function MarkdownPreview({
 
   return (
     <MarkdownPreviewAnnotationContext value={annotationRenderers}>
-      <MarkdownPreviewSurface
-        largePreview={largePreview}
-        documentState={documentState}
-        documentSearch={documentSearch}
-        largeNavigationRef={largeNavigationRef}
-        scrollCacheKey={scrollCacheKey}
-        foundation={foundation}
-        viewport={viewport}
-        reviewActions={reviewActions}
-        components={components}
-        filePath={filePath}
-        showTableOfContents={showTableOfContents}
-        onCloseTableOfContents={onCloseTableOfContents}
-      />
-      <SelectionAddToChatPopover
-        rootRef={foundation.rootRef}
-        enabled={chatWorktreeId !== null && chatRelativePath !== null}
-        readQuotable={(root) =>
-          chatRelativePath === null
-            ? null
-            : readMarkdownPreviewChatSelection(root, displayedContent, chatRelativePath)
-        }
-        onAdd={(text, button) =>
-          chatWorktreeId &&
-          openAddToChatMenuAt({
-            worktreeId: chatWorktreeId,
-            quote: formatNativeChatQuote(text),
-            launchSource: 'native_chat',
-            x: button.left,
-            y: button.bottom
-          })
-        }
-      />
+      <MarkdownPreviewImageContext value={imagePreviewContext}>
+        <MarkdownPreviewSurface
+          largePreview={largePreview}
+          documentState={documentState}
+          documentSearch={documentSearch}
+          largeNavigationRef={largeNavigationRef}
+          scrollCacheKey={scrollCacheKey}
+          foundation={foundation}
+          viewport={viewport}
+          reviewActions={reviewActions}
+          components={components}
+          filePath={filePath}
+          showTableOfContents={showTableOfContents}
+          onCloseTableOfContents={onCloseTableOfContents}
+        />
+        <SelectionAddToChatPopover
+          rootRef={foundation.rootRef}
+          enabled={chatWorktreeId !== null && chatRelativePath !== null}
+          readQuotable={(root) =>
+            chatRelativePath === null
+              ? null
+              : readMarkdownPreviewChatSelection(root, displayedContent, chatRelativePath)
+          }
+          onAdd={(text, button) =>
+            chatWorktreeId &&
+            openAddToChatMenuAt({
+              worktreeId: chatWorktreeId,
+              quote: formatNativeChatQuote(text),
+              launchSource: 'native_chat',
+              x: button.left,
+              y: button.bottom
+            })
+          }
+        />
+      </MarkdownPreviewImageContext>
     </MarkdownPreviewAnnotationContext>
   )
 }

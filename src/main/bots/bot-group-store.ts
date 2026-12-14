@@ -14,7 +14,11 @@ import type {
   BotGroupMessage,
   BotGroupTurn
 } from '../../shared/bots/bot-group'
-import { createBotGroupTables, withoutClearedRoster } from './bot-group-store-tables'
+import {
+  createBotGroupTables,
+  groupOperationQueries,
+  withoutClearedRoster
+} from './bot-group-store-tables'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 // The row's sequence is the message order; the record keeps everything else.
@@ -160,6 +164,7 @@ export class BotGroupStore {
     this.transaction(() => {
       for (const statement of [
         `DELETE FROM bot_group_worker_operations WHERE operation_id IN (${operations})`,
+        `DELETE FROM bot_group_peer_mail_operations WHERE operation_id IN (${operations})`,
         `DELETE FROM bot_group_operations WHERE message_id IN (${ofGroup})`,
         `DELETE FROM bot_group_remote_asks WHERE message_id IN (${ofGroup})`,
         'DELETE FROM bot_group_pending WHERE group_id = ?',
@@ -278,19 +283,12 @@ export class BotGroupStore {
       .run(operationId, messageId)
   }
 
-  bindWorker(dispatchId: string, operationId: string): void {
-    this.db
-      .prepare(
-        'INSERT OR IGNORE INTO bot_group_worker_operations(dispatch_id, operation_id) VALUES (?, ?)'
-      )
-      .run(dispatchId, operationId)
+  bindOperation(source: keyof typeof groupOperationQueries, id: string, operationId: string): void {
+    this.db.prepare(groupOperationQueries[source].bind).run(id, operationId)
   }
 
-  /** The group operation that started this worker. */
-  workerOperation(dispatchId: string): string | null {
-    const row = this.db
-      .prepare('SELECT operation_id FROM bot_group_worker_operations WHERE dispatch_id = ?')
-      .get(dispatchId)
+  boundOperation(source: keyof typeof groupOperationQueries, id: string): string | null {
+    const row = this.db.prepare(groupOperationQueries[source].lookup).get(id)
     return row ? String(row.operation_id) : null
   }
 

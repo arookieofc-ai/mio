@@ -1522,6 +1522,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'webhooks.sample': Schema213.WebhookSample,
   'webhooks.secret': Schema213.WebhookSecret,
   'workspaceCleanup.codexHistoryDiskUsage': Schema214.WorkspaceCleanupCodexHistoryDiskUsageParams,
+  'workspaceCleanup.getCachedScan': null,
   'workspaceCleanup.preview': Schema214.WorkspaceCleanupPreviewParams,
   'workspaceCleanup.releaseCodexHistoryDiskUsage':
     Schema214.WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
@@ -1529,6 +1530,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'workspaceCleanup.reportUnsavedEditors': Schema214.WorkspaceCleanupReportUnsavedEditorsParams,
   'workspaceCleanup.runNow': Schema214.WorkspaceCleanupRunNowParams,
   'workspaceCleanup.scan': Schema215.WorkspaceCleanupScanParams,
+  'workspaceCleanup.scanStream': Schema215.WorkspaceCleanupScanParams,
   'workspacePorts.kill': Schema216.WorkspacePortKillParams,
   'workspacePorts.killHost': Schema216.WorkspacePortKillHostParams,
   'workspacePorts.probePage': Schema216.WorkspacePortProbePageParams,

@@ -68,6 +68,7 @@ import {
 import { createWebSparsePresetsApi } from './preload-api/web-sparse-presets-api'
 import { createWebWorkspacePortsApi } from './preload-api/host-capabilities/web-workspace-ports-api'
 import { createWebLinkPreviewApi } from './preload-api/browser/web-link-preview-api'
+import { createWorkspaceCleanupApi } from './preload-api/workspaces/web-workspace-cleanup-api'
 import { createWebWorkspaceSessionApi } from './preload-api/workspaces/web-workspace-session-api'
 import { createWorktreesApi } from './preload-api/workspaces/web-worktrees-api'
 import { readStoredWebRuntimeEnvironment } from './pairing/web-runtime-environment'
@@ -118,6 +119,7 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
     projectGroups: createWebProjectGroupsApi(),
     folderWorkspaces: createWebFolderWorkspacesApi(),
     worktrees: createWorktreesApi(),
+    workspaceCleanup: createWorkspaceCleanupApi(),
     fs: createFileApi(),
     git: createGitApi(),
     browser: createBrowserApi(),

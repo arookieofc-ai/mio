@@ -1,6 +1,17 @@
 import type Database from '../sqlite/sync-database'
 import type { BotGroup } from '../../shared/bots/bot-group'
 
+export const groupOperationQueries = {
+  worker: {
+    bind: 'INSERT OR IGNORE INTO bot_group_worker_operations(dispatch_id, operation_id) VALUES (?, ?)',
+    lookup: 'SELECT operation_id FROM bot_group_worker_operations WHERE dispatch_id = ?'
+  },
+  peerMail: {
+    bind: 'INSERT OR IGNORE INTO bot_group_peer_mail_operations(message_id, operation_id) VALUES (?, ?)',
+    lookup: 'SELECT operation_id FROM bot_group_peer_mail_operations WHERE message_id = ?'
+  }
+} as const
+
 // The group store's tables, and what keeps their records whole across builds.
 
 /**
@@ -87,6 +98,8 @@ export function createBotGroupTables(db: Database): boolean {
     CREATE TABLE IF NOT EXISTS bot_group_pending (operation_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, context TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS bot_group_worker_operations (dispatch_id TEXT PRIMARY KEY, operation_id TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS bot_group_worker_operation ON bot_group_worker_operations(operation_id);
+    CREATE TABLE IF NOT EXISTS bot_group_peer_mail_operations (message_id TEXT PRIMARY KEY, operation_id TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS bot_group_peer_mail_operation ON bot_group_peer_mail_operations(operation_id);
     CREATE INDEX IF NOT EXISTS bot_group_messages_room ON bot_group_messages(group_id, sequence);
     -- Same expression as roomMessages, so a room page reads only its own thread's rows; any build's writes keep it current.
     CREATE INDEX IF NOT EXISTS bot_group_messages_thread

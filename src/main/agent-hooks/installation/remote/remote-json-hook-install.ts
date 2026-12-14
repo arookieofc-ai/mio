@@ -4,8 +4,13 @@ import type {
   AgentHookTarget
 } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import type { HooksConfig } from '../configuration/hook-config-schema'
-import { readHooksJsonRemote, writeHooksJsonRemote } from '../configuration/hooks-json-remote'
+import {
+  readHooksJsonRemoteWithRaw,
+  writeHooksJsonRemote
+} from '../configuration/hooks-json-remote'
 import { writeManagedScriptRemote } from '../scripts/managed-script-write-remote'
+
+const MAX_REMOTE_INSTALL_CAS_ATTEMPTS = 3
 
 export async function installRemoteJsonHooks(
   sftp: SFTPWrapper,
@@ -14,7 +19,7 @@ export async function installRemoteJsonHooks(
     configPath: string
     scriptPath: string
     parseFailure: string
-    configure: (config: HooksConfig) => HooksConfig
+    configure: (config: HooksConfig, raw: string | null) => HooksConfig
     script: () => string
   }
 ): Promise<AgentHookInstallStatus> {
@@ -27,14 +32,23 @@ export async function installRemoteJsonHooks(
     detail
   })
   try {
-    const config = await readHooksJsonRemote(sftp, configPath)
-    if (!config) {
-      return errorStatus(parseFailure)
+    let scriptsWritten = false
+    for (let attempt = 0; attempt < MAX_REMOTE_INSTALL_CAS_ATTEMPTS; attempt++) {
+      const { config, raw } = await readHooksJsonRemoteWithRaw(sftp, configPath)
+      if (!config) {
+        return errorStatus(parseFailure)
+      }
+      if (!scriptsWritten) {
+        await writeManagedScriptRemote(sftp, scriptPath, script())
+        scriptsWritten = true
+      }
+      const nextConfig = configure(config, raw)
+      const wrote = await writeHooksJsonRemote(sftp, configPath, nextConfig, { computedFrom: raw })
+      if (wrote) {
+        return { agent, state: 'installed', configPath, managedHooksPresent: true, detail: null }
+      }
     }
-    const nextConfig = configure(config)
-    await writeManagedScriptRemote(sftp, scriptPath, script())
-    await writeHooksJsonRemote(sftp, configPath, nextConfig)
-    return { agent, state: 'installed', configPath, managedHooksPresent: true, detail: null }
+    return errorStatus(`${configPath} kept changing while Mio updated it`)
   } catch (error) {
     return errorStatus(error instanceof Error ? error.message : String(error))
   }

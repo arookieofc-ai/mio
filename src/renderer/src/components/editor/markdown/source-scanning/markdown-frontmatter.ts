@@ -1,3 +1,4 @@
+import type { Options as RemarkFrontMatterOptions } from 'remark-frontmatter'
 import type { EditorLineEnding } from '../../../../../../shared/editor/saving/editor-end-of-line'
 import {
   detectDominantEol,
@@ -6,6 +7,8 @@ import {
 } from '../../../../../../shared/editor/saving/editor-end-of-line'
 
 const FRONTMATTER_RE = /^\uFEFF?(---|\+\+\+)\r?\n(?:[\s\S]*?\r?\n)?\1(?:\r?\n|$)/
+// Parsers must accept the same --- (YAML) and +++ (TOML) blocks as FRONTMATTER_RE.
+export const MARKDOWN_FRONT_MATTER_FORMATS: RemarkFrontMatterOptions = ['yaml', 'toml']
 
 export type FrontMatter = {
   /** Raw front matter including delimiters and any trailing newline. */

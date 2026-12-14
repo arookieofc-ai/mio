@@ -68,7 +68,7 @@ const providersBeforeCommandCodeAndGrok: readonly HookProvider[] = [
   ['qoder-cn', qoderCnHookService],
   ['qwen-code', qwenCodeHookService],
   ['codebuddy', codebuddyHookService],
-  ['antigravity', antigravityHookService],
+  ['antigravity', antigravityHookService, (options) => antigravityHookService.install(options)],
   ['amp', ampHookService, (options) => ampHookService.install(options)],
   ['cursor', cursorHookService],
   ['droid', droidHookService]
