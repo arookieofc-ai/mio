@@ -253,6 +253,10 @@ function checkDuration(
 
 const INDENT = LIST_LEADING_SLOT + spacing.md
 
+function prCheckCodeLabel(color: string) {
+  return { color, fontFamily: typography.monoFamily, fontSize: typography.metaSize }
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   row: { paddingHorizontal: LIST_ROW_PADDING, paddingVertical: spacing.md, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -280,21 +284,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
     gap: 2
   },
   cancelledDetail: { borderLeftColor: colors.textSecondary },
-  codeMuted: {
-    color: colors.textMuted,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
-  codeText: {
-    color: colors.textPrimary,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
-  codeError: {
-    color: colors.statusRed,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
+  codeMuted: prCheckCodeLabel(colors.textMuted),
+  codeText: prCheckCodeLabel(colors.textPrimary),
+  codeError: prCheckCodeLabel(colors.statusRed),
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   copyFailed: { color: colors.statusRed, fontSize: 13 }
 }))
