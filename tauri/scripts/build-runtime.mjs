@@ -5,10 +5,12 @@ import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/preb
 import { isAbsolute, join, resolve } from 'node:path'
 import {
   MIOD_CHILD_ENTRY_POINTS,
+  MIOD_COMMONJS_MODULE_OPTIONS,
+  MIOD_EXTERNAL_MODULES,
   buildMiodEntry,
   buildMiodCli,
-  miodChildBuildOptions,
-  miodChildOutputFilename
+  miodChildOutputFilename,
+  externalNativeAddons
 } from '../../config/scripts/miod-distribution/server-bundle/miod-entry-build.mjs'
 import { stageMiodWindowsSecurity } from '../../config/scripts/miod-distribution/server-bundle/miod-windows-security.mjs'
 import { stageMiodWindowsCliLauncher } from '../../config/scripts/miod-distribution/server-bundle/miod-windows-cli-launcher.mjs'
@@ -37,11 +39,21 @@ if (process.platform === 'win32') {
 }
 
 for (const entry of Object.values(MIOD_CHILD_ENTRY_POINTS)) {
-  await build(
-    miodChildBuildOptions(entry, join(output, miodChildOutputFilename(entry)), {
-      development: true
-    })
-  )
+  await build({
+    ...MIOD_COMMONJS_MODULE_OPTIONS,
+    entryPoints: [entry],
+    bundle: true,
+    platform: 'node',
+    target: 'node18',
+    format: 'cjs',
+    outfile: join(output, miodChildOutputFilename(entry)),
+    external: MIOD_EXTERNAL_MODULES,
+    plugins: [externalNativeAddons],
+    minify: false,
+    sourcemap: false,
+    define: { ...MIOD_COMMONJS_MODULE_OPTIONS.define, 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'error'
+  })
 }
 await buildMiodEntry(join(output, 'miod-server.js'))
 await buildMiodCli(join(output, 'out', 'cli', 'index.js'))
