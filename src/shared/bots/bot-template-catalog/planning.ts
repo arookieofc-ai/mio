@@ -1,9 +1,8 @@
 import type { BotTemplate } from '../bot-templates'
+import { defineBotTemplateGroup } from './template-group'
 
-export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
-  {
-    id: 'briefing',
-    category: 'planning',
+export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = defineBotTemplateGroup('planning', {
+  briefing: {
     name: 'Project briefing',
     line: 'A weekly brief on the projects you pick.',
     firstChat:
@@ -13,26 +12,21 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     does: 'Writes what changed, what’s blocked and what needs a decision.',
     reports: 'Here, Fridays at 3 PM',
     connectors: ['github', 'linear'],
-    schedules: [
-      {
-        id: 'weekly-brief',
-        when: 'Fridays at 3 PM',
-        what: 'The brief',
-        rrule: '0 15 * * 5',
-        prompt:
-          'Write this week’s brief on the projects my owner picked with the status-brief skill: changed, blocked, needs a decision.'
-      }
-    ],
-    events: [],
+    schedules: {
+      id: 'weekly-brief',
+      when: 'Fridays at 3 PM',
+      what: 'The brief',
+      rrule: '0 15 * * 5',
+      prompt:
+        'Write this week’s brief on the projects my owner picked with the status-brief skill: changed, blocked, needs a decision.'
+    },
     skills: ['status-brief'],
     example: [
       'Mobile v2: 6 issues closed, 2 waiting on design.',
       'Needs a decision: ORC-902, push permission copy.'
     ]
   },
-  {
-    id: 'docs-upkeep',
-    category: 'planning',
+  'docs-upkeep': {
     name: 'Docs upkeep',
     line: 'Flags docs that no longer match merged code.',
     firstChat:
@@ -42,26 +36,20 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     does: 'Lists docs pages that no longer match what merged, with the line that is now wrong.',
     reports: 'Here, Wednesdays at 10 AM',
     connectors: ['github'],
-    schedules: [
-      {
-        id: 'weekly-docs',
-        when: 'Wednesdays at 10 AM',
-        what: 'Docs to update',
-        rrule: '0 10 * * 3',
-        prompt:
-          'Read last week’s merged pull requests in the repos my owner picked and list docs pages that now say something wrong, with the page, the line and what changed.'
-      }
-    ],
-    events: [],
-    skills: [],
+    schedules: {
+      id: 'weekly-docs',
+      when: 'Wednesdays at 10 AM',
+      what: 'Docs to update',
+      rrule: '0 10 * * 3',
+      prompt:
+        'Read last week’s merged pull requests in the repos my owner picked and list docs pages that now say something wrong, with the page, the line and what changed.'
+    },
     example: [
       'docs/remote.md still says SSH needs a restart; #4108 removed that.',
       '1 more page mentions the old setting name.'
     ]
   },
-  {
-    id: 'spec-drafts',
-    category: 'planning',
+  'spec-drafts': {
     name: 'Spec drafting',
     line: 'Turns a discussion into a short spec you can share.',
     firstChat:
@@ -71,17 +59,13 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     does: 'Drafts a one-page spec: problem, decision, scope, open questions.',
     reports: 'Here, when you ask',
     connectors: ['slack', 'google'],
-    schedules: [],
-    events: [],
     skills: ['spec-format'],
     example: [
       'Draft: “Bot sharing v2”. 3 decisions, 2 open questions.',
       'Saved to your Drive as a doc.'
     ]
   },
-  {
-    id: 'backlog-cleanup',
-    category: 'planning',
+  'backlog-cleanup': {
     name: 'Backlog cleanup',
     line: 'Finds stale, duplicate and unowned issues.',
     firstChat:
@@ -91,18 +75,15 @@ export const BOT_TEMPLATES_PLANNING: readonly BotTemplate[] = [
     does: 'Lists stale issues, likely duplicates and issues with no owner.',
     reports: 'Here, on the 1st of each month',
     connectors: ['linear'],
-    schedules: [
-      {
-        id: 'monthly-list',
-        when: '1st of each month at 9 AM',
-        what: 'Cleanup list',
-        rrule: '0 9 1 * *',
-        prompt:
-          'List the team’s Linear issues untouched for 60 days, likely duplicates (using the issue-triage skill) and issues with no owner. Change nothing until my owner says so.'
-      }
-    ],
-    events: [],
+    schedules: {
+      id: 'monthly-list',
+      when: '1st of each month at 9 AM',
+      what: 'Cleanup list',
+      rrule: '0 9 1 * *',
+      prompt:
+        'List the team’s Linear issues untouched for 60 days, likely duplicates (using the issue-triage skill) and issues with no owner. Change nothing until my owner says so.'
+    },
     skills: ['issue-triage'],
     example: ['14 issues untouched since August.', 'ORC-511 and ORC-688 look like the same bug.']
   }
-]
+})
