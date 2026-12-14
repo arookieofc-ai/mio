@@ -21,8 +21,8 @@ type LocalizedChoice<Id extends string> = {
 
 function localizeChoices<Id extends string>(
   choices: readonly WorkspaceViewChoice<Id>[],
-  labels: Record<Id, () => string>,
-  descriptions: Partial<Record<Id, () => string>> = {}
+  labels: Record<NoInfer<Id>, () => string>,
+  descriptions: Partial<Record<NoInfer<Id>, () => string>> = {}
 ): LocalizedChoice<Id>[] {
   return choices.map(({ id }) => ({
     id,
@@ -35,8 +35,6 @@ function localizeChoices<Id extends string>(
   }))
 }
 
-type ChoiceId<T extends readonly WorkspaceViewChoice<string>[]> = T[number]['id']
-
 const projectLabel = (): string =>
   translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.2170d553cf', 'Project')
 const manualLabel = (): string =>
@@ -46,19 +44,16 @@ const recentLabel = (): string =>
 const compactLabel = (): string =>
   translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.25105b28cb', 'Compact')
 
-export const GROUP_BY_OPTIONS = localizeChoices<ChoiceId<typeof WORKSPACE_GROUP_BY_CHOICES>>(
-  WORKSPACE_GROUP_BY_CHOICES,
-  {
-    none: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.c2c7a45cda', 'None'),
-    'workspace-status': () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.e029a2d775', 'Status'),
-    'pr-status': () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.0f9b959b31', 'PR'),
-    repo: projectLabel
-  }
-)
+export const GROUP_BY_OPTIONS = localizeChoices(WORKSPACE_GROUP_BY_CHOICES, {
+  none: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.c2c7a45cda', 'None'),
+  'workspace-status': () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.e029a2d775', 'Status'),
+  'pr-status': () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.0f9b959b31', 'PR'),
+  repo: projectLabel
+})
 
-export const SORT_OPTIONS = localizeChoices<ChoiceId<typeof WORKSPACE_SORT_BY_CHOICES>>(
+export const SORT_OPTIONS = localizeChoices(
   WORKSPACE_SORT_BY_CHOICES,
   {
     name: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.3728165cdd', 'Name'),
@@ -82,9 +77,7 @@ export const SORT_OPTIONS = localizeChoices<ChoiceId<typeof WORKSPACE_SORT_BY_CH
   }
 )
 
-export const PROJECT_ORDER_OPTIONS = localizeChoices<
-  ChoiceId<typeof WORKSPACE_PROJECT_ORDER_CHOICES>
->(
+export const PROJECT_ORDER_OPTIONS = localizeChoices(
   WORKSPACE_PROJECT_ORDER_CHOICES,
   { manual: manualLabel, recent: recentLabel },
   {
@@ -101,48 +94,42 @@ export const PROJECT_ORDER_OPTIONS = localizeChoices<
   }
 )
 
-export const CARD_LAYOUT_OPTIONS = localizeChoices<ChoiceId<typeof WORKSPACE_CARD_LAYOUT_CHOICES>>(
-  WORKSPACE_CARD_LAYOUT_CHOICES,
-  {
-    detailed: () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.cc17bd443b', 'Detailed'),
-    compact: compactLabel
-  }
-)
-
-export const AGENT_ACTIVITY_DISPLAY_OPTIONS = localizeChoices<
-  ChoiceId<typeof WORKSPACE_AGENT_ACTIVITY_LAYOUT_CHOICES>
->(WORKSPACE_AGENT_ACTIVITY_LAYOUT_CHOICES, {
-  compact: compactLabel,
-  full: () =>
-    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.2a81e07366', 'Full list')
+export const CARD_LAYOUT_OPTIONS = localizeChoices(WORKSPACE_CARD_LAYOUT_CHOICES, {
+  detailed: () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.cc17bd443b', 'Detailed'),
+  compact: compactLabel
 })
 
-export const PROPERTY_OPTIONS = localizeChoices<ChoiceId<typeof WORKSPACE_CARD_PROPERTY_CHOICES>>(
-  WORKSPACE_CARD_PROPERTY_CHOICES,
+export const AGENT_ACTIVITY_DISPLAY_OPTIONS = localizeChoices(
+  WORKSPACE_AGENT_ACTIVITY_LAYOUT_CHOICES,
   {
-    issue: () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.91dfc653e8', 'GitHub ticket'),
-    'linear-issue': () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.ca4d3c522e', 'Linear issue'),
-    'jira-issue': () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.jiraIssue', 'Jira issue'),
-    pr: () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.b8dcc6f321', 'PR/MR link'),
-    automation: () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.automation', 'Automation'),
-    comment: () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.26c71e536c', 'Notes'),
-    ports: () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.b64d8bcca0', 'Ports'),
-    'inline-agents': () =>
-      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.d7084e8bc8', 'Agent activity'),
-    host: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.host', 'Host')
+    compact: compactLabel,
+    full: () =>
+      translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.2a81e07366', 'Full list')
   }
 )
 
+export const PROPERTY_OPTIONS = localizeChoices(WORKSPACE_CARD_PROPERTY_CHOICES, {
+  issue: () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.91dfc653e8', 'GitHub ticket'),
+  'linear-issue': () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.ca4d3c522e', 'Linear issue'),
+  'jira-issue': () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.jiraIssue', 'Jira issue'),
+  pr: () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.b8dcc6f321', 'PR/MR link'),
+  automation: () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.automation', 'Automation'),
+  comment: () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.26c71e536c', 'Notes'),
+  ports: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.b64d8bcca0', 'Ports'),
+  'inline-agents': () =>
+    translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.d7084e8bc8', 'Agent activity'),
+  host: () => translate('auto.components.sidebar.SidebarWorkspaceOptionsMenu.host', 'Host')
+})
+
 const CARD_DISPLAY_LABELS: Record<
-  ChoiceId<typeof WORKSPACE_CARD_DISPLAY_CHOICES>,
+  (typeof WORKSPACE_CARD_DISPLAY_CHOICES)[number]['id'],
   (hasProjectGroups: boolean) => string
 > = {
   issue: () =>
