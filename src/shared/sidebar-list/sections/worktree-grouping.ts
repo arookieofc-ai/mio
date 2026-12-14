@@ -94,30 +94,27 @@ export function buildOrderedGroups(
 
   // Section emitters/clients supply status and PR labels.
   const grouped = new Map<string, WorktreeGroupEntry>()
+  function laneFor(key: string): WorktreeGroupEntry {
+    let group = grouped.get(key)
+    if (!group) {
+      group = { label: '', items: [], repo: undefined, repoIds: new Set() }
+      grouped.set(key, group)
+    }
+    return group
+  }
+
   for (const w of naturalWorktrees) {
     const key =
       groupBy === 'workspace-status'
         ? getWorkspaceStatusGroupKey(getWorkspaceStatus(w, workspaceStatuses))
         : getPRLaneKey(prGroupOf(w))
-    if (!grouped.has(key)) {
-      grouped.set(key, { label: '', items: [], repo: undefined, repoIds: new Set() })
-    }
-    const group = grouped.get(key)!
+    const group = laneFor(key)
     group.items.push(w)
     group.repoIds.add(w.repoId)
   }
   // Folder workspaces bypass the worktree loop; create their lanes even when they are the only occupants (#15362).
   for (const pair of folderWorkspaces) {
-    const key = getFolderWorkspaceLaneKey(pair, groupBy, workspaceStatuses)
-    if (!grouped.has(key)) {
-      grouped.set(key, {
-        label: '',
-        items: [],
-        repo: undefined,
-        repoIds: new Set()
-      })
-    }
-    const group = grouped.get(key)!
+    const group = laneFor(getFolderWorkspaceLaneKey(pair, groupBy, workspaceStatuses))
     group.folderWorkspaces ??= []
     group.folderWorkspaces.push(pair)
   }
@@ -127,29 +124,23 @@ export function buildOrderedGroups(
     )
   }
   const orderedGroups: OrderedGroupEntry[] = []
+  function appendLane(key: string): void {
+    const group = grouped.get(key)
+    if (group) {
+      orderedGroups.push([key, group])
+    }
+  }
   if (groupBy === 'pr-status') {
     for (const prGroup of PR_GROUP_ORDER) {
-      const key = `pr:${prGroup}`
-      const group = grouped.get(key)
-      if (group) {
-        orderedGroups.push([key, group])
-      }
+      appendLane(getPRLaneKey(prGroup))
     }
   } else if (groupBy === 'workspace-status') {
     // Status grouping is opt-in; omit empty sidebar lanes while the board keeps all drag targets.
     for (const status of workspaceStatuses) {
-      const key = getWorkspaceStatusGroupKey(status.id)
-      const group = grouped.get(key)
-      if (group) {
-        orderedGroups.push([key, group])
-      }
+      appendLane(getWorkspaceStatusGroupKey(status.id))
     }
   } else {
-    const entries = orderProjectSections(grouped, repoMap, repoOrder, projectOrderBy)
-    // Imported repo counts can exceed V8’s argument limit for push(...entries).
-    for (const entry of entries) {
-      orderedGroups.push(entry)
-    }
+    return orderProjectSections(grouped, repoMap, repoOrder, projectOrderBy)
   }
   return orderedGroups
 }
