@@ -27,6 +27,14 @@ export function migrationPhaseLabel(
   }
 }
 
+export function deferredUpdateVersionLabel(version: string, t: Translate): string {
+  return t(
+    'auto.components.settings.managedServers.row.deferredVersion',
+    'Update to {{version}} deferred.',
+    { version }
+  )
+}
+
 export function recoveryLabel(
   recovery: NonNullable<MiodManagedRuntimeStatus['recovery']>,
   t: Translate = translate

@@ -43,6 +43,7 @@ import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import { DropdownMenuItem } from '../../../ui/dropdown-menu'
 import {
+  deferredUpdateVersionLabel,
   managedServerOutcomeLabel,
   uncountedForceUpdateMessage
 } from '../../runtime-environments/managed-servers/managed-server-copy'
@@ -224,11 +225,7 @@ export function WslHostsSection({
                           "An SSH host started this server, so projects can't move here. Restart it as a WSL host to fix this."
                         )
                       : deferred
-                        ? `${t(
-                            'auto.components.settings.managedServers.row.deferredVersion',
-                            'Update to {{version}} deferred.',
-                            { version: deferred.candidateVersion }
-                          )} ${managedServerOutcomeLabel({ outcome: 'deferred', code: deferred.code }, t)}`
+                        ? `${deferredUpdateVersionLabel(deferred.candidateVersion, t)} ${managedServerOutcomeLabel({ outcome: 'deferred', code: deferred.code }, t)}`
                         : `${unavailableLabel ?? getWslHostRowDetail(status, t)}${
                             !unavailableLabel && status?.detail
                               ? ` — ${wslHostStatusDetailMessage(status)}`
