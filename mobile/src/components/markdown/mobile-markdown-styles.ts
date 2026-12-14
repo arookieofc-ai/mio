@@ -5,6 +5,8 @@ import { themedStyleSheet, themedStyles } from '../../theme/themed-styles'
 /** Lifts the 13pt base to 14pt body text for documents (file preview, PR bodies); headings scale with it. */
 export const MOBILE_MARKDOWN_DOCUMENT_SCALE = 14 / 13
 
+const markdownHeadingMetrics = (fontSize: number, lineHeight: number) => ({ fontSize, lineHeight })
+
 const markdownBody = (color: string) => ({ fontSize: 13, lineHeight: 21, color })
 
 function markdownUnderline(textDecorationColor: string) {
@@ -22,14 +24,8 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     fontWeight: '600',
     color: colors.textPrimary
   },
-  headingLarge: {
-    fontSize: 16,
-    lineHeight: 23
-  },
-  headingTitle: {
-    fontSize: 18,
-    lineHeight: 25
-  },
+  headingLarge: markdownHeadingMetrics(16, 23),
+  headingTitle: markdownHeadingMetrics(18, 25),
   bold: {
     fontWeight: '700',
     color: colors.textPrimary
