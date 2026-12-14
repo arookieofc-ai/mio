@@ -182,6 +182,10 @@ function Timeline({
 
 const DOT = 10
 
+function timelineRing<R extends number>(borderRadius: R, borderWidth: number, borderColor: string) {
+  return { width: DOT, height: DOT, borderRadius, borderWidth, borderColor }
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   row: {
     flexDirection: 'row',
@@ -222,20 +226,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.pill,
     backgroundColor: colors.textMuted
   },
-  dotHollow: {
-    width: DOT,
-    height: DOT,
-    borderRadius: radii.pill,
-    borderWidth: 2,
-    borderColor: colors.accentBlue
-  },
-  dotBase: {
-    width: DOT,
-    height: DOT,
-    borderRadius: 2,
-    borderWidth: 1.5,
-    borderColor: colors.textMuted
-  },
+  dotHollow: timelineRing(radii.pill, 2, colors.accentBlue),
+  dotBase: timelineRing<number>(2, 1.5, colors.textMuted),
   sectionAction: { paddingVertical: spacing.xs, paddingLeft: spacing.sm },
   sectionActionText: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
   disabled: { opacity: 0.4 },
