@@ -6,29 +6,96 @@ import type { ConnectedDaemonClient } from '../../server/daemon-client-connectio
 
 // Guards #51089: per-session pausing must not re-send pauses to paused floods or exited sessions on each unrelated update.
 describe('DaemonStreamBackpressure pause calls', () => {
+  it('checks only the changed session between aggregate watermark crossings', () => {
+    const visited = new Set<string>()
+    const paused = new Set<string>()
+    const backpressure = new DaemonStreamBackpressure(
+      (sessionId, pause) => {
+        if (pause) {
+          paused.add(sessionId)
+        } else {
+          paused.delete(sessionId)
+        }
+      },
+      (sessionId) => {
+        visited.add(sessionId)
+        return false
+      }
+    )
+    const queued = new Map<string, number>()
+    for (let index = 0; index < 63; index++) {
+      queued.set(`session-${index}`, 32_768)
+    }
+    queued.set('tail', 32_766)
+    backpressure.setQueued('client', queued)
+    visited.clear()
+
+    queued.set('tail', 32_767)
+    backpressure.setQueued('client', queued, undefined, 'tail')
+    expect([...visited]).toEqual(['tail'])
+    expect(paused.size).toBe(0)
+
+    queued.set('tail', 32_768)
+    backpressure.setQueued('client', queued, undefined, 'tail')
+    expect(paused).toEqual(new Set(queued.keys()))
+
+    queued.clear()
+    for (let index = 0; index < 32; index++) {
+      queued.set(`draining-${index}`, 16_384)
+    }
+    queued.set('draining-0', 16_386)
+    backpressure.setQueued('client', queued)
+    expect(paused.size).toBe(0)
+    visited.clear()
+    queued.set('draining-0', 16_385)
+    backpressure.setQueued('client', queued, undefined, 'draining-0')
+    expect([...visited]).toEqual(['draining-0'])
+    queued.set('draining-0', 32_768)
+    backpressure.setQueued('client', queued, undefined, 'draining-0')
+    expect([...paused]).toEqual(['draining-0'])
+
+    queued.set('draining-1', 16_385)
+    backpressure.setQueued('client', queued, undefined, 'draining-1')
+    queued.set('draining-0', 16_384)
+    backpressure.setQueued('client', queued, undefined, 'draining-0')
+    expect(paused.size).toBe(0)
+    queued.set('draining-1', 16_384)
+    backpressure.setQueued('client', queued, undefined, 'draining-1')
+    queued.set('draining-0', 32_768)
+    backpressure.setQueued('client', queued, undefined, 'draining-0')
+    expect(paused.size).toBe(0)
+    backpressure.clear()
+  })
+
   it.each([300, 3_000])(
-    'an unrelated update makes no pause calls with %i quiet sessions and 10 paused floods',
+    'a shared session update skips %i quiet sessions and 10 paused floods',
     (quietSessions) => {
       let pauseCalls = 0
+      const visited = new Set<string>()
       const backpressure = new DaemonStreamBackpressure(
         () => {
           pauseCalls += 1
         },
-        () => false
+        (sessionId) => {
+          visited.add(sessionId)
+          return false
+        }
       )
-      const queued = new Map<string, number>()
-      for (let i = 0; i < quietSessions; i++) {
-        queued.set(`quiet-${i}`, 100)
+      const queued = new Map<string, number>([['shared', 12_000]])
+      for (let index = 0; index < quietSessions; index++) {
+        queued.set(`quiet-${index}`, 100)
       }
-      for (let i = 0; i < 10; i++) {
-        queued.set(`flood-${i}`, 200 * 1024)
+      for (let index = 0; index < 10; index++) {
+        queued.set(`flood-${index}`, 200 * 1024)
       }
       backpressure.setQueued('client', queued)
+      backpressure.setQueued('second', new Map([['shared', 12_000]]))
       expect(pauseCalls).toBe(10)
-
-      queued.set('quiet-0', 101)
-      backpressure.setQueued('client', queued)
-      expect(pauseCalls).toBe(10)
+      visited.clear()
+      queued.set('shared', 22_000)
+      backpressure.setQueued('client', queued, undefined, 'shared')
+      expect([...visited]).toEqual(['shared'])
+      expect(pauseCalls).toBe(11)
     }
   )
 

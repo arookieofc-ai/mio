@@ -1,5 +1,9 @@
 import type { Socket } from 'node:net'
-import { STREAM_ENTRY_OVERHEAD_BYTES } from './daemon-stream-entry-accounting'
+import {
+  DaemonStreamClientBacklogs,
+  measureDaemonStreamBacklog,
+  measureOwnedSessionBytes
+} from './daemon-stream-client-backlog'
 import { PausedSessionDeliveries } from './daemon-stream-paused-deliveries'
 import type { DaemonStreamDataBatcherOptions } from './daemon-stream-data-batcher-options'
 import { LongPauseLogLimiter } from '../../../../shared/terminal/pty/flow-control/long-pause-log-limiter'
@@ -16,12 +20,6 @@ const PRESSURED_SESSION_LOW_WATER_BYTES = 32 * 1024
 
 type StallReason = 'input' | 'timeout' | 'released' | 'terminating' | 'exited'
 
-type ClientBacklog = {
-  queuedChars: Map<string, number>
-  queuedMetadataBytes: Map<string, number>
-  pendingWriteBytes: Map<string, number>
-}
-
 type DaemonStreamBackpressureOptions = Pick<
   DaemonStreamDataBatcherOptions,
   'isSessionAttachedToClient' | 'onLongProducerPause' | 'incarnationOf'
@@ -29,10 +27,12 @@ type DaemonStreamBackpressureOptions = Pick<
 
 /** Counts held strings and socket writes together, including small writes that bypass the hold. */
 export class DaemonStreamBackpressure {
-  private readonly clients = new Map<string, ClientBacklog>()
+  private readonly clients = new DaemonStreamClientBacklogs()
   private readonly pausedAtBySession = new Map<string, number>()
-  private lastBytesBySession: ReadonlyMap<string, number> = new Map()
+  private lastBytesBySession = new Map<string, number>()
   private lastTotalBytes = 0
+  private canUpdateSingleSession = true
+  private unowned?: Map<string, Set<string>>
   // Keep-tail dropping bounds stalled consumers; pausing again would freeze the shell behind them.
   private readonly stallReleasedSessions = new Set<string>()
   private pressured = false
@@ -45,11 +45,9 @@ export class DaemonStreamBackpressure {
   private readonly longPauseLog = new LongPauseLogLimiter()
 
   constructor(
-    private readonly setPaused: (
-      sessionId: string,
-      paused: boolean,
-      onStallTimeout?: (reason: StallReason) => void
-    ) => boolean | 'terminating' | 'exited' | 'detached' | void,
+    private readonly setPaused: NonNullable<
+      DaemonStreamDataBatcherOptions['onProducerBackpressureChanged']
+    >,
     private readonly isDroppable: (sessionId: string) => boolean,
     // Stall release must reconcile cached droppability for already-queued data.
     private readonly onDroppabilityChanged: (sessionId: string) => void = () => {},
@@ -67,13 +65,17 @@ export class DaemonStreamBackpressure {
   setQueued(
     clientId: string,
     queuedChars: ReadonlyMap<string, number>,
-    queuedMetadataBytes: ReadonlyMap<string, number> = new Map()
+    queuedMetadataBytes: ReadonlyMap<string, number> = new Map(),
+    changedSessionId?: string
   ): void {
-    const client = this.getOrCreateClient(clientId)
-    client.queuedChars = new Map(queuedChars)
-    client.queuedMetadataBytes = new Map(queuedMetadataBytes)
-    this.pruneClient(clientId, client)
-    this.refresh()
+    const client = this.clients.getOrCreate(clientId)
+    const sessionId = client.syncQueued(queuedChars, queuedMetadataBytes, changedSessionId)
+    this.clients.prune(clientId, client)
+    if (sessionId !== undefined) {
+      this.refreshSession(sessionId)
+    } else {
+      this.refresh()
+    }
   }
 
   write(
@@ -85,12 +87,9 @@ export class DaemonStreamBackpressure {
     // A no-op refill frame moves none of this session's output, so it is not its delivery.
     carriesSessionOutput = true
   ): void {
-    const client = this.getOrCreateClient(clientId)
-    const bytes =
-      (typeof line === 'string' ? Buffer.byteLength(line) : line.length) +
-      STREAM_ENTRY_OVERHEAD_BYTES
-    client.pendingWriteBytes.set(sessionId, (client.pendingWriteBytes.get(sessionId) ?? 0) + bytes)
-    this.refresh()
+    const client = this.clients.getOrCreate(clientId)
+    const bytes = client.beginWrite(sessionId, line)
+    this.refreshSession(sessionId)
     socket.write(line, (error?: Error | null) => {
       // A disconnected client's callbacks must not debit a replacement connection's writes.
       if (this.clients.get(clientId) === client) {
@@ -102,59 +101,98 @@ export class DaemonStreamBackpressure {
         ) {
           this.deliveries.credit(sessionId, clientId)
         }
-        const remaining = (client.pendingWriteBytes.get(sessionId) ?? 0) - bytes
-        if (remaining > 0) {
-          client.pendingWriteBytes.set(sessionId, remaining)
-        } else {
-          client.pendingWriteBytes.delete(sessionId)
-        }
-        this.pruneClient(clientId, client)
-        this.refresh()
+        client.finishWrite(sessionId, bytes)
+        this.clients.prune(clientId, client)
+        this.refreshSession(sessionId)
       }
       onComplete?.()
     })
   }
 
+  refreshSession(sessionId: string): void {
+    if (!this.canUpdateSingleSession) {
+      return this.refresh()
+    }
+    const bytes = measureOwnedSessionBytes(
+      this.clients,
+      sessionId,
+      this.ownsSession,
+      this.isDroppable,
+      this.unowned
+    )
+    if (bytes === null) {
+      return this.refresh()
+    }
+    const total = this.lastTotalBytes + (bytes ?? 0) - (this.lastBytesBySession.get(sessionId) ?? 0)
+    if (this.pressured ? total <= LOW_WATER_BYTES : total >= HIGH_WATER_BYTES) {
+      return this.refresh()
+    }
+    this.lastTotalBytes = total
+    if (bytes === undefined) {
+      this.lastBytesBySession.delete(sessionId)
+      if (this.recordIncarnation.has(sessionId)) {
+        this.reconcileDrainedSession(sessionId)
+      }
+    } else {
+      this.lastBytesBySession.set(sessionId, bytes)
+      if (bytes <= this.resumeThreshold && this.pausedAtBySession.has(sessionId)) {
+        this.resume(sessionId, 'drained')
+      } else if (bytes >= this.pauseThreshold) {
+        this.pauseIfNeeded(sessionId)
+      }
+    }
+  }
+
+  private reconcileDrainedSession(sessionId: string): void {
+    if (this.pausedAtBySession.has(sessionId)) {
+      this.resume(sessionId, 'drained')
+      return
+    }
+    if (this.clients.hasQueuedSessionData(sessionId)) {
+      return
+    }
+    this.stallReleasedSessions.delete(sessionId)
+    this.unpausableSessions.delete(sessionId)
+    this.dropRecordIfUnused(sessionId)
+  }
+
+  private get pauseThreshold(): number {
+    return this.pressured ? PRESSURED_SESSION_HIGH_WATER_BYTES : SESSION_HIGH_WATER_BYTES
+  }
+
+  private get resumeThreshold(): number {
+    return this.pressured ? PRESSURED_SESSION_LOW_WATER_BYTES : SESSION_LOW_WATER_BYTES
+  }
+
+  private pauseIfNeeded(sessionId: string): void {
+    if (this.recordIncarnation.has(sessionId) || (!this.pressured && this.isDroppable(sessionId))) {
+      return
+    }
+    let incarnation: string | undefined
+    const paused = this.setPaused(sessionId, true, (reason) =>
+      this.onStall(sessionId, reason, incarnation)
+    )
+    if (paused === false) {
+      this.canUpdateSingleSession = false
+      return
+    }
+    incarnation = this.incarnationOf(sessionId)
+    this.recordIncarnation.set(sessionId, incarnation)
+    if (paused === 'exited' || paused === 'terminating' || paused === 'detached') {
+      this.markUnpausable(sessionId)
+    } else {
+      this.pausedAtBySession.set(sessionId, Date.now())
+    }
+  }
+
   refresh(): void {
-    const bytesBySession = new Map<string, number>()
-    // Sessions big enough to pause at either watermark; the decision pass visits only these and the paused ones.
-    const pauseCandidates: string[] = []
-    const addSessionBytes = (sessionId: string, bytes: number): void => {
-      const before = bytesBySession.get(sessionId) ?? 0
-      bytesBySession.set(sessionId, before + bytes)
-      if (
-        before < PRESSURED_SESSION_HIGH_WATER_BYTES &&
-        before + bytes >= PRESSURED_SESSION_HIGH_WATER_BYTES
-      ) {
-        pauseCandidates.push(sessionId)
-      }
-    }
-    // Include droppable data: stall release ends only when all queued and in-flight bytes leave.
-    const accountedSessions = new Set<string>()
-    let total = 0
-    for (const [clientId, client] of this.clients) {
-      for (const [sessionId, chars] of client.queuedChars) {
-        accountedSessions.add(sessionId)
-        // Background data has its own keep-tail budget; only its undroppable frames need pausing.
-        if (this.isDroppable(sessionId)) {
-          continue
-        }
-        const bytes = 2 * chars
-        total += bytes
-        if (this.ownsSession(clientId, sessionId)) {
-          addSessionBytes(sessionId, bytes)
-        }
-      }
-      for (const counts of [client.queuedMetadataBytes, client.pendingWriteBytes]) {
-        for (const [sessionId, bytes] of counts) {
-          accountedSessions.add(sessionId)
-          total += bytes
-          if (this.ownsSession(clientId, sessionId)) {
-            addSessionBytes(sessionId, bytes)
-          }
-        }
-      }
-    }
+    const { bytesBySession, pauseCandidates, accountedSessions, unowned, total } =
+      measureDaemonStreamBacklog(
+        this.clients,
+        this.ownsSession,
+        this.isDroppable,
+        PRESSURED_SESSION_HIGH_WATER_BYTES
+      )
     if (total >= HIGH_WATER_BYTES) {
       this.pressured = true
     } else if (total <= LOW_WATER_BYTES) {
@@ -163,39 +201,16 @@ export class DaemonStreamBackpressure {
 
     this.lastBytesBySession = bytesBySession
     this.lastTotalBytes = total
-    const pauseAt = this.pressured ? PRESSURED_SESSION_HIGH_WATER_BYTES : SESSION_HIGH_WATER_BYTES
-    const resumeAt = this.pressured ? PRESSURED_SESSION_LOW_WATER_BYTES : SESSION_LOW_WATER_BYTES
+    this.unowned = unowned
+    this.canUpdateSingleSession = true
     for (const sessionId of this.pausedAtBySession.keys()) {
-      if ((bytesBySession.get(sessionId) ?? 0) <= resumeAt) {
+      if ((bytesBySession.get(sessionId) ?? 0) <= this.resumeThreshold) {
         this.resume(sessionId, 'drained')
       }
     }
     for (const sessionId of pauseCandidates) {
-      if (
-        this.pausedAtBySession.has(sessionId) ||
-        this.unpausableSessions.has(sessionId) ||
-        (bytesBySession.get(sessionId) ?? 0) < pauseAt ||
-        this.stallReleasedSessions.has(sessionId) ||
-        // Background output has its own keep-tail budget; pause it only as the last resort.
-        (!this.pressured && this.isDroppable(sessionId))
-      ) {
-        continue
-      }
-      // Sent once per record; 'released' (detach, attach, failed termination) drops pause and unpausable so the next refresh asks again.
-      let incarnation: string | undefined
-      const paused = this.setPaused(sessionId, true, (reason) =>
-        this.onStall(sessionId, reason, incarnation)
-      )
-      if (paused === false) {
-        continue
-      }
-      // Looked up once per record, never per refresh.
-      incarnation = this.incarnationOf(sessionId)
-      this.recordIncarnation.set(sessionId, incarnation)
-      if (paused === 'exited' || paused === 'terminating' || paused === 'detached') {
-        this.markUnpausable(sessionId)
-      } else {
-        this.pausedAtBySession.set(sessionId, Date.now())
+      if ((bytesBySession.get(sessionId) ?? 0) >= this.pauseThreshold) {
+        this.pauseIfNeeded(sessionId)
       }
     }
     // Resume ordinary pausing only after the session has no remaining backlog.
@@ -242,6 +257,9 @@ export class DaemonStreamBackpressure {
     const records = [this.pausedAtBySession, this.unpausableSessions, this.stallReleasedSessions]
     if (!records.some((record) => record.has(sessionId))) {
       this.recordIncarnation.delete(sessionId)
+      if ((this.lastBytesBySession.get(sessionId) ?? 0) >= this.pauseThreshold) {
+        this.canUpdateSingleSession = false
+      }
     }
   }
 
@@ -286,7 +304,7 @@ export class DaemonStreamBackpressure {
     if (this.pausedAtBySession.has(sessionId)) {
       this.resume(sessionId, 'timeout watchdog, consumer stalled')
     }
-    this.refresh()
+    this.refreshSession(sessionId)
   }
 
   isStallReleased(sessionId: string): boolean {
@@ -322,28 +340,5 @@ export class DaemonStreamBackpressure {
       totalBacklogBytes: this.lastTotalBytes,
       suppressedSinceLast: suppressed
     })
-  }
-
-  private getOrCreateClient(clientId: string): ClientBacklog {
-    let client = this.clients.get(clientId)
-    if (!client) {
-      client = {
-        queuedChars: new Map(),
-        queuedMetadataBytes: new Map(),
-        pendingWriteBytes: new Map()
-      }
-      this.clients.set(clientId, client)
-    }
-    return client
-  }
-
-  private pruneClient(clientId: string, client: ClientBacklog): void {
-    if (
-      client.queuedChars.size === 0 &&
-      client.queuedMetadataBytes.size === 0 &&
-      client.pendingWriteBytes.size === 0
-    ) {
-      this.clients.delete(clientId)
-    }
   }
 }
