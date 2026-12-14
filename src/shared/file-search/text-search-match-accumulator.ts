@@ -1,4 +1,5 @@
 import type { SearchFileResult, SearchMatch } from './code-search-types'
+import type { SearchMatchLineContext } from './search-match-line-parts'
 import type { SearchAccumulator } from './text-search'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import { ownRetainedString } from '../text/own-retained-string'
@@ -7,19 +8,11 @@ import { ownRetainedString } from '../text/own-retained-string'
 export const MAX_LINE_CONTENT_LENGTH = 500
 const TRUNCATION_MARKER = '…'
 
-type ClampedLineContext = {
-  lineContent: string
-  column: number
-  matchLength: number
-  displayColumn?: number
-  displayMatchLength?: number
-}
-
 function clampLineContext(
   text: string,
   matchStart: number,
   matchLength: number
-): ClampedLineContext {
+): SearchMatchLineContext {
   if (text.length <= MAX_LINE_CONTENT_LENGTH) {
     return { lineContent: text, column: matchStart + 1, matchLength }
   }

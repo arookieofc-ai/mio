@@ -1,15 +1,19 @@
 import type { SearchMatch } from './code-search-types'
 
+export type SearchMatchLineContext = Pick<
+  SearchMatch,
+  'lineContent' | 'column' | 'matchLength' | 'displayColumn' | 'displayMatchLength'
+>
+
 // Keep nearby context so long prefixes do not push the match out of view.
 const BEFORE_MAX = 26
 
 /** A result line split around its match, with the text before it trimmed to a little context. */
-export function searchMatchLineParts(
-  match: Pick<
-    SearchMatch,
-    'lineContent' | 'column' | 'matchLength' | 'displayColumn' | 'displayMatchLength'
-  >
-): { before: string; match: string; after: string } {
+export function searchMatchLineParts(match: SearchMatchLineContext): {
+  before: string
+  match: string
+  after: string
+} {
   const content = match.lineContent
   const col = (match.displayColumn ?? match.column) - 1
   const len = match.displayMatchLength ?? match.matchLength
