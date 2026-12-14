@@ -15,6 +15,10 @@ export function reviewLabel<Weight extends '500' | '600' | '700', Size extends n
   return { color, fontSize, fontWeight }
 }
 
+export function reviewMonoLabel(color: string) {
+  return { color, fontFamily: typography.monoFamily, fontSize: typography.metaSize }
+}
+
 export function reviewRetryStyles(colors: MobilePalette) {
   return {
     retryButton: {

@@ -8,6 +8,7 @@ import type { Translate } from '../../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { MobileDiffReviewQueueItem } from '../diff-state/mobile-diff-review-queue'
 import { mobileDiffReviewStylesSheet } from './mobile-diff-review-screen-styles'
+import { reviewMonoLabel } from '../../source-control-style-builders'
 
 type Props = {
   fileNotes: DiffComment[]
@@ -180,16 +181,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     color: colors.textMuted,
     fontSize: typography.metaSize
   },
-  added: {
-    color: colors.statusGreen,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
-  removed: {
-    color: colors.statusRed,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
+  added: reviewMonoLabel(colors.statusGreen),
+  removed: reviewMonoLabel(colors.statusRed),
   pill: {
     overflow: 'hidden',
     paddingHorizontal: spacing.sm,

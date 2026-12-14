@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { COMPOSER_TEXT_SIZE } from '../../../components/composer-input/composer-input-styles'
-import { reviewLabel, reviewRow } from '../../source-control-style-builders'
+import { reviewLabel, reviewMonoLabel, reviewRow } from '../../source-control-style-builders'
 
 export const prTabStylesSheet = themedStyleSheet((colors) => ({
   container: { flex: 1, backgroundColor: colors.bgBase },
@@ -51,16 +51,8 @@ export const prTabStylesSheet = themedStyleSheet((colors) => ({
   },
   changesTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   changesTitle: { flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: '500' },
-  additions: {
-    color: colors.gitDecorationAdded,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
-  deletions: {
-    color: colors.gitDecorationDeleted,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
+  additions: reviewMonoLabel(colors.gitDecorationAdded),
+  deletions: reviewMonoLabel(colors.gitDecorationDeleted),
   progressTrack: {
     height: 3,
     borderRadius: radii.pill,
