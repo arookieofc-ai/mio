@@ -1,4 +1,3 @@
-import type { WorkspaceRowInteraction } from './item-row'
 import React from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import type { AppState } from '@/store/types'
@@ -16,6 +15,7 @@ import {
   getFolderWorkspaceHostIdentity
 } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import WorktreeCard from '../../workspace-card/surface/WorktreeCard'
+import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
 import { getVirtualRowTransform } from '../viewport/virtual-rows'
 import {
   getFolderWorkspaceRowGeometry,
@@ -30,9 +30,14 @@ import type { FolderWorkspaceItemRow } from '../listing/renderable-rows'
 import type { LineageRowFrame } from '../listing/lineage-row-projection'
 import { forwardOptionPressToCardSurface, getWorktreeOptionId } from './option-dom'
 
-export type FolderWorkspaceRowContext = WorkspaceRowInteraction & {
+export type FolderWorkspaceRowContext = {
+  groupBy: WorktreeGroupBy
   newCardStyle: boolean
+  settings: AppState['settings']
+  activeWorktreeId: string | null
   activeWorkspaceExecutionHostId: AppState['activeWorkspaceExecutionHostId']
+  currentWorktreeId: string | null
+  selectedWorktreeIds: ReadonlySet<string>
   repoMap: Map<string, Repo>
   worktreeMap: Map<string, Worktree>
   /** selectSidebarChildrenByParentIdentity */
@@ -43,6 +48,18 @@ export type FolderWorkspaceRowContext = WorkspaceRowInteraction & {
     scope: 'folder-workspace'
     folderWorkspaceId: string
   }) => FolderWorkspacePathStatus | null
+  onSelectionGesture: (event: React.MouseEvent<HTMLElement>, worktree: Worktree) => boolean
+  onContextMenuSelect: (
+    event: React.MouseEvent<HTMLElement>,
+    worktree: Worktree
+  ) => readonly Worktree[]
+  onImmediateActivate: (worktreeId: string, rowKey: string | undefined) => void
+  onRowClickCapture: (event: React.MouseEvent<HTMLDivElement>) => void
+  onRowPointerDown: (
+    event: React.PointerEvent<HTMLDivElement>,
+    worktree: Worktree,
+    rowKey: string
+  ) => void
 } & Pick<WorktreeItemRowContext, 'worktreeDragState' | 'nativeLineageDropTargetIdentity'>
 
 /** The folder's own nested workspaces: its disclosure, and their cards when shown inline. */

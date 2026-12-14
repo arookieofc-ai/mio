@@ -16,13 +16,24 @@ import type { WorktreeItemRow } from '../listing/renderable-rows'
 import { forwardOptionPressToCardSurface, getWorktreeOptionId } from './option-dom'
 import type { WorktreeRowDragState } from '../drag/row-state'
 
-export type WorkspaceRowInteraction = {
+export type WorktreeItemRowContext = {
   settings: AppState['settings']
   groupBy: WorktreeGroupBy
+  groupKeyByRowKey: ReadonlyMap<string, string>
+  groupIndexByRowKey: ReadonlyMap<string, number>
+  agentSendTargetWorktreeId: string | null
+  worktreeDragState: WorktreeRowDragState
+  nativeLineageDropTargetIdentity: string | null
   activeWorktreeId: string | null
+  activeWorkspaceExecutionHostId: ExecutionHostId | null
   currentWorktreeId: string | null
+  highlightedRevealRowKey: string | null
   selectedWorktreeIds: ReadonlySet<string>
+  selectedWorktrees: readonly Worktree[]
+  getActiveSurfaceVariant: (row: WorktreeItemRow) => ActiveSurfaceVariant
+  getLineageToggleHandler: (groupKey: string) => LineageToggleHandler
   onSelectionGesture: (event: React.MouseEvent<HTMLElement>, worktree: Worktree) => boolean
+  onWorktreeCardClick?: () => void
   onContextMenuSelect: (
     event: React.MouseEvent<HTMLElement>,
     worktree: Worktree
@@ -34,20 +45,6 @@ export type WorkspaceRowInteraction = {
     worktree: Worktree,
     rowKey: string
   ) => void
-}
-
-export type WorktreeItemRowContext = WorkspaceRowInteraction & {
-  groupKeyByRowKey: ReadonlyMap<string, string>
-  groupIndexByRowKey: ReadonlyMap<string, number>
-  agentSendTargetWorktreeId: string | null
-  worktreeDragState: WorktreeRowDragState
-  nativeLineageDropTargetIdentity: string | null
-  activeWorkspaceExecutionHostId: ExecutionHostId | null
-  highlightedRevealRowKey: string | null
-  selectedWorktrees: readonly Worktree[]
-  getActiveSurfaceVariant: (row: WorktreeItemRow) => ActiveSurfaceVariant
-  getLineageToggleHandler: (groupKey: string) => LineageToggleHandler
-  onWorktreeCardClick?: () => void
   onCardDragStart: (
     event: React.DragEvent<HTMLDivElement>,
     worktreeId: string,

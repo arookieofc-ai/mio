@@ -35,26 +35,23 @@ import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { WorktreeRowDragState } from '../drag/row-state'
 import type { Translate } from '@/i18n/use-translate'
 
-export type WorkspaceRowRenderContext = {
+export type WorktreeVirtualRowContext = {
   dragUnitsByRow: ReadonlyMap<number, { identity: string }>
   hiddenDragRanges: readonly { start: number; end: number }[]
   projection: LineageRowProjection
   activeFamilyRoots: ReadonlySet<number>
   renderRows: RenderRow[]
   firstHeaderIndex: number
-  measureVirtualRowElement: (element: HTMLDivElement | null) => void
-  toggleGroupWithScrollAnchor: (groupKey: string) => void
-}
-
-export type WorktreeVirtualRowContext = WorkspaceRowRenderContext & {
   activeStickyHeaderIndexRef: React.MutableRefObject<number | null>
   activeStickyHostIndexRef: React.MutableRefObject<number | null>
+  measureVirtualRowElement: (element: HTMLDivElement | null) => void
   groupBy: WorktreeGroupBy
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
   activeWorktreeId: string | null
   worktreeDragState: WorktreeRowDragState
   orderedHostIds: readonly string[]
   hostDrag: ReturnType<typeof useHostHeaderDrag>
+  toggleGroupWithScrollAnchor: (groupKey: string) => void
   header: SectionHeaderRowContext
   item: WorktreeItemRowContext
   folderWorkspace: FolderWorkspaceRowContext
