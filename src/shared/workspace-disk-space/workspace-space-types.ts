@@ -97,13 +97,16 @@ export type WorkspaceSpaceWorktreeMeasurement = Pick<
   'worktreeId' | 'executionHostId' | 'status' | 'sizeBytes'
 >
 
-export type WorkspaceSpaceDirectoryScanResult = {
-  sizeBytes: number
-  skippedEntryCount: number
+export type WorkspaceTopLevelItems = {
   topLevelItems: WorkspaceSpaceItem[]
   omittedTopLevelItemCount: number
   omittedTopLevelSizeBytes: number
 }
+
+export type WorkspaceSpaceDirectoryScanResult = {
+  sizeBytes: number
+  skippedEntryCount: number
+} & WorkspaceTopLevelItems
 
 export type WorkspaceSpaceScanProgress = {
   scanId: string
