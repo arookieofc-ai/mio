@@ -845,7 +845,8 @@
   opacity: 1;
 }
 
-.mobile-page-root .mp-text-link svg {
+.mobile-page-root .mp-text-link svg,
+.mobile-page-root .mp-disclosure-trigger svg {
   width: 13px;
   height: 13px;
 }
@@ -872,11 +873,6 @@
 
 .mobile-page-root .mp-disclosure-trigger:hover {
   color: var(--foreground);
-}
-
-.mobile-page-root .mp-disclosure-trigger svg {
-  width: 13px;
-  height: 13px;
 }
 
 .mobile-page-root .mp-disclosure-hint {
@@ -984,7 +980,8 @@
   flex-shrink: 0;
 }
 
-.mobile-page-root .mp-pair-row .mp-pair-icon svg {
+.mobile-page-root .mp-pair-row .mp-pair-icon svg,
+.mobile-page-root .mp-pair-action-row .mp-pair-icon svg {
   width: 16px;
   height: 16px;
 }
@@ -1033,11 +1030,6 @@
 
 .mobile-page-root .mp-pair-action-row:hover {
   background: var(--m-bg-raised);
-}
-
-.mobile-page-root .mp-pair-action-row .mp-pair-icon svg {
-  width: 16px;
-  height: 16px;
 }
 
 .mobile-page-root .mp-pair-action-row .mp-pair-label {
@@ -1326,7 +1318,8 @@
   }
 }
 
-.mobile-page-root .mp-status-dot {
+.mobile-page-root .mp-status-dot,
+.mobile-page-root .mp-repo-dot {
   width: 7px;
   height: 7px;
   border-radius: 999px;
@@ -1343,13 +1336,6 @@
 
 .mobile-page-root .mp-status-dot.is-muted {
   background: var(--m-text-muted);
-}
-
-.mobile-page-root .mp-repo-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  flex: 0 0 auto;
 }
 
 /* Pinned like the phone's bottom bar; the bright fill marks the primary action. */
