@@ -162,17 +162,13 @@ async function checkDisk(
     return [check('disk', 'disk.free', 'warn', 'Could not read free disk space.')]
   }
   const label = `${(free / GIB).toFixed(1)} GB free`
-  if (free < DISK_FAIL_BYTES) {
+  const fails = free < DISK_FAIL_BYTES
+  if (fails || free < DISK_WARN_BYTES) {
     return [
-      check('disk', 'disk.free', 'fail', `Only ${label}.`, {
-        remediation: 'Grow the disk or clean caches; installs and builds will fail.'
-      })
-    ]
-  }
-  if (free < DISK_WARN_BYTES) {
-    return [
-      check('disk', 'disk.free', 'warn', `Only ${label}.`, {
-        remediation: 'Consider a larger disk; dependency installs can need several GB.'
+      check('disk', 'disk.free', fails ? 'fail' : 'warn', `Only ${label}.`, {
+        remediation: fails
+          ? 'Grow the disk or clean caches; installs and builds will fail.'
+          : 'Consider a larger disk; dependency installs can need several GB.'
       })
     ]
   }
