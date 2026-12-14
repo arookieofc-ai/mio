@@ -61,11 +61,9 @@ function modelSubtitle(
   t: Translate,
   intlLocale: string
 ): string {
-  const parts = [
-    model.recommended ? t('components.voiceModelList.recommended', 'Recommended') : '',
-    needsKey ? cloudModelNeedsKey(t) : modelMeta(model, t, intlLocale)
-  ]
-  return parts.filter(Boolean).join(' · ')
+  const prefix = model.recommended ? t('components.voiceModelList.recommended', 'Recommended') : ''
+  const meta = needsKey ? cloudModelNeedsKey(t) : modelMeta(model, t, intlLocale)
+  return prefix && meta ? `${prefix} · ${meta}` : prefix || meta
 }
 
 // The speech models as one pick-one list, shared by setup and Voice settings: a ready model is picked
