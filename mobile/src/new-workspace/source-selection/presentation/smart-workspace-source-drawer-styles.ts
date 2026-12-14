@@ -3,6 +3,8 @@ import { radii, spacing } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { LIST_LEADING_INSET, LIST_ROW_PADDING } from '../../../components/list/ListGroup'
 
+const sourceDrawerFill = () => ({ flex: 1, minHeight: 0 })
+const sourceSecondaryText = (color: string) => ({ fontSize: 13, color })
 const sourceFilterRow = () => ({
   flexDirection: 'row' as const,
   flexWrap: 'wrap' as const,
@@ -21,19 +23,13 @@ const sourceListNotice = (color: string) => ({
 })
 
 export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) => ({
-  root: {
-    flex: 1,
-    minHeight: 0
-  },
+  root: sourceDrawerFill(),
   header: {
     marginTop: -spacing.xs,
     marginBottom: spacing.xs,
     flexShrink: 0
   },
-  results: {
-    flex: 1,
-    minHeight: 0
-  },
+  results: sourceDrawerFill(),
   list: {
     flex: 1,
     marginBottom: spacing.sm,
@@ -76,10 +72,7 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     borderColor: colors.borderSubtle
   },
   tabSelected: selectedSourceFilter(colors.sheetGroup, colors.textSecondary),
-  tabText: {
-    fontSize: 13,
-    color: colors.textSecondary
-  },
+  tabText: sourceSecondaryText(colors.textSecondary),
   tabTextSelected: selectedSourceFilterText(colors.textPrimary),
   chipRow: sourceFilterRow(),
   chip: {
@@ -103,10 +96,7 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     marginBottom: spacing.sm,
     gap: spacing.sm
   },
-  crossRepoText: {
-    fontSize: 13,
-    color: colors.textSecondary
-  },
+  crossRepoText: sourceSecondaryText(colors.textSecondary),
   crossRepoActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -119,10 +109,7 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     borderWidth: 1,
     borderColor: colors.borderSubtle
   },
-  crossRepoDismissText: {
-    fontSize: 13,
-    color: colors.textSecondary
-  },
+  crossRepoDismissText: sourceSecondaryText(colors.textSecondary),
   crossRepoSwitch: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 2,
