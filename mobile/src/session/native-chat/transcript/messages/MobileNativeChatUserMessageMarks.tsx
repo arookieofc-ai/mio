@@ -278,6 +278,8 @@ export function MobileNativeChatConnectorNoAccessNote({
   )
 }
 
+const mutedMetadataText = (color: string) => ({ color, fontSize: typography.metaSize })
+
 const stylesSheet = themedStyleSheet((colors) => ({
   marks: {
     alignItems: 'flex-start',
@@ -307,10 +309,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   contextTag: {
     borderStyle: 'dashed'
   },
-  tagText: {
-    color: colors.textMuted,
-    fontSize: typography.metaSize
-  },
+  tagText: mutedMetadataText(colors.textMuted),
   name: {
     flexShrink: 1,
     fontWeight: '500',
@@ -378,10 +377,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.xs
   },
-  toggleText: {
-    color: colors.textMuted,
-    fontSize: typography.metaSize
-  },
+  toggleText: mutedMetadataText(colors.textMuted),
   chevronOpen: {
     transform: [{ rotate: '90deg' }]
   },
