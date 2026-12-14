@@ -1,13 +1,7 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import type { GeneralSubPage } from './general-sub-pages'
 
-export const GENERAL_SETTING_ANCHORS = {
-  folder: 'general-workspace-folder',
-  nesting: 'general-workspace-nesting',
-  worktrees: 'general-global-worktree-visibility',
-  openIn: 'general-open-in-apps',
-  cliSkill: 'general-cli-skill',
-  autoSave: 'general-auto-save',
+const editorSettingAnchors = {
   autoSaveDelay: 'general-editor-auto-save-delay',
   formatOnSave: 'general-editor-format-on-save',
   organizeImportsOnSave: 'general-editor-organize-imports-on-save',
@@ -43,6 +37,16 @@ export const GENERAL_SETTING_ANCHORS = {
   reviewNotes: 'general-editor-review-notes'
 } as const
 
+export const GENERAL_SETTING_ANCHORS = {
+  folder: 'general-workspace-folder',
+  nesting: 'general-workspace-nesting',
+  worktrees: 'general-global-worktree-visibility',
+  openIn: 'general-open-in-apps',
+  cliSkill: 'general-cli-skill',
+  autoSave: 'general-auto-save',
+  ...editorSettingAnchors
+} as const
+
 // A search result for a General sub-page opens that page at this row.
 export const GENERAL_SUB_PAGE_ENTRY_ANCHORS: readonly (readonly [GeneralSubPage, string])[] = [
   ['folder', GENERAL_SETTING_ANCHORS.folder],
@@ -57,38 +61,12 @@ export const GENERAL_SETTING_OWNERS: Readonly<Record<string, GeneralSubPage | nu
   [GENERAL_SETTING_ANCHORS.worktrees]: 'worktrees',
   [GENERAL_SETTING_ANCHORS.openIn]: 'open-in',
   [GENERAL_SETTING_ANCHORS.autoSave]: null,
-  [GENERAL_SETTING_ANCHORS.autoSaveDelay]: 'editor',
-  [GENERAL_SETTING_ANCHORS.formatOnSave]: 'editor',
-  [GENERAL_SETTING_ANCHORS.organizeImportsOnSave]: 'editor',
-  [GENERAL_SETTING_ANCHORS.finalNewline]: 'editor',
-  [GENERAL_SETTING_ANCHORS.endOfLine]: 'editor',
-  [GENERAL_SETTING_ANCHORS.fontFamily]: 'editor',
-  [GENERAL_SETTING_ANCHORS.fontSize]: 'editor',
-  [GENERAL_SETTING_ANCHORS.fontWeight]: 'editor',
-  [GENERAL_SETTING_ANCHORS.lineHeight]: 'editor',
-  [GENERAL_SETTING_ANCHORS.ligatures]: 'editor',
-  [GENERAL_SETTING_ANCHORS.fontSmoothing]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorSaveBeforeRun]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorLiveTemplates]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorPostfixTemplates]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorInlayHints]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorSemanticHighlighting]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorSymbolOccurrences]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorSymbolBreadcrumbs]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorStickyScroll]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorIndentGuides]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorWhitespace]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorUsageHints]: 'editor',
-  [GENERAL_SETTING_ANCHORS.editorWrap]: 'editor',
-  [GENERAL_SETTING_ANCHORS.minimap]: 'editor',
-  [GENERAL_SETTING_ANCHORS.diffView]: 'editor',
-  [GENERAL_SETTING_ANCHORS.diffWhitespace]: 'editor',
-  [GENERAL_SETTING_ANCHORS.collapseUnchanged]: 'editor',
-  [GENERAL_SETTING_ANCHORS.diffWrap]: 'editor',
-  [GENERAL_SETTING_ANCHORS.diffTree]: 'editor',
-  [GENERAL_SETTING_ANCHORS.markdownView]: 'editor',
-  [GENERAL_SETTING_ANCHORS.spellcheck]: 'editor',
-  [GENERAL_SETTING_ANCHORS.reviewNotes]: 'editor',
+  ...Object.fromEntries(
+    Object.values(editorSettingAnchors)
+      // Match the existing search ownership: inline blame has an anchor but no sub-page owner.
+      .filter((id) => id !== editorSettingAnchors.inlineBlame)
+      .map((id) => [id, 'editor'] as const)
+  ),
   'general-editor-settings': 'editor'
 }
 
