@@ -1,6 +1,10 @@
 import type { Translate } from '../../i18n/mobile-i18n'
 import type { TerminalAccessoryKey, TerminalShortcutSpecialKey } from './terminal-accessory-keys'
 
+const FUNCTION_KEY_LABELS = Object.fromEntries(
+  Array.from({ length: 12 }, (_, i) => [`f${i + 1}`, `F${i + 1}`])
+)
+
 export const SPECIAL_KEY_LABELS: Record<string, string> = {
   escape: 'Esc',
   tab: 'Tab',
@@ -17,18 +21,7 @@ export const SPECIAL_KEY_LABELS: Record<string, string> = {
   pageUp: 'PgUp',
   pageDown: 'PgDn',
   space: 'Space',
-  f1: 'F1',
-  f2: 'F2',
-  f3: 'F3',
-  f4: 'F4',
-  f5: 'F5',
-  f6: 'F6',
-  f7: 'F7',
-  f8: 'F8',
-  f9: 'F9',
-  f10: 'F10',
-  f11: 'F11',
-  f12: 'F12'
+  ...FUNCTION_KEY_LABELS
 }
 
 const SPECIAL_KEY_ACCESSIBILITY_LABELS: Record<string, string> = {
@@ -42,18 +35,7 @@ const SPECIAL_KEY_ACCESSIBILITY_LABELS: Record<string, string> = {
   pageUp: 'Page up',
   pageDown: 'Page down',
   space: 'Space',
-  f1: 'F1',
-  f2: 'F2',
-  f3: 'F3',
-  f4: 'F4',
-  f5: 'F5',
-  f6: 'F6',
-  f7: 'F7',
-  f8: 'F8',
-  f9: 'F9',
-  f10: 'F10',
-  f11: 'F11',
-  f12: 'F12'
+  ...FUNCTION_KEY_LABELS
 }
 
 const forwardDeleteLabel = (t: Translate) =>
@@ -75,7 +57,21 @@ export function terminalSpecialKeyAccessibilityLabel(id: string, t: Translate): 
   )
 }
 
-const TRANSLATED_ACCESSORY_KEY_ACCESSIBILITY_LABELS: Record<string, (t: Translate) => string> = {
+const CONTROL_KEYS = {
+  ctrlC: { label: 'Ctrl+C', bytes: '\x03' },
+  ctrlD: { label: 'Ctrl+D', bytes: '\x04' },
+  ctrlL: { label: 'Ctrl+L', bytes: '\x0c' },
+  ctrlZ: { label: 'Ctrl+Z', bytes: '\x1a' },
+  ctrlR: { label: 'Ctrl+R', bytes: '\x12' },
+  ctrlA: { label: 'Ctrl+A', bytes: '\x01' },
+  ctrlE: { label: 'Ctrl+E', bytes: '\x05' },
+  ctrlW: { label: 'Ctrl+W', bytes: '\x17' },
+  ctrlU: { label: 'Ctrl+U', bytes: '\x15' }
+}
+
+type KeyTranslator = (t: Translate) => string
+const TRANSLATED_ACCESSORY_KEY_ACCESSIBILITY_LABELS: Record<string, KeyTranslator> &
+  Record<keyof typeof CONTROL_KEYS, KeyTranslator> = {
   delete: forwardDeleteLabel,
   arrowUp: (t) => t('terminal.keyDefinitions.accessoryArrowUp', 'Arrow Up'),
   arrowDown: (t) => t('terminal.keyDefinitions.accessoryArrowDown', 'Arrow Down'),
@@ -102,6 +98,10 @@ export function terminalAccessoryKeyAccessibilityLabel(
 export const TERMINAL_SHORTCUT_SPECIAL_KEY_DEFINITIONS: TerminalShortcutSpecialKey[] =
   Object.entries(SPECIAL_KEY_LABELS).map(([id, label]) => ({ id, label }))
 
+function repeatableArrow(id: string, bytes: string): TerminalAccessoryKey {
+  return { id, label: SPECIAL_KEY_LABELS[id], bytes, repeatable: true }
+}
+
 export const TERMINAL_ACCESSORY_KEY_DEFINITIONS: TerminalAccessoryKey[] = [
   { id: 'escape', label: 'Esc', bytes: '\x1b', accessibilityLabel: 'Escape' },
   { id: 'tab', label: 'Tab', bytes: '\t', accessibilityLabel: 'Tab' },
@@ -115,73 +115,9 @@ export const TERMINAL_ACCESSORY_KEY_DEFINITIONS: TerminalAccessoryKey[] = [
     bytes: '\x1b[3~',
     repeatable: true
   },
-  {
-    id: 'arrowUp',
-    label: '↑',
-    bytes: '\x1b[A',
-    repeatable: true
-  },
-  {
-    id: 'arrowDown',
-    label: '↓',
-    bytes: '\x1b[B',
-    repeatable: true
-  },
-  {
-    id: 'arrowLeft',
-    label: '←',
-    bytes: '\x1b[D',
-    repeatable: true
-  },
-  {
-    id: 'arrowRight',
-    label: '→',
-    bytes: '\x1b[C',
-    repeatable: true
-  },
-  {
-    id: 'ctrlC',
-    label: 'Ctrl+C',
-    bytes: '\x03'
-  },
-  {
-    id: 'ctrlD',
-    label: 'Ctrl+D',
-    bytes: '\x04'
-  },
-  {
-    id: 'ctrlL',
-    label: 'Ctrl+L',
-    bytes: '\x0c'
-  },
-  {
-    id: 'ctrlZ',
-    label: 'Ctrl+Z',
-    bytes: '\x1a'
-  },
-  {
-    id: 'ctrlR',
-    label: 'Ctrl+R',
-    bytes: '\x12'
-  },
-  {
-    id: 'ctrlA',
-    label: 'Ctrl+A',
-    bytes: '\x01'
-  },
-  {
-    id: 'ctrlE',
-    label: 'Ctrl+E',
-    bytes: '\x05'
-  },
-  {
-    id: 'ctrlW',
-    label: 'Ctrl+W',
-    bytes: '\x17'
-  },
-  {
-    id: 'ctrlU',
-    label: 'Ctrl+U',
-    bytes: '\x15'
-  }
+  repeatableArrow('arrowUp', '\x1b[A'),
+  repeatableArrow('arrowDown', '\x1b[B'),
+  repeatableArrow('arrowLeft', '\x1b[D'),
+  repeatableArrow('arrowRight', '\x1b[C'),
+  ...Object.entries(CONTROL_KEYS).map(([id, key]) => ({ id, ...key }))
 ]
