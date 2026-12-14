@@ -156,7 +156,7 @@ export default function OnboardingFlow({
               {flow.progressSteps.map(({ step, index: realStepIndex }, progressIdx) => {
                 const isActive = realStepIndex === stepIndex
                 const isDone = realStepIndex < stepIndex
-                const stepTooltipLabel = stepTooltipLabels[step.id].value
+                const stepTooltipLabel = stepTooltipLabels[step.id]()
                 return (
                   <Tooltip key={step.id}>
                     <TooltipTrigger asChild>
@@ -202,11 +202,11 @@ export default function OnboardingFlow({
                 </div>
               )}
               <h1 className="text-[34px] font-semibold leading-[1.15] tracking-tight text-foreground">
-                {copy.title}
+                {copy.title()}
               </h1>
-              {copy.subtitle ? (
+              {copy.subtitle() ? (
                 <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-                  {copy.subtitle}
+                  {copy.subtitle()}
                 </p>
               ) : null}
             </div>
