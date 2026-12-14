@@ -4,17 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/colla
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatTokens } from './usage-formatters'
 import { formatBucketRange, formatDayRange } from './usage-daily-bucket-labels'
-import type { UsageChartBucket } from './usage-daily-chart-projection'
-import type { UsageDailyPriorBucket } from './usage-daily-prior-period'
-import { sumSeries, type UsageDailyTokenSeries } from './usage-daily-token-series'
-
-type UsageDailyChartTableProps<T extends { day: string }> = {
-  buckets: UsageChartBucket<T>[]
-  visibleSeries: UsageDailyTokenSeries<T>[]
-  comparePrior: boolean
-  priorByKey: Map<string, UsageDailyPriorBucket>
-  priorTotals: Map<string, number>
-}
+import { sumSeries, type UsageDailyChartSeriesData } from './usage-daily-token-series'
 
 export function UsageDailyChartTable<T extends { day: string }>({
   buckets,
@@ -22,7 +12,7 @@ export function UsageDailyChartTable<T extends { day: string }>({
   comparePrior,
   priorByKey,
   priorTotals
-}: UsageDailyChartTableProps<T>): React.JSX.Element {
+}: UsageDailyChartSeriesData<T>): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const [open, setOpen] = useState(false)

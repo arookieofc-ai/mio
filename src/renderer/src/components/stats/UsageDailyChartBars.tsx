@@ -5,19 +5,17 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/
 import { formatTokens } from './usage-formatters'
 import { formatBucketAxisLabel, formatBucketRange } from './usage-daily-bucket-labels'
 import type { UsageChartBucket } from './usage-daily-chart-projection'
-import type { UsageDailyPriorBucket } from './usage-daily-prior-period'
-import { sumSeries, type UsageDailyTokenSeries } from './usage-daily-token-series'
+import {
+  sumSeries,
+  type UsageDailyChartSeriesData,
+  type UsageDailyTokenSeries
+} from './usage-daily-token-series'
 
-type UsageDailyChartBarsProps<T extends { day: string }> = {
-  buckets: UsageChartBucket<T>[]
-  visibleSeries: UsageDailyTokenSeries<T>[]
+type UsageDailyChartBarsProps<T extends { day: string }> = UsageDailyChartSeriesData<T> & {
   seriesIndex: Map<string, number>
   firstSeriesAt: 'bottom' | 'top'
   tokensLabel: string
   maxScale: number
-  comparePrior: boolean
-  priorByKey: Map<string, UsageDailyPriorBucket>
-  priorTotals: Map<string, number>
   partialLabel: string
 }
 

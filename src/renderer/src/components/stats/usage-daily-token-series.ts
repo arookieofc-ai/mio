@@ -1,3 +1,14 @@
+import type { UsageChartBucket } from './usage-daily-chart-projection'
+import type { UsageDailyPriorBucket } from './usage-daily-prior-period'
+
+export type UsageDailyChartSeriesData<T extends { day: string }> = {
+  buckets: UsageChartBucket<T>[]
+  visibleSeries: UsageDailyTokenSeries<T>[]
+  comparePrior: boolean
+  priorByKey: Map<string, UsageDailyPriorBucket>
+  priorTotals: Map<string, number>
+}
+
 export type UsageDailyTokenSeries<T> = {
   key: string
   label: string
