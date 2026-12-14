@@ -4,6 +4,19 @@ import type { ChatDiffTimelineStep } from './chat-diff-timeline-model'
 const CHART_WIDTH = 320
 const CHART_HEIGHT = 88
 const CHART_PADDING = { top: 10, right: 8, bottom: 8, left: 8 }
+const CURVE_STROKE = {
+  strokeWidth: 1.6,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  vectorEffect: 'non-scaling-stroke'
+} as const
+const SELECTED_RING = {
+  r: 5.2,
+  fill: 'none',
+  stroke: 'var(--ring)',
+  strokeWidth: 1.2,
+  vectorEffect: 'non-scaling-stroke'
+} as const
 
 /** Responsive cumulative curves; the parent supplies the chart surface, so no fixed-pixel hit strips. */
 export function ChatDiffTimelineChart({
@@ -71,25 +84,18 @@ export function ChatDiffTimelineChart({
       <polyline
         fill="none"
         stroke="var(--diff-added)"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
+        {...CURVE_STROKE}
         points={pointList('cumulativeAdded')}
       />
       <polyline
         fill="none"
         stroke="var(--diff-removed)"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
+        {...CURVE_STROKE}
         points={pointList('cumulativeRemoved')}
       />
       {steps.map((step, index) => {
         const active = index === selectedIndex
         const radius = active ? 3.2 : 2
-        const ringRadius = 5.2
         return (
           <g key={step.turnKey}>
             <circle
@@ -106,24 +112,8 @@ export function ChatDiffTimelineChart({
             />
             {active ? (
               <>
-                <circle
-                  cx={getX(index)}
-                  cy={getY(step.cumulativeAdded)}
-                  r={ringRadius}
-                  fill="none"
-                  stroke="var(--ring)"
-                  strokeWidth={1.2}
-                  vectorEffect="non-scaling-stroke"
-                />
-                <circle
-                  cx={getX(index)}
-                  cy={getY(step.cumulativeRemoved)}
-                  r={ringRadius}
-                  fill="none"
-                  stroke="var(--ring)"
-                  strokeWidth={1.2}
-                  vectorEffect="non-scaling-stroke"
-                />
+                <circle cx={getX(index)} cy={getY(step.cumulativeAdded)} {...SELECTED_RING} />
+                <circle cx={getX(index)} cy={getY(step.cumulativeRemoved)} {...SELECTED_RING} />
               </>
             ) : null}
           </g>
