@@ -120,15 +120,9 @@ export const SEARCH_ISSUES_QUERY = `
   }
 `
 
-export const ALL_ISSUES_QUERY = `
-  query MioLinearIssues(
-    $first: Int,
-    $after: String,
-    $filter: IssueFilter,
-    $orderBy: PaginationOrderBy,
-    $detail: Boolean = true
-  ) {
-    issues(first: $first, after: $after, filter: $filter, orderBy: $orderBy) {
+function issueListQuery(operation: string, field: 'issues' | 'assignedIssues' | 'createdIssues') {
+  const connection = `
+    ${field}(first: $first, after: $after, filter: $filter, orderBy: $orderBy) {
       nodes {
         ${LINEAR_ISSUE_LIST_FIELDS}
       }
@@ -137,52 +131,29 @@ export const ALL_ISSUES_QUERY = `
         endCursor
       }
     }
-  }
-`
-
-export const VIEWER_ASSIGNED_ISSUES_QUERY = `
-  query MioLinearViewerAssignedIssues(
-    $first: Int,
-    $after: String,
-    $filter: IssueFilter,
-    $orderBy: PaginationOrderBy,
-    $detail: Boolean = true
-  ) {
-    viewer {
-      assignedIssues(first: $first, after: $after, filter: $filter, orderBy: $orderBy) {
-        nodes {
-          ${LINEAR_ISSUE_LIST_FIELDS}
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
+  `
+  return `
+    query ${operation}(
+      $first: Int,
+      $after: String,
+      $filter: IssueFilter,
+      $orderBy: PaginationOrderBy,
+      $detail: Boolean = true
+    ) {
+      ${field === 'issues' ? connection : `viewer { ${connection} }`}
     }
-  }
-`
+  `
+}
 
-export const VIEWER_CREATED_ISSUES_QUERY = `
-  query MioLinearViewerCreatedIssues(
-    $first: Int,
-    $after: String,
-    $filter: IssueFilter,
-    $orderBy: PaginationOrderBy,
-    $detail: Boolean = true
-  ) {
-    viewer {
-      createdIssues(first: $first, after: $after, filter: $filter, orderBy: $orderBy) {
-        nodes {
-          ${LINEAR_ISSUE_LIST_FIELDS}
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  }
-`
+export const ALL_ISSUES_QUERY = issueListQuery('MioLinearIssues', 'issues')
+export const VIEWER_ASSIGNED_ISSUES_QUERY = issueListQuery(
+  'MioLinearViewerAssignedIssues',
+  'assignedIssues'
+)
+export const VIEWER_CREATED_ISSUES_QUERY = issueListQuery(
+  'MioLinearViewerCreatedIssues',
+  'createdIssues'
+)
 
 export const AGENT_ISSUE_WRITE_FIELDS = `
   id

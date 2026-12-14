@@ -138,6 +138,8 @@ export const MIO_ISSUE_FIELDS = `
   }
 `
 
+const PAGE_INFO_FIELDS = `pageInfo { hasNextPage endCursor }`
+
 export const PROJECTS_QUERY = `
   query MioLinearProjects(
     $first: Int
@@ -150,10 +152,7 @@ export const PROJECTS_QUERY = `
       nodes {
         ${MIO_PROJECT_LIST_FIELDS}
       }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
+      ${PAGE_INFO_FIELDS}
     }
   }
 `
@@ -169,10 +168,7 @@ export const SEARCH_PROJECTS_QUERY = `
       nodes {
         ${MIO_PROJECT_LIST_FIELDS}
       }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
+      ${PAGE_INFO_FIELDS}
     }
   }
 `
@@ -208,10 +204,7 @@ export const PROJECT_ISSUES_QUERY = `
         nodes {
           ${MIO_ISSUE_FIELDS}
         }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
+        ${PAGE_INFO_FIELDS}
       }
     }
   }
@@ -226,10 +219,7 @@ export const PROJECT_TEAMS_QUERY = `
           name
           key
         }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
+        ${PAGE_INFO_FIELDS}
       }
     }
   }
