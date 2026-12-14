@@ -1,8 +1,5 @@
 import { formatBytes } from '../../shared/text/format-bytes'
-import {
-  padEndToTerminalWidth,
-  terminalDisplayWidth
-} from '../../shared/terminal/display-width/terminal-display-width'
+import { terminalDisplayWidth } from '../../shared/terminal/display-width/terminal-display-width'
 import { terminalSafeLine } from '../../shared/terminal/output/terminal-safe-text'
 import type {
   WorkspaceCleanupEvaluation,
@@ -31,17 +28,19 @@ export const NO_WORKSPACE_CLEANUP_RULE_ON = `${NO_RULE_APPLIES}, so nothing was 
 function formatTable(header: string[], unsafeRows: string[][]): string {
   const rows = unsafeRows.map((row) => row.map(terminalSafeLine))
   // The last column is never padded, so long error text there is not measured.
-  const widths = header
-    .slice(0, -1)
-    .map((cell, column) =>
-      Math.max(terminalDisplayWidth(cell), ...rows.map((row) => terminalDisplayWidth(row[column])))
-    )
+  const widths = header.slice(0, -1).map((cell, column) => {
+    const heading = terminalDisplayWidth(cell)
+    const cells = rows.map((row) => terminalDisplayWidth(row[column]))
+    cells.unshift(heading)
+    return { cells, max: Math.max(...cells) }
+  })
   return [header, ...rows]
-    .map((row) =>
+    .map((row, index) =>
       row
-        .map((cell, column) =>
-          column === row.length - 1 ? cell : padEndToTerminalWidth(cell, widths[column])
-        )
+        .map((cell, column) => {
+          const padding = widths[column] ? widths[column].max - widths[column].cells[index] : 0
+          return padding > 0 ? cell + ' '.repeat(padding) : cell
+        })
         .join('  ')
     )
     .join('\n')
