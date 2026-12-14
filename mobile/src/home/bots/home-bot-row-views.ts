@@ -12,7 +12,7 @@ import type { RuntimeWorktreeAgentRow } from '../../../../src/shared/worktree/ca
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { agentStatusGroup, listedAgentVerdict } from '../../agents/agent-list-rows'
 import type { BotComputerAnswer } from '../../bots/bot-link-host-reads'
-import { mobileBotAvatarSource, type MobileBotAvatarSource } from '../../bots/host-bot-row-facts'
+import { mobileBotGroupFace, type MobileBotGroupFace } from '../../bots/host-bot-row-facts'
 import type { PhoneBot } from '../../bots/host-bots-operations'
 import {
   mobileBotRowLine,
@@ -71,7 +71,7 @@ export type HomeBotRow =
   | (HomeRowBase & {
       kind: 'group'
       group: BotGroup
-      faces: readonly { id: string; name: string; avatar: MobileBotAvatarSource }[]
+      faces: readonly MobileBotGroupFace[]
       dot: ReturnType<typeof botGroupStatusOf>
     })
 
@@ -208,11 +208,7 @@ export function groupRow(
   now: number,
   t: Translate
 ): HomeBotRow {
-  const faces = botGroupMemberBots(group, bots).map((bot) => ({
-    id: bot.id,
-    name: bot.name,
-    avatar: mobileBotAvatarSource(bot)
-  }))
+  const faces = botGroupMemberBots(group, bots).map(mobileBotGroupFace)
   const line = groupLine(group, faces.length + (group.remoteMembers?.length ?? 0), t)
   return {
     kind: 'group',
@@ -279,11 +275,7 @@ export function keptRows(
       ...kept(`${place.placeKey}\ngroup:${group.id}`, group.name),
       kind: 'group',
       group,
-      faces: botGroupMemberBots(group, bots).map((bot) => ({
-        id: bot.id,
-        name: bot.name,
-        avatar: mobileBotAvatarSource(bot)
-      })),
+      faces: botGroupMemberBots(group, bots).map(mobileBotGroupFace),
       dot: null
     }))
   ]
