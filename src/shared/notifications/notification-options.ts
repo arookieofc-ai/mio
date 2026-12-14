@@ -5,6 +5,7 @@ import { formatAgentTypeLabel } from '../agent-status/presentation/agent-type-la
 import type { NotificationDispatchRequest } from './notification-settings-types'
 import { hasSlackMentionMarkup, slackMentionsPlainText } from '../connectors/slack-message-markup'
 import { buildGitLabTodoNotificationOptions } from './gitlab-todo-notification-options'
+import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 
 type NotificationTranslator = (key: string, fallback: string) => string
 
@@ -258,9 +259,5 @@ function normalizeNotificationText(value: string | null | undefined, maxLength: 
   if (normalized.length <= maxLength) {
     return normalized
   }
-  const truncated = normalized.slice(0, maxLength - 1)
-  const lastCode = truncated.charCodeAt(truncated.length - 1)
-  const safeTruncated =
-    lastCode >= 0xd800 && lastCode <= 0xdbff ? truncated.slice(0, -1) : truncated
-  return `${safeTruncated}…`
+  return `${sliceAtCodeUnitLimit(normalized, maxLength - 1)}…`
 }
