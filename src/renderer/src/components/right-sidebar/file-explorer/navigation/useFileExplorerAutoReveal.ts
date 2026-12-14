@@ -1,13 +1,18 @@
-import type { FileExplorerDirectoryView } from './useFileExplorerReveal'
 import { useCallback, useEffect, useRef } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { useAppStore } from '@/store/index'
+import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
 import { useExplorerEditorFilePath } from './use-explorer-editor-file-path'
 
-type UseFileExplorerAutoRevealParams = FileExplorerDirectoryView & {
+type UseFileExplorerAutoRevealParams = {
+  activeWorktreeId: string | null
+  worktreePath: string | null
+  displayRootPath?: string | null
   pendingExplorerReveal: ReturnType<typeof useAppStore.getState>['pendingExplorerReveal']
   hasNameFilterQuery: boolean
+  rowProjection: FileExplorerRowProjection
   selectedPath: string | null
+  setSelectedPath: (path: string | null) => void
   virtualizer: Virtualizer<HTMLDivElement, Element>
 }
 

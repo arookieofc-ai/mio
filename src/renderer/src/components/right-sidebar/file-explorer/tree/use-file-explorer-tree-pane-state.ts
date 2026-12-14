@@ -33,31 +33,28 @@ import type { LocalPathOpenOwner } from '@/lib/files/os-open/local-path-open-gua
 // Why: a stable reference keeps the selector from re-rendering the pane when the active worktree has no status.
 const NO_GIT_STATUS_ENTRIES: GitStatusEntry[] = []
 
-export type FileExplorerTreeContext = {
-  activeRepo: Repo | null
-  worktreePath: string | null
-  displayRootPath: string | null
-  hasNameFilter: boolean
-  tree: ReturnType<typeof useFileExplorerTree>
-  selection: ReturnType<typeof useFileExplorerSelection>
-  rowProjection: FileExplorerRowProjection
-  rowExpandedPaths: Set<string>
-  visibleRowCount: number
-}
-
-type UseFileExplorerTreePaneStateParams = FileExplorerTreeContext & {
+type UseFileExplorerTreePaneStateParams = {
   onRevealOutsideRoot?: () => void
   activeWorktreeId: string | null
+  activeRepo: Repo | null
+  worktreePath: string | null
   visibleFilesWorktreePath: string | null
+  displayRootPath: string | null
   effectiveExpanded: Set<string>
   expanded: Set<string>
   openFiles: OpenFile[]
   inlineInput: InlineInput | null
   setInlineInput: Dispatch<SetStateAction<InlineInput | null>>
+  hasNameFilter: boolean
   hasNameFilterQuery: boolean
   setNameFilterQuery: Dispatch<SetStateAction<string>>
   handleToggleNameFilterDir: (worktreeId: string, dirPath: string) => void
+  tree: ReturnType<typeof useFileExplorerTree>
+  selection: ReturnType<typeof useFileExplorerSelection>
   selectedNode: TreeNode | null
+  rowProjection: FileExplorerRowProjection
+  rowExpandedPaths: Set<string>
+  visibleRowCount: number
   pathOwner: LocalPathOpenOwner
 }
 

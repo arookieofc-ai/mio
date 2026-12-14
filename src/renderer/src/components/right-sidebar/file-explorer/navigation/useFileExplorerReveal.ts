@@ -10,37 +10,30 @@ import type { DirCache } from '../tree/file-explorer-types'
 import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
 import { fileExplorerRevealDirToReadOn } from '../tree/file-explorer-dir-pages'
 
-export type FileExplorerDirectoryView = {
+type UseFileExplorerRevealParams = {
+  onRevealOutsideRoot?: () => void
   activeWorktreeId: string | null
   worktreePath: string | null
   displayRootPath?: string | null
-  rowProjection: FileExplorerRowProjection
-  setSelectedPath: (path: string | null) => void
-}
-
-export type FileExplorerDirectoryScrollState = {
-  onRevealOutsideRoot?: () => void
+  pendingExplorerReveal: {
+    worktreeId: string
+    filePath: string
+    requestId: number
+    flash?: boolean
+  } | null
+  clearPendingExplorerReveal: () => void
   expanded: Set<string>
   dirCache: Record<string, DirCache>
   loadingDirPaths: ReadonlySet<string>
   rootCache: DirCache | undefined
+  rowProjection: FileExplorerRowProjection
   loadDir: (dirPath: string, depth: number, options?: { force?: boolean }) => Promise<boolean>
   loadMoreDir?: (dirPath: string) => Promise<void>
+  setSelectedPath: (path: string | null) => void
+  setFlashingPath: Dispatch<SetStateAction<string | null>>
+  flashTimeoutRef: RefObject<number | null>
+  virtualizer: Virtualizer<HTMLDivElement, Element>
 }
-
-type UseFileExplorerRevealParams = FileExplorerDirectoryView &
-  FileExplorerDirectoryScrollState & {
-    pendingExplorerReveal: {
-      worktreeId: string
-      filePath: string
-      requestId: number
-      flash?: boolean
-    } | null
-    clearPendingExplorerReveal: () => void
-    setFlashingPath: Dispatch<SetStateAction<string | null>>
-    flashTimeoutRef: RefObject<number | null>
-    virtualizer: Virtualizer<HTMLDivElement, Element>
-  }
 
 /** Expands and selects reveal targets; explicit outside-scope requests restore full-root navigation. */
 export function useFileExplorerReveal({

@@ -1,4 +1,3 @@
-import type { FileExplorerRowContext } from './FileExplorerRow'
 import React, { useState } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { dirname } from '@/lib/path'
@@ -16,6 +15,7 @@ import {
   getFileExplorerRowDepth,
   type FileExplorerRowProjection
 } from '../tree/file-explorer-row-projection'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { resolveFileExplorerDragSourceOwner } from '../tree/file-explorer-cached-node'
 import {
   expandFileExplorerSubfolders,
@@ -35,10 +35,11 @@ import {
   type FileExplorerComparisonRequest
 } from '../comparison/file-explorer-comparison-request'
 
-type FileExplorerVirtualRowsProps = FileExplorerRowContext & {
+type FileExplorerVirtualRowsProps = {
   virtualizer: Virtualizer<HTMLDivElement, Element>
   inlineInputIndex: number
   rowProjection: FileExplorerRowProjection
+  displayDepthOffset?: number
   workspaceRoot?: string | null
   inlineInput: InlineInput | null
   handleInlineSubmit: (value: string) => void
@@ -50,10 +51,15 @@ type FileExplorerVirtualRowsProps = FileExplorerRowContext & {
   canCollapseFolderSubtree?: boolean
   loadingDirPaths: ReadonlySet<string>
   selectedPath: string | null
+  selectedPaths: Set<string>
   activeEditorFilePath: string | null
   flashingPath: string | null
+  deleteShortcutLabel: string
+  connectionId?: string | null
+  sourceWorkspaceId?: string | null
   /** Cached ownership for selected paths hidden by collapse or filtering. */
   dirCache?: Record<string, DirCache>
+  runtimeDownloadContext?: RuntimeFileOperationArgs | null
   canOpenInMioBrowser?: (filePath: string) => boolean
   onClick: (node: TreeNode, event: React.MouseEvent<HTMLButtonElement>) => void
   onDoubleClick: (node: TreeNode) => void
@@ -62,6 +68,8 @@ type FileExplorerVirtualRowsProps = FileExplorerRowContext & {
   onCopyPaths: (node: TreeNode, pathKind: 'absolute' | 'relative') => void
   pasteFiles?: PasteFileExplorerClipboard
   onStartNew: (type: 'file' | 'folder', parentPath: string, depth: number) => void
+  onStartRename: (node: TreeNode) => void
+  onDuplicate: (node: TreeNode) => void
   onAddFolderAsProject: (node: TreeNode) => void
   canAddFolderAsProject: (node: TreeNode) => boolean
   onOpenInTerminal: (node: TreeNode) => void
@@ -70,11 +78,17 @@ type FileExplorerVirtualRowsProps = FileExplorerRowContext & {
   onCollapseFolderSubtree: (node: TreeNode) => void
   onFocusFolder?: (node: TreeNode) => void
   onFindInFolder: (node: TreeNode) => void
+  onMoveDrop: (sourcePath: string, destDir: string) => void
   transfer: Pick<
     ReturnType<typeof useExplorerTransferDialog>,
     'open' | 'copyFiles' | 'cutFiles' | 'cutPaths'
   >
   onRestoreFocus: () => void
+  onDragTargetChange: (dir: string | null) => void
+  onDragSourceChange: (path: string | null) => void
+  onDragExpandDir: (dirPath: string) => void
+  onNativeDragTargetChange: (dir: string | null) => void
+  onNativeDragExpandDir: (dirPath: string) => void
   dropTargetDir: string | null
   dragSourcePath: string | null
   nativeDropTargetDir: string | null

@@ -28,25 +28,9 @@ import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { keybindingMatchesAction } from '../../../../../../shared/keybindings/matching'
 import type { FileExplorerComparisonKind } from '../comparison/file-explorer-comparison-request'
 
-export type FileExplorerRowContext = {
-  displayDepthOffset?: number
-  selectedPaths: Set<string>
-  deleteShortcutLabel: string
-  connectionId?: string | null
-  sourceWorkspaceId?: string | null
-  runtimeDownloadContext?: RuntimeFileOperationArgs | null
-  onStartRename: (node: TreeNode) => void
-  onDuplicate: (node: TreeNode) => void
-  onMoveDrop: (sourcePath: string, destDir: string) => void
-  onDragTargetChange: (dir: string | null) => void
-  onDragSourceChange: (path: string | null) => void
-  onDragExpandDir: (dirPath: string) => void
-  onNativeDragTargetChange: (dir: string | null) => void
-  onNativeDragExpandDir: (dirPath: string) => void
-}
-
-export type FileExplorerRowProps = FileExplorerRowContext & {
+export type FileExplorerRowProps = {
   node: TreeNode
+  displayDepthOffset?: number
   highlightedGuideLevel?: number
   isExpanded: boolean
   isLoading: boolean
@@ -56,13 +40,18 @@ export type FileExplorerRowProps = FileExplorerRowContext & {
   isCut?: boolean
   isCurrent: boolean
   isFlashing: boolean
+  selectedPaths: Set<string>
   nodeStatus: GitFileStatus | null
   statusColor: string | null
   isIgnored: boolean
+  deleteShortcutLabel: string
+  connectionId?: string | null
+  sourceWorkspaceId?: string | null
   /** Resolved at dragstart so the virtualized list pays nothing per render. */
   resolveDragSourceOwner?: (
     paths: readonly string[]
   ) => Omit<WorkspaceFileDragSource, 'workspaceId'> | null
+  runtimeDownloadContext?: RuntimeFileOperationArgs | null
   canOpenInMioBrowser: boolean
   canCollapseFolderSubtree: boolean
   targetDir: string
@@ -78,7 +67,9 @@ export type FileExplorerRowProps = FileExplorerRowContext & {
   onCutFiles?: () => void
   onPasteFiles?: () => void
   onStartNew: (type: 'file' | 'folder', dir: string, depth: number) => void
+  onStartRename: (node: TreeNode) => void
   onMoveToFolder?: () => void
+  onDuplicate: (node: TreeNode) => void
   onAddFolderAsProject: () => void
   canAddAsProject: boolean
   onOpenInTerminal: () => void
@@ -89,6 +80,12 @@ export type FileExplorerRowProps = FileExplorerRowContext & {
   onExpandSubfolders?: () => void
   onFindInFolder: () => void
   fileOutline?: { open: boolean; toggle: () => void }
+  onMoveDrop: (sourcePath: string, destDir: string) => void
+  onDragTargetChange: (dir: string | null) => void
+  onDragSourceChange: (path: string | null) => void
+  onDragExpandDir: (dirPath: string) => void
+  onNativeDragTargetChange: (dir: string | null) => void
+  onNativeDragExpandDir: (dirPath: string) => void
 }
 
 /** Offsets visual indentation for a scoped tree without changing the node paths passed to file actions. */
