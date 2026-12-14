@@ -28,11 +28,23 @@ export function parseGlabPaginationHeader(
   value: string | undefined,
   minimum: number
 ): number | undefined {
-  if (!value) {
-    return undefined
-  }
-  const parsed = Number.parseInt(value, 10)
+  const parsed = Number.parseInt(value ?? '', 10)
   return Number.isSafeInteger(parsed) && parsed >= minimum ? parsed : undefined
+}
+
+export function parseGlabPagination(
+  headers: GlabApiResponse['headers'],
+  page: number,
+  perPage: number,
+  itemCount: number
+): { totalCount: number; totalPages: number } {
+  const total = parseGlabPaginationHeader(headers['x-total'], 0)
+  // GitLab omits totals past 10,000 rows; proxies can strip them too. A full page allows one more probe.
+  const probedTotalPages = itemCount < perPage ? page : page + 1
+  const totalPages =
+    parseGlabPaginationHeader(headers['x-total-pages'], 1) ??
+    (total === undefined ? probedTotalPages : Math.max(1, Math.ceil(total / perPage)))
+  return { totalCount: total ?? 0, totalPages }
 }
 
 /** A non-list body carrying no GitLab error text — opaque data, so there is nothing to classify. */

@@ -10,7 +10,7 @@ import { classifyListFetchError } from '../requests/glab-error-classification'
 import { getGlabKnownHosts, type LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import { glabHostnameArgs, glabRepoExecOptions } from '../projects/gitlab-project-ref-resolution'
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
-import { parseGlabJsonList, parseGlabPaginationHeader } from '../requests/glab-api-response'
+import { parseGlabJsonList, parseGlabPagination } from '../requests/glab-api-response'
 import { resolveIssueSource } from '../issues/gitlab-issue-source-resolution'
 import { encodedProject } from '../projects/project-path-encoding'
 import { readGlabViewer } from '../requests/gitlab-auth-and-rate-limit'
@@ -182,19 +182,13 @@ export async function listMergeRequests(
         execOptions
       )
       const data = parseGlabJsonList<Parameters<typeof mapMRToWorkItem>[0]>(body)
-      const headerTotalCount = parseGlabPaginationHeader(headers['x-total'], 0)
-      // GitLab omits both totals past 10,000 rows and proxies can strip them; a full page advertises one more probe.
-      const probedTotalPages = data.length < perPage ? page : page + 1
+      const { totalCount, totalPages } = parseGlabPagination(headers, page, perPage, data.length)
       return {
         items: data.map((d) => mapMRToWorkItem(d, repoId, projectRef)),
         page,
         perPage,
-        totalCount: headerTotalCount ?? 0,
-        totalPages:
-          parseGlabPaginationHeader(headers['x-total-pages'], 1) ??
-          (headerTotalCount === undefined
-            ? probedTotalPages
-            : Math.max(1, Math.ceil(headerTotalCount / perPage)))
+        totalCount,
+        totalPages
       }
     },
     (err) => ({
