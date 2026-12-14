@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { parseAnnotationDescription } from './terminal-perf-report-annotations.mjs'
 import { reportBudgetsForScenario } from './terminal-perf-report-budgets.mjs'
+
+export { readJsonReport } from './terminal-perf-report-annotations.mjs'
 
 const ROW_BUDGET_FIELDS = [
   ['medianMs', 'median'],
@@ -25,28 +27,6 @@ const SCENARIO_LABELS = [
   // Prefix groups both parked-memory scenarios, including opencode-parked-memory-disabled.
   ['opencode-parked-memory', 'Parked hidden terminal memory']
 ]
-
-export function readJsonReport(path) {
-  const raw = readFileSync(path, 'utf8')
-  const start = raw.indexOf('{')
-  const end = raw.lastIndexOf('}')
-  if (start === -1 || end <= start) {
-    throw new Error(`${path}: no JSON object found`)
-  }
-  return JSON.parse(raw.slice(start, end + 1))
-}
-
-function parseAnnotationDescription(description) {
-  const values = {}
-  for (const part of description.split(/\s+/)) {
-    const index = part.indexOf('=')
-    if (index === -1) {
-      continue
-    }
-    values[part.slice(0, index)] = part.slice(index + 1)
-  }
-  return values
-}
 
 export function collectTerminalPerfRows(report, source) {
   const rows = []
