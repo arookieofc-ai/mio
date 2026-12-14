@@ -13,7 +13,10 @@ import { CodexRuntimeHomeLaunch } from '../codex-accounts/runtime-home/routing/r
 import { applyManagedDataAccountEnvironment } from '../managed-data-accounts/launch-environment'
 import { MANAGED_DATA_ACCOUNT_RESUME_ENV } from '../../shared/agent-launch/environment/managed-data-account-resume'
 import { prepareAntigravityAccountForLaunch } from '../antigravity/native-account-launch'
-import { AgyAccountSelection } from '../antigravity/agy-account-selection'
+import { AGY_HOST_SELECTION, AgyAccountSelection } from '../antigravity/agy-account-selection'
+import * as magpieCli from './magpie-cli-runner'
+import { applyMagpieAccountSwitch } from './magpie-service'
+import { parseMagpieAccountsJson } from './magpie-accounts'
 
 const tempDirs: string[] = []
 
@@ -161,20 +164,51 @@ describe('magpie-account-precedence', () => {
     expect(fakeService.environmentForAccount).toHaveBeenCalledWith('opencode', 'acc-1')
   })
 
-  it('keeps a Magpie Antigravity launch eligible for sends until native routing resumes', async () => {
+  it('keeps native vault changes out of a Magpie launch until native routing resumes', async () => {
     const selection = new AgyAccountSelection()
     selection.note({ selectedAccountId: 'a', accounts: [] })
     setMagpieAccountAuthority(true)
-    const key = await prepareAntigravityAccountForLaunch({
-      launchAgent: 'antigravity',
-      envIsComplete: true
-    })
-    expect(key).toBe('')
-    expect(await selection.atLaunch()).toBe(key)
+    selection.seedMagpieAccount(
+      parseMagpieAccountsJson('[{"agent":"agy-cli","user":"work","active":true}]')
+    )
+    const key = await selection.atLaunch()
+    expect(key).toBeTruthy()
     selection.note({ selectedAccountId: 'b', accounts: [] })
     expect(selection.target()).toBe(key)
 
     setMagpieAccountAuthority(false)
     expect(selection.target()).toBe('b')
+  })
+
+  it('moves existing agy chats only on a committed Magpie switch, even with a stale listing', async () => {
+    const oldList = '[{"agent":"agy-acp","user":"first@example.com · Pro","active":true}]'
+    const cli = vi.spyOn(magpieCli, 'runMagpieCli').mockResolvedValue(oldList)
+    setMagpieAccountAuthority(true)
+    const selection = AGY_HOST_SELECTION
+    const launch = () =>
+      prepareAntigravityAccountForLaunch({ launchAgent: 'antigravity', envIsComplete: true })
+    const first = await selection.atLaunch()
+    expect(first).toBeTruthy()
+    expect(await launch()).toBe(first)
+    const changes: (() => boolean)[] = []
+    const unsubscribe = selection.onChanged((committed) => changes.push(committed))
+    try {
+      const next = { agent: 'agy-cli', target: 'second@example.com' }
+      cli.mockRejectedValueOnce(new Error('switch failed'))
+      await expect(applyMagpieAccountSwitch(next)).rejects.toThrow('switch failed')
+      expect(selection.target()).toBe(first)
+      await applyMagpieAccountSwitch(next)
+      const second = selection.target()
+      expect(second).toBeTruthy()
+      expect(second).not.toBe(first)
+      expect(await launch()).toBe(second)
+      await applyMagpieAccountSwitch({ agent: 'antigravity', target: next.target })
+      expect(changes).toHaveLength(1)
+      await applyMagpieAccountSwitch({ agent: 'agy-acp', target: 'first@example.com' })
+      expect(selection.target()).toBe(first)
+      expect(changes.map((committed) => committed())).toEqual([false, true])
+    } finally {
+      unsubscribe()
+    }
   })
 })

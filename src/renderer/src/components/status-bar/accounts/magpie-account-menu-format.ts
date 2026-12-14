@@ -1,3 +1,4 @@
+import { magpieAgentMatchesProvider } from '../../../../../shared/magpie/magpie-agent-provider'
 import { useAppStore } from '@/store/index'
 import { MAGPIE_ACCOUNTS_SECTION_ID } from '@/components/settings/magpie/magpie-search'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
@@ -7,14 +8,12 @@ import type {
 } from '../../../../../shared/magpie/magpie-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
+export { magpieAgentMatchesProvider }
+
 export type MagpieAccountDisplay = {
   target: string
   label: string
   detail: string | null
-}
-
-const MAGPIE_AGENT_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  antigravity: ['antigravity', 'agy-acp', 'agy-cli']
 }
 
 const MAGPIE_AGENT_LABELS: Readonly<Record<string, string>> = {
@@ -43,16 +42,6 @@ export type MagpieAgentAccountGroup = {
   displayName: string
   accounts: MagpieSubscriptionAccount[]
   activeAccount: MagpieSubscriptionAccount
-}
-
-export function magpieAgentMatchesProvider(accountAgent: string, provider: string): boolean {
-  const normalizedAccount = accountAgent.trim().toLowerCase()
-  const normalizedProvider = provider.trim().toLowerCase()
-  if (normalizedAccount === normalizedProvider) {
-    return true
-  }
-  const aliases = MAGPIE_AGENT_ALIASES[normalizedProvider]
-  return aliases ? aliases.includes(normalizedAccount) : false
 }
 
 export function formatMagpieAgentDisplayName(agent: string): string {

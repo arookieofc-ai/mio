@@ -89,7 +89,7 @@ export async function prepareAntigravityAccountForLaunch(args: {
     return undefined
   }
   if (isMagpieAccountAuthorityActive()) {
-    return ''
+    return AGY_HOST_SELECTION.current() ?? ''
   }
   const path = getAntigravityAccountVaultPath()
   if (!(await credentialFileExists(path))) {
