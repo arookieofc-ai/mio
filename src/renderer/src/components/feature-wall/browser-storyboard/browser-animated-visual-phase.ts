@@ -2,28 +2,7 @@ import type { RefObject } from 'react'
 
 export const BROWSER_PROMPT_TEXT = 'Make Starter card stand out'
 
-export type BrowserVisualPhase =
-  | 'idle'
-  | 'newtab-approach'
-  | 'newtab-click'
-  | 'newtab-row-approach'
-  | 'newtab-row-click'
-  | 'tab-revealed'
-  | 'approach-card'
-  | 'inspect'
-  | 'annotate'
-  | 'send-approach'
-  | 'send-click'
-  | 'handoff'
-  | 'working'
-  | 'updated'
-  | 'verify-intent'
-  | 'click-approach'
-  | 'click-press'
-  | 'navigated'
-  | 'screenshot-line'
-  | 'screenshot-flash'
-  | 'verified'
+export type BrowserVisualPhase = (typeof PHASE_ORDER)[number]
 
 export type BrowserVisualPoint = {
   x: number
@@ -56,7 +35,7 @@ export type BrowserVisualState = {
   cursorPosition: BrowserVisualPoint
 }
 
-const PHASE_ORDER: readonly BrowserVisualPhase[] = [
+const PHASE_ORDER = [
   'idle',
   'newtab-approach',
   'newtab-click',
@@ -78,7 +57,7 @@ const PHASE_ORDER: readonly BrowserVisualPhase[] = [
   'screenshot-line',
   'screenshot-flash',
   'verified'
-]
+] as const
 
 const SPLIT_PHASES: readonly BrowserVisualPhase[] = [
   'working',
