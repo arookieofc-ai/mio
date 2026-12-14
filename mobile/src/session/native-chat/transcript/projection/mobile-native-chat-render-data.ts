@@ -22,36 +22,6 @@ import type { MobileNativeChatStatus } from '../../status/mobile-native-chat-ses
 import { orderNativeChatDisplayMessages } from '../../../../../../src/shared/native-chat/transcript/messages/native-chat-message-order'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 
-function mobileNativeChatEmptyStateCopy(
-  kind: 'notFound' | 'empty' | 'error',
-  agentLabel: string,
-  t: Translate
-): NativeChatEmptyStateCopy {
-  switch (kind) {
-    case 'notFound':
-      return {
-        title: t('session.nativeChatRenderData.notFoundTitle', "Can't find this conversation yet"),
-        subtitle: t('session.nativeChatRenderData.notFoundMessage', 'Send a message to start one.')
-      }
-    case 'empty':
-      return {
-        title: t('session.nativeChatRenderData.emptyTitle', 'Start a chat with {{agent}}', {
-          agent: agentLabel
-        }),
-        // The composer is right there; the title is enough.
-        subtitle: ''
-      }
-    case 'error':
-      return {
-        title: t('session.nativeChatRenderData.errorTitle', 'Could not load conversation'),
-        subtitle: t(
-          'session.nativeChatRenderData.errorMessage',
-          'The conversation couldn’t be read. The terminal view still works.'
-        )
-      }
-  }
-}
-
 export function mobileNativeChatEmptyState(
   status: MobileNativeChatStatus,
   agent: string | null | undefined,
@@ -64,22 +34,32 @@ export function mobileNativeChatEmptyState(
   const agentLabel = agent
     ? formatAgentTypeLabel(agent)
     : t('session.nativeChatRenderData.defaultAgentLabel', 'the agent')
-  switch (status) {
-    // Missing history may mean new or unreadable; promise neither in the waiting copy.
-    case 'waiting-session':
-      return mobileNativeChatEmptyStateCopy('notFound', agentLabel, t)
-    // A session the running agent just reported has no file until its first prompt.
-    case 'awaiting-transcript':
-      return mobileNativeChatEmptyStateCopy(sessionLive ? 'empty' : 'notFound', agentLabel, t)
-    case 'ready':
-      return clearing ? null : mobileNativeChatEmptyStateCopy('empty', agentLabel, t)
-    case 'error': {
-      const copy = mobileNativeChatEmptyStateCopy('error', agentLabel, t)
-      return error ? { ...copy, subtitle: describeLoadError(error, t).message } : copy
+  // Missing history may mean new or unreadable; promise neither in the waiting copy.
+  if (status === 'waiting-session' || (status === 'awaiting-transcript' && !sessionLive)) {
+    return {
+      title: t('session.nativeChatRenderData.notFoundTitle', "Can't find this conversation yet"),
+      subtitle: t('session.nativeChatRenderData.notFoundMessage', 'Send a message to start one.')
     }
-    default:
-      return null
   }
+  // A session the running agent just reported has no file until its first prompt.
+  if (status === 'awaiting-transcript' || (status === 'ready' && !clearing)) {
+    return {
+      title: t('session.nativeChatRenderData.emptyTitle', 'Start a chat with {{agent}}', {
+        agent: agentLabel
+      }),
+      // The composer is right there; the title is enough.
+      subtitle: ''
+    }
+  }
+  if (status === 'error') {
+    const title = t('session.nativeChatRenderData.errorTitle', 'Could not load conversation')
+    const subtitle = t(
+      'session.nativeChatRenderData.errorMessage',
+      'The conversation couldn’t be read. The terminal view still works.'
+    )
+    return { title, subtitle: error ? describeLoadError(error, t).message : subtitle }
+  }
+  return null
 }
 
 export type MobileNativeChatPendingItem = {
