@@ -32,22 +32,22 @@ export function placeMobileSessionTabEntries(
   activeTabId: string | null
 ): ReadonlyMap<string, { group: MobileSessionTabGroup; older: boolean }> {
   const folds = entries.length >= OLDER_FOLD_MIN_TABS
-  return new Map(
-    entries.map((entry) => {
-      const group = mobileSessionTabEntryGroup(entry)
-      const older =
-        folds &&
-        group === 'other' &&
-        entry.kind === 'tab' &&
-        entry.tab.tab.id !== activeTabId &&
-        !entry.tab.unread &&
-        isAgentTab(entry.tab.tab) &&
-        settled(entry.tab) &&
-        entry.tab.timeAt !== null &&
-        now - entry.tab.timeAt >= DAY_MS
-      return [entry.key, { group, older }]
-    })
-  )
+  const placement = new Map<string, { group: MobileSessionTabGroup; older: boolean }>()
+  for (const entry of entries) {
+    const group = mobileSessionTabEntryGroup(entry)
+    const older =
+      folds &&
+      group === 'other' &&
+      entry.kind === 'tab' &&
+      entry.tab.tab.id !== activeTabId &&
+      !entry.tab.unread &&
+      isAgentTab(entry.tab.tab) &&
+      settled(entry.tab) &&
+      entry.tab.timeAt !== null &&
+      now - entry.tab.timeAt >= DAY_MS
+    placement.set(entry.key, { group, older })
+  }
+  return placement
 }
 
 /**
