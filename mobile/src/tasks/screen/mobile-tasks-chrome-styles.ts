@@ -1,5 +1,17 @@
 import { themedStyleSheet } from '../../theme/themed-styles'
-import { radii, spacing, typography } from '../../theme/mobile-theme'
+import { radii, spacing, typography, type MobilePalette } from '../../theme/mobile-theme'
+
+const taskNoticeBand = (colors: MobilePalette) => ({
+  paddingHorizontal: spacing.lg,
+  paddingVertical: spacing.sm,
+  backgroundColor: colors.bgPanel,
+  borderBottomWidth: 1,
+  borderBottomColor: colors.borderSubtle
+})
+
+function taskNoticeText(color: string) {
+  return { color, fontSize: 13 }
+}
 
 export const mobileTasksChromeStylesSheet = themedStyleSheet((colors) => ({
   container: {
@@ -9,17 +21,8 @@ export const mobileTasksChromeStylesSheet = themedStyleSheet((colors) => ({
   topChrome: {
     backgroundColor: colors.bgBase
   },
-  errorBanner: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.bgPanel,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle
-  },
-  errorText: {
-    color: colors.statusRed,
-    fontSize: 13
-  },
+  errorBanner: taskNoticeBand(colors),
+  errorText: taskNoticeText(colors.statusRed),
   sourceErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -60,17 +63,8 @@ export const mobileTasksChromeStylesSheet = themedStyleSheet((colors) => ({
     fontSize: 12,
     fontWeight: '600'
   },
-  sourceNoticeBanner: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.bgPanel,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle
-  },
-  sourceNoticeText: {
-    color: colors.statusAmber,
-    fontSize: 13
-  },
+  sourceNoticeBanner: taskNoticeBand(colors),
+  sourceNoticeText: taskNoticeText(colors.statusAmber),
   centered: {
     flex: 1,
     alignItems: 'center',
