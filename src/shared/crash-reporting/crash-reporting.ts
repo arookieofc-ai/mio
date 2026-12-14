@@ -25,7 +25,16 @@ export type CrashReportBreadcrumbInput = Omit<CrashReportBreadcrumb, 'data'> & {
   data?: Record<string, unknown>
 }
 
-export type CrashReportRecord = {
+type CrashReportEnvironment = {
+  appVersion: string
+  platform: NodeJS.Platform
+  osRelease: string
+  arch: string
+  electronVersion: string
+  chromeVersion: string
+}
+
+export type CrashReportRecord = CrashReportEnvironment & {
   id: string
   createdAt: string
   status: CrashReportStatus
@@ -33,24 +42,14 @@ export type CrashReportRecord = {
   processType: string
   reason: string
   exitCode: number | null
-  appVersion: string
-  platform: NodeJS.Platform
-  osRelease: string
-  arch: string
-  electronVersion: string
-  chromeVersion: string
   details: Record<string, CrashReportDetailValue>
   breadcrumbs?: CrashReportBreadcrumb[]
 }
-export type UncapturedCrashReportContext = {
+
+export type UncapturedCrashReportContext = CrashReportEnvironment & {
   createdAt: string
-  appVersion: string
-  platform: NodeJS.Platform
-  osRelease: string
-  arch: string
-  electronVersion: string
-  chromeVersion: string
 }
+
 export type ReactErrorBoundarySurface =
   | 'app-root'
   | 'web-root'
