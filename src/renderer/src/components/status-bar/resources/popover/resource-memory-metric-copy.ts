@@ -34,17 +34,10 @@ export function getCommitPressureToneClass(args: {
     return null
   }
   // Uncapped on purpose: commit past 100% of RAM is the loudest case, not an error.
-  const tone = memoryPressureTextClass((privateMemory / hostTotalMemory) * 100)
-  return tone === 'text-foreground' ? null : tone
-}
-
-// Memory pressure stays neutral until 60% so healthy hosts never read as alarming.
-function memoryPressureTextClass(usedPercent: number): string {
+  const usedPercent = (privateMemory / hostTotalMemory) * 100
   if (usedPercent >= 80) {
     return 'text-red-500'
   }
-  if (usedPercent >= 60) {
-    return 'text-yellow-500'
-  }
-  return 'text-foreground'
+  // Memory pressure stays neutral until 60%.
+  return usedPercent >= 60 ? 'text-yellow-500' : null
 }
