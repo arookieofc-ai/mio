@@ -11,7 +11,8 @@ export function prepareQueuedMessageEditText(
   reported: readonly AgentSessionSlashCommand[] | undefined,
   hostSetsGoals: boolean,
   hostSetsInteractionMode: boolean,
-  opensMcpPanel = false
+  opensMcpPanel = false,
+  hostManagesLoops = false
 ): (text: string) => boolean {
   const hostCommand = prepareStructuredAgentSessionComposerCommand(agent, reported)
   return (text) =>
@@ -20,6 +21,7 @@ export function prepareQueuedMessageEditText(
       (hostSetsInteractionMode && agentSessionInteractionCommand(agent, text) !== null) ||
       (hostSetsGoals && isStructuredAgentSessionGoalCommand(text)) ||
       /^\/resume(?:\s|$)/i.test(text) ||
-      (opensMcpPanel && /^\/mcp(?:\s|$)/i.test(text))
+      (opensMcpPanel && /^\/mcp(?:\s|$)/i.test(text)) ||
+      (hostManagesLoops && /^\/loop(?:\s|$)/i.test(text))
     )
 }

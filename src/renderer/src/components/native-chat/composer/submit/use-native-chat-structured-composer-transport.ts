@@ -1,7 +1,9 @@
 import { openNativeChatAccountUsageModal } from '@/components/native-chat/usage/native-chat-account-usage-modal'
 import { useNativeChatMcpTray } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
+import { useStructuredAgentSessionLoops } from '@/components/native-chat/session/loops/use-structured-agent-session-loops'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { AGENT_SESSION_LOOP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/session-loops/agent-session-loop-types'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
 import { dispatchStructuredAgentSessionComposerCommand } from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
 import { localizeStructuredComposerOutcome } from '@/components/native-chat/composer/submit/structured-composer-command-error-text'
@@ -128,6 +130,17 @@ export function useNativeChatStructuredComposerTransport(args: {
     hostAgent?.capabilities.mcpServers === true &&
     (props.target.kind === 'local' || remoteManagesMcp)
   const mcpTray = useNativeChatMcpTray(props.sessionId, props.isVisible)
+  const remoteManagesLoops =
+    useStructuredAgentSessionHostCapabilityState(
+      props.target.kind === 'local' ? null : props.target,
+      AGENT_SESSION_LOOP_RUNTIME_CAPABILITY
+    ) === 'supported'
+  const managesLoops = props.target.kind === 'local' || remoteManagesLoops
+  const sessionLoops = useStructuredAgentSessionLoops({
+    sessionId: props.sessionId,
+    target: props.target,
+    enabled: managesLoops && transportEnabled
+  })
   const { fork, sideChat } = forks
   // Turned off while one shows: the read restarts without asking, and this hides what it held.
   const showsPromptSuggestions = useAppStore((state) =>
@@ -159,6 +172,7 @@ export function useNativeChatStructuredComposerTransport(args: {
             }
           : undefined,
       mcpPanel,
+      sessionLoops,
       fork: nativeChatForkCommand({ fork, sideChat }, controller.isWorking, props.agent),
       capturePresentation: controller.capturePresentation,
       ...(sideChat ? { sideChat } : {}),
@@ -202,7 +216,8 @@ export function useNativeChatStructuredComposerTransport(args: {
             compactInstructions: controller.compactInstructions,
             runConversationCommand: controller.runConversationCommand,
             ...(changeThreadGoal ? { changeThreadGoal } : {}),
-            ...(mcpPanel ? { openMcpPanel: mcpPanel.open } : {})
+            ...(mcpPanel ? { openMcpPanel: mcpPanel.open } : {}),
+            ...(sessionLoops ? { manageSessionLoop: sessionLoops.runSlashCommand } : {})
           },
           onSent
         ).then(localizeStructuredComposerOutcome),
@@ -248,6 +263,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     controller,
     managesMcp,
     mcpTray,
+    sessionLoops,
     fork,
     sideChat,
     worktreeId,

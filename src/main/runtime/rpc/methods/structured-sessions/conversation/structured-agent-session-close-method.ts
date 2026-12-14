@@ -15,6 +15,7 @@ import {
   captureStructuredSessionSurface,
   retireCapturedStructuredSessionSurface
 } from '../../../../agent-session/lifecycle/structured-agent-session-close'
+import { clearStructuredSessionLoops } from '../../../../../native-chat/agent-session-wire/loops/structured-agent-session-loop-wiring'
 
 export const STRUCTURED_AGENT_SESSION_CLOSE_METHOD = defineMethod({
   // Close only provider/in-memory state, preserving record/journal for future attachment.
@@ -48,6 +49,7 @@ export const STRUCTURED_AGENT_SESSION_CLOSE_METHOD = defineMethod({
       }
     } finally {
       if (!keepRunning) {
+        clearStructuredSessionLoops(host, params.sessionId)
         await host.close(params.sessionId, 'user-close')
       }
     }

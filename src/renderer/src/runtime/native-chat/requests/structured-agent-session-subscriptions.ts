@@ -14,6 +14,7 @@ import type {
   AgentSessionStatusEvent
 } from '../../../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionTurnCompletionEvent } from '../../../../../shared/agent-session/view/agent-session-turn-completion-wire'
+import type { AgentSessionLoopStreamEvent } from '../../../../../shared/agent-session/session-loops/agent-session-loop-types'
 
 async function subscribeStructuredAgentSessionMethod<TEvent>(
   target: RuntimeClientTarget,
@@ -78,6 +79,23 @@ export function subscribeStructuredAgentSessionTurnCompletions(
     'agentSession.subscribeTurnCompletions',
     // An older host ignores this and sends completions only: it raises no prompt alert, as before.
     { includePrompts: true },
+    onEvent,
+    onError,
+    onClose
+  )
+}
+
+export function subscribeStructuredAgentSessionLoops(
+  target: RuntimeClientTarget,
+  sessionId: string,
+  onEvent: (event: AgentSessionLoopStreamEvent) => void,
+  onError: (error: unknown) => void,
+  onClose: () => void
+): Promise<{ unsubscribe: () => void }> {
+  return subscribeStructuredAgentSessionMethod(
+    target,
+    'agentSession.subscribeLoops',
+    { sessionId },
     onEvent,
     onError,
     onClose

@@ -30,6 +30,14 @@ export const STRUCTURED_AGENT_SESSION_MCP_COMMAND: SlashCommandSuggestion = {
   mioOwned: true
 }
 
+/** Mio-hosted recurring prompt loop, offered where the host manages session loops. */
+export const STRUCTURED_AGENT_SESSION_LOOP_COMMAND: SlashCommandSuggestion = {
+  name: 'loop',
+  description: 'Run a prompt on a recurring interval',
+  argumentHint: '[interval] <prompt> | pause | resume | stop',
+  mioOwned: true
+}
+
 /** Session options remain available on hosts predating conversation commands. */
 export const STRUCTURED_AGENT_SESSION_SLASH_COMMANDS: readonly SlashCommandSuggestion[] = [
   { name: 'model', description: 'Choose the model' },
@@ -68,7 +76,8 @@ export function structuredSessionSlashCommands(
   reported: readonly AgentSessionSlashCommand[] | undefined,
   compactInstructions?: boolean,
   interactionModeSupported = false,
-  mcpPanel = false
+  mcpPanel = false,
+  hostManagesLoops = false
 ): readonly SlashCommandSuggestion[] {
   const modeCommands: SlashCommandSuggestion[] = interactionModeSupported
     ? [
@@ -85,6 +94,7 @@ export function structuredSessionSlashCommands(
   const mioOwned = [
     ...modeCommands,
     ...(mcpPanel ? [STRUCTURED_AGENT_SESSION_MCP_COMMAND] : []),
+    ...(hostManagesLoops ? [STRUCTURED_AGENT_SESSION_LOOP_COMMAND] : []),
     ...newCommands
   ]
   const hostOwned = [

@@ -302,7 +302,8 @@ export function useNativeChatComposerSubmit(args: {
         threadGoal !== undefined,
         args.agent,
         structuredTransport.optionSnapshot,
-        structuredTransport.mcpPanel !== undefined
+        structuredTransport.mcpPanel !== undefined,
+        structuredTransport.sessionLoops !== undefined
       )
     )
   return { send, goalMode, messageDelivery }

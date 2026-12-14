@@ -8,6 +8,7 @@ import {
   requireStructuredSessionHost,
   structuredCallerFor
 } from '../creation/structured-agent-session-gate'
+import { clearStructuredSessionLoops } from '../../../../../native-chat/agent-session-wire/loops/structured-agent-session-loop-wiring'
 
 /** A person's slash command runs as their send; the desktop composer counts it as one too. */
 export async function runConversationCommandForClient(
@@ -17,6 +18,9 @@ export async function runConversationCommandForClient(
   requireStructuredCapability(ctx)
   await ensureStructuredHostInstalled(ctx)
   const host = requireStructuredSessionHost(ctx, params.envelope.sessionId)
+  if (params.command === 'clear') {
+    clearStructuredSessionLoops(host, params.envelope.sessionId)
+  }
   await host.revealSession(params.envelope.sessionId)
   const result = await host.conversationCommand(structuredCallerFor(ctx), {
     ...params,
