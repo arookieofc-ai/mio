@@ -19,6 +19,7 @@ import {
   linkOf,
   pickTab,
   valuesUrl,
+  written,
   type Spreadsheet
 } from './google-sheets-internals'
 
@@ -41,14 +42,7 @@ export async function createSheet(api: GoogleApi, title: string): Promise<Sheets
     { method: 'POST', url: SHEETS, json: { properties: { title } } },
     parseGoogleJson(SpreadsheetSchema)
   )
-  return {
-    account: api.email,
-    id: sheet.spreadsheetId,
-    title: sheet.properties.title,
-    link: linkOf(sheet),
-    done: 'Created',
-    ranges: []
-  }
+  return written(api, sheet, 'Created', [])
 }
 
 export async function readSheet(
