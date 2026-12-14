@@ -60,6 +60,12 @@ function inkContrast(ink: Rgba, fill: Rgba, page?: Rgba): number {
   return page ? contrastRatio(dimmed(fill, page), dimmed(label, page)) : contrastRatio(fill, label)
 }
 
+function readableInBothSplitStates(ink: Rgba, fill: Rgba, page: Rgba): boolean {
+  return (
+    inkContrast(ink, fill) >= MIN_TEXT_CONTRAST && inkContrast(ink, fill, page) >= MIN_TEXT_CONTRAST
+  )
+}
+
 function unfocusedLabel(ink: Rgba, fill: Rgba, page: Rgba): Rgba {
   const contrast = inkContrast(ink, fill, page)
   if (ink[3] < 1 || contrast >= MIN_TEXT_CONTRAST) {
@@ -75,10 +81,7 @@ function unfocusedLabel(ink: Rgba, fill: Rgba, page: Rgba): Rgba {
 function unfocusedActiveLabel(ink: Rgba, fill: Rgba, page: Rgba): string {
   for (let percent = 50; percent >= 0; percent -= 5) {
     const color = painted(mix(fill, ink, percent))
-    if (
-      inkContrast(color, fill) >= MIN_TEXT_CONTRAST &&
-      inkContrast(color, fill, page) >= MIN_TEXT_CONTRAST
-    ) {
+    if (readableInBothSplitStates(color, fill, page)) {
       return `color-mix(in srgb, var(--tab-active) ${percent}%, var(--tab-active-foreground, var(--foreground)) ${100 - percent}%)`
     }
   }
@@ -122,19 +125,13 @@ function tabContrastMixOver(strip: TabStrip, base: 'light' | 'dark'): number {
 }
 
 function decorationMix(ink: Rgba, fill: Rgba, page: Rgba): string | undefined {
-  if (
-    inkContrast(ink, fill) >= MIN_TEXT_CONTRAST &&
-    inkContrast(ink, fill, page) >= MIN_TEXT_CONTRAST
-  ) {
+  if (readableInBothSplitStates(ink, fill, page)) {
     return undefined
   }
   const toward = inkContrast(BLACK, fill, page) >= inkContrast(WHITE, fill, page) ? BLACK : WHITE
   for (let percent = 5; percent <= 100; percent += 5) {
     const color = painted(mix(toward, ink, percent))
-    if (
-      inkContrast(color, fill) >= MIN_TEXT_CONTRAST &&
-      inkContrast(color, fill, page) >= MIN_TEXT_CONTRAST
-    ) {
+    if (readableInBothSplitStates(color, fill, page)) {
       return `${toward === BLACK ? 'black' : 'white'} ${percent}%`
     }
   }
