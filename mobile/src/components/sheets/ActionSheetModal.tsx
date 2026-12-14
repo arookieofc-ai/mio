@@ -1,3 +1,4 @@
+import { groupedBy } from '../../../../src/shared/collections/grouped-by'
 import { useRef, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, View, Text } from 'react-native'
 import { Edit3, Trash2, type LucideIcon } from 'lucide-react-native'
@@ -197,11 +198,7 @@ export function ActionSheetContent({
 function groupActions(
   actions: readonly ActionSheetAction[]
 ): { key: string; actions: ActionSheetAction[] }[] {
-  const groups = new Map<string, ActionSheetAction[]>()
-  for (const action of actions) {
-    const key = action.group ?? ''
-    groups.set(key, [...(groups.get(key) ?? []), action])
-  }
+  const groups = groupedBy(actions, (action) => action.group ?? '')
   return [...groups].map(([key, grouped]) => ({ key: key || 'actions', actions: grouped }))
 }
 
