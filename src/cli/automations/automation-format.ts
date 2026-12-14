@@ -116,21 +116,15 @@ function formatRunsInChat(automation: Automation): string | null {
     : null
 }
 
-const ORPHAN_HOST_LABEL = 'orphan (no host can run this automation)'
-
-function formatOwnerSelector(selector: AutomationOwnerPrecondition['selector']): string {
+type OwnerSelector = AutomationOwnerPrecondition['selector'] & { issue?: string }
+function formatOwnerSelector(selector: OwnerSelector, showOrphanIssue = false): string {
   if (selector.kind === 'ssh') {
     return `ssh:${selector.targetId} (generation ${selector.targetGeneration})`
   }
-  return selector.kind === 'orphan' ? ORPHAN_HOST_LABEL : 'self'
-}
-
-function formatListItemSelector(item: AutomationListItem): string {
-  const selector = item.selector
-  if (selector.kind === 'ssh') {
-    return `ssh:${selector.targetId} (generation ${selector.targetGeneration})`
+  if (selector.kind !== 'orphan') {
+    return 'self'
   }
-  return selector.kind === 'orphan' ? `orphan — ${selector.issue}` : 'self'
+  return showOrphanIssue ? `orphan — ${selector.issue}` : 'orphan (no host can run this automation)'
 }
 
 export function formatAutomationList(result: AutomationListPayload): string {
@@ -147,7 +141,7 @@ export function formatAutomationList(result: AutomationListPayload): string {
           ? 'enabled'
           : 'disabled'
       const item = hosts.get(automation.id)
-      const host = item ? `\nhost: ${formatListItemSelector(item)}` : ''
+      const host = item ? `\nhost: ${formatOwnerSelector(item.selector, true)}` : ''
       const wontFire = result.wontFire?.[automation.id]
       const inChat = formatRunsInChat(automation)
       return `${automation.id}  ${automation.name}  ${automation.agentId}  ${status}\n${formatWhen(automation)}${inChat ? `\n${inChat}` : ''}${wontFire ? `\n${wontFire}` : ''}${host}`
