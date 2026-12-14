@@ -32,14 +32,10 @@ export function formatUsagePercentageLabel(
   display: UsagePercentageDisplay,
   t: Translate = translate
 ): string {
-  const percentage = getDisplayedUsagePercentage(usedPercent, display)
+  const options = { value0: String(getDisplayedUsagePercentage(usedPercent, display)) }
   return display === 'used'
-    ? t('auto.components.status.bar.usagePercentageLabel.used', '{{value0}}% used', {
-        value0: String(percentage)
-      })
-    : t('auto.components.status.bar.usagePercentageLabel.remaining', '{{value0}}% left', {
-        value0: String(percentage)
-      })
+    ? t('auto.components.status.bar.usagePercentageLabel.used', '{{value0}}% used', options)
+    : t('auto.components.status.bar.usagePercentageLabel.remaining', '{{value0}}% left', options)
 }
 
 export function formatBareUsagePercentage(
