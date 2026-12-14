@@ -198,10 +198,7 @@ export function WslCliRegistration({
               </Tooltip>
             </TooltipProvider>
             <Switch
-              aria-label={t(
-                'auto.components.settings.WslCliRegistration.d9c6880dbd',
-                'WSL shell command'
-              )}
+              aria-label={wslShellCommandLabel}
               checked={isEnabled}
               disabled={loading || !isSupported || busyAction !== null}
               onCheckedChange={() => setDialogOpen(true)}
