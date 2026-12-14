@@ -152,7 +152,9 @@ export function homeBotsNotice(
     (only === 'update' || only === 'off') &&
     reasons.every((entry) => entry.reason === only)
   ) {
-    return emptyNotice(only, reasons, t)
+    return only === 'update'
+      ? { kind: 'update', entries: distinct(reasons) }
+      : offNotice(reasons, t)
   }
   const lines = [
     ...(bots.rows.length === 0
@@ -201,9 +203,8 @@ function HomeBotsUpdateRows(props: { entries: readonly HomeBotsUnavailable[] }) 
 
 type QuietReason = HomeBotsUnavailable & { reason: 'off' | 'unreachable' }
 
-function endLine(entry: QuietReason, t: Translate): string {
-  const host = entry.label
-  switch (entry.reason) {
+function endLine({ label: host, reason }: QuietReason, t: Translate): string {
+  switch (reason) {
     case 'off':
       return t('bots.list.offEnd', 'Bots are off on {{host}}.', { host })
     case 'unreachable':
@@ -213,17 +214,15 @@ function endLine(entry: QuietReason, t: Translate): string {
   }
 }
 
-function emptyNotice(
-  reason: 'update' | 'off',
-  entries: readonly HomeBotsUnavailable[],
-  t: Translate
-): HomeBotsNotice {
+function offNotice(entries: readonly HomeBotsUnavailable[], t: Translate): HomeBotsNotice {
+  const one = entries[0]
+  const key = one?.key
+  let index = 1
   // Two computers that share a name are still two.
-  const one = new Set(entries.map((entry) => entry.key)).size === 1 ? entries[0] : undefined
-  if (reason === 'update') {
-    return { kind: 'update', entries: distinct(entries) }
+  while (index < entries.length && entries[index]?.key === key) {
+    index++
   }
-  if (!one) {
+  if (!one || index < entries.length) {
     return {
       kind: 'empty',
       title: t('home.bots.offManyTitle', 'Bots are off on your computers'),
