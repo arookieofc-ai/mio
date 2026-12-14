@@ -32,7 +32,12 @@ export class MiodActiveReadinessError extends Error {
 
 /** A launched miod that did not publish acceptable readiness; inspection failures stay the base error. */
 export class MiodLaunchReadinessError extends MiodActiveReadinessError {
-  constructor(verdict: MiodReadinessFailureVerdict, message: string) {
+  constructor(
+    verdict: MiodReadinessFailureVerdict,
+    message: string,
+    /** A setup deferral code, when the host proved why the launch failed. */
+    readonly code?: string
+  ) {
     super(verdict, message)
     this.name = 'MiodLaunchReadinessError'
   }

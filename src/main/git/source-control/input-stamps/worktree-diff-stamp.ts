@@ -1,8 +1,10 @@
 import { readFile, stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
+import { joinWslUncGitPath } from '../../../../shared/file-access/wsl-paths'
 import type { GitRuntimeOptions } from '../../command-runner/git-runtime-options'
 import { resolveGitCommonDir, resolveGitDir } from '../resolve-git-dir'
+import { gitReportedPath } from '../git-pathspec'
 import { isDefinitiveAbsence as isMissingEntryError } from '../../../../shared/errors/definitive-filesystem-absence'
 
 /** Stamp HEAD, index, routing metadata and working-file inputs without Git; null forbids caching. */
@@ -95,7 +97,12 @@ async function readStamp(
       readFileStampComponent(path.join(hostWorktreePath, '.gitmodules')),
       ...(workingTreePaths.length > 0
         ? workingTreePaths.map((filePath) =>
-            readWorkingTreeComponent(path.join(hostWorktreePath, filePath))
+            readWorkingTreeComponent(
+              joinWslUncGitPath(
+                hostWorktreePath,
+                gitReportedPath(filePath, worktreePath, options)
+              ) ?? path.join(hostWorktreePath, filePath)
+            )
           )
         : [Promise.resolve(ABSENT)]),
       ...hostFilePaths.map(readWorkingTreeComponent)

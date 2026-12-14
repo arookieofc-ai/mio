@@ -11,10 +11,33 @@ export const WATCHER_PROCESS_HARD_KILL_DELAY_MS = 5_000
 const physicalExitPromises = new WeakMap<ChildProcess, Promise<void>>()
 const signalledChildren = new WeakSet<ChildProcess>()
 
+const WATCHER_DISCONNECT_GRACE_MS = 250
+
+function requestGracefulChildExit(child: ChildProcess): void {
+  // IPC children exit on disconnect without OS-kill; give that a brief window before SIGTERM/TerminateProcess drops Windows handles uncleanly.
+  if (typeof child.disconnect === 'function' && child.connected) {
+    child.disconnect()
+    const killTimer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          child.kill()
+        } catch {
+          // Termination deadline handles stuck processes.
+        }
+      }
+    }, WATCHER_DISCONNECT_GRACE_MS)
+    killTimer.unref?.()
+    child.once('exit', () => clearTimeout(killTimer))
+    child.once('close', () => clearTimeout(killTimer))
+    return
+  }
+  child.kill()
+}
+
 /** Sends the graceful signal once; a later awaited termination only escalates and waits. */
 export function signalWatcherChild(child: ChildProcess): void {
   signalledChildren.add(child)
-  child.kill()
+  requestGracefulChildExit(child)
 }
 
 export function registerWatcherChildPhysicalExit(child: ChildProcess): () => void {
@@ -95,7 +118,7 @@ export function terminateWatcherChild(child: ChildProcess): Promise<boolean> {
     }
     signalledChildren.add(child)
     try {
-      child.kill()
+      requestGracefulChildExit(child)
     } catch {
       finish(false)
     }

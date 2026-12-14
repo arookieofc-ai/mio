@@ -1,11 +1,15 @@
 import { MioRuntimeWithCloseMobileSessionTab } from '../../session-lifecycle/close/close-mobile-session-tab'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type { RuntimeMobileSessionSnapshotTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import { isReopenedChatTabId } from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { directChatWorkspace } from '../../../ssh/direct/direct-ssh-chat'
 import {
   LOCAL_EXECUTION_HOST_ID,
   getSshTargetIdForExecutionHost
 } from '../../../../shared/execution-host/execution-host'
+import { worktreeIdsEqual } from '../../../../shared/worktree/id'
+import { resolveLocalStructuredSessionSnapshotKey } from '../restoration/mobile-session-structured-alias-merge'
 import { retireStructuredAgentSessionTabFrom } from './structured-agent-session-tab-retirement'
 import { chatTabChangesMatchingIndex } from './structured-agent-session-tab-index-seed'
 import { chatTabId, type ChatTabChange } from './agent-session-tab-layout'
@@ -79,7 +83,7 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
     let retired = false
     for (const [worktreeId, snapshot] of this.mobileSessionTabsByWorktree) {
       if (
-        (expectedWorktreeId && expectedWorktreeId !== worktreeId) ||
+        (expectedWorktreeId && !worktreeIdsEqual(expectedWorktreeId, worktreeId)) ||
         !this.presentsLocalChat(worktreeId)
       ) {
         continue
@@ -95,7 +99,7 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
   }
 
   private readonly localStructuredTabs = new WeakMap<
-    RuntimeMobileSessionTabsSnapshot,
+    readonly RuntimeMobileSessionSnapshotTab[],
     ReadonlyMap<string, string>
   >()
 
@@ -105,6 +109,50 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
     } catch {
       return false
     }
+  }
+
+  private sessionTabIdsOfSnapshot(
+    snapshot: RuntimeMobileSessionTabsSnapshot
+  ): ReadonlyMap<string, string> {
+    let ids = this.localStructuredTabs.get(snapshot.tabs)
+    if (!ids) {
+      const next = new Map<string, string>()
+      for (const tab of snapshot.tabs) {
+        if (tab.type === 'agent-session') {
+          next.set(tab.sessionId, tab.id)
+        }
+      }
+      this.localStructuredTabs.set(snapshot.tabs, next)
+      ids = next
+    }
+    return ids
+  }
+
+  hasPublishedStructuredAgentSessionTab(
+    workspaceId: string,
+    sessionId: string,
+    expectedTabId?: string | null
+  ): boolean {
+    if (
+      !this.mobileSessionTabsByWorktree.has(workspaceId) &&
+      this.mobileSessionTabsByWorktree.worktreeIdsForIdentity(workspaceId).size === 0
+    ) {
+      return false
+    }
+    const snapshotWorktreeId = resolveLocalStructuredSessionSnapshotKey(
+      this.mobileSessionTabsByWorktree,
+      (id) => this.workspaceSessions.tryGetHostId(id),
+      workspaceId
+    )
+    const snapshot = this.mobileSessionTabsByWorktree.get(snapshotWorktreeId)
+    const publishedTabId = snapshot ? this.sessionTabIdsOfSnapshot(snapshot).get(sessionId) : null
+    if (!publishedTabId) {
+      return false
+    }
+    return expectedTabId &&
+      (isReopenedChatTabId(expectedTabId) || isReopenedChatTabId(publishedTabId))
+      ? publishedTabId === expectedTabId
+      : true
   }
 
   currentLocalStructuredSessionPresentation(
@@ -118,20 +166,16 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
     ) {
       throw new Error('Chat presentation scope is unavailable')
     }
-    const snapshot = this.mobileSessionTabsByWorktree.get(record.location.workspaceId)
+    const snapshotWorktreeId = resolveLocalStructuredSessionSnapshotKey(
+      this.mobileSessionTabsByWorktree,
+      (id) => this.workspaceSessions.tryGetHostId(id),
+      record.location.workspaceId
+    )
+    const snapshot = this.mobileSessionTabsByWorktree.get(snapshotWorktreeId)
     if (!snapshot) {
       return null
     }
-    let ids = this.localStructuredTabs.get(snapshot)
-    if (!ids) {
-      ids = new Map(
-        snapshot.tabs.flatMap((tab) =>
-          tab.type === 'agent-session' ? [[tab.sessionId, tab.id] as const] : []
-        )
-      )
-      this.localStructuredTabs.set(snapshot, ids)
-    }
-    const tabId = ids.get(sessionId)
-    return tabId ? { worktreeId: record.location.workspaceId, tabId } : null
+    const tabId = this.sessionTabIdsOfSnapshot(snapshot).get(sessionId)
+    return tabId ? { worktreeId: snapshotWorktreeId, tabId } : null
   }
 }

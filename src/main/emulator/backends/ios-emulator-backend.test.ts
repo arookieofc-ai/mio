@@ -18,7 +18,7 @@ const {
   notifyutilState
 } = vi.hoisted(() => ({
   notifyutilState: { stdout: 'com.apple.coredevice.dtuhidd.active 0\n' },
-  ensureSimulatorBootedMock: vi.fn(async () => {}),
+  ensureSimulatorBootedMock: vi.fn(async () => true),
   execServeSimCommandMock: vi.fn(async (_executable?: unknown, _args?: string[]) => ({})),
   hideNativeSimulatorAppMock: vi.fn(async () => {}),
   killServeSimHelperProcessesForDeviceMock: vi.fn(async () => {}),
@@ -77,7 +77,7 @@ import { IosEmulatorBackend } from './ios-emulator-backend'
 describe('IosEmulatorBackend', () => {
   beforeEach(() => {
     ensureSimulatorBootedMock.mockReset()
-    ensureSimulatorBootedMock.mockImplementation(async () => {})
+    ensureSimulatorBootedMock.mockImplementation(async () => true)
     execServeSimCommandMock.mockReset()
     execServeSimCommandMock.mockImplementation(async () => ({}))
     listSimulatorDevicesMock.mockReset()

@@ -2,6 +2,12 @@ import { describe, expect, test } from 'vitest'
 import { applyTextEditsToString, replaceWholeWordInString } from './code-workspace-edit'
 
 describe('applyTextEditsToString', () => {
+  test('first-line UTF-16 columns exclude the file BOM', () => {
+    const change = { startLine: 1, startColumn: 1, endLine: 1, endColumn: 3, newText: 'x' }
+    expect(applyTextEditsToString('\uFEFF😀foo\r\n', [change])).toBe('\uFEFFxfoo\r\n')
+    expect(applyTextEditsToString('\uFEFF😀', [{ ...change, newText: '' }])).toBe('')
+  })
+
   test('applies multi-line and same-line edits in bottom-up order without offset drift', () => {
     const source = ['const count = 1', 'const total = count + count', 'return total'].join('\n')
     const next = applyTextEditsToString(source, [

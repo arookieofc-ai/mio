@@ -40,6 +40,14 @@ export class OrchestrationMailboxNotificationCoordinator<
     this.deps.pointerDelivery.deliverForHandle(handle, reservedTypes)
   }
 
+  /** Mail restored across a restart: a chat it reaches may lift the restart hold that kept it waiting. */
+  deliverRestoredForHandle(handle: string): void {
+    if (this.deps.structuredPointerDelivery?.deliverRestoredForHandle(handle)) {
+      return
+    }
+    this.deps.pointerDelivery.deliverForHandle(handle)
+  }
+
   deliverForTerminal(terminal: OrchestrationMailboxTerminal): void {
     this.notifyForwarded(this.deps.mailboxOwner.routeForeignDirectMessages(terminal))
     for (const mailboxHandle of this.deps.mailboxOwner.resolveAll(terminal)) {

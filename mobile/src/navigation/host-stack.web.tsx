@@ -8,6 +8,7 @@ import { isOverlayPageRoute } from '../new-workspace/overlay-page-route'
 import { runStackMotion } from './host-stack-motion.web'
 import { useShellOpenTarget } from './use-shell-open-target.web'
 import { useReportedPageLocation } from './use-reported-page-location.web'
+import { BackClaimScopeContext, RouteShownContext } from './route-shown'
 import {
   RouteScreenPaintProvider,
   reportAfterFirstPaint,
@@ -187,7 +188,11 @@ function StackScreen({
       }}
       style={[styles.screen, transparent && styles.transparent, visible ? null : styles.hidden]}
     >
-      <RouteScreenPaintProvider report={report}>{children}</RouteScreenPaintProvider>
+      <RouteScreenPaintProvider report={report}>
+        <BackClaimScopeContext.Provider value={routeKey}>
+          <RouteShownContext.Provider value={visible}>{children}</RouteShownContext.Provider>
+        </BackClaimScopeContext.Provider>
+      </RouteScreenPaintProvider>
     </View>
   )
 }

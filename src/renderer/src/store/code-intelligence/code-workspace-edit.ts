@@ -1,4 +1,5 @@
 import { relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
+import { stripByteOrderMark, withByteOrderMarkOf } from '../../../../shared/text/byte-order-mark'
 import { openEditorFilesOnHost } from '@/lib/editor/file-operations/editor-language-host'
 import { useAppStore } from '@/store/index'
 import { isTauriNativeHost, invokeNative } from '@/web/tauri-native-host'
@@ -35,13 +36,13 @@ export function applyTextEditsToString(source: string, edits: readonly CodeTextE
   const sorted = [...edits].sort(
     (a, b) => b.startLine - a.startLine || b.startColumn - a.startColumn
   )
-  let next = source
+  let next = stripByteOrderMark(source)
   for (const edit of sorted) {
     const start = lineColToOffset(next, edit.startLine, edit.startColumn)
     const end = Math.max(start, lineColToOffset(next, edit.endLine, edit.endColumn))
     next = next.slice(0, start) + edit.newText + next.slice(end)
   }
-  return next
+  return withByteOrderMarkOf(source, next)
 }
 
 /** Rename occurrences of `oldWord` as a whole identifier in `source` (single-file fallback). */

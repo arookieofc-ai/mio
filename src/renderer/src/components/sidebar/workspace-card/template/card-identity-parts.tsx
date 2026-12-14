@@ -132,6 +132,7 @@ export const CARD_IDENTITY_PARTS = {
   RuntimeHostMark: part([], (_props, _children, card) => (
     <WorktreeCardRuntimeHostMark
       disconnected={card.isRuntimeDisconnected}
+      distroStopped={card.wslDistroStopped}
       hostLabel={card.runtimeHostLabel}
     />
   )),

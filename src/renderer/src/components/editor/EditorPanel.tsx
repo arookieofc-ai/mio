@@ -4,9 +4,11 @@ import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
 import { formatClipboardFilePath } from '@/lib/clipboard/clipboard-file-path'
 import { getOpenFileRevealOwner } from '@/lib/files/os-open/reveal-in-file-manager'
 import { canShowWorkspaceFileBrowserAction } from '@/lib/browser/documents/file-preview'
+import { resolveFileBrowserLinkExecutionHostId } from '@/lib/browser/documents/file-preview-link-open'
 import { openEditorHtmlPreview } from './panel/open-editor-html-preview'
 import { getEditorHeaderCopyState } from './panel/header/editor-header'
 import { getRuntimeTargetForFileOwner } from '@/lib/files/access/file-owner-runtime-target'
+import { editorViewPlacement } from '@/store/slices/editor/tabs/editor-view-placement'
 import { exportActiveMarkdownToPdf } from './markdown/export/export-active-markdown'
 import type { EditorToggleValue } from './view-mode/EditorViewToggle'
 import { EditorPanelShell } from './panel/EditorPanelShell'
@@ -58,7 +60,14 @@ function EditorPanelInner({
   const activeWorktreeId = activeFile?.worktreeId
   const canOpenWorkspaceFileBrowser = useAppStore((s) =>
     activeWorktreeId && activeFile
-      ? canShowWorkspaceFileBrowserAction(s, activeWorktreeId, activeFile.filePath)
+      ? canShowWorkspaceFileBrowserAction(
+          s,
+          activeWorktreeId,
+          activeFile.filePath,
+          editorViewPlacement(s, activeFile, activeViewStateId).executionHostId ??
+            resolveFileBrowserLinkExecutionHostId(s, activeWorktreeId) ??
+            undefined
+        )
       : false
   )
   const markFileDirty = useAppStore((s) => s.markFileDirty)

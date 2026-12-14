@@ -10,6 +10,8 @@ export function buildInlineImageAddonOptions(): IImageAddonOptions {
   return {
     // Mio already answers CSI 14t/16t via its pixel-size responder.
     enableSizeReports: false,
+    // xterm otherwise paints a checkerboard in untouched cells after a Kitty image moves or is deleted.
+    showPlaceholder: false,
     storageLimit: IMAGE_STORAGE_LIMIT_MB,
     pixelLimit: (IMAGE_STORAGE_LIMIT_MB * 1000000) / 4,
     sixelSizeLimit: IMAGE_SEQUENCE_SIZE_LIMIT,

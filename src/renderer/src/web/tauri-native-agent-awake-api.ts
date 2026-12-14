@@ -1,19 +1,14 @@
-// Tauri `agentAwake` surface: the local miod serves `agentAwake.*` over
-// runtime RPC (it owns the agent status store and host settings for the
-// machine the shell runs on), the renderer forwards each verdict into Rust,
-// and Rust holds the OS sleep assertion in the shell process — the same role
-// Electron's `powerSaveBlocker` plays in the desktop main process. Tauri pairs
-// only its own local miod, so `subscribe`'s active environment is always the
-// host whose agents this machine's blocker must track.
-
 import type { PreloadApi } from '../../../shared/desktop-api/api-types'
 import type { ComputerAwakeStatus } from '../../../shared/app-lifecycle/computer-awake-mode'
+import { isLocalProxyRuntimeEnvironmentId } from '../../../shared/execution-host/local-proxy-runtime-environment'
 import { invokeNative, isTauriNativeHost, listenNative } from './tauri-native-host'
 import { createWebRuntimeApi } from './preload-api/runtime/web-runtime-api'
+import { subscribeWebRuntimeStatus, webRuntimeState } from './runtime/client/web-runtime-session'
 
 const EVENT_AGENT_AWAKE_CHANGED = 'agentAwake:changed'
 
 type NativeAgentAwakeApi = NonNullable<Partial<PreloadApi>['agentAwake']>
+type AwakeSubscription = { unsubscribe?: () => void }
 
 let awakeSubscriptionStarted = false
 
@@ -22,27 +17,67 @@ function startAwakeVerdictBridge(): void {
     return
   }
   awakeSubscriptionStarted = true
-  void (async () => {
+  let current: AwakeSubscription | undefined
+  const connect = async (): Promise<void> => {
+    // Before Tauri pairs, subscribe would fall back to the last launch's stored endpoint.
+    const localId = webRuntimeState.activeEnvironment?.id
+    if (current || !isLocalProxyRuntimeEnvironmentId(localId)) {
+      return
+    }
+    const attempt: AwakeSubscription = {}
+    current = attempt
     try {
-      await createWebRuntimeApi().subscribe(
+      const subscription = await createWebRuntimeApi().subscribe(
         { method: 'agentAwake.subscribeStatus', params: null },
         (response) => {
-          if (!response.ok || typeof response.result !== 'object' || response.result === null) {
+          if (
+            current !== attempt ||
+            !response.ok ||
+            webRuntimeState.activeEnvironment?.id !== localId
+          ) {
             return
           }
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: miod emits the shared ComputerAwakeStatus shape; the object/null check above rules out non-status frames.
-          const status = response.result as ComputerAwakeStatus
+          const status = response.result
+          if (
+            !status ||
+            typeof status !== 'object' ||
+            !('mode' in status) ||
+            !('active' in status) ||
+            (status.mode !== 'on' && status.mode !== 'off' && status.mode !== 'auto') ||
+            typeof status.active !== 'boolean'
+          ) {
+            return
+          }
           void invokeNative('mio_agent_awake_set_active', {
             mode: status.mode,
             active: status.active
           }).catch(() => {})
         }
       )
+      if (current === attempt) {
+        attempt.unsubscribe = () => subscription.unsubscribe()
+      } else {
+        subscription.unsubscribe()
+      }
     } catch {
-      // An older miod without the methods leaves the blocker off — matching
-      // the web client's `active: false` fallback.
+      if (current === attempt) {
+        current = undefined
+      }
     }
-  })()
+  }
+  subscribeWebRuntimeStatus((snapshot) => {
+    if (!isLocalProxyRuntimeEnvironmentId(snapshot.environmentId)) {
+      return
+    }
+    if (snapshot.retired) {
+      const previous = current
+      current = undefined
+      previous?.unsubscribe?.()
+    } else if (snapshot.transport === 'ready' && snapshot.verification === 'verified') {
+      void connect()
+    }
+  })
+  void connect()
 }
 
 export function createTauriNativeAgentAwakeApi(): NativeAgentAwakeApi | undefined {

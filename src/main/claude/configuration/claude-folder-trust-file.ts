@@ -8,6 +8,7 @@ import '../../filesystem/atomic-file-publication'
 import { renameFileWithWindowsRetry } from '../../../shared/file-write/windows-retry-file-operations'
 import { lockClaudeConfig, runSerializedForClaudeConfig } from './claude-global-config-lock'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
+import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { runWslProcess } from '../../wsl/execution/wsl-runner'
 import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime-auth/runtime-auth-types'
 
@@ -114,7 +115,7 @@ function readConfigAt(
 
 function readConfigObject(target: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(target, 'utf-8'))
+    const parsed: unknown = JSON.parse(stripByteOrderMark(readFileSync(target, 'utf-8')))
     return isPlainObject(parsed) ? parsed : null
   } catch {
     return null

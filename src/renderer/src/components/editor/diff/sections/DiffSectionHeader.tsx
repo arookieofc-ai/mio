@@ -41,7 +41,7 @@ export function DiffSectionHeader({
           <span
             role="button"
             tabIndex={0}
-            className="flex min-w-0 flex-1 cursor-copy overflow-hidden hover:underline"
+            className="flex min-w-0 cursor-copy overflow-hidden hover:underline"
             onMouseDown={(event) => {
               event.preventDefault()
               event.stopPropagation()
@@ -69,7 +69,7 @@ export function DiffSectionHeader({
             <span className="path-display-file">{displayPath.fileName}</span>
           </span>
         </TextTooltip>
-        <span className="flex shrink-0 items-center">
+        <span className="ml-auto flex shrink-0 items-center">
           {dirty && <span className="font-medium ml-1">M</span>}
           {(added > 0 || removed > 0) && (
             <span className="tabular-nums ml-2">

@@ -1,5 +1,5 @@
 import type { AutomationUsageClient } from '../../shared/backend/backend-service-contract'
-import { trimBoundedCollection } from '../../shared/collections/bounded-collection'
+import { createRuntimeAutomationLaunchers } from './launch/runtime-automation-launchers'
 import { readAutomationRunReceipt } from './launch/automation-run-receipt'
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import type { Store } from '../persistence/loading-store/store'
@@ -17,9 +17,6 @@ import {
 } from './observation/runtime-terminal-run-observer'
 import { bindBotAutomations, botAutomationServiceOptions } from './bot-automation-service-wiring'
 import { automationSystemSettled } from './dispatch/automation-wake-settle'
-
-const MAX_REMEMBERED_LAUNCHES = 256
-
 export function createRuntimeAutomationService(input: {
   store: Store
   runtime: MioRuntimeService
@@ -30,8 +27,10 @@ export function createRuntimeAutomationService(input: {
   isHostQuitting?: () => boolean
 }): AutomationService {
   const { store, runtime, claudeUsage, codexUsage } = input
-  // Launch handles remain usable before pane-key lookup resolves.
-  const launchedHandles = new Map<string, string>()
+  const { chatDispatcher, launchTerminal, launchedHandles } = createRuntimeAutomationLaunchers(
+    store,
+    runtime
+  )
   const observer = createRuntimeAutomationRunTerminalObserver(runtime, {
     getAgentStatusRowsForPane: (paneKey) => runtime.getAgentStatusRowsForPane(paneKey),
     getAcceptedReply: (paneKey, leadTurnKey) => runtime.getAcceptedAgentReply(paneKey, leadTurnKey),
@@ -223,58 +222,9 @@ export function createRuntimeAutomationService(input: {
     onAutomationsChanged: (payload) => runtime.notifyAutomationsChanged(payload),
     allowRemoteHostScheduling: input.allowRemoteHostScheduling,
     ...botAutomationServiceOptions(runtime),
-    chatDispatcher: async (request) => {
-      const [{ launchAutomationChatAgent }, { automationRunSetupSkip }] = await Promise.all([
-        import('./launch/automation-chat-agent-launch'),
-        import('./launch/automation-run-setup-skip')
-      ])
-      const { terminalHandle, ...launched } = await launchAutomationChatAgent(runtime, {
-        ...request,
-        runs: store.listAutomationRuns(request.automation.id)
-      })
-      const launch = {
-        ...launched,
-        ...('repo' in request.target
-          ? await automationRunSetupSkip(
-              runtime,
-              request.automation,
-              request.target.repo,
-              launched.workspaceId
-            )
-          : {})
-      }
-      if (launch.terminalPaneKey && terminalHandle) {
-        launchedHandles.set(launch.terminalPaneKey, terminalHandle)
-        trimBoundedCollection(launchedHandles, MAX_REMEMBERED_LAUNCHES)
-      }
-      return launch
-    },
+    chatDispatcher,
     terminalLauncher: {
-      launch: async (request) => {
-        const [{ launchAutomationTerminalAgent }, { automationRunSetupSkip }] = await Promise.all([
-          import('./launch/automation-terminal-launch'),
-          import('./launch/automation-run-setup-skip')
-        ])
-        const { terminalHandle, ...launched } = await launchAutomationTerminalAgent(runtime, {
-          ...request,
-          runs: store.listAutomationRuns(request.automation.id)
-        })
-        const launch = {
-          ...launched,
-          ...(await automationRunSetupSkip(
-            runtime,
-            request.automation,
-            request.target.repo,
-            launched.workspaceId
-          ))
-        }
-        if (launch.terminalPaneKey) {
-          launchedHandles.set(launch.terminalPaneKey, terminalHandle)
-          trimBoundedCollection(launchedHandles, MAX_REMEMBERED_LAUNCHES)
-        }
-        // Let the watcher retry wait timeouts until completion or its observation deadline.
-        return launch
-      },
+      launch: launchTerminal,
       available: () => runtime.canOpenRunTerminals()
     },
     runTerminalRetention: (owner) => createRuntimeRunTerminalRetention(owner, store, runtime)

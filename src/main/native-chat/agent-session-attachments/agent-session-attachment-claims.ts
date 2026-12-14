@@ -4,10 +4,11 @@ import { lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import type Database from '../../sqlite/sync-database'
+import type { JournalUploadCustody } from '../agent-session-journal/database/journal-legacy-custody'
 import { AGENT_SESSION_EXPIRED_ATTACHMENTS_MAX } from '../../../shared/agent-session/failures/agent-session-expired-attachments'
 import { AgentSessionAttachmentExpiredError } from './agent-session-attachment-expired-error'
 import {
-  AGENT_SESSION_ATTACHMENT_PART_FILE,
+  hasCommittedAttachmentFile,
   agentSessionAttachmentReferenceNames,
   agentSessionAttachmentReferences,
   agentSessionAttachmentStoreRoot,
@@ -39,9 +40,7 @@ CREATE TABLE IF NOT EXISTS agent_session_attachment_sweeps (
 
 function uploadIsStored(root: string, uploadId: string): boolean {
   try {
-    return readdirSync(join(root, uploadId)).some(
-      (entry) => entry !== AGENT_SESSION_ATTACHMENT_PART_FILE
-    )
+    return hasCommittedAttachmentFile(readdirSync(join(root, uploadId)))
   } catch {
     return false
   }
@@ -172,8 +171,9 @@ export function pruneAgentSessionAttachmentClaims(
     root: string
     recordedSessionIds: Pick<ReadonlySet<string>, 'has'> | null
     pairs?: readonly { uploadId: string; sessionId: string }[]
+    sourceCustody?: (uploadId: string, sessionId: string) => JournalUploadCustody
   }
-): number {
+): number | 'unknown' {
   const rows =
     facts.pairs ??
     db
@@ -207,6 +207,13 @@ export function pruneAgentSessionAttachmentClaims(
       uploadGone = true
     }
     if (uploadGone) {
+      const source = facts.sourceCustody?.(uploadId, sessionId)
+      if (source === 'unknown') {
+        return source
+      }
+      if (source === 'protected') {
+        continue
+      }
       removed += Number(remove.run(uploadId, sessionId).changes)
     }
   }

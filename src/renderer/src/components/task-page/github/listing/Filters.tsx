@@ -80,16 +80,11 @@ export function TaskPageGitHubListChrome({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const {
-    setTaskResumeState,
     setIssueSourcePreference,
     selectedRepos,
     taskSearchInput,
-    setTaskSearchInput,
     appliedTaskSearch,
-    setAppliedTaskSearch,
     taskSearchInputRef,
-    setActiveTaskPreset,
-    setTaskRefreshNonce,
     perRepoSourceState,
     githubSourceDisplayState,
     handleRefreshGithubTasks,
@@ -159,11 +154,12 @@ export function TaskPageGitHubListChrome({
           label={label}
           active={highlightedPreset === id}
           onSelect={() => {
-            setTaskSearchInput(query)
-            setAppliedTaskSearch(query)
-            setActiveTaskPreset(id)
-            setTaskResumeState({ githubItemsPreset: id, githubItemsQuery: query })
-            setTaskRefreshNonce((current) => current + 1)
+            model.filteredDraftResumeRef.current = null
+            model.setTaskSearchInput(query)
+            model.setAppliedTaskSearch(query)
+            model.setActiveTaskPreset(id)
+            model.setTaskResumeState({ githubItemsPreset: id, githubItemsQuery: query })
+            model.setTaskRefreshNonce((current) => current + 1)
           }}
           onSetDefault={() => handleSetDefaultTaskPreset(id)}
         />

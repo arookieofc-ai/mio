@@ -60,13 +60,14 @@ export function mergeHostWebUIState(
   local: PersistedUIState,
   incoming: PairedUiState
 ): PersistedUIState {
-  // All PersistedUIState members are optional; satisfies Record catches newly omitted keys that Pick would accept.
+  // Require every pairing-local field, including optional preferences.
   const pinned = {
     automationHostFilter: local.automationHostFilter,
     hideWorkspacesFromOtherDevices: local.hideWorkspacesFromOtherDevices === true,
     manualRepoOrder: local.manualRepoOrder,
     workspaceHostOrder: local.workspaceHostOrder,
     sidebarOpen: local.sidebarOpen,
+    uiZoomLevel: local.uiZoomLevel,
     activityBarPosition: local.activityBarPosition,
     activityBarSideById: local.activityBarSideById,
     activityBarOrder: local.activityBarOrder,
@@ -99,7 +100,7 @@ export function mergeHostWebUIState(
 
 export function mergeOsc52ClipboardNoticePending(
   current: PersistedUIState,
-  incoming: PersistedUIState
+  incoming: PairedUiState
 ): boolean {
   return (
     current.osc52ClipboardDefaultOnNoticePending === true ||

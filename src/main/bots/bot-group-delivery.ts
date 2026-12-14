@@ -23,6 +23,7 @@ import { requireGroupBots } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { settleDeadGroupMailTurns } from './bot-group-dead-mail-turns'
 import { reserveGroupTurns } from './bot-group-turn-reservation'
+import { groupOperationTurn, isGroupTurnStopped } from './bot-group-stopped-turn'
 import { botGroupTurnBody } from './bot-group-turn-body'
 import { deliverRemoteAsks } from './bot-group-remote'
 import { collectRemoteAnswers, presentPageAnswers } from './bot-group-remote-answers'
@@ -157,18 +158,15 @@ export function assertGroupQueuedMessageAllowed(
   if (!isBotGroupMemberSession(sessionId)) {
     return
   }
-  const message = groups.store.operationMessage(operationId)
-  const turn = message?.turns.find(
-    (turn) => turn.operationId === operationId && turn.sessionId === sessionId
-  )
-  if (!message || !turn) {
+  const found = groupOperationTurn(groups, sessionId, operationId)
+  if (!found) {
     throw new BotFailureError('groupRequestUnverifiable')
   }
   try {
-    assertTurnActive(groups, message, turn)
+    assertTurnActive(groups, found.message, found.turn)
   } catch (error) {
-    recordTurnError(groups, message.id, operationId, error)
-    groups.changed(message.groupId)
+    recordTurnError(groups, found.message.id, operationId, error)
+    groups.changed(found.message.groupId)
     throw error
   }
 }
@@ -178,14 +176,7 @@ function assertTurnActive(
   message: BotGroupMessage,
   turn: BotGroupTurn
 ): void {
-  const group = groups.store.room(message.groupId, message.threadId)
-  if (
-    !group.members.some(
-      (member) =>
-        member.sessionId === turn.sessionId &&
-        (member.stoppedThroughSequence ?? 0) < (message.rootSequence ?? message.sequence)
-    )
-  ) {
+  if (isGroupTurnStopped(groups, message, turn)) {
     throw new BotFailureError('groupTurnInactive')
   }
   const bot = groups.runtime.bots.list().find((bot) => bot.id === turn.botId)
@@ -194,7 +185,7 @@ function assertTurnActive(
   }
 }
 
-function recordTurnError(
+export function recordTurnError(
   groups: BotGroupRuntime,
   messageId: string,
   operationId: string,

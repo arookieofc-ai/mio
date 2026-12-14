@@ -137,6 +137,24 @@ export function migrateWorktreeMetadataLocator(
   delete state.worktreeIdentityAliases[oldAlias]
   return true
 }
+
+/** Read metadata without migrating legacy rows or scheduling a save. */
+export function peekWorktreeMetaForHost(
+  runtime: MetadataRuntime,
+  worktreeId: string,
+  requestedHostId: ExecutionHostId
+): WorktreeMeta | undefined {
+  const state = runtime.state
+  const executionHostId = worktreeMetaHostFor(worktreeId, requestedHostId)
+  const alias = composeWorktreeHostIdentity(executionHostId, worktreeId)
+  const identityKey = resolveAliasIdentityKey(state, alias)
+  if (identityKey) {
+    return state.worktreeMetaByIdentity?.[identityKey]
+  }
+  const legacy = state.worktreeMeta[worktreeId]
+  return !legacy?.hostId || legacy.hostId === executionHostId ? legacy : undefined
+}
+
 export function getWorktreeMetaForHost(
   runtime: MetadataRuntime,
   scheduling: WriteSchedulingOperations,
@@ -145,17 +163,10 @@ export function getWorktreeMetaForHost(
 ): WorktreeMeta | undefined {
   const state = runtime.state
   const executionHostId = worktreeMetaHostFor(worktreeId, requestedHostId)
-  const changed = migrateLegacyWorktreeMetadata(state, worktreeId, executionHostId)
-  const alias = composeWorktreeHostIdentity(executionHostId, worktreeId)
-  const identityKey = resolveAliasIdentityKey(state, alias)
-  if (changed) {
+  if (migrateLegacyWorktreeMetadata(state, worktreeId, executionHostId)) {
     scheduleSave(scheduling, WORKTREE_METADATA_DOMAINS)
   }
-  if (identityKey) {
-    return state.worktreeMetaByIdentity?.[identityKey]
-  }
-  const legacy = state.worktreeMeta[worktreeId]
-  return !legacy?.hostId || legacy.hostId === executionHostId ? legacy : undefined
+  return peekWorktreeMetaForHost(runtime, worktreeId, executionHostId)
 }
 
 export { getAllWorktreeMetaForHost } from './worktree-host-meta-projection'

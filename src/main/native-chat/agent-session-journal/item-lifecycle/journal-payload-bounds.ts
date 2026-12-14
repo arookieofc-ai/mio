@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto'
 import type { NativeChatBlock } from '../../../../shared/native-chat/native-chat-types'
 import { boundSubagentEntryId } from '../../subagent-entry-id-bounds'
+import {
+  clampUtf8TextPrefix,
+  clampUtf8TextTail,
+  isUtf8ByteLengthWithinLimit
+} from '../../../../shared/text/utf8-byte-limits'
 import type {
   AgentJournalBoundedPayload,
   AgentJournalItemBody
@@ -49,6 +54,37 @@ export function journalPayload(payload: string): AgentJournalBoundedPayload {
 
 export function journalToolPayload(payload: string, running: boolean): AgentJournalBoundedPayload {
   return running ? boundPayload(payload, JOURNAL_RUNNING_PREVIEW_LIMITS) : journalPayload(payload)
+}
+
+/** Import-only tool results have no saved row to borrow, so catch-up keeps this bounded copy. */
+export const JOURNAL_TOOL_OUTPUT_CAP_BYTES = 64 * 1024
+
+/** The cut copy of a finished tool output: its first and last bytes around a truncation marker. */
+export function capToolOutputText(
+  text: string,
+  byteLength = Buffer.byteLength(text, 'utf8')
+): string {
+  if (isUtf8ByteLengthWithinLimit(text, JOURNAL_TOOL_OUTPUT_CAP_BYTES)) {
+    return text
+  }
+  const marker = journalTruncationMarker(byteLength, digestPayload(text))
+  const half = Math.floor((JOURNAL_TOOL_OUTPUT_CAP_BYTES - Buffer.byteLength(marker, 'utf8')) / 2)
+  return `${clampUtf8TextPrefix(text, half)}${marker}${clampUtf8TextTail(text, half).text}`
+}
+
+/** Pre-caps a finished tool output while preserving the original byteLength and digest. */
+export function capToolOutputPayload(text: string): AgentJournalBoundedPayload {
+  const byteLength = Buffer.byteLength(text, 'utf8')
+  const digest = digestPayload(text)
+  if (byteLength <= JOURNAL_TOOL_OUTPUT_CAP_BYTES) {
+    return { head: text, byteLength, digest, truncated: false }
+  }
+  return {
+    head: capToolOutputText(text, byteLength),
+    byteLength,
+    digest,
+    truncated: true
+  }
 }
 
 /** Growing calls are re-saved on every revision, so the journal keeps whole output only on the closing one. */

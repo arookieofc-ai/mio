@@ -29,7 +29,9 @@ const APP_TO_AGENT_TYPE: Readonly<Record<string, string>> = {
   'claude-code': 'claude',
   'grok-build': 'grok',
   'kimi-code': 'kimi',
-  'kiro-cli': 'kiro'
+  'kiro-cli': 'kiro',
+  qodercli: 'qoder',
+  qoderclicn: 'qoder-cn'
 }
 
 function agentTypeForProgramStatusApp(app: string | undefined): string | undefined {

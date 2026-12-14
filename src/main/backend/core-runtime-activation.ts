@@ -51,6 +51,11 @@ export async function activateBackendRuntime(
     timed,
     registerCleanup
   )
+  if (desktopLauncherChannel) {
+    const { installMiodDesktopOwnerNoticeSurface } =
+      await import('../miod/host-runtime/miod-desktop-owner-notice-surface')
+    installMiodDesktopOwnerNoticeSurface()
+  }
   const { getLocalPtyProvider } = await import('../ipc/pty/provider/registry')
   const { installMiodObservability } = await import('../miod/diagnostics/miod-observability')
   setObservabilityCleanup(installMiodObservability())
@@ -102,7 +107,7 @@ export async function activateBackendRuntime(
   // Initialize sealing before Store load unseals protected settings.
   await timed('secret-store', () => host.prepareSecrets(runtimeUserDataPath))
   const { store: profileStore, authority: profileStateAuthority } = await timed('profile', () =>
-    createMiodProfileStateStartup(runtimeUserDataPath)
+    createMiodProfileStateStartup(runtimeUserDataPath, desktopLauncherChannel)
   )
   profileShutdown.store = profileStore
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
@@ -216,6 +221,16 @@ export async function activateBackendRuntime(
     () => runtime
   )
   registerCleanup(runtime.attachAgentStatusStore(agentHookServer))
+
+  // miod publishes the requested keep-awake verdict; the Tauri shell applies it and reports held state.
+  const { MiodAgentAwakeService } = await import('../miod/miod-agent-awake')
+  const agentAwake = new MiodAgentAwakeService(profileStore, agentHookServer)
+  const detachAgentAwake = runtime.attachAgentAwakeService(agentAwake)
+  agentAwake.start()
+  registerCleanup(() => {
+    detachAgentAwake()
+    agentAwake.dispose()
+  })
 
   // Headless registration threads Store into persistence; account homes prefer client then host selection.
   // WSL has no host selection and keeps the desktop-prepared environment.

@@ -38,6 +38,12 @@ export function persistWorktreeRemovalRecords(): Promise<void> {
   })
 }
 
+export function clearFailedWorktreeRemovalRecord(worktreeId: string): void {
+  if (failedWorktreeRemovals.delete(worktreeId)) {
+    void persistWorktreeRemovalRecords()
+  }
+}
+
 function journalRecords(candidate?: WorktreeRemovalRecord): WorktreeRemovalRecord[] {
   const records = new Map(failedWorktreeRemovals)
   for (const record of pendingWorktreeRemovals.values()) {

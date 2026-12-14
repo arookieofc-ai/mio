@@ -7,6 +7,7 @@ import type {
   GitUpstreamStatus,
   RebaseFromBaseResult
 } from '../../../../../shared/git/status/git-status-types'
+import { GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS } from '../../../../../shared/git/commands/git-write-rpc-timeout'
 import { REBASE_FROM_BASE_RPC_TIMEOUT_MS } from '../../../../../shared/git/remotes/git-rebase-source'
 import type { GitPushTarget } from '../../../../../shared/worktree/types'
 import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
@@ -103,7 +104,7 @@ async function runRuntimeGitPushTargetMutation(
       worktree: toRuntimeWorktreeSelector(context.worktreeId),
       ...(pushTarget ? { pushTarget } : {})
     },
-    { timeoutMs: 30_000 }
+    { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS }
   )
 }
 
@@ -194,7 +195,7 @@ export async function pushRuntimeGit(
       ...(args.pushTarget !== undefined ? { pushTarget: args.pushTarget } : {}),
       ...(args.forceWithLease !== undefined ? { forceWithLease: args.forceWithLease } : {})
     },
-    { timeoutMs: 30_000 }
+    { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS }
   )
 }
 
@@ -215,7 +216,11 @@ export async function commitRuntimeGit(
     target,
     'git.commit',
     { worktree: toRuntimeWorktreeSelector(context.worktreeId), message },
-    { timeoutMs }
+    {
+      timeoutMs,
+      // Keep an explicit longer caller budget while never waiting less than the write policy.
+      responseTimeoutMs: Math.max(timeoutMs, GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS)
+    }
   )
 }
 
@@ -234,7 +239,7 @@ export async function completeRuntimeGitMerge(
       target,
       'git.completeMerge',
       { worktree: toRuntimeWorktreeSelector(context.worktreeId) },
-      { timeoutMs: 30_000 }
+      { timeoutMs: 30_000, responseTimeoutMs: GIT_WRITE_RPC_RESPONSE_TIMEOUT_MS }
     )
   } catch (error) {
     if (error instanceof RuntimeRpcCallError && error.code === 'method_not_found') {

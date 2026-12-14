@@ -176,14 +176,14 @@ export function createTauriRuntimeEnvironmentsApi(
       if (isLocalTauriRuntimeSelector(args.selector)) {
         return localTransport.call(args)
       }
-      const outerTimeoutMs = Math.max(
-        (args.timeoutMs ?? 15_000) + 5_000,
-        REMOTE_ENVIRONMENT_CALL_TIMEOUT_MS
-      )
+      const replyTimeoutMs = args.responseTimeoutMs ?? args.timeoutMs ?? 15_000
+      const outerTimeoutMs = Math.max(replyTimeoutMs + 5_000, REMOTE_ENVIRONMENT_CALL_TIMEOUT_MS)
       return callRuntimeResult<RuntimeRpcResponse<unknown>>(
         'runtimeEnvironments.call',
         args,
-        outerTimeoutMs
+        // A long reply must not stretch the local connect wait.
+        args.responseTimeoutMs === undefined ? outerTimeoutMs : (args.timeoutMs ?? 15_000),
+        args.responseTimeoutMs === undefined ? undefined : outerTimeoutMs
       )
     },
     ...createWebRuntimeSubscriptionApiControl(pendingSubscriptions),

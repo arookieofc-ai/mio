@@ -8,6 +8,7 @@ import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { nullableTimestampMs as lifecycleTimestamp } from '../../ai-vault/parsing/session-record-time'
 import { decodeClaudeTranscriptLine } from './transcript-line-decoders-claude'
+import { claudeMessageWithoutSyntheticText } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-synthetic-message'
 import {
   claudeInterruptedMessageId,
   CODEX_EVENT_TURN_ABORTED,
@@ -76,7 +77,6 @@ export function decodeClaudeTurnLifecycle(
   if (!record) {
     return null
   }
-  const message = asRecord(record.message)
   const timestamp = lifecycleTimestamp(record.timestamp)
   const interruptedMessageId = claudeInterruptedMessageId(record)
   if (interruptedMessageId) {
@@ -84,6 +84,11 @@ export function decodeClaudeTurnLifecycle(
     return { state: 'interrupted', turnId: interruptedMessageId, timestamp }
   }
   if (record.type === 'assistant') {
+    const stripped = claudeMessageWithoutSyntheticText(record)
+    if (!stripped) {
+      return null
+    }
+    const message = asRecord(stripped.message)
     const stopReason = message?.stop_reason
     // Legacy rows may omit stop_reason; only complete prose without tool_use can supply that fallback.
     const isTerminal =
@@ -94,7 +99,7 @@ export function decodeClaudeTurnLifecycle(
     if (isTerminal) {
       return {
         state: 'completed',
-        turnId: extractString(record.uuid) ?? extractString(message?.id) ?? fallbackId,
+        turnId: extractString(stripped.uuid) ?? extractString(message?.id) ?? fallbackId,
         timestamp
       }
     }

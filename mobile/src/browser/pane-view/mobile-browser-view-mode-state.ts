@@ -33,6 +33,14 @@ export function markPhoneOpenedBrowserPage(worktreeId: string, browserPageId: st
   addBoundedSetEntry(phoneOpenedPageKeys, pageKey, BROWSER_VIEW_MODE_STATE_LIMIT)
 }
 
+export function unmarkPhoneOpenedBrowserPage(worktreeId: string, browserPageId: string): void {
+  const pageKey = makeBrowserViewModePageKey(worktreeId, browserPageId)
+  if (!pageKey) {
+    return
+  }
+  phoneOpenedPageKeys.delete(pageKey)
+}
+
 function defaultMobileBrowserViewMode(url: string): MobileBrowserViewMode {
   try {
     const parsed = new URL(url)

@@ -11,7 +11,10 @@ import { ExternalChromiumBrowserProcess } from './chromium/external-chromium-bro
 import type { ExternalChromiumLaunch } from './chromium/external-chromium-browser-session'
 import { resolveMiodAgentBrowserBinary } from './miod-agent-browser-binary'
 import { ElectronServeBrowserProcess } from './electron/electron-serve-browser-process'
-import { watchMiodBrowserInstallPark } from './miod-browser-install-park'
+import {
+  openWindowsBrowserInstallPark,
+  watchMiodBrowserInstallPark
+} from './miod-browser-install-park'
 import { openServeBundlePark } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-park'
 import { MIOD_BROWSER_PARK_LABEL } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { errorMessage } from '../../../shared/errors/error-message'
@@ -152,13 +155,21 @@ async function startProvider(
 async function startElectronServeProvider(
   executablePath: string,
   userDataPath: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  environment?: NodeJS.ProcessEnv
 ): Promise<MiodBrowserProvider> {
   const processHandle = new ElectronServeBrowserProcess(executablePath, userDataPath)
-  // Only helpers launched from macOS app bundles register.
-  const park = openServeBundlePark({ executable: executablePath, label: MIOD_BROWSER_PARK_LABEL })
-  // Launching the bundle ShipIt is replacing aborts the install; the watcher starts it once the hold ends.
-  const parked = park?.holds() ?? false
+  // Register for macOS bundle replacement and Windows installer locks.
+  const park =
+    openWindowsBrowserInstallPark({ env: environment }) ??
+    openServeBundlePark({
+      executable: executablePath,
+      label: MIOD_BROWSER_PARK_LABEL,
+      env: environment
+    })
+  // Launching the app while an installer replaces it fails or aborts the install; the watcher starts it once the hold ends.
+  const parked = park ? await park.holds() : false
+  signal?.throwIfAborted()
   if (!parked) {
     try {
       await processHandle.start(signal)
@@ -219,7 +230,8 @@ export async function resolveMiodBrowserProvider(
       return await startElectronServeProvider(
         installedElectronExecutable,
         options.userDataPath,
-        options.signal
+        options.signal,
+        environment
       )
     } catch (error) {
       if (error instanceof MiodBrowserCleanupError) {

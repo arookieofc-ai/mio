@@ -2,7 +2,6 @@ import type { AgentStatusState } from '../../shared/agent-status/contracts/agent
 import type { ConnectorPrompt } from '../../shared/connectors/connector-cloud-contract'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
 import { chatPaneKey, type ChatNews } from './external-conversation-chat'
-import { promptRaisedBy } from './external-conversation-prompt-audience'
 import { PromptTurns } from './external-conversation-prompt-turns'
 import type { LinkedConversation } from './external-conversation-links'
 import { conversationPane } from './external-conversation-types'
@@ -267,7 +266,8 @@ export class ChatTurns {
     this.dates.endedTurn(paneKey)
     const heard = this.told.delete(paneKey) || origin === 'delivery'
     const adopted = this.prompts.adopted.delete(paneKey)
-    if (linked.link.adoptedTurn) {
+    const persistedAdopted = linked.link.adoptedTurn
+    if (persistedAdopted) {
       this.deps.keepAdoptedTurn(linked, undefined)
     }
     const live = () => generation === this.generation
@@ -292,7 +292,7 @@ export class ChatTurns {
       return endAdoptedTurn(end, this.deps.promptsAudience)
     }
     // A turn begun in Mio never reached the conversation, so its end doesn't either.
-    if (shared && !heard) {
+    if (shared && !heard && !persistedAdopted) {
       return end.leave.settle()
     }
     void news.readTurn().then(async (turn) => {
@@ -310,8 +310,9 @@ export class ChatTurns {
       const reported =
         origin === 'local' && !shared && Boolean(opener && isConversationReport(opener.body))
       if (!heard && !reported) {
-        // No one in the thread asked: a bot's turn Mio raised tells how it went, never what it said.
-        if (linked.link.bot && promptRaisedBy(linked.link, turn.opener ?? null) === 'mio') {
+        // Only a turn adopted for a prompt before a restart or watch gap ends here.
+        if (persistedAdopted && turn.opener?.itemId === persistedAdopted.itemId) {
+          ended.turnId = persistedAdopted.at
           endAdoptedTurn(end, this.deps.promptsAudience, turn)
         }
         return end.leave.settle()

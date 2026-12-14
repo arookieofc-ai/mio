@@ -211,7 +211,7 @@ async function resultRef(
     try {
       return await resolvedResultPlace(resolve, botId, next)
     } catch (error) {
-      if (legacy === null) {
+      if (legacy === null || error instanceof ConnectorRefNotFoundError) {
         throw error
       }
     }

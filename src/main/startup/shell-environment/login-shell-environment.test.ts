@@ -3,12 +3,19 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type * as hydrateShellPath from './hydrate-shell-path'
-import { withLaunchPath } from './hydrate-shell-path'
-import { captureLoginShellEnvironment } from './login-shell-environment'
+import { resolveProfileLoadingFallbackShell, withLaunchPath } from './hydrate-shell-path'
+import {
+  captureLoginShellEnvironment,
+  loginShellEnvironmentRevision
+} from './login-shell-environment'
 
 vi.mock('./hydrate-shell-path', async (actual) => {
   const module = await actual<typeof hydrateShellPath>()
-  return { ...module, withLaunchPath: vi.fn(module.withLaunchPath) }
+  return {
+    ...module,
+    withLaunchPath: vi.fn(module.withLaunchPath),
+    resolveProfileLoadingFallbackShell: vi.fn(module.resolveProfileLoadingFallbackShell)
+  }
 })
 
 const launchPath = process.env.PATH
@@ -16,6 +23,7 @@ let dir: string | null = null
 
 afterEach(() => {
   process.env.PATH = launchPath
+  vi.restoreAllMocks()
   if (dir) {
     rmSync(dir, { recursive: true, force: true })
     dir = null
@@ -56,4 +64,25 @@ it.skipIf(process.platform === 'win32')('a cached read builds no probe env', asy
   await captureLoginShellEnvironment({ shellOverride, spawner, cachedOnly: true })
   expect(spawner).toHaveBeenCalledTimes(1)
   expect(vi.mocked(withLaunchPath)).toHaveBeenCalledTimes(1)
+})
+
+it('a successful fallback probe keeps the cached primary environment', async () => {
+  const startedAfter = 1_750_000_000_000
+  vi.spyOn(Date, 'now').mockReturnValue(startedAfter)
+  const fallback = 'fallback-shell'
+  vi.mocked(resolveProfileLoadingFallbackShell).mockReturnValue(fallback)
+  const primary = await captureLoginShellEnvironment({
+    spawner: async () => ({ MIO_PROBE: 'primary' })
+  })
+  expect(primary.env.MIO_PROBE).toBe('primary')
+  const revision = loginShellEnvironmentRevision()
+
+  const retried = await captureLoginShellEnvironment({
+    startedAfter,
+    spawner: async (shell) => (shell === fallback ? { MIO_PROBE: 'fallback' } : null)
+  })
+  expect(retried.env.MIO_PROBE).toBe('fallback')
+  const cached = await captureLoginShellEnvironment({ cachedOnly: true })
+  expect(cached.env.MIO_PROBE).toBe('primary')
+  expect(loginShellEnvironmentRevision()).toBe(revision)
 })

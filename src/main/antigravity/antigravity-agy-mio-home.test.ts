@@ -16,6 +16,11 @@ import {
 } from '../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { AgentSessionAccountHome } from '../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 
+// The test homes have no selected OS account to restore.
+vi.mock('./native-account-launch', () => ({
+  restoreSelectedAntigravityAccount: async () => undefined
+}))
+
 // No key is saved in Mio's store.
 vi.mock('./antigravity-chat-api-key-store', () => ({ hasAntigravityChatApiKey: async () => false }))
 

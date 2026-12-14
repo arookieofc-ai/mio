@@ -11,7 +11,7 @@ import {
   getExecutableAppArgs,
   resolveAppChildCwd,
   resolveForegroundMioExecutable,
-  stripElectronRunAsNode
+  appLaunchEnv
 } from '../mio-app-executable'
 import { RuntimeClientError } from '../connection/types'
 import { canStartMioServer } from '../app-launch/serve-app-launcher'
@@ -35,7 +35,7 @@ export async function launchProfileStateRecovery(
     ],
     cwd: resolveAppChildCwd(userDataPath),
     env: {
-      ...stripElectronRunAsNode(process.env),
+      ...appLaunchEnv(),
       MIO_BACKGROUND_LAUNCH: '1',
       MIO_USER_DATA_PATH: userDataPath
     },

@@ -10,6 +10,8 @@ import {
 } from '../../../../../../shared/native-chat/tools/native-chat-turn-diffs'
 import type { NativeChatTurnRows } from '../../conversation/slots/use-native-chat-turn-membership'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
+import { createNativeChatFileHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
+import { resolveNativeChatFileLink } from '../../links/actions/native-chat-file-link'
 import {
   publishChatTurnDiffs,
   type ChatTurnDiffTurnMeta
@@ -144,13 +146,14 @@ function createIncrementalTurnDiffReader(): (
   messages: readonly NativeChatMessage[] | null,
   turnKeys: readonly (string | undefined)[] | undefined,
   subagentRows: readonly NativeChatSubagentRow[],
-  partialTurnKey: string | undefined
+  partialTurnKey: string | undefined,
+  fileKey: ((path: string) => string) | undefined
 ) => NativeChatTurnDiffState {
   let cache: NativeChatTurnDiffIncrementalCache | null = null
   let prevMetaByKey = NO_TURN_META
   let prevResult = EMPTY_TURN_DIFF_STATE
 
-  return (messages, turnKeys, subagentRows, partialTurnKey) => {
+  return (messages, turnKeys, subagentRows, partialTurnKey, fileKey) => {
     if (!messages || !turnKeys) {
       cache = null
       prevMetaByKey = NO_TURN_META
@@ -164,7 +167,8 @@ function createIncrementalTurnDiffReader(): (
       merged.messages,
       merged.turnKeys,
       subagentSectionsOf,
-      partialTurnKey
+      partialTurnKey,
+      fileKey
     )
     cache = next.cache
 
@@ -190,16 +194,34 @@ function createIncrementalTurnDiffReader(): (
 /** Incrementally derive per-turn file changes and lightweight key/meta sets for transcripts and the sidebar store. */
 export function useNativeChatTurnDiffs(
   turns: NativeChatTurnRows | null,
-  subagentRows: readonly NativeChatSubagentRow[]
+  subagentRows: readonly NativeChatSubagentRow[],
+  fileLinkContext: NativeChatFileLinkContext | null = null
 ): NativeChatTurnDiffState {
   // Edits never live in reply text, so a reply that only streams leaves totals and references stable.
   const messages = turns ? (turns.structureMessages ?? turns.messages) : null
   const turnKeys = turns?.turnKeys
   const partialTurnKey = turns?.partialTurnKey
   const [readTurnDiffs] = useState(createIncrementalTurnDiffReader)
+  // Key a file by the path its row opens, so a relative and an absolute spelling share one row and one deleted state.
+  const fileKey = useMemo(() => {
+    if (!fileLinkContext) {
+      return undefined
+    }
+    const resolved = new Map<string, string>()
+    return (path: string): string => {
+      let key = resolved.get(path)
+      if (key === undefined) {
+        key =
+          resolveNativeChatFileLink(createNativeChatFileHref(path, 'literal'), fileLinkContext)
+            ?.absolutePath ?? path
+        resolved.set(path, key)
+      }
+      return key
+    }
+  }, [fileLinkContext])
   return useMemo(
-    () => readTurnDiffs(messages, turnKeys, subagentRows, partialTurnKey),
-    [messages, partialTurnKey, readTurnDiffs, subagentRows, turnKeys]
+    () => readTurnDiffs(messages, turnKeys, subagentRows, partialTurnKey, fileKey),
+    [fileKey, messages, partialTurnKey, readTurnDiffs, subagentRows, turnKeys]
   )
 }
 
@@ -209,7 +231,7 @@ export function usePublishNativeChatTurnDiffs(
   rows: readonly NativeChatSubagentRow[],
   latestTurnKey: string | null
 ): void {
-  const state = useNativeChatTurnDiffs(source ? turns : null, rows)
+  const state = useNativeChatTurnDiffs(source ? turns : null, rows, source?.fileLinkContext ?? null)
   useEffect(() => {
     if (source) {
       publishChatTurnDiffs({ ...source, ...state, latestTurnKey })

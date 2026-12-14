@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { formatDocsRead, formatDriveList } from './google-files-format'
+import { formatDocsRead, formatDriveList, formatSheetsRead } from './google-files-format'
 
 const view = {
   account: 'ada@acme.dev',
@@ -34,4 +34,25 @@ it('lists a file just under a megabyte in MB, not as 1024 KB', () => {
   expect(sizeOf(1023 * 1024)).toContain(' · 1023 KB')
   expect(sizeOf(1024 * 1024 - 1)).toContain(' · 1.0 MB')
   expect(sizeOf(1024 * 1024)).toContain(' · 1.0 MB')
+})
+
+const sheetsView = {
+  account: 'ada@acme.dev',
+  id: 'sheet-1',
+  title: 'Plan',
+  link: 'https://docs.google.com/spreadsheets/d/sheet-1/edit',
+  tabs: [{ title: 'Data', rows: 2, columns: 1 }],
+  range: 'Data!A1:A1',
+  values: [['x']],
+  origin: { row: 1, column: 1 },
+  nextRange: 'A2:A2'
+}
+
+it('keeps the exact tab name in the sheets continuation command', () => {
+  expect(formatSheetsRead({ ...sheetsView, range: "'Q4  Pipeline'!A1:A1" })).toContain(
+    'More rows: mio sheets read sheet-1 --tab "Q4  Pipeline" --range A2:A2 --account ada@acme.dev'
+  )
+  expect(formatSheetsRead({ ...sheetsView, range: "'O''Brien  Notes'!A1:A1" })).toContain(
+    '--tab "O\'Brien  Notes" --range A2:A2'
+  )
 })

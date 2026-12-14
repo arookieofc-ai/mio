@@ -179,6 +179,7 @@ export function buildDefaultSettings(args: {
     // New chats of agents on their own settings; others start in their agent permission.
     nativeChatPermissionMode: 'full-access',
     openInApplications: [...DEFAULT_OPEN_IN_APPLICATIONS],
+    allowedUncHosts: [],
     rightSidebarOpenByDefault: true,
     showGitIgnoredFiles: true,
     followSymlinkedDirectories: false,
@@ -207,7 +208,7 @@ export function buildDefaultSettings(args: {
     ctrlTabOrderMode: 'mru',
     // Why: Mio-first keeps core shortcuts working from a focused terminal; TUI-ownership users opt in.
     terminalShortcutPolicy: 'mio-first',
-    floatingTerminalEnabled: true,
+    floatingTerminalEnabled: false,
     browserClientHostedRemoteEnabled: true,
     antigravityServerAutoUpdateEnabled: true,
     floatingTerminalDefaultedForAllUsers: true,

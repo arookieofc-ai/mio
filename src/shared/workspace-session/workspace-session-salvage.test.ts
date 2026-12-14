@@ -91,6 +91,40 @@ describe('parseWorkspaceSessionSalvaging', () => {
     }
   })
 
+  it("keeps a terminal tab's saved shell and host pin", () => {
+    const result = parseWorkspaceSessionSalvaging(
+      baseSession({
+        tabsByWorktree: {
+          [WT]: [terminalTab('tab-1', { shellOverride: 'git-bash', forceHostRuntime: true })]
+        }
+      })
+    )
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.tabsByWorktree[WT]?.[0]).toMatchObject({
+        shellOverride: 'git-bash',
+        forceHostRuntime: true
+      })
+    }
+  })
+
+  it('drops only malformed launch choices, not the tab', () => {
+    const result = parseWorkspaceSessionSalvaging(
+      baseSession({
+        tabsByWorktree: {
+          [WT]: [terminalTab('tab-1', { shellOverride: 42, forceHostRuntime: 'yes' })]
+        }
+      })
+    )
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      const tab = result.value.tabsByWorktree[WT]?.[0]
+      expect(tab?.id).toBe('tab-1')
+      expect(tab?.shellOverride).toBeUndefined()
+      expect(tab?.forceHostRuntime).toBeUndefined()
+    }
+  })
+
   it('drops the containing entry when the corruption sits in one of its required fields', () => {
     const result = parseWorkspaceSessionSalvaging(
       baseSession({

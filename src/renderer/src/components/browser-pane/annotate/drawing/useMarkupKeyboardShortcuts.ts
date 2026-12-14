@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { browserGuestToolKeyFromEvent } from '../../../../../../shared/browser/element-grab/browser-grab-types'
 
 export type PendingText = { x: number; y: number; initial: string }
 
@@ -36,7 +37,7 @@ export function useMarkupKeyboardShortcuts(params: MarkupKeyboardParams): void {
         return
       }
       const mod = isMac ? event.metaKey : event.ctrlKey
-      if (mod && event.key.toLowerCase() === 'z') {
+      if (mod && !event.altKey && browserGuestToolKeyFromEvent(event) === 'z') {
         event.preventDefault()
         if (event.shiftKey) {
           redo()

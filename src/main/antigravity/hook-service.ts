@@ -6,10 +6,14 @@ import type {
   AgentHookInstallStatus
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
-import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
+import { readHooksJsonWithRaw } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
+import {
+  withHooksJsonPathLock,
+  writeHooksJsonAsync
+} from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
+import { ConcurrentFileEditError } from '../filesystem/concurrent-file-edit-guard'
 import type { HookDefinition } from '../agent-hooks/installation/configuration/hook-config-schema'
 import { installRemoteJsonHooks } from '../agent-hooks/installation/remote/remote-json-hook-install'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
@@ -29,8 +33,10 @@ import {
   buildInstalledConfig,
   bundleHasStaleManagedCommand,
   createAntigravityManagedCommandMatcher,
+  getAntigravityDefaultTimeoutSeconds,
   getBundle,
   hasManagedCommand,
+  indexRawAntigravityBundleFields,
   removeInstalledConfig
 } from './hooks-json-bundle'
 
@@ -65,6 +71,18 @@ function getManagedCommand(scriptPath: string, event: AntigravityEvent): string 
     return wrapWindowsBatchHookCommand(getWindowsWrapperScriptPath(event))
   }
   return getPosixManagedCommand(scriptPath, event)
+}
+
+const MAX_INSTALL_CAS_ATTEMPTS = 3
+
+function antigravityErrorStatus(configPath: string, detail: string): AgentHookInstallStatus {
+  return {
+    agent: 'antigravity',
+    state: 'error',
+    configPath,
+    managedHooksPresent: false,
+    detail
+  }
 }
 
 export class AntigravityHookService {
@@ -102,7 +120,7 @@ export class AntigravityHookService {
   getStatus(): AgentHookInstallStatus {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const { config, raw } = readHooksJsonWithRaw(configPath)
     if (!config) {
       return {
         agent: 'antigravity',
@@ -118,10 +136,12 @@ export class AntigravityHookService {
     const currentCommands = new Set(
       ANTIGRAVITY_EVENTS.map((event) => getManagedCommand(scriptPath, event))
     )
+    const rawIndex = indexRawAntigravityBundleFields(raw)
     const staleManagedPresent = bundleHasStaleManagedCommand(
       bundle,
       isManagedCommand,
-      currentCommands
+      currentCommands,
+      raw
     )
     const missing: string[] = []
     let presentCount = 0
@@ -129,7 +149,13 @@ export class AntigravityHookService {
       const definitions = Array.isArray(bundle[event.eventName])
         ? (bundle[event.eventName] as HookDefinition[])
         : []
-      if (hasManagedCommand(definitions, getManagedCommand(scriptPath, event))) {
+      if (
+        hasManagedCommand(
+          definitions,
+          getManagedCommand(scriptPath, event),
+          rawIndex?.get(event.eventName)
+        )
+      ) {
         presentCount += 1
       } else {
         missing.push(event.eventName)
@@ -155,26 +181,7 @@ export class AntigravityHookService {
     return { agent: 'antigravity', state, configPath, managedHooksPresent, detail }
   }
 
-  install(): AgentHookInstallStatus {
-    const configPath = getConfigPath()
-    const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
-    if (!config) {
-      return {
-        agent: 'antigravity',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Antigravity hooks.json'
-      }
-    }
-
-    buildInstalledConfig(
-      config,
-      (event) => getManagedCommand(scriptPath, event),
-      createAntigravityManagedCommandMatcher()
-    )
-    const runtimePath = process.platform === 'win32' ? this.getWindowsRuntimePath() : undefined
+  private writeLocalManagedScripts(scriptPath: string, runtimePath: string | undefined): void {
     if (process.platform === 'win32') {
       writeManagedScript(
         getSharedManagedScriptPath('antigravity-hook-post.cjs'),
@@ -196,7 +203,52 @@ export class AntigravityHookService {
         )
       }
     }
-    writeHooksJson(configPath, config)
+  }
+
+  async install(options?: { shouldContinue?: () => boolean }): Promise<AgentHookInstallStatus> {
+    const configPath = getConfigPath()
+    const scriptPath = getManagedScriptPath()
+    const isManagedCommand = createAntigravityManagedCommandMatcher()
+    const defaultTimeout = getAntigravityDefaultTimeoutSeconds()
+    const runtimePath = process.platform === 'win32' ? this.getWindowsRuntimePath() : undefined
+    if (options?.shouldContinue && !options.shouldContinue()) {
+      return this.getStatus()
+    }
+    let scriptsWritten = false
+    for (let attempt = 0; attempt < MAX_INSTALL_CAS_ATTEMPTS; attempt++) {
+      if (options?.shouldContinue && !options.shouldContinue()) {
+        return this.getStatus()
+      }
+      const snapshot = readHooksJsonWithRaw(configPath)
+      if (!snapshot.config) {
+        return antigravityErrorStatus(configPath, 'Could not parse Antigravity hooks.json')
+      }
+      if (!scriptsWritten) {
+        this.writeLocalManagedScripts(scriptPath, runtimePath)
+        scriptsWritten = true
+      }
+      buildInstalledConfig(
+        snapshot.config,
+        (event) => getManagedCommand(scriptPath, event),
+        isManagedCommand,
+        defaultTimeout,
+        snapshot.raw
+      )
+      try {
+        await writeHooksJsonAsync(configPath, snapshot.config, {
+          expectedRaw: snapshot.raw,
+          shouldContinue: options?.shouldContinue
+        })
+        return this.getStatus()
+      } catch (error) {
+        if (!(error instanceof ConcurrentFileEditError)) {
+          throw error
+        }
+        if (attempt + 1 >= MAX_INSTALL_CAS_ATTEMPTS) {
+          return antigravityErrorStatus(configPath, error.message)
+        }
+      }
+    }
     return this.getStatus()
   }
 
@@ -209,11 +261,13 @@ export class AntigravityHookService {
       configPath: remoteConfigPath,
       scriptPath: remoteScriptPath,
       parseFailure: 'Could not parse remote Antigravity hooks.json',
-      configure: (config) => {
+      configure: (config, raw) => {
         buildInstalledConfig(
           config,
           (event) => getPosixManagedCommand(remoteScriptPath, event),
-          createAntigravityManagedCommandMatcher()
+          createAntigravityManagedCommandMatcher(),
+          undefined,
+          raw
         )
         return config
       },
@@ -221,22 +275,32 @@ export class AntigravityHookService {
     })
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const config = readHooksJson(configPath)
-    if (!config) {
-      return {
-        agent: 'antigravity',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Antigravity hooks.json'
+    return await withHooksJsonPathLock(configPath, async () => {
+      for (let attempt = 0; attempt < MAX_INSTALL_CAS_ATTEMPTS; attempt++) {
+        const snapshot = readHooksJsonWithRaw(configPath)
+        if (!snapshot.config) {
+          return antigravityErrorStatus(configPath, 'Could not parse Antigravity hooks.json')
+        }
+        if (snapshot.raw === null || !removeInstalledConfig(snapshot.config, snapshot.raw)) {
+          return this.getStatus()
+        }
+        try {
+          await writeHooksJsonAsync(configPath, snapshot.config, { expectedRaw: snapshot.raw })
+          return this.getStatus()
+        } catch (error) {
+          if (error instanceof ConcurrentFileEditError) {
+            if (attempt + 1 < MAX_INSTALL_CAS_ATTEMPTS) {
+              continue
+            }
+            return antigravityErrorStatus(configPath, error.message)
+          }
+          throw error
+        }
       }
-    }
-
-    removeInstalledConfig(config)
-    writeHooksJson(configPath, config)
-    return this.getStatus()
+      return this.getStatus()
+    })
   }
 }
 

@@ -55,11 +55,7 @@ export function openProfileStateDatabase(
   try {
     probe = new Database(dbPath, { fileMustExist: hasProfileStateAuthorityMarker(dbPath) })
   } catch (error) {
-    throw new ProfileStateDatabaseOpenError(
-      'unreadable',
-      `Unable to open profile state database: ${dbPath}`,
-      error
-    )
+    throw toProfileStateOpenError(dbPath, `Unable to open profile state database: ${dbPath}`, error)
   }
 
   let transferred = false
@@ -109,8 +105,8 @@ export function openProfileStateDatabase(
     if (error instanceof ProfileStateDatabaseOpenError) {
       throw error
     }
-    throw new ProfileStateDatabaseOpenError(
-      'unreadable',
+    throw toProfileStateOpenError(
+      dbPath,
       `Unable to initialize profile state database: ${dbPath}`,
       error
     )
@@ -144,8 +140,8 @@ export function openProfileStateDatabaseReadOnly(
       timeout: PROFILE_STATE_BUSY_TIMEOUT_MS
     })
   } catch (error) {
-    throw new ProfileStateDatabaseOpenError(
-      'unreadable',
+    throw toProfileStateOpenError(
+      dbPath,
       `Unable to open profile state database read-only: ${dbPath}`,
       error
     )
@@ -170,12 +166,37 @@ export function openProfileStateDatabaseReadOnly(
     if (error instanceof ProfileStateDatabaseOpenError) {
       throw error
     }
-    throw new ProfileStateDatabaseOpenError(
-      'unreadable',
-      `Unable to read profile state database: ${dbPath}`,
+    throw toProfileStateOpenError(dbPath, `Unable to read profile state database: ${dbPath}`, error)
+  }
+}
+
+const WAL_SHM_CODES = new Set([15, 4618, 4874, 5130, 5386])
+
+export function isSqliteWalShmUnsupportedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+  return (
+    ('errcode' in error && typeof error.errcode === 'number' && WAL_SHM_CODES.has(error.errcode)) ||
+    ('code' in error &&
+      typeof error.code === 'string' &&
+      /^SQLITE_(?:PROTOCOL|IOERR_SHM)/.test(error.code))
+  )
+}
+
+function toProfileStateOpenError(
+  dbPath: string,
+  fallbackMessage: string,
+  error: unknown
+): ProfileStateDatabaseOpenError {
+  if (isSqliteWalShmUnsupportedError(error)) {
+    return new ProfileStateDatabaseOpenError(
+      'wal-shmunsupported',
+      `Mio profile state in ${dirname(dbPath)} cannot use SQLite WAL mmap (common on NFS/FUSE/SMB). Your database is not corrupt; set MIO_USER_DATA_PATH=<local-dir>.`,
       error
     )
   }
+  return new ProfileStateDatabaseOpenError('unreadable', fallbackMessage, error)
 }
 
 export function profileStatePragmaNumber(db: Database.Database, name: string): number {

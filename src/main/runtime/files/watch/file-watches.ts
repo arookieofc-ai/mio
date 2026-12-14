@@ -23,6 +23,7 @@ import { resolveAuthorizedPath } from '../../../ipc/filesystem/access/filesystem
 import { resolveRuntimeAuthorizedPath } from '../chat-scratch-file-root'
 import { WindowsRuntimeWatchPool } from './windows-runtime-watch-pool'
 import { beginWatcherInstall } from '../../../workspaces/removal/watcher-removal-gate'
+import { explainUnregisteredWslDistroRead } from '../../../wsl/discovery/wsl-distro-unregistered-read'
 import {
   closeFileExplorerWatcherInWatcherProcess,
   watchFileExplorerInWatcherProcess
@@ -45,9 +46,16 @@ export class RuntimeFileWatches {
   ): Promise<DirEntry[]> {
     const target = await resolveFileExplorerPath(this.host, worktreeSelector, relativePath)
     // Providers do not guarantee directory ordering.
-    return sortDirEntries(
-      await requireRuntimeFileProvider(target, this.host).readDir(target.path, options)
-    )
+    try {
+      return sortDirEntries(
+        await requireRuntimeFileProvider(target, this.host).readDir(target.path, options)
+      )
+    } catch (error) {
+      throw await explainUnregisteredWslDistroRead(error, {
+        connectionId: runtimeFileSshTargetId(target),
+        path: target.path
+      })
+    }
   }
 
   async watchFileExplorer(

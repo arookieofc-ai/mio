@@ -1,6 +1,12 @@
 import { parentPort } from 'node:worker_threads'
 import { handleOpenCodeSqliteRequest } from '../ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-sqlite-dispatch'
 import type { OpenCodeSqliteWorkerRequest } from '../ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-sqlite-worker-protocol'
+import {
+  isMioJournalSqliteRequest,
+  type MioJournalSqliteRequest,
+  type MioJournalSqliteResponse
+} from '../ai-vault/scanners/mio-journal/mio-journal-sqlite-protocol'
+import { handleMioJournalSqliteRequest } from '../ai-vault/scanners/mio-journal/session-scanner-mio-journal-sqlite-dispatch'
 import { handleForeignSqliteReaderRequest } from './foreign-sqlite-reader-dispatch'
 import type {
   ForeignSqliteReaderRequest,
@@ -17,25 +23,40 @@ if (!parentPort) {
 }
 const port = parentPort
 
-type ReaderRequest = OpenCodeSqliteWorkerRequest | ForeignSqliteReaderRequest
+type ReaderRequest =
+  | OpenCodeSqliteWorkerRequest
+  | ForeignSqliteReaderRequest
+  | MioJournalSqliteRequest
 
-function isOpenCodeRequest(request: ReaderRequest): request is OpenCodeSqliteWorkerRequest {
-  return (
-    request.kind === 'list' ||
-    request.kind === 'parse' ||
-    request.kind === 'capture' ||
-    request.kind === 'native-page' ||
-    request.kind === 'native-signal' ||
-    request.kind === 'hermes-history' ||
-    request.kind === 'hermes-exists' ||
-    request.kind === 'fork-coverage'
-  )
+// A Record so a new OpenCode request kind fails typecheck until it is routed here.
+const OPENCODE_REQUEST_KINDS: Record<OpenCodeSqliteWorkerRequest['kind'], true> = {
+  list: true,
+  parse: true,
+  capture: true,
+  'native-page': true,
+  'native-signal': true,
+  'hermes-history': true,
+  'hermes-exists': true,
+  'fork-coverage': true,
+  'stored-session-ids': true,
+  'antigravity-summary-workspaces': true,
+  'antigravity-summary-workspaces-close': true
 }
 
-function handle(request: ReaderRequest): Promise<ForeignSqliteReaderResponse> {
-  return isOpenCodeRequest(request)
-    ? handleOpenCodeSqliteRequest(request)
-    : Promise.resolve(handleForeignSqliteReaderRequest(request))
+function isOpenCodeRequest(request: ReaderRequest): request is OpenCodeSqliteWorkerRequest {
+  return Object.hasOwn(OPENCODE_REQUEST_KINDS, request.kind)
+}
+
+function handle(
+  request: ReaderRequest
+): Promise<ForeignSqliteReaderResponse | MioJournalSqliteResponse> {
+  if (isOpenCodeRequest(request)) {
+    return handleOpenCodeSqliteRequest(request)
+  }
+  if (isMioJournalSqliteRequest(request)) {
+    return Promise.resolve(handleMioJournalSqliteRequest(request))
+  }
+  return Promise.resolve(handleForeignSqliteReaderRequest(request))
 }
 
 port.on('message', (request: ReaderRequest) => {

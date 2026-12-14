@@ -6,6 +6,7 @@ import { decodeTerminalHistoryLog, LOG_HEADER_BYTES } from '../storage/terminal-
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT as DAEMON_RESTORE_SCROLLBACK_ROWS } from '../../../../shared/terminal/replay/terminal-scrollback-policy'
 import { historyReplayWindowsPty } from '../../protocol/daemon-history-replay-pty'
 import { HeadlessEmulator } from '../../emulation/headless-emulator'
+import { extractUncShareHost } from '../../../../shared/file-access/unc-host'
 import { PrioritySemaphore } from '../../../../shared/concurrency/priority-semaphore'
 import { ColdRestoreReplayWriter } from './cold-restore-replay-writer'
 import { readTerminalHistoryBufferAsync } from '../storage/terminal-history-file-reader'
@@ -98,8 +99,7 @@ export class HistoryReader {
     }
 
     const sessionDir = join(this.basePath, getHistorySessionDirName(sessionId))
-    const checkpointPath = join(sessionDir, 'checkpoint.json')
-    const checkpointRead = await readTerminalHistoryCheckpoint(checkpointPath)
+    const checkpointRead = await readTerminalHistoryCheckpoint(join(sessionDir, 'checkpoint.json'))
     const checkpoint = checkpointRead.status === 'readable' ? checkpointRead.checkpoint : null
     const checkpointReadFailed = checkpointRead.status === 'unreadable'
 
@@ -260,6 +260,7 @@ export class HistoryReader {
         rows: checkpoint?.rows ?? meta.rows,
         scrollback: DAEMON_RESTORE_SCROLLBACK_ROWS,
         wslDistro,
+        uncHost: extractUncShareHost(meta.cwd),
         windowsPty: historyReplayWindowsPty(meta.resizeModel)
       })
       const replay = new ColdRestoreReplayWriter(emulator)

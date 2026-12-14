@@ -20,6 +20,7 @@ import {
 } from './codex-app-server-process-tree-kill'
 import { createProviderRecordReader } from '../../provider-process/provider-record-reader'
 import { oversizedLineError } from './codex-app-server-frame-size-error'
+import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 
 export type CodexAppServerInvocation = {
   command: string
@@ -271,7 +272,7 @@ export async function runCodexAppServerSession<T>(
   }
 
   function stderrDetail(): string {
-    return managed.stderrTail().trim().slice(0, STDERR_DETAIL_MAX_CHARS)
+    return sliceAtCodeUnitLimit(managed.stderrTail().trim(), STDERR_DETAIL_MAX_CHARS)
   }
 
   function buildEarlyExitError(): Error {

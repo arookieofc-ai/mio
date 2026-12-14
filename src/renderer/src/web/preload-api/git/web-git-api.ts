@@ -1,4 +1,6 @@
+import type { DiscardStagedReceipt } from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { createGitCommitActionsApi } from './web-git-commit-actions-api'
+import { callGitWriteRpc } from './web-git-write-rpc'
 import { createGitHistoryApi } from './web-git-history-api'
 import { createGitRebaseActionsApi } from './web-git-rebase-actions-api'
 import { createWebGitGenerationApi } from './web-git-generation-api'
@@ -156,13 +158,8 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
         pushTarget
       })
     },
-    fetch: async ({ worktreePath, pushTarget }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.fetch', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        pushTarget
-      })
-    },
+    fetch: ({ worktreePath, pushTarget }) =>
+      callGitWriteRpc('git.fetch', worktreePath, { pushTarget }),
     syncFork: async ({ worktreePath, expectedUpstream }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
       return callRuntimeResult(
@@ -174,28 +171,12 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
         60_000
       )
     },
-    push: async ({ worktreePath, publish, pushTarget }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.push', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        publish,
-        pushTarget
-      })
-    },
-    pull: async ({ worktreePath, pushTarget }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.pull', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        pushTarget
-      })
-    },
-    fastForward: async ({ worktreePath, pushTarget }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      await callRuntimeResult('git.fastForward', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        pushTarget
-      })
-    },
+    push: ({ worktreePath, publish, pushTarget }) =>
+      callGitWriteRpc('git.push', worktreePath, { publish, pushTarget }),
+    pull: ({ worktreePath, pushTarget }) =>
+      callGitWriteRpc('git.pull', worktreePath, { pushTarget }),
+    fastForward: ({ worktreePath, pushTarget }) =>
+      callGitWriteRpc('git.fastForward', worktreePath, { pushTarget }),
     branchDiff: async ({ worktreePath, filePath, compare, oldPath }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
       return callRuntimeResult('git.branchDiff', {
@@ -215,20 +196,9 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
         oldPath
       })
     },
-    commit: async ({ worktreePath, message }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.commit', {
-        worktree: toRuntimeWorktreeSelector(worktree.id),
-        message
-      })
-    },
+    commit: ({ worktreePath, message }) => callGitWriteRpc('git.commit', worktreePath, { message }),
     ...createGitCommitActionsApi(),
-    completeMerge: async ({ worktreePath }) => {
-      const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
-      return callRuntimeResult('git.completeMerge', {
-        worktree: toRuntimeWorktreeSelector(worktree.id)
-      })
-    },
+    completeMerge: ({ worktreePath }) => callGitWriteRpc('git.completeMerge', worktreePath),
     ...createWebGitGenerationApi(),
     stage: async ({ worktreePath, filePath }) => mutateGitPath('git.stage', worktreePath, filePath),
     resolveConflict: async ({ worktreePath, filePath, resolution }) =>
@@ -252,10 +222,19 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       mutateGitPaths('git.bulkUnstage', worktreePath, filePaths),
     discard: async ({ worktreePath, filePath }) =>
       mutateGitPath('git.discard', worktreePath, filePath),
-    bulkDiscard: async ({ worktreePath, filePaths }) => {
+    bulkDiscard: async ({ worktreePath, filePaths, stagedPaths }) => {
+      if (stagedPaths) {
+        const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
+        return callRuntimeResult<DiscardStagedReceipt>('git.bulkDiscard', {
+          worktree: toRuntimeWorktreeSelector(worktree.id),
+          filePaths: [],
+          stagedPaths
+        })
+      }
       for (const filePath of filePaths) {
         await mutateGitPath('git.discard', worktreePath, filePath)
       }
+      return undefined
     },
     remoteFileUrl: async ({ worktreePath, relativePath, line, endLine }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)

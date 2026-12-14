@@ -40,6 +40,8 @@ export type NativeChatTurnDiff = {
   truncated: boolean
 }
 
+const identityFileKey = (path: string): string => path
+
 /** Resolve a patch only when its inline card is opened. */
 export function nativeChatTurnDiffEditFile(
   edit: NativeChatTurnDiffEdit
@@ -52,7 +54,9 @@ export function nativeChatTurnDiffs(
   turnKeys: readonly (string | undefined)[],
   subagentSectionsOf?: ReadonlyMap<string, readonly string[]>,
   /** A turn only partly loaded, whose totals would read as the whole turn's. */
-  partialTurnKey?: string
+  partialTurnKey?: string,
+  /** One key per file however an edit spells its path (relative or absolute); the raw path without it. */
+  fileKey: (path: string) => string = identityFileKey
 ): Map<string, NativeChatTurnDiff> {
   const turns = new Map<string, Map<string, NativeChatTurnDiffFile>>()
   let editOrder = 0
@@ -69,11 +73,12 @@ export function nativeChatTurnDiffs(
         turns.set(turnKey, files)
       }
       for (const [fileIndex, file] of edit.files.entries()) {
-        const previous = files.get(file.path)
-        const renamed =
-          file.oldPath && file.oldPath !== file.path ? files.get(file.oldPath) : undefined
+        const key = fileKey(file.path)
+        const oldKey = file.oldPath ? fileKey(file.oldPath) : key
+        const previous = files.get(key)
+        const renamed = oldKey !== key ? files.get(oldKey) : undefined
         if (renamed) {
-          files.delete(renamed.path)
+          files.delete(oldKey)
         }
         const target: NativeChatDiffTarget = {
           messageId: message.id,
@@ -103,7 +108,7 @@ export function nativeChatTurnDiffs(
         entry.truncated ||= file.truncated
         entry.target = target
         entry.edits.push({ call, result: edit.result, fileIndex, target, order: editOrder++ })
-        files.set(file.path, entry)
+        files.set(key, entry)
       }
     }
   }
@@ -186,6 +191,7 @@ type CachedTurnDiffEntry = {
   messages: readonly NativeChatMessage[]
   partial: boolean
   sections: readonly (readonly string[] | undefined)[]
+  fileKey: (path: string) => string
   diff: NativeChatTurnDiff | undefined
 }
 
@@ -198,9 +204,14 @@ function sameTurnInputs(
   cached: CachedTurnDiffEntry,
   messages: readonly NativeChatMessage[],
   partial: boolean,
-  sections: readonly (readonly string[] | undefined)[]
+  sections: readonly (readonly string[] | undefined)[],
+  fileKey: (path: string) => string
 ): boolean {
-  if (cached.partial !== partial || cached.messages.length !== messages.length) {
+  if (
+    cached.partial !== partial ||
+    cached.fileKey !== fileKey ||
+    cached.messages.length !== messages.length
+  ) {
     return false
   }
   for (let index = 0; index < messages.length; index += 1) {
@@ -241,7 +252,8 @@ export function computeIncrementalNativeChatTurnDiffs(
   messages: readonly NativeChatMessage[],
   turnKeys: readonly (string | undefined)[],
   subagentSectionsOf?: ReadonlyMap<string, readonly string[]>,
-  partialTurnKey?: string
+  partialTurnKey?: string,
+  fileKey: (path: string) => string = identityFileKey
 ): { cache: NativeChatTurnDiffIncrementalCache; diffs: ReadonlyMap<string, NativeChatTurnDiff> } {
   const bucketed = new Map<
     string,
@@ -280,26 +292,22 @@ export function computeIncrementalNativeChatTurnDiffs(
     const partial = turnKey === partialTurnKey
     const cached = previous?.entries.get(turnKey)
     let diff: NativeChatTurnDiff | undefined
-    if (cached && sameTurnInputs(cached, bucket.messages, partial, bucket.sections)) {
+    if (cached && sameTurnInputs(cached, bucket.messages, partial, bucket.sections, fileKey)) {
       diff = cached.diff
     } else {
       const computed = nativeChatTurnDiffs(
         bucket.messages,
         bucket.messages.map(() => turnKey),
         subagentSectionsOf,
-        partialTurnKey
+        partialTurnKey,
+        fileKey
       ).get(turnKey)
       diff =
         cached?.diff && computed && sameNativeChatTurnDiff(cached.diff, computed)
           ? cached.diff
           : computed
     }
-    nextEntries.set(turnKey, {
-      messages: bucket.messages,
-      partial,
-      sections: bucket.sections,
-      diff
-    })
+    nextEntries.set(turnKey, { ...bucket, partial, fileKey, diff })
     if (diff) {
       nextDiffsMap.set(turnKey, diff)
     }

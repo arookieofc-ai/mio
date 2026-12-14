@@ -7,13 +7,16 @@ import type { BotRef } from '@/lib/bot-hosts'
  *  server's in its own page in Mio's browser; then followed until the host's installs change.
  *  Returns where it opened, so a dialog in the way can minimize, and the wait; null when a server's
  *  page couldn't open in its own session, which was said. */
-export function openGitHubInstallPage(
+export async function openGitHubInstallPage(
   bot: BotRef,
   url: string,
   waitMs?: number,
   options?: AwaitGitHubOptions
-): { destination: HttpLinkDestination; wait: GitHubWait } | null {
-  const destination = openBotHostPageOrSay(bot.hostId, url, { bot, local: 'link-setting' })
+): Promise<{ destination: HttpLinkDestination; wait: GitHubWait } | null> {
+  const destination = await openBotHostPageOrSay(bot.hostId, url, {
+    bot,
+    local: 'link-setting'
+  })
   if (destination === 'unrouted') {
     return null
   }

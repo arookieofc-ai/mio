@@ -10,7 +10,6 @@ import { cn } from '@/lib/class-names'
 import { workerDockChip, workerDockSummary } from './worker-dock-summary'
 import {
   workerDockEmptyCopy,
-  workerDockIsAgentKind,
   workerDockRegionLabel,
   workerDockSpokenTitle
 } from './worker-dock-labels'
@@ -41,7 +40,8 @@ import {
   useWorkerDockJumpLift,
   useWorkerDockOutsidePress
 } from './WorkerDockPill'
-import { useWorkerDockHover, useWorkerDockMorph } from './use-worker-dock-morph'
+import { useWorkerDockHover } from './use-worker-dock-hover'
+import { useWorkerDockMorph } from './use-worker-dock-morph'
 import { useWorkerChipPlacement } from './worker-chip-slot'
 import './worker-dock-morph.css'
 
@@ -102,9 +102,7 @@ export function WorkerDockRoster(props: {
     card,
     shown,
     expanded: props.expanded,
-    counts: [count, needsYou],
-    workers: sorted,
-    rows: props.rows
+    counts: [count, needsYou]
   })
   const activeIndex = useMemo(() => items.findIndex((row) => row.id === focused), [items, focused])
   const rowKeys = useMemo(() => items.map((item) => ({ key: item.id })), [items])
@@ -223,8 +221,14 @@ export function WorkerDockRoster(props: {
   const hover = useWorkerDockHover({
     root,
     card,
+    shown,
+    placement,
     expanded: props.expanded,
     onOpen: () => {
+      // A delayed open that outlived the dock's content has nothing to open.
+      if (!shown) {
+        return
+      }
       // The list opens under the pointer, so its order holds from the start.
       setHeld(sorted)
       props.onExpandedChange(true)
@@ -239,9 +243,7 @@ export function WorkerDockRoster(props: {
   const chip = workerDockChip(t, {
     summary,
     rows: itemCounts,
-    empty: top ? null : workerDockEmptyCopy(t, unlisted).title,
-    single: topRow && workerDockIsAgentKind(topRow.kind) ? workerDockRowTitle(topRow) : null,
-    open: props.expanded
+    empty: top ? null : workerDockEmptyCopy(t, unlisted).title
   })
   const named = chip.named
   return (
@@ -312,7 +314,6 @@ export function WorkerDockRoster(props: {
             top ? workerDockGlyph({ ...top, retired: topRow?.retired }) : unlisted && 'running'
           }
           label={chip.label}
-          titled={chip.titled}
           spokenLabel={chip.spoken}
           commandsOnly={named.commands > 0 && named.workers === 0}
           latest={topRow ? workerDockSpokenTitle(topRow.kind, workerDockRowTitle(topRow)) : count}
@@ -334,7 +335,7 @@ export function WorkerDockRoster(props: {
           }
           onToggle={(event) => {
             // A press on a chip the pointer opened pins it open instead of folding it.
-            if (hover.pin(event)) {
+            if (hover.press(event)) {
               return
             }
             // Opening under a pointer already inside the box (no pointerenter follows) holds the

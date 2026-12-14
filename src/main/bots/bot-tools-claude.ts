@@ -9,6 +9,7 @@ import { access, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { BotInheritedTool, BotToolServer } from '../../shared/bot-tools'
+import { stripByteOrderMark } from '../../shared/text/byte-order-mark'
 import {
   resolveClaudeGlobalConfigFile,
   toClaudeTrustKey
@@ -24,7 +25,7 @@ function record(value: unknown): Record<string, unknown> {
 
 async function readJson(path: string): Promise<Record<string, unknown>> {
   try {
-    return record(JSON.parse(await readFile(path, 'utf8')))
+    return record(JSON.parse(stripByteOrderMark(await readFile(path, 'utf8'))))
   } catch {
     return {}
   }

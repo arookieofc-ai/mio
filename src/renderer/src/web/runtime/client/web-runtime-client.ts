@@ -14,6 +14,7 @@ import type {
   RuntimeHostStatusResponse
 } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from './web-runtime-request-registry'
+import type { WebRuntimeRequestCallOptions } from './web-runtime-request-registry'
 import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { WebRuntimeConnectionTransport } from './web-runtime-connection-transport'
 import type { WebRuntimeCredentialSource } from '../security/web-runtime-credential-source'
@@ -111,7 +112,7 @@ export class WebRuntimeClient {
   call(
     method: string,
     params?: unknown,
-    options?: { timeoutMs?: number; signal?: AbortSignal; expectedConnectionEpoch?: number }
+    options?: WebRuntimeRequestCallOptions
   ): Promise<RuntimeRpcResponse<unknown>> {
     return method === 'status.get' && this.statusOwner
       ? this.statusOwner.refresh(options)

@@ -138,7 +138,7 @@ export async function connectBotTool(
     return null
   }
   if (answer.authorizationUrl) {
-    openBotHostPageOrSay(bot.hostId, answer.authorizationUrl, { bot, local: 'system' })
+    await openBotHostPageOrSay(bot.hostId, answer.authorizationUrl, { bot, local: 'system' })
   }
   return answer.authorizationUrl
 }

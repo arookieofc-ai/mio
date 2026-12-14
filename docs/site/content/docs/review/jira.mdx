@@ -60,6 +60,10 @@ If you don't use Jira at all, hide it from the source picker via [Settings → T
   account settings if you stop using Mio.
 </Callout>
 
+## Response language
+
+Jira can use the request language for names and messages, for example when the account has no saved language. When Mio's own Node server (miod) sends Jira requests, Mio asks for English. To ask for a different language, set `MIO_JIRA_ACCEPT_LANGUAGE` in the environment of the process that sends the Jira requests, for example `MIO_JIRA_ACCEPT_LANGUAGE=de`. For a remote host, set the variable in the environment of the server process on that host, for example miod. The variable in the desktop environment does not reach the remote host. The variable also applies to the desktop app. Without it, the desktop app sends the Chromium locale, which comes from the operating system. The language that you select in Mio's settings does not change this header.
+
 ## Next steps
 
 - [Linear items drawer](/docs/review/linear) — same flow against Linear.

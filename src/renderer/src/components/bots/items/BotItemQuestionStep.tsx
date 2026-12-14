@@ -40,6 +40,13 @@ export const BOT_ITEM_CHIP_RECOMMENDED =
 export const BOT_ITEM_OPEN_QUESTION =
   'font-semibold [&_p]:font-semibold [&>*]:text-sm [&>*]:leading-5'
 
+/** An open question and its quick replies: a tinted block inset from the body on both sides. */
+export const BOT_ITEM_OPEN_QUESTION_BLOCK =
+  'mx-2 rounded-[10px] border border-border bg-foreground/[0.035] p-2 dark:bg-foreground/[0.04]'
+
+/** The open question's words, inset above its replies. */
+export const BOT_ITEM_OPEN_QUESTION_TEXT = `${BOT_ITEM_OPEN_QUESTION} px-2 pt-0.5`
+
 /** A line's pick: solid, with a check. */
 const CHIP_PICKED =
   'flex items-center gap-1.5 border-foreground bg-foreground text-background hover:bg-foreground/90'
@@ -290,71 +297,73 @@ export function BotItemQuestionStep({
           ) : null
         return (
           <div key={decision.question} className={divider}>
-            <div className={cn('min-w-0', BOT_ITEM_OPEN_QUESTION)}>
-              <BotItemMarkdown text={decision.question} />
-            </div>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {decision.replies.map((reply, at) => {
-                const picked = botItemHeldAnswerIsReply(pick, reply.label)
-                return (
-                  <TextTooltip key={reply.label} text={botItemChipTitle(reply, recommended)}>
-                    <button
-                      ref={(node) => {
-                        target(`${index}:reply:${reply.label}`)(node)
-                        if (at === 0) {
-                          target(`${index}:first`)(node)
-                        }
-                      }}
-                      type="button"
-                      aria-pressed={picked}
-                      className={cn(
-                        BOT_ITEM_CHIP,
-                        CHIP_ACTION,
-                        // Recommended reads by its star alone: only a pick is filled.
-                        picked ? CHIP_PICKED : 'text-foreground'
-                      )}
-                      onClick={(event) => {
-                        if (event.altKey || event.shiftKey) {
-                          ownWords(index, reply.label)
-                        } else {
-                          choose(index, reply.label)
-                        }
-                      }}
-                    >
-                      {picked ? <Check className="size-3 shrink-0" /> : null}
-                      <span className="min-w-0 max-w-full">
-                        {/* The star marks the recommended reply until the line has a pick. */}
-                        {pick === null ? <BotItemChipWords reply={reply} /> : reply.label}
-                      </span>
-                    </button>
-                  </TextTooltip>
-                )
-              })}
-              {pick !== null && typed(index) ? (
-                // A typed answer: back into the box, with what rides along, whose Enter holds it again.
-                <button
-                  // Reopening a typed pick focuses it, as a picked reply would be.
-                  ref={target(`${index}:reply:${pick.words}`)}
-                  type="button"
-                  className={cn(BOT_ITEM_CHIP, CHIP_ACTION, CHIP_PICKED)}
-                  onClick={() => ownWords(index, pick)}
-                >
-                  <Pencil className="size-3 shrink-0" />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {botItemShownAnswer(pick).words}
-                  </span>
-                </button>
-              ) : null}
-              {typeControl && iconOnly ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>{typeControl}</TooltipTrigger>
-                  <TooltipContent side="top" sideOffset={4}>
-                    {typeAnswer}
-                  </TooltipContent>
-                </Tooltip>
-              ) : (
-                typeControl
-              )}
+            <div className={BOT_ITEM_OPEN_QUESTION_BLOCK}>
+              <div className={cn('min-w-0', BOT_ITEM_OPEN_QUESTION_TEXT)}>
+                <BotItemMarkdown text={decision.question} />
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {decision.replies.map((reply, at) => {
+                  const picked = botItemHeldAnswerIsReply(pick, reply.label)
+                  return (
+                    <TextTooltip key={reply.label} text={botItemChipTitle(reply, recommended)}>
+                      <button
+                        ref={(node) => {
+                          target(`${index}:reply:${reply.label}`)(node)
+                          if (at === 0) {
+                            target(`${index}:first`)(node)
+                          }
+                        }}
+                        type="button"
+                        aria-pressed={picked}
+                        className={cn(
+                          BOT_ITEM_CHIP,
+                          CHIP_ACTION,
+                          // Recommended reads by its star alone: only a pick is filled.
+                          picked ? CHIP_PICKED : 'text-foreground'
+                        )}
+                        onClick={(event) => {
+                          if (event.altKey || event.shiftKey) {
+                            ownWords(index, reply.label)
+                          } else {
+                            choose(index, reply.label)
+                          }
+                        }}
+                      >
+                        {picked ? <Check className="size-3 shrink-0" /> : null}
+                        <span className="min-w-0 max-w-full">
+                          {/* The star marks the recommended reply until the line has a pick. */}
+                          {pick === null ? <BotItemChipWords reply={reply} /> : reply.label}
+                        </span>
+                      </button>
+                    </TextTooltip>
+                  )
+                })}
+                {pick !== null && typed(index) ? (
+                  // A typed answer: back into the box, with what rides along, whose Enter holds it again.
+                  <button
+                    // Reopening a typed pick focuses it, as a picked reply would be.
+                    ref={target(`${index}:reply:${pick.words}`)}
+                    type="button"
+                    className={cn(BOT_ITEM_CHIP, CHIP_ACTION, CHIP_PICKED)}
+                    onClick={() => ownWords(index, pick)}
+                  >
+                    <Pencil className="size-3 shrink-0" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {botItemShownAnswer(pick).words}
+                    </span>
+                  </button>
+                ) : null}
+                {typeControl && iconOnly ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>{typeControl}</TooltipTrigger>
+                    <TooltipContent side="top" sideOffset={4}>
+                      {typeAnswer}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : (
+                  typeControl
+                )}
+              </div>
             </div>
           </div>
         )

@@ -19,6 +19,10 @@ import type {
   OpenIdeaSaveTextResult
 } from '../../../../../../shared/rpc-contract/editor/openidea-save-text'
 import { toLf } from '../../../../../../shared/editor/saving/editor-end-of-line'
+import {
+  stripByteOrderMark,
+  withByteOrderMarkOf
+} from '../../../../../../shared/text/byte-order-mark'
 import type { AppStoreApi } from '../queue/editor-save-queue-contract'
 import type { EditorSaveTrigger } from '../queue/editor-save-disk-precondition'
 import { hasEditorBytesDraft } from '../bytes/editor-bytes-documents'
@@ -146,8 +150,15 @@ export function editorSaveSourceActions(
     return null
   }
   return (async () => {
-    const organized = organize ? await runIdeAction('organizeImports', text) : text
+    const body = stripByteOrderMark(text)
+    const organized = organize ? await runIdeAction('organizeImports', body) : body
     const result = format ? await formatOnHost(organized) : organized
-    return adoptEditorSaveText(store, recordId, text, result, assertCurrent)
+    return adoptEditorSaveText(
+      store,
+      recordId,
+      text,
+      withByteOrderMarkOf(text, result),
+      assertCurrent
+    )
   })()
 }

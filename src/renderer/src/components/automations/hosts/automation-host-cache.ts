@@ -67,6 +67,8 @@ export type AutomationHostCache = {
 type CacheRecord = AutomationHostCacheEntry & {
   ref: StableAutomationCatalogRef
   authorityKey: string
+  /** Set by invalidation until the next commit, so a cancelled or fenced refetch is retried instead of read as fresh. */
+  invalidated: boolean
 }
 
 function defaultConnectionGeneration(authority: StableAutomationAuthorityRef): number {
@@ -80,6 +82,7 @@ function emptyRecord(ref: StableAutomationCatalogRef, catalogGeneration: number)
   return {
     ref,
     authorityKey: automationAuthorityCatalogKey(ref.authority),
+    invalidated: false,
     data: [],
     fetchedAt: null,
     attempt: 0,
@@ -155,6 +158,11 @@ export function createAutomationHostCache(
     }
   }
 
+  const invalidateRecord = (record: CacheRecord): void => {
+    bump(record)
+    record.invalidated = true
+  }
+
   return {
     get: (ref) => records.get(hostStableKey(ref)) ?? null,
     getByKey: (stableKey) => records.get(stableKey) ?? null,
@@ -163,7 +171,7 @@ export function createAutomationHostCache(
       if (!record || record.fetchedAt === null) {
         return 'missing'
       }
-      return now() - record.fetchedAt < ttlMs ? 'fresh' : 'stale'
+      return !record.invalidated && now() - record.fetchedAt < ttlMs ? 'fresh' : 'stale'
     },
     beginRequest: (ref) => {
       const record = ensure(ref)
@@ -196,6 +204,7 @@ export function createAutomationHostCache(
       settle(fence, (record) => {
         record.data = input.rows
         record.fetchedAt = now()
+        record.invalidated = false
         record.attempt = 0
         record.error = null
         if (input.orphanCount !== undefined && input.orphanCount !== null) {
@@ -209,7 +218,7 @@ export function createAutomationHostCache(
         record.error = error
       }),
     invalidate: (ref) => {
-      bump(ensure(ref))
+      invalidateRecord(ensure(ref))
       notify()
     },
     supersede: (ref) => {
@@ -219,7 +228,7 @@ export function createAutomationHostCache(
     invalidateKey: (stableKey) => {
       const record = records.get(stableKey)
       if (record) {
-        bump(record)
+        invalidateRecord(record)
         notify()
       }
     },
@@ -241,7 +250,7 @@ export function createAutomationHostCache(
       const invalidated: string[] = []
       for (const [key, record] of records) {
         if (record.authorityKey === authorityKey) {
-          bump(record)
+          invalidateRecord(record)
           invalidated.push(key)
         }
       }

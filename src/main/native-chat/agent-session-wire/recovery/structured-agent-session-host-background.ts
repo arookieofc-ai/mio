@@ -8,10 +8,11 @@ import {
 } from './structured-agent-session-usage-limit-chain'
 import { isUsageLimitChatOpen } from './structured-agent-session-usage-limit-disposition'
 import type { AgentSessionStatusSummary } from '../../../../shared/agent-session/agent-session-wire'
+import { usageLimitContinueHostCalls } from './structured-agent-session-usage-limit-goal-resume'
 
 export function start(
   context: StructuredAgentSessionMutationContext,
-  host: Pick<StructuredAgentSessionHost, 'send'>,
+  host: Parameters<typeof usageLimitContinueHostCalls>[0],
   delivery: Pick<StructuredAgentSessionClientDelivery, 'publishStatus' | 'readUsageLimitCut'>
 ): StructuredAgentSessionUsageLimitContinue {
   const limit = new StructuredAgentSessionUsageLimitContinue({
@@ -20,7 +21,7 @@ export function start(
     readLoadedCut: delivery.readUsageLimitCut,
     readSavedCut: (id) => readSavedUsageLimitCut(context.deps.journalDatabase, id),
     serialize: context.serialize,
-    send: (params) => host.send({ callerKey: 'trusted-local:usage-limit-continue' }, params),
+    ...usageLimitContinueHostCalls(host, context.now),
     publish: delivery.publishStatus,
     now: context.now
   })

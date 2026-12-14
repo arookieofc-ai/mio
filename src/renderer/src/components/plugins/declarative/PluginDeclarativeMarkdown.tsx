@@ -13,7 +13,6 @@ import {
   PluginDeclarativeHostServicesContext
 } from './plugin-declarative-assets'
 import { PluginDeclarativeImage } from './PluginDeclarativeImage'
-import { TextTooltip } from '@/components/ui/tooltip'
 
 const MarkdownGestureContext = createContext('')
 
@@ -25,16 +24,14 @@ function MarkdownLink({ href, children }: { href?: string; children?: React.Reac
     return <span>{children}</span>
   }
   return (
-    <TextTooltip text={href}>
-      <button
-        type="button"
-        role="link"
-        className="cursor-pointer text-primary underline underline-offset-2 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-        onClick={() => openLink?.(href, gestureId)}
-      >
-        {children}
-      </button>
-    </TextTooltip>
+    <button
+      type="button"
+      role="link"
+      className="cursor-pointer text-primary underline underline-offset-2 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      onClick={() => openLink?.(href, gestureId)}
+    >
+      {children}
+    </button>
   )
 }
 

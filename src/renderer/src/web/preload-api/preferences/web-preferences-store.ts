@@ -12,7 +12,7 @@ import {
 import { readStoredWebRuntimeEnvironment } from '../../pairing/web-runtime-environment'
 import {
   mergeSettings,
-  stripRetiredWebChatSettings,
+  stripBrowserLocalRuntimeSettings,
   migrateStoredWebSettings,
   needsChatUiChoiceCarry,
   retainOriginalWebChatSetting,
@@ -236,10 +236,7 @@ export async function syncRuntimeBackedSettings(
               )
             : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
         chatSettings.publish(requestedEnvironment, result.settings)
-        const runtimeSettings = stripRetiredWebChatSettings(result.settings)
-        delete runtimeSettings.nativeChatAutoContinueAfterUsageLimit
-        delete runtimeSettings.agentDefaultSurface
-        delete runtimeSettings.nativeChatProviders
+        const runtimeSettings = stripBrowserLocalRuntimeSettings(result.settings)
         delete runtimeSettings.activeRuntimeEnvironmentId
         const updatedVisibilityDefaults = normalizeWorktreeVisibilityDefaults(
           runtimeSettings.worktreeVisibilityDefaults
@@ -252,8 +249,6 @@ export async function syncRuntimeBackedSettings(
           webRuntimeState.worktreeVisibilityDefaultsRuntimeValue = updatedVisibilityDefaults
         }
         delete runtimeSettings.worktreeVisibilityDefaults
-        // Host voice is read only through followHostVoiceSettings, which also checks this page can capture.
-        delete runtimeSettings.voice
         if (requireActiveEnvironmentOrNull()?.id !== requestedEnvironment.id) {
           delete runtimeSettings.worktreeCardDetailsRow
         }

@@ -6,6 +6,7 @@ describe('quoteCliCommandArgument on Windows', () => {
     MIO_TERMINAL_WINDOWS_SHELL: process.env.MIO_TERMINAL_WINDOWS_SHELL,
     MIO_WINDOWS_SHELL: process.env.MIO_WINDOWS_SHELL,
     MSYSTEM: process.env.MSYSTEM,
+    MIO_CLI_WSL_DISTRO: process.env.MIO_CLI_WSL_DISTRO,
     PROMPT: process.env.PROMPT,
     SHELL: process.env.SHELL
   }
@@ -25,6 +26,7 @@ describe('quoteCliCommandArgument on Windows', () => {
     delete process.env.MIO_TERMINAL_WINDOWS_SHELL
     delete process.env.MIO_WINDOWS_SHELL
     delete process.env.MSYSTEM
+    delete process.env.MIO_CLI_WSL_DISTRO
     delete process.env.PROMPT
     delete process.env.SHELL
   }
@@ -57,6 +59,14 @@ describe('quoteCliCommandArgument on Windows', () => {
     process.env.MSYSTEM = 'MINGW64'
 
     expect(quoteCliCommandArgument('path:C:/work/$review')).toBe("'path:C:/work/$review'")
+    expect(quoteCliCommandArgument("C:/it's `n $(x)")).toBe(`'C:/it'\\''s \`n $(x)'`)
+  })
+
+  it('uses POSIX quoting for a WSL caller even with a Windows shell override', () => {
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    clearShellEnv()
+    process.env.MIO_CLI_WSL_DISTRO = 'Ubuntu'
+    process.env.MIO_WINDOWS_SHELL = 'powershell.exe'
     expect(quoteCliCommandArgument("C:/it's `n $(x)")).toBe(`'C:/it'\\''s \`n $(x)'`)
   })
 })

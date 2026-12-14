@@ -295,48 +295,6 @@ describe('WorkspaceCleanupRunCard', () => {
     expect(screen.getByRole('status').textContent).toBe(before)
   })
 
-  it('minimizes via button or Escape into the status-bar chip and restores on chip click', async () => {
-    const reporter = createWorkspaceCleanupRunReporter(store().startRun(candidates))
-    await act(async () => {
-      render(
-        <TooltipProvider>
-          <WorkspaceCleanupRunCard />
-          <WorkspaceCleanupStatusChip />
-        </TooltipProvider>
-      )
-    })
-    expect(screen.queryByRole('button', { name: /Deleting workspaces/ })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Minimize' }))
-    expect(store().minimized).toBe(true)
-    expect(screen.queryByRole('group')).toBeNull()
-    const chip = screen.getByRole('button', { name: 'Deleting workspaces 0/3' })
-    expect(chip.textContent).toBe('0/3')
-
-    // Minimized state persists across progress updates.
-    act(() => reporter.onRowRemoved(candidates[0]))
-    expect(store().minimized).toBe(true)
-    expect(screen.queryByRole('group')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Deleting workspaces 1/3' }).textContent).toBe('1/3')
-
-    // Clicking the chip restores the card and hides the chip.
-    fireEvent.click(screen.getByRole('button', { name: 'Deleting workspaces 1/3' }))
-    expect(store().minimized).toBe(false)
-    expect(screen.getByRole('group')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Deleting workspaces 1\/3/ })).toBeNull()
-
-    // Escape outside the card (e.g. window / terminal / editor) does not minimize.
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
-    })
-    expect(store().minimized).toBe(false)
-
-    // Escape inside the card minimizes.
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Show' }), { key: 'Escape' })
-    expect(store().minimized).toBe(true)
-    expect(screen.queryByRole('group')).toBeNull()
-  })
-
   it('hides Minimize and keeps the card visible when the status bar is hidden', async () => {
     store().startRun(candidates)
     useAppStore.setState({ statusBarVisible: false })

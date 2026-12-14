@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import type { HostInstance } from 'react-native'
 import { ALargeSmall, Columns2, SquareChevronRight } from 'lucide-react-native'
 import { MobileAgentSessionHistoryIcon } from '../agent-history/MobileAgentSessionHistoryIcon'
@@ -14,6 +14,11 @@ import {
 } from './native-chat/history/mobile-terminal-chat-continuation-actions'
 import { continueMobileTerminalInChat } from './mobile-terminal-chat-continuation'
 import { useWorkspaceOnPairedHost } from '../navigation/workspace-execution-host'
+import type { MobileSessionTab } from './tabs/mobile-session-tabs'
+import {
+  mobileSessionHeaderMenuScopeKey,
+  resolveMobileSessionHeaderMenu
+} from './mobile-header-menu-target'
 
 type Props = {
   controller: MobileSessionController
@@ -24,10 +29,12 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const {
+    hostId,
+    worktreeId,
     isFolderWorkspaceRoute,
     isFloatingWorkspaceRoute,
-    showHeaderMoreActions,
-    setShowHeaderMoreActions,
+    headerMoreActionsTarget,
+    setHeaderMoreActionsTarget,
     showAgentSessionHistoryAction,
     openAgentSessionHistory,
     canSplitTerminals,
@@ -35,11 +42,30 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
     setShowTerminalLayout,
     setTextSizeSheet,
     showNativeChat,
-    activeSessionTab,
+    activeSessionTabId,
+    sessionTabs,
     connState,
     createTabBusy,
     handleOpenQuickCommands
   } = controller
+  const scopeKey = mobileSessionHeaderMenuScopeKey(hostId, worktreeId)
+  const menu = resolveMobileSessionHeaderMenu({
+    target: headerMoreActionsTarget,
+    scopeKey,
+    activeSessionTabId,
+    sessionTabs
+  })
+  useEffect(() => {
+    if (menu.stale) {
+      setHeaderMoreActionsTarget(null)
+    }
+  }, [menu.stale, setHeaderMoreActionsTarget])
+  // Hold the last open tab across the close fade so rows stay stable while fading out.
+  const [renderedTab, setRenderedTab] = useState<MobileSessionTab | null>(null)
+  if (menu.visible && renderedTab !== menu.tab) {
+    setRenderedTab(menu.tab)
+  }
+  const menuTab = menu.visible ? menu.tab : renderedTab
   const workspaceOnPairedHost = useWorkspaceOnPairedHost()
   const tabActionsDisabled = createTabBusy || connState !== 'connected'
   // Files, Source control and Checks live in the tabs sidebar.
@@ -74,11 +100,7 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
         ]
       : [])
   ]
-  const textSizeSheet = showNativeChat
-    ? 'chat'
-    : activeSessionTab?.type === 'terminal'
-      ? 'terminal'
-      : null
+  const textSizeSheet = showNativeChat ? 'chat' : menuTab?.type === 'terminal' ? 'terminal' : null
   const view: ActionSheetAction[] = [
     ...(canSplitTerminals || terminalSplitActive
       ? [
@@ -106,27 +128,27 @@ export function MobileSessionHeaderMoreMenu({ controller, anchorRef }: Props) {
   const tabs: ActionSheetAction[] = [
     ...getMobileNativeChatCliForkActions({
       controller,
-      tab: activeSessionTab?.type === 'agent-session' ? activeSessionTab : null,
+      tab: menuTab?.type === 'agent-session' ? menuTab : null,
       workspaceOnPairedHost,
-      onDismiss: () => setShowHeaderMoreActions(false),
+      onDismiss: () => setHeaderMoreActionsTarget(null),
       t
     }).map((action) => ({ ...action, disabled: tabActionsDisabled })),
     ...getMobileTerminalChatContinuationActions({
       continuation: resolveMobileTerminalChatContinuation({
-        tab: activeSessionTab,
+        tab: menuTab,
         hostCapabilities: controller.hostCapabilities
       }),
-      onDismiss: () => setShowHeaderMoreActions(false),
+      onDismiss: () => setHeaderMoreActionsTarget(null),
       onContinue: (continuation) => void continueMobileTerminalInChat(controller, continuation),
       t
     }).map((action) => ({ ...action, disabled: tabActionsDisabled }))
   ]
   return (
     <PullDownMenu
-      visible={showHeaderMoreActions}
+      visible={menu.visible}
       anchorRef={anchorRef}
       groups={[panels, view, tabs]}
-      onClose={() => setShowHeaderMoreActions(false)}
+      onClose={() => setHeaderMoreActionsTarget(null)}
     />
   )
 }

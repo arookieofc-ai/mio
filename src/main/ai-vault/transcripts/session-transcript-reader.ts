@@ -12,7 +12,13 @@ import {
   noteTranscriptSourceFailure
 } from '../parsing/session-scanner-jsonl-reader'
 import { isZstdTranscriptPath } from '../../native-chat/transcript-streaming/transcript-zstd-decompression'
-import type { ResumableSessionParseState, SessionFileCandidate } from '../session-scanner-types'
+import { isAntigravityChunkTranscriptPath } from '../scanners/antigravity/session-scanner-antigravity-paths'
+import { readResumableAntigravityChunkTranscript } from '../scanners/antigravity/antigravity-chunk-resumable-reader'
+import {
+  fileVersionStamp,
+  type ResumableSessionParseState,
+  type SessionFileCandidate
+} from '../session-scanner-types'
 import {
   invalidateSessionParseCacheEntry,
   type SessionParseResumePoint
@@ -42,7 +48,7 @@ export type TranscriptReadStats = {
 
 export type ResumableTranscriptRead = {
   session: AiVaultSession | null
-  resume: SessionParseResumePoint
+  resume: SessionParseResumePoint | null
 }
 
 /** Drop the reader-owned resume point so lagging consumers can receive a full replacement stream. */
@@ -62,6 +68,9 @@ export async function readResumableTranscript(
   }
 ): Promise<ResumableTranscriptRead> {
   const { file } = args.candidate
+  if (args.candidate.agent === 'antigravity' && isAntigravityChunkTranscriptPath(file.path)) {
+    return readResumableAntigravityChunkTranscript(args)
+  }
   const resume = args.resume
   // Codex .jsonl.zst archives never grow; decoded offsets cannot address their compressed bytes.
   const archived = isZstdTranscriptPath(file.path)
@@ -220,7 +229,7 @@ export async function readWholeTranscript(
     throwIfAiVaultScanCancelled(args.signal)
     channel.finishRead({
       session: consumerSession,
-      byteOffset: file.sizeBytes ?? 0,
+      byteOffset: fileVersionStamp(file) ?? 0,
       incomplete: false
     })
     return session

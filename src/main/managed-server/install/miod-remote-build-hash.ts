@@ -2,6 +2,7 @@ import { MIOD_LAUNCHER_FILENAME } from '../../../shared/remote-runtime/miod-dist
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import { execMiodRemote, type MiodRemoteExecTarget } from './miod-remote-runtime-control'
 import { miodWindowsSlotOpCommand } from './miod-remote-windows-node'
+import { remoteSha256Command } from './remote-sha256-command'
 import { MIOD_BUILD_HASH_MARKER as BUILD_HASH_MARKER } from '../host-state/miod-windows-host-script'
 import {
   isWindowsRemoteHost,
@@ -34,11 +35,9 @@ export function remoteMiodBuildHashCommand(
     ])
   }
   const path = quotePosixShell(joinRemotePath(host, remoteInstallDir, MIOD_LAUNCHER_FILENAME))
-  // GNU/BusyBox provide sha256sum, macOS shasum; both print the digest first.
   return [
     `[ -f ${path} ] && [ -r ${path} ] || exit 1;`,
-    `mio_hash=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum ${path} | awk '{print $1}';`,
-    `elif command -v shasum >/dev/null 2>&1; then shasum -a 256 ${path} | awk '{print $1}'; fi);`,
+    `mio_hash=$(${remoteSha256Command(path)});`,
     `case "$mio_hash" in [0-9a-fA-F][0-9a-fA-F]*) printf '%s %.16s\\n' ${quotePosixShell(BUILD_HASH_MARKER)} "$mio_hash";; esac`
   ].join(' ')
 }

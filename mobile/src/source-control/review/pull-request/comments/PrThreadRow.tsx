@@ -115,11 +115,15 @@ export function PrThreadRow({
   const resolveBusy = canResolve && root.threadId ? actions.isResolveBusy(root.threadId) : false
   const canMutate =
     actions !== undefined && group.kind === 'standalone' && canEditComment(root, actions.prRepo)
-  const openThread = group.kind === 'thread' && onOpenThread ? () => onOpenThread(false) : undefined
+  const openThread = onOpenThread && !editing ? () => onOpenThread(false) : undefined
   const ask =
     askToFix && bot && group.kind === 'thread' && root.isResolved !== true ? askToFix : null
-  const replyInThread =
-    group.kind === 'thread' && onOpenThread ? () => onOpenThread(true) : undefined
+  const primaryLink =
+    onOpenThread && !editing
+      ? actions !== undefined && group.kind === 'thread'
+        ? { label: t('pullRequest.commentCard.reply', 'Reply'), onPress: () => onOpenThread(true) }
+        : { label: t('common.open', 'Open'), onPress: () => onOpenThread(false) }
+      : null
   const menuGroups: ActionSheetAction[][] = [
     root.url
       ? [
@@ -149,6 +153,7 @@ export function PrThreadRow({
         ]
       : []
   ].filter((items) => items.length > 0)
+  const showLinks = !editing && Boolean(primaryLink || canResolve || ask)
   const content = (
     <>
       <View style={styles.head}>
@@ -222,7 +227,7 @@ export function PrThreadRow({
             </Text>
           </View>
         ) : null}
-        {actions && !editing && (openThread || canResolve) ? (
+        {showLinks ? (
           <View style={styles.links}>
             {ask ? (
               <PrTextLink
@@ -233,11 +238,8 @@ export function PrThreadRow({
                 busy={ask.busy}
                 disabled={ask.disabled}
               />
-            ) : openThread ? (
-              <PrTextLink
-                label={t('pullRequest.commentCard.reply', 'Reply')}
-                onPress={replyInThread ?? openThread}
-              />
+            ) : primaryLink ? (
+              <PrTextLink label={primaryLink.label} onPress={primaryLink.onPress} />
             ) : null}
             {canResolve ? (
               <PrTextLink
@@ -257,9 +259,11 @@ export function PrThreadRow({
   )
   return (
     <>
-      {/* Touch only: a button role would hide the links and ⋯ inside from VoiceOver; Reply opens the thread. */}
+      {/* Touch only: accessible={false} keeps links and ⋯ reachable in VoiceOver; Reply or Open drills in. */}
       {openThread ? (
         <Pressable
+          accessible={false}
+          tabIndex={-1}
           style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           onPress={openThread}
         >

@@ -1,5 +1,6 @@
 import { prepareAndInvokeAppRestart } from '../../../shared/desktop-api/renderer-restart-wiring'
 import { normalizeUpdateDelayDays } from '../../../shared/updater/update-delay'
+import { resolveAutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
 import type { PreloadApi } from '../../../shared/desktop-api/api-types'
 import type {
   ChangelogData,
@@ -176,22 +177,37 @@ export function scheduleTauriUpdateChecks(): () => void {
   }
   let disposed = false
   let timer: ReturnType<typeof setTimeout>
+  async function installAvailableUpdate(version: string): Promise<void> {
+    const beforeDownload = await window.api.settings.get()
+    if (disposed || resolveAutomaticUpdateMode(beforeDownload) !== 'auto') {
+      return
+    }
+    await invokeNative('mio_updater_download', { expectedVersion: version })
+    if (disposed) {
+      return
+    }
+    const beforeInstall = await window.api.settings.get()
+    if (!disposed && resolveAutomaticUpdateMode(beforeInstall) === 'auto') {
+      await installUpdate(version)
+    }
+  }
+
   async function check(): Promise<void> {
     try {
-      if ((await window.api.app.getIdentity()).isDev) {
+      if ((await window.api.app.getIdentity()).isDev || disposed) {
         return
       }
       const settings = await window.api.settings.get()
-      const status = await invokeNative<NativeUpdaterStatus>('mio_updater_check', {
-        args: {
-          userInitiated: false,
-          delayDays: normalizeUpdateDelayDays(settings.updateDelayDays)
-        }
-      })
-      if (!disposed && status.state === 'available' && settings.automaticUpdates) {
-        await invokeNative('mio_updater_download', { expectedVersion: status.version })
-        if (!disposed && (await window.api.settings.get()).automaticUpdates) {
-          await installUpdate(status.version)
+      const mode = resolveAutomaticUpdateMode(settings)
+      if (!disposed && mode !== 'off') {
+        const status = await invokeNative<NativeUpdaterStatus>('mio_updater_check', {
+          args: {
+            userInitiated: false,
+            delayDays: normalizeUpdateDelayDays(settings.updateDelayDays)
+          }
+        })
+        if (!disposed && status.state === 'available' && mode === 'auto') {
+          await installAvailableUpdate(status.version)
         }
       }
     } catch (error) {

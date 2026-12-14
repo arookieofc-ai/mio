@@ -19,7 +19,12 @@ export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
         'status bar'
       ),
       ...translateSearchKeyword('auto.components.settings.accounts.search.c759741d77', 'quota'),
-      ...translateSearchKeyword('auto.components.settings.accounts.search.f2d666a886', 'optional')
+      ...translateSearchKeyword('auto.components.settings.accounts.search.f2d666a886', 'optional'),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.be3a748ebb',
+        'Claude accounts'
+      )
     ]
   },
   {

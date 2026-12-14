@@ -4,10 +4,8 @@
 // The owner's reply quotes the question line it answers (bot-item-question-answers.ts); the move the
 // first one caused (`cause: 'answer'`) is not shown while the question is loaded. Answers recorded by
 // older hosts are replies like any other.
-import { botItemCommentFiles } from './bot-item-comment-files'
-import { botItemNamedAnswers, botItemWordsBesideAnswers } from './bot-item-answer-lines'
+import { botItemWordsBesideAnswers } from './bot-item-answer-lines'
 import {
-  botItemCommentImages,
   botItemLinksOnePerChain,
   type BotItem,
   type BotItemEvent,
@@ -32,6 +30,8 @@ export type BotItemActivityEntry =
       waiting: boolean
       /** On an ask: per question line, the owner comment that answered it. */
       answers?: (BotItemEvent | null)[]
+      /** A single written reply is already shown in full on its own card. */
+      answerOnOwnCard?: boolean
       /** On an ask: per line, answered only by order (a comment naming no line). */
       byOrder?: boolean[]
       /** On an ask a later one replaced, or answered with the rest skipped: its open lines take no answer. */
@@ -41,8 +41,6 @@ export type BotItemActivityEntry =
       /** The owner's words sent with answers to several questions: the answers read on the ask's lines,
        *  so the card shows only these, quoting no question. */
       beside?: string
-      /** The owner's answer reads in full on its ask's lines ("Question → answer"): no card of its own. */
-      onAsk?: true
     }
   | { kind: 'worker'; key: string; at: number; phase: 'started' | 'finished'; link: DispatchLink }
 
@@ -59,33 +57,6 @@ function answeredQuestion(event: BotItemEvent): string | null {
     typeof event.data.answers === 'string'
     ? event.data.answers
     : null
-}
-
-/** An answer the ask's lines show whole: words only, no recorded picks, images or files, and where it
- *  names its lines, nothing but those lines. */
-function readsOnAsk(event: BotItemEvent, pairing: BotItemQuestionPairing): boolean {
-  const text = typeof event.data.text === 'string' ? event.data.text : ''
-  const paired = pairing.replies.get(event.id)
-  const ask = paired ? pairing.questions.get(paired.questionId) : undefined
-  if (!ask) {
-    return false
-  }
-  const { shape } = ask
-  // With several questions, a comment that named no line is a comment of its own.
-  if (
-    shape.decisions.length > 1 &&
-    ask.answers.some((answer, index) => answer?.id === event.id && ask.byOrder[index])
-  ) {
-    return false
-  }
-  const lines = text.split('\n').filter((line) => line.trim())
-  const named = botItemNamedAnswers(shape, text).filter((words) => words !== null).length
-  return (
-    (named === 0 || named === lines.length) &&
-    !Array.isArray(event.data.decisions) &&
-    botItemCommentImages(event.data).length === 0 &&
-    botItemCommentFiles(text).files.length === 0
-  )
 }
 
 /** The owner's words beside the answers a comment gave an ask of several questions by name. */
@@ -204,6 +175,7 @@ function eventEntries(
     const beside = besideAnswers(event, pairing)
     const replyTo = beside === null ? replyQuote(event, comments, pairing) : undefined
     const asked = pairing.questions.get(event.id)
+    const reply = asked?.answers.length === 1 ? asked.answers[0]?.data : undefined
     entries.push({
       kind: 'comment',
       key: event.id,
@@ -214,10 +186,12 @@ function eventEntries(
         ? asked.waiting
         : event.id === item.question?.eventId && event.actor.kind !== 'owner' && !askWaiting,
       ...(asked ? { answers: asked.answers, byOrder: asked.byOrder } : {}),
+      ...(typeof reply?.text === 'string' && reply.text.trim() && !Array.isArray(reply.decisions)
+        ? { answerOnOwnCard: true }
+        : {}),
       ...(asked?.ended ? { ended: asked.ended } : {}),
       ...(replyTo ? { replyTo } : {}),
-      ...(beside !== null ? { beside } : {}),
-      ...(readsOnAsk(event, pairing) ? { onAsk: true as const } : {})
+      ...(beside !== null ? { beside } : {})
     })
   }
   return entries
@@ -269,7 +243,5 @@ export function botItemWaitEntryKey(
 
 /** The ask the item waits on now, as its comment entry: where a replaced ask leads. */
 export function botItemLiveAskKey(entries: readonly BotItemActivityEntry[]): string | null {
-  return (
-    entries.find((entry) => entry.kind === 'comment' && entry.waiting && !entry.onAsk)?.key ?? null
-  )
+  return entries.find((entry) => entry.kind === 'comment' && entry.waiting)?.key ?? null
 }

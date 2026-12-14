@@ -245,6 +245,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'every-day',
       'focus'
     ],
+    booleanFlags: ['on', 'off', 'weekdays-only', 'every-day'],
     // Global --focus is a boolean; here it takes text, so `--focus "a b"` and `--focus ""` work.
     valueFlags: ['focus'],
     notes: [

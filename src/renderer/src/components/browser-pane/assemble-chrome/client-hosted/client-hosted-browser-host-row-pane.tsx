@@ -3,11 +3,16 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { ClientHostedBrowserRow } from '../../../../../../shared/browser/client-hosting/client-hosted-browser-rows'
 import { TextTooltip } from '@/components/ui/tooltip'
 
+export type ClientHostedBrowserHostRowPlacement = Pick<
+  ClientHostedBrowserRow,
+  'url' | 'hostAbsent' | 'hostDeviceName'
+>
+
 /** The host has no guest for a page deliberately rendered on another desktop; show that placement rather than a failure. */
 export function ClientHostedBrowserHostRowPane({
   row
 }: {
-  row: ClientHostedBrowserRow
+  row: ClientHostedBrowserHostRowPlacement
 }): React.JSX.Element {
   const t = useTranslate()
   return (

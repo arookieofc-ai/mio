@@ -59,7 +59,12 @@ export type LayoutGroup = { id: string; tabOrder: string[]; isChatPanel?: boolea
 /** An open editor file minus its unsaved draft (the view's) and what its tab and workspace hold. */
 export type LayoutEditorFile = Omit<
   PersistedOpenFile,
-  'dirtyDraftContent' | 'lastKnownDiskSignature' | 'isPreview' | 'worktreeId'
+  | 'dirtyDraftContent'
+  | 'lastKnownDiskSignature'
+  | 'isPreview'
+  | 'worktreeId'
+  | 'isUntitled'
+  | 'deleteUntouchedOnClose'
 >
 
 /** A browser tab minus the live page state its host view reports. */

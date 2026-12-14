@@ -8,6 +8,7 @@ import type {
   ShellOpenLocalPathResult
 } from '../../../shell/opening/shell-open-types'
 import type { RuntimeFileOpenPosition } from '../../../file-access/runtime-editor-file-open'
+import type { UncHostConfirmDecision } from '../../../file-access/unc-host'
 import type {
   ForwardedUrlOpenRequest,
   ForwardedUrlOpenResult
@@ -35,6 +36,8 @@ export type ShellApi = {
   pathsExist?: (paths: string[]) => Promise<ShellPathExistence[]>
   /** `wakeWslDistro`: a click, a user act that may start a stopped WSL distro. */
   pathExists: (path: string, options?: { wakeWslDistro?: boolean }) => Promise<boolean>
+  /** Desktop: ask before contacting an unprompted external Windows UNC host. */
+  confirmUncHostAccess?: (host: string) => Promise<UncHostConfirmDecision>
   pickAttachment: () => Promise<string | null>
   pickAttachments: () => Promise<string[]>
   pickImage: () => Promise<string | null>

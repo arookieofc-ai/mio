@@ -47,7 +47,7 @@ export function formatAttached(attached: NonNullable<BotReplyResult['attached']>
   const status = !attached.queued
     ? `${what} posted to ${place}.`
     : attached.unconfirmed
-      ? `${queued} Mio couldn't confirm they posted; read the thread before sending them again.`
+      ? `${queued} Mio couldn't confirm ${one ? 'it' : 'they'} posted; read the thread before sending ${one ? 'it' : 'them'} again.`
       : queued
   return [status, ...(attached.notices ?? [])].join('\n')
 }

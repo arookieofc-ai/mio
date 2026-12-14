@@ -17,6 +17,11 @@ export function claudeCompactionIdentity(
     : null
 }
 
+/** The row a boundary paints; live delivery and transcript decoding share it. */
+export function claudeCompactionRow() {
+  return { kind: 'status' as const, text: 'Context compacted', presentation: 'compaction' as const }
+}
+
 export function journalClaudeCompaction(
   { sink, turn }: Pick<ClaudeMessageJournalContext, 'sink' | 'turn'>,
   message: Record<string, unknown>,
@@ -32,11 +37,11 @@ export function journalClaudeCompaction(
   const identity = claudeCompactionIdentity(message)
   if (identity) {
     // The boundary UUID upserts the same durable row on duplicate delivery or resume.
-    sink.appendItem(
-      identity,
-      { kind: 'status', text: 'Context compacted', presentation: 'compaction' },
-      { turnScope: turn.turnScope, observedAt, lifecycle: true }
-    )
+    sink.appendItem(identity, claudeCompactionRow(), {
+      turnScope: turn.turnScope,
+      observedAt,
+      lifecycle: true
+    })
     sink.publish()
   }
   return true

@@ -1,5 +1,8 @@
 import type { PluginContentVerifier } from '../artifacts/plugin-content-integrity'
-import { mapWithConcurrency } from '../../../shared/concurrency/map-with-concurrency'
+import {
+  mapWithConcurrency,
+  settleAllOrThrowFirst
+} from '../../../shared/concurrency/map-with-concurrency'
 import {
   isInvalidDiscoveredPlugin,
   type DiscoveredPlugin,
@@ -21,7 +24,8 @@ export class PluginArtifactPackRegistry<Contribution, Entry> {
     private readonly options: {
       contentVerifier: PluginContentVerifier
       contributions: (plugin: ValidDiscoveredPlugin) => readonly Contribution[]
-      load: (plugin: ValidDiscoveredPlugin, contribution: Contribution) => Promise<Entry>
+      /** Resolve null to validate a contribution without publishing it. */
+      load: (plugin: ValidDiscoveredPlugin, contribution: Contribution) => Promise<Entry | null>
       overlay?(entries: readonly Entry[]): readonly Entry[]
     }
   ) {}
@@ -54,11 +58,13 @@ export class PluginArtifactPackRegistry<Contribution, Entry> {
       async (plugin): Promise<ArtifactPackLoadResult<Entry>> => {
         try {
           await this.options.contentVerifier.verify(plugin)
-          const entries = await Promise.all(
+          // Why drain: a fast failure must not leave sibling loads running past this reconcile.
+          const loaded = await settleAllOrThrowFirst(
             this.options
               .contributions(plugin)
               .map((contribution) => this.options.load(plugin, contribution))
           )
+          const entries = loaded.filter((entry): entry is Entry => entry !== null)
           return { pluginKey: plugin.pluginKey, entries }
         } catch (error) {
           return {

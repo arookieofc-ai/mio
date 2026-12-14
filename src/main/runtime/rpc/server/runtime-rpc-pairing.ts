@@ -21,6 +21,7 @@ import { MobileRelayHostCatalog } from '../../mobile-desktop-relay/mobile-relay-
 import { OnDemandServerWorktreeRows } from '../../mobile-desktop-relay/on-demand-server-worktree-rows'
 import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/host-setting-overrides'
 import { DELEGATED_PHONE_NAME_MAX_CHARS } from '../../../../shared/remote-runtime/pairing/delegated-mobile-device-contract'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { allocateTerminalSubscriptionStreamId } from '../methods/terminal/terminal-subscription-stream-id'
 import { isStructuredNativeChatDefaultFor } from '../methods/structured-sessions/structured-agent-session-policy'
 import {
@@ -175,7 +176,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   }
 
   // Null when the registry is missing or unreadable: an empty list would revoke every phone.
-  private listRelayedPhones(): { phoneKey: string; name: string }[] | null {
+  protected listRelayedPhones(): { phoneKey: string; name: string }[] | null {
     const registry = this.deviceRegistry
     if (!registry?.isReadable()) {
       return null
@@ -185,12 +186,19 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       .listDevices()
       .filter(
         // Phones delegated by another desktop remain that desktop's relay responsibility.
+        // Keep still-authorized bearer anchors until their bearer is actually retired on keyed sign-in.
         (device) =>
-          device.scope === 'mobile' && device.lastSeenAt > 0 && device.parentDeviceId === undefined
+          device.scope === 'mobile' &&
+          device.lastSeenAt > 0 &&
+          device.parentDeviceId === undefined &&
+          device.bearerRetired !== true
       )
       .map((device) => ({
         phoneKey: device.deviceId,
-        name: `${device.name} via ${computerName}`.slice(0, DELEGATED_PHONE_NAME_MAX_CHARS)
+        name: sliceAtCodeUnitLimit(
+          `${device.name} via ${computerName}`,
+          DELEGATED_PHONE_NAME_MAX_CHARS
+        )
       }))
   }
 

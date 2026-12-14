@@ -49,6 +49,10 @@ export type DeviceEntry = {
   devicePublicKeyB64?: string
   // The token row this installation migrated from; that row stays for its other holders.
   forkedFrom?: string
+  // True once a forked mobile row stored its own push registration; stops repeated opt-outs from clearing a distinct-token anchor.
+  hasRegisteredOwnPush?: true
+  // True once a forked device key's first sign-in retired this row's single-use bearer token.
+  bearerRetired?: true
   // Session-only browser key (memory only); the row is dropped on host restart and after idling.
   ephemeral?: true
   // A never-seen offer stops authenticating here; absent (older rows, headless offers) never expires.
@@ -134,6 +138,13 @@ export type AuthenticatedPrincipalBinding = {
   deviceToken?: string
 }
 
+// Host-minted tokens are 48 hex chars and client exchange tokens are 48-128 hex chars.
+export const MAX_PAIRING_TOKEN_LENGTH = 512
+
+export function isPairingTokenCandidate(token: string): boolean {
+  return token.length > 0 && token.length <= MAX_PAIRING_TOKEN_LENGTH
+}
+
 export function isStillAuthenticated(
   device: DeviceEntry,
   principal: AuthenticatedPrincipalBinding
@@ -141,9 +152,10 @@ export function isStillAuthenticated(
   return (
     (device.credentialRevision ?? 0) === principal.credentialRevision &&
     (principal.deviceToken === undefined ||
-      device.token === principal.deviceToken ||
-      // Signed in with the replacement while retiring the pairing token failed to persist.
-      device.exchangeToken === principal.deviceToken) &&
+      (isPairingTokenCandidate(principal.deviceToken) &&
+        (device.token === principal.deviceToken ||
+          // Signed in with the replacement while retiring the pairing token failed to persist.
+          device.exchangeToken === principal.deviceToken))) &&
     // A keyed socket cannot survive replacement by a bearer row.
     (principal.deviceToken !== undefined || device.credentialKind === 'device-key')
   )
@@ -179,6 +191,7 @@ export function findTokenDevice(
 ): DeviceEntry | null {
   const device =
     token &&
+    isPairingTokenCandidate(token) &&
     devices.find(
       (d) => d.credentialKind === undefined && (d.token === token || d.exchangeToken === token)
     )

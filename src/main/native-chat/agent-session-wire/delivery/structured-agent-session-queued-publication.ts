@@ -10,7 +10,7 @@ import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-
 import type { QueuedMessageRow } from '../../agent-session-journal/queued-messages/queued-message-table'
 import {
   queuePauseLiftOnItsWay,
-  resumableQueuePause,
+  visibleResumableQueuePause,
   type DerivedQueuePause
 } from '../../agent-session-journal/queued-messages/queued-message-pause'
 import { structuredQueuePauses } from './structured-agent-session-queued-pause'
@@ -172,21 +172,8 @@ export async function readQueuePublication(
 ): Promise<QueuePublication | null> {
   const read = async () => {
     const { rows: cardRows, list: queuedMessages, pauses } = await publishedQueueRows(journal)
-    // Show pauses only when Resume can send a card; hide old pauses after clear/reopen.
-    const visible = Math.max(
-      0,
-      ...pauses
-        .filter((pause) => pause.reason === 'stopped' || pause.reason === 'failed')
-        .map((pause) => pause.since?.sequence ?? 0)
-    )
-    const silent = pauses.some(
-      (pause) =>
-        pause.reason === 'cleared' ||
-        (pause.reason === 'restarted' &&
-          (!visible || !pause.since || visible < pause.since.sequence))
-    )
     const personal = { queue: { cards: new Map(cardRows.map((row) => [row.messageId, row])) } }
-    const resumable = silent ? null : resumableQueuePause(pauses, cardRows)
+    const resumable = visibleResumableQueuePause(pauses, cardRows)
     // The input order indexes pending sends, so a held queue never rescans history.
     const input = await gate(journal, cardRows)
     if (!input) {
@@ -199,14 +186,15 @@ export async function readQueuePublication(
       !queuePauseLiftOnItsWay(
         resumable,
         sending,
+        // Only the person's send lifts a Stop or restart hold; pending mail cannot hide the bar.
         (submission) =>
-          resumable.reason !== 'stopped' || journalSubmissionIsPersonal(personal, submission)
+          resumable.reason === 'failed' || journalSubmissionIsPersonal(personal, submission)
       )
         ? resumable
         : null
     const working = input.work.activeTurnId() !== null || state.owedEnteredSubmissions.length > 0
     const queuePause =
-      pause?.reason === 'stopped' || (pause?.reason === 'failed' && !working)
+      pause && pause.reason !== 'cleared' && (pause.reason !== 'failed' || !working)
         ? { reason: pause.reason }
         : null
     const nextQueuedMessageId = input.selected?.messageId ?? null

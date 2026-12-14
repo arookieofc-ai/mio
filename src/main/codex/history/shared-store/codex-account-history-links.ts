@@ -1,4 +1,4 @@
-import { mkdir, readdir, realpath, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, realpath, unlink } from 'node:fs/promises'
 import { basename, join, relative } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { renameFileWithWindowsRetryAsync } from '../../../../shared/file-write/windows-retry-file-operations'
@@ -35,6 +35,7 @@ import {
   isRolloutTwinKeptFromStore
 } from '../rollouts/codex-rollout-compressed-twin'
 import { parseCodexRolloutThreadId } from '../rollouts/codex-rollout-thread-id'
+import { createEmptyMarkerFile } from './codex-empty-marker-creation'
 
 // Created in the store when missing, so a first account still links its history.
 const STORE_DIRECTORIES = ['sessions', 'archived_sessions', 'rollout-migrations']
@@ -136,7 +137,7 @@ async function recordIndexPending(pendingDir: string, path: string): Promise<voi
   const entries = await readDirectoryEntries(path)
   if (entries.length === 0 && parseCodexRolloutThreadId(path)) {
     await mkdir(pendingDir, { recursive: true })
-    await writeFile(join(pendingDir, basename(path)), '')
+    await createEmptyMarkerFile(join(pendingDir, basename(path)))
     return
   }
   for (const entry of entries) {
@@ -307,7 +308,7 @@ export async function unshareCodexAccountHistory(args: {
     }
     try {
       if (!unlinked) {
-        await writeFile(join(args.accountHome, UNSHARE_PENDING), '')
+        await createEmptyMarkerFile(join(args.accountHome, UNSHARE_PENDING))
       }
       await removeDirectoryLink(link)
       await mkdir(link)

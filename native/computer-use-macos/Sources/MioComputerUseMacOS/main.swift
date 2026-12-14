@@ -6,6 +6,7 @@ import Foundation
 import ImageIO
 import MioComputerUseMacOSCore
 import ScreenCaptureKit
+import Security
 
 private let providerName = "mio-computer-use-macos"
 private let providerVersion = "1.0.0"
@@ -61,19 +62,29 @@ enum JSONValue: Decodable {
 
 enum ProviderError: Error {
     case coded(String, String)
+    case accessibilityUntrusted(String)
 
     var code: String {
         switch self {
         case let .coded(code, _):
             return code
+        case .accessibilityUntrusted:
+            return "permission_denied"
         }
     }
 
     var message: String {
         switch self {
-        case let .coded(_, message):
+        case let .coded(_, message), let .accessibilityUntrusted(message):
             return message
         }
+    }
+
+    var isAccessibilityUntrusted: Bool {
+        if case .accessibilityUntrusted = self {
+            return true
+        }
+        return false
     }
 
     static let screenLocked = ProviderError.coded("screen_locked", SessionLockProbe.lockedMessage)
@@ -990,8 +1001,7 @@ final class Provider {
             }
             // Why: agents retry failed observations. Only the explicit setup flow
             // should open macOS privacy prompts/settings; runtime calls stay quiet.
-            throw ProviderError.coded(
-                "permission_denied",
+            throw ProviderError.accessibilityUntrusted(
                 "Accessibility permission is required for Mio Computer Use. Run `mio computer permissions` or open Settings > Computer Use, grant Accessibility to Mio Computer Use, then retry."
             )
         }
@@ -1175,7 +1185,7 @@ final class Provider {
                 "clickCount must be at most \(SyntheticMouseClickDelivery.maxClickCount)"
             )
         }
-        let modifiers = try KeyMap.parseModifiers(params["modifiers"]?.string)
+        let modifiers = try parseClickModifiers(params["modifiers"]?.string)
         let foreground = isForegroundRequest(params)
         if let elementIndex = try optionalInteger(params, "elementIndex") {
             let record = try element(snapshot, elementIndex)
@@ -1411,15 +1421,15 @@ final class Provider {
 
     private func hotkey(params: [String: JSONValue]) throws -> [String: Any] {
         let snapshot = try currentKeyboardSnapshot(params: params)
-        let key = try requiredString(params, "key")
-        if isSelectAllHotkey(key), let focused = focusedRecord(snapshot), TextInput.selectAll(focused.element) {
+        let parsed = try parseKey(try requiredString(params, "key"))
+        if parsed.isSelectAll, let focused = focusedRecord(snapshot), TextInput.selectAll(focused.element) {
             return actionMetadata(
                 path: "accessibility",
                 actionName: "AXSelectAll",
                 verification: TextInput.selectionVerification(focused.element)
             )
         }
-        try deliverKeys(try Input.keyEvents(key), snapshot: snapshot, params: params)
+        try deliverKeys(try Input.keyEvents(parsed), snapshot: snapshot, params: params)
         return actionMetadata(
             path: "synthetic",
             actionName: "hotkey",
@@ -3725,8 +3735,11 @@ private enum Input {
     }
 
     static func keyEvents(_ key: String) throws -> [CGEvent] {
-        let parsed = try KeyMap.parse(key)
-        return try withTransportErrors {
+        try keyEvents(try parseKey(key))
+    }
+
+    static func keyEvents(_ parsed: ParsedKey) throws -> [CGEvent] {
+        try withTransportErrors {
             try BackgroundInputTransport.chordEvents(
                 keyCode: parsed.keyCode,
                 modifiers: parsed.modifiers.map { (keyCode: $0.keyCode, flag: $0.flag) }
@@ -3897,95 +3910,20 @@ private enum TextInput {
     }
 }
 
-private func isSelectAllHotkey(_ key: String) -> Bool {
-    let parts = key
-        .lowercased()
-        .replacingOccurrences(of: " ", with: "")
-        .replacingOccurrences(of: "-", with: "+")
-        .split(separator: "+")
-        .map(String.init)
-    guard parts.last == "a" else {
-        return false
+private func parseKey(_ spec: String) throws -> ParsedKey {
+    do {
+        return try KeyMap.parse(spec)
+    } catch let error as ActionArgumentValidationError {
+        throw ProviderError.coded("invalid_argument", error.message)
     }
-    let modifiers = Set(parts.dropLast())
-    return modifiers.contains("cmd") ||
-        modifiers.contains("command") ||
-        modifiers.contains("meta") ||
-        modifiers.contains("cmdorctrl") ||
-        modifiers.contains("commandorcontrol")
 }
 
-private struct KeyModifier {
-    let keyCode: CGKeyCode
-    let flag: CGEventFlags
-}
-
-private struct ParsedKey {
-    let keyCode: CGKeyCode
-    let modifiers: [KeyModifier]
-}
-
-private enum KeyMap {
-    static func parse(_ spec: String) throws -> ParsedKey {
-        let parts = spec.split(separator: "+").map { String($0).lowercased() }
-        var modifiers: [KeyModifier] = []
-        var keyName: String?
-        for part in parts {
-            if let modifier = modifier(part) {
-                modifiers.append(modifier)
-            } else {
-                keyName = part
-            }
-        }
-        guard let keyName, let keyCode = codes[keyName] else {
-            throw ProviderError.coded("invalid_argument", "unsupported key '\(spec)'")
-        }
-        return ParsedKey(keyCode: keyCode, modifiers: modifiers)
+private func parseClickModifiers(_ spec: String?) throws -> [KeyModifier] {
+    do {
+        return try KeyMap.parseModifiers(spec)
+    } catch let error as ActionArgumentValidationError {
+        throw ProviderError.coded("invalid_argument", error.message)
     }
-
-    static func parseModifiers(_ spec: String?) throws -> [KeyModifier] {
-        guard let spec else {
-            return []
-        }
-        let parts = spec.split(separator: "+", omittingEmptySubsequences: false)
-            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        guard !parts.isEmpty, !parts.contains(where: \.isEmpty) else {
-            throw ProviderError.coded("invalid_argument", "click modifiers require modifier keys only")
-        }
-        return try parts.map { part in
-            guard let modifier = modifier(part) else {
-                throw ProviderError.coded("invalid_argument", "unsupported click modifier '\(part)'")
-            }
-            return modifier
-        }
-    }
-
-    private static func modifier(_ part: String) -> KeyModifier? {
-        switch part {
-        case "cmd", "command", "meta", "super", "win", "cmdorctrl", "commandorcontrol":
-            return KeyModifier(keyCode: 55, flag: .maskCommand)
-        case "ctrl", "control":
-            return KeyModifier(keyCode: 59, flag: .maskControl)
-        case "alt", "option":
-            return KeyModifier(keyCode: 58, flag: .maskAlternate)
-        case "shift":
-            return KeyModifier(keyCode: 56, flag: .maskShift)
-        default:
-            return nil
-        }
-    }
-
-    private static let codes: [String: CGKeyCode] = [
-        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
-        "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19,
-        "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25, "7": 26, "-": 27, "8": 28,
-        "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "return": 36,
-        "enter": 36, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43,
-        "/": 44, "n": 45, "m": 46, ".": 47, "tab": 48, "space": 49, "`": 50,
-        "backspace": 51, "delete": 51, "escape": 53, "esc": 53, "left": 123, "right": 124,
-        "down": 125, "up": 126, "insert": 114, "home": 115, "pageup": 116, "page_up": 116,
-        "forwarddelete": 117, "end": 119, "pagedown": 121, "page_down": 121,
-    ]
 }
 
 private final class AgentRuntime: NSObject, NSApplicationDelegate {
@@ -5145,7 +5083,7 @@ private final class SocketListener: @unchecked Sendable {
             }
             close(fd)
         }
-        let authorizedPeer = peerProcessId(fd).map(isAuthorizedAgentPeer) == true
+        let authorizedPeer = isAuthorizedAgentPeer(fd: fd)
         let decoder = JSONDecoder()
         AgentConnectionRequestLoop.run(readLine: { readLine(from: fd) }) { line in
             guard let data = line.data(using: .utf8),
@@ -5187,15 +5125,15 @@ private final class SocketListener: @unchecked Sendable {
                     onSessionClaimed()
                 }
             }
-            let response = handleRequest(
+            let result = handleRequest(
                 provider: provider,
                 lock: providerLock,
                 request: request,
                 expectedToken: token,
                 authorizedPeer: authorizedPeer
             )
-            writeJSON(response, to: fd)
-            return true
+            writeJSON(result.response, to: fd)
+            return !result.closeSession
         }
     }
 
@@ -5226,13 +5164,92 @@ private func peerProcessId(_ fd: Int32) -> pid_t? {
     return result == 0 && pid > 0 ? pid : nil
 }
 
-private func isAuthorizedAgentPeer(_ pid: pid_t) -> Bool {
-    guard let command = processCommand(pid),
+private func peerAuditToken(_ fd: Int32) -> audit_token_t? {
+    var token = audit_token_t()
+    var length = socklen_t(MemoryLayout<audit_token_t>.size)
+    let result = withUnsafeMutablePointer(to: &token) { pointer in
+        getsockopt(fd, SOL_LOCAL, LOCAL_PEERTOKEN, pointer, &length)
+    }
+    return result == 0 && length == socklen_t(MemoryLayout<audit_token_t>.size) ? token : nil
+}
+
+private struct CodeSigningIdentity {
+    let teamIdentifier: String?
+    let hardenedRuntime: Bool
+}
+
+private func codeSigningIdentity(_ code: SecCode) -> CodeSigningIdentity? {
+    var staticCode: SecStaticCode?
+    guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess,
+          let staticCode
+    else {
+        return nil
+    }
+    var info: CFDictionary?
+    guard SecCodeCopySigningInformation(
+        staticCode,
+        SecCSFlags(rawValue: kSecCSSigningInformation),
+        &info
+    ) == errSecSuccess,
+          let dict = info as? [String: Any]
+    else {
+        return nil
+    }
+    let teamId = dict[kSecCodeInfoTeamIdentifier as String] as? String
+    let flags = (dict[kSecCodeInfoFlags as String] as? NSNumber)?.uint32Value ?? 0
+    return CodeSigningIdentity(
+        teamIdentifier: teamId?.isEmpty == false ? teamId : nil,
+        hardenedRuntime: flags & SecCodeSignatureFlags.runtime.rawValue != 0
+    )
+}
+
+// Why read from this helper's own signature: it is the one input a local attacker cannot change
+// without also changing the code identity that holds the TCC grants.
+private let requiredPeerTeamIdentifier: String? = {
+    var selfCode: SecCode?
+    guard SecCodeCopySelf([], &selfCode) == errSecSuccess,
+          let selfCode,
+          let identity = codeSigningIdentity(selfCode)
+    else {
+        return nil
+    }
+    return AgentPeerSigningPolicy.requiredPeerTeamIdentifier(
+        helperTeamIdentifier: identity.teamIdentifier,
+        helperHasHardenedRuntime: identity.hardenedRuntime
+    )
+}()
+
+private func isSignedBySameTeam(auditToken: audit_token_t, expectedTeamId: String) -> Bool {
+    var token = auditToken
+    let tokenData = Data(bytes: &token, count: MemoryLayout<audit_token_t>.size)
+    let attributes = [kSecGuestAttributeAudit as String: tokenData] as CFDictionary
+    var guestCode: SecCode?
+    guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &guestCode) == errSecSuccess,
+          let guestCode,
+          SecCodeCheckValidity(guestCode, [], nil) == errSecSuccess,
+          let peerTeamId = codeSigningIdentity(guestCode)?.teamIdentifier
+    else {
+        return false
+    }
+    return peerTeamId == expectedTeamId
+}
+
+private func isAuthorizedAgentPeer(fd: Int32) -> Bool {
+    guard let pid = peerProcessId(fd),
+          let command = processCommand(pid),
           command.contains("/out/main/computer-sidecar.js")
               || command.contains("/Contents/Resources/app.asar.unpacked/out/main/computer-sidecar.js")
     else {
         return false
     }
+    // Release-signed helpers require cryptographic SecCode verification via LOCAL_PEERTOKEN.
+    if let expectedTeamId = requiredPeerTeamIdentifier {
+        guard let auditToken = peerAuditToken(fd) else {
+            return false
+        }
+        return isSignedBySameTeam(auditToken: auditToken, expectedTeamId: expectedTeamId)
+    }
+    // Dev helpers (ad-hoc or locally signed) are driven by an ad-hoc Electron, so they match bundle ids.
     if isTrustedMioApplication(pid) {
         return true
     }
@@ -5327,23 +5344,65 @@ private func printPermissionStatus() {
 
 private let selfResponsibleMarker = "MIO_COMPUTER_USE_SELF_RESPONSIBLE"
 
-// Why: TCC judges the spawner's responsible app, so the probe and dev agents disclaim it to be judged as this helper.
-private func becomeSelfResponsible(required: Bool) {
+private struct ResponsibilityDisclaimAPI {
     typealias ResponsiblePid = @convention(c) (pid_t) -> pid_t
     typealias SetDisclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Bool) -> Int32
+
+    let isSelfResponsible: Bool
+    let setDisclaim: SetDisclaim
+
+    static func resolve() -> ResponsibilityDisclaimAPI? {
+        let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let responsibleSymbol = dlsym(defaultHandle, "responsibility_get_pid_responsible_for_pid"),
+              let disclaimSymbol = dlsym(defaultHandle, "responsibility_spawnattrs_setdisclaim")
+        else {
+            return nil
+        }
+        let pid = getpid()
+        let responsiblePid = unsafeBitCast(responsibleSymbol, to: ResponsiblePid.self)(pid)
+        return ResponsibilityDisclaimAPI(
+            isSelfResponsible: responsiblePid == pid,
+            setDisclaim: unsafeBitCast(disclaimSymbol, to: SetDisclaim.self)
+        )
+    }
+}
+
+private func canStillDisclaimResponsibility() -> Bool {
+    guard getenv(selfResponsibleMarker) == nil,
+          let api = ResponsibilityDisclaimAPI.resolve()
+    else {
+        return false
+    }
+    return !api.isSelfResponsible
+}
+
+// Why: dev builds always disclaim (#51379); packaged agents disclaim only when unlocked and the parent lacks trust.
+private func shouldAgentBecomeSelfResponsible(arguments: [String]) -> Bool {
+    if arguments.contains("--self-responsible") || getenv(selfResponsibleMarker) != nil {
+        return true
+    }
+    guard canStillDisclaimResponsibility(), !SessionLockProbe.isLocked() else {
+        return false
+    }
+    guard !accessibilityTrustedSettled() else {
+        return false
+    }
+    // Why: the screen can lock mid-settle, making a valid parent grant read as untrusted.
+    return !SessionLockProbe.isLocked()
+}
+
+// Why: TCC judges the spawner's responsible app, so the probe and eligible agents disclaim it to be judged as this helper.
+private func becomeSelfResponsible(required: Bool) {
     func fail(_ message: String) {
         fputs("\(message)\n", stderr)
         if required {
             exit(70)
         }
     }
-    let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)
-    guard let responsibleSymbol = dlsym(defaultHandle, "responsibility_get_pid_responsible_for_pid"),
-          let disclaimSymbol = dlsym(defaultHandle, "responsibility_spawnattrs_setdisclaim")
-    else {
+    guard let api = ResponsibilityDisclaimAPI.resolve() else {
         return fail("computer-use helper needs macOS responsibility disclaim")
     }
-    if unsafeBitCast(responsibleSymbol, to: ResponsiblePid.self)(getpid()) == getpid() {
+    if api.isSelfResponsible {
         return
     }
     guard getenv(selfResponsibleMarker) == nil else {
@@ -5354,7 +5413,7 @@ private func becomeSelfResponsible(required: Bool) {
     posix_spawnattr_init(&attributes)
     // SETEXEC replaces this image in place, so the PID Mio owns stays the helper's PID.
     posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETEXEC))
-    _ = unsafeBitCast(disclaimSymbol, to: SetDisclaim.self)(&attributes, true)
+    _ = api.setDisclaim(&attributes, true)
     let executable = Bundle.main.executablePath ?? CommandLine.arguments[0]
     let status = posix_spawn(nil, executable, nil, &attributes, CommandLine.unsafeArgv, environ)
     posix_spawnattr_destroy(&attributes)
@@ -5366,24 +5425,38 @@ private func runStdio() {
     exit(13)
 }
 
+private struct RequestHandlingResult {
+    let response: Any
+    let closeSession: Bool
+}
+
 private func handleRequest(
     provider: Provider,
     lock: NSLock,
     request: Request,
     expectedToken: String?,
     authorizedPeer: Bool
-) -> Any {
+) -> RequestHandlingResult {
     if let expectedToken, request.token != expectedToken {
-        return ["id": request.id, "ok": false, "error": ["code": "permission_denied", "message": "invalid computer-use agent token"]]
+        return RequestHandlingResult(
+            response: ["id": request.id, "ok": false, "error": ["code": "permission_denied", "message": "invalid computer-use agent token"]],
+            closeSession: false
+        )
     }
     if expectedToken != nil && !authorizedPeer {
-        return ["id": request.id, "ok": false, "error": ["code": "permission_denied", "message": "computer-use agent peer is not authorized"]]
+        return RequestHandlingResult(
+            response: ["id": request.id, "ok": false, "error": ["code": "permission_denied", "message": "computer-use agent peer is not authorized"]],
+            closeSession: false
+        )
     }
     if request.method == "terminate" {
         DispatchQueue.main.async {
             NSApp.terminate(nil)
         }
-        return ["id": request.id, "ok": true, "result": ["ok": true]]
+        return RequestHandlingResult(
+            response: ["id": request.id, "ok": true, "result": ["ok": true]],
+            closeSession: false
+        )
     }
 
     do {
@@ -5394,11 +5467,24 @@ private func handleRequest(
             throw ProviderError.screenLocked
         }
         let result = try provider.handle(method: request.method, params: request.params ?? [:])
-        return ["id": request.id, "ok": true, "result": result]
+        return RequestHandlingResult(
+            response: ["id": request.id, "ok": true, "result": result],
+            closeSession: false
+        )
     } catch let error as ProviderError {
-        return ["id": request.id, "ok": false, "error": ["code": error.code, "message": error.message]]
+        // Why: exit on untrusted denial so the next spawn re-evaluates parent vs self attribution.
+        let closeSession = error.isAccessibilityUntrusted
+            && (canStillDisclaimResponsibility()
+                || (getenv(selfResponsibleMarker) != nil && !CommandLine.arguments.contains("--self-responsible")))
+        return RequestHandlingResult(
+            response: ["id": request.id, "ok": false, "error": ["code": error.code, "message": error.message]],
+            closeSession: closeSession
+        )
     } catch {
-        return ["id": request.id, "ok": false, "error": ["code": "accessibility_error", "message": String(describing: error)]]
+        return RequestHandlingResult(
+            response: ["id": request.id, "ok": false, "error": ["code": "accessibility_error", "message": String(describing: error)]],
+            closeSession: false
+        )
     }
 }
 
@@ -5468,9 +5554,6 @@ let permissionLocale = arguments.firstIndex(of: "--locale").flatMap { index -> S
 }
 let permissionCopy = PermissionWindowCopy(localeIdentifier: permissionLocale)
 if arguments.first == "--agent" {
-    if arguments.contains("--self-responsible") {
-        becomeSelfResponsible(required: false)
-    }
     guard arguments.count >= 2 else {
         fputs("usage: mio-computer-use-macos --agent <socket-path> --token-file <token-path>\n", stderr)
         exit(2)
@@ -5486,6 +5569,9 @@ if arguments.first == "--agent" {
     guard let token, !token.isEmpty else {
         fputs("mio-computer-use-macos --agent requires a non-empty --token-file\n", stderr)
         exit(2)
+    }
+    if shouldAgentBecomeSelfResponsible(arguments: arguments) {
+        becomeSelfResponsible(required: false)
     }
     runAgent(socketPath: arguments[1], token: token)
 } else if arguments.first == "--permissions" {

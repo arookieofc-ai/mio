@@ -110,8 +110,10 @@ export function RichMarkdownSlashMenu({
                       index === selectedIndex && 'is-active'
                     )}
                     onMouseDown={(event) => event.preventDefault()}
+                    // A click while an IME composes would run the command and then the IME's own commit.
                     onClick={() =>
                       editor &&
+                      !editor.view.composing &&
                       runSlashCommand(editor, slashMenu, command, onImagePick, onEmojiPick)
                     }
                   >

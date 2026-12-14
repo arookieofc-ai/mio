@@ -27,11 +27,8 @@ import { isPublishedHeld, reopenHeldPanes } from '../../terminal/recovery/held-p
 import { reopenNewerDaemonTerminals } from '../../../daemon/providers/routing/daemon-newer-protocol-hold'
 import type { NewerDaemonReopenResult } from '../../../../shared/terminal/daemon/newer-daemon-hold'
 import type { WorkspaceLayoutStream } from '../../terminal/surface/workspace-layout-stream'
-import { getDaemonHistoryDir } from '../../../daemon/launch/daemon-launch-paths'
-import { HistoryReader } from '../../../daemon/history/restoration/history-reader'
-import { servesWslMovedPaneHistory } from '../../../miod/migration/miod-migration-wsl-destination'
-import { movedPaneHistorySessionId } from '../../../persistence/migrating-miod-catalog/terminal-history/miod-terminal-history-installer'
-import { makePaneKey, parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { claimMovedPaneHistorySession } from './moved-pane-history-claim'
+import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 
@@ -155,34 +152,6 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
     return { started: results.every((result) => result.status === 'fulfilled' && result.value) }
   }
 
-  /**
-   * The session a WSL move installed for this pane (its carried checkpoint, interrupted), so its
-   * first start cold-restores that history once like after an app restart; undefined otherwise.
-   */
-  private async claimMovedPaneHistorySession({
-    worktreeId,
-    tabId,
-    leafId
-  }: RestoredPane): Promise<string | undefined> {
-    // Only a WSL host installs moved panes' history; other hosts skip the scope and meta.json reads.
-    if (!servesWslMovedPaneHistory()) {
-      return undefined
-    }
-    try {
-      const workspace = await this.resolveTerminalWorkspaceLaunchScope(`id:${worktreeId}`)
-      // Why never over SSH: only this host's own daemon holds the installed history.
-      if (workspace.connectionId !== null) {
-        return undefined
-      }
-      const sessionId = movedPaneHistorySessionId(worktreeId, makePaneKey(tabId, leafId))
-      const probe = new HistoryReader(getDaemonHistoryDir()).probeRestorableHistory(sessionId)
-      return probe.status === 'restorable' ? sessionId : undefined
-    } catch {
-      // Why: history is best effort; the pane still starts, only without what it showed before.
-      return undefined
-    }
-  }
-
   /** The pane's stored terminal; undefined while unbound, null once main no longer holds it. */
   protected storedPaneBinding({
     worktreeId,
@@ -242,11 +211,15 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
     try {
       const startSessionId =
         sessionId ??
-        (await this.claimMovedPaneHistorySession({
-          worktreeId,
-          tabId: tab.parentTabId,
-          leafId: tab.leafId
-        }))
+        (await claimMovedPaneHistorySession(
+          (selector) => this.resolveTerminalWorkspaceLaunchScope(selector),
+          this.store,
+          {
+            worktreeId,
+            tabId: tab.parentTabId,
+            leafId: tab.leafId
+          }
+        ))
       const created = await this.createRuntimeOwnedMobileSessionTerminal(
         worktreeId,
         targetsHost,

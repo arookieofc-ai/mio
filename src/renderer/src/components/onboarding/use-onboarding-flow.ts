@@ -33,6 +33,7 @@ export function useOnboardingFlow(
   onOnboardingChange: (state: OnboardingState) => void
 ) {
   const settings = useAppStore((s) => s.settings)
+  const waitingForSettings = settings === null
   const updateSettingsOrThrow = useAppStore((s) => s.updateSettingsOrThrow)
   const detectedAgentIds = useAppStore((s) => s.detectedAgentIds)
   const isDetectingAgents = useAppStore((s) => s.isDetectingAgents || s.isRefreshingAgents)
@@ -231,7 +232,8 @@ export function useOnboardingFlow(
       preflightStatus,
       preflightStatusLoading,
       linearStatus,
-      linearStatusChecked
+      linearStatusChecked,
+      waitingForSettings
     })
 
   // Why: auto-pick only on first mount; otherwise re-running would clobber/race the user's own agent selection.

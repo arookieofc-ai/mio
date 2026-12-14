@@ -1,6 +1,7 @@
-import type {
-  BrowserClientPageMetadataParams,
-  BrowserClientPageMetadataPublishOutcome
+import {
+  redactExtensionClientPageMetadata,
+  type BrowserClientPageMetadataParams,
+  type BrowserClientPageMetadataPublishOutcome
 } from '../../../../../../shared/browser/client-hosting/browser-client-page-metadata-protocol'
 import type { RuntimeBrowserClientPlacement } from '../../../../../../shared/browser/client-hosting/runtime-browser-placement'
 
@@ -48,6 +49,7 @@ export function createBrowserClientPageMetadataPublisher(options: {
 
   const send = (snapshot: BrowserClientPageMetadataSnapshot): void => {
     inFlight = true
+    const wireSnapshot = redactExtensionClientPageMetadata(snapshot)
     let request: Promise<BrowserClientPageMetadataPublishOutcome>
     try {
       // Mint revisions inside try: detach can make the counter throw, and an uncaught throw would wedge the in-flight slot.
@@ -57,8 +59,8 @@ export function createBrowserClientPageMetadataPublisher(options: {
         browserPageId: options.browserPageId,
         pageHostGeneration: options.placement.pageHostGeneration,
         revision: options.nextRevision(),
-        ...snapshot,
-        title: snapshot.title.slice(0, 4096)
+        ...wireSnapshot,
+        title: wireSnapshot.title.slice(0, 4096)
       })
     } catch (error) {
       request = Promise.reject(error)

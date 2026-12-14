@@ -34,12 +34,13 @@ import { runWindowsBreakawayLaunchIfRequested } from './runtime-launch/windows-b
 import { parseArgs } from './serve-startup/miod-command-arguments'
 import { MIOD_RECLAIM_STALE_LOCK_FLAG } from '../../shared/remote-runtime/miod-lifecycle/miod-stale-lock-reclaim'
 import { installFatalSignalListenerGuard } from '../crash-reporting/fatal-signal-listener-guard'
+import { MIOD_STARTUP_FAILURE_PREFIX } from '../../shared/remote-runtime/miod-lifecycle/miod-startup-failure'
 
 // A fatal V8 trap must crash, never spin on a JS fault-signal listener.
 installFatalSignalListenerGuard()
 
 function failStartup(error: unknown): void {
-  console.error('miod: failed to start:', error)
+  console.error(MIOD_STARTUP_FAILURE_PREFIX, error)
   // Distinguish configuration refusals so supervisors cannot restart-spin on them.
   process.exit(resolveMiodExitCode(error))
 }

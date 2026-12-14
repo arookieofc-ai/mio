@@ -12,6 +12,10 @@ import { MobileE2EEV2PhysicalChannel } from './mobile-e2ee-v2-physical-channel'
 import { receiveBinaryAsBase64, websocketPayloadToUint8 } from './websocket-payload-bytes'
 import { relayConnectWebSocketUrl } from '../relay/mobile-relay-connect-url'
 import { WsInboundMessageQueue } from '../../../../src/shared/network/websocket/ws-inbound-message-queue'
+import {
+  relayOriginKind,
+  type RelayOriginKind
+} from '../../../../src/shared/remote-runtime/relay/relay-origin-kind'
 
 // Native WebSockets normally emit close immediately after error or a relay-hello
 // refusal; bound the missing-close case so recovery is never left pending.
@@ -22,14 +26,17 @@ export class RelayOuterError extends Error {
   constructor(
     readonly code: number,
     readonly rejectedByRelayHello = false,
-    readonly closeReason = ''
+    readonly closeReason = '',
+    /** Which kind of relay origin the socket reached, for diagnostics. */
+    readonly originKind: RelayOriginKind = 'other'
   ) {
     super(`relay_outer_${code}`)
   }
 }
 
 type MobileRelayE2eeLinkOptions = {
-  endpoint: { cellUrl: string; relayHostId: string }
+  // The director, when known, only names an origin kind for diagnostics.
+  endpoint: { cellUrl: string; relayHostId: string; directorUrl?: string }
   credential: string
   expectedCredentialKind: 'invite' | 'resume'
   deviceToken: string
@@ -153,7 +160,8 @@ export class MobileRelayE2eeLink {
         new RelayOuterError(
           this.rejectedHelloCode ?? (event.code || 1006),
           this.rejectedHelloCode !== null,
-          event.reason ?? ''
+          event.reason ?? '',
+          relayOriginKind(this.options.endpoint.cellUrl, this.options.endpoint.directorUrl)
         )
       )
     }
@@ -164,7 +172,12 @@ export class MobileRelayE2eeLink {
     this.closeGraceTimer ??= setTimeout(() => {
       this.closeGraceTimer = null
       this.fail(
-        new RelayOuterError(this.rejectedHelloCode ?? 1006, this.rejectedHelloCode !== null)
+        new RelayOuterError(
+          this.rejectedHelloCode ?? 1006,
+          this.rejectedHelloCode !== null,
+          '',
+          relayOriginKind(this.options.endpoint.cellUrl, this.options.endpoint.directorUrl)
+        )
       )
     }, RELAY_ERROR_CLOSE_GRACE_MS)
   }

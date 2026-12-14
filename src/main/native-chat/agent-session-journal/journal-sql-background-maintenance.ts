@@ -29,7 +29,8 @@ export class JournalSqlBackgroundMaintenance {
   private timer: NodeJS.Timeout | undefined
 
   constructor(
-    private readonly writer: Pick<JournalSqlOwner, 'maintain'>,
+    private readonly writer: Pick<JournalSqlOwner, 'maintain'> &
+      Partial<Pick<JournalSqlOwner, 'startDeferredIndexes'>>,
     private readonly readers: Pick<JournalSqlReaderPool, 'database'>,
     private readonly conversions: JournalBackgroundConversions,
     private readonly activity: JournalSqlActivity,
@@ -51,6 +52,7 @@ export class JournalSqlBackgroundMaintenance {
     if (this.stopped.signal.aborted) {
       return Promise.resolve()
     }
+    this.writer.startDeferredIndexes?.()
     this.discover = true
     this.armPeriodic()
     return this.requestSweep()

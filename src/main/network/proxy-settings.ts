@@ -183,6 +183,58 @@ async function applySessionProxyResult(
   return result
 }
 
+/** Wait for the newest policy; apply errors keep requests fail-closed. */
+async function awaitProxySessionApplication(proxySession: ProxySession): Promise<boolean> {
+  while (true) {
+    const state = sessionProxyApplications.get(proxySession)
+    if (!state || state.retired) {
+      return !state
+    }
+    const observed = state.tail
+    try {
+      await observed
+    } catch {
+      if (state.tail === observed) {
+        return false
+      }
+      continue
+    }
+    if (state.tail === observed) {
+      return !state.retired
+    }
+  }
+}
+
+/** Readiness without waiting: true only once the newest policy applied (or none is tracked). */
+export function getProxySessionApplicationReadiness(
+  proxySession: ProxySession
+): boolean | Promise<boolean> {
+  const state = sessionProxyApplications.get(proxySession)
+  if (!state || (!state.retired && state.readiness === 'ready')) {
+    return true
+  }
+  if (state.retired || state.readiness === 'failed') {
+    return false
+  }
+  return awaitProxySessionApplication(proxySession)
+}
+
+/** True when proxySession is pinned to an app/env fixed_servers override rather than OS system policy. */
+export function isProxySessionPinnedOverride(proxySession: ProxySession): boolean {
+  const state = sessionProxyApplications.get(proxySession)
+  return state !== undefined && !state.retired && state.appliedKey !== null
+}
+
+export function applyProxySettingsToSession(
+  proxySession: ProxySession,
+  settings: NetworkProxySettings,
+  options: { env?: Record<string, string | undefined>; probeUrl?: string } = {}
+): Promise<ProxyApplyResult> {
+  return enqueueSessionProxyApplication(proxySession, (state) =>
+    resolveAndApplySessionProxy(proxySession, state, settings, options)
+  )
+}
+
 export async function ensureElectronProxyFromEnvironment(
   options: {
     proxySession?: ProxySession

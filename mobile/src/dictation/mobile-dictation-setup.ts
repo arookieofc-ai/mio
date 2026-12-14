@@ -13,6 +13,7 @@ import {
   dictationModelDownload,
   dictationSetupRead
 } from './mobile-dictation-operations'
+import { phoneSpeechLocale } from '../platform/speech/on-device-speech-locale'
 import type { MobileSpeechModelReply, MobileSpeechSetupReply } from './dictation-reply-schema'
 
 // Expose the reader’s salvaged shape; guarded members need not satisfy the host’s full setup type.
@@ -151,7 +152,10 @@ export async function fetchDictationSetup(
   client: UnvalidatedRpcRequestPort,
   worktreeId?: string
 ): Promise<MobileSpeechSetup> {
-  const reply = await requestDictationSetupReply(client, worktreeId ? { worktreeId } : null)
+  const reply = await requestDictationSetupReply(client, {
+    ...(worktreeId ? { worktreeId } : {}),
+    locale: phoneSpeechLocale()
+  })
   if (isLegacyDesktopSpeechSetupReply(reply)) {
     throw new DictationHostUpdateError(
       translate(
@@ -171,7 +175,7 @@ export async function fetchDictationSetup(
 
 async function requestDictationSetupReply(
   client: UnvalidatedRpcRequestPort,
-  params: { worktreeId: string } | null
+  params: { worktreeId?: string; locale: string | undefined }
 ): Promise<RpcResponse> {
   try {
     return await dictationSetupRead.request(client, params)
@@ -199,7 +203,10 @@ export async function deleteDictationModel(
   client: UnvalidatedRpcRequestPort,
   modelId: string
 ): Promise<MobileSpeechSetup> {
-  const reply = await dictationModelDelete.request(client, { modelId })
+  const reply = await dictationModelDelete.request(client, {
+    modelId,
+    locale: phoneSpeechLocale()
+  })
   return interpretOrThrowRefusalMessage(
     () => dictationModelDelete.interpret(reply),
     translate('dictation.setup.deleteFailed', 'Failed to delete model')
@@ -215,7 +222,10 @@ export async function setDictationConfig(
     dictationHoldToRecord?: boolean
   }
 ): Promise<MobileSpeechSetup> {
-  const reply = await dictationConfigWrite.request(client, params)
+  const reply = await dictationConfigWrite.request(client, {
+    ...params,
+    locale: phoneSpeechLocale()
+  })
   return interpretOrThrowRefusalMessage(
     () => dictationConfigWrite.interpret(reply),
     translate('dictation.setup.updateFailed', 'Failed to update dictation settings')

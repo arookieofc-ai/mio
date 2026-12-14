@@ -15,6 +15,7 @@ import {
   validateJsonlFileReader,
   type JsonlFileCheckpoint
 } from '../usage/source-input/jsonl/jsonl-file-checkpoint'
+import { buildClaudeUsageDedupeKey } from './claude-usage-dedupe-key'
 
 type ClaudeUsageSourceRecord = {
   type?: string
@@ -135,22 +136,6 @@ function parseClaudeUsageSourceRecord(
     cacheWriteTokens,
     cacheWrite1hTokens
   }
-}
-
-function buildClaudeUsageDedupeKey(parsed: ClaudeUsageSourceRecord): string | null {
-  const messageId = parsed.message?.id?.trim()
-  const requestId = parsed.requestId?.trim()
-  if (messageId && requestId) {
-    return `${messageId}:${requestId}`
-  }
-  if (messageId) {
-    return `msg:${messageId}`
-  }
-  const uuid = parsed.uuid?.trim()
-  if (uuid) {
-    return `uuid:${uuid}`
-  }
-  return null
 }
 
 export type ClaudeUsageScanFile = {

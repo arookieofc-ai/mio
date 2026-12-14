@@ -265,7 +265,7 @@ async function dismissTauriNotifications(ids: string[]): Promise<NotificationDis
   }
 }
 
-function notificationIdToNumber(notificationId: string): number {
+export function notificationIdToNumber(notificationId: string): number {
   const existing = tauriNotificationIds.get(notificationId)
   if (existing !== undefined) {
     return existing
@@ -278,7 +278,7 @@ function notificationIdToNumber(notificationId: string): number {
   return (hash >>> 0) % 2147483647 || 1
 }
 
-function pathToFileUrl(path: string): string {
+export function pathToFileUrl(path: string): string {
   const normalized = path.replaceAll('\\', '/')
   const prefixed = normalized.startsWith('/') ? normalized : `/${normalized}`
   return `file://${encodeURI(prefixed)}`

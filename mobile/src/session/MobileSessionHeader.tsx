@@ -8,6 +8,7 @@ import { NavBar, NavBarRefreshLine } from '../components/nav-bar/NavBar'
 import { useRefreshHint } from '../query/refresh-hint'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { MobileSessionHeaderMoreMenu } from './MobileSessionHeaderMoreMenu'
+import { mobileSessionHeaderMenuScopeKey } from './mobile-header-menu-target'
 import { MobileSessionTitleBlock } from './MobileSessionTitleBlock'
 import { MobileSessionTabMark } from './tabs/MobileSessionTabMark'
 import { MobileSessionTabsButton } from './tabs/MobileSessionTabsButton'
@@ -48,9 +49,10 @@ export function MobileSessionHeader({
   const t = useMobileTranslation()
   const {
     hostId,
+    worktreeId,
     forceReconnectHost,
     worktreeName,
-    setShowHeaderMoreActions,
+    setHeaderMoreActionsTarget,
     requestLeaveSession,
     showConnectionRetry,
     terminalSummary,
@@ -61,6 +63,7 @@ export function MobileSessionHeader({
     connState,
     statusDot,
     nativeChatController,
+    activeSessionTab,
     activeSessionTabId,
     openSessionTabActionSheetAfterKeyboardDismiss
   } = controller
@@ -69,6 +72,11 @@ export function MobileSessionHeader({
   // While offline the header already says so; a resume queued for the reconnect isn't a refresh.
   const showRefreshLine = useRefreshHint(catchingUp && connState === 'connected')
   const moreRef = useRef<HostInstance>(null)
+  const openHeaderMenu = () =>
+    setHeaderMoreActionsTarget({
+      scopeKey: mobileSessionHeaderMenuScopeKey(hostId, worktreeId),
+      tabId: activeSessionTab?.id ?? null
+    })
   const revealSidebar = useHostSidebarReveal()
   const topChrome = useTopChromeSpace()
   // Why: the first tap must reach the bar with the keyboard open instead of only dismissing it (#5106).
@@ -144,7 +152,7 @@ export function MobileSessionHeader({
         ref={moreRef}
         accessibilityLabel={t('session.header.moreActions', 'More session actions')}
         icon={MoreHorizontal}
-        onPress={press(() => setShowHeaderMoreActions(true))}
+        onPress={press(openHeaderMenu)}
       />
       <MobileSessionTabsButton
         tabs={tabs}

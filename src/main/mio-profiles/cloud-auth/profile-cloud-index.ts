@@ -5,7 +5,11 @@ import type {
   MioProfileListState,
   MioProfileSummary
 } from '../../../shared/mio-profiles/mio-profiles'
-import { loadOrCreateProfileIndex, writeProfileIndex } from '../profile-index-store'
+import {
+  loadOrCreateProfileIndex,
+  sanitizeProfileName,
+  writeProfileIndex
+} from '../profile-index-store'
 import { getMioProfileDirectory, getMioProfileIndexPath } from '../profile-storage-paths'
 import {
   artifactCloudCleanupNeedsCommit,
@@ -16,11 +20,6 @@ import {
 
 export type CreateCloudLinkedMioProfileRecordResult = MioProfileListState & {
   profile: MioProfileSummary
-}
-
-function sanitizeProfileName(value: unknown, fallback: string): string {
-  const trimmed = typeof value === 'string' ? value.trim() : ''
-  return (trimmed || fallback).slice(0, 80)
 }
 
 function profileInitial(name: string): string {

@@ -1,5 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import {
+  DAEMON_PROTOCOL_SOURCE_PATH,
+  parseDaemonProtocolFacts
+} from '../../config/scripts/daemon-protocol/schema-facts/daemon-protocol-facts.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
@@ -10,8 +14,17 @@ if (!version) {
 
 const tauriConfPath = join(root, 'tauri', 'src-tauri', 'tauri.conf.json')
 const tauriConf = JSON.parse(readFileSync(tauriConfPath, 'utf8'))
-if (tauriConf.version !== version) {
+const { protocolVersion } = parseDaemonProtocolFacts(
+  readFileSync(join(root, DAEMON_PROTOCOL_SOURCE_PATH), 'utf8')
+)
+if (
+  tauriConf.version !== version ||
+  tauriConf.plugins?.updater?.daemonProtocolVersion !== protocolVersion
+) {
   tauriConf.version = version
+  // Update manifests carry the build's daemon protocol so the updater never
+  // installs an older one; see write-update-manifest.mjs and updater.rs.
+  tauriConf.plugins.updater.daemonProtocolVersion = protocolVersion
   writeFileSync(tauriConfPath, `${JSON.stringify(tauriConf, null, 2)}\n`, 'utf8')
 }
 

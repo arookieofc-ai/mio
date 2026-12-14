@@ -80,7 +80,7 @@ export function shouldRunSetupForCreate(
   return policy === 'run-by-default'
 }
 
-/** Unattended creates (orchestration workers) cannot ask, so only an explicit project skip turns setup off. */
+/** Unattended creates cannot approve shared mio.yaml hooks, so only an explicit run or local-only run-by-default setup runs. */
 export function resolveUnattendedSetupDecision(
   repo: WorkspaceHookOwner,
   requested?: SetupDecision
@@ -88,7 +88,13 @@ export function resolveUnattendedSetupDecision(
   if (requested === 'run' || requested === 'skip') {
     return requested
   }
-  return getEffectiveSetupRunPolicy(repo) === 'skip-by-default' ? 'skip' : 'run'
+  const policy = resolveHookCommandSourcePolicy(repo.hookSettings?.commandSourcePolicy, {
+    hasLocalScript: Boolean(repo.hookSettings?.scripts.setup?.trim())
+  })
+  if (policy !== 'local-only') {
+    return 'skip'
+  }
+  return getEffectiveSetupRunPolicy(repo) === 'run-by-default' ? 'run' : 'skip'
 }
 
 export function getDefaultTabsLaunch(

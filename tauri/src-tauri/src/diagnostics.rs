@@ -10,7 +10,6 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 const MAX_BUNDLE_BYTES: usize = 4 * 1024 * 1024;
@@ -491,9 +490,7 @@ pub async fn mio_diagnostics_open_bundle_preview(
         .get(&bundle_submission_id)
         .map(|bundle| bundle.preview_file_path.clone())
         .ok_or_else(|| "review file has expired; create a new one before opening".to_string())?;
-    app.opener()
-        .open_path(path.to_string_lossy().as_ref(), None::<&str>)
-        .map_err(|error| error.to_string())?;
+    crate::system_default_open_path::open_path(&app, &path.to_string_lossy()).await?;
     if let Ok(mut pending) = state.pending.lock() {
         if let Some(bundle) = pending.get_mut(&bundle_submission_id) {
             bundle.preview_opened = true;

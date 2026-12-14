@@ -187,11 +187,6 @@ export function activeWorkspaceRowFilterKeys(
   return WORKSPACE_ROW_FILTER_KEYS.filter((key) => key in changed)
 }
 
-/** The active-filter count as an options trigger's corner badge shows it. */
-export function formatActiveFilterBadge(count: number): string {
-  return count > 9 ? '9+' : String(count)
-}
-
 /** Count narrowing filters plus selected known projects; stale repo IDs do not inflate the badge. */
 export function countActiveWorkspaceFilters(
   filters: WorkspaceRowFilters,

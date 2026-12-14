@@ -183,6 +183,7 @@ export function renderMobileTasksProjectIssueMetadata(model: ConnectionPresentat
         />
         <MobileMarkdown
           content={projectBodyDraft}
+          autoLoadRemoteImages
           fallback={t('tasks.projectMetadataEditors.noDescription', 'No description.')}
         />
       </View>
@@ -201,6 +202,7 @@ export function renderMobileTasksProjectIssueMetadata(model: ConnectionPresentat
         </Text>
         <MobileMarkdown
           content={projectBodyDraft}
+          autoLoadRemoteImages
           fallback={t('tasks.projectMetadataEditors.noDescription', 'No description.')}
         />
       </View>

@@ -315,7 +315,7 @@ impl CodeLspState {
                 } else if let Some(t) = text {
                     (1, t.to_string())
                 } else {
-                    (1, std::fs::read_to_string(file_path).unwrap_or_default())
+                    (1, read_document_text(file_path))
                 }
             };
             let _ = srv.peer.notify(
@@ -367,8 +367,16 @@ impl CodeLspState {
         if let Some(rec) = self.open_docs.lock().await.get(&key) {
             return rec.text.clone();
         }
-        std::fs::read_to_string(file_path).unwrap_or_default()
+        read_document_text(file_path)
     }
+}
+
+fn read_document_text(file_path: &Path) -> String {
+    let mut text = std::fs::read_to_string(file_path).unwrap_or_default();
+    if text.starts_with('\u{feff}') {
+        text.remove(0);
+    }
+    text
 }
 
 async fn lsp_pos_request(
@@ -945,11 +953,15 @@ pub fn apply_edits_to_string(source: &str, edits: &[CodeTextEdit]) -> String {
             .cmp(&a.start_line)
             .then_with(|| b.start_column.cmp(&a.start_column))
     });
-    let mut result = source.to_string();
+    let body = source.strip_prefix('\u{feff}');
+    let mut result = body.unwrap_or(source).to_string();
     for edit in sorted {
         let start = line_col_to_byte_offset(&result, edit.start_line, edit.start_column);
         let end = line_col_to_byte_offset(&result, edit.end_line, edit.end_column).max(start);
         result.replace_range(start..end, &edit.new_text);
+    }
+    if body.is_some() && !result.is_empty() {
+        result.insert(0, '\u{feff}');
     }
     result
 }
@@ -1005,7 +1017,7 @@ mod tests {
 
     #[test]
     fn applies_multiple_edits_bottom_up_accurately() {
-        let src = "const alpha = 1;\nreturn alpha + alpha;\n";
+        let src = "\u{feff}const alpha = 1;\nreturn alpha + alpha;\n";
         let edited = apply_edits_to_string(
             src,
             &[
@@ -1032,6 +1044,6 @@ mod tests {
                 },
             ],
         );
-        assert_eq!(edited, "const beta = 1;\nreturn beta + beta;\n");
+        assert_eq!(edited, "\u{feff}const beta = 1;\nreturn beta + beta;\n");
     }
 }

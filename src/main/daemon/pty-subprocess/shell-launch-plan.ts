@@ -6,10 +6,7 @@ import {
 import { isPwshAvailable } from '../../pty/shell-startup/pwsh'
 import { prepareWindowsPtyAgentEnvironment } from '../../pty/shell-startup/windows-pty-agent-environment'
 import { addMioWslInteropEnv } from '../../pty/shell-startup/wsl-mio-env'
-import {
-  POWERLEVEL10K_WIZARD_DISABLE_ENV,
-  seedPowerlevel10kWizardEnv
-} from '../../pty/shell-startup/powerlevel10k-wizard-env'
+import { seedStartupPromptSuppressionEnv } from '../../pty/shell-startup/shell-startup-prompt-suppression-env'
 import {
   resolveSafePtyDefaultCwd,
   assertSafeAgentStartupCwd
@@ -29,7 +26,7 @@ import {
 } from '../../providers/shell-launch/windows/shell-args'
 import { resolveUnixShellPath } from '../../providers/local-pty/local-pty-executable-spawn'
 import { selectShellStartupFeatures } from '../../pty/shell-startup/shell-startup-features'
-import { addTerminalHandleToWslEnv, addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
+import { addTerminalHandleToWslEnv } from '../../../shared/shell/wsl/wsl-env'
 import {
   recognizeAgentProcessFromCommandLine,
   type RecognizedAgentProcess
@@ -88,7 +85,7 @@ export async function createPtyShellLaunchPlan(
       pathWin32.basename(shellPath) === shellPath
     if (resolvedGitBashPath) {
       shellPath = resolvedGitBashPath
-    } else if (shellPath === WINDOWS_GIT_BASH_SHELL) {
+    } else if (shellPath.trim() === WINDOWS_GIT_BASH_SHELL) {
       shellPath = 'powershell.exe'
     } else {
       shellPath = shouldResolvePowerShellFamily
@@ -193,14 +190,11 @@ export async function createPtyShellLaunchPlan(
     shellArgs = userShellArgs ?? shellLaunch.args ?? ['-l']
   }
 
-  seedPowerlevel10kWizardEnv(env, { envToDelete: opts.envToDelete })
-  if (
-    env[POWERLEVEL10K_WIZARD_DISABLE_ENV] !== undefined &&
-    process.platform === 'win32' &&
-    pathWin32.basename(shellPath).toLowerCase() === 'wsl.exe'
-  ) {
-    addWslEnvKeys(env, [POWERLEVEL10K_WIZARD_DISABLE_ENV])
-  }
+  seedStartupPromptSuppressionEnv(env, {
+    hasStartupCommand: Boolean(opts.command),
+    shellPath,
+    envToDelete: opts.envToDelete
+  })
   finalizeDaemonPtyEnvironment(env, opts.env, opts.envToDelete)
 
   return {

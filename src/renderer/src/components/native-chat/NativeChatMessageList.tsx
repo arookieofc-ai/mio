@@ -364,6 +364,7 @@ export function NativeChatMessageList({
               <NativeChatTranscriptColumn ref={measureContent}>
                 {scope.lead}
                 <NativeChatTranscriptItems
+                  transcriptKey={transcriptKey}
                   slots={slots}
                   timedRows={timedRows}
                   loadedMessageIds={loadedMessageIds}

@@ -10,6 +10,10 @@ export type ProxySession = {
 
 let resolveDefaultProxySession: (() => ProxySession | null) | null = null
 
+export function setDefaultProxySessionResolver(resolve: (() => ProxySession | null) | null): void {
+  resolveDefaultProxySession = resolve
+}
+
 export function defaultProxySession(): ProxySession | null {
   return resolveDefaultProxySession?.() ?? null
 }

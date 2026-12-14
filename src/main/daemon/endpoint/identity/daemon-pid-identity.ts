@@ -59,7 +59,8 @@ export async function inspectDaemonProcessIdentity(
   pid: number,
   socketPath: string,
   tokenPath: string,
-  startedAtMs: number | null
+  startedAtMs: number | null,
+  preservePossibleGeneration?: number
 ): Promise<DaemonProcessIdentity> {
   try {
     process.kill(pid, 0)
@@ -68,7 +69,19 @@ export async function inspectDaemonProcessIdentity(
     return isNoSuchProcessError(error) ? 'mismatch' : 'unknown'
   }
 
-  const verdict = (matches: boolean): DaemonProcessIdentity => (matches ? 'match' : 'mismatch')
+  const verdict = (commandLine: string, matches: boolean): DaemonProcessIdentity => {
+    if (matches) {
+      return 'match'
+    }
+    // A daemon using a directory alias can keep a generation pinned but cannot prove ownership.
+    if (preservePossibleGeneration !== undefined) {
+      const prefix = `daemon-v${preservePossibleGeneration}.`
+      if (commandLineMatchesDaemon(commandLine, prefix, prefix)) {
+        return 'unknown'
+      }
+    }
+    return 'mismatch'
+  }
 
   if (process.platform === 'win32') {
     const identity = await queryWindowsProcessIdentity(pid)
@@ -77,6 +90,7 @@ export async function inspectDaemonProcessIdentity(
     }
     // Image names alone cannot distinguish a recycled PID from this protocol endpoint.
     return verdict(
+      identity.commandLine,
       commandLineMatchesDaemon(identity.commandLine, socketPath, tokenPath) &&
         startTimesWithinTolerance(identity.startedAtMs, startedAtMs, WIN32_START_TIME_TOLERANCE_MS)
     )
@@ -85,6 +99,7 @@ export async function inspectDaemonProcessIdentity(
   try {
     const cmdline = await readFile(`/proc/${pid}/cmdline`, 'utf8')
     return verdict(
+      cmdline,
       commandLineMatchesDaemon(cmdline, socketPath, tokenPath) && startTimeMatches(pid, startedAtMs)
     )
   } catch {
@@ -93,6 +108,7 @@ export async function inspectDaemonProcessIdentity(
       return 'unknown'
     }
     return verdict(
+      identity.commandLine,
       commandLineMatchesDaemon(identity.commandLine, socketPath, tokenPath) &&
         startTimesWithinTolerance(identity.startedAtMs, startedAtMs, START_TIME_TOLERANCE_MS)
     )

@@ -6,6 +6,7 @@ import {
   BROWSER_SCREENCAST_RUNTIME_CAPABILITY
 } from '../../../shared/browser/runtime/browser-runtime-capabilities'
 import { COMPRESSED_FRAMES_CLIENT_CAPABILITY } from '../../../shared/remote-runtime/e2ee/paired-e2ee-compressed-frame'
+import { RUNTIME_RPC_STAGED_REPLY_CLIENT_CAPABILITY } from '../../../shared/remote-runtime/rpc/runtime-rpc-staged-reply'
 import { RUNTIME_COMMIT_MESSAGE_HOST_KEY_PREFIX } from '../../../shared/source-control/ai/generation/commit-message-host-key'
 import {
   pickCommitMessageGenerationSettings,
@@ -38,9 +39,12 @@ export function rewriteRelayedPhoneRequest(
 
 // Servers expose client-placed tabs only with this capability; mobile scope still cannot host them.
 // Withhold compressed frames: they would hide relayed replies and stream ids from the rewriting below.
+// Withhold staged replies: MobileDesktopRelay never routes rpc.readStagedReply back to execution servers.
 export function relayedPhoneCapabilities(capabilities: readonly string[]): readonly string[] {
   const forwarded = capabilities.filter(
-    (capability) => capability !== COMPRESSED_FRAMES_CLIENT_CAPABILITY
+    (capability) =>
+      capability !== COMPRESSED_FRAMES_CLIENT_CAPABILITY &&
+      capability !== RUNTIME_RPC_STAGED_REPLY_CLIENT_CAPABILITY
   )
   return forwarded.includes(BROWSER_CLIENT_HOST_RUNTIME_CAPABILITY)
     ? forwarded

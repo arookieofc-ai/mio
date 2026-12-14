@@ -16,6 +16,7 @@ import {
 } from './claude-context-usage'
 import type { ClaudeOpenTurn, ClaudeStoppedTurnEnd } from '../structured/turns/claude-open-turn'
 import { claudeRecord, claudeText } from '../structured/journal/claude-structured-item-translation'
+import { claudeChecksContextWithoutQueueing } from '../cli-capabilities/claude-hook-event-versions'
 import type { ClaudeTurnEnd } from '../structured/turns/claude-turn-lifecycle-item'
 import { isRootClaudeFrame } from '../structured/turns/claude-turn-opening'
 import {
@@ -49,6 +50,9 @@ export class ClaudeContextFacts {
   private windowHint: number | null = null
   /** Check the journal before seeding a configured window hint. */
   private journalMayLackWindow = true
+  /** At most one mid-turn ask per acquisition for a window no hint or report supplied. */
+  private windowAsked = false
+  private asksMidTurn = false
   private lastResponse: string | null = null
   private readonly requestListeners = new Set<ClaudeContextReportListener>()
   private readonly activityListeners = new Set<() => void>()
@@ -84,6 +88,7 @@ export class ClaudeContextFacts {
         ? claudeText(message.model)
         : null
     if (initModel) {
+      this.asksMidTurn = claudeChecksContextWithoutQueueing(claudeText(message.claude_code_version))
       this.mainModel = { initModel, responseModel: null }
       this.windowReported = false
     }
@@ -146,6 +151,11 @@ export class ClaudeContextFacts {
     if (window || windowIfNoneHeld) {
       this.journalMayLackWindow = false
     }
+    if (this.windowHint === null && this.asksMidTurn && !this.windowAsked) {
+      // Estimates cannot draw the ring without a window, so ask now instead of at settle.
+      this.windowAsked = true
+      this.requestReport(this.turn.identity)
+    }
     this.write(
       { used: { kind: 'estimate', usage, capturedAt: observedAt }, ...(window ? { window } : {}) },
       windowIfNoneHeld ?? undefined
@@ -184,7 +194,10 @@ export class ClaudeContextFacts {
     askedAt: number
   ): void {
     const window = { tokens: report.windowTokens, capturedAt: report.capturedAt }
-    this.servedModel = null
+    // Keep the response-model baseline so a later root-model switch is still caught.
+    if (this.servedModel === STALE) {
+      this.servedModel = null
+    }
     this.windowReported = true
     // Before the first turn exists, retain the report's window for the first response.
     this.windowHint = report.windowTokens

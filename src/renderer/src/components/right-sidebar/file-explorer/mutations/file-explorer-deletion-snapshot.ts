@@ -29,7 +29,8 @@ export async function readFileDeletionSnapshot(
   if (file) {
     verification?.assertSourceMatches(file)
   }
-  return file && !file.isBinary ? file.content : undefined
+  // U+FFFD may stand for bytes the decode replaced, so writing it back could damage the file.
+  return file && !file.isBinary && !file.content.includes('\uFFFD') ? file.content : undefined
 }
 
 export function rememberDeletedFile({

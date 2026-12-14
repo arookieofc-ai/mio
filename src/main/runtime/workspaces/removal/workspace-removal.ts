@@ -33,6 +33,7 @@ import { authorizeUnregisteredWindowsRemoval } from '../../../git/worktrees/remo
 import { findRegisteredDeletableWorktree } from '../../../workspaces/removal/worktree-removal-safety'
 import { removeRuntimeUnregisteredWorktree } from './runtime-unregistered-worktree-removal'
 import { removeStaleLocalWorktreeRegistration } from '../../../workspaces/removal/local-worktree-removal-recovery'
+import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import { cleanupUnusedWorktreePushTargetRemote } from '../../../ipc/worktrees/worktree-remote'
 import { removeRuntimeRegisteredLocalWorktree } from './runtime-registered-local-worktree-removal'
 import { removeOrphanOrFolderWorktree } from './workspace-registration-removal'
@@ -137,6 +138,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
         const removalHostId = repo ? (cleanupHostId ?? getRepoExecutionHostId(repo)) : cleanupHostId
         const purgeRemovedWorktree = (): Promise<void> =>
           this.purgeRemovedWorktree(store, removalTarget.id, removalTarget.repoId, removalHostId)
+        const stopPtys = this.removalPtyStop(removalTarget.id, options)
         const orphanOrFolderResult = await removeOrphanOrFolderWorktree({
           runtime: this,
           store,
@@ -175,7 +177,8 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
           repo!.path,
           removalTarget.path,
           force,
-          localWorktreeGitOptions
+          localWorktreeGitOptions,
+          Boolean(removedMeta)
         )
         if (
           await this.retryFailedRemoval(
@@ -201,10 +204,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             localOptions: localWorktreeGitOptions,
             store,
             acquireWatcherRemoval: this.acquireFileWatcherRemoval,
-            stopPtys: (worktreeId, allowUnverifiedPtyStop) =>
-              this.stopPtysForDestructiveWorktreeRemoval(worktreeId, {
-                allowUnverifiedStop: allowUnverifiedPtyStop
-              }),
+            stopPtys,
             finishRemoval: async () => {
               this.preservedBranchCleanup.delete(removalTarget.id, cleanupHostId)
               await purgeRemovedWorktree()
@@ -243,6 +243,7 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
             registeredWorktree.head,
             removedPushTarget
           )
+          clearFailedWorktreeRemovalRecord(removalTarget.id)
           await purgeRemovedWorktree()
           this.notifyWorktreesChanged(repo!.id)
           return removalResult ?? {}
@@ -260,12 +261,10 @@ export abstract class MioRuntimeWithRemoveManagedWorktree extends RuntimeWorkspa
           allowFailedArchiveHook,
           allowUnverifiedPtyStop,
           deleteBranch,
+          isArchive: Boolean(options.archive),
           requestedDeleteBranch: options.deleteBranch,
           acquireWatcherRemoval: this.acquireFileWatcherRemoval,
-          stopPtys: () =>
-            this.stopPtysForDestructiveWorktreeRemoval(removalTarget.id, {
-              allowUnverifiedStop: allowUnverifiedPtyStop
-            }),
+          stopPtys: () => stopPtys(),
           beforeCheckoutDelete: archiveMarkStep(options, store, removalTarget.id, removalHostId!),
           closeWatchers: (path) => this.closeFileWatchersForRemoval(path),
           preserveBranchHead: (result, fallbackHead) =>

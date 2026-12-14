@@ -6,6 +6,7 @@ import {
   type LinearIssueLease
 } from '@/store/slices/linear/linear-issue-read-lifecycle'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { getNewWorkspaceDialogEligibleRepos } from '../../../../../shared/new-workspace/new-workspace-dialog-repo'
 import { resolveComposerActiveRepoId } from '@/lib/workspace/creation/new-workspace-composer-repo'
@@ -72,11 +73,12 @@ export function useWorktreeJumpPaletteTaskUrl({
   taskSourceUrl: CmdJTaskSourceUrl | null
   createLookupGuard: WorktreePaletteRequestGuard
 }) {
+  const t = useTranslate()
   const linearIssueUrlIntent = taskSourceUrl?.provider === 'linear' ? taskSourceUrl.intent : null
   const githubUrlLink = taskSourceUrl?.provider === 'github' ? taskSourceUrl.link : null
   const parsedTaskUrlCreatePreview = useMemo(
-    () => (taskSourceUrl ? getCmdJTaskUrlCreatePreview(taskSourceUrl) : null),
-    [taskSourceUrl]
+    () => (taskSourceUrl ? getCmdJTaskUrlCreatePreview(taskSourceUrl, t) : null),
+    [taskSourceUrl, t]
   )
   const creationTarget = getComposerDefaultWorkspaceTarget(useAppStore.getState())
   const linearSource =

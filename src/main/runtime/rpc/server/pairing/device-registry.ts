@@ -202,7 +202,13 @@ export class DeviceRegistry extends DeviceRegistrySightings {
       this.getDevice(deviceId)?.scope === 'mobile' &&
       this.replaceRow(deviceId, (device) => {
         const { pushRegistration: _dropped, ...rest } = device
-        return registration ? { ...rest, pushRegistration: registration } : rest
+        return registration
+          ? {
+              ...rest,
+              pushRegistration: registration,
+              ...(device.forkedFrom !== undefined ? { hasRegisteredOwnPush: true as const } : {})
+            }
+          : rest
       })
     )
   }

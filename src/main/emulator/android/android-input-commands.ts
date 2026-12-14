@@ -69,14 +69,16 @@ export async function androidTypeText(
   serial: string,
   text: string
 ): Promise<void> {
-  // adb input text uses %s for spaces and cannot carry newlines.
-  ensureAdbOk(
-    await runner(
-      sdk.adb,
-      androidShellArgs(serial, ['input', 'text', quotePosixShell(text.replace(/ /g, '%s'))])
-    ),
-    'adb type'
-  )
+  // adb input text decodes every %s as a space and cannot escape a typed one.
+  for (const chunk of text.split(/(?<=%)(?=s)/)) {
+    ensureAdbOk(
+      await runner(
+        sdk.adb,
+        androidShellArgs(serial, ['input', 'text', quotePosixShell(chunk.replace(/ /g, '%s'))])
+      ),
+      'adb type'
+    )
+  }
 }
 
 export async function androidButton(

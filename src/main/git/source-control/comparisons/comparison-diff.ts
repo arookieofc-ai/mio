@@ -6,7 +6,7 @@ import { gitDiffReadDedupe } from '../git-read-cache-invalidation'
 import { buildDiffResult } from '../diffs/diff-result'
 import {
   blobConversion,
-  readGitBlobAtOidPath,
+  readComparedBlobAtOidPath,
   type GitBlobReadResult
 } from '../diffs/git-blob-read'
 
@@ -59,45 +59,35 @@ async function loadComparisonDiff(
   options: GitRuntimeOptions,
   ...[kind, args]: DiffComparison
 ): Promise<GitDiffResult> {
-  try {
-    const leftPath = args.oldPath ?? args.filePath
-    const conversion = blobConversion(worktreePath, args.filePath, options)
-    const leftConversion =
-      leftPath === args.filePath ? conversion : blobConversion(worktreePath, leftPath, options)
-    const readLeft = (oid: string) =>
-      readGitBlobAtOidPath(worktreePath, oid, leftPath, options, leftConversion)
-    const left =
-      kind === 'branchDiff'
-        ? readLeft(args.mergeBase)
-        : args.parentOid
-          ? readLeft(args.parentOid)
-          : Promise.resolve<GitBlobReadResult>({ content: '', isBinary: false, exists: false })
-    // Root commits have no parent blob. Other comparisons read both sides concurrently.
-    const [leftBlob, rightBlob] = await Promise.all([
-      left,
-      readGitBlobAtOidPath(
-        worktreePath,
-        kind === 'branchDiff' ? args.headOid : args.commitOid,
-        args.filePath,
-        options,
-        conversion
-      )
-    ])
-    return buildDiffResult(
-      leftBlob.content,
-      rightBlob.content,
-      leftBlob.isBinary,
-      rightBlob.isBinary,
+  const leftPath = args.oldPath ?? args.filePath
+  const conversion = blobConversion(worktreePath, args.filePath, options)
+  const leftConversion =
+    leftPath === args.filePath ? conversion : blobConversion(worktreePath, leftPath, options)
+  const readLeft = (oid: string) =>
+    readComparedBlobAtOidPath(worktreePath, oid, leftPath, options, leftConversion)
+  const left =
+    kind === 'branchDiff'
+      ? readLeft(args.mergeBase)
+      : args.parentOid
+        ? readLeft(args.parentOid)
+        : Promise.resolve<GitBlobReadResult>({ content: '', isBinary: false, exists: false })
+  // Root commits have no parent blob. Other comparisons read both sides concurrently.
+  const [leftBlob, rightBlob] = await Promise.all([
+    left,
+    readComparedBlobAtOidPath(
+      worktreePath,
+      kind === 'branchDiff' ? args.headOid : args.commitOid,
       args.filePath,
-      leftBlob.tooLarge === true || rightBlob.tooLarge === true
+      options,
+      conversion
     )
-  } catch {
-    return {
-      kind: 'text',
-      originalContent: '',
-      modifiedContent: '',
-      originalIsBinary: false,
-      modifiedIsBinary: false
-    }
-  }
+  ])
+  return buildDiffResult(
+    leftBlob.content,
+    rightBlob.content,
+    leftBlob.isBinary,
+    rightBlob.isBinary,
+    args.filePath,
+    leftBlob.tooLarge === true || rightBlob.tooLarge === true
+  )
 }

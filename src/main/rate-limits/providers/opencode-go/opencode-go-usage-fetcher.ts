@@ -18,6 +18,7 @@ import {
   parseOpenCodeGoStatusPayload
 } from './opencode-go-status-parsing'
 import { classifyThrownUsageRequestError } from '../usage-request-failure-kind'
+import { abortSignalWithTimeout } from '../../../lib/abort-signal-with-timeout'
 
 const OPENCODE_SERVER_URL = 'https://opencode.ai/_server'
 const OPENCODE_GO_STATUS_URL = `${OPENCODE_BASE_URL}/console/api/go/status`
@@ -79,20 +80,16 @@ function parseWorkspaceIds(text: string): string[] {
 export async function fetchOpenCodeGoRateLimits(
   cookie: string,
   workspaceIdOverride?: string,
-  networkProxySettings?: NetworkProxySettings
+  networkProxySettings?: NetworkProxySettings,
+  signal?: AbortSignal
 ): Promise<ProviderRateLimits> {
+  if (signal?.aborted) {
+    return makeOpenCodeUnavailable('OpenCode Go usage request cancelled')
+  }
   const normalizedCookie = normalizeCookieInput(cookie)
 
   if (!normalizedCookie) {
-    return {
-      provider: 'opencode-go',
-      session: null,
-      weekly: null,
-      monthly: null,
-      updatedAt: Date.now(),
-      error: 'Session cookie not configured',
-      status: 'unavailable'
-    }
+    return makeOpenCodeUnavailable('Session cookie not configured')
   }
 
   // Exclude unrelated session data from requests.
@@ -118,7 +115,7 @@ export async function fetchOpenCodeGoRateLimits(
   }
 
   try {
-    return await fetchOpenCodeGoRateLimitsWithSession(openCodeSession, workspaceIdOverride)
+    return await fetchOpenCodeGoRateLimitsWithSession(openCodeSession, workspaceIdOverride, signal)
   } finally {
     await clearOpenCodeSessionCookies(openCodeSession).catch((error: unknown) => {
       console.warn('[opencode-go] failed to clear session cookie jar after fetch', error)
@@ -126,8 +123,27 @@ export async function fetchOpenCodeGoRateLimits(
   }
 }
 
-function startOptionalBillingFetch(openCodeSession: HttpClientSession, workspaceId: string) {
+function makeOpenCodeUnavailable(error: string): ProviderRateLimits {
+  return {
+    provider: 'opencode-go',
+    session: null,
+    weekly: null,
+    monthly: null,
+    updatedAt: Date.now(),
+    error,
+    status: 'unavailable'
+  }
+}
+
+function startOptionalBillingFetch(
+  openCodeSession: HttpClientSession,
+  workspaceId: string,
+  callerSignal?: AbortSignal
+) {
   const abortController = new AbortController()
+  const fetchSignal = callerSignal
+    ? AbortSignal.any([callerSignal, abortController.signal])
+    : abortController.signal
   const promise = (async (): Promise<ExtraUsageBalance> => {
     const timeout = setTimeout(() => abortController.abort(), OPTIONAL_BILLING_TIMEOUT_MS)
     try {
@@ -139,7 +155,7 @@ function startOptionalBillingFetch(openCodeSession: HttpClientSession, workspace
           Referer: `${OPENCODE_BASE_URL}/console/${workspaceId}/billing`,
           'x-org-id': workspaceId
         },
-        signal: abortController.signal
+        signal: fetchSignal
       })
       if (!response.ok) {
         abortController.abort()
@@ -174,8 +190,12 @@ function makeOpenCodeError(
 
 async function fetchOpenCodeGoRateLimitsWithSession(
   openCodeSession: HttpClientSession,
-  workspaceIdOverride?: string
+  workspaceIdOverride?: string,
+  signal?: AbortSignal
 ): Promise<ProviderRateLimits> {
+  if (signal?.aborted) {
+    return makeOpenCodeUnavailable('OpenCode Go usage request cancelled')
+  }
   let ids: string[] = []
   const override = workspaceIdOverride?.trim()
 
@@ -200,16 +220,18 @@ async function fetchOpenCodeGoRateLimitsWithSession(
           Origin: OPENCODE_BASE_URL,
           Referer: OPENCODE_BASE_URL
         },
-        signal: AbortSignal.timeout(API_TIMEOUT_MS)
+        signal: abortSignalWithTimeout(signal, API_TIMEOUT_MS)
       })
 
       if (!workspacesRes.ok) {
         return makeOpenCodeError(`Workspaces fetch failed (${workspacesRes.status})`)
       }
 
-      const workspacesText = await workspacesRes.text()
-      ids = parseWorkspaceIds(workspacesText)
+      ids = parseWorkspaceIds(await workspacesRes.text())
     } catch (err) {
+      if (signal?.aborted) {
+        return makeOpenCodeUnavailable('OpenCode Go usage request cancelled')
+      }
       const message = err instanceof Error ? err.message : 'Unknown error'
       return makeOpenCodeError(message, classifyThrownUsageRequestError(err))
     }
@@ -225,6 +247,9 @@ async function fetchOpenCodeGoRateLimitsWithSession(
   let lastFailure: ProviderRateLimits | null = null
   let balanceOnlyResult: ProviderRateLimits | null = null
   for (const candidateId of ids) {
+    if (signal?.aborted) {
+      return makeOpenCodeUnavailable('OpenCode Go usage request cancelled')
+    }
     let billingTask: ReturnType<typeof startOptionalBillingFetch> | null = null
     try {
       const statusPromise = openCodeSession.fetch(OPENCODE_GO_STATUS_URL, {
@@ -235,9 +260,9 @@ async function fetchOpenCodeGoRateLimitsWithSession(
           Referer: `${OPENCODE_BASE_URL}/console/${candidateId}/go`,
           'x-org-id': candidateId
         },
-        signal: AbortSignal.timeout(API_TIMEOUT_MS)
+        signal: abortSignalWithTimeout(signal, API_TIMEOUT_MS)
       })
-      billingTask = startOptionalBillingFetch(openCodeSession, candidateId)
+      billingTask = startOptionalBillingFetch(openCodeSession, candidateId, signal)
       const statusRes = await statusPromise
       if (!statusRes.ok) {
         billingTask.abort()
@@ -291,6 +316,9 @@ async function fetchOpenCodeGoRateLimitsWithSession(
       if (billingTask) {
         billingTask.abort()
         await billingTask.promise
+      }
+      if (signal?.aborted) {
+        return makeOpenCodeUnavailable('OpenCode Go usage request cancelled')
       }
       const message = err instanceof Error ? err.message : 'Unknown error'
       lastFailure = makeOpenCodeError(message, classifyThrownUsageRequestError(err))

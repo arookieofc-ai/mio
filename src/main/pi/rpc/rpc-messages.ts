@@ -12,7 +12,13 @@ import {
 } from '../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 import type { ProviderTimelineEvent } from '../../native-chat/agent-session-timeline/provider-timeline-event'
 import { replacementPatch } from '../../native-chat/agent-session-timeline/provider-timeline-replacement-patch'
-import { piRpcMessageEventSchema, piRpcToolEventSchema } from './rpc-protocol'
+import { displayedCustomMessageBlocks } from '../../native-chat/transcript-decoding/transcript-line-decoders-omp'
+import {
+  piRpcMessageEventSchema,
+  piRpcToolEventSchema,
+  type PiRpcMessage,
+  type PiRpcMessageEvent
+} from './rpc-protocol'
 import type { PiRpcContextUsage } from './rpc-context-usage'
 
 const resultSchema = lazyZodSchema(() =>
@@ -86,6 +92,8 @@ const PI_TEXT_CHANNELS: Partial<Record<string, 'assistant' | 'reasoning'>> = {
 export class PiRpcMessages {
   private ordinal = 0
   private active?: number
+  /** Extension rows number apart so one never shifts an assistant message's ID. */
+  private customOrdinal = 0
   private readonly text = new Set<string>()
   /** Highest block index streamed in this message; Pi already closed those not still open. */
   private streamed = -1
@@ -106,13 +114,30 @@ export class PiRpcMessages {
     this.whole.clear()
   }
 
-  message(value: unknown, at: number): ProviderTimelineEvent[] {
+  /** A message_* frame, parsed once: Pi's message and the rows it maps to. */
+  message(value: unknown, at: number): { message?: PiRpcMessage; events: ProviderTimelineEvent[] } {
     const parsed = piRpcMessageEventSchema.safeParse(value)
     if (!parsed.success) {
       throw new Error('Invalid Pi message event')
     }
-    const event = parsed.data
+    return { message: parsed.data.message, events: this.rows(parsed.data, at) }
+  }
+
+  private rows(event: PiRpcMessageEvent, at: number): ProviderTimelineEvent[] {
     const message = event.message ?? event.assistantMessageEvent?.partial
+    if (message?.role === 'custom') {
+      // An extension message (pi.sendMessage) is its own closed row, never part of an assistant message.
+      const blocks = event.type === 'message_end' ? displayedCustomMessageBlocks(message) : []
+      return blocks.length === 0
+        ? []
+        : [
+            {
+              type: 'item.close',
+              item: `custom:${this.generation}:${++this.customOrdinal}`,
+              body: { kind: 'message', role: 'system', blocks }
+            }
+          ]
+    }
     if (message && message.role !== 'assistant') {
       return []
     }

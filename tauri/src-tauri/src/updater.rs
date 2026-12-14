@@ -15,6 +15,46 @@ const RELEASE_BUILD_CACHE_TTL_MS: u64 = 5 * 60_000;
 
 pub const EVENT_UPDATER_STATUS: &str = "updater:status";
 
+/// Synced from `src/main/daemon/protocol/daemon-protocol-version.ts` by
+/// `sync-tauri-version.mjs`; failing here fails the build instead of shipping
+/// an updater that cannot reject a protocol downgrade.
+fn running_daemon_protocol_version() -> u64 {
+    let conf: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json parses");
+    conf["plugins"]["updater"]["daemonProtocolVersion"]
+        .as_u64()
+        .filter(|value| *value > 0)
+        .expect("plugins.updater.daemonProtocolVersion missing; run sync-tauri-version.mjs")
+}
+
+/// `as_u64` rejects non-integers and negatives, so malformed values read as
+/// absent rather than truncating; u64-range values compare without wrapping.
+fn read_manifest_daemon_protocol(manifest: &serde_json::Value) -> Option<u64> {
+    manifest["daemonProtocolVersion"]
+        .as_u64()
+        .filter(|value| *value > 0)
+}
+
+/// Mirrors upstream Orca #53115: an explicit older protocol always blocks, and
+/// a manifest that predates the field blocks dev builds only — dev builds come
+/// from main, so a same-numbered stable cut earlier ranks newer by semver yet
+/// ships an older daemon. Stable builds keep upgrading as before.
+fn is_daemon_protocol_downgrade(
+    running_version: &str,
+    running_protocol: u64,
+    target_protocol: Option<u64>,
+) -> bool {
+    match target_protocol {
+        Some(target) => target < running_protocol,
+        None => is_dev_channel_version(running_version),
+    }
+}
+
+fn is_dev_channel_version(version: &str) -> bool {
+    let channel = release_channel_for_version(version);
+    channel == "hourly" || channel == "daily" || channel == "adhoc"
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "state")]
 pub enum NativeUpdaterStatus {
@@ -556,6 +596,7 @@ pub async fn mio_updater_check(
     );
     *state.pending_update.lock().map_err(|e| e.to_string())? = None;
     *state.pending_bytes.lock().map_err(|e| e.to_string())? = None;
+    let running_version = app.package_info().version.to_string();
     let result = async {
         app.updater_builder()
             .timeout(std::time::Duration::from_secs(20))
@@ -572,6 +613,22 @@ pub async fn mio_updater_check(
     };
     match result {
         Ok(Some(update)) => {
+            if is_daemon_protocol_downgrade(
+                running_version.as_str(),
+                running_daemon_protocol_version(),
+                read_manifest_daemon_protocol(&update.raw_json),
+            ) {
+                eprintln!(
+                    "[updater] release {} held: older daemon protocol than current={}",
+                    update.version, running_version
+                );
+                let status = NativeUpdaterStatus::NotAvailable {
+                    user_initiated,
+                    delayed_update: None,
+                };
+                publish_status(&app, &state, status.clone());
+                return Ok(status);
+            }
             let delay_days = args.delay_days.unwrap_or(0).min(90);
             if delay_days > 0 {
                 let Some(date) = update.date else {
@@ -838,10 +895,11 @@ fn find_installer_asset(assets: &[String]) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::{
-        channel_check_kind, compare_release_versions, is_perf_prerelease_version,
-        is_supported_release_version, release_channel_for_version, resolve_channel_build,
-        should_abandon_channel_card, ChannelCheckKind, NativeReleaseBuild, NativeUpdaterStatus,
-        ReleaseBuildListCache, UpdaterCheckArgs, RELEASE_BUILD_CACHE_TTL_MS, RELEASE_REPOSITORY,
+        channel_check_kind, compare_release_versions, is_daemon_protocol_downgrade,
+        is_perf_prerelease_version, is_supported_release_version, read_manifest_daemon_protocol,
+        release_channel_for_version, resolve_channel_build, should_abandon_channel_card,
+        ChannelCheckKind, NativeReleaseBuild, NativeUpdaterStatus, ReleaseBuildListCache,
+        UpdaterCheckArgs, RELEASE_BUILD_CACHE_TTL_MS, RELEASE_REPOSITORY,
     };
     use std::cmp::Ordering;
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering};
@@ -911,6 +969,60 @@ mod tests {
         assert!(!is_supported_release_version("latest"));
         assert!(!is_supported_release_version("1.4"));
         assert!(!is_supported_release_version("1.4.214-"));
+    }
+
+    #[test]
+    fn daemon_protocol_guard_blocks_only_downgrades() {
+        // An explicit older protocol blocks every running channel.
+        for version in ["1.4.224", "1.4.224-rc.1", "1.4.224-hourly.202610190300"] {
+            assert!(is_daemon_protocol_downgrade(version, 64, Some(63)));
+        }
+        // Same or newer protocols never block, even from a dev channel.
+        for target in [Some(64), Some(65)] {
+            assert!(!is_daemon_protocol_downgrade(
+                "1.4.224-hourly.202610190300",
+                64,
+                target
+            ));
+        }
+        // Manifests published before the field hold dev builds only: stable and
+        // rc lines move forward, while a same-numbered release cut before a
+        // main build ranks newer by semver yet ships an older daemon.
+        assert!(is_daemon_protocol_downgrade(
+            "1.4.224-hourly.202610190300",
+            64,
+            None
+        ));
+        assert!(is_daemon_protocol_downgrade(
+            "1.4.224-adhoc.20261019030000",
+            64,
+            None
+        ));
+        assert!(!is_daemon_protocol_downgrade("1.4.224", 64, None));
+        assert!(!is_daemon_protocol_downgrade("1.4.224-rc.1", 64, None));
+    }
+
+    #[test]
+    fn manifest_protocol_reads_only_plain_positive_integers() {
+        let parse = |field: serde_json::Value| {
+            read_manifest_daemon_protocol(&serde_json::json!({
+                "version": "1.4.225",
+                "daemonProtocolVersion": field
+            }))
+        };
+        assert_eq!(parse(serde_json::json!(64)), Some(64));
+        assert_eq!(parse(serde_json::json!(u64::MAX)), Some(u64::MAX));
+        // Fractions, negatives, strings and oversized integers read as absent;
+        // a dev build then treats the manifest as pre-field instead of wrapping.
+        assert_eq!(parse(serde_json::json!(64.5)), None);
+        assert_eq!(parse(serde_json::json!(-1)), None);
+        assert_eq!(parse(serde_json::json!(0)), None);
+        assert_eq!(parse(serde_json::json!("64")), None);
+        assert_eq!(parse(serde_json::json!(1e30)), None);
+        assert_eq!(
+            read_manifest_daemon_protocol(&serde_json::json!({ "version": "1.4.225" })),
+            None
+        );
     }
 
     #[test]

@@ -172,7 +172,8 @@ export function connectorAskerImages(deps: {
     const paths: string[] = []
     for (const { ref, fileId } of requests) {
       const limit = Math.min(maxImageBytes, remainingTotalBytes)
-      if (limit <= 0) {
+      // Not started once out of time: `within` would leave a started fetch's rejection unhandled.
+      if (limit <= 0 || bounded.aborted) {
         break
       }
       try {

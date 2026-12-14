@@ -1,6 +1,7 @@
 import type { BrowserGrabPayload, BrowserGrabRect } from './browser-grab-types'
 import { GRAB_BUDGET, GRAB_SAFE_ATTRIBUTE_NAMES, GRAB_SECRET_PATTERNS } from './browser-grab-types'
 import { isSafeDisplayText } from '../../text/display-text-safety'
+import { sliceAtCodeUnitLimit } from '../../text/surrogate-safe-text-slice'
 import { redactKagiSessionToken } from '../navigation/browser-url'
 
 const SAFE_GRAB_URL_PROTOCOLS = new Set(['http:', 'https:', 'file:'])
@@ -30,7 +31,7 @@ export function clampGrabPayload(
     if (str.length <= max) {
       return str
     }
-    return `${str.slice(0, max)} (truncated)`
+    return `${sliceAtCodeUnitLimit(str, max)} (truncated)`
   }
 
   const clampArray = (arr: unknown, maxEntries: number, maxEntryLength: number): string[] => {

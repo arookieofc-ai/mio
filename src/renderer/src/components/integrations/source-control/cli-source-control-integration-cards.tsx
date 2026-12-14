@@ -10,9 +10,10 @@ import {
   useIntegrationCommandRowClass,
   useIntegrationSubordinateRowClass
 } from '../presentation/integration-card-presentation'
-import { useProviderAccountScope } from '../../provider-accounts/use-provider-host-scope'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
 import { usePreflightCardStatuses } from './source-control-preflight-card-status'
+import { usePreflightHostScope } from './preflight-host-scope'
+import type { PreflightStatusHost } from '@/store/slices/preflight/preflight'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
@@ -151,13 +152,23 @@ function integrationStatusLabel(
 }
 
 function ProviderAccountScopeDetails({
+  host,
   children
 }: {
+  host: PreflightStatusHost | null
   children?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const settings = useAppStore((s) => s.settings)
-  const accountScope = useProviderAccountScope(defaultScopeHost(settings))
+  // Why the preflight host: the status badge comes from it, which may be the open workspace's server.
+  const accountScope = usePreflightHostScope(
+    host,
+    defaultScopeHost(settings),
+    t(
+      'auto.components.settings.cli.source.control.integration.cards.scopeFollowsWorkspace',
+      'Checked with the CLI on the host that runs the open workspace.'
+    )
+  )
   const subordinateRowClass = useIntegrationSubordinateRowClass('text-xs')
 
   return (
@@ -178,7 +189,7 @@ function ProviderAccountScopeDetails({
 function CliIntegrationCard({ provider }: { provider: CliProvider }): React.JSX.Element {
   const t = useTranslate()
   const config = CLI_INTEGRATIONS[provider]
-  const { statuses, unavailable, refresh } = usePreflightCardStatuses(provider)
+  const { statuses, unavailable, host, refresh } = usePreflightCardStatuses(provider)
   const status = unavailable
     ? 'unavailable'
     : provider === 'gh'
@@ -205,7 +216,7 @@ function CliIntegrationCard({ provider }: { provider: CliProvider }): React.JSX.
       statusTone={connected ? 'connected' : 'attention'}
       statusLabel={integrationStatusLabel(status, t)}
     >
-      <ProviderAccountScopeDetails>
+      <ProviderAccountScopeDetails host={host}>
         {status !== 'checking' && !connected ? (
           status === 'unavailable' ? (
             <>

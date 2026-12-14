@@ -112,23 +112,28 @@ export function SlugDialogBody({
 
   const [editingBody, setEditingBody] = useState(false)
   const [bodyDraft, setBodyDraft] = useState('')
+  const [bodySaving, setBodySaving] = useState(false)
   const body = details?.body ?? ''
   const commitBody = useCallback(async () => {
-    setEditingBody(false)
-    if (bodyDraft === body) {
+    if (bodyDraft === body || !row) {
+      setEditingBody(false)
       return
     }
-    if (!row) {
-      return
+    setBodySaving(true)
+    try {
+      const res = await patchProjectIssueOrPr(cacheKey, row.id, { body: bodyDraft })
+      if (res.ok) {
+        setEditingBody(false)
+        setDetails((prev) =>
+          prev ? { ...prev, body: bodyDraft, bodyImageUrls: res.bodyImageUrls } : prev
+        )
+      } else {
+        toast.error(projectViewErrorMessage(res.error))
+      }
+    } catch (err) {
+      toast.error(errorMessage(err))
     }
-    const res = await patchProjectIssueOrPr(cacheKey, row.id, { body: bodyDraft })
-    if (!res.ok) {
-      toast.error(projectViewErrorMessage(res.error))
-      return
-    }
-    setDetails((prev) =>
-      prev ? { ...prev, body: bodyDraft, bodyImageUrls: res.bodyImageUrls } : prev
-    )
+    setBodySaving(false)
   }, [bodyDraft, body, patchProjectIssueOrPr, cacheKey, row, setDetails])
 
   const labels = row?.content.labels.map((l) => l.name) ?? []
@@ -294,18 +299,24 @@ export function SlugDialogBody({
                   <div className="flex flex-col gap-2">
                     <textarea
                       autoFocus
+                      disabled={bodySaving}
                       value={bodyDraft}
                       onChange={(e) => setBodyDraft(e.target.value)}
                       className="min-h-[140px] w-full rounded border border-border/50 bg-background p-2 text-sm"
                     />
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={() => void commitBody()}>
+                      <Button size="sm" disabled={bodySaving} onClick={() => void commitBody()}>
                         {t(
                           'auto.components.github.project.slug.dialog.SlugDialogBody.e64f6c3eff',
                           'Save'
                         )}
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditingBody(false)}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={bodySaving}
+                        onClick={() => setEditingBody(false)}
+                      >
                         {t(
                           'auto.components.github.project.slug.dialog.SlugDialogBody.a91735d19f',
                           'Cancel'

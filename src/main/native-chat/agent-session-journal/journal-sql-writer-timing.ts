@@ -26,6 +26,7 @@ export function journalSqlTimingOp(command: JournalSqlRequest['command']): strin
     case 'effects':
     case 'close':
     case 'promote':
+    case 'start-deferred-indexes':
       return command.type
   }
 }

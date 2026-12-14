@@ -12,7 +12,8 @@
 1 src/main/acp/text-task/acp-text-task.ts
 1 src/main/agent-hooks/first-work/first-work-generation-target.ts
 1 src/main/agent-hooks/installation/bare-shell-plugin-agent-presence.ts
-2 src/main/agent-hooks/installation/configuration/hooks-json-read.ts
+2 src/main/agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup.ts # One-shot hook recovery resolves and reads the backup only for NUL-filled files (#54310)
+3 src/main/agent-hooks/installation/configuration/hooks-json-read.ts # Only a crash-blanked config needs the rolling backup (#54310)
 7 src/main/agent-hooks/installation/configuration/hooks-json-write.ts
 2 src/main/agent-hooks/installation/local-agent-cli-presence.ts
 1 src/main/agent-hooks/installation/managed-agent-hook-controls.ts
@@ -39,13 +40,9 @@
 1 src/main/ai-vault/scanners/hermes/session-scanner-hermes-sources.ts
 1 src/main/ai-vault/scanners/omp/omp-session-root.ts
 1 src/main/ai-vault/scanners/opencode/reader-transport/opencode-wsl-runtime-preparation.ts
-5 src/main/ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-sqlite-worker-spawn.ts
-2 src/main/ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-wsl-client.ts
 1 src/main/ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open.ts
 1 src/main/ai-vault/session-titles/session-title-resolver.ts
-8 src/main/antigravity/hook-service.ts
-1 src/main/antigravity/native-credential-backend.ts
-5 src/main/antigravity/native-windows-credentials.ts
+6 src/main/antigravity/hook-service.ts
 1 src/main/antigravity/native-wsl-credentials.ts
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
@@ -116,7 +113,8 @@
 1 src/main/claude/hooks/statusline-install.ts
 3 src/main/claude/hooks/windows-hook-files.ts
 2 src/main/claude/structured/launch/claude-structured-child-env.ts
-22 src/main/cli/appimage/appimage-extracted-root.ts
+4 src/main/cli/appimage/appimage-extract-runner.ts # One-shot extraction moved from appimage-extracted-root.ts to use the verified descriptor.
+11 src/main/cli/appimage/appimage-extracted-root.ts
 1 src/main/cli/appimage/appimage-extraction-pruning.ts
 1 src/main/cli/appimage/appimage-generation-stable-launcher.ts
 22 src/main/cli/appimage/appimage-stable-launcher.ts
@@ -132,7 +130,6 @@
 3 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
 4 src/main/codex-accounts/legacy-wsl-auth-drain/legacy-wsl-runtime-auth-drain.ts
 3 src/main/codex-accounts/login/codex-login-session.ts # split: codex-login-spawn-environment carries 4 more; combined 7 does not exceed the pre-split upstream allowance of 10 (login-time only)
-4 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; login-spawn construction only, see the session row
 4 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; spawn-env helpers were inside its upstream allowance of 10
 2 src/main/codex-accounts/managed-homes/codex-config-mirror.ts
 5 src/main/codex-accounts/managed-homes/codex-managed-home-lifecycle.ts
@@ -168,20 +165,17 @@
 3 src/main/codex/configuration/homes/codex-real-home-path.ts
 1 src/main/codex/configuration/homes/codex-runtime-home-launch-preparation.ts # +1: the deferred config mirror now runs here from data (it was a closure built in runtime-home-service-*); main runs it only when the trust worker did not
 2 src/main/codex/configuration/settings/codex-config-guest-carry-forward.ts # writeFileAtomicallyIfUnchanged, writeCodexSettingsBaseline: one-time migration of kept values per WSL home, run by the guest helper inside the distro
-1 src/main/codex/configuration/settings/codex-config-mirror-merge.ts
-3 src/main/codex/configuration/settings/codex-config-mirror-source.ts # moved from codex-config-mirror.ts with the system-config preparation helpers; no new calls
-23 src/main/codex/configuration/settings/codex-config-mirror.ts
-2 src/main/codex/configuration/settings/codex-config-path-reference-rewrite.ts
+2 src/main/codex/configuration/settings/codex-config-mirror-source.ts # moved from codex-config-mirror.ts with the system-config preparation helpers; no new calls
+21 src/main/codex/configuration/settings/codex-config-mirror.ts
 1 src/main/codex/configuration/settings/codex-config-runtime-owned-values.ts
 1 src/main/codex/configuration/settings/codex-native-source-check.ts # retireCodexNativeSourceMark, only after the background ~/.codex check finds it now leads into a WSL distro (never on clean passes)
 5 src/main/codex/configuration/settings/config-settings-baseline.ts # same one sync write, now temp file plus rename so a cut-off write keeps the old baseline; +2 retireCodexNativeSourceMark: one baseline read plus a compare-and-swap write, only after a background check finds a trusted native ~/.codex now leads into a WSL distro
-11 src/main/codex/configuration/settings/config-settings-promotion.ts # +1 resolvesIntoWslShare: realpath.native of a drive root only on Windows for a drive-letter target in a write-back or held-back pass (#45247); +1 recoverInterruptedGuardedFileOperation of the baseline, only when it reads absent (fresh home, or a quit while retiring the native mark); +1 migrateGuestCarryForward, which writes only once per WSL home whose baseline still holds kept values from a one-way build (runs inside the distro)
+10 src/main/codex/configuration/settings/config-settings-promotion.ts # +1 resolvesIntoWslShare: realpath.native of a drive root only on Windows for a drive-letter target in a write-back or held-back pass (#45247); +1 recoverInterruptedGuardedFileOperation of the baseline, only when it reads absent (fresh home, or a quit while retiring the native mark); +1 migrateGuestCarryForward, which writes only once per WSL home whose baseline still holds kept values from a one-way build (runs inside the distro)
 1 src/main/codex/configuration/shared-server/codex-daemon-socket-path-guard.ts
 1 src/main/codex/configuration/shared-server/codex-shared-server-fix.ts
 3 src/main/codex/configuration/shared-server/codex-shared-server-pane.ts
 2 src/main/codex/configuration/shared-server/codex-shared-server-probe.ts
 8 src/main/codex/configuration/toml/config-toml-atomic-write.ts # compare-before-publish re-read of config.toml so a save made after Mio read it is never overwritten (moved here from the worker-only trust transaction); +1 resolvesIntoWslShare only with refuseWslTarget (promotion write-back), realpath.native only for a Windows drive-letter target (#45247)
-4 src/main/codex/configuration/toml/config-toml-runtime-owned-sections.ts
 7 src/main/codex/history/backfill/codex-session-backfill-marker.ts
 1 src/main/codex/history/backfill/codex-session-backfill.ts
 11 src/main/codex/history/bridges/codex-session-bridge.ts
@@ -189,8 +183,7 @@
 1 src/main/codex/history/index/codex-account-session-index-heal.ts
 3 src/main/codex/history/index/codex-session-index-heal.ts
 3 src/main/codex/history/index/codex-state-db-backfill-recovery-process.ts
-5 src/main/codex/history/index/codex-state-db-backfill-recovery.ts
-5 src/main/codex/history/index/codex-state-db.ts
+2 src/main/codex/history/index/codex-state-db-backfill-recovery.ts
 1 src/main/codex/history/journal-views/codex-cli-conversations.ts
 2 src/main/codex/history/resume/codex-legacy-session-resume.ts
 3 src/main/codex/history/resume/codex-session-resume-launch-preparation.ts
@@ -219,7 +212,7 @@
 1 src/main/codex/structured/session-lifecycle/codex-session-account-usage.ts
 1 src/main/codex/structured/session-lifecycle/codex-session-mcp.ts
 1 src/main/codex/structured/session-lifecycle/codex-structured-session-adapter.ts
-5 src/main/codex/trust/grants/codex-hook-trust-grant.ts
+4 src/main/codex/trust/grants/codex-hook-trust-grant.ts
 4 src/main/codex/trust/grants/codex-managed-trust-grant-plan.ts
 11 src/main/codex/trust/grants/codex-managed-trust-reconciliation.ts
 3 src/main/codex/trust/grants/codex-trust-grant-host.ts
@@ -315,6 +308,7 @@
 1 src/main/daemon/terminal-host/terminal-host-session-publish.ts
 1 src/main/daemon/transport/client/daemon-client-socket-connect.ts
 2 src/main/daemon/transport/client/daemon-client.ts
+2 src/main/devin/hook-config-json.ts # The shared source reader replaces a duplicate read and recovers NUL-filled files (#54310)
 6 src/main/devin/hook-service.ts
 2 src/main/droid/droid-hook-config-files.ts # hooks.json, or legacy hooks/hooks.json while it is absent, is read on the same one-shot startup install, toggle, status and uninstall paths as settings.json
 6 src/main/droid/hook-service.ts
@@ -329,8 +323,9 @@
 7 src/main/filesystem/owner-only-durable-file-write.ts # Windows only: the addon load (realpathSync, once per process) and a sync DACL read per staged file, plus a second after a failed check; I/O is async
 4 src/main/filesystem/rolling-file-backup.ts # stageRollingFileBackup + commit (same sync copy and rename); the staged-copy rmSync moved into removeFileWithWindowsRetry so Windows AV locks are retried
 1 src/main/git/command-runner/git-environment/git-ssh-policy-env.ts
+1 src/main/git/command-runner/git-exec-file-buffer.ts # execFileCapture moved from git-exec-file.ts with buffered reads
 1 src/main/git/command-runner/git-exec-file-sync.ts
-3 src/main/git/command-runner/git-exec-file.ts
+2 src/main/git/command-runner/git-exec-file.ts
 4 src/main/git/command-runner/host-routing/git-command-resolution.ts
 1 src/main/git/command-runner/host-routing/wsl-aware-spawn.ts
 4 src/main/git/command-runner/host-routing/wsl-command-resolution.ts
@@ -341,14 +336,15 @@
 2 src/main/git/command-runner/hosted-cli/gh-exec-file.ts
 2 src/main/git/command-runner/hosted-cli/gh-executable-absence-batch.ts
 2 src/main/git/command-runner/hosted-cli/glab-exec-file.ts
-4 src/main/git/command-runner/process-capture/command-exec-file.ts
+2 src/main/git/command-runner/process-capture/command-exec-file.ts
 1 src/main/git/command-runner/process-capture/exec-file-capture-to-termination.ts
 2 src/main/git/command-runner/process-capture/exec-file-capture.ts
+2 src/main/git/command-runner/process-capture/windows-abandoned-root-retirement.ts # Both identity checks share the cached Windows addon load. The fresh process snapshot runs asynchronously after exit or PID reuse.
+3 src/main/git/command-runner/process-capture/windows-pid-signal-admission.ts # one-shot: both Windows helpers reach the addon file read once on first load (cached); the per-PID check then opens one process (microseconds)
 1 src/main/git/command-runner/process-capture/wsl-process-group-termination.ts
 18 src/main/git/repositories/discovery/repo-detection.ts # main-checkout root lookup moved here from local-repo-registration.ts, which dropped to 1
 16 src/main/git/repositories/discovery/repo-git-marker-scan.ts
 3 src/main/git/worktrees/content-paths/worktree-shared-directories.ts
-1 src/main/github/repositories/github-ssh-host-alias-resolution.ts
 1 src/main/google/google-pdf-text-worker-entry.ts
 2 src/main/google/google-setup-runs.ts
 1 src/main/google/google-trigger-runtime.ts
@@ -498,6 +494,7 @@
 2 src/main/miod/runtime-launch/miod-profile-preflight.ts
 6 src/main/miod/serve-startup/miod-cli-launcher.ts
 3 src/main/miod/serve-startup/miod-command-startup.ts
+1 src/main/muse/hook-config-json.ts # Only a crash-blanked config needs the rolling backup (#54310)
 7 src/main/muse/hook-service.ts
 5 src/main/native-chat/agent-launch/structured-agent-command-resolution.ts
 1 src/main/native-chat/agent-model-catalog/agent-model-catalog-probe-runner.ts
@@ -547,7 +544,7 @@
 1 src/main/persistence/loading-store/workspace-sessions/terminal-session-cleanup.ts
 2 src/main/persistence/loading-store/workspace-sessions/workspace-session-snapshot-publication.ts
 5 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-blob-install-persistence.ts
-11 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-blob-installers.ts
+10 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-blob-installers.ts
 26 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-blob-staging.ts
 6 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-staged-file.ts
 1 src/main/persistence/migrating-miod-catalog/catalog-commit/miod-staged-automation-run-history.ts
@@ -561,7 +558,7 @@
 1 src/main/persistence/migrating-miod-catalog/source/sessions/miod-source-workspace-session.ts
 14 src/main/persistence/migrating-miod-catalog/terminal-history/miod-scrollback-snapshot-transfer.ts
 16 src/main/persistence/migrating-miod-catalog/terminal-history/miod-shell-history-installer.ts
-8 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-history-installer.ts
+1 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-history-installer.ts
 3 src/main/persistence/migrating-miod-catalog/terminal-history/miod-terminal-restore-hint-store.ts
 1 src/main/persistence/moving-wsl-projects/cutover-recovery/wsl-move-cutover-journal.ts
 1 src/main/persistence/moving-wsl-projects/cutover-recovery/wsl-move-owed-host-aborts.ts
@@ -652,8 +649,8 @@
 1 src/main/providers/shell-launch/windows/windows-interactive-login-spawn.ts
 1 src/main/pty/history/history-gc-worktree-ids.ts
 7 src/main/pty/history/terminal-history-deletion.ts # split: terminal-history-removal-queue carries 2 more; combined 9 is far below the pre-split upstream allowance of 23
-2 src/main/pty/history/terminal-history-removal-queue.ts # split out of terminal-history-deletion; see its row
 10 src/main/pty/history/terminal-history-gc.ts
+2 src/main/pty/history/terminal-history-removal-queue.ts # split out of terminal-history-deletion; see its row
 1 src/main/pty/history/terminal-history-session-folder-gc.ts
 6 src/main/pty/history/terminal-history.ts
 2 src/main/pty/process-retirement/posix-pty-process-groups.ts
@@ -667,17 +664,15 @@
 2 src/main/qoder/workspace-trust.ts
 3 src/main/qwen-code/workspace-trust.ts # Qwen fresh-launch trust (#43989): sync read-modify-write like qoder/workspace-trust.ts so concurrent launches and the sync Qwen hook install cannot lose entries
 1 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts
-8 src/main/rate-limits/providers/codex/codex-fetcher.ts
+7 src/main/rate-limits/providers/codex/codex-fetcher.ts
 4 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
 1 src/main/rate-limits/providers/grok/grok-fetcher.ts
 1 src/main/rate-limits/providers/muse/muse-usage-fetcher.ts
-2 src/main/rate-limits/providers/opencode-go/opencode-go-api-key-source.ts
-1 src/main/rate-limits/providers/opencode-go/opencode-go-usage-source-selection.ts
 4 src/main/rate-limits/providers/zcode/zcode-usage-credentials.ts
 2 src/main/rate-limits/providers/zcode/zcode-usage-fetcher.ts
 1 src/main/rate-limits/service/service-fetch-targets.ts
 1 src/main/rate-limits/service/service-full-cycle-application.ts
-5 src/main/rate-limits/service/service-full-cycle-preparation.ts
+4 src/main/rate-limits/service/service-full-cycle-preparation.ts
 1 src/main/rate-limits/service/service-inactive-accounts.ts
 1 src/main/rate-limits/service/service-muse-usage-fetch.ts
 3 src/main/rate-limits/service/service-provider-cycles.ts
@@ -820,7 +815,7 @@
 1 src/main/runtime/rpc/transports/websocket/static-web-client-handler.ts
 1 src/main/runtime/rpc/transports/websocket/ws-transport.ts
 2 src/main/runtime/session-construction/agent-session/get-agent-session-execution-namespace.ts
-2 src/main/runtime/session-lifecycle/projection/restored-pane-materialize.ts
+2 src/main/runtime/session-lifecycle/projection/moved-pane-history-claim.ts # Both WSL startup probes moved from restored-pane-materialize.ts with the history claim.
 1 src/main/runtime/session-tabs/chat/structured-session-create-support.ts
 1 src/main/runtime/speech/runtime-mobile-dictation-controller.ts
 2 src/main/runtime/speech/runtime-mobile-speech-catalog.ts
@@ -901,6 +896,7 @@
 4 src/main/text-generation/models/commit-message-model-discovery.ts
 1 src/main/text-generation/policies/source-control-read-only-policy.ts
 1 src/main/text-generation/requests/jira-issue-summary-requests.ts
+14 src/main/updater/linux-package/appimage-descriptor.ts # AppImage startup binds identity and extraction to one O_NOFOLLOW descriptor.
 10 src/main/updater/linux-package/appimage-runtime-identity.ts
 1 src/main/webhooks/webhook-call-file.ts
 1 src/main/webhooks/webhook-call-runs.ts
@@ -927,13 +923,12 @@
 2 src/main/workspaces/removal/folder-workspace-archive-hook.ts
 1 src/main/workspaces/removal/retirement/worktree-retirement-discovery.ts
 1 src/main/workspaces/removal/worktree-removal-process-cleanup.ts
-9 src/main/wsl/discovery/distro-catalog.ts
-3 src/main/wsl/discovery/wsl-availability.ts
+5 src/main/wsl/discovery/distro-catalog.ts
+2 src/main/wsl/discovery/wsl-availability.ts
 2 src/main/wsl/discovery/wsl-console-running-distros.ts
 2 src/main/wsl/discovery/wsl-distro-boot-id.ts
 2 src/main/wsl/discovery/wsl-distro-holder-command.ts # moved from wsl-distro-holder.ts with spawnDetachedHolder (cached wsl.exe path, interop cwd stat)
 2 src/main/wsl/discovery/wsl-distro-holder.ts
-4 src/main/wsl/discovery/wsl-installation.ts
 1 src/main/wsl/discovery/wsl-registered-distro-fallback.ts
 2 src/main/wsl/execution/wsl-exe-process.ts
 3 src/main/wsl/execution/wsl-guest-environment.ts
@@ -959,6 +954,7 @@
 1 src/main/wsl/miod/wsl-miod-failed-install-removal.ts
 2 src/main/wsl/miod/wsl-miod-host-transport.ts
 5 src/main/wsl/miod/wsl-miod-instance-adoption.ts
+1 src/main/zcode/hook-config-json.ts # Only a crash-blanked config needs the rolling backup (#54310)
 7 src/main/zcode/hook-service.ts # zcode-app-cli setting.json is read on the same one-shot startup, toggle and uninstall paths as config.json
 3 src/main/zcode/zcode-plan-credential-commands.ts
 3 src/main/zcode/zcode-v2-plan-credentials.ts

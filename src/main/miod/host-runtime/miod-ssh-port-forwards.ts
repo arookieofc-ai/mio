@@ -182,17 +182,18 @@ export function installMiodSshPortForwards(args: {
       }),
     ensurePortForward: ({ targetId, remotePort }) =>
       serialize(targetId, async () => {
+        const conn = requireConnected(targetId)
         const existing = pfManager
           .listForwards(targetId)
           .find(
             (forward) =>
               forward.remotePort === remotePort &&
-              (forward.remoteHost === '127.0.0.1' || forward.remoteHost === 'localhost')
+              (forward.remoteHost === '127.0.0.1' || forward.remoteHost === 'localhost') &&
+              pfManager.isForwardServing(forward.id, conn)
           )
         if (existing) {
           return { entry: existing, created: false }
         }
-        const conn = requireConnected(targetId)
         const saved = sshStore.getTarget(targetId)?.portForwards ?? []
         const preferred = saved.find((f) => f.remotePort === remotePort)?.localPort
         const reserved = new Set<number>([

@@ -31,6 +31,7 @@ export type SessionOutputPlaneOptions = {
   rows: number
   scrollback?: number | undefined
   wslDistro?: string | undefined
+  uncHost?: string | null | undefined
   historySeedChunks?: readonly string[] | undefined
   windowsPty?: XtermConptyOptions | undefined
   /** Read ownership after the barrier scans bytes, keeping snapshot metadata aligned with the emulator. */
@@ -59,6 +60,7 @@ export class SessionOutputPlane {
       rows: size.rows,
       scrollback: opts.scrollback,
       wslDistro: opts.wslDistro,
+      uncHost: opts.uncHost,
       ...(opts.windowsPty ? { windowsPty: opts.windowsPty } : {})
       // Keep the emulator silent; the shell-ready barrier separately owns startup DA1 replies.
     })

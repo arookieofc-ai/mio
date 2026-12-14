@@ -19,7 +19,7 @@ export type UiWindowApi = {
     forNativeChatDraft?: boolean
     /** With `forNativeChatDraft`: a structured chat on this machine, whose sends claim its pastes. */
     forStructuredChat?: boolean
-    /** Web client only: the paste event's picture, since insecure origins have no async clipboard. */
+    /** The paste event's picture: the web client's source, or the desktop's fallback after the native clipboard reads none. */
     eventImage?: Blob
   }) => Promise<string | null>
   /** Saves paste text on the execution host so the agent can read it. */

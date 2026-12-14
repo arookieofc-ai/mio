@@ -77,9 +77,6 @@ export type GlobalSettings = GlobalSettingsBase &
     appFontFamily: string
     editorSaveBeforeRun?: boolean
     editorAutoSave: boolean
-    /** Days a release must be public before Mio offers it; absent/0 offers releases immediately. */
-    updateDelayDays?: number
-    automaticUpdates?: boolean
     editorAutoSaveDelayMs: number
     editorMinimapEnabled: boolean
     /** Inline git blame after the cursor line; the status-bar item is separate. */
@@ -274,8 +271,6 @@ export type GlobalSettings = GlobalSettingsBase &
     /** No longer read: Google-account chats always use agy's own login. Kept so older clients'
      *  updates of this host-owned key are still accepted. */
     antigravityGoogleSignIn?: 'auto' | 'agy' | 'mio'
-    /** One-shot migration flag for the floating-workspace default-on rollout; after migration an explicit off sticks. */
-    floatingTerminalDefaultedForAllUsers?: boolean
     /** Start dir for new floating-workspace terminal tabs; empty or '~' = home dir. */
     floatingTerminalCwd: string
     /** Picker-approved floating-workspace dirs reauthorized across restarts; renderer text alone must not populate this. */

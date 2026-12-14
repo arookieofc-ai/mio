@@ -1,14 +1,9 @@
+import { isGitUsageExitError } from '../commands/git-command-failure-text'
 import { getGitErrorText } from '../commands/git-error-text'
 
-function getGitErrorCode(error: unknown): string | undefined {
-  return typeof error === 'object' && error !== null && 'code' in error
-    ? String((error as { code?: unknown }).code)
-    : undefined
-}
-
 export function isUnsupportedWorktreeListZError(error: unknown): boolean {
-  // -z is this command’s only post-baseline flag; exit 129 detects rejection across locales and execution hosts.
-  if (getGitErrorCode(error) === '129') {
+  // -z is this command’s only post-baseline flag.
+  if (isGitUsageExitError(error)) {
     return true
   }
   return /(?:unknown|invalid|unrecognized) (?:switch|option).*`?-?z'?/i.test(getGitErrorText(error))

@@ -7,6 +7,7 @@ import { readRemoteMiodBuildHash } from '../install/miod-remote-build-hash'
 import {
   launchMiodSlotAndAwaitReadiness,
   MiodActiveReadinessError,
+  MiodLaunchReadinessError,
   probeActiveMiodReadiness
 } from './miod-active-readiness'
 import {
@@ -22,9 +23,11 @@ import {
 } from '../install/miod-remote-process-control'
 import { execMiodRemote, type MiodRemoteExecTarget } from '../install/miod-remote-runtime-control'
 import { miodActivationTransactionRoot } from './miod-activation-transaction'
+import { heldDataRootPidFromMiodLog } from '../../../shared/remote-runtime/miod-lifecycle/miod-startup-failure'
 import {
   initialMiodActivationAdmissionCommand,
-  parseInitialMiodActivationAdmission
+  parseInitialMiodActivationAdmission,
+  type MiodInitialActivationAdmission
 } from './miod-initial-activation-admission'
 
 export const MIOD_SLOT_STOP_WAIT_SECONDS = 20
@@ -99,7 +102,36 @@ export async function ensureMiodSlotServing(
       `miod ${identity.version} process state is unverifiable.`
     )
   }
-  return launchMiodSlot(options, identity)
+  try {
+    return await launchMiodSlot(options, identity)
+  } catch (error) {
+    throw await withHeldDataRootCode(options, identity, error)
+  }
+}
+
+/** miod refused the data root to a live owner that still holds it, so retrying cannot succeed. Usually one this app didn't start; an orphan of ours is stopped the same way. */
+async function withHeldDataRootCode(
+  options: MiodSlotOptions,
+  identity: MiodSlotIdentity,
+  error: unknown
+): Promise<unknown> {
+  if (!(error instanceof MiodLaunchReadinessError)) {
+    return error
+  }
+  const pid = heldDataRootPidFromMiodLog(error.message)
+  if (!pid) {
+    return error
+  }
+  try {
+    // miod.log is append-only, so the refusal may predate this launch; the owner it named must still be live.
+    const admission = await dataRootOwnerAdmission(options, identity.remoteDir)
+    if (admission.decision !== 'defer' || admission.livePid !== pid) {
+      return error
+    }
+    return new MiodLaunchReadinessError(error.verdict, error.message, admission.code)
+  } catch {
+    return error
+  }
 }
 
 /** `justLaunched` only for a slot this run started; otherwise the readiness PID must agree. */
@@ -158,18 +190,7 @@ export async function quiesceInterruptedMiodSlot(
     }
   }
   if (!exited && stopped === 'no-pid' && remoteDir !== null) {
-    const admission = parseInitialMiodActivationAdmission(
-      await execMiodRemote(
-        options,
-        initialMiodActivationAdmissionCommand(
-          options.host,
-          options.userDataDir,
-          remoteDir,
-          options.nodePath
-        )
-      )
-    )
-    exited = admission.decision === 'proceed'
+    exited = (await dataRootOwnerAdmission(options, remoteDir)).decision === 'proceed'
   }
   if (!exited) {
     throw new MiodActiveReadinessError(
@@ -178,6 +199,23 @@ export async function quiesceInterruptedMiodSlot(
     )
   }
   return 'exited'
+}
+
+async function dataRootOwnerAdmission(
+  options: MiodSlotOptions,
+  remoteDir: string
+): Promise<MiodInitialActivationAdmission> {
+  return parseInitialMiodActivationAdmission(
+    await execMiodRemote(
+      options,
+      initialMiodActivationAdmissionCommand(
+        options.host,
+        options.userDataDir,
+        remoteDir,
+        options.nodePath
+      )
+    )
+  )
 }
 
 export async function slotLiveness(

@@ -22,11 +22,26 @@ type HostSettings = { settings: Partial<GlobalSettings> }
 
 const HOST_SETTINGS_TIMEOUT_MS = 15_000
 
-function readHostRules(settings: Partial<GlobalSettings>): WorkspaceCleanupHostRules {
+export function readWorkspaceCleanupHostRules(
+  settings: Partial<GlobalSettings>
+): WorkspaceCleanupHostRules {
   // Newer hosts always report the key; an older one would reject the strict settings.update.
-  return settings.workspaceCleanupPolicy
-    ? { state: 'ready', rules: normalizeWorkspaceCleanupRules(settings.workspaceCleanupPolicy) }
-    : { state: 'unsupported' }
+  if (!settings.workspaceCleanupPolicy) {
+    return { state: 'unsupported' }
+  }
+  const normalized = normalizeWorkspaceCleanupRules(settings.workspaceCleanupPolicy)
+  // Keep an older remote host's stored 'archive' action so unrelated saves cannot silently enable deletion.
+  const inactiveAction =
+    settings.workspaceCleanupPolicy.inactive?.action === 'archive'
+      ? ('archive' as const)
+      : normalized.inactive.action
+  const rules: WorkspaceCleanupRules = {
+    ...normalized,
+    ...(inactiveAction !== normalized.inactive.action
+      ? { inactive: { ...normalized.inactive, action: inactiveAction } }
+      : {})
+  }
+  return { state: 'ready', rules }
 }
 
 function readEnvironmentRules(environmentId: string): Promise<WorkspaceCleanupHostRules> {
@@ -38,7 +53,7 @@ function readEnvironmentRules(environmentId: string): Promise<WorkspaceCleanupHo
       timeoutMs: HOST_SETTINGS_TIMEOUT_MS
     }
   ).then(
-    (result) => readHostRules(result.settings),
+    (result) => readWorkspaceCleanupHostRules(result.settings),
     (error: unknown): WorkspaceCleanupHostRules => ({
       state: 'error',
       message: errorMessage(error)
@@ -125,7 +140,7 @@ export function useWorkspaceCleanupHostRules(
           { workspaceCleanupPolicy: rules },
           { timeoutMs: HOST_SETTINGS_TIMEOUT_MS }
         )
-        setRemote({ environmentId, hostRules: readHostRules(result.settings) })
+        setRemote({ environmentId, hostRules: readWorkspaceCleanupHostRules(result.settings) })
         return true
       } catch (error) {
         reportFailure(error)

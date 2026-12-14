@@ -1,6 +1,6 @@
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import type { MioRuntimeService } from '../../runtime/mio-runtime'
-import { worktreeIdentityKey } from '../../../shared/worktree/id'
+import { splitWorktreeId, worktreeIdentityKey } from '../../../shared/worktree/id'
 import {
   buildFolderMembership,
   folderGroupByKey,
@@ -16,6 +16,7 @@ import {
 import { listClientUnsavedEditorWorktreeIds } from './workspace-cleanup-client-unsaved-editors'
 import { runtimeVisibleRepos } from '../../runtime/workspaces/catalog/runtime-visible-catalog'
 import { scanWorkspaceCleanup } from '../../ipc/workspace-cleanup/workspace-cleanup-scan'
+import { backfillWorkspaceCleanupPRCache } from '../../ipc/workspace-cleanup/workspace-cleanup-pr-backfill'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import type { Repo } from '../../../shared/repository/repo-types'
 import {
@@ -31,6 +32,7 @@ import {
   type WorkspaceCleanupCandidate
 } from '../../../shared/workspace-cleanup/workspace-cleanup'
 import {
+  hasEnabledWorkspaceCleanupRule,
   resolveWorkspaceCleanupPolicy,
   type ResolvedWorkspaceCleanupPolicy,
   type WorkspaceCleanupRules
@@ -38,7 +40,10 @@ import {
 import type { WorkspaceCleanupEvaluationInput } from '../../../shared/workspace-cleanup/workspace-cleanup-evaluation'
 import type { WorkspaceCleanupWorkspaceRef } from '../../../shared/workspace-cleanup/workspace-cleanup-run'
 import { shortWorkspaceCleanupBranchName } from '../../../shared/workspace-cleanup/workspace-cleanup-candidate-fields'
-import type { WorkspaceCleanupPaneAgentStates } from './workspace-cleanup-terminal-activity'
+import {
+  workspaceCleanupPaneAgentStates,
+  type WorkspaceCleanupPaneAgentStates
+} from './workspace-cleanup-terminal-activity'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const WORKTREE_PS_LIMIT = 100_000
@@ -128,7 +133,10 @@ function inputWithoutGit(summary: RuntimeWorktreePsSummary): WorkspaceCleanupEva
 }
 
 /** Every connected window, this host's own included, reports its unsaved buffers; the session adds drafts no window holds open. Keyed by identity so path spellings match. */
-function dirtyEditorWorktreeIds(store: RuntimeStore, runtime: MioRuntimeService): Set<string> {
+export function dirtyEditorWorktreeIds(
+  store: RuntimeStore,
+  runtime: MioRuntimeService
+): Set<string> {
   const session = store.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
   const ids = new Set([...listClientUnsavedEditorWorktreeIds(runtime)].map(worktreeIdentityKey))
   for (const [worktreeId, files] of Object.entries(session?.openFilesByWorktree ?? {})) {
@@ -165,14 +173,13 @@ async function scanTargets(
   return candidates
 }
 
-function withHostBlockers(
+export function withHostBlockers(
   input: WorkspaceCleanupEvaluationInput,
   summary: RuntimeWorktreePsSummary,
-  agentLive: boolean,
   dirtyEditor: boolean
 ): WorkspaceCleanupEvaluationInput {
   const blockers = [...input.blockers]
-  if (agentLive) {
+  if (summary.agents.some((agent) => LIVE_AGENT_STATES.has(agent.state))) {
     blockers.push('live-agent')
   }
   // The workspace a window or phone has open; removing it would pull it out from under the user.
@@ -207,13 +214,24 @@ export async function collectWorkspaceCleanupWorkspaces(args: {
   const { store, runtime, globalRules, now, worktreeId, folderKey, signal } = args
   const repos = listWorkspaceCleanupOwnedRepos(store)
   // A targeted re-check projects only its worktree; a folder re-check projects once for the group.
+  const policies = new Map<string, ResolvedWorkspaceCleanupPolicy>()
+  for (const repo of repos.values()) {
+    policies.set(
+      repo.id,
+      resolveWorkspaceCleanupPolicy({ workspaceCleanupPolicy: globalRules }, repo)
+    )
+  }
   const needsFullListing = Boolean(args.withFolderSiblings || folderKey)
-  const ps = await runtime.getWorktreePs(
-    WORKTREE_PS_LIMIT,
-    true,
-    false,
-    needsFullListing ? undefined : worktreeId
-  )
+  const scopedWorktreeId = needsFullListing ? undefined : worktreeId
+  const scopedRepoId = scopedWorktreeId ? splitWorktreeId(scopedWorktreeId)?.repoId : undefined
+  const activePolicies = scopedRepoId
+    ? [policies.get(scopedRepoId)].filter(Boolean)
+    : [...policies.values()]
+  // Backfill before getWorktreePs so active-workspace and live-agent blockers reflect post-backfill state.
+  if (activePolicies.some((policy) => policy && hasEnabledWorkspaceCleanupRule(policy.rules))) {
+    await backfillWorkspaceCleanupPRCache({ store, runtime, worktreeId: scopedWorktreeId, signal })
+  }
+  const ps = await runtime.getWorktreePs(WORKTREE_PS_LIMIT, true, false, scopedWorktreeId)
   if (ps.truncated) {
     throw new Error('Could not list every workspace on this host.')
   }
@@ -227,18 +245,6 @@ export async function collectWorkspaceCleanupWorkspaces(args: {
       : args.withFolderSiblings && worktreeId !== undefined
         ? folderGroupOf(owned, worktreeId, membership.siblingsOf)
         : owned
-  const policies = new Map<string, ResolvedWorkspaceCleanupPolicy>()
-  for (const summary of summaries) {
-    if (!policies.has(summary.repoId)) {
-      policies.set(
-        summary.repoId,
-        resolveWorkspaceCleanupPolicy(
-          { workspaceCleanupPolicy: globalRules },
-          repos.get(summary.repoId)!
-        )
-      )
-    }
-  }
   const gitTargets = summaries
     .filter((summary) => {
       const rules = policies.get(summary.repoId)!.rules
@@ -251,8 +257,6 @@ export async function collectWorkspaceCleanupWorkspaces(args: {
   return summaries.map((summary) => {
     const repo = repos.get(summary.repoId)!
     const candidate = candidates.get(summary.worktreeId)
-    const agentLive = summary.agents.some((agent) => LIVE_AGENT_STATES.has(agent.state))
-    const paneAgentStates = new Map(summary.agents.map((agent) => [agent.paneKey, agent.state]))
     // A target Git no longer lists carries no evidence, so it can only be kept.
     const baseInput: WorkspaceCleanupEvaluationInput = candidate
       ? candidate
@@ -274,10 +278,9 @@ export async function collectWorkspaceCleanupWorkspaces(args: {
       input: withHostBlockers(
         baseInput,
         summary,
-        agentLive,
         dirtyEditors.has(worktreeIdentityKey(summary.worktreeId))
       ),
-      paneAgentStates,
+      paneAgentStates: workspaceCleanupPaneAgentStates(summary),
       removing: summary.removing === true,
       identity: summaryIdentity(summary),
       folderSiblings: membership.siblingsOf(summary),

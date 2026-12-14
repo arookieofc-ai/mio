@@ -3,7 +3,6 @@
 2 src/main/ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open.ts
 13 src/main/bots/bot-group-store-tables.ts # store-open table setup moved out of the store, keep-field triggers and the incremental remote-ask index pass (one-shot startup)
 50 src/main/bots/bot-group-store.ts # +3: one indexed remote-ask insert per post on append and its by-request lookup
-5 src/main/codex/history/index/codex-state-db.ts
 7 src/main/managed-data-accounts/credential-capture.ts
 6 src/main/native-chat/agent-session-journal/database/journal-database.ts
 18 src/main/native-chat/agent-session-journal/history-import/journal-pi-active-branch.ts
@@ -29,7 +28,6 @@
 8 src/main/persistence/profile-state/documents/profile-state-domain-writes.ts
 4 src/main/persistence/profile-state/legacy-json/profile-state-json-acceptance.ts
 2 src/main/persistence/profile-state/recovery/profile-state-section-repair.ts
-4 src/main/rate-limits/providers/opencode-go/opencode-go-api-key-source.ts
 23 src/main/runtime/orchestration/db/dispatch-context/presentation-completion-source.ts
 6 src/main/runtime/orchestration/db/dispatch-row-writer.ts
 1 src/main/runtime/orchestration/db/federation/federated-stub-home-run-backfill.ts

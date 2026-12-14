@@ -14,12 +14,20 @@ import {
   attachLegacyRelayPane,
   closeLegacyRelayPane,
   detachLegacyRelayPane,
+  isLegacyRelayBridgedPty,
   legacyRelayBridgedPanes,
   resizeLegacyRelayPane,
   setLegacyRelayOutputPaused,
   writeLegacyRelayPane
 } from './legacy-relay-bridge-registry'
+import { LegacyRelayReattachRepaint } from './legacy-relay-reattach-repaint'
 import { defineMethod } from '../../../runtime/rpc/core'
+
+// Viewers attach here, so each reattach asks the program to redraw over the raw replay tail.
+const reattachRepaint = new LegacyRelayReattachRepaint(
+  resizeLegacyRelayPane,
+  isLegacyRelayBridgedPty
+)
 
 // Why host-admin: every channel reaches a remote shell, so paired clients need the same
 // authority as ssh.connect; the registry itself answers empty/not-bridged when no bridge runs.
@@ -34,7 +42,15 @@ export const SSH_LEGACY_RELAY_BRIDGE_METHODS = [
     name: 'ssh.attachLegacyRelayBridgedPane',
     permission: 'host-admin',
     params: SshLegacyRelayPane,
-    handler: async (params) => attachLegacyRelayPane(params.ptyId)
+    handler: async (params) => {
+      const result = await attachLegacyRelayPane(params.ptyId)
+      if (result.status === 'attached') {
+        reattachRepaint.afterReattach(params.ptyId)
+      } else if (result.status === 'exited') {
+        reattachRepaint.forget(params.ptyId)
+      }
+      return result
+    }
   }),
   defineMethod({
     name: 'ssh.detachLegacyRelayBridgedPane',
@@ -51,7 +67,10 @@ export const SSH_LEGACY_RELAY_BRIDGE_METHODS = [
     name: 'ssh.closeLegacyRelayBridgedPane',
     permission: 'host-admin',
     params: SshLegacyRelayPane,
-    handler: async (params) => closeLegacyRelayPane(params.ptyId)
+    handler: async (params) => {
+      reattachRepaint.forget(params.ptyId)
+      return closeLegacyRelayPane(params.ptyId)
+    }
   }),
   defineMethod({
     name: 'ssh.writeLegacyRelayBridgedPane',
@@ -68,6 +87,7 @@ export const SSH_LEGACY_RELAY_BRIDGE_METHODS = [
     params: SshLegacyRelayPaneResize,
     handler: (params) => {
       resizeLegacyRelayPane(params.ptyId, params.cols, params.rows)
+      reattachRepaint.noteResize(params.ptyId, params.cols, params.rows)
       return { resized: true }
     }
   }),

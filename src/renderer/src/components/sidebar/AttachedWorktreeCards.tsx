@@ -14,7 +14,11 @@ import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace/identi
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import { botWorkerLineRowKey } from '../../../../shared/sidebar-list/sidebar-reveal-target'
 import { botLineLanes, lanesNeedingYouFirst } from '../../../../shared/bots/bot-line-lanes'
-import { useWorktreeActivityStatuses } from './workspace-card/activity/use-worktree-activity-statuses'
+import {
+  useHostScopedWorktreeActivityStatuses,
+  worktreeActivityKey
+} from './workspace-card/activity/use-worktree-activity-statuses'
+import { lineageChildRef } from '../../../../shared/sidebar-list/sections/row-builders'
 
 /** Worktree cards attached to a folder workspace, each with its own child worktrees folded beneath it;
  *  a bot's line lists all of its descendants at one level, those waiting on the owner first. */
@@ -53,7 +57,7 @@ export function AttachedWorktreeCards({
   const repos = useAppStore((s) => s.repos)
   const collapsedGroups = useAppStore((s) => s.collapsedGroups)
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
-  const repoById = new Map(repos.map((repo) => [repo.id, repo]))
+  const repoById = useMemo(() => new Map(repos.map((repo) => [repo.id, repo])), [repos])
   const lanesByRoot = useMemo(
     () =>
       compactLine
@@ -70,11 +74,16 @@ export function AttachedWorktreeCards({
         : null,
     [compactLine, roots, lineageChildrenByParentIdentity]
   )
-  const laneIdsKey = lanesByRoot
-    ? [...lanesByRoot.values()].flatMap((lanes) => lanes.map((lane) => lane.id)).join('\n')
-    : ''
-  const laneIds = useMemo(() => (laneIdsKey ? laneIdsKey.split('\n') : []), [laneIdsKey])
-  const laneStatuses = useWorktreeActivityStatuses(laneIds)
+  const laneRefs = useMemo(
+    () =>
+      lanesByRoot
+        ? [...lanesByRoot.values()].flatMap((lanes) =>
+            lanes.map((lane) => lineageChildRef(lane, repoById.get(lane.repoId)))
+          )
+        : [],
+    [lanesByRoot, repoById]
+  )
+  const laneStatuses = useHostScopedWorktreeActivityStatuses(laneRefs)
 
   const renderCard = (
     worktree: Worktree,
@@ -87,7 +96,13 @@ export function AttachedWorktreeCards({
     const children = lane
       ? []
       : rootLanes
-        ? lanesNeedingYouFirst(rootLanes, (line) => laneStatuses.get(line.id) === 'permission')
+        ? lanesNeedingYouFirst(
+            rootLanes,
+            (line) =>
+              laneStatuses.get(
+                worktreeActivityKey(lineageChildRef(line, repoById.get(line.repoId)))
+              ) === 'permission'
+          )
         : (lineageChildrenByParentIdentity.get(identity) ?? []).filter(
             (child) => !nextAncestorIdentities.has(getWorktreeHostIdentity(child))
           )
@@ -118,7 +133,11 @@ export function AttachedWorktreeCards({
         contentIndent={0}
         affiliateListMode={affiliateListMode}
         lineageChildCount={children.length}
-        lineageChildWorktreeIds={rootLanes && !lane ? rootLanes.map((line) => line.id) : undefined}
+        lineageChildRefs={
+          rootLanes && !lane
+            ? rootLanes.map((line) => lineageChildRef(line, repoById.get(line.repoId)))
+            : undefined
+        }
         lineageCollapsed={collapsed}
         lineageChildren={
           !collapsed && children.length > 0

@@ -9,6 +9,8 @@ export type RuntimeEnvironmentCall = {
   method: string
   params: unknown
   timeoutMs: number
+  /** Reply budget once the host is reachable; timeoutMs still bounds connect. */
+  responseTimeoutMs?: number
   envelope?: RuntimeOrchestrationEnvelope
   signal?: AbortSignal
   prepareRequest?: RuntimeRequestPreparation

@@ -147,12 +147,23 @@ export function useGlobalKeybindings(args: {
           document.activeElement instanceof Element
             ? selectedExplorerFolderRelativePath(document.activeElement)
             : null
-        if (selectedFolderRelativePath !== null && activeWorktreeId) {
+        const appState = useAppStore.getState()
+        const worktreePath =
+          selectedFolderRelativePath !== null && activeWorktreeId
+            ? appState.getKnownWorktreeById(
+                activeWorktreeId,
+                appState.activeWorkspaceExecutionHostId ?? undefined
+              )?.path
+            : undefined
+        if (selectedFolderRelativePath !== null && worktreePath) {
           input.preventDefault()
           notifyTerminalCapture('sidebar.search.toggle')
           runBuiltInOrReplacement('sidebar.search.toggle', () =>
             actions.showRightSidebarSearch({
-              includePattern: folderRelativePathToIncludeGlob(selectedFolderRelativePath)
+              includePattern: folderRelativePathToIncludeGlob(
+                selectedFolderRelativePath,
+                worktreePath
+              )
             })
           )
           return

@@ -1,4 +1,4 @@
-import type { Extension } from '@codemirror/state'
+import type { EditorState, Extension } from '@codemirror/state'
 import { keymap, type EditorView } from '@codemirror/view'
 import { useDebugSessionStore } from '@/store/debug/use-debug-session-store'
 import { breakpointLineHasCode } from './breakpoint-code-line'
@@ -40,7 +40,7 @@ export type SaveAndDebugContext = {
   fileKey: string
   readOnly: boolean
   launchDebug: (() => void) | null
-  onSave: (content: string) => void
+  onSave: (state: EditorState) => void
 }
 
 export function triggerSmartStepFromEditorView(view: EditorView | null, fileKey: string): void {
@@ -67,7 +67,7 @@ export function createSaveAndDebugKeymap(getContext: () => SaveAndDebugContext):
       run: (view) => {
         const ctx = getContext()
         if (!ctx.readOnly) {
-          ctx.onSave(view.state.doc.toString())
+          ctx.onSave(view.state)
         }
         return true
       }
