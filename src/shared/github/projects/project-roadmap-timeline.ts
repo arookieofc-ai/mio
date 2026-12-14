@@ -1,4 +1,5 @@
 // GraphQL ProjectV2View omits roadmap date configuration; derive placement from fields here for consistent, testable desktop/mobile bars.
+import { readLeadingUtcCalendarDate } from '../../validation/calendar-date'
 import type { GitHubProjectField, GitHubProjectRow, GitHubProjectView } from './project-types'
 
 export const ROADMAP_DAY_MS = 86_400_000
@@ -130,25 +131,7 @@ function collectRowPlacementFields(
 
 /** Read GitHub YYYY-MM-DD dates, tolerating the date portion of full ISO timestamps. */
 export function parseRoadmapDate(value: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
-  if (!match) {
-    return null
-  }
-  const [, year, month, day] = match
-  const ms = Date.UTC(Number(year), Number(month) - 1, Number(day))
-  if (Number.isNaN(ms)) {
-    return null
-  }
-  // Date.UTC normalizes overflow (Feb 30 → Mar 2); round-trip components to reject invalid dates.
-  const roundTrip = new Date(ms)
-  if (
-    roundTrip.getUTCFullYear() !== Number(year) ||
-    roundTrip.getUTCMonth() !== Number(month) - 1 ||
-    roundTrip.getUTCDate() !== Number(day)
-  ) {
-    return null
-  }
-  return ms
+  return readLeadingUtcCalendarDate(value) ?? null
 }
 
 function readDateValue(row: GitHubProjectRow, field: GitHubProjectField): number | null {
