@@ -63,12 +63,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { wslMovedProjectForAutomation } from '@/store/repos/wsl-moved-projects'
 
-export type AutomationListLocalRowProps = {
-  row: AutomationListRow
-  capturedOwners?: ReadonlyMap<string, AutomationCapturedOwner>
-  selectedRowKey: string | null | undefined
-  isSelectedLocal: boolean
-  lastRunByAutomationId: ReadonlyMap<string, AutomationRun>
+export type AutomationListRowActions = {
   relativeNow: number
   repoMap: ReadonlyMap<string, Repo>
   worktreeMap: ReadonlyMap<string, Worktree>
@@ -80,8 +75,16 @@ export type AutomationListLocalRowProps = {
   runtimeStatusByEnvironmentId: ReadonlyMap<string, RuntimeEnvironmentStatus>
   hostTargetFor: (row: AutomationListRow) => AutomationHostTarget | null
   hostLabelById?: ReadonlyMap<string, string>
-  isActionEnabled?: (row: AutomationListRow, action: AutomationRowAction) => boolean
   needsMigration?: (row: AutomationListRow) => boolean
+}
+
+export type AutomationListLocalRowProps = AutomationListRowActions & {
+  row: AutomationListRow
+  capturedOwners?: ReadonlyMap<string, AutomationCapturedOwner>
+  selectedRowKey: string | null | undefined
+  isSelectedLocal: boolean
+  lastRunByAutomationId: ReadonlyMap<string, AutomationRun>
+  isActionEnabled?: (row: AutomationListRow, action: AutomationRowAction) => boolean
   /** The list spans more than one host. */
   showHost?: boolean
   onSelect: (rowKey: string) => void

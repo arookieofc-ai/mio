@@ -1,5 +1,5 @@
+import type { AutomationListRowActions } from './AutomationListLocalRow'
 import type { SetupTrustMismatch } from '../../../../../shared/worktree/create-types'
-import type { RuntimeEnvironmentSshBucket } from '../../../store/slices/ssh/runtime-environment-ssh'
 import React, { useRef } from 'react'
 import { RailPageBody, RAIL_PAGE_GUTTER_X, RailPageScroll } from '@/components/rail-page/RailPage'
 import { RailPageToolbar } from '@/components/rail-page/RailPageToolbar'
@@ -9,14 +9,7 @@ import type {
   ExternalAutomationJob,
   ExternalAutomationManager
 } from '../../../../../shared/automations/external/external-automation'
-
-import type { SshConnectionState } from '../../../../../shared/remote-runtime/ssh/ssh-types'
-import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
-import type { Repo } from '../../../../../shared/repository/repo-types'
-import type { Worktree } from '../../../../../shared/worktree/types'
-import type { RuntimeEnvironmentStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import type { AutomationRowAction } from '../hosts/automation-captured-owner'
-import type { AutomationHostTarget } from '../hosts/automation-host-client'
 import {
   createAutomationListEnterHandler,
   getAutomationListArrowNavigationTarget,
@@ -62,7 +55,7 @@ import { AutomationListGroupSection } from './AutomationListGroupSection'
 import { useAutomationListGroups } from './use-automation-list-groups'
 
 const EMPTY_AUTOMATION_RUNS: ReadonlyMap<string, AutomationRun> = new Map()
-export type AutomationsListPanelProps = {
+export type AutomationsListPanelProps = AutomationListRowActions & {
   tabs: React.ReactNode
   notice: React.ReactNode
   hasListItems: boolean
@@ -86,19 +79,7 @@ export type AutomationsListPanelProps = {
   onListSortChange: (field: AutomationListSortField) => void
   selectedRowKey: string | null
   selectedExternalKey: string | null
-  relativeNow: number
-  repoMap: ReadonlyMap<string, Repo>
-  worktreeMap: ReadonlyMap<string, Worktree>
-  repoForRow?: (row: AutomationListRow) => Repo | undefined
-  worktreeForRow?: (row: AutomationListRow, repo: Repo | undefined) => Worktree | undefined
-  projectHostSetups: readonly ProjectHostSetup[]
-  sshConnectionStates: ReadonlyMap<string, Pick<SshConnectionState, 'status'>>
-  sshStateByEnvironment?: ReadonlyMap<string, RuntimeEnvironmentSshBucket>
-  runtimeStatusByEnvironmentId: ReadonlyMap<string, RuntimeEnvironmentStatus>
-  hostTargetFor: (row: AutomationListRow) => AutomationHostTarget | null
-  hostLabelById?: ReadonlyMap<string, string>
   isActionEnabled: (row: AutomationListRow, action: AutomationRowAction) => boolean
-  needsMigration?: (row: AutomationListRow) => boolean
   externalActionKey: string | null
   selectAutomationRow: (rowKey: string | null) => void
   selectExternalKey: (externalKey: string | null) => void
