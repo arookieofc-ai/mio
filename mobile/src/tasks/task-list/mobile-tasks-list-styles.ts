@@ -1,6 +1,8 @@
 import { themedStyleSheet } from '../../theme/themed-styles'
 import { radii, spacing } from '../../theme/mobile-theme'
 
+const taskListDot = (size: number) => ({ width: size, height: size, borderRadius: radii.pill })
+
 export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
   taskRow: {
     flexDirection: 'row',
@@ -45,16 +47,8 @@ export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
     marginTop: 4,
     gap: spacing.xs
   },
-  repoDot: {
-    width: 7,
-    height: 7,
-    borderRadius: radii.pill
-  },
-  pickerRepoDot: {
-    width: 9,
-    height: 9,
-    borderRadius: radii.pill
-  },
+  repoDot: taskListDot(7),
+  pickerRepoDot: taskListDot(9),
   subtitle: {
     flex: 1,
     fontSize: 11,
@@ -84,11 +78,7 @@ export const mobileTasksListStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.xs
   },
-  linearStateDot: {
-    width: 7,
-    height: 7,
-    borderRadius: radii.pill
-  },
+  linearStateDot: taskListDot(7),
   statusText: {
     fontSize: 11,
     color: colors.textSecondary
