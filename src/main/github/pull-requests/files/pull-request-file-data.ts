@@ -1,5 +1,6 @@
 import { GITHUB_BODY_MEDIA_TYPE, githubBodyImageUrls } from '../../attachments/body-image-urls'
 import type { GitHubPRFile } from '../../../../shared/github/pull-requests/pull-request-types'
+import type { GitHubWorkItemDetails } from '../../../../shared/github/work-items/work-item-types'
 import type { PRFileViewedStatesResult } from './pull-request-detail-context'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import {
@@ -50,12 +51,10 @@ function isBinaryHint(file: RESTPRFile): boolean {
   return file.patch === undefined && file.changes > 0
 }
 
-export type PRDetailMetadata = {
-  body: string
-  bodyImageUrls?: Record<string, string>
-  headSha?: string
-  baseSha?: string
-}
+export type PRDetailMetadata = Pick<
+  GitHubWorkItemDetails,
+  'body' | 'bodyImageUrls' | 'headSha' | 'baseSha'
+>
 
 export async function getPRMetadata(
   repoPath: string,
