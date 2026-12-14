@@ -14,9 +14,6 @@ export function parsePluginTranspileFailure(
 
 /** `<file>:<line>:<column>: <reason>`, the one shape frames, tests and `mio plugin check` show. */
 export function formatPluginTranspileFailure(relativePath: string, message: string): string {
-  const failure = parsePluginTranspileFailure(relativePath, message)
-  const where = failure.at
-    ? `${relativePath}:${failure.at.line}:${failure.at.column}`
-    : relativePath
-  return `${where}: ${failure.message}`
+  const { at, message: reason } = parsePluginTranspileFailure(relativePath, message)
+  return `${relativePath}${at ? `:${at.line}:${at.column}` : ''}: ${reason}`
 }
