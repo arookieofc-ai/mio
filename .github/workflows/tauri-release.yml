@@ -240,9 +240,86 @@ jobs:
             tauri/src-tauri/target/release/bundle/dmg/*.dmg
             tauri/src-tauri/target/release/bundle/appimage/*.AppImage*
 
+  mobile-android:
+    needs: release-version
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          check-latest: true
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: ./.github/actions/install-mobile-dependencies
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Expo prebuild (Android)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Prepare optional Android release keystore
+        shell: bash
+        env:
+          MIO_ANDROID_KEYSTORE_BASE64: ${{ secrets.MIO_ANDROID_KEYSTORE_BASE64 }}
+          MIO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MIO_ANDROID_KEYSTORE_PASSWORD }}
+          MIO_ANDROID_KEY_ALIAS: ${{ secrets.MIO_ANDROID_KEY_ALIAS }}
+          MIO_ANDROID_KEY_PASSWORD: ${{ secrets.MIO_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$MIO_ANDROID_KEYSTORE_BASE64" && -n "$MIO_ANDROID_KEYSTORE_PASSWORD" && -n "$MIO_ANDROID_KEY_ALIAS" && -n "$MIO_ANDROID_KEY_PASSWORD" ]]; then
+            umask 077
+            keystore_path="$RUNNER_TEMP/mio-release.keystore"
+            printf '%s' "$MIO_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+            echo "MIO_ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+            echo "MIO_ANDROID_REQUIRE_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Android release keystore secrets not configured; signing release APK with Expo's built-in keystore."
+          fi
+      - name: Build Android release APK
+        working-directory: mobile
+        env:
+          MIO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.MIO_ANDROID_KEYSTORE_PASSWORD }}
+          MIO_ANDROID_KEY_ALIAS: ${{ secrets.MIO_ANDROID_KEY_ALIAS }}
+          MIO_ANDROID_KEY_PASSWORD: ${{ secrets.MIO_ANDROID_KEY_PASSWORD }}
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: cd android && ./gradlew assembleRelease
+      - name: Remove temporary Android keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mio-release.keystore"
+      - name: Package Android APK and checksum
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.release-version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          apk_name="Mio_${version}_android.apk"
+          mkdir -p out/mobile-release
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "out/mobile-release/${apk_name}"
+          (
+            cd out/mobile-release
+            sha256="$(sha256sum "$apk_name" | cut -d ' ' -f 1)"
+            printf '%s *%s\n' "$sha256" "$apk_name" > "${apk_name}.sha256"
+            echo "Packaged ${apk_name} ($(wc -c < "$apk_name" | tr -d ' ') bytes, sha256 ${sha256})"
+          )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mobile-android
+          path: out/mobile-release/*
+          if-no-files-found: error
+          compression-level: 0
+
   publish:
-    needs: [release-version, build]
-    if: "!cancelled() && needs.build.result == 'success' && needs.release-version.outputs.signed == 'true'"
+    needs: [release-version, build, mobile-android]
+    if: "!cancelled() && needs.build.result == 'success' && needs.mobile-android.result == 'success' && needs.release-version.outputs.signed == 'true'"
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -260,7 +337,11 @@ jobs:
           pattern: ide-*
           path: ide-packages
           merge-multiple: true
-      - name: Publish signed desktop release
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-android
+          path: mobile-packages
+      - name: Publish signed release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.release-version.outputs.tag }}
@@ -269,7 +350,7 @@ jobs:
           tag="$RELEASE_TAG"
           tag_ref="refs/tags/$tag"
           node tauri/scripts/write-update-manifest.mjs artifacts "$tag"
-          mapfile -d '' assets < <(find artifacts ide-packages -type f -print0)
+          mapfile -d '' assets < <(find artifacts ide-packages mobile-packages -type f -print0)
 
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             status=0
