@@ -31,6 +31,12 @@ export const LOCALIZATION_SURFACES = {
     sourceRoots: [
       path.join('src', 'renderer', 'src'),
       path.join('src', 'main'),
+      // Explore Mio shares one catalog with its English-only consumers.
+      path.join('src', 'shared', 'feature-education', 'explore', 'agents-orchestration-steps.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'feature-wall-tiles.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'feature-wall-workflows.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'review-steps.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'workbench-steps.ts'),
       // Shared copy the desktop draws (the phone draws it too).
       path.join('src', 'shared', 'bots', 'bot-item-note-lines.ts'),
       path.join('src', 'shared', 'bots', 'bot-first-look-words.ts'),

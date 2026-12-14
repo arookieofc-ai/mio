@@ -1,3 +1,5 @@
+import type { CopyTranslate } from '../../i18n/english-translate'
+
 export type FeatureWallTileId =
   | 'tile-01'
   | 'tile-02'
@@ -54,12 +56,15 @@ export function isFeatureWallMediaTile(tile: FeatureWallTile): tile is FeatureWa
   return tile.kind === 'media'
 }
 
-type FeatureWallMediaTileInput = FeatureWallTileBase & { gifExtension?: 'gif' }
+type FeatureWallMediaTileInput = Omit<FeatureWallTileBase, 'title'> & {
+  title: (t: CopyTranslate) => string
+  gifExtension?: 'gif'
+}
 
 const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   {
     id: 'tile-01',
-    title: 'Parallel workspace orchestration',
+    title: (t) => t('featureWall.tiles.tile01.title', 'Parallel workspace orchestration'),
     caption:
       'Give each task its own workspace - no stashing, no branch juggling. Fan work across agents, compare, and continue with the best result.',
     owner: 'worktree-orchestration',
@@ -67,7 +72,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-02',
-    title: 'Ghostty-class terminal',
+    title: (t) => t('featureWall.tiles.tile02.title', 'Ghostty-class terminal'),
     caption:
       'WebGL rendering, infinite splits, scrollback restored on restart, full scrollback search.',
     owner: 'terminal',
@@ -75,7 +80,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-03',
-    title: 'GitHub & Linear, native',
+    title: (t) => t('featureWall.tiles.tile03.title', 'GitHub & Linear, native'),
     caption:
       'Find connected GitHub or Linear work in Tasks, open its context, and start workspaces without switching tools.',
     owner: 'task-integrations',
@@ -83,7 +88,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-04',
-    title: 'Supported CLI agents',
+    title: (t) => t('featureWall.tiles.tile04.title', 'Supported CLI agents'),
     caption:
       'Claude Code, Codex, Cursor CLI, Antigravity, Copilot, OpenCode, and Pi are preconfigured.',
     owner: 'agent-integrations',
@@ -91,7 +96,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-05',
-    title: 'Embedded browser + Design Mode',
+    title: (t) => t('featureWall.tiles.tile05.title', 'Embedded browser + Design Mode'),
     caption:
       'A real Chromium window per workspace. Click any UI element to send its HTML, CSS, and a cropped screenshot into your agent.',
     owner: 'browser-experience',
@@ -99,7 +104,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-06',
-    title: 'Remote workspaces',
+    title: (t) => t('featureWall.tiles.tile06.title', 'Remote workspaces'),
     caption:
       'Run agents on a remote machine with the same Mio editing, git, and terminal workflow.',
     owner: 'ssh-workspaces',
@@ -107,7 +112,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-07',
-    title: 'Monaco editor, drag-to-agent',
+    title: (t) => t('featureWall.tiles.tile07.title', 'Monaco editor, drag-to-agent'),
     caption:
       "VS Code's editor, autosave everywhere, quick-open with hidden files, drag-drop files or Finder images into an agent prompt.",
     // gif2webp changes this recording's 10 ms frame delays.
@@ -117,7 +122,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-08',
-    title: 'Inline review, back to the agent',
+    title: (t) => t('featureWall.tiles.tile08.title', 'Inline review, back to the agent'),
     caption:
       'Drop markdown comments on any diff line, batch them, ship them back to the agent. Inspect CI, resolve conflicts, open PRs - all in-app.',
     owner: 'diff-review',
@@ -125,14 +130,14 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-09',
-    title: 'Mio CLI',
+    title: (t) => t('featureWall.tiles.tile09.title', 'Mio CLI'),
     caption: 'Agents can drive Mio too: create workspaces, snapshot screens, click, and fill.',
     owner: 'mio-cli',
     docsUrl: 'https://orca.dev/docs/cli/overview'
   },
   {
     id: 'tile-10',
-    title: 'Keyboard-native',
+    title: (t) => t('featureWall.tiles.tile10.title', 'Keyboard-native'),
     caption:
       'Jump across workspaces, open files, and remap every shortcut. Move at the speed of your fingers.',
     owner: 'keyboard-ux',
@@ -140,7 +145,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-11',
-    title: 'Usage & rate-limit aware',
+    title: (t) => t('featureWall.tiles.tile11.title', 'Usage & rate-limit aware'),
     caption:
       'See Claude and Codex usage, rate-limit resets, and hot-swap Codex accounts without re-logging in.',
     owner: 'usage-rate-limits',
@@ -148,7 +153,7 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   },
   {
     id: 'tile-12',
-    title: 'PDFs, images, CSV, Markdown',
+    title: (t) => t('featureWall.tiles.tile12.title', 'PDFs, images, CSV, Markdown'),
     caption:
       'Preview everything your repo carries: PDFs, image diff modes, CSV tables, wiki-linked Markdown with search.',
     owner: 'file-preview',
@@ -156,11 +161,15 @@ const featureWallMediaTileInputs: readonly FeatureWallMediaTileInput[] = [
   }
 ]
 
+export function buildFeatureWallTileTitles(t: CopyTranslate): Record<string, string> {
+  return Object.fromEntries(featureWallMediaTileInputs.map(({ id, title }) => [id, title(t)]))
+}
+
 export const FEATURE_WALL_TILES: readonly FeatureWallTile[] = featureWallMediaTileInputs.map(
   ({ id, title, caption, gifExtension = 'webp', owner, docsUrl }): FeatureWallMediaTile => ({
     id,
     kind: 'media',
-    title,
+    title: title((_key, fallback) => fallback),
     caption,
     gifPath: `${id}.${gifExtension}`,
     posterPath: `${id}.poster.jpg`,
