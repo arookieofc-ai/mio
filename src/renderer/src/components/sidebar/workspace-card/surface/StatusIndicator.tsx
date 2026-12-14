@@ -40,41 +40,65 @@ const StatusIndicator = React.memo(function StatusIndicator({
 }: StatusIndicatorProps) {
   const tooltipLabel =
     showTooltip && AGENT_STATUS_TOOLTIP_STATUSES.has(status) ? getWorktreeStatusLabel(status) : null
-  let glyph: React.JSX.Element
+  let indicator: React.JSX.Element
 
   if (status === 'working') {
-    glyph = <AgentWorkingSpinner className="size-2" />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <AgentWorkingSpinner className="size-2" />
+      </span>
+    )
   } else if (status === 'monitoring') {
-    glyph = <Activity className="size-3 text-agent-working" aria-hidden="true" />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <Activity className="size-3 text-agent-working" aria-hidden="true" />
+      </span>
+    )
   } else if (status === 'failed') {
-    glyph = <span className="block size-1.5 rounded-full bg-red-500" />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <span className="block size-1.5 rounded-full bg-red-500" />
+      </span>
+    )
   } else if (status === 'interrupted') {
     // User-requested Stop is neutral rather than failure or completion.
-    glyph = <span className="block size-1.5 rounded-full bg-muted-foreground" />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <span className="block size-1.5 rounded-full bg-muted-foreground" />
+      </span>
+    )
   } else if (status === 'unconfirmed') {
     // Reuse the missing-evidence glyph/tone without nesting its tooltip.
-    glyph = <AgentStateDot state="unconfirmed" size="md" title={null} />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <AgentStateDot state="unconfirmed" size="md" title={null} />
+      </span>
+    )
   } else if (status === 'permission') {
-    glyph = <AgentQuestionIcon className="size-3" />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <AgentQuestionIcon className="size-3" />
+      </span>
+    )
   } else {
-    glyph = (
-      <span
-        className={cn(
-          'block size-2 rounded-full',
-          status === 'done' || status === 'active'
-            ? // Quiet active terminals share the completed-session dot.
-              'bg-emerald-500'
-            : 'bg-neutral-500/40'
-        )}
-      />
+    indicator = (
+      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
+        <span
+          className={cn(
+            'block size-2 rounded-full',
+            status === 'done' || status === 'active'
+              ? // Quiet active terminals share the completed-session dot.
+                'bg-emerald-500'
+              : 'bg-neutral-500/40'
+          )}
+        />
+      </span>
     )
   }
 
   return (
     <StateIndicatorTooltip label={tooltipLabel} side={tooltipSide}>
-      <span className={cn(INDICATOR_CLASS, className)} {...rest}>
-        {glyph}
-      </span>
+      {indicator}
     </StateIndicatorTooltip>
   )
 })
