@@ -3,13 +3,6 @@
 // fixed-width patterns; code, links and paths are skipped, since the bot marked or linked them.
 import type { BotItemAsk } from './bot-item-ask'
 
-export type BotItemAskAdviceCode =
-  | 'prose_choices'
-  | 'no_question'
-  | 'long_question'
-  | 'long_context'
-  | 'jargon'
-
 export type BotItemAskAdvice = {
   /** Every code that fired, in priority order. */
   codes: BotItemAskAdviceCode[]
@@ -24,23 +17,21 @@ const CONTEXT_LIMIT = 300
 const CONTEXT_LINES = 5
 const PIECE_LIMIT = 200
 
-const TIPS: Record<BotItemAskAdviceCode, string> = {
+/** Highest priority first: only the first matching code’s tip shows. */
+const TIPS = {
   prose_choices: 'Give the choices as --option values after --ask, so they show as quick replies.',
   no_question: 'Lead with the question itself, ending in a question mark.',
   long_question: 'Keep the question to one line under 140 characters; put the why in --comment.',
   long_context:
     'Keep --comment short or link to details; longer context fits in the same call with --comment-file instead.',
   jargon: 'Say in plain words what each hash or ID is, or link it instead.'
-}
+} satisfies Record<string, string>
 
-/** Highest priority first: only the first code's tip shows. */
-const ORDER: readonly BotItemAskAdviceCode[] = [
-  'prose_choices',
-  'no_question',
-  'long_question',
-  'long_context',
-  'jargon'
-]
+export type BotItemAskAdviceCode = keyof typeof TIPS
+
+const ORDER = Object.keys(TIPS).filter((code): code is BotItemAskAdviceCode =>
+  Object.hasOwn(TIPS, code)
+)
 
 // Choices spelled out in prose: "Reply **yes**", "Reply A or B", "Options: (a) ...", "A) ...", "Option 2",
 // "Pick one:", "A/B/C", "(recommended)".
