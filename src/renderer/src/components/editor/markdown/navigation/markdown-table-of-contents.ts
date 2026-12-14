@@ -5,37 +5,15 @@ import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { default as MarkdownHeadingSlugger } from 'github-slugger'
 import { normalizeMarkdownTocTitle, stripInlineMarkdownForToc } from './markdown-toc-text'
+import {
+  createMarkdownTocTree,
+  isMarkdownTocLevel,
+  type MarkdownTocItem
+} from './markdown-toc-tree'
 
 export { normalizeMarkdownTocTitle, stripInlineMarkdownForToc }
 
-export type MarkdownTocLevel = 1 | 2 | 3 | 4 | 5
-
-export type MarkdownTocItem = {
-  children: MarkdownTocItem[]
-  id: string
-  level: MarkdownTocLevel
-  title: string
-}
-
-function isMarkdownTocLevel(value: number): value is MarkdownTocLevel {
-  return value >= 1 && value <= 5
-}
-
-function nearestParent(stack: MarkdownTocItem[], level: MarkdownTocLevel): MarkdownTocItem {
-  for (let index = stack.length - 1; index >= 0; index -= 1) {
-    const item = stack.at(index)
-    if (item && item.level < level) {
-      return item
-    }
-  }
-  return stack[0]
-}
-
-function appendTocItem(stack: MarkdownTocItem[], item: MarkdownTocItem): void {
-  nearestParent(stack, item.level).children.push(item)
-  Reflect.set(stack, item.level, item)
-  stack.length = item.level + 1
-}
+export type { MarkdownTocLevel, MarkdownTocItem } from './markdown-toc-tree'
 
 type MarkdownAstNode = {
   alt?: string | null
@@ -58,8 +36,7 @@ function markdownAstNodeToText(node: MarkdownAstNode): string {
 
 export function buildMarkdownTableOfContents(markdown: string): MarkdownTocItem[] {
   const slugger = new MarkdownHeadingSlugger()
-  const root = { id: 'toc-root', level: 1 as const, title: '', children: [] }
-  const stack: MarkdownTocItem[] = [root]
+  const { items, append } = createMarkdownTocTree()
 
   // Use the parser so TOC headings match rendered setext/GFM/entity behavior.
   const tree = unified()
@@ -77,7 +54,7 @@ export function buildMarkdownTableOfContents(markdown: string): MarkdownTocItem[
     ) {
       const title = normalizeMarkdownTocTitle(markdownAstNodeToText(node))
       if (title) {
-        appendTocItem(stack, {
+        append({
           children: [],
           id: slugger.slug(title),
           level: node.depth,
@@ -92,5 +69,5 @@ export function buildMarkdownTableOfContents(markdown: string): MarkdownTocItem[
 
   visit(tree)
 
-  return root.children
+  return items
 }
