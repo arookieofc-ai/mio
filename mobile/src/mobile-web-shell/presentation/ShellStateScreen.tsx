@@ -162,24 +162,18 @@ export function ShellStateScreen({
   }
 }
 
+function shellFailureLabel<Size extends number>(fontSize: Size, color: string) {
+  return { fontSize, color, textAlign: 'center' as const, marginBottom: spacing.lg }
+}
+
 const stylesSheet = themedStyleSheet((colors) => ({
   centered: {
     flex: 1,
     ...shellWaitingSurface(colors.bgBase)
   },
   waitingLabel: shellWaitingLabel(colors.textSecondary),
-  failedMessage: {
-    fontSize: typography.bodySize,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginBottom: spacing.lg
-  },
-  failedDetail: {
-    fontSize: typography.metaSize,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginBottom: spacing.lg
-  },
+  failedMessage: shellFailureLabel(typography.bodySize, colors.textPrimary),
+  failedDetail: shellFailureLabel(typography.metaSize, colors.textSecondary),
   retryButton: {
     backgroundColor: colors.bgRaised,
     paddingVertical: spacing.sm + 2,
