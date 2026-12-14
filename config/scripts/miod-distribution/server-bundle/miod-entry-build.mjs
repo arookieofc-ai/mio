@@ -117,6 +117,25 @@ const claudeSdkAsciiDeviceNames = {
 // Every miod bundle (server, children, CLI) must share these, or one ships a UMD build that cannot load (#33592).
 export const MIOD_BUNDLE_PLUGINS = [jsoncParserEsm, externalNativeAddons, claudeSdkAsciiDeviceNames]
 
+export function miodChildBuildOptions(entryPoint, outfile, { development = false } = {}) {
+  return {
+    ...MIOD_COMMONJS_MODULE_OPTIONS,
+    entryPoints: [entryPoint],
+    bundle: true,
+    platform: 'node',
+    target: development ? MIOD_COMPAT_BUILD_TARGET : MIOD_SERVER_BUILD_TARGET,
+    format: 'cjs',
+    outfile,
+    external: MIOD_EXTERNAL_MODULES,
+    plugins: development ? [externalNativeAddons] : MIOD_BUNDLE_PLUGINS,
+    ...(development ? {} : { metafile: true }),
+    minify: !development,
+    sourcemap: false,
+    define: { ...MIOD_COMMONJS_MODULE_OPTIONS.define, 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'error'
+  }
+}
+
 // One non-ASCII character makes V8 store the ~11MB bundle as ~21MB two-byte text; esbuild escapes strings but leaves regex/tagged-template literals.
 export function findNonAsciiSource(source) {
   let index = 0

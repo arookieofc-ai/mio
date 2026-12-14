@@ -7,10 +7,9 @@ import {
   buildMiodCli,
   buildMiodLauncher,
   MIOD_SERVER_BUILD_TARGET,
-  MIOD_BUNDLE_PLUGINS,
-  MIOD_EXTERNAL_MODULES,
   MIOD_CHILD_ENTRY_POINTS,
   MIOD_COMMONJS_MODULE_OPTIONS,
+  miodChildBuildOptions,
   miodChildOutputFilename
 } from './miod-entry-build.mjs'
 import { createRequire } from 'node:module'
@@ -237,31 +236,14 @@ for (const artifact of MIOD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
 stageMiodMobileWebBundle(OUT_DIR)
 
 // Build children individually to land flat beside miod.js; multi-entry outdir mirrors source directories and breaks runtime resolution.
-function buildForkedChild(entryPoint, outfile) {
-  return build({
-    ...MIOD_COMMONJS_MODULE_OPTIONS,
-    entryPoints: [entryPoint],
-    bundle: true,
-    platform: 'node',
-    target: MIOD_SERVER_BUILD_TARGET,
-    format: 'cjs',
-    outfile,
-    external: MIOD_EXTERNAL_MODULES,
-    plugins: MIOD_BUNDLE_PLUGINS,
-    metafile: true,
-    minify: true,
-    sourcemap: false,
-    define: {
-      ...MIOD_COMMONJS_MODULE_OPTIONS.define,
-      'process.env.NODE_ENV': '"production"'
-    },
-    logLevel: 'error'
-  })
-}
-
 const childResults = await Promise.all(
   Object.values(MIOD_CHILD_ENTRY_POINTS).map((entryPoint) =>
-    buildForkedChild(join(ROOT, entryPoint), join(OUT_DIR, miodChildOutputFilename(entryPoint)))
+    build(
+      miodChildBuildOptions(
+        join(ROOT, entryPoint),
+        join(OUT_DIR, miodChildOutputFilename(entryPoint))
+      )
+    )
   )
 )
 
