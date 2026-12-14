@@ -175,7 +175,7 @@ export class AutomationService {
   }
 
   async recordRefusedRun(automationId: string): Promise<void> {
-    const automation = this.store.listAutomations().find((entry) => entry.id === automationId)
+    const automation = this.store.findListedAutomation(automationId)
     if (automation) {
       await recordRefusedAutomationRun({
         store: this.store,

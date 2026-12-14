@@ -14,14 +14,14 @@ export async function runDueAutomations(input: {
   captureTarget: (listed: Automation) => Automation
 }): Promise<void> {
   const { ctx, now } = input
-  for (const automation of ctx.store.listAutomations()) {
+  for (const { id, wait, due: automation } of ctx.store.listAutomationTickEntries(now)) {
     if (!input.isActive()) {
       break
     }
-    if (automation.once && (await removeFinishedWait(ctx, automation.id))) {
+    if (wait && (await removeFinishedWait(ctx, id))) {
       continue
     }
-    if (!automation.enabled || (onceDueAt(automation) ?? automation.nextRunAt) > now) {
+    if (!automation) {
       continue
     }
     try {
@@ -32,7 +32,7 @@ export async function runDueAutomations(input: {
       if (
         !(error instanceof AutomationDispatchCancelledError) &&
         input.isActive() &&
-        ctx.store.listAutomations().some((current) => current.id === automation.id)
+        ctx.store.findListedAutomation(id)
       ) {
         await recordUnevaluableAutomation({ runs: ctx.runs, automation, error })
       }
@@ -67,7 +67,7 @@ export async function runOnceDue(
   now: number
 ): Promise<void> {
   const admitted = await ctx.inLane(automationId, async () => {
-    const automation = ctx.store.listAutomations().find((entry) => entry.id === automationId)
+    const automation = ctx.store.findListedAutomation(automationId)
     const dueAt = automation ? onceDueAt(automation) : null
     if (
       !automation?.enabled ||
