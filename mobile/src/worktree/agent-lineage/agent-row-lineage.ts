@@ -15,11 +15,9 @@ export type AgentRowLineageTree = {
 export function buildAgentRowLineageTree(
   rows: readonly RuntimeWorktreeAgentRow[]
 ): AgentRowLineageTree {
-  const byPaneKey = new Map<string, RuntimeWorktreeAgentRow>()
+  const paneKeys = new Set<string>()
   for (const row of rows) {
-    if (!byPaneKey.has(row.paneKey)) {
-      byPaneKey.set(row.paneKey, row)
-    }
+    paneKeys.add(row.paneKey)
   }
 
   const childrenByParentPaneKey = new Map<string, RuntimeWorktreeAgentRow[]>()
@@ -27,7 +25,7 @@ export function buildAgentRowLineageTree(
   for (const row of rows) {
     const parentPaneKey = row.parentPaneKey
     // Invalid/self parents become roots so malformed metadata cannot hide rows.
-    if (!parentPaneKey || parentPaneKey === row.paneKey || !byPaneKey.has(parentPaneKey)) {
+    if (!parentPaneKey || parentPaneKey === row.paneKey || !paneKeys.has(parentPaneKey)) {
       continue
     }
     childPaneKeys.add(row.paneKey)
@@ -48,9 +46,9 @@ export function buildAgentRowLineageTree(
   return { rootRows, childrenByParentPaneKey }
 }
 
-export function flattenAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): AgentRowNode[] {
+export function rootAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[]): AgentRowNode[] {
   const { rootRows, childrenByParentPaneKey } = buildAgentRowLineageTree(rows)
-  const out: AgentRowNode[] = []
+  const roots: AgentRowNode[] = []
   const seen = new Set<string>()
   const ancestors = new Set<string>()
   const visit = (row: RuntimeWorktreeAgentRow, depth: number): AgentRowNode | undefined => {
@@ -59,7 +57,9 @@ export function flattenAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[])
     }
     seen.add(row.paneKey)
     const node: AgentRowNode = { row, depth, children: [] }
-    out.push(node)
+    if (depth === 0) {
+      roots.push(node)
+    }
     ancestors.add(row.paneKey)
     for (const child of childrenByParentPaneKey.get(row.paneKey) ?? []) {
       const childNode = visit(child, depth + 1)
@@ -77,8 +77,8 @@ export function flattenAgentRowLineage(rows: readonly RuntimeWorktreeAgentRow[])
   for (const row of rows) {
     if (!seen.has(row.paneKey)) {
       seen.add(row.paneKey)
-      out.push({ row, depth: 0, children: [] })
+      roots.push({ row, depth: 0, children: [] })
     }
   }
-  return out
+  return roots
 }

@@ -9,10 +9,7 @@ import {
   agentRowTimeAt,
   type AgentDotState
 } from '../worktree/agent-lineage/agent-row-display'
-import {
-  flattenAgentRowLineage,
-  type AgentRowNode
-} from '../worktree/agent-lineage/agent-row-lineage'
+import { rootAgentRowLineage, type AgentRowNode } from '../worktree/agent-lineage/agent-row-lineage'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import { agentListTitle } from './agent-list-row-text'
 
@@ -138,8 +135,7 @@ export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
     const verdict = listedAgentVerdict(agent)
     return verdict ? { ...agent, parentPaneKey: verdict.childOf ?? null } : agent
   })
-  const roots = flattenAgentRowLineage(lineage)
-    .filter((node) => node.depth === 0)
+  const roots = rootAgentRowLineage(lineage)
     .map((node) => toRow(node, 0))
     .filter((row): row is AgentListRow => row !== null)
   return { hostId, roots, live, offline: !connected, seenAt: info?.countsProvenAt }

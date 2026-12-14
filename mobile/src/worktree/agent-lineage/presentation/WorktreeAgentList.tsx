@@ -4,7 +4,7 @@ import type { AgentChildRowModel } from '../../../../../src/shared/agent-status/
 import type { RuntimeWorktreeAgentRow } from '../../../../../src/shared/worktree/catalog/runtime-worktree-contracts'
 import {
   buildAgentRowLineageTree,
-  flattenAgentRowLineage,
+  rootAgentRowLineage,
   type AgentRowNode
 } from '../agent-row-lineage'
 import {
@@ -54,10 +54,7 @@ export function WorktreeAgentList({
 }: Props) {
   // Only lists that draw agent times tick, so the rest of the host list skips the 30 s clock.
   const now = useSharedNow(30_000)
-  const roots = useMemo(
-    () => flattenAgentRowLineage(agents).filter((node) => node.depth === 0),
-    [agents]
-  )
+  const roots = useMemo(() => rootAgentRowLineage(agents), [agents])
   const summaryAgents = useMemo(() => {
     const lineage = buildAgentRowLineageTree(agents)
     return lineage.childrenByParentPaneKey.size > 0 ? lineage.rootRows : agents
@@ -99,7 +96,7 @@ export function WorktreeAgentList({
       node: child
     }))
   ]
-  // A waiting grandchild must still light a collapsed ancestor; flattenAgentRowLineage already breaks cycles.
+  // A waiting grandchild must still light a collapsed ancestor; rootAgentRowLineage already breaks cycles.
   const withDescendants = (items: readonly ChildItem[]): ChildItem[] =>
     items.flatMap((child) =>
       child.kind === 'agent' ? [child, ...withDescendants(childItemsOf(child.node))] : [child]
