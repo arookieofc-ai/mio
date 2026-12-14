@@ -1,5 +1,13 @@
 import path from 'node:path'
 
+const HOSTED_REVIEW_BADGE_LABEL_COPY_PATH = path.join(
+  'src',
+  'shared',
+  'source-control',
+  'hosted-review',
+  'hosted-review-badge-label-copy.ts'
+)
+
 // Copy both surfaces render; each resolves it in its own catalog through an injected translator.
 const USAGE_STATUS_COPY_ROOT = path.join('src', 'shared', 'agent-usage', 'status-copy')
 const AUTOMATION_SCHEDULE_COPY_PATH = path.join(
@@ -69,6 +77,7 @@ export const LOCALIZATION_SURFACES = {
         'agent-session-usage-account-label.ts'
       ),
       path.join('src', 'shared', 'text', 'prompt-hidden-characters.ts'),
+      HOSTED_REVIEW_BADGE_LABEL_COPY_PATH,
       USAGE_STATUS_COPY_ROOT,
       BROWSER_CERTIFICATE_COPY_PATH,
       AUTOMATION_SCHEDULE_COPY_PATH
@@ -119,6 +128,7 @@ export const LOCALIZATION_SURFACES = {
         'agent-session-usage-account-label.ts'
       ),
       path.join('src', 'shared', 'text', 'prompt-hidden-characters.ts'),
+      HOSTED_REVIEW_BADGE_LABEL_COPY_PATH,
       USAGE_STATUS_COPY_ROOT,
       BROWSER_CERTIFICATE_COPY_PATH,
       AUTOMATION_SCHEDULE_COPY_PATH
