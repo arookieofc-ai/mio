@@ -20,31 +20,27 @@ export function checkPresentationKey(check: PRCheckDetail): string {
     : getCheckConclusion(check)
 }
 
-export const CHECK_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  gitlabAllowedFailure: AlertTriangle,
-  success: CircleCheck,
-  failure: CircleX,
-  pending: LoaderCircle,
-  cancelled: CircleX,
-  skipped: CircleMinus,
-  neutral: CircleDashed,
-  timed_out: CircleX,
-  action_required: AlertTriangle,
-  stale: CircleDashed
-}
+const CHECK_APPEARANCE = {
+  gitlabAllowedFailure: [AlertTriangle, 'text-amber-500'],
+  success: [CircleCheck, 'text-emerald-500'],
+  failure: [CircleX, 'text-rose-500'],
+  pending: [LoaderCircle, 'text-amber-500'],
+  cancelled: [CircleX, 'text-muted-foreground/60'],
+  skipped: [CircleMinus, 'text-muted-foreground/60'],
+  neutral: [CircleDashed, 'text-muted-foreground'],
+  timed_out: [CircleX, 'text-rose-500'],
+  action_required: [AlertTriangle, 'text-amber-500'],
+  stale: [CircleDashed, 'text-muted-foreground']
+} as const
 
-export const CHECK_COLOR: Record<string, string> = {
-  gitlabAllowedFailure: 'text-amber-500',
-  success: 'text-emerald-500',
-  failure: 'text-rose-500',
-  pending: 'text-amber-500',
-  cancelled: 'text-muted-foreground/60',
-  skipped: 'text-muted-foreground/60',
-  neutral: 'text-muted-foreground',
-  timed_out: 'text-rose-500',
-  action_required: 'text-amber-500',
-  stale: 'text-muted-foreground'
-}
+export const CHECK_ICON: Record<
+  string,
+  React.ComponentType<{ className?: string }>
+> = Object.fromEntries(Object.entries(CHECK_APPEARANCE).map(([key, [icon]]) => [key, icon]))
+
+export const CHECK_COLOR: Record<string, string> = Object.fromEntries(
+  Object.entries(CHECK_APPEARANCE).map(([key, [, color]]) => [key, color])
+)
 
 export function prStateColor(state: PRInfo['state']): string {
   switch (state) {
