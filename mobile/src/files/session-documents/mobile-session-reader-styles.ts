@@ -4,6 +4,8 @@ import { reviewLabel, reviewRow } from '../../source-control/source-control-styl
 import { spacing, radii, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
+const readerCanvas = (backgroundColor: string) => ({ flex: 1, minHeight: 0, backgroundColor })
+
 export const mobileSessionReaderStylesSheet = themedStyleSheet((colors) => ({
   markdownTextInput: {
     flex: 1,
@@ -17,11 +19,7 @@ export const mobileSessionReaderStylesSheet = themedStyleSheet((colors) => ({
     lineHeight: 22,
     fontFamily: typography.monoFamily
   },
-  filePreviewScroll: {
-    flex: 1,
-    minHeight: 0,
-    backgroundColor: colors.editorSurface
-  },
+  filePreviewScroll: readerCanvas(colors.editorSurface),
   filePreviewContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
@@ -33,11 +31,7 @@ export const mobileSessionReaderStylesSheet = themedStyleSheet((colors) => ({
     lineHeight: 22,
     fontFamily: typography.monoFamily
   },
-  imagePreviewContainer: {
-    flex: 1,
-    minHeight: 0,
-    backgroundColor: colors.editorSurface
-  },
+  imagePreviewContainer: readerCanvas(colors.editorSurface),
   diffNotesToolbar: {
     flexDirection: 'row',
     alignItems: 'center',
