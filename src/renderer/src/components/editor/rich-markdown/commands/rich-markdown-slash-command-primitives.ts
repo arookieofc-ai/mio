@@ -59,6 +59,35 @@ export type SlashCommand = {
   run: (editor: Editor) => void
 }
 
+type SlashCommandRecipe = Omit<SlashCommand, 'label' | 'description'> & {
+  label: () => string
+  description: () => string
+}
+
+export function localizedSlashCommand({
+  id,
+  label,
+  aliases,
+  icon,
+  group,
+  description,
+  run
+}: SlashCommandRecipe): SlashCommand {
+  return {
+    id,
+    get label() {
+      return label()
+    },
+    aliases,
+    icon,
+    group,
+    get description() {
+      return description()
+    },
+    run
+  }
+}
+
 export function icon(component: React.ComponentType<{ className?: string }>): SlashCommandIcon {
   return { kind: 'component', component }
 }
