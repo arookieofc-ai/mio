@@ -74,7 +74,10 @@ export function MagpieProviderAccountMenu({
   const [busy, setBusy] = useState(false)
   const mountedRef = useRef(true)
   const knownAgentKeyRef = useRef<string | undefined>(accounts[0]?.agent)
-  knownAgentKeyRef.current = accounts[0]?.agent
+
+  useEffect(() => {
+    knownAgentKeyRef.current = accounts[0]?.agent
+  }, [accounts])
 
   const refreshList = useCallback(
     (preferLiveAgentRefresh = false) => {

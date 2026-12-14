@@ -34,7 +34,11 @@ export function resolveProjectSessionParentsHostId(
   if (runtimeOwner) {
     return toRuntimeExecutionHostId(runtimeOwner)
   }
-  const hostId = getActivityThreadExecutionHostId(thread as AgentPaneThread, defaultHostId)
+  const hostId = getActivityThreadExecutionHostId(
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: AgentPaneThread is the structural superset the helper expects; Pick narrows only the declared surface
+    thread as AgentPaneThread,
+    defaultHostId
+  )
   const parsed = parseExecutionHostId(hostId)
   if (parsed?.kind === 'ssh') {
     const managedRuntimeHostId = managedRuntimeBySshTarget.get(parsed.targetId)
@@ -73,7 +77,8 @@ export function useProjectSessionParents(
 ): ReadonlyMap<string, string> {
   const runtimeEnvironments = useAppStore((state) =>
     enabled
-      ? (state.runtimeEnvironments as readonly ManagedMiodEnvironmentSummary[] | undefined)
+      ? // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the store slices type this loosely; runtime entries are always ManagedMiodEnvironmentSummary
+        (state.runtimeEnvironments as readonly ManagedMiodEnvironmentSummary[] | undefined)
       : undefined
   )
   const managedRuntimeBySshTarget = useMemo(() => {

@@ -2,7 +2,11 @@
 // inside one home, so the home can't tell; the selected saved account names it. A chat that
 // launched on another account moves to the selected one at its next send.
 
+import { createHash } from 'node:crypto'
+import { magpieAgentMatchesProvider } from '../../shared/magpie/magpie-agent-provider'
+import type { MagpieSubscriptionAccount } from '../../shared/magpie/magpie-types'
 import { isMagpieAccountAuthorityActive } from '../magpie/magpie-account-precedence'
+import { listMagpieAccounts } from '../magpie/magpie-accounts'
 
 type SelectionChangedListener = (committed: () => boolean) => void
 type Vault = {
@@ -21,6 +25,8 @@ const NONE = ''
 export class AgyAccountSelection {
   /** Undefined until the host's vault was first read. */
   private selected: string | null | undefined
+  private magpieKey: string | undefined
+  private magpieRead?: Promise<void>
   private revision = 0
   private emails = new Map<string, string>()
   private readVault: (() => Promise<unknown>) | null = null
@@ -44,16 +50,55 @@ export class AgyAccountSelection {
     )
     const before = this.selected
     this.selected = vault.selectedAccountId
-    if (before !== undefined && before !== vault.selectedAccountId) {
-      this.stuck = null
-      this.revision += 1
-      this.notify()
+    if (
+      before !== undefined &&
+      before !== vault.selectedAccountId &&
+      !isMagpieAccountAuthorityActive()
+    ) {
+      this.selectionChanged()
     }
+  }
+
+  /** A slow initial listing must never overwrite a switch that already succeeded. */
+  seedMagpieAccount(accounts: readonly MagpieSubscriptionAccount[]): void {
+    if (this.magpieKey !== undefined) {
+      return
+    }
+    const active = accounts.find(
+      (account) => account.active && magpieAgentMatchesProvider(account.agent, 'antigravity')
+    )
+    const target = active?.user.split('·')[0]?.trim()
+    if (target) {
+      this.magpieKey = magpieAccountKey(target)
+    }
+  }
+
+  switchedMagpieAccount(target: string): void {
+    const key = magpieAccountKey(target)
+    if (this.magpieKey !== key) {
+      this.magpieKey = key
+      this.selectionChanged()
+    }
+  }
+
+  private selectionChanged(): void {
+    this.stuck = null
+    this.revision += 1
+    this.notify()
   }
 
   /** What a start records: the account it launches on. */
   readonly atLaunch = async (): Promise<string> => {
-    if (this.current() === null) {
+    if (isMagpieAccountAuthorityActive() && this.magpieKey === undefined) {
+      this.magpieRead ??= listMagpieAccounts(undefined, { timeoutMs: 3000 })
+        .then((accounts) => this.seedMagpieAccount(accounts))
+        .catch(() => undefined)
+        .finally(() => {
+          this.magpieKey ??= 'magpie:system'
+          this.magpieRead = undefined
+        })
+      await this.magpieRead
+    } else if (this.current() === null) {
       await this.readVault?.().catch(() => undefined)
     }
     return this.current() ?? NONE
@@ -62,7 +107,7 @@ export class AgyAccountSelection {
   /** Magpie launches on the system login even when the native vault has a selection. */
   readonly current = (): string | null => {
     if (isMagpieAccountAuthorityActive()) {
-      return NONE
+      return this.magpieKey ?? null
     }
     return this.selected === undefined ? null : (this.selected ?? NONE)
   }
@@ -163,6 +208,10 @@ export class AgyAccountSelection {
       }
     }
   }
+}
+
+function magpieAccountKey(target: string): string {
+  return `magpie:${createHash('sha256').update(target.toLowerCase()).digest('hex')}`
 }
 
 /** The host's own agy, which chats on agy's home and on Mio's homes share. */

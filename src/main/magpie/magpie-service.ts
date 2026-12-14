@@ -15,6 +15,8 @@ import type {
   MagpieUsageSummary,
   MagpieWebControlPlaneInfo
 } from '../../shared/magpie/magpie-types'
+import { magpieAgentMatchesProvider } from '../../shared/magpie/magpie-agent-provider'
+import { AGY_HOST_SELECTION } from '../antigravity/agy-account-selection'
 import { listMagpieAccounts, refreshMagpieAccounts, switchMagpieAccount } from './magpie-accounts'
 import {
   assertMagpieAgentName,
@@ -169,6 +171,7 @@ export async function refreshMagpieCatalog(): Promise<MagpieSyncResponse> {
 export async function getMagpieAccounts(agent?: string): Promise<MagpieAccountsResponse> {
   const safeAgent = agent !== undefined ? assertMagpieAgentName(agent) : undefined
   const accounts = await listMagpieAccounts(safeAgent)
+  AGY_HOST_SELECTION.seedMagpieAccount(accounts)
   return { accounts }
 }
 
@@ -178,6 +181,9 @@ export async function applyMagpieAccountSwitch(args: {
 }): Promise<MagpieAccountsResponse> {
   const agent = assertMagpieAgentName(args.agent)
   await switchMagpieAccount(agent, args.target)
+  if (magpieAgentMatchesProvider(agent, 'antigravity')) {
+    AGY_HOST_SELECTION.switchedMagpieAccount(args.target)
+  }
   return getMagpieAccounts()
 }
 

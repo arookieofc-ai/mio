@@ -47,7 +47,7 @@ export function getMagpieAccountSortLabel(mode: MagpieAccountSortMode, t: Transl
       return t('settings.magpie.sort.soonestReset', 'Soonest reset')
     case 'active-first':
       return t('settings.magpie.sort.activeFirst', 'Active first')
-    default:
+    case 'default':
       return t('settings.magpie.sort.default', 'Default')
   }
 }
@@ -64,7 +64,7 @@ export function getMagpieRosterSortLabel(mode: MagpieRosterSortMode, t: Translat
       return t('settings.magpie.sort.name', 'Name')
     case 'manual':
       return t('settings.magpie.sort.custom', 'Custom')
-    default:
+    case 'default':
       return t('settings.magpie.sort.default', 'Default')
   }
 }
