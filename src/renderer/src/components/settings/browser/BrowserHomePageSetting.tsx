@@ -20,26 +20,21 @@ export function BrowserHomePageSetting({
   onSave
 }: BrowserHomePageSettingProps): React.JSX.Element {
   const t = useTranslate()
+  const title = t('auto.components.settings.BrowserHomePageSetting.9b9df9fe19', 'Default home page')
+  const description = t(
+    'auto.components.settings.BrowserHomePageSetting.6a37540f4b',
+    'URL opened when creating a new browser tab. Leave empty to open a blank tab.'
+  )
   return (
     <SearchableSetting
-      title={t('auto.components.settings.BrowserHomePageSetting.9b9df9fe19', 'Default home page')}
-      description={t(
-        'auto.components.settings.BrowserHomePageSetting.6a37540f4b',
-        'URL opened when creating a new browser tab. Leave empty to open a blank tab.'
-      )}
+      title={title}
+      description={description}
       keywords={['browser', 'home', 'homepage', 'default', 'url', 'new tab', 'blank']}
       className="flex items-start justify-between gap-4 py-3"
     >
       <div className="min-w-0 shrink space-y-0.5">
-        <Label>
-          {t('auto.components.settings.BrowserHomePageSetting.9b9df9fe19', 'Default home page')}
-        </Label>
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'auto.components.settings.BrowserHomePageSetting.6a37540f4b',
-            'URL opened when creating a new browser tab. Leave empty to open a blank tab.'
-          )}
-        </p>
+        <Label>{title}</Label>
+        <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <form
         className="flex shrink-0 items-center gap-2"
