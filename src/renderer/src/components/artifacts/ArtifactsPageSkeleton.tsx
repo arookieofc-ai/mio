@@ -1,12 +1,8 @@
 import { cn } from '@/lib/class-names'
-import { RailPageToolbar } from '@/components/rail-page/RailPageToolbar'
+import { RailPageToolbar, SkeletonBar } from '@/components/rail-page/RailPageToolbar'
 import { useTranslate } from '@/i18n/use-translate'
 import { ARTIFACTS_TABLE_GRID_CLASS } from './artifacts-table-layout'
 import { LIST_TABLE_HEADER_CLASS } from '@/lib/list-interaction/list-table-layout'
-
-function SkeletonBar({ className }: { className?: string }): React.JSX.Element {
-  return <div className={cn('animate-pulse rounded bg-muted/60', className)} />
-}
 
 const TABLE_ROW_SKELETONS = [
   { id: 'row-1', name: 'w-36', type: 'w-12', size: 'w-10', updated: 'w-16', expires: 'w-20' },

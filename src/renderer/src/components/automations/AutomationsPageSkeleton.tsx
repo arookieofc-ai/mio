@@ -1,6 +1,6 @@
 import React from 'react'
 import { RailPageBody, RailPageNotice, RailPageScroll } from '@/components/rail-page/RailPage'
-import { RailPageToolbar } from '@/components/rail-page/RailPageToolbar'
+import { RailPageToolbar, SkeletonBar } from '@/components/rail-page/RailPageToolbar'
 import { cn } from '@/lib/class-names'
 import { automationsTableGridClass } from './listing/automations-table-layout'
 import {
@@ -9,10 +9,6 @@ import {
   LIST_TABLE_STICKY_ROW_CELL_CLASS
 } from '@/lib/list-interaction/list-table-layout'
 import { useTranslate } from '@/i18n/use-translate'
-
-function SkeletonBar({ className }: { className?: string }): React.JSX.Element {
-  return <div className={cn('animate-pulse rounded bg-muted/60', className)} />
-}
 
 const TABLE_ROW_SKELETONS = [
   { id: 'row-1', name: 'w-28', schedule: 'w-20', project: 'w-20', next: 'w-24', last: 'w-20' },
