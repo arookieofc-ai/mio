@@ -1,3 +1,4 @@
+import { emptyOrcaImportAppliedCounts } from '../../../shared/orca-import/orca-import-applied-counts'
 import type {
   OrcaImportApplyArgs,
   OrcaImportApplyResult,
@@ -110,20 +111,7 @@ export async function applyOrcaImport(
       ok: false,
       sourceDir: snapshot.sourceDir,
       profileId: snapshot.selectedProfileId ?? '',
-      applied: {
-        settingsApplied: false,
-        uiApplied: false,
-        keybindingsApplied: false,
-        keybindingOverrideCount: 0,
-        reposImported: 0,
-        reposSkippedExisting: 0,
-        folderWorkspacesImported: 0,
-        folderWorkspacesSkippedExisting: 0,
-        projectGroupsImported: 0,
-        worktreeMetaImported: 0,
-        sshTargetsImported: 0,
-        sshTargetsSkippedExisting: 0
-      },
+      applied: emptyOrcaImportAppliedCounts(),
       error: snapshot.error ?? 'No Orca data found to import.'
     }
   }

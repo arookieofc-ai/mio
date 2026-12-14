@@ -1,3 +1,4 @@
+import { normalizeOrderedSeenIds } from '../normalize-ordered-seen-ids'
 import { BROWSER_EXTENSION_DISCOVERY_TOUR } from '../../browser/extensions/browser-extension-discovery-tour'
 import type { FeatureInteractionId } from '../interactions/feature-interaction-catalog'
 
@@ -293,17 +294,7 @@ export const getContextualTourStepIndex = (id: ContextualTourId, stepId: Context
   getContextualTour(id).steps.findIndex((step) => step.id === stepId)
 
 export function normalizeContextualTourIds(value: unknown): ContextualTourId[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  const seen = new Set<ContextualTourId>()
-  for (const item of value) {
-    if (isContextualTourId(item)) {
-      seen.add(item)
-    }
-  }
-  return [...seen]
+  return normalizeOrderedSeenIds(value, isContextualTourId)
 }
 
 export function mergeContextualTourSeenIds(

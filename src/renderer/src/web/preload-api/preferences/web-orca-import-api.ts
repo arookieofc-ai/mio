@@ -1,3 +1,4 @@
+import { emptyOrcaImportAppliedCounts } from '../../../../../shared/orca-import/orca-import-applied-counts'
 import { translate } from '@/i18n/i18n'
 import type {
   KeybindingOverrides,
@@ -163,20 +164,7 @@ export async function applyWebOrcaImport(
       ok: false,
       sourceDir: args.sourceDir ?? '',
       profileId: args.profileId ?? '',
-      applied: {
-        settingsApplied: false,
-        uiApplied: false,
-        keybindingsApplied: false,
-        keybindingOverrideCount: 0,
-        reposImported: 0,
-        reposSkippedExisting: 0,
-        folderWorkspacesImported: 0,
-        folderWorkspacesSkippedExisting: 0,
-        projectGroupsImported: 0,
-        worktreeMetaImported: 0,
-        sshTargetsImported: 0,
-        sshTargetsSkippedExisting: 0
-      },
+      applied: emptyOrcaImportAppliedCounts(),
       error: translate('settings.orcaImport.runtimeUnavailable', 'Local runtime is unavailable.')
     }
   }
