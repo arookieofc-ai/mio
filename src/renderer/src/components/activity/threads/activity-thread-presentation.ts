@@ -52,6 +52,18 @@ export function formatRelativeTime(
   return formatUiRelativeTime(timestamp - now, intlLocale)
 }
 
+function truncatePreservingSurrogates(value: string, maxLength: number): string {
+  if (value.length <= maxLength) {
+    return value
+  }
+  const truncated = value.slice(0, maxLength)
+  const lastCode = truncated.charCodeAt(truncated.length - 1)
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    return truncated.slice(0, -1)
+  }
+  return truncated
+}
+
 export function activityThreadResponseRenderPreview({
   responsePreview
 }: {
@@ -61,10 +73,10 @@ export function activityThreadResponseRenderPreview({
   if (trimmed.length <= ACTIVITY_THREAD_RESPONSE_RENDER_PREVIEW_MAX_LENGTH) {
     return trimmed
   }
-  const limit = ACTIVITY_THREAD_RESPONSE_RENDER_PREVIEW_MAX_LENGTH
-  const last = trimmed.charCodeAt(limit - 1)
-  const end = last >= 0xd800 && last <= 0xdbff ? limit - 1 : limit
-  return `${trimmed.slice(0, end).trimEnd()}...`
+  return `${truncatePreservingSurrogates(
+    trimmed,
+    ACTIVITY_THREAD_RESPONSE_RENDER_PREVIEW_MAX_LENGTH
+  ).trimEnd()}...`
 }
 
 const FAILED_ACTIVITY_COPY = { title: 'Agent failed', meta: 'failed' }
