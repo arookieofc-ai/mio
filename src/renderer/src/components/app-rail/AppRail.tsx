@@ -9,8 +9,10 @@ import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { selectBotsRailPanel, WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
+import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import {
   activateBotsRailItem,
+  activateChatRailItem,
   activateWorkbenchRailItem,
   activateWorkspacesRailItem,
   isWorkspacesRailItemActive,
@@ -60,16 +62,23 @@ export function AppRail({
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const botsEnabled = useAppStore(selectBotsEnabled)
   const listShowsBots = useAppStore(selectBotsRailPanel)
+  const listShowsChat = useAppStore(selectChatRailPanel)
   const botsActive = useAppStore((s) => s.activeView === 'terminal' && selectBotsRailPanel(s))
+  const chatActive = useAppStore(selectChatRailPanel)
   const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
   const currentPage = useAppStore(selectCurrentRailDestination)
   const currentDestination: RailEntry | null = workbenchActive
     ? 'workbench'
-    : botsActive
-      ? 'bots'
-      : currentPage
+    : chatActive
+      ? 'chat'
+      : botsActive
+        ? 'bots'
+        : currentPage
   const listShowsWorkspaces =
-    useAppStore((s) => s.sidebarBody !== 'agents') && !listShowsBots && !workbenchActive
+    useAppStore((s) => s.sidebarBody !== 'agents') &&
+    !listShowsBots &&
+    !listShowsChat &&
+    !workbenchActive
   const listRegionPresent = useWorkspaceListRegionPresent()
   const setupProgress = useSetupGuideProgressSnapshot()
   // The account menu's Milestones row and ring read the app-wide setup reading; the rail runs no setup checks itself.
@@ -132,8 +141,8 @@ export function AppRail({
   // Hidden destinations are left out before partitioning; hidden is never folded.
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
   const railEntries: RailEntry[] = botsEnabled
-    ? ['workbench', 'bots', ...shownDestinations]
-    : ['workbench', ...shownDestinations]
+    ? ['chat', 'workbench', 'bots', ...shownDestinations]
+    : ['chat', 'workbench', ...shownDestinations]
   const partition = partitionAppRail(railEntries.length, capacity)
   const railDestinations = railEntries.slice(0, partition.shownDestinations)
   const foldedDestinations = railEntries.slice(partition.shownDestinations)
@@ -227,6 +236,8 @@ export function AppRail({
   // The list rows' labels and icons, so the rail reads the same.
   const destinationLabel = (id: RailEntry): string => {
     switch (id) {
+      case 'chat':
+        return t('appRail.chat', 'Chat')
       case 'workbench':
         return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
       case 'bots':
@@ -246,6 +257,10 @@ export function AppRail({
     }
   }
   const activateEntry = (id: RailEntry): void => {
+    if (id === 'chat') {
+      navigateFromRail(() => activateChatRailItem(useAppStore))
+      return
+    }
     if (id === 'workbench') {
       navigateFromRail(() => activateWorkbenchRailItem(useAppStore))
       return
@@ -346,6 +361,7 @@ export function AppRail({
             </RailItem>
             {railDestinations.map((id) => {
               const ownsList =
+                (id === 'chat' && listShowsChat && !workbenchActive) ||
                 (id === 'bots' && listShowsBots && !workbenchActive) ||
                 (id === 'workbench' && workbenchActive)
               return (

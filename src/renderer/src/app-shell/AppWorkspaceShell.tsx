@@ -19,6 +19,8 @@ import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
 import { useNarrowWorkspaceSidebars } from './chrome/use-narrow-workspace-sidebars'
 import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
 import { DEFAULT_TOOLS_PANEL_SIDE } from './workspace-docking'
+import { ChatOverlayHostContext } from './sidebar-chat-dock'
+import { useSidebarChatDockSync } from './use-sidebar-chat-dock-sync'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
@@ -185,6 +187,8 @@ export function AppWorkspaceShell(props: {
   const { layout, floatingWorkspace } = props
   const shellRef = useRef<HTMLDivElement>(null)
   useNarrowWorkspaceSidebars(shellRef, layout.headerOverTools)
+  useSidebarChatDockSync()
+  const [chatOverlayHost, setChatOverlayHost] = useState<HTMLDivElement | null>(null)
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -275,72 +279,80 @@ export function AppWorkspaceShell(props: {
               {titlebarMainStrip}
             </div>
           ) : null}
-          <div className="flex flex-row-reverse flex-1 min-h-0 overflow-hidden">
-            <AppShellLeftColumn
-              layout={layout}
-              list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
-            />
-            <div
-              className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
-              data-workspace-shell-content=""
-            >
-              {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
-              {layout.stackedSidebarOpen ? (
-                <div className="titlebar">{titlebarMainStrip}</div>
-              ) : null}
-              {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
-              <div className="relative flex flex-1 min-w-0 min-h-0 overflow-clip">
-                <div
-                  ref={pageColumnRef}
-                  data-app-page-column=""
-                  className="flex flex-1 min-w-0 min-h-0 flex-col"
-                >
-                  {layout.shouldMountTerminalWorkbench ? (
-                    <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
-                      <Suspense fallback={null}>
-                        <RecoverableRenderErrorBoundary
-                          boundaryId="terminal.workbench"
-                          surface="terminal-workbench"
-                          resetKey="terminal"
-                          title={t('auto.App.5a9519aef0', 'The workspace workbench hit an error.')}
-                          description={t(
-                            'auto.App.98d4ea2823',
-                            'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
-                          )}
-                        >
-                          <Terminal />
-                        </RecoverableRenderErrorBoundary>
-                      </Suspense>
-                    </TerminalWorkbenchContainer>
-                  ) : null}
-                  <Suspense fallback={null}>
-                    <RecoverableRenderErrorBoundary
-                      boundaryId={`page.${layout.activeView}`}
-                      surface="page"
-                      resetKey={layout.activeView}
-                      title={t('auto.App.b7a714db1e', 'This page hit an error.')}
-                      description={t(
-                        'auto.App.03a14f6b5b',
-                        'Retry the page or navigate to another Mio surface.'
-                      )}
-                    >
-                      <ActivePage layout={layout} />
-                    </RecoverableRenderErrorBoundary>
-                  </Suspense>
-                </div>
-                {floatingWorkspace.showToggleButton && !capturingPluginShot ? (
-                  <MemoFloatingTerminalToggleButton
-                    open={floatingWorkspace.open}
-                    onToggle={toggleFloatingWorkspace}
-                  />
+          <div
+            ref={setChatOverlayHost}
+            className="relative flex flex-row-reverse flex-1 min-h-0 overflow-hidden"
+          >
+            <ChatOverlayHostContext.Provider value={chatOverlayHost}>
+              <AppShellLeftColumn
+                layout={layout}
+                list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
+              />
+              <div
+                className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
+                data-workspace-shell-content=""
+              >
+                {/* Every page sits under the top bar; window controls and board sheets rely on it. */}
+                {layout.stackedSidebarOpen ? (
+                  <div className="titlebar">{titlebarMainStrip}</div>
                 ) : null}
+                {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
+                <div className="relative flex flex-1 min-w-0 min-h-0 overflow-clip">
+                  <div
+                    ref={pageColumnRef}
+                    data-app-page-column=""
+                    className="flex flex-1 min-w-0 min-h-0 flex-col"
+                  >
+                    {layout.shouldMountTerminalWorkbench ? (
+                      <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
+                        <Suspense fallback={null}>
+                          <RecoverableRenderErrorBoundary
+                            boundaryId="terminal.workbench"
+                            surface="terminal-workbench"
+                            resetKey="terminal"
+                            title={t(
+                              'auto.App.5a9519aef0',
+                              'The workspace workbench hit an error.'
+                            )}
+                            description={t(
+                              'auto.App.98d4ea2823',
+                              'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
+                            )}
+                          >
+                            <Terminal />
+                          </RecoverableRenderErrorBoundary>
+                        </Suspense>
+                      </TerminalWorkbenchContainer>
+                    ) : null}
+                    <Suspense fallback={null}>
+                      <RecoverableRenderErrorBoundary
+                        boundaryId={`page.${layout.activeView}`}
+                        surface="page"
+                        resetKey={layout.activeView}
+                        title={t('auto.App.b7a714db1e', 'This page hit an error.')}
+                        description={t(
+                          'auto.App.03a14f6b5b',
+                          'Retry the page or navigate to another Mio surface.'
+                        )}
+                      >
+                        <ActivePage layout={layout} />
+                      </RecoverableRenderErrorBoundary>
+                    </Suspense>
+                  </div>
+                  {floatingWorkspace.showToggleButton && !capturingPluginShot ? (
+                    <MemoFloatingTerminalToggleButton
+                      open={floatingWorkspace.open}
+                      onToggle={toggleFloatingWorkspace}
+                    />
+                  ) : null}
+                </div>
+                {layout.workspaceChromeActive && (
+                  <Suspense fallback={null}>
+                    <WorkspaceBottomPanel />
+                  </Suspense>
+                )}
               </div>
-              {layout.workspaceChromeActive && (
-                <Suspense fallback={null}>
-                  <WorkspaceBottomPanel />
-                </Suspense>
-              )}
-            </div>
+            </ChatOverlayHostContext.Provider>
           </div>
         </div>
         <div ref={setRightToolsDock} className="relative flex min-h-0 shrink-0" />

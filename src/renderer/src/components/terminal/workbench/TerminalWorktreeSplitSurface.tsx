@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react'
 import type { TabGroupLayoutNode } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import { useAppStore } from '@/store/index'
+import { selectDockedChatGroupId } from '@/app-shell/sidebar-chat-dock'
 import type { ActivityTerminalPortalTarget } from '../../activity/terminal-portal/activity-terminal-portal'
 import {
   useBrowserGuestPaintRetention,
@@ -64,6 +66,7 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
       layoutHoldsOnlyOverlayViews(worktreeId, groups ?? []),
     [releaseGateOpen, quickCommandEditorOpen, tabCount, groups, worktreeId]
   )
+  const dockedChatGroupId = useAppStore((state) => selectDockedChatGroupId(state, worktreeId))
   const shouldKeepPaintable = shouldKeepHiddenWorktreeSurfacePaintable({
     // A mount-stage prewarm stays display:none so its style/layout cost lands in a later task.
     shouldMeasureHiddenWorktree: shouldMeasureHiddenWorktree && prewarmStage !== 'mount',
@@ -88,6 +91,7 @@ export const WorktreeSplitSurface = React.memo(function WorktreeSplitSurface({
           layout={layout}
           worktreeId={worktreeId}
           focusedGroupId={focusedGroupId}
+          hiddenGroupId={dockedChatGroupId}
           isWorktreeActive={isVisible}
         />
       )}

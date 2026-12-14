@@ -13,6 +13,7 @@ import {
   selectAppRailVisible,
   selectRailPageHidesWorkspaceList
 } from '../../components/app-rail/app-rail-layout'
+import { selectChatRailPanel } from '../sidebar-chat-dock'
 import {
   hasRequestedBackgroundTerminalWorktreeMount,
   subscribeBackgroundTerminalWorktreeMountRequests
@@ -27,6 +28,7 @@ export function useAppChromeLayout() {
   // With the rail on, a rail page fills the width: the list collapses for layout only and the saved state is kept.
   const listHiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
   const sidebarOpen = savedSidebarOpen && !listHiddenByRailPage
+  const chatRailPanelActive = useAppStore(selectChatRailPanel)
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const toolsBarOnTop = useAppStore((s) => s.activityBarPosition === 'top')
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
@@ -98,7 +100,7 @@ export function useAppChromeLayout() {
   // Fit terminals before paint in the width-change frame to avoid transient wrong sizes.
   useLayoutEffect(() => {
     window.dispatchEvent(new CustomEvent(SYNC_FIT_PANES_EVENT))
-  }, [sidebarOpen, rightSidebarOpen, toolsPanelSide, toolsBarOnTop])
+  }, [sidebarOpen, chatRailPanelActive, rightSidebarOpen, toolsPanelSide, toolsBarOnTop])
 
   const titlebarLeftControlsRef = useRef<HTMLDivElement | null>(null)
   const [collapsedSidebarHeaderWidth, setCollapsedSidebarHeaderWidth] = useState(0)

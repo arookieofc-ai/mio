@@ -8,11 +8,13 @@ export default function TabGroupSplitLayout({
   layout,
   worktreeId,
   focusedGroupId,
+  hiddenGroupId = null,
   isWorktreeActive
 }: {
   layout: TabGroupLayoutNode
   worktreeId: string
   focusedGroupId?: string
+  hiddenGroupId?: string | null
   isWorktreeActive: boolean
 }): React.JSX.Element {
   return (
@@ -32,6 +34,7 @@ export default function TabGroupSplitLayout({
               layout={layout}
               worktreeId={worktreeId}
               focusedGroupId={focusedGroupId}
+              hiddenGroupId={hiddenGroupId}
               isWorktreeActive={isWorktreeActive}
               isTabDragActive={isTabDragActive}
               hoveredTabInsertion={hoveredTabInsertion}
