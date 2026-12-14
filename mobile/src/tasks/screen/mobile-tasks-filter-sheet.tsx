@@ -3,8 +3,7 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import {
   BottomDrawer,
   OptionPager,
-  useOptionPager,
-  type OptionPagerControls
+  useOptionPager
 } from '../../components/bottom-drawer/BottomDrawer'
 import { useBottomDrawerModalHostBackClaim } from '../../components/bottom-drawer/bottom-drawer-modal-host-scope'
 import { useBackClaim } from '../../navigation/use-back-claim'
@@ -26,16 +25,11 @@ import {
   GitHubProjectSections,
   GitLabSections,
   JiraSections,
-  LinearSections
+  LinearSections,
+  type FilterSectionProps
 } from './mobile-tasks-filter-sections'
 
-function FilterSheetContent({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+function FilterSheetContent({ model, pager }: FilterSectionProps) {
   const styles = useThemedStyles(stylesSheet)
   const tr = useMobileTranslation()
   const { provider, providerOptions, githubMode, setShowFilterSheet } = model

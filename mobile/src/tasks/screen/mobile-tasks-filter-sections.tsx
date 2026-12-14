@@ -107,13 +107,12 @@ function DrillGroup({
   )
 }
 
-export function GitHubItemsSections({
-  model,
-  pager
-}: {
+export type FilterSectionProps = {
   model: ConnectionPresentationModel
   pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+}
+
+export function GitHubItemsSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   return (
     <>
@@ -152,13 +151,7 @@ export function GitHubItemsSections({
   )
 }
 
-export function GitHubProjectSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function GitHubProjectSections({ model, pager }: FilterSectionProps) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { activeGitHubProjectView, githubProjectTable, selectedGitHubProjectViewUrl } = model
@@ -206,13 +199,7 @@ export function GitHubProjectSections({
   )
 }
 
-export function GitLabSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function GitLabSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   return (
     <>
@@ -245,13 +232,7 @@ export function GitLabSections({
   )
 }
 
-export function LinearSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function LinearSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   return (
     <>
@@ -303,13 +284,7 @@ export function LinearSections({
   )
 }
 
-export function JiraSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function JiraSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   // A JQL search replaces the preset, so the choices wait until the search is cleared.
   const searchReplacesPreset = model.appliedQuery.trim().length > 0
