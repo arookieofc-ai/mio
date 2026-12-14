@@ -209,9 +209,13 @@ export function useTaskPageLinearContextActions(model: TaskPageLinearContextStat
       setTaskResumeState
     ]
   )
-  return Object.assign(model, {
-    selectLinearMode,
-    openLinearProjectContext,
-    openLinearCustomViewContext
-  })
+  const nextModel = model as typeof model & {
+    selectLinearMode: typeof selectLinearMode
+    openLinearProjectContext: typeof openLinearProjectContext
+    openLinearCustomViewContext: typeof openLinearCustomViewContext
+  }
+  nextModel.selectLinearMode = selectLinearMode
+  nextModel.openLinearProjectContext = openLinearProjectContext
+  nextModel.openLinearCustomViewContext = openLinearCustomViewContext
+  return nextModel
 }

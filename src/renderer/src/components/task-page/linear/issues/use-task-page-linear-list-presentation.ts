@@ -80,14 +80,21 @@ export function useTaskPageLinearListPresentation(model: TaskPageLinearListProje
       }),
     [linearGroupBy, linearIssueSections]
   )
-  return Object.assign(model, {
-    selectedLinearTeamForExternalLink,
-    effectiveLinearDisplayProperties,
-    linearIssueGridTemplate,
-    linearIssueGridStyle,
-    linearIssueSections,
-    linearIssueListRows
-  })
+  const nextModel = model as typeof model & {
+    selectedLinearTeamForExternalLink: typeof selectedLinearTeamForExternalLink
+    effectiveLinearDisplayProperties: typeof effectiveLinearDisplayProperties
+    linearIssueGridTemplate: typeof linearIssueGridTemplate
+    linearIssueGridStyle: typeof linearIssueGridStyle
+    linearIssueSections: typeof linearIssueSections
+    linearIssueListRows: typeof linearIssueListRows
+  }
+  nextModel.selectedLinearTeamForExternalLink = selectedLinearTeamForExternalLink
+  nextModel.effectiveLinearDisplayProperties = effectiveLinearDisplayProperties
+  nextModel.linearIssueGridTemplate = linearIssueGridTemplate
+  nextModel.linearIssueGridStyle = linearIssueGridStyle
+  nextModel.linearIssueSections = linearIssueSections
+  nextModel.linearIssueListRows = linearIssueListRows
+  return nextModel
 }
 
 export type LinearIssueListRow =

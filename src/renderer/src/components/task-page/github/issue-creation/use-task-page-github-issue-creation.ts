@@ -235,9 +235,11 @@ export function useTaskPageGitHubIssueCreation<Model extends TaskPageGitHubIssue
     setNewIssueLabels,
     setNewIssueAssignees
   ])
-  return Object.assign(model, {
-    handleCreateNewIssue
-  })
+  const nextModel = model as typeof model & {
+    handleCreateNewIssue: typeof handleCreateNewIssue
+  }
+  nextModel.handleCreateNewIssue = handleCreateNewIssue
+  return nextModel
 }
 export type TaskPageGitHubIssueCreationModel = ReturnType<
   typeof useTaskPageGitHubIssueCreation<TaskPageWorkspaceActionsModel>

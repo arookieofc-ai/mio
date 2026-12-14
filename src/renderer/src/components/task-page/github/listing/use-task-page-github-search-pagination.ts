@@ -207,10 +207,13 @@ export function useTaskPageGitHubSearchPagination(model: TaskPageGitHubListProje
     taskResumeApplied,
     githubSearchPersistReadyRef
   ])
-  return Object.assign(model, {
-    handleLoadNextPage,
-    commitTaskSearch
-  })
+  const nextModel = model as typeof model & {
+    handleLoadNextPage: typeof handleLoadNextPage
+    commitTaskSearch: typeof commitTaskSearch
+  }
+  nextModel.handleLoadNextPage = handleLoadNextPage
+  nextModel.commitTaskSearch = commitTaskSearch
+  return nextModel
 }
 export type TaskPageGitHubSearchPaginationModel = ReturnType<
   typeof useTaskPageGitHubSearchPagination

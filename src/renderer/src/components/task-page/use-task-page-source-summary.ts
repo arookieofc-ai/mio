@@ -140,9 +140,13 @@ export function useTaskPageSourceSummary(model: TaskPageSourceAvailabilityPrelud
       }),
     [selectedRepos.length]
   )
-  return Object.assign(model, {
-    taskSourceAvailabilityNoticeByProvider,
-    taskSourceAvailabilityNotice,
-    githubEmptyState
-  })
+  const nextModel = model as typeof model & {
+    taskSourceAvailabilityNoticeByProvider: typeof taskSourceAvailabilityNoticeByProvider
+    taskSourceAvailabilityNotice: typeof taskSourceAvailabilityNotice
+    githubEmptyState: typeof githubEmptyState
+  }
+  nextModel.taskSourceAvailabilityNoticeByProvider = taskSourceAvailabilityNoticeByProvider
+  nextModel.taskSourceAvailabilityNotice = taskSourceAvailabilityNotice
+  nextModel.githubEmptyState = githubEmptyState
+  return nextModel
 }

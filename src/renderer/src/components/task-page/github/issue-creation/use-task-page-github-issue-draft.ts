@@ -103,28 +103,50 @@ export function useTaskPageGitHubIssueDraft(model: TaskPageGitHubCacheReconcilia
     setNewIssueDraft,
     clearNewIssueDraft
   ])
-  return Object.assign(model, {
-    newIssueOpen,
-    setNewIssueOpen,
-    newIssueTitle,
-    setNewIssueTitle,
-    newIssueBody,
-    setNewIssueBody,
-    newIssueLabels,
-    setNewIssueLabels,
-    newIssueAssignees,
-    setNewIssueAssignees,
-    newIssueSubmitting,
-    setNewIssueSubmitting,
-    newIssueRepoId,
-    setNewIssueRepoId,
-    setNewIssueDraft,
-    clearNewIssueDraft,
-    newIssueTargetRepo,
-    newIssueSourceContext,
-    newIssueRuntimeTarget,
-    newIssueRepoLabels,
-    newIssueRepoAssignees
-  })
+  const nextModel = model as typeof model & {
+    newIssueOpen: typeof newIssueOpen
+    setNewIssueOpen: typeof setNewIssueOpen
+    newIssueTitle: typeof newIssueTitle
+    setNewIssueTitle: typeof setNewIssueTitle
+    newIssueBody: typeof newIssueBody
+    setNewIssueBody: typeof setNewIssueBody
+    newIssueLabels: typeof newIssueLabels
+    setNewIssueLabels: typeof setNewIssueLabels
+    newIssueAssignees: typeof newIssueAssignees
+    setNewIssueAssignees: typeof setNewIssueAssignees
+    newIssueSubmitting: typeof newIssueSubmitting
+    setNewIssueSubmitting: typeof setNewIssueSubmitting
+    newIssueRepoId: typeof newIssueRepoId
+    setNewIssueRepoId: typeof setNewIssueRepoId
+    setNewIssueDraft: typeof setNewIssueDraft
+    clearNewIssueDraft: typeof clearNewIssueDraft
+    newIssueTargetRepo: typeof newIssueTargetRepo
+    newIssueSourceContext: typeof newIssueSourceContext
+    newIssueRuntimeTarget: typeof newIssueRuntimeTarget
+    newIssueRepoLabels: typeof newIssueRepoLabels
+    newIssueRepoAssignees: typeof newIssueRepoAssignees
+  }
+  nextModel.newIssueOpen = newIssueOpen
+  nextModel.setNewIssueOpen = setNewIssueOpen
+  nextModel.newIssueTitle = newIssueTitle
+  nextModel.setNewIssueTitle = setNewIssueTitle
+  nextModel.newIssueBody = newIssueBody
+  nextModel.setNewIssueBody = setNewIssueBody
+  nextModel.newIssueLabels = newIssueLabels
+  nextModel.setNewIssueLabels = setNewIssueLabels
+  nextModel.newIssueAssignees = newIssueAssignees
+  nextModel.setNewIssueAssignees = setNewIssueAssignees
+  nextModel.newIssueSubmitting = newIssueSubmitting
+  nextModel.setNewIssueSubmitting = setNewIssueSubmitting
+  nextModel.newIssueRepoId = newIssueRepoId
+  nextModel.setNewIssueRepoId = setNewIssueRepoId
+  nextModel.setNewIssueDraft = setNewIssueDraft
+  nextModel.clearNewIssueDraft = clearNewIssueDraft
+  nextModel.newIssueTargetRepo = newIssueTargetRepo
+  nextModel.newIssueSourceContext = newIssueSourceContext
+  nextModel.newIssueRuntimeTarget = newIssueRuntimeTarget
+  nextModel.newIssueRepoLabels = newIssueRepoLabels
+  nextModel.newIssueRepoAssignees = newIssueRepoAssignees
+  return nextModel
 }
 export type TaskPageGitHubIssueDraftModel = ReturnType<typeof useTaskPageGitHubIssueDraft>

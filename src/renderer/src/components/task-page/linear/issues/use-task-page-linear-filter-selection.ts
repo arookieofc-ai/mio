@@ -97,10 +97,15 @@ export function useTaskPageLinearFilterSelection(model: TaskPageLinearListSelect
   const showLinearAttributeFilters =
     linearMode === 'issues' && !activeLinearIssueContextLabel && !linearSearchActive
 
-  return Object.assign(model, {
-    linearAttributePrimaryTeam,
-    applyLinearAttributeFilter,
-    linearSearchActive,
-    showLinearAttributeFilters
-  })
+  const nextModel = model as typeof model & {
+    linearAttributePrimaryTeam: typeof linearAttributePrimaryTeam
+    applyLinearAttributeFilter: typeof applyLinearAttributeFilter
+    linearSearchActive: typeof linearSearchActive
+    showLinearAttributeFilters: typeof showLinearAttributeFilters
+  }
+  nextModel.linearAttributePrimaryTeam = linearAttributePrimaryTeam
+  nextModel.applyLinearAttributeFilter = applyLinearAttributeFilter
+  nextModel.linearSearchActive = linearSearchActive
+  nextModel.showLinearAttributeFilters = showLinearAttributeFilters
+  return nextModel
 }

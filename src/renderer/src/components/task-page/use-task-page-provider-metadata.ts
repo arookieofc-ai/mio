@@ -104,15 +104,24 @@ export function useTaskPageProviderMetadata(model: TaskPageResumeRestorationMode
   ])
 
   // Why: fetch GitLab Issues and MRs separately so errors stay isolated per tab (mirrors GitHub's split endpoints).
-  return Object.assign(model, {
-    availableTeams,
-    setAvailableTeams,
-    linearTeamRefreshNonce,
-    setLinearTeamRefreshNonce,
-    availableJiraProjects,
-    setAvailableJiraProjects,
-    jiraProjectsLoading,
-    setJiraProjectsLoading
-  })
+  const nextModel = model as typeof model & {
+    availableTeams: typeof availableTeams
+    setAvailableTeams: typeof setAvailableTeams
+    linearTeamRefreshNonce: typeof linearTeamRefreshNonce
+    setLinearTeamRefreshNonce: typeof setLinearTeamRefreshNonce
+    availableJiraProjects: typeof availableJiraProjects
+    setAvailableJiraProjects: typeof setAvailableJiraProjects
+    jiraProjectsLoading: typeof jiraProjectsLoading
+    setJiraProjectsLoading: typeof setJiraProjectsLoading
+  }
+  nextModel.availableTeams = availableTeams
+  nextModel.setAvailableTeams = setAvailableTeams
+  nextModel.linearTeamRefreshNonce = linearTeamRefreshNonce
+  nextModel.setLinearTeamRefreshNonce = setLinearTeamRefreshNonce
+  nextModel.availableJiraProjects = availableJiraProjects
+  nextModel.setAvailableJiraProjects = setAvailableJiraProjects
+  nextModel.jiraProjectsLoading = jiraProjectsLoading
+  nextModel.setJiraProjectsLoading = setJiraProjectsLoading
+  return nextModel
 }
 export type TaskPageProviderMetadataModel = ReturnType<typeof useTaskPageProviderMetadata>

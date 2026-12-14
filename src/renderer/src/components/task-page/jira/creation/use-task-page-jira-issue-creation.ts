@@ -154,8 +154,10 @@ export function useTaskPageJiraIssueCreation(model: TaskPageLinearIssueCreationM
     setNewJiraIssueAssignee,
     setNewJiraIssueSubmitting
   ])
-  return Object.assign(model, {
-    handleCreateNewJiraIssue
-  })
+  const nextModel = model as typeof model & {
+    handleCreateNewJiraIssue: typeof handleCreateNewJiraIssue
+  }
+  nextModel.handleCreateNewJiraIssue = handleCreateNewJiraIssue
+  return nextModel
 }
 export type TaskPageJiraIssueCreationModel = ReturnType<typeof useTaskPageJiraIssueCreation>

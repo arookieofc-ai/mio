@@ -136,8 +136,10 @@ export function useTaskPageGlobalEffects(model: TaskPageJiraSummaryGenerationMod
     refreshPreflightStatus
   ])
 
-  return Object.assign(model, {
-    githubTasksBusy
-  })
+  const nextModel = model as typeof model & {
+    githubTasksBusy: typeof githubTasksBusy
+  }
+  nextModel.githubTasksBusy = githubTasksBusy
+  return nextModel
 }
 export type TaskPageGlobalEffectsModel = ReturnType<typeof useTaskPageGlobalEffects>

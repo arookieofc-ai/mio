@@ -158,18 +158,30 @@ export function useTaskPageJiraCreationProjects(model: TaskPageJiraCreationState
       setNewJiraIssueProjectQuery
     ]
   )
-  const nextModel = Object.assign(model, {
-    includeJiraSiteNameInProjectLabel,
-    sortedAvailableJiraProjects,
-    filteredNewJiraIssueProjects,
-    newJiraIssueTargetProject,
-    newJiraIssueTargetProjectSelectionKey,
-    newJiraIssueTargetType,
-    visibleJiraCreateFields,
-    hasMissingJiraCreateField,
-    handleNewJiraIssueProjectComboboxOpenChange,
-    handleNewJiraIssueProjectSelect,
-    handleNewJiraIssueProjectTriggerKeyDown
-  })
+  const nextModel = model as typeof model & {
+    includeJiraSiteNameInProjectLabel: typeof includeJiraSiteNameInProjectLabel
+    sortedAvailableJiraProjects: typeof sortedAvailableJiraProjects
+    filteredNewJiraIssueProjects: typeof filteredNewJiraIssueProjects
+    newJiraIssueTargetProject: typeof newJiraIssueTargetProject
+    newJiraIssueTargetProjectSelectionKey: typeof newJiraIssueTargetProjectSelectionKey
+    newJiraIssueTargetType: typeof newJiraIssueTargetType
+    visibleJiraCreateFields: typeof visibleJiraCreateFields
+    hasMissingJiraCreateField: typeof hasMissingJiraCreateField
+    handleNewJiraIssueProjectComboboxOpenChange: typeof handleNewJiraIssueProjectComboboxOpenChange
+    handleNewJiraIssueProjectSelect: typeof handleNewJiraIssueProjectSelect
+    handleNewJiraIssueProjectTriggerKeyDown: typeof handleNewJiraIssueProjectTriggerKeyDown
+  }
+  nextModel.includeJiraSiteNameInProjectLabel = includeJiraSiteNameInProjectLabel
+  nextModel.sortedAvailableJiraProjects = sortedAvailableJiraProjects
+  nextModel.filteredNewJiraIssueProjects = filteredNewJiraIssueProjects
+  nextModel.newJiraIssueTargetProject = newJiraIssueTargetProject
+  nextModel.newJiraIssueTargetProjectSelectionKey = newJiraIssueTargetProjectSelectionKey
+  nextModel.newJiraIssueTargetType = newJiraIssueTargetType
+  nextModel.visibleJiraCreateFields = visibleJiraCreateFields
+  nextModel.hasMissingJiraCreateField = hasMissingJiraCreateField
+  nextModel.handleNewJiraIssueProjectComboboxOpenChange =
+    handleNewJiraIssueProjectComboboxOpenChange
+  nextModel.handleNewJiraIssueProjectSelect = handleNewJiraIssueProjectSelect
+  nextModel.handleNewJiraIssueProjectTriggerKeyDown = handleNewJiraIssueProjectTriggerKeyDown
   return Object.assign(nextModel, { newJiraIssueAssignee, setNewJiraIssueAssignee })
 }

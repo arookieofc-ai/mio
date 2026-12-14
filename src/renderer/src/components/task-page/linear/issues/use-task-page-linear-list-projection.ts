@@ -207,21 +207,35 @@ export function useTaskPageLinearListProjectionPrelude(model: TaskPageLinearList
     setActiveLinearIssuePage,
     visibleLinearIssuePage
   ])
-  return Object.assign(model, {
-    filteredLinearIssues,
-    orderedLinearIssues,
-    loadedLinearIssuePages,
-    linearIssueTotalPages,
-    visibleLinearIssuePage,
-    pagedLinearIssues,
-    showLinearIssuePagination,
-    setActiveLinearIssuePage,
-    setActiveLinearIssueLoadingTargetPage,
-    ensureActiveLinearIssueLimit,
-    handleLinearIssuePageChange,
-    showLinearEmptyFilteredLoadMore,
-    handleLinearEmptyFilteredLoadMore
-  })
+  const nextModel = model as typeof model & {
+    filteredLinearIssues: typeof filteredLinearIssues
+    orderedLinearIssues: typeof orderedLinearIssues
+    loadedLinearIssuePages: typeof loadedLinearIssuePages
+    linearIssueTotalPages: typeof linearIssueTotalPages
+    visibleLinearIssuePage: typeof visibleLinearIssuePage
+    pagedLinearIssues: typeof pagedLinearIssues
+    showLinearIssuePagination: typeof showLinearIssuePagination
+    setActiveLinearIssuePage: typeof setActiveLinearIssuePage
+    setActiveLinearIssueLoadingTargetPage: typeof setActiveLinearIssueLoadingTargetPage
+    ensureActiveLinearIssueLimit: typeof ensureActiveLinearIssueLimit
+    handleLinearIssuePageChange: typeof handleLinearIssuePageChange
+    showLinearEmptyFilteredLoadMore: typeof showLinearEmptyFilteredLoadMore
+    handleLinearEmptyFilteredLoadMore: typeof handleLinearEmptyFilteredLoadMore
+  }
+  nextModel.filteredLinearIssues = filteredLinearIssues
+  nextModel.orderedLinearIssues = orderedLinearIssues
+  nextModel.loadedLinearIssuePages = loadedLinearIssuePages
+  nextModel.linearIssueTotalPages = linearIssueTotalPages
+  nextModel.visibleLinearIssuePage = visibleLinearIssuePage
+  nextModel.pagedLinearIssues = pagedLinearIssues
+  nextModel.showLinearIssuePagination = showLinearIssuePagination
+  nextModel.setActiveLinearIssuePage = setActiveLinearIssuePage
+  nextModel.setActiveLinearIssueLoadingTargetPage = setActiveLinearIssueLoadingTargetPage
+  nextModel.ensureActiveLinearIssueLimit = ensureActiveLinearIssueLimit
+  nextModel.handleLinearIssuePageChange = handleLinearIssuePageChange
+  nextModel.showLinearEmptyFilteredLoadMore = showLinearEmptyFilteredLoadMore
+  nextModel.handleLinearEmptyFilteredLoadMore = handleLinearEmptyFilteredLoadMore
+  return nextModel
 }
 export type TaskPageLinearListProjectionPreludeModel = ReturnType<
   typeof useTaskPageLinearListProjectionPrelude
