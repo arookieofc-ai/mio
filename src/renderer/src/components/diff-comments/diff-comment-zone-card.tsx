@@ -1,4 +1,4 @@
-import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
+import type { DraftCommentEditorProps } from './DiffCommentDraftCard'
 import type { DiffCommentOwner } from '@/store/slices/diff-comments/diff-comment-owner'
 import type { RefObject } from 'react'
 import type { Root } from 'react-dom/client'
@@ -147,18 +147,8 @@ export function renderDiffCommentZoneCard(
   )
 }
 
-export type DiffCommentDraftCardContext = {
-  imageUploadAddress?: GitHubImageIntake['address']
-  placeholder?: string
-  submitLabel?: string
-  submittingLabel?: string
-  initialBody?: string
-  onBodyChange?: (body: string) => void
+export type DiffCommentDraftCardContext = DraftCommentEditorProps & {
   resizeZone: () => void
-  onCancel: () => void
-  onSubmit: (body: string) => Promise<boolean>
-  onStage?: (body: string) => Promise<boolean>
-  hasPendingReview?: boolean
 }
 
 export function renderDiffCommentDraftCard(

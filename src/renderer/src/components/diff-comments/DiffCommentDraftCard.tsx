@@ -17,9 +17,7 @@ import { cn } from '@/lib/class-names'
 
 type SubmitAction = 'single' | 'stage'
 
-export type DiffCommentDraftCardProps = {
-  lineNumber: number
-  startLine?: number
+export type DraftCommentEditorProps = {
   imageUploadAddress?: GitHubImageIntake['address']
   placeholder?: string
   submitLabel?: string
@@ -30,6 +28,11 @@ export type DiffCommentDraftCardProps = {
   onSubmit: (body: string) => Promise<boolean>
   onStage?: (body: string) => Promise<boolean>
   hasPendingReview?: boolean
+}
+
+export type DiffCommentDraftCardProps = DraftCommentEditorProps & {
+  lineNumber: number
+  startLine?: number
   onContentResize?: () => void
 }
 
