@@ -10,7 +10,7 @@ use ide_core::event::DebugEvent;
 use ide_core::{DebugSessionId, EventSink, IdeError, IdeEvent, IdeResult, SharedSink};
 use ide_dap::adapter_config::AdapterRegistry;
 use ide_dap::attach::AttachableProcess;
-use ide_dap::{DebugCapabilities, DebugManager, SessionOwner};
+use ide_dap::{DebugCapabilities, DebugManager, Scope, SessionOwner, ThreadInfo};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -72,13 +72,6 @@ pub struct SessionInfo {
     pub parent: Option<u64>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ThreadInfo {
-    pub id: i64,
-    pub name: String,
-}
-
 /// Stack frame with 1-based line and column coordinates.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -89,14 +82,6 @@ pub struct StackFrame {
     pub line: u32,
     pub column: u32,
     pub presentation_hint: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Scope {
-    pub name: String,
-    pub variables_reference: i64,
-    pub expensive: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -333,14 +318,7 @@ pub async fn mio_debug_threads(
     session: u64,
 ) -> Result<Vec<ThreadInfo>, String> {
     let sid = session_id(session)?;
-    let threads = map_err(state.manager.threads(sid).await)?;
-    Ok(threads
-        .into_iter()
-        .map(|t| ThreadInfo {
-            id: t.id,
-            name: t.name,
-        })
-        .collect())
+    map_err(state.manager.threads(sid).await)
 }
 
 #[tauri::command]
@@ -371,15 +349,7 @@ pub async fn mio_debug_scopes(
     frame_id: i64,
 ) -> Result<Vec<Scope>, String> {
     let sid = session_id(session)?;
-    let scopes = map_err(state.manager.scopes(sid, frame_id).await)?;
-    Ok(scopes
-        .into_iter()
-        .map(|s| Scope {
-            name: s.name,
-            variables_reference: s.variables_reference,
-            expensive: s.expensive,
-        })
-        .collect())
+    map_err(state.manager.scopes(sid, frame_id).await)
 }
 
 #[tauri::command]

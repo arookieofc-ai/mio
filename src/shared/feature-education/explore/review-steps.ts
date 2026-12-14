@@ -1,11 +1,8 @@
+import { stepWithMatchingSubtitle, type ExploreStepCopy } from './explore-step-copy'
+
 export type ReviewStepId = 'notes' | 'pr-view' | 'ship'
 
-export type ReviewStep = {
-  readonly id: ReviewStepId
-  readonly name: string
-  readonly subtitle: string
-  readonly description: string
-}
+export type ReviewStep = ExploreStepCopy<ReviewStepId>
 
 export const REVIEW_STEPS: readonly ReviewStep[] = [
   {
@@ -20,12 +17,7 @@ export const REVIEW_STEPS: readonly ReviewStep[] = [
     subtitle: 'PR checks & comments',
     description: 'See PR status in the Checks tab.'
   },
-  {
-    id: 'ship',
-    name: 'Ship with AI',
-    subtitle: 'Ship with AI',
-    description: 'Let AI prepare commit and PR drafts for you.'
-  }
+  stepWithMatchingSubtitle('ship', 'Ship with AI', 'Let AI prepare commit and PR drafts for you.')
 ] as const
 
 export function getReviewSteps(): readonly ReviewStep[] {
