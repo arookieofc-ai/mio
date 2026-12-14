@@ -13,6 +13,29 @@ import {
 import type { MobileSettingsMenuItem } from './mobile-settings-menu'
 import type { Translate } from '../i18n/mobile-i18n'
 
+const SETTINGS_PAGE_PATHS = {
+  appearance: '/appearance-settings',
+  notifications: '/notifications',
+  voice: '/voice-settings',
+  terminal: '/terminal-settings',
+  nativeChat: '/native-chat-settings',
+  browser: '/browser-settings',
+  troubleshoot: '/troubleshoot',
+  about: '/about'
+}
+
+type Page = keyof typeof SETTINGS_PAGE_PATHS
+type Icon = MobileSettingsMenuItem['icon']
+type PushPage = (route: string) => void
+
+function pageRow(push: PushPage, id: Page, label: string, icon: Icon, value?: string) {
+  const path = SETTINGS_PAGE_PATHS[id]
+  const onPress = () => push(path)
+  return id === 'appearance' || id === 'about'
+    ? { id, label, icon, value, onPress }
+    : { id, label, icon, onPress }
+}
+
 /** Settings' rows in three groups: how the app looks and sounds, its surfaces, then help. */
 export function mobileSettingsMenuGroups({
   push,
@@ -21,7 +44,7 @@ export function mobileSettingsMenuGroups({
   aboutValue,
   t
 }: {
-  push: (route: string) => void
+  push: PushPage
   openExternal: (url: string) => void
   appearanceValue?: string
   aboutValue?: string
@@ -29,60 +52,29 @@ export function mobileSettingsMenuGroups({
 }): [MobileSettingsMenuItem[], MobileSettingsMenuItem[], MobileSettingsMenuItem[]] {
   return [
     [
-      {
-        id: 'appearance',
-        label: t('settings.menuItems.appearance', 'Appearance'),
-        icon: SunMoon,
-        value: appearanceValue,
-        onPress: () => push('/appearance-settings')
-      },
-      {
-        id: 'notifications',
-        label: t('settings.menuItems.notifications', 'Notifications'),
-        icon: Bell,
-        onPress: () => push('/notifications')
-      },
-      {
-        id: 'voice',
-        label: t('settings.menuItems.voice', 'Voice'),
-        icon: Mic,
-        onPress: () => push('/voice-settings')
-      }
+      pageRow(
+        push,
+        'appearance',
+        t('settings.menuItems.appearance', 'Appearance'),
+        SunMoon,
+        appearanceValue
+      ),
+      pageRow(push, 'notifications', t('settings.menuItems.notifications', 'Notifications'), Bell),
+      pageRow(push, 'voice', t('settings.menuItems.voice', 'Voice'), Mic)
     ],
     [
-      {
-        id: 'terminal',
-        label: t('settings.menuItems.terminal', 'Terminal'),
-        icon: Terminal,
-        onPress: () => push('/terminal-settings')
-      },
-      {
-        id: 'nativeChat',
-        label: t('settings.menuItems.chat', 'Chat'),
-        icon: MessageSquare,
-        onPress: () => push('/native-chat-settings')
-      },
-      {
-        id: 'browser',
-        label: t('settings.menuItems.browser', 'Browser'),
-        icon: Globe,
-        onPress: () => push('/browser-settings')
-      }
+      pageRow(push, 'terminal', t('settings.menuItems.terminal', 'Terminal'), Terminal),
+      pageRow(push, 'nativeChat', t('settings.menuItems.chat', 'Chat'), MessageSquare),
+      pageRow(push, 'browser', t('settings.menuItems.browser', 'Browser'), Globe)
     ],
     [
-      {
-        id: 'troubleshoot',
-        label: t('settings.menuItems.troubleshooting', 'Troubleshooting'),
-        icon: Wrench,
-        onPress: () => push('/troubleshoot')
-      },
-      {
-        id: 'about',
-        label: t('settings.menuItems.about', 'About'),
-        icon: Info,
-        value: aboutValue,
-        onPress: () => push('/about')
-      },
+      pageRow(
+        push,
+        'troubleshoot',
+        t('settings.menuItems.troubleshooting', 'Troubleshooting'),
+        Wrench
+      ),
+      pageRow(push, 'about', t('settings.menuItems.about', 'About'), Info, aboutValue),
       {
         id: 'privacyPolicy',
         label: t('settings.menuScreen.privacyPolicy', 'Privacy policy'),
