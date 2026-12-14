@@ -14,6 +14,19 @@ export function toolType(fontScale: number) {
 /** One tool line's height: a 20 pt line with 6 pt above and below. */
 export const TOOL_ROW_HEIGHT = 32
 
+function toolLineLayout<Gap extends number>(gap: Gap) {
+  return {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap,
+    minHeight: TOOL_ROW_HEIGHT
+  }
+}
+
+function toolLineLabel(flexShrink: number, color: string) {
+  return { flexShrink, color }
+}
+
 export const toolStylesSheet = themedStyleSheet((colors) => ({
   run: {
     marginTop: spacing.xs
@@ -25,16 +38,8 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     marginTop: spacing.xs
   },
   // 32 pt like the reasoning toggle and live line: dense, with the whole width as the target.
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: TOOL_ROW_HEIGHT
-  },
-  headerSentence: {
-    flexShrink: 1,
-    color: colors.textMuted
-  },
+  header: toolLineLayout<number>(6),
+  headerSentence: toolLineLabel(1, colors.textMuted),
   headerSentenceLive: {
     flexShrink: 0,
     maxWidth: '72%',
@@ -43,10 +48,7 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
   headerMarks: {
     flexShrink: 0
   },
-  headerLatest: {
-    flexShrink: 1,
-    color: colors.textMuted
-  },
+  headerLatest: toolLineLabel(1, colors.textMuted),
   members: {
     marginLeft: 7,
     marginTop: 2,
@@ -54,28 +56,17 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.borderSubtle
   },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: TOOL_ROW_HEIGHT
-  },
+  line: toolLineLayout(spacing.sm),
   iconSlot: {
     alignItems: 'center',
     justifyContent: 'center'
   },
-  lineWord: {
-    flexShrink: 0,
-    color: colors.textMuted
-  },
+  lineWord: toolLineLabel(0, colors.textMuted),
   lineName: {
     flexShrink: 0,
     maxWidth: '60%'
   },
-  lineTarget: {
-    flexShrink: 1,
-    color: colors.textPrimary
-  },
+  lineTarget: toolLineLabel(1, colors.textPrimary),
   lineLink: {
     textDecorationLine: 'underline'
   },
