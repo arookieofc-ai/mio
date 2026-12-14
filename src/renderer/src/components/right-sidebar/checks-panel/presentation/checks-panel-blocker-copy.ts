@@ -10,8 +10,7 @@ import {
   type ChecksPanelReviewStateInput
 } from '../review-state/checks-panel-review-state-model'
 import { concurrentLookupDetail } from './checks-panel-review-copy'
-
-type KeyedCopy = { key: string; fallback: string }
+import { checksPanelReviewCopy, type ChecksPanelReviewCopy } from './checks-panel-keyed-copy'
 
 const SAFETY_COPY: Record<
   | 'detached_head'
@@ -20,69 +19,44 @@ const SAFETY_COPY: Record<
   | 'fork_head_unsupported'
   | 'base_not_on_remote'
   | 'unsupported_provider',
-  { title: KeyedCopy; body: KeyedCopy }
+  ChecksPanelReviewCopy
 > = {
-  detached_head: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.detached.title',
-      fallback: 'No current branch'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.detached.body',
-      fallback: 'Check out a branch before creating a {{reviewLabel}}.'
-    }
-  },
-  dirty: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.dirty.title',
-      fallback: 'Commit changes first'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.dirty.body',
-      fallback: 'Commit or stash your changes before creating a {{reviewLabel}}.'
-    }
-  },
-  default_branch: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.default_branch.title',
-      fallback: 'On the default branch'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.default_branch.body',
-      fallback: 'Switch to a feature branch before creating a {{reviewLabel}}.'
-    }
-  },
-  fork_head_unsupported: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.fork.title',
-      fallback: 'Fork head unsupported'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.fork.body',
-      fallback: 'Mio cannot create a {{reviewLabel}} from this fork head here.'
-    }
-  },
-  base_not_on_remote: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.base_missing.title',
-      fallback: 'Base branch not on remote'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.base_missing.body',
-      fallback:
-        "This branch's base is not on the remote yet, so a {{reviewLabel}} cannot target it."
-    }
-  },
-  unsupported_provider: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.unsupported.title',
-      fallback: '{{reviewLabelCap}} not supported here'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.unsupported.body',
-      fallback: 'This repository provider does not support creating a {{reviewLabel}} from Mio.'
-    }
-  }
+  detached_head: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.detached.title',
+    'No current branch',
+    'auto.components.right.sidebar.checks.panel.review.detached.body',
+    'Check out a branch before creating a {{reviewLabel}}.'
+  ),
+  dirty: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.dirty.title',
+    'Commit changes first',
+    'auto.components.right.sidebar.checks.panel.review.dirty.body',
+    'Commit or stash your changes before creating a {{reviewLabel}}.'
+  ),
+  default_branch: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.default_branch.title',
+    'On the default branch',
+    'auto.components.right.sidebar.checks.panel.review.default_branch.body',
+    'Switch to a feature branch before creating a {{reviewLabel}}.'
+  ),
+  fork_head_unsupported: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.fork.title',
+    'Fork head unsupported',
+    'auto.components.right.sidebar.checks.panel.review.fork.body',
+    'Mio cannot create a {{reviewLabel}} from this fork head here.'
+  ),
+  base_not_on_remote: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.base_missing.title',
+    'Base branch not on remote',
+    'auto.components.right.sidebar.checks.panel.review.base_missing.body',
+    "This branch's base is not on the remote yet, so a {{reviewLabel}} cannot target it."
+  ),
+  unsupported_provider: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.unsupported.title',
+    '{{reviewLabelCap}} not supported here',
+    'auto.components.right.sidebar.checks.panel.review.unsupported.body',
+    'This repository provider does not support creating a {{reviewLabel}} from Mio.'
+  )
 }
 
 export function safetyBlockerState(
@@ -125,40 +99,33 @@ export function safetyBlockerState(
 
 const BRANCH_BLOCKER_COPY: Record<
   'no_upstream' | 'needs_sync' | 'auth_required',
-  { title: KeyedCopy; body: KeyedCopy; workflow: ChecksPanelReviewState['workflowAction'] }
+  ChecksPanelReviewCopy & { workflow: ChecksPanelReviewState['workflowAction'] }
 > = {
   no_upstream: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.no_upstream.title',
-      fallback: 'No upstream configured'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.no_upstream.body',
-      fallback: 'Publish this branch to set its upstream before creating a {{reviewLabel}}.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.no_upstream.title',
+      'No upstream configured',
+      'auto.components.right.sidebar.checks.panel.review.no_upstream.body',
+      'Publish this branch to set its upstream before creating a {{reviewLabel}}.'
+    ),
     workflow: 'publish_branch'
   },
   needs_sync: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.needs_sync.title',
-      fallback: 'Branch needs to sync'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.needs_sync.body',
-      fallback: 'Sync this branch with its upstream before creating a {{reviewLabel}}.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.needs_sync.title',
+      'Branch needs to sync',
+      'auto.components.right.sidebar.checks.panel.review.needs_sync.body',
+      'Sync this branch with its upstream before creating a {{reviewLabel}}.'
+    ),
     workflow: 'sync_branch'
   },
   auth_required: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.auth_required.title',
-      fallback: 'Connect {{provider}}'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.auth_required.body',
-      fallback:
-        '{{provider}} must be connected in this environment before Mio can create a {{reviewLabel}}.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.auth_required.title',
+      'Connect {{provider}}',
+      'auto.components.right.sidebar.checks.panel.review.auth_required.body',
+      '{{provider}} must be connected in this environment before Mio can create a {{reviewLabel}}.'
+    ),
     workflow: null
   }
 }
