@@ -17,7 +17,15 @@ export function dedupeRemoteTrackingRefs(
     return [...refs]
   }
   const preserveRefIds = new Set(options.preserveRefIds ?? [])
-  const matchingRemoteCounts = countUnambiguousMatchingRemoteBranches(refs, localBranchNames)
+  const matchingRemoteCounts = new Map<string, number>()
+  for (const ref of refs) {
+    if (ref.category === 'remote branches') {
+      const branch = matchingLocalBranchName(ref, localBranchNames)
+      if (branch !== null) {
+        matchingRemoteCounts.set(branch, (matchingRemoteCounts.get(branch) ?? 0) + 1)
+      }
+    }
+  }
   return refs.filter((ref) => {
     if (ref.category !== 'remote branches') {
       return true
@@ -25,37 +33,21 @@ export function dedupeRemoteTrackingRefs(
     if (preserveRefIds.has(ref.id)) {
       return true
     }
-    if (isAmbiguousRemoteTrackingRef(ref.name)) {
-      return true
-    }
-    const split = splitRemoteBranchName(ref.name)
-    if (!split || !localBranchNames.has(split.branchName)) {
-      return true
-    }
+    const branch = matchingLocalBranchName(ref, localBranchNames)
     // Without configured upstream identity, multiple matching remotes remain distinct context.
-    return matchingRemoteCounts.get(split.branchName) !== 1
+    return branch === null || matchingRemoteCounts.get(branch) !== 1
   })
 }
 
-function isAmbiguousRemoteTrackingRef(refName: string): boolean {
-  // Without configured remotes, foo/bar/main ambiguously splits as foo + bar/main or foo/bar + main.
-  return refName.split('/').length > 2
-}
-
-function countUnambiguousMatchingRemoteBranches(
-  refs: readonly GitHistoryItemRef[],
+function matchingLocalBranchName(
+  ref: GitHistoryItemRef,
   localBranchNames: ReadonlySet<string>
-): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const ref of refs) {
-    if (ref.category !== 'remote branches' || isAmbiguousRemoteTrackingRef(ref.name)) {
-      continue
-    }
-    const split = splitRemoteBranchName(ref.name)
-    if (!split || !localBranchNames.has(split.branchName)) {
-      continue
-    }
-    counts.set(split.branchName, (counts.get(split.branchName) ?? 0) + 1)
+): string | null {
+  // Without configured remotes, foo/bar/main ambiguously splits as foo + bar/main or foo/bar + main.
+  const refName = ref.name
+  if (refName.split('/').length > 2) {
+    return null
   }
-  return counts
+  const split = splitRemoteBranchName(ref.name)
+  return split && localBranchNames.has(split.branchName) ? split.branchName : null
 }
