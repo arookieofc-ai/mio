@@ -52,7 +52,8 @@ export function emitChange(scope: RichMarkdownEditorScope) {
   syncTaskCheckboxes(scope)
   showWorkspaceImages(scope)
   const pendingGeneration = scope.documentGeneration
-  scope.lastMarkdown = currentMarkdown(scope)
+  const body = currentMarkdown(scope)
+  scope.lastMarkdown = body ? `${body}${scope.trailingNewline ? '\n' : ''}` : ''
   post(scope, { type: 'change', markdown: scope.lastMarkdown, generation: pendingGeneration })
 }
 
@@ -64,6 +65,7 @@ export function setMarkdown(scope: RichMarkdownEditorScope, markdown: string, ge
   scope.savedSelectionRange = null
   scope.selectionDroppedOnBlur = false
   scope.lastMarkdown = String(markdown || '')
+  scope.trailingNewline = scope.lastMarkdown.endsWith('\n')
   scope.workspaceImageSources.clear()
   editorElement(scope).innerHTML = markdownToHtml(scope, scope.lastMarkdown)
   syncTaskCheckboxes(scope)

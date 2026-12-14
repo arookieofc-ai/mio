@@ -10,6 +10,7 @@ import {
   translateProjectedSessionTabMove
 } from './session-tab-browser-placement-projection'
 import { projectSessionTabsForClient } from './session-tabs-inventory'
+import { stripAgentSenderAssociations } from './session-tabs-mobile-sender-budget'
 import {
   BotLinkActivateTab,
   MovePaneToNewTab,
@@ -69,9 +70,10 @@ export const SESSION_TAB_MUTATION_METHODS = [
         runtime
       )
       // One reply's answer, outside the projection: the fallback is never part of the tab snapshot.
-      return result.startupCwdFallback
+      const reply = result.startupCwdFallback
         ? { ...projected, startupCwdFallback: result.startupCwdFallback }
         : projected
+      return clientKind === 'mobile' ? stripAgentSenderAssociations(reply) : reply
     }
   }),
   defineMethod({

@@ -18,6 +18,7 @@ export type SessionOptions = {
   historySeedChunks?: readonly string[]
   scrollback?: number
   wslDistro?: string
+  uncHost?: string | null
   /** Called once if the WSL bootstrap names its guest root shell in the launch output. */
   onWslGuestRoot?: (root: WslGuestRoot) => void
   // Let the host reap exited sessions and their scrollback emulators.

@@ -7,8 +7,6 @@ export function artifactName(item: ArtifactListItem): string {
   return item.artifact.title || item.artifact.originalFileName || item.artifact.slug
 }
 
-export { formatByteSize } from '@/lib/files/file-byte-size'
-
 export function formatArtifactUpdatedAt(
   value: string,
   t: Translate = translate,

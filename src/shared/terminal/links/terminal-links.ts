@@ -6,11 +6,14 @@ import {
   mergeTerminalFileLinkRanges,
   readParenthesizedTerminalPathRange,
   toParsedTerminalFileLink,
+  trimGluedNonAsciiProse,
+  trimLeadingGluedCjkProse,
   trimTerminalPathBoundaryPunctuation,
   type DetectedTerminalFileLinkRange
 } from './terminal-file-link-detection-ranges'
 import { growSpacedPathRanges } from './terminal-spaced-path-candidates'
 import { detectTerminalFileUriLinks } from './terminal-file-uri-link'
+import { withTerminalLineSuffix } from './terminal-file-link-line-suffix'
 import { detectTerminalMarkdownFileLinks } from './terminal-markdown-file-links'
 
 export type ParsedTerminalFileLink = {
@@ -32,8 +35,16 @@ export type ResolvedTerminalFileLink = Pick<ParsedTerminalFileLink, 'line' | 'co
 // filename tokens that only become links if they resolve against the cwd.
 
 // Match separator paths with optional :line:col; preserve route punctuation (app/(shop)/[id]), Japanese middle dots and tildes without swallowing prose.
-const LOCAL_PATH_REGEX =
-  /(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/]|[\p{L}\p{N}\p{M}._-]+[\\/])[\p{L}\p{N}\p{M}._~\-/%+@\\()[\]\u30FB\uFF65\u301C\uFF5E]*(?::\d+)?(?::\d+)?/gu
+const LOCAL_PATH_ROOTS = String.raw`~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/]|[\p{L}\p{N}\p{M}._-]+[\\/]`
+const LOCAL_PATH_BODY = String.raw`[\p{L}\p{N}\p{M}._~\-/%+@\\()[\]\u30FB\uFF65\u301C\uFF5E]*(?::\d+)?(?::\d+)?`
+// Why: only a Windows host reads URL-style `/E:/…` (rendered Markdown) as one drive path; POSIX keeps `/a:/b` as a `:` list.
+const WINDOWS_ROOTED_DRIVE_ROOT = String.raw`\/[A-Za-z]:\/`
+
+const LOCAL_PATH_REGEX = new RegExp(`(?:${LOCAL_PATH_ROOTS})${LOCAL_PATH_BODY}`, 'gu')
+const WINDOWS_HOST_LOCAL_PATH_REGEX = new RegExp(
+  `(?:${WINDOWS_ROOTED_DRIVE_ROOT}|${LOCAL_PATH_ROOTS})${LOCAL_PATH_BODY}`,
+  'gu'
+)
 
 const URI_PREFIX_CHAR_PATTERN = /^[A-Za-z0-9+./:-]$/
 
@@ -56,7 +67,10 @@ function isInsideUriScheme(lineText: string, range: DetectedTerminalFileLinkRang
 }
 
 /** Separator paths plus their spaced extensions, ported from VS Code TerminalLocalLinkDetector. */
-function detectLocalPathLinks(lineText: string): {
+function detectLocalPathLinks(
+  lineText: string,
+  windowsHost: boolean
+): {
   paths: ParsedTerminalFileLink[]
   spacedPaths: ParsedTerminalFileLink[]
 } {
@@ -66,7 +80,8 @@ function detectLocalPathLinks(lineText: string): {
     return { paths, spacedPaths }
   }
   let grownWordEndIndex = 0
-  for (const match of lineText.matchAll(LOCAL_PATH_REGEX)) {
+  const pathRegex = windowsHost ? WINDOWS_HOST_LOCAL_PATH_REGEX : LOCAL_PATH_REGEX
+  for (const match of lineText.matchAll(pathRegex)) {
     const rawStart = match.index ?? 0
     const literalRange = trimTerminalPathBoundaryPunctuation(match[0], rawStart)
     const parenthesizedRange = readParenthesizedTerminalPathRange(match[0], rawStart)
@@ -77,6 +92,16 @@ function detectLocalPathLinks(lineText: string): {
     const link = toParsedTerminalFileLink(range)
     if (link) {
       paths.push(link)
+    }
+    // A guess: `docs/v2메모` may be the real name, so the host settles which reading exists.
+    const unglued = trimGluedNonAsciiProse(range)
+    // Prose glued on the left (`见src/a.ts文件`) is cut after the right side; `作业1/` keeps the right-cut reading.
+    const proseCut = trimLeadingGluedCjkProse(unglued ?? range)
+    for (const reading of [unglued, proseCut]) {
+      const readingLink = reading ? toParsedTerminalFileLink(reading) : null
+      if (readingLink) {
+        spacedPaths.push(readingLink)
+      }
     }
     // A closer followed by prose may also be a literal filename; let the host settle that reading.
     if (parenthesizedRange && literalRange && literalRange.endIndex > range.endIndex) {
@@ -104,28 +129,35 @@ function detectLocalPathLinks(lineText: string): {
 export type TerminalFileLinkReadings = {
   /** Paths as written: markdown destinations, file URIs, unspaced paths, bare filenames. */
   links: ParsedTerminalFileLink[]
-  /** A path continued across the following words; act on one only after the host finds it exists. */
+  /** A path continued across the following words or cut before glued prose; act on one only after the host finds it exists. */
   guesses: ParsedTerminalFileLink[]
 }
 
-export function extractTerminalFileLinkReadings(lineText: string): TerminalFileLinkReadings {
+export function extractTerminalFileLinkReadings(
+  lineText: string,
+  windowsHost = false
+): TerminalFileLinkReadings {
   const markdown = detectTerminalMarkdownFileLinks(lineText)
   const uriLinks = detectTerminalFileUriLinks(markdown.remainingText)
-  const { paths, spacedPaths } = detectLocalPathLinks(markdown.remainingText)
+  const { paths, spacedPaths } = detectLocalPathLinks(markdown.remainingText, windowsHost)
   const claimingLinks = [...markdown.links, ...uriLinks, ...paths]
   const claimed = mergeTerminalFileLinkRanges(
     claimingLinks.map(({ startIndex, endIndex }): [number, number] => [startIndex, endIndex])
   )
+  const withLine = (link: ParsedTerminalFileLink): ParsedTerminalFileLink =>
+    withTerminalLineSuffix(link, markdown.remainingText)
+  const bare = detectBareFilenameLinks(markdown.remainingText, claimed)
   return {
-    links: [...claimingLinks, ...detectBareFilenameLinks(markdown.remainingText, claimed)].sort(
-      byStart
-    ),
-    guesses: spacedPaths
+    links: [...claimingLinks, ...bare.links].map(withLine).sort(byStart),
+    guesses: [...spacedPaths, ...bare.guesses].map(withLine)
   }
 }
 
-export function extractTerminalFileLinks(lineText: string): ParsedTerminalFileLink[] {
-  return extractTerminalFileLinkReadings(lineText).links
+export function extractTerminalFileLinks(
+  lineText: string,
+  windowsHost = false
+): ParsedTerminalFileLink[] {
+  return extractTerminalFileLinkReadings(lineText, windowsHost).links
 }
 
 function byStart(a: ParsedTerminalFileLink, b: ParsedTerminalFileLink): number {

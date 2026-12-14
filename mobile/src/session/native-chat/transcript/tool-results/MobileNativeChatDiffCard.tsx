@@ -18,7 +18,7 @@ import { pressedStyle } from '../../../../theme/mobile-theme'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useMobileNativeChatOpenedDetail } from '../../visual/mobile-native-chat-opened-detail'
 import { useMobileNativeChatDisclosure } from '../viewport/mobile-native-chat-disclosure-store'
-import { toolStylesSheet, toolType } from './mobile-native-chat-tool-styles'
+import { diffGutterWidth, toolStylesSheet, toolType } from './mobile-native-chat-tool-styles'
 import { useMobileNativeChatOpenFile } from '../../links/mobile-native-chat-open-file-context'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import { MobileSyntaxSegments } from '../../../../components/code-presentation/MobileSyntaxSegments'
@@ -90,7 +90,7 @@ function DiffRow({
             styles.codeText,
             styles.diffGutter,
             type,
-            { width: gutterChars * type.fontSize * 0.62 },
+            { width: diffGutterWidth(gutterChars, type.fontSize) },
             line.kind === 'add' && styles.diffAddGutter,
             line.kind === 'del' && styles.diffDelGutter
           ]}

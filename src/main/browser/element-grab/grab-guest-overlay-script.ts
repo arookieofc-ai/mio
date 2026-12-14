@@ -24,15 +24,18 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
 
   var currentEl = null;
 
-  function updateHighlight(el) {
-    if (!el || el === document.documentElement || el === document.body) {
+  function updateHighlight(el, boundsCache) {
+    var doc = el ? pickerFrameDom.ownerDocument(el) : null;
+    var rect = el && doc && el !== doc.documentElement && el !== doc.body
+      ? pickerFrameDom.rect(el, document, 'visible', boundsCache)
+      : null;
+    if (!rect) {
       highlightBox.style.display = 'none';
       hoverLabel.style.display = 'none';
       currentEl = null;
       return;
     }
     currentEl = el;
-    var rect = el.getBoundingClientRect();
     highlightBox.style.left = rect.x + 'px';
     highlightBox.style.top = rect.y + 'px';
     highlightBox.style.width = rect.width + 'px';
@@ -42,7 +45,7 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
     var tag = el.tagName.toLowerCase();
     var role = el.getAttribute('role');
     var text = getBoundedText(el, 40);
-    if (text.length > 40) text = text.slice(0, 37) + '...';
+    if (text.length > 40) text = sliceCodeUnits(text, 37) + '...';
     var w = Math.round(rect.width);
     var h = Math.round(rect.height);
     var parts = [tag];
@@ -60,24 +63,28 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
     hoverLabel.style.display = 'block';
   }
 
-  function onPointerMove(e) {
+  var lastPointer = null;
+  var hoverFrame = 0;
+  function hitAt(x, y, boundsCache) {
     // Exclude the overlay from hit testing to find the page element underneath.
+    var previous = host.style.pointerEvents;
     host.style.pointerEvents = 'none';
-    var el = document.elementFromPoint(e.clientX, e.clientY);
-    // Document hit-testing stops at a shadow host; closed roots stay opaque.
-    // Page code can shadow shadowRoot (e.g. a form control named "shadowRoot"); keep the deepest real hit.
     try {
-      while (el && el.shadowRoot) {
-        var inner = el.shadowRoot.elementFromPoint(e.clientX, e.clientY);
-        if (!inner || inner === el) break;
-        el = inner;
-      }
-    } catch (err) {
+      return pickerFrameDom.hit(document, x, y, boundsCache);
     } finally {
-      host.style.pointerEvents = 'all';
+      host.style.pointerEvents = previous;
     }
-    if (el) {
-      requestAnimationFrame(function() { updateHighlight(el); });
+  }
+
+  function onPointerMove(e) {
+    lastPointer = { x: e.clientX, y: e.clientY };
+    if (!hoverFrame) {
+      hoverFrame = requestAnimationFrame(function() {
+        hoverFrame = 0;
+        if (!lastPointer) return;
+        var boundsCache = new Map();
+        updateHighlight(hitAt(lastPointer.x, lastPointer.y, boundsCache), boundsCache);
+      });
     }
   }
 
@@ -99,6 +106,10 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
   }
 
   function stopPointerInput() {
+    if (hoverFrame) {
+      cancelAnimationFrame(hoverFrame);
+      hoverFrame = 0;
+    }
     window.removeEventListener('mousemove', onPointerMove, true);
     PRESS_EVENTS.forEach(function(type) { window.removeEventListener(type, onPress, true); });
   }
@@ -114,12 +125,11 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
   var selectedValue = null;
   var previousSelectedValue = null;
   var frozenFrame = 0;
-  var frozenResizeObserver = null;
-  var frozenShadowRoots = [];
+  var stopWatchingSelection = null;
 
   function refreshFrozenHighlight() {
     frozenFrame = 0;
-    if (selectedEl && selectedEl.isConnected) {
+    if (selectedEl && pickerFrameDom.isConnected(selectedEl)) {
       updateHighlight(selectedEl);
     } else {
       highlightBox.style.display = 'none';
@@ -132,20 +142,16 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
   }
 
   function stopTrackingSelection() {
-    window.removeEventListener('scroll', scheduleFrozenHighlight, true);
-    frozenShadowRoots.forEach(function(root) {
-      root.removeEventListener('scroll', scheduleFrozenHighlight, true);
-    });
-    frozenShadowRoots = [];
-    window.removeEventListener('resize', scheduleFrozenHighlight, true);
-    if (frozenResizeObserver) frozenResizeObserver.disconnect();
-    frozenResizeObserver = null;
+    if (stopWatchingSelection) stopWatchingSelection();
+    stopWatchingSelection = null;
     if (frozenFrame) cancelAnimationFrame(frozenFrame);
     frozenFrame = 0;
-    if (selectedEl && selectedEl.getAttribute(selectedAttribute) === selectedValue) {
+    if (selectedEl) {
       try {
-        if (previousSelectedValue === null) selectedEl.removeAttribute(selectedAttribute);
-        else selectedEl.setAttribute(selectedAttribute, previousSelectedValue);
+        if (selectedEl.getAttribute(selectedAttribute) === selectedValue) {
+          if (previousSelectedValue === null) selectedEl.removeAttribute(selectedAttribute);
+          else selectedEl.setAttribute(selectedAttribute, previousSelectedValue);
+        }
       } catch(e) {}
     }
     selectedEl = null;
@@ -156,7 +162,13 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
   var grab = window.__mioGrab = {
     host: host,
     extractPayload: extractPayload,
-    getCurrentElement: function() { return currentEl; },
+    getCurrentElement: function(e) {
+      if (e) {
+        var boundsCache = new Map();
+        updateHighlight(hitAt(e.clientX, e.clientY, boundsCache), boundsCache);
+      }
+      return currentEl;
+    },
     // Release pointer events while preserving the selection outline for the copy menu.
     freezeHighlight: function(selectionId) {
       stopPointerInput();
@@ -170,20 +182,7 @@ export const GRAB_GUEST_OVERLAY_SCRIPT = `  var host = document.createElement('d
       selectedValue = selectionId;
       selectedEl.setAttribute(selectedAttribute, selectionId);
       highlightBox.style.transition = 'none';
-      window.addEventListener('scroll', scheduleFrozenHighlight, true);
-      frozenShadowRoots = shadowRootsAbove(selectedEl);
-      frozenShadowRoots.forEach(function(root) {
-        root.addEventListener('scroll', scheduleFrozenHighlight, true);
-      });
-      window.addEventListener('resize', scheduleFrozenHighlight, true);
-      if (typeof ResizeObserver === 'function') {
-        frozenResizeObserver = new ResizeObserver(scheduleFrozenHighlight);
-        frozenResizeObserver.observe(selectedEl, { box: 'border-box' });
-        // A scrollbar appearing narrows the page without a window resize.
-        if (selectedEl !== document.documentElement) {
-          frozenResizeObserver.observe(document.documentElement);
-        }
-      }
+      stopWatchingSelection = pickerFrameDom.observe(selectedEl, document, scheduleFrozenHighlight);
     },
     // Set by awaitClick to receive the next pick.
     onPick: null,

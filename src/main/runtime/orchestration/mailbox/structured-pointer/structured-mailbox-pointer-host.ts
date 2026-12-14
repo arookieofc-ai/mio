@@ -22,6 +22,7 @@ import {
   type StructuredSessionTurnOutcome
 } from '../../turn-delivery/send-agent-turn'
 import { subscribeForRedrive } from './structured-session-journal-redrive'
+import { wakeStructuredMailQueue } from './restored-mail-admission'
 import type { JournalPublication } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-conversations'
 import { readAgentJournalTurn } from '../../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { isAgentSessionContextClear } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
@@ -165,6 +166,10 @@ export function createStructuredMailboxPointerHost(
 
     wakeQueue(sessionId) {
       getStructuredAgentSessionHost()?.wakeQueuedMessages(sessionId)
+    },
+
+    wakeRestoredMailQueue(sessionId) {
+      return wakeStructuredMailQueue(getStructuredAgentSessionHost(), sessionId)
     },
 
     async withdraw(sessionId, operationId) {

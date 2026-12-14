@@ -66,9 +66,9 @@ export function RemoteBrowserPagePane({
 }): React.JSX.Element {
   const addressBarInputRef = useRef<HTMLInputElement | null>(null)
   const imageRef = useRef<HTMLImageElement | null>(null)
+  const keyboardProxyRef = useRef<HTMLTextAreaElement | null>(null)
   const remoteViewportRef = useRef<HTMLDivElement | null>(null)
-  // Before the first frame creates the image, the viewport is the only guest-focus target.
-  const guestFocus = useElementGuestFocus(imageRef, remoteViewportRef)
+  const guestFocus = useElementGuestFocus(keyboardProxyRef, remoteViewportRef)
   const { startAddressBarFocusGrab } = useBrowserPageChromeFocus({
     browserTabId: browserTab.id,
     workspaceId,
@@ -201,14 +201,13 @@ export function RemoteBrowserPagePane({
   })
   useRemoteBrowserPagePointerHistory({ isActive, remoteViewportRef, runRemoteNavigation })
 
-  // Transfer viewport focus to the first image, which owns remote key input.
-  const hasStreamFrame = frameUrl !== null
+  // Transfer viewport focus to the first frame's keyboard proxy, which owns remote key input.
   useEffect(() => {
-    if (!hasStreamFrame || document.activeElement !== remoteViewportRef.current) {
+    if (!frameUrl || document.activeElement !== remoteViewportRef.current) {
       return
     }
-    imageRef.current?.focus()
-  }, [hasStreamFrame])
+    keyboardProxyRef.current?.focus({ preventScroll: true })
+  }, [frameUrl])
 
   const { reconnectRemoteStream } = useRemoteBrowserPageStream({
     activeRuntimeEnvironmentId: runtimeEnvironmentId,
@@ -240,12 +239,14 @@ export function RemoteBrowserPagePane({
     getRemoteImagePoint,
     handleRemotePointerDown,
     handleRemotePointerUp,
-    handleRemoteScreenshotKeyDown,
-    handleRemoteScreenshotPaste,
+    handleRemotePointerMove,
+    attachKeyboardProxy,
+    keyboardProxyHandlers,
     runRemoteEditCommand
   } = useRemoteBrowserPageInput({
     busy,
     imageRef,
+    keyboardProxyRef,
     remoteViewportRef,
     remoteCssViewportSizeRef,
     remoteViewportSizeRef,
@@ -330,8 +331,7 @@ export function RemoteBrowserPagePane({
           contextMenu={contextMenu}
           onDismiss={() => {
             setContextMenu(null)
-            // Keys reach the page only through the frame, so edits like Select All need it focused again.
-            imageRef.current?.focus()
+            keyboardProxyRef.current?.focus({ preventScroll: true })
           }}
           history={history}
           actions={{
@@ -391,6 +391,8 @@ export function RemoteBrowserPagePane({
       <RemoteBrowserPageViewport
         remoteViewportRef={remoteViewportRef}
         imageRef={imageRef}
+        keyboardProxyRef={keyboardProxyRef}
+        attachKeyboardProxy={attachKeyboardProxy}
         frameUrl={frameUrl}
         frameMetadata={frameMetadata}
         busy={busy}
@@ -412,9 +414,9 @@ export function RemoteBrowserPagePane({
         onBeforeProceedCertificate={prepareCertificateProceed}
         handleRemotePointerDown={handleRemotePointerDown}
         handleRemotePointerUp={handleRemotePointerUp}
+        handleRemotePointerMove={handleRemotePointerMove}
         handleRemoteContextMenu={handleRemoteContextMenu}
-        handleRemoteScreenshotKeyDown={handleRemoteScreenshotKeyDown}
-        handleRemoteScreenshotPaste={handleRemoteScreenshotPaste}
+        keyboardProxyHandlers={keyboardProxyHandlers}
       />
     </div>
   )

@@ -116,7 +116,7 @@ function snoozedUntil(item: BotItem, now: number): string | null {
 }
 
 export function formatBotItemRow(item: BotItem, now: number): string {
-  const what = [item.title, ...linkSummary(item.links)].join(' · ')
+  const what = [titleLine(item), ...linkSummary(item.links)].join(' · ')
   const until = snoozedUntil(item, now)
   const snoozed = until ? `\n    snoozed ${snoozedWords(until)}` : ''
   const question = item.question ? `\n    asks: ${item.question.text.split('\n')[0]}` : ''
@@ -159,7 +159,9 @@ const SHOWN_LINKS = 50
 function shownLinkLines(links: readonly BotItemLinkView[]): string[] {
   const earlier = links.length - SHOWN_LINKS
   return [
-    ...(earlier > 0 ? [`  ${earlier} earlier links; --json lists them all`] : []),
+    ...(earlier > 0
+      ? [`  ${earlier} earlier link${earlier === 1 ? '' : 's'}; --json lists them all`]
+      : []),
     ...links.slice(-SHOWN_LINKS).map((link) => `  ${linkLine(link)}`)
   ]
 }

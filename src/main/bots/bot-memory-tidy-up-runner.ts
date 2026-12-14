@@ -36,7 +36,7 @@ import {
 } from './bot-memory-tidy-up'
 import { tidyUpFailureIsQuiet, tidyUpRunsSinceOn } from './bot-memory-tidy-up-failures'
 import { memoryFitsOps, TIDY_UP_OPS_PILOT_FILE } from './bot-memory-ops-pilot'
-import { tidyUpFormat } from './bot-memory-tidy-up-format'
+import { prepareTidyUpFormat } from './bot-memory-tidy-up-format'
 import type { BotTidyUpRunnerDeps } from './bot-memory-tidy-up-runner-deps'
 import { salvageCandidateTest } from './bot-memory-salvage'
 
@@ -202,19 +202,32 @@ export class BotTidyUpRunner {
       if (!this.idle(bot)) {
         return
       }
+      // A failed name read never fails the run: then only the word "owner" counts.
+      const exempt = pilot
+        ? salvageCandidateTest((await this.deps.ownerNames?.().catch(() => [])) ?? [])
+        : undefined
+      const stripChats = this.deps.stripExpiredAttachments
+      // Strip expired upload paths only from the budgeted chats section so MEMORY.md stays verbatim.
+      const format = await prepareTidyUpFormat({
+        memory,
+        files,
+        chats,
+        today: botMemoryDate(new Date(this.deps.now())),
+        pilot,
+        exempt,
+        ...(stripChats ? { stripChats } : {})
+      })
+      // Checked again after the strip, as near the start as it can be: an owner turn may have begun.
+      if (!this.idle(bot)) {
+        return
+      }
       startedAt = this.deps.now()
-      const today = botMemoryDate(new Date(startedAt))
       // Recorded before the session exists, so its launch already knows it gets no tools.
       this.change(bot.id, (state) => beginTidyUp((before = state), sessionId, startedAt))
       begun = true
       // The ten minutes run from here, through the reply; the apply after is local and is never
       // cut off midway, though a sleep in it still makes the run missed.
       watch = watchBackgroundRun(this.deps.power, sessionId)
-      // A failed name read never fails the run: then only the word "owner" counts.
-      const exempt = pilot
-        ? salvageCandidateTest((await this.deps.ownerNames?.().catch(() => [])) ?? [])
-        : undefined
-      const format = tidyUpFormat({ memory, files, chats, today, pilot, exempt })
       start = startWithinLimit(
         watch,
         {

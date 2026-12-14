@@ -1,4 +1,5 @@
 /** Structural host types so runtime modules avoid direct Electron type imports. */
+import type { NotificationSettings } from '../../../shared/notifications/notification-settings-types'
 import type { BrowserGuestWebContents } from '../../browser/guest-lifecycle/browser-guest-surface-types'
 
 export type RuntimeDesktopWebContents = {
@@ -54,7 +55,19 @@ export type RuntimeDesktopSurface = {
   /** This machine's own idle state; undefined is unknown. Absent on hosts with no desktop. */
   isAwayForMobileNotifications?(): boolean | undefined
   /** Show a native notification. Returns false when the host cannot, so callers can say so. */
-  showNotification(input: { title: string; body: string }): boolean
+  showNotification(input: {
+    title: string
+    body: string
+    /** The notice id keys the host's replacement of a still-visible banner. */
+    notificationId?: string
+    /** Settings' chosen sound; the host decides how much of it it can honor. */
+    sound?: {
+      id: NotificationSettings['customSoundId']
+      volume: number
+      /** Absolute path of a custom sound chosen in Settings. */
+      path?: string
+    }
+  }): boolean
   /** Sends to every open renderer window. Absent where there is no desktop. */
   sendToRenderers?(channel: string, payload: unknown): void
   /** The renderer window with this id, or null when there is no desktop. */

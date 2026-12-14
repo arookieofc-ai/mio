@@ -1,4 +1,5 @@
 import { ReverseIndexedMap } from '../../../../shared/collections/reverse-indexed-map'
+import { worktreeIdentityKey } from '../../../../shared/worktree/id'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 
 function collectSnapshotPtyIds(snapshot: RuntimeMobileSessionTabsSnapshot): Set<string> {
@@ -35,9 +36,19 @@ export class MobileSessionSnapshotsByWorktree extends ReverseIndexedMap<
   private readonly deliveryMarks = new Map<string, unknown>()
   private deliveryMarkSequence = 0
   private payingWorktreeId: string | null = null
+  private readonly keysByIdentity = new Map<string, Set<string>>()
+
+  private static readonly emptyIdentitySet: ReadonlySet<string> = new Set()
 
   worktreeIdsForPty(ptyId: string): ReadonlySet<string> {
     return this.keysFor(ptyId)
+  }
+
+  worktreeIdsForIdentity(worktreeId: string): ReadonlySet<string> {
+    return (
+      this.keysByIdentity.get(worktreeIdentityKey(worktreeId)) ??
+      MobileSessionSnapshotsByWorktree.emptyIdentitySet
+    )
   }
 
   oweVersion(worktreeId: string): void {
@@ -80,18 +91,39 @@ export class MobileSessionSnapshotsByWorktree extends ReverseIndexedMap<
         this.owedVersions.delete(key)
       }
     }
+    if (previous === undefined) {
+      const identity = worktreeIdentityKey(key)
+      let ids = this.keysByIdentity.get(identity)
+      if (!ids) {
+        ids = new Set()
+        this.keysByIdentity.set(identity, ids)
+      }
+      ids.add(key)
+    }
     return super.set(key, value)
   }
 
   override delete(key: string): boolean {
     this.owedVersions.delete(key)
     this.deliveryMarks.delete(key)
-    return super.delete(key)
+    const deleted = super.delete(key)
+    if (deleted) {
+      const identity = worktreeIdentityKey(key)
+      const ids = this.keysByIdentity.get(identity)
+      if (ids) {
+        ids.delete(key)
+        if (ids.size === 0) {
+          this.keysByIdentity.delete(identity)
+        }
+      }
+    }
+    return deleted
   }
 
   override clear(): void {
     this.owedVersions.clear()
     this.deliveryMarks.clear()
+    this.keysByIdentity.clear()
     super.clear()
   }
 }

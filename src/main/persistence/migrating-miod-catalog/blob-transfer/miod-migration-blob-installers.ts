@@ -98,7 +98,6 @@ export function installMiodMigrationReceivedBlobs(install: MiodMigrationBlobInst
   for (const installKind of [
     installTerminalRestoreHints,
     installShellHistory,
-    installTerminalHistory,
     removeImportedAutomationRunHistory
   ]) {
     try {
@@ -123,12 +122,15 @@ function removeImportedAutomationRunHistory(install: MiodMigrationBlobInstall): 
   )
 }
 
-function installTerminalHistory(install: MiodMigrationBlobInstall): void {
+/** A failure keeps the blob for the next install; callers serialize these so two never race on one blob. */
+export async function installMiodMigrationReceivedTerminalHistory(
+  install: MiodMigrationBlobInstall
+): Promise<void> {
   // Only a WSL host advertises terminal history, so no other destination should hold any.
   if (!servesWslMovedPaneHistory()) {
     return
   }
-  installMiodMigrationTerminalHistory({
+  await installMiodMigrationTerminalHistory({
     migration: install.migration,
     root: install.root,
     historyRoot: install.terminalHistoryRoot,

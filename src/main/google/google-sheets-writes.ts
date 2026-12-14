@@ -78,13 +78,12 @@ export async function upsertSheet(
   const formulas = args.formulas === true
   // A header row passed along with the data is not a row to add.
   const rows = args.values.filter((row, index) => !(index === 0 && sameRow(row, header)))
+  const keys = rows.map((row) => asText(row[keyIndex]).trim())
+  requireUniqueUpsertKeys(keys, args.key)
   const updates: { range: string; values: Cell[][] }[] = []
   const additions: Cell[][] = []
-  for (const row of rows) {
-    const key = asText(row[keyIndex]).trim()
-    if (!key) {
-      throw new GoogleToolError(`A row has no value in the key column ${args.key}.`)
-    }
+  for (const [rowIndex, row] of rows.entries()) {
+    const key = keys[rowIndex]
     const at = existing.findIndex((line, index) => index > 0 && line[keyIndex] === key)
     if (at === -1) {
       additions.push(row)
@@ -112,6 +111,21 @@ export async function upsertSheet(
     ranges.push(await appendRows(api, sheet, tab, cellsForInput(additions, formulas)))
   }
   return written(api, sheet, `Updated ${updates.length}, added ${additions.length}`, ranges)
+}
+
+function requireUniqueUpsertKeys(keys: readonly string[], column: string): void {
+  const seen = new Set<string>()
+  for (const key of keys) {
+    if (!key) {
+      throw new GoogleToolError(`A row has no value in the key column ${column}.`)
+    }
+    if (seen.has(key)) {
+      throw new GoogleToolError(
+        `Duplicate input key ${JSON.stringify(key)}. Keep one input row per key; nothing changed.`
+      )
+    }
+    seen.add(key)
+  }
 }
 
 /** The key column by its header (ignoring case), or by letter when no header has that name. */

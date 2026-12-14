@@ -6,7 +6,8 @@ export type MobileNativeChatViewedImage = { uri: string; label: string }
 
 // Keep overlays above replaceable rows so echo/transcript swaps cannot close a selected image or actions sheet.
 export type MobileNativeChatRowOverlays = {
-  openImage: (image: MobileNativeChatViewedImage) => void
+  /** Absent outside a transcript's overlay host, where no viewer can open. */
+  openImage?: (image: MobileNativeChatViewedImage) => void
   openActions: (message: NativeChatMessage) => void
   /** Confirms, then rewinds the chat to this user message; explains instead when it can't now. */
   openRewind: (itemId: string) => void
@@ -15,7 +16,6 @@ export type MobileNativeChatRowOverlays = {
 }
 
 export const MobileNativeChatRowOverlaysContext = createContext<MobileNativeChatRowOverlays>({
-  openImage: () => {},
   openActions: () => {},
   openRewind: () => {}
 })

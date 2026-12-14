@@ -162,10 +162,12 @@ export function ArtifactListFilterMenu({
 
 /** Active filters in the notice band under the toolbar, like the other rail-page filters. */
 export function ArtifactListFilterPills({
+  ref,
   filter,
   typeOptions,
   onChange
 }: {
+  ref?: React.Ref<HTMLDivElement>
   filter: ArtifactListFilter
   typeOptions: readonly ArtifactTypeOption[]
   onChange: (next: ArtifactListFilter) => void
@@ -180,7 +182,7 @@ export function ArtifactListFilterPills({
   const updatedValue = updatedOptions(t).find((option) => option.value === filter.updated)?.label
   const expiresValue = expiresOptions(t).find((option) => option.value === filter.expires)?.label
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div ref={ref} className="flex flex-wrap items-center gap-1.5">
       {filter.types.length > 0 ? (
         <RailPageFilterPill
           label={COLUMN_LABELS.type(t)}

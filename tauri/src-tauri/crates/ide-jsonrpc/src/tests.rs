@@ -484,7 +484,7 @@ async fn exited_waits_for_a_windows_descendant_to_release_its_file() {
     let tmp = tempfile::tempdir().unwrap();
     std::fs::write(
         tmp.path().join("hold.ps1"),
-        "$f=[IO.File]::Open('locked.txt','Create','ReadWrite','None'); [IO.File]::WriteAllText('ready.txt','ready'); Start-Sleep 30",
+        "$f=[IO.File]::Open((Join-Path $PSScriptRoot 'locked.txt'),'Create','ReadWrite','None'); [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'ready.txt'),'ready'); Start-Sleep 30",
     )
     .unwrap();
     let peer = Peer::spawn(
@@ -492,7 +492,13 @@ async fn exited_waits_for_a_windows_descendant_to_release_its_file() {
         &[
             "/D".into(),
             "/C".into(),
-            "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File hold.ps1".into(),
+            "powershell.exe".into(),
+            "-NoProfile".into(),
+            "-NonInteractive".into(),
+            "-ExecutionPolicy".into(),
+            "Bypass".into(),
+            "-File".into(),
+            "hold.ps1".into(),
         ],
         tmp.path(),
         &[],

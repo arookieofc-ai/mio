@@ -147,6 +147,13 @@ export class JournalSqlOwner {
     }
   }
 
+  /** Admit deferred index builds once the host reaches its serving milestone. */
+  startDeferredIndexes(): void {
+    if (!this.failure && !this.didExit && !this.closing) {
+      this.worker.postMessage({ id: 0, command: { type: 'start-deferred-indexes' } })
+    }
+  }
+
   close(): Promise<void> {
     this.closed ??= this.finishClose().catch((error: unknown) => {
       this.closed = undefined

@@ -1,7 +1,11 @@
 import { preserveFolderUpgradeWorktreePath } from './folder-upgrade-worktree-path'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { GitWorktreeInfo } from '../../../shared/worktree/types'
-import { listWorktreeGraph, listWorktrees } from '../../git/worktrees/catalog/worktree-scan-cache'
+import {
+  listWorktreeGraph,
+  listWorktreeGraphSharedStrict,
+  listWorktrees
+} from '../../git/worktrees/catalog/worktree-scan-cache'
 import { listWorktreesStrict } from '../../git/worktrees/catalog/worktree-listing'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import {
@@ -72,19 +76,20 @@ async function listRoutedRepoWorktrees(
   return preserveFolderUpgradeWorktreePath(repo, worktrees)
 }
 
-// Path-only callers skip the expensive per-worktree sparse-checkout probe.
+/**
+ * Path-only callers skip the expensive per-worktree sparse-checkout probe. `strict`: a failed Git
+ * scan rejects instead of reading as no worktrees, for callers that must not treat it as absence.
+ */
 export async function listRepoWorktreeGraph(
   repo: Repo,
-  options?: LocalRepoWorktreeListOptions
+  options?: LocalRepoWorktreeListOptions,
+  { strict = false }: { strict?: boolean } = {}
 ): Promise<GitWorktreeInfo[]> {
-  if (isFolderRepo(repo)) {
-    return [createFolderWorktree(repo)]
-  }
-  assertLocalGitRoute(repo)
-  const worktrees = hasLocalRepoWorktreeListOptions(options)
-    ? await listWorktreeGraph(repo.path, options)
-    : await listWorktreeGraph(repo.path)
-  return preserveFolderUpgradeWorktreePath(repo, worktrees)
+  return listRoutedRepoWorktrees(
+    repo,
+    options,
+    strict ? listWorktreeGraphSharedStrict : listWorktreeGraph
+  )
 }
 
 export async function listLocalRepoWorktreesStrict(

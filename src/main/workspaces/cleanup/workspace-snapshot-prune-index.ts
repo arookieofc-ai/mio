@@ -17,6 +17,17 @@ function workspaceSnapshotPruneKey(worktreeId: string, executionHostId?: Executi
   return `${executionHostId ?? '*'}\0${worktreeId}`
 }
 
+export function workspaceSnapshotPruneMatchesKey(
+  key: string,
+  worktreeId: string,
+  executionHostId?: ExecutionHostId
+): boolean {
+  return (
+    key === workspaceSnapshotPruneKey(worktreeId, executionHostId) ||
+    key === workspaceSnapshotPruneKey(worktreeId)
+  )
+}
+
 function workspaceSnapshotPruneTargetKeys(
   targets: readonly WorkspaceSnapshotPruneTarget[]
 ): Set<string> {
@@ -104,6 +115,31 @@ export function createWorkspaceSnapshotPruner<Snapshot>({
   }
 
   return {
+    // Prunes newer than a scan started are active races against its final write.
+    activeKeys(file: string, scannedAt: number): Set<string> {
+      const keys = new Set<string>()
+      for (const [key, entry] of tombstonesByFile.get(file) ?? []) {
+        if (entry.prunedAt >= scannedAt) {
+          keys.add(key)
+        }
+      }
+      return keys
+    },
+    // A scan newer than a tombstone supersedes it: broad scans cover everything, focused scans cover rows they returned.
+    clearSuperseded(file: string, scannedAt: number, keys: Set<string> | undefined): void {
+      const pruned = tombstonesByFile.get(file)
+      if (!pruned) {
+        return
+      }
+      for (const [key, entry] of pruned) {
+        if (entry.prunedAt < scannedAt && (keys === undefined || keys.has(key))) {
+          pruned.delete(key)
+        }
+      }
+      if (pruned.size === 0) {
+        tombstonesByFile.delete(file)
+      }
+    },
     // Mark removed worktrees before scheduling the durable rewrite.
     register(snapshotDirectory: string, targets: readonly WorkspaceSnapshotPruneTarget[]): void {
       if (targets.length > 0) {

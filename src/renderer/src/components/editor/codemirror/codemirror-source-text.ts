@@ -1,23 +1,10 @@
 import { Transaction } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
-import {
-  detectDominantEol,
-  restoreEol,
-  toLf
-} from '../../../../../shared/editor/saving/editor-end-of-line'
+import { toLf } from '../../../../../shared/editor/saving/editor-end-of-line'
+import { stripByteOrderMark } from '../../../../../shared/text/byte-order-mark'
 import { externalSyncAnnotation } from './breakpoint-gutter'
+import { syncFileFormat } from './codemirror-file-format'
 import { codeMirrorPropSyncChanges } from './codemirror-prop-sync-changes'
-
-export function createSourceSerializer(initial: string) {
-  let ending = detectDominantEol(initial)
-  return (lfText: string, source: string) => {
-    // Keep the file's line ending when an edit temporarily removes its last newline.
-    if (source.includes('\n')) {
-      ending = detectDominantEol(source)
-    }
-    return restoreEol(lfText, ending)
-  }
-}
 
 export function synchronizeCodeMirrorContent(
   view: EditorView,
@@ -25,14 +12,19 @@ export function synchronizeCodeMirrorContent(
   followTail: boolean
 ) {
   const previous = view.state.doc.toString()
-  const next = toLf(content)
+  const next = toLf(stripByteOrderMark(content))
+  const effects = syncFileFormat(view.state, content)
   if (next === previous) {
+    if (effects) {
+      view.dispatch({ effects })
+    }
     return
   }
   const scroller = view.scrollDOM
   const wasNearBottom =
     followTail && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 48
   view.dispatch({
+    effects,
     changes: followTail
       ? { from: 0, to: previous.length, insert: next }
       : codeMirrorPropSyncChanges(previous, next),

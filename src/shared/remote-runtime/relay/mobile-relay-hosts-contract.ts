@@ -23,6 +23,8 @@ export type MobileRelayHost = {
   installationId?: string
   /** The server publishes worktreeRowsChanged, so phones hear its row changes as relayHostRowsChanged. */
   rowChanges?: true
+  /** This desktop's own WSL host, by its distro: only such hosts' workspaces count on its Home card. */
+  wsl?: { distro: string }
 }
 
 export type MobileRelayHostsListResult = { hosts: MobileRelayHost[] }

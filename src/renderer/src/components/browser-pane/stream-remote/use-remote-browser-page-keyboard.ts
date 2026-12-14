@@ -3,7 +3,6 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import '@/lib/keyboard/useShortcutLabel'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { useTranslate } from '@/i18n/use-translate'
-import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import {
   getClipboardEventText,
   getNativeClipboardChordCommand
@@ -13,7 +12,9 @@ import { assertClipboardTextWithinLimitWithYield } from '../../../../../shared/c
 import { isEditableKeyboardTarget } from '../host-guest/input/browser-keyboard'
 import {
   getRemoteBrowserKeyboardShortcut,
-  getRemoteBrowserKeypressKey
+  getRemoteBrowserKeypressKey,
+  isRemoteBrowserProxyTextKey,
+  takeRemoteBrowserProxyText
 } from './remote-browser-keyboard'
 import {
   isRemoteBrowserInputOpenedDialogError,
@@ -21,13 +22,12 @@ import {
 } from './remote-browser-stream-errors'
 import type { RemoteBrowserStreamLifecycle } from './remote-browser-stream-lifecycle'
 import type { RemoteBrowserOperationToken } from './remote-browser-stream-tokens'
-import {
-  buildRemoteClipboardCommandExpression,
-  buildRemoteCutDeleteExpression,
-  readRemoteClipboardCommandResult,
-  type RemoteBrowserClipboardChord,
-  type RemoteBrowserClipboardCommand
+import type {
+  RemoteBrowserClipboardChord,
+  RemoteBrowserClipboardCommand
 } from './remote-browser-clipboard-command'
+import { runRemoteClipboardCommand } from './run-remote-browser-clipboard-command'
+import { useRemoteBrowserProxyBeforeInput } from './use-remote-browser-proxy-before-input'
 import type {
   RemoteBrowserPaneNotice,
   RemoteBrowserRuntimeTarget
@@ -36,8 +36,19 @@ import type { BrowserPageEditCommand } from '../assemble-chrome/context-menu/bro
 
 type CopyWrite = { text: string }
 
+/** The keyboard proxy's handlers: keys, pastes, and text the input method or layout produced. */
+export type RemoteBrowserKeyboardProxyHandlers = {
+  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void
+  onKeyUp: () => void
+  onBlur: () => void
+  onPaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => void
+  onText: React.ReactEventHandler<HTMLTextAreaElement>
+}
+
 type RemoteKeyboardInput =
   | { method: 'browser.keypress'; key: string }
+  /** Text the input method committed or the layout typed, which no key on the host types. */
+  | { method: 'typedText'; text: string }
   | {
       method: 'browser.keyboardInsertText'
       /** Null reads this machine's clipboard in turn, as a menu Paste has no paste event. */
@@ -56,6 +67,7 @@ export function useRemoteBrowserPageKeyboard({
   runtimeTarget,
   lifecycle,
   runtimeWorktree,
+  keyboardProxyRef,
   enqueueRemoteInput,
   createRemoteOperationToken,
   isCurrentRemoteOperationToken,
@@ -66,6 +78,7 @@ export function useRemoteBrowserPageKeyboard({
   runtimeTarget: () => RemoteBrowserRuntimeTarget | null
   lifecycle: RemoteBrowserStreamLifecycle
   runtimeWorktree: string
+  keyboardProxyRef?: React.RefObject<HTMLTextAreaElement | null>
   enqueueRemoteInput: (operation: () => Promise<void>) => Promise<void>
   createRemoteOperationToken: (remotePageId?: string | null) => RemoteBrowserOperationToken | null
   isCurrentRemoteOperationToken: (token: RemoteBrowserOperationToken) => boolean
@@ -73,62 +86,12 @@ export function useRemoteBrowserPageKeyboard({
   scheduleRemoteTabInfoRefresh: (token: RemoteBrowserOperationToken, delayMs?: number) => void
   setPaneNotice: (notice: RemoteBrowserPaneNotice | null) => void
 }): {
-  handleRemoteScreenshotKeyDown: (event: React.KeyboardEvent<HTMLImageElement>) => void
-  handleRemoteScreenshotPaste: (event: React.ClipboardEvent<HTMLImageElement>) => void
+  attachKeyboardProxy: (node: HTMLTextAreaElement | null) => void
+  keyboardProxyHandlers: RemoteBrowserKeyboardProxyHandlers
   runRemoteEditCommand: (command: BrowserPageEditCommand) => void
 } {
   const t = useTranslate()
   const lastCopyWriteRef = useRef<CopyWrite | null>(null)
-
-  /** Returns the chord to forward when the page script cannot reach the focused frame. */
-  const runClipboardCommand = async (
-    input: Extract<RemoteKeyboardInput, { method: 'clipboardCommand' }>,
-    target: RemoteBrowserRuntimeTarget,
-    params: { worktree: string; page: string },
-    operationToken: RemoteBrowserOperationToken
-  ): Promise<string | null> => {
-    const rpcOptions = { timeoutMs: 15_000, suppressFeatureInteraction: true }
-    const cutId = createBrowserUuid()
-    const expression = buildRemoteClipboardCommandExpression(input.command, input.chord, cutId)
-    const { text, cutPending, forwardKeypress, tooLarge } = readRemoteClipboardCommandResult(
-      await callRuntimeRpc(target, 'browser.eval', { ...params, expression }, rpcOptions)
-    )
-    if (forwardKeypress) {
-      return input.fallbackKey
-    }
-    if (!isCurrentRemoteOperationToken(operationToken)) {
-      return null
-    }
-    if (tooLarge) {
-      setPaneNotice({
-        kind: 'consequence',
-        text: t(
-          'browser.remote.selectionTooLargeToCopy',
-          'The selection is too large to copy from a page streamed from the remote host.'
-        )
-      })
-      return null
-    }
-    if (!text) {
-      return null
-    }
-    // Why: the terminal write is verified, so a cut never deletes text that missed the clipboard.
-    await (cutPending
-      ? window.api.ui.writeTerminalClipboardText(text)
-      : window.api.ui.writeClipboardText(text))
-    lastCopyWriteRef.current = { text }
-    // Why: delete only once the text is on our clipboard, so a failed write never loses it.
-    if (cutPending && isCurrentRemoteOperationToken(operationToken)) {
-      const deleteExpression = buildRemoteCutDeleteExpression(cutId)
-      await callRuntimeRpc(
-        target,
-        'browser.eval',
-        { ...params, expression: deleteExpression },
-        rpcOptions
-      )
-    }
-    return null
-  }
 
   const enqueueRemoteKeyboardInput = (input: RemoteKeyboardInput): boolean => {
     const target = runtimeTarget()
@@ -140,8 +103,21 @@ export function useRemoteBrowserPageKeyboard({
     const params = { worktree: runtimeWorktree, page: pageId }
     const rpcOptions = { timeoutMs: 15_000, suppressFeatureInteraction: true }
     setPaneNotice(null)
-    enqueueRemoteInput(async () => {
+    const insertRemoteText = async (insertText: string): Promise<void> => {
+      // Why chunks: a long paste or IME commit would exceed the runtime socket's frame cap.
+      for (const text of iterateBrowserTextInsertionChunks(insertText)) {
+        if (!isCurrentRemoteOperationToken(operationToken)) {
+          return
+        }
+        await callRuntimeRpc(target, 'browser.keyboardInsertText', { ...params, text }, rpcOptions)
+      }
+    }
+    void enqueueRemoteInput(async () => {
       try {
+        if (input.method === 'typedText') {
+          await insertRemoteText(input.text)
+          return
+        }
         if (input.method === 'browser.keyboardInsertText') {
           // Why: a paste pressed before our queued copy finished carries the clipboard from before it.
           const lastCopyWrite = lastCopyWriteRef.current
@@ -150,18 +126,7 @@ export function useRemoteBrowserPageKeyboard({
               ? lastCopyWrite.text
               : (input.text ?? (await window.api.ui.readClipboardText()))
           await assertClipboardTextWithinLimitWithYield(pasteText)
-          // Why chunks: one request carrying a large paste would exceed the runtime socket's frame cap.
-          for (const text of iterateBrowserTextInsertionChunks(pasteText)) {
-            if (!isCurrentRemoteOperationToken(operationToken)) {
-              return
-            }
-            await callRuntimeRpc(
-              target,
-              'browser.keyboardInsertText',
-              { ...params, text },
-              rpcOptions
-            )
-          }
+          await insertRemoteText(pasteText)
           return
         }
         if (!isCurrentRemoteOperationToken(operationToken)) {
@@ -174,7 +139,23 @@ export function useRemoteBrowserPageKeyboard({
         }
         const key =
           input.method === 'clipboardCommand'
-            ? await runClipboardCommand(input, target, params, operationToken)
+            ? await runRemoteClipboardCommand({
+                ...input,
+                target,
+                params,
+                isCurrent: () => isCurrentRemoteOperationToken(operationToken),
+                onTooLarge: () =>
+                  setPaneNotice({
+                    kind: 'consequence',
+                    text: t(
+                      'browser.remote.selectionTooLargeToCopy',
+                      'The selection is too large to copy from a page streamed from the remote host.'
+                    )
+                  }),
+                onCopied: (text) => {
+                  lastCopyWriteRef.current = { text }
+                }
+              })
             : input.key
         if (!key) {
           return
@@ -208,8 +189,22 @@ export function useRemoteBrowserPageKeyboard({
     return true
   }
 
-  const handleRemoteScreenshotKeyDown = (event: React.KeyboardEvent<HTMLImageElement>): void => {
-    if (isEditableKeyboardTarget(event.target)) {
+  const {
+    attachKeyboardProxy,
+    noteKeyDownStart,
+    noteKeyDownSent,
+    resetProxyKeyState,
+    resetAllProxyInputState,
+    consumeSuppressedLineBreakInput
+  } = useRemoteBrowserProxyBeforeInput({
+    keyboardProxyRef,
+    onBeforeInputKey: (key) => enqueueRemoteKeyboardInput({ method: 'browser.keypress', key })
+  })
+
+  const handleRemoteScreenshotKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+    noteKeyDownStart()
+    // Keys the input method composes with, and Option or AltGr characters, reach the proxy as text.
+    if (isEditableKeyboardTarget(event.target) || isRemoteBrowserProxyTextKey(event.nativeEvent)) {
       return
     }
     const clipboardCommand = getNativeClipboardChordCommand(
@@ -240,11 +235,22 @@ export function useRemoteBrowserPageKeyboard({
     }
     const key = shortcut ?? getRemoteBrowserKeypressKey(event)
     if (key && enqueueRemoteKeyboardInput({ method: 'browser.keypress', key })) {
+      noteKeyDownSent(key)
       event.preventDefault()
     }
   }
 
-  const handleRemoteScreenshotPaste = (event: React.ClipboardEvent<HTMLImageElement>): void => {
+  const handleRemoteKeyboardProxyText: React.ReactEventHandler<HTMLTextAreaElement> = (event) => {
+    if (consumeSuppressedLineBreakInput(event)) {
+      return
+    }
+    const text = takeRemoteBrowserProxyText(event)
+    if (text) {
+      enqueueRemoteKeyboardInput({ method: 'typedText', text })
+    }
+  }
+
+  const handleRemoteScreenshotPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>): void => {
     const text = getClipboardEventText(event.nativeEvent)
     const copyWriteAtPaste = lastCopyWriteRef.current
     if (
@@ -277,7 +283,17 @@ export function useRemoteBrowserPageKeyboard({
     enqueueRemoteKeyboardInput({ method: 'execCommand', command })
   }
 
-  return { handleRemoteScreenshotKeyDown, handleRemoteScreenshotPaste, runRemoteEditCommand }
+  return {
+    attachKeyboardProxy,
+    keyboardProxyHandlers: {
+      onKeyDown: handleRemoteScreenshotKeyDown,
+      onKeyUp: resetProxyKeyState,
+      onBlur: resetAllProxyInputState,
+      onPaste: handleRemoteScreenshotPaste,
+      onText: handleRemoteKeyboardProxyText
+    },
+    runRemoteEditCommand
+  }
 }
 
 /** Runs an edit command in the focused document, reaching into same-origin frames like a native edit does. */

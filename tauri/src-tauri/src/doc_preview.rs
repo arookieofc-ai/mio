@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State, Url};
 
 const PREVIEW_SCHEME: &str = "mio-preview";
+#[cfg(windows)]
+pub const DOC_PREVIEW_PARTITION: &str = "mio-doc-preview";
 const INTERNAL_SCHEME: &str = "mio-internal";
 const MAX_TEXT_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_BINARY_BYTES: u64 = 50 * 1024 * 1024;

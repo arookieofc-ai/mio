@@ -1,4 +1,3 @@
-import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -11,11 +10,16 @@ import {
   parseClaudeModelList
 } from '../model-catalog/claude-model-list-probe'
 
-const STANDARD_EFFORT_CHOICES = catalogEffortChoices('low', 'medium', 'high')
+const STANDARD_EFFORT_CHOICES = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' }
+]
 
 const EXTENDED_EFFORT_CHOICES = [
   ...STANDARD_EFFORT_CHOICES,
-  ...catalogEffortChoices('xhigh', 'max')
+  { value: 'xhigh', label: 'Extra high' },
+  { value: 'max', label: 'Max' }
 ]
 
 function claudeEffort(extended: boolean): CatalogOption {
@@ -23,10 +27,18 @@ function claudeEffort(extended: boolean): CatalogOption {
 }
 
 function claudeEffortWithChoices(choices: typeof EXTENDED_EFFORT_CHOICES): CatalogOption {
-  return catalogEffortOption(
-    choices,
-    choices.some((choice) => choice.value === 'high') ? 'high' : (choices[0]?.value ?? 'high'),
-    {
+  return {
+    id: 'effort',
+    label: 'Effort',
+    category: 'thought_level',
+    kind: {
+      type: 'select',
+      choices,
+      defaultValue: choices.some((choice) => choice.value === 'high')
+        ? 'high'
+        : (choices[0]?.value ?? 'high')
+    },
+    apply: {
       ...agentChoiceCliApply(
         'claude',
         [
@@ -39,9 +51,8 @@ function claudeEffortWithChoices(choices: typeof EXTENDED_EFFORT_CHOICES): Catal
         '--effort'
       ),
       midSession: { kind: 'command', build: (value) => `/effort ${String(value)}` }
-    },
-    'Effort'
-  )
+    }
+  }
 }
 
 export function createClaudeCatalogOptions(args: {
@@ -144,35 +155,46 @@ export const CLAUDE_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
   }
 }
 
-const CODEX_EFFORT_CHOICES = catalogEffortChoices(
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-  'ultra'
-)
+const CODEX_EFFORT_CHOICES = [
+  { value: 'minimal', label: 'Minimal' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'xhigh', label: 'Extra high' },
+  { value: 'max', label: 'Max' },
+  { value: 'ultra', label: 'Ultra' },
+  { value: 'persistent', label: 'Persistent' }
+]
 
 // Why: Codex can clamp higher values, so expose only each model's advertised levels.
-function codexEffort(ceiling: 'xhigh' | 'max' | 'ultra'): CatalogOption {
+function codexEffort(ceiling: 'xhigh' | 'max' | 'ultra' | 'persistent'): CatalogOption {
   const ceilingIndex = CODEX_EFFORT_CHOICES.findIndex((choice) => choice.value === ceiling)
-  return catalogEffortOption(CODEX_EFFORT_CHOICES.slice(0, ceilingIndex + 1), 'medium', {
-    ...agentChoiceCliApply(
-      'codex',
-      [
-        {
-          kind: 'config',
-          names: ['-c', '--config'],
-          key: 'model_reasoning_effort',
-          lift: 'codex-bare-string'
-        },
-        { kind: 'value', names: ['--reasoning-effort'], lift: 'never' }
-      ],
-      '-c'
-    ),
-    midSession: { kind: 'agent-picker', command: '/model', delivery: 'type' }
-  })
+  return {
+    id: 'effort',
+    label: 'Reasoning effort',
+    category: 'thought_level',
+    kind: {
+      type: 'select',
+      choices: CODEX_EFFORT_CHOICES.slice(0, ceilingIndex + 1),
+      defaultValue: 'medium'
+    },
+    apply: {
+      ...agentChoiceCliApply(
+        'codex',
+        [
+          {
+            kind: 'config',
+            names: ['-c', '--config'],
+            key: 'model_reasoning_effort',
+            lift: 'codex-bare-string'
+          },
+          { kind: 'value', names: ['--reasoning-effort'], lift: 'never' }
+        ],
+        '-c'
+      ),
+      midSession: { kind: 'agent-picker', command: '/model', delivery: 'type' }
+    }
+  }
 }
 
 const CODEX_SERVICE_TIER: CatalogOption = {
@@ -230,6 +252,6 @@ export const CODEX_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
     // Codex treats multi-character writes as paste; type the command and let its picker select an account-supported model.
     midSession: { kind: 'agent-picker', command: '/model', delivery: 'type' }
   },
-  // New models may support max/ultra; unsupported efforts fall back to the model default instead of failing.
-  unknownModelOptions: [codexEffort('ultra'), CODEX_SERVICE_TIER]
+  // New models may support efforts up to persistent; unsupported efforts fall back to the model default instead of failing.
+  unknownModelOptions: [codexEffort('persistent'), CODEX_SERVICE_TIER]
 }

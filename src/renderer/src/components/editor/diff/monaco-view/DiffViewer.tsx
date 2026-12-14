@@ -38,6 +38,7 @@ import { cn } from '@/lib/class-names'
 import { wholeFileDiffTintClass } from './whole-file-diff-tint'
 import { syncKeptDiffModelsOnMount } from './diff-kept-model-content-sync'
 import { useMonacoDiffEditorOptions } from './use-monaco-diff-editor-options'
+import { useUnownedEditorModelDisposal } from '../../model-lifetime/retention/use-unowned-editor-model-disposal'
 
 export default function DiffViewer({
   modelKey,
@@ -239,6 +240,22 @@ export default function DiffViewer({
     diffEditorRef,
     onEnterFallback: handleEnterLargeDiffFallback
   })
+
+  // Views with no owning open tab, like compare dialogs, have no tab close to release their models.
+  const unowned = useAppStore(
+    useCallback(
+      (state) =>
+        originalFile === undefined &&
+        (modelOwnerKey === undefined ||
+          !state.openFiles.some((entry) => entry.id === modelOwnerKey)),
+      [originalFile, modelOwnerKey]
+    )
+  )
+  const unownedModelPaths = useMemo(
+    () => [currentDiffModelPaths.originalModelPath, currentDiffModelPaths.modifiedModelPath],
+    [currentDiffModelPaths]
+  )
+  useUnownedEditorModelDisposal(unownedModelPaths, unowned)
 
   const handleMount: DiffOnMount = useCallback(
     (diffEditor, monaco) => {

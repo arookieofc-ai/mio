@@ -27,7 +27,7 @@ import type {
 const SECTION_LABELS: Record<SourceControlDisplaySectionArea, { key: string; fallback: string }> = {
   staged: {
     key: 'auto.components.right.sidebar.SourceControl.48a003c1b1',
-    fallback: 'Staged Changes'
+    fallback: 'Staged'
   },
   unstaged: {
     key: 'auto.components.right.sidebar.SourceControl.d4ef4bafc5',

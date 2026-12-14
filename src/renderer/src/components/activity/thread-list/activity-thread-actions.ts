@@ -8,6 +8,7 @@ import { openNativeChatSubagent } from '@/components/native-chat/subagents/nativ
 import { viewClaudeAgentFromRow } from '@/lib/agent-session/navigation/claude-agent-row-view'
 import { reopenRetainedProjectSession } from '@/components/sidebar/project-sessions/reopen-retained-project-session'
 import { openDesktopStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
+import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { AgentChildRowModel } from '../../../../../shared/agent-status/presentation/agent-child-row-model'
 import { agentChildRunStateFor } from '../../../../../shared/agent-status/child-work/agent-status-child-work-display'
@@ -79,18 +80,27 @@ function activateThreadTarget(thread: AgentPaneThread): void {
     thread,
     getSettingsFocusedExecutionHostId(useAppStore.getState().settings)
   )
+  const chatSessionId = chatPaneKeySessionId(thread.paneKey)
   // Activate before probing residency: cold SSH tabs are revived/seeded here; probing first made remote row clicks no-ops (#16731).
   if (
     !isFloatingTerminal &&
     activateAndRevealWorkspace(thread.worktree.id, {
       executionHostId,
       revealInSidebar: false,
-      clearSidebarFilters: false
+      clearSidebarFilters: false,
+      // A chat row's surface is its chat: a terminal seeded into an empty workspace would supersede its open.
+      ...(chatSessionId ? { providesInitialSurface: true } : {})
     }) === false
   ) {
     return
   }
-  if (activateStructuredAgentSessionTab({ worktreeId: thread.worktree.id, tabId: thread.tab.id })) {
+  if (
+    activateStructuredAgentSessionTab({
+      worktreeId: thread.worktree.id,
+      tabId: thread.tab.id,
+      flashPane: true
+    })
+  ) {
     openNativeChatSubagent(thread.paneKey, null)
     if (isFloatingTerminal) {
       revealFloatingWorkspacePanel(useAppStore.getState())
@@ -101,6 +111,20 @@ function activateThreadTarget(thread: AgentPaneThread): void {
   const activated = useAppStore.getState()
   const liveTabs = activated.tabsByWorktree[thread.worktree.id] ?? []
   if (!liveTabs.some((tab) => tab.id === thread.tab.id)) {
+    // A chat with no tab here (a bot's background run, a closed chat) opens as its history row does.
+    if (chatSessionId && !isFloatingTerminal) {
+      const target = structuredAgentSessionTargetForHost(executionHostId)
+      if (target) {
+        void openDesktopStructuredSession(
+          {
+            kind: 'history',
+            structuredSession: { workspaceId: thread.worktree.id, sessionId: chatSessionId },
+            agent: thread.agentType
+          },
+          { target }
+        )
+      }
+    }
     // Retained threads may outlive their tab; keep the workspace activated without focusing an unrelated sibling.
     return
   }
@@ -188,6 +212,8 @@ export function createActivityThreadActions({
   const markThreadUnread = (thread: AgentPaneThread): void => markThreadsUnread([thread])
 
   const selectThread = (thread: AgentPaneThread): void => {
+    // A bot thread link still opening must not take focus from the row the user just picked.
+    cancelPendingBotThreadOpen()
     setSelectedPaneKey?.(thread.paneKey)
     activateThreadTarget(thread)
   }

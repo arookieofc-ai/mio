@@ -17,7 +17,7 @@ import {
   resolvePtyShellPath
 } from '../../shell-readiness/shell-ready'
 import { shellReadyMarkerComesFromLineEditor } from '../../../../shared/terminal/output/shell-ready-marker-timing'
-import { getRecoveredHistorySeedSegments } from '../../history/seed-transfer/terminal-history-seed-segments'
+import { resolveHistorySeedSegments } from '../../history/seed-transfer/terminal-history-seed-segments'
 
 import type { DaemonCreateOrAttachResult as CreateOrAttachResult } from '../../protocol/daemon-create-or-attach-result'
 import { normalizeWslColdRestoreCwd } from '../wsl/wsl-cold-restore-cwd'
@@ -63,10 +63,11 @@ export abstract class DaemonPtySessionSpawn extends DaemonPtySpawnResult {
       unreadableSessionId: null,
       identityChanged: false
     }
+    const minted = !spawnOpts.sessionId
     try {
       return await this.withHistorySpawnLock(sessionId, () =>
         this.withDaemonRetry(() =>
-          this.doSpawn({ ...spawnOpts, sessionId }, operation, historyRecovery)
+          this.doSpawn({ ...spawnOpts, sessionId }, operation, historyRecovery, minted)
         )
       )
     } finally {
@@ -122,7 +123,8 @@ export abstract class DaemonPtySessionSpawn extends DaemonPtySpawnResult {
   protected async doSpawn(
     opts: PtySpawnOptions,
     operation: PendingDaemonSpawnOperation,
-    historyRecovery: HistoryRecoveryContext
+    historyRecovery: HistoryRecoveryContext,
+    minted = false
   ): Promise<PtySpawnResult> {
     this.assertSpawnAdmission()
     if (
@@ -262,7 +264,7 @@ export abstract class DaemonPtySessionSpawn extends DaemonPtySpawnResult {
       effectiveRows,
       shellReadySupported,
       shellReadyTimeoutMs: undefined,
-      historySeedSegments: restoreInfo ? getRecoveredHistorySeedSegments(restoreInfo) : null,
+      historySeedSegments: resolveHistorySeedSegments(restoreInfo, opts, minted, effectiveRows),
       detectColdRestore
     }
     activeSpawnContext = context

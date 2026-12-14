@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type ReactElement } from 'reac
 import { AccessibilityInfo, Animated, Platform, RefreshControl, View } from 'react-native'
 import { isBotsListRow, useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
 import { TransientToast } from '../../components/feedback/TransientToast'
+import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { isConnectionOutage } from '../../transport/connection/connection-health'
 import type { CollapsingTitle } from '../../components/nav-bar/PageTitle'
 import { WorktreeListRow } from '../../worktree/row-presentation/WorktreeListRow'
@@ -27,6 +28,7 @@ import { getWorktreeCardDetails } from '../../../../src/shared/worktree/row-disp
 import { hostScreenStylesSheet as stylesSheet } from '../host-screen-styles'
 import { useRepoLookById } from '../catalog/host-repo-looks'
 import { HostSectionHeader } from './host-section-header'
+import { HostListHeader } from './host-list-header'
 import { useSlowPendingKeys } from './use-slow-pending-keys'
 import { useHostMutationDrafts } from '../../query/host-mutation-drafts'
 import { workspaceRenameDraftKey } from '../workspace-actions/workspace-rename-sheet'
@@ -72,6 +74,7 @@ export function HostWorkspaceList({
     state
   } = controller
   const { rawSections, sections, repoById } = sectionsResult
+  const chatsHidden = useOptionalHostProtocolGates()?.agentSessionsHidden === true
   const bots = useMobileBotsListParts(controller)
   const { pending } = settings.pendingViewChanges
   // A collapse the desktop has not answered within SLOW_PENDING_MS spins on its header.
@@ -273,9 +276,21 @@ export function HostWorkspaceList({
       />
     )
 
+  const listHeader = (
+    <HostListHeader
+      title={pageTitle?.element}
+      connState={connState}
+      linkBanner={chatsHidden}
+      onRepair={() => router.push('/pair-scan')}
+      serverHosts={state.serverWorkspaces.hosts}
+      serverRows={state.serverWorkspaces.worktrees}
+      hostName={state.hostName}
+    />
+  )
+
   return (
     <>
-      {hasRows ? null : pageTitle?.element}
+      {hasRows ? null : listHeader}
 
       {controller.feed?.kind === 'reopen' ? (
         <HostWorkspaceListReopen aboveRows={sections.length > 0} />
@@ -286,7 +301,7 @@ export function HostWorkspaceList({
       {hasRows && (
         <Animated.SectionList
           ref={activeWorktreeScroll.sectionListRef}
-          ListHeaderComponent={pageTitle?.element}
+          ListHeaderComponent={listHeader}
           ListFooterComponent={listState ?? undefined}
           onScroll={pageTitle?.collapsing.onScroll}
           {...pageTitle?.collapsing.touchHandlers}

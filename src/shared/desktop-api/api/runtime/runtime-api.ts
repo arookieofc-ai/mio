@@ -165,6 +165,8 @@ export type RuntimeApi = {
       method: string
       params?: unknown
       timeoutMs?: number
+      /** Reply budget once the host is reachable; timeoutMs still bounds connect. */
+      responseTimeoutMs?: number
       expectedEnvironmentPairingRevision?: number
       expectedEnvironmentRuntimeId?: string
       /** A poll: no use of an idle WSL host, and never wakes one Mio stopped idle. */
@@ -205,6 +207,8 @@ export type RuntimeApi = {
   wsl: {
     isAvailable: () => Promise<boolean>
     listDistros: () => Promise<string[]>
+    /** Confirm with the host's registry before forgetting a distro wsl.exe refused as unregistered. */
+    confirmUnregisteredDistro: (distro: string) => Promise<boolean>
     /** The `\\wsl.localhost\<distro>` spelling of a path on a drive mapped to a distro share; else null. */
     resolveMappedDrivePath: (path: string) => Promise<string | null>
   }

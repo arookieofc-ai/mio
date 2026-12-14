@@ -1,4 +1,4 @@
-import { rm, writeFile } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { lstatIfPresent } from '../../../filesystem/merged-directory-link'
@@ -9,6 +9,7 @@ import {
   linkCodexRolloutUnlessHeld
 } from '../rollouts/codex-rollout-deletion-guard'
 import { removeStagedCopy } from '../rollouts/codex-rollout-staged-copy'
+import { createEmptyMarkerFile } from '../shared-store/codex-empty-marker-creation'
 
 export type StagedImport = {
   staged: string
@@ -49,7 +50,7 @@ async function linkUnlessDeleted(job: StagedImport): Promise<'copied' | 'existin
     }
     // Recorded before the link, so the store's index learns every rollout that joins it.
     const marker = join(job.indexPendingDir, basename(job.final))
-    await writeFile(marker, '')
+    await createEmptyMarkerFile(marker)
     try {
       // Checked again with nothing awaited before each link attempt, which is the publish.
       const linked = stillWanted()

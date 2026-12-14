@@ -150,6 +150,7 @@ export function directGitProvider(id: string, root: string): LocalGitProvider {
     resolveConflict: unsupported,
     discardChanges: unsupported,
     bulkDiscardChanges: unsupported,
+    discardStagedChanges: unsupported,
     detectConflictOperation: unsupported,
     abortMerge: unsupported,
     abortRebase: unsupported,

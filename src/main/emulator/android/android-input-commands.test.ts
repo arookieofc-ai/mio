@@ -43,3 +43,27 @@ describe.runIf(process.platform !== 'win32')('Android text shell boundary', () =
     expect(output).toBe(`2\ntext\n${text.replace(/ /g, '%s')}\n`)
   })
 })
+
+describe('Android text %s literal', () => {
+  async function quotedArgs(text: string): Promise<(string | undefined)[]> {
+    const calls: string[][] = []
+    await androidTypeText(
+      async (_binary, args) => {
+        calls.push([...args])
+        return { code: 0, stdout: '', stderr: '' }
+      },
+      { sdkRoot: 'sdk', adb: 'adb', emulator: 'emulator' },
+      'emulator-5558',
+      text
+    )
+    return calls.map((args) => args.at(-1))
+  }
+
+  it('sends text without a typed %s in one call with spaces as %s', async () => {
+    expect(await quotedArgs("it's hello world")).toEqual(["'it'\\''s%shello%sworld'"])
+  })
+
+  it('splits a typed %s across calls so the device keeps it literal', async () => {
+    expect(await quotedArgs('discount 50%sale')).toEqual(["'discount%s50%'", "'sale'"])
+  })
+})

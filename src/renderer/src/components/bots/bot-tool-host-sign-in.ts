@@ -101,7 +101,16 @@ export async function signInOnHost(
       return null
     }
     // A server's sign-in page opens only in its own session; this computer's browser has other logins.
-    if (mode === 'routed' && !openOnServer(bot.hostId, view.authorizationUrl, bot)) {
+    const opened =
+      mode !== 'routed' ||
+      (await openOnServer(bot.hostId, view.authorizationUrl, bot, {
+        isCurrent: () => newestStart.get(key) === start
+      }))
+    if (newestStart.get(key) !== start) {
+      cancelOnHost(bot, view)
+      return null
+    }
+    if (!opened) {
       cancelOnHost(bot, view)
       toast.error(botHostUnroutedMessage(bot.hostId))
       end(key, 'failed', undefined)

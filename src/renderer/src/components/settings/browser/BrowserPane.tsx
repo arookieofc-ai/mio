@@ -220,6 +220,7 @@ export function BrowserPane({
   const showPasswordsSection =
     showPasswords &&
     !isWebClientLocation() &&
+    'browserPasswords' in window.api &&
     selectedBrowserSessionHostId === LOCAL_EXECUTION_HOST_ID
   const showExtensions =
     matchesSettingsSearch(searchQuery, [getBrowserExtensionsSearchEntry()]) &&

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConfirmationDialogProvider } from './components/dismiss/confirmation/confirmation-dialog'
+import { UncHostConfirmationHost } from './components/files/UncHostConfirmationHost'
 import { BrowserWebAuthnAccountDialog } from './components/browser-pane/page-prompts/browser-webauthn-account-dialog'
 import { BrowserExtensionInstallDialog } from './components/browser-pane/page-prompts/browser-extension-install-dialog'
 import { BrowserPagePrompts } from './components/browser-pane/page-prompts/browser-page-prompts'
@@ -107,6 +108,7 @@ function App(): React.JSX.Element {
     >
       <TooltipProvider>
         <ConfirmationDialogProvider>
+          <UncHostConfirmationHost />
           <BrowserPagePrompts />
           <AddToChatPointMenuHost />
           <LinkRoutingPreferenceDialogProvider>

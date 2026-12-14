@@ -10,9 +10,8 @@ import '../../../../../shared/remote-runtime/protocol/protocol-version'
 import type { RuntimeMobileSessionTabsResult } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RpcContext } from '../../core'
 import type { MobileSessionTabSubscription } from '../../../construction/runtime-identity-state'
-import { createSessionTabsStreamDelta } from './session-tabs-sender-delta'
+import { createSessionTabsStreamDeltas } from './session-tabs-sender-delta'
 import { prepareStructuredTabsIfSupported } from './structured-session-tab-restore'
-import { createSessionTabsTabDeltaEncoder } from '../../../../../shared/remote-runtime/session-graph/session-tabs-tab-delta'
 
 type SessionTabsChange = RuntimeMobileSessionTabsResult & { removed?: true }
 
@@ -50,8 +49,7 @@ export async function subscribeSessionTabsInventory(
   const deliveredChangeSequenceByWorktree = new Map<string, number>()
   let censusChangeSequence: number | undefined
   let censusInvalidated = false
-  const withProofDelta = createSessionTabsStreamDelta(context.clientCapabilities)
-  const tabDelta = createSessionTabsTabDeltaEncoder(context.clientCapabilities)
+  const { proofDelta, senderDelta, tabDelta } = createSessionTabsStreamDeltas(context)
   const canonicalSnapshotsByWorktree = new Map<string, SessionTabsChange>()
   const projectChange = (snapshot: SessionTabsChange): SessionTabsChange =>
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: projection rewrites only tabs and groups; the change fields it was handed pass through.
@@ -124,7 +122,7 @@ export async function subscribeSessionTabsInventory(
     if (closed) {
       return
     }
-    emit({ type: 'updated', ...tabDelta.update(withProofDelta(projected)) })
+    emit(senderDelta.applyFrame({ type: 'updated', ...tabDelta.update(proofDelta(projected)) }))
     if (!closed) {
       runtime.observeClientHostedPageSnapshots?.(
         [
@@ -270,13 +268,15 @@ export async function subscribeSessionTabsInventory(
   const { inventory, changeSequence } = collected
   censusChangeSequence = changeSequence
   const projectedSnapshots = inventory.snapshots.map(projectChange)
-  emit({
-    type: 'snapshots',
-    ...(inventory.authoritative && clientUnderstandsAuthoritativeInventory(context)
-      ? { authoritative: true as const }
-      : {}),
-    snapshots: projectedSnapshots.map((snapshot) => tabDelta.full(withProofDelta(snapshot)))
-  })
+  emit(
+    senderDelta.applyCensus({
+      type: 'snapshots',
+      ...(inventory.authoritative && clientUnderstandsAuthoritativeInventory(context)
+        ? { authoritative: true as const }
+        : {}),
+      snapshots: projectedSnapshots.map((snapshot) => tabDelta.full(proofDelta(snapshot)))
+    })
+  )
   if (closed) {
     return
   }

@@ -145,7 +145,11 @@ export function createRepoAddActions(
           // Why: the cross-profile advisory applies to SSH-added projects too; the presence lookup already keys on connection/host.
           await warnIfProjectKnownInAnotherProfile(repo, get().activeMioProfileId)
           // Why after the set(): the project row carrying the runtime override only exists once the repo is in state.
-          warnIfProjectCrossesWslFilesystemBoundary(repo, get().projects, get().settings)
+          void warnIfProjectCrossesWslFilesystemBoundary(
+            repo,
+            () => window.api.projects.list(),
+            get().settings
+          )
         }
         return repo
       } catch (err) {

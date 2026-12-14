@@ -15,6 +15,10 @@ export function UpdateStatusSegment(): React.JSX.Element | null {
   if (status.state !== 'downloading' && status.state !== 'downloaded' && status.state !== 'error') {
     return null
   }
+  // A pending release means no update exists yet, the same as 'not-available'.
+  if (status.state === 'error' && status.messageCode === 'releaseNotReady') {
+    return null
+  }
 
   const linuxPackageRecovery =
     status.state === 'error' && status.recovery?.kind === 'linux-package-install'

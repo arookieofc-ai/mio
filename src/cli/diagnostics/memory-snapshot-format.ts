@@ -1,7 +1,5 @@
 import type { MemorySnapshot, WorktreeMemory } from '../../shared/diagnostics/process-stats-types'
 
-const MEMORY_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
-
 export function formatMemorySnapshot(snapshot: MemorySnapshot): string {
   const topWorktrees = [...snapshot.worktrees].sort((a, b) => b.memory - a.memory).slice(0, 10)
   const hostAvailable = snapshot.host.availableMemory ?? snapshot.host.freeMemory
@@ -12,9 +10,18 @@ export function formatMemorySnapshot(snapshot: MemorySnapshot): string {
     `processMemoryMetric: ${formatProcessMemoryMetric(snapshot.processMemoryMetric)}`,
     ...formatCommitLines(snapshot),
     `totalCpu: ${formatCpu(snapshot.totalCpu)}`,
-    `hostUsed: ${formatByteCount(snapshot.host.usedMemory)} / ${formatByteCount(snapshot.host.totalMemory)} (${snapshot.host.memoryUsagePercent.toFixed(1)}%)`,
-    `hostAvailable: ${formatByteCount(hostAvailable)} (${hostAvailableSource})`,
-    `app: ${formatByteCount(snapshot.app.memory)} (main ${formatByteCount(snapshot.app.main.memory)}, renderer ${formatByteCount(snapshot.app.renderer.memory)}, other ${formatByteCount(snapshot.app.other.memory)})`,
+    [
+      `hostUsed: ${formatByteCount(snapshot.host.usedMemory)}`,
+      `/ ${formatByteCount(snapshot.host.totalMemory)}`,
+      `(${snapshot.host.memoryUsagePercent.toFixed(1)}%)`
+    ].join(' '),
+    [`hostAvailable: ${formatByteCount(hostAvailable)}`, `(${hostAvailableSource})`].join(' '),
+    [
+      `app: ${formatByteCount(snapshot.app.memory)}`,
+      `(main ${formatByteCount(snapshot.app.main.memory)},`,
+      `renderer ${formatByteCount(snapshot.app.renderer.memory)},`,
+      `other ${formatByteCount(snapshot.app.other.memory)})`
+    ].join(' '),
     ...(snapshot.agentProcesses
       ? [`agentProcesses: ${formatByteCount(snapshot.agentProcesses.memory)}`]
       : []),
@@ -82,12 +89,14 @@ function formatByteCount(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '0 B'
   }
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
   let value = bytes
   let unitIndex = 0
-  while (value >= 1024 && unitIndex < MEMORY_UNITS.length - 1) {
+  while (Math.round(value) >= 1024 && unitIndex < units.length - 1) {
     value /= 1024
     unitIndex += 1
   }
-  const formatted = value >= 10 || unitIndex === 0 ? value.toFixed(0) : value.toFixed(1)
-  return `${formatted} ${MEMORY_UNITS[unitIndex]}`
+  const tenths = value.toFixed(1)
+  const formatted = unitIndex === 0 || Number(tenths) >= 10 ? value.toFixed(0) : tenths
+  return `${formatted} ${units[unitIndex]}`
 }

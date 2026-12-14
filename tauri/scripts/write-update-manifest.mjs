@@ -1,9 +1,19 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { DESKTOP_STABLE_TAG } from '../../config/scripts/release/versioning/release-tag-patterns.mjs'
+import {
+  DAEMON_PROTOCOL_SOURCE_PATH,
+  parseDaemonProtocolFacts
+} from '../../config/scripts/daemon-protocol/schema-facts/daemon-protocol-facts.mjs'
 
 const directory = process.argv[2]
 const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url)))
+// Read the protocol from its single source: the publish job checks out the
+// release commit but never runs sync-tauri-version.mjs, so tauri.conf.json may
+// lag a protocol bump that landed in the same commit.
+const { protocolVersion: daemonProtocolVersion } = parseDaemonProtocolFacts(
+  readFileSync(new URL(`../../${DAEMON_PROTOCOL_SOURCE_PATH}`, import.meta.url), 'utf8')
+)
 const tag = process.argv[3] ?? `v${version}`
 if (!DESKTOP_STABLE_TAG.test(tag) || tag.slice(1) !== version) {
   throw new Error(`Update tag ${tag} must match package.json version ${version}`)
@@ -46,5 +56,10 @@ if (!Object.keys(platforms).length) {
 }
 writeFileSync(
   join(directory, 'latest.json'),
-  `${JSON.stringify({ version, pub_date: new Date().toISOString(), platforms }, null, 2)}\n`
+  `${JSON.stringify(
+    // daemonProtocolVersion lets the updater refuse builds with an older daemon protocol.
+    { version, pub_date: new Date().toISOString(), daemonProtocolVersion, platforms },
+    null,
+    2
+  )}\n`
 )

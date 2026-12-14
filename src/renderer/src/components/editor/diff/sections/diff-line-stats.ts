@@ -1,5 +1,3 @@
-import { countLinesLikeSplit } from '../../../../../../shared/source-control/diff/large-diff-render-limit'
-
 /** Approximate added/removed counts by matching line multiplicities, without computing an ordered diff. */
 export function computeLineStats(
   original: string,
@@ -11,10 +9,10 @@ export function computeLineStats(
     return null
   }
   if (status === 'added') {
-    return { added: modified ? countLinesLikeSplit(modified) : 0, removed: 0 }
+    return { added: modified ? countLinesWithoutAllocation(modified) : 0, removed: 0 }
   }
   if (status === 'deleted') {
-    return { added: 0, removed: original ? countLinesLikeSplit(original) : 0 }
+    return { added: 0, removed: original ? countLinesWithoutAllocation(original) : 0 }
   }
 
   const origMap = new Map<string, number>()
@@ -43,6 +41,16 @@ function countDiffLinesIntoMultiset(content: string, lineCounts: Map<string, num
     lineCount += 1
     lineCounts.set(line, (lineCounts.get(line) ?? 0) + 1)
   })
+  return lineCount
+}
+
+function countLinesWithoutAllocation(content: string): number {
+  let lineCount = content.endsWith('\n') ? 0 : 1
+  for (let index = 0; index < content.length; index += 1) {
+    if (content.charCodeAt(index) === 10) {
+      lineCount += 1
+    }
+  }
   return lineCount
 }
 

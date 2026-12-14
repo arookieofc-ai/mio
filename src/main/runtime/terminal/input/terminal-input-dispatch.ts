@@ -20,6 +20,7 @@ import {
   agentPromptTakesLeadLine,
   buildAgentPromptPasteBytes
 } from '../../../../shared/agent-launch/startup/agent-prompt-injection'
+import { isShellInFront } from './terminal-command-paint-record'
 
 export abstract class MioRuntimeWithControllerKnowsPtyIsLive extends MioRuntimeWithResolveTerminalPane {
   protected abstract writeTerminalAction(
@@ -44,7 +45,7 @@ export abstract class MioRuntimeWithControllerKnowsPtyIsLive extends MioRuntimeW
     generation: number,
     pastePayload: string,
     options: RuntimeAgentPromptWriteOptions
-  ): Promise<{ submits: number; prompt?: RuntimeTerminalPromptDelivery }>
+  ): Promise<{ submits: number; bytesWritten: number; prompt?: RuntimeTerminalPromptDelivery }>
   /** The opt-in path (`onPermission: 'wait'`, `expectedBinding`), pinned to `ptyId`. */
   protected abstract submitTerminalAgentPrompt(
     handle: string,
@@ -244,7 +245,10 @@ export abstract class MioRuntimeWithControllerKnowsPtyIsLive extends MioRuntimeW
         return wrapTerminalBracketedPasteText(prompt)
       }
       const pty = this.ptysById.get(ptyId)
-      const agent = pty?.foregroundAgent ?? pty?.launchAgent
+      const agent =
+        pty?.foregroundAgent ??
+        pty?.launchAgent ??
+        (pty && !isShellInFront(pty) ? pty.launchCommandAgent : null)
       return buildAgentPromptPasteBytes(
         prompt,
         agentPromptTakesLeadLine(agent) ? options.leadLine : undefined
@@ -285,11 +289,10 @@ export abstract class MioRuntimeWithControllerKnowsPtyIsLive extends MioRuntimeW
           })
         }
       )
-      const bytesWritten = Buffer.byteLength(payload, 'utf8') + delivery.submits
       return {
         handle,
         accepted: true,
-        bytesWritten,
+        bytesWritten: delivery.bytesWritten,
         ...(delivery.prompt ? { prompt: delivery.prompt } : {})
       }
     }
@@ -316,11 +319,10 @@ export abstract class MioRuntimeWithControllerKnowsPtyIsLive extends MioRuntimeW
         promptForSchedule: prompt
       })
     })
-    const bytesWritten = Buffer.byteLength(payload, 'utf8') + delivery.submits
     return {
       handle,
       accepted: true,
-      bytesWritten,
+      bytesWritten: delivery.bytesWritten,
       ...(delivery.prompt ? { prompt: delivery.prompt } : {})
     }
   }

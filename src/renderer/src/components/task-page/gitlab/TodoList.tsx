@@ -1,4 +1,5 @@
 import { RailPageScroll } from '@/components/rail-page/RailPage'
+import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
 import type { TaskPageComposerActionsModel } from '../use-task-page-composer-actions'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { Check, ExternalLink, LoaderCircle } from 'lucide-react'
@@ -55,7 +56,7 @@ export function TaskPageGitLabTodoList({
             }).map((_, i) => (
               <div
                 key={i}
-                className="grid w-full gap-3 rail-page-row-gutter py-2 grid-cols-[130px_minmax(0,3fr)_minmax(120px,1.2fr)_110px_68px]"
+                className={`grid gap-3 rail-page-row-gutter py-2 grid-cols-[130px_minmax(0,3fr)_minmax(120px,1.2fr)_110px_68px] ${LIST_TABLE_SPAN_TRACKS_CLASS}`}
               >
                 <div className="h-4 w-24 animate-pulse rounded bg-muted/70" />
                 <div>
@@ -100,7 +101,7 @@ export function TaskPageGitLabTodoList({
                     openAppHttpLink(todo.targetUrl)
                   }
                 }}
-                className="grid w-full cursor-pointer items-center gap-3 rail-page-row-gutter py-2 text-left grid-cols-[130px_minmax(0,3fr)_minmax(120px,1.2fr)_110px_68px] hover:bg-muted/50"
+                className={`grid cursor-pointer items-center gap-3 rail-page-row-gutter py-2 text-left grid-cols-[130px_minmax(0,3fr)_minmax(120px,1.2fr)_110px_68px] hover:bg-muted/50 ${LIST_TABLE_SPAN_TRACKS_CLASS}`}
               >
                 <span className="truncate text-xs text-muted-foreground">
                   {getGitLabTodoActionLabel(todo.actionName)}

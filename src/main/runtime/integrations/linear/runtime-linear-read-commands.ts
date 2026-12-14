@@ -12,6 +12,7 @@ import {
   listTeamsForAgent as listLinearTeamsForAgent
 } from '../../../linear/teams/linear-team-queries'
 import { sanitizeLinearErrorMessage } from '../../../linear/issues/context/linear-access-errors'
+import { requireConnectedWorkspaces } from '../../../linear/issues/context/linear-connected-workspaces'
 import type {
   LinearIssueListResult,
   LinearProjectListResult,
@@ -33,6 +34,9 @@ export class RuntimeLinearReadCommands extends RuntimeLinearContextCommands {
   }): Promise<LinearTeamListResult> {
     try {
       const result = await listLinearTeamsForAgent(params.workspaceId)
+      if (result.teams.length === 0 && result.errors.length === 0) {
+        await requireConnectedWorkspaces()
+      }
       const workspaceErrors = result.errors.map((error) => ({
         workspace: { id: error.workspaceId, name: error.workspaceName ?? error.workspaceId },
         code: this.linearWorkspaceErrorCode(error.type),
@@ -130,6 +134,9 @@ export class RuntimeLinearReadCommands extends RuntimeLinearContextCommands {
         message: sanitizeLinearErrorMessage(error.message)
       }))
       const hasMore = result.hasMore === true || result.items.length > projects.length
+      if (projects.length === 0 && !hasMore && !result.errors?.length) {
+        await requireConnectedWorkspaces()
+      }
       return {
         projects,
         truncated: hasMore,
@@ -165,6 +172,9 @@ export class RuntimeLinearReadCommands extends RuntimeLinearContextCommands {
         summaryOnly: true,
         signal
       })
+      if (result.items.length === 0 && !result.hasMore && !result.errors?.length) {
+        await requireConnectedWorkspaces()
+      }
       return {
         issues: result.items.map((issue) => ({
           id: issue.id,

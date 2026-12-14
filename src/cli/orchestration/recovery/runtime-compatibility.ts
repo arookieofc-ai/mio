@@ -1,19 +1,23 @@
 import { basename } from 'node:path'
 import { RuntimeClientError } from '../../runtime/connection/types'
 
+// A packaged launcher and a shared tool process publish MIO_CLI_COMMAND as their executable's path.
+function compatibilityCommand(raw: string | undefined): 'mio' | 'mio-dev' | undefined {
+  const name = basename((raw ?? '').trim().replaceAll('\\', '/'))
+    .replace(/\.(exe|cmd)$/i, '')
+    .toLowerCase()
+  return name === 'mio' || name === 'mio-dev' ? name : undefined
+}
+
 export function resolveCompatibilityCliCommand(): 'mio' | 'mio-dev' {
-  const configured = process.env.MIO_CLI_COMMAND
-  if (configured === 'mio' || configured === 'mio-dev') {
-    return configured
-  }
-  return 'mio'
+  return compatibilityCommand(process.env.MIO_CLI_COMMAND) ?? 'mio'
 }
 
 export function resolvePackagedWindowsCompatibilityCommand(): 'mio' | undefined {
   if (process.env.MIO_WINDOWS_PACKAGED_CLI_LAUNCHER !== '1') {
     return undefined
   }
-  const command = process.env.MIO_CLI_COMMAND
+  const command = compatibilityCommand(process.env.MIO_CLI_COMMAND)
   if (command === 'mio') {
     return command
   }

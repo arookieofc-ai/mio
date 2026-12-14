@@ -2,9 +2,10 @@ import {
   credentialFileExists,
   ensureMioDir,
   getMioDir,
-  inCredentialFileOrder
+  inCredentialFileOrder,
+  replaceCredentialMetadataFile
 } from '../credentials/credential-file-io'
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeEncryptedCredential } from '../credentials/integration-credential-file'
 import { readCredentialFileProtection } from '../credentials/credential-file-protection'
@@ -162,10 +163,7 @@ export async function writeSiteFile(file: JiraSiteFile): Promise<void> {
   return inCredentialFileOrder(getSiteFilePath(), async () => {
     await ensureMioDir()
     const next = await selectableSiteFile(file)
-    await writeFile(getSiteFilePath(), JSON.stringify(next, null, 2), {
-      encoding: 'utf-8',
-      mode: 0o600
-    })
+    await replaceCredentialMetadataFile(getSiteFilePath(), JSON.stringify(next, null, 2))
     siteFileCache.invalidate()
   })
 }

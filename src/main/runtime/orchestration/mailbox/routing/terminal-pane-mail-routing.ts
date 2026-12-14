@@ -340,7 +340,7 @@ export abstract class MioRuntimeWithGetPtyRecordForPaneKey extends RuntimeSleptA
 
   protected repointPendingMessagesForHandle(handle: string): void {
     try {
-      this.deliverPendingMessagesForHandle(handle)
+      this.orchestrationMailboxNotifications.deliverRestoredForHandle(handle)
     } catch {
       // The unref'd repair can outlive a test/runtime-owned database during shutdown.
     }

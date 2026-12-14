@@ -1,8 +1,8 @@
-// miod-side keep-awake aggregation: the desktop's AgentAwakeService owns the
-// OS blocker in its own process, but miod is a pure Node host — it computes
-// the same {mode, active} verdict from the shared status store and settings,
-// then serves it over RPC so a client that can hold the OS blocker (the Tauri
-// shell) applies it.
+// miod-side keep-awake aggregation: the shell owns the OS blocker in its own
+// process, but miod is a pure Node host — it computes the requested
+// {mode, active} verdict from the shared status store and settings, then
+// serves it over RPC so a client that can hold the OS blocker (the Tauri
+// shell) applies it. The shell reports whether the blocker is actually held.
 
 import {
   normalizeComputerAwakeMode,
@@ -17,8 +17,8 @@ export type AgentAwakeStatusListener = (status: ComputerAwakeStatus) => void
 /**
  * Host-side `powerSaveBlocker` policy without the blocker. Mirrors
  * `AgentAwakeService`'s decision surface: mode comes from host settings, the
- * lease drops rows whose evidence is stale, and `active` resolves `on` or
- * `auto`-with-working-agents.
+ * lease drops rows whose evidence is stale, and the requested `active`
+ * resolves `on` or `auto`-with-working-agents. Holding is the shell's job.
  */
 export class MiodAgentAwakeService {
   private readonly lease: AgentAwakeStatusLease

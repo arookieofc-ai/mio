@@ -66,6 +66,7 @@ import { USAGE_CREDENTIAL_METHODS } from './accounts/usage-credentials'
 import { GITHUB_METHODS } from './source-control/github/github'
 import { MIOD_MIGRATION_METHODS } from './miod/miod-migration'
 import { WORKSPACE_CLEANUP_RUNNER_METHODS } from './workspaces/workspace-cleanup-runner-methods'
+import { WORKSPACE_CLEANUP_SCAN_METHODS } from './workspaces/workspace-cleanup-scan-method'
 import { WORKTREE_ARCHIVE_METHODS } from './workspaces/worktree-archive-methods'
 import { AGENT_CONVERSATION_METHODS } from './agent-conversations/agent-conversation-methods'
 import { NOTIFICATION_METHODS } from './notifications/notifications'
@@ -84,6 +85,7 @@ import { STRUCTURED_AGENT_SESSION_VISUAL_METHODS } from './structured-sessions/a
 import { STRUCTURED_AGENT_SESSION_AGENTS_METHODS } from './structured-sessions/catalog/structured-agent-session-agents'
 import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
 import { AGENT_ACTIVITY_METHODS } from './workspaces/agent-activity-methods'
+import { AGENT_AWAKE_METHODS } from './agent-hooks/agent-awake'
 import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
 import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { ORCA_IMPORT_METHODS } from './client-state/orca-import'
@@ -100,8 +102,10 @@ const CORE_RPC_METHODS = [
   ...ARTIFACT_METHODS,
   ...AUTOMATION_METHODS,
   ...WORKSPACE_CLEANUP_RUNNER_METHODS,
+  ...WORKSPACE_CLEANUP_SCAN_METHODS,
   ...WORKTREE_ARCHIVE_METHODS,
   ...AGENT_ACTIVITY_METHODS,
+  ...AGENT_AWAKE_METHODS,
   ...PAIRED_SERVER_ASKS_METHODS,
   ...REFERENCE_METHODS,
   ...AGENT_SESSION_METHODS,

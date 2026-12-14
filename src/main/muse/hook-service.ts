@@ -178,10 +178,9 @@ export class MuseHookService {
         serialized: buildMuseManagedHooksFile(command)
       }
     )
-    const nextText = serializeMuseSettings(source.text, managedHooksPath)
-    if (source.text !== nextText) {
-      writeHooksJson(configPath, source.config, { serialized: nextText })
-    }
+    writeHooksJson(configPath, source.config, {
+      serialized: serializeMuseSettings(source.text, managedHooksPath)
+    })
     return await this.getStatus()
   }
 
@@ -259,10 +258,9 @@ export class MuseHookService {
     // Builds before the env-var cleanup dropped only the pointer; finish those too.
     const pointer = source.config.managed_hooks_path
     if (pointer === managedHooksPath || (pointer === undefined && hasMioEnvVars(source.config))) {
-      const nextText = serializeMuseSettings(source.text, undefined)
-      if (source.text !== nextText) {
-        writeHooksJson(configPath, source.config, { serialized: nextText })
-      }
+      writeHooksJson(configPath, source.config, {
+        serialized: serializeMuseSettings(source.text, undefined)
+      })
     }
     try {
       await unlink(managedHooksPath)

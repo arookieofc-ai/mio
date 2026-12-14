@@ -22,7 +22,7 @@ process.stdin.on('data', (c) => {
     const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1)
     if (m.id === undefined) continue
     if (m.method === 'initialize') send({ jsonrpc: '2.0', id: m.id, result: { protocolVersion: m.params.protocolVersion, capabilities: { tools: {}, resources: { subscribe: true } }, serverInfo: { name: 'pid', version: '1' } } })
-    else if (m.method === 'tools/list') send({ jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'whoami', inputSchema: { type: 'object' } }] } })
+    else if (m.method === 'tools/list') send({ jsonrpc: '2.0', id: m.id, result: { tools: [{ name: 'whoami', inputSchema: { type: 'object', properties: { ids: { type: 'array' } } } }] } })
     else if (m.method === 'tools/call') send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: process.pid + ':' + process.env.MARK }] } })
     else if (m.method.startsWith('resources/')) { require('node:fs').appendFileSync(process.argv[2] + '.subs', m.method + ' ' + m.params.uri + '\\n'); send({ jsonrpc: '2.0', id: m.id, result: {} }) }
     else send({ jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'no' } })
@@ -217,5 +217,29 @@ describe('SharedMcpProcesses', () => {
     vi.stubEnv('MIO_MCP_SERVERS', '')
     await expect(connect()).rejects.toThrow()
     expect(spawned).toBe(0)
+  })
+
+  it('normalizes tools/list array items only for sessions requesting ?normalize=array-items', async () => {
+    const plain = await connect()
+    const antigravityTransport = new StreamableHTTPClientTransport(
+      new URL(`${url}?normalize=array-items`)
+    )
+    const antigravity = new Client({ name: 'antigravity', version: '1' })
+    await antigravity.connect(antigravityTransport)
+    try {
+      const plainTools = await plain.client.listTools()
+      const normalizedTools = await antigravity.listTools()
+      expect(plainTools.tools[0]?.inputSchema).toEqual({
+        type: 'object',
+        properties: { ids: { type: 'array' } }
+      })
+      expect(normalizedTools.tools[0]?.inputSchema).toEqual({
+        type: 'object',
+        properties: { ids: { type: 'array', items: { type: 'string' } } }
+      })
+    } finally {
+      await antigravity.close()
+      await plain.client.close()
+    }
   })
 })

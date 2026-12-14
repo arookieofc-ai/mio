@@ -64,14 +64,24 @@ function preservedBranchResult(
   registeredWorktree: Pick<GitWorktreeInfo, 'branch' | 'head'>,
   deleteBranch: boolean
 ): RemoveWorktreeResult {
-  if (!deleteBranch || !registeredWorktree.branch || !registeredWorktree.head) {
-    return {}
+  const branchName = normalizeLocalBranchRef(registeredWorktree.branch)
+  if (!branchName) {
+    return { branchDeleted: false, branchDeleteOutcome: 'detached' }
+  }
+  if (!deleteBranch) {
+    return { branchDeleted: false, branchDeleteOutcome: 'skipped' }
   }
   return {
-    preservedBranch: {
-      branchName: registeredWorktree.branch.replace(/^refs\/heads\//, ''),
-      head: registeredWorktree.head
-    }
+    branchDeleted: false,
+    branchDeleteOutcome: 'preserved',
+    ...(registeredWorktree.head
+      ? {
+          preservedBranch: {
+            branchName,
+            head: registeredWorktree.head
+          }
+        }
+      : {})
   }
 }
 
@@ -181,12 +191,13 @@ export async function recoverPartialLocalWorktreeRemoval(
     }
   }
   const { branch, head } = args.registeredWorktree
-  // Same -d policy as a normal delete: merged branches go, unmerged ones are preserved.
+  const branchName = normalizeLocalBranchRef(branch)
+  // Same merge-proof policy as a normal delete: merged branches go, unmerged ones are preserved.
   return deleteBranchOfUnregisteredWorktree(
     args.repoPath,
     args.canonicalWorktreePath,
-    args.deleteBranch && branch ? { name: normalizeLocalBranchRef(branch), head } : null,
-    args.localWorktreeGitOptions
+    branchName ? { name: branchName, head } : null,
+    { ...args.localWorktreeGitOptions, deleteBranch: args.deleteBranch }
   )
 }
 
@@ -224,10 +235,15 @@ async function assertRemainingMarkerBelongsToRepoWorktree(
   const before = await readCheckoutMarkerState(path, opts)
   throwIfSignalAborted(signal)
   if (before.kind === 'absent') {
+    // `.git` vanished during read-only watcher teardown while a directory still sits at `path`;
+    // treat as a swapped-in folder even if the filesystem reused the freed directory inode.
+    if (leftover.marker.kind === 'file') {
+      throw differentCheckoutAtPathError(path)
+    }
     return {
       forbidAnyMarker: true,
-      // The folder cannot be told from one recreated in place: once a .git was accepted, only an empty one goes.
-      ...(expectedMarker !== undefined ? { requireMarker: true } : {}),
+      // Never recursively sweep a markerless folder: both marker-lost and markerless admissions only allow empty rmdir.
+      requireMarker: true,
       ...(rootBefore.identity ? { expectedRoot: rootBefore.identity } : {})
     }
   }
@@ -261,7 +277,7 @@ async function assertRemainingMarkerBelongsToRepoWorktree(
   }
   const expectedRoot = rootAfter.identity ?? rootBefore.identity
   if (after.kind === 'absent') {
-    return { forbidAnyMarker: true, requireMarker: true, ...(expectedRoot ? { expectedRoot } : {}) }
+    throw differentCheckoutAtPathError(path)
   }
   if (after.kind !== 'file' || after.identity !== before.identity) {
     throw differentCheckoutAtPathError(path)

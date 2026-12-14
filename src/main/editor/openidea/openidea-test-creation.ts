@@ -7,7 +7,7 @@ import {
   type TestCounterpartName
 } from '../../../shared/editor/test-counterpart-names'
 import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
-import { isWindowsReservedDeviceName } from '../../ipc/filesystem/access/automatic-load-path-text'
+import { isWindowsReservedDeviceName } from '../../filesystem/windows-entry-name'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { mirroredTestDirectory, testScaffold, type TestProjectRoot } from './openidea-test-scaffold'
 import type { startOpenIdeaServer } from './openidea-server'

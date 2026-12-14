@@ -63,11 +63,8 @@ const tripKey = (hostId: ExecutionHostId, source: ConnectorConnectSource) => `${
 
 function tripOf(hostId: ExecutionHostId, source: ConnectorConnectSource): Trip {
   const key = tripKey(hostId, source)
-  let trip = trips.get(key)
-  if (!trip) {
-    trip = { view: IDLE, latest: 0, owner: null, resume: null }
-    trips.set(key, trip)
-  }
+  const trip = trips.get(key) ?? { view: IDLE, latest: 0, owner: null, resume: null }
+  trips.set(key, trip)
   return trip
 }
 
@@ -167,13 +164,16 @@ export async function startConnectorConnect(
     }
     return
   }
-  const opened = openBotHostPage(hostId, started.value.authorizeUrl, {
+  const opened = await openBotHostPage(hostId, started.value.authorizeUrl, {
     bot: options.bot,
-    local: 'system'
+    local: 'system',
+    isCurrent: () => request === trip.latest
   })
   if (opened === 'unrouted') {
-    void calls.cancel()
-    await settle(hostId, source, request, { ok: false, error: CONNECT_NOT_ROUTED })
+    if (request === trip.latest) {
+      void calls.cancel()
+      await settle(hostId, source, request, { ok: false, error: CONNECT_NOT_ROUTED })
+    }
     return
   }
   options.onOpened?.(opened)

@@ -1,9 +1,11 @@
 import * as path from 'node:path'
 import type { GitDiffResult } from '../../../../shared/git/diff/git-diff-compare-types'
 import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
+import { joinWslUncGitPath } from '../../../../shared/file-access/wsl-paths'
 import { stableInFlightKey } from '../../../../shared/concurrency/in-flight-promise-dedupe'
 import type { GitRuntimeOptions } from '../../command-runner/git-runtime-options'
 import { gitRuntimeOptionsKey } from '../git-runtime-options-cache-key'
+import { gitReportedPath } from '../git-pathspec'
 import { gitDiffReadDedupe, settledDiffCache } from '../git-read-cache-invalidation'
 import { readWorktreeDiffStamp } from '../input-stamps/worktree-diff-stamp'
 import { buildDiffResult } from './diff-result'
@@ -195,7 +197,12 @@ async function loadDiff(
           ? readGitBlobAtOidPath(worktreePath, 'HEAD', filePath, options, conversion)
           : readUnstagedLeftBlob(worktreePath, filePath, options, conversion),
         hostWorktreePath
-          ? readWorkingTreeFile(path.join(hostWorktreePath, filePath))
+          ? readWorkingTreeFile(
+              joinWslUncGitPath(
+                hostWorktreePath,
+                gitReportedPath(filePath, worktreePath, options)
+              ) ?? path.join(hostWorktreePath, filePath)
+            )
           : Promise.resolve(UNSPELLABLE_WORKING_TREE_READ)
       ])
       originalContent = leftBlob.content

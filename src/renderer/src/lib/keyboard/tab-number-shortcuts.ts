@@ -8,6 +8,7 @@ import { activateWebRuntimeSessionTab } from '@/runtime/web-session-tabs-sync/ac
 import { isWebRuntimeSessionActive } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { displayedTabOrder } from '@/components/bots/bot-home-tab-order'
+import { activateStructuredAgentSessionTab } from '@/lib/agent-session/structured-agent-session-tab-activation'
 import type { HomeBotLookup } from '@/components/tab-bar/model/pinned-home-tab'
 
 type TabNumberShortcutState = Pick<
@@ -97,6 +98,11 @@ export function activateTabNumberShortcut(index: number): boolean {
     }
     store.setActiveBrowserTab(target.entityId)
     store.setActiveTabType('browser', worktreeId)
+    return true
+  }
+
+  if (target.contentType === 'agent-session') {
+    activateStructuredAgentSessionTab({ worktreeId, tabId: target.id })
     return true
   }
 

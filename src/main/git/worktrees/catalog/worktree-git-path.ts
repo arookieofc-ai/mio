@@ -3,7 +3,7 @@
  * instead of starting Git in a WSL project. Null when the link isn't one this can
  * read, so the caller falls back to Git.
  */
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import { join, resolve, win32 } from 'node:path'
 import { parseWslUncPath, toWindowsWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import { wslDrivePathUnderRoots } from '../../../wsl/filesystem/wsl-automount-root'
@@ -56,9 +56,19 @@ async function readGitDir(
   if (!link) {
     return null
   }
-  if (!/^[\\/]/.test(link) || /^[\\/]{2}/.test(link)) {
-    // A drive path, a UNC path, or one relative to the worktree.
-    return /^[A-Za-z]:[\\/]/.test(link) ? win32.normalize(link) : resolve(worktreePath, link)
+  if (/^[A-Za-z]:[\\/]/.test(link)) {
+    return win32.normalize(link)
+  }
+  if (/^[\\/]{2}/.test(link)) {
+    return resolve(worktreePath, link)
+  }
+  if (!/^[\\/]/.test(link)) {
+    // Git resolves a relative link from the physical checkout, so `..` leaves a symlink's target.
+    // Try the path as opened first so a subst or mapped drive keeps its letter.
+    const logical = resolve(worktreePath, link)
+    return (await directoryExists(logical))
+      ? logical
+      : resolve(await realpath(worktreePath).catch(() => worktreePath), link)
   }
   // WSL Git wrote the distro's view: a drive under its mount root, or a folder inside the distro.
   const drive = wslDrivePathUnderRoots(link, automountRoots)

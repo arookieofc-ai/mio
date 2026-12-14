@@ -101,7 +101,11 @@ export function createPanelWatchdog(options: PanelWatchdogOptions): PanelWatchdo
       unsubscribeVisibility = subscribeWindowParkVisibility(() => {
         if (getWindowParkVisible()) {
           ping()
+          return
         }
+        // A probe straddling a hide is judged by the resume ping instead.
+        clearDeadline()
+        awaitedPingId = null
       })
       ping()
       scheduleNextPing()

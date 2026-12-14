@@ -15,6 +15,8 @@ import { ensureRuntimeEnvironmentCompatible } from '../compatibility/runtime-com
 
 type RuntimeRpcCallOptions = {
   timeoutMs?: number
+  /** Reply budget once the host is reachable; timeoutMs still bounds compatibility and connect. */
+  responseTimeoutMs?: number
   suppressFeatureInteraction?: boolean
   reuseRecentCompatibilityFailure?: boolean
   skipCompatibilityCheck?: boolean
@@ -96,6 +98,9 @@ export async function callRuntimeRpcResponse<TResult>(
           method,
           params: nextParams,
           timeoutMs: options.timeoutMs,
+          ...(options.responseTimeoutMs !== undefined
+            ? { responseTimeoutMs: options.responseTimeoutMs }
+            : {}),
           signal: options.signal,
           expectedEnvironmentPairingRevision,
           expectedEnvironmentRuntimeId:

@@ -1,7 +1,26 @@
 import { isTerminalLeafId } from '../stable-pane-id'
 import type { TerminalLayoutSnapshot, TerminalPaneLayoutNode } from '../terminal-tab-types'
+import { collectLeafIds } from './terminal-pane-layout-tree'
 
 export { collectLeafIds as collectLayoutLeafIdsInOrder } from './terminal-pane-layout-tree'
+
+/** A tab's panes: its tree's leaves, then panes bound to a terminal the tree lacks (saved by older adoptions). */
+export function collectTerminalLayoutPaneLeafIds(
+  layout: Pick<TerminalLayoutSnapshot, 'root' | 'ptyIdsByLeafId'> | null | undefined
+): string[] {
+  // Why: a rootless layout names no panes until restore repairs it; its bindings alone prove none.
+  if (!layout?.root) {
+    return []
+  }
+  const leafIds = collectLeafIds(layout.root)
+  const inTree = new Set(leafIds)
+  for (const [leafId, ptyId] of Object.entries(layout.ptyIdsByLeafId ?? {})) {
+    if (ptyId && !inTree.has(leafId) && isTerminalLeafId(leafId)) {
+      leafIds.push(leafId)
+    }
+  }
+  return leafIds
+}
 
 /** The pane a rootless layout names: its active leaf, else its only bound leaf. */
 export function resolveRootlessTerminalLayoutLeafId(
@@ -39,6 +58,20 @@ export function layoutContainsLeafId(node: TerminalPaneLayoutNode | null, leafId
     return node.leafId === leafId
   }
   return layoutContainsLeafId(node.first, leafId) || layoutContainsLeafId(node.second, leafId)
+}
+
+/** Places a pane the tree lacks; the tree is unchanged when it already holds the pane. */
+export function ensureLayoutLeaf(
+  root: TerminalPaneLayoutNode | null | undefined,
+  leafId: string
+): TerminalPaneLayoutNode {
+  const leaf: TerminalPaneLayoutNode = { type: 'leaf', leafId }
+  if (!root) {
+    return leaf
+  }
+  return layoutContainsLeafId(root, leafId)
+    ? root
+    : { type: 'split', direction: 'vertical', first: root, second: leaf }
 }
 
 export function removeLayoutLeaf(

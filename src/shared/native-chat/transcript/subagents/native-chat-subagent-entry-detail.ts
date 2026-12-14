@@ -32,21 +32,32 @@ export function subagentEntryDetail(entry: NativeChatSubagentEntry): string | nu
 
 /** What the subagent said, without the markdown marks a plain row or preview can't render. */
 export function subagentMessageText(markdown: string): string {
-  const text = markdown
-  // Code spans are literal, so each one becomes an opaque token the stripping passes cannot touch.
+  const { masked, restore } = maskCodeSpans(markdown)
+  return restore(
+    masked
+      .replace(/^\s*```.*$/gm, '')
+      // An address with no spaces may hold escaped parentheses or one balanced level, as in
+      // app/(marketing)/page.tsx; any other ends at its first `)`.
+      .replace(/!?\[([^[\]]*)\]\((?:(?:[^()\\\s]|\\.|\((?:[^()\\\s]|\\.)*\))*|[^)]*)\)/g, '$1')
+      .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+)/gm, '')
+      .replace(/[`*~]|__/g, '')
+  ).trim()
+}
+
+// Code spans are literal, so each one becomes an opaque token the stripping passes cannot touch.
+function maskCodeSpans(text: string): { masked: string; restore: (value: string) => string } {
   let sentinelCode = 0xe000
   while (text.includes(String.fromCharCode(sentinelCode))) {
     sentinelCode += 1
   }
   const sentinel = String.fromCharCode(sentinelCode)
-  // Keep the scanner's original invalid-input error before regex coercion.
-  let spans = typeof text === 'string' ? undefined : createMarkdownCodeSpanScanner(text)
+  const spans = createMarkdownCodeSpanScanner(text)
   const backtickRuns = /`+/g
   const contents: string[] = []
   let masked = ''
   let cursor = 0
   for (let run = backtickRuns.exec(text); run; run = backtickRuns.exec(text)) {
-    const end = (spans ??= createMarkdownCodeSpanScanner(text)).findSpanEnd(run.index)
+    const end = spans.findSpanEnd(run.index)
     if (end === null) {
       continue
     }
@@ -60,13 +71,10 @@ export function subagentMessageText(markdown: string): string {
     backtickRuns.lastIndex = end
   }
   const token = new RegExp(`${sentinel}(\\d+)${sentinel}`, 'g')
-  return (masked + text.slice(cursor))
-    .replace(/^\s*```.*$/gm, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+)/gm, '')
-    .replace(/[`*~]|__/g, '')
-    .replace(token, (_, at: string) => contents[Number(at)])
-    .trim()
+  return {
+    masked: masked + text.slice(cursor),
+    restore: (value) => value.replace(token, (_, at: string) => contents[Number(at)])
+  }
 }
 
 /** `claude-opus-5-5` reads as `Opus 5.5`, `gpt-5.5` as `GPT-5.5`: the chat already names the provider. */

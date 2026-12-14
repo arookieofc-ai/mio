@@ -13,6 +13,7 @@ import { copyLaunchConfig } from './sleeping-agent-launch-config'
 export { copyLaunchConfig }
 import { getAgentResumeArgv } from '../../../agent-launch/startup/agent-resume-argv'
 import type { AgentStatusEntry } from '../../../agent-status/contracts/agent-status-types'
+import { sameOpenCodeStatusAgent } from '../../../agent-status/identity/agent-status-identity'
 import {
   recoveryRecordMatches,
   recoveryRecordTargetsSameSession,
@@ -36,6 +37,7 @@ export type ResumeRecordStatus = Pick<
   | 'interrupted'
   | 'mainAgent'
   | 'worktreeId'
+  | 'sessionBoundary'
 >
 
 export type ResumeRecordTab = { id: string; title?: string }
@@ -151,7 +153,10 @@ export function liveResumeRecord(args: {
 
 export function liveResumeRecordChange(
   existing: SleepingAgentSessionRecord | undefined,
-  live: SleepingAgentSessionRecord | null
+  live: SleepingAgentSessionRecord | null,
+  status: Pick<AgentStatusEntry, 'agentType' | 'state' | 'providerSession' | 'sessionBoundary'>,
+  /** The window's conversation model saw a new conversation; main has no such model and passes nothing. */
+  conversationReset = false
 ): { set: SleepingAgentSessionRecord } | 'clear' | null {
   if (live) {
     // A finished turn's checkpoint must not demote the sleep record of the same conversation (wakes
@@ -172,7 +177,19 @@ export function liveResumeRecordChange(
         : live
     return recoveryRecordMatches(existing, next) ? null : { set: next }
   }
-  return existing ? 'clear' : null
+  if (!existing) {
+    return null
+  }
+  // Why: a done that names no session is no evidence the conversation ended; a boundary or reset is.
+  const keeps =
+    status.state === 'done' &&
+    !status.providerSession &&
+    status.sessionBoundary !== true &&
+    status.agentType !== undefined &&
+    (existing.agent === status.agentType ||
+      sameOpenCodeStatusAgent(existing.agent, status.agentType)) &&
+    !conversationReset
+  return keeps ? null : 'clear'
 }
 
 /** Quit captures keep running agents resumable; periodic capture must not replace a quit record. Null leaves the existing record. */

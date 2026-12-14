@@ -53,6 +53,7 @@ export type WorkspaceCleanupBlocker =
   | 'dirty-editor-buffer'
   | 'recent-visible-context'
   | 'live-agent'
+  | 'open-pr'
   | 'ssh-disconnected'
   | 'git-status-error'
   | 'dirty-files'
@@ -259,12 +260,15 @@ export function isWorkspaceCleanupHeadLanded(
   )
 }
 
-/** A workspace a worker start created, whose worker was released, and whose work already landed. */
+/** A workspace a worker start created, whose worker was released, and whose commits already landed or live on a remote. */
 export function getWorkspaceCleanupOrchestrationWorkerReasons(
   releasedWorker: boolean,
-  merge: WorkspaceCleanupMergeEvidence | undefined
+  merge: WorkspaceCleanupMergeEvidence | undefined,
+  headOnRemote = false
 ): WorkspaceCleanupReason[] {
-  return releasedWorker && isWorkspaceCleanupHeadLanded(merge) ? ['orchestration-worker'] : []
+  return releasedWorker && (isWorkspaceCleanupHeadLanded(merge) || headOnRemote)
+    ? ['orchestration-worker']
+    : []
 }
 
 export function getWorkspaceCleanupMergeReasons(

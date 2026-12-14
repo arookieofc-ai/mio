@@ -19,7 +19,11 @@ const SHARED_SLASH_COMMAND_DESCRIPTIONS: SlashCommandDescriptionCopy = slashComm
     ['context', 'Show context usage', 'contextUsage'],
     ['model', 'Choose the model', 'model'],
     ['effort', 'Choose reasoning effort', 'effort'],
-    ['mcp', 'Manage MCP servers', 'mcpManage']
+    ['mcp', 'Manage MCP servers', 'mcpManage'],
+    ['usage', 'View account usage', 'usageAccount'],
+    ['status', 'View status in Terminal', 'statusTerminal'],
+    ['config', 'Open settings in Terminal', 'settings'],
+    ['help', 'Show help in Terminal', 'helpTerminal']
   ]
 )
 SHARED_SLASH_COMMAND_DESCRIPTIONS.clear['Clear conversation context'] = () =>

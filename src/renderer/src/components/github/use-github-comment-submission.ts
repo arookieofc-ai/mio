@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { translate } from '@/i18n/i18n'
@@ -69,12 +69,13 @@ export function useGitHubCommentSubmission({
 }) {
   const [body, setBody] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const submitInFlightRef = useRef(false)
   const images = useGitHubImagePending()
   const mountedRef = useMountedRef()
   const { pendingRef } = images
 
   const handleSubmit = useCallback(async () => {
-    if (submitting || pendingRef.current) {
+    if (submitInFlightRef.current || submitting || pendingRef.current) {
       return
     }
     const bodyState = getCommentBodySubmitState(body)
@@ -99,6 +100,7 @@ export function useGitHubCommentSubmission({
       surface === 'issue-dialog'
         ? translate('auto.components.GitHubItemDialog.082515176a', 'Failed to add comment')
         : translate('auto.components.PullRequestPage.1208347ac0', 'Failed to add comment')
+    submitInFlightRef.current = true
     setSubmitting(true)
     await submitComment(
       {
@@ -114,10 +116,13 @@ export function useGitHubCommentSubmission({
         mountedRef,
         onCommentAdded,
         onSubmitted: () => {
-          setBody('')
+          setBody((current) => (current === body ? '' : current))
           onSubmitted()
         },
-        onFinished: () => setSubmitting(false),
+        onFinished: () => {
+          submitInFlightRef.current = false
+          setSubmitting(false)
+        },
         failureMessage
       }
     )

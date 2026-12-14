@@ -11,6 +11,7 @@ import { getNativeFileDropRejectionMessage } from '@/lib/files/drop/native-file-
 import type { FileExplorerOperationOwner } from '../tree/file-explorer-types'
 import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
 import { runWithFinally } from '@/lib/run-with-finally'
+import { dropFileExplorerHistoryThrough, getFileExplorerHistoryMark } from './fileExplorerUndoRedo'
 import {
   importFileExplorerPaths,
   reportFileExplorerImportProblems,
@@ -29,7 +30,9 @@ type UseFileExplorerImportParams = {
   operationOwner?: FileExplorerOperationOwner
 }
 
-type FileExplorerDropDestination = FileExplorerImportTarget | { error: unknown }
+type FileExplorerDropDestination =
+  | (FileExplorerImportTarget & { historyMark: number })
+  | { error: unknown }
 
 function readDropDir(root: HTMLElement | null, target: EventTarget | null): string | null {
   const row =
@@ -74,7 +77,8 @@ export function useFileExplorerImport({
       }
       try {
         const guard = captureFileExplorerOperationGuard(worktreeId, operationOwner)
-        return { worktreeId, worktreePath, destinationDir, guard }
+        const historyMark = getFileExplorerHistoryMark()
+        return { worktreeId, worktreePath, destinationDir, guard, historyMark }
       } catch (error) {
         return { error }
       }
@@ -108,11 +112,14 @@ export function useFileExplorerImport({
           try {
             const results = await importFileExplorerPaths(destination, prepared.paths)
 
+            const imported = results.filter((r) => r.status === 'imported')
+            if (imported.length > 0) {
+              dropFileExplorerHistoryThrough(destination.historyMark)
+            }
+
             await refreshDir(destination.destinationDir)
 
             // Select the first import without full reveal; watcher refreshes could otherwise move the viewport away from the drop.
-            const imported = results.filter((r) => r.status === 'imported')
-
             const shown = shownRef.current
             if (
               imported.length > 0 &&

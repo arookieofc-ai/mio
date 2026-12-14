@@ -96,13 +96,17 @@ export function scanCodexUsageFilesViaWorker(
 
 export function scanOpenCodeUsageDatabasesViaWorker(
   worktrees: UsageScanWorktreeRef[],
-  sourceCache: UsageSourceCacheRef
+  sourceCache: UsageSourceCacheRef,
+  accountDataDirs: string[]
 ): Promise<{
   sessions: OpenCodeUsageSession[]
   dailyAggregates: OpenCodeUsageDailyAggregate[]
 }> {
   return scanOpenCodeUsageOnWorker(
-    async (body) => (await ensureUsageScanWorkerClient()).scan(body),
+    async (body) =>
+      (await ensureUsageScanWorkerClient()).scan(
+        body.providerId === 'opencode' ? { ...body, accountDataDirs } : body
+      ),
     worktrees,
     sourceCache
   )

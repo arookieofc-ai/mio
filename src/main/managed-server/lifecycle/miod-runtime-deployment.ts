@@ -25,6 +25,7 @@ import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths
 import type { SshConnection } from '../../ssh/connection/ssh-connection'
 import { holdWslForSshUpgrade } from '../../wsl/execution/wsl-ssh-upgrade-hold'
 import { recoverInterruptedMiodActivation } from '../activation/miod-activation-recovery'
+import { MiodLaunchReadinessError } from '../activation/miod-active-readiness'
 import { readMiodActivationRecord } from '../activation/miod-activation-record-store'
 import {
   adoptRunningMiodVersion,
@@ -95,6 +96,10 @@ export async function connectSshMiod(
       }
     }
     console.warn('[ssh] Mio Server setup failed', error instanceof Error ? error.name : 'unknown')
+    // A launch the host proved was refused by a live unmanaged owner names the fix; retrying cannot succeed.
+    if (error instanceof MiodLaunchReadinessError && error.code) {
+      return { kind: 'relay', reason: 'failed', detail: error.message, code: error.code }
+    }
     return {
       kind: 'relay',
       reason: 'failed',

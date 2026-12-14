@@ -8,7 +8,10 @@ import {
 } from './cursor-profile-result'
 import { ForeignSqliteReaderClient } from './foreign-sqlite-reader-client'
 import { resolveForeignSqliteReaderEntryPath } from './foreign-sqlite-reader-entry-path'
+import type { CodexStateDbBackfillRead } from './codex-state-db-backfill-result'
+import type { CodexStateThreadInfo } from './foreign-sqlite-reader-protocol'
 import type { BinderSessionRow, OpenCodeSessionCursor } from './opencode-binder-sessions-result'
+import type { OpenCodeGoStoredCredentialRead } from './opencode-go-credential-result'
 import {
   openCodePromptFailureUnavailable,
   type OpenCodePromptFailureQuery,
@@ -145,6 +148,16 @@ export async function readOpenCodePromptFailure(
   return getSharedClient().readOpenCodePromptFailure(query)
 }
 
+/** OpenCode writes this database during every session, so a stat stamp would rarely skip the worker. */
+export async function readOpenCodeGoCredential(
+  dbPath: string
+): Promise<OpenCodeGoStoredCredentialRead> {
+  if (!(await ensureWorkerEntryPath())) {
+    return { status: 'unreadable' }
+  }
+  return getSharedClient().readOpenCodeGoCredential(dbPath)
+}
+
 /** Return oldest-first rows after cursor; unreadable or unavailable readers answer []. */
 export async function readOpenCodeBinderSessions(
   dbPath: string,
@@ -171,4 +184,25 @@ export async function readOpenCodeBinderSessions(
     lastEmptyOpenCodeBinderStampByPath.delete(dbPath)
   }
   return result.value
+}
+
+/** Never falls back to a main-thread read: a worker that does not answer resolves null. */
+export async function readCodexStateDbBackfillFromWorker(
+  request: { codexHomePath: string; sqliteHomeEnv: string | null; countSessions: boolean },
+  generation: number
+): Promise<CodexStateDbBackfillRead | null> {
+  if (!(await ensureWorkerEntryPath())) {
+    return null
+  }
+  return getSharedClient().readCodexStateDbBackfill(request, generation)
+}
+
+export async function readCodexStateThreadInfoFromWorker(
+  dbPath: string,
+  threadId: string
+): Promise<CodexStateThreadInfo> {
+  if (!(await ensureWorkerEntryPath())) {
+    return { ok: false, error: 'Codex state database reader unavailable.' }
+  }
+  return getSharedClient().readCodexStateThreadInfo(dbPath, threadId)
 }

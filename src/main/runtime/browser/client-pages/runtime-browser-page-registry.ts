@@ -2,6 +2,7 @@ import {
   sameRuntimeBrowserPlacement,
   type RuntimeBrowserClientPlacement
 } from '../../../../shared/browser/client-hosting/runtime-browser-placement'
+import { redactExtensionClientPageMetadata } from '../../../../shared/browser/client-hosting/browser-client-page-metadata-protocol'
 import {
   AgentPageUse,
   personPickWaits,
@@ -327,9 +328,8 @@ export function getRuntimeBrowserPageRegistry(runtime: WeakKey): RuntimeBrowserP
   return registry
 }
 
-function freezePage(page: RuntimeBrowserClientPage): RuntimeBrowserClientPage {
-  return Object.freeze(page)
-}
+const freezePage = (page: RuntimeBrowserClientPage): RuntimeBrowserClientPage =>
+  Object.freeze(redactExtensionClientPageMetadata(page))
 
 function assertIdentity(value: string): void {
   if (typeof value !== 'string' || value.length < 1 || value.length > MAX_IDENTITY_LENGTH) {

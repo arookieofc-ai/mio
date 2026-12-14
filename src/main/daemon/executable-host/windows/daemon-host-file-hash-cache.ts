@@ -6,6 +6,8 @@ import { fileStatSignature } from '../../../filesystem/file-stat-signature'
 // Metadata validation avoids rereading unchanged daemon code on the main thread.
 const cachedHashes = new Map<string, { signature: string; sha256: string }>()
 
+const pendingHashes = new Map<string, Promise<string>>()
+
 // Only cache bytes proven stable across the read; a concurrent write leaves the entry absent.
 function recordHash(path: string, before: string, after: string, sha256: string): string {
   if (after === before) {
@@ -28,6 +30,16 @@ export async function hashDaemonHostFileAsync(path: string): Promise<string> {
   if (cached?.signature === before) {
     return cached.sha256
   }
+  const key = JSON.stringify([path, before])
+  let pending = pendingHashes.get(key)
+  if (!pending) {
+    pending = hashFile(path, before).finally(() => pendingHashes.delete(key))
+    pendingHashes.set(key, pending)
+  }
+  return pending
+}
+
+async function hashFile(path: string, before: string): Promise<string> {
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(path)) {
     hash.update(chunk)

@@ -18,6 +18,7 @@ import { validateGitPushTarget } from './push-target-validation'
 import { gitExecFileAsync } from '../command-runner/git-exec-file'
 import { fetchForkRemoteWithStaleRefspecRepair } from '../refs/fork-remotes/fork-remote-stale-branch-refspec'
 import { runWithGitReadCacheInvalidation } from '../source-control/git-read-cache-invalidation'
+import { invalidateGitUpstreamStatusReads } from '../source-control/upstream/upstream'
 import { readOperationInProgress } from '../source-control/mutations/git-conflict-operation'
 import { runWithGitWorktreeOperationLock } from '../../../shared/git/worktrees/git-worktree-operation-lock'
 import { trackGitOperationWriters } from '../command-runner/git-writer-lifetime'
@@ -41,16 +42,26 @@ export async function gitPush(
       await validateGitPushTarget(worktreePath, pushTarget, options)
     }
     // Honor configured fork push targets; use origin/HEAD only for first publication.
-    const target = pushTarget
-      ? explicitPushTarget(pushTarget)
+    const resolution = pushTarget
+      ? { kind: 'target' as const, ...explicitPushTarget(pushTarget) }
       : await resolveConfiguredGitPushTarget((args) =>
           gitExecFileAsync(args, gitOptionsForWorktree(worktreePath, options))
         )
+    if (resolution.kind === 'rejected') {
+      throw new Error(resolution.message)
+    }
+    const forceWithLeaseArg = options.forceWithLease
+      ? resolution.kind === 'first-publish' && resolution.requireAbsentRemoteBranch
+        ? `--force-with-lease=refs/heads/${resolution.requireAbsentRemoteBranch}:`
+        : '--force-with-lease'
+      : null
     const args = [
       'push',
-      ...(options.forceWithLease ? ['--force-with-lease'] : []),
+      ...(forceWithLeaseArg ? [forceWithLeaseArg] : []),
       '--set-upstream',
-      ...(target ? [target.remote, target.refspec] : ['origin', 'HEAD'])
+      ...(resolution.kind === 'target'
+        ? [resolution.remote, resolution.refspec]
+        : [resolution.remote ?? 'origin', 'HEAD'])
     ]
     await gitExecFileAsync(args, gitOptionsForWorktree(worktreePath, options))
   } catch (error) {
@@ -155,6 +166,7 @@ export async function gitFetch(
   // Pruning needs packed-refs.lock; wait for an idle pack's rewrite window rather than failing Fetch.
   postponeRepoRefMaintenance()
   const lifetime = trackGitOperationWriters(options)
+  invalidateGitUpstreamStatusReads()
   try {
     await withRepoRefMaintenancePaused(
       'git-fetch',
@@ -182,5 +194,8 @@ export async function gitFetch(
     )
   } catch (error) {
     throw new Error(normalizeGitErrorMessage(error, 'fetch'))
+  } finally {
+    // Sync reads upstream status right after fetch; never join a pre-fetch in-flight read.
+    invalidateGitUpstreamStatusReads()
   }
 }

@@ -105,8 +105,8 @@ export function PluginFrameView({
             refuseFocus(element)
           }}
           partition={guest.partition}
-          // Why unthrottled: a zero-size guest still has to answer events and pings promptly.
-          webpreferences={`${MIO_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE},backgroundThrottling=false`}
+          // Stays throttled: one unthrottled guest keeps the whole owner window's compositor unthrottled.
+          webpreferences={MIO_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE}
           src={guest.url}
           title={title}
           tabIndex={-1}

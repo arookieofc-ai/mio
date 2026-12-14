@@ -90,7 +90,7 @@ export function createAutomationRun(
       run.automationId === automation.id &&
       (trigger === 'event'
         ? run.trigger === 'event' && event !== undefined && runHasEvent(run, event.key)
-        : run.trigger !== 'event' &&
+        : run.trigger === trigger &&
           run.scheduledFor === scheduledFor &&
           run.manualGitHubIssue?.repository === manualGitHubIssue?.repository &&
           run.manualGitHubIssue?.number === manualGitHubIssue?.number)

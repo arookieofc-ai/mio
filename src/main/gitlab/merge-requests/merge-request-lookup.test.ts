@@ -16,7 +16,10 @@ const glab = vi.hoisted(() => ({
       id: fork ? 2 : 1,
       project: { host: 'gitlab.example', path: fork ? 'fork/app' : 'acme/app' }
     }
-  })
+  }),
+  exec: vi.fn(async (_args: string[]) => ({
+    stdout: JSON.stringify({ iid: 7, title: 'Example change', state: 'opened', sha: 'abc' })
+  }))
 }))
 
 // Only glab/network seams are faked; the review source comes from real Git in real worktrees.
@@ -27,6 +30,9 @@ vi.mock('../projects/gitlab-project-ref-resolution', () => ({
   getProjectRef: async () => ({ host: 'gitlab.example', path: 'acme/app' }),
   glabHostnameArgs: () => [],
   glabRepoExecOptions: () => ({})
+}))
+vi.mock('../../git/command-runner/hosted-cli/glab-exec-file', () => ({
+  glabExecFileAsync: glab.exec
 }))
 vi.mock('./branch-review-source', () => ({
   resolveReviewSourceProject: glab.resolveReviewSourceProject
@@ -65,6 +71,7 @@ beforeEach(async () => {
   trackedUpstreamSnapshotInFlight.clear()
   trackedUpstreamSnapshotGenerations.clear()
   glab.resolveReviewSourceProject.mockClear()
+  glab.exec.mockClear()
   fixture = await createLinkedWorktreeFixture(roots)
 })
 
@@ -97,5 +104,16 @@ describe('GitLab MR lookup source in linked worktrees', () => {
     glab.resolveReviewSourceProject.mockClear()
     await getMergeRequestForBranch(worktreePath, 'feature', null, null, { userRefresh: true })
     expect(sourceUrlsFor(worktreePath)[0]).toEqual([ORIGIN_URL])
+  })
+})
+
+describe('GitLab MR lookup project provenance', () => {
+  it('stamps the merge request with the project it was read from', async () => {
+    const mr = await getMergeRequestForBranch(fixture.repoPath, 'feature', 7)
+
+    expect(glab.exec.mock.calls[0]?.[0]).toContain(
+      'projects/acme%2Fapp/merge_requests/7?with_merge_status_recheck=true'
+    )
+    expect(mr?.projectRef).toEqual({ host: 'gitlab.example', path: 'acme/app' })
   })
 })

@@ -88,11 +88,14 @@ async function prepareLaunch(server: McpCommandServer): Promise<SharedMcpLaunch>
   // Case-insensitive on Windows, so the server's `Path` replaces the shell's `PATH`.
   const withServer = overlayEnvironmentVariables(env, server.env ?? {}, process.platform)
   const cwd = homedir()
+  const expanded =
+    server.command.startsWith('~/') ||
+    (process.platform === 'win32' && server.command.startsWith('~\\'))
+      ? resolvePath(cwd, server.command.slice(2))
+      : server.command
   // A relative path (`./bin/server`) is from the home folder it runs in, as an agent's is from its workspace.
   const command =
-    isAbsolute(server.command) || !/[\\/]/.test(server.command)
-      ? server.command
-      : resolvePath(cwd, server.command)
+    isAbsolute(expanded) || !/[\\/]/.test(expanded) ? expanded : resolvePath(cwd, expanded)
   const program = await resolveCommandOnLocalPath(command, { env: withServer, cwd })
   if (!program) {
     throw new Error(`${server.command} wasn’t found on this computer`)
@@ -149,6 +152,8 @@ export class SharedMcpProcesses {
     { folder, serverId, req, res, body }: SharedMcpProcessRequest,
     parsed: unknown
   ): Promise<boolean> {
+    const normalizeArrayItems =
+      new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('normalize') === 'array-items'
     const key = `${folder}\0${serverId}`
     const server = (await this.deps.servers(folder)).get(serverId)
     if (!server) {
@@ -182,7 +187,7 @@ export class SharedMcpProcesses {
       process = this.start(key, server, fingerprint, SharedMcpProcess)
     }
     try {
-      return await process.handle(req, res, parsed)
+      return await process.handle(req, res, parsed, normalizeArrayItems)
     } catch (error) {
       if (error instanceof SharedMcpStartFailed) {
         // Every agent waiting on that start lands here; the first records it. One a newer start
@@ -209,11 +214,14 @@ export class SharedMcpProcesses {
       return
     }
     const servers = await this.deps.servers(folder).catch(() => null)
+    if (servers === null) {
+      return
+    }
     for (const [key, process] of this.running) {
       if (!key.startsWith(prefix)) {
         continue
       }
-      const server = servers?.get(key.slice(prefix.length))
+      const server = servers.get(key.slice(prefix.length))
       if (!server || fingerprintOf(server) !== process.fingerprint) {
         process.stop()
       }

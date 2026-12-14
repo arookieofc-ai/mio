@@ -8,6 +8,7 @@ import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-o
 import { translate } from '@/i18n/i18n'
 import { copyNameCandidate } from '../../../../../../shared/file-import/import-copy-name'
 import { extractIpcErrorMessage } from '../../../../../../shared/errors/ipc-error-message'
+import { dropFileExplorerHistoryThrough, getFileExplorerHistoryMark } from './fileExplorerUndoRedo'
 
 type UseFileDuplicateParams = {
   activeWorktreeId: string | null
@@ -29,22 +30,11 @@ export function useFileDuplicate({
       const name = basename(node.path)
 
       const run = async (): Promise<void> => {
-        let operationGuard
-        try {
-          operationGuard = captureFileExplorerOperationGuard(activeWorktreeId, node.operationOwner)
-        } catch (err) {
-          toast.error(
-            extractIpcErrorMessage(
-              err,
-              translate(
-                'components.toastFallbacks.fileDuplicateFailed',
-                "Failed to duplicate '{{name}}'.",
-                { name }
-              )
-            )
-          )
-          return
-        }
+        const historyMark = getFileExplorerHistoryMark()
+        const operationGuard = captureFileExplorerOperationGuard(
+          activeWorktreeId,
+          node.operationOwner
+        )
         const context = {
           target: operationGuard.route.target,
           worktreeId: activeWorktreeId,
@@ -80,26 +70,29 @@ export function useFileDuplicate({
               retries += 1
               continue
             }
-            toast.error(
-              extractIpcErrorMessage(
-                err,
-                translate(
-                  'components.toastFallbacks.fileDuplicateFailed',
-                  "Failed to duplicate '{{name}}'.",
-                  { name }
-                )
-              )
-            )
-            return
+            throw err
           }
         }
+
+        dropFileExplorerHistoryThrough(historyMark)
 
         // Refresh failures must not report an already-successful copy as failed.
         try {
           await refreshDir(dir)
         } catch {}
       }
-      void run()
+      run().catch((err: unknown) => {
+        toast.error(
+          extractIpcErrorMessage(
+            err,
+            translate(
+              'components.toastFallbacks.fileDuplicateFailed',
+              "Failed to duplicate '{{name}}'.",
+              { name }
+            )
+          )
+        )
+      })
     },
     [activeWorktreeId, worktreePath, refreshDir]
   )

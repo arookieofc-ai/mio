@@ -14,17 +14,14 @@ export function toolType(fontScale: number) {
 /** One tool line's height: a 20 pt line with 6 pt above and below. */
 export const TOOL_ROW_HEIGHT = 32
 
-export function toolLineLayout<Gap extends number>(gap: Gap) {
-  return {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap,
-    minHeight: TOOL_ROW_HEIGHT
-  }
-}
+const DIFF_GUTTER_PADDING_RIGHT = 6
+const DIFF_GUTTER_CHAR_WIDTH_RATIO = 0.62
 
-function toolLineLabel(flexShrink: number, color: string) {
-  return { flexShrink, color }
+/** Border-box gutter width: every gutter column, spare one included, plus paddingRight on top. */
+export function diffGutterWidth(gutterChars: number, fontSize: number): number {
+  return (
+    Math.ceil(gutterChars * fontSize * DIFF_GUTTER_CHAR_WIDTH_RATIO) + DIFF_GUTTER_PADDING_RIGHT
+  )
 }
 
 export const toolStylesSheet = themedStyleSheet((colors) => ({
@@ -38,8 +35,16 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     marginTop: spacing.xs
   },
   // 32 pt like the reasoning toggle and live line: dense, with the whole width as the target.
-  header: toolLineLayout<number>(6),
-  headerSentence: toolLineLabel(1, colors.textMuted),
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: TOOL_ROW_HEIGHT
+  },
+  headerSentence: {
+    flexShrink: 1,
+    color: colors.textMuted
+  },
   headerSentenceLive: {
     flexShrink: 0,
     maxWidth: '72%',
@@ -48,7 +53,10 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
   headerMarks: {
     flexShrink: 0
   },
-  headerLatest: toolLineLabel(1, colors.textMuted),
+  headerLatest: {
+    flexShrink: 1,
+    color: colors.textMuted
+  },
   members: {
     marginLeft: 7,
     marginTop: 2,
@@ -56,17 +64,28 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.borderSubtle
   },
-  line: toolLineLayout(spacing.sm),
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: TOOL_ROW_HEIGHT
+  },
   iconSlot: {
     alignItems: 'center',
     justifyContent: 'center'
   },
-  lineWord: toolLineLabel(0, colors.textMuted),
+  lineWord: {
+    flexShrink: 0,
+    color: colors.textMuted
+  },
   lineName: {
     flexShrink: 0,
     maxWidth: '60%'
   },
-  lineTarget: toolLineLabel(1, colors.textPrimary),
+  lineTarget: {
+    flexShrink: 1,
+    color: colors.textPrimary
+  },
   lineLink: {
     textDecorationLine: 'underline'
   },
@@ -208,7 +227,8 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.diffDeletedBg
   },
   diffGutter: {
-    paddingRight: 6,
+    flexShrink: 0,
+    paddingRight: DIFF_GUTTER_PADDING_RIGHT,
     textAlign: 'right',
     color: colors.textMuted,
     fontVariant: ['tabular-nums']
@@ -220,6 +240,7 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.diffDeletedGutter
   },
   diffSign: {
+    flexShrink: 0,
     width: 14,
     textAlign: 'center'
   },
@@ -231,6 +252,7 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
   },
   diffText: {
     flex: 1,
+    minWidth: 0,
     paddingRight: spacing.sm
   },
   diffGap: {

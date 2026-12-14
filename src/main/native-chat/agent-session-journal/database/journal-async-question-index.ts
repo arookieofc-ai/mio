@@ -12,9 +12,10 @@ export const JOURNAL_PERSON_PROMPT_ROWS = `prompt=1 AND (CASE WHEN json_valid(pa
 
 /** Added without a user_version change, so an older build still opens the journal and SQLite keeps
  *  them current for its writes too. The first build scans the table once, in the journal worker. */
-export const JOURNAL_ASYNC_QUESTION_INDEXES = `CREATE INDEX IF NOT EXISTS journal_items_async_question
+export const JOURNAL_ASYNC_QUESTION_INDEX = `CREATE INDEX IF NOT EXISTS journal_items_async_question
   ON journal_items(session_id,epoch,sequence,sequence_index,ordinal)
-  WHERE hidden=0 AND ${JOURNAL_ASYNC_QUESTION_ROWS};
-CREATE INDEX IF NOT EXISTS journal_items_person_prompt
+  WHERE hidden=0 AND ${JOURNAL_ASYNC_QUESTION_ROWS};`
+export const JOURNAL_PERSON_PROMPT_INDEX = `CREATE INDEX IF NOT EXISTS journal_items_person_prompt
   ON journal_items(session_id,epoch,sequence,sequence_index,ordinal)
   WHERE hidden=0 AND ${JOURNAL_PERSON_PROMPT_ROWS};`
+export const JOURNAL_ASYNC_QUESTION_INDEXES = `${JOURNAL_ASYNC_QUESTION_INDEX}${JOURNAL_PERSON_PROMPT_INDEX}`

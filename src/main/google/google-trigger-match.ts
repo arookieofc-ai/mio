@@ -20,13 +20,33 @@ import type { GoogleDefaultAccount } from './google-credential-store'
 import { senderAddress, type NewMail } from './google-gmail-changes'
 
 type GmailRule = Extract<AutomationGoogleTrigger, { source: 'gmail' }>
-type CalendarRule = Extract<AutomationGoogleTrigger, { source: 'calendar' }>
+export type CalendarRule = Extract<AutomationGoogleTrigger, { source: 'calendar' }>
 
 export type GoogleRuleTarget<Rule extends AutomationGoogleTrigger = AutomationGoogleTrigger> = {
   automationId: string
   botId: string
   account: string
   rule: Rule
+}
+
+export type GoogleRuleSources = {
+  automations(): readonly Pick<Automation, 'id' | 'enabled' | 'bot' | 'on'>[]
+  bots(): readonly Pick<Bot, 'id' | 'google' | 'googleAccounts'>[]
+  /** Accounts signed in here that Google still accepts. */
+  accounts(): string[] | Promise<string[]>
+  /** Where a rule without an account listens. */
+  defaultAccount(): Promise<GoogleDefaultAccount>
+}
+
+export async function currentGoogleRuleTargets(
+  sources: GoogleRuleSources
+): Promise<{ fallback: GoogleDefaultAccount; targets: GoogleRuleTarget[] }> {
+  const fallback = await sources.defaultAccount()
+  const accounts = await sources.accounts()
+  return {
+    fallback,
+    targets: googleRuleTargets(sources.automations(), sources.bots(), accounts, fallback)
+  }
 }
 
 /**

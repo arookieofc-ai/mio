@@ -84,8 +84,12 @@ export function useBotSlackSetup(
 
   // Slack's page on the bot's computer; stays on the step when nothing there could open it.
   const openOnHost = useCallback(
-    (teamId: string, link: SlackInstallLink): boolean => {
-      const opened = openBotHostPageOrSay(bot.hostId, link.authorizeUrl, { bot, local: 'system' })
+    async (teamId: string, link: SlackInstallLink, isCurrent?: () => boolean) => {
+      const opened = await openBotHostPageOrSay(bot.hostId, link.authorizeUrl, {
+        bot,
+        local: 'system',
+        isCurrent
+      })
       if (opened === 'unrouted') {
         return false
       }
@@ -112,10 +116,11 @@ export function useBotSlackSetup(
       if (bot.hostId === LOCAL_EXECUTION_HOST_ID) {
         // Remembered at once: stepping aside mounts the flow anew, which must not open Slack again.
         remember(teamId, link)
-        if (
-          openBotHostPageOrSay(bot.hostId, link.authorizeUrl, { bot, local: 'system' }) ===
-          'mio-browser'
-        ) {
+        const localPage = await openBotHostPageOrSay(bot.hostId, link.authorizeUrl, {
+          bot,
+          local: 'system'
+        })
+        if (localPage === 'mio-browser') {
           onStepAside?.()
         }
       }
@@ -125,8 +130,10 @@ export function useBotSlackSetup(
       }
       if (bot.hostId === LOCAL_EXECUTION_HOST_ID) {
         wait(teamId, link, false)
-      } else if (!openNow || !openOnHost(teamId, link)) {
-        setStep({ kind: 'ready', teamId, link })
+      } else if (!openNow || !(await openOnHost(teamId, link, current))) {
+        if (current()) {
+          setStep({ kind: 'ready', teamId, link })
+        }
       }
     },
     [bot, onStepAside, remember, wait, openOnHost]
@@ -286,7 +293,8 @@ export function useBotSlackSetup(
 
   const approve = useCallback(() => {
     if ((step.kind === 'ready' || step.kind === 'waiting') && step.link) {
-      openOnHost(step.teamId, step.link)
+      const current = (): boolean => mounted.current !== null && latestStep.current === step
+      void openOnHost(step.teamId, step.link, current)
     }
   }, [step, openOnHost])
 

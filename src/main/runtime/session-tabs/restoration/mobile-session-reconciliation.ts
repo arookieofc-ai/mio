@@ -19,8 +19,11 @@ import type {
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { withAcceptedBrowserPageInventory } from '../inventory/mobile-session-inventory-base'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
-import { getMobileSessionSnapshotTabIdentityKeys } from '../../session-lifecycle/projection/mobile-session-tab-merge'
-import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { acceptedRendererMobileSnapshot } from '../publication/accepted-renderer-mobile-snapshot'
+import {
+  absorbHeadlessStructuredAliasSnapshots,
+  resolveLocalStructuredSessionSnapshotKey
+} from './mobile-session-structured-alias-merge'
 
 export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWithWriteOrchestrationPointerPty {
   storeMobileSessionSnapshot(
@@ -60,6 +63,14 @@ export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWith
     return stamped
   }
 
+  resolveLocalStructuredSessionSnapshotWorktreeId(worktreeId: string): string {
+    return resolveLocalStructuredSessionSnapshotKey(
+      this.mobileSessionTabsByWorktree,
+      (id) => this.workspaceSessions.tryGetHostId(id),
+      worktreeId
+    )
+  }
+
   protected abstract buildPreservedHeadlessMobileSessionSnapshot(
     ...args: Parameters<
       MergePreservedHeadlessMobileSessionTabsMethods['buildPreservedHeadlessMobileSessionSnapshot']
@@ -91,6 +102,14 @@ export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWith
   ): ReturnType<
     StoredMobileSnapshotHasStalePreservedTabMethods['storedMobileSnapshotHasStalePreservedTab']
   >
+
+  private removeMobileTabSnapshot(worktreeId: string): void {
+    this.mobileSessionTabsByWorktree.delete(worktreeId)
+    this.mobileSessionTabsAgentStatusHeartbeat.removeWorktree(worktreeId)
+    this.acceptedRendererMobileSnapshotByWorktree.delete(worktreeId)
+    this.cancelScheduledMobileSessionTabsChanged(worktreeId)
+    this.notifyMobileSessionTabsRemoved(worktreeId)
+  }
 
   // Returns the worktrees whose stored snapshot object changed during this
   // sync, so the caller can fan out only actually-changed worktrees.
@@ -166,6 +185,8 @@ export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWith
     }
     const nextWorktrees = new Set<string>()
     const incomingWorktreeIds = new Set(acceptedSnapshots.map((snapshot) => snapshot.worktree))
+    const unchangedWorktreeSet =
+      unchangedWorktreeIds && unchangedWorktreeIds.length > 0 ? new Set(unchangedWorktreeIds) : null
     for (const worktreeId of blockedRecreatedWorktreeIds) {
       nextWorktrees.add(worktreeId)
     }
@@ -230,44 +251,37 @@ export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWith
       const launchDraftFencedSnapshot = this.nativeChatDraftResolutions.applyFence(snapshot)
       const fencedSnapshot = this.applyMobileSessionRetirementFences(launchDraftFencedSnapshot)
       this.releaseRuntimeSessionOwnershipForRendererRetiredTabs(fencedSnapshot, existing)
-      const nextSnapshot = this.mergePreservedHeadlessMobileSessionTabs(fencedSnapshot, existing)
+      const absorbed = absorbHeadlessStructuredAliasSnapshots({
+        snapshots: this.mobileSessionTabsByWorktree,
+        frameWorktree: frame.worktree,
+        existing,
+        incomingWorktreeIds,
+        unchangedWorktreeIds: unchangedWorktreeSet,
+        hasAcceptedRendererSnapshot: (id) => this.acceptedRendererMobileSnapshotByWorktree.has(id),
+        tryGetHostId: (id) => this.workspaceSessions.tryGetHostId(id)
+      })
+      for (const aliasId of absorbed.absorbedWorktreeIds) {
+        this.removeMobileTabSnapshot(aliasId)
+      }
+      const nextSnapshot = this.mergePreservedHeadlessMobileSessionTabs(
+        fencedSnapshot,
+        absorbed.existing
+      )
       // Keep stored versions strictly increasing past main-local bumps or clients discard accepted renderer content as stale.
       this.storeMobileSessionSnapshot(
         snapshot.worktree,
         stampMobileSnapshotVersion(nextSnapshot, existing, 'advance')
       )
-      this.acceptedRendererMobileSnapshotByWorktree.set(snapshot.worktree, {
-        publicationEpoch: snapshot.publicationEpoch,
-        rendererVersion: snapshot.snapshotVersion,
-        rendererTabCount: fencedSnapshot.tabs.length,
-        rendererTabIdentityKeys: new Set(
-          fencedSnapshot.tabs.flatMap((tab) => getMobileSessionSnapshotTabIdentityKeys(tab))
-        ),
-        ...(snapshot.worktreeInstanceId !== undefined
-          ? { worktreeInstanceId: snapshot.worktreeInstanceId }
-          : {}),
-        ...(snapshot.browserPageInventory !== undefined
-          ? { browserPageInventory: snapshot.browserPageInventory }
-          : {}),
-        ...(this.authoritativeWindowId !== null &&
-        this.authoritativeWindowId !== HEADLESS_RUNTIME_WINDOW_ID &&
-        typeof rendererGeneration === 'string'
-          ? {
-              titlePublisher: {
-                windowId: this.authoritativeWindowId,
-                rendererGeneration,
-                // Main's merge can add rows the window never published or resolved.
-                surfaceIds: new Set(
-                  publishedSnapshots
-                    ?.find((published) => published.worktree === snapshot.worktree)
-                    ?.tabs.flatMap((tab) =>
-                      tab.type === 'terminal' && tab.resolvesSessionTitle ? [tab.id] : []
-                    ) ?? []
-                )
-              }
-            }
-          : {})
-      })
+      this.acceptedRendererMobileSnapshotByWorktree.set(
+        snapshot.worktree,
+        acceptedRendererMobileSnapshot({
+          snapshot,
+          fencedSnapshot,
+          windowId: this.authoritativeWindowId,
+          rendererGeneration,
+          publishedSnapshots
+        })
+      )
     }
     for (const [worktreeId, existing] of Array.from(this.mobileSessionTabsByWorktree)) {
       if (!nextWorktrees.has(worktreeId)) {
@@ -286,12 +300,7 @@ export abstract class MioRuntimeWithSyncMobileSessionTabs extends MioRuntimeWith
           this.acceptedRendererMobileSnapshotByWorktree.delete(worktreeId)
           nextWorktrees.add(worktreeId)
         } else {
-          this.mobileSessionTabsByWorktree.delete(worktreeId)
-          this.mobileSessionTabsAgentStatusHeartbeat.removeWorktree(worktreeId)
-          this.acceptedRendererMobileSnapshotByWorktree.delete(worktreeId)
-          // Cancel pending notices so an old snapshot cannot follow the removal frame.
-          this.cancelScheduledMobileSessionTabsChanged(worktreeId)
-          this.notifyMobileSessionTabsRemoved(worktreeId)
+          this.removeMobileTabSnapshot(worktreeId)
         }
       }
     }

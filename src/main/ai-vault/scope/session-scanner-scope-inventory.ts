@@ -7,7 +7,8 @@ import { openAiVaultScanSource } from '../scan-lifecycle/ai-vault-scan-progress'
 import { SCAN_ISSUE_LIMIT, recordSessionScanIssue } from '../parsing/session-scan-issues'
 import { createAiVaultScopeCwdMatcher } from '../../../shared/ai-vault/scanning/ai-vault-scope-cwd-match'
 import type { CwdBucketLayout } from './session-cwd-bucket-layouts'
-import type { FileWithMtime } from '../session-scanner-types'
+import type { FileWithMtime, SessionFileCandidate } from '../session-scanner-types'
+import { lookupSessionScopeCwds } from '../parse-cache/session-parse-cache-store'
 import {
   cachedProjectDirCwd,
   cwdBucketScopePrefixes,
@@ -18,6 +19,7 @@ import {
 } from './session-scanner-scope-discovery'
 
 const TRANSCRIPT_EXTENSIONS = new Set(['.jsonl'])
+const SCOPE_LOOKUP_BATCH = 500
 export type CwdBucketInventory = {
   layout: CwdBucketLayout
   // With no recency pass behind it, files a cwd probe can't place are kept for the parse to decide.
@@ -32,6 +34,21 @@ export async function yieldScanInventory(index: number, signal?: AbortSignal): P
     await yieldToEventLoop()
   }
   throwIfAiVaultScanCancelled(signal)
+}
+
+export async function lookupScopeCwds(
+  candidates: readonly SessionFileCandidate[],
+  signal: AbortSignal | undefined
+): Promise<void> {
+  // The Antigravity fold has no cwd until the per-scan history join runs.
+  const paths = candidates
+    .filter((candidate) => !candidate.antigravityHistoryPath)
+    .map((candidate) => candidate.file.path)
+  for (let start = 0; start < paths.length; start += SCOPE_LOOKUP_BATCH) {
+    throwIfAiVaultScanCancelled(signal)
+    lookupSessionScopeCwds(paths.slice(start, start + SCOPE_LOOKUP_BATCH))
+    await yieldToEventLoop()
+  }
 }
 
 type InScopeDiscoveryArgs = {

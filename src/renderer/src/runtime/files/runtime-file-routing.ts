@@ -8,13 +8,21 @@ import { toRuntimeWorktreeSelector } from '../rpc/targets/runtime-worktree-selec
 import type { RuntimeFileOperationArgs } from './runtime-file-client-types'
 import { chatScratchFileAddress } from './addressing/runtime-chat-scratch-file-address'
 import type { LocalFileAccess } from '../../../../shared/file-access/local-file-access'
+import { approvedUncHostsForAccess } from '@/lib/files/access/unc-host-approval'
 
 // Why local only: an SSH read is the remote host's to check, and its relay never sees this field.
 export function localAccess(
   connectionId: string | undefined,
   access: LocalFileAccess | undefined
 ): { access?: LocalFileAccess } {
-  return access && !connectionId ? { access } : {}
+  if (!access || connectionId) {
+    return {}
+  }
+  if (access.kind !== 'user-file') {
+    return { access }
+  }
+  const approvedUncHosts = approvedUncHostsForAccess()
+  return { access: approvedUncHosts.length > 0 ? { ...access, approvedUncHosts } : access }
 }
 
 export function assertExternalSshReadOwnership(

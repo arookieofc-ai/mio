@@ -297,13 +297,14 @@ export class StructuredAgentSessionUsageLimitContinue {
       at
     }
     try {
+      const mutation = await usageLimitContinueMutation({
+        sessionId: id,
+        cut,
+        at,
+        expectedRuntimeFence: runtimeFence
+      })
       const result = await this.deps.send({
-        ...(await usageLimitContinueMutation({
-          sessionId: id,
-          cut,
-          at,
-          expectedRuntimeFence: runtimeFence
-        })),
+        ...mutation,
         expectedContinuationLaunch: { runtimeFence, launchFence },
         beforeRun: async () => {
           const read = await this.cold.read(id)
@@ -320,6 +321,7 @@ export class StructuredAgentSessionUsageLimitContinue {
         }
       })
       if (result.ok) {
+        void this.deps.resumeStoppedGoal?.(id, mutation.envelope.clientOperationId)
         return
       }
       if (result.refusal.details?.reason === 'continuationSuperseded') {

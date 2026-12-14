@@ -15,6 +15,7 @@ import { ProviderRelayLineReader } from './provider-relay-line-reader'
 import { ProviderRelayAttachment, type ProviderRelayStream } from './provider-relay-attachment'
 import { ProviderRelayInput } from './provider-relay-input'
 import { ProviderRelayIdleStop } from './provider-relay-idle-stop'
+import { feedProviderRelayStdout } from './provider-relay-stdout-feed'
 
 const RELAY_TAKEN_OVER = 'Relay attach superseded by a detach or another attach'
 
@@ -65,6 +66,7 @@ export class ProviderRelay {
       drained: () => this.attachment?.drained() ?? Promise.resolve(),
       onFileLost: () => this.fail('spool-unreadable'),
       onAckWanted: (seq) => this.attachment?.askForAck(seq),
+      onPausedAckProgress: () => this.attachment?.rearmPausedAsks(this.askedSeq),
       // Deferred, so the host's cleanup never runs inside a spool method.
       onDrained: () => queueMicrotask(() => options.onSettled())
     })
@@ -80,21 +82,11 @@ export class ProviderRelay {
         options.log?.('relay-large-line', { relayId: options.relayId, bytes }),
       onFailed: (reason) => this.fail(reason)
     })
-    stdout.on('data', (chunk: Buffer) => this.lines.push(chunk))
-    let ending = false
-    stdout.once('end', () => {
-      if (!ending) {
-        ending = true
-        void this.lines.end().then(() => this.stdoutDone())
-      }
-    })
-    // A read error loses output: no fragment is published, and the agent is ended with the reason.
-    stdout.on('error', () => {
-      if (!ending) {
-        ending = true
-        this.fail('line-unreadable')
-        void this.lines.dispose().then(() => this.stdoutDone())
-      }
+    feedProviderRelayStdout({
+      stdout,
+      lines: this.lines,
+      fail: (reason) => this.fail(reason),
+      done: () => this.stdoutDone()
     })
     options.managed.child.stdin.on('error', () => {})
     options.managed.onExit((exit) => {

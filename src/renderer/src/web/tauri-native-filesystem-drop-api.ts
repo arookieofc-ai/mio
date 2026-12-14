@@ -4,6 +4,7 @@ import {
   validateNativeFileDropPaths
 } from '../../../shared/file-import/native-file-drop'
 import type { PreparedDroppedPaths } from '../../../shared/file-import/native-file-drop-preparation'
+import { approveUncPathForAccess } from '@/lib/files/access/unc-host-approval'
 import { invokeNative, isTauriNativeHost } from './tauri-native-host'
 
 type FilesystemDropApi = Pick<FilesystemApi['fs'], 'getPathForFile' | 'prepareDroppedPaths'>
@@ -31,6 +32,9 @@ export function createTauriNativeFilesystemDropApi(): Partial<FilesystemDropApi>
       }
       try {
         const accepted = await invokeNative<string[]>('mio_validate_dropped_paths', { paths })
+        for (const path of accepted) {
+          approveUncPathForAccess(path)
+        }
         return { paths: accepted, failures: [] }
       } catch (error) {
         const reason = error instanceof Error ? error.message : ''

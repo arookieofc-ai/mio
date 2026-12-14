@@ -6,8 +6,25 @@ import {
   type AutomationRunUsage,
   type AutomationRunUsageUnavailableReason
 } from '../../../shared/automations/history/automation-run'
+import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { Store } from '../../persistence/loading-store/store'
+import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import type { AutomationRunWriter } from './run-writer'
+
+/** The run's chat record names the provider's session id, which the usage index keys exactly. */
+function resolveRunProviderSessionId(
+  run: AutomationRun,
+  provider: 'claude' | 'codex'
+): string | null {
+  if (run.sessionKind !== 'chat' || !run.chatSessionId) {
+    return null
+  }
+  const record = readAgentSessionRecordStore()?.getRecord(run.chatSessionId)
+  if (record?.provider !== provider) {
+    return null
+  }
+  return agentSessionProviderHandleChainHead(record.providerHandleChain)?.handle.nativeId ?? null
+}
 
 export async function collectAutomationRunUsage({
   automation,
@@ -49,6 +66,7 @@ export async function collectAutomationRunUsage({
     .getAutomationRunUsage({
       worktreeId: run.workspaceId,
       terminalSessionId: run.terminalSessionId,
+      providerSessionId: resolveRunProviderSessionId(run, provider),
       startedAt: run.startedAt,
       completedAt: collectedAt
     })

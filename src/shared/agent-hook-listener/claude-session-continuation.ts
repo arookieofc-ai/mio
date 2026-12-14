@@ -9,6 +9,11 @@ import type { AgentHookEventPayload } from './listener-event'
 import { scanFileRegionsBackwardAsync } from './reverse-file-region-scan'
 import { TRANSCRIPT_CHUNK_BYTES } from './transcript-reader'
 import { isClaudeToolResultContent } from './providers/claude/transcripts/claude-tool-content'
+import {
+  claudeMessageWithoutSyntheticText,
+  isClaudeTranscriptErrorRow
+} from './providers/claude/transcripts/claude-synthetic-message'
+import { isRecord } from '../validation/is-record'
 
 const FIRST_SCAN_BYTES = 1024 * 1024
 // Why: a rescan reads only what was appended, plus enough to re-read a line split at the old end.
@@ -172,18 +177,21 @@ async function readContinuationPointer(
 
 /** A real prompt or a finished, non-error reply: the old session went on after any older pointer. */
 function isCompletedTurn(record: Record<string, unknown>): boolean {
-  const message = record.message
-  const fields =
-    typeof message === 'object' && message !== null && !Array.isArray(message)
-      ? Object.fromEntries(Object.entries(message))
-      : {}
   if (record.type === 'assistant') {
-    return record.isApiErrorMessage !== true && typeof fields.stop_reason === 'string'
+    if (isClaudeTranscriptErrorRow(record)) {
+      return false
+    }
+    const stripped = claudeMessageWithoutSyntheticText(record)
+    if (!stripped) {
+      return false
+    }
+    const stopReason = isRecord(stripped.message) ? stripped.message.stop_reason : undefined
+    return typeof stopReason === 'string'
   }
   if (record.type !== 'user' || record.isMeta === true || record.isCompactSummary === true) {
     return false
   }
-  const content: unknown = fields.content
+  const content: unknown = isRecord(record.message) ? record.message.content : undefined
   const texts: unknown[] = typeof content === 'string' ? [content] : []
   if (Array.isArray(content)) {
     if (content.some(isClaudeToolResultContent)) {

@@ -29,6 +29,8 @@ export class RuntimeBrowserScreencastController {
   >()
   private readonly activeByPage = new Map<string, Set<BrowserScreencastSubscriber>>()
   private readonly remoteViewerPages = new Set<string>()
+  private nextConnectionGeneration = 0
+  private readonly connectionGeneration = new Map<string, number>()
 
   constructor(private readonly deps: RuntimeBrowserScreencastControllerDeps) {}
 
@@ -76,14 +78,29 @@ export class RuntimeBrowserScreencastController {
     }
 
     const connectionKey = options.connectionId ?? 'local'
+    const generation = ++this.nextConnectionGeneration
+    this.connectionGeneration.set(connectionKey, generation)
+    const isCurrentOwner = (): boolean =>
+      this.connectionGeneration.get(connectionKey) === generation
+    const releaseOwnershipIfCurrent = (): void => {
+      if (isCurrentOwner()) {
+        this.connectionGeneration.delete(connectionKey)
+      }
+    }
     const drivesAsMobile = screencastSubscriberDrivesAsMobile(options.clientKind)
-    let existingStream = this.activeByConnection.get(connectionKey)
-    while (existingStream) {
+    while (true) {
+      if (!isCurrentOwner()) {
+        return
+      }
+      const existingStream = this.activeByConnection.get(connectionKey)
+      if (!existingStream) {
+        break
+      }
       existingStream.cancel()
       await existingStream.done
-      existingStream = this.activeByConnection.get(connectionKey)
     }
     if (options.signal?.aborted) {
+      releaseOwnershipIfCurrent()
       throw new BrowserError('browser_error', 'Browser screencast was cancelled.')
     }
 
@@ -117,7 +134,7 @@ export class RuntimeBrowserScreencastController {
     }
     const abortScreencast = (): void => cancel()
     const sendBinaryAfterReady: RpcBinarySender = (bytes, sendOptions) => {
-      if (!readyEmitted) {
+      if (!readyEmitted || ended || !isCurrentOwner()) {
         return false
       }
       return options.sendBinary?.(bytes, sendOptions)
@@ -132,7 +149,7 @@ export class RuntimeBrowserScreencastController {
         emit: options.emit,
         pairedDeviceId: options.pairedDeviceId
       })
-      if (cancelledBeforeStart || options.signal?.aborted) {
+      if (cancelledBeforeStart || !isCurrentOwner() || options.signal?.aborted) {
         end(false)
         await screencast.session.done
         return
@@ -171,6 +188,7 @@ export class RuntimeBrowserScreencastController {
       if (active?.done === activeDone) {
         this.activeByConnection.delete(connectionKey)
       }
+      releaseOwnershipIfCurrent()
       if (activeBrowserPageId) {
         const pageStreams = this.activeByPage.get(activeBrowserPageId)
         if (activePageStream && pageStreams) {

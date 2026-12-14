@@ -72,7 +72,7 @@ function BrowserPasswordsProfile({
   updateSettings
 }: BrowserPasswordsSectionProps): React.JSX.Element {
   const t = useTranslate()
-  const api = window.api.browserPasswords
+  const api = useMemo(() => window.api.browserPasswords, [])
   const confirm = useConfirmationDialog()
   const [view, setView] = useState<VaultView>({
     status: null,
@@ -203,9 +203,17 @@ function BrowserPasswordsProfile({
       confirmLabel: t('common.delete', 'Delete'),
       confirmVariant: 'destructive'
     })
-    if (confirmed && (await api.deleteAll({ browserProfileId }))) {
+    if (!confirmed) {
+      return
+    }
+    const result = await api.deleteAll({ browserProfileId }).catch(() => null)
+    if (result?.ok) {
       toast.success(t('settings.browser.passwords.deletedAll', 'Password data deleted'))
       await refresh()
+    } else if (result?.reason === 'auth-failed') {
+      authFailed()
+    } else {
+      toast.error(t('settings.browser.passwords.deleteAllFailed', 'Could not delete password data'))
     }
   }
 

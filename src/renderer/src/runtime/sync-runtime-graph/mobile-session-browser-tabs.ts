@@ -1,4 +1,5 @@
 import { redactBrowserMetadata } from '../../../../shared/browser/browser-metadata-redaction'
+import { redactExtensionClientPageMetadata } from '../../../../shared/browser/client-hosting/browser-client-page-metadata-protocol'
 import type { AppState } from '@/store/types'
 import type { RuntimeMobileSessionBrowserTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
@@ -17,7 +18,7 @@ export function buildMobileBrowserTab(
   const title =
     activePage?.title || workspace.title || activePage?.url || workspace.url || 'Browser'
   const unifiedTabId = unifiedTab?.id
-  return redactBrowserMetadata({
+  const tab: RuntimeMobileSessionBrowserTab = redactBrowserMetadata({
     type: 'browser',
     id: unifiedTabId ?? workspace.id,
     title,
@@ -52,4 +53,16 @@ export function buildMobileBrowserTab(
     // A page on a paired server is that server's; served back to it, it takes over its own tab (#36386).
     ...editorRowHost({ runtimeEnvironmentId: activePage?.browserRuntimeEnvironmentId })
   })
+  const isolated = redactExtensionClientPageMetadata(tab)
+  if (isolated === tab) {
+    return tab
+  }
+  return {
+    ...isolated,
+    // Why: the failing URL and certificate origin still name the extension the URL redaction hides.
+    loadError: isolated.loadError
+      ? { ...isolated.loadError, validatedUrl: 'about:blank' }
+      : isolated.loadError,
+    certificateFailure: null
+  }
 }

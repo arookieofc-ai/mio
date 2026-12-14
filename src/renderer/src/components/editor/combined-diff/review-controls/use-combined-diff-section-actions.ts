@@ -4,7 +4,7 @@ import { useCombinedDiffSectionSave } from './use-combined-diff-section-save'
 import type React from 'react'
 import { useAppStore } from '@/store'
 import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
-import { joinPath } from '@/lib/path'
+import { joinGitFilePath } from '@/lib/path'
 import { openFilePreviewToSide } from '@/lib/browser/documents/file-preview'
 import type { AppState } from '@/store/types'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
@@ -97,7 +97,7 @@ export function useCombinedDiffSectionActions({
 
       openFile(
         {
-          filePath: joinPath(file.filePath, section.path),
+          filePath: joinGitFilePath(file.filePath, section.path),
           relativePath: section.path,
           worktreeId: file.worktreeId,
           runtimeEnvironmentId: file.runtimeEnvironmentId,
@@ -131,7 +131,7 @@ export function useCombinedDiffSectionActions({
           status: section.status,
           isCommitSurface: isCommitMode,
           canOpenWorkspaceFileBrowser: canOpenWorkspaceFileBrowserForPath(
-            joinPath(file.filePath, section.path)
+            joinGitFilePath(file.filePath, section.path)
           )
         })
       ) {
@@ -142,7 +142,7 @@ export function useCombinedDiffSectionActions({
       const placement = editorViewPlacement(state, file, viewStateScopeId)
       openFilePreviewToSide({
         language: detectLanguage(section.path),
-        filePath: joinPath(file.filePath, section.path),
+        filePath: joinGitFilePath(file.filePath, section.path),
         worktreeId: file.worktreeId,
         placementWorkspaceId: placement.placementWorkspaceId,
         sourceGroupId: placement.targetGroupId ?? activeGroupId ?? null

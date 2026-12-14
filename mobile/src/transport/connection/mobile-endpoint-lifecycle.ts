@@ -32,6 +32,8 @@ import {
 
 type EndpointLifecycle = {
   setForeground(foreground: boolean): void
+  setHeld?(held: boolean): void
+  demand?(): void
   nudge(reason: ForegroundNudgeReason): void
   stop(): void
 }
@@ -47,6 +49,7 @@ export function startMobileEndpointLifecycle(
 ): EndpointLifecycle {
   let stopped = false
   let foreground = true
+  let held = true
   let owner: EndpointOwner
   // The desktop may move its direct address mid-session; the saved endpoint follows once the new one answers.
   const directEndpoints = createHostDirectEndpointFollower({
@@ -55,6 +58,7 @@ export function startMobileEndpointLifecycle(
     saved: initialHost,
     openDirect: (endpoint) => openHostDirect(initialHost, endpoint, onLog),
     isForeground: () => foreground,
+    onRelay: () => logical.getActivePath() === 'relay',
     now: Date.now
   })
   const unsubscribeDirectEndpoints = logical.onStateChange((state) => {
@@ -73,6 +77,7 @@ export function startMobileEndpointLifecycle(
     // Upgraded to Relay in place: this host now reaches off its network.
     setHostReachesOffLan(initialHost.id, true)
     supervisor.setForeground(foreground)
+    supervisor.setHeld(held)
     await supervisor.start()
   }
 
@@ -99,6 +104,13 @@ export function startMobileEndpointLifecycle(
         directEndpoints.cancel()
       }
       owner.setForeground(next)
+    },
+    demand() {
+      owner.demand?.()
+    },
+    setHeld(next) {
+      held = next
+      owner.setHeld?.(next)
     },
     nudge(reason) {
       // Why: a focus nudge can precede the AppState listener; keep the closure in

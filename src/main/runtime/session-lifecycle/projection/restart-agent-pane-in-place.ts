@@ -9,6 +9,7 @@ import type { WorktreeSleepResumeRecorder } from '../../terminal/stop/worktree-s
 import type { AgentProviderSessionMetadata } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { AgentSessionResumeClaim } from './agent-session-resume-claims'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
+import type { PtyHistorySeed } from '../../../providers/pty/provider-contract'
 
 export type AgentPaneRestartRefusal =
   /** Not a live terminal of this host's own (an SSH relay or another server's pane). */
@@ -33,6 +34,9 @@ export type AgentPaneRestartResult =
 export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWithResumeAgentSessionInWorkspace {
   private readonly agentPaneRestartsByPaneKey = new Set<string>()
   protected abstract readonly sleepResumeRecords: WorktreeSleepResumeRecorder
+  protected abstract captureAgentRestartHistorySeed(
+    ptyId: string
+  ): Promise<{ busy: true } | { busy: false; historySeed?: PtyHistorySeed }>
 
   /** Restarts a pane's agent conversation in a new terminal in the same tab and leaf; the spawn
    *  applies whatever account is selected now. Refusals other than `stop_failed` and
@@ -120,6 +124,11 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
       const resumeRecord = await this.sleepResumeRecords
         .capture(pty.worktreeId, new Set([ptyId]))
         .catch(() => null)
+      const seedCapture = await this.captureAgentRestartHistorySeed(ptyId)
+      if (seedCapture.busy) {
+        return refuse('busy')
+      }
+      const { historySeed } = seedCapture
       if (
         !(await Promise.resolve()
           .then(stillCurrent)
@@ -203,6 +212,7 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
             // A desktop window that didn't hold the pane isn't shown or focused to the new terminal.
             presentation: 'background',
             identity: { tabId, leafId: pane.leafId },
+            ...(historySeed ? { historySeed } : {}),
             reopensPane: true,
             onPtySpawnDispatched: () => {
               dispatched = true

@@ -11,11 +11,13 @@ import { getHostDisplayLabelOverrides } from '../../../../../../shared/execution
 import { getWorkspacePortsByWorktreeId } from '@/lib/workspace-ports/workspace-port-groups'
 import { runtimeEnvironmentIdUnlessTwin } from '@/lib/workspace/ownership/resolve-owner'
 import { hydrateRuntimeEnvironmentSshState } from '@/runtime/hosts/ssh/runtime-environment-ssh-state'
+import { selectStoppedWslDistro } from '@/runtime/hosts/wsl/wsl-host-stopped-status'
 import {
   useAppStoreWithHostStatuses,
   useRuntimeHostDisconnected
 } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '@/store'
+import { isWslHostRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import {
   selectRuntimeAwareSshStatus,
   selectRuntimeAwareSshTargetLabel,
@@ -221,6 +223,20 @@ export function useWorktreeCardFoundation({
     : null
   // Missing runtime probe data means unknown, not disconnected.
   const isRuntimeDisconnected = useRuntimeHostDisconnected(runtimeOwnerEnvironmentId || null)
+  // Why: a live stop leaves no runtime status entry, so the connection reads checking, not disconnected.
+  const wslDistroStopped = useAppStore((s) => {
+    if (!runtimeOwnerEnvironmentId) {
+      return false
+    }
+    const environment = s.runtimeEnvironments.find(
+      (entry) => entry.id === runtimeOwnerEnvironmentId
+    )
+    return Boolean(
+      environment &&
+      isWslHostRuntimeEnvironment(environment) &&
+      selectStoppedWslDistro(s, environment.id)
+    )
+  })
   const [titleRenaming, setTitleRenaming] = useState(false)
   // Why: read the target label from its owning host's store instead of exposing HUB-private SSH metadata as client-local state.
   const sshTargetLabel = useAppStore((s) =>
@@ -265,6 +281,7 @@ export function useWorktreeCardFoundation({
     runtimeHostId,
     runtimeHostLabel,
     isRuntimeDisconnected,
+    wslDistroStopped,
     titleRenaming,
     setTitleRenaming,
     sshTargetLabel

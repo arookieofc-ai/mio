@@ -111,10 +111,6 @@ export class DeviceRegistryStore {
         `Cannot read the device registry at ${this.registryPath}: the read failed. Refusing to overwrite it, which would revoke every paired device.`
       )
     }
-    if (this.corruptFilePending) {
-      this.writer.quarantineCorrupt()
-      this.corruptFilePending = false
-    }
   }
 
   /** Writes `devices` merged over the file as it is now; memory takes the result. */
@@ -124,7 +120,13 @@ export class DeviceRegistryStore {
     before: readonly DeviceEntry[] = this.devices
   ): DeviceEntry[] {
     this.assertReadable()
-    const written = this.writer.write(before, devices, options)
+    const written = this.writer.write(before, devices, {
+      ...options,
+      backupCorrupt: this.corruptFilePending,
+      onCorruptBackedUp: () => {
+        this.corruptFilePending = false
+      }
+    })
     // Every save includes current timestamps, making a pending refresh redundant.
     this.cancelPendingLastSeenFlush()
     this.publishPairedDevicesChange(written)
@@ -154,7 +156,7 @@ function pairedDevicesKeyOf(devices: readonly DeviceEntry[]): string {
       .map((device) =>
         device.scope === 'runtime'
           ? device.deviceId
-          : [device.deviceId, device.name, usesLegacyE2EE(device)]
+          : [device.deviceId, device.name, usesLegacyE2EE(device), device.bearerRetired === true]
       )
   )
 }

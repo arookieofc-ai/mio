@@ -253,6 +253,9 @@ export function EditorEditFileSurface({
     )
   }
 
+  const reveal = matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
+    ? pendingEditorReveal
+    : null
   // Remount per pane/path so cleanup snapshots scroll instead of reusing an instance across files.
   const monacoRemountKey = `${viewStateScopeId}\u0000${activeFile.filePath}`
   const monacoEditor = (
@@ -287,21 +290,10 @@ export function EditorEditFileSurface({
         worktreeId={activeFile.worktreeId}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled && isMarkdown}
         conflictDecorationsEnabled={activeFile.conflict?.conflictStatus === 'unresolved'}
-        revealLine={
-          matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-            ? pendingEditorReveal.line
-            : undefined
-        }
-        revealColumn={
-          matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-            ? pendingEditorReveal.column
-            : undefined
-        }
-        revealMatchLength={
-          matchesPendingEditorReveal(pendingEditorReveal, activeFile, viewStateScopeId)
-            ? pendingEditorReveal.matchLength
-            : undefined
-        }
+        revealLine={reveal?.line}
+        revealColumn={reveal?.column}
+        revealMatchLength={reveal?.matchLength}
+        revealLfPosition={reveal?.lfPosition}
         markdownDocuments={isMarkdown ? markdownDocuments.markdownDocuments : undefined}
       />
     </RecoverableRenderErrorBoundary>

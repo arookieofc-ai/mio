@@ -46,7 +46,8 @@ export function superviseRuntime({ entry, input, owner = process, spawn = spawnP
   const reply = (frame) => {
     if (
       frame?.type === 'mio_desktop_pairing_reply' ||
-      frame?.type === 'mio_desktop_mobile_devices_changed'
+      frame?.type === 'mio_desktop_mobile_devices_changed' ||
+      frame?.type === 'mio_desktop_owner_notice'
     ) {
       owner.stdout.write(`${JSON.stringify(frame)}\n`)
     }

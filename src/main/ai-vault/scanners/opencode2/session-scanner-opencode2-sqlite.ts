@@ -28,6 +28,10 @@ import SyncDatabase from '../../../sqlite/sync-database'
 import { canReadOpenCodeSessions } from '../opencode/sqlite/session-scanner-opencode-sqlite-schema'
 import { openCodeSqliteSessionTime } from '../opencode/sqlite/session-scanner-opencode-sqlite-metadata'
 import { columnExists, tableExists } from '../../../opencode-usage/schema-helpers'
+import {
+  sessionTokenTotal,
+  type OpenCodeSessionTokens
+} from '../../../opencode-usage/opencode-usage-row-queries'
 import { withOpenCode2SessionParts } from '../../../native-chat/transcript-history/opencode/opencode2-session-parts'
 import { OPENCODE_TRANSCRIPT_MAX_ROW_BYTES } from '../../../native-chat/transcript-history/opencode/transcript-opencode-part-blocks'
 import type {
@@ -46,16 +50,12 @@ const OPENCODE2_PREVIEW_MESSAGE_WINDOW = 100
 // Capture rows looked up in session_part per query.
 const CAPTURE_PART_BATCH = 100
 
-type SessionRow = {
+type SessionRow = OpenCodeSessionTokens & {
   id: string
   title: string | null
   directory: string | null
   agent: string | null
   model: string | null
-  tokens_input: number
-  tokens_output: number
-  tokens_reasoning: number
-  tokens_cache_read: number
   cost: number
   message_count: number
   time_created: number
@@ -106,6 +106,7 @@ function buildSessionQuery(db: SyncDatabase): string {
                  ${sessionNumberColumnSelect(db, 'tokens_output')} AS tokens_output,
                  ${sessionNumberColumnSelect(db, 'tokens_reasoning')} AS tokens_reasoning,
                  ${sessionNumberColumnSelect(db, 'tokens_cache_read')} AS tokens_cache_read,
+                 ${sessionNumberColumnSelect(db, 'tokens_cache_write')} AS tokens_cache_write,
                  ${sessionNumberColumnSelect(db, 'cost')} AS cost,
                  ${messageCountSubquery} AS message_count,
                  s.time_created,
@@ -263,8 +264,7 @@ export async function parseOpenCode2SqliteSession(args: {
     accumulator.title = normalizeTitleText(row.title ?? '')
     accumulator.cwd = row.directory
     accumulator.model = extractModelId(row.model)
-    accumulator.totalTokens =
-      (row.tokens_input ?? 0) + (row.tokens_output ?? 0) + (row.tokens_reasoning ?? 0)
+    accumulator.totalTokens = sessionTokenTotal(row)
     accumulator.messageCount = row.message_count ?? 0
     updateTimeline(accumulator, row.time_created)
     updateTimeline(accumulator, row.time_updated)

@@ -63,15 +63,15 @@ export function resolveEditorOpenTargetGroupId(
   worktreeId: string,
   explicitTargetGroupId?: string
 ): string | undefined {
-  if (
-    explicitTargetGroupId &&
-    !state.groupsByWorktree?.[worktreeId]?.find((group) => group.id === explicitTargetGroupId)
-      ?.isChatPanel
-  ) {
+  const groups = state.groupsByWorktree?.[worktreeId] ?? []
+  const explicitTargetGroup = explicitTargetGroupId
+    ? groups.find((group) => group.id === explicitTargetGroupId)
+    : undefined
+  // Why: a target captured before its split closed must route like an untargeted open, not into a dead group.
+  if (explicitTargetGroup && !explicitTargetGroup.isChatPanel) {
     return explicitTargetGroupId
   }
 
-  const groups = state.groupsByWorktree?.[worktreeId] ?? []
   if (groups.length === 0) {
     return undefined
   }
@@ -85,7 +85,8 @@ export function resolveEditorOpenTargetGroupId(
   )
   const activeGroup =
     groups.find(
-      (group) => group.id === (explicitTargetGroupId ?? state.activeGroupIdByWorktree?.[worktreeId])
+      (group) =>
+        group.id === (explicitTargetGroup?.id ?? state.activeGroupIdByWorktree?.[worktreeId])
     ) ?? fallbackGroup
   const activeTab = getGroupActiveTab(activeGroup, tabsById)
   if (activeGroup.isChatPanel) {

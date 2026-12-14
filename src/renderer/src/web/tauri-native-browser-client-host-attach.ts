@@ -4,11 +4,17 @@ import {
   BROWSER_CLIENT_FILE_CHANNEL_PROTOCOL_VERSION
 } from '../../../shared/browser/client-hosting/browser-client-file-channel-protocol'
 import {
+  BROWSER_CLIENT_HOST_PAGE_INVENTORY_URL_MAX_LENGTH,
   BrowserClientHostEvent,
   type BrowserClientHostCommandEvent,
   type BrowserClientHostedPageInventory,
   type BrowserHostLeaseAuthority
 } from '../../../shared/browser/client-hosting/browser-client-host-protocol'
+import { isChromeExtensionSchemeUrl } from '../../../shared/browser/client-hosting/browser-client-page-metadata-protocol'
+import {
+  normalizeBrowserNavigationUrl,
+  redactKagiSessionToken
+} from '../../../shared/browser/navigation/browser-url'
 import type { TauriBrowserHostClient } from './tauri-native-browser-client-host'
 import {
   executeTauriBrowserClientHostPageCommand,
@@ -37,9 +43,30 @@ function snapshotInventory(record: HostRecord): BrowserClientHostedPageInventory
     browserProfileId: page.browserProfileId,
     executionHostKey: page.executionHostKey,
     state: 'active' as const,
-    ...(page.currentUrl ? { currentUrl: page.currentUrl } : {}),
+    ...inventoryUrlEntry(page.currentUrl),
     ...(page.workspaceId ? { workspaceId: page.workspaceId } : {})
   }))
+}
+
+function inventoryUrlEntry(currentUrl: string | undefined): { currentUrl?: string } {
+  if (!currentUrl) {
+    return {}
+  }
+  const safeUrl = sanitizeInventoryUrl(currentUrl)
+  return safeUrl === undefined ? {} : { currentUrl: safeUrl }
+}
+
+/** Inventory URLs seed recovery on paired servers: extension pages collapse to blank, file and malformed URLs drop out entirely. */
+function sanitizeInventoryUrl(currentUrl: string): string | undefined {
+  if (isChromeExtensionSchemeUrl(currentUrl)) {
+    return 'about:blank'
+  }
+  const normalized = normalizeBrowserNavigationUrl(currentUrl)
+  if (!normalized || normalized.startsWith('file:')) {
+    return undefined
+  }
+  const safeUrl = redactKagiSessionToken(normalized)
+  return safeUrl.length > BROWSER_CLIENT_HOST_PAGE_INVENTORY_URL_MAX_LENGTH ? undefined : safeUrl
 }
 
 export async function attachTauriBrowserClientHost(

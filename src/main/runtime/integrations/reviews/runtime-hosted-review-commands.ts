@@ -43,6 +43,7 @@ import {
 import type { HostedReviewExecutionOptions } from '../../../source-control/hosted-review-git-options'
 import { createStackedHostedReview } from '../../../source-control/stacked-hosted-review-creation'
 import { guardWslUncPathAccess } from '../../../wsl/filesystem/wsl-unc-access-gate'
+import { assertWorktreeBelongsToLiveGitListing } from './hosted-review-worktree-membership'
 
 type HostedReviewTargetArgs = { repoSelector: string; worktreeSelector?: string }
 
@@ -248,6 +249,11 @@ export class RuntimeHostedReviewCommands {
   ): Promise<CreateHostedReviewResult> {
     const { repo, repoPath } = await this.deps.resolveTarget(args)
     const executionOptions = this.deps.getExecutionOptions(repo, 'interactive')
+    await assertWorktreeBelongsToLiveGitListing(
+      repo,
+      repoPath,
+      executionOptions?.localGitExecOptions?.wslDistro
+    )
     const input = {
       provider: args.provider,
       base: args.base,
@@ -272,6 +278,11 @@ export class RuntimeHostedReviewCommands {
   ): Promise<CreateStackedHostedReviewResult> {
     const { repo, repoPath } = await this.deps.resolveTarget(args)
     const executionOptions = this.deps.getExecutionOptions(repo, 'interactive')
+    await assertWorktreeBelongsToLiveGitListing(
+      repo,
+      repoPath,
+      executionOptions?.localGitExecOptions?.wslDistro
+    )
     const result = await createStackedHostedReview(
       repoPath,
       {

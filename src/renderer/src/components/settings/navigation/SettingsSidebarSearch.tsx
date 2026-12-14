@@ -1,4 +1,4 @@
-import type { KeyboardEvent, RefObject } from 'react'
+import { useState, type KeyboardEvent, type RefObject } from 'react'
 import { Search, X } from 'lucide-react'
 import type { RepoIcon } from '../../../../../shared/repository/appearance/repo-icon'
 import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
@@ -37,17 +37,27 @@ export function SettingsSearchField({
 }: SettingsSearchFieldProps): React.JSX.Element {
   const t = useTranslate()
   const searchShortcutCombos = useShortcutKeyComboDetails('settings.search')
+  // The focus Settings opens with gets no ring; focus that comes back later from the keyboard does.
+  const [showFocusRing, setShowFocusRing] = useState(!searchAutoFocus)
 
   return (
     <div className="border-b border-worktree-sidebar-divider px-3 py-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="@container/search-field relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={searchInputRef}
           autoFocus={searchAutoFocus}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={onKeyDown}
+          focusFeedback={showFocusRing ? 'default' : 'border'}
+          onPointerDown={() => setShowFocusRing(false)}
+          // Leaving the app also blurs the field; coming back is not a new keyboard focus.
+          onBlur={() => {
+            if (document.hasFocus()) {
+              setShowFocusRing(true)
+            }
+          }}
           placeholder={t('auto.components.settings.SettingsSidebar.dbceaa8840', 'Search settings')}
           aria-label={t('auto.components.settings.SettingsSidebar.dbceaa8840', 'Search settings')}
           role="combobox"
@@ -55,10 +65,12 @@ export function SettingsSearchField({
           aria-expanded={expanded}
           aria-controls={expanded ? listboxId : undefined}
           aria-activedescendant={activeOptionId}
-          className="bg-background/60 pl-9 pr-14 text-[13px]"
+          density="row"
+          inset="leadingIcon"
+          adornment={query === '' ? 'searchShortcut' : 'trailing'}
         />
         {query === '' ? (
-          <span className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center">
+          <span className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 items-center @[13rem]/search-field:flex">
             {searchShortcutCombos.map((combo) => (
               <ShortcutKeyCombo
                 key={combo.keys.join('-')}
@@ -74,6 +86,8 @@ export function SettingsSearchField({
             type="button"
             variant="ghost"
             size="icon-xs"
+            // Keep focus in the field so a click on clear doesn't bring back the keyboard ring.
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               onQueryChange('')
               searchInputRef?.current?.focus()

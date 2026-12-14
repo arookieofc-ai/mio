@@ -7,6 +7,7 @@ import {
   type RawGiteaPullRequest
 } from './pull-request-mappers'
 import { shouldHideNonOpenReviewOnDefaultBranch } from '../source-control/repo-default-branch'
+import { findOwnedBranchPullRequest } from './pull-request-head-ownership'
 import { getGiteaRepoRef, type GiteaRepoRef } from './repository-ref'
 import { invalidateGiteaPullRequestScan, scanGiteaPullRequests } from './pull-request-scan-cache'
 import {
@@ -119,8 +120,8 @@ function encodedRepoPath(repo: GiteaRepoRef): string {
   return `${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`
 }
 
-function giteaPullRequestScanKey(repo: GiteaRepoRef): string {
-  return `${configuredApiBaseUrl(repo)}/${encodedRepoPath(repo)}`
+function giteaPullRequestScanKey(repo: GiteaRepoRef, baseUrl?: string): string {
+  return `${baseUrl ?? configuredApiBaseUrl(repo)}/${encodedRepoPath(repo)}`
 }
 
 /** Invalidate after creation so card refreshes cannot reuse a cached miss. */
@@ -150,15 +151,6 @@ async function normalizePullRequest(
 ): Promise<GiteaPullRequestInfo | null> {
   const status = await getCommitStatus(repo, raw.head?.sha?.trim())
   return mapGiteaPullRequest(raw, status)
-}
-
-function matchesBranch(raw: RawGiteaPullRequest, branchName: string): boolean {
-  const ref = raw.head?.ref?.trim()
-  if (ref === branchName) {
-    return true
-  }
-  const label = raw.head?.label?.trim()
-  return label === branchName || label?.endsWith(`:${branchName}`) === true
 }
 
 export async function getGiteaAuthStatus(): Promise<GiteaAuthStatus> {
@@ -254,12 +246,15 @@ export async function getGiteaPullRequestForBranch(
   }
 
   if (branchName) {
+    // Snapshot the base so a mid-scan config change cannot mix pages across servers.
+    const scanBaseUrl = configuredApiBaseUrl(repo)
+    const scanKey = giteaPullRequestScanKey(repo, scanBaseUrl)
     const pullRequests = await scanGiteaPullRequests(
       // Strict scans must not inherit an empty result produced by a failed lenient scan.
-      throwOnFailure ? `${giteaPullRequestScanKey(repo)}::strict` : giteaPullRequestScanKey(repo),
+      throwOnFailure ? `${scanKey}::strict` : scanKey,
       (page) =>
-        requestJson<RawGiteaPullRequest[]>(
-          repo,
+        requestJsonAtBase<RawGiteaPullRequest[]>(
+          scanBaseUrl,
           `/repos/${encodedRepoPath(repo)}/pulls`,
           {
             searchParams: {
@@ -275,7 +270,13 @@ export async function getGiteaPullRequestForBranch(
       PULL_REQUEST_PAGE_LIMIT,
       MAX_PULL_REQUEST_PAGES
     )
-    const raw = pullRequests.find((item) => matchesBranch(item, branchName))
+    const raw = await findOwnedBranchPullRequest(pullRequests, {
+      repoPath,
+      branchName,
+      linkedPRNumber,
+      connectionId,
+      localGitOptions: getHostedReviewLocalGitOptions(options)
+    })
     if (raw) {
       const hideOnDefaultBranch = await shouldHideNonOpenReviewOnDefaultBranch({
         state: mapGiteaPullRequestState(raw),

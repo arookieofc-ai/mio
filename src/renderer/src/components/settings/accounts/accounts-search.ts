@@ -4,16 +4,6 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
 
-const quotaStatusKeywords = () => [
-  ...translateSearchKeyword('auto.components.settings.accounts.search.e949b08ffb', 'rate limit'),
-  ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
-]
-
-const SHARED_SEARCH_KEYWORDS = {
-  account: () =>
-    translateSearchKeyword('auto.components.settings.accounts.search.06662af91e', 'account')
-}
-
 export const ACCOUNTS_SECTION_IDS = {
   codex: 'accounts-codex',
   minimax: 'accounts-minimax',
@@ -30,7 +20,7 @@ export const getAccountsLocationSearchEntries = createLocalizedCatalog(() => [
       'Choose whether provider accounts are inspected and added on this device or in WSL.'
     ),
     keywords: [
-      ...SHARED_SEARCH_KEYWORDS.account(),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.06662af91e', 'account'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.593720c17f', 'location'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.bdbd1e668e', 'windows'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.0b4d948eb5', 'wsl'),
@@ -50,8 +40,15 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.70d1b8def5', 'codex'),
-      ...SHARED_SEARCH_KEYWORDS.account(),
-      ...quotaStatusKeywords(),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.06662af91e', 'account'),
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.e949b08ffb',
+        'rate limit'
+      ),
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.86edc96bc9',
+        'status bar'
+      ),
       ...translateSearchKeyword('auto.components.settings.accounts.search.c759741d77', 'quota'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.f2d666a886', 'optional'),
       ...translateSearchKeyword(
@@ -62,6 +59,11 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword(
         'auto.components.settings.accounts.search.042885c07c',
         'out of date'
+      ),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.54c541fc6e',
+        'Codex accounts'
       )
     ]
   },
@@ -74,7 +76,7 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.70d1b8def5', 'codex'),
-      ...SHARED_SEARCH_KEYWORDS.account(),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.06662af91e', 'account'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.5b3f18ef4a', 'switch'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.8b06729e0f', 'active'),
       ...translateSearchKeyword(
@@ -102,7 +104,11 @@ export const getAccountsOpencodeSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.accounts.search.61f7d1fcbe', 'cookie'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.9c4e40cf6b', 'session'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.37020a02c2', 'console'),
-      ...quotaStatusKeywords()
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.e949b08ffb',
+        'rate limit'
+      ),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
     ]
   },
   {
@@ -119,7 +125,11 @@ export const getAccountsOpencodeSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.accounts.search.be8b621bdc', 'workspace'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.421c6be25e', 'id'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.7e67d7d1b6', 'wrk'),
-      ...quotaStatusKeywords()
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.e949b08ffb',
+        'rate limit'
+      ),
+      ...translateSearchKeyword('auto.components.settings.accounts.search.86edc96bc9', 'status bar')
     ]
   }
 ])
@@ -140,7 +150,19 @@ export const getAccountsMiniMaxSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.accounts.search.3a9b6d2c4e', 'api key'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.5d8f1a3b7c', 'china'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.7e2a4b8c1d', 'overseas'),
-      ...quotaStatusKeywords()
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.e949b08ffb',
+        'rate limit'
+      ),
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.86edc96bc9',
+        'status bar'
+      ),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.9b6ce52c36',
+        'MiniMax usage'
+      )
     ]
   }
 ])
@@ -158,7 +180,19 @@ export const getAccountsGrokSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.accounts.search.c1b5f9d7e0', 'xai'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.b0a4e8c6d9', 'oauth'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.a9f3d7b5c8', 'login'),
-      ...quotaStatusKeywords()
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.e949b08ffb',
+        'rate limit'
+      ),
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.86edc96bc9',
+        'status bar'
+      ),
+      // Keeps the English title phrase findable after the title is translated.
+      ...translateSearchKeyword(
+        'auto.components.settings.accounts.search.f4a8c2e1b7',
+        'Grok (xAI) Usage'
+      )
     ]
   }
 ])

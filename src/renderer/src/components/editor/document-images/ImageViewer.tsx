@@ -1,4 +1,3 @@
-import { formatByteSize } from '@/lib/files/file-byte-size'
 import { Image as ImageIcon, Maximize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { type JSX, type SyntheticEvent, useMemo, useState } from 'react'
 import { cn } from '@/lib/class-names'
@@ -13,6 +12,7 @@ import { useViewerZoomCommands } from '../viewer-viewport/use-viewer-zoom-comman
 import { useSvgObjectUrl } from './use-svg-object-url'
 import { useTranslate } from '@/i18n/use-translate'
 import { buildImageDataUri } from '../../../../../shared/file-preview/image-data-uri'
+import { formatBytesOneDecimal } from '../../../../../shared/text/format-bytes'
 import {
   decodeSvgBase64,
   readSvgIntrinsicSize
@@ -87,12 +87,12 @@ export default function ImageViewer({
   const imageSize = svgSize ?? (loaded && loaded.key === loadedKey ? loaded.size : null)
   const estimatedSize = useMemo(() => {
     if (svgMarkup !== null) {
-      return formatByteSize(new Blob([svgMarkup]).size)
+      return formatBytesOneDecimal(new Blob([svgMarkup]).size)
     }
     if (src && byteSize === undefined) {
       return ''
     }
-    return formatByteSize(byteSize ?? Math.floor((cleanedContent.length * 3) / 4))
+    return formatBytesOneDecimal(byteSize ?? Math.floor((cleanedContent.length * 3) / 4))
   }, [byteSize, cleanedContent, src, svgMarkup])
 
   if (isPdf) {

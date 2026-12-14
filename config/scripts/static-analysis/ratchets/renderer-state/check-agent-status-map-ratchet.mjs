@@ -191,7 +191,7 @@ export function collect(root = process.cwd()) {
       'src/renderer/src',
       'tests'
     ],
-    { cwd: root, encoding: 'utf8' }
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true }
   )
     .split('\0')
     .filter((file) => /\.[jt]sx?$/.test(file) && fs.existsSync(path.join(root, file)))

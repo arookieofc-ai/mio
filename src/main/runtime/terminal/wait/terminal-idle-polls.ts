@@ -110,6 +110,8 @@ export class RuntimeTerminalIdlePolls {
     if (!this.sweepTimer) {
       this.sweepTimer = startRepeatingTimer(() => this.sweep(), this.deps.intervalMs)
     }
+    // A short wait can expire before the first sweep requests a repaint.
+    this.deps.requestReattachedRepaint?.(pty.ptyId)
     // Probe weak ready immediately; short automation waits may expire before the next sweep.
     if (verdict?.kind === 'ready-weak') {
       void this.tick(entry)

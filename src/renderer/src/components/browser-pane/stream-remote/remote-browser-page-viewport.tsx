@@ -3,6 +3,10 @@ import { Globe, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { isBlankBrowserUrl } from '@/lib/browser/palette/browser-palette-search'
+import {
+  ComposingKeyboardProxy,
+  recordComposingKeyboardProxyAnchor
+} from '@/lib/text-input/ime/composing-keyboard-proxy'
 import type {
   BrowserCertificateFailure,
   BrowserCertificateProceedResult,
@@ -19,15 +23,22 @@ import { ReopenBrowserPageOnServerButton } from '../navigate/reopen-on-server/Re
 import { resolveActiveBrowserLoadFailure } from '../navigate/browser-load-failure-for-url'
 import { BrowserNewTabPage } from '../new-tab/BrowserNewTabPage'
 import {
+  shouldShowRemoteBrowserNewTabPage,
+  useRemoteBrowserPendingInitialOpen
+} from './remote-browser-initial-open'
+import {
   canReconnectRemoteBrowserStream,
   type RemoteBrowserStreamStatus
 } from './remote-browser-stream-status'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RemoteBrowserRuntimeTarget } from './remote-browser-page-input-model'
+import type { RemoteBrowserKeyboardProxyHandlers } from './use-remote-browser-page-keyboard'
 
 export function RemoteBrowserPageViewport({
   remoteViewportRef,
   imageRef,
+  keyboardProxyRef,
+  attachKeyboardProxy,
   frameUrl,
   frameMetadata,
   busy,
@@ -49,12 +60,16 @@ export function RemoteBrowserPageViewport({
   onBeforeProceedCertificate,
   handleRemotePointerDown,
   handleRemotePointerUp,
+  handleRemotePointerMove,
   handleRemoteContextMenu,
-  handleRemoteScreenshotKeyDown,
-  handleRemoteScreenshotPaste
+  keyboardProxyHandlers
 }: {
   remoteViewportRef: React.RefObject<HTMLDivElement | null>
   imageRef: React.RefObject<HTMLImageElement | null>
+  /** Holds the page's keyboard focus, so host input methods compose. */
+  keyboardProxyRef: React.RefObject<HTMLTextAreaElement | null>
+  /** Sets keyboardProxyRef and attaches the native beforeinput listener when the proxy mounts. */
+  attachKeyboardProxy: (node: HTMLTextAreaElement | null) => void
   frameUrl: string | null
   frameMetadata: BrowserScreencastFrameMetadata | null
   busy: boolean
@@ -77,9 +92,10 @@ export function RemoteBrowserPageViewport({
   onBeforeProceedCertificate: () => void
   handleRemotePointerDown: (event: React.PointerEvent<HTMLImageElement>) => void
   handleRemotePointerUp: (event: React.PointerEvent<HTMLImageElement>) => void
+  /** Tracks touches for cancellation; no hover is forwarded from this pane. */
+  handleRemotePointerMove: (event: React.PointerEvent<HTMLImageElement>) => void
   handleRemoteContextMenu: (event: React.MouseEvent<HTMLImageElement>) => void
-  handleRemoteScreenshotKeyDown: (event: React.KeyboardEvent<HTMLImageElement>) => void
-  handleRemoteScreenshotPaste: (event: React.ClipboardEvent<HTMLImageElement>) => void
+  keyboardProxyHandlers: RemoteBrowserKeyboardProxyHandlers
 }): React.JSX.Element {
   const t = useTranslate()
   const remoteFrameStyle = useMemo(() => getRemoteBrowserFrameStyle(frameMetadata), [frameMetadata])
@@ -96,11 +112,16 @@ export function RemoteBrowserPageViewport({
   const remoteFailureUrl = loadError?.validatedUrl ?? browserTab.url
   const remoteFailureExternalUrl = resolveRemoteFailureExternalUrl(remoteFailureUrl)
   const showRemoteFailureOverlay = Boolean(loadError) && !isBlankBrowserUrl(remoteFailureUrl)
+  const showNewTabPage = shouldShowRemoteBrowserNewTabPage(
+    isBlankBrowserUrl(browserTab.url),
+    useRemoteBrowserPendingInitialOpen(browserTab.id)
+  )
 
   return (
     <div
       ref={remoteViewportRef}
       tabIndex={-1}
+      onPointerDownCapture={recordComposingKeyboardProxyAnchor}
       // Why a size container: the frame letterboxes itself in cq units of this pane.
       className="@container-size relative min-h-0 flex-1 overflow-hidden bg-background"
     >
@@ -116,21 +137,37 @@ export function RemoteBrowserPageViewport({
         </div>
       ) : null}
       {frameUrl ? (
-        <img
-          data-testid="remote-browser-frame"
-          ref={imageRef}
-          src={frameUrl}
-          alt=""
-          tabIndex={0}
-          style={remoteFrameStyle}
-          className="absolute top-0 left-0 max-w-none cursor-default bg-white outline-none"
-          onPointerDown={handleRemotePointerDown}
-          onPointerUp={handleRemotePointerUp}
-          onContextMenu={handleRemoteContextMenu}
-          onKeyDown={handleRemoteScreenshotKeyDown}
-          onPaste={handleRemoteScreenshotPaste}
-          draggable={false}
-        />
+        <>
+          <img
+            data-testid="remote-browser-frame"
+            ref={imageRef}
+            src={frameUrl}
+            alt=""
+            tabIndex={0}
+            style={remoteFrameStyle}
+            className="absolute top-0 left-0 max-w-none cursor-default bg-white outline-none"
+            onPointerDown={handleRemotePointerDown}
+            onPointerMove={handleRemotePointerMove}
+            onPointerLeave={handleRemotePointerMove}
+            onPointerCancel={handleRemotePointerMove}
+            onPointerUp={handleRemotePointerUp}
+            onContextMenu={handleRemoteContextMenu}
+            // Keyboard focus belongs to the proxy, so a Tab or a focus call on the frame lands there.
+            onFocus={() => keyboardProxyRef.current?.focus({ preventScroll: true })}
+            draggable={false}
+          />
+          <ComposingKeyboardProxy
+            ref={attachKeyboardProxy}
+            data-browser-keyboard-proxy=""
+            aria-label={t('auto.components.browser.pane.BrowserPane.572046436a', 'Remote browser')}
+            onKeyDown={keyboardProxyHandlers.onKeyDown}
+            onKeyUp={keyboardProxyHandlers.onKeyUp}
+            onBlur={keyboardProxyHandlers.onBlur}
+            onPaste={keyboardProxyHandlers.onPaste}
+            onCompositionEnd={keyboardProxyHandlers.onText}
+            onInput={keyboardProxyHandlers.onText}
+          />
+        </>
       ) : (
         <div className="absolute inset-0 flex items-center justify-center px-6 text-center">
           <div className="flex max-w-sm flex-col items-center gap-2">
@@ -153,7 +190,7 @@ export function RemoteBrowserPageViewport({
           </div>
         </div>
       )}
-      {isBlankBrowserUrl(browserTab.url) ? (
+      {showNewTabPage ? (
         <BrowserNewTabPage worktreeId={worktreeId} onOpenUrl={onNavigateToUrl} />
       ) : null}
       {showRemoteFailureOverlay && loadError ? (

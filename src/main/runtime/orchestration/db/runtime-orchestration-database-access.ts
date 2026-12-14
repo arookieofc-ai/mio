@@ -59,12 +59,18 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends MioRuntimeWithA
   }
 
   setOrchestrationDb(db: OrchestrationDb): void {
+    this.releaseUsageLimitStalls()
     this.orchestrationDbMaintenance?.stop()
     this.orchestrationDbMaintenance = undefined
     this.orchestrationFederation.resetForDatabaseChange()
     this.mailPointerRepointScheduler.clear()
     this._orchestrationDb = db
     this.bindOrchestrationDatabase(db)
+  }
+
+  /** A reset removed the escalations held workers' reminders keep: none is owed any more. */
+  releaseUsageLimitStalls(): void {
+    this.workerTurnStopReportDeps.usageLimitStall?.dispose()
   }
 
   private bindOrchestrationDatabase(db: OrchestrationDb): void {

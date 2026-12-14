@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mio-step-zoom"
+description = "Enables the mio_step_zoom command without any pre-configured scope."
+commands.allow = ["mio_step_zoom"]
+
+[[permission]]
+identifier = "deny-mio-step-zoom"
+description = "Denies the mio_step_zoom command without any pre-configured scope."
+commands.deny = ["mio_step_zoom"]

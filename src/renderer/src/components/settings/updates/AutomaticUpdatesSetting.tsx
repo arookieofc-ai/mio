@@ -5,23 +5,36 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
-import { Switch } from '../../ui/switch'
-import { SettingsRow } from '../form-controls/SettingsFormControls'
+import {
+  AUTOMATIC_UPDATE_MODES,
+  automaticUpdateSettingsForMode,
+  resolveAutomaticUpdateMode,
+  type AutomaticUpdateMode
+} from '../../../../../shared/updater/automatic-update-mode'
+import { SettingsRow, SettingsSegmentedControl } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import { getAutomaticUpdatesSettingCopy } from './automatic-updates-copy'
+import {
+  getAutomaticUpdateModeDescription,
+  getAutomaticUpdateModeLabel,
+  getAutomaticUpdatesSettingCopy
+} from './automatic-updates-copy'
 
 export function AutomaticUpdatesSetting(): React.JSX.Element {
   const t = useTranslate()
-  const enabled = useAppStore((state) => state.settings?.automaticUpdates === true)
+  const mode = useAppStore((state) => resolveAutomaticUpdateMode(state.settings))
   const settingsLoaded = useAppStore((state) => state.settings !== null)
   const updateSettings = useAppStore((state) => state.updateSettingsOrThrow)
-  const switchId = useId()
+  const labelId = useId()
+  const descriptionId = useId()
   const [saving, setSaving] = useState(false)
   const { title, description } = getAutomaticUpdatesSettingCopy(t)
 
-  function toggleAutomaticUpdates(): void {
+  function selectMode(next: AutomaticUpdateMode): void {
+    if (next === mode) {
+      return
+    }
     setSaving(true)
-    void updateSettings({ automaticUpdates: !enabled })
+    void updateSettings(automaticUpdateSettingsForMode(next))
       .catch(() => {
         toast.error(t('settings.automaticUpdates.saveFailed', 'Could not save automatic updates.'))
       })
@@ -29,10 +42,13 @@ export function AutomaticUpdatesSetting(): React.JSX.Element {
   }
 
   return (
-    <SearchableSetting title={title} description={description}>
+    <SearchableSetting
+      title={title}
+      description={description}
+      keywords={['update', 'automatic', 'behavior', 'disable', 'off', 'manual', 'check', 'install']}
+    >
       <SettingsRow
-        label={title}
-        htmlFor={switchId}
+        label={<span id={labelId}>{title}</span>}
         labelAccessory={
           <Tooltip>
             <TooltipTrigger asChild>
@@ -50,12 +66,19 @@ export function AutomaticUpdatesSetting(): React.JSX.Element {
             </TooltipContent>
           </Tooltip>
         }
+        description={<span id={descriptionId}>{getAutomaticUpdateModeDescription(mode, t)}</span>}
         control={
-          <Switch
-            id={switchId}
-            checked={enabled}
-            onCheckedChange={toggleAutomaticUpdates}
-            disabled={!settingsLoaded || saving}
+          <SettingsSegmentedControl
+            value={mode}
+            onChange={selectMode}
+            ariaLabelledBy={labelId}
+            ariaDescribedBy={descriptionId}
+            size="sm"
+            options={AUTOMATIC_UPDATE_MODES.map((option) => ({
+              value: option,
+              label: getAutomaticUpdateModeLabel(option, t),
+              disabled: !settingsLoaded || saving
+            }))}
           />
         }
       />

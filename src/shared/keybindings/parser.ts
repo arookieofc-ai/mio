@@ -1,4 +1,3 @@
-import { keyTokenFromAlias } from './key-token-text'
 import type { KeybindingInput, ModifierToken, ParsedKeybinding } from './types'
 
 export function hasModifier(
@@ -16,6 +15,69 @@ export function hasModifier(
   }
   return Boolean(input.shift ?? input.shiftKey)
 }
+
+const SIMPLE_KEY_TOKENS = new Map<string, string>(
+  Object.entries({
+    '[': 'BracketLeft',
+    ']': 'BracketRight',
+    '{': 'BracketLeft',
+    '}': 'BracketRight',
+    '-': 'Minus',
+    _: 'Underscore',
+    '=': 'Equal',
+    '+': 'Plus',
+    ',': 'Comma',
+    '.': 'Period',
+    '/': 'Slash',
+    '\\': 'Backslash',
+    ';': 'Semicolon',
+    "'": 'Quote',
+    '`': 'Backquote',
+    RETURN: 'Enter',
+    ESC: 'Escape',
+    SPACEBAR: 'Space',
+    PGUP: 'PageUp',
+    PGDN: 'PageDown',
+    PLUS: 'Plus',
+    MINUS: 'Minus',
+    EQUAL: 'Equal',
+    UNDERSCORE: 'Underscore',
+    ARROWLEFT: 'ArrowLeft',
+    LEFT: 'ArrowLeft',
+    ARROWRIGHT: 'ArrowRight',
+    RIGHT: 'ArrowRight',
+    ARROWUP: 'ArrowUp',
+    UP: 'ArrowUp',
+    ARROWDOWN: 'ArrowDown',
+    DOWN: 'ArrowDown',
+    PAGEUP: 'PageUp',
+    PAGEDOWN: 'PageDown',
+    HOME: 'Home',
+    END: 'End',
+    BACKSPACE: 'Backspace',
+    DELETE: 'Delete',
+    DEL: 'Delete',
+    INSERT: 'Insert',
+    INS: 'Insert',
+    ENTER: 'Enter',
+    TAB: 'Tab',
+    ESCAPE: 'Escape',
+    SPACE: 'Space',
+    BRACKETLEFT: 'BracketLeft',
+    BRACKETRIGHT: 'BracketRight',
+    NUMPADADD: 'NumpadAdd',
+    NUMPADSUBTRACT: 'NumpadSubtract',
+    ADD: 'NumpadAdd',
+    SUBTRACT: 'NumpadSubtract',
+    COMMA: 'Comma',
+    PERIOD: 'Period',
+    SLASH: 'Slash',
+    BACKSLASH: 'Backslash',
+    SEMICOLON: 'Semicolon',
+    QUOTE: 'Quote',
+    BACKQUOTE: 'Backquote'
+  })
+)
 
 function isFunctionKeyToken(key: string): boolean {
   return /^F([1-9]|1[0-9]|2[0-4])$/.test(key)
@@ -41,7 +103,7 @@ export function normalizeKeyToken(token: string): string | null {
     return upper
   }
 
-  return keyTokenFromAlias(upper)
+  return SIMPLE_KEY_TOKENS.get(upper) ?? null
 }
 
 export function parseModifierToken(rawPart: string): ModifierToken | null {

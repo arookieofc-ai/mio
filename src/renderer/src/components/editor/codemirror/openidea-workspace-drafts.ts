@@ -1,6 +1,7 @@
 import type { Text } from '@codemirror/state'
 import type { OpenIdeaRenameFile } from '../../../../../shared/rpc-contract/editor/openidea-document'
 import { toLf } from '../../../../../shared/editor/saving/editor-end-of-line'
+import { stripByteOrderMark } from '../../../../../shared/text/byte-order-mark'
 import {
   normalizeRuntimePathForComparison,
   resolveRuntimePath
@@ -123,14 +124,15 @@ export async function pinWorkspaceDrafts(
     )
     pins.push({ route: target.route, handle: sourcePin.handle, key: sourceKey })
     for (const [key, draft] of drafts) {
+      const text = toLf(stripByteOrderMark(draft.text))
       if (key === sourceKey) {
-        if (toLf(draft.text) !== source.toString()) {
+        if (text !== source.toString()) {
           throw new Error(changed)
         }
         continue
       }
       const route = { ...target.route, relativePath: draft.relativePath }
-      const opened = await send(route, { kind: 'open', text: toLf(draft.text) })
+      const opened = await send(route, { kind: 'open', text })
       if (opened.kind !== 'opened') {
         throw new Error(changed)
       }

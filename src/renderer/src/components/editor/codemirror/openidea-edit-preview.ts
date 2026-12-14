@@ -1,7 +1,4 @@
-import {
-  detectDominantEol,
-  restoreEol
-} from '../../../../../shared/editor/saving/editor-end-of-line'
+import { restoreSourceFormat } from './codemirror-file-format'
 import {
   normalizeRuntimePathForComparison,
   resolveRuntimePath
@@ -209,7 +206,7 @@ export function createEditPreview(
         const text = await readEditedDraft(route, handle, ticket, pin.handle, history)
         const original = originals.get(pin.key)
         if (original) {
-          updated.set(pin.key, restoreEol(text, detectDominantEol(original.text)))
+          updated.set(pin.key, restoreSourceFormat(original.text, text))
         }
       }
       updateOpenFiles(workspace, changes, expected, updated)

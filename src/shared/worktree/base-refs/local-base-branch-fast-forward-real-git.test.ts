@@ -69,11 +69,16 @@ async function createBehindRepo(): Promise<Fixture> {
 
 /** Real git; `afterInspection` runs once the drift count returns. */
 function realGit(fixture: Fixture, afterInspection?: () => Promise<void> | void) {
-  const run = (args: string[], cwd: string) =>
+  const run = (args: string[], cwd: string, stdin?: string) =>
     new Promise<{ stdout: string }>((resolve, reject) => {
-      execFile('git', args, { cwd, env: fixture.env, encoding: 'utf8' }, (error, stdout, stderr) =>
-        error ? reject(Object.assign(error, { stdout, stderr })) : resolve({ stdout })
+      const child = execFile(
+        'git',
+        args,
+        { cwd, env: fixture.env, encoding: 'utf8' },
+        (error, stdout, stderr) =>
+          error ? reject(Object.assign(error, { stdout, stderr })) : resolve({ stdout })
       )
+      child.stdin?.end(stdin ?? '')
     })
   const listWorktrees = async (repoPath: string) =>
     parseWorktreeList((await run(['worktree', 'list', '--porcelain'], repoPath)).stdout)
@@ -89,11 +94,11 @@ function realGit(fixture: Fixture, afterInspection?: () => Promise<void> | void)
       reserved: false,
       ownerPath: (await listWorktrees(repoPath)).find((wt) => wt.branch === fullRef)?.path
     }),
-    updateRefUnlessInUse: async (repoPath, fullRef, args) => {
+    updateRefUnlessInUse: async (repoPath, fullRef, args, stdin) => {
       if ((await listWorktrees(repoPath)).some((wt) => wt.branch === fullRef)) {
         return false
       }
-      await git.exec(args, repoPath)
+      await run(args, repoPath, stdin)
       return true
     }
   }
@@ -181,6 +186,19 @@ describe('fastForwardLocalBaseBranch against real Git', () => {
     expect(fixture.git(['rev-parse', 'main'])).toBe(fixture.remoteOid)
     expect(fixture.git(['symbolic-ref', 'HEAD'])).toBe('refs/heads/develop')
     expect(await readFile(join(fixture.repoPath, 'version.txt'), 'utf8')).toBe('one\n')
+  })
+
+  it('refuses the write when the remote-tracking ref moved after the inspection', async () => {
+    const fixture = await createBehindRepo()
+    fixture.git(['checkout', '--quiet', '-b', 'develop'])
+    const moveRemote = () => {
+      fixture.git(['update-ref', 'refs/remotes/origin/main', fixture.localOid])
+    }
+
+    const outcome = await fastForward(fixture, realGit(fixture, moveRemote).git)
+
+    expect(outcome).toEqual({ status: 'nothing_to_do' })
+    expect(fixture.git(['rev-parse', 'main'])).toBe(fixture.localOid)
   })
 
   it('flags a local branch hidden below a shallow boundary, and moves it once history is complete', async () => {

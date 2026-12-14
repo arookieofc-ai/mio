@@ -82,7 +82,7 @@ export function BotItemsSection({
     }
     if (items.length === 0 && !filtered) {
       return asking ? (
-        <p className="px-6 py-1.5 text-center text-xs text-muted-foreground">
+        <p className="px-2 py-1.5 text-left text-xs text-muted-foreground">
           {t(
             'bots.items.empty.short',
             'No items yet. When {{bot}} takes something on, it shows up here.',
@@ -90,11 +90,13 @@ export function BotItemsSection({
           )}
         </p>
       ) : (
-        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-xs text-muted-foreground">
-          <ListChecks className="size-5" />
-          <b className="text-[13px] font-medium text-foreground">
-            {t('bots.items.empty.title', 'No items yet')}
-          </b>
+        <div className="flex flex-col gap-2 px-2 py-12 text-left text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <ListChecks className="size-4 shrink-0" />
+            <b className="text-[13px] font-medium text-foreground">
+              {t('bots.items.empty.title', 'No items yet')}
+            </b>
+          </div>
           {t(
             'bots.items.empty.body',
             'When {{bot}} takes on something for you, it shows up here with what it is doing and what it needs from you.',

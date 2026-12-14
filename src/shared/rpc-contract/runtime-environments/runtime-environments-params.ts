@@ -61,6 +61,7 @@ export const RuntimeEnvironmentsCallParams = lazyZodSchema(() =>
     method: requiredString('method'),
     params: z.unknown().optional(),
     timeoutMs: OptionalPositiveInt,
+    responseTimeoutMs: OptionalPositiveInt,
     expectedEnvironmentPairingRevision: OptionalFiniteNumber,
     expectedEnvironmentRuntimeId: OptionalString,
     background: OptionalBoolean,

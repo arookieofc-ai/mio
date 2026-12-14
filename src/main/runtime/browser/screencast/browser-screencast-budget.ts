@@ -78,6 +78,13 @@ export function hasScreencastViewportSize(viewport: BrowserScreencastViewport): 
   return viewport.viewportWidth !== undefined && viewport.viewportHeight !== undefined
 }
 
+export const CLEARED_SCREENCAST_VIEWPORT: BrowserScreencastViewport = {
+  viewportWidth: undefined,
+  viewportHeight: undefined,
+  deviceScaleFactor: undefined,
+  mobile: false
+}
+
 export function clampInteger(
   value: number | undefined,
   min: number,

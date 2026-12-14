@@ -2,8 +2,6 @@ import type { SkillSharePreview } from '../../../../../shared/skills/sharing/ski
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 
-export { formatByteSize as byteLabel } from '@/lib/files/file-byte-size'
-
 function scriptCountLabel(count: number, t: Translate = translate): string {
   return t('auto.components.skills.share.script', '{{count}} scripts', {
     count,

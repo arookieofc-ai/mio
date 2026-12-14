@@ -220,10 +220,16 @@ async function follow(
       if (!opened) {
         opened = true
         // Only the server's own session: this computer's browser has this computer's logins.
-        if (
-          openBotHostPageOrSay(hostId, flow.prompt.verificationUrl, { bot, local: 'system' }) ===
-          'unrouted'
-        ) {
+        const openedPage = await openBotHostPageOrSay(hostId, flow.prompt.verificationUrl, {
+          bot,
+          local: 'system',
+          isCurrent: () => entry.flowId === flow.flowId
+        })
+        // A newer flow replaced this one while it waited: never cancel that one.
+        if (entry.flowId !== flow.flowId) {
+          return
+        }
+        if (openedPage === 'unrouted') {
           cancelBotHostSignIn(hostId)
           return
         }

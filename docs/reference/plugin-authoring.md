@@ -206,7 +206,8 @@ environment, so `git` credential helpers (such as libsecret) and ssh-agent can r
 Mio started in. `MIO_USER_DATA_PATH` names the profile Mio runs from, and on Windows the
 worker also keeps `APPDATA` and `LOCALAPPDATA`, so the `mio` CLI reaches the running app. `GIT_TERMINAL_PROMPT=0` is set, so `git` fails instead of asking
 for a password. TLS trust settings (`NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `SSL_CERT_FILE`,
-`SSL_CERT_DIR`) pass through when Mio's launch environment sets them.
+`SSL_CERT_DIR`, `GIT_SSL_CAINFO`, `GIT_SSL_CAPATH`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`) pass
+through when Mio's launch environment sets them.
 This filter only keeps secrets held in Mio's environment out of plugins; it is not a sandbox. A
 worker runs as you and can read your files, saved logins and SSH keys like any other program.
 

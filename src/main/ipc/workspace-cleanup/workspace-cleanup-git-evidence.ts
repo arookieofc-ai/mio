@@ -1,5 +1,6 @@
 import { getStatus } from '../../git/source-control/status/status-read'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
+import { offlineGitEnv } from '../../git/command-runner/git-environment/git-process-env'
 import type { GitStatusResult } from '../../../shared/git/status/git-status-types'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { Worktree } from '../../../shared/worktree/types'
@@ -38,6 +39,8 @@ export type WorkspaceCleanupGitEvidence = {
   checkedAt: number | null
   dirtyFileCount?: number | null
   merge?: WorkspaceCleanupMergeEvidence
+  /** HEAD is reachable from a local remote-tracking ref (as of the last fetch). */
+  headOnRemote?: boolean
   atRiskLocalFiles: WorktreeAtRiskLocalFiles | null
   blockers: WorkspaceCleanupBlocker[]
 }
@@ -135,6 +138,7 @@ export async function readWorkspaceCleanupGitEvidence(
   )
   // Commits already in the base, a merged review or the coordinator's branch are not at risk, even after a squash rewrote them.
   const headLanded = isWorkspaceCleanupHeadLanded(merge)
+  let headOnRemote = false
   if (!headLanded && upstreamAhead !== null && upstreamAhead > 0) {
     blockers.push('unpushed-commits')
   } else if (!headLanded && clean) {
@@ -144,6 +148,8 @@ export async function readWorkspaceCleanupGitEvidence(
       blockers.push('unknown-base')
     } else if (unpushedCommitCount > 0) {
       blockers.push('unpushed-commits')
+    } else {
+      headOnRemote = true
     }
   }
 
@@ -159,6 +165,7 @@ export async function readWorkspaceCleanupGitEvidence(
     checkedAt,
     dirtyFileCount: countWorkspaceCleanupDirtyFiles(status),
     ...(merge ? { merge } : {}),
+    ...(headOnRemote ? { headOnRemote: true } : {}),
     atRiskLocalFiles,
     blockers: uniqueWorkspaceCleanupGitBlockers(blockers)
   }
@@ -191,6 +198,7 @@ async function readUnpushedCommitCount(
       (signal) =>
         gitExecFileAsync(['rev-list', '--count', 'HEAD', '--not', '--remotes'], {
           cwd: worktree.path,
+          env: offlineGitEnv(),
           signal
         }),
       WORKSPACE_CLEANUP_GIT_READ_TIMEOUT_MS,

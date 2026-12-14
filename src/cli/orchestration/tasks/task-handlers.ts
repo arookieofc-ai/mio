@@ -10,11 +10,13 @@ import {
 import {
   getOptionalPositiveIntegerFlag,
   getOptionalStringFlag,
+  getPresentStringFlag,
   getRequiredStringFlag
 } from '../../arguments/flags'
 import { RuntimeClientError } from '../../runtime/connection/types'
 import { abbreviateOrchestrationTasks } from '../../../shared/orchestration/orchestration-task-summary'
 import { escapeTerminalControlCharacters } from '../../../shared/terminal/output/terminal-control-character-escape'
+import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import {
   formatPipelineNodeExecution,
   type PipelineNodeExecution,
@@ -47,20 +49,22 @@ function isTaskStatusValue(value: string): value is (typeof TASK_STATUS_VALUES)[
 
 export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
   'orchestration task-create': async ({ flags, client, cwd, json }) => {
+    // Validate flags before the caller lookup so a bad flag fails without any RPC.
+    const params = {
+      spec: await readTextOrFileFlag(flags, cwd, 'spec', true),
+      taskTitle: getOptionalStringFlag(flags, 'task-title'),
+      displayName: getOptionalStringFlag(flags, 'display-name'),
+      deps: getOptionalStringFlag(flags, 'deps'),
+      // An empty --parent must fail: a dropped parent silently creates a root task.
+      parent: getPresentStringFlag(flags, 'parent'),
+      run: getOptionalStringFlag(flags, 'run')
+    }
     const callerTerminalHandle = await resolveCoordinatorTerminalHandle(flags, cwd, client)
     const result = await callOrchestrationMutation<TaskReceiptResult>(
       client,
       flags,
       'orchestration.taskCreate',
-      {
-        spec: await readTextOrFileFlag(flags, cwd, 'spec', true),
-        taskTitle: getOptionalStringFlag(flags, 'task-title'),
-        displayName: getOptionalStringFlag(flags, 'display-name'),
-        deps: getOptionalStringFlag(flags, 'deps'),
-        parent: getOptionalStringFlag(flags, 'parent'),
-        run: getOptionalStringFlag(flags, 'run'),
-        callerTerminalHandle
-      }
+      { ...params, callerTerminalHandle }
     )
     if (!flags.has('full')) {
       printOrchestrationResult(result, json, TASK_RECEIPT_VIEW)
@@ -107,7 +111,7 @@ export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
       const tasks = r.tasks
         .map((task) => {
           const label = task.display_name ?? task.task_title ?? task.spec
-          const head = `${task.id} [${task.status}] ${label.slice(0, 60)}`
+          const head = `${task.id} [${task.status}] ${sliceAtCodeUnitLimit(label, 60)}`
           const assignment =
             task.status === 'dispatched' && task.assignee_handle
               ? ` -> ${task.assignee_handle} (${task.dispatch_id ?? '?'})`

@@ -196,3 +196,15 @@ it('replies to incoming mail through its Reply-To', async () => {
   expect(mime.to).toEqual(['support@example.net'])
   expect(mime.cc).toEqual(['partner@example.net'])
 })
+
+it('replies all to the mailboxes inside recipient groups', async () => {
+  const grouped = replyApi(['INBOX'], {
+    From: 'sender@example.net',
+    To: 'Team: reader@example.com, alice@example.com, bob@example.com;',
+    Cc: 'Undisclosed recipients:;',
+    Subject: 'Plan'
+  })
+  const { mime } = await reply(grouped, { replyAll: true })
+  expect(mime.to).toEqual(['sender@example.net'])
+  expect(mime.cc).toEqual(['alice@example.com', 'bob@example.com'])
+})

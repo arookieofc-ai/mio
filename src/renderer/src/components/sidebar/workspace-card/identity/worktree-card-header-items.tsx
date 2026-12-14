@@ -68,9 +68,11 @@ export function WorktreeCardRepoChip({
 
 export function WorktreeCardRuntimeHostMark({
   disconnected,
+  distroStopped,
   hostLabel
 }: {
   disconnected: boolean
+  distroStopped: boolean
   hostLabel: string | null
 }): React.JSX.Element {
   const t = useTranslate()
@@ -78,7 +80,9 @@ export function WorktreeCardRuntimeHostMark({
     <Tooltip>
       <TooltipTrigger asChild>
         <span className="shrink-0 inline-flex items-center">
-          {disconnected ? (
+          {distroStopped ? (
+            <ServerOff className="size-3 text-muted-foreground" />
+          ) : disconnected ? (
             // This surface shows runtime disconnection passively; reconnect controls belong to host management.
             <ServerOff className="size-3 text-destructive" />
           ) : (
@@ -87,24 +91,38 @@ export function WorktreeCardRuntimeHostMark({
         </span>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={8}>
-        {disconnected
+        {distroStopped
           ? hostLabel
             ? t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostDisconnectedNamed',
-                '{{hostName}} disconnected',
+                'auto.components.sidebar.WorktreeCard.runtimeHostDistroStoppedNamed',
+                '{{hostName}}’s distro is stopped. Start it to connect.',
                 { hostName: hostLabel }
               )
             : t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostDisconnected',
-                'Server disconnected'
+                'auto.components.sidebar.WorktreeCard.runtimeHostDistroStopped',
+                'Distro stopped. Start it to connect.'
               )
-          : hostLabel
-            ? t(
-                'auto.components.sidebar.WorktreeCard.runtimeHostProjectNamed',
-                'Project on {{hostName}}',
-                { hostName: hostLabel }
-              )
-            : t('auto.components.sidebar.WorktreeCard.runtimeHostProject', 'Project on Mio server')}
+          : disconnected
+            ? hostLabel
+              ? t(
+                  'auto.components.sidebar.WorktreeCard.runtimeHostDisconnectedNamed',
+                  '{{hostName}} disconnected',
+                  { hostName: hostLabel }
+                )
+              : t(
+                  'auto.components.sidebar.WorktreeCard.runtimeHostDisconnected',
+                  'Server disconnected'
+                )
+            : hostLabel
+              ? t(
+                  'auto.components.sidebar.WorktreeCard.runtimeHostProjectNamed',
+                  'Project on {{hostName}}',
+                  { hostName: hostLabel }
+                )
+              : t(
+                  'auto.components.sidebar.WorktreeCard.runtimeHostProject',
+                  'Project on Mio server'
+                )}
       </TooltipContent>
     </Tooltip>
   )

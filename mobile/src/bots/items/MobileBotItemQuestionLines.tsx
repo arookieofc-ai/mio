@@ -1,6 +1,5 @@
 // A Needs you comment's question lines on the phone. An open line reads as the question, except while the
-// answer card docked at the bottom (MobileBotItemAskCard) asks it. Answered, a line reads
-// "Question → answer", muted, and the answer's own comment is not drawn again.
+// answer card docked at the bottom (MobileBotItemAskCard) asks it. A single written reply has its own card.
 import { Pressable, Text, View } from 'react-native'
 import {
   botItemQuestionLine,
@@ -26,6 +25,7 @@ export function MobileBotItemQuestionLines({
   askId,
   waiting,
   answers = NO_ANSWERS,
+  answerOnOwnCard,
   byOrder,
   ended = null,
   onShowLive,
@@ -39,6 +39,7 @@ export function MobileBotItemQuestionLines({
   waiting: boolean
   /** Per line, the owner comment that answered it. */
   answers?: readonly (BotItemEvent | null)[]
+  answerOnOwnCard?: boolean
   /** Per line, answered only by a comment naming no line: that comment shows as itself. */
   byOrder?: readonly boolean[]
   /** Why its open lines take no answer: a later ask replaced them, or the owner skipped them. */
@@ -70,7 +71,7 @@ export function MobileBotItemQuestionLines({
     <View style={[several ? styles.several : styles.one, shape.body.trim() && styles.spaced]}>
       {shown.map(({ decision, index }) => {
         const words = answered[index]
-        return words ? (
+        return words && !answerOnOwnCard ? (
           <Text key={decision.question} style={styles.answerLine}>
             {botItemQuestionLine(decision.question)} →{' '}
             <Text style={styles.answerWords}>{words}</Text>
