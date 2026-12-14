@@ -1,18 +1,6 @@
 import type { CopyTranslate } from '../../i18n/english-translate'
 
-export type FeatureWallTileId =
-  | 'tile-01'
-  | 'tile-02'
-  | 'tile-03'
-  | 'tile-04'
-  | 'tile-05'
-  | 'tile-06'
-  | 'tile-07'
-  | 'tile-08'
-  | 'tile-09'
-  | 'tile-10'
-  | 'tile-11'
-  | 'tile-12'
+export type FeatureWallTileId = FeatureWallMediaTileId
 
 type FeatureWallTileBase = {
   id: FeatureWallTileId
@@ -46,7 +34,7 @@ export const FEATURE_WALL_MEDIA_TILE_IDS = [
   'tile-10',
   'tile-11',
   'tile-12'
-] as const satisfies readonly FeatureWallTileId[]
+] as const
 
 export type FeatureWallMediaTileId = (typeof FEATURE_WALL_MEDIA_TILE_IDS)[number]
 
