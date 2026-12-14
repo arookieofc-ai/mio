@@ -222,7 +222,7 @@ function projectActivityEvents(inputs: ActivityThreadInputs): ActivityEventsBuil
       ptyIdsByTabId: storeData.ptyIdsByTabId,
       unifiedTabsByWorktree,
       structuredTabs: storeData.structuredTabs,
-      worktreeMap: storeData.worktreeMap,
+      worktreesByRepo: selectWorktreesByRepo(storeData),
       repoMap: storeData.repoMap,
       repos: storeData.repos,
       resolveWorktree: storeData.getKnownWorktreeById,

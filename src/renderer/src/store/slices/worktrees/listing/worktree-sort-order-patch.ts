@@ -3,6 +3,7 @@ import type { WorktreeSortOrderUpdate } from '../../../../../../shared/worktree/
 import type { AppState } from '../../../types'
 import { worktreeHostMatchOptions, worktreeMatchesHost } from './worktree-host-ownership'
 import { selectWorktreesByRepo } from '../../../workspaces/catalog/workspace-record-fields'
+import { applyWorktreeRowChanges } from '../metadata/worktree-meta-update-application'
 
 export type WorktreeSortOrderPatch = {
   repoId: string
@@ -16,35 +17,31 @@ export function patchWorktreeSortOrderBatch(
   patches: readonly WorktreeSortOrderPatch[]
 ): Pick<AppState, 'worktreesByRepo' | 'sortOrderEpoch'> | AppState {
   const original = selectWorktreesByRepo(state)
-  let worktreesByRepo = original
-  for (const { repoId, hostId, sortOrders } of patches) {
-    const current = worktreesByRepo[repoId]
-    if (!current || sortOrders.length === 0) {
-      continue
+  const changes = patches.flatMap(({ repoId, hostId, sortOrders }) => {
+    if (!original[repoId] || sortOrders.length === 0) {
+      return []
     }
-    const sortOrderById = new Map(sortOrders.map((entry) => [entry.worktreeId, entry.sortOrder]))
+    const lastById = new Map(sortOrders.map((entry) => [entry.worktreeId, entry]))
     const matchOptions = worktreeHostMatchOptions(state, repoId, hostId)
-    let changed = false
-    const next = current.map((worktree) => {
-      const sortOrder = sortOrderById.get(worktree.id)
-      if (
-        sortOrder === undefined ||
-        !Number.isFinite(sortOrder) ||
-        worktree.sortOrder === sortOrder ||
-        !worktreeMatchesHost(worktree, hostId, matchOptions)
-      ) {
-        return worktree
-      }
-      changed = true
-      return { ...worktree, sortOrder }
-    })
-    if (changed) {
-      if (worktreesByRepo === original) {
-        worktreesByRepo = { ...original }
-      }
-      worktreesByRepo[repoId] = next
+    return Array.from(lastById.values(), ({ worktreeId, sortOrder }) => ({
+      worktreeId,
+      sortOrder,
+      repoId,
+      hostId,
+      matchOptions
+    }))
+  })
+  const worktreesByRepo = applyWorktreeRowChanges(original, changes, (worktree, change) => {
+    const { sortOrder, hostId, matchOptions } = change
+    if (
+      !Number.isFinite(sortOrder) ||
+      worktree.sortOrder === sortOrder ||
+      !worktreeMatchesHost(worktree, hostId, matchOptions)
+    ) {
+      return worktree
     }
-  }
+    return { ...worktree, sortOrder }
+  })
   return worktreesByRepo === original
     ? state
     : { worktreesByRepo, sortOrderEpoch: state.sortOrderEpoch + 1 }

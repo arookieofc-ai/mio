@@ -28,7 +28,7 @@ let liveTabWorktreeIndexCache: LiveTabWorktreeIndexCache | null = null
 
 // Share exact array reuse with WorktreeList so equal epoch-derived rows do not rerender cards.
 export function reuseArrayIfEqual<T>(previous: T[] | undefined, next: T[]): T[] {
-  if (!previous || previous.length !== next.length) {
+  if (previous === next || !previous || previous.length !== next.length) {
     return next
   }
   for (let i = 0; i < next.length; i += 1) {

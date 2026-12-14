@@ -11,6 +11,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { addRoute, resolveExactWorktreeRoute, routeForOwner } from './worktree-owner-route'
+import { sameWorktreeOwner } from './workspace-catalog-owner-index'
 import {
   findIndexedDetectedWorktrees,
   findIndexedWorktrees,
@@ -58,7 +59,7 @@ export function resolveExplicitWorktreeOperationRouteResult(
   ) {
     return cached.result
   }
-  const result = resolveCatalogRoute(state, worktreeId, detected)
+  const result = resolveCatalogRoute(state, worktreeId, known, detected)
   if (rows.length) {
     explicitRouteIndexes.set(rows, { known, detected, repos: state.repos, result })
   }
@@ -68,8 +69,21 @@ export function resolveExplicitWorktreeOperationRouteResult(
 function resolveCatalogRoute(
   state: WorktreeOperationRouteState,
   worktreeId: string,
+  known: readonly WorktreeOperationOwnerRecord[],
   detected: readonly WorktreeOperationOwnerRecord[]
 ): WorktreeOperationRouteResolution {
+  const owner = known[0] ?? detected[0]
+  if (
+    owner &&
+    known.length <= 1 &&
+    detected.length <= 1 &&
+    (!known[0] || !detected[0] || sameWorktreeOwner(known[0], detected[0]))
+  ) {
+    const resolution = resolveRowRoute(state, owner)
+    return resolution.kind === 'missing'
+      ? resolveIndexedRepoOperationRoute(state.repos, owner.repoId)
+      : resolution
+  }
   const exactRoutes = new Map<string, WorktreeOperationRoute>()
   const exactRepoIds = new Set<string>()
   const indexedWorktree = resolveIndexedWorktreeOwner(selectWorktreesByRepo(state), worktreeId)

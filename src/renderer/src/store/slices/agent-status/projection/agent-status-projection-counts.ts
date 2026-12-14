@@ -4,6 +4,7 @@ import {
   readAgentRowTurnRecords
 } from '@/components/dashboard/rows/dashboard-row-bucket'
 import { collectActiveDashboardOwnerIds } from '@/components/dashboard/snapshot/dashboard-snapshot-workspaces'
+import { sameWorkspaceDataExceptActivity } from '../../../workspaces/catalog/workspace-activity-revision'
 import {
   selectWorktreesByRepo,
   selectFolderWorkspaces
@@ -58,8 +59,11 @@ export function stageProjectionCounts(
   const ownersUnchanged =
     previous !== null &&
     previous.repos === state.repos &&
-    selectWorktreesByRepo(previous) === selectWorktreesByRepo(state) &&
-    selectFolderWorkspaces(previous) === selectFolderWorkspaces(state)
+    sameWorkspaceDataExceptActivity(
+      selectWorktreesByRepo(previous),
+      selectWorktreesByRepo(state)
+    ) &&
+    sameWorkspaceDataExceptActivity(selectFolderWorkspaces(previous), selectFolderWorkspaces(state))
   const countUpdates = new Map<string, CountedRow | undefined>()
   const ownerCounts = new Map<string, Record<DashboardBucket, number>>()
   const adjust = (row: CountedRow, delta: number) => {

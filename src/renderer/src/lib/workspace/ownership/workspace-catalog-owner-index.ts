@@ -29,19 +29,18 @@ export function buildCatalogOwnerIndex<
   return next
 }
 
-export function worktreeOwnerIdentity(
-  owner: Pick<Worktree, 'repoId' | 'hostId' | 'runtimeOwnerEnvironmentId'>
-): string {
-  return JSON.stringify([
-    owner.repoId,
-    owner.hostId ?? null,
-    owner.runtimeOwnerEnvironmentId?.trim() || null
-  ])
+type WorktreeOwner = Pick<Worktree, 'repoId' | 'hostId' | 'runtimeOwnerEnvironmentId'>
+
+export function sameWorktreeOwner(left: WorktreeOwner, right: WorktreeOwner): boolean {
+  return (
+    left.repoId === right.repoId &&
+    (left.hostId ?? null) === (right.hostId ?? null) &&
+    (left.runtimeOwnerEnvironmentId?.trim() || null) ===
+      (right.runtimeOwnerEnvironmentId?.trim() || null)
+  )
 }
 
-export function worktreeOwnerHostIds(
-  owner: Pick<Worktree, 'repoId' | 'hostId' | 'runtimeOwnerEnvironmentId'>
-): ExecutionHostId[] {
+export function worktreeOwnerHostIds(owner: WorktreeOwner): ExecutionHostId[] {
   const physicalHostId = parseExecutionHostId(owner.hostId)?.id
   const runtimeEnvironmentId = owner.runtimeOwnerEnvironmentId?.trim()
   if (!runtimeEnvironmentId) {
@@ -55,7 +54,7 @@ export function worktreeOwnerHostIds(
 }
 
 export function worktreeOwnerMatchesHost(
-  owner: Pick<Worktree, 'repoId' | 'hostId' | 'runtimeOwnerEnvironmentId'>,
+  owner: WorktreeOwner,
   executionHostId: ExecutionHostId
 ): boolean {
   const physicalHostId = parseExecutionHostId(owner.hostId)?.id
@@ -68,34 +67,4 @@ export function worktreeOwnerMatchesHost(
     executionHostId === runtimeHostId ||
     (physicalHostId !== undefined && executionHostId === physicalHostId)
   )
-}
-
-export function resolveUniqueWorktreeOwnerEntry<
-  Entry extends { owner: Pick<Worktree, 'repoId' | 'hostId' | 'runtimeOwnerEnvironmentId'> }
->(
-  locations: Entry | Entry[] | undefined,
-  executionHostId?: ExecutionHostId
-): Entry | 'missing' | 'ambiguous' {
-  if (!locations) {
-    return 'missing'
-  }
-  if (!Array.isArray(locations)) {
-    return executionHostId && !worktreeOwnerMatchesHost(locations.owner, executionHostId)
-      ? 'missing'
-      : locations
-  }
-  let matched: Entry | null = null
-  let matchedIdentity: string | null = null
-  for (const entry of locations) {
-    if (executionHostId && !worktreeOwnerMatchesHost(entry.owner, executionHostId)) {
-      continue
-    }
-    if (!matched) {
-      matched = entry
-      matchedIdentity = worktreeOwnerIdentity(entry.owner)
-    } else if (worktreeOwnerIdentity(entry.owner) !== matchedIdentity) {
-      return 'ambiguous'
-    }
-  }
-  return matched ?? 'missing'
 }

@@ -38,6 +38,7 @@ import {
 } from './activity-event-builder-context'
 import type { Translate } from '@/i18n/use-translate'
 import { readWebChatMark } from '@/store/slices/agent-status/structured-sessions/chat-read-mark-aliases'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
 export type BuildActivityEventsArgs = {
   chatNames: StructuredChatTabNames
@@ -49,7 +50,7 @@ export type BuildActivityEventsArgs = {
   unifiedTabsByWorktree?: Record<string, Tab[]>
   /** Chats from the store's own tab map; reading them from a projected map rebuilds the shared list. */
   structuredTabs?: readonly StructuredTab[]
-  worktreeMap: Map<string, Worktree>
+  worktreesByRepo: Record<string, Worktree[]>
   repoMap: Map<string, Repo>
   repos?: readonly Repo[]
   resolveWorktree?: (worktreeId: string, executionHostId?: ExecutionHostId) => Worktree | undefined
@@ -71,7 +72,7 @@ function paneBuildInputs(args: BuildActivityEventsArgs, t: Translate | undefined
     args.ptyIdsByTabId,
     args.unifiedTabsByWorktree,
     args.structuredTabs,
-    args.worktreeMap,
+    selectWorktreesByRepo(args),
     args.repoMap,
     args.repos,
     args.resolveWorktree,

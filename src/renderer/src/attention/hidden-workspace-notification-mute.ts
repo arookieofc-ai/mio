@@ -1,6 +1,6 @@
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
-import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreesById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import { ALL_EXECUTION_HOSTS_SCOPE } from '../../../shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
@@ -40,8 +40,8 @@ export function isWorkspaceNotificationMutedBySidebarFilters(
       isFolderWorkspaceFromOtherDevice(folder, inputs.pairedDeviceIdsByEnvironment)
     )
   }
-  const known = getIndexedAllWorktrees(selectWorktreesByRepo(state)).some(
-    (worktree) => worktree.id === workspaceId && !worktree.isArchived
+  const known = getIndexedWorktreesById(selectWorktreesByRepo(state), workspaceId).some(
+    (worktree) => !worktree.isArchived
   )
   if (!known) {
     return false

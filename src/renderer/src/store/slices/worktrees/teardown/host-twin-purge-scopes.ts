@@ -11,7 +11,7 @@ import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import type { WorktreePurgeTarget } from './worktree-purge-target'
 import { getFolderWorkspaceHostId } from '../../../../../../shared/folder-workspaces/folder-workspace-host-id'
 import '../../../project-groups/project-group-owner-routing'
-import { getRepoHostSummaries } from '../listing/worktree-host-ownership'
+import { soleRepoExecutionHostId } from '../listing/worktree-host-ownership'
 import { selectFolderWorkspaces } from '../../../workspaces/catalog/workspace-record-fields'
 import {
   worktreePurgePublishers,
@@ -43,7 +43,7 @@ function purgedPublisherMatcher(
       return localPosition === 0 ? LOCAL_EXECUTION_HOST_ID : undefined
     }
     // Only legacy unhosted rows can need the sole-repo-owner fallback.
-    const soleOwner = getRepoHostSummaries(s.repos).get(repoId)?.onlyHostId
+    const soleOwner = soleRepoExecutionHostId(s.repos, repoId)
     const ownerPosition = soleOwner ? positions.get(soleOwner) : undefined
     return ownerPosition !== undefined &&
       (localPosition === undefined || ownerPosition < localPosition)

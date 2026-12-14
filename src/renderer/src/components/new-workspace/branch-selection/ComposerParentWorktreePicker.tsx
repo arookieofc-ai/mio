@@ -172,7 +172,7 @@ function getFolderWorkspaceSubtreeIds(
   folderWorkspaceId: string,
   workspaceLineageByChildKey: Readonly<Record<string, WorkspaceLineage>>,
   worktreeLineageById: Record<string, WorktreeLineage>,
-  worktreeById: Map<string, Worktree>
+  worktreeById: ReadonlyMap<string, Worktree>
 ): Set<string> {
   const folderKey = folderWorkspaceKey(folderWorkspaceId)
   const rootIds = new Set<string>()

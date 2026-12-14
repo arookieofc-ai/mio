@@ -3,7 +3,11 @@ import { useAppStore } from '@/store/index'
 import { useRepoById } from '@/store/repos/use-repository-catalog'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { useContextWorkspaceStatuses } from '../../workspace-status/presentation/use-workspace-board-statuses'
-import { useMenuScopedWorktreeCatalog } from './use-menu-scoped-worktree-catalog'
+import {
+  useMenuScopedField,
+  useMenuScopedValue,
+  useMenuScopedWorktreeCatalog
+} from './use-menu-scoped-worktree-catalog'
 import { useMenuLineageParent } from './use-menu-lineage-parent'
 import {
   hasSleepableWorkspaceActivity,
@@ -12,18 +16,8 @@ import {
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import { getDeleteStateForWorktreeHost } from '../deletion/worktree-delete-state-host-match'
 import {
-  EMPTY_AGENT_STATUS_BY_PANE_KEY,
-  EMPTY_BROWSER_TABS_BY_WORKTREE,
-  EMPTY_DELETE_STATE_BY_WORKTREE_ID,
-  EMPTY_STRUCTURED_CHAT_SLEPT_AT,
-  EMPTY_PTY_IDS_BY_TAB_ID,
-  EMPTY_TABS_BY_WORKTREE,
-  EMPTY_UNIFIED_TABS_BY_WORKTREE,
-  EMPTY_WORKSPACE_LINEAGE_BY_CHILD_KEY,
-  EMPTY_WORKTREE_LINEAGE_BY_ID,
   getSharedWorkspaceStatus,
   isContextWorktreeDeletable,
-  selectMenuScopedMap,
   shouldRemoveProjectFromContextMenu
 } from './worktree-context-menu-policy'
 import {
@@ -96,42 +90,30 @@ export function useWorktreeContextMenuModel({
   const lifecycleStartedRef = useRef(false)
   const isDeleting = deleteState?.isDeleting ?? false
   const { repoMap, worktreeMap, allWorktrees } = useMenuScopedWorktreeCatalog(menuOpen)
-  // Closed menus select stable empty maps; opening reads live maps without subscribing idle wrappers to teardown churn.
-  const worktreeLineageById = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.worktreeLineageById, EMPTY_WORKTREE_LINEAGE_BY_ID)
-  )
-  const workspaceLineageByChildKey = useAppStore((s) =>
-    selectMenuScopedMap(
-      menuOpen,
-      s.workspaceLineageByChildKey,
-      EMPTY_WORKSPACE_LINEAGE_BY_CHILD_KEY
-    )
+  const worktreeLineageById = useMenuScopedField(menuOpen, (state) => state.worktreeLineageById)
+  const workspaceLineageByChildKey = useMenuScopedField(
+    menuOpen,
+    (state) => state.workspaceLineageByChildKey
   )
   const updateWorktreeLineage = useAppStore((s) => s.updateWorktreeLineage)
-  const tabsByWorktree = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.tabsByWorktree, EMPTY_TABS_BY_WORKTREE)
-  )
-  const ptyIdsByTabId = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.ptyIdsByTabId, EMPTY_PTY_IDS_BY_TAB_ID)
-  )
-  const browserTabsByWorktree = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.browserTabsByWorktree, EMPTY_BROWSER_TABS_BY_WORKTREE)
-  )
-  const unifiedTabsByWorktree = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.unifiedTabsByWorktree, EMPTY_UNIFIED_TABS_BY_WORKTREE)
-  )
+  const tabsByWorktree = useMenuScopedField(menuOpen, (state) => state.tabsByWorktree)
+  const ptyIdsByTabId = useMenuScopedField(menuOpen, (state) => state.ptyIdsByTabId)
+  const browserTabsByWorktree = useMenuScopedField(menuOpen, (state) => state.browserTabsByWorktree)
+  const unifiedTabsByWorktree = useMenuScopedField(menuOpen, (state) => state.unifiedTabsByWorktree)
   // The menu offers what the card shows: unread when any agent result or the flag is unread.
-  const showsUnread = useAppStore((s) =>
-    menuOpen ? selectWorkspaceShowsUnread(s, worktree) : worktree.isUnread
+  const showsUnread = useMenuScopedValue(
+    menuOpen,
+    (state) => selectWorkspaceShowsUnread(state, worktree),
+    worktree.isUnread
   )
-  const agentStatusByPaneKey = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.agentStatusByPaneKey, EMPTY_AGENT_STATUS_BY_PANE_KEY)
+  const agentStatusByPaneKey = useMenuScopedField(menuOpen, (state) => state.agentStatusByPaneKey)
+  const structuredChatSleptAtByPaneKey = useMenuScopedField(
+    menuOpen,
+    (state) => state.structuredChatSleptAtByPaneKey
   )
-  const structuredChatSleptAtByPaneKey = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.structuredChatSleptAtByPaneKey, EMPTY_STRUCTURED_CHAT_SLEPT_AT)
-  )
-  const deleteStateByWorktreeId = useAppStore((s) =>
-    selectMenuScopedMap(menuOpen, s.deleteStateByWorktreeId, EMPTY_DELETE_STATE_BY_WORKTREE_ID)
+  const deleteStateByWorktreeId = useMenuScopedField(
+    menuOpen,
+    (state) => state.deleteStateByWorktreeId
   )
   const scopeRef = useRef<HTMLDivElement>(null)
   const contextMenuOpenedAtRef = useRef<number | null>(null)

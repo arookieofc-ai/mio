@@ -19,6 +19,7 @@ import {
   subscribeActivityThreads,
   type ActivityThreadSnapshot
 } from './activity-thread-projection'
+import { createThreadInputReader } from './activity-thread-input-reader'
 import { classifyChildAgents } from './activity-thread-child-agent'
 import {
   EMPTY_PAIRED_DEVICE_IDS_BY_ENVIRONMENT,
@@ -47,16 +48,23 @@ const EMPTY_GROUPS: ActivityThreadGroup[] = []
 
 /** Every Activity thread before any view filter, read from the window's shared projection. */
 export function useAllAgentPaneThreads({
-  badgeOnly = false
-}: { badgeOnly?: boolean } = {}): ActivityThreadSnapshot {
+  badgeOnly = false,
+  projectSessions = false
+}: { badgeOnly?: boolean; projectSessions?: boolean } = {}): ActivityThreadSnapshot {
   const mode = badgeOnly ? 'live' : 'all'
   const subscribe = useCallback(
     (listener: () => void) => subscribeActivityThreads(mode, listener),
     [mode]
   )
-  const getInputs = useCallback(() => getActivityThreadInputs(mode), [mode])
-  const inputs = useSyncExternalStore(subscribe, getInputs)
-  return readActivityThreadSnapshot(mode, inputs)
+  const getRevision = useMemo(
+    () => createThreadInputReader(mode, projectSessions),
+    [mode, projectSessions]
+  )
+  const revision = useSyncExternalStore(subscribe, getRevision)
+  return readActivityThreadSnapshot(
+    mode,
+    projectSessions ? getActivityThreadInputs(mode) : revision
+  )
 }
 
 /** Shared Activity/sidebar pipeline: store data to events, threads, filters and groups. */
@@ -116,7 +124,7 @@ export function useAgentPaneThreads(args: {
     storeData: unscopedStoreData,
     allThreads: activityThreads,
     chatNames
-  } = useAllAgentPaneThreads({ badgeOnly })
+  } = useAllAgentPaneThreads({ badgeOnly, projectSessions })
   const savedProjectChats = useProjectChatHistory(
     projectSessions && !badgeOnly,
     unscopedStoreData.structuredTabs

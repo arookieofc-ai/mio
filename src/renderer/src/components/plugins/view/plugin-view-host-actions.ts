@@ -5,7 +5,7 @@ import type {
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
 import { useAppStore } from '@/store'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -45,7 +45,7 @@ function resolveWorkspace(workspaceId: string): { id: string; root: string } | n
     ? Object.values(worktrees)
         .flat()
         .find((entry) => entry.identity?.key === identity)
-    : getIndexedWorktreeMap(worktrees).get(workspaceId)
+    : getIndexedWorktreeById(worktrees, workspaceId)
   return worktree ? { id: worktree.id, root: worktree.path } : null
 }
 

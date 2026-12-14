@@ -10,6 +10,7 @@ import { getWorkspaceSpaceWorktreeIdentity } from '../manager/workspace-space-de
 import type { WorkspaceSpaceWorktree } from '../../../../../../shared/workspace-disk-space/workspace-space-types'
 import type { useWorkspaceSpaceManagerBindings } from '../manager/use-workspace-space-manager-bindings'
 import { getWorktreeOnHostFromState } from '@/store/workspaces/selection/worktree-on-host-selector'
+import { getIndexedReposById } from '@/store/repos/repository-catalog-index'
 
 type WorkspaceSpaceManagerBindings = ReturnType<typeof useWorkspaceSpaceManagerBindings>
 
@@ -73,7 +74,7 @@ export function useWorkspaceSpaceDecisionProjection(bindings: WorkspaceSpaceMana
             worktree.worktreeId,
             worktree.executionHostId
           ),
-          repos,
+          repos: getIndexedReposById(repos, worktree.repoId),
           tabsByWorktree,
           ptyIdsByTabId,
           agentStatusByPaneKey,

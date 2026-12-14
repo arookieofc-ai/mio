@@ -10,6 +10,7 @@ import {
   parseExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { findRepoForHost } from '../../../repos/repo-host-identity'
+import { getIndexedReposById } from '../../../repos/repository-catalog-index'
 import { getCurrentDirectSshAuthority } from './direct-ssh-authority'
 import { listDetectedWorktreesForRepoCoalesced } from './detected-worktree-refresh'
 import { staleDetectedWorktreeProviderResult } from './detected-worktree-refresh-admission'
@@ -57,7 +58,7 @@ export function createFetchWorktrees(
       const requestStartedWorktrees = selectWorktreesByRepo(ownerState)[repoId]
       const requestStartedDetectedWorktrees =
         selectDetectedWorktreesByRepo(ownerState)[repoId]?.worktrees
-      const repoOwners = ownerState.repos.filter((repo) => repo.id === repoId)
+      const repoOwners = getIndexedReposById(ownerState.repos, repoId)
       const ownerWasMissingAtStart = repoOwners.length === 0
       const hasLocalOwner = repoOwners.some(
         (repo) => getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
@@ -70,7 +71,7 @@ export function createFetchWorktrees(
         ? LOCAL_EXECUTION_HOST_ID
         : repoHostId(ownerState, repoId, options?.executionHostId)
       const setup = getProjectHostSetupForRepoHost(ownerState, repoId, hostId)
-      const repoOwner = findRepoForHost(ownerState.repos, repoId, {
+      const repoOwner = findRepoForHost(repoOwners, repoId, {
         hostId,
         settings: ownerState.settings
       })

@@ -1,5 +1,7 @@
 import '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import { findIndexedRepoOwnerForHost } from '@/lib/workspace/ownership/repo-owner-index'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { getRemoteRuntimePtyEnvironmentId } from '@/runtime/hosted-terminals/identity/remote-runtime-pty-owner'
 import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import {
@@ -244,11 +246,10 @@ export function resolveActivityEventOwner(
     return cached
   }
   const resolvedWorktree = args.resolveWorktree?.(context.worktreeId, executionHostId)
-  const mappedWorktree = args.worktreeMap.get(context.worktreeId)
+  const mappedWorktree =
+    resolvedWorktree ?? getIndexedWorktreeById(selectWorktreesByRepo(args), context.worktreeId)
   const worktree =
-    resolvedWorktree ??
-    mappedWorktree ??
-    standaloneActivityWorktree(context.worktreeId, executionHostId, t)
+    mappedWorktree ?? standaloneActivityWorktree(context.worktreeId, executionHostId, t)
   let repo =
     executionHostId && args.repos
       ? findIndexedRepoOwnerForHost(args.repos, worktree.repoId, executionHostId)
@@ -263,9 +264,7 @@ export function resolveActivityEventOwner(
   const owner: ActivityEventOwner = {
     worktree,
     repo: repo ?? args.repoMap.get(worktree.repoId) ?? null,
-    knownWorktree: Boolean(
-      resolvedWorktree || mappedWorktree || args.tabsByWorktree[context.worktreeId]
-    )
+    knownWorktree: Boolean(mappedWorktree || args.tabsByWorktree[context.worktreeId])
   }
   ownerCache.set(ownerCacheKey, owner)
   return owner

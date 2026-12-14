@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { shallow } from 'zustand/shallow'
+import { shallowExceptWorkspaceActivity } from '@/store/workspaces/catalog/workspace-activity-revision'
 import { getReachableRuntimeSessionMirrorTargets } from '@/runtime/web-session-tabs-sync/subscriptions/runtime-session-mirror-targets'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -73,7 +73,10 @@ export function buildRuntimeSessionMirrorEnvironmentKeys(
 
 export function useRuntimeSessionMirrorEnvironmentKeys(): RuntimeSessionMirrorEnvironmentKeys {
   // Agent/tab writes are hot; rescan ownership only when its sources change.
-  const inputs = useAppStoreWithHostStatuses(selectRuntimeSessionMirrorTargetInputs, shallow)
+  const inputs = useAppStoreWithHostStatuses(
+    selectRuntimeSessionMirrorTargetInputs,
+    shallowExceptWorkspaceActivity
+  )
   const {
     activeRuntimeEnvironmentId,
     repos,

@@ -12,7 +12,7 @@ import { resolveRepoWorktreeLaunchPlatform } from '@/runtime/hosts/platform/exec
 import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
 import type { AppState } from '@/store/types'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getWorktreeLocationIndex } from '@/lib/workspace/ownership/worktree-catalog-locations'
 import { selectRepoByIdForActiveWorkspace } from '@/store/repos/active-workspace-repository'
 import { getGitHubPRCacheKey } from '../../../../../../shared/github/cache/github-cache-key'
 import { getHostedReviewCacheKey } from '@/store/slices/hosted-review/hosted-review-cache-identity'
@@ -73,7 +73,7 @@ export function useSourceControlWorktreeContext() {
   )
   // A section's history ends with its owner; only the ordinary panel caches several worktrees.
   const worktreeMap = useSourceControlState((s) =>
-    scopeWorktreeId ? scopedWorktrees : getIndexedWorktreeMap(selectWorktreesByRepo(s))
+    scopeWorktreeId ? scopedWorktrees : getWorktreeLocationIndex(selectWorktreesByRepo(s))
   )
   const rightSidebarTab = useSourceControlState((s) => s.rightSidebarTab)
   const selectedRepo = useSourceControlState((s) =>

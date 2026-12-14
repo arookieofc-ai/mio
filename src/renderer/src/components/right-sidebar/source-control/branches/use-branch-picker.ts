@@ -29,7 +29,7 @@ export type BranchPickerOptions = {
   hostLabel: string
   /** Names the workspace in a result that arrives after the user moved on. */
   workspaceLabel: string
-  workspaces: ReadonlyMap<string, BranchWorkspace>
+  workspaces: readonly BranchWorkspace[]
   onOpenWorkspace: (workspace: BranchWorkspace) => void
   onSwitched: (warning?: string) => void
   /** Every open change, including the picker closing itself after a switch. */
@@ -128,7 +128,7 @@ export function useBranchPicker(options: BranchPickerOptions) {
     [context.worktreeId, context.target]
   )
   const workspaceIndex = useMemo(
-    () => indexBranchWorkspaces(open, workspaces.values(), repoId, hostId),
+    () => indexBranchWorkspaces(open, workspaces, repoId, hostId),
     [open, workspaces, repoId, hostId]
   )
   const localRows = useMemo(

@@ -28,11 +28,15 @@ export function indexBranchWorkspaces(
   if (!open) {
     return null
   }
-  const map = new Map<string, BranchWorkspace>()
+  const byId = new Map<string, BranchWorkspace>()
   for (const workspace of workspaces) {
     if (workspace.repoId === repoId && (workspace.hostId ?? 'local') === hostId) {
-      map.set(normalizeRuntimePathForComparison(workspace.path), workspace)
+      byId.set(workspace.id, workspace)
     }
+  }
+  const map = new Map<string, BranchWorkspace>()
+  for (const workspace of byId.values()) {
+    map.set(normalizeRuntimePathForComparison(workspace.path), workspace)
   }
   return map
 }
