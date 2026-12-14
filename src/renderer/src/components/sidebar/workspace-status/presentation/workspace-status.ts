@@ -1,4 +1,3 @@
-import React from 'react'
 import { CircleDot } from 'lucide-react'
 import type {
   WorkspaceStatus,
@@ -150,13 +149,7 @@ const DEFAULT_STATUS_VISUALS = Object.fromEntries(
 export function getWorkspaceStatusVisualMeta(
   status: WorkspaceStatus | WorkspaceStatusDefinition,
   t?: Translate
-): {
-  tone: string
-  swatch: string
-  border: string
-  laneTint: string
-  icon: React.ComponentType<{ className?: string }>
-} {
+) {
   const statusId = typeof status === 'string' ? status : status.id
   const visual = typeof status === 'string' ? DEFAULT_STATUS_VISUALS[status] : status
   const colorId = visual?.color ?? DEFAULT_STATUS_VISUALS[statusId]?.color
