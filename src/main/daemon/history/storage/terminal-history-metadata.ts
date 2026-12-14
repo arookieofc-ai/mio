@@ -1,13 +1,15 @@
-import { promises as fsPromises, readFileSync, writeFileSync } from 'node:fs'
+import { promises as fsPromises, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
+import {
+  durableWriteTempPath,
+  writeFileDurableIfCurrent
+} from '../../../filesystem/durable-file-write'
 import { getHistorySessionDirName } from './history-paths'
 import { isValidTerminalHistorySize } from '../restoration/terminal-history-dimensions'
 import { readTerminalHistoryJson } from './terminal-history-file-reader'
 import { TERMINAL_HISTORY_META_MAX_BYTES } from './terminal-history-file-limits'
-import {
-  PRIVATE_FILE_MODE,
-  tightenPathMode
-} from '../../endpoint/publication/daemon-private-file-modes'
+import { PRIVATE_FILE_MODE } from '../../endpoint/publication/daemon-private-file-modes'
 
 export type SessionMeta = {
   cwd: string
@@ -75,15 +77,14 @@ export function stampTerminalHistoryResizeModel(dir: string, resizeModel: string
 }
 
 const probedCwdQueueByDir = new Map<string, Promise<void>>()
-const syncMetaWriteVersionByDir = new Map<string, number>()
+const latestSyncMetaByDir = new Map<string, SessionMeta>()
 
 export function writeTerminalHistoryMeta(dir: string, meta: SessionMeta): void {
   const metaPath = join(dir, 'meta.json')
-  writeFileSync(metaPath, JSON.stringify(meta, null, 2), { mode: PRIVATE_FILE_MODE })
-  // Creation modes do not tighten existing files from older daemons.
-  tightenPathMode(metaPath, PRIVATE_FILE_MODE)
+  // A write that stops partway (full disk, crash) leaves truncated JSON that reads back unreadable.
+  writeFileAtomically(metaPath, JSON.stringify(meta, null, 2), { mode: PRIVATE_FILE_MODE })
   if (probedCwdQueueByDir.has(dir)) {
-    syncMetaWriteVersionByDir.set(dir, (syncMetaWriteVersionByDir.get(dir) ?? 0) + 1)
+    latestSyncMetaByDir.set(dir, { ...meta })
   }
 }
 
@@ -103,7 +104,7 @@ export function updateTerminalHistoryProbedCwd(dir: string, cwd: string | null):
   return next.finally(() => {
     if (probedCwdQueueByDir.get(dir) === next) {
       probedCwdQueueByDir.delete(dir)
-      syncMetaWriteVersionByDir.delete(dir)
+      latestSyncMetaByDir.delete(dir)
     }
   })
 }
@@ -111,33 +112,48 @@ export function updateTerminalHistoryProbedCwd(dir: string, cwd: string | null):
 async function applyProbedCwdUpdate(dir: string, cwd: string | null): Promise<void> {
   const metaPath = join(dir, 'meta.json')
   for (let attempt = 0; attempt < 3; attempt++) {
-    const versionBeforeRead = syncMetaWriteVersionByDir.get(dir) ?? 0
+    let snapshot = latestSyncMetaByDir.get(dir)
+    const isCurrent = (): boolean => latestSyncMetaByDir.get(dir) === snapshot
     let meta: SessionMeta
     try {
       meta = JSON.parse(await fsPromises.readFile(metaPath, 'utf-8'))
     } catch {
       return
     }
-    if ((syncMetaWriteVersionByDir.get(dir) ?? 0) !== versionBeforeRead) {
+    if (!isCurrent()) {
       continue
     }
     if (cwd === null) {
       if (meta.lastProbedCwd === undefined) {
         return
       }
-      const { lastProbedCwd: _previous, ...rest } = meta
-      await fsPromises.writeFile(metaPath, JSON.stringify(rest, null, 2), {
-        mode: PRIVATE_FILE_MODE
-      })
+      delete meta.lastProbedCwd
+    } else {
+      if (meta.endedAt !== null || meta.lastProbedCwd === cwd) {
+        return
+      }
+      meta.lastProbedCwd = cwd
+    }
+    const publish = (next: SessionMeta): Promise<boolean> =>
+      writeFileDurableIfCurrent(
+        durableWriteTempPath(metaPath),
+        metaPath,
+        JSON.stringify(next, null, 2),
+        isCurrent,
+        PRIVATE_FILE_MODE
+      )
+    let published = await publish(meta)
+    if (isCurrent()) {
       return
     }
-    if (meta.endedAt !== null || meta.lastProbedCwd === cwd) {
-      return
+    // An exit or resize can land while rename is in flight. Restore the latest snapshot first.
+    while (published && !isCurrent()) {
+      snapshot = latestSyncMetaByDir.get(dir)
+      if (!snapshot) {
+        return
+      }
+      published = await publish(snapshot)
     }
-    await fsPromises.writeFile(metaPath, JSON.stringify({ ...meta, lastProbedCwd: cwd }, null, 2), {
-      mode: PRIVATE_FILE_MODE
-    })
-    return
   }
 }
 

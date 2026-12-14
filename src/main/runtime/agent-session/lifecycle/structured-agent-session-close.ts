@@ -39,6 +39,8 @@ export type StructuredAgentSessionCloseOptions = {
   afterClose?: () => void
   // Last word in the session lane before Stop.
   admitClose?: (work: StructuredAgentSessionCloseWork) => boolean
+  /** With admitClose, an accepted person send after this cut-off keeps the chat open. */
+  keepPersonInputAfter?: number
 }
 
 export async function closeStructuredAgentSessionChild(
@@ -72,7 +74,8 @@ export async function closeStructuredAgentSessionChild(
             admitted = admitClose(work)
             return admitted
           }
-        : undefined
+        : undefined,
+      options.keepPersonInputAfter
     )
   } catch (error) {
     closeFailure = error instanceof Error ? error.message : String(error)

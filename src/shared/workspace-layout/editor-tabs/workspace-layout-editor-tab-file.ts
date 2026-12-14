@@ -11,6 +11,7 @@ export function editorTabShowsFile(entityId: string, file: FileOwner, worktreeId
     entityId === file.filePath ||
     // Why the switch: a headless host saves through this code in shipped builds too.
     (MIO_LAYOUT_OWNER_IS_MAIN &&
+      entityId.startsWith('editor:') &&
       entityId === ownedEditorFileId(file.filePath, worktreeId, file.runtimeEnvironmentId))
   )
 }
@@ -33,9 +34,18 @@ export function holdsEditorFileId(
   workspace: { worktreeId: string; editorFiles?: readonly FileOwner[] },
   fileId: string
 ): boolean {
+  const files = workspace.editorFiles
+  if (!files || files.length === 0) {
+    return false
+  }
+  const index = getEditorFileIndex(files, workspace.worktreeId)
+  if (index.byFilePath.has(fileId)) {
+    return true
+  }
   return (
-    workspace.editorFiles?.some((file) => editorTabShowsFile(fileId, file, workspace.worktreeId)) ??
-    false
+    MIO_LAYOUT_OWNER_IS_MAIN &&
+    fileId.startsWith('editor:') &&
+    ensureOwnedIndex(index, files).byOwnedId.has(fileId)
   )
 }
 
@@ -45,16 +55,91 @@ type EditorWorkspace<F> = {
   editorFiles?: readonly F[]
 }
 
+type EditorFileIndex = {
+  readonly worktreeId: string
+  readonly length: number
+  readonly byFilePath: Map<string, number[]>
+  byOwnedId: Map<string, number[]> | null
+  ownedIds: string[] | null
+}
+
+const editorFileIndexCache = new WeakMap<readonly FileOwner[], EditorFileIndex>()
+const tabEntityIdCache = new WeakMap<
+  readonly { entityId: string }[],
+  { readonly length: number; readonly ids: ReadonlySet<string> }
+>()
+
+function pushIndex(map: Map<string, number[]>, key: string, index: number): void {
+  const existing = map.get(key)
+  if (existing) {
+    existing.push(index)
+  } else {
+    map.set(key, [index])
+  }
+}
+
+function getEditorFileIndex(files: readonly FileOwner[], worktreeId: string): EditorFileIndex {
+  const cached = editorFileIndexCache.get(files)
+  if (cached && cached.worktreeId === worktreeId && cached.length === files.length) {
+    return cached
+  }
+  const byFilePath = new Map<string, number[]>()
+  for (let i = 0; i < files.length; i++) {
+    pushIndex(byFilePath, files[i]!.filePath, i)
+  }
+  const index: EditorFileIndex = {
+    worktreeId,
+    length: files.length,
+    byFilePath,
+    byOwnedId: null,
+    ownedIds: null
+  }
+  editorFileIndexCache.set(files, index)
+  return index
+}
+
+function ensureOwnedIndex(
+  index: EditorFileIndex,
+  files: readonly FileOwner[]
+): { byOwnedId: Map<string, number[]>; ownedIds: string[] } {
+  if (index.byOwnedId && index.ownedIds) {
+    return { byOwnedId: index.byOwnedId, ownedIds: index.ownedIds }
+  }
+  const byOwnedId = new Map<string, number[]>()
+  const ownedIds: string[] = []
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i]!
+    const owned = ownedEditorFileId(file.filePath, index.worktreeId, file.runtimeEnvironmentId)
+    ownedIds.push(owned)
+    pushIndex(byOwnedId, owned, i)
+  }
+  index.byOwnedId = byOwnedId
+  index.ownedIds = ownedIds
+  return { byOwnedId, ownedIds }
+}
+
+function tabEntityIds(tabs: readonly { entityId: string }[]): ReadonlySet<string> {
+  const cached = tabEntityIdCache.get(tabs)
+  if (cached && cached.length === tabs.length) {
+    return cached.ids
+  }
+  const ids = new Set(tabs.map((tab) => tab.entityId))
+  tabEntityIdCache.set(tabs, { length: tabs.length, ids })
+  return ids
+}
+
 /** The record an editor tab shows; in a layout-owner build a bare path skips owned-id tabs' records. */
 export function editorTabFile<F extends FileOwner>(
   workspace: EditorWorkspace<F>,
   entityId: string
 ): F | undefined {
-  return MIO_LAYOUT_OWNER_IS_MAIN
-    ? editorTabFiles(workspace, entityId)[0]
-    : workspace.editorFiles?.find((file) =>
-        editorTabShowsFile(entityId, file, workspace.worktreeId)
-      )
+  const files = workspace.editorFiles
+  if (!MIO_LAYOUT_OWNER_IS_MAIN && files) {
+    const first = getEditorFileIndex(files, workspace.worktreeId).byFilePath.get(entityId)?.[0]
+    return first === undefined ? undefined : files[first]
+  }
+  const indices = editorTabFileIndices(workspace, entityId)
+  return indices.length > 0 ? files?.[indices[0]!] : undefined
 }
 
 /** Whether an editor file id names this record, as `editorTabFile` resolves it. */
@@ -69,18 +154,31 @@ export function editorTabNamesFile<F extends FileOwner>(
 }
 
 /** A bare path belongs to only one owner; among matching records, skip those already claimed by an owned-ID tab. */
-function editorTabFiles<F extends FileOwner>(workspace: EditorWorkspace<F>, entityId: string): F[] {
-  const shown = (workspace.editorFiles ?? []).filter((file) =>
-    editorTabShowsFile(entityId, file, workspace.worktreeId)
-  )
-  if (shown.length < 2) {
-    return shown
+function editorTabFileIndices<F extends FileOwner>(
+  workspace: EditorWorkspace<F>,
+  entityId: string
+): readonly number[] {
+  const files = workspace.editorFiles
+  if (!files || files.length === 0) {
+    return []
   }
-  const ids = new Set(workspace.tabs.map((tab) => tab.entityId))
-  const unclaimed = shown.filter(
-    (file) =>
-      !ids.has(ownedEditorFileId(file.filePath, workspace.worktreeId, file.runtimeEnvironmentId))
-  )
+  const index = getEditorFileIndex(files, workspace.worktreeId)
+  const byPath = index.byFilePath.get(entityId)
+  let shown: readonly number[] | undefined = byPath
+  if (MIO_LAYOUT_OWNER_IS_MAIN && entityId.startsWith('editor:')) {
+    const { byOwnedId } = ensureOwnedIndex(index, files)
+    const byOwned = byOwnedId.get(entityId)
+    shown =
+      byPath && byOwned
+        ? [...new Set([...byPath, ...byOwned])].sort((a, b) => a - b)
+        : (byOwned ?? byPath)
+  }
+  if (!shown || shown.length < 2) {
+    return shown ?? []
+  }
+  const { ownedIds } = ensureOwnedIndex(index, files)
+  const ids = tabEntityIds(workspace.tabs)
+  const unclaimed = shown.filter((fileIndex) => !ids.has(ownedIds[fileIndex]!))
   return unclaimed.length > 0 ? unclaimed : shown
 }
 
@@ -90,7 +188,26 @@ export function keptAfterEditorClose<F extends FileOwner>(
   after: { tabs: readonly { entityId: string }[] },
   entityId: string
 ): (file: F) => boolean {
-  const closed = new Set(editorTabFiles(before, entityId))
-  const shown = new Set(after.tabs.flatMap((tab) => editorTabFiles(before, tab.entityId)))
+  const files = before.editorFiles
+  if (!files || files.length === 0) {
+    return () => true
+  }
+  const closedIndices = editorTabFileIndices(before, entityId)
+  if (closedIndices.length === 0) {
+    return () => true
+  }
+  const closed = new Set(closedIndices.map((index) => files[index]!))
+  const shown = new Set<F>()
+  for (const tab of after.tabs) {
+    for (const index of editorTabFileIndices(before, tab.entityId)) {
+      const file = files[index]!
+      if (closed.has(file)) {
+        shown.add(file)
+      }
+    }
+    if (shown.size === closed.size) {
+      break
+    }
+  }
   return (file) => !closed.has(file) || shown.has(file)
 }

@@ -3,7 +3,7 @@ import '../../db/contract-constants'
 import { ORCHESTRATION_DELIVERY_BATCH_LIMIT } from '../../db/messages/mailbox-routing-page'
 import '../../db/dispatch-row-writer'
 import '../../db/attempt-outcome-projection'
-import type { MessageRow } from '../../db/orchestration-records'
+import type { MessageRow, MessageType } from '../../db/orchestration-records'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 
 export type OrchestrationMessageWaiter = { typeFilter: string[] | undefined }
@@ -48,6 +48,8 @@ type PointerSelection = {
   /** A terminal's own mailbox leaves rows a Run owns undelivered for routing to move. */
   excludeRunOwnedDirect?: boolean
   newestFirst?: boolean
+  /** Only these types, by the typed inbox index. */
+  types?: MessageType[]
 }
 
 function pointerExclusions(input: PointerSelection, excludeIds?: readonly string[]) {
@@ -84,7 +86,7 @@ export function selectOrchestrationPointerBatch(
   }
   const held = input.db.getOutstandingMailboxDelivery?.(input.mailboxHandle)
   return {
-    messages: input.db.getUndeliveredUnreadMessages(input.mailboxHandle, undefined, {
+    messages: input.db.getUndeliveredUnreadMessages(input.mailboxHandle, input.types, {
       ...pointerExclusions(input, held?.messageIds),
       newestFirst: input.newestFirst,
       limit: ORCHESTRATION_DELIVERY_BATCH_LIMIT

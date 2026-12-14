@@ -34,6 +34,7 @@ import {
   finish,
   handBack,
   handBackRefused,
+  reservations,
   retainUnconfirmed,
   runtimes,
   settleRecorded,
@@ -41,16 +42,19 @@ import {
   type StructuredAgentSessionSendOutcome,
   type StructuredAgentSessionSent
 } from './structured-agent-session-send-runtime'
+import {
+  installStructuredAgentSessionUploadTeardown,
+  resetStructuredAgentSessionUploadTeardownForTests
+} from './structured-agent-session-upload-teardown'
 // Bound live sends independently of ordinary in-memory input; only exact host facts reconcile it.
-
-const reservations = new Map<string, { stop: () => void; drop: () => void }>()
 
 /** Reserve one chat send; resolve as recorded, returned, unconfirmed or dropped, and return null while another is outstanding. */
 export function sendStructuredAgentSessionMessage(
   input: StructuredAgentSessionSendInput & { target: RuntimeClientTarget }
 ): StructuredAgentSessionSent | null {
   if (input.prepareAttachments) {
-    const reservation = reserveStructuredAgentSessionSend(input)
+    installStructuredAgentSessionUploadTeardown()
+    const reservation = reserveStructuredAgentSessionSend({ ...input, uploadState: 'uploading' })
     if (!reservation) {
       return null
     }
@@ -297,6 +301,7 @@ export function dropStructuredAgentSessionSends(sessionId: string): void {
 }
 
 export function resetStructuredAgentSessionSendsForTests(): void {
+  resetStructuredAgentSessionUploadTeardownForTests()
   resetStructuredAgentSessionReadOwnersForTests()
   for (const sessionId of structuredAgentSessionsWithPendingSends()) {
     publishStructuredAgentSessionSends(sessionId, { holds: 0 })

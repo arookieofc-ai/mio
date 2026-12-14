@@ -165,6 +165,11 @@ function journalUnconfirmed(): void {
   journalNativeChatComposerDraftChanges(unconfirmed)
 }
 
+/** Journal drafts returned during teardown, since IndexedDB may not commit before the window exits. */
+export function journalNativeChatComposerDraftTeardown(): void {
+  journalUnconfirmed()
+}
+
 function journalWhenHidden(): void {
   if (document.visibilityState === 'hidden') {
     journalUnconfirmed()

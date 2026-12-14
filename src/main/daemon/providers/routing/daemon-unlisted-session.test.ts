@@ -111,4 +111,17 @@ describe('daemons outside the inventory', () => {
     ).resolves.toBe(true)
     await expect(mayUnaskedDaemonRunSessions(null, new Set())).resolves.toBe(true)
   })
+
+  it('holds a missed pane for any live protocol that no adapter asked', async () => {
+    const policy = { missingDirIsEmpty: true, everyProtocol: true } as const
+    const dir = runtimeDir({ 'daemon-v9999.pid': process.pid })
+    await expect(mayUnaskedDaemonRunSessions(dir, new Set(), policy)).resolves.toBe(true)
+    await expect(mayUnaskedDaemonRunSessions(dir, new Set([9999]), policy)).resolves.toBe(false)
+    await expect(
+      mayUnaskedDaemonRunSessions(join(dir, 'missing'), new Set(), policy)
+    ).resolves.toBe(false)
+    await expect(
+      mayUnaskedDaemonRunSessions(join(dir, 'daemon-v9999.pid'), new Set(), policy)
+    ).resolves.toBe(true)
+  })
 })

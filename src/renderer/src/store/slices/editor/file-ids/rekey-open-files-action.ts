@@ -2,7 +2,7 @@ import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
 import type { AppState } from '../../../types'
 import type { OpenFilePathRekey, RekeyOpenFilesResult } from '../types/open-file-path-rekey'
-import { rekeyFileIdRecord } from './open-file-path-rekey'
+import { openFilesById, rekeyFileIdRecord } from './open-file-path-rekey'
 import { rekeyEditorBuffers } from '../buffers/editor-buffer-record'
 import {
   addEditorFileIdMigration,
@@ -13,6 +13,7 @@ import { editorFileWorkspaces } from '../tabs/workspace-editor-files'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/workspace-layout/layout-owner-switch'
 import { rekeyEditorBytesDocuments } from '@/components/editor/save/bytes/editor-bytes-document-boxes'
 import { handOffRenamedEditorModels } from '@/components/editor/model-lifetime/identity/editor-model-rename-handoff'
+import { codeNavigationHistory } from '@/store/code-intelligence/code-navigation-history'
 
 // The store change is pure, so a layout-owner build applies it in the frame that shows main's rename.
 export type RekeyOpenFilesPatch =
@@ -31,7 +32,7 @@ export function rekeyOpenFilesPatch(
     migrations.set(rekey.oldFileId, rekey.newFileId)
     rekeyByOldId.set(rekey.oldFileId, rekey)
   }
-  const openById = new Map(s.openFiles.map((f) => [f.id, f]))
+  const openById = openFilesById(s)
 
   // Preflight atomically: all sources open, unique targets and no target owned by unaffected sessions; never merge two.
   const seenNewIds = new Set<string>()
@@ -177,6 +178,7 @@ export function createRekeyOpenFilesAction(
         }
         rekeyEditorBytesDocuments(rekeys)
         handOffRenamedEditorModels(s, rekeys)
+        codeNavigationHistory.rekeyOpenFiles(openFilesById(s), rekeys)
         return next.patch
       })
       return result

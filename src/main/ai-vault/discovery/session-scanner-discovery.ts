@@ -15,7 +15,8 @@ import { aiVaultScanIssueText } from '../../../shared/ai-vault/scanning/ai-vault
 import type {
   FileWithMtime,
   SessionFileDiscovery,
-  SessionFileWalkOptions
+  SessionFileWalkOptions,
+  UnlimitedOverflowSink
 } from '../session-scanner-types'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { throwIfAiVaultScanCancelled } from '../scan-lifecycle/ai-vault-scan-cancellation'
@@ -58,6 +59,8 @@ export async function discoverFiles(args: {
   onDirectoryEntries?: (dirPath: string, entries: readonly Dirent[]) => void
   // A scoped scan walks every file this agent has, not only the newest `limit`.
   keepScopeFiles?: boolean
+  // Unlimited scans stream files past `limit` here instead of keeping them.
+  overflow?: UnlimitedOverflowSink
   statCache?: SessionDiscoveryStatCache
   signal?: AbortSignal
 }): Promise<SessionFileDiscovery> {
@@ -94,15 +97,15 @@ export async function discoverFiles(args: {
         if (
           Number.isNaN(modifiedAt.getTime()) ||
           files.wouldRetain(observation.file.mtimeMs) ||
-          scopeFiles
+          scopeFiles ||
+          args.overflow
         ) {
-          const left = files.add({
-            ...observation.file,
-            modifiedAt: modifiedAt.toISOString()
-          })
-          if (left) {
-            scopeFiles?.push(left)
-          }
+          keepOverflow(
+            files.add({
+              ...observation.file,
+              modifiedAt: modifiedAt.toISOString()
+            })
+          )
         }
       } catch (err) {
         recordSessionScanIssue(args.issues, {
@@ -115,10 +118,19 @@ export async function discoverFiles(args: {
     noteAiVaultScanWorkChanged(args.signal)
   }
 
+  function keepOverflow(left: FileWithMtime | null): void {
+    if (left && args.overflow) {
+      args.overflow.add(left)
+    } else if (left) {
+      scopeFiles?.push(left)
+    }
+  }
+
   async function finishPending(): Promise<void> {
     if (pending) {
       consume(await pending)
       pending = null
+      await args.overflow?.settle()
     }
   }
 
@@ -201,13 +213,19 @@ export async function discoverFiles(args: {
           signal: args.signal,
           readDirectory
         },
-        native ? queueNativeFile : async (path) => consume([await observe(path)])
+        native
+          ? queueNativeFile
+          : async (path) => {
+              consume([await observe(path)])
+              await args.overflow?.settle()
+            }
       )
     } finally {
       // One read batch overlaps directory traversal; commit in traversal order.
       await finishPending()
       if (paths.length) {
         consume(await readBatch(paths))
+        await args.overflow?.settle()
       }
     }
   } catch (err) {

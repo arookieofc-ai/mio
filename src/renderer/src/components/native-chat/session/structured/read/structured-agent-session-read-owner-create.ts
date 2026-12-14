@@ -13,12 +13,14 @@ import { createStructuredAgentSessionPRLinkObserver } from './structured-agent-s
 import { nativeChatShowsPromptSuggestions } from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 
 import { createStructuredAgentSessionReadActivity } from './structured-agent-session-read-activity'
+import { createStructuredAgentSessionReadHistoryRetention } from './structured-agent-session-read-history-retention'
 import { createStructuredAgentSessionOlderPageLoader } from './structured-agent-session-older-page-loader'
 import type {
   StructuredAgentSessionReadSnapshot,
   StructuredAgentSessionReadOwner,
   StructuredAgentSessionReadEffects
 } from './structured-agent-session-read-owner-contract'
+import { NATIVE_CHAT_INITIAL_LIMIT } from '../../../viewport/history/native-chat-pagination'
 
 import {
   adoptStructuredReadOwner,
@@ -43,8 +45,9 @@ export function createReadOwner(
   const activations = new Map<symbol, StructuredAgentSessionReadEffects>()
   const listeners = new Set<() => void>()
   const commandListeners = new Set<() => void>()
-  const historyReaders = new Set<symbol>()
   let disposed = false
+  // Only a chat a transcript showed is worth keeping for a fast reopen; prompt and tool-step readers aren't.
+  let shownAsTranscript = false
   const activity = createStructuredAgentSessionReadActivity(
     () => !disposed,
     () => snapshot.state,
@@ -100,33 +103,6 @@ export function createReadOwner(
       loadingOlder: false,
       olderHistoryGeneration: snapshot.olderHistoryGeneration + 1
     })
-  }
-  const trimUnusedHistory = (): void => {
-    if (disposed || historyReaders.size > 0) {
-      return
-    }
-    const state = reduceStructuredAgentSession(snapshot.state, { type: 'trim-history' })
-    if (state === snapshot.state && !snapshot.loadingOlder) {
-      return
-    }
-    if (state.submissions !== snapshot.state.submissions) {
-      activity.observe(state)
-    }
-    setSnapshot({
-      ...snapshot,
-      state,
-      loadingOlder: false,
-      olderHistoryGeneration: snapshot.olderHistoryGeneration + 1
-    })
-  }
-  const trimHistory = (): void => {
-    if (disposed) {
-      return
-    }
-    if (snapshot.initialHistoryAutoLoad) {
-      setSnapshot({ ...snapshot, initialHistoryAutoLoad: false })
-    }
-    trimUnusedHistory()
   }
   const hydrate = createStructuredAgentSessionReadHydrate({
     target,
@@ -202,10 +178,25 @@ export function createReadOwner(
 
   let owner: StructuredAgentSessionReadOwner
   let retained = 0
+  const isUnused = (): boolean =>
+    activations.size + listeners.size + commandListeners.size === 0 &&
+    retained === 0 &&
+    !activity.retained()
+  const retention = createStructuredAgentSessionReadHistoryRetention({
+    getSnapshot: () => snapshot,
+    setSnapshot,
+    observeSubmissions: activity.observe,
+    isDisposed: () => disposed,
+    isUnused
+  })
   const deleteIfUnused = (): void => {
-    const subscriptions = activations.size + listeners.size + commandListeners.size
-    if (subscriptions === 0 && retained === 0 && !activity.retained()) {
-      forgetStructuredReadOwner(key, owner)
+    if (isUnused()) {
+      const keepWarm = !disposed && shownAsTranscript && snapshot.state.epoch !== null
+      if (keepWarm) {
+        // Kept without a reader: only the initial window, so each kept chat stays small.
+        retention.trim(NATIVE_CHAT_INITIAL_LIMIT)
+      }
+      forgetStructuredReadOwner(key, owner, keepWarm)
     }
   }
   const subscribeTo = (collection: Set<() => void>, listener: () => void): (() => void) => {
@@ -246,6 +237,7 @@ export function createReadOwner(
       // Remounts and StrictMode re-run setup on an owner whose cleanup just forgot it.
       adoptStructuredReadOwner(key, owner)
       const token = Symbol(sessionId)
+      shownAsTranscript ||= effects.showsReplyText === true
       const before = replyTextShown()
       activations.set(token, effects)
       if (activations.size === 1) {
@@ -272,7 +264,7 @@ export function createReadOwner(
     },
     dispose: () => {
       disposed = true
-      historyReaders.clear()
+      retention.forget()
       activity.dispose()
       activations.clear()
       listeners.clear()
@@ -280,16 +272,8 @@ export function createReadOwner(
       stopActiveRun?.()
     },
     getSnapshot: () => snapshot,
-    trimHistory,
-    retainHistory: () => {
-      const reader = Symbol('history-reader')
-      historyReaders.add(reader)
-      return () => {
-        if (historyReaders.delete(reader) && !snapshot.initialHistoryAutoLoad) {
-          trimUnusedHistory()
-        }
-      }
-    },
+    trimHistory: retention.trimAll,
+    retainHistory: retention.retain,
     subscribeCommandsChanged: (listener) => subscribeTo(commandListeners, listener),
     loadOlder: createStructuredAgentSessionOlderPageLoader({
       target,

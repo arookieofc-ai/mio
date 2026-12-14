@@ -23,9 +23,15 @@ import {
   completionReportDispatchId,
   reportFollowUpAction
 } from '../../../../orchestration/workers/reports/report-follow-up-action'
-import { formatFinishedReportReplyRefusal } from '../../../../../../shared/orchestration/mailbox/orchestration-report-follow-up'
+import {
+  formatFinishedReportReplyRefusal,
+  formatFinishedSenderReplyRefusal
+} from '../../../../../../shared/orchestration/mailbox/orchestration-report-follow-up'
 import { sessionCallerOf } from '../../../../orchestration/addressing/orchestration-caller-identity'
 import { runLifecycleWriteTransaction } from '../../../../orchestration/db/lifecycle-write-transaction-runner'
+import { readMessageSenderDispatch } from '../../../../orchestration/db/messages/message-sender-dispatch'
+import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
+import type { MessageRow } from '../../../../orchestration/db/orchestration-records'
 import { replySubject } from '../../../../../../shared/orchestration/mailbox/reply-subject'
 import { supersededReplyWarning } from './superseded-reply-warning'
 
@@ -159,11 +165,13 @@ export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
         { effectsApplied: false, followUp }
       )
     }
-    const recipient = resolveCheckedReplyRecipient(runtime, db, original, {
-      from: params.from,
-      caller: sessionCallerOf(orchestrationCaller),
-      terminalRecipient
-    })
+    const recipient = refuseFinishedSenderOnUnreachable(db, original, () =>
+      resolveCheckedReplyRecipient(runtime, db, original, {
+        from: params.from,
+        caller: sessionCallerOf(orchestrationCaller),
+        terminalRecipient
+      })
+    )
     const replyFrom = params.from ?? original.to_handle
     const answerTurn = await groupAnswerTurn(
       runtime,
@@ -211,3 +219,28 @@ export const ORCHESTRATION_REPLY_METHOD = defineOrchestrationMethod({
     )
   }
 })
+
+// Mail an ended worker sent before closing names a gone terminal: say the worker ended.
+function refuseFinishedSenderOnUnreachable<T>(
+  db: OrchestrationDb,
+  original: MessageRow,
+  resolve: () => T
+): T {
+  try {
+    return resolve()
+  } catch (error) {
+    if (!(error instanceof OrchestrationError) || error.code !== 'terminal_not_found') {
+      throw error
+    }
+    const sender = readMessageSenderDispatch(db, original.id)
+    const followUp = sender ? reportFollowUpAction(db, sender.dispatchId) : undefined
+    if (!sender || !followUp) {
+      throw error
+    }
+    throw new OrchestrationError(
+      'dispatch_inactive',
+      formatFinishedSenderReplyRefusal(sender.dispatchId, followUp),
+      { effectsApplied: false, followUp }
+    )
+  }
+}

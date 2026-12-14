@@ -35,6 +35,8 @@ export type StructuredAgentSessionSendInput = {
   skills?: readonly AgentJournalSkillRef[]
   /** Made while the chat read Stopping: drawn after that turn until the host records it. */
   sentWhileStopping?: true
+  /** Waiting on staged attachment uploads before dispatch. */
+  uploadState?: 'uploading' | 'failed'
   onCreated?: (clientMessageId: string) => void
   now?: number
 }
@@ -74,6 +76,7 @@ export function takeStructuredAgentSessionSendSlot(
       : {}),
     ...(input.callerKeepsText ? { callerKeepsText: true as const } : {}),
     ...(input.sentWhileStopping ? { sentWhileStopping: true as const } : {}),
+    ...(input.uploadState ? { uploadState: input.uploadState } : {}),
     ...(attachments.some((attachment) => attachment.connectionId)
       ? { imageConnectionIds: attachments.map((attachment) => attachment.connectionId ?? null) }
       : {}),

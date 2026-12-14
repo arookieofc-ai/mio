@@ -60,6 +60,15 @@ export class SessionParseCacheDatabase {
     this.db = openDatabase(path)
   }
 
+  get isOpen(): boolean {
+    return this.db !== null
+  }
+
+  /** Side-table access for scanner-child callers; failures return the fallback. */
+  sql<T>(operation: (db: SyncDatabase) => T, fallback: T): T {
+    return this.run(operation, fallback)
+  }
+
   read(path: string): PersistedSessionParseCacheEntry | undefined {
     return this.run((db) => {
       const row = db
@@ -106,8 +115,8 @@ export class SessionParseCacheDatabase {
     rows: Iterable<[string, PersistedSessionParseCacheEntry]>,
     seenAt: number,
     keepExisting = false
-  ): void {
-    this.run((db) => {
+  ): boolean {
+    return this.run((db) => {
       const insert = db.prepare(
         `INSERT OR ${keepExisting ? 'IGNORE' : 'REPLACE'} INTO rows(path, mtime_ms, size_bytes, platform, sidecar, session, skipped_records, seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
@@ -126,13 +135,14 @@ export class SessionParseCacheDatabase {
           )
         }
         db.exec('COMMIT')
+        return true
       } catch (error) {
         if (db.isTransaction) {
           db.exec('ROLLBACK')
         }
         throw error
       }
-    }, undefined)
+    }, false)
   }
 
   delete(path: string): void {

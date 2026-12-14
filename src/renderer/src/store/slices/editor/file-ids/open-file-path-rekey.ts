@@ -1,7 +1,12 @@
 import type { AppState } from '../../../types'
+import type { OpenFile } from '../types/open-file'
 import type { TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { pruneTabGroupLayoutForGroups } from '../../tabs/tabs-hydration'
 import { sanitizeRecentTabIds } from '../../tabs/tab-selection-history'
+
+export function openFilesById(s: Pick<AppState, 'openFiles'>): Map<string, OpenFile> {
+  return new Map(s.openFiles.map((file) => [file.id, file]))
+}
 
 export function rekeyFileIdRecord<T>(
   record: Record<string, T>,

@@ -14,6 +14,8 @@ import { releaseUnknownRecovery } from './worker-release-unknown-recovery'
 import { sleepChatWorkerForRelease } from './chat-worker-release-sleep'
 import { releaseStructuredWorkerSession } from '../../structured-workers/orchestration-structured-worker-session'
 import type { StructuredAgentSessionCloseWork } from '../../../../../../native-chat/agent-session-wire/termination/structured-agent-session-close-work'
+import { exposeUtcTimestamp } from '../../../../../orchestration/db/utc-timestamp'
+import { WORKER_AUTO_CLOSE_GRACE_MS } from '../../../../../../../shared/orchestration/workers/worker-auto-close'
 
 /** Use host settlement to prove structured close; unproven closes remain release_unknown. Retry with a fresh request id because replay returns the old receipt. */
 export async function stopStructuredWorkerForRelease(args: {
@@ -28,6 +30,11 @@ export async function stopStructuredWorkerForRelease(args: {
   const { structured, dispatchId, resource, runtime, db } = args
   // Only an automatic release can be refused; an explicit one keeps cutting through a hung start.
   const admitClose = resource.auto_release_at ? automaticReleaseAdmission(args) : undefined
+  // The deadline was armed when the Dispatch settled; a person send after that keeps the chat.
+  const keepPersonInputAfter = resource.auto_release_at
+    ? Date.parse(exposeUtcTimestamp(resource.auto_release_at) ?? resource.auto_release_at) -
+      WORKER_AUTO_CLOSE_GRACE_MS
+    : undefined
   const slept = await sleepChatWorkerForRelease({ ...args, admitClose })
   if (slept === 'slept') {
     // Sleep's receipt proves the stop; the chat stays, so only the binding and parked mail go.
@@ -37,7 +44,7 @@ export async function stopStructuredWorkerForRelease(args: {
   // Once Sleep has judged the admission, it is spent: a close now would skip the turn check.
   const stop =
     slept === 'not_applicable'
-      ? await stopStructuredWorker(structured, runtime, admitClose)
+      ? await stopStructuredWorker(structured, runtime, admitClose, keepPersonInputAfter)
       : { stopped: false, closeAttempted: slept === 'unproven' }
   if (!stop.stopped) {
     const current = db.getWorkerTerminalResource(resource.id)

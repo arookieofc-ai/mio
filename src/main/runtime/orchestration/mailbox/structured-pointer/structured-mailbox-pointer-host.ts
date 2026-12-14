@@ -168,6 +168,29 @@ export function createStructuredMailboxPointerHost(
       getStructuredAgentSessionHost()?.wakeQueuedMessages(sessionId)
     },
 
+    async idle(sessionId) {
+      const host = getStructuredAgentSessionHost()
+      if (!host) {
+        return false
+      }
+      try {
+        const work = await host.currentWorkAtRest(sessionId)
+        return work !== null && work.activeTurnId() === null && !work.hasActionablePrompt()
+      } catch {
+        return false
+      }
+    },
+
+    async waitingCard(sessionId, operationId) {
+      try {
+        const conversation = await getStructuredAgentSessionHost()?.conversation(sessionId)
+        const card = await conversation?.journal.queuedMessages.get(operationId)
+        return card?.state === 'waiting' && card.holdReason === null
+      } catch {
+        return false
+      }
+    },
+
     wakeRestoredMailQueue(sessionId) {
       return wakeStructuredMailQueue(getStructuredAgentSessionHost(), sessionId)
     },

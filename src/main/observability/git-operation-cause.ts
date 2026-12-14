@@ -13,6 +13,7 @@ export type GitOperationCause = {
     | 'branch-snapshot'
     | 'status-read'
     | 'remote-fetch'
+    | 'remote-probe'
     | 'base-refresh'
     | 'conflict-preview'
     | 'setup-runner'

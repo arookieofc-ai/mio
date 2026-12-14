@@ -33,6 +33,30 @@ type SendRuntime = {
 }
 
 export const runtimes = new Map<string, SendRuntime>()
+export const reservations = new Map<string, { stop: () => void; drop: () => void }>()
+
+/** Cancel one unissued send before it reaches the host; false when it is already on its way. */
+export function stopStructuredAgentSessionPendingSend(
+  sessionId: string,
+  clientMessageId: string
+): boolean {
+  const entry = findStructuredAgentSessionPendingSend(sessionId, clientMessageId)
+  if (!entry || entry.issued) {
+    return false
+  }
+  const runtime = runtimes.get(clientMessageId)
+  if (runtime) {
+    runtime.abort.abort()
+    handBack(entry, null)
+    return true
+  }
+  const reservation = reservations.get(clientMessageId)
+  if (!reservation) {
+    return false
+  }
+  reservation.stop()
+  return true
+}
 
 export function finish(
   entry: StructuredAgentSessionPendingSend,

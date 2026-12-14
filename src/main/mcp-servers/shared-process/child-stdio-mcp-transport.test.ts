@@ -3,16 +3,21 @@ import { spawnProcess } from '@mio/process-host'
 import { expect, it } from 'vitest'
 import { ChildStdioMcpTransport } from './child-stdio-mcp-transport'
 
-it('rejects a backpressured send when the child exits without reading it', async () => {
+function spawnNode(script: string) {
   const child = spawnProcess({
     program: process.env.MIO_TEST_NODE_EXECUTABLE ?? process.execPath,
-    args: ['-e', "process.stdout.write('ready\\n'); setInterval(() => {}, 1000)"],
+    args: ['-e', script],
     stdio: 'pipe',
     timeoutMs: null
   })
+  child.stderr.resume()
+  return child
+}
+
+it('rejects a backpressured send when the child exits without reading it', async () => {
+  const child = spawnNode("process.stdout.write('ready\\n'); setInterval(() => {}, 1000)")
   const ready = once(child.stdout, 'data')
   const closed = once(child, 'close')
-  child.stderr.resume()
   const transport = new ChildStdioMcpTransport(child)
   await transport.start()
   try {
@@ -28,4 +33,30 @@ it('rejects a backpressured send when the child exits without reading it', async
     child.kill('SIGKILL')
     await closed
   }
+})
+
+it('closes once when the child ends its stdout and keeps running', async () => {
+  const child = spawnNode("process.stdout.write('ready\\n'); setInterval(() => {}, 1000)")
+  const ready = once(child.stdout, 'data')
+  const closed = once(child, 'close')
+  let closes = 0
+  const transport = new ChildStdioMcpTransport(child)
+  transport.onclose = () => {
+    closes += 1
+  }
+  await transport.start()
+  try {
+    await ready
+    // Windows can't close just its own stdout pipe, so end it the way its EOF would.
+    child.stdout.emit('end')
+    await expect(
+      transport.send({ jsonrpc: '2.0', method: 'notifications/test', params: {} })
+    ).rejects.toThrow('ended')
+    expect(closes).toBe(1)
+    expect(child.exitCode).toBeNull()
+  } finally {
+    child.kill('SIGKILL')
+    await closed
+  }
+  expect(closes).toBe(1)
 })

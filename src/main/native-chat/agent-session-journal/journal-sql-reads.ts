@@ -72,6 +72,8 @@ export type JournalSqlReads = AgentSessionJournalReads & {
     runId: string
   ): Promise<{ items: AgentJournalRenderItem[]; sent: AgentJournalRenderItem[] }>
   turnRanSince(openedAt: number | null): Promise<boolean>
+  /** When the agent accepted its newest person send; null when there is none. */
+  latestPersonAcceptedAt(): Promise<number | null>
   /** How many of the chat's turns have ended, each once. */
   endedTurnCount(): Promise<number>
   sendFingerprints(): Promise<{ clientMessageId: string; fingerprint: string }[]>
@@ -177,6 +179,7 @@ export function journalSqlReads(
       return { items, sent }
     },
     turnRanSince: async (openedAt) => (await read({ kind: 'turn-ran-since', openedAt })).ran,
+    latestPersonAcceptedAt: async () => (await read({ kind: 'latest-person-accepted-at' })).at,
     endedTurnCount: async () => (await read({ kind: 'ended-turn-count' })).count,
     sendFingerprints: async () => (await read({ kind: 'send-fingerprints' })).sends,
     operationSent: async (operationId) =>
@@ -303,4 +306,10 @@ export function journalSqlReads(
       }
     }
   }
+}
+
+/** Whether the agent accepted a person's send after `at`. */
+export async function personSentAfter(reads: JournalSqlReads, at: number): Promise<boolean> {
+  const sentAt = await reads.latestPersonAcceptedAt()
+  return sentAt !== null && sentAt > at
 }
