@@ -3,6 +3,22 @@ import type { ThemeLookPalette } from './onboarding-theme-looks'
 
 // Why inline colors throughout: each preview paints another theme's palette, not the live tokens.
 
+function previewLine<const Widths extends readonly string[]>(...widths: Widths) {
+  return (...colors: { [Index in keyof Widths]: string }): React.JSX.Element => (
+    <div className="flex h-[3px] gap-[3px]">
+      {widths.map((width, index) => (
+        <span key={index} className="rounded-full" style={{ background: colors[index], width }} />
+      ))}
+    </div>
+  )
+}
+
+const promptLine = previewLine('8%', '55%')
+const detailLine = previewLine('8%', '30%', '28%')
+const greenLine = previewLine('42%', '18%')
+const redLine = previewLine('36%', '14%')
+const replyLine = previewLine('8%', '32%')
+
 /** A tiny Mio window in one look: sidebar, tab strip, and an agent transcript as color bars. */
 export function ThemeLookCardPreview({
   palette
@@ -10,13 +26,6 @@ export function ThemeLookCardPreview({
   palette: ThemeLookPalette
 }): React.JSX.Element {
   const { terminal: t } = palette
-  const line = (parts: [string, string][]): React.JSX.Element => (
-    <div className="flex h-[3px] gap-[3px]">
-      {parts.map(([color, width], index) => (
-        <span key={index} className="rounded-full" style={{ background: color, width }} />
-      ))}
-    </div>
-  )
   return (
     <div aria-hidden="true" className="flex size-full" style={{ background: palette.background }}>
       <div
@@ -52,27 +61,11 @@ export function ThemeLookCardPreview({
           className="flex flex-1 flex-col gap-[5px] px-2 py-2"
           style={{ background: t.background }}
         >
-          {line([
-            [t.magenta, '8%'],
-            [t.foreground, '55%']
-          ])}
-          {line([
-            [t.blue, '8%'],
-            [t.muted, '30%'],
-            [t.cyan, '28%']
-          ])}
-          {line([
-            [t.green, '42%'],
-            [t.green, '18%']
-          ])}
-          {line([
-            [t.red, '36%'],
-            [t.red, '14%']
-          ])}
-          {line([
-            [t.yellow, '8%'],
-            [t.foreground, '32%']
-          ])}
+          {promptLine(t.magenta, t.foreground)}
+          {detailLine(t.blue, t.muted, t.cyan)}
+          {greenLine(t.green, t.green)}
+          {redLine(t.red, t.red)}
+          {replyLine(t.yellow, t.foreground)}
         </div>
       </div>
     </div>
