@@ -2139,8 +2139,7 @@ html.native-shell .app-layout {
   white-space: nowrap;
 }
 
-.editor-header-path:hover,
-.editor-header-path:focus-visible {
+.editor-header-path:is(:hover, :focus-visible) {
   color: var(--foreground);
 }
 
@@ -2148,8 +2147,7 @@ html.native-shell .app-layout {
   cursor: default;
 }
 
-.editor-header-path--static:hover,
-.editor-header-path--static:focus-visible {
+.editor-header-path--static:is(:hover, :focus-visible) {
   color: var(--muted-foreground);
 }
 
