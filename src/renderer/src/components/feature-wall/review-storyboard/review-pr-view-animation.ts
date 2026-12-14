@@ -3,14 +3,7 @@ import type { RefObject } from 'react'
 import { translate } from '@/i18n/i18n'
 import { createReviewStoryboardMotion } from './review-storyboard-motion'
 
-function getReviewPrAnimatedStatusCopy(): {
-  pendingLabel: string
-  verifyLabel: string
-  runningLabel: string
-  checksPassedLabel: string
-  checksCountLabel: string
-  passedLabel: string
-} {
+function getReviewPrAnimatedStatusCopy() {
   return {
     pendingLabel: translate(
       'auto.components.feature.wall.ReviewPRViewAnimatedVisual.9a097cae12',
