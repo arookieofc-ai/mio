@@ -215,47 +215,22 @@ export const NEVER_TRANSLATE_VALUES = new Set([
   'mio · zsh'
 ])
 
+// Every locale presents these names in their own languages; preserve separate public maps.
+const NATIVE_LANGUAGE_NAMES = {
+  chinese: '中文（简体）',
+  chineseTraditional: '繁體中文（台灣）',
+  korean: '한국어',
+  japanese: '日本語',
+  spanish: 'Español',
+  french: 'Français'
+}
+
 export const NATIVE_PICKER_LABELS = {
-  zh: {
-    chinese: '中文（简体）',
-    chineseTraditional: '繁體中文（台灣）',
-    korean: '한국어',
-    japanese: '日本語',
-    spanish: 'Español',
-    french: 'Français'
-  },
-  ko: {
-    chinese: '中文（简体）',
-    chineseTraditional: '繁體中文（台灣）',
-    korean: '한국어',
-    japanese: '日本語',
-    spanish: 'Español',
-    french: 'Français'
-  },
-  ja: {
-    chinese: '中文（简体）',
-    chineseTraditional: '繁體中文（台灣）',
-    korean: '한국어',
-    japanese: '日本語',
-    spanish: 'Español',
-    french: 'Français'
-  },
-  es: {
-    chinese: '中文（简体）',
-    chineseTraditional: '繁體中文（台灣）',
-    korean: '한국어',
-    japanese: '日本語',
-    spanish: 'Español',
-    french: 'Français'
-  },
-  fr: {
-    chinese: '中文（简体）',
-    chineseTraditional: '繁體中文（台灣）',
-    korean: '한국어',
-    japanese: '日本語',
-    spanish: 'Español',
-    french: 'Français'
-  }
+  zh: { ...NATIVE_LANGUAGE_NAMES },
+  ko: { ...NATIVE_LANGUAGE_NAMES },
+  ja: { ...NATIVE_LANGUAGE_NAMES },
+  es: { ...NATIVE_LANGUAGE_NAMES },
+  fr: { ...NATIVE_LANGUAGE_NAMES }
 }
 
 const CJK_LATIN_SPACED_TERM_PATTERN = CJK_LATIN_SPACED_TERMS.join('|')
