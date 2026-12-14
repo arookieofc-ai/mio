@@ -4,22 +4,9 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
+import { readAppDirArg } from './packaged-app-directory.mjs'
 
 const execFileAsync = promisify(execFile)
-
-function readAppDirArg(argv) {
-  const explicit = argv.find((arg) => arg.startsWith('--app-dir='))
-  if (explicit) {
-    return explicit.slice('--app-dir='.length)
-  }
-  if (process.platform === 'darwin') {
-    return 'dist/mac-arm64/Mio.app'
-  }
-  if (process.platform === 'win32') {
-    return 'dist/win-unpacked'
-  }
-  return 'dist/linux-unpacked'
-}
 
 function getPackagedCliPath(appDir) {
   if (process.platform === 'darwin' || appDir.endsWith('.app')) {

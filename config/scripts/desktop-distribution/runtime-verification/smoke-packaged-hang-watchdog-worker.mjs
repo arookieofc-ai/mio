@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
+import { readAppDirArg } from './packaged-app-directory.mjs'
 
 const INTERNAL_ENV = 'MIO_PACKAGED_WATCHDOG_SMOKE_INTERNAL'
 const ASAR_ENV = 'MIO_PACKAGED_WATCHDOG_SMOKE_ASAR'
@@ -16,20 +17,6 @@ const SUCCESS_LINE = '[packaged-watchdog-smoke] app.asar worker detected and rec
 
 function sleep(ms) {
   return new Promise((resolveSleep) => setTimeout(resolveSleep, ms))
-}
-
-function readAppDirArg(argv) {
-  const explicit = argv.find((arg) => arg.startsWith('--app-dir='))
-  if (explicit) {
-    return explicit.slice('--app-dir='.length)
-  }
-  if (process.platform === 'darwin') {
-    return 'dist/mac-arm64/Mio.app'
-  }
-  if (process.platform === 'win32') {
-    return 'dist/win-unpacked'
-  }
-  return 'dist/linux-unpacked'
 }
 
 function getResourcesDir(appDir) {
