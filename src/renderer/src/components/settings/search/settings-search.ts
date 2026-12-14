@@ -18,40 +18,19 @@ type SettingsSearchScoreTier = {
   substring: number
 }
 
-type SettingsSearchRankCandidate<T> = {
-  item: T
-  index: number
-  score: number
-}
-
 export type RankedSettingsSearchItem<T> = {
   item: T
   score: number
 }
 
-const PANE_TITLE_SCORE: SettingsSearchScoreTier = {
-  exact: 900,
-  prefix: 850,
-  substring: 800
+function settingsSearchScoreTier(exact: number): SettingsSearchScoreTier {
+  return { exact, prefix: exact - 50, substring: exact - 100 }
 }
 
-const ENTRY_TITLE_SCORE: SettingsSearchScoreTier = {
-  exact: 700,
-  prefix: 650,
-  substring: 600
-}
-
-const DESCRIPTION_SCORE: SettingsSearchScoreTier = {
-  exact: 500,
-  prefix: 450,
-  substring: 400
-}
-
-const KEYWORD_SCORE: SettingsSearchScoreTier = {
-  exact: 300,
-  prefix: 250,
-  substring: 200
-}
+const PANE_TITLE_SCORE = settingsSearchScoreTier(900)
+const ENTRY_TITLE_SCORE = settingsSearchScoreTier(700)
+const DESCRIPTION_SCORE = settingsSearchScoreTier(500)
+const KEYWORD_SCORE = settingsSearchScoreTier(300)
 
 export function isSettingsSearchQueryTooLarge(
   query: string,
@@ -119,6 +98,14 @@ export function scoreSettingsSearch(
     return SETTINGS_SEARCH_EMPTY_QUERY_SCORE
   }
 
+  return scoreNormalizedSettingsSearch(normalizedQuery, entries, { firstEntryIsPane })
+}
+
+function scoreNormalizedSettingsSearch(
+  normalizedQuery: string,
+  entries: SettingsSearchEntry | SettingsSearchEntry[],
+  { firstEntryIsPane = true }: SettingsSearchScoreOptions = {}
+): number {
   const values = Array.isArray(entries) ? entries : [entries]
   return values.reduce((score, entry, index) => {
     // The first entry is the pane title; rank it above setting titles.
@@ -150,19 +137,22 @@ export function rankSettingsSearchItems<T>(
   if (isSettingsSearchQueryTooLarge(query)) {
     return []
   }
-  if (!normalizeSettingsSearchQuery(query)) {
+  const normalizedQuery = normalizeSettingsSearchQuery(query)
+  if (!normalizedQuery) {
     return items.map((item) => ({ item, score: SETTINGS_SEARCH_EMPTY_QUERY_SCORE }))
   }
 
   return items
-    .map((item, index): SettingsSearchRankCandidate<T> => ({
+    .map((item): RankedSettingsSearchItem<T> => ({
       item,
-      index,
-      score: scoreSettingsSearch(query, getEntries(item), getScoreOptions?.(item))
+      score: scoreNormalizedSettingsSearch(
+        normalizedQuery,
+        getEntries(item),
+        getScoreOptions?.(item)
+      )
     }))
     .filter((candidate) => candidate.score > SETTINGS_SEARCH_NO_MATCH_SCORE)
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map(({ item, score }) => ({ item, score }))
+    .sort((a, b) => b.score - a.score)
 }
 
 export function matchesSettingsSearch(
