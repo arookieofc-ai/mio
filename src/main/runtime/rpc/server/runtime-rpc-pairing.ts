@@ -21,6 +21,7 @@ import { MobileRelayHostCatalog } from '../../mobile-desktop-relay/mobile-relay-
 import { OnDemandServerWorktreeRows } from '../../mobile-desktop-relay/on-demand-server-worktree-rows'
 import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/host-setting-overrides'
 import { DELEGATED_PHONE_NAME_MAX_CHARS } from '../../../../shared/remote-runtime/pairing/delegated-mobile-device-contract'
+import { sliceAtCodeUnitLimit } from '../../../../shared/text/surrogate-safe-text-slice'
 import { allocateTerminalSubscriptionStreamId } from '../methods/terminal/terminal-subscription-stream-id'
 import { isStructuredNativeChatDefaultFor } from '../methods/structured-sessions/structured-agent-session-policy'
 import {
@@ -190,7 +191,10 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       )
       .map((device) => ({
         phoneKey: device.deviceId,
-        name: `${device.name} via ${computerName}`.slice(0, DELEGATED_PHONE_NAME_MAX_CHARS)
+        name: sliceAtCodeUnitLimit(
+          `${device.name} via ${computerName}`,
+          DELEGATED_PHONE_NAME_MAX_CHARS
+        )
       }))
   }
 

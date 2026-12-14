@@ -5,30 +5,35 @@ import { stopMiodAutomationScheduler } from '../../host-runtime/miod-automations
 import { holdMiodTerminalAdmissionUntilExit } from './miod-stop-terminal-admission'
 
 // Keep daemon imports lazy so entry loading cannot initialize native code.
-async function retireLazily(): Promise<MiodDaemonRetirement> {
+async function retireLazily(signal?: AbortSignal): Promise<MiodDaemonRetirement> {
   const { retireMiodDaemonIfIdle } = await import('../../daemon/miod-daemon-retirement')
-  return retireMiodDaemonIfIdle()
+  return retireMiodDaemonIfIdle(signal ? { signal } : {})
 }
 
 /** Record managed-stop outcomes without vetoing the stop. */
 export async function prepareMiodManagedStop(
   request: MiodManagedStopRequest,
-  retire: () => Promise<MiodDaemonRetirement> = retireLazily,
+  retire: (signal?: AbortSignal) => Promise<MiodDaemonRetirement> = retireLazily,
   stopAutomations: () => void = stopMiodAutomationScheduler,
-  holdTerminalAdmission: () => void = holdMiodTerminalAdmissionUntilExit
+  holdTerminalAdmission: () => void = holdMiodTerminalAdmissionUntilExit,
+  signal?: AbortSignal
 ): Promise<void> {
   // Fence spawns before potentially slow daemon retirement.
   holdTerminalAdmission()
   // Stop dispatch before census so new runs cannot race shutdown.
   stopAutomations()
-  if (!request.retireIdleDaemon) {
+  if (!request.retireIdleDaemon || signal?.aborted) {
     return
   }
-  const outcome = await retire().catch((error: unknown): MiodDaemonRetirement => ({
+  const outcome = await retire(signal).catch((error: unknown): MiodDaemonRetirement => ({
     retirement: 'unverifiable',
     liveSessions: null,
     reason: `Retirement failed: ${error instanceof Error ? error.message : String(error)}`
   }))
+  // Late completion after the bounded prepare budget elapsed must not write stale receipts.
+  if (signal?.aborted) {
+    return
+  }
   try {
     persistMiodDaemonRetirementRecord(request, outcome)
   } catch (error) {

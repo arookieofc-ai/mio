@@ -1402,7 +1402,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'speech.dictation.finish': Schema192.DictationHandle,
   'speech.dictation.setup': Schema192.DictationSetup,
   'speech.dictation.start': Schema192.DictationStart,
-  'speech.models.delete': Schema192.SpeechModelAction,
+  'speech.models.delete': Schema192.SpeechModelDelete,
   'speech.models.download': Schema192.SpeechModelAction,
   'speech.models.list': Schema192.SpeechSetupRead,
   'speech.openAiKey.clear': null,

@@ -54,7 +54,6 @@ export function BotSidebarOptionsMenu({
           : title
       }
       tooltip={title}
-      activeFilterCount={activeFilterCount}
       onMenuOpenChange={onMenuOpenChange}
     >
       <DropdownMenuLabel>{title}</DropdownMenuLabel>

@@ -15,6 +15,8 @@ import { claimMiodManagedStopDecision } from './miod-managed-stop-decision'
 import { withdrawMiodManagedStopRequest } from './miod-managed-stop-cancellation'
 import { hasErrorCode } from '../../../daemon/endpoint/identity/daemon-process-inspection'
 import { watchedDirectoryDeletionCheck } from '../../../../shared/file-watch/windows-deleted-directory-watch'
+import { MIOD_MANAGED_STOP_PREPARE_DEADLINE_MS } from './miod-stop-deadlines'
+import { runBoundedMiodStopPrepare } from './miod-bounded-stop-prepare'
 
 export type MiodStopRequestListener = { close(): void }
 
@@ -86,16 +88,21 @@ function listenForRequest<T>(
 }
 
 export function installMiodStopRequestListeners(
-  onRequest: () => void,
+  onRequest: (managedStop?: MiodManagedStopRequest) => void,
   options: {
     installRoot: string
     managedStop?: MiodManagedStopContext
-    /** Best-effort preparation runs before shutdown and cannot prevent it. */
-    beforeManagedStop?: (request: MiodManagedStopRequest) => Promise<void>
+    /** Optional bounded preparation before onRequest; callers may instead prepare inside shutdown. */
+    beforeManagedStop?: (request: MiodManagedStopRequest, signal: AbortSignal) => Promise<void>
+    prepareDeadlineMs?: number
     pollIntervalMs?: number
   }
 ): MiodStopRequestListener {
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS
+  const prepareDeadlineMs = Math.max(
+    0,
+    options.prepareDeadlineMs ?? MIOD_MANAGED_STOP_PREPARE_DEADLINE_MS
+  )
   // Initial checks can close listeners synchronously before setup returns.
   const listeners: MiodStopRequestListener[] = []
   const close = (): void => {
@@ -116,7 +123,7 @@ export function installMiodStopRequestListeners(
   )
   const managedStop = options.managedStop
   if (managedStop) {
-    const prepare = options.beforeManagedStop ?? (async () => {})
+    const prepare = options.beforeManagedStop
     listeners.push(
       listenForRequest(
         miodManagedStopRequestPath(managedStop.instance),
@@ -131,11 +138,15 @@ export function installMiodStopRequestListeners(
         },
         (request) => {
           close()
-          void prepare(request)
-            .catch((error: unknown) =>
-              console.error('[miod] managed stop preparation failed:', error)
-            )
-            .finally(onRequest)
+          if (!prepare) {
+            onRequest(request)
+            return
+          }
+          void runBoundedMiodStopPrepare(
+            (signal) => prepare(request, signal),
+            prepareDeadlineMs,
+            `[miod] managed stop preparation exceeded ${prepareDeadlineMs}ms — continuing shutdown`
+          ).finally(() => onRequest(request))
         },
         pollIntervalMs
       )

@@ -1,4 +1,3 @@
-import type { AgentSessionAttachmentClipboardTarget } from '../../../shared/agent-session/agent-session-attachments'
 import type { PreloadApi } from '../../../shared/desktop-api/api-types'
 import type { BrowserPageZoomCommand } from '../../../shared/browser/site-settings/browser-page-zoom'
 import {
@@ -16,7 +15,10 @@ import {
   writeTauriClipboardImage
 } from './tauri-native-clipboard'
 import { saveClipboardImageAsWebAgentSessionAttachment } from './preload-api/agents/web-agent-session-attachment-upload'
-import { saveClipboardImageAsTempFileInRuntime } from './preload-api/clipboard/web-clipboard-api'
+import {
+  readClipboardImagePngBase64,
+  saveClipboardImageAsTempFileInRuntime
+} from './preload-api/clipboard/web-clipboard-api'
 import { requireActiveEnvironmentOrNull } from './runtime/client/web-runtime-session'
 
 const EVENT_MAXIMIZE_CHANGED = 'window:maximize-changed'
@@ -83,12 +85,13 @@ export function createTauriNativeUiApi(): Partial<PreloadApi['ui']> {
   }
   let zoomLevel = 0
   const secondInstance = createTauriNativeSecondInstanceBridge()
-  const saveClipboardImageAsTempFile = async (args?: {
-    connectionId?: string | null
-    runtimeEnvironmentId?: string | null
-    agentSessionAttachment?: AgentSessionAttachmentClipboardTarget
-  }): Promise<string | null> => {
-    const contentBase64 = await readTauriClipboardImagePngBase64()
+  const saveClipboardImageAsTempFile: PreloadApi['ui']['saveClipboardImageAsTempFile'] = async (
+    args
+  ) => {
+    // The paste event can carry a picture the native clipboard no longer has.
+    const contentBase64 =
+      (await readTauriClipboardImagePngBase64()) ??
+      (args?.eventImage ? await readClipboardImagePngBase64(args.eventImage) : null)
     if (!contentBase64) {
       return null
     }
