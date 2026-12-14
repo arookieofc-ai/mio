@@ -23,6 +23,7 @@ const RING_SIZE = 16
 const RING_STROKE = 2
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
+const ringCircleGeometry = { cx: RING_SIZE / 2, cy: RING_SIZE / 2, r: RING_RADIUS, fill: 'none' }
 
 export type MobileNativeChatContext = {
   usage: NativeChatContextUsageSummary | null
@@ -68,20 +69,9 @@ export const MobileNativeChatContextLimitLine = memo(function MobileNativeChatCo
         style={ringStyles.ring}
         pointerEvents="none"
       >
+        <Circle {...ringCircleGeometry} stroke={tint} strokeWidth={RING_STROKE} opacity={0.25} />
         <Circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={RING_RADIUS}
-          fill="none"
-          stroke={tint}
-          strokeWidth={RING_STROKE}
-          opacity={0.25}
-        />
-        <Circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={RING_RADIUS}
-          fill="none"
+          {...ringCircleGeometry}
           stroke={tint}
           strokeWidth={RING_STROKE}
           strokeLinecap="round"
