@@ -1,4 +1,5 @@
 import { NativeChatThreadGoalBanner } from '../../session/goals/NativeChatThreadGoalBanner'
+import { NativeChatSessionLoopsBanner } from '../../session/loops/NativeChatSessionLoopsBanner'
 import type { StructuredAgentSessionThreadGoal } from '../../session/goals/use-structured-agent-session-thread-goal'
 import type { NativeChatImageRuntimeContext } from '../../media/images/native-chat-image-runtime-context'
 import { NativeChatTextAttachments } from '../../media/text/NativeChatTextAttachments'
@@ -19,9 +20,21 @@ export function NativeChatStructuredComposerTabStrips(props: {
   workingStartedAt: number | null | undefined
 }): React.JSX.Element {
   const mcpPanel = props.transport.mcpPanel
+  const sessionLoops = props.transport.sessionLoops
   return (
     <>
       <NativeChatStructuredGoalStrip {...props} sessionId={props.transport.sessionId} />
+      {sessionLoops && sessionLoops.loops.length > 0 ? (
+        <NativeChatSessionLoopsBanner
+          loops={sessionLoops.loops}
+          expanded={sessionLoops.expanded}
+          onExpandedChange={sessionLoops.setExpanded}
+          isVisible={props.isVisible}
+          onAction={(operation) => {
+            void sessionLoops.execute(operation)
+          }}
+        />
+      ) : null}
       {mcpPanel?.isOpen && !props.transport.sessionPending ? (
         <NativeChatMcpTray
           sessionId={props.transport.sessionId}

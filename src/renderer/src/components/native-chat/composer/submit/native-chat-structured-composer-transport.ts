@@ -1,4 +1,5 @@
 import type { NativeChatMcpTrayState } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
+import type { NativeChatSessionLoopsState } from '@/components/native-chat/session/loops/use-structured-agent-session-loops'
 import type { CaptureStructuredAgentSessionPresentation } from '../../session/structured/writes/use-structured-agent-session-mutate'
 import type { AgentSessionConversationCommand } from '../../../../../../shared/agent-session/conversation-context/agent-session-conversation-command'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
@@ -65,6 +66,8 @@ export type NativeChatStructuredComposerTransport = {
   accountUsage?: { open: () => void }
   /** Present only where the host manages this agent's MCP servers; `/mcp` opens Mio's MCP tray. */
   mcpPanel?: NativeChatMcpTrayState & { agent: string; agentLabel: string }
+  /** Present only where the host manages Mio `/loop` recurring prompts for this chat. */
+  sessionLoops?: NativeChatSessionLoopsState
   /** Present only where this chat can fork; `run` answers with a notice when it didn't fork. */
   fork?: { run: () => string | null }
   onError: (message: string | null, detail?: NativeChatComposerErrorDetail) => void

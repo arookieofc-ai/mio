@@ -93,7 +93,8 @@ export function useNativeChatStructuredComposerSend({
           structuredTransport.threadGoal !== undefined,
           agent,
           structuredTransport.optionSnapshot,
-          structuredTransport.mcpPanel !== undefined
+          structuredTransport.mcpPanel !== undefined,
+          structuredTransport.sessionLoops !== undefined
         )
       // Blocked hosts cannot take turns/conversation commands; option commands only configure later turns.
       if (

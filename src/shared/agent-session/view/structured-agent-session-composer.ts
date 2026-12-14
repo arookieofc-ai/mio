@@ -39,6 +39,10 @@ export type StructuredAgentSessionComposerOptions = {
   changeThreadGoal?: (change: AgentSessionThreadGoalChange) => Promise<boolean>
   /** Without it, /mcp remains agent-handled text. */
   openMcpPanel?: () => void
+  /** Without host loop support, /loop remains agent-handled text. */
+  manageSessionLoop?: (
+    argument: string
+  ) => Promise<Omit<StructuredAgentSessionCommandOutcome, 'handled'>>
 }
 
 /** Visible condition holding a refusal: agent/prompt/background work, an in-flight send or a Retry card. */
@@ -74,6 +78,7 @@ function commandParts(text: string, agent?: AgentType) {
   const argument = match[2]?.trim() ?? ''
   // Other commands take one line; a longer message that starts with their name is for the agent.
   return /[\n\r\u2028\u2029]/.test(argument) &&
+    name !== 'loop' &&
     !CONVERSATION_COMMANDS.some((entry) => entry.name === name)
     ? null
     : { name, typed, argument }
@@ -99,18 +104,20 @@ export function isStructuredAgentSessionComposerCommand(
   )
 }
 
-/** Host actions send no message; /goal and /mcp are actions only where the host offers them. */
+/** Host actions send no message; /goal, /mcp, and /loop are actions only where the host offers them. */
 export function isStructuredAgentSessionHostCommand(
   text: string,
   hostSetsGoals: boolean,
   agent: AgentType | undefined,
   snapshot: readonly SessionOptionDescriptor[],
-  opensMcpPanel = false
+  opensMcpPanel = false,
+  hostManagesLoops = false
 ): boolean {
   return (
     isStructuredAgentSessionComposerCommand(text, agent, snapshot) ||
     (hostSetsGoals && isStructuredAgentSessionGoalCommand(text)) ||
-    (opensMcpPanel && commandParts(text)?.name === 'mcp')
+    (opensMcpPanel && commandParts(text)?.name === 'mcp') ||
+    (hostManagesLoops && commandParts(text)?.name === 'loop')
   )
 }
 
@@ -195,6 +202,12 @@ export async function dispatchStructuredAgentSessionComposerCommand(
   if (command?.name === 'mcp' && controller.openMcpPanel) {
     controller.openMcpPanel()
     return { handled: true, accepted: true, error: null }
+  }
+  if (command?.name === 'loop' && controller.manageSessionLoop) {
+    return {
+      handled: true,
+      ...(await controller.manageSessionLoop(command.argument))
+    }
   }
   if (command?.name === 'goal' && controller.changeThreadGoal) {
     if (!command.argument) {

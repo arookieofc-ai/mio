@@ -61,6 +61,7 @@ export function useNativeChatComposerEditSession({
   const hostSetsInteractionMode =
     structuredTransport?.optionSnapshot.some((entry) => entry.id === 'interactionMode') === true
   const opensMcpPanel = structuredTransport?.mcpPanel !== undefined
+  const hostManagesLoops = structuredTransport?.sessionLoops !== undefined
   const acceptsText = useMemo(
     () =>
       prepareQueuedMessageEditText(
@@ -68,9 +69,17 @@ export function useNativeChatComposerEditSession({
         sessionCommands,
         hostSetsGoals,
         hostSetsInteractionMode,
-        opensMcpPanel
+        opensMcpPanel,
+        hostManagesLoops
       ),
-    [agent, sessionCommands, hostSetsGoals, hostSetsInteractionMode, opensMcpPanel]
+    [
+      agent,
+      sessionCommands,
+      hostSetsGoals,
+      hostSetsInteractionMode,
+      opensMcpPanel,
+      hostManagesLoops
+    ]
   )
   const isEditing = editSession !== undefined
   useLayoutEffect(() => {
