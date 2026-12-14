@@ -14,7 +14,7 @@ import {
   type UsageChartBucket,
   type UsageChartBucketKind
 } from './usage-daily-chart-projection'
-import type { UsageDailyTokenSeries } from './usage-daily-token-series'
+import { sumSeries, type UsageDailyTokenSeries } from './usage-daily-token-series'
 
 type UsageDailyTokenChartProps<T extends { day: string }> = {
   title: string
@@ -93,11 +93,7 @@ export function UsageDailyTokenChart<T extends { day: string }>({
       new Map<string, number>(
         series.map((item) => [
           item.key,
-          buckets.reduce(
-            (sum, bucket) =>
-              sum + bucket.entries.reduce((acc, entry) => acc + Math.max(0, item.value(entry)), 0),
-            0
-          )
+          buckets.reduce((sum, bucket) => sum + sumSeries(item, bucket.entries), 0)
         ])
       ),
     [buckets, series]
