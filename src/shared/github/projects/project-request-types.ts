@@ -2,6 +2,12 @@
 import type { GitHubProjectFieldMutationValue, GitHubProjectOwnerType } from './project-types'
 import type { GitHubIssueUpdate } from '../../work-items/issue-mutation-types'
 
+type GitHubProjectRepoSlug = {
+  owner: string
+  repo: string
+  host?: string
+}
+
 /** Set by a click: it may start the stopped WSL distro gh lives in (E9). Loads that also run
  * unprompted (mount effects, restore) leave it unset. Local IPC only. */
 export type WakeWslDistroArg = { wakeWslDistro?: boolean }
@@ -20,13 +26,11 @@ export type GetProjectViewTableArgs = {
   queryOverride?: string
 }
 
-export type ProjectWorkItemDetailsBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  number: number
-  type: 'issue' | 'pr'
-}
+export type ProjectWorkItemDetailsBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    number: number
+    type: 'issue' | 'pr'
+  }
 
 export type UpdateProjectItemFieldArgs = WakeWslDistroArg & {
   projectId: string
@@ -43,72 +47,49 @@ export type ClearProjectItemFieldArgs = WakeWslDistroArg & {
   fieldId: string
 }
 
-export type UpdateIssueBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  number: number
-  updates: GitHubIssueUpdate & { body?: string }
-}
+export type UpdateIssueBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    number: number
+    updates: GitHubIssueUpdate & { body?: string }
+  }
 
-export type UpdatePullRequestBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  number: number
-  updates: { title?: string; body?: string; state?: 'open' | 'closed' }
-}
+export type UpdatePullRequestBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    number: number
+    updates: { title?: string; body?: string; state?: 'open' | 'closed' }
+  }
 
-export type AddIssueCommentBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  number: number
-  body: string
-}
+export type AddIssueCommentBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    number: number
+    body: string
+  }
 
-export type UpdateIssueCommentBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  commentId: number
-  body: string
-}
+export type UpdateIssueCommentBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    commentId: number
+    body: string
+  }
 
-export type DeleteIssueCommentBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  commentId: number
-}
+export type DeleteIssueCommentBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    commentId: number
+  }
 
-export type ListLabelsBySlugArgs = {
-  owner: string
-  repo: string
-  host?: string
-}
+export type ListLabelsBySlugArgs = GitHubProjectRepoSlug
 
-export type ListAssignableUsersBySlugArgs = {
-  owner: string
-  repo: string
-  host?: string
+export type ListAssignableUsersBySlugArgs = GitHubProjectRepoSlug & {
   seedLogins?: string[]
 }
 
-export type ListIssueTypesBySlugArgs = {
-  owner: string
-  repo: string
-  host?: string
-}
+export type ListIssueTypesBySlugArgs = GitHubProjectRepoSlug
 
-export type UpdateIssueTypeBySlugArgs = WakeWslDistroArg & {
-  owner: string
-  repo: string
-  host?: string
-  number: number
-  /** null clears the issue type. */
-  issueTypeId: string | null
-}
+export type UpdateIssueTypeBySlugArgs = WakeWslDistroArg &
+  GitHubProjectRepoSlug & {
+    number: number
+    /** null clears the issue type. */
+    issueTypeId: string | null
+  }
 
 export type ResolveProjectRefArgs = WakeWslDistroArg & {
   input: string
