@@ -9,11 +9,7 @@ import { useMermaidDiagramExpand } from '../../diagrams/use-mermaid-diagram-expa
 import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { useTranslate } from '@/i18n/use-translate'
 import { toCodeClipboardText } from '@/lib/clipboard/clipboard-line-endings'
-import {
-  getCodeBlockLanguageLabel,
-  getCodeBlockLanguages,
-  isKnownCodeBlockLanguage
-} from './rich-markdown-code-block-languages'
+import { findCodeBlockLanguage, getCodeBlockLanguages } from './rich-markdown-code-block-languages'
 import { TextTooltip } from '@/components/ui/tooltip'
 import { useClipboardCopyFeedbackState } from '@/hooks/clipboard/use-clipboard-copy-feedback-state'
 
@@ -78,10 +74,10 @@ export function RichMarkdownCodeBlock({
           ))
         ) : (
           // Closed selects need only their selected option until the user requests the list.
-          <option value={language}>{getCodeBlockLanguageLabel(language)}</option>
+          <option value={language}>{findCodeBlockLanguage(language)?.label ?? language}</option>
         )}
         {/* Preserve document languages absent from the built-in list. */}
-        {languageListMounted && language && !isKnownCodeBlockLanguage(language) ? (
+        {languageListMounted && language && !findCodeBlockLanguage(language) ? (
           <option key={language} value={language}>
             {language}
           </option>

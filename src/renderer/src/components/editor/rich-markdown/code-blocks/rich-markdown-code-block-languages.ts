@@ -43,10 +43,6 @@ export const getCodeBlockLanguages = createLocalizedCatalog<CodeBlockLanguage[]>
   }))
 )
 
-export function getCodeBlockLanguageLabel(value: string): string {
-  return getCodeBlockLanguages().find((language) => language.value === value)?.label ?? value
-}
-
-export function isKnownCodeBlockLanguage(value: string): boolean {
-  return getCodeBlockLanguages().some((language) => language.value === value)
+export function findCodeBlockLanguage(value: string): CodeBlockLanguage | undefined {
+  return getCodeBlockLanguages().find((language) => language.value === value)
 }
