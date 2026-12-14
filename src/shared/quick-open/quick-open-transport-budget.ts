@@ -1,6 +1,10 @@
+import { jsonStringContentBytes } from '../json-stream/node-bounded-json-stringify'
+
+const NON_LITERAL_JSON_ASCII = /[^\x20-\x21\x23-\x5b\x5d-\x7e]/
+
 /** Byte accounting for the JSON array returned by files.listAll. */
 export function serializedQuickOpenPathBytes(path: string): number {
-  return Buffer.byteLength(JSON.stringify(path), 'utf8')
+  return (NON_LITERAL_JSON_ASCII.test(path) ? jsonStringContentBytes(path) : path.length) + 2
 }
 
 type QuickOpenSearchReply = {
@@ -26,21 +30,4 @@ export function limitQuickOpenSearchReplyBySerializedBytes<T extends QuickOpenSe
   }
 
   throw new Error('Quick Open search result exceeds the remote transport budget')
-}
-
-export function limitQuickOpenFilesBySerializedBytes(
-  files: readonly string[],
-  maxBytes: number
-): string[] {
-  const bounded: string[] = []
-  let serializedBytes = 2 // []
-  for (const path of files) {
-    const nextBytes = serializedQuickOpenPathBytes(path) + (bounded.length === 0 ? 0 : 1)
-    if (serializedBytes + nextBytes > maxBytes) {
-      break
-    }
-    bounded.push(path)
-    serializedBytes += nextBytes
-  }
-  return bounded
 }

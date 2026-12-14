@@ -1,6 +1,6 @@
 import {
   QUICK_OPEN_SEARCH_VERSION,
-  QuickOpenPathRanker,
+  createQuickOpenInventoryRanker,
   isQuickOpenQueryTooLarge
 } from '../../../../shared/quick-open/quick-open-path-search'
 import type { RuntimeFileListResult } from '../../../../shared/file-listing/runtime-file-list'
@@ -40,6 +40,7 @@ export type RuntimeFileSearchHost = {
 }
 
 export class RuntimeFileSearch {
+  private readonly rankMobileInventory = createQuickOpenInventoryRanker()
   private readonly mobileFilePathSearchCache = new RuntimeMobileFilePathSearchCache(
     MOBILE_FILE_PATH_SEARCH_CACHE_ENTRIES,
     MOBILE_FILE_PATH_SEARCH_CACHE_TTL_MS
@@ -107,21 +108,22 @@ export class RuntimeFileSearch {
               undefined,
               MOBILE_FILE_PATH_SEARCH_CACHE_LIMIT + 1
             )
-      const safePaths = listed
-        .filter((relativePath) => isSafeMobileRelativePath(relativePath))
-        .sort((a, b) => a.localeCompare(b))
-      return {
-        paths: safePaths.slice(0, MOBILE_FILE_PATH_SEARCH_CACHE_LIMIT),
-        totalCount: safePaths.length,
-        truncated: safePaths.length > MOBILE_FILE_PATH_SEARCH_CACHE_LIMIT
+      const paths = listed.filter(isSafeMobileRelativePath)
+      const totalCount = paths.length
+      const truncated = totalCount > MOBILE_FILE_PATH_SEARCH_CACHE_LIMIT
+      if (truncated) {
+        let lastByLocale = 0
+        for (let index = 1; index < paths.length; index++) {
+          if (paths[index].localeCompare(paths[lastByLocale]) >= 0) {
+            lastByLocale = index
+          }
+        }
+        paths.splice(lastByLocale, 1)
       }
+      return { paths: paths.sort(), totalCount, truncated }
     })
     // Rank the cached inventory with desktop's Quick Open rule, so every phone version gets it without a walk per query.
-    const ranker = new QuickOpenPathRanker(query, limit)
-    for (const path of inventory.paths) {
-      ranker.consider(path)
-    }
-    const matches = ranker.result()
+    const matches = this.rankMobileInventory(query, inventory.paths, limit)
     return {
       worktree: worktree.id,
       rootPath: worktree.path,

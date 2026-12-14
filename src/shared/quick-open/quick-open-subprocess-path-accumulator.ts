@@ -1,4 +1,5 @@
 import { GrowingByteBuffer } from '@mio/process-host/growing-byte-buffer'
+import { isUtf8ByteLengthWithinLimit } from '../text/utf8-byte-limits'
 
 const QUICK_OPEN_LISTING_MAX_PATH_BYTES = 64 * 1024
 
@@ -23,31 +24,41 @@ export class QuickOpenSubprocessPathAccumulator {
     rawChunk: Buffer | string,
     onPath: (path: string) => boolean
   ): QuickOpenPathAccumulatorResult {
-    const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk, 'utf8')
+    const chunk =
+      typeof rawChunk === 'string' && (this.delimiter >= 128 || !rawChunk.isWellFormed())
+        ? Buffer.from(rawChunk, 'utf8')
+        : rawChunk
+    const separator = String.fromCharCode(this.delimiter)
     let cursor = 0
     while (cursor < chunk.length) {
-      const delimiter = chunk.indexOf(this.delimiter, cursor)
+      const delimiter =
+        typeof chunk === 'string'
+          ? chunk.indexOf(separator, cursor)
+          : chunk.indexOf(this.delimiter, cursor)
       const end = delimiter === -1 ? chunk.length : delimiter
-      const segmentBytes = end - cursor
-      if (this.field.byteLength + segmentBytes > this.maxPathBytes) {
+      const segment =
+        typeof chunk === 'string' ? chunk.slice(cursor, end) : chunk.subarray(cursor, end)
+      const remaining = this.maxPathBytes - this.field.byteLength
+      if (
+        typeof segment === 'string'
+          ? !isUtf8ByteLengthWithinLimit(segment, remaining)
+          : segment.byteLength > remaining
+      ) {
         this.clear()
         return 'path-too-large'
       }
       if (delimiter !== -1 && this.field.byteLength === 0) {
-        if (!onPath(chunk.toString('utf8', cursor, end))) {
+        if (!onPath(typeof segment === 'string' ? segment : segment.toString('utf8'))) {
           return 'stopped'
         }
-      } else if (segmentBytes > 0) {
-        // Why: copying prevents a short residual path from retaining the whole read buffer.
-        this.field.append(chunk.subarray(cursor, end))
-        if (delimiter !== -1 && !onPath(this.take())) {
+      } else {
+        this.field.append(typeof segment === 'string' ? Buffer.from(segment, 'utf8') : segment)
+        if (delimiter === -1) {
+          return 'continue'
+        }
+        if (!onPath(this.take())) {
           return 'stopped'
         }
-      } else if (delimiter !== -1 && !onPath(this.take())) {
-        return 'stopped'
-      }
-      if (delimiter === -1) {
-        return 'continue'
       }
       cursor = delimiter + 1
     }

@@ -19,10 +19,7 @@ import {
   buildRgArgsForQuickOpen,
   normalizeQuickOpenRgLine
 } from '../../../../shared/quick-open/quick-open-filter'
-import {
-  limitQuickOpenFilesBySerializedBytes,
-  serializedQuickOpenPathBytes
-} from '../../../../shared/quick-open/quick-open-transport-budget'
+import { serializedQuickOpenPathBytes } from '../../../../shared/quick-open/quick-open-transport-budget'
 import { bundledRipgrepUnavailableError } from '../../../ripgrep/bundled-ripgrep-path'
 import { spawnBundledRipgrep } from '../../../ripgrep/bundled-ripgrep-spawn'
 import {
@@ -288,13 +285,13 @@ export async function listQuickOpenFiles(
     })
 
   try {
-    if (options.includeIgnored === false) {
+    if (options.candidatePaths !== undefined) {
+      const args = options.includeIgnored === false ? primary : ignoredPass
+      const depths = options.candidatePaths.map((path) => path.split('/').length)
+      await runRg(['--max-depth', String(Math.max(1, ...depths)), ...args])
+    } else if (options.includeIgnored === false) {
       await runRg(primary)
-    } else if (
-      options.candidatePaths !== undefined ||
-      (maxResults === undefined && maxSerializedBytes === undefined)
-    ) {
-      // Candidate membership has no primary-first ordering, so one broader pass is enough.
+    } else if (maxResults === undefined && maxSerializedBytes === undefined) {
       await runRg(ignoredPass)
     } else {
       // Give source files first claim on bounded result/transport budgets before large ignored-file output.
@@ -321,8 +318,8 @@ export async function listQuickOpenFiles(
     finishFilesystemListingProcesses(children)
     throw err instanceof RipgrepUnavailableError ? bundledRipgrepUnavailableError() : err
   }
-  const result = Array.from(files).slice(0, maxResults)
-  return maxSerializedBytes === undefined
+  const result = Array.from(files)
+  return maxResults === undefined || result.length <= maxResults
     ? result
-    : limitQuickOpenFilesBySerializedBytes(result, maxSerializedBytes)
+    : result.slice(0, maxResults)
 }

@@ -1,4 +1,5 @@
 import { serializedQuickOpenPathBytes } from '../quick-open/quick-open-transport-budget'
+import { isUtf8ByteLengthWithinLimit } from '../text/utf8-byte-limits'
 
 export const FILE_INVENTORY_MAX_BYTES = 64 * 1024 * 1024
 export const FILE_INVENTORY_MAX_PATH_BYTES = 64 * 1024
@@ -20,7 +21,7 @@ export class FileInventoryBudget {
     const retained = path.length * 2 + 64
     const serialized = serializedQuickOpenPathBytes(path) + 1
     if (
-      Buffer.byteLength(path) > FILE_INVENTORY_MAX_PATH_BYTES ||
+      !isUtf8ByteLengthWithinLimit(path, FILE_INVENTORY_MAX_PATH_BYTES) ||
       this.retainedBytes + retained > this.maxBytes ||
       this.serializedBytes + serialized > this.maxBytes
     ) {

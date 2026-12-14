@@ -1,30 +1,32 @@
 import {
   decodeLegacyQuickOpenInventory,
+  LEGACY_INVENTORY_CACHE_LIMIT,
+  type LegacyInventory,
+  MAX_INVENTORY_BYTES_WITH_INDEX,
   pruneLegacyInventoryCache
 } from './runtime-legacy-inventory-budget'
 import { quickOpenRecentCandidateSet } from '../../../../../shared/quick-open/quick-open-recent-candidates'
-import type { RuntimeFileListResult } from '../../../../../shared/file-listing/runtime-file-list'
 import {
   buildExcludePathPrefixes,
   shouldExcludeQuickOpenRelPath
 } from '../../../../../shared/quick-open/quick-open-filter'
-import { QuickOpenPathRanker } from '../../../../../shared/quick-open/quick-open-path-search'
+import { clearLegacyInventoryIndex, rankLegacyInventory } from './runtime-legacy-inventory-ranking'
 import { callRuntimeRpc } from '../../rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { createRuntimeRpcAbortError } from '../../rpc/calls/abortable-runtime-environment-call'
 import { getRuntimeEnvironmentRevision } from '../../rpc/environment-revisions/runtime-environment-revision'
 import { MAX_TIMER_DELAY_MS } from '../../../../../shared/concurrency/timer-delay'
 
-const CACHE_LIMIT = 8
 const CACHE_TTL_MS = 30_000
 
 type EnvironmentTarget = Extract<RuntimeClientTarget, { kind: 'environment' }>
 type CacheEntry = {
   expiresAt: number
-  load: Promise<RuntimeFileListResult>
+  load: Promise<LegacyInventory>
   controller: AbortController
   activeConsumers: number
   settled: boolean
+  inventory?: LegacyInventory
   retainedBytes: number
 }
 
@@ -84,6 +86,7 @@ export function clearLegacyQuickOpenInventoryCacheForTests(): void {
     expiryTimerDeadline = Number.POSITIVE_INFINITY
   }
   inventoryCache.clear()
+  clearLegacyInventoryIndex()
 }
 
 export function hasCachedLegacyQuickOpenInventory(
@@ -101,7 +104,7 @@ async function loadLegacyQuickOpenInventory(
   worktreePath: string | null | undefined,
   signal?: AbortSignal,
   refreshSettled = false
-): Promise<RuntimeFileListResult> {
+): Promise<LegacyInventory> {
   const key = cacheKey(target, worktreeSelector, worktreePath)
   const now = Date.now()
   const expectedEnvironmentPairingRevision = getRuntimeEnvironmentRevision(target.environmentId)
@@ -130,13 +133,17 @@ async function loadLegacyQuickOpenInventory(
     }
   )
     .then((value) => {
-      const { result, retainedBytes } = decodeLegacyQuickOpenInventory(value)
-      entry.retainedBytes = retainedBytes
-      pruneLegacyInventoryCache(inventoryCache, CACHE_LIMIT)
+      const inventory = decodeLegacyQuickOpenInventory(value)
+      entry.retainedBytes = inventory.retainedBytes
+      const bytes = pruneLegacyInventoryCache(inventoryCache, LEGACY_INVENTORY_CACHE_LIMIT)
+      if (bytes > MAX_INVENTORY_BYTES_WITH_INDEX) {
+        clearLegacyInventoryIndex()
+      }
+      entry.inventory = inventory
       entry.settled = true
       entry.expiresAt = Date.now() + CACHE_TTL_MS
       scheduleInventoryExpiry()
-      return result
+      return inventory
     })
     .catch((error) => {
       entry.settled = true
@@ -155,14 +162,14 @@ async function loadLegacyQuickOpenInventory(
   }
   inventoryCache.set(key, entry)
   scheduleInventoryExpiry()
-  pruneLegacyInventoryCache(inventoryCache, CACHE_LIMIT)
+  pruneLegacyInventoryCache(inventoryCache, LEGACY_INVENTORY_CACHE_LIMIT)
   return awaitLegacyInventoryLoad(entry, signal)
 }
 
 async function awaitLegacyInventoryLoad(
   entry: CacheEntry,
   signal?: AbortSignal
-): Promise<RuntimeFileListResult> {
+): Promise<LegacyInventory> {
   if (signal?.aborted) {
     throw createRuntimeRpcAbortError()
   }
@@ -188,7 +195,7 @@ async function awaitLegacyInventoryLoad(
   if (!signal) {
     return entry.load.finally(release)
   }
-  return new Promise<RuntimeFileListResult>((resolve, reject) => {
+  return new Promise<LegacyInventory>((resolve, reject) => {
     const onAbort = (): void => {
       release()
       reject(createRuntimeRpcAbortError())
@@ -209,36 +216,40 @@ async function awaitLegacyInventoryLoad(
   })
 }
 
-export async function searchLegacyQuickOpenInventory(args: {
+type LegacySearch = {
   target: EnvironmentTarget
   worktreeSelector: string
   query: string
   limit: number
   worktreePath: string | null | undefined
-  excludePaths: string[] | undefined
+  excludePaths?: string[]
   signal?: AbortSignal
-}): Promise<{ files: string[]; truncated: boolean }> {
-  const result = await loadLegacyQuickOpenInventory(
+}
+
+export function searchIndexedLegacyInventory(args: LegacySearch) {
+  const key = cacheKey(args.target, args.worktreeSelector, args.worktreePath)
+  const entry = inventoryCache.get(key)
+  if (!entry?.inventory || entry.expiresAt <= Date.now()) {
+    return undefined
+  }
+  const matches = rankLegacyInventory(entry.inventory, args)
+  if (matches) {
+    inventoryCache.delete(key)
+    inventoryCache.set(key, entry)
+  }
+  return matches
+}
+
+export async function searchLegacyQuickOpenInventory(
+  args: LegacySearch
+): Promise<{ files: string[]; truncated: boolean }> {
+  const inventory = await loadLegacyQuickOpenInventory(
     args.target,
     args.worktreeSelector,
     args.worktreePath,
     args.signal
   )
-  const excludePrefixes = buildExcludePathPrefixes(
-    args.worktreePath ?? result.rootPath,
-    args.excludePaths
-  )
-  const ranker = new QuickOpenPathRanker(args.query, args.limit)
-  for (const entry of result.files) {
-    if (!shouldExcludeQuickOpenRelPath(entry.relativePath, excludePrefixes)) {
-      ranker.consider(entry.relativePath)
-    }
-  }
-  const matches = ranker.result()
-  return {
-    files: matches.paths,
-    truncated: result.truncated || matches.totalCount > args.limit
-  }
+  return rankLegacyInventory(inventory, args, inventoryCache.values())
 }
 
 export async function validateLegacyQuickOpenRecentCandidates(args: {
@@ -249,7 +260,7 @@ export async function validateLegacyQuickOpenRecentCandidates(args: {
   candidatePaths: string[]
   signal?: AbortSignal
 }): Promise<string[]> {
-  const result = await loadLegacyQuickOpenInventory(
+  const { result } = await loadLegacyQuickOpenInventory(
     args.target,
     args.worktreeSelector,
     args.worktreePath,
