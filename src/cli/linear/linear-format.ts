@@ -30,6 +30,14 @@ import {
 import { padEndToTerminalWidth } from '../../shared/terminal/display-width/terminal-display-width'
 import { terminalSafeLine as safe } from '../../shared/terminal/output/terminal-safe-text'
 
+const ISSUE_CONTEXT_COUNTS = [
+  ['comments', 'Comments'],
+  ['children', 'Children'],
+  ['attachments', 'Attachments'],
+  ['relations', 'Relations'],
+  ['activity', 'Activity']
+] as const
+
 export function formatLinearIssue(result: LinearIssueContextResult): string {
   const issue = result.issue
   const lines = [
@@ -53,20 +61,10 @@ export function formatLinearIssue(result: LinearIssueContextResult): string {
     lines.push(`Due: ${safe(issue.dueDate)}`)
   }
   const sections = result.meta.sections
-  if (sections.comments) {
-    lines.push(`Comments: ${sections.comments.returned}`)
-  }
-  if (sections.children) {
-    lines.push(`Children: ${sections.children.returned}`)
-  }
-  if (sections.attachments) {
-    lines.push(`Attachments: ${sections.attachments.returned}`)
-  }
-  if (sections.relations) {
-    lines.push(`Relations: ${sections.relations.returned}`)
-  }
-  if (sections.activity) {
-    lines.push(`Activity: ${sections.activity.returned}`)
+  for (const [section, label] of ISSUE_CONTEXT_COUNTS) {
+    if (sections[section]) {
+      lines.push(`${label}: ${sections[section].returned}`)
+    }
   }
   if (result.inlineMedia?.length) {
     lines.push(`Inline media: ${result.inlineMedia.length} (use --json for URLs)`)
