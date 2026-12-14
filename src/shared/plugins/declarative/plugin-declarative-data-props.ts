@@ -12,7 +12,9 @@ import {
   itemKey,
   label,
   maxHeight,
-  requiredLabel
+  requiredLabel,
+  componentWithStrictProps,
+  strictComponentProps
 } from './plugin-declarative-prop-schemas'
 
 /** Data components added in catalog 2 (Mio 1.4.247): their content is data, not child nodes. */
@@ -30,66 +32,62 @@ const cell = lazyZodSchema(() =>
 const uniqueKeys = (items: readonly { key: string }[]): boolean =>
   new Set(items.map((item) => item.key)).size === items.length
 
-const tableProps = lazyZodSchema(() =>
-  z
-    .object({
-      label: requiredLabel,
-      columns: z
-        .array(
-          z
-            .object({
-              key: columnKey,
-              label: requiredLabel,
-              align: z.enum(['start', 'center', 'end']).optional(),
-              width: z.enum(['auto', 'xs', 'sm', 'md', 'lg']).optional(),
-              /** An `auto` column's floor, so the main column keeps room in a narrow panel. */
-              minWidth: z.enum(['auto', 'xs', 'sm', 'md']).optional(),
-              /** Drop this column while the table is narrower than this (sm 360px, md 480px). */
-              hideBelow: z.enum(['sm', 'md']).optional(),
-              sortable: flag
-            })
-            .strict()
-        )
-        .min(1)
-        .max(LIMITS.maxTableColumns)
-        .refine(uniqueKeys, 'column keys must be unique'),
-      rows: z
-        .array(
-          z
-            .object({
-              key: itemKey,
-              cells: z
-                .record(
-                  columnKey,
-                  cell.refine((value) => typeof value !== 'number' || Number.isFinite(value))
-                )
-                .refine((cells) => Object.keys(cells).length <= LIMITS.maxTableColumns),
-              disabled: flag
-            })
-            .strict()
-        )
-        .max(LIMITS.maxTableRows)
-        .refine(uniqueKeys, 'row keys must be unique'),
-      sort: z
-        .object({ column: columnKey, direction: z.enum(['asc', 'desc']) })
+const tableProps = strictComponentProps(() => ({
+  label: requiredLabel,
+  columns: z
+    .array(
+      z
+        .object({
+          key: columnKey,
+          label: requiredLabel,
+          align: z.enum(['start', 'center', 'end']).optional(),
+          width: z.enum(['auto', 'xs', 'sm', 'md', 'lg']).optional(),
+          /** An `auto` column's floor, so the main column keeps room in a narrow panel. */
+          minWidth: z.enum(['auto', 'xs', 'sm', 'md']).optional(),
+          /** Drop this column while the table is narrower than this (sm 360px, md 480px). */
+          hideBelow: z.enum(['sm', 'md']).optional(),
+          sortable: flag
+        })
         .strict()
-        .optional(),
-      selectionMode: z.enum(['none', 'single', 'multiple']).optional(),
-      selected: z.array(itemKey).max(LIMITS.maxTableRows).optional(),
-      defaultSelected: z.array(itemKey).max(LIMITS.maxTableRows).optional(),
-      /** More rows exist than `rows` holds: scrolling near the end calls `onLoadMore`. */
-      hasMore: flag,
-      loading: flag,
-      emptyText: label.optional(),
-      maxHeight,
-      onSortChange: callback,
-      onSelectionChange: callback,
-      onRowAction: callback,
-      onLoadMore: callback,
-      ...editAck
-    })
+    )
+    .min(1)
+    .max(LIMITS.maxTableColumns)
+    .refine(uniqueKeys, 'column keys must be unique'),
+  rows: z
+    .array(
+      z
+        .object({
+          key: itemKey,
+          cells: z
+            .record(
+              columnKey,
+              cell.refine((value) => typeof value !== 'number' || Number.isFinite(value))
+            )
+            .refine((cells) => Object.keys(cells).length <= LIMITS.maxTableColumns),
+          disabled: flag
+        })
+        .strict()
+    )
+    .max(LIMITS.maxTableRows)
+    .refine(uniqueKeys, 'row keys must be unique'),
+  sort: z
+    .object({ column: columnKey, direction: z.enum(['asc', 'desc']) })
     .strict()
-)
+    .optional(),
+  selectionMode: z.enum(['none', 'single', 'multiple']).optional(),
+  selected: z.array(itemKey).max(LIMITS.maxTableRows).optional(),
+  defaultSelected: z.array(itemKey).max(LIMITS.maxTableRows).optional(),
+  /** More rows exist than `rows` holds: scrolling near the end calls `onLoadMore`. */
+  hasMore: flag,
+  loading: flag,
+  emptyText: label.optional(),
+  maxHeight,
+  onSortChange: callback,
+  onSelectionChange: callback,
+  onRowAction: callback,
+  onLoadMore: callback,
+  ...editAck
+}))
 
 export type PluginDeclarativeTreeItem = {
   key: string
@@ -102,19 +100,15 @@ export type PluginDeclarativeTreeItem = {
   children?: PluginDeclarativeTreeItem[]
 }
 
-const treeItemFields = lazyZodSchema(() =>
-  z
-    .object({
-      key: itemKey,
-      label: requiredLabel,
-      description: label.optional(),
-      icon: icon.optional(),
-      disabled: flag,
-      hasChildren: flag,
-      children: z.array(z.unknown()).optional()
-    })
-    .strict()
-)
+const treeItemFields = strictComponentProps(() => ({
+  key: itemKey,
+  label: requiredLabel,
+  description: label.optional(),
+  icon: icon.optional(),
+  disabled: flag,
+  hasChildren: flag,
+  children: z.array(z.unknown()).optional()
+}))
 
 /** Iterative so a deep item list costs no stack; null names the first problem. */
 function parseTreeItems(raw: unknown[]): PluginDeclarativeTreeItem[] | string {
@@ -163,30 +157,24 @@ const treeItems = lazyZodSchema(() =>
   })
 )
 
-const treeProps = lazyZodSchema(() =>
-  z
-    .object({
-      label: requiredLabel,
-      items: treeItems,
-      /** `''` selects nothing. */
-      selected: label.optional(),
-      defaultSelected: label.optional(),
-      /** Which items are open, kept by the plugin (with `onToggle`) so it survives a remount. */
-      expanded: z.array(itemKey).max(LIMITS.maxTreeItems).optional(),
-      defaultExpanded: z.array(itemKey).max(LIMITS.maxTreeItems).optional(),
-      maxHeight,
-      /** `{ key }` of the item the person selected. */
-      onSelect: callback,
-      /** `{ key, expanded }` on every expand or collapse; load lazy children here. */
-      onToggle: callback,
-      /** `{ key }` on Enter or a double click. */
-      onAction: callback,
-      ...editAck
-    })
-    .strict()
-)
-
 export const PLUGIN_DECLARATIVE_DATA_CATALOG = {
   Table: component(tableProps, 'none'),
-  Tree: component(treeProps, 'none')
+  Tree: componentWithStrictProps('none', () => ({
+    label: requiredLabel,
+    items: treeItems,
+    /** `''` selects nothing. */
+    selected: label.optional(),
+    defaultSelected: label.optional(),
+    /** Which items are open, kept by the plugin (with `onToggle`) so it survives a remount. */
+    expanded: z.array(itemKey).max(LIMITS.maxTreeItems).optional(),
+    defaultExpanded: z.array(itemKey).max(LIMITS.maxTreeItems).optional(),
+    maxHeight,
+    /** `{ key }` of the item the person selected. */
+    onSelect: callback,
+    /** `{ key, expanded }` on every expand or collapse; load lazy children here. */
+    onToggle: callback,
+    /** `{ key }` on Enter or a double click. */
+    onAction: callback,
+    ...editAck
+  }))
 } as const

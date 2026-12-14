@@ -58,3 +58,15 @@ export type PluginDeclarativeChildPolicy = 'none' | 'text' | 'inline' | 'items' 
 export function component<P extends z.ZodObject>(props: P, children: PluginDeclarativeChildPolicy) {
   return { props, children }
 }
+
+/** Keep props lazy and strict, whether they are declared next to their component or reused. */
+export function strictComponentProps<Shape extends z.core.$ZodLooseShape>(shape: () => Shape) {
+  return lazyZodSchema(() => z.object(shape()).strict())
+}
+
+export function componentWithStrictProps<Shape extends z.core.$ZodLooseShape>(
+  children: PluginDeclarativeChildPolicy,
+  shape: () => Shape
+) {
+  return component(strictComponentProps(shape), children)
+}
