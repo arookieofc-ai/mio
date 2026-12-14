@@ -2,16 +2,14 @@
 // LinearAccountSettings. How to ask, who the host is linked as and its default bot, Who can ask, Remove.
 import { saveRemovingMembers } from '../bot-sheet-operations'
 import { BOT_CONNECTOR_NAMES } from '../../../../src/shared/bots/bot-templates'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { Ellipsis, LogIn, Plus, Unlink } from 'lucide-react-native'
 import {
   botLinearWorkspaces,
   botMemberSource,
   linearMembersOf,
-  type BotLinearLink,
-  type BotMember
+  type BotLinearLink
 } from '../../../../src/shared/bot-types'
-import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
 import { ListRow } from '../../components/list/ListGroup'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
@@ -20,33 +18,25 @@ import { ConfirmContent } from '../../components/sheets/ConfirmModal'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
 import { SettingsNote, SettingsSection } from '../../settings/settings-screen-frame'
-import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import type { PhoneBot } from '../host-bots-operations'
-import type { BotAccessRequests } from '../use-bot-access-requests'
 import { linearSetDefaultBot, linearUnlink } from './bot-connector-account-operations'
 import { slackCall } from './bot-slack-operations'
-import { ConnectorDefaultBotPage, useConnectorPeople } from './MobileConnectorAccountParts'
+import {
+  ConnectorDefaultBotPage,
+  useConnectorPeople,
+  type ConnectorAccountScope
+} from './MobileConnectorAccountParts'
 import { connectorAccountErrorMessage, linearWorkspaceLabel } from './mobile-connector-account-copy'
 import type { PhoneLinearView } from './use-phone-connector-account'
 
-export function MobileBotLinearPage(props: {
-  client: RpcClient | null
-  bot: PhoneBot
-  accessBot: Parameters<typeof useConnectorPeople>[0]['accessBot']
-  workspace: BotLinearLink
-  linear: { view: PhoneLinearView; refresh: () => Promise<void> }
-  hostBots: readonly PhoneBot[]
-  access: BotAccessRequests | null
-  hostName: string
-  online: boolean
-  banner: ReactNode
-  showToast: (message: string, durationMs?: number) => void
-  save: (updates: BotUpdateParams['updates']) => Promise<boolean>
-  removeMember: (member: BotMember) => void
-  onBack: () => void
-  /** Finish setup in this workspace, or with none, add another; `signIn` opens on Linear's sign-in. */
-  onSetUp: (workspaceId: string | undefined, signIn?: boolean) => void
-}) {
+export function MobileBotLinearPage(
+  props: ConnectorAccountScope & {
+    workspace: BotLinearLink
+    linear: { view: PhoneLinearView; refresh: () => Promise<void> }
+    onBack: () => void
+    /** Finish setup in this workspace, or with none, add another; `signIn` opens on Linear's sign-in. */
+    onSetUp: (workspaceId: string | undefined, signIn?: boolean) => void
+  }
+) {
   const t = useMobileTranslation()
   const { bot, workspace, linear, hostName } = props
   const [menuOpen, setMenuOpen] = useState(false)

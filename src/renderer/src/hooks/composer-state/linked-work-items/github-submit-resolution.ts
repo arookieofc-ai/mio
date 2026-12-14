@@ -1,33 +1,15 @@
 import type { ComposerModel } from '../composer-model'
+import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
 
 type GitHubSubmitResolutionInput = Pick<
   ComposerModel,
-  | 'branchAutoNameRef'
+  | ComposerLinkedWorkItemSelectionField
   | 'folderSourceRepos'
-  | 'isProjectGroupTarget'
-  | 'lastAutoNameRef'
-  | 'linkedWorkItem'
-  | 'name'
   | 'selectedRepo'
   | 'selectedRepoGitHubSourceContext'
   | 'selectedRepoIsGit'
-  | 'setBaseBranch'
   | 'setBaseBranchNamesWorkspace'
-  | 'setBranchNameOverride'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setCompareBaseRef'
-  | 'setForkPushWarning'
-  | 'setLinkedGitLabIssue'
-  | 'setLinkedGitLabMR'
-  | 'setLinkedIssue'
-  | 'setLinkedPR'
-  | 'setLinkedTaskSourceContext'
-  | 'setLinkedWorkItem'
-  | 'setName'
-  | 'setPushTarget'
-  | 'setStartFromResetHint'
   | 'settings'
-  | 'smartSourceSelectionRef'
 >
 
 import { useCallback } from 'react'

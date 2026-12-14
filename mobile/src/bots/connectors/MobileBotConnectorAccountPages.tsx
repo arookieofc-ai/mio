@@ -1,14 +1,10 @@
 // Connectors' Linear, GitHub, Google and Composio pages and their setups, as the list opens them.
-import { useEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { botLinearWorkspaces, type BotMember } from '../../../../src/shared/bot-types'
+import { useEffect, type Dispatch, type SetStateAction } from 'react'
+import { botLinearWorkspaces } from '../../../../src/shared/bot-types'
 import { composioAppName } from '../../../../src/shared/composio/composio-curated-apps'
-import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { answerMobileGoogleSetup } from '../../session/native-chat/transcript/bot-cards/mobile-google-setup-store'
 import type { MobileComposio } from '../../session/native-chat/transcript/bot-cards/mobile-composio-store'
-import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import type { PhoneBot } from '../host-bots-operations'
-import type { BotAccessRequests } from '../use-bot-access-requests'
 import { githubOrgsOf } from './connector-entry-rows'
 import type { AccountConnectorPage, ConnectorPage } from './connector-pages'
 import { MobileBotComposioConnect, MobileBotComposioFixKey } from './MobileBotComposio'
@@ -20,23 +16,12 @@ import { MobileBotGooglePage } from './MobileBotGooglePage'
 import { MobileBotGoogleSignIn } from './MobileBotGoogleSignIn'
 import { MobileBotLinearPage } from './MobileBotLinearPage'
 import { MobileBotLinearSetup } from './MobileBotLinearSetup'
-import type { useConnectorPeople } from './MobileConnectorAccountParts'
+import type { ConnectorAccountScope } from './MobileConnectorAccountParts'
 import type { PhoneGoogle } from './phone-google-accounts'
 import type { PhoneGitHubView, PhoneLinearView } from './use-phone-connector-account'
 
-export type AccountPagesContext = {
-  client: RpcClient | null
-  bot: PhoneBot
-  accessBot: Parameters<typeof useConnectorPeople>[0]['accessBot']
+export type AccountPagesContext = ConnectorAccountScope & {
   hostKey: string
-  hostBots: readonly PhoneBot[]
-  access: BotAccessRequests | null
-  hostName: string
-  online: boolean
-  banner: ReactNode
-  showToast: (message: string, durationMs?: number) => void
-  save: (updates: BotUpdateParams['updates']) => Promise<boolean>
-  removeMember: (member: BotMember) => void
   onAskInChat?: ((draft: string) => void) | null
   linear: { view: PhoneLinearView; refresh: () => Promise<void> }
   github: { view: PhoneGitHubView; refresh: () => Promise<void> }

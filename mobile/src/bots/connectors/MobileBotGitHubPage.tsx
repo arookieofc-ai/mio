@@ -3,7 +3,7 @@
 // install page in the phone's browser, and the host notices the change itself.
 import { saveRemovingMembers } from '../bot-sheet-operations'
 import { BOT_CONNECTOR_NAMES } from '../../../../src/shared/bots/bot-templates'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import {
   ArrowUpRight,
   BookMarked,
@@ -13,19 +13,13 @@ import {
   RefreshCw,
   Unlink
 } from 'lucide-react-native'
-import {
-  botMemberSource,
-  botMembersFrom,
-  gitHubMembersOf,
-  type BotMember
-} from '../../../../src/shared/bot-types'
+import { botMemberSource, botMembersFrom, gitHubMembersOf } from '../../../../src/shared/bot-types'
 import {
   GITHUB_BOT_MENTION,
   ghSignedOut,
   gitHubLinkedAccounts,
   type ConnectorGitHubInstallation
 } from '../../../../src/shared/connector-bot-github-contract'
-import type { BotUpdateParams } from '../../../../src/shared/rpc-contract/bots-params'
 import { ListRow, LIST_LEADING_INSET } from '../../components/list/ListGroup'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { PullDownMenu } from '../../components/nav-bar/PullDownMenu'
@@ -35,40 +29,29 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
 import { openConnectorLink, GITHUB_LINK_HOSTS } from './connector-link'
 import { SettingsNote, SettingsSection } from '../../settings/settings-screen-frame'
-import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import type { PhoneBot } from '../host-bots-operations'
-import type { BotAccessRequests } from '../use-bot-access-requests'
 import { gitHubSetDefaultBot, gitHubUnlink } from './bot-connector-account-operations'
 import { slackCall } from './bot-slack-operations'
 import {
   ConnectorDefaultBotPage,
   useConnectorPeople,
-  useFollowHost
+  useFollowHost,
+  type ConnectorAccountScope
 } from './MobileConnectorAccountParts'
 import { connectorAccountErrorMessage } from './mobile-connector-account-copy'
 import type { PhoneGitHubView } from './use-phone-connector-account'
 import { MobileGhSignedOutLine } from './MobileGhSignedOutLine'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
-export function MobileBotGitHubPage(props: {
-  client: RpcClient | null
-  bot: PhoneBot
-  accessBot: Parameters<typeof useConnectorPeople>[0]['accessBot']
-  /** None: GitHub as a whole, until it is linked and installed. */
-  installation: ConnectorGitHubInstallation | null
-  github: { view: PhoneGitHubView; refresh: () => Promise<void> }
-  hostBots: readonly PhoneBot[]
-  access: BotAccessRequests | null
-  hostName: string
-  online: boolean
-  banner: ReactNode
-  showToast: (message: string, durationMs?: number) => void
-  save: (updates: BotUpdateParams['updates']) => Promise<boolean>
-  removeMember: (member: BotMember) => void
-  onBack: () => void
-  /** `signIn`: the setup opens on GitHub's sign-in with the account picker. */
-  onSetUp: (signIn?: boolean) => void
-}) {
+export function MobileBotGitHubPage(
+  props: ConnectorAccountScope & {
+    /** None: GitHub as a whole, until it is linked and installed. */
+    installation: ConnectorGitHubInstallation | null
+    github: { view: PhoneGitHubView; refresh: () => Promise<void> }
+    onBack: () => void
+    /** `signIn`: the setup opens on GitHub's sign-in with the account picker. */
+    onSetUp: (signIn?: boolean) => void
+  }
+) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const { bot, installation, github, hostName } = props
