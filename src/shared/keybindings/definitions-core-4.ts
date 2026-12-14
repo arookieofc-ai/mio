@@ -1,4 +1,3 @@
-import { DEFINITION_GROUP_SCOPES } from './definition-group-scopes'
 import type { KeybindingDefinition } from './types'
 import {
   defineCoreKeybindings,
@@ -11,7 +10,8 @@ const WINDOWS_LINUX_TOGGLE_BINDINGS = ['Mod+Shift+F11', 'Mod+Shift+J']
 const definitions = defineCoreKeybindings({
   'terminal.paste': {
     title: 'Paste into terminal',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'terminal', 'paste', 'clipboard'],
     defaultBindings: platformBindingsWithMacOverride(
       ['Mod+V'],
@@ -20,49 +20,57 @@ const definitions = defineCoreKeybindings({
   },
   'terminal.search': {
     title: 'Search active pane',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'terminal', 'search', 'find'],
     defaultBindings: platformBindings(['Mod+F'])
   },
   'terminal.clear': {
     title: 'Clear active pane',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'clear'],
     defaultBindings: platformBindings([])
   },
   'terminal.focusNextPane': {
     title: 'Focus next pane',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'focus', 'next'],
     defaultBindings: platformBindings(['Mod+BracketRight'])
   },
   'terminal.focusPreviousPane': {
     title: 'Focus previous pane',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'focus', 'previous'],
     defaultBindings: platformBindings(['Mod+BracketLeft'])
   },
   'terminal.equalizePaneSizes': {
     title: 'Equalize pane sizes',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'split', 'equalize', 'resize', 'balance', 'size'],
     defaultBindings: platformBindings([])
   },
   'terminal.expandPane': {
     title: 'Expand / collapse pane',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'expand', 'collapse'],
     defaultBindings: platformBindings(['Mod+Shift+Enter'])
   },
   'terminal.setTitle': {
     title: 'Set Title…',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'terminal', 'pane', 'set title', 'title', 'rename'],
     defaultBindings: platformBindings([])
   },
   'sidebar.projects.toggleCollapse': {
     title: 'Collapse / Expand All Projects',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'projects', 'collapse', 'expand', 'all'],
     defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+P'], ['Mod+Shift+H'])
   },
@@ -91,7 +99,8 @@ const definitions = defineCoreKeybindings({
   },
   'sidebar.childWorkspaces.toggle': {
     title: 'Toggle Child Workspaces',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'sidebar',
@@ -111,37 +120,43 @@ const definitions = defineCoreKeybindings({
   },
   'terminal.clearPaneTitle': {
     title: 'Clear Pane Title',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'terminal', 'pane', 'clear title', 'remove title', 'title'],
     defaultBindings: platformBindings([])
   },
   'terminal.copySessionId': {
     title: 'Copy Session ID',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'terminal', 'pane', 'agent', 'copy', 'session id', 'fork'],
     defaultBindings: platformBindings([])
   },
   'terminal.closePane': {
     title: 'Close active pane',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'close'],
     defaultBindings: platformBindings(['Mod+W'])
   },
   'terminal.splitRight': {
     title: 'Split terminal right',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'split', 'right'],
     defaultBindings: platformBindingsWithMacOverride(['Mod+D'], ['Mod+Shift+D'])
   },
   'terminal.splitDown': {
     title: 'Split terminal down',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: ['shortcut', 'pane', 'split', 'down'],
     defaultBindings: platformBindingsWithMacOverride(['Mod+Shift+D'], ['Alt+Shift+D'])
   },
   'terminal.switchInputSource': {
     title: 'Switch input source / language (native)',
-    ...DEFINITION_GROUP_SCOPES.terminalPanes,
+    group: 'Terminal Panes',
+    scope: 'terminal',
     searchKeywords: [
       'shortcut',
       'input',
@@ -160,19 +175,22 @@ const definitions = defineCoreKeybindings({
   },
   'tab.moveLeft': {
     title: 'Move active tab left',
-    ...DEFINITION_GROUP_SCOPES.tabs,
+    group: 'Tabs',
+    scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'move', 'left', 'reorder'],
     defaultBindings: platformBindings([])
   },
   'tab.moveRight': {
     title: 'Move active tab right',
-    ...DEFINITION_GROUP_SCOPES.tabs,
+    group: 'Tabs',
+    scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'move', 'right', 'reorder'],
     defaultBindings: platformBindings([])
   },
   'botItem.back': {
     title: 'Back to Items',
-    ...DEFINITION_GROUP_SCOPES.bots,
+    group: 'Bots',
+    scope: 'botItem',
     // Why: global and tab chords run first wherever focus is, so a rebind there would shadow this.
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'back', 'list'],
@@ -181,7 +199,8 @@ const definitions = defineCoreKeybindings({
   },
   'botItem.previous': {
     title: 'Previous item',
-    ...DEFINITION_GROUP_SCOPES.bots,
+    group: 'Bots',
+    scope: 'botItem',
     // Why: global and tab chords run first wherever focus is, so a rebind there would shadow this.
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'previous', 'up'],
@@ -189,7 +208,8 @@ const definitions = defineCoreKeybindings({
   },
   'botItem.next': {
     title: 'Next item',
-    ...DEFINITION_GROUP_SCOPES.bots,
+    group: 'Bots',
+    scope: 'botItem',
     conflictGroups: ['global', 'tabs', 'botItem'],
     searchKeywords: ['shortcut', 'bot', 'item', 'items', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowDown'])

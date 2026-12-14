@@ -1,5 +1,4 @@
 // definitions.ts concatenates core-1..4 in palette order; slices follow line limits, so thematic regrouping would reorder commands.
-import { DEFINITION_GROUP_SCOPES } from './definition-group-scopes'
 import type { KeybindingDefinition } from './types'
 import {
   defineCoreKeybindings,
@@ -10,13 +9,15 @@ import {
 const definitions = defineCoreKeybindings({
   'worktree.quickOpen': {
     title: 'Go to File',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'global', 'file', 'quick open'],
     defaultBindings: platformBindings(['Mod+P'])
   },
   'app.settings': {
     title: 'Open Settings',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'settings', 'preferences'],
     // macOS convention: ⌘, opens Settings; keep Ctrl+, on Windows/Linux for terminal apps such as Codex.
     defaultBindings: platformBindingsWithMacOverride(['Mod+Comma']),
@@ -26,20 +27,23 @@ const definitions = defineCoreKeybindings({
   },
   'app.forceReload': {
     title: 'Force Reload',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'reload', 'refresh', 'force'],
     defaultBindings: platformBindings(['Mod+Shift+R']),
     conflictGroup: 'menu'
   },
   'worktree.palette': {
     title: 'Search everything',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'global', 'search', 'palette', 'switch worktree', 'jump'],
     defaultBindings: platformBindings(['Mod+K'])
   },
   'worktree.navigateUp': {
     title: 'Previous worktree',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'global', 'worktree', 'previous', 'up'],
     defaultBindings: platformBindings(['Mod+Shift+ArrowUp']),
     // Why: default Mod+Shift+Up is the field's select-to-start.
@@ -48,7 +52,8 @@ const definitions = defineCoreKeybindings({
   },
   'worktree.navigateDown': {
     title: 'Next worktree',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'global', 'worktree', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Shift+ArrowDown']),
     // Why: default Mod+Shift+Down is the field's select-to-end.
@@ -57,13 +62,15 @@ const definitions = defineCoreKeybindings({
   },
   'workspace.create': {
     title: 'Create worktree',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'global', 'worktree', 'create', 'new workspace'],
     defaultBindings: platformBindings(['Mod+N', 'Mod+Shift+N'])
   },
   'workspace.rename': {
     title: 'Rename worktree',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     conflictGroup: 'workspace-shell',
     searchKeywords: ['shortcut', 'global', 'worktree', 'rename', 'workspace', 'title'],
     // Why: macOS only — Windows/Linux Ctrl+Alt+R has no safe default (Ctrl+R reverse-search, Ctrl+Shift+R reload are taken).
@@ -71,7 +78,8 @@ const definitions = defineCoreKeybindings({
   },
   'workspace.delete': {
     title: 'Delete Selected Workspace',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'global',
@@ -88,7 +96,8 @@ const definitions = defineCoreKeybindings({
   },
   'workspace.openBoard': {
     title: 'Toggle Workspace Board',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'global',
@@ -106,7 +115,8 @@ const definitions = defineCoreKeybindings({
   },
   'dashboard.toggle': {
     title: 'Toggle Agent Dashboard',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'global',
@@ -125,7 +135,8 @@ const definitions = defineCoreKeybindings({
   },
   'workspace.selectByIndex': {
     title: 'Select Workspace 1–9',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'global',
@@ -143,67 +154,78 @@ const definitions = defineCoreKeybindings({
   },
   'voice.dictation': {
     title: 'Dictation',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'dictation', 'voice', 'speech', 'microphone'],
     defaultBindings: platformBindings(['Mod+E'])
   },
   'view.tasks': {
     title: 'Open Tasks',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'tasks', 'github issues', 'linear'],
     defaultBindings: platformBindings([])
   },
   'view.plugins': {
     title: 'Open Plugins',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'plugins', 'extensions', 'marketplace'],
     defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+X'], ['Mod+Shift+Y'])
   },
   'sidebar.left.toggle': {
     title: 'Toggle Sidebar',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'left'],
     defaultBindings: platformBindings(['Mod+B'])
   },
   'sidebar.right.toggle': {
     title: 'Toggle Right Sidebar',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'right'],
     defaultBindings: platformBindings(['Mod+L'])
   },
   'sidebar.explorer.toggle': {
     title: 'Show Explorer',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'explorer', 'files'],
     defaultBindings: platformBindings(['Mod+Shift+E'])
   },
   'sidebar.search.toggle': {
     title: 'Show Search',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'search'],
     defaultBindings: platformBindings(['Mod+Shift+F'])
   },
   'sidebar.sourceControl.toggle': {
     title: 'Show Source Control',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'source control', 'git'],
     defaultBindings: platformBindings(['Mod+Shift+G'])
   },
   'sidebar.checks.toggle': {
     title: 'Show Checks',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'checks', 'ci'],
     defaultBindings: platformBindings([])
   },
   'sidebar.ports.toggle': {
     title: 'Show Ports',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'ports'],
     defaultBindings: platformBindingsWithMacOverride(['Mod+Shift+I'])
   },
   'sidebar.sleepingWorkspaces.toggle': {
     title: 'Toggle Sleeping Workspaces',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'sidebar',
@@ -220,21 +242,24 @@ const definitions = defineCoreKeybindings({
   },
   'sidebar.focusWorktreeList': {
     title: 'Focus worktree list',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'worktree', 'focus'],
     // Why: keep zoom.reset on the browser-standard Mod+0; this chord was unreachable while it shared that default (#8584).
     defaultBindings: platformBindings(['Mod+Shift+0'])
   },
   'floatingTerminal.toggle': {
     title: 'Toggle Floating Terminal',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: ['shortcut', 'floating terminal', 'terminal'],
     defaultBindings: platformBindings(['Mod+Alt+A']),
     allowInTerminal: true
   },
   'floatingWorkspace.maximize': {
     title: 'Maximize Floating Workspace Panel',
-    ...DEFINITION_GROUP_SCOPES.global,
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'floating',
