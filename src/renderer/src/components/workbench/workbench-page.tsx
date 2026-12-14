@@ -26,6 +26,7 @@ import { WorkflowYamlGuidePopover } from './WorkflowYamlGuidePopover'
 import { WorkflowTargetFolderPicker } from './WorkflowTargetFolderPicker'
 import { WorkbenchIssueWorkflow } from './WorkbenchIssueWorkflow'
 import { HarnessPolicyPopover } from './HarnessPolicyPopover'
+import { IntentLedgerPopover } from './IntentLedgerPopover'
 import { useWorkbenchHarnessPolicy } from './use-workbench-harness-policy'
 import { useProjectWorkflowStart } from './use-project-workflow-start'
 import { useWorkflowRunner } from './use-workflow-runner'
@@ -181,6 +182,12 @@ function WorkflowProjectPage({
               detectedProfile={detectedProfile}
               onChangePolicy={handleChangePolicy}
               onEditYaml={() => void handleEditHarnessYaml()}
+            />
+            <IntentLedgerPopover
+              rootPath={rootPath}
+              host={host}
+              connectionId={connectionId}
+              activeWorktreeId={activeWorktree?.id}
             />
             {rootPath ? (
               <>

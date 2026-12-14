@@ -1,4 +1,5 @@
 export type IntentLedgerSource = 'hold-decision' | 'workflow-commit' | 'manual'
+export type IntentLedgerEntryOrigin = 'repo' | 'local'
 
 export type IntentLedgerEntry = {
   id: string
@@ -9,6 +10,10 @@ export type IntentLedgerEntry = {
   why: string
   runId?: string
   commitSha?: string
+}
+
+export type IntentLedgerScopedEntry = IntentLedgerEntry & {
+  origin: IntentLedgerEntryOrigin
 }
 
 export type IntentLedgerFile = {
@@ -119,6 +124,25 @@ export function appendIntentLedgerEntry(
   merged.push(normalizedNext)
   merged.sort((left, right) => right.createdAt - left.createdAt)
   return merged.slice(0, Math.max(1, maxEntries))
+}
+
+export function removeIntentLedgerEntry(
+  existing: readonly IntentLedgerEntry[],
+  id: string
+): IntentLedgerEntry[] {
+  const targetId = id.trim()
+  return targetId ? existing.filter((entry) => entry.id !== targetId) : [...existing]
+}
+
+export function mergeScopedIntentLedgers(
+  repoEntries: readonly IntentLedgerEntry[],
+  localEntries: readonly IntentLedgerEntry[]
+): IntentLedgerScopedEntry[] {
+  const repoKeys = new Set(repoEntries.map(entryDedupeKey))
+  return mergeIntentLedgers(repoEntries, localEntries).map((entry) => ({
+    ...entry,
+    origin: repoKeys.has(entryDedupeKey(entry)) ? 'repo' : 'local'
+  }))
 }
 
 export function mergeIntentLedgers(

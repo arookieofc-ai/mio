@@ -1,3 +1,4 @@
+import { ANALYZE_SHIFT_LEFT_PROMPT_GUIDANCE } from '../../../../shared/automations/shift-left-alignment'
 import { cleanGeneratedCommitMessage } from '../../../../shared/source-control/ai/generation/commit-message-agent-output'
 import {
   checkToolCommandAllowed,
@@ -86,9 +87,7 @@ export async function executeWorkflowNode({
 
   switch (node.kind) {
     case 'analyze':
-      handoff.analysis = await runAgent(
-        'Inspect this workspace and return an implementation plan. Leave all files and Git history untouched.'
-      )
+      handoff.analysis = await runAgent(ANALYZE_SHIFT_LEFT_PROMPT_GUIDANCE)
       return { ok: true, output: handoff.analysis }
     case 'implement': {
       const task = [

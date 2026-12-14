@@ -3,6 +3,8 @@ import {
   appendIntentLedgerEntry,
   extractCommitIntentEntry,
   formatIntentLedgerPromptSection,
+  mergeScopedIntentLedgers,
+  removeIntentLedgerEntry,
   selectRelevantIntentEntries,
   type IntentLedgerEntry
 } from './intent-ledger'
@@ -79,5 +81,33 @@ describe('intent-ledger', () => {
     const updated = appendIntentLedgerEntry([first], { ...first, id: 'b', createdAt: 200 })
     expect(updated).toHaveLength(1)
     expect(updated[0]?.id).toBe('b')
+  })
+
+  it('tags merged entries by repo vs local origin and removes entries by id', () => {
+    const repoEntry: IntentLedgerEntry = {
+      id: 'repo-1',
+      createdAt: 100,
+      source: 'manual',
+      paths: ['src/auth/'],
+      decision: 'Keep refresh rotation atomic',
+      why: 'Prevents concurrent tab logouts.'
+    }
+    const localEntry: IntentLedgerEntry = {
+      id: 'local-1',
+      createdAt: 200,
+      source: 'hold-decision',
+      paths: [],
+      decision: 'Prefer deterministic CLI checks over LLM review',
+      why: 'Avoids nondeterministic failures.'
+    }
+
+    const merged = mergeScopedIntentLedgers([repoEntry], [localEntry])
+    expect(merged.map((entry) => ({ id: entry.id, origin: entry.origin }))).toEqual([
+      { id: 'local-1', origin: 'local' },
+      { id: 'repo-1', origin: 'repo' }
+    ])
+    expect(removeIntentLedgerEntry([repoEntry, localEntry], 'local-1').map((e) => e.id)).toEqual([
+      'repo-1'
+    ])
   })
 })

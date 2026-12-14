@@ -273,7 +273,7 @@ export function routePipelineVisit(
         bindRunRegressionAcceptance(state, visit, next, decision.acceptance, task.result)
       }
       const question = visit.hold
-      resolvePipelineHoldAnswer(visit, question, decision)
+      resolvePipelineHoldAnswer(node, visit, next, question, decision, task.result)
       visit.next = next
       delete visit.hold
       const starts = next.flatMap((id) => {

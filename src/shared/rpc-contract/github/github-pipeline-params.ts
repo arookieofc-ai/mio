@@ -63,3 +63,35 @@ export const RunPipelineMerge = lazyZodSchema(() =>
   })
 )
 export type RunPipelineMerge = z.infer<typeof RunPipelineMerge>
+
+export const ListPipelineIntentLedger = lazyZodSchema(() =>
+  z.object({
+    workdir: requiredString('Missing workdir')
+  })
+)
+export type ListPipelineIntentLedger = z.infer<typeof ListPipelineIntentLedger>
+
+export const AddPipelineIntentEntry = lazyZodSchema(() =>
+  z.object({
+    workdir: requiredString('Missing workdir'),
+    decision: requiredString('Missing decision'),
+    why: requiredString('Missing why'),
+    paths: z.array(z.string()).optional()
+  })
+)
+export type AddPipelineIntentEntry = z.infer<typeof AddPipelineIntentEntry>
+
+export const DeletePipelineIntentEntry = lazyZodSchema(() =>
+  z.object({
+    workdir: requiredString('Missing workdir'),
+    id: requiredString('Missing entry id')
+  })
+)
+export type DeletePipelineIntentEntry = z.infer<typeof DeletePipelineIntentEntry>
+
+export const ExportPipelineIntentLedger = lazyZodSchema(() =>
+  z.object({
+    workdir: requiredString('Missing workdir')
+  })
+)
+export type ExportPipelineIntentLedger = z.infer<typeof ExportPipelineIntentLedger>
