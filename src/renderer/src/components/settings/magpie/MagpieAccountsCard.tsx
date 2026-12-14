@@ -12,6 +12,7 @@ import {
 } from '@/components/status-bar/accounts/magpie-account-sorting'
 import {
   collectMagpieResetTimestamps,
+  extractRateLimitStateProviders,
   parseMagpieResetAtMs,
   reconcileMagpieAccountsWithProviders
 } from '@/components/status-bar/accounts/magpie-account-usage-sync'
@@ -98,7 +99,10 @@ export function MagpieAccountsCard({
     if (!rateLimits) {
       return accounts
     }
-    return reconcileMagpieAccountsWithProviders(accounts, Object.values(rateLimits))
+    return reconcileMagpieAccountsWithProviders(
+      accounts,
+      extractRateLimitStateProviders(rateLimits)
+    )
   }, [accounts, rateLimits])
   const now = useResetCountdownClock(collectMagpieResetTimestamps(reconciledAccounts ?? []))
   const groups = useMemo(

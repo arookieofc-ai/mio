@@ -7,7 +7,10 @@ import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host
 import { useIsMagpieAvailable } from './magpie-availability'
 import { loadMagpieCached } from './magpie-query-cache'
 import { tryMagpieAutoFailover, useMagpieAutoFailoverEnabled } from './magpie-auto-failover'
-import { reconcileMagpieAccountsWithProviders } from '@/components/status-bar/accounts/magpie-account-usage-sync'
+import {
+  extractRateLimitStateProviders,
+  reconcileMagpieAccountsWithProviders
+} from '@/components/status-bar/accounts/magpie-account-usage-sync'
 
 const MAX_RECORDED_TURNS = 500
 const attemptedUsageLimitTurns = new Set<string>()
@@ -114,7 +117,7 @@ export function useMagpieChatAutoFailover({
           rpcTarget.kind === 'local'
             ? reconcileMagpieAccountsWithProviders(
                 accounts,
-                Object.values(useAppStore.getState().rateLimits)
+                extractRateLimitStateProviders(useAppStore.getState().rateLimits)
               )
             : accounts
         const result = await tryMagpieAutoFailover({

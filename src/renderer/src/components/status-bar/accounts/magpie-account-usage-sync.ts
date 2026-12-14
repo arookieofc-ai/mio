@@ -1,6 +1,7 @@
 import type {
   ProviderRateLimits,
   RateLimitBucket,
+  RateLimitState,
   RateLimitWindow
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type {
@@ -224,6 +225,23 @@ export function reconcileMagpieAccountsWithProvider(
   const next = [...accounts]
   next[targetIndex] = reconciled
   return next
+}
+
+export function extractRateLimitStateProviders(
+  state: RateLimitState
+): (ProviderRateLimits | null)[] {
+  return [
+    state.claude,
+    state.codex,
+    state.opencodeGo,
+    state.kimi,
+    state.minimax,
+    state.grok,
+    state.antigravity,
+    state.cursor,
+    state.zcode,
+    state.muse
+  ]
 }
 
 export function reconcileMagpieAccountsWithProviders(

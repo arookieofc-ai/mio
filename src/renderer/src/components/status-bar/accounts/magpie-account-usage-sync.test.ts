@@ -72,6 +72,7 @@ describe('reconcileMagpieAccountsWithProvider', () => {
     const liveProvider: ProviderRateLimits = {
       provider: 'antigravity',
       status: 'ok',
+      error: null,
       session: null,
       weekly: null,
       buckets: [
@@ -81,7 +82,8 @@ describe('reconcileMagpieAccountsWithProvider', () => {
           windowName: 'Weekly',
           usedPercent: 39,
           windowMinutes: 10_080,
-          resetsAt: Date.parse('2026-12-21T10:00:00.000Z')
+          resetsAt: Date.parse('2026-12-21T10:00:00.000Z'),
+          resetDescription: null
         },
         {
           name: 'Gemini · 5 hours',
@@ -89,11 +91,12 @@ describe('reconcileMagpieAccountsWithProvider', () => {
           windowName: '5h',
           usedPercent: 65,
           windowMinutes: 300,
-          resetsAt: Date.parse('2026-12-15T06:30:00.000Z')
+          resetsAt: Date.parse('2026-12-15T06:30:00.000Z'),
+          resetDescription: null
         }
       ],
       updatedAt: Date.parse('2026-12-15T01:55:00.000Z'),
-      usageMetadata: { account: { email: 'pro@example.com' } }
+      usageMetadata: { account: { id: null, email: 'pro@example.com' } }
     }
 
     const result = reconcileMagpieAccountsWithProvider(accounts, liveProvider)
@@ -140,14 +143,16 @@ describe('reconcileMagpieAccountsWithProvider', () => {
     const liveProvider: ProviderRateLimits = {
       provider: 'codex',
       status: 'ok',
+      error: null,
       session: {
         usedPercent: 90,
         windowMinutes: 300,
-        resetsAt: Date.parse('2026-12-15T06:00:00Z')
+        resetsAt: Date.parse('2026-12-15T06:00:00Z'),
+        resetDescription: null
       },
       weekly: null,
       updatedAt: Date.parse('2026-12-15T02:00:00.000Z'),
-      usageMetadata: { account: { email: 'other@example.com' } }
+      usageMetadata: { account: { id: null, email: 'other@example.com' } }
     }
 
     const result = reconcileMagpieAccountsWithProvider(accounts, liveProvider)
@@ -176,14 +181,16 @@ describe('reconcileMagpieAccountsWithProvider', () => {
     const staleProvider: ProviderRateLimits = {
       provider: 'codex',
       status: 'ok',
+      error: null,
       session: {
         usedPercent: 74,
         windowMinutes: 300,
-        resetsAt: Date.parse('2026-12-15T06:00:00Z')
+        resetsAt: Date.parse('2026-12-15T06:00:00Z'),
+        resetDescription: null
       },
       weekly: null,
       updatedAt: Date.parse('2026-12-15T02:00:00.000Z'),
-      usageMetadata: { account: { email: 'active@example.com' } }
+      usageMetadata: { account: { id: null, email: 'active@example.com' } }
     }
 
     const result = reconcileMagpieAccountsWithProvider(accounts, staleProvider)
