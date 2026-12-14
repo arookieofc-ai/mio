@@ -31,11 +31,7 @@ export async function withWorktreeSpan<T>(
   )
 }
 
-type WorktreeCreatePhaseTiming = {
-  readonly phase: string
-  readonly startedAtMs: number
-  readonly durationMs: number
-}
+type WorktreePhaseInterval = { readonly startedAtMs: number; readonly durationMs: number }
 
 /** Union phase intervals to avoid double-counting concurrent work. */
 function measuredWallClockMs(phases: readonly WorktreePhaseInterval[]): number {
@@ -61,8 +57,6 @@ function measuredWallClockMs(phases: readonly WorktreePhaseInterval[]): number {
   }
   return openedAt === null ? 0 : covered + (closesAt - openedAt)
 }
-
-type WorktreePhaseInterval = Pick<WorktreeCreatePhaseTiming, 'startedAtMs' | 'durationMs'>
 
 export function worktreeCreateUnattributedMs(timing: {
   totalDurationMs: number
