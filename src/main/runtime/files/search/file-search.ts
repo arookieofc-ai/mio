@@ -39,14 +39,6 @@ export type RuntimeFileSearchHost = {
   resolveRuntimeFileTarget(selector: string): Promise<RuntimeFileSearchTarget>
 }
 
-function projectFileListEntry(relativePath: string): RuntimeFileListResult['files'][number] {
-  return {
-    relativePath,
-    basename: basenameFromRelativePath(relativePath),
-    kind: isMobileBinaryPath(relativePath) ? 'binary' : 'text'
-  }
-}
-
 export class RuntimeFileSearch {
   private readonly mobileFilePathSearchCache = new RuntimeMobileFilePathSearchCache(
     MOBILE_FILE_PATH_SEARCH_CACHE_ENTRIES,
@@ -78,7 +70,11 @@ export class RuntimeFileSearch {
       .filter((relativePath) => isSafeMobileRelativePath(relativePath))
       .sort((a, b) => a.localeCompare(b))
       .slice(0, MOBILE_FILE_LIST_LIMIT)
-      .map(projectFileListEntry)
+      .map((relativePath) => ({
+        relativePath,
+        basename: basenameFromRelativePath(relativePath),
+        kind: isMobileBinaryPath(relativePath) ? ('binary' as const) : ('text' as const)
+      }))
 
     return {
       worktree: worktree.id,
@@ -129,7 +125,11 @@ export class RuntimeFileSearch {
     return {
       worktree: worktree.id,
       rootPath: worktree.path,
-      files: matches.paths.map(projectFileListEntry),
+      files: matches.paths.map((relativePath) => ({
+        relativePath,
+        basename: basenameFromRelativePath(relativePath),
+        kind: isMobileBinaryPath(relativePath) ? ('binary' as const) : ('text' as const)
+      })),
       totalCount: matches.totalCount,
       truncated: inventory.truncated || matches.totalCount > limit
     }
@@ -164,7 +164,11 @@ export class RuntimeFileSearch {
     return {
       worktree: worktree.id,
       rootPath: worktree.path,
-      files: result.paths.map(projectFileListEntry),
+      files: result.paths.map((relativePath) => ({
+        relativePath,
+        basename: basenameFromRelativePath(relativePath),
+        kind: isMobileBinaryPath(relativePath) ? ('binary' as const) : ('text' as const)
+      })),
       totalCount: result.totalCount,
       quickOpenSearchVersion,
       truncated: result.truncated
