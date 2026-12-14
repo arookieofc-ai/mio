@@ -20,6 +20,7 @@ const child = fork(entry, [], {
   windowsHide: true
 })
 let stderr = ''
+const sessions = []
 child.stderr.on('data', (chunk) => { stderr += String(chunk) })
 setTimeout(() => { child.kill('SIGKILL'); fail(3, 'session scanner did not answer\\n' + stderr) }, 30000).unref()
 child.on('error', (error) => fail(4, String(error && error.stack || error)))
@@ -29,11 +30,17 @@ child.on('message', (message) => {
     child.send({ type: 'request', id: 1, operation: 'scan', options: { limit: 5 } })
     return
   }
-  // Progress frames share the request id; only the result or error answers it.
-  if (!message || message.id !== 1 || (message.type !== 'result' && message.type !== 'error')) {
+  if (!message || message.id !== 1 || message.type === 'progress') {
     return
   }
-  const sessions = message.type === 'result' ? message.value.result.sessions : []
+  if (message.type === 'sessions') {
+    sessions.push(...message.sessions)
+    return
+  }
+  if (message.type !== 'result' || message.operation !== 'scan') {
+    fail(6, 'scan failed ' + JSON.stringify(message).slice(0, 2000))
+  }
+  sessions.push(...message.value.result.sessions)
   if (!sessions.some((session) => session.agent === 'claude' && session.sessionId === 'smoke-session')) {
     fail(6, 'scan answered ' + JSON.stringify(message).slice(0, 2000))
   }
