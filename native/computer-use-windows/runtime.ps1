@@ -2420,39 +2420,108 @@ function Send-MioKey([IntPtr]$WindowHandle, [string]$Key) {
     [System.Windows.Forms.SendKeys]::SendWait((ConvertTo-MioSendKeysKey $Key))
 }
 
+$script:MioAsciiWhitespace = " `t`r`n".ToCharArray()
+
+# Why: Ordinal maps prevent PowerShell's culture-sensitive switch/-in from ignoring format controls like U+200B.
+$script:MioModifierVirtualKeys = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+foreach ($name in @("ctrl", "control", "cmdorctrl", "commandorcontrol")) { $script:MioModifierVirtualKeys[$name] = 0x11 }
+$script:MioModifierVirtualKeys["shift"] = 0x10
+foreach ($name in @("alt", "option")) { $script:MioModifierVirtualKeys[$name] = 0x12 }
+foreach ($name in @("meta", "super", "win", "cmd", "command")) { $script:MioModifierVirtualKeys[$name] = 0x5B }
+
+$script:MioSendKeysModifierPrefixes = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+foreach ($name in @("ctrl", "control", "cmdorctrl", "commandorcontrol")) { $script:MioSendKeysModifierPrefixes[$name] = "^" }
+$script:MioSendKeysModifierPrefixes["shift"] = "+"
+foreach ($name in @("alt", "option")) { $script:MioSendKeysModifierPrefixes[$name] = "%" }
+
+$script:MioUnsupportedSendKeysModifiers = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($name in @("meta", "super", "win", "cmd", "command")) { [void]$script:MioUnsupportedSendKeysModifiers.Add($name) }
+
+$script:MioSendKeysNamedKeys = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+$script:MioSendKeysNamedKeys["return"] = "{ENTER}"
+$script:MioSendKeysNamedKeys["enter"] = "{ENTER}"
+$script:MioSendKeysNamedKeys["tab"] = "{TAB}"
+$script:MioSendKeysNamedKeys["escape"] = "{ESC}"
+$script:MioSendKeysNamedKeys["esc"] = "{ESC}"
+$script:MioSendKeysNamedKeys["backspace"] = "{BACKSPACE}"
+$script:MioSendKeysNamedKeys["delete"] = "{DELETE}"
+$script:MioSendKeysNamedKeys["space"] = " "
+$script:MioSendKeysNamedKeys["left"] = "{LEFT}"
+$script:MioSendKeysNamedKeys["up"] = "{UP}"
+$script:MioSendKeysNamedKeys["right"] = "{RIGHT}"
+$script:MioSendKeysNamedKeys["down"] = "{DOWN}"
+$script:MioSendKeysNamedKeys["home"] = "{HOME}"
+$script:MioSendKeysNamedKeys["end"] = "{END}"
+$script:MioSendKeysNamedKeys["pageup"] = "{PGUP}"
+$script:MioSendKeysNamedKeys["page_up"] = "{PGUP}"
+$script:MioSendKeysNamedKeys["pagedown"] = "{PGDN}"
+$script:MioSendKeysNamedKeys["page_down"] = "{PGDN}"
+$script:MioSendKeysNamedKeys["insert"] = "{INSERT}"
+
 function Get-MioModifierVirtualKey([string]$Modifier) {
-    switch ($Modifier.ToLowerInvariant()) {
-        { $_ -in @("ctrl", "control", "cmdorctrl", "commandorcontrol") } { return 0x11 }
-        { $_ -in @("shift") } { return 0x10 }
-        { $_ -in @("alt", "option") } { return 0x12 }
-        { $_ -in @("meta", "super", "win", "cmd", "command") } { return 0x5B }
-        default { throw "Unsupported modifier: $Modifier" }
+    $normalized = $Modifier.ToLowerInvariant()
+    if ($script:MioModifierVirtualKeys.ContainsKey($normalized)) {
+        return $script:MioModifierVirtualKeys[$normalized]
     }
+    throw "Unsupported modifier: $Modifier"
 }
 
 function Get-MioClickModifierVirtualKeys([string]$Modifiers) {
-    if ([string]::IsNullOrWhiteSpace($Modifiers)) { return @() }
-    $parts = @($Modifiers.Split("+") | ForEach-Object { $_.Trim() })
-    $emptyParts = @($parts | Where-Object { [string]::IsNullOrWhiteSpace($_) })
+    if ([string]::IsNullOrEmpty($Modifiers.Trim($script:MioAsciiWhitespace))) { return @() }
+    $parts = @($Modifiers.Split("+") | ForEach-Object { $_.Trim($script:MioAsciiWhitespace) })
+    $emptyParts = @($parts | Where-Object { [string]::IsNullOrEmpty($_) })
     if ($parts.Count -eq 0 -or $emptyParts.Count -gt 0) {
         throw "Click modifiers require modifier keys only"
     }
     @($parts | ForEach-Object { Get-MioModifierVirtualKey $_ })
 }
 
+function Split-MioKeySpec([string]$KeySpec) {
+    $trimmed = $KeySpec.Trim($script:MioAsciiWhitespace)
+    if ([string]::IsNullOrEmpty($trimmed)) { throw "Unsupported key: $KeySpec" }
+    if ([string]::Equals($trimmed, "+", [System.StringComparison]::Ordinal)) { return ,@("+") }
+    $rawParts = @($trimmed.Split("+") | ForEach-Object { $_.Trim($script:MioAsciiWhitespace) })
+    if ($rawParts.Count -ge 3 -and [string]::IsNullOrEmpty($rawParts[$rawParts.Count - 1]) -and [string]::IsNullOrEmpty($rawParts[$rawParts.Count - 2])) {
+        $parts = @($rawParts[0..($rawParts.Count - 3)]) + @("+")
+    } else {
+        $parts = $rawParts
+    }
+    if (@($parts | Where-Object { [string]::IsNullOrEmpty($_) }).Count -gt 0) {
+        throw "Unsupported key: $KeySpec"
+    }
+    return ,$parts
+}
+
+function Get-MioSendKeysModifierPrefix([string]$Token) {
+    $normalized = $Token.ToLowerInvariant()
+    if ($script:MioSendKeysModifierPrefixes.ContainsKey($normalized)) {
+        return $script:MioSendKeysModifierPrefixes[$normalized]
+    }
+    if ($script:MioUnsupportedSendKeysModifiers.Contains($normalized)) {
+        throw "Unsupported modifier: $Token"
+    }
+    return $null
+}
+
 function ConvertTo-MioSendKeysHotkey([string]$KeySpec) {
-    $parts = @($KeySpec.Split("+") | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    if ($parts.Count -eq 0) { throw "Unsupported key: $KeySpec" }
-    $key = $parts[$parts.Count - 1]
-    $prefix = ""
-    if ($parts.Count -gt 1) {
-        # SendKeys adds Shift for an uppercase letter, turning Ctrl+A into Ctrl+Shift+A.
-        if ($key.Length -eq 1) { $key = $key.ToLowerInvariant() }
-        foreach ($modifier in $parts[0..($parts.Count - 2)]) {
-            $prefix += ConvertTo-MioSendKeysModifier $modifier
+    $parts = Split-MioKeySpec $KeySpec
+    $key = $null
+    $prefixes = [System.Collections.Generic.List[string]]::new()
+    foreach ($part in $parts) {
+        $modifierPrefix = Get-MioSendKeysModifierPrefix $part
+        if ($null -ne $modifierPrefix) {
+            if (-not $prefixes.Contains($modifierPrefix)) {
+                [void]$prefixes.Add($modifierPrefix)
+            }
+        } else {
+            if ($null -ne $key) { throw "Unsupported key: $KeySpec" }
+            $key = $part
         }
     }
-    $prefix + (ConvertTo-MioSendKeysKey $key)
+    if ($null -eq $key) { throw "Unsupported key: $KeySpec" }
+    # SendKeys adds Shift for an uppercase letter, turning Ctrl+A into Ctrl+Shift+A.
+    if ($prefixes.Count -gt 0 -and $key.Length -eq 1) { $key = $key.ToLowerInvariant() }
+    ($prefixes -join "") + (ConvertTo-MioSendKeysKey $key)
 }
 
 function Send-MioHotkey([IntPtr]$WindowHandle, [string]$KeySpec) {
@@ -2477,36 +2546,14 @@ function ConvertTo-MioSendKeysText([string]$Text) {
 }
 
 function ConvertTo-MioSendKeysKey([string]$Key) {
-    switch ($Key.ToLowerInvariant()) {
-        { $_ -in @("return", "enter") } { return "{ENTER}" }
-        "tab" { return "{TAB}" }
-        { $_ -in @("escape", "esc") } { return "{ESC}" }
-        "backspace" { return "{BACKSPACE}" }
-        "delete" { return "{DELETE}" }
-        "space" { return " " }
-        "left" { return "{LEFT}" }
-        "up" { return "{UP}" }
-        "right" { return "{RIGHT}" }
-        "down" { return "{DOWN}" }
-        "home" { return "{HOME}" }
-        "end" { return "{END}" }
-        { $_ -in @("pageup", "page_up") } { return "{PGUP}" }
-        { $_ -in @("pagedown", "page_down") } { return "{PGDN}" }
-        "insert" { return "{INSERT}" }
-        default {
-            if ($Key.Length -eq 1) { return (ConvertTo-MioSendKeysText $Key) }
-            throw "Unsupported key: $Key"
-        }
+    $trimmed = $Key.Trim($script:MioAsciiWhitespace)
+    if ([string]::IsNullOrEmpty($trimmed)) { throw "Unsupported key: $Key" }
+    $normalized = $trimmed.ToLowerInvariant()
+    if ($script:MioSendKeysNamedKeys.ContainsKey($normalized)) {
+        return $script:MioSendKeysNamedKeys[$normalized]
     }
-}
-
-function ConvertTo-MioSendKeysModifier([string]$Modifier) {
-    switch ($Modifier.ToLowerInvariant()) {
-        { $_ -in @("ctrl", "control", "cmdorctrl", "commandorcontrol") } { return "^" }
-        "shift" { return "+" }
-        { $_ -in @("alt", "option") } { return "%" }
-        default { throw "Unsupported modifier: $Modifier" }
-    }
+    if ($trimmed.Length -eq 1) { return (ConvertTo-MioSendKeysText $trimmed) }
+    throw "Unsupported key: $Key"
 }
 
 function Send-MioPasteText([IntPtr]$WindowHandle, [string]$Text) {

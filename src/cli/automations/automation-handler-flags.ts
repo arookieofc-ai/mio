@@ -6,6 +6,7 @@ import {
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { buildAutomationRrule } from '../../shared/automations/scheduling/automation-schedule-occurrences'
 import { getAutomationScheduleInputError } from '../../shared/automations/scheduling/automation-schedule-parsing'
+import { canonicalAutomationSchedule } from '../../shared/automations/scheduling/automation-schedule-canonical-form'
 import { TRIGGER_REFUSAL_HINTS } from '../specs/automation-trigger-hints'
 import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
@@ -167,7 +168,7 @@ export function getScheduleFlag(
         minute,
         dayOfWeek
       })
-    : raw
+    : canonicalAutomationSchedule(raw)
   const label = `Invalid automation trigger: ${raw}.`
   const scheduleError = getAutomationScheduleInputError(rrule, label, TRIGGER_REFUSAL_HINTS)
   if (scheduleError) {

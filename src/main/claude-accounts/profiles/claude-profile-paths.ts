@@ -26,17 +26,20 @@ export type ClaudeProfileDescriptor = {
 export type ClaudeProfileRead<T> =
   | { kind: 'present'; value: T }
   | { kind: 'absent' }
-  | { kind: 'unavailable'; error: unknown }
+  // `text` is set when the file was read but did not parse.
+  | { kind: 'unavailable'; error: unknown; text?: string }
 
 export function readClaudeProfileObject(file: string): ClaudeProfileRead<Record<string, unknown>> {
+  let text: string | undefined
   try {
-    const value: unknown = JSON.parse(readFileSync(file, 'utf8'))
+    text = readFileSync(file, 'utf8')
+    const value: unknown = JSON.parse(text)
     if (!isProfileObject(value)) {
       throw new Error('Expected a profile JSON object')
     }
     return { kind: 'present', value }
   } catch (error) {
-    return isDefinitiveAbsence(error) ? { kind: 'absent' } : { kind: 'unavailable', error }
+    return isDefinitiveAbsence(error) ? { kind: 'absent' } : { kind: 'unavailable', error, text }
   }
 }
 

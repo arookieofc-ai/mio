@@ -57,12 +57,13 @@ function wslGitForwardedEnvValue(key: string, env: NodeJS.ProcessEnv | undefined
 }
 
 // Forward caller-supplied Git overrides and explicit `'0'` resets into WSL without leaking non-zero host defaults.
+// The offline pins go in the command too, so a login profile cannot re-enable lazy fetches.
 function wslGitShellEnvPrefix(env: NodeJS.ProcessEnv | undefined): string {
   if (!env) {
     return ''
   }
   let prefix = ''
-  for (const key of WSL_GIT_ZERO_RESET_ENV_KEYS) {
+  for (const key of WSL_DIRECT_GIT_FORWARDED_ENV) {
     const value = wslGitForwardedEnvValue(key, env)
     if (value !== null) {
       prefix += `${key}=${quotePosixShell(value)} `

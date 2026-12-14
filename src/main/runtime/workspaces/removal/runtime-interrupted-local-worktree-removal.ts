@@ -48,9 +48,9 @@ import { removeLocalWorktreePath } from '../../../workspaces/removal/local-workt
 import type { WorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-records'
 import {
   cleanupRemovedWorktreePushTarget,
-  finishRuntimeLocalWorktreeRemoval,
   type RuntimeLocalWorktreeRemovalFinishArgs
 } from './runtime-registered-local-worktree-removal'
+import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-removal-finish'
 
 type InterruptedWorktreeRemovalHost = {
   store: RuntimeStore
