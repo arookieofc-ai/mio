@@ -32,6 +32,45 @@ type UsageMultiMetricChartProps = {
 
 const LABEL_EVERY = 8
 
+function renderActiveSeriesDot(
+  series: UsageMultiMetricSeries | null,
+  point: UsageMultiMetricPoint | null,
+  count: number,
+  radius: number,
+  strokeWidth: number
+): React.JSX.Element | null {
+  if (!series || !point) {
+    return null
+  }
+  const dotY = series.points[point.index]
+  return dotY !== null && dotY !== undefined ? (
+    <circle
+      cx={usageMultiMetricPointX(point.index, count)}
+      cy={usageMultiMetricPointY(dotY)}
+      r={radius}
+      className={cn(USAGE_MULTI_METRIC_STYLE[series.key].stroke, 'fill-card')}
+      strokeWidth={strokeWidth}
+    />
+  ) : null
+}
+
+const overlayStrokeDash = { strokeDasharray: '4 3' }
+
+function renderSeriesStroke(series: UsageMultiMetricSeries, overlay: boolean): React.JSX.Element[] {
+  return buildUsageMultiMetricSegments(series.points).map((path, index) => (
+    <path
+      key={`${overlay ? 'overlay' : 'primary'}-${series.key}-${index}`}
+      d={path}
+      fill="none"
+      strokeWidth={overlay ? 1.6 : 2}
+      {...(overlay ? overlayStrokeDash : null)}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={USAGE_MULTI_METRIC_STYLE[series.key].stroke}
+    />
+  ))
+}
+
 export function UsageMultiMetricChart({
   points,
   primarySeries,
@@ -147,35 +186,10 @@ export function UsageMultiMetricChart({
             </text>
           ) : null
         )}
-        {overlaySeries ? (
-          <g>
-            {buildUsageMultiMetricSegments(overlaySeries.points).map((path, index) => (
-              <path
-                key={`overlay-${overlaySeries.key}-${index}`}
-                d={path}
-                fill="none"
-                strokeWidth={1.6}
-                strokeDasharray="4 3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={USAGE_MULTI_METRIC_STYLE[overlaySeries.key].stroke}
-              />
-            ))}
-          </g>
-        ) : null}
+        {overlaySeries ? <g>{renderSeriesStroke(overlaySeries, true)}</g> : null}
         {primarySeries ? (
           <g>
-            {buildUsageMultiMetricSegments(primarySeries.points).map((path, index) => (
-              <path
-                key={`primary-${primarySeries.key}-${index}`}
-                d={path}
-                fill="none"
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={USAGE_MULTI_METRIC_STYLE[primarySeries.key].stroke}
-              />
-            ))}
+            {renderSeriesStroke(primarySeries, false)}
             {primarySeries.points.filter((value) => value !== null).length === 1
               ? primarySeries.points.map((value, index) =>
                   value === null ? null : (
@@ -205,34 +219,8 @@ export function UsageMultiMetricChart({
             strokeDasharray="2 2"
           />
         ) : null}
-        {overlaySeries && activePoint
-          ? (() => {
-              const dotY = overlaySeries.points[activePoint.index]
-              return dotY !== null && dotY !== undefined ? (
-                <circle
-                  cx={usageMultiMetricPointX(activePoint.index, count)}
-                  cy={usageMultiMetricPointY(dotY)}
-                  r={2.6}
-                  className={cn(USAGE_MULTI_METRIC_STYLE[overlaySeries.key].stroke, 'fill-card')}
-                  strokeWidth={1.8}
-                />
-              ) : null
-            })()
-          : null}
-        {primarySeries && activePoint
-          ? (() => {
-              const dotY = primarySeries.points[activePoint.index]
-              return dotY !== null && dotY !== undefined ? (
-                <circle
-                  cx={usageMultiMetricPointX(activePoint.index, count)}
-                  cy={usageMultiMetricPointY(dotY)}
-                  r={3}
-                  className={cn(USAGE_MULTI_METRIC_STYLE[primarySeries.key].stroke, 'fill-card')}
-                  strokeWidth={2}
-                />
-              ) : null
-            })()
-          : null}
+        {renderActiveSeriesDot(overlaySeries, activePoint, count, 2.6, 1.8)}
+        {renderActiveSeriesDot(primarySeries, activePoint, count, 3, 2)}
       </svg>
     </div>
   )
