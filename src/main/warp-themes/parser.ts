@@ -13,40 +13,25 @@ import {
   type WarpThemeImportPreviewTheme
 } from '../../shared/terminal-themes/terminal-custom-themes'
 
-const WARP_COLOR_NAMES = [
-  'black',
-  'red',
-  'green',
-  'yellow',
-  'blue',
-  'magenta',
-  'cyan',
-  'white'
-] as const
+const WARP_PALETTE_KEYS = [
+  ['black', 'brightBlack'],
+  ['red', 'brightRed'],
+  ['green', 'brightGreen'],
+  ['yellow', 'brightYellow'],
+  ['blue', 'brightBlue'],
+  ['magenta', 'brightMagenta'],
+  ['cyan', 'brightCyan'],
+  ['white', 'brightWhite']
+] as const satisfies readonly (readonly [
+  normal: keyof TerminalColorOverrides,
+  bright: keyof TerminalColorOverrides
+])[]
+
+const WARP_COLOR_NAMES = WARP_PALETTE_KEYS.map(([name]) => name)
+const NORMAL_COLOR_KEYS = Object.fromEntries(WARP_COLOR_NAMES.map((name) => [name, name] as const))
+const BRIGHT_COLOR_KEYS = Object.fromEntries(WARP_PALETTE_KEYS)
 
 const MAX_PARSE_MS = 1_000
-
-const NORMAL_COLOR_KEYS = {
-  black: 'black',
-  red: 'red',
-  green: 'green',
-  yellow: 'yellow',
-  blue: 'blue',
-  magenta: 'magenta',
-  cyan: 'cyan',
-  white: 'white'
-} as const satisfies Record<(typeof WARP_COLOR_NAMES)[number], keyof TerminalColorOverrides>
-
-const BRIGHT_COLOR_KEYS = {
-  black: 'brightBlack',
-  red: 'brightRed',
-  green: 'brightGreen',
-  yellow: 'brightYellow',
-  blue: 'brightBlue',
-  magenta: 'brightMagenta',
-  cyan: 'brightCyan',
-  white: 'brightWhite'
-} as const satisfies Record<(typeof WARP_COLOR_NAMES)[number], keyof TerminalColorOverrides>
 
 export type ParsedWarpThemeResult =
   | { ok: true; theme: WarpThemeImportPreviewTheme }
@@ -82,7 +67,7 @@ function readColor(input: Record<string, unknown>, key: string): string | null {
 function addWarpPalette(
   terminal: TerminalColorOverrides,
   palette: unknown,
-  keys: Record<(typeof WARP_COLOR_NAMES)[number], keyof TerminalColorOverrides>
+  keys: typeof NORMAL_COLOR_KEYS | typeof BRIGHT_COLOR_KEYS
 ): void {
   if (!isRecord(palette)) {
     return
