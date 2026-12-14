@@ -1,3 +1,4 @@
+import type { SerializeResult } from '../../../ipc/pty/session'
 import type { DaemonLaunchNoteChange } from '../../../daemon/protocol/daemon-launch-note-protocol'
 import type {
   TerminalLimitStatus,
@@ -44,6 +45,18 @@ export type PtyInventoryRefreshOptions = {
   supersedesPendingListings?: boolean
 }
 
+type RuntimeAdoptedPane = {
+  result: PtySpawnResult
+  owner: {
+    handle?: string
+    tabId: string
+    leafId: string
+    ptyId: string
+    incarnationId?: string
+  }
+  materialized?: true
+}
+
 export type RuntimePtyController = {
   signal?(ptyId: string, signal: string): Promise<void> | void
   claimStablePaneCreate?(args: {
@@ -64,17 +77,7 @@ export type RuntimePtyController = {
     preAllocatedHandle: string
     tabId: string
     leafId: string
-  }): Promise<{
-    result: PtySpawnResult
-    owner: {
-      handle?: string
-      tabId: string
-      leafId: string
-      ptyId: string
-      incarnationId?: string
-    }
-    materialized?: true
-  } | null>
+  }): Promise<RuntimeAdoptedPane | null>
   spawn?(opts: {
     resolvedWorkspace?: TerminalWorkspaceLaunchScope
     cols: number
@@ -128,17 +131,7 @@ export type RuntimePtyController = {
     /** Layout-owner build: whether a fresh start resumed its agent, told before its bind is written. */
     onResumeOutcome?: (ptyId: string, outcome: PaneResumeOutcome) => void
     paneSpawnOperation?: PaneSpawnOperation
-    adoptedStablePane?: {
-      result: PtySpawnResult
-      owner: {
-        handle?: string
-        tabId: string
-        leafId: string
-        ptyId: string
-        incarnationId?: string
-      }
-      materialized?: true
-    }
+    adoptedStablePane?: RuntimeAdoptedPane
   }): Promise<
     PtySpawnResult & {
       stablePaneOwner?: { handle: string; tabId: string; leafId: string }
@@ -213,17 +206,7 @@ export type RuntimePtyController = {
     hostIds: ExecutionHostId[]
   }>
   supportsForegroundProcessEvidence?(hostId?: ExecutionHostId): Promise<boolean>
-  serializeBuffer?(
-    ptyId: string,
-    opts?: { scrollbackRows?: number }
-  ): Promise<{
-    data: string
-    cols: number
-    rows: number
-    seq?: number
-    lastTitle?: string
-    kittyKeyboardFlags?: number
-  } | null>
+  serializeBuffer?(ptyId: string, opts?: { scrollbackRows?: number }): Promise<SerializeResult>
   /** Authoritative provider-owned snapshot for restored PTYs with no mounted renderer. */
   serializeProviderBuffer?(
     ptyId: string,

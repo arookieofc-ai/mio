@@ -51,14 +51,7 @@ export function installPtySerializeBufferIpc(session: PtyIpcSession): void {
         typeof snapshot.cols === 'number' &&
         typeof snapshot.rows === 'number'
       ) {
-        const result: {
-          data: string
-          cols: number
-          rows: number
-          seq?: number
-          lastTitle?: string
-          kittyKeyboardFlags?: number
-        } = {
+        const result: NonNullable<SerializeResult> = {
           data: snapshot.data,
           cols: snapshot.cols,
           rows: snapshot.rows

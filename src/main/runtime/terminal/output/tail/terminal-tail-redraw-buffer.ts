@@ -13,20 +13,22 @@ import {
   type RetainedTerminalRow
 } from './terminal-tail-redraw-row'
 
-export function appendNormalizedToMultilineTailBufferUnwindowed(
-  previousLines: string[],
-  boundedPreviousPartialLine: string,
-  normalizedChunk: string,
-  previousPartialWasCapped: boolean,
-  previousRedrawCursor: RetainedTailRedrawCursor | null
-): {
+export type TerminalTailAppendResult = {
   lines: string[]
   partialLine: string
   redrawCursor: RetainedTailRedrawCursor | null
   truncated: boolean
   newCompleteLines: number
   newlyCompletedLines: string[]
-} {
+}
+
+export function appendNormalizedToMultilineTailBufferUnwindowed(
+  previousLines: string[],
+  boundedPreviousPartialLine: string,
+  normalizedChunk: string,
+  previousPartialWasCapped: boolean,
+  previousRedrawCursor: RetainedTailRedrawCursor | null
+): TerminalTailAppendResult {
   const rows: RetainedTerminalRow[] = [
     ...previousLines.map((line) => retainedRow(line, true)),
     retainedRow(boundedPreviousPartialLine, false)
@@ -185,14 +187,7 @@ function finalizeRetainedTerminalRows(
   initialTruncated: boolean,
   newCompleteLines: number,
   newlyCompletedLines: string[]
-): {
-  lines: string[]
-  partialLine: string
-  redrawCursor: RetainedTailRedrawCursor | null
-  truncated: boolean
-  newCompleteLines: number
-  newlyCompletedLines: string[]
-} {
+): TerminalTailAppendResult {
   let truncated = initialTruncated
   let retainedRows = rows.map((row) => ({
     text: retainedRowSnapshot(row),
