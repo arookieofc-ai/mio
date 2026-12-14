@@ -2,7 +2,11 @@ import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rp
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
 import { normalizeSourceControlGroupOrder } from '../../../../src/shared/source-control/listing/source-control-group-order'
 import type { SourceControlGroupOrder } from '../../../../src/shared/ui-chrome/ui-chrome-types'
-import { settingsMember, settingsField } from '../../settings/mobile-settings-projection'
+import {
+  settingsResult,
+  settingsMember,
+  settingsField
+} from '../../settings/mobile-settings-projection'
 import {
   normalizePRAutoRefreshCadence,
   type PRAutoRefreshCadence
@@ -36,19 +40,14 @@ const sourceControlSettingsReader: RpcCompatibleReader<
 > = (raw) => {
   const settings = raw == null ? undefined : settingsMember(raw)
   const field = (key: string) => (settings == null ? undefined : settingsField(settings, key))
-  return {
-    compatible: true,
-    variant: 'source-control-settings',
-    value: {
-      groupOrder: normalizeSourceControlGroupOrder(field(SOURCE_CONTROL_SETTING.groupOrder)),
-      compareAgainstUpstream: field(SOURCE_CONTROL_SETTING.compareAgainstUpstream) === true,
-      diffShowWhitespace: field(SOURCE_CONTROL_SETTING.diffShowWhitespace) === true,
-      prAutoRefresh: normalizePRAutoRefreshCadence(field(SOURCE_CONTROL_SETTING.prAutoRefresh)),
-      sourceControlAiEnabled:
-        settingsField(field(SOURCE_CONTROL_SETTING.sourceControlAi), 'enabled') !== false
-    },
-    salvage: { droppedPaths: [], droppedCount: 0 }
-  }
+  return settingsResult('source-control-settings', {
+    groupOrder: normalizeSourceControlGroupOrder(field(SOURCE_CONTROL_SETTING.groupOrder)),
+    compareAgainstUpstream: field(SOURCE_CONTROL_SETTING.compareAgainstUpstream) === true,
+    diffShowWhitespace: field(SOURCE_CONTROL_SETTING.diffShowWhitespace) === true,
+    prAutoRefresh: normalizePRAutoRefreshCadence(field(SOURCE_CONTROL_SETTING.prAutoRefresh)),
+    sourceControlAiEnabled:
+      settingsField(field(SOURCE_CONTROL_SETTING.sourceControlAi), 'enabled') !== false
+  })
 }
 
 export const sourceControlSettingsRead = bindDeferredRpcOperation(

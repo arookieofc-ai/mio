@@ -1,23 +1,14 @@
 import { bindDeferredRpcOperation, defineRpcOperation } from '../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../transport/rpc/rpc-operation-contract'
-import { settingsMember } from './mobile-settings-projection'
+import { settingsResult, settingsMember } from './mobile-settings-projection'
 
 // Keep settings opaque because callers retain fields without validating their shapes.
-const settingsReader: RpcCompatibleReader<unknown, 'settings-member', unknown> = (raw) => ({
-  compatible: true,
-  variant: 'settings-member',
-  value: settingsMember(raw),
-  salvage: { droppedPaths: [], droppedCount: 0 }
-})
+const settingsReader: RpcCompatibleReader<unknown, 'settings-member', unknown> = (raw) =>
+  settingsResult('settings-member', settingsMember(raw))
 
 const optionalSettingsReader: RpcCompatibleReader<unknown, 'optional-settings-member', unknown> = (
   raw
-) => ({
-  compatible: true,
-  variant: 'optional-settings-member',
-  value: raw == null ? undefined : settingsMember(raw),
-  salvage: { droppedPaths: [], droppedCount: 0 }
-})
+) => settingsResult('optional-settings-member', raw == null ? undefined : settingsMember(raw))
 
 /** Submit, task hydration/create and home providers: a null result throws the settings read. */
 export const settingsRead = bindDeferredRpcOperation(

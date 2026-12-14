@@ -9,3 +9,12 @@ export function settingsField(settings: unknown, key: string): unknown {
   const boxed: Record<string, unknown> = Object(settings)
   return boxed[key]
 }
+
+export function settingsResult<V extends string, T>(variant: V, value: T) {
+  return {
+    compatible: true as const,
+    variant,
+    value,
+    salvage: { droppedPaths: [], droppedCount: 0 }
+  }
+}

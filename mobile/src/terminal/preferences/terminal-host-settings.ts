@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
-import { settingsField, settingsMember } from '../../settings/mobile-settings-projection'
+import {
+  settingsResult,
+  settingsField,
+  settingsMember
+} from '../../settings/mobile-settings-projection'
 import { normalizeDesktopTerminalScrollbackRows } from '../../../../src/shared/terminal/replay/terminal-scrollback-policy'
 import { TERMINAL_DEFAULT_WORD_SEPARATOR } from '../../../../src/shared/terminal/input/terminal-word-separator'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -20,20 +24,15 @@ const readTerminalHostSettings: RpcCompatibleReader<
   const field = (key: string): unknown =>
     settings == null ? undefined : settingsField(settings, key)
   const wordSeparator = field('terminalWordSeparator')
-  return {
-    compatible: true,
-    variant: 'terminal-host-settings',
-    // Older hosts omit these settings; absence means desktop's defaults, as on desktop.
-    value: {
-      scrollbackRows: Math.min(
-        normalizeDesktopTerminalScrollbackRows(field('terminalScrollbackRows')),
-        MOBILE_TERMINAL_SCROLLBACK_ROWS_MAX
-      ),
-      wordSeparator:
-        typeof wordSeparator === 'string' ? wordSeparator : TERMINAL_DEFAULT_WORD_SEPARATOR
-    },
-    salvage: { droppedPaths: [], droppedCount: 0 }
-  }
+  // Older hosts omit these settings; absence means desktop's defaults, as on desktop.
+  return settingsResult('terminal-host-settings', {
+    scrollbackRows: Math.min(
+      normalizeDesktopTerminalScrollbackRows(field('terminalScrollbackRows')),
+      MOBILE_TERMINAL_SCROLLBACK_ROWS_MAX
+    ),
+    wordSeparator:
+      typeof wordSeparator === 'string' ? wordSeparator : TERMINAL_DEFAULT_WORD_SEPARATOR
+  })
 }
 
 export const terminalHostSettingsRead = bindDeferredRpcOperation(
