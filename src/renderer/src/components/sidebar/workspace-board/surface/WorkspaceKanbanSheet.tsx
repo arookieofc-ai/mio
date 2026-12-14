@@ -11,9 +11,8 @@ import { useAppStore } from '@/store/index'
 import { selectAppRailWidth } from '@/components/app-rail/app-rail-layout'
 import { trackWorkspaceBoardBounds, workspaceBoardSheetWidth } from './workspace-board-sheet-bounds'
 
-type WorkspaceKanbanSheetProps = {
+export type WorkspaceKanbanViewState = {
   boardRef: React.RefObject<HTMLDivElement | null>
-  children: React.ReactNode
   dragPreview: boolean
   leftSidebarStyle?: React.CSSProperties
   onOpenChange: (open: boolean) => void
@@ -22,6 +21,10 @@ type WorkspaceKanbanSheetProps = {
   sidebarOpen: boolean
   sidebarWidth: number
   statusBarVisible: boolean
+}
+
+type WorkspaceKanbanSheetProps = WorkspaceKanbanViewState & {
+  children: React.ReactNode
 }
 
 export default function WorkspaceKanbanSheet({

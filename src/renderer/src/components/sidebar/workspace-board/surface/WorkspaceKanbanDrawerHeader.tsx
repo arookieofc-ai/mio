@@ -1,34 +1,20 @@
+import type { WorkspaceBoardSearchControl } from '../search/WorkspaceKanbanSearchField'
+import type { WorkspaceKanbanSettings } from './WorkspaceKanbanSettingsMenu'
 import React from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import type { WorkspaceStatusDefinition } from '../../../../../../shared/worktree/types'
 import SidebarFilter from '../../worktree-list/controls/SidebarFilter'
 import WorkspaceKanbanSearchField from '../search/WorkspaceKanbanSearchField'
 import WorkspaceKanbanSettingsMenu from './WorkspaceKanbanSettingsMenu'
 import { useTranslate } from '@/i18n/use-translate'
 
-type WorkspaceKanbanDrawerHeaderProps = {
-  selectedCount: number
-  query: string
-  isFiltering: boolean
-  isTooLarge: boolean
-  matchCount: number
-  totalCount: number
-  onQueryChange: (query: string) => void
-  onClearQuery: () => void
-  workspaceStatuses: readonly WorkspaceStatusDefinition[]
-  syncTaskStatusFromWorkspaceBoard: boolean
-  onSyncTaskStatusFromWorkspaceBoardChange: (enabled: boolean) => void
-  onRenameStatus: (statusId: string, label: string) => void
-  onChangeStatusColor: (statusId: string, color: string) => void
-  onChangeStatusIcon: (statusId: string, icon: string) => void
-  onMoveStatus: (statusId: string, direction: -1 | 1) => void
-  onRemoveStatus: (statusId: string) => void
-  onAddStatus: () => void
-  onFilterMenuOpenChange: (open: boolean) => void
-  onClose: () => void
-}
+type WorkspaceKanbanDrawerHeaderProps = WorkspaceKanbanSettings &
+  WorkspaceBoardSearchControl & {
+    selectedCount: number
+    onClearQuery: () => void
+    onFilterMenuOpenChange: (open: boolean) => void
+  }
 
 export default function WorkspaceKanbanDrawerHeader({
   selectedCount,

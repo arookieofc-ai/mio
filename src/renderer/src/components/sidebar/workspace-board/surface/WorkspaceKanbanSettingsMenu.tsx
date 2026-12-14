@@ -18,7 +18,7 @@ import WorkspaceStatusAppearancePopover from '../../workspace-status/presentatio
 import { useTranslate } from '@/i18n/use-translate'
 import { translateWorkspaceBoardStatusLabel } from '../../workspace-status/presentation/workspace-board-status-label'
 
-type WorkspaceKanbanSettingsMenuProps = {
+export type WorkspaceKanbanSettings = {
   workspaceStatuses: readonly WorkspaceStatusDefinition[]
   syncTaskStatusFromWorkspaceBoard: boolean
   onSyncTaskStatusFromWorkspaceBoardChange: (enabled: boolean) => void
@@ -29,6 +29,8 @@ type WorkspaceKanbanSettingsMenuProps = {
   onRemoveStatus: (statusId: string) => void
   onAddStatus: () => void
 }
+
+type WorkspaceKanbanSettingsMenuProps = WorkspaceKanbanSettings & {}
 
 export default function WorkspaceKanbanSettingsMenu({
   workspaceStatuses,

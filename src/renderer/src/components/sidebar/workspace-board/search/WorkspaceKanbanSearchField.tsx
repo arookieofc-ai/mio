@@ -13,7 +13,7 @@ const OVERLAY_GAP_PX = 4
 // Cap reserve so a wide counter cannot consume the typed-text area in narrow drawers.
 const MAX_OVERLAY_RESERVE = '55%'
 
-type WorkspaceKanbanSearchFieldProps = {
+export type WorkspaceBoardSearchControl = {
   query: string
   /** False for text that never narrows the board (whitespace-only, over-bound). */
   isFiltering: boolean
@@ -22,9 +22,12 @@ type WorkspaceKanbanSearchFieldProps = {
   matchCount: number
   totalCount: number
   onQueryChange: (query: string) => void
-  onClear: () => void
   /** Escape in an empty field has nothing local to cancel, so it dismisses the board. */
   onClose: () => void
+}
+
+type WorkspaceKanbanSearchFieldProps = WorkspaceBoardSearchControl & {
+  onClear: () => void
 }
 
 /** Exported for test: happy-dom drops `min()`, so this cannot be read back off a style. */

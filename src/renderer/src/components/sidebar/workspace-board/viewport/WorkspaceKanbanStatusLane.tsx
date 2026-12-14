@@ -1,11 +1,7 @@
+import type { WorkspaceKanbanLaneCardOptions } from './WorkspaceKanbanLaneCardList'
 import React, { useMemo, useRef } from 'react'
 import { Plus } from 'lucide-react'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type {
-  WorkspaceStatus,
-  WorkspaceStatusDefinition,
-  Worktree
-} from '../../../../../../shared/worktree/types'
+import type { WorkspaceStatusDefinition, Worktree } from '../../../../../../shared/worktree/types'
 import {
   WORKSPACE_BOARD_COLUMN_WIDTH_MAX,
   WORKSPACE_BOARD_COLUMN_WIDTH_MIN
@@ -20,36 +16,29 @@ import { getWorkspaceStatusVisualMeta } from '../../workspace-status/presentatio
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 
-type WorkspaceKanbanStatusLaneProps = {
-  status: WorkspaceStatusDefinition
-  items: readonly Worktree[]
-  /** Lane membership before search filtering; defaults to the rendered items. */
-  totalCount?: number
-  hasQuery?: boolean
-  fullWorktreeIds?: readonly string[]
-  repoMap: Map<string, Repo>
-  activeWorktreeIdentity: string | null
+export type WorkspaceKanbanLaneOptions = {
   columnWidth: number
   isResizingColumn: boolean
-  isDragTarget: boolean
-  nativeDragEnabled?: boolean
   renderCards: boolean
-  selectedWorktreeIds: ReadonlySet<string>
-  selectedWorktrees: readonly Worktree[]
   onDragOver: (event: React.DragEvent, statusId: string) => void
   onDragLeave: (event: React.DragEvent) => void
   onDrop: (event: React.DragEvent, statusId: string) => void
-  onActivate: () => void
-  onSelectionGesture: (event: React.MouseEvent<HTMLElement>, worktreeId: string) => boolean
-  onContextMenuSelect: (
-    event: React.MouseEvent<HTMLElement>,
-    worktree: Worktree
-  ) => readonly Worktree[]
-  onAssignWorkspaceStatus?: (worktreeIds: readonly string[], status: WorkspaceStatus) => void
   onCreateWorktree: (statusId: string) => void
   onColumnResizeStart: (event: React.PointerEvent<HTMLElement>) => void
   onColumnResizeKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
 }
+
+type WorkspaceKanbanStatusLaneProps = WorkspaceKanbanLaneCardOptions &
+  WorkspaceKanbanLaneOptions & {
+    status: WorkspaceStatusDefinition
+    items: readonly Worktree[]
+    /** Lane membership before search filtering; defaults to the rendered items. */
+    totalCount?: number
+    hasQuery?: boolean
+    fullWorktreeIds?: readonly string[]
+    isDragTarget: boolean
+    nativeDragEnabled?: boolean
+  }
 
 function WorkspaceKanbanStatusLane({
   status,
