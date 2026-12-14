@@ -25,9 +25,7 @@ import {
 } from '../../restoring-sessions/workspace-pane-normalization'
 import {
   indexLegacyPaneKeyRemaps,
-  remapAcknowledgedAgentPaneKeys,
-  remapActivityClearedAtPaneKeys,
-  remapManuallyUnreadTurnPaneKeys
+  remapWorkspacePaneUi
 } from '../../restoring-sessions/pane-key-remapping'
 import { deleteRemovedTerminalScrollbackSnapshots } from './terminal-session-cleanup'
 import { preserveMissingWorkspaceSessionTerminalBindings } from './workspace-session-terminal-binding-replay'
@@ -73,35 +71,9 @@ export function setLocalWorkspaceSession(
     setMigrationUnsupportedPty(entry)
   }
   const paneKeyRemaps = indexLegacyPaneKeyRemaps(normalized.leafIdByInputLeafIdByTabId)
-  const remappedAcknowledgements = remapAcknowledgedAgentPaneKeys(
-    context.runtime.state.ui?.acknowledgedAgentsByPaneKey,
-    paneKeyRemaps
-  )
-  const remappedActivityCutoffs = remapActivityClearedAtPaneKeys(
-    context.runtime.state.ui?.activityClearedAtByPaneKey,
-    paneKeyRemaps
-  )
-  const remappedManualUnread = remapManuallyUnreadTurnPaneKeys(
-    context.runtime.state.ui?.manuallyUnreadTurnsByPaneKey,
-    paneKeyRemaps
-  )
-  if (
-    remappedAcknowledgements.changed ||
-    remappedActivityCutoffs.changed ||
-    remappedManualUnread.changed
-  ) {
-    context.runtime.state.ui = {
-      ...context.runtime.state.ui,
-      ...(remappedAcknowledgements.changed
-        ? { acknowledgedAgentsByPaneKey: remappedAcknowledgements.acknowledgements }
-        : {}),
-      ...(remappedActivityCutoffs.changed
-        ? { activityClearedAtByPaneKey: remappedActivityCutoffs.cutoffs }
-        : {}),
-      ...(remappedManualUnread.changed
-        ? { manuallyUnreadTurnsByPaneKey: remappedManualUnread.turns }
-        : {})
-    }
+  const paneUiPatch = remapWorkspacePaneUi(context.runtime.state.ui, paneKeyRemaps)
+  if (paneUiPatch) {
+    context.runtime.state.ui = { ...context.runtime.state.ui, ...paneUiPatch }
   }
   for (const entry of normalized.legacyPaneKeyAliasEntries) {
     registerPersistedPaneKeyAlias(entry)
@@ -141,11 +113,7 @@ export function setLocalWorkspaceSession(
   if (deferSnapshotFiles) {
     enqueueTerminalScrollbackSnapshotWork(owner, prior, session)
   }
-  if (
-    remappedAcknowledgements.changed ||
-    remappedActivityCutoffs.changed ||
-    remappedManualUnread.changed
-  ) {
+  if (paneUiPatch) {
     // UI remaps include protected fields, so keep the complete serializer boundary.
     scheduleSave(
       context.scheduling,

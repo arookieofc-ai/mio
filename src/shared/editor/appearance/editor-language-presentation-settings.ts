@@ -1,14 +1,3 @@
-export type EditorLanguagePresentationSettings = {
-  editorInlayHints?: boolean
-  editorSemanticHighlighting?: boolean
-  editorSymbolOccurrences?: boolean
-  editorSymbolBreadcrumbs?: boolean
-  editorStickyScroll?: boolean
-  editorUsageHints?: boolean
-  editorIndentGuides?: boolean
-  editorWhitespace?: boolean
-}
-
 export const DEFAULT_EDITOR_LANGUAGE_PRESENTATION_SETTINGS = {
   editorIndentGuides: true,
   editorWhitespace: false,
@@ -18,4 +7,8 @@ export const DEFAULT_EDITOR_LANGUAGE_PRESENTATION_SETTINGS = {
   editorSymbolBreadcrumbs: true,
   editorStickyScroll: true,
   editorUsageHints: false
-} satisfies EditorLanguagePresentationSettings
+} satisfies Record<string, boolean>
+
+export type EditorLanguagePresentationSettings = Partial<
+  Record<keyof typeof DEFAULT_EDITOR_LANGUAGE_PRESENTATION_SETTINGS, boolean>
+>

@@ -1,3 +1,4 @@
+import type { WorkspaceKanbanViewState } from './WorkspaceKanbanSheet'
 import React from 'react'
 import WorkspaceKanbanAreaSelectionOverlay from '../selection/WorkspaceKanbanAreaSelectionOverlay'
 import WorkspaceKanbanDrawerHeader from './WorkspaceKanbanDrawerHeader'
@@ -5,24 +6,15 @@ import WorkspaceKanbanLaneGrid from '../viewport/WorkspaceKanbanLaneGrid'
 import WorkspaceKanbanPinDropTarget from '../drag/WorkspaceKanbanPinDropTarget'
 import WorkspaceKanbanSheet from './WorkspaceKanbanSheet'
 
-type WorkspaceKanbanDrawerViewProps = {
+type WorkspaceKanbanDrawerViewProps = WorkspaceKanbanViewState & {
   areaSelectionOverlayRef: React.RefObject<HTMLDivElement | null>
-  boardRef: React.RefObject<HTMLDivElement | null>
-  dragPreview: boolean
   headerProps: React.ComponentProps<typeof WorkspaceKanbanDrawerHeader>
   laneGridProps: React.ComponentProps<typeof WorkspaceKanbanLaneGrid>
-  leftSidebarStyle?: React.CSSProperties
   onAreaSelectionPointerDown: React.PointerEventHandler<HTMLDivElement>
   onCardPointerDownCapture: React.PointerEventHandler<HTMLDivElement>
-  onOpenChange: (open: boolean) => void
   onPinDragLeave: (event: React.DragEvent) => void
   onPinDragOver: (event: React.DragEvent) => void
-  open: boolean
   pinDragOver: boolean
-  preserveOpenForMenu: boolean
-  sidebarOpen: boolean
-  sidebarWidth: number
-  statusBarVisible: boolean
 }
 
 export default function WorkspaceKanbanDrawerView(

@@ -10,7 +10,7 @@ import { getIssueProjectRef, resolveIssueSource } from './gitlab-issue-source-re
 import { classifyListFetchError, glabMutationFailure } from '../requests/glab-error-classification'
 import { getGlabKnownHosts, type LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import { glabRepoExecOptions, glabHostnameArgs } from '../projects/gitlab-project-ref-resolution'
-import { parseGlabJsonList, parseGlabPaginationHeader } from '../requests/glab-api-response'
+import { parseGlabJsonList, parseGlabPagination } from '../requests/glab-api-response'
 import type { ProjectRef } from '../projects/project-ref-parser'
 import { encodedProject } from '../projects/project-path-encoding'
 import { isTaskRepositoryIneligible } from '../../git/remotes/task-repository-eligibility'
@@ -103,16 +103,10 @@ export async function listIssues(
         glabRepoExecOptions(repoPath, connectionId, localGitOptions)
       )
       const data = parseGlabJsonList<Record<string, unknown>>(body)
-      const headerTotalCount = parseGlabPaginationHeader(headers['x-total'], 0)
-      // Missing pagination headers may be proxy-stripped; a full page advertises one more probe.
-      const probedTotalPages = data.length < perPage ? currentPage : currentPage + 1
+      const { totalPages } = parseGlabPagination(headers, currentPage, perPage, data.length)
       return {
         items: data.map((d) => mapGitLabIssueInfo(d as Parameters<typeof mapGitLabIssueInfo>[0])),
-        totalPages:
-          parseGlabPaginationHeader(headers['x-total-pages'], 1) ??
-          (headerTotalCount === undefined
-            ? probedTotalPages
-            : Math.max(1, Math.ceil(headerTotalCount / perPage)))
+        totalPages
       }
     },
     (err) => ({

@@ -1,15 +1,18 @@
 import type { LinearProjectSummary } from './project-types'
 
-export type LinearIssue = {
+export type LinearIssueIdentity = {
   id: string
-  workspaceId?: string
-  workspaceName?: string
   identifier: string
   title: string
+  url: string
+}
+
+export type LinearIssue = LinearIssueIdentity & {
+  workspaceId?: string
+  workspaceName?: string
   branchName?: string
   description?: string
   descriptionImageUrls?: Record<string, string>
-  url: string
   state: {
     name: string
     type: string
@@ -35,11 +38,7 @@ export type LinearIssue = {
   updatedAt: string
 }
 
-export type LinearIssueChildSummary = {
-  id: string
-  identifier: string
-  title: string
-  url: string
+export type LinearIssueChildSummary = LinearIssueIdentity & {
   state?: LinearIssue['state']
 }
 

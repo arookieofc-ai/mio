@@ -96,6 +96,25 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
       }),
     [currentTabId, currentSessionId, records, overlapRoot]
   )
+  const renderFiles = (session: boolean) => (
+    <div className="py-1">
+      {(session ? sessionFiles : currentTurnFiles).map((file) => (
+        <ChatChangeFileRow
+          key={session ? file.path : `${activeTurnKey}:${file.path}`}
+          file={file}
+          rootPath={rootPath}
+          fileLinkContext={fileLinkContext}
+          expanded={
+            (session || activeTurnKey !== null) &&
+            expandedFiles.has(`${session ? 'session' : activeTurnKey}\0${file.path}`)
+          }
+          onToggle={session ? handleToggleSessionFile : handleToggleCurrentTurnFile}
+          onOpenFile={handleOpenFile}
+          onReveal={session ? handleRevealSession : handleRevealCurrentTurn}
+        />
+      ))}
+    </div>
+  )
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="chat-session-changes">
       <div
@@ -236,22 +255,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                   )}
             </div>
           ) : (
-            <div className="py-1">
-              {currentTurnFiles.map((file) => (
-                <ChatChangeFileRow
-                  key={`${activeTurnKey}:${file.path}`}
-                  file={file}
-                  rootPath={rootPath}
-                  fileLinkContext={fileLinkContext}
-                  expanded={
-                    activeTurnKey !== null && expandedFiles.has(`${activeTurnKey}\0${file.path}`)
-                  }
-                  onToggle={handleToggleCurrentTurnFile}
-                  onOpenFile={handleOpenFile}
-                  onReveal={handleRevealCurrentTurn}
-                />
-              ))}
-            </div>
+            renderFiles(false)
           )}
         </div>
       ) : viewMode === 'by-turn' ? (
@@ -315,20 +319,7 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
           {t('components.rightSidebar.chatChanges.noMatchingFiles', 'No matching files.')}
         </div>
       ) : (
-        <div className="py-1">
-          {sessionFiles.map((file) => (
-            <ChatChangeFileRow
-              key={file.path}
-              file={file}
-              rootPath={rootPath}
-              fileLinkContext={fileLinkContext}
-              expanded={expandedFiles.has(`session\0${file.path}`)}
-              onToggle={handleToggleSessionFile}
-              onOpenFile={handleOpenFile}
-              onReveal={handleRevealSession}
-            />
-          ))}
-        </div>
+        renderFiles(true)
       )}
     </div>
   )

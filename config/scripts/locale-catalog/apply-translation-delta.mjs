@@ -3,8 +3,8 @@ import path from 'node:path'
 import process from 'node:process'
 
 import { repairTranslatedValue } from './locale-translation-policy.mjs'
+import { LOCALES_DIR } from './locale-catalog-io.mjs'
 
-const LOCALES_DIR = path.join('src', 'renderer', 'src', 'i18n', 'locales')
 const SUPPORTED_LOCALES = new Set(['de', 'es', 'fr', 'ja', 'ko', 'pt', 'ru', 'tr', 'zh', 'zh-Hant'])
 const PLACEHOLDER_RE = /\{\{[^}]+\}\}/g
 

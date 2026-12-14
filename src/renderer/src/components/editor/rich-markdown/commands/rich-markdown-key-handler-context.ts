@@ -5,7 +5,7 @@ import type { DocLinkMenuRow, DocLinkMenuState } from '../doc-links/rich-markdow
 import type { SlashCommand, SlashMenuState } from './rich-markdown-slash-command-primitives'
 import type { RichMarkdownHtmlSuperscriptLinkContext } from '../citations/rich-markdown-html-superscript-link-context'
 
-export type KeyHandlerContext = {
+export type RichMarkdownEditorInputContext = {
   isMac: boolean
   editorRef: MutableRefObject<Editor | null>
   rootRef: MutableRefObject<HTMLDivElement | null>
@@ -29,13 +29,16 @@ export type KeyHandlerContext = {
   flushPendingSerialization: () => boolean
   openSearchRef: MutableRefObject<() => void>
   openAnnotationPopoverRef: MutableRefObject<(requireLiveSelection?: boolean) => boolean>
-  setIsEditingLink: (editing: boolean) => void
-  setLinkBubble: (bubble: LinkBubbleState | null) => void
   setSelectedCommandIndex: Dispatch<SetStateAction<number>>
   setSelectedDocLinkIndex: Dispatch<SetStateAction<number>>
   setSlashMenu: Dispatch<SetStateAction<SlashMenuState | null>>
+  htmlSuperscriptLinkContext: RichMarkdownHtmlSuperscriptLinkContext
+}
+
+export type KeyHandlerContext = RichMarkdownEditorInputContext & {
+  setIsEditingLink: (editing: boolean) => void
+  setLinkBubble: (bubble: LinkBubbleState | null) => void
   setDocLinkMenu: (menu: DocLinkMenuState | null) => void
   openSelectedHtmlSuperscriptLink?: () => boolean
   linkBubbleOwnerId: string
-  htmlSuperscriptLinkContext: RichMarkdownHtmlSuperscriptLinkContext
 }

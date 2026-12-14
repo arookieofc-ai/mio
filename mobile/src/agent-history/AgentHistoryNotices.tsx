@@ -227,6 +227,8 @@ export function AgentHistoryInterruptedNotice({ offer }: { offer: AgentHistoryRe
   )
 }
 
+const scanIssueText = <Size extends number>(color: string, fontSize: Size) => ({ color, fontSize })
+
 const stylesSheet = themedStyleSheet((colors) => ({
   notice: {
     marginHorizontal: spacing.lg,
@@ -246,10 +248,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     color: colors.textSecondary,
     fontSize: 13
   },
-  hostIssueText: {
-    color: colors.statusRed,
-    fontSize: 13
-  },
+  hostIssueText: scanIssueText<number>(colors.statusRed, 13),
   noticeList: {
     gap: spacing.sm
   },
@@ -263,12 +262,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.sm
   },
   issue: { gap: 2 },
-  issuePath: {
-    color: colors.textPrimary,
-    fontSize: typography.metaSize
-  },
-  issueMessage: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize
-  }
+  issuePath: scanIssueText(colors.textPrimary, typography.metaSize),
+  issueMessage: scanIssueText(colors.textSecondary, typography.metaSize)
 }))

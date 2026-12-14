@@ -7,11 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { getScreenSubmitShortcutLabel } from '@/lib/keyboard/screen-submit-shortcut'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
-import type { NativeChatFollowUpBehavior } from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
-import type {
-  SessionOptionDescriptor,
-  SessionOptionsSurface
-} from '../../../../../../shared/native-chat/input/native-chat-session-options'
+import type { NativeChatComposerControlProps } from '../../native-chat-composer-field-props'
 import { NativeChatComposerPlanChip, useNativeChatPlanMode } from './NativeChatComposerPlanChip'
 import {
   NativeChatComposerToolbar,
@@ -25,50 +21,17 @@ import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import { NativeChatPromptLibraryPopover } from '../prompt-library/NativeChatPromptLibraryPopover'
-import type { NativeChatContextUsageSummary } from '../../../../../../shared/native-chat/native-chat-context-usage-summary'
-import type { NativeChatOptionPickerRequest } from '../../session/options/controls/native-chat-option-picker-request'
-import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 
-export type NativeChatComposerActionsProps = {
-  editSession?: { cancel: () => void }
-  attachDisabled: boolean
+export type NativeChatComposerActionsProps = NativeChatComposerControlProps & {
   promptLibraryDisabled?: boolean
   /** Inserts assembled prompt text at the draft's caret; false when the draft cannot take it now. */
   onInsertPromptTemplate?: (text: string) => boolean
-  dictationDisabled: boolean
   sendDisabled: boolean
-  /** Shown on the disabled send button: what the user can do to send. */
-  sendBlockedReason?: string | null
   /** Storage refused this draft; it is held in memory only. */
   draftNotSaved?: boolean
-  isWorking: boolean
-  /** The draft holds text or images: while the agent works, Send takes Stop's place. */
-  hasDraft?: boolean
-  /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */
-  alternateSend?: NativeChatFollowUpBehavior
-  /** This client's Stop request is in flight: the Stop control is disabled and says so. */
-  isStopping?: boolean
-  isDictating: boolean
-  isDictationHoldMode: boolean
-  onAttach: () => void
-  onDictationToggle: () => void
-  onDictationHoldStart: () => void
-  onDictationHoldEnd: () => void
-  onSend: () => void
-  /** Cmd/Ctrl is held: Send names, and a click runs, what Cmd/Ctrl+Enter would do. */
-  steerPreview?: NativeChatSteerChordPreview | null
-  onSteerPreview?: () => void
-  onStop?: () => void
-  sessionOptionsSurface: SessionOptionsSurface | null
-  sessionOptionsSnapshot: SessionOptionDescriptor[]
-  sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   focusComposer?: () => void
   /** Present while the composer is in goal mode; the chip calls it to leave. */
   onExitGoalMode?: () => void
-  /** Absent until the session has reported or the transcript can estimate. */
-  contextUsage?: NativeChatContextUsageSummary | null
-  /** The chat's agent, whose permission modes the picker describes. */
-  agent?: string
   /** A launch prompt: Attach and dictation are its only controls; launching is the panel's. */
   launchPrompt?: boolean
 }

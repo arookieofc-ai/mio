@@ -27,6 +27,7 @@ import {
   HighlightedText,
   PaletteHostBadgeChip
 } from './worktree-jump-palette-row-content'
+import { renderPaletteSessionAge } from './worktree-jump-palette-session-age'
 
 export function WorktreeJumpPaletteWorktreeRow({
   entry,
@@ -110,18 +111,7 @@ export function WorktreeJumpPaletteWorktreeRow({
               <span className="truncate text-[14px] font-semibold text-foreground">
                 <HighlightedText text={worktreeLabel} matchRanges={entry.match.displayNameRanges} />
               </span>
-              {sessionAge ? (
-                <span
-                  aria-label={t(
-                    'auto.components.WorktreeJumpPalette.lastActiveTime',
-                    'Last active {{value0}} ago',
-                    { value0: sessionAge }
-                  )}
-                  className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground/70"
-                >
-                  {sessionAge}
-                </span>
-              ) : null}
+              {sessionAge ? renderPaletteSessionAge(sessionAge, t) : null}
               {isCurrentWorktree && (
                 <span className="shrink-0 self-center rounded-[6px] border border-border/60 bg-background/45 px-1.5 py-px text-[9px] font-medium leading-normal text-muted-foreground/88">
                   {t('auto.components.WorktreeJumpPalette.556e7232ca', 'Current')}

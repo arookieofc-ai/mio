@@ -43,14 +43,7 @@ export type ParentPrChecksRowStatus =
   | 'conflict'
   | 'neutral'
 
-export type ParentPrChecksGroupKey =
-  | 'needsAttention'
-  | 'pending'
-  | 'merged'
-  | 'passing'
-  | 'draftOrNoChecks'
-  | 'noPr'
-  | 'unavailable'
+export type ParentPrChecksGroupKey = keyof typeof GROUP_LABELS
 
 export type ParentPrChecksRow = {
   id: string
@@ -107,7 +100,7 @@ export type BuildParentPrChecksRowsArgs = {
   refreshOutcomes?: ReadonlyMap<string, ParentPrChecksRefreshOutcome>
 }
 
-export const PARENT_PR_CHECKS_GROUP_LABELS: Record<ParentPrChecksGroupKey, string> = {
+const GROUP_LABELS = {
   get needsAttention() {
     return translate(
       'auto.components.rightSidebar.parentPrChecks.groups.needsAttention',
@@ -139,6 +132,8 @@ export const PARENT_PR_CHECKS_GROUP_LABELS: Record<ParentPrChecksGroupKey, strin
     )
   }
 }
+
+export const PARENT_PR_CHECKS_GROUP_LABELS: Record<ParentPrChecksGroupKey, string> = GROUP_LABELS
 
 export const PARENT_PR_CHECKS_GROUP_ORDER: ParentPrChecksGroupKey[] = [
   'needsAttention',

@@ -4,6 +4,10 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { SectionPendingCreation } from '../../worktree/workspace-list/workspace-list-types'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import {
+  worktreeRowFrame,
+  WORKTREE_ROW_LAYOUT
+} from '../../worktree/row-presentation/worktree-list-row-layout'
 
 export function HostPendingCreationRow({ creation }: { creation: SectionPendingCreation }) {
   const t = useMobileTranslation()
@@ -30,17 +34,9 @@ export function HostPendingCreationRow({ creation }: { creation: SectionPendingC
 
 const stylesSheet = themedStyleSheet((colors) => ({
   // Match the workspace row’s padding and indicator column so completion does not shift the row.
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm + 2,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.lg,
-    borderLeftWidth: 2,
-    borderLeftColor: 'transparent'
-  },
+  row: worktreeRowFrame('center', spacing.sm + 2),
   indicator: {
-    width: 20,
+    width: WORKTREE_ROW_LAYOUT.indicatorWidth,
     alignItems: 'center',
     marginRight: spacing.sm
   },

@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import { navBarSubtitleRow } from './nav-bar-label-styles'
 // Title plus one subtitle line before the first layout reports the real height.
 const FALLBACK_TITLE_HEIGHT = 62
 // Native lists snap the fold themselves; a page only sees scroll events, so this many quiet frames
@@ -158,10 +159,5 @@ const stylesSheet = themedStyleSheet((colors) => ({
     fontWeight: '700',
     letterSpacing: -0.3
   },
-  subtitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    minWidth: 0
-  }
+  subtitleRow: navBarSubtitleRow()
 }))

@@ -13,6 +13,7 @@ import {
   type ParsedWindowsProcessSample,
   type WindowsProcessResourceRow
 } from './windows-process-sample-parsing'
+import { nonNegativeResourceMetric } from './resource-metric-value'
 
 export type { WindowsProcessResourceRow } from './windows-process-sample-parsing'
 
@@ -93,7 +94,7 @@ function applyWindowsCpuSample(sample: WindowsProcessSample): WindowsProcessReso
       continue
     }
     const cpuMs = Number(currentTimes.cpuTicks - previousTimes.cpuTicks) / HUNDRED_NS_TICKS_PER_MS
-    row.cpu = Math.min(maxProcessCpu, nonNegativeNumber((cpuMs / elapsedMs) * 100))
+    row.cpu = Math.min(maxProcessCpu, nonNegativeResourceMetric((cpuMs / elapsedMs) * 100))
   }
   return sample.rows
 }
@@ -153,8 +154,4 @@ async function execFileText(file: string, args: string[]): Promise<string> {
     throw new Error(`${file} exited ${result.code ?? 'on timeout'}`)
   }
   return result.stdout
-}
-
-function nonNegativeNumber(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
 }

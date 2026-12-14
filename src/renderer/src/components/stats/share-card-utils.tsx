@@ -82,26 +82,7 @@ export function getDailySegments(
 }
 
 export function getLegendItems(provider: 'claude' | 'codex', t: Translate = translate) {
-  if (provider === 'claude') {
-    return [
-      {
-        label: t('auto.components.stats.share.card.utils.c2d7b23d57', 'Input'),
-        color: 'rgba(56, 189, 248, 0.8)'
-      },
-      {
-        label: t('auto.components.stats.share.card.utils.33d38e2177', 'Output'),
-        color: 'rgba(52, 211, 153, 0.8)'
-      },
-      {
-        label: t('auto.components.stats.share.card.utils.cc28cb965e', 'Cache read'),
-        color: 'rgba(251, 191, 36, 0.7)'
-      },
-      {
-        label: t('auto.components.stats.share.card.utils.9d166247ee', 'Cache write'),
-        color: 'rgba(217, 70, 239, 0.7)'
-      }
-    ]
-  }
+  const isClaude = provider === 'claude'
   return [
     {
       label: t('auto.components.stats.share.card.utils.c2d7b23d57', 'Input'),
@@ -112,11 +93,15 @@ export function getLegendItems(provider: 'claude' | 'codex', t: Translate = tran
       color: 'rgba(52, 211, 153, 0.8)'
     },
     {
-      label: t('auto.components.stats.share.card.utils.4ee864629a', 'Cached input'),
+      label: isClaude
+        ? t('auto.components.stats.share.card.utils.cc28cb965e', 'Cache read')
+        : t('auto.components.stats.share.card.utils.4ee864629a', 'Cached input'),
       color: 'rgba(251, 191, 36, 0.7)'
     },
     {
-      label: t('auto.components.stats.share.card.utils.7080aeaebb', 'Reasoning'),
+      label: isClaude
+        ? t('auto.components.stats.share.card.utils.9d166247ee', 'Cache write')
+        : t('auto.components.stats.share.card.utils.7080aeaebb', 'Reasoning'),
       color: 'rgba(217, 70, 239, 0.7)'
     }
   ]

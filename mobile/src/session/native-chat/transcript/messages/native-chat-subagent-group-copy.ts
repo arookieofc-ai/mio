@@ -1,12 +1,33 @@
-import type {
-  NativeChatSubagentGroupCopyId,
-  NativeChatSubagentGroupSay
+import {
+  NATIVE_CHAT_SUBAGENT_GROUP_COPY as EN,
+  type NativeChatSubagentGroupCopyId,
+  type NativeChatSubagentGroupSay
 } from '../../../../../../src/shared/native-chat/transcript/subagents/native-chat-subagent-group-header'
 import type { Translate } from '../../../../i18n/mobile-i18n'
+import {
+  hasMobileCountedKey,
+  translateMobileCountedCopy,
+  type MobileCountedCopyId
+} from '../../../../i18n/mobile-counted-copy'
+
+type CountedId = MobileCountedCopyId<typeof EN>
+
+const COUNTED_KEYS: Record<CountedId, string> = {
+  stateWorkingCount: 'chat.subagentGroup.stateWorkingCount',
+  stateIdleCount: 'chat.subagentGroup.stateIdleCount',
+  stateFailedCount: 'chat.subagentGroup.stateFailedCount',
+  stateStoppedCount: 'chat.subagentGroup.stateStoppedCount',
+  stateUnverifiableCount: 'chat.subagentGroup.stateUnverifiableCount',
+  started: 'chat.subagentGroup.started',
+  ran: 'chat.subagentGroup.ran'
+}
 
 export function mobileNativeChatSubagentGroupSay(t: Translate): NativeChatSubagentGroupSay {
   return (id, values) => {
     const count = values?.count
+    if (hasMobileCountedKey(COUNTED_KEYS, id)) {
+      return translateMobileCountedCopy(t, COUNTED_KEYS[id], EN[id], count, { count })
+    }
     const copy = {
       stateCompleted: () => t('chat.subagentGroup.stateCompleted', 'completed'),
       stateWorking: () => t('chat.subagentGroup.stateWorking', 'working'),
@@ -14,46 +35,8 @@ export function mobileNativeChatSubagentGroupSay(t: Translate): NativeChatSubage
       stateFailed: () => t('chat.subagentGroup.stateFailed', 'failed'),
       stateStopped: () => t('chat.subagentGroup.stateStopped', 'stopped'),
       stateUnverifiable: () => t('chat.subagentGroup.stateUnverifiable', 'status unavailable'),
-      stateWorkingCount: () =>
-        count === 1
-          ? t('chat.subagentGroup.stateWorkingCount_one', '{{count}} working', { count })
-          : t('chat.subagentGroup.stateWorkingCount_other', '{{count}} working', { count }),
-      stateIdleCount: () =>
-        count === 1
-          ? t('chat.subagentGroup.stateIdleCount_one', '{{count}} idle', { count })
-          : t('chat.subagentGroup.stateIdleCount_other', '{{count}} idle', { count }),
-      stateFailedCount: () =>
-        count === 1
-          ? t('chat.subagentGroup.stateFailedCount_one', '{{count}} failed', { count })
-          : t('chat.subagentGroup.stateFailedCount_other', '{{count}} failed', { count }),
-      stateStoppedCount: () =>
-        count === 1
-          ? t('chat.subagentGroup.stateStoppedCount_one', '{{count}} stopped', { count })
-          : t('chat.subagentGroup.stateStoppedCount_other', '{{count}} stopped', { count }),
-      stateUnverifiableCount: () =>
-        count === 1
-          ? t(
-              'chat.subagentGroup.stateUnverifiableCount_one',
-              '{{count}} with status unavailable',
-              { count }
-            )
-          : t(
-              'chat.subagentGroup.stateUnverifiableCount_other',
-              '{{count}} with status unavailable',
-              { count }
-            ),
-      started: () =>
-        count === 1
-          ? t('chat.subagentGroup.started_one', 'Kicked off {{count}} subagent', { count })
-          : t('chat.subagentGroup.started_other', 'Kicked off {{count}} subagents', {
-              count
-            }),
-      ran: () =>
-        count === 1
-          ? t('chat.subagentGroup.ran_one', 'Ran {{count}} subagent', { count })
-          : t('chat.subagentGroup.ran_other', 'Ran {{count}} subagents', { count }),
       tokens: () => t('chat.subagentGroup.tokens', '{{value0}} tokens', values)
-    } satisfies Record<NativeChatSubagentGroupCopyId, () => string>
+    } satisfies Record<Exclude<NativeChatSubagentGroupCopyId, CountedId>, () => string>
     return copy[id]()
   }
 }

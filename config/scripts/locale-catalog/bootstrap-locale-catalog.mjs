@@ -10,9 +10,9 @@ import {
   setLeaf,
   shouldPreserveEnglishValue
 } from './locale-translation-policy.mjs'
+import { LOCALES_DIR, loadCache, parseLocaleArg, saveCache } from './locale-catalog-io.mjs'
 
 const PLACEHOLDER_RE = /\{\{[^}]+\}\}/g
-const LOCALES_DIR = path.join('src', 'renderer', 'src', 'i18n', 'locales')
 
 const LOCALE_CONFIG = {
   zh: {
@@ -108,29 +108,7 @@ async function mapWithConcurrency(items, concurrency, mapper) {
   return results
 }
 
-async function loadCache(cachePath) {
-  try {
-    const raw = JSON.parse(await fs.readFile(cachePath, 'utf8'))
-    return new Map(Object.entries(raw))
-  } catch {
-    return new Map()
-  }
-}
-
-async function saveCache(cachePath, cache) {
-  const raw = Object.fromEntries(cache.entries())
-  await fs.writeFile(cachePath, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
-}
-
-function parseLocaleArg(argv) {
-  const localeFlagIndex = argv.indexOf('--locale')
-  if (localeFlagIndex !== -1 && argv[localeFlagIndex + 1]) {
-    return argv[localeFlagIndex + 1]
-  }
-  return argv[2]
-}
-
-export async function main(root = process.cwd(), locale = parseLocaleArg(process.argv)) {
+export async function main(root = process.cwd(), locale = parseLocaleArg(process.argv, true)) {
   const config = LOCALE_CONFIG[locale]
   if (!config) {
     console.error(

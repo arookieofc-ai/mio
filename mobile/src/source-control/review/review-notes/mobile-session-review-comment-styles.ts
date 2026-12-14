@@ -1,14 +1,17 @@
 import { spacing, radii, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
+import { reviewLabel, reviewRow } from '../../source-control-style-builders'
+
+const reviewNoteButton = (width: number) => ({
+  width,
+  height: 22,
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
+  borderRadius: radii.control
+})
 
 export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) => ({
-  diffCommentAddButton: {
-    width: 26,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.control
-  },
+  diffCommentAddButton: reviewNoteButton(26),
   diffCommentAddButtonPressed: {
     backgroundColor: colors.bgPanel
   },
@@ -30,24 +33,14 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
     paddingVertical: spacing.xs
   },
   diffCommentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    ...reviewRow('center', spacing.xs),
     marginBottom: 2
   },
   diffCommentMeta: {
     flex: 1,
-    color: colors.textMuted,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
+    ...reviewLabel(colors.textMuted, typography.metaSize, '600')
   },
-  diffCommentDeleteButton: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.control
-  },
+  diffCommentDeleteButton: reviewNoteButton(22),
   diffCommentBody: {
     color: colors.textPrimary,
     fontSize: typography.metaSize,
@@ -87,9 +80,7 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
   },
   markdownFloatingButton: {
     minHeight: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    ...reviewRow('center', spacing.xs),
     backgroundColor: colors.bgPanel,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
@@ -100,9 +91,5 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
   markdownSaveButton: {
     backgroundColor: colors.bgRaised
   },
-  markdownFloatingButtonText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600'
-  }
+  markdownFloatingButtonText: reviewLabel<'600', number>(colors.textPrimary, 13, '600')
 }))

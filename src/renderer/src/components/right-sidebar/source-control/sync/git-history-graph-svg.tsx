@@ -1,8 +1,7 @@
 import React from 'react'
 import type { GitHistoryGraphColorId } from '../../../../../../shared/git/history/git-history-types'
 import {
-  getGitHistoryItemColor,
-  getGitHistoryItemLaneIndex,
+  getGitHistoryLaneColor,
   type GitHistoryItemViewModel
 } from '../../../../../../shared/git/history/git-history-graph'
 
@@ -50,8 +49,13 @@ export function GitHistoryGraphSvg({
   const inputSwimlanes = viewModel.inputSwimlanes
   const outputSwimlanes = viewModel.outputSwimlanes
   const inputIndex = inputSwimlanes.findIndex((node) => node.id === historyItem.id)
-  const circleIndex = getGitHistoryItemLaneIndex(viewModel)
-  const circleColor = getGitHistoryItemColor(viewModel)
+  const circleIndex = inputIndex !== -1 ? inputIndex : inputSwimlanes.length
+  const circleColor = getGitHistoryLaneColor(
+    inputIndex,
+    historyItem.parentIds.length > 0,
+    inputSwimlanes,
+    outputSwimlanes
+  )
   const intersects = (left: number, right: number, extent = 0.5): boolean =>
     visibleWidth === undefined || (right + extent >= 0 && left - extent <= visibleWidth)
 

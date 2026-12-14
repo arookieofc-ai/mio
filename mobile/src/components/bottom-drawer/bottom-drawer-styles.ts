@@ -2,6 +2,8 @@ import { Platform, StyleSheet } from 'react-native'
 import { radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
+const shrinkableContent = () => ({ flexShrink: 1, minHeight: 0 })
+
 export const bottomDrawerStylesSheet = themedStyleSheet((colors) => ({
   overlay: {
     ...StyleSheet.absoluteFill,
@@ -62,18 +64,12 @@ export const bottomDrawerStylesSheet = themedStyleSheet((colors) => ({
     paddingBottom: spacing.md
   },
   // Gives up height to the sheet's cap so a list the sheet scrolls itself shrinks instead of clipping.
-  staticContent: {
-    flexShrink: 1,
-    minHeight: 0
-  },
+  staticContent: shrinkableContent(),
   staticContentFill: {
     flex: 1
   },
   // Lets the drag wrapper give up height to the sheet's max, so its ScrollView scrolls.
-  scrollFrame: {
-    flexShrink: 1,
-    minHeight: 0
-  },
+  scrollFrame: shrinkableContent(),
   bottomExtension: {
     position: 'absolute',
     bottom: -500,

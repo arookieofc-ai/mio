@@ -1,3 +1,4 @@
+import { formatMinuteSecondClock } from '../../../../shared/text/format-minute-second-clock'
 import { useEffect, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, FolderOpen, RotateCcw, Square, X } from 'lucide-react'
 import { cn } from '@/lib/class-names'
@@ -8,10 +9,7 @@ import { WorkflowReturnSummary } from './workflow-return-summary'
 import { TextTooltip } from '@/components/ui/tooltip'
 
 function formatClock(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000))
-  const m = Math.floor(totalSec / 60)
-  const s = totalSec % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
+  return formatMinuteSecondClock(Math.max(0, Math.floor(ms / 1000)))
 }
 
 function formatDuration(startedAt?: number, finishedAt?: number, now?: number): string | null {

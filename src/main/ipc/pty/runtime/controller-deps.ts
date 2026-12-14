@@ -1,4 +1,4 @@
-import type { PtyRendererDelivery } from '../session'
+import type { PtyRendererDelivery, SerializeResult } from '../session'
 import type { MioRuntimeService } from '../../../runtime/mio-runtime'
 import type { Store } from '../../../persistence/loading-store/store'
 import type { IPtyProvider } from '../../../providers/pty/provider-contract'
@@ -38,14 +38,7 @@ export type PtyRuntimeControllerDeps = PtySpawnCodexResumeDeps & {
   requestSerializedBuffer: (
     ptyId: string,
     opts?: { scrollbackRows?: number }
-  ) => Promise<{
-    data: string
-    cols: number
-    rows: number
-    seq?: number
-    lastTitle?: string
-    kittyKeyboardFlags?: number
-  } | null>
+  ) => Promise<SerializeResult>
   shutdownProviderAndDetectExit: (
     provider: IPtyProvider,
     id: string,

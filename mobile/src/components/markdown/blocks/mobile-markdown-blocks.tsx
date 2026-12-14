@@ -156,10 +156,7 @@ function renderTable(node: Table, key: number, ctx: MarkdownBlockContext): React
   const { styles } = ctx
   const rows = node.children.map((row) => row.children)
   // Rows lay out independently, so a shared width per column is what lines them up.
-  const columnWidths = mobileMarkdownTableColumnWidths(
-    rows.map((cells) => cells.map(cellText)),
-    ctx.textScale
-  )
+  const columnWidths = mobileMarkdownTableColumnWidths(rows, ctx.textScale, cellText)
   // A table keeps its own dark surface, so its spans keep the default palette.
   const cellCtx = { ...ctx, tone: DEFAULT_MARKDOWN_TONE }
   return (

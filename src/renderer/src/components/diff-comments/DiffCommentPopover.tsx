@@ -9,6 +9,7 @@ import {
   hasBoundedCommentBodyText
 } from '@/lib/source-control/review/comments/comment-body-submit-state'
 import { useTranslate } from '@/i18n/use-translate'
+import { diffCommentDraftTitle } from './diff-comment-draft-line-title'
 import { installOpenDraftAddReviewNoteGuard } from '../editor/commands/editor-shortcuts'
 import { resolveDiffCommentPopoverTop } from './diff-comment-popover-position'
 
@@ -193,18 +194,7 @@ export function DiffCommentPopover({
       {/* Content */}
       <div className="mio-diff-comment-content-col" style={{ gap: '8px' }}>
         <div id={labelId} className="mio-diff-comment-popover-label">
-          {title ??
-            (startLine && startLine !== lineNumber
-              ? t(
-                  'auto.components.diff.comments.DiffCommentPopover.c845170b3b',
-                  'Lines {{value0}}-{{value1}}',
-                  { value0: startLine, value1: lineNumber }
-                )
-              : t(
-                  'auto.components.diff.comments.DiffCommentPopover.e05063cfc1',
-                  'Line {{value0}}',
-                  { value0: lineNumber }
-                ))}
+          {title ?? diffCommentDraftTitle(t, lineNumber, startLine)}
         </div>
         <ImeTextarea
           ref={focusTextareaRef}

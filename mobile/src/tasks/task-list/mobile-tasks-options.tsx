@@ -27,6 +27,17 @@ import type { LinearMobileIssue as LinearIssue } from '../providers/linear/linea
 import type { Translate } from '../../i18n/mobile-i18n'
 import type { MobilePalette } from '../../theme/mobile-theme'
 
+function providerIcon(provider: TaskProvider, colors: MobilePalette) {
+  const renderIcon = (selected: boolean) => (
+    <TaskProviderLogo
+      provider={provider}
+      size={16}
+      color={selected ? colors.textPrimary : colors.textSecondary}
+    />
+  )
+  return renderIcon
+}
+
 export function taskProviderOptions(
   t: Translate,
   colors: MobilePalette
@@ -36,49 +47,25 @@ export function taskProviderOptions(
       value: 'github',
       label: 'GitHub',
       subtitle: t('tasks.options.githubDescription', 'Issues and pull requests'),
-      renderIcon: (selected) => (
-        <TaskProviderLogo
-          provider="github"
-          size={16}
-          color={selected ? colors.textPrimary : colors.textSecondary}
-        />
-      )
+      renderIcon: providerIcon('github', colors)
     },
     {
       value: 'gitlab',
       label: 'GitLab',
       subtitle: t('tasks.options.gitlabDescription', 'Issues and merge requests'),
-      renderIcon: (selected) => (
-        <TaskProviderLogo
-          provider="gitlab"
-          size={16}
-          color={selected ? colors.textPrimary : colors.textSecondary}
-        />
-      )
+      renderIcon: providerIcon('gitlab', colors)
     },
     {
       value: 'linear',
       label: 'Linear',
       subtitle: t('tasks.options.linearDescription', 'Assigned and team issues'),
-      renderIcon: (selected) => (
-        <TaskProviderLogo
-          provider="linear"
-          size={16}
-          color={selected ? colors.textPrimary : colors.textSecondary}
-        />
-      )
+      renderIcon: providerIcon('linear', colors)
     },
     {
       value: 'jira',
       label: 'Jira',
       subtitle: t('tasks.options.jiraDescription', 'Assigned and reported issues'),
-      renderIcon: (selected) => (
-        <TaskProviderLogo
-          provider="jira"
-          size={16}
-          color={selected ? colors.textPrimary : colors.textSecondary}
-        />
-      )
+      renderIcon: providerIcon('jira', colors)
     }
   ]
 }

@@ -22,29 +22,19 @@ type StatusBarUsageFormatSettingProps = {
 const EXAMPLE_TEMPLATE =
   '{provider}[ | 5h: {5h} ({5h.reset})][ | 7d: {7d}][ | Fable: {fable}][ | 30d: {30d}]'
 
+function sampleWindow(usedPercent: number, windowMinutes: number, resetsAt: number) {
+  return { usedPercent, windowMinutes, resetsAt, resetDescription: null }
+}
+
 /** Fixed sample so the preview reads meaningfully before any provider has reported usage. */
 function sampleLimits(now: number): ProviderRateLimits {
   const hours = 60 * 60 * 1000
+  const weeklyResetsAt = now + 63 * hours
   return {
     provider: 'claude',
-    session: {
-      usedPercent: 14,
-      windowMinutes: 300,
-      resetsAt: now + 3.25 * hours,
-      resetDescription: null
-    },
-    weekly: {
-      usedPercent: 20,
-      windowMinutes: 10080,
-      resetsAt: now + 63 * hours,
-      resetDescription: null
-    },
-    fableWeekly: {
-      usedPercent: 37,
-      windowMinutes: 10080,
-      resetsAt: now + 63 * hours,
-      resetDescription: null
-    },
+    session: sampleWindow(14, 300, now + 3.25 * hours),
+    weekly: sampleWindow(20, 10080, weeklyResetsAt),
+    fableWeekly: sampleWindow(37, 10080, weeklyResetsAt),
     updatedAt: now,
     error: null,
     status: 'ok'

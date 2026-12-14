@@ -6,26 +6,20 @@ import type { Button } from '../../ui/button'
 
 type AgentSkillSetupPanelVariant = 'card' | 'inline' | 'row'
 
-export type AgentSkillSetupPanelProps = {
+export type AgentSkillSetupPanelCommonProps = {
   title: string
   description: ReactNode
-  skillNames: readonly string[]
-  target?: BundledSkillTarget | null
   // COMPAT(wsl-bridge): removed when WSL runs as an miod host.
   terminalRuntime?: LocalAgentRuntime
-  // An installed copy may use another name (the legacy Linear skill).
-  installedSkillNames?: readonly string[]
   installed: boolean
   loading: boolean
   error: string | null
   installDisabled?: boolean
-  leading?: ReactNode | ((complete: boolean) => ReactNode)
   icon?: ReactNode
   variant?: AgentSkillSetupPanelVariant
   className?: string
   // Enclosing modals can own the title and status.
   hideHeader?: boolean
-  onBeforeInstall?: () => void | Promise<void>
   showInstallWhenInstalled?: boolean
   showRecheckWhenInstalled?: boolean
   installLabel?: string
@@ -33,8 +27,17 @@ export type AgentSkillSetupPanelProps = {
   // Modal footers can promote Install to the primary action.
   installVariant?: ComponentProps<typeof Button>['variant']
   actionHint?: ReactNode
-  footer?: ReactNode | ((plan: BundledSkillPlan | undefined) => ReactNode)
   onRecheck: () => void | Promise<unknown>
   // Freshness inventory is local-host-only.
   freshnessSkillName?: string
+}
+
+export type AgentSkillSetupPanelProps = AgentSkillSetupPanelCommonProps & {
+  skillNames: readonly string[]
+  target?: BundledSkillTarget | null
+  // An installed copy may use another name (the legacy Linear skill).
+  installedSkillNames?: readonly string[]
+  leading?: ReactNode | ((complete: boolean) => ReactNode)
+  onBeforeInstall?: () => void | Promise<void>
+  footer?: ReactNode | ((plan: BundledSkillPlan | undefined) => ReactNode)
 }

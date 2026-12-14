@@ -17,9 +17,8 @@ import { ChecksTab } from '../inspect-pull-request/checks-tab'
 import { ConversationTab } from '../discuss-item/conversation-tab'
 import type { GitHubItemDialogProjectOrigin } from '../load-item-details/github-item-dialog-types'
 import {
-  patchCachedPRChecks,
-  patchCachedPRReviewRequests,
-  patchCachedWorkItemBody
+  createWorkItemDetailsUpdateCallbacks,
+  patchCachedPRChecks
 } from '../load-item-details/work-item-details-cache'
 
 export function GitHubItemDialogPRTabs({
@@ -156,26 +155,12 @@ export function GitHubItemDialogPRTabs({
             onStateChange={onStateChange}
             projectOrigin={projectOrigin}
             onMutated={onMutated}
-            onChecksUpdated={(nextChecks) => {
-              if (detailsCacheKey) {
-                patchCachedPRChecks(detailsCacheKey, nextChecks)
-              }
-            }}
-            onBodyUpdated={(nextBody, representation) => {
-              if (detailsCacheKey) {
-                patchCachedWorkItemBody(detailsCacheKey, nextBody, representation)
-              }
-            }}
+            {...createWorkItemDetailsUpdateCallbacks(
+              detailsCacheKey,
+              workItem,
+              onReviewRequestsChange
+            )}
             onCommentAdded={onCommentAdded}
-            onReviewersRequested={(nextReviewRequests) => {
-              if (detailsCacheKey) {
-                patchCachedPRReviewRequests(detailsCacheKey, nextReviewRequests)
-              }
-              onReviewRequestsChange?.(
-                { id: workItem.id, repoId: workItem.repoId },
-                nextReviewRequests
-              )
-            }}
           />
         </TabsContent>
 

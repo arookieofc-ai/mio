@@ -6,16 +6,18 @@ import {
 } from '../../components/composer-input/composer-input-styles'
 import { LIST_ROW_PADDING } from '../../components/list/ListGroup'
 
+const centeredDetailRow = <Gap extends number>(gap: Gap) => ({
+  flexDirection: 'row' as const,
+  alignItems: 'center' as const,
+  gap
+})
+
 export const mobileTasksDetailStylesSheet = themedStyleSheet((colors, scheme) => ({
   sheetHeader: {
     paddingHorizontal: spacing.xs,
     marginBottom: spacing.md
   },
-  sheetTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm
-  },
+  sheetTitleRow: centeredDetailRow(spacing.sm),
   sheetTitle: {
     flex: 1,
     minWidth: 0,
@@ -45,11 +47,7 @@ export const mobileTasksDetailStylesSheet = themedStyleSheet((colors, scheme) =>
     paddingVertical: spacing.lg,
     alignItems: 'center'
   },
-  detailLoadingInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm
-  },
+  detailLoadingInline: centeredDetailRow(spacing.sm),
   detailError: {
     color: colors.statusRed,
     fontSize: 13
@@ -94,11 +92,7 @@ export const mobileTasksDetailStylesSheet = themedStyleSheet((colors, scheme) =>
     fontSize: 11,
     color: colors.textSecondary
   },
-  issueTypeChipContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs
-  },
+  issueTypeChipContent: centeredDetailRow(spacing.xs),
   issueTypeDot: {
     width: 7,
     height: 7,

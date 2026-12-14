@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react'
-import type { AutomationRowMark } from '../../../../../shared/automations/automation-chat-row'
+import type { AutomationChatRowFrameDisplay } from '../../../../../shared/automations/automation-chat-row'
 import { NativeChatEventRow } from '../messages/events/NativeChatEventRow'
 import {
   NATIVE_CHAT_INLINE_NAME,
@@ -28,19 +28,9 @@ export function NativeChatAutomationRowFrame({
   toggleRef,
   clampDetails,
   children
-}: {
-  mark: AutomationRowMark
-  lead: string
-  name: string
-  status?: string | null
-  leadIsVerb?: boolean
-  /** A red ✕ on the mark: it couldn't start or finish. */
-  failed?: boolean
-  timestamp: number | null
+}: AutomationChatRowFrameDisplay<ReactNode> & {
   open: boolean
   onToggle: () => void
-  /** Right after the words, such as Send again. */
-  action?: ReactNode
   toggleRef?: Ref<HTMLButtonElement>
   clampDetails?: boolean
   children: ReactNode

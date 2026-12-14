@@ -82,73 +82,55 @@ const SETUP_STATE_COPY: Record<string, (t: Translate) => string> = {
 }
 
 // null = unusable params; caller shows the stored English `error`.
-const COPY: Record<
-  AutomationRunFailureCode,
-  (params: MobileAutomationRun['errorParams'], t: Translate) => string | null
-> = {
-  noDispatchHost: (_params, t) => t('automations.runFailures.noDispatchHost', EN.noDispatchHost),
-  unevaluableSchedule: (_params, t) =>
-    t('automations.runFailures.unevaluableSchedule', EN.unevaluableSchedule),
-  noRunnableHost: (_params, t) => t('automations.runFailures.noRunnableHost', EN.noRunnableHost),
-  wslMoveInProgress: (_params, t) =>
-    t('automations.runFailures.wslMoveInProgress', EN.wslMoveInProgress),
-  wslMoveOwnedByHost: (_params, t) =>
-    t('automations.runFailures.wslMoveOwnedByHost', EN.wslMoveOwnedByHost),
+type FailureCopy = (params: MobileAutomationRun['errorParams'], t: Translate) => string | null
+
+const COPY: Record<AutomationRunFailureCode, string | FailureCopy> = {
+  noDispatchHost: 'automations.runFailures.noDispatchHost',
+  unevaluableSchedule: 'automations.runFailures.unevaluableSchedule',
+  noRunnableHost: 'automations.runFailures.noRunnableHost',
+  wslMoveInProgress: 'automations.runFailures.wslMoveInProgress',
+  wslMoveOwnedByHost: 'automations.runFailures.wslMoveOwnedByHost',
   managedHostServer: (params, t) => {
     const host = params?.host
     return typeof host === 'string'
       ? t('automations.runFailures.managedHostServer', EN.managedHostServer, { host })
       : null
   },
-  missedGraceWindow: (_params, t) =>
-    t('automations.runFailures.missedGraceWindow', EN.missedGraceWindow),
-  targetMissing: (_params, t) => t('automations.runFailures.targetMissing', EN.targetMissing),
-  targetReplaced: (_params, t) => t('automations.runFailures.targetReplaced', EN.targetReplaced),
-  workspaceHostAmbiguous: (_params, t) =>
-    t('automations.runFailures.workspaceHostAmbiguous', EN.workspaceHostAmbiguous),
-  legacyTwinHosts: (_params, t) => t('automations.runFailures.legacyTwinHosts', EN.legacyTwinHosts),
-  targetUnavailable: (_params, t) =>
-    t('automations.runFailures.targetUnavailable', EN.targetUnavailable),
-  remoteSchedulingUnavailable: (_params, t) =>
-    t('automations.runFailures.remoteSchedulingUnavailable', EN.remoteSchedulingUnavailable),
-  projectSetupMissing: (_params, t) =>
-    t('automations.runFailures.projectSetupMissing', EN.projectSetupMissing),
+  missedGraceWindow: 'automations.runFailures.missedGraceWindow',
+  targetMissing: 'automations.runFailures.targetMissing',
+  targetReplaced: 'automations.runFailures.targetReplaced',
+  workspaceHostAmbiguous: 'automations.runFailures.workspaceHostAmbiguous',
+  legacyTwinHosts: 'automations.runFailures.legacyTwinHosts',
+  targetUnavailable: 'automations.runFailures.targetUnavailable',
+  remoteSchedulingUnavailable: 'automations.runFailures.remoteSchedulingUnavailable',
+  projectSetupMissing: 'automations.runFailures.projectSetupMissing',
   projectSetupNotReady: (params, t) => {
     const state = params?.setupState
     return typeof state === 'string' && Object.hasOwn(SETUP_STATE_COPY, state)
       ? SETUP_STATE_COPY[state](t)
       : null
   },
-  targetSetupMismatch: (_params, t) =>
-    t('automations.runFailures.targetSetupMismatch', EN.targetSetupMismatch),
-  repoUnavailable: (_params, t) => t('automations.runFailures.repoUnavailable', EN.repoUnavailable),
-  repoDetached: (_params, t) => t('automations.runFailures.repoDetached', EN.repoDetached),
-  projectPathChanged: (_params, t) =>
-    t('automations.runFailures.projectPathChanged', EN.projectPathChanged),
-  automationChanged: (_params, t) =>
-    t('automations.runFailures.automationChanged', EN.automationChanged),
-  destinationChanged: (_params, t) =>
-    t('automations.runFailures.destinationChanged', EN.destinationChanged),
-  hooksReviewBlocked: (_params, t) =>
-    t('automations.runFailures.hooksReviewBlocked', EN.hooksReviewBlocked),
-  agentNeverStarted: (_params, t) =>
-    t('automations.runFailures.agentNeverStarted', EN.agentNeverStarted),
-  agentNoCompletion: (_params, t) =>
-    t('automations.runFailures.agentNoCompletion', EN.agentNoCompletion),
-  agentInterrupted: (_params, t) =>
-    t('automations.runFailures.agentInterrupted', EN.agentInterrupted),
-  watchTimedOut: (_params, t) => t('automations.runFailures.watchTimedOut', EN.watchTimedOut),
+  targetSetupMismatch: 'automations.runFailures.targetSetupMismatch',
+  repoUnavailable: 'automations.runFailures.repoUnavailable',
+  repoDetached: 'automations.runFailures.repoDetached',
+  projectPathChanged: 'automations.runFailures.projectPathChanged',
+  automationChanged: 'automations.runFailures.automationChanged',
+  destinationChanged: 'automations.runFailures.destinationChanged',
+  hooksReviewBlocked: 'automations.runFailures.hooksReviewBlocked',
+  agentNeverStarted: 'automations.runFailures.agentNeverStarted',
+  agentNoCompletion: 'automations.runFailures.agentNoCompletion',
+  agentInterrupted: 'automations.runFailures.agentInterrupted',
+  watchTimedOut: 'automations.runFailures.watchTimedOut',
   wslDistroStopped: (params, t) => {
     const distro = params?.distro
     return typeof distro === 'string'
       ? t('automations.runFailures.wslDistroStopped', EN.wslDistroStopped, { distro })
       : null
   },
-  botsOff: (_params, t) => t('automations.runFailures.botsOff', EN.botsOff),
-  botsOffByTeam: (_params, t) => t('automations.runFailures.botsOffByTeam', EN.botsOffByTeam),
-  botMissing: (_params, t) => t('automations.runFailures.botMissing', EN.botMissing),
-  botFolderMissing: (_params, t) =>
-    t('automations.runFailures.botFolderMissing', EN.botFolderMissing),
+  botsOff: 'automations.runFailures.botsOff',
+  botsOffByTeam: 'automations.runFailures.botsOffByTeam',
+  botMissing: 'automations.runFailures.botMissing',
+  botFolderMissing: 'automations.runFailures.botFolderMissing',
   botPaused: (params, t) => {
     const bot = params?.bot
     return typeof bot === 'string'
@@ -169,5 +151,8 @@ export function automationRunErrorText(
   if (run.error === null || !isAutomationRunFailureCode(run.errorCode)) {
     return run.error
   }
-  return COPY[run.errorCode](run.errorParams, t) ?? run.error
+  const code = run.errorCode
+  const copy = COPY[code]
+  const params = run.errorParams
+  return (typeof copy === 'string' ? t(copy, EN[code]) : copy(params, t)) ?? run.error
 }

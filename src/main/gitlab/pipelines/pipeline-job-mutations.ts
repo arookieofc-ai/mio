@@ -15,7 +15,7 @@ import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec
 import type { LocalGitExecOptions } from '../projects/gitlab-known-host-probe'
 import type { ProjectRef } from '../projects/project-ref-parser'
 import { encodedProject } from '../projects/project-path-encoding'
-import { gitLabRunTimes } from './gitlab-run-times'
+import { mapGitLabPipelineJobFields, type GitLabRawJob } from './gitlab-pipeline-job-fields'
 import { withProjectRef } from '../merge-requests/merge-request-project-resolution'
 import {
   codeHostFailure,
@@ -26,18 +26,7 @@ import {
 const JOB_TRACE_EXEC_TIMEOUT_MS = 60_000
 
 function mapRetriedPipelineJob(
-  data: {
-    id?: number
-    pipeline?: { id?: number | null } | null
-    name?: string
-    stage?: string
-    status?: string
-    allow_failure?: boolean
-    web_url?: string
-    duration?: number | null
-    started_at?: string | null
-    finished_at?: string | null
-  },
+  data: GitLabRawJob & { pipeline?: { id?: number | null } | null },
   fallbackJobId: number,
   projectRef: ProjectRef
 ): GitLabPipelineJob {
@@ -45,13 +34,7 @@ function mapRetriedPipelineJob(
     id: data.id ?? fallbackJobId,
     projectRef,
     ...(typeof data.pipeline?.id === 'number' ? { pipelineId: data.pipeline.id } : {}),
-    name: data.name ?? '',
-    stage: data.stage ?? '',
-    status: data.status ?? '',
-    ...(typeof data.allow_failure === 'boolean' ? { allowFailure: data.allow_failure } : {}),
-    webUrl: data.web_url ?? '',
-    duration: typeof data.duration === 'number' ? data.duration : null,
-    ...gitLabRunTimes(data)
+    ...mapGitLabPipelineJobFields(data)
   }
 }
 

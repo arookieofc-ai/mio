@@ -1,11 +1,5 @@
-import type { Readable } from 'node:stream'
-import { spawnProcess } from '@mio/process-host'
 import type { ProcessSpec } from '@mio/process-host/process-spec'
-import {
-  childProcessHasExited,
-  forceTerminateProcessTree,
-  signalProcessTree
-} from '@mio/process-host/process-tree-termination'
+import { childProcessHasExited } from '@mio/process-host/process-tree-termination'
 import type { MagpieGatewayControlPlaneInfo } from '../../shared/magpie/magpie-types'
 import {
   findMagpieBinary,
@@ -13,24 +7,12 @@ import {
   type MagpieGatewayTarget
 } from './magpie-discovery'
 import { probeMagpieGateway } from './magpie-gateway-client'
+import { launchManagedMagpieChild, type ManagedMagpieChild } from './magpie-managed-child'
 
 const STARTUP_TIMEOUT_MS = 10000
-const STOP_GRACE_MS = 2500
 const READY_POLL_INTERVAL_MS = 250
 
-export type ManagedGatewayChild = {
-  stdout: Readable | null
-  stderr: Readable | null
-  pid?: number
-  exitCode: number | null
-  signalCode: NodeJS.Signals | null
-  killed: boolean
-  once(event: 'error', listener: (err: Error) => void): unknown
-  once(
-    event: 'exit' | 'close',
-    listener: (code: number | null, signal: NodeJS.Signals | null) => void
-  ): unknown
-}
+export type ManagedGatewayChild = ManagedMagpieChild
 
 export type StartMagpieGatewayOptions = {
   binaryPath?: string
@@ -89,50 +71,6 @@ export function getManagedMagpieGatewayState(): MagpieGatewayControlPlaneInfo {
   }
 }
 
-async function terminateRealChildTree(child: ReturnType<typeof spawnProcess>): Promise<void> {
-  if (childProcessHasExited(child)) {
-    return
-  }
-  const waitForExit = new Promise<void>((resolve) => {
-    let settled = false
-    const done = (): void => {
-      if (settled) {
-        return
-      }
-      settled = true
-      clearTimeout(graceTimer)
-      resolve()
-    }
-    const graceTimer = setTimeout(done, STOP_GRACE_MS)
-    graceTimer.unref?.()
-    child.once('close', done)
-    child.once('exit', done)
-  })
-  await signalProcessTree(child, 'SIGTERM')
-  await waitForExit
-  if (!childProcessHasExited(child)) {
-    await forceTerminateProcessTree(child)
-  }
-}
-
-function launchChild(
-  spec: ProcessSpec,
-  options: StartMagpieGatewayOptions
-): { child: ManagedGatewayChild; terminate: () => Promise<void> } {
-  if (options.spawnImpl) {
-    const mockChild = options.spawnImpl(spec)
-    return {
-      child: mockChild,
-      terminate: () => options.terminateImpl?.(mockChild) ?? Promise.resolve()
-    }
-  }
-  const realChild = spawnProcess(spec)
-  return {
-    child: realChild,
-    terminate: () => terminateRealChildTree(realChild)
-  }
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, ms)
@@ -175,7 +113,7 @@ async function launchManagedMagpieGateway(
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: process.platform !== 'win32'
   }
-  const { child, terminate } = launchChild(spec, options)
+  const { child, terminate } = launchManagedMagpieChild(spec, options)
   child.stdout?.on('error', () => {})
   child.stderr?.on('error', () => {})
   child.stdout?.resume()

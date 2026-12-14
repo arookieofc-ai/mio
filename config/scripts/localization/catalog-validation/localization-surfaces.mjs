@@ -1,5 +1,13 @@
 import path from 'node:path'
 
+const HOSTED_REVIEW_BADGE_LABEL_COPY_PATH = path.join(
+  'src',
+  'shared',
+  'source-control',
+  'hosted-review',
+  'hosted-review-badge-label-copy.ts'
+)
+
 // Copy both surfaces render; each resolves it in its own catalog through an injected translator.
 const USAGE_STATUS_COPY_ROOT = path.join('src', 'shared', 'agent-usage', 'status-copy')
 const AUTOMATION_SCHEDULE_COPY_PATH = path.join(
@@ -31,6 +39,12 @@ export const LOCALIZATION_SURFACES = {
     sourceRoots: [
       path.join('src', 'renderer', 'src'),
       path.join('src', 'main'),
+      // Explore Mio shares one catalog with its English-only consumers.
+      path.join('src', 'shared', 'feature-education', 'explore', 'agents-orchestration-steps.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'feature-wall-tiles.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'feature-wall-workflows.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'review-steps.ts'),
+      path.join('src', 'shared', 'feature-education', 'explore', 'workbench-steps.ts'),
       // Shared copy the desktop draws (the phone draws it too).
       path.join('src', 'shared', 'bots', 'bot-item-note-lines.ts'),
       path.join('src', 'shared', 'bots', 'bot-first-look-words.ts'),
@@ -63,6 +77,7 @@ export const LOCALIZATION_SURFACES = {
         'agent-session-usage-account-label.ts'
       ),
       path.join('src', 'shared', 'text', 'prompt-hidden-characters.ts'),
+      HOSTED_REVIEW_BADGE_LABEL_COPY_PATH,
       USAGE_STATUS_COPY_ROOT,
       BROWSER_CERTIFICATE_COPY_PATH,
       AUTOMATION_SCHEDULE_COPY_PATH
@@ -113,6 +128,7 @@ export const LOCALIZATION_SURFACES = {
         'agent-session-usage-account-label.ts'
       ),
       path.join('src', 'shared', 'text', 'prompt-hidden-characters.ts'),
+      HOSTED_REVIEW_BADGE_LABEL_COPY_PATH,
       USAGE_STATUS_COPY_ROOT,
       BROWSER_CERTIFICATE_COPY_PATH,
       AUTOMATION_SCHEDULE_COPY_PATH

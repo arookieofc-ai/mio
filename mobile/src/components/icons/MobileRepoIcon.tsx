@@ -115,19 +115,15 @@ export function MobileRepoIcon({ repoIcon, size = 14, color: colorProp }: Props)
   )
 }
 
+const repoIconCenter = () => ({ alignItems: 'center' as const, justifyContent: 'center' as const })
+
 const styles = StyleSheet.create({
-  letters: {
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
+  letters: repoIconCenter(),
   lettersText: {
     fontWeight: '600'
   },
   emoji: {
     textAlign: 'center'
   },
-  glyph: {
-    alignItems: 'center',
-    justifyContent: 'center'
-  }
+  glyph: repoIconCenter()
 })

@@ -2,11 +2,12 @@ import { Activity, MessageCircleQuestion } from 'lucide-react-native'
 import { Animated, View, type ViewStyle } from 'react-native'
 import { agentStateLabel, type AgentDotState } from '../../worktree/agent-lineage/agent-row-display'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { radii, type MobilePalette } from '../../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import type { MobilePalette } from '../../theme/mobile-theme'
+import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
 import { useWorkingRingRotation } from '../../components/motion/use-working-motion'
+import { agentStatusGlyphStyles } from './agent-status-glyph-styles'
 
 export const AGENT_FAILURE_COLOR = '#ef4444'
 
@@ -138,26 +139,4 @@ export function AgentStateDot({
   )
 }
 
-const stylesSheet = themedStyleSheet((colors) => ({
-  wrapper: {
-    width: AGENT_STATE_DOT_SIZE,
-    height: AGENT_STATE_DOT_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  dot: { width: 6, height: 6, borderRadius: radii.pill },
-  dashedRing: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.statusAmber
-  },
-  spinner: {
-    width: 6,
-    height: 6,
-    borderRadius: radii.pill,
-    borderWidth: 1.5
-  }
-}))
+const stylesSheet = agentStatusGlyphStyles(AGENT_STATE_DOT_SIZE, 6, 1.5)

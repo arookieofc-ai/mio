@@ -125,17 +125,15 @@ export function parseMagpieSessionsJson(output: string): MagpieSessionsSummary |
 /** Reads a short human hint from a non-JSON sessions output, or null when it was empty JSON-ish. */
 export function readMagpieSessionsMessage(output: string): string | null {
   const plain = output.trim()
-  if (plain.length === 0) {
-    return null
+  for (let start = 0; start < plain.length;) {
+    const next = plain.indexOf('\n', start)
+    const line = plain.slice(start, next === -1 ? undefined : next).trim()
+    if (line && !line.startsWith('{') && !line.startsWith('[')) {
+      return line.slice(0, 200)
+    }
+    start = next === -1 ? plain.length : next + 1
   }
-  const lines = plain
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith('{') && !line.startsWith('['))
-  if (lines.length === 0) {
-    return null
-  }
-  return lines[0].slice(0, 200)
+  return null
 }
 
 export type MagpieSessionsResult = {

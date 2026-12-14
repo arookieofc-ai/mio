@@ -1,11 +1,12 @@
+import { groupedBy } from '../../../../src/shared/collections/grouped-by'
 import { useRef, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, View, Text } from 'react-native'
 import { Edit3, Trash2, type LucideIcon } from 'lucide-react-native'
-import { radii, spacing, typography } from '../../theme/mobile-theme'
+import { radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { BottomDrawer } from '../bottom-drawer/BottomDrawer'
-import { LIST_LEADING_INSET, LIST_ROW_PADDING, ListGroup, ListRow } from '../list/ListGroup'
+import { LIST_LEADING_INSET, ListGroup, ListRow, listDrawerHeadingStyles } from '../list/ListGroup'
 
 export type ActionSheetAction = {
   id?: string
@@ -197,11 +198,7 @@ export function ActionSheetContent({
 function groupActions(
   actions: readonly ActionSheetAction[]
 ): { key: string; actions: ActionSheetAction[] }[] {
-  const groups = new Map<string, ActionSheetAction[]>()
-  for (const action of actions) {
-    const key = action.group ?? ''
-    groups.set(key, [...(groups.get(key) ?? []), action])
-  }
+  const groups = groupedBy(actions, (action) => action.group ?? '')
   return [...groups].map(([key, grouped]) => ({ key: key || 'actions', actions: grouped }))
 }
 
@@ -256,41 +253,33 @@ export function ActionSheetModal({
   )
 }
 
-const stylesSheet = themedStyleSheet((colors) => ({
-  header: {
-    paddingHorizontal: LIST_ROW_PADDING,
-    paddingBottom: spacing.sm
-  },
-  title: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.textSecondary
-  },
-  message: {
-    fontSize: typography.metaSize,
-    color: colors.textMuted,
-    marginTop: 2
-  },
-  subjectHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingBottom: spacing.md
-  },
-  subjectTile: {
-    width: 34,
-    height: 34,
-    borderRadius: radii.tile,
-    backgroundColor: colors.translucentFill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  subjectText: { flex: 1, minWidth: 0, gap: 2 },
-  subjectTitle: { fontSize: 16, fontWeight: '600', color: colors.textPrimary },
-  subjectMessage: { fontSize: 13, color: colors.textSecondary },
-  laterGroup: { marginTop: spacing.md },
-  // A ListRow's 48 pt and 15 pt title, centred: the row answers the sheet rather than naming a thing.
-  cancelRow: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  cancelPressed: { backgroundColor: colors.translucentFill },
-  cancelLabel: { fontSize: 15, color: colors.textPrimary }
-}))
+const stylesSheet = themedStyleSheet((colors) => {
+  const { header, title, subtitle: message } = listDrawerHeadingStyles(colors)
+  return {
+    header,
+    title,
+    message,
+    subjectHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingBottom: spacing.md
+    },
+    subjectTile: {
+      width: 34,
+      height: 34,
+      borderRadius: radii.tile,
+      backgroundColor: colors.translucentFill,
+      alignItems: 'center',
+      justifyContent: 'center'
+    },
+    subjectText: { flex: 1, minWidth: 0, gap: 2 },
+    subjectTitle: { fontSize: 16, fontWeight: '600', color: colors.textPrimary },
+    subjectMessage: { fontSize: 13, color: colors.textSecondary },
+    laterGroup: { marginTop: spacing.md },
+    // A ListRow's 48 pt and 15 pt title, centred: the row answers the sheet rather than naming a thing.
+    cancelRow: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+    cancelPressed: { backgroundColor: colors.translucentFill },
+    cancelLabel: { fontSize: 15, color: colors.textPrimary }
+  }
+})

@@ -2,6 +2,10 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+function typographySearchKeyword(): string[] {
+  return translateSearchKeyword('auto.components.settings.terminal.search.103cdb862f', 'typography')
+}
+
 const getTerminalTypographySearchEntryCatalog = createLocalizedCatalog(() => [
   {
     title: translate('auto.components.settings.terminal.search.8afdce471f', 'Font size'),
@@ -11,10 +15,7 @@ const getTerminalTypographySearchEntryCatalog = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      ...translateSearchKeyword(
-        'auto.components.settings.terminal.search.103cdb862f',
-        'typography'
-      ),
+      ...typographySearchKeyword(),
       ...translateSearchKeyword('auto.components.settings.terminal.search.33031c1465', 'text size')
     ]
   },
@@ -26,10 +27,7 @@ const getTerminalTypographySearchEntryCatalog = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      ...translateSearchKeyword(
-        'auto.components.settings.terminal.search.103cdb862f',
-        'typography'
-      ),
+      ...typographySearchKeyword(),
       ...translateSearchKeyword('auto.components.settings.terminal.search.b0bb76ae6b', 'font')
     ]
   },
@@ -41,10 +39,7 @@ const getTerminalTypographySearchEntryCatalog = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      ...translateSearchKeyword(
-        'auto.components.settings.terminal.search.103cdb862f',
-        'typography'
-      ),
+      ...typographySearchKeyword(),
       ...translateSearchKeyword('auto.components.settings.terminal.search.20ce287cc6', 'weight')
     ]
   },
@@ -56,10 +51,7 @@ const getTerminalTypographySearchEntryCatalog = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      ...translateSearchKeyword(
-        'auto.components.settings.terminal.search.103cdb862f',
-        'typography'
-      ),
+      ...typographySearchKeyword(),
       ...translateSearchKeyword(
         'auto.components.settings.terminal.search.7341e3d00e',
         'line height'
@@ -75,10 +67,7 @@ const getTerminalTypographySearchEntryCatalog = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      ...translateSearchKeyword(
-        'auto.components.settings.terminal.search.103cdb862f',
-        'typography'
-      ),
+      ...typographySearchKeyword(),
       ...translateSearchKeyword('auto.components.settings.terminal.search.afc8d5f790', 'ligatures'),
       ...translateSearchKeyword('auto.components.settings.terminal.search.7ab424c4d3', 'ligature'),
       ...translateSearchKeyword('auto.components.settings.terminal.search.7f7640c29e', 'fira code'),

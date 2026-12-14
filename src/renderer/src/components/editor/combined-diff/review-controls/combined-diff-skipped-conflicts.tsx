@@ -1,9 +1,15 @@
 import type React from 'react'
 import { Button } from '@/components/ui/button'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 
 type SkippedConflicts = NonNullable<OpenFile['skippedConflicts']>
+
+const skippedConflictsHeading = (t: Translate): string =>
+  t(
+    'auto.components.editor.CombinedDiffViewer.820ec01f24',
+    'Conflicted files are reviewed separately'
+  )
 
 export function CombinedDiffSkippedConflictsEmptyState({
   commitHeader,
@@ -20,12 +26,7 @@ export function CombinedDiffSkippedConflictsEmptyState({
       {commitHeader}
       <div className="flex flex-1 items-center justify-center px-6 text-center">
         <div className="max-w-md space-y-3">
-          <div className="text-sm font-medium text-foreground">
-            {t(
-              'auto.components.editor.CombinedDiffViewer.820ec01f24',
-              'Conflicted files are reviewed separately'
-            )}
-          </div>
+          <div className="text-sm font-medium text-foreground">{skippedConflictsHeading(t)}</div>
           <div className="text-xs text-muted-foreground">
             {t(
               'auto.components.editor.CombinedDiffViewer.eb5f40e49c',
@@ -72,12 +73,7 @@ export function CombinedDiffSkippedConflictNotice({
   const t = useTranslate()
   return (
     <div className="mx-4 mt-3 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs">
-      <div className="font-medium text-foreground">
-        {t(
-          'auto.components.editor.CombinedDiffViewer.820ec01f24',
-          'Conflicted files are reviewed separately'
-        )}
-      </div>
+      <div className="font-medium text-foreground">{skippedConflictsHeading(t)}</div>
       <div className="mt-1 text-muted-foreground">
         {t(
           'auto.components.editor.CombinedDiffViewer.skippedConflictsExcluded',

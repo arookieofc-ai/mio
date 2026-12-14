@@ -171,36 +171,17 @@ export const REMOTE_DISPATCH_ATTACHMENT_COLUMNS = [
 ] as const satisfies readonly (keyof RemoteDispatchAttachmentRow)[]
 
 // Fail compilation if a row field is missing from its projection.
-type UnprojectedRunColumn = Exclude<keyof RunRow, (typeof RUN_COLUMNS)[number]>
-type UnprojectedTaskColumn = Exclude<keyof TaskRow, (typeof TASK_COLUMNS)[number]>
-type UnprojectedDispatchContextColumn = Exclude<
-  keyof DispatchContextRow,
-  (typeof DISPATCH_CONTEXT_COLUMNS)[number]
->
-type UnprojectedWorkerDispatchColumn = Exclude<
-  keyof WorkerDispatchRow,
-  (typeof WORKER_DISPATCH_COLUMNS)[number]
->
-type UnprojectedWorkerTerminalResourceColumn = Exclude<
-  keyof WorkerTerminalResourceRow,
-  (typeof WORKER_TERMINAL_RESOURCE_COLUMNS)[number]
->
-type UnprojectedAttemptObservationColumn = Exclude<
-  keyof AttemptObservationStorageRow,
-  (typeof ATTEMPT_OBSERVATION_FACT_COLUMNS)[number]
->
-type UnprojectedRemoteDispatchAttachmentColumn = Exclude<
-  keyof RemoteDispatchAttachmentRow,
-  (typeof REMOTE_DISPATCH_ATTACHMENT_COLUMNS)[number]
->
+type AllProjected<Row, Columns extends readonly (keyof Row)[]> =
+  Exclude<keyof Row, Columns[number]> extends never ? true : never
+
 const assertEveryRowColumnProjected: [
-  UnprojectedRunColumn extends never ? true : never,
-  UnprojectedTaskColumn extends never ? true : never,
-  UnprojectedDispatchContextColumn extends never ? true : never,
-  UnprojectedWorkerDispatchColumn extends never ? true : never,
-  UnprojectedWorkerTerminalResourceColumn extends never ? true : never,
-  UnprojectedAttemptObservationColumn extends never ? true : never,
-  UnprojectedRemoteDispatchAttachmentColumn extends never ? true : never
+  AllProjected<RunRow, typeof RUN_COLUMNS>,
+  AllProjected<TaskRow, typeof TASK_COLUMNS>,
+  AllProjected<DispatchContextRow, typeof DISPATCH_CONTEXT_COLUMNS>,
+  AllProjected<WorkerDispatchRow, typeof WORKER_DISPATCH_COLUMNS>,
+  AllProjected<WorkerTerminalResourceRow, typeof WORKER_TERMINAL_RESOURCE_COLUMNS>,
+  AllProjected<AttemptObservationStorageRow, typeof ATTEMPT_OBSERVATION_FACT_COLUMNS>,
+  AllProjected<RemoteDispatchAttachmentRow, typeof REMOTE_DISPATCH_ATTACHMENT_COLUMNS>
 ] = [true, true, true, true, true, true, true]
 void assertEveryRowColumnProjected
 

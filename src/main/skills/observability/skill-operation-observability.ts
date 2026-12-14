@@ -56,20 +56,14 @@ type SkillPhaseOutcome = {
   truncated?: boolean
 }
 
-export type SkillPhaseOperationSpan = {
-  complete(outcome?: SkillPhaseOutcome): void
+type SkillSpan<Args extends [unknown?]> = {
+  complete(...args: Args): void
   fail(error: unknown): void
 }
 
-export type SkillInstallOperationSpan = {
-  complete(result: SkillInstallResult): void
-  fail(error: unknown): void
-}
-
-export type SkillBundleInstallOperationSpan = {
-  complete(result: SkillBundleInstallResult): void
-  fail(error: unknown): void
-}
+export type SkillPhaseOperationSpan = SkillSpan<[outcome?: SkillPhaseOutcome]>
+export type SkillInstallOperationSpan = SkillSpan<[result: SkillInstallResult]>
+export type SkillBundleInstallOperationSpan = SkillSpan<[result: SkillBundleInstallResult]>
 
 function safeLabel(value: string | undefined, fallback: string): string {
   return value && SAFE_LABEL.test(value) ? value : fallback

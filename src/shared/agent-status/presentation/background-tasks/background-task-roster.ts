@@ -4,7 +4,7 @@ import type {
   AgentSessionBackgroundTask,
   AgentSessionBackgroundTaskRunState
 } from '../../../agent-session/background-tasks/agent-session-background-task-wire'
-import type { BackgroundTaskSay } from './background-task-copy'
+import type { BackgroundTaskCopyValues, BackgroundTaskSay } from './background-task-copy'
 import {
   buildAgentChildRowModels,
   buildLegacyTaskRowModels,
@@ -107,23 +107,31 @@ export function buildBackgroundTaskGroupsFromViews(
   return rosterEntries(buildAgentChildRowModels(views, context))
 }
 
-export function backgroundTaskStateWord(state: RunState, say: BackgroundTaskSay): string {
+function sayBackgroundTaskState(
+  state: RunState,
+  say: BackgroundTaskSay,
+  value?: BackgroundTaskCopyValues
+): string {
   switch (state) {
     case 'working':
-      return say('stateWorking')
+      return value ? say('stateWorkingCount', value) : say('stateWorking')
     case 'monitoring':
-      return say('stateMonitoring')
+      return value ? say('stateMonitoringCount', value) : say('stateMonitoring')
     case 'waiting':
-      return say('stateWaiting')
+      return value ? say('stateWaitingCount', value) : say('stateWaiting')
     case 'blocked':
-      return say('stateBlocked')
+      return value ? say('stateBlockedCount', value) : say('stateBlocked')
     case 'done':
-      return say('stateDone')
+      return value ? say('stateDoneCount', value) : say('stateDone')
     case 'idle':
-      return say('stateIdle')
+      return value ? say('stateIdleCount', value) : say('stateIdle')
     case 'unverifiable':
-      return say('stateUnverifiable')
+      return value ? say('stateUnverifiableCount', value) : say('stateUnverifiable')
   }
+}
+
+export function backgroundTaskStateWord(state: RunState, say: BackgroundTaskSay): string {
+  return sayBackgroundTaskState(state, say)
 }
 
 /** The reason line for an attention state, per the signed-off mock. */
@@ -150,23 +158,7 @@ export function backgroundTaskCountedState(
   say: BackgroundTaskSay,
   subject?: string
 ): string {
-  const value = { count, value0: subject ?? count }
-  switch (state) {
-    case 'working':
-      return say('stateWorkingCount', value)
-    case 'monitoring':
-      return say('stateMonitoringCount', value)
-    case 'waiting':
-      return say('stateWaitingCount', value)
-    case 'blocked':
-      return say('stateBlockedCount', value)
-    case 'done':
-      return say('stateDoneCount', value)
-    case 'idle':
-      return say('stateIdleCount', value)
-    case 'unverifiable':
-      return say('stateUnverifiableCount', value)
-  }
+  return sayBackgroundTaskState(state, say, { count, value0: subject ?? count })
 }
 
 export function backgroundTaskGroupLabel(kind: TaskKind, say: BackgroundTaskSay): string {

@@ -4,7 +4,7 @@ import { Badge } from '../ui/badge'
 import { Input } from '../ui/input'
 import { Slider } from '../ui/slider'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { formatTokens } from './usage-formatters'
+import { formatTokens, formatUsageMultiMetricDay as formatDayLabel } from './usage-formatters'
 import {
   defaultTokenBudgetThreshold,
   projectTokenBudget,
@@ -13,14 +13,6 @@ import {
 
 type UsageTokenBudgetSectionProps = {
   days: readonly TokenBudgetDayInput[]
-}
-
-function formatDayLabel(day: string, intlLocale: string): string {
-  const parsed = new Date(`${day}T12:00:00`)
-  if (Number.isNaN(parsed.getTime())) {
-    return day
-  }
-  return parsed.toLocaleDateString(intlLocale, { month: 'short', day: 'numeric' })
 }
 
 export function UsageTokenBudgetSection({ days }: UsageTokenBudgetSectionProps): React.JSX.Element {

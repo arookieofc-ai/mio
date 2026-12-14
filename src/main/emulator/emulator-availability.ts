@@ -19,12 +19,7 @@ export type EmulatorAvailability = EmulatorCodedMessage & {
   android: EmulatorCodedMessage & { sdkFound: boolean; sdkPath?: string }
 }
 
-type IosAvailability = {
-  available: boolean
-  devices: SimulatorDevice[]
-  simctl: ToolchainCheck
-  serveSim: ToolchainCheck
-}
+type IosAvailability = Pick<EmulatorAvailability, 'available' | 'devices' | 'simctl' | 'serveSim'>
 
 async function inspectIosAvailability(bridge: EmulatorBridge): Promise<IosAvailability> {
   let devices: SimulatorDevice[] = []

@@ -2,12 +2,7 @@ import { normalizePaletteText, type NormalizedText } from './normalized-text'
 import { segmentPaletteText, type PaletteAtom, type PaletteWord } from './text-segments'
 import type { PaletteMatchQuality } from './match-quality'
 
-export type PaletteFieldProfile =
-  | 'structured-label'
-  | 'identifier'
-  | 'path'
-  | 'prose'
-  | 'exact-alias'
+export type PaletteFieldProfile = keyof typeof QUALITIES_BY_PROFILE
 
 /**
  * Identifier kinds differ only in whether a partial value is meaningful; every
@@ -115,13 +110,13 @@ const EXACT_ALIAS_QUALITIES: readonly PaletteMatchQuality[] = [
   'word-prefix'
 ]
 
-const QUALITIES_BY_PROFILE: Record<PaletteFieldProfile, readonly PaletteMatchQuality[]> = {
+const QUALITIES_BY_PROFILE = {
   'structured-label': STRUCTURED_LABEL_QUALITIES,
   identifier: IDENTIFIER_QUALITIES,
   path: PATH_QUALITIES,
   prose: PROSE_QUALITIES,
   'exact-alias': EXACT_ALIAS_QUALITIES
-}
+} satisfies Record<string, readonly PaletteMatchQuality[]>
 
 export function paletteProfileAllowedQualities(
   profile: PaletteFieldProfile

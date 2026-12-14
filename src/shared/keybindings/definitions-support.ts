@@ -1,4 +1,4 @@
-import type { PlatformBindings, KeybindingActionId } from './types'
+import type { PlatformBindings, KeybindingActionId, KeybindingDefinition } from './types'
 
 export function platformBindings(bindings: readonly string[]): PlatformBindings {
   return {
@@ -22,4 +22,28 @@ export function isDigitIndexActionId(actionId: KeybindingActionId): boolean {
 
 export function getKeybindingPlatform(platform: NodeJS.Platform): 'darwin' | 'linux' | 'win32' {
   return platform === 'darwin' ? 'darwin' : platform === 'win32' ? 'win32' : 'linux'
+}
+
+/** Linux and Windows have the same defaults, but separate binding arrays. */
+export function platformBindingsWithMacOverride(
+  darwin: readonly string[],
+  nonMac: readonly string[] = []
+): PlatformBindings {
+  return { darwin, linux: nonMac, win32: [...nonMac] }
+}
+
+type KeybindingDefinitionFields = Omit<KeybindingDefinition, 'id'>
+type CoreKeybinding<Id extends string> = { id: Id } & KeybindingDefinitionFields
+
+/** Materialize persisted action IDs in catalog order for the shortcut picker. */
+export function defineCoreKeybindings<Id extends string>(
+  catalog: Record<Id, KeybindingDefinitionFields>
+): CoreKeybinding<Id>[] {
+  const rows: CoreKeybinding<Id>[] = []
+  for (const id in catalog) {
+    if (Object.hasOwn(catalog, id)) {
+      rows.push({ id, ...catalog[id] })
+    }
+  }
+  return rows
 }

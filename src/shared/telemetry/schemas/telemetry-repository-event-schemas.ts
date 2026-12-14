@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { telemetryEventProperties } from './telemetry-event-properties'
 import {
   NESTED_REPO_COUNT_BUCKETS,
   NESTED_REPO_IMPORT_ACTIONS,
@@ -30,52 +31,36 @@ export const addRepoExistingWorkspaceContextSchema = {
   existing_linked_workspace_count: lazyZodSchema(() => z.number().int().min(0).max(50))
 } as const
 
-export const addRepoSetupStepActionEventSchema = lazyZodSchema(() =>
-  z
-    .object({
-      action: addRepoSetupStepActionSchema,
-      source: addRepoExistingWorkspaceSourceSchema.optional(),
-      existing_workspace_count: existingWorkspaceCountSchema.optional(),
-      existing_linked_workspace_count: z.number().int().min(0).max(50).optional(),
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
-export const addRepoExistingWorkspacesDetectedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...addRepoExistingWorkspaceContextSchema,
-      main_workspace_count: z.number().int().min(0).max(50),
-      branch_named_workspace_count: z.number().int().min(0).max(50),
-      detached_workspace_count: z.number().int().min(0).max(50),
-      custom_named_workspace_count: z.number().int().min(0).max(50),
-      sparse_workspace_count: z.number().int().min(0).max(50),
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
-export const addRepoDefaultCheckoutHandoffSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: addRepoDefaultCheckoutHandoffSourceSchema,
-      result: addRepoDefaultCheckoutHandoffResultSchema,
-      reason: addRepoDefaultCheckoutHandoffReasonSchema,
-      nth_repo_added: nthRepoAddedSchema
-    })
-    .strict()
-)
+export const addRepoSetupStepActionEventSchema = telemetryEventProperties(() => ({
+  action: addRepoSetupStepActionSchema,
+  source: addRepoExistingWorkspaceSourceSchema.optional(),
+  existing_workspace_count: existingWorkspaceCountSchema.optional(),
+  existing_linked_workspace_count: z.number().int().min(0).max(50).optional(),
+  nth_repo_added: nthRepoAddedSchema
+}))
+export const addRepoExistingWorkspacesDetectedSchema = telemetryEventProperties(() => ({
+  ...addRepoExistingWorkspaceContextSchema,
+  main_workspace_count: z.number().int().min(0).max(50),
+  branch_named_workspace_count: z.number().int().min(0).max(50),
+  detached_workspace_count: z.number().int().min(0).max(50),
+  custom_named_workspace_count: z.number().int().min(0).max(50),
+  sparse_workspace_count: z.number().int().min(0).max(50),
+  nth_repo_added: nthRepoAddedSchema
+}))
+export const addRepoDefaultCheckoutHandoffSchema = telemetryEventProperties(() => ({
+  source: addRepoDefaultCheckoutHandoffSourceSchema,
+  result: addRepoDefaultCheckoutHandoffResultSchema,
+  reason: addRepoDefaultCheckoutHandoffReasonSchema,
+  nth_repo_added: nthRepoAddedSchema
+}))
 
 // Strict enum-only failures keep raw errors off the wire.
-export const workspaceCreateFailedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      source: workspaceSourceSchema,
-      error_class: workspaceCreateErrorClassSchema,
-      nth_repo_added: nthRepoAddedSchema,
-      ...workspaceCreateFailedProperties
-    })
-    .strict()
-)
+export const workspaceCreateFailedSchema = telemetryEventProperties(() => ({
+  source: workspaceSourceSchema,
+  error_class: workspaceCreateErrorClassSchema,
+  nth_repo_added: nthRepoAddedSchema,
+  ...workspaceCreateFailedProperties
+}))
 
 export const setupScriptPromptModeSchema = lazyZodSchema(() =>
   z.enum(['import_available', 'configure_needed'])

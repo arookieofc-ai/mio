@@ -18,16 +18,6 @@ function normalizePathSegments(path: string): string[] {
   return path.replace(/\\/g, '/').replace(/\/+$/g, '').split('/').filter(Boolean)
 }
 
-function labelForDepth(item: RepoDisplayLabelItem, depth: number): string {
-  const segments = normalizePathSegments(item.path)
-  const suffix = segments.slice(Math.max(0, segments.length - depth))
-  if (suffix.length === 0) {
-    return item.displayName
-  }
-  suffix[suffix.length - 1] = item.displayName
-  return suffix.join('/')
-}
-
 function hasDuplicateLabels(labels: readonly string[]): boolean {
   return new Set(labels).size !== labels.length
 }
@@ -52,15 +42,18 @@ export function getRepoDisplayLabelsByPath(
     if (collidingItems.length < 2) {
       continue
     }
-    const maxDepth = Math.max(
-      ...collidingItems.map((item) => normalizePathSegments(item.path).length)
-    )
-    let depth = 1
-    let nextLabels = collidingItems.map((item) => labelForDepth(item, depth))
-    while (depth < maxDepth && hasDuplicateLabels(nextLabels)) {
+    const displayPaths = collidingItems.map((item) => {
+      const segments = normalizePathSegments(item.path)
+      segments[Math.max(0, segments.length - 1)] = item.displayName
+      return segments
+    })
+    const maxDepth = Math.max(...displayPaths.map((parts) => parts.length))
+    let depth = 0
+    let nextLabels: string[]
+    do {
       depth += 1
-      nextLabels = collidingItems.map((item) => labelForDepth(item, depth))
-    }
+      nextLabels = displayPaths.map((parts) => parts.slice(-depth).join('/'))
+    } while (depth < maxDepth && hasDuplicateLabels(nextLabels))
     collidingItems.forEach((item, index) => {
       labels.set(getRepoDisplayLabelKey(item), nextLabels[index] ?? item.displayName)
     })

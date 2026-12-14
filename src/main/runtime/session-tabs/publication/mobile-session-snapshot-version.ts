@@ -1,13 +1,14 @@
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { mobileSnapshotInventoryOnlyChanged } from './mobile-session-snapshot-equality'
+import { mobileSnapshotInventoryOnlyChanged as inventoryOnlyChanged } from './mobile-session-snapshot-equality'
 
 /** The snapshot as stored: its version moves past the stored one so readers always see a newer stamp. */
 export function stampMobileSnapshotVersion(
   snapshot: RuntimeMobileSessionTabsSnapshot,
-  existing: RuntimeMobileSessionTabsSnapshot | undefined
+  existing: RuntimeMobileSessionTabsSnapshot | undefined,
+  mode: 'preserve' | 'advance' = 'preserve'
 ): RuntimeMobileSessionTabsSnapshot {
   // Catalog-only metadata advances renderer admission, not the phone's visible publication.
-  if (existing && mobileSnapshotInventoryOnlyChanged(existing, snapshot)) {
+  if (existing && mode === 'preserve' && inventoryOnlyChanged(existing, snapshot)) {
     return { ...snapshot, snapshotVersion: existing.snapshotVersion }
   }
   const snapshotVersion = existing

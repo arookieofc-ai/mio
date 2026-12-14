@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { AutomationRowMark } from '../../../../../src/shared/automations/automation-chat-row'
+import type { AutomationChatRowFrameDisplay } from '../../../../../src/shared/automations/automation-chat-row'
 import { botWaitTimeFormat } from '../../../../../src/shared/bots/bot-row-line'
 import {
   MobileNativeChatEventName,
@@ -30,17 +30,8 @@ export function MobileAutomationRowFrame({
   fontScale,
   testID,
   children
-}: {
-  mark: AutomationRowMark
-  lead: string
-  name: string
-  status?: string | null
-  leadIsVerb?: boolean
-  /** A red ✕ on the mark: it couldn't start or finish. */
-  failed?: boolean
-  timestamp: number | null
+}: AutomationChatRowFrameDisplay<ReactNode> & {
   disclosureKey: string
-  action?: ReactNode
   /** The line under the name, such as "Couldn't start · 2:14 AM"; the row then shows no time. */
   subtitle?: { node: ReactNode; label: string }
   fontScale: number

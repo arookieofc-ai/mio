@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
+import { reviewLabel, reviewRow } from '../source-control-style-builders'
 
 export const diffStylesSheet = themedStyleSheet((colors) => ({
   state: {
@@ -10,9 +11,7 @@ export const diffStylesSheet = themedStyleSheet((colors) => ({
     padding: spacing.xl
   },
   stateTitle: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
+    ...reviewLabel<'700', number>(colors.textPrimary, 16, '700'),
     marginBottom: spacing.xs
   },
   stateText: {
@@ -28,15 +27,9 @@ export const diffStylesSheet = themedStyleSheet((colors) => ({
     borderRadius: radii.control,
     backgroundColor: colors.bgRaised
   },
-  retryText: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '600'
-  },
+  retryText: reviewLabel(colors.textPrimary, typography.bodySize, '600'),
   diffDrawerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    ...reviewRow('center', spacing.md),
     paddingBottom: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle
@@ -45,11 +38,7 @@ export const diffStylesSheet = themedStyleSheet((colors) => ({
     flex: 1,
     minWidth: 0
   },
-  diffDrawerTitle: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '700'
-  },
+  diffDrawerTitle: reviewLabel(colors.textPrimary, typography.bodySize, '700'),
   diffDrawerMeta: {
     color: colors.textMuted,
     fontSize: typography.metaSize,
@@ -81,9 +70,7 @@ export const diffStylesSheet = themedStyleSheet((colors) => ({
     marginBottom: spacing.sm
   },
   diffLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs,
+    ...reviewRow('flex-start', spacing.xs),
     paddingVertical: 2,
     paddingHorizontal: spacing.xs
   },

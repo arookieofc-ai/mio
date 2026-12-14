@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseJsonOrNull } from '../../json-stream/parse-json-or-null'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   textGenerationFailure,
@@ -34,13 +35,7 @@ export function parseKimiGenerationOutput(stdout: string): GenerationOutputParse
     if (!line.trim()) {
       continue
     }
-    let value: unknown
-    try {
-      value = JSON.parse(line)
-    } catch {
-      return { ok: false, ...textGenerationFailure('kimiUnreadableOutput') }
-    }
-    const parsed = messageSchema.safeParse(value)
+    const parsed = messageSchema.safeParse(parseJsonOrNull(line))
     if (!parsed.success) {
       return { ok: false, ...textGenerationFailure('kimiUnreadableOutput') }
     }

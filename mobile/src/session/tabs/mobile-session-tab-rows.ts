@@ -244,16 +244,6 @@ export function countMobileSessionDesktopTabs(tabs: readonly { tab: MobileSessio
   return new Set(tabs.map((row) => desktopTabKey(row.tab))).size
 }
 
-function mostUrgent(states: readonly (AgentDotState | undefined)[]): AgentDotState | undefined {
-  return states.reduce<AgentDotState | undefined>(
-    (best, state) =>
-      state && (!best || AGENT_LIST_STATUS_RANK[state] < AGENT_LIST_STATUS_RANK[best])
-        ? state
-        : best,
-    undefined
-  )
-}
-
 /** Each desktop tab's panes, in tab order: a split's panes share its key, a lone tab has one. */
 function panesByDesktopTab<T extends MobileSessionTabSummary>(
   tabs: readonly T[]
@@ -281,7 +271,13 @@ export function groupMobileSessionSplitTabs<T extends MobileSessionTabSummary>(
       entries.push({ kind: 'tab', key: panes[0].tab.id, tab: panes[0] })
       continue
     }
-    const dotState = mostUrgent(panes.map((pane) => pane.dotState))
+    const dotState = panes.reduce<AgentDotState | undefined>(
+      (best, { dotState: state }) =>
+        state && (!best || AGENT_LIST_STATUS_RANK[state] < AGENT_LIST_STATUS_RANK[best])
+          ? state
+          : best,
+      undefined
+    )
     entries.push({
       kind: 'split',
       key,

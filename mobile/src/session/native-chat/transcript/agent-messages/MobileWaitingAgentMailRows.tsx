@@ -19,6 +19,7 @@ import {
 } from './use-mobile-footer-row-on-screen'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { queuedImageCountLabel } from '../../input/queued-messages/mobile-queued-image-count-label'
 
 /** Other agents' waiting mail, after the conversation's live activity: it is not part of the turn.
  *  Memoized, so a streaming update redraws it only when the mail, its actions or the text scale change. */
@@ -115,15 +116,14 @@ const MobileWaitingAgentMailRow = memo(function MobileWaitingAgentMailRow({
 })
 
 /** The waiting message's images as its queued card counted them; they show in full once delivered. */
-function MobileQueuedImageCount({
-  message
-}: {
-  message: NativeChatMessage
-}): React.JSX.Element | null {
+function MobileQueuedImageCount({ message }: { message: NativeChatMessage }) {
   const colors = useMobileColors()
   const queuedMessageStyles = useThemedStyles(queuedMessageStylesSheet)
   const t = useMobileTranslation()
-  const count = message.blocks.filter((block) => block.type === 'image-ref').length
+  const count = message.blocks.reduce(
+    (count, block) => count + (block.type === 'image-ref' ? 1 : 0),
+    0
+  )
   if (count === 0) {
     return null
   }
@@ -131,11 +131,7 @@ function MobileQueuedImageCount({
     <View
       style={queuedMessageStyles.metaLine}
       accessible
-      accessibilityLabel={
-        count === 1
-          ? t('session.queuedMessageCardRow.images_one', '{{count}} image', { count })
-          : t('session.queuedMessageCardRow.images_other', '{{count}} images', { count })
-      }
+      accessibilityLabel={queuedImageCountLabel(t, count)}
     >
       <ImageIcon size={12} color={colors.textSecondary} strokeWidth={2} />
       <Text style={queuedMessageStyles.metaText}>{count}</Text>

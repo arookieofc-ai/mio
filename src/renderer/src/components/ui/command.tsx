@@ -333,6 +333,11 @@ function CommandGroup({
   )
 }
 
+const commandItemClassName = (
+  variants: VariantProps<typeof commandItemVariants>,
+  className?: string
+): string => cn(COMMAND_ITEM_BASE_CLASS, commandItemVariants(variants), className)
+
 function CommandItem({
   className,
   selection,
@@ -348,11 +353,7 @@ function CommandItem({
       <CommandPrimitive.Item
         ref={ref}
         data-slot="command-item"
-        className={cn(
-          COMMAND_ITEM_BASE_CLASS,
-          commandItemVariants({ selection, density, emphasis, shape }),
-          className
-        )}
+        className={commandItemClassName({ selection, density, emphasis, shape }, className)}
         {...props}
       />
     </TextTooltip>
@@ -395,11 +396,7 @@ function CommandOption({
       // Like cmdk, moving over the already-highlighted option does no work.
       onPointerMove={disabled || selected ? undefined : onHighlight}
       onClick={disabled ? undefined : onSelect}
-      className={cn(
-        COMMAND_ITEM_BASE_CLASS,
-        commandItemVariants({ selection, density, emphasis, shape }),
-        className
-      )}
+      className={commandItemClassName({ selection, density, emphasis, shape }, className)}
       {...props}
     />
   )

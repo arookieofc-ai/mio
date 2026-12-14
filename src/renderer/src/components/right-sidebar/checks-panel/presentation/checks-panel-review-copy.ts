@@ -11,8 +11,7 @@ import {
   type ChecksPanelReviewState,
   type ChecksPanelReviewStateInput
 } from '../review-state/checks-panel-review-state-model'
-
-type KeyedCopy = { key: string; fallback: string }
+import { checksPanelReviewCopy, type ChecksPanelReviewCopy } from './checks-panel-keyed-copy'
 
 /** Append current concurrent lookup failures or positive-unresolved evidence below blocker/no-review copy. */
 export function concurrentLookupDetail(
@@ -135,55 +134,32 @@ export function transientRefreshState(
 
 const HARD_ERROR_COPY: Record<
   'auth' | 'permission' | 'repo_unavailable' | 'gh_unavailable',
-  {
-    title: KeyedCopy
-    body: KeyedCopy
-  }
+  ChecksPanelReviewCopy
 > = {
-  auth: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.auth.title',
-      fallback: '{{provider}} authentication failed'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.auth.body',
-      fallback:
-        '{{provider}} could not authenticate the credentials available in this environment. Check the {{provider}} login or environment token, then retry.'
-    }
-  },
-  permission: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.permission.title',
-      fallback: '{{provider}} access denied'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.permission.body',
-      fallback:
-        "The current {{provider}} credentials cannot read this repository's {{reviewLabel}}s. Check the account, token scopes, and repository access, then retry."
-    }
-  },
-  repo_unavailable: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.repo.title',
-      fallback: '{{provider}} repository unavailable'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.repo.body',
-      fallback:
-        '{{provider}} could not resolve or access the repository for the current remote and account. Check the remote and repository access, then retry.'
-    }
-  },
-  gh_unavailable: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.cli.title',
-      fallback: '{{provider}} CLI unavailable'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.cli.body',
-      fallback:
-        'Mio could not run {{provider}} CLI in this environment. Set it up here, then retry.'
-    }
-  }
+  auth: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.auth.title',
+    '{{provider}} authentication failed',
+    'auto.components.right.sidebar.checks.panel.review.auth.body',
+    '{{provider}} could not authenticate the credentials available in this environment. Check the {{provider}} login or environment token, then retry.'
+  ),
+  permission: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.permission.title',
+    '{{provider}} access denied',
+    'auto.components.right.sidebar.checks.panel.review.permission.body',
+    "The current {{provider}} credentials cannot read this repository's {{reviewLabel}}s. Check the account, token scopes, and repository access, then retry."
+  ),
+  repo_unavailable: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.repo.title',
+    '{{provider}} repository unavailable',
+    'auto.components.right.sidebar.checks.panel.review.repo.body',
+    '{{provider}} could not resolve or access the repository for the current remote and account. Check the remote and repository access, then retry.'
+  ),
+  gh_unavailable: checksPanelReviewCopy(
+    'auto.components.right.sidebar.checks.panel.review.cli.title',
+    '{{provider}} CLI unavailable',
+    'auto.components.right.sidebar.checks.panel.review.cli.body',
+    'Mio could not run {{provider}} CLI in this environment. Set it up here, then retry.'
+  )
 }
 
 export function hardRefreshErrorState(
@@ -208,76 +184,61 @@ export function hardRefreshErrorState(
 const SKIPPED_COPY: Partial<
   Record<
     GitHubPRRefreshSkippedReason,
-    { title: KeyedCopy; body: KeyedCopy; recovery: ChecksPanelRecoveryAction[] }
+    ChecksPanelReviewCopy & { recovery: ChecksPanelRecoveryAction[] }
   >
 > = {
   disconnected: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.disconnected.title',
-      fallback: 'Host disconnected'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.disconnected.body',
-      fallback:
-        "This repository's execution host is disconnected, so Mio cannot refresh {{reviewLabel}} status."
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.skipped.disconnected.title',
+      'Host disconnected',
+      'auto.components.right.sidebar.checks.panel.review.skipped.disconnected.body',
+      "This repository's execution host is disconnected, so Mio cannot refresh {{reviewLabel}} status."
+    ),
     recovery: ['retry']
   },
   bare: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.bare.title',
-      fallback: 'Bare repository'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.bare.body',
-      fallback: 'This repository is bare, so {{reviewLabel}} status is not available here.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.skipped.bare.title',
+      'Bare repository',
+      'auto.components.right.sidebar.checks.panel.review.skipped.bare.body',
+      'This repository is bare, so {{reviewLabel}} status is not available here.'
+    ),
     recovery: []
   },
   archived: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.archived.title',
-      fallback: 'Repository archived'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.archived.body',
-      fallback: 'This repository is archived, so Mio is not refreshing {{reviewLabel}} status.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.skipped.archived.title',
+      'Repository archived',
+      'auto.components.right.sidebar.checks.panel.review.skipped.archived.body',
+      'This repository is archived, so Mio is not refreshing {{reviewLabel}} status.'
+    ),
     recovery: []
   },
   'not-git': {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.not_git.title',
-      fallback: 'Not a Git repository'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.not_git.body',
-      fallback: 'Mio could not treat this folder as a Git repository for {{reviewLabel}} status.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.skipped.not_git.title',
+      'Not a Git repository',
+      'auto.components.right.sidebar.checks.panel.review.skipped.not_git.body',
+      'Mio could not treat this folder as a Git repository for {{reviewLabel}} status.'
+    ),
     recovery: []
   },
   'host-off': {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.host_off.title',
-      fallback: 'WSL host is off'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.host_off.body',
-      fallback:
-        'Mio refreshes {{reviewLabel}} status through this project’s WSL host, which is off. Reconnect it to refresh.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.skipped.host_off.title',
+      'WSL host is off',
+      'auto.components.right.sidebar.checks.panel.review.skipped.host_off.body',
+      'Mio refreshes {{reviewLabel}} status through this project’s WSL host, which is off. Reconnect it to refresh.'
+    ),
     recovery: []
   },
   remote: {
-    title: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.remote.title',
-      fallback: 'Remote-only context'
-    },
-    body: {
-      key: 'auto.components.right.sidebar.checks.panel.review.skipped.remote.body',
-      fallback:
-        'Mio could not refresh {{reviewLabel}} status for this remote context. Retry after the host is available.'
-    },
+    ...checksPanelReviewCopy(
+      'auto.components.right.sidebar.checks.panel.review.skipped.remote.title',
+      'Remote-only context',
+      'auto.components.right.sidebar.checks.panel.review.skipped.remote.body',
+      'Mio could not refresh {{reviewLabel}} status for this remote context. Retry after the host is available.'
+    ),
     recovery: ['retry']
   }
 }

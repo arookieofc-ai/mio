@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { positionEditorContextMenu } from '../dom-context-menu-boundary'
 import {
   BookOpenText,
   Braces,
@@ -19,6 +20,11 @@ import {
   useCodeIntelligenceStore,
   type CodeContextMenuRequest
 } from '@/store/code-intelligence/use-code-intelligence-store'
+
+const MENU_ITEM_CLASS =
+  'flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground'
+const MENU_ITEM_WITH_DISABLED_STYLE = `${MENU_ITEM_CLASS} disabled:opacity-45`
+const SHORTCUT_CLASS = 'font-mono text-[10px] text-muted-foreground'
 
 const MENU_SHORTCUTS = {
   definition: 'Ctrl+B',
@@ -52,14 +58,7 @@ export function CodeEditorContextMenu({
   const beginRename = useCodeIntelligenceStore((s) => s.beginRename)
 
   useEffect(() => {
-    const rect = panelRef.current?.getBoundingClientRect()
-    if (!rect) {
-      return
-    }
-    setCoords({
-      x: Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8)),
-      y: Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8))
-    })
+    positionEditorContextMenu({ x: menu.x, y: menu.y }, panelRef.current, setCoords)
   }, [menu.x, menu.y])
 
   useEffect(() => {
@@ -111,15 +110,13 @@ export function CodeEditorContextMenu({
           onClose()
           void runGoto({ ...navPayload, kind: 'definition' })
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+        className={MENU_ITEM_CLASS}
       >
         <span className="flex items-center gap-2">
           <Navigation className="size-3.5 text-primary" />
           {t('auto.components.editor.codeIntelligence.goToDefinition', 'Go to Definition')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
-          {MENU_SHORTCUTS.definition}
-        </span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.definition}</span>
       </button>
 
       {menu.navigation?.showDocumentation && (
@@ -130,7 +127,7 @@ export function CodeEditorContextMenu({
             onClose()
             menu.navigation?.showDocumentation?.({ line: menu.line, column: menu.column })
           }}
-          className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+          className={MENU_ITEM_CLASS}
         >
           <span className="flex items-center gap-2">
             <BookOpenText className="size-3.5 text-muted-foreground" />
@@ -148,7 +145,7 @@ export function CodeEditorContextMenu({
             onClose()
             void previewDefinition(navPayload)
           }}
-          className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+          className={MENU_ITEM_CLASS}
         >
           <span className="flex items-center gap-2">
             <PanelTop className="size-3.5 text-muted-foreground" />
@@ -168,15 +165,13 @@ export function CodeEditorContextMenu({
           onClose()
           void runGoto({ ...navPayload, kind: 'typeDefinition' })
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+        className={MENU_ITEM_CLASS}
       >
         <span className="flex items-center gap-2">
           <Braces className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.goToTypeDefinition', 'Go to Type Definition')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
-          {MENU_SHORTCUTS.typeDefinition}
-        </span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.typeDefinition}</span>
       </button>
 
       <button
@@ -186,15 +181,13 @@ export function CodeEditorContextMenu({
           onClose()
           void runGoto({ ...navPayload, kind: 'implementation' })
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+        className={MENU_ITEM_CLASS}
       >
         <span className="flex items-center gap-2">
           <Braces className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.goToImplementation', 'Go to Implementation')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
-          {MENU_SHORTCUTS.implementation}
-        </span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.implementation}</span>
       </button>
 
       <button
@@ -204,15 +197,13 @@ export function CodeEditorContextMenu({
           onClose()
           void runFindReferences(navPayload)
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+        className={MENU_ITEM_CLASS}
       >
         <span className="flex items-center gap-2">
           <FileSearch className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.findReferences', 'Find References')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
-          {MENU_SHORTCUTS.references}
-        </span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.references}</span>
       </button>
 
       <DocumentActionMenuItems menu={menu} onClose={onClose} />
@@ -224,13 +215,13 @@ export function CodeEditorContextMenu({
           onClose()
           void beginRename(navPayload)
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground disabled:opacity-45"
+        className={MENU_ITEM_WITH_DISABLED_STYLE}
       >
         <span className="flex items-center gap-2">
           <Pencil className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.renameSymbol', 'Rename Symbol')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">{MENU_SHORTCUTS.rename}</span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.rename}</span>
       </button>
 
       <button
@@ -246,15 +237,13 @@ export function CodeEditorContextMenu({
             text: menu.text
           })
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+        className={MENU_ITEM_CLASS}
       >
         <span className="flex items-center gap-2">
           <ListTree className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.fileStructure', 'File Structure')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
-          {MENU_SHORTCUTS.outline}
-        </span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.outline}</span>
       </button>
 
       <div className="my-1 border-t border-border/70" />
@@ -267,13 +256,13 @@ export function CodeEditorContextMenu({
           onClose()
           onRunCommand('cut')
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground disabled:opacity-45"
+        className={MENU_ITEM_WITH_DISABLED_STYLE}
       >
         <span className="flex items-center gap-2">
           <Scissors className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.cut', 'Cut')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">{MENU_SHORTCUTS.cut}</span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.cut}</span>
       </button>
 
       <button
@@ -284,13 +273,13 @@ export function CodeEditorContextMenu({
           onClose()
           onRunCommand('copy')
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground disabled:opacity-45"
+        className={MENU_ITEM_WITH_DISABLED_STYLE}
       >
         <span className="flex items-center gap-2">
           <Copy className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.copy', 'Copy')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">{MENU_SHORTCUTS.copy}</span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.copy}</span>
       </button>
 
       <button
@@ -301,13 +290,13 @@ export function CodeEditorContextMenu({
           onClose()
           onRunCommand('paste')
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground disabled:opacity-45"
+        className={MENU_ITEM_WITH_DISABLED_STYLE}
       >
         <span className="flex items-center gap-2">
           <ClipboardPaste className="size-3.5 text-muted-foreground" />
           {t('auto.components.editor.codeIntelligence.paste', 'Paste')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">{MENU_SHORTCUTS.paste}</span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.paste}</span>
       </button>
 
       <button
@@ -317,14 +306,12 @@ export function CodeEditorContextMenu({
           onClose()
           onRunCommand('select-all')
         }}
-        className="flex w-full items-center justify-between gap-4 rounded px-2 py-1 text-xs hover:bg-accent hover:text-accent-foreground"
+        className={MENU_ITEM_CLASS}
       >
         <span className="pl-5">
           {t('auto.components.editor.codeIntelligence.selectAll', 'Select All')}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">
-          {MENU_SHORTCUTS.selectAll}
-        </span>
+        <span className={SHORTCUT_CLASS}>{MENU_SHORTCUTS.selectAll}</span>
       </button>
     </div>
   )

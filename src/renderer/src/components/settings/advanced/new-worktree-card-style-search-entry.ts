@@ -1,6 +1,6 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../search/settings-search-keywords'
+import { experimentalKeyword, translateSearchKeyword } from '../search/settings-search-keywords'
 
 export function getNewWorktreeCardStyleSearchEntry(): SettingsSearchEntry {
   return {
@@ -13,10 +13,7 @@ export function getNewWorktreeCardStyleSearchEntry(): SettingsSearchEntry {
       'Choose how workspace cards look in the sidebar.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.experimental.search.0d24759f14',
-        'experimental'
-      ),
+      ...experimentalKeyword(),
       ...translateSearchKeyword(
         'auto.components.settings.experimental.search.newWorktreeCardStyle.card',
         'card'

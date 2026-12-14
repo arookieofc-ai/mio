@@ -38,13 +38,11 @@ export function totalHomeStats(
 /** Whole days, else whole hours, else minutes: the tile has room for one unit. */
 export function formatHomeAgentTime(ms: number, t: Translate): string {
   const minutes = Math.max(0, Math.floor(ms / 60_000))
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-  if (days > 0) {
-    return t('home.stats.days', '{{days}}d', { days })
-  }
-  if (hours > 0) {
-    return t('home.stats.hours', '{{hours}}h', { hours })
+  if (minutes >= 60) {
+    const hours = Math.floor(minutes / 60)
+    return hours >= 24
+      ? t('home.stats.days', '{{days}}d', { days: Math.floor(hours / 24) })
+      : t('home.stats.hours', '{{hours}}h', { hours })
   }
   return t('home.stats.minutes', '{{minutes}}m', { minutes })
 }

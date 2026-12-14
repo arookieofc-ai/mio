@@ -2,11 +2,10 @@ import { StyleSheet } from 'react-native'
 import { spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
+const previewViewport = (backgroundColor: string) => ({ flex: 1, backgroundColor })
+
 export const filePreviewStylesSheet = themedStyleSheet((colors) => ({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
+  container: previewViewport(colors.bgBase),
   header: {
     backgroundColor: colors.bgBase
   },
@@ -27,10 +26,7 @@ export const filePreviewStylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.bodySize,
     textAlign: 'center'
   },
-  scroll: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
+  scroll: previewViewport(colors.bgBase),
   textContent: {
     padding: spacing.lg,
     paddingBottom: spacing.xl
@@ -61,10 +57,7 @@ export const filePreviewStylesSheet = themedStyleSheet((colors) => ({
     color: colors.textSecondary,
     fontSize: typography.metaSize
   },
-  imageContainer: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
+  imageContainer: previewViewport(colors.bgBase),
   editContainer: {
     flex: 1,
     backgroundColor: colors.bgBase,
@@ -131,10 +124,7 @@ export const chatAttachmentPreviewStylesSheet = themedStyleSheet((colors, scheme
   saveButtonDisabled: {
     opacity: 0.42
   },
-  scroll: {
-    flex: 1,
-    backgroundColor: colors.editorSurface
-  },
+  scroll: previewViewport(colors.editorSurface),
   textContent: {
     padding: spacing.md,
     paddingBottom: spacing.xl

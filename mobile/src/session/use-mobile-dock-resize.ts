@@ -8,7 +8,7 @@ import {
   loadHostDockWidth,
   saveHostDockWidth
 } from '../storage/preferences'
-import { SESSION_DOCK_MIN_MAIN_WIDTH } from './session-panel-host'
+import { DOCKED_PANEL_MIN_MAIN_WIDTH } from '../layout/docked-panel-width'
 
 type MobileDockResize = {
   dockWidth: number
@@ -18,7 +18,7 @@ type MobileDockResize = {
 function clampDockWidthForRow(width: number, availableWidth: number): number {
   const maxForRow =
     Number.isFinite(availableWidth) && availableWidth > 0
-      ? Math.max(HOST_DOCK_MIN_WIDTH, availableWidth - SESSION_DOCK_MIN_MAIN_WIDTH)
+      ? Math.max(HOST_DOCK_MIN_WIDTH, availableWidth - DOCKED_PANEL_MIN_MAIN_WIDTH)
       : HOST_DOCK_MAX_WIDTH
   return Math.min(Math.min(HOST_DOCK_MAX_WIDTH, maxForRow), clampHostDockWidth(width))
 }

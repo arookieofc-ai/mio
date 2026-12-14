@@ -12,7 +12,8 @@ import { MAX_TAIL_CHARS, MAX_TAIL_LINES, MAX_TAIL_PARTIAL_CHARS } from './termin
 import { maxUpwardCursorReach } from './terminal-tail-redraw-reach'
 import {
   appendNormalizedToMultilineTailBufferUnwindowed,
-  type RetainedTailRedrawCursor
+  type RetainedTailRedrawCursor,
+  type TerminalTailAppendResult
 } from './terminal-tail-redraw-buffer'
 
 type RetainedTailLineStats = {
@@ -125,14 +126,7 @@ export function appendNormalizedToTailBuffer(
   previousPartialLine: string,
   normalizedChunk: string,
   previousRedrawCursor: RetainedTailRedrawCursor | null = null
-): {
-  lines: string[]
-  partialLine: string
-  redrawCursor: RetainedTailRedrawCursor | null
-  truncated: boolean
-  newCompleteLines: number
-  newlyCompletedLines: string[]
-} {
+): TerminalTailAppendResult {
   if (normalizedChunk.length === 0) {
     return {
       lines: previousLines,
@@ -225,14 +219,7 @@ function appendNormalizedToMultilineTailBuffer(
   normalizedChunk: string,
   previousPartialWasCapped: boolean,
   previousRedrawCursor: RetainedTailRedrawCursor | null
-): {
-  lines: string[]
-  partialLine: string
-  redrawCursor: RetainedTailRedrawCursor | null
-  truncated: boolean
-  newCompleteLines: number
-  newlyCompletedLines: string[]
-} {
+): TerminalTailAppendResult {
   const windowRows =
     maxUpwardCursorReach(
       normalizedChunk,

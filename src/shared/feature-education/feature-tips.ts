@@ -1,3 +1,4 @@
+import { normalizeOrderedSeenIds } from './normalize-ordered-seen-ids'
 import {
   hasFeatureInteraction,
   type FeatureInteractionState
@@ -170,17 +171,7 @@ export function isFeatureTipSeenId(value: unknown): value is FeatureTipSeenId {
 }
 
 export function normalizeFeatureTipIds(value: unknown): FeatureTipSeenId[] {
-  if (!Array.isArray(value)) {
-    return []
-  }
-
-  const seen = new Set<FeatureTipSeenId>()
-  for (const item of value) {
-    if (isFeatureTipSeenId(item)) {
-      seen.add(item)
-    }
-  }
-  return [...seen]
+  return normalizeOrderedSeenIds(value, isFeatureTipSeenId)
 }
 
 export function getCompletedFeatureTipIds(state: CompletedFeatureTipState): Set<FeatureTipId> {

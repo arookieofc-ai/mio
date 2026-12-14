@@ -2,11 +2,16 @@ import type { TerminalGitHubPRLink } from '../../../shared/terminal/links/termin
 import type { PtyIncarnationId } from '../../../shared/terminal/pty/lifecycle/pty-incarnation'
 import type { TerminalExitCause } from '../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
 
-export type DataEvent = {
+type SessionEvent<Event extends string, Payload> = {
   type: 'event'
-  event: 'data'
+  event: Event
   sessionId: string
-  payload: {
+  payload: Payload
+}
+
+export type DataEvent = SessionEvent<
+  'data',
+  {
     data: string
     seq?: number
     rawLength?: number
@@ -14,44 +19,30 @@ export type DataEvent = {
     /** Legacy v23 name retained for old adapter fixtures. */
     sequenceChars?: number
   }
-}
+>
 
-export type ExitEvent = {
-  type: 'event'
-  event: 'exit'
-  sessionId: string
-  /** Older daemons omit cause; treat it as unknown instead of inferring a cause from the exit code (STA-4536). */
-  payload: { code: number; incarnationId?: PtyIncarnationId; cause?: TerminalExitCause }
-}
+/** Older daemons omit cause; treat it as unknown instead of inferring a cause from the exit code (STA-4536). */
+export type ExitEvent = SessionEvent<
+  'exit',
+  { code: number; incarnationId?: PtyIncarnationId; cause?: TerminalExitCause }
+>
 
-export type TerminalErrorEvent = {
-  type: 'event'
-  event: 'terminalError'
-  sessionId: string
-  payload: { message: string }
-}
+export type TerminalErrorEvent = SessionEvent<'terminalError', { message: string }>
 
 // Handoffs and gaps must share byte-stream order; older mains tolerate unknown events.
 
 /** Transfer scan authority at this stream position, including incomplete escapes and deferred subscriptions. */
-export type SessionBackgroundMarkerEvent = {
-  type: 'event'
-  event: 'sessionBackgroundMarker'
-  sessionId: string
-  payload: {
+export type SessionBackgroundMarkerEvent = SessionEvent<
+  'sessionBackgroundMarker',
+  {
     background: boolean
     scanSeedAnsi?: string
     mode2031PendingSubscribe?: true
   }
-}
+>
 
 /** Only the monitoring stream loses bytes; the daemon emulator retains the complete terminal model. */
-export type DataGapEvent = {
-  type: 'event'
-  event: 'dataGap'
-  sessionId: string
-  payload: { droppedChars: number; sequenceChars?: number }
-}
+export type DataGapEvent = SessionEvent<'dataGap', { droppedChars: number; sequenceChars?: number }>
 
 /** Daemon-authoritative notifications; main retains title/status scanning to include its synthetic frames. */
 export type DaemonTransientFact =
@@ -63,20 +54,10 @@ export type DaemonTransientFact =
   /** The foreground process exited or a late lookup found an agent; older mains ignore unknown kinds. */
   | { kind: 'foreground-changed' }
 
-export type TransientFactEvent = {
-  type: 'event'
-  event: 'transientFact'
-  sessionId: string
-  payload: DaemonTransientFact
-}
+export type TransientFactEvent = SessionEvent<'transientFact', DaemonTransientFact>
 
 /** The child may still run, but its PTY master no longer takes input; older mains ignore this. */
-export type InputClosedEvent = {
-  type: 'event'
-  event: 'inputClosed'
-  sessionId: string
-  payload: { incarnationId: PtyIncarnationId }
-}
+export type InputClosedEvent = SessionEvent<'inputClosed', { incarnationId: PtyIncarnationId }>
 
 export type DaemonEvent =
   | DataEvent

@@ -1,6 +1,10 @@
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../transport/rpc/rpc-operation'
 import type { RpcCompatibleReader } from '../../transport/rpc/rpc-operation-contract'
-import { settingsMember, settingsField } from '../../settings/mobile-settings-projection'
+import {
+  settingsResult,
+  settingsMember,
+  settingsField
+} from '../../settings/mobile-settings-projection'
 
 type HostListSettings = {
   showPinnedWorktreesInGroups: boolean
@@ -16,16 +20,11 @@ const hostListSettingsReader: RpcCompatibleReader<
 > = (raw) => {
   const settings = raw == null ? undefined : settingsMember(raw)
   const isOn = (key: string) => settings != null && settingsField(settings, key) === true
-  return {
-    compatible: true,
-    variant: 'host-list-settings',
-    value: {
-      showPinnedWorktreesInGroups: isOn('showPinnedWorktreesInGroups'),
-      compactWorktreeCards: isOn('compactWorktreeCards'),
-      newCardStyle: isOn('experimentalNewWorktreeCardStyle')
-    },
-    salvage: { droppedPaths: [], droppedCount: 0 }
-  }
+  return settingsResult('host-list-settings', {
+    showPinnedWorktreesInGroups: isOn('showPinnedWorktreesInGroups'),
+    compactWorktreeCards: isOn('compactWorktreeCards'),
+    newCardStyle: isOn('experimentalNewWorktreeCardStyle')
+  })
 }
 
 export const hostListSettingsRead = bindDeferredRpcOperation(

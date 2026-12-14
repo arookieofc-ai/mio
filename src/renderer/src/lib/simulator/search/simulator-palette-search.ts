@@ -5,13 +5,7 @@ import {
   resolvePaletteRepoForWorktree
 } from '../../workspace/search/palette-repo-resolution'
 import { getActiveSimulatorTabId } from './simulator-palette-active-tab'
-import { isClipboardTextByteLengthOverLimit } from '../../../../../shared/clipboard/clipboard-text'
-import {
-  comparePaletteTabResults,
-  isOmniboxPaletteTabFieldAllowed,
-  matchPaletteTabDocument,
-  preparePaletteTabQuery
-} from '../../../../../shared/palette-match/tab-match'
+import { searchOpenTabPalette } from '../../workspace/search/palette/search-open-tab-palette'
 import { buildPaletteTabDocument } from '../../../../../shared/palette-match/tab-document'
 import {
   buildOpenTabPaletteResult,
@@ -44,7 +38,7 @@ import type {
 import { formatSimulatorTabLabel } from '../tabs/simulator-tab-label'
 import type { Translate } from '../../../i18n/use-translate'
 
-export const SIMULATOR_PALETTE_QUERY_MAX_BYTES = 2 * 1024
+export { OPEN_TAB_PALETTE_QUERY_MAX_BYTES as SIMULATOR_PALETTE_QUERY_MAX_BYTES } from '../../workspace/search/palette/search-open-tab-palette'
 
 // Keep type aliases searchable but undisplayed; the icon already identifies emulator rows without redundant secondary text.
 export const SIMULATOR_TYPE_SEARCH_ALIASES = [
@@ -167,27 +161,13 @@ export function searchSimulatorTabs(
   t?: Translate
 ): SimulatorPaletteSearchResult[] {
   const context = options.context ?? createPaletteSearchContext(Date.now())
-  if (isClipboardTextByteLengthOverLimit(query, SIMULATOR_PALETTE_QUERY_MAX_BYTES)) {
-    return []
-  }
-  const prepared = preparePaletteTabQuery(query)
-  if (!prepared) {
-    return query.trim()
-      ? []
-      : entries.map((entry) => baseResult(entry, context, t)).sort(compareEmptyQueryResults)
-  }
-
-  const results: SimulatorPaletteSearchResult[] = []
-  for (const entry of entries) {
-    const match = matchPaletteTabDocument(entry.document, prepared, {
-      isFieldAllowed: options.fieldMode === 'omnibox' ? isOmniboxPaletteTabFieldAllowed : undefined
-    })
+  return searchOpenTabPalette(entries, query, options, compareEmptyQueryResults, (entry, match) => {
     if (!match) {
-      continue
+      return baseResult(entry, context, t)
     }
     const alias =
       match.typeAlias !== null ? SIMULATOR_TYPE_SEARCH_ALIASES[match.typeAlias.index] : undefined
-    results.push({
+    return {
       ...baseResult(entry, context, t),
       ...openTabPaletteMatchFields(match),
       // Alias ranges index search-only text; the icon explains the match, so never highlight them on the row.
@@ -198,10 +178,6 @@ export function searchSimulatorTabs(
         match.typeAliasMatches,
         SIMULATOR_TYPE_SEARCH_ALIASES
       )
-    })
-  }
-
-  return results.sort((left, right) =>
-    comparePaletteTabResults(left, right, compareEmptyQueryResults)
-  )
+    }
+  })
 }

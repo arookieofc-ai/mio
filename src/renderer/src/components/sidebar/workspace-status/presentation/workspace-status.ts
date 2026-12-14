@@ -1,4 +1,3 @@
-import React from 'react'
 import { CircleDot } from 'lucide-react'
 import type {
   WorkspaceStatus,
@@ -8,6 +7,7 @@ import {
   DEFAULT_WORKSPACE_STATUS_COLOR_ID,
   DEFAULT_WORKSPACE_STATUS_ICON_ID
 } from '../../../../../../shared/workspace/status/workspace-statuses'
+import { DEFAULT_STATUS_VISUALS as SHARED_DEFAULT_STATUS_VISUALS } from '../../../../../../shared/workspace/status/workspace-status-defaults'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -141,41 +141,15 @@ function getFallbackIconOption(t: Translate = translate): WorkspaceStatusIconOpt
   )
 }
 
-const DEFAULT_STATUS_VISUALS: Record<
-  string,
-  {
-    color: string
-    icon: string
-  }
-> = {
-  todo: {
-    color: 'neutral',
-    icon: 'circle'
-  },
-  'in-progress': {
-    color: 'conductor-progress',
-    icon: 'conductor-progress'
-  },
-  'in-review': {
-    color: 'conductor-review',
-    icon: 'conductor-review'
-  },
-  completed: {
-    color: 'conductor-done',
-    icon: 'conductor-done'
-  }
-}
+// Keep copies of the defaults and their rows so later shared mutations cannot change rendering.
+const DEFAULT_STATUS_VISUALS = Object.fromEntries(
+  Object.entries(SHARED_DEFAULT_STATUS_VISUALS).map(([id, visual]) => [id, { ...visual }])
+)
 
 export function getWorkspaceStatusVisualMeta(
   status: WorkspaceStatus | WorkspaceStatusDefinition,
   t?: Translate
-): {
-  tone: string
-  swatch: string
-  border: string
-  laneTint: string
-  icon: React.ComponentType<{ className?: string }>
-} {
+) {
   const statusId = typeof status === 'string' ? status : status.id
   const visual = typeof status === 'string' ? DEFAULT_STATUS_VISUALS[status] : status
   const colorId = visual?.color ?? DEFAULT_STATUS_VISUALS[statusId]?.color

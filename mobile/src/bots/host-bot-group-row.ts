@@ -2,7 +2,7 @@ import type { BotGroup } from '../../../src/shared/bots/bot-group'
 import { botGroupStatusOf } from '../../../src/shared/bots/bot-group-status'
 import { botGroupMemberBots } from '../../../src/shared/bots/bot-sidebar-entries'
 import type { WorkspaceListItem, Worktree } from '../worktree/workspace-list/workspace-list-types'
-import { mobileBotAvatarSource } from './host-bot-row-facts'
+import { mobileBotGroupFace } from './host-bot-row-facts'
 import type { ListedBot } from './host-bots-operations'
 
 type AgentRow = NonNullable<Worktree['agents']>[number]
@@ -33,11 +33,7 @@ export function hostBotGroupRow(input: {
       inFolderScanGroup: false,
       botGroupFacts: {
         group,
-        members: botGroupMemberBots(group, input.bots).map((bot) => ({
-          id: bot.id,
-          name: bot.name,
-          avatar: mobileBotAvatarSource(bot)
-        })),
+        members: botGroupMemberBots(group, input.bots).map(mobileBotGroupFace),
         dot: botGroupStatusOf(group, (paneKey) => input.agentByPaneKey.get(paneKey))
       }
     }

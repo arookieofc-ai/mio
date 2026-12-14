@@ -1,4 +1,8 @@
-import type { UsageChartBucket } from './usage-daily-chart-projection'
+import {
+  formatUsageUtcDay,
+  parseUsageUtcDay,
+  type UsageChartBucket
+} from './usage-daily-chart-projection'
 
 export type UsageDailyPriorBucket = {
   /** Per-series totals aligned with the chart's series order. */
@@ -12,24 +16,12 @@ export type UsageDailyPriorBucket = {
 
 const DAY_MS = 86_400_000
 
-function parseDayMs(day: string): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
-  if (!match) {
-    return null
-  }
-  const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-  return Number.isNaN(time) ? null : time
-}
-
 function shiftDay(day: string, deltaDays: number): string | null {
-  const time = parseDayMs(day)
+  const time = parseUsageUtcDay(day)
   if (time === null) {
     return null
   }
-  const date = new Date(time + deltaDays * DAY_MS)
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
-  const dayOfMonth = String(date.getUTCDate()).padStart(2, '0')
-  return `${date.getUTCFullYear()}-${month}-${dayOfMonth}`
+  return formatUsageUtcDay(time + deltaDays * DAY_MS)
 }
 
 /**
@@ -47,8 +39,8 @@ export function buildPriorBucketValues<T extends { day: string }>(
   if (displayedBuckets.length === 0 || allBuckets.length === 0) {
     return result
   }
-  const firstMs = parseDayMs(displayedBuckets[0].startDay)
-  const lastMs = parseDayMs(displayedBuckets.at(-1)!.endDay)
+  const firstMs = parseUsageUtcDay(displayedBuckets[0].startDay)
+  const lastMs = parseUsageUtcDay(displayedBuckets.at(-1)!.endDay)
   if (firstMs === null || lastMs === null) {
     return result
   }

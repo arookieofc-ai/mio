@@ -20,6 +20,25 @@ export async function writeGuestProbeEvidence(root, filename, evidence) {
   await writeFile(join(cache, filename), JSON.stringify(evidence, null, 2))
 }
 
+export function pressGuestLeftShift(page, childKey) {
+  return childKey(page, {
+    type: 'keyDown',
+    modifiers: 8,
+    key: 'Shift',
+    code: 'ShiftLeft',
+    windowsVirtualKeyCode: 16
+  })
+}
+
+export function releaseGuestLeftShift(page, childKey) {
+  return childKey(page, {
+    type: 'keyUp',
+    key: 'Shift',
+    code: 'ShiftLeft',
+    windowsVirtualKeyCode: 16
+  })
+}
+
 export function createHiddenGuestProbe({ html, port, pageId, awaitEvaluation = false }) {
   function serve() {
     return serveProbeHttp(HOST, port, (_request, response) => {

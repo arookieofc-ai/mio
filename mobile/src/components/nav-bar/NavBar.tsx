@@ -15,6 +15,7 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useWorkingSweep } from '../motion/use-working-motion'
 import { NAV_BAR_BUTTON_SIZE } from './NavBarButton'
+import { navBarSubtitleRow, navBarTitleRow, navBarTitleText } from './nav-bar-label-styles'
 
 export const NAV_BAR_HEIGHT = 52
 
@@ -237,23 +238,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
     maxWidth: '62%',
     alignItems: 'center'
   },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '600'
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    maxWidth: '100%'
-  },
-  subtitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    minWidth: 0
-  },
+  title: navBarTitleText(colors.textPrimary),
+  titleRow: navBarTitleRow(),
+  subtitleRow: navBarSubtitleRow(),
   subtitle: {
     color: colors.textSecondary,
     fontSize: 12,
@@ -265,12 +252,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     justifyContent: 'center',
     maxWidth: '100%'
   },
-  titleButtonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    maxWidth: '100%'
-  },
+  titleButtonRow: navBarTitleRow(),
   titleButtonText: {
     flexShrink: 1
   }

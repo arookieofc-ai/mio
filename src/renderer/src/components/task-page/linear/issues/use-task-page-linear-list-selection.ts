@@ -61,21 +61,20 @@ export function useTaskPageLinearListSelectionPrelude<Model extends TaskPageProv
     }
     return new Set(defaultLinearTeamSelection)
   })
-  const activeLinearIssues =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? linearProjectIssuesResult.items
-      : selectedLinearCustomView?.model === 'issue'
-        ? linearCustomViewIssuesResult.items
-        : linearIssues
-  const activeLinearIssueLoading =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? linearProjectIssuesLoading
-      : selectedLinearCustomView?.model === 'issue'
-        ? linearCustomViewContentsLoading
-        : linearLoading
+  const showProjectIssues = selectedLinearProject && linearProjectTab === 'issues'
+  const activeLinearIssues = showProjectIssues
+    ? linearProjectIssuesResult.items
+    : selectedLinearCustomView?.model === 'issue'
+      ? linearCustomViewIssuesResult.items
+      : linearIssues
+  const activeLinearIssueLoading = showProjectIssues
+    ? linearProjectIssuesLoading
+    : selectedLinearCustomView?.model === 'issue'
+      ? linearCustomViewContentsLoading
+      : linearLoading
   const activeLinearIssueError =
     linearStatus.credentialError ??
-    (selectedLinearProject && linearProjectTab === 'issues'
+    (showProjectIssues
       ? (linearProjectIssuesError ??
         (linearProjectIssuesResult.errors?.length
           ? linearIssueReadError(linearProjectIssuesResult.errors[0].message, t)
@@ -86,12 +85,11 @@ export function useTaskPageLinearListSelectionPrelude<Model extends TaskPageProv
             ? linearIssueReadError(linearCustomViewIssuesResult.errors[0].message, t)
             : null))
         : linearError)
-  const activeLinearIssueCollectionErrors =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? linearProjectIssuesResult.errors
-      : selectedLinearCustomView?.model === 'issue'
-        ? linearCustomViewIssuesResult.errors
-        : undefined
+  const activeLinearIssueCollectionErrors = showProjectIssues
+    ? linearProjectIssuesResult.errors
+    : selectedLinearCustomView?.model === 'issue'
+      ? linearCustomViewIssuesResult.errors
+      : undefined
   const activeLinearIssueHasCollectionError = (activeLinearIssueCollectionErrors?.length ?? 0) > 0
   const activeLinearIssueContextLabel = selectedLinearProject
     ? t('auto.components.TaskPage.linearProjectContext', 'Project: {{name}}', {
@@ -116,32 +114,28 @@ export function useTaskPageLinearListSelectionPrelude<Model extends TaskPageProv
     selectedLinearCustomView?.model === 'issue' &&
     Boolean(linearCustomViewIssuesResult.hasMore) &&
     linearCustomViewIssueLimit < LINEAR_ISSUE_LIST_MAX
-  const activeLinearIssuePage =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? linearProjectIssuePage
-      : selectedLinearCustomView?.model === 'issue'
-        ? linearCustomViewIssuePage
-        : linearIssuePage
-  const activeLinearIssueLoadingTargetPage =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? linearProjectIssueLoadingTargetPage
-      : selectedLinearCustomView?.model === 'issue'
-        ? linearCustomViewIssueLoadingTargetPage
-        : linearIssueLoadingTargetPage
-  const activeLinearIssueCanLoadMore =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? canLoadMoreLinearProjectIssues
-      : selectedLinearCustomView?.model === 'issue'
-        ? canLoadMoreLinearCustomViewIssues
-        : canLoadMorePlainLinearIssues
+  const activeLinearIssuePage = showProjectIssues
+    ? linearProjectIssuePage
+    : selectedLinearCustomView?.model === 'issue'
+      ? linearCustomViewIssuePage
+      : linearIssuePage
+  const activeLinearIssueLoadingTargetPage = showProjectIssues
+    ? linearProjectIssueLoadingTargetPage
+    : selectedLinearCustomView?.model === 'issue'
+      ? linearCustomViewIssueLoadingTargetPage
+      : linearIssueLoadingTargetPage
+  const activeLinearIssueCanLoadMore = showProjectIssues
+    ? canLoadMoreLinearProjectIssues
+    : selectedLinearCustomView?.model === 'issue'
+      ? canLoadMoreLinearCustomViewIssues
+      : canLoadMorePlainLinearIssues
   const activeLinearIssueCanRequestMore =
     activeLinearIssueCanLoadMore && !activeLinearIssueHasCollectionError
-  const activeLinearIssueLimit =
-    selectedLinearProject && linearProjectTab === 'issues'
-      ? linearProjectIssueLimit
-      : selectedLinearCustomView?.model === 'issue'
-        ? linearCustomViewIssueLimit
-        : linearIssueLimit
+  const activeLinearIssueLimit = showProjectIssues
+    ? linearProjectIssueLimit
+    : selectedLinearCustomView?.model === 'issue'
+      ? linearCustomViewIssueLimit
+      : linearIssueLimit
   const displayedLinearIssues = activeLinearIssues
   const linearIssueTeams = useMemo(() => {
     const seen = new Set<string>()

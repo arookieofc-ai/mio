@@ -6,31 +6,20 @@ type Server = ReturnType<typeof startOpenIdeaServer>
 type Candidate = OpenIdeaCompletion & { data?: unknown }
 
 function present(item: Candidate): OpenIdeaCompletion {
-  const {
-    label,
-    filterText,
-    sortText,
-    kind,
-    detail,
-    documentation,
-    insertText,
-    isSnippet,
-    replaceRange,
-    replaceRangeTab,
-    additionalEdits
-  } = item
+  // Preserve the invalid-item diagnostic at the first field.
+  const { label } = item
   return {
     label,
-    filterText,
-    sortText,
-    kind,
-    detail,
-    documentation,
-    insertText,
-    isSnippet,
-    replaceRange,
-    replaceRangeTab,
-    additionalEdits
+    filterText: item.filterText,
+    sortText: item.sortText,
+    kind: item.kind,
+    detail: item.detail,
+    documentation: item.documentation,
+    insertText: item.insertText,
+    isSnippet: item.isSnippet,
+    replaceRange: item.replaceRange,
+    replaceRangeTab: item.replaceRangeTab,
+    additionalEdits: item.additionalEdits
   }
 }
 

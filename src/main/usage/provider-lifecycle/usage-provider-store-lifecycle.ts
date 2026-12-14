@@ -13,7 +13,8 @@ import { readUsageCacheJson } from '../cache/usage-cache-json'
 import type {
   UsageProviderStoreState,
   UsageProviderStoreLifecycleConfig,
-  PublicUsageProviderScanState
+  PublicUsageProviderScanState,
+  UsageReportViews
 } from './usage-provider-store-contract'
 import { isMissingPathError as isMissingFileError } from '../../../shared/filesystem/missing-path-error'
 
@@ -24,7 +25,8 @@ const MAIN_THREAD_PARSE_MAX_BYTES = 8 * 1024 * 1024
 export abstract class UsageProviderStoreLifecycle<
   SourceKey extends string,
   State extends UsageProviderStoreState<SourceKey>,
-  DataPresenceKey extends string
+  DataPresenceKey extends string,
+  Views extends UsageReportViews
 > {
   // Per-source records belong to the worker and are excluded from report state.
   protected state: State
@@ -38,7 +40,12 @@ export abstract class UsageProviderStoreLifecycle<
 
   constructor(
     private readonly host: UsageStoreHost,
-    private readonly config: UsageProviderStoreLifecycleConfig<SourceKey, State, DataPresenceKey>
+    protected readonly config: UsageProviderStoreLifecycleConfig<
+      SourceKey,
+      State,
+      DataPresenceKey,
+      Views
+    >
   ) {
     this.writer = new UsageCacheSnapshotWriter(config.logTag, config.resolveCacheFile)
     const defaults = config.createDefaultState()

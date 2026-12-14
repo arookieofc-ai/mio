@@ -1,60 +1,4 @@
-export type FeatureInteractionId =
-  | 'workspace-board'
-  | 'workspace-agent-sessions'
-  | 'workspace-board-actions'
-  | 'cmd-j'
-  | 'cmd-j-workspace-open'
-  | 'cmd-j-browser-page-open'
-  | 'cmd-j-settings-open'
-  | 'cmd-j-quick-action'
-  | 'cmd-j-create-workspace'
-  | 'browser'
-  | 'browser-extensions'
-  | 'client-hosted-browser'
-  | 'browser-tab-created'
-  | 'tasks'
-  | 'github-tasks'
-  | 'gitlab-tasks'
-  | 'linear-tasks'
-  | 'jira-tasks'
-  | 'automations'
-  | 'automation-created'
-  | 'automation-run'
-  | 'browser-annotations'
-  | 'browser-annotations-sent-to-agent'
-  | 'browser-grab'
-  | 'markdown-file-created'
-  | 'workspace-creation'
-  | 'projects-collapse-all'
-  | 'agent-browser-setup'
-  | 'agent-browser-use'
-  | 'agent-orchestration-setup'
-  | 'agent-orchestration'
-  | 'ephemeral-vm-setup'
-  | 'mobile-emulator-agent-setup'
-  | 'ai-commit-generation'
-  | 'ai-pr-generation'
-  | 'claude-account-switching'
-  | 'computer-use-setup'
-  | 'computer-use'
-  | 'codex-account-switching'
-  | 'cookie-import'
-  | 'floating-workspace'
-  | 'floating-workspace-hidden'
-  | 'mobile-pairing'
-  | 'notifications'
-  | 'ports'
-  | 'quick-commands'
-  | 'resource-manager'
-  | 'review-notes'
-  | 'ssh'
-  | 'terminal-pane-split'
-  | 'terminal-panes'
-  | 'terminal-tabs'
-  | 'tab-splits'
-  | 'usage-tracking'
-  | 'voice-dictation'
-  | 'workspace-cleanup'
+export type FeatureInteractionId = (typeof FEATURE_INTERACTIONS)[number]['id']
 
 export type FeatureInteractionDefinition = {
   id: FeatureInteractionId
@@ -171,7 +115,7 @@ export const FEATURE_INTERACTIONS = [
     id: 'workspace-cleanup',
     interaction: 'workspace disk space scan, review, or cleanup action used'
   }
-] as const satisfies readonly FeatureInteractionDefinition[]
+] as const satisfies readonly { id: string; interaction: string }[]
 
 export const FEATURE_INTERACTION_IDS = FEATURE_INTERACTIONS.map((feature) => feature.id) as [
   FeatureInteractionId,

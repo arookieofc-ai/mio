@@ -23,7 +23,10 @@ import {
   selectMobileTasksJiraFilter,
   selectMobileTasksLinearFilter
 } from './mobile-tasks-filter-selection'
-import type { MobileTasksFilterPageKey } from './mobile-tasks-filter-pages'
+import {
+  mobileTasksFilterPageTitle,
+  type MobileTasksFilterPageKey
+} from './mobile-tasks-filter-page-labels'
 
 function optionLabel<T extends string>(options: readonly PickerOption<T>[], value: string): string {
   return options.find((option) => option.value === value)?.label ?? ''
@@ -104,13 +107,12 @@ function DrillGroup({
   )
 }
 
-export function GitHubItemsSections({
-  model,
-  pager
-}: {
+export type FilterSectionProps = {
   model: ConnectionPresentationModel
   pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+}
+
+export function GitHubItemsSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   return (
     <>
@@ -130,17 +132,17 @@ export function GitHubItemsSections({
         rows={[
           {
             page: 'repos',
-            title: t('tasks.filterSheet.repositories', 'Repositories'),
+            title: mobileTasksFilterPageTitle('repos', t),
             value: model.repoPickerLabel
           },
           {
             page: 'sort',
-            title: t('tasks.filterSheet.sort', 'Sort'),
+            title: mobileTasksFilterPageTitle('sort', t),
             value: model.sortLabel
           },
           model.githubIssueSourceRows.length > 0 && {
             page: 'issueSource',
-            title: t('tasks.filterSheet.issueSource', 'Issue source'),
+            title: mobileTasksFilterPageTitle('issueSource', t),
             value: model.githubIssueSourceLabel
           }
         ]}
@@ -149,13 +151,7 @@ export function GitHubItemsSections({
   )
 }
 
-export function GitHubProjectSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function GitHubProjectSections({ model, pager }: FilterSectionProps) {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const { activeGitHubProjectView, githubProjectTable, selectedGitHubProjectViewUrl } = model
@@ -166,24 +162,24 @@ export function GitHubProjectSections({
         rows={[
           {
             page: 'project',
-            title: t('tasks.filterSheet.project', 'Project'),
+            title: mobileTasksFilterPageTitle('project', t),
             value: model.activeProjectLabel
           },
           (githubProjectTable !== null || activeGitHubProjectView !== null) && {
             page: 'projectView',
-            title: t('tasks.filterSheet.view', 'View'),
+            title: mobileTasksFilterPageTitle('projectView', t),
             value: activeGitHubProjectView?.name
           },
           model.githubProjectAvailableSummaryFields.length > 0 && {
             page: 'projectFields',
-            title: t('tasks.filterSheet.fields', 'Fields'),
+            title: mobileTasksFilterPageTitle('projectFields', t),
             value: model.githubProjectFieldsLabel
           }
         ]}
       />
       {githubProjectTable ? (
         <ChoiceSection
-          title={t('tasks.filterSheet.sort', 'Sort')}
+          title={mobileTasksFilterPageTitle('sort', t)}
           options={model.githubProjectSortOptions}
           withSubtitles
           selected={model.githubProjectSortOverride?.fieldId ?? PROJECT_VIEW_DEFAULT_SORT}
@@ -203,13 +199,7 @@ export function GitHubProjectSections({
   )
 }
 
-export function GitLabSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function GitLabSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   return (
     <>
@@ -232,23 +222,17 @@ export function GitLabSections({
         rows={[
           {
             page: 'repos',
-            title: t('tasks.filterSheet.repositories', 'Repositories'),
+            title: mobileTasksFilterPageTitle('repos', t),
             value: model.repoPickerLabel
           },
-          { page: 'sort', title: t('tasks.filterSheet.sort', 'Sort'), value: model.sortLabel }
+          { page: 'sort', title: mobileTasksFilterPageTitle('sort', t), value: model.sortLabel }
         ]}
       />
     </>
   )
 }
 
-export function LinearSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function LinearSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   return (
     <>
@@ -263,12 +247,12 @@ export function LinearSections({
         rows={[
           {
             page: 'linearTeams',
-            title: t('tasks.filterSheet.teams', 'Teams'),
+            title: mobileTasksFilterPageTitle('linearTeams', t),
             value: model.linearTeamLabel
           },
           model.linearWorkspaces.length > 1 && {
             page: 'linearWorkspace',
-            title: t('tasks.filterSheet.workspace', 'Workspace'),
+            title: mobileTasksFilterPageTitle('linearWorkspace', t),
             value: model.linearWorkspaceLabel,
             // Pin the account host the list came from, so the switch reaches the same Linear account.
             onOpen: model.bindLinearAccountHost
@@ -280,33 +264,27 @@ export function LinearSections({
         rows={[
           {
             page: 'linearLayout',
-            title: t('tasks.filterSheet.layout', 'Layout'),
+            title: mobileTasksFilterPageTitle('linearLayout', t),
             value: optionLabel(linearViewOptions(t), model.linearViewMode)
           },
           {
             page: 'linearGroup',
-            title: t('tasks.filterSheet.groupBy', 'Group by'),
+            title: mobileTasksFilterPageTitle('linearGroup', t),
             value: optionLabel(linearGroupOptions(t), model.linearGroupBy)
           },
           {
             page: 'linearOrder',
-            title: t('tasks.filterSheet.orderBy', 'Order by'),
+            title: mobileTasksFilterPageTitle('linearOrder', t),
             value: optionLabel(linearOrderOptions(t), model.linearOrderBy)
           },
-          { page: 'linearDisplay', title: t('tasks.filterSheet.showOnRows', 'Show on rows') }
+          { page: 'linearDisplay', title: mobileTasksFilterPageTitle('linearDisplay', t) }
         ]}
       />
     </>
   )
 }
 
-export function JiraSections({
-  model,
-  pager
-}: {
-  model: ConnectionPresentationModel
-  pager: OptionPagerControls<MobileTasksFilterPageKey>
-}) {
+export function JiraSections({ model, pager }: FilterSectionProps) {
   const t = useMobileTranslation()
   // A JQL search replaces the preset, so the choices wait until the search is cleared.
   const searchReplacesPreset = model.appliedQuery.trim().length > 0
@@ -330,10 +308,10 @@ export function JiraSections({
         rows={[
           model.jiraConnection.sites.length > 1 && {
             page: 'jiraSite',
-            title: t('tasks.filterSheet.site', 'Site'),
+            title: mobileTasksFilterPageTitle('jiraSite', t),
             value: model.jiraSiteChipLabel
           },
-          { page: 'sort', title: t('tasks.filterSheet.sort', 'Sort'), value: model.sortLabel }
+          { page: 'sort', title: mobileTasksFilterPageTitle('sort', t), value: model.sortLabel }
         ]}
       />
     </>

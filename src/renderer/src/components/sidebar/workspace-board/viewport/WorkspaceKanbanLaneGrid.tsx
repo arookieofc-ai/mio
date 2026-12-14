@@ -1,3 +1,5 @@
+import type { WorkspaceKanbanLaneOptions } from './WorkspaceKanbanStatusLane'
+import type { WorkspaceKanbanLaneCardOptions } from './WorkspaceKanbanLaneCardList'
 import React, {
   startTransition,
   useCallback,
@@ -8,7 +10,6 @@ import React, {
   useState
 } from 'react'
 import { useVirtualizer, type Range } from '@tanstack/react-virtual'
-import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type {
   WorkspaceStatus,
   WorkspaceStatusDefinition,
@@ -24,34 +25,15 @@ const EMPTY_RENDERED_LANE_IDS: ReadonlySet<WorkspaceStatus> = new Set()
 const WORKSPACE_BOARD_LANE_GAP = 12
 const WORKSPACE_BOARD_LANE_OVERSCAN = 1
 
-type WorkspaceKanbanLaneGridProps = {
-  laneScrollerRef: React.RefObject<HTMLDivElement | null>
-  statuses: readonly WorkspaceStatusDefinition[]
-  laneViews: ReadonlyMap<WorkspaceStatus, WorkspaceKanbanLaneView>
-  laneFullWorktreeIds: ReadonlyMap<WorkspaceStatus, readonly string[]>
-  hasQuery: boolean
-  repoMap: Map<string, Repo>
-  activeWorktreeIdentity: string | null
-  columnWidth: number
-  isResizingColumn: boolean
-  dragOverStatus: WorkspaceStatus | null
-  renderCards: boolean
-  selectedWorktreeIds: ReadonlySet<string>
-  selectedWorktrees: readonly Worktree[]
-  onDragOver: (event: React.DragEvent, statusId: string) => void
-  onDragLeave: (event: React.DragEvent) => void
-  onDrop: (event: React.DragEvent, statusId: string) => void
-  onActivate: () => void
-  onSelectionGesture: (event: React.MouseEvent<HTMLElement>, worktreeId: string) => boolean
-  onContextMenuSelect: (
-    event: React.MouseEvent<HTMLElement>,
-    worktree: Worktree
-  ) => readonly Worktree[]
-  onAssignWorkspaceStatus?: (worktreeIds: readonly string[], status: WorkspaceStatus) => void
-  onCreateWorktree: (statusId: string) => void
-  onColumnResizeStart: (event: React.PointerEvent<HTMLElement>) => void
-  onColumnResizeKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
-}
+type WorkspaceKanbanLaneGridProps = WorkspaceKanbanLaneCardOptions &
+  WorkspaceKanbanLaneOptions & {
+    laneScrollerRef: React.RefObject<HTMLDivElement | null>
+    statuses: readonly WorkspaceStatusDefinition[]
+    laneViews: ReadonlyMap<WorkspaceStatus, WorkspaceKanbanLaneView>
+    laneFullWorktreeIds: ReadonlyMap<WorkspaceStatus, readonly string[]>
+    hasQuery: boolean
+    dragOverStatus: WorkspaceStatus | null
+  }
 
 export default function WorkspaceKanbanLaneGrid({
   laneScrollerRef,

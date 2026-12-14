@@ -35,21 +35,17 @@ function formatHit(hit: AiVaultSearchHit): string {
 
 function formatTruncation(truncated: SessionSearchResults['truncated']): string[] {
   return [
-    ...(truncated.candidates
-      ? ['ranking saw only the first batch of candidate sessions, so a better match may be missing']
-      : []),
-    ...(truncated.query ? ['query was cut'] : []),
-    ...(truncated.freshness
-      ? ['freshness wait timed out; these results come from the index as it stood']
-      : []),
-    ...(truncated.snippets > 0
-      ? [
-          truncated.snippets === 1
-            ? '1 snippet was shortened'
-            : `${truncated.snippets} snippets were shortened`
-        ]
-      : [])
-  ]
+    truncated.candidates &&
+      'ranking saw only the first batch of candidate sessions, so a better match may be missing',
+    truncated.query && 'query was cut',
+    truncated.freshness &&
+      'freshness wait timed out; these results come from the index as it stood',
+    truncated.snippets > 0
+      ? truncated.snippets === 1
+        ? '1 snippet was shortened'
+        : `${truncated.snippets} snippets were shortened`
+      : false
+  ].filter((line): line is string => !!line)
 }
 
 function formatDebug(debug: SessionSearchResults['debug']): string[] {
@@ -67,26 +63,24 @@ function formatDebug(debug: SessionSearchResults['debug']): string[] {
   ]
 }
 
-function formatUnavailable(
-  reason: 'disabled' | 'not-ready' | 'no-service' | 'scope-unknown' | 'unsupported-agent'
-): string {
-  if (reason === 'disabled') {
-    return 'Session search is off on this host.'
-  }
-  if (reason === 'unsupported-agent') {
-    return 'This host does not support history search for the selected agent. Update Mio on that host or select another agent.'
-  }
+type UnavailableReason = Extract<AiVaultSearchResponse, { kind: 'unavailable' }>['reason']
+
+const UNAVAILABLE_REASON_TEXT = {
+  disabled: 'Session search is off on this host.',
+  'unsupported-agent':
+    'This host does not support history search for the selected agent. Update Mio on that host or select another agent.',
   // Only hand-built requests can select an unknown identity; the CLI scopes by path.
-  if (reason === 'scope-unknown') {
-    return 'This host does not know the workspace or project that search was scoped to.'
-  }
-  if (reason === 'not-ready') {
-    return 'Session search is not ready on this host yet. Try again once its index has started.'
-  }
-  return [
-    'This host runs no session search service.',
-    'An Mio host older than session search answers the same way; update it and try again.'
-  ].join('\n')
+  'scope-unknown': 'This host does not know the workspace or project that search was scoped to.',
+  'not-ready':
+    'Session search is not ready on this host yet. Try again once its index has started.',
+  'no-service':
+    'This host runs no session search service.\nAn Mio host older than session search answers the same way; update it and try again.'
+} satisfies Record<UnavailableReason, string>
+
+function formatUnavailable(reason: UnavailableReason): string {
+  return typeof reason === 'string' && Object.hasOwn(UNAVAILABLE_REASON_TEXT, reason)
+    ? UNAVAILABLE_REASON_TEXT[reason]
+    : UNAVAILABLE_REASON_TEXT['no-service']
 }
 
 function formatResults(response: SessionSearchResults): string {

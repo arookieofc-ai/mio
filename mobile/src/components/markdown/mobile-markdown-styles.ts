@@ -5,29 +5,27 @@ import { themedStyleSheet, themedStyles } from '../../theme/themed-styles'
 /** Lifts the 13pt base to 14pt body text for documents (file preview, PR bodies); headings scale with it. */
 export const MOBILE_MARKDOWN_DOCUMENT_SCALE = 14 / 13
 
+const markdownHeadingMetrics = (fontSize: number, lineHeight: number) => ({ fontSize, lineHeight })
+
+const markdownBody = (color: string) => ({ fontSize: 13, lineHeight: 21, color })
+
+function markdownUnderline(textDecorationColor: string) {
+  return { textDecorationLine: 'underline' as const, textDecorationColor }
+}
+
 export const stylesSheet = themedStyleSheet((colors) => ({
   root: {
     gap: spacing.lg
   },
-  paragraph: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: colors.textPrimary
-  },
+  paragraph: markdownBody(colors.textPrimary),
   heading: {
     fontSize: 14,
     lineHeight: 21,
     fontWeight: '600',
     color: colors.textPrimary
   },
-  headingLarge: {
-    fontSize: 16,
-    lineHeight: 23
-  },
-  headingTitle: {
-    fontSize: 18,
-    lineHeight: 25
-  },
+  headingLarge: markdownHeadingMetrics(16, 23),
+  headingTitle: markdownHeadingMetrics(18, 25),
   bold: {
     fontWeight: '700',
     color: colors.textPrimary
@@ -39,10 +37,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     textDecorationLine: 'line-through'
   },
   // In the text's own colour, told apart by a muted underline rather than the accent.
-  link: {
-    textDecorationLine: 'underline',
-    textDecorationColor: colors.textMuted
-  },
+  link: markdownUnderline(colors.textMuted),
   // A soft fill without an edge, a step smaller than the text around it; translucent so it reads in
   // your bubble, quotes and tables too.
   inlineCode: {
@@ -65,10 +60,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     backgroundColor: colors.translucentFill,
     borderRadius: radii.mark
   },
-  inlineCodeLink: {
-    textDecorationLine: 'underline',
-    textDecorationColor: colors.textMuted
-  },
+  inlineCodeLink: markdownUnderline(colors.textMuted),
   callout: {
     borderLeftWidth: 2,
     borderTopRightRadius: radii.surface,
@@ -90,11 +82,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     paddingVertical: spacing.sm,
     gap: spacing.sm
   },
-  quoteText: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: colors.textSecondary
-  },
+  quoteText: markdownBody(colors.textSecondary),
   codeBlock: {
     backgroundColor: colors.editorSurface,
     borderWidth: 1,
@@ -242,11 +230,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   taskMarker: { minWidth: 22, justifyContent: 'center' },
-  listText: {
-    fontSize: 13,
-    lineHeight: 21,
-    color: colors.textPrimary
-  },
+  listText: markdownBody(colors.textPrimary),
   footnoteReference: {
     color: colors.accentBlue
   },
@@ -284,28 +268,25 @@ export type MarkdownTone = {
 
 export type MarkdownToneName = 'default' | 'userMessage' | 'reply' | 'strong' | 'medium' | 'muted'
 
-export const DEFAULT_MARKDOWN_TONE: MarkdownTone = {
-  text: null,
+const textOnlyTone = (text: MarkdownTone['text']): MarkdownTone => ({
+  text,
   secondary: null,
   link: null,
   inlineCode: null
-}
+})
+
+export const DEFAULT_MARKDOWN_TONE = textOnlyTone(null)
 
 /** Colours and weight over the styles above, for one surface. The default tone overrides nothing. */
 export const markdownTonesSheet = themedStyles(
   (colors): Record<MarkdownToneName, MarkdownTone> => ({
     default: DEFAULT_MARKDOWN_TONE,
     // A card's title: the question an agent asks.
-    strong: { text: { fontWeight: '600' }, secondary: null, link: null, inlineCode: null },
+    strong: textOnlyTone({ fontWeight: '600' }),
     // The answer card's question: body size, lighter than its options' bold labels.
-    medium: { text: { fontWeight: '500' }, secondary: null, link: null, inlineCode: null },
+    medium: textOnlyTone({ fontWeight: '500' }),
     // Settled text beside a receipt's muted answer.
-    muted: {
-      text: { color: colors.textMuted },
-      secondary: null,
-      link: null,
-      inlineCode: null
-    },
+    muted: textOnlyTone({ color: colors.textMuted }),
     // An agent's reply in the chat: desktop's softer strong chat foreground, headings at full strength.
     reply: {
       text: { color: colors.chatForegroundStrong },
@@ -315,11 +296,6 @@ export const markdownTonesSheet = themedStyles(
       heading: { color: colors.textPrimary }
     },
     // Desktop's user bubble only strengthens the text; links and code keep their chat colors.
-    userMessage: {
-      text: { color: colors.chatForegroundStrong },
-      secondary: null,
-      link: null,
-      inlineCode: null
-    }
+    userMessage: textOnlyTone({ color: colors.chatForegroundStrong })
   })
 )

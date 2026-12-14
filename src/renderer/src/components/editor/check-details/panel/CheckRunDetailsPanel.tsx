@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import type * as GitHubChecks from '../../../../../../shared/github/checks/check-types'
 import { SourceControlFixSplitButton } from '@/components/right-sidebar/source-control/panel/source-control-fix-split-button'
-import { getIntlLocale, translate } from '@/i18n/i18n'
+import { translate } from '@/i18n/i18n'
+import { formatCheckTimestampOrRaw } from '@/components/github/pr-check-presentation'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { useCheckRunDetailsFixWithAI } from '../actions/check-run-details-fix-with-ai'
 import { formatCheckRunOutputForClipboard } from '../actions/check-run-clipboard-text'
@@ -15,25 +16,6 @@ import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useCheckDetailsReadingPosition } from '../reading/use-check-details-reading-position'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
-
-function formatCheckTimestamp(
-  value: string | null | undefined,
-  intlLocale: string = getIntlLocale()
-): string | null {
-  if (!value) {
-    return null
-  }
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) {
-    return value
-  }
-  return parsed.toLocaleString(intlLocale, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit'
-  })
-}
 
 type CheckStatusLike = {
   gitlabAllowedFailure?: boolean
@@ -142,8 +124,8 @@ export function CheckRunDetailsPanel({
       setShowProgress(false)
     }
   }, [loading, tabId, viewStateScopeId, contextKey])
-  const startedAt = formatCheckTimestamp(details?.startedAt, intlLocale)
-  const completedAt = formatCheckTimestamp(details?.completedAt, intlLocale)
+  const startedAt = formatCheckTimestampOrRaw(details?.startedAt, intlLocale)
+  const completedAt = formatCheckTimestampOrRaw(details?.completedAt, intlLocale)
   const detailsStatusCheck: CheckStatusLike = {
     ...check,
     status: details?.status ?? check.status,

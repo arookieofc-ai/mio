@@ -12,7 +12,8 @@ import {
   label,
   maxHeight,
   requiredLabel,
-  tone
+  tone,
+  strictComponentProps
 } from './plugin-declarative-prop-schemas'
 
 /** Content and feedback components added in catalog 2 (Mio 1.4.247). */
@@ -32,80 +33,62 @@ export function isPluginDeclarativeImagePath(path: string): boolean {
   )
 }
 
-const markdownProps = lazyZodSchema(() => z.object({ content: documentText }).strict())
-const codeViewProps = lazyZodSchema(() =>
-  z
-    .object({
-      code: documentText,
-      /** A language id Mio highlights (built in or from a syntax plugin); unknown ones stay plain. */
-      language: z
-        .string()
-        .regex(/^[A-Za-z0-9_+#.-]{1,64}$/)
-        .optional(),
-      label: label.optional(),
-      lineNumbers: flag,
-      wrap: flag,
-      maxHeight
-    })
-    .strict()
-)
-const imageProps = lazyZodSchema(() =>
-  z
-    .object({
-      src: z
-        .string()
-        .max(512)
-        .refine(isPluginDeclarativeImagePath, 'must be an image file in the plugin'),
-      /** Empty for a purely decorative image. */
-      alt: label,
-      size: z.enum(['xs', 'sm', 'md', 'lg', 'full']).optional(),
-      fit: z.enum(['contain', 'cover']).optional(),
-      rounded: flag
-    })
-    .strict()
-)
-const keyValueProps = lazyZodSchema(() =>
-  z
-    .object({
-      label: label.optional(),
-      items: z
-        .array(
-          z
-            .object({
-              label: requiredLabel,
-              value: z.union([label, z.number().refine(Number.isFinite), z.boolean(), z.null()]),
-              tone,
-              code: flag
-            })
-            .strict()
-        )
-        .max(LIMITS.maxKeyValueItems)
-    })
-    .strict()
-)
-const calloutProps = lazyZodSchema(() =>
-  z.object({ tone, title: label.optional(), icon: icon.optional() }).strict()
-)
-const relativeTimeProps = lazyZodSchema(() =>
-  z
-    .object({
-      /** Milliseconds since the epoch (`Date.now()`); Mio keeps the words current. */
-      at: pluginRelativeTimeAt,
-      format: z.enum(PLUGIN_RELATIVE_TIME_FORMATS).optional(),
-      tone,
-      muted: flag
-    })
-    .strict()
-)
-const skeletonProps = lazyZodSchema(() =>
-  z
-    .object({
-      shape: z.enum(['text', 'block', 'circle']).optional(),
-      lines: z.number().int().min(1).max(10).optional(),
-      label: label.optional()
-    })
-    .strict()
-)
+const markdownProps = strictComponentProps(() => ({ content: documentText }))
+const codeViewProps = strictComponentProps(() => ({
+  code: documentText,
+  /** A language id Mio highlights (built in or from a syntax plugin); unknown ones stay plain. */
+  language: z
+    .string()
+    .regex(/^[A-Za-z0-9_+#.-]{1,64}$/)
+    .optional(),
+  label: label.optional(),
+  lineNumbers: flag,
+  wrap: flag,
+  maxHeight
+}))
+const imageProps = strictComponentProps(() => ({
+  src: z
+    .string()
+    .max(512)
+    .refine(isPluginDeclarativeImagePath, 'must be an image file in the plugin'),
+  /** Empty for a purely decorative image. */
+  alt: label,
+  size: z.enum(['xs', 'sm', 'md', 'lg', 'full']).optional(),
+  fit: z.enum(['contain', 'cover']).optional(),
+  rounded: flag
+}))
+const keyValueProps = strictComponentProps(() => ({
+  label: label.optional(),
+  items: z
+    .array(
+      z
+        .object({
+          label: requiredLabel,
+          value: z.union([label, z.number().refine(Number.isFinite), z.boolean(), z.null()]),
+          tone,
+          code: flag
+        })
+        .strict()
+    )
+    .max(LIMITS.maxKeyValueItems)
+}))
+const calloutProps = strictComponentProps(() => ({
+  tone,
+  title: label.optional(),
+  icon: icon.optional()
+}))
+const relativeTimeProps = strictComponentProps(() => ({
+  /** Milliseconds since the epoch (`Date.now()`); Mio keeps the words current. */
+  at: pluginRelativeTimeAt,
+  format: z.enum(PLUGIN_RELATIVE_TIME_FORMATS).optional(),
+  tone,
+  muted: flag
+}))
+const skeletonProps = strictComponentProps(() => ({
+  shape: z.enum(['text', 'block', 'circle']).optional(),
+  lines: z.number().int().min(1).max(10).optional(),
+  label: label.optional()
+}))
 
 export const PLUGIN_DECLARATIVE_CONTENT_CATALOG = {
   Markdown: component(markdownProps, 'none'),

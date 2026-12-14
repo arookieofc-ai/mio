@@ -1,3 +1,4 @@
+import { hostedGitHubBadgeLabel } from '../../../../shared/source-control/hosted-review/hosted-review-badge-label-copy'
 import {
   getGitHubPRMergeChip,
   resolveGitHubPRMergeState,
@@ -8,6 +9,7 @@ import {
 } from '../../../../shared/github/pull-requests/merge/pull-request-merge-state'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { mergeBadgeCopy } from '@/lib/source-control/review/hosted-review-merge-badge-copy'
 
 export type GitHubPRAutoMergeAction = {
   kind: 'enable' | 'disable'
@@ -72,149 +74,103 @@ function presentAutoMergeAction(
   }
 }
 
+function desktopGitHubBadgeLabel(kind: GitHubPRMergeChipKind, t: Translate): string {
+  if (kind === 'draft') {
+    return t('auto.components.github.pr.merge.state.ec8e2cebaa', 'Draft')
+  }
+  if (kind === 'merge_status_unavailable') {
+    return t('auto.components.github.pr.merge.state.bd4f27b50e', 'Merge')
+  }
+  if (kind === 'checks_passed') {
+    return t('auto.components.github.pr.merge.state.a5b66afb58', 'Checks passed')
+  }
+  return hostedGitHubBadgeLabel(kind, t)
+}
+
+function githubBadgeTooltip(kind: GitHubPRMergeChipKind, t: Translate): string {
+  switch (kind) {
+    case 'merged':
+      return t(
+        'auto.components.github.pr.merge.state.62eb8d39da',
+        'This pull request is already merged'
+      )
+    case 'closed':
+      return t('auto.components.github.pr.merge.state.820fd21663', 'This pull request is closed')
+    case 'draft':
+      return t(
+        'auto.components.github.pr.merge.state.f03028e055',
+        'This pull request is still a draft'
+      )
+    case 'review_required':
+      return t(
+        'auto.components.github.pr.merge.state.a20db875ed',
+        'GitHub requires review approval before this pull request can merge'
+      )
+    case 'changes_requested':
+      return t(
+        'auto.components.github.pr.merge.state.b289646bcd',
+        'GitHub reports requested changes on this pull request'
+      )
+    case 'conflicts':
+      return t('auto.components.github.pr.merge.state.b37d45bca9', 'GitHub reports merge conflicts')
+    case 'merge_queue':
+    case 'merge_queue_auto_merge_on':
+      return t(
+        'auto.components.github.pr.merge.state.35ec24bc43',
+        'This base branch uses GitHub merge queue'
+      )
+    case 'merge_status_unavailable':
+      return t(
+        'auto.components.github.pr.merge.state.09896aad26',
+        'Merge status is unavailable for this PR'
+      )
+    case 'behind':
+      return t(
+        'auto.components.github.pr.merge.state.c614e2660a',
+        'Update the branch before merging'
+      )
+    case 'blocked':
+      return t(
+        'auto.components.github.pr.merge.state.1766eb46ba',
+        'GitHub reports this pull request is blocked'
+      )
+    case 'checks_cancelled':
+      return t('auto.components.editor.CheckRunDetailsPanel.91a4c7e2b0', 'Cancelled')
+    case 'mergeable_checks_failed':
+      return t(
+        'auto.components.github.pr.merge.state.1432ecff30',
+        'GitHub says this PR can merge, but some checks failed'
+      )
+    case 'mergeable_checks_pending':
+      return t(
+        'auto.components.github.pr.merge.state.9bd983ce8f',
+        'GitHub says this PR can merge, but checks are still running'
+      )
+    case 'mergeable_checks_passed':
+      return t(
+        'auto.components.github.pr.merge.state.e42c5bae67',
+        'GitHub says this PR can merge and checks passed'
+      )
+    case 'mergeable':
+      return t('auto.components.github.pr.merge.state.cbf0113af6', 'GitHub says this PR can merge')
+    case 'checks_passed':
+      return t(
+        'auto.components.github.pr.merge.state.fbd4f57f0a',
+        'Checks passed. Merge eligibility will be checked again before merging.'
+      )
+    case 'checking':
+      return t(
+        'auto.components.github.pr.merge.state.a80132573b',
+        'GitHub is still computing this pull request merge status'
+      )
+  }
+}
+
 function presentMergeChipKind(
   kind: GitHubPRMergeChipKind,
   t: Translate = translate
 ): Pick<GitHubPRMergeStatePresentation, 'label' | 'tooltip'> {
-  switch (kind) {
-    case 'merged':
-      return {
-        label: t('auto.components.github.pr.merge.state.83ecdbb4a6', 'Merged'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.62eb8d39da',
-          'This pull request is already merged'
-        )
-      }
-    case 'closed':
-      return {
-        label: t('auto.components.github.pr.merge.state.4f976d3450', 'Closed'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.820fd21663',
-          'This pull request is closed'
-        )
-      }
-    case 'draft':
-      return {
-        label: t('auto.components.github.pr.merge.state.ec8e2cebaa', 'Draft'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.f03028e055',
-          'This pull request is still a draft'
-        )
-      }
-    case 'review_required':
-      return {
-        label: t('auto.components.github.pr.merge.state.1f8eb81c0e', 'Approval required'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.a20db875ed',
-          'GitHub requires review approval before this pull request can merge'
-        )
-      }
-    case 'changes_requested':
-      return {
-        label: t('auto.components.github.pr.merge.state.c606463dc2', 'Changes requested'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.b289646bcd',
-          'GitHub reports requested changes on this pull request'
-        )
-      }
-    case 'conflicts':
-      return {
-        label: t('auto.components.github.pr.merge.state.7e8bbe3cd7', 'Conflicts'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.b37d45bca9',
-          'GitHub reports merge conflicts'
-        )
-      }
-    case 'merge_queue':
-    case 'merge_queue_auto_merge_on':
-      return {
-        label:
-          kind === 'merge_queue_auto_merge_on'
-            ? t('auto.components.github.pr.merge.state.autoMergeOn', 'Auto-merge on')
-            : t('auto.components.github.pr.merge.state.b169f943e1', 'Merge when ready'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.35ec24bc43',
-          'This base branch uses GitHub merge queue'
-        )
-      }
-    case 'merge_status_unavailable':
-      return {
-        label: t('auto.components.github.pr.merge.state.bd4f27b50e', 'Merge'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.09896aad26',
-          'Merge status is unavailable for this PR'
-        )
-      }
-    case 'behind':
-      return {
-        label: t('auto.components.github.pr.merge.state.039c072f94', 'Behind'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.c614e2660a',
-          'Update the branch before merging'
-        )
-      }
-    case 'blocked':
-      return {
-        label: t('auto.components.github.pr.merge.state.bf5e4c6c92', 'Blocked'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.1766eb46ba',
-          'GitHub reports this pull request is blocked'
-        )
-      }
-    case 'checks_cancelled':
-      return {
-        label: t('auto.components.editor.CheckRunDetailsPanel.91a4c7e2b0', 'Cancelled'),
-        tooltip: t('auto.components.editor.CheckRunDetailsPanel.91a4c7e2b0', 'Cancelled')
-      }
-    case 'mergeable_checks_failed':
-      return {
-        label: t('auto.components.github.pr.merge.state.87fa36ac83', 'Checks failed'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.1432ecff30',
-          'GitHub says this PR can merge, but some checks failed'
-        )
-      }
-    case 'mergeable_checks_pending':
-      return {
-        label: t('auto.components.github.pr.merge.state.4e2507176b', 'Checks pending'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.9bd983ce8f',
-          'GitHub says this PR can merge, but checks are still running'
-        )
-      }
-    case 'mergeable_checks_passed':
-      return {
-        label: t('auto.components.github.pr.merge.state.def355ff38', 'Able to merge'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.e42c5bae67',
-          'GitHub says this PR can merge and checks passed'
-        )
-      }
-    case 'mergeable':
-      return {
-        label: t('auto.components.github.pr.merge.state.def355ff38', 'Able to merge'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.cbf0113af6',
-          'GitHub says this PR can merge'
-        )
-      }
-    case 'checks_passed':
-      return {
-        label: t('auto.components.github.pr.merge.state.a5b66afb58', 'Checks passed'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.fbd4f57f0a',
-          'Checks passed. Merge eligibility will be checked again before merging.'
-        )
-      }
-    case 'checking':
-      return {
-        label: t('auto.components.github.pr.merge.state.f958920f3a', 'Checking'),
-        tooltip: t(
-          'auto.components.github.pr.merge.state.a80132573b',
-          'GitHub is still computing this pull request merge status'
-        )
-      }
-  }
+  return mergeBadgeCopy(desktopGitHubBadgeLabel(kind, t), githubBadgeTooltip(kind, t))
 }
 
 export function viewerMergeDeniedTooltip(t: Translate = translate): string {

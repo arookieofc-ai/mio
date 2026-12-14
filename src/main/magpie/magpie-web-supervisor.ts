@@ -1,34 +1,16 @@
 import { randomBytes } from 'node:crypto'
-import type { Readable } from 'node:stream'
-import { spawnProcess } from '@mio/process-host'
 import type { ProcessSpec } from '@mio/process-host/process-spec'
-import {
-  childProcessHasExited,
-  forceTerminateProcessTree,
-  signalProcessTree
-} from '@mio/process-host/process-tree-termination'
+import { childProcessHasExited } from '@mio/process-host/process-tree-termination'
 import type { MagpieWebControlPlaneInfo } from '../../shared/magpie/magpie-types'
 import { stripAnsiEscapeSequences } from '../../shared/terminal/protocol/escape/ansi-escape-sequences'
 import { findMagpieBinary } from './magpie-discovery'
+import { launchManagedMagpieChild, type ManagedMagpieChild } from './magpie-managed-child'
 
 const STARTUP_TIMEOUT_MS = 10000
-const STOP_GRACE_MS = 2500
 const MAX_BUFFER_CHARS = 16384
 const WEB_LINK_PATTERN = /(https?:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/\?k=[A-Za-z0-9._~-]+)/
 
-export type ManagedWebChild = {
-  stdout: Readable | null
-  stderr: Readable | null
-  pid?: number
-  exitCode: number | null
-  signalCode: NodeJS.Signals | null
-  killed: boolean
-  once(event: 'error', listener: (err: Error) => void): unknown
-  once(
-    event: 'exit' | 'close',
-    listener: (code: number | null, signal: NodeJS.Signals | null) => void
-  ): unknown
-}
+export type ManagedWebChild = ManagedMagpieChild
 
 export type StartMagpieWebOptions = {
   binaryPath?: string
@@ -93,50 +75,6 @@ export function getManagedMagpieWebState(): MagpieWebControlPlaneInfo {
   }
 }
 
-async function terminateRealChildTree(child: ReturnType<typeof spawnProcess>): Promise<void> {
-  if (childProcessHasExited(child)) {
-    return
-  }
-  const waitForExit = new Promise<void>((resolve) => {
-    let settled = false
-    const done = (): void => {
-      if (settled) {
-        return
-      }
-      settled = true
-      clearTimeout(graceTimer)
-      resolve()
-    }
-    const graceTimer = setTimeout(done, STOP_GRACE_MS)
-    graceTimer.unref?.()
-    child.once('close', done)
-    child.once('exit', done)
-  })
-  await signalProcessTree(child, 'SIGTERM')
-  await waitForExit
-  if (!childProcessHasExited(child)) {
-    await forceTerminateProcessTree(child)
-  }
-}
-
-function launchChild(
-  spec: ProcessSpec,
-  options: StartMagpieWebOptions
-): { child: ManagedWebChild; terminate: () => Promise<void> } {
-  if (options.spawnImpl) {
-    const mockChild = options.spawnImpl(spec)
-    return {
-      child: mockChild,
-      terminate: () => options.terminateImpl?.(mockChild) ?? Promise.resolve()
-    }
-  }
-  const realChild = spawnProcess(spec)
-  return {
-    child: realChild,
-    terminate: () => terminateRealChildTree(realChild)
-  }
-}
-
 async function launchManagedMagpieWeb(
   options: StartMagpieWebOptions
 ): Promise<MagpieWebControlPlaneInfo> {
@@ -158,7 +96,7 @@ async function launchManagedMagpieWeb(
       MAGPIE_WEB_KEY: webKey
     }
   }
-  const { child, terminate } = launchChild(spec, options)
+  const { child, terminate } = launchManagedMagpieChild(spec, options)
   child.stdout?.on('error', () => {})
   child.stderr?.on('error', () => {})
 

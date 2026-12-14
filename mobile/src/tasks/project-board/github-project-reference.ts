@@ -2,32 +2,18 @@ import {
   GITHUB_OWNER_NUMBER_SHORTHAND_RE,
   GITHUB_OWNER_SLUG_RE
 } from '../../../../src/shared/github/repositories/owner-slug'
-import type {
-  GitHubProjectIdentity,
-  GitHubProjectIdentity as GitHubProjectRef
-} from '../../../../src/shared/github/projects/project-identity'
+import type { GitHubProjectIdentity } from '../../../../src/shared/github/projects/project-identity'
+import type { GitHubProjectSummary as SharedProjectSummary } from '../../../../src/shared/github/projects/project-types'
+
+export type {
+  GitHubProjectSettings,
+  GitHubProjectViewSummary
+} from '../../../../src/shared/github/projects/project-types'
 
 export type GitHubProjectOwnerType = GitHubProjectIdentity['ownerType']
 
-export type GitHubProjectSettings = {
-  pinned: GitHubProjectRef[]
-  recent: Array<GitHubProjectRef & { lastOpenedAt: string }>
-  lastViewByProject: Record<string, { viewId: string }>
-  activeProject: GitHubProjectRef | null
-}
-export type GitHubProjectSummary = GitHubProjectRef & {
-  id: string
-  title: string
-  url: string
-  source: string
-}
+export type GitHubProjectSummary = Omit<SharedProjectSummary, 'source'> & { source: string }
 export type GitHubProjectPartialFailure = { owner: string; message: string }
-export type GitHubProjectViewSummary = {
-  id: string
-  number: number
-  name: string
-  layout: 'TABLE_LAYOUT' | 'BOARD_LAYOUT' | 'ROADMAP_LAYOUT'
-}
 
 export type ParsedGitHubProjectInput = {
   owner: string

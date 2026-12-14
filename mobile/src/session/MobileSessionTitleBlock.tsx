@@ -3,6 +3,11 @@ import { Pressable, Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { TailClippedText } from '../components/list/TailClippedText'
 import { StatusDot } from '../components/feedback/StatusDot'
+import {
+  navBarSubtitleRow,
+  navBarTitleRow,
+  navBarTitleText
+} from '../components/nav-bar/nav-bar-label-styles'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import type { ConnectionVerdict } from '../transport/connection/connection-health'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -128,7 +133,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   titleAction: { maxWidth: '100%', alignItems: 'center' },
   // Without a reconnect row the title action keeps the whole 44 pt bar.
   titleActionFull: { minHeight: 44, justifyContent: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  titleRow: navBarTitleRow(6),
   // Asks for all the room NavBar's centre allows, as a long title does, so a neighbour's title has it too.
   track: { width: 9999, maxWidth: '100%', alignItems: 'center', overflow: 'hidden' },
   fit: { maxWidth: '100%' },
@@ -142,14 +147,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   // Keeps web SVGs from shrinking before the title ellipsizes.
   leading: { flexShrink: 0 },
-  title: { flexShrink: 1, minWidth: 0, color: colors.textPrimary, fontSize: 16, fontWeight: '600' },
+  title: { flexShrink: 1, minWidth: 0, ...navBarTitleText(colors.textPrimary) },
   pathTitle: { flexShrink: 1, minWidth: 0 },
-  subtitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    minWidth: 0,
-    maxWidth: '100%'
-  },
+  subtitleRow: { ...navBarSubtitleRow(), maxWidth: '100%' },
   subtitle: { flexShrink: 1, color: colors.textSecondary, fontSize: 12 }
 }))

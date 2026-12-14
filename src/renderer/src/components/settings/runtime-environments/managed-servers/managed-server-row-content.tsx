@@ -6,6 +6,7 @@ import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import { Button } from '../../../ui/button'
 import { DropdownMenuItem, DropdownMenuSeparator } from '../../../ui/dropdown-menu'
 import {
+  deferredUpdateVersionLabel,
   forceUpdateMessage,
   managedServerOutcomeLabel,
   migrationPhaseLabel,
@@ -46,11 +47,7 @@ export function getManagedServerSummary(
     })
   }
   if (status?.deferredUpdate) {
-    return t(
-      'auto.components.settings.managedServers.row.deferredVersion',
-      'Update to {{version}} deferred.',
-      { version: status.deferredUpdate.candidateVersion }
-    )
+    return deferredUpdateVersionLabel(status.deferredUpdate.candidateVersion, t)
   }
   return null
 }
@@ -87,11 +84,7 @@ export function ManagedServerDetailLines({
           ) : null}
           {status.deferredUpdate ? (
             <p>
-              {t(
-                'auto.components.settings.managedServers.row.deferredVersion',
-                'Update to {{version}} deferred.',
-                { version: status.deferredUpdate.candidateVersion }
-              )}{' '}
+              {deferredUpdateVersionLabel(status.deferredUpdate.candidateVersion, t)}{' '}
               {managedServerOutcomeLabel(status.deferredUpdate, t)}
             </p>
           ) : null}

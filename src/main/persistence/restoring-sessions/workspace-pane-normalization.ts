@@ -24,12 +24,7 @@ import {
   migrationUnsupportedEntriesEqual,
   normalizeLegacyPaneKeyAliasEntries
 } from './pane-alias-normalization'
-import {
-  indexLegacyPaneKeyRemaps,
-  remapAcknowledgedAgentPaneKeys,
-  remapActivityClearedAtPaneKeys,
-  remapManuallyUnreadTurnPaneKeys
-} from './pane-key-remapping'
+import { indexLegacyPaneKeyRemaps, remapWorkspacePaneUi } from './pane-key-remapping'
 
 export function normalizeWorkspaceSessionPaneIdentities(
   session: WorkspaceSessionState,
@@ -240,18 +235,7 @@ export function normalizePersistedPaneIdentityState(
   const paneKeyRemaps = indexLegacyPaneKeyRemaps(
     withoutPaneTabIds(acknowledgementLeafIdByInputLeafIdByTabId, crossHostTabIds)
   )
-  const remappedAcknowledgements = remapAcknowledgedAgentPaneKeys(
-    state.ui?.acknowledgedAgentsByPaneKey,
-    paneKeyRemaps
-  )
-  const remappedActivityCutoffs = remapActivityClearedAtPaneKeys(
-    state.ui?.activityClearedAtByPaneKey,
-    paneKeyRemaps
-  )
-  const remappedManualUnread = remapManuallyUnreadTurnPaneKeys(
-    state.ui?.manuallyUnreadTurnsByPaneKey,
-    paneKeyRemaps
-  )
+  const paneUiPatch = remapWorkspacePaneUi(state.ui, paneKeyRemaps)
   const migrationUnsupportedChanged = !migrationUnsupportedEntriesEqual(
     state.migrationUnsupportedPtyEntries ?? [],
     mergedMigrationUnsupportedEntries
@@ -266,9 +250,7 @@ export function normalizePersistedPaneIdentityState(
     !remappedLeases.changed &&
     !migrationUnsupportedChanged &&
     !legacyAliasesChanged &&
-    !remappedAcknowledgements.changed &&
-    !remappedActivityCutoffs.changed &&
-    !remappedManualUnread.changed
+    !paneUiPatch
   ) {
     return {
       state,
@@ -285,24 +267,7 @@ export function normalizePersistedPaneIdentityState(
       sshRemotePtyLeases: remappedLeases.leases,
       migrationUnsupportedPtyEntries: mergedMigrationUnsupportedEntries,
       legacyPaneKeyAliasEntries: mergedLegacyPaneKeyAliasEntries,
-      ...(remappedAcknowledgements.changed ||
-      remappedActivityCutoffs.changed ||
-      remappedManualUnread.changed
-        ? {
-            ui: {
-              ...state.ui,
-              ...(remappedAcknowledgements.changed
-                ? { acknowledgedAgentsByPaneKey: remappedAcknowledgements.acknowledgements }
-                : {}),
-              ...(remappedActivityCutoffs.changed
-                ? { activityClearedAtByPaneKey: remappedActivityCutoffs.cutoffs }
-                : {}),
-              ...(remappedManualUnread.changed
-                ? { manuallyUnreadTurnsByPaneKey: remappedManualUnread.turns }
-                : {})
-            }
-          }
-        : {})
+      ...(paneUiPatch ? { ui: { ...state.ui, ...paneUiPatch } } : {})
     },
     changed: true,
     migrationUnsupportedEntries: mergedMigrationUnsupportedEntries,

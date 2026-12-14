@@ -64,12 +64,7 @@ export type GitHubAssignableUser = {
   avatarUrl?: string | null
 }
 
-export type GitHubPRReviewerRow = {
-  login: string
-  name?: string | null
-  avatarUrl?: string | null
-  stateLabel: string
-}
+export type GitHubPRReviewerRow = GitHubAssignableUser & { stateLabel: string }
 
 export type GitHubRepoSources = {
   issues: GitHubOwnerRepo | null

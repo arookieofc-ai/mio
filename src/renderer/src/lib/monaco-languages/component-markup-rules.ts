@@ -120,23 +120,19 @@ export function createComponentLanguageConfiguration(): Monaco.languages.Languag
       ['(', ')'],
       ['<', '>']
     ],
-    autoClosingPairs: [
-      { open: '{', close: '}' },
-      { open: '[', close: ']' },
-      { open: '(', close: ')' },
-      { open: '"', close: '"' },
-      { open: "'", close: "'" },
-      { open: '`', close: '`' },
-      { open: '<', close: '>' }
-    ],
-    surroundingPairs: [
-      { open: '{', close: '}' },
-      { open: '[', close: ']' },
-      { open: '(', close: ')' },
-      { open: '"', close: '"' },
-      { open: "'", close: "'" },
-      { open: '`', close: '`' },
-      { open: '<', close: '>' }
-    ]
+    autoClosingPairs: createComponentDelimiterPairs(),
+    surroundingPairs: createComponentDelimiterPairs()
   }
+}
+
+function createComponentDelimiterPairs() {
+  return [
+    { open: '{', close: '}' },
+    { open: '[', close: ']' },
+    { open: '(', close: ')' },
+    { open: '"', close: '"' },
+    { open: "'", close: "'" },
+    { open: '`', close: '`' },
+    { open: '<', close: '>' }
+  ]
 }

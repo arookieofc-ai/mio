@@ -1,14 +1,11 @@
-export type ClaudeUsageProcessedFile = {
-  path: string
-  mtimeMs: number
-  size: number
-  lineCount: number
-  physicalFileId?: string | null
-  ctimeMs?: number
-}
+import type {
+  UsageProviderStoreState,
+  UsageResumableFileStamp
+} from '../usage/provider-lifecycle/usage-provider-store-contract'
+import type { UsageEventAttribution } from '../usage/worktree-attribution/usage-event-attribution'
+export type ClaudeUsageProcessedFile = UsageResumableFileStamp & { lineCount: number }
 
-export type ClaudeUsageLocationBreakdown = ClaudeUsageTokenTotals & {
-  locationKey: string
+type ClaudeUsageProjectTotals = ClaudeUsageTokenTotals & {
   projectLabel: string
   repoId: string | null
   worktreeId: string | null
@@ -16,6 +13,8 @@ export type ClaudeUsageLocationBreakdown = ClaudeUsageTokenTotals & {
   /** Subset from requests over the model's long-context threshold. */
   longContext?: ClaudeUsageTokenTotals
 }
+
+export type ClaudeUsageLocationBreakdown = ClaudeUsageProjectTotals & { locationKey: string }
 
 export type ClaudeUsageSession = {
   sessionId: string
@@ -35,33 +34,19 @@ export type ClaudeUsageSession = {
   locationBreakdown: ClaudeUsageLocationBreakdown[]
 }
 
-export type ClaudeUsageDailyAggregate = ClaudeUsageTokenTotals & {
+export type ClaudeUsageDailyAggregate = ClaudeUsageProjectTotals & {
   day: string
   model: string | null
   projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-  turnCount: number
   zeroCacheReadTurnCount: number
-  /** Subset from requests over the model's long-context threshold. */
-  longContext?: ClaudeUsageTokenTotals
 }
 
-export type ClaudeUsagePersistedState = {
-  schemaVersion: number
-  usageIntegrity?: string
-  worktreeFingerprint: string | null
-  processedFiles: ClaudeUsagePersistedFile[]
-  sessions: ClaudeUsageSession[]
-  dailyAggregates: ClaudeUsageDailyAggregate[]
-  scanState: {
-    enabled: boolean
-    lastScanStartedAt: number | null
-    lastScanCompletedAt: number | null
-    lastScanError: string | null
-  }
-}
+export type ClaudeUsagePersistedState = UsageProviderStoreState<
+  'processedFiles',
+  ClaudeUsagePersistedFile,
+  ClaudeUsageSession,
+  ClaudeUsageDailyAggregate
+> & { usageIntegrity?: string }
 
 export type ClaudeUsagePersistedFile = ClaudeUsageProcessedFile & {
   sessions: ClaudeUsageSession[]
@@ -89,13 +74,7 @@ export type ClaudeUsageParsedTurn = {
   cacheWrite1hTokens: number
 }
 
-export type ClaudeUsageAttributedTurn = ClaudeUsageParsedTurn & {
-  day: string
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-}
+export type ClaudeUsageAttributedTurn = ClaudeUsageParsedTurn & UsageEventAttribution
 import type { JsonlFileCheckpoint } from '../usage/source-input/jsonl/jsonl-file-checkpoint'
 
 export type ClaudeUsageTokenTotals = Pick<

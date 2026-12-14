@@ -1,3 +1,4 @@
+import { formatMinuteSecondClock } from '../../../../../../shared/text/format-minute-second-clock'
 import { useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -92,11 +93,6 @@ function StripText({ progress, active }: StripActivity): React.JSX.Element {
       {after}
     </span>
   )
-}
-
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 // The strip stays muted; status colour lives only in the per-agent rows.
@@ -201,7 +197,7 @@ export function AiVaultScanProgressStrip({
     finished && progress.settledAt !== null
       ? formatTimeAgo(progress.settledAt, t)
       : elapsedAt !== null
-        ? formatElapsed(elapsedAt - progress.startedAt)
+        ? formatMinuteSecondClock(Math.max(0, Math.floor((elapsedAt - progress.startedAt) / 1000)))
         : null
   return (
     <div className={cn('shrink-0 border-b border-sidebar-border', open && 'bg-sidebar-accent/35')}>

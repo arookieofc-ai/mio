@@ -9,13 +9,14 @@ export type HostListEntry = {
   connectionStatus?: string
 }
 
+const kindLabel: Record<HostListEntry['kind'], string> = {
+  local: 'local',
+  ssh: 'ssh target',
+  environment: 'mio server'
+}
+
 // Explicit host selectors prevent callers from using a display name on the wrong host scope.
 export function formatHostList(result: { hosts: HostListEntry[] }): string {
-  const kindLabel: Record<HostListEntry['kind'], string> = {
-    local: 'local',
-    ssh: 'ssh target',
-    environment: 'mio server'
-  }
   return result.hosts
     .map(
       (host) =>
@@ -38,10 +39,9 @@ function formatHostConnection(host: HostListEntry): string {
   if (host.kind !== 'ssh') {
     return ''
   }
-  if (host.connected === undefined) {
-    return `connection unknown${host.connectionStatus ? ` (${host.connectionStatus})` : ''}`
+  let status = 'connection unknown'
+  if (host.connected !== undefined) {
+    status = host.connected ? 'connected' : 'not connected'
   }
-  return host.connected
-    ? `connected${host.connectionStatus ? ` (${host.connectionStatus})` : ''}`
-    : `not connected${host.connectionStatus ? ` (${host.connectionStatus})` : ''}`
+  return `${status}${host.connectionStatus ? ` (${host.connectionStatus})` : ''}`
 }

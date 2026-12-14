@@ -87,14 +87,7 @@ export default function ProjectCell({
       />
     )
   }
-  if (field.dataType === 'REPOSITORY') {
-    return (
-      <span className="min-w-0 self-center truncate text-xs text-muted-foreground">
-        {contentValue ? projectContentFieldLabel(contentValue) : ''}
-      </span>
-    )
-  }
-  if (field.dataType === 'PARENT_ISSUE') {
+  if (field.dataType === 'REPOSITORY' || field.dataType === 'PARENT_ISSUE') {
     return (
       <span className="min-w-0 self-center truncate text-xs text-muted-foreground">
         {contentValue ? projectContentFieldLabel(contentValue) : ''}

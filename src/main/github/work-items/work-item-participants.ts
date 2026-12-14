@@ -27,6 +27,14 @@ const WORK_ITEM_PARTICIPANTS_QUERY = `query($owner: String!, $repo: String!, $nu
   }
 }`
 
+function participantDisplay(user: {
+  login: string
+  name?: string | null
+  avatarUrl?: string | null
+}): GitHubAssignableUser {
+  return { login: user.login, name: user.name ?? null, avatarUrl: user.avatarUrl ?? '' }
+}
+
 function mergeGitHubUsers(users: GitHubAssignableUser[]): GitHubAssignableUser[] {
   const byLogin = new Map<string, GitHubAssignableUser>()
   for (const user of users) {
@@ -43,11 +51,7 @@ function mergeGitHubUsers(users: GitHubAssignableUser[]): GitHubAssignableUser[]
       })
       continue
     }
-    byLogin.set(key, {
-      login: user.login,
-      name: user.name ?? null,
-      avatarUrl: user.avatarUrl ?? ''
-    })
+    byLogin.set(key, participantDisplay(user))
   }
   return Array.from(byLogin.values())
 }
@@ -100,13 +104,7 @@ export async function getWorkItemParticipants(
       data.data?.repository?.pullRequest?.participants?.nodes ??
       data.data?.repository?.issue?.participants?.nodes ??
       []
-    return nodes
-      .map((user) => ({
-        login: user.login,
-        name: user.name ?? null,
-        avatarUrl: user.avatarUrl ?? ''
-      }))
-      .filter((user) => user.login)
+    return nodes.map(participantDisplay).filter((user) => user.login)
   } catch {
     return []
   }
@@ -160,11 +158,7 @@ async function getGitHubUsersByLogin(
       .filter((user): user is { login: string; name?: string | null; avatarUrl?: string | null } =>
         Boolean(user?.login)
       )
-      .map((user) => ({
-        login: user.login,
-        name: user.name ?? null,
-        avatarUrl: user.avatarUrl ?? ''
-      }))
+      .map(participantDisplay)
   } catch {
     return []
   }

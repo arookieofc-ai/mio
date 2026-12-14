@@ -15,12 +15,7 @@ export function formatLineBlameSummary(line: LineBlame, now = Date.now()): strin
   return `${author}, ${formatUiCoarseRelativeTime(authorTime - now)}`
 }
 
-export function formatBlameCommitDetails(commit: GitBlameCommit): {
-  heading: string
-  date: string
-  shortOid: string
-  summary: string
-} {
+export function formatBlameCommitDetails(commit: GitBlameCommit) {
   return {
     heading: commit.authorEmail ? `${commit.author} <${commit.authorEmail}>` : commit.author,
     date: uiDateTimeFormat(DATE_FORMAT).format(commit.authorTime),

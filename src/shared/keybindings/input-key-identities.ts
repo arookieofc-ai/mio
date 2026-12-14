@@ -1,3 +1,4 @@
+import { keyTokenFromShiftedPunctuation, punctuationKeyTokens } from './key-token-text'
 import type { KeybindingInput } from './types'
 import { getKeybindingPlatform } from './definitions-support'
 import { hasModifier, normalizeKeyToken } from './parser'
@@ -17,37 +18,13 @@ const MODIFIER_KEYS = new Set([
   'SymbolLock'
 ])
 
-export const PUNCTUATION_KEY_TOKENS = new Set([
-  'BracketLeft',
-  'BracketRight',
-  'Minus',
-  'Underscore',
-  'Equal',
-  'Plus',
-  'Comma',
-  'Period',
-  'Slash',
-  'Backslash',
-  'Semicolon',
-  'Quote',
-  'Backquote'
-])
+export const PUNCTUATION_KEY_TOKENS = new Set(punctuationKeyTokens())
 
 export function isPunctuationKeyToken(token: string | null): token is string {
   return token !== null && PUNCTUATION_KEY_TOKENS.has(token)
 }
 
 const PHYSICAL_CODE_FALLBACK_KEYS = new Set(['', 'Dead', 'Unidentified'])
-
-const SHIFTED_PUNCTUATION_KEY_TOKENS: Record<string, string> = {
-  '<': 'Comma',
-  '>': 'Period',
-  '?': 'Slash',
-  '|': 'Backslash',
-  ':': 'Semicolon',
-  '"': 'Quote',
-  '~': 'Backquote'
-}
 
 export function logicalKeyTokenFromInput(input: KeybindingInput): string | null {
   const key = input.key ?? ''
@@ -59,7 +36,7 @@ export function logicalKeyTokenFromInput(input: KeybindingInput): string | null 
     return normalizedKey
   }
   if (hasModifier(input, 'shift')) {
-    return SHIFTED_PUNCTUATION_KEY_TOKENS[key] ?? null
+    return keyTokenFromShiftedPunctuation(key)
   }
   return null
 }

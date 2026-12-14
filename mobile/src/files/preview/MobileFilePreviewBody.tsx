@@ -5,9 +5,11 @@ import { FileText } from 'lucide-react-native'
 import type { MobileFilePreviewResult } from './mobile-file-preview-response'
 import { MobileFileMarkdownPreview } from '../markdown/MobileFileMarkdownPreview'
 import type { MarkdownPreviewMode } from '../markdown/MobileMarkdownPreviewModeBar'
-import { MobileFilePreviewEditableSource } from './MobileFilePreviewEditableSource'
+import {
+  MobileFilePreviewEditableSource,
+  type MobileFilePreviewEditableSourceProps
+} from './MobileFilePreviewEditableSource'
 import { MobileFilePreviewSourceText } from './MobileFilePreviewSourceText'
-import type { MobileFilePreviewLineColumn } from './mobile-file-preview-line-column'
 import { filePreviewStylesSheet } from './mobile-file-preview-styles'
 import { MobilePanZoomImage } from '../media/presentation/MobilePanZoomImage'
 import { MobileHtmlPreview } from './documents/MobileHtmlPreview'
@@ -20,19 +22,16 @@ import {
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
 
-type Props = {
+type EditablePreviewSourceProps = MobileFilePreviewEditableSourceProps & { saveError: string }
+
+type Props = EditablePreviewSourceProps & {
   preview: MobileFilePreviewResult
   client?: MobileFilePreviewRpcSender | null
   worktreeId?: string
   relativePath: string
-  title: string
   editable: boolean
   /** Picked in the nav bar's Preview / Source switch. */
   markdownMode: MarkdownPreviewMode
-  draftContent: string
-  saveError: string
-  lineColumn: MobileFilePreviewLineColumn | null
-  onDraftChange: (content: string) => void
   onImageError: () => void
   onOpenFile?: (pathText: string) => void
   /** Null where the only retry is a re-dial this document cannot make. */
@@ -146,13 +145,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
   )
 }
 
-function EditablePreviewSource(options: {
-  title: string
-  draftContent: string
-  saveError: string
-  lineColumn: MobileFilePreviewLineColumn | null
-  onDraftChange: (content: string) => void
-}) {
+function EditablePreviewSource(options: EditablePreviewSourceProps) {
   return (
     <MobileFilePreviewEditableSource
       title={options.title}

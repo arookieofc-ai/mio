@@ -35,36 +35,18 @@ export function MobileSyntaxSegments({
   )
 }
 
+const syntaxTextColor = (color: string): TextStyle => ({ color })
+
 const syntaxTokenStylesSheet: ThemedStyles<Record<MobileSyntaxTokenKind, TextStyle>> =
   themedStyleSheet((colors) => ({
-    plain: {
-      color: colors.textPrimary
-    },
-    comment: {
-      color: colors.syntaxComment
-    },
-    keyword: {
-      color: colors.syntaxKeyword
-    },
-    string: {
-      color: colors.syntaxString
-    },
-    number: {
-      color: colors.syntaxNumber
-    },
-    type: {
-      color: colors.syntaxType
-    },
-    function: {
-      color: colors.syntaxFunction
-    },
-    variable: {
-      color: colors.syntaxVariable
-    },
-    meta: {
-      color: colors.syntaxMeta
-    },
-    tag: {
-      color: colors.syntaxTag
-    }
+    plain: syntaxTextColor(colors.textPrimary),
+    comment: syntaxTextColor(colors.syntaxComment),
+    keyword: syntaxTextColor(colors.syntaxKeyword),
+    string: syntaxTextColor(colors.syntaxString),
+    number: syntaxTextColor(colors.syntaxNumber),
+    type: syntaxTextColor(colors.syntaxType),
+    function: syntaxTextColor(colors.syntaxFunction),
+    variable: syntaxTextColor(colors.syntaxVariable),
+    meta: syntaxTextColor(colors.syntaxMeta),
+    tag: syntaxTextColor(colors.syntaxTag)
   }))

@@ -3,6 +3,7 @@ import type {
   AgentMessageSource
 } from '../../journal/agent-session-message-source'
 import type { AgentStatusEntry } from '../../../agent-status/contracts/agent-status-types'
+import type { AgentDotState } from '../../../agent-dot-state'
 import type { NativeChatMessage } from '../../../native-chat/native-chat-types'
 import { agentMessageTranscriptText } from './agent-message-display-text'
 
@@ -25,18 +26,7 @@ export type AgentMessageHeading =
 export type AgentMessageSenderView = Readonly<{
   agentType?: AgentStatusEntry['agentType']
   progress?: number
-  dot?:
-    | 'working'
-    | 'monitoring'
-    | 'blocked'
-    | 'waiting'
-    | 'interrupted'
-    | 'failed'
-    | 'done'
-    | 'idle'
-    | 'unverifiable'
-    | 'unconfirmed'
-    | 'permission'
+  dot?: AgentDotState
 }>
 
 /** Takes the message's creation flags and text together, and requires them, so no caller can show a

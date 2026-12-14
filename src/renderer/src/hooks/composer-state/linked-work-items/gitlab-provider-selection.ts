@@ -1,31 +1,13 @@
 import type { ComposerModel } from '../composer-model'
+import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
 
 type GitLabProviderSelectionInput = Pick<
   ComposerModel,
+  | ComposerLinkedWorkItemSelectionField
   | 'applyLinkedGitLabWorkItem'
-  | 'branchAutoNameRef'
   | 'eligibleRepos'
   | 'handleBaseBranchMrSelect'
-  | 'isProjectGroupTarget'
-  | 'lastAutoNameRef'
-  | 'linkedWorkItem'
-  | 'name'
   | 'selectedRepo'
-  | 'setBaseBranch'
-  | 'setBranchNameOverride'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setCompareBaseRef'
-  | 'setForkPushWarning'
-  | 'setLinkedGitLabIssue'
-  | 'setLinkedGitLabMR'
-  | 'setLinkedIssue'
-  | 'setLinkedPR'
-  | 'setLinkedTaskSourceContext'
-  | 'setLinkedWorkItem'
-  | 'setName'
-  | 'setPushTarget'
-  | 'setStartFromResetHint'
-  | 'smartSourceSelectionRef'
 >
 
 import { useCallback } from 'react'

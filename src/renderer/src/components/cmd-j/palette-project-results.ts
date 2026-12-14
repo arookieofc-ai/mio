@@ -65,6 +65,14 @@ function projectRuleQualityClass(rule: number): PaletteResultQualityClass {
 const PROJECT_GROUP_ALIASES = ['group', 'repo group']
 const PROJECT_ALIASES = ['project', 'repo']
 
+type CmdJProjectCandidatesInput = {
+  projectGroups: readonly ProjectGroup[]
+  repos: readonly Repo[]
+  projects: readonly Project[]
+  projectHostSetups: readonly ProjectHostSetup[]
+  renderableRepoIds?: ReadonlySet<string>
+}
+
 function buildCmdJProjectSearchCandidates(
   {
     projectGroups,
@@ -72,13 +80,7 @@ function buildCmdJProjectSearchCandidates(
     projects,
     projectHostSetups,
     renderableRepoIds
-  }: {
-    projectGroups: readonly ProjectGroup[]
-    repos: readonly Repo[]
-    projects: readonly Project[]
-    projectHostSetups: readonly ProjectHostSetup[]
-    renderableRepoIds?: ReadonlySet<string>
-  },
+  }: CmdJProjectCandidatesInput,
   t: Translate = translate
 ): CmdJProjectSearchResult[] {
   const projectGrouping: ProjectGroupingModel = { projects, projectHostSetups }
@@ -133,13 +135,7 @@ export function hasCmdJProjectSearchCandidates(
     projects,
     projectHostSetups,
     renderableRepoIds
-  }: {
-    projectGroups: readonly ProjectGroup[]
-    repos: readonly Repo[]
-    projects: readonly Project[]
-    projectHostSetups: readonly ProjectHostSetup[]
-    renderableRepoIds?: ReadonlySet<string>
-  },
+  }: CmdJProjectCandidatesInput,
   t?: Translate
 ): boolean {
   return (
@@ -200,14 +196,7 @@ export function searchCmdJProjectResults(
     projects,
     projectHostSetups,
     renderableRepoIds
-  }: {
-    query: string
-    projectGroups: readonly ProjectGroup[]
-    repos: readonly Repo[]
-    projects: readonly Project[]
-    projectHostSetups: readonly ProjectHostSetup[]
-    renderableRepoIds?: ReadonlySet<string>
-  },
+  }: { query: string } & CmdJProjectCandidatesInput,
   t?: Translate
 ): CmdJRankedProjectSearchResult[] {
   // Bound pasted queries before scanning potentially private project, repo or group names.

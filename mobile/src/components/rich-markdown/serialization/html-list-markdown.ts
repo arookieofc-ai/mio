@@ -1,5 +1,10 @@
 import { codeBlockMarkdown } from './html-code-block-markdown'
-import { inlineNodesMarkdown, LINE_BREAK_TAG, trailingLineBreaks } from './html-inline-markdown'
+import {
+  inlineNodesMarkdown,
+  LINE_BREAK_TAG,
+  pushChildNodesInReverse,
+  trailingLineBreaks
+} from './html-inline-markdown'
 import { openingFence } from './markdown-code-fence'
 import { escapeBulletRuleText } from './markdown-list-parse'
 
@@ -70,15 +75,7 @@ function listItemCodeBlocks(item: Element, isTask: boolean): string | null {
     }
   }
   const pending: (Node | null)[] = []
-  const pushChildren = (parent: Node) => {
-    for (let index = parent.childNodes.length - 1; index >= 0; index -= 1) {
-      const child = parent.childNodes.item(index)
-      if (child) {
-        pending.push(child)
-      }
-    }
-  }
-  pushChildren(item)
+  pushChildNodesInReverse(item, pending)
   while (pending.length) {
     const node = pending.pop()
     if (!node) {
@@ -106,7 +103,7 @@ function listItemCodeBlocks(item: Element, isTask: boolean): string | null {
       if (tag === 'p' || tag === 'div') {
         flush()
         pending.push(null)
-        pushChildren(node)
+        pushChildNodesInReverse(node, pending)
         continue
       }
     }

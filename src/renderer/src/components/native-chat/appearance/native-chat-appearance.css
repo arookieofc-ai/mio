@@ -183,11 +183,8 @@
   animation-timeline: --native-chat-question-body;
 }
 
-[data-native-chat-dock-fit~='dock'] [data-native-chat-dock] {
-  animation-timeline: scroll(self);
-}
-
-/* A long question scrolls in its own box; it fades only while more of it lies below. */
+/* Each scroller fades only while more content lies below it. */
+[data-native-chat-dock-fit~='dock'] [data-native-chat-dock],
 .native-chat-question-card-question {
   animation-timeline: scroll(self);
 }

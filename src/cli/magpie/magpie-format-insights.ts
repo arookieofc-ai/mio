@@ -17,13 +17,11 @@ function formatAccountWindow(window: MagpieAccountQuotaWindow): string {
       : window.used !== null
         ? `${formatCount(window.used)} used`
         : null)
-  const parts = [
-    amount ? `${window.name}: ${amount}${window.unit ? ` ${window.unit}` : ''}` : window.name
-  ]
-  if (window.resetsAt) {
-    parts.push(`resets ${window.resetsAt}`)
-  }
-  return `  ${parts.join(', ')}`
+  const label = amount
+    ? `${window.name}: ${amount}${window.unit ? ` ${window.unit}` : ''}`
+    : window.name
+  const reset = window.resetsAt ? `, resets ${window.resetsAt}` : ''
+  return `  ${label ?? ''}${reset}`
 }
 
 function formatAccountRow(account: MagpieSubscriptionAccount): string[] {

@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FIND_BUTTONS } from '@/components/ui/find-navigation-buttons'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import type { MarkdownPreviewFoundation } from '../surface/use-markdown-preview-foundation'
@@ -65,41 +65,29 @@ export function MarkdownPreviewSearchBar({
               : `${matchCount === 0 ? 0 : activeMatchIndex + 1}/${matchCount}${searchTruncated ? ' +' : ''}`}
       </div>
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.previous}
         onClick={() => moveToMatch(-1)}
         disabled={matchCount === 0}
         title={t('auto.components.editor.MarkdownPreview.1febd97f5c', 'Previous match')}
         aria-label={t('auto.components.editor.MarkdownPreview.1febd97f5c', 'Previous match')}
         className="markdown-preview-search-button"
-      >
-        <ChevronUp size={14} />
-      </Button>
+      />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.next}
         onClick={() => moveToMatch(1)}
         disabled={matchCount === 0}
         title={t('auto.components.editor.MarkdownPreview.b42c41bd0d', 'Next match')}
         aria-label={t('auto.components.editor.MarkdownPreview.b42c41bd0d', 'Next match')}
         className="markdown-preview-search-button"
-      >
-        <ChevronDown size={14} />
-      </Button>
+      />
       <div className="markdown-preview-search-divider" />
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.close}
         onClick={closeSearch}
         title={t('auto.components.editor.MarkdownPreview.12052c639c', 'Close search')}
         aria-label={t('auto.components.editor.MarkdownPreview.12052c639c', 'Close search')}
         className="markdown-preview-search-button"
-      >
-        <X size={14} />
-      </Button>
+      />
     </div>
   )
 }

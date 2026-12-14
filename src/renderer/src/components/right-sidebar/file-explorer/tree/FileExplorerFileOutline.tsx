@@ -9,19 +9,6 @@ import type { TreeNode } from './file-explorer-types'
 
 const MAX_VISIBLE_MEMBERS = 200
 
-function* members(
-  symbols: readonly EditorOutlineSymbol[],
-  depth = 0
-): Generator<{
-  symbol: EditorOutlineSymbol
-  depth: number
-}> {
-  for (const symbol of symbols) {
-    yield { symbol, depth }
-    yield* members(symbol.children, depth + 1)
-  }
-}
-
 const loadFileExplorerOutline = () => import('./file-explorer-file-outline')
 
 type Outline = NonNullable<Awaited<ReturnType<typeof readFileExplorerOutline>>>
@@ -68,13 +55,17 @@ export function FileExplorerFileOutline({
   }
 
   const rows = new Map<string, { symbol: EditorOutlineSymbol; depth: number }>()
-  for (const row of members(outline?.symbols ?? [])) {
-    const { name, kind, from, to, declaration } = row.symbol
-    rows.set(JSON.stringify([row.depth, name, kind, from, to, declaration]), row)
-    if (rows.size > MAX_VISIBLE_MEMBERS) {
-      break
+  function collect(symbols: readonly EditorOutlineSymbol[], depth: number): boolean {
+    for (const item of symbols) {
+      const { name, kind, from, to, declaration } = item
+      rows.set(JSON.stringify([depth, name, kind, from, to, declaration]), { symbol: item, depth })
+      if (rows.size > MAX_VISIBLE_MEMBERS || collect(item.children, depth + 1)) {
+        return true
+      }
     }
+    return false
   }
+  collect(outline?.symbols ?? [], 0)
   const title = t('fileExplorerOutline.title', 'File Structure')
   const indentation = {
     paddingLeft: getFileExplorerRowPadding(depth) + 18

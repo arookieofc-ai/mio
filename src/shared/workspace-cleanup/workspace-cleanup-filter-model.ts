@@ -1,6 +1,7 @@
 import type { ExecutionHostId } from '../execution-host/execution-host'
 import type { HostedReviewProvider } from '../source-control/hosted-review/hosted-review-contracts'
 import type { WorkspaceCleanupBlocker } from './workspace-cleanup'
+import type { WorkspaceCleanupSortField } from './workspace-cleanup-facet-rankings'
 
 /** `any` leaves the facet unconstrained; `only`/`exclude` narrow to rows with/without the trait. */
 export type WorkspaceCleanupTriState = 'any' | 'only' | 'exclude'
@@ -18,25 +19,7 @@ export type WorkspaceCleanupReviewState = 'open' | 'draft' | 'merged' | 'closed'
 export type WorkspaceCleanupTicketSource = 'work-item' | 'linear' | 'issue'
 export type WorkspaceCleanupBlockerMode = 'any-of' | 'none-of'
 
-export type WorkspaceCleanupSortField =
-  | 'last-activity'
-  | 'last-visited'
-  | 'created'
-  | 'size'
-  | 'name'
-  | 'repo'
-  | 'path'
-  | 'host'
-  | 'workspace-status'
-  | 'agent'
-  | 'git'
-  | 'ahead'
-  | 'behind'
-  | 'branch'
-  | 'review'
-  | 'ticket'
-  | 'local-context'
-  | 'blocker-count'
+export type { WorkspaceCleanupSortField } from './workspace-cleanup-facet-rankings'
 
 export type WorkspaceCleanupSortDirectionState = 'asc' | 'desc'
 

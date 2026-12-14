@@ -174,8 +174,6 @@ function formatInteractiveRole(role: string): string {
     case 'textbox':
     case 'searchbox':
       return 'text input'
-    case 'combobox':
-      return 'combobox'
     case 'menuitem':
     case 'menuitemcheckbox':
     case 'menuitemradio':

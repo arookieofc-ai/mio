@@ -1,5 +1,6 @@
 import type { LinearConcreteWorkspaceId } from '../linear/workspace-types'
 import type { LinearCustomViewModel } from '../linear/project-types'
+import type { WORKTREE_CARD_PROPERTIES } from '../worktree/row-display/card-properties'
 
 export type TaskViewPresetId = 'all' | 'issues' | 'review' | 'my-issues' | 'my-prs' | 'prs'
 
@@ -30,27 +31,7 @@ export type FloatingTerminalCwdRequest = {
 /** Presentation mode for the experimental Agent Dashboard. */
 export type AgentDashboardMode = 'in-window' | 'popout'
 
-export type WorktreeCardProperty =
-  | 'status'
-  | 'unread'
-  // Legacy persisted preference. CI status is now represented by linked PR metadata.
-  | 'ci'
-  // Migration-only: legacy detailed cards showed branch identity as a visible row.
-  | 'branch'
-  // Task metadata on workspace cards; provider-specific persisted values kept for older profiles.
-  | 'issue'
-  | 'linear-issue'
-  | 'jira-issue'
-  | 'pr'
-  | 'automation'
-  // Badge marking workspaces created through `mio worktree create`.
-  | 'cli'
-  | 'comment'
-  | 'ports'
-  // Inline agent-activity list rendered in each workspace card; on by default (see DEFAULT_WORKTREE_CARD_PROPERTIES in shared/constants.ts).
-  | 'inline-agents'
-  // Execution-host pill, shown only when the visible workspaces span more than one host; on by default.
-  | 'host'
+export type WorktreeCardProperty = (typeof WORKTREE_CARD_PROPERTIES)[number]
 
 export type WorktreeCardMode = 'Default' | 'Compact'
 

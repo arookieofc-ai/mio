@@ -4,6 +4,7 @@ import {
   inlineChildren,
   inlineMarkdown,
   inlineNodesMarkdown,
+  pushChildNodesInReverse,
   textContent,
   trailingLineBreaks
 } from './html-inline-markdown'
@@ -11,21 +12,13 @@ import { holdsUnownedList, listMarkdown } from './html-list-markdown'
 
 function* paragraphCodeNodes(element: Element): Generator<Node | null> {
   const pending: (Node | null)[] = []
-  const pushChildren = (parent: Node) => {
-    for (let index = parent.childNodes.length - 1; index >= 0; index -= 1) {
-      const child = parent.childNodes.item(index)
-      if (child) {
-        pending.push(child)
-      }
-    }
-  }
-  pushChildren(element)
+  pushChildNodesInReverse(element, pending)
   while (pending.length) {
     const node = pending.pop() ?? null
     if (node instanceof Element && /^(p|div)$/i.test(node.tagName)) {
       yield null
       pending.push(null)
-      pushChildren(node)
+      pushChildNodesInReverse(node, pending)
     } else {
       yield node
     }
@@ -41,17 +34,22 @@ function hasParagraphCodeBlock(element: Element): boolean {
   return false
 }
 
-// WebKit 26.4/Chromium 147 insertUnorderedList nests ul inside p; serialize surrounding inline runs and list as separate blocks or typed list markers vanish. Leave DOM unchanged.
-function blocksAroundLists(element: Element, preserveCode = false): string {
+function inlineBlockBuffer(prefix = '') {
   const blocks: string[] = []
-  let inline: Node[] = []
+  const inline: Node[] = []
   const flushInline = () => {
     const markdown = inlineNodesMarkdown(inline).trim()
     if (markdown) {
-      blocks.push(markdown)
+      blocks.push(prefix + markdown)
     }
-    inline = []
+    inline.length = 0
   }
+  return { blocks, inline, flushInline }
+}
+
+// WebKit 26.4/Chromium 147 insertUnorderedList nests ul inside p; serialize surrounding inline runs and list as separate blocks or typed list markers vanish. Leave DOM unchanged.
+function blocksAroundLists(element: Element, preserveCode = false): string {
+  const { blocks, inline, flushInline } = inlineBlockBuffer()
   const containsLists = !preserveCode || holdsUnownedList(element)
   const nodes = preserveCode ? paragraphCodeNodes(element) : Array.from(element.childNodes)
   for (const child of nodes) {
@@ -86,15 +84,7 @@ function blocksAroundLists(element: Element, preserveCode = false): string {
 }
 
 function quoteMarkdown(element: Element): string {
-  const blocks: string[] = []
-  let inline: Node[] = []
-  const flushInline = () => {
-    const markdown = inlineNodesMarkdown(inline).trim()
-    if (markdown) {
-      blocks.push(markdown)
-    }
-    inline = []
-  }
+  const { blocks, inline, flushInline } = inlineBlockBuffer()
   for (const child of element.childNodes) {
     if (
       child instanceof Element &&
@@ -119,15 +109,7 @@ function quoteMarkdown(element: Element): string {
 
 function headingCodeMarkdown(element: Element): string {
   const prefix = '#'.repeat(Number(element.tagName.slice(1)))
-  const blocks: string[] = []
-  let inline: Node[] = []
-  const flushInline = () => {
-    const markdown = inlineNodesMarkdown(inline).trim()
-    if (markdown) {
-      blocks.push(`${prefix} ${markdown}`)
-    }
-    inline = []
-  }
+  const { blocks, inline, flushInline } = inlineBlockBuffer(`${prefix} `)
   for (const child of Array.from(element.childNodes)) {
     if (child instanceof Element && child.tagName.toLowerCase() === 'pre') {
       flushInline()

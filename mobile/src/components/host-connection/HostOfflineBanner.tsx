@@ -129,6 +129,8 @@ const RETRY_HIT_SLOP = { top: 8, bottom: 8 }
 // The text keeps Retry's height so the line doesn't jump when Retry comes and goes.
 const LINE_CONTENT_HEIGHT = 32
 
+const bannerText = <S extends number>(fontSize: S, color: string) => ({ fontSize, color })
+
 const stylesSheet = themedStyleSheet((colors) => ({
   line: {
     flexDirection: 'row',
@@ -145,14 +147,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     minHeight: LINE_CONTENT_HEIGHT,
     justifyContent: 'center'
   },
-  title: {
-    fontSize: 13,
-    color: colors.textSecondary
-  },
-  detail: {
-    fontSize: typography.metaSize,
-    color: colors.textMuted
-  },
+  title: bannerText<number>(13, colors.textSecondary),
+  detail: bannerText(typography.metaSize, colors.textMuted),
   retry: {
     minHeight: LINE_CONTENT_HEIGHT,
     justifyContent: 'center',

@@ -1,3 +1,4 @@
+import { catalogEffortOption } from './catalog-effort-option'
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionOptionCatalog } from './agent-session-option-catalog-types'
 import { PI_THINKING_LEVELS } from '../reconciliation/structured-agent-session-effective-effort'
@@ -27,17 +28,11 @@ export const PI_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
     '--model'
   ),
   unknownModelOptions: [
-    {
-      id: 'effort',
-      label: 'Reasoning effort',
-      category: 'thought_level',
-      kind: {
-        type: 'select',
-        choices: PI_THINKING_LEVELS.map((level) => ({ value: level, label: level })),
-        // Pi's own config decides the level when none is sent.
-        defaultValue: ''
-      },
-      apply: agentChoiceCliApply(
+    catalogEffortOption(
+      PI_THINKING_LEVELS.map((level) => ({ value: level, label: level })),
+      // Pi's own config decides the level when none is sent.
+      '',
+      agentChoiceCliApply(
         'pi',
         [
           {
@@ -49,6 +44,6 @@ export const PI_LAUNCH_OPTION_CATALOG: AgentSessionOptionCatalog = {
         ],
         '--thinking'
       )
-    }
+    )
   ]
 }

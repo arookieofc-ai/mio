@@ -24,7 +24,9 @@ export function diffComputerTreeText(previous: string, next: string): ComputerTr
   const afterParents = elementParents(after.elements)
   const afterIndexes = new Set(after.elements.map((element) => element.index))
   const retainedBefore = before.elements.filter((element) => afterIndexes.has(element.index))
-  const body: string[] = []
+  const body = [
+    'Changes since the previous snapshot (~ changed, - removed). Unchanged elements are omitted and keep their indexes.'
+  ]
   let changed = 0
   for (const [position, element] of after.elements.entries()) {
     const old = retainedBefore[position]
@@ -36,9 +38,11 @@ export function diffComputerTreeText(previous: string, next: string): ComputerTr
     ) {
       return null
     }
-    if (old.lines.join('\n') !== element.lines.join('\n')) {
+    const { lines } = element
+    // The parser splits on LF, so comparing each line preserves the joined text test.
+    if (old.lines.length !== lines.length || old.lines.some((line, i) => line !== lines[i])) {
       changed += 1
-      body.push(...element.lines.map((line) => `~ ${line}`))
+      body.push(...lines.map((line) => `~ ${line}`))
     }
   }
   const removedIndexes = before.elements
@@ -48,25 +52,14 @@ export function diffComputerTreeText(previous: string, next: string): ComputerTr
     body.push(`- ${formatIndexRanges(removedIndexes)}`)
   }
   const summary = { changed, added: 0, removed: removedIndexes.length }
-  if (body.length === 0) {
-    return {
-      ...summary,
-      text: joinComputerTreeText(
-        after.header,
-        ['No change in the accessibility tree since the previous snapshot.'],
-        after.footer
-      )
-    }
+  const unchanged = body.length === 1
+  if (unchanged) {
+    body[0] = 'No change in the accessibility tree since the previous snapshot.'
   }
-  const text = joinComputerTreeText(
-    after.header,
-    [
-      'Changes since the previous snapshot (~ changed, - removed). Unchanged elements are omitted and keep their indexes.',
-      ...body
-    ],
-    after.footer
-  )
-  return text.length > next.length * MAX_DIFF_TO_FULL_RATIO ? null : { ...summary, text }
+  const text = joinComputerTreeText(after.header, body, after.footer)
+  return !unchanged && text.length > next.length * MAX_DIFF_TO_FULL_RATIO
+    ? null
+    : { ...summary, text }
 }
 
 function elementParents(elements: ComputerTreeElement[]): Map<number, number | undefined> {
@@ -83,18 +76,15 @@ function elementParents(elements: ComputerTreeElement[]): Map<number, number | u
 function formatIndexRanges(indexes: number[]): string {
   const sorted = [...indexes].sort((a, b) => a - b)
   const ranges: string[] = []
-  let start = sorted[0]
-  let end = start
-  for (const index of sorted.slice(1)) {
-    if (index === end + 1) {
-      end = index
-      continue
+  let i = 0
+  do {
+    const start = sorted[i]
+    while (i + 1 < sorted.length && sorted[i + 1] === sorted[i] + 1) {
+      i++
     }
+    const end = sorted[i]
     ranges.push(start === end ? String(start) : `${start}-${end}`)
-    start = index
-    end = index
-  }
-  ranges.push(start === end ? String(start) : `${start}-${end}`)
+  } while (++i < sorted.length)
   return ranges.join(', ')
 }
 

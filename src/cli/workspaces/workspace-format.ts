@@ -1,3 +1,4 @@
+import { formatFieldLine } from '../output/key-value-text'
 import { formatAddressLines, formatParentLine, type WorkspaceAnnotation } from './workspace-address'
 import type {
   RuntimeWorktreeListResult,
@@ -50,10 +51,7 @@ export function formatWorktreeShow(result: {
   const annotation = workspaceAnnotationOf(worktree)
   const fields = Object.entries(worktree)
     .filter(([key]) => !annotation || !ANNOTATION_KEYS.has(key))
-    .map(
-      ([key, value]) =>
-        `${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`
-    )
+    .map(formatFieldLine)
     .join('\n')
   return annotation
     ? `${fields}${formatParentLine(annotation)}${formatAddressLines(annotation)}`

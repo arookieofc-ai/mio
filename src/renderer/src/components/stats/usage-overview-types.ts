@@ -34,16 +34,8 @@ export type UsageProviderModelRow = {
   hasInferredPricing?: boolean
 }
 
-export type UsageProviderOverview = {
-  id: UsageProviderId
-  label: string
-  enabled: boolean
-  isScanning: boolean
-  hasData: boolean
-  lastScanCompletedAt: number | null
-  lastScanError: string | null
+export type UsageTotals = {
   sessions: number
-  activityLabel: 'turns' | 'events'
   activityCount: number
   totalTokens: number
   newInputTokens: number
@@ -53,9 +45,20 @@ export type UsageProviderOverview = {
   estimatedCostUsd: number | null
   /** The provider priced some of its tokens but not all, so `estimatedCostUsd` understates the bill. */
   hasPartialCost: boolean
+  activeDays: number
+}
+
+export type UsageProviderOverview = UsageTotals & {
+  id: UsageProviderId
+  label: string
+  enabled: boolean
+  isScanning: boolean
+  hasData: boolean
+  lastScanCompletedAt: number | null
+  lastScanError: string | null
+  activityLabel: 'turns' | 'events'
   topModel: string | null
   topProject: string | null
-  activeDays: number
   /** Per-model rows from the same scanned snapshot; empty when the provider reports no model split. */
   models: UsageProviderModelRow[]
 }
@@ -70,22 +73,12 @@ export type UsageOverviewDailyPoint = {
   intensity: 0 | 1 | 2 | 3 | 4
 }
 
-export type UsageOverviewModel = {
+export type UsageOverviewModel = UsageTotals & {
   providers: UsageProviderOverview[]
   enabledProviderCount: number
   dataProviderCount: number
   hasAnyEnabledProvider: boolean
   hasAnyData: boolean
-  totalTokens: number
-  newInputTokens: number
-  outputTokens: number
-  cacheTokens: number
-  reasoningTokens: number
-  sessions: number
-  activityCount: number
-  activeDays: number
-  estimatedCostUsd: number | null
-  hasPartialCost: boolean
   cacheShare: number | null
   daily: UsageOverviewDailyPoint[]
   bestDay: UsageOverviewDailyPoint | null

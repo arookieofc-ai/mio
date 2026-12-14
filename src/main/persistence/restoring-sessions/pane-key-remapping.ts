@@ -20,53 +20,54 @@ export function indexLegacyPaneKeyRemaps(
   return remaps
 }
 
-function remapPaneKeys<T extends number>(
-  values: Record<string, T> | undefined,
+function remapPaneKeys(
+  values: Record<string, number> | undefined,
   remaps: PaneKeyRemaps
-): { values: Record<string, T> | undefined; changed: boolean } {
+): Record<string, number> | undefined {
   if (!values || remaps.size === 0) {
-    return { values, changed: false }
+    return undefined
   }
   // Probe live legacy aliases, not the accumulated history in each record.
-  let changed = false
   for (const paneKey of remaps.keys()) {
     if (Object.prototype.propertyIsEnumerable.call(values, paneKey)) {
-      changed = true
-      break
+      return rebuildPaneKeys(values, remaps)
     }
   }
-  if (!changed) {
-    return { values, changed }
-  }
-  const next: Record<string, T> = {}
+  return undefined
+}
+
+function rebuildPaneKeys(
+  values: Record<string, number>,
+  remaps: PaneKeyRemaps
+): Record<string, number> {
+  const next: Record<string, number> = {}
   for (const [paneKey, value] of Object.entries(values)) {
     const target = remaps.get(paneKey) ?? paneKey
     const existing = next[target]
-    next[target] = existing === undefined ? value : (Math.max(existing, value) as T)
+    next[target] = existing === undefined ? value : Math.max(existing, value)
   }
-  return { values: next, changed }
+  return next
 }
 
-export function remapAcknowledgedAgentPaneKeys(
-  acknowledgements: PersistedState['ui']['acknowledgedAgentsByPaneKey'],
-  remaps: PaneKeyRemaps
-): { acknowledgements: PersistedState['ui']['acknowledgedAgentsByPaneKey']; changed: boolean } {
-  const result = remapPaneKeys(acknowledgements, remaps)
-  return { acknowledgements: result.values, changed: result.changed }
-}
+const PANE_KEY_MAP_FIELDS = [
+  'acknowledgedAgentsByPaneKey',
+  'activityClearedAtByPaneKey',
+  'manuallyUnreadTurnsByPaneKey'
+] as const
 
-export function remapManuallyUnreadTurnPaneKeys(
-  turns: PersistedState['ui']['manuallyUnreadTurnsByPaneKey'],
-  remaps: PaneKeyRemaps
-): { turns: PersistedState['ui']['manuallyUnreadTurnsByPaneKey']; changed: boolean } {
-  const result = remapPaneKeys(turns, remaps)
-  return { turns: result.values, changed: result.changed }
-}
+type UiState = PersistedState['ui']
+type PaneKeyMapPatch = Pick<UiState, (typeof PANE_KEY_MAP_FIELDS)[number]>
 
-export function remapActivityClearedAtPaneKeys(
-  cutoffs: PersistedState['ui']['activityClearedAtByPaneKey'],
+export function remapWorkspacePaneUi(
+  ui: PaneKeyMapPatch | undefined,
   remaps: PaneKeyRemaps
-): { cutoffs: PersistedState['ui']['activityClearedAtByPaneKey']; changed: boolean } {
-  const result = remapPaneKeys(cutoffs, remaps)
-  return { cutoffs: result.values, changed: result.changed }
+): PaneKeyMapPatch | undefined {
+  let patch: PaneKeyMapPatch | undefined
+  for (const key of PANE_KEY_MAP_FIELDS) {
+    const values = remapPaneKeys(ui?.[key], remaps)
+    if (values !== undefined) {
+      ;(patch ??= {})[key] = values
+    }
+  }
+  return patch
 }

@@ -9,10 +9,7 @@ import {
   agentRowTimeAt,
   type AgentDotState
 } from '../worktree/agent-lineage/agent-row-display'
-import {
-  flattenAgentRowLineage,
-  type AgentRowNode
-} from '../worktree/agent-lineage/agent-row-lineage'
+import { rootAgentRowLineage, type AgentRowNode } from '../worktree/agent-lineage/agent-row-lineage'
 import type { HomeAgentEntry, HostWorktreeInfo } from '../worktree/catalog/home-worktree-info'
 import { agentListTitle } from './agent-list-row-text'
 
@@ -138,8 +135,7 @@ export function hostAgents(input: AgentListInput, hostId: string): HostAgents {
     const verdict = listedAgentVerdict(agent)
     return verdict ? { ...agent, parentPaneKey: verdict.childOf ?? null } : agent
   })
-  const roots = flattenAgentRowLineage(lineage)
-    .filter((node) => node.depth === 0)
+  const roots = rootAgentRowLineage(lineage)
     .map((node) => toRow(node, 0))
     .filter((row): row is AgentListRow => row !== null)
   return { hostId, roots, live, offline: !connected, seenAt: info?.countsProvenAt }
@@ -161,25 +157,25 @@ export function rowNeedsYou(row: AgentListRow): boolean {
   return !row.stale && agentStatusGroup(row.dotState) === 'needs-you'
 }
 
-/** Live agents that need the user, workers included: Feed's rows and both badge counts. */
-export function selectAgentsNeedingYou(input: AgentListInput): AgentListRow[] {
+function selectFeedAgentRows(input: AgentListInput, include: (row: AgentListRow) => boolean) {
   return input.hosts
     .flatMap((host) => everyRow(hostAgents(input, host.id).roots))
-    .filter(rowNeedsYou)
+    .filter(include)
     .map(asTopLevel)
     .sort(byStatusThenRecent)
 }
 
+/** Live agents that need the user, workers included: Feed's rows and both badge counts. */
+export function selectAgentsNeedingYou(input: AgentListInput): AgentListRow[] {
+  return selectFeedAgentRows(input, rowNeedsYou)
+}
+
 /** Live agents that need the user or are working, workers included: Feed's Active rows. */
 export function selectActiveAgents(input: AgentListInput): AgentListRow[] {
-  return input.hosts
-    .flatMap((host) => everyRow(hostAgents(input, host.id).roots))
-    .filter((row) => {
-      const group = agentStatusGroup(row.dotState)
-      return !row.stale && (group === 'needs-you' || group === 'working')
-    })
-    .map(asTopLevel)
-    .sort(byStatusThenRecent)
+  return selectFeedAgentRows(input, (row) => {
+    const group = agentStatusGroup(row.dotState)
+    return !row.stale && (group === 'needs-you' || group === 'working')
+  })
 }
 
 export function countAgentsNeedingYouByHost(

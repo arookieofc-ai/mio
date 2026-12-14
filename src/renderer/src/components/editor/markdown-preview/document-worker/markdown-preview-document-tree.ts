@@ -22,10 +22,11 @@ import {
   type MarkdownPreviewDocument,
   type MarkdownPreviewRenderedBlock
 } from './markdown-preview-document-types'
-import type {
-  MarkdownTocItem,
-  MarkdownTocLevel
-} from '../../markdown/navigation/markdown-table-of-contents'
+import {
+  createMarkdownTocTree,
+  isMarkdownTocLevel,
+  type MarkdownTocItem
+} from '../../markdown/navigation/markdown-toc-tree'
 
 function assertDocumentBudget(tree: MarkdownRoot | Root): void {
   if (
@@ -36,7 +37,11 @@ function assertDocumentBudget(tree: MarkdownRoot | Root): void {
   }
 }
 
-function collectAnchors(node: RootContent, anchors: string[], headings: MarkdownTocItem[]): void {
+function collectAnchors(
+  node: RootContent,
+  anchors: string[],
+  appendHeading: (item: MarkdownTocItem) => void
+): void {
   if (node.type !== 'element') {
     return
   }
@@ -45,36 +50,14 @@ function collectAnchors(node: RootContent, anchors: string[], headings: Markdown
     anchors.push(id)
     if (/^h[1-5]$/.test(node.tagName)) {
       const level = Number(node.tagName.slice(1))
-      if (isTocLevel(level)) {
-        headings.push({ id, level, title: getMarkdownPreviewTreeText(node), children: [] })
+      if (isMarkdownTocLevel(level)) {
+        appendHeading({ id, level, title: getMarkdownPreviewTreeText(node), children: [] })
       }
     }
   }
   for (const child of node.children) {
-    collectAnchors(child, anchors, headings)
+    collectAnchors(child, anchors, appendHeading)
   }
-}
-
-function isTocLevel(level: number): level is MarkdownTocLevel {
-  return level >= 1 && level <= 5
-}
-
-function nestHeadings(headings: MarkdownTocItem[]): MarkdownTocItem[] {
-  const roots: MarkdownTocItem[] = []
-  const stack: MarkdownTocItem[] = []
-  for (const heading of headings) {
-    while ((stack.at(-1)?.level ?? 0) >= heading.level) {
-      stack.pop()
-    }
-    const parent = stack.at(-1)
-    if (parent) {
-      parent.children.push(heading)
-    } else {
-      roots.push(heading)
-    }
-    stack.push(heading)
-  }
-  return roots
 }
 
 function sourceBounds(node: Nodes): { sourceLine: number | null; sourceEndLine: number | null } {
@@ -121,10 +104,10 @@ export function parseMarkdownPreviewDocument(content: string): {
   )
   tree.children = tree.children.flatMap(splitMarkdownPreviewTable)
   assertDocumentBudget(tree)
-  const headings: MarkdownTocItem[] = []
+  const { items: toc, append } = createMarkdownTocTree()
   const blocks = tree.children.map((node, index) => {
     const anchors: string[] = []
-    collectAnchors(node, anchors, headings)
+    collectAnchors(node, anchors, append)
     const textLength = getMarkdownPreviewTreeText(node).length
     return {
       index,
@@ -134,7 +117,7 @@ export function parseMarkdownPreviewDocument(content: string): {
       ...sourceBounds(node)
     }
   })
-  return { tree, document: { blocks, toc: nestHeadings(headings) } }
+  return { tree, document: { blocks, toc } }
 }
 
 function hasHtml(node: MarkdownNodes): boolean {

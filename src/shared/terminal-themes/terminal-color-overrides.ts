@@ -1,32 +1,9 @@
 import type { ITheme } from '@xterm/xterm'
 import type { GlobalSettings } from '../settings/global-settings-types'
+import type { TERMINAL_COLOR_KEYS } from './terminal-custom-themes'
 
-export type TerminalColorOverrides = {
-  foreground?: string
-  background?: string
-  cursor?: string
-  cursorAccent?: string
-  selectionBackground?: string
-  selectionForeground?: string
-  black?: string
-  red?: string
-  green?: string
-  yellow?: string
-  blue?: string
-  magenta?: string
-  cyan?: string
-  white?: string
-  brightBlack?: string
-  brightRed?: string
-  brightGreen?: string
-  brightYellow?: string
-  brightBlue?: string
-  brightMagenta?: string
-  brightCyan?: string
-  brightWhite?: string
-  // Preserve Ghostty bold for future renderer support; xterm ITheme has no bold key.
-  bold?: string
-}
+/** Preserve Ghostty's `bold` color for future renderer support; xterm ITheme has no bold key. */
+export type TerminalColorOverrides = Partial<Record<(typeof TERMINAL_COLOR_KEYS)[number], string>>
 
 /** A selected plugin terminal theme's palette, saved so every host resolves it. */
 export type TerminalPluginPalette = {

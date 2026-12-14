@@ -15,14 +15,11 @@ function estimateWorkspaceBoardCardSize(): number {
   return WORKSPACE_BOARD_CARD_ESTIMATED_HEIGHT
 }
 
-type WorkspaceKanbanLaneCardListProps = {
-  items: readonly Worktree[]
+export type WorkspaceKanbanLaneCardOptions = {
   repoMap: Map<string, Repo>
   activeWorktreeIdentity: string | null
-  scrollRef: React.RefObject<HTMLDivElement | null>
   selectedWorktreeIds: ReadonlySet<string>
   selectedWorktrees: readonly Worktree[]
-  nativeDragEnabled: boolean
   onActivate: () => void
   onSelectionGesture: (event: React.MouseEvent<HTMLElement>, worktreeId: string) => boolean
   onContextMenuSelect: (
@@ -30,6 +27,12 @@ type WorkspaceKanbanLaneCardListProps = {
     worktree: Worktree
   ) => readonly Worktree[]
   onAssignWorkspaceStatus?: (worktreeIds: readonly string[], status: WorkspaceStatus) => void
+}
+
+type WorkspaceKanbanLaneCardListProps = WorkspaceKanbanLaneCardOptions & {
+  items: readonly Worktree[]
+  scrollRef: React.RefObject<HTMLDivElement | null>
+  nativeDragEnabled: boolean
 }
 
 function WorkspaceKanbanLaneCardList({

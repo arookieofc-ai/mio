@@ -2,6 +2,8 @@ import { spacing, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { LIST_ROW_PADDING } from '../../../components/list/ListGroup'
 
+const shortcutRowText = (color: string) => ({ fontSize: 15, color })
+
 // Drag-reorder rows keep their own layout: the reorder list fixes their height and adds the grip.
 // Text matches ListRow's title, value and subtitle so a row reads the same in and out of Edit.
 export const stylesSheet = themedStyleSheet((colors) => ({
@@ -17,17 +19,11 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     flex: 1,
     minWidth: 0
   },
-  rowLabel: {
-    fontSize: 15,
-    color: colors.textPrimary
-  },
+  rowLabel: shortcutRowText(colors.textPrimary),
   rowLabelEmphasis: {
     fontWeight: '500'
   },
-  rowValue: {
-    fontSize: 15,
-    color: colors.textSecondary
-  },
+  rowValue: shortcutRowText(colors.textSecondary),
   rowSublabel: {
     fontSize: 13,
     color: colors.textSecondary,

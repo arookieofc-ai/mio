@@ -16,6 +16,7 @@ import { UsageStatusNote } from '../../accounts/usage/UsageStatusNote'
 import { MobileAgentIcon } from '../../components/icons/MobileAgentIcon'
 import { ClaudeIcon, OpenAIIcon } from '../../components/icons/AgentIcons'
 import { useNow } from '../../hooks/use-now'
+import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
@@ -371,17 +372,14 @@ function UsageMeter(props: {
   )
 }
 
-function UsageEmpty(props: { message: string }) {
-  const styles = useThemedStyles(mobileHomeUsageStylesSheet)
+function UsageEmpty({ message }: { message: string }) {
   const t = useMobileTranslation()
-  const colors = useMobileColors()
   return (
-    <View style={styles.empty}>
-      <Gauge size={28} color={colors.textMuted} />
-      <Text style={styles.emptyTitle} accessibilityRole="header">
-        {t('home.usage.emptyTitle', 'No usage yet')}
-      </Text>
-      <Text style={styles.emptyBody}>{props.message}</Text>
-    </View>
+    <MobileHomeTabEmpty
+      icon={Gauge}
+      title={t('home.usage.emptyTitle', 'No usage yet')}
+      message={message}
+      variant="usage-automations"
+    />
   )
 }

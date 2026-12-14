@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
+import { reviewLabel, reviewRetryStyles, reviewRow } from '../../source-control-style-builders'
 
 // Dock width leaves diff ~380px at 700px breakpoint (KTD2/U4).
 export const PR_SIDEBAR_DOCK_WIDTH = 320
@@ -30,21 +31,13 @@ export const mobilePrSidebarStylesSheet = themedStyleSheet((colors) => ({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle
   },
-  sectionHeaderTrailing: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm
-  },
+  sectionHeaderTrailing: reviewRow('center', spacing.sm),
   sectionBody: {
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     gap: spacing.sm
   },
-  sectionLabel: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600'
-  },
+  sectionLabel: reviewLabel<'600', number>(colors.textPrimary, 13, '600'),
   checkDetailArea: {
     paddingLeft: spacing.lg,
     paddingBottom: spacing.xs,
@@ -63,9 +56,7 @@ export const mobilePrSidebarStylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   checkDetailGroupLabel: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize,
-    fontWeight: '700',
+    ...reviewLabel(colors.textSecondary, typography.metaSize, '700'),
     textTransform: 'uppercase',
     letterSpacing: 0.5
   },
@@ -101,9 +92,7 @@ export const mobilePrSidebarStylesSheet = themedStyleSheet((colors) => ({
     lineHeight: 16
   },
   refreshFailedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
+    ...reviewRow('center', spacing.md),
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm
   },
@@ -113,18 +102,5 @@ export const mobilePrSidebarStylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.bodySize,
     lineHeight: 20
   },
-  retryButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.control,
-    backgroundColor: colors.bgRaised
-  },
-  retryText: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '700'
-  }
+  ...reviewRetryStyles(colors)
 }))

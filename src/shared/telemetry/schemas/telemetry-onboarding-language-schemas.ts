@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { telemetryEventProperties } from './telemetry-event-properties'
 
 const createProperties = () => ({
   system_language: z.string().max(128).nullable(),
@@ -8,17 +8,9 @@ const createProperties = () => ({
   effective_language: z.string().max(256)
 })
 
-export const onboardingLanguagePickerOpenedSchema = lazyZodSchema(() =>
-  z.object(createProperties()).strict()
-)
-export const onboardingLanguageChangedSchema = lazyZodSchema(() =>
-  z
-    .object({
-      ...createProperties(),
-      selected_language: z.string().max(256)
-    })
-    .strict()
-)
-export const onboardingLanguageRequestedSchema = lazyZodSchema(() =>
-  z.object(createProperties()).strict()
-)
+export const onboardingLanguagePickerOpenedSchema = telemetryEventProperties(createProperties)
+export const onboardingLanguageChangedSchema = telemetryEventProperties(() => ({
+  ...createProperties(),
+  selected_language: z.string().max(256)
+}))
+export const onboardingLanguageRequestedSchema = telemetryEventProperties(createProperties)

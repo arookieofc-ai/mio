@@ -4,10 +4,8 @@ import {
   removeFailedGitHubBodyHtml
 } from '../attachments/body-image-urls'
 import { extractExecError } from '../../git/command-runner/process-capture/exec-error'
-import type {
-  GitHubIssueTimelineItem,
-  PRComment
-} from '../../../shared/github/comments/comment-types'
+import type { PRComment } from '../../../shared/github/comments/comment-types'
+import type { GitHubWorkItemDetails } from '../../../shared/github/work-items/work-item-types'
 import type { GitHubAssignableUser } from '../../../shared/github/pull-requests/pull-request-types'
 import {
   ISSUE_DETAILS_QUERY,
@@ -31,16 +29,14 @@ import { readViewerLogin } from '../client/fetch/authenticated-viewer'
 import { viewerAuthorship } from '../../source-control/comment-viewer-authorship'
 import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from '../api/rate-limit'
 
-export type CollapsedIssueDetails = {
-  item?: MainWorkItem
-  body: string
-  bodyImageUrls?: Record<string, string>
-  comments: PRComment[]
-  assignees: string[]
-  assigneeUsers: GitHubAssignableUser[]
-  participants: GitHubAssignableUser[]
-  timelineItems: GitHubIssueTimelineItem[]
-}
+export type CollapsedIssueDetails = Pick<
+  GitHubWorkItemDetails,
+  'body' | 'bodyImageUrls' | 'comments'
+> &
+  Required<Pick<GitHubWorkItemDetails, 'assignees' | 'participants' | 'timelineItems'>> & {
+    item?: MainWorkItem
+    assigneeUsers: GitHubAssignableUser[]
+  }
 
 export async function getIssueDetailsViaGraphQL(
   repoPath: string,

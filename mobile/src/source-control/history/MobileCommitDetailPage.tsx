@@ -1,3 +1,4 @@
+import { splitRelativePathLabel } from '../relative-git-path-label'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -44,13 +45,6 @@ type Props = {
   onBack: () => void
   // Opens a file in the shared diff screen; rows stay inert when the host offers none.
   onOpenFile?: (filePath: string) => void
-}
-
-function splitPath(path: string): { name: string; dir: string } {
-  const slash = path.lastIndexOf('/')
-  return slash === -1
-    ? { name: path, dir: '' }
-    : { name: path.slice(slash + 1), dir: path.slice(0, slash) }
 }
 
 function isGitHubUrl(url: string): boolean {
@@ -304,7 +298,7 @@ function CommitFileRow({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const status = file.status ?? 'modified'
-  const { name, dir } = splitPath(file.path)
+  const { name, folder: dir } = splitRelativePathLabel(file.path)
   return (
     <Pressable
       style={({ pressed }) => [styles.fileRow, pressed && onOpen && styles.fileRowPressed]}

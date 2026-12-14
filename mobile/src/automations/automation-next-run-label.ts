@@ -6,8 +6,7 @@ type NextRunFields = Pick<MobileAutomationRow['automation'], 'enabled' | 'nextRu
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-function localDay(timestamp: number): number {
-  const date = new Date(timestamp)
+function localDay(date: Date): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS
 }
 
@@ -25,7 +24,7 @@ export function automationNextRunShortLabel(
   const time = new Intl.DateTimeFormat(intlLocale, { hour: 'numeric', minute: '2-digit' }).format(
     at
   )
-  const days = localDay(automation.nextRunAt) - localDay(now)
+  const days = localDay(at) - localDay(new Date(now))
   if (days === 0) {
     return t('automations.mobile.nextRunToday', 'Next run today at {{time}}', { time })
   }

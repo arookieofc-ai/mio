@@ -15,6 +15,7 @@ import { formatWorktreePsTerminalFields } from './worktree-ps-terminal-verdict'
 import { formatWorktreePsProgramStatus } from './worktree-ps-program-status'
 import { formatAddressLines, formatParentLine, type WorkspaceAnnotation } from './workspace-address'
 import { workspaceAnnotationOf } from './workspace-format'
+import { formatActivityAge } from '../../shared/text/format-activity-age'
 
 type PsRow = RuntimeWorktreePsSummary & Partial<WorkspaceAnnotation>
 
@@ -40,15 +41,7 @@ export function oneLine(text: string | null | undefined): string | null {
 }
 
 export function ago(at: number | undefined, now: number): string | null {
-  if (!at) {
-    return null
-  }
-  const minutes = Math.max(0, Math.round((now - at) / 60_000))
-  if (minutes < 60) {
-    return `${minutes}m ago`
-  }
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`
+  return at ? `${formatActivityAge(at, now)} ago` : null
 }
 
 export function agentStateWords(state: string): string {

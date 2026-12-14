@@ -41,42 +41,36 @@ export function buildContextualLocaleLowercaseIndex(original: string): LocaleLow
 }
 
 export function buildLocaleLowercaseIndex(text: string): LocaleLowercaseIndex {
+  let normalized = ''
+  let starts: number[] | null = null
+  let ends: number[] | null = null
+
   // ASCII has no contextual casing or multi-unit characters, so every offset stays identical.
   if (!/[\u0080-\uffff]/.test(text)) {
-    return {
-      text: text.toLocaleLowerCase(),
-      originalStartByNormalizedOffset: null,
-      originalEndByNormalizedOffset: null
-    }
-  }
+    normalized = text.toLocaleLowerCase()
+  } else {
+    let originalOffset = 0
 
-  let normalized = ''
-  let originalStartByNormalizedOffset: number[] | null = null
-  let originalEndByNormalizedOffset: number[] | null = null
-  let originalOffset = 0
-
-  for (const char of text) {
-    const normalizedChar = char.toLocaleLowerCase()
-    const originalEnd = originalOffset + char.length
-    if (!originalStartByNormalizedOffset && (char.length !== 1 || normalizedChar.length !== 1)) {
-      originalStartByNormalizedOffset = Array.from({ length: originalOffset }, (_, index) => index)
-      originalEndByNormalizedOffset = Array.from(
-        { length: originalOffset },
-        (_, index) => index + 1
-      )
+    for (const char of text) {
+      const normalizedChar = char.toLocaleLowerCase()
+      const originalEnd = originalOffset + char.length
+      if (!starts && (char.length !== 1 || normalizedChar.length !== 1)) {
+        starts = Array.from({ length: originalOffset }, (_, index) => index)
+        ends = Array.from({ length: originalOffset }, (_, index) => index + 1)
+      }
+      // Locale folding can expand UTF-16 (İ → i + combining dot); map normalized matches back to original DOM offsets.
+      for (let i = 0; i < normalizedChar.length; i += 1) {
+        starts?.push(originalOffset)
+        ends?.push(originalEnd)
+      }
+      normalized += normalizedChar
+      originalOffset = originalEnd
     }
-    // Locale folding can expand UTF-16 (İ → i + combining dot); map normalized matches back to original DOM offsets.
-    for (let i = 0; i < normalizedChar.length; i += 1) {
-      originalStartByNormalizedOffset?.push(originalOffset)
-      originalEndByNormalizedOffset?.push(originalEnd)
-    }
-    normalized += normalizedChar
-    originalOffset = originalEnd
   }
 
   return {
     text: normalized,
-    originalStartByNormalizedOffset,
-    originalEndByNormalizedOffset
+    originalStartByNormalizedOffset: starts,
+    originalEndByNormalizedOffset: ends
   }
 }

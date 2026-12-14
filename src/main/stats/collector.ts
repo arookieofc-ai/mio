@@ -93,12 +93,8 @@ export class StatsCollector {
   }
 
   getSummary(): StatsSummary {
-    return {
-      totalAgentsSpawned: this.aggregates.totalAgentsSpawned,
-      totalPRsCreated: this.aggregates.totalPRsCreated,
-      totalAgentTimeMs: this.aggregates.totalAgentTimeMs,
-      firstEventAt: this.aggregates.firstEventAt
-    }
+    const { totalAgentsSpawned, totalPRsCreated, totalAgentTimeMs, firstEventAt } = this.aggregates
+    return { totalAgentsSpawned, totalPRsCreated, totalAgentTimeMs, firstEventAt }
   }
 
   /** Repeated before-quit passes must remain safe; retain in-memory state so later activity can be flushed again. */

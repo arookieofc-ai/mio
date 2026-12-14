@@ -13,8 +13,15 @@ export type CliInstallFailure = {
   conflictCommandPath: string | null
 }
 
-function userFacingReason(reason: string): string {
-  return formatCliUserFacingDetail(reason) || reason
+function presentFailure(
+  reason: string | undefined,
+  fallbackReason: string,
+  status?: CliInstallStatus
+) {
+  return {
+    reason: reason ? formatCliUserFacingDetail(reason) || reason : fallbackReason,
+    conflictCommandPath: status?.state === 'conflict' ? status.commandPath : null
+  }
 }
 
 /**
@@ -29,19 +36,11 @@ export function readCliInstallFailure(
   if (status.state === 'installed') {
     return null
   }
-  const reason = status.detail?.trim()
-  return {
-    reason: reason ? userFacingReason(reason) : fallbackReason,
-    conflictCommandPath: status.state === 'conflict' ? status.commandPath : null
-  }
+  return presentFailure(status.detail?.trim(), fallbackReason, status)
 }
 
 /** A registration call that threw: unwrap the transport prefix off the installer's message. */
 export function readCliInstallRejection(error: unknown, fallbackReason: string): CliInstallFailure {
   const message = error instanceof Error ? error.message : String(error)
-  const reason = message.replace(IPC_INVOKE_PREFIX, '').trim()
-  return {
-    reason: reason ? userFacingReason(reason) : fallbackReason,
-    conflictCommandPath: null
-  }
+  return presentFailure(message.replace(IPC_INVOKE_PREFIX, '').trim(), fallbackReason)
 }

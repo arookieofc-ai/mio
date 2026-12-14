@@ -17,6 +17,20 @@ import {
 
 const PERIOD_OPTIONS: readonly MagpieUsagePeriod[] = ['today', 'week', 'month', 'all']
 
+function renderUsageMetric(
+  label: string,
+  value: React.JSX.Element,
+  detail: string
+): React.JSX.Element {
+  return (
+    <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2">
+      <div className="text-[11px] text-muted-foreground">{label}</div>
+      {value}
+      <div className="text-[11px] text-muted-foreground">{detail}</div>
+    </div>
+  )
+}
+
 type MagpieUsageQuotasCardProps = {
   period: MagpieUsagePeriod
   onPeriodChange: (period: MagpieUsagePeriod) => void
@@ -86,63 +100,45 @@ export function MagpieUsageQuotasCard({
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.calls', 'Calls')}
-                  </div>
+                {renderUsageMetric(
+                  t('settings.magpie.usage.calls', 'Calls'),
                   <div className="text-sm font-semibold tabular-nums">
                     {formatNumber(usage.calls)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t(
-                      'settings.magpie.usage.errorsRetried',
-                      '{{errors}} err · {{retried}} retried',
-                      {
-                        errors: usage.errors,
-                        retried: usage.retried
-                      }
-                    )}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.cost', 'Estimated cost')}
-                  </div>
-                  <div className="text-sm font-semibold tabular-nums">{formatCost(usage.cost)}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.sessions', '{{count}} sessions', {
-                      count: usage.sessionCount
-                    })}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.tokensInOut', 'Input / Output')}
-                  </div>
+                  </div>,
+                  t('settings.magpie.usage.errorsRetried', '{{errors}} err · {{retried}} retried', {
+                    errors: usage.errors,
+                    retried: usage.retried
+                  })
+                )}
+                {renderUsageMetric(
+                  t('settings.magpie.usage.cost', 'Estimated cost'),
+                  <div className="text-sm font-semibold tabular-nums">
+                    {formatCost(usage.cost)}
+                  </div>,
+                  t('settings.magpie.usage.sessions', '{{count}} sessions', {
+                    count: usage.sessionCount
+                  })
+                )}
+                {renderUsageMetric(
+                  t('settings.magpie.usage.tokensInOut', 'Input / Output'),
                   <div className="text-sm font-semibold tabular-nums">
                     {formatCompactTokens(usage.input)} / {formatCompactTokens(usage.output)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.unpriced', '{{count}} unpriced', {
-                      count: usage.unpriced
-                    })}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-background/40 px-3 py-2">
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.cacheReasoning', 'Cache / Reasoning')}
-                  </div>
+                  </div>,
+                  t('settings.magpie.usage.unpriced', '{{count}} unpriced', {
+                    count: usage.unpriced
+                  })
+                )}
+                {renderUsageMetric(
+                  t('settings.magpie.usage.cacheReasoning', 'Cache / Reasoning'),
                   <div className="text-sm font-semibold tabular-nums">
                     {formatCompactTokens(usage.cacheRead + usage.cacheWrite)} /{' '}
                     {formatCompactTokens(usage.reasoning)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {t('settings.magpie.usage.cacheSplit', '{{read}} read · {{write}} write', {
-                      read: formatCompactTokens(usage.cacheRead),
-                      write: formatCompactTokens(usage.cacheWrite)
-                    })}
-                  </div>
-                </div>
+                  </div>,
+                  t('settings.magpie.usage.cacheSplit', '{{read}} read · {{write}} write', {
+                    read: formatCompactTokens(usage.cacheRead),
+                    write: formatCompactTokens(usage.cacheWrite)
+                  })
+                )}
               </div>
               <MagpieUsageBreakdown usage={usage} />
             </>

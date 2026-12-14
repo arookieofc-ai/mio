@@ -1,6 +1,6 @@
 import { cn } from '../../../lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
-import { ChevronLeftIcon, PlusIcon } from './mobile-slide-icons'
+import { ChevronLeftIcon, PlusIcon, mobileSlideGlyph } from './mobile-slide-icons'
 
 type Indicator = 'spinner' | 'green' | 'muted' | 'red'
 
@@ -38,33 +38,29 @@ export function WorktreeListSlide({ tapping }: { tapping: boolean }): React.JSX.
         </div>
         <div className="mp-wl-toolbar">
           <button type="button" className="mp-wl-chip">
-            <FilterIcon />
+            {filterIcon}
             {t('auto.components.mobile.slides.WorktreeListSlide.0e3e809a4b', 'Filter')}
           </button>
           <button type="button" className="mp-wl-button">
-            <SortIcon />
+            {sortIcon}
             {t('auto.components.mobile.slides.WorktreeListSlide.17f9e0d226', 'Recent')}
           </button>
           <button type="button" className="mp-wl-button">
-            <GroupIcon />
+            {groupIcon}
             {t('auto.components.mobile.slides.WorktreeListSlide.22971156df', 'Repo')}
           </button>
           <span className="mp-wl-spacer" />
-          <span className="mp-wl-icon">
-            <UserCircleIcon />
-          </span>
+          <span className="mp-wl-icon">{userCircleIcon}</span>
           <span className="mp-wl-icon">
             <PlusIcon />
           </span>
-          <span className="mp-wl-icon">
-            <SearchIcon />
-          </span>
+          <span className="mp-wl-icon">{searchIcon}</span>
         </div>
       </div>
 
       <div className="mp-wl-section">
-        <CaretIcon />
-        <PinIcon />
+        {caretIcon}
+        {pinIcon}
         <span style={{ marginLeft: 4 }}>
           {t('auto.components.mobile.slides.WorktreeListSlide.79a24ff530', 'Pinned')}
         </span>
@@ -107,7 +103,7 @@ export function WorktreeListSlide({ tapping }: { tapping: boolean }): React.JSX.
       </div>
 
       <div className="mp-wl-section">
-        <CaretIcon />
+        {caretIcon}
         <span>{t('auto.components.mobile.slides.WorktreeListSlide.357a519567', 'Active')}</span>
         <span style={{ marginLeft: 4, color: 'var(--m-text-muted)' }}>37</span>
       </div>
@@ -196,7 +192,7 @@ function WorktreeRow({
           <div className="mp-wl-name">{name}</div>
           {pr ? (
             <div className="mp-wl-pr">
-              <PrIcon />
+              {prIcon}
               {pr}
             </div>
           ) : null}
@@ -213,83 +209,62 @@ function WorktreeRow({
   )
 }
 
-function FilterIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-    </svg>
-  )
-}
+const filterIcon = mobileSlideGlyph(
+  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+)
 
-function SortIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <line x1="21" y1="4" x2="14" y2="4" />
-      <line x1="10" y1="4" x2="3" y2="4" />
-      <line x1="21" y1="12" x2="12" y2="12" />
-      <line x1="8" y1="12" x2="3" y2="12" />
-      <line x1="21" y1="20" x2="16" y2="20" />
-      <line x1="12" y1="20" x2="3" y2="20" />
-      <line x1="14" y1="2" x2="14" y2="6" />
-      <line x1="8" y1="10" x2="8" y2="14" />
-      <line x1="16" y1="18" x2="16" y2="22" />
-    </svg>
-  )
-}
+const sortIcon = mobileSlideGlyph(
+  <>
+    <line x1="21" y1="4" x2="14" y2="4" />
+    <line x1="10" y1="4" x2="3" y2="4" />
+    <line x1="21" y1="12" x2="12" y2="12" />
+    <line x1="8" y1="12" x2="3" y2="12" />
+    <line x1="21" y1="20" x2="16" y2="20" />
+    <line x1="12" y1="20" x2="3" y2="20" />
+    <line x1="14" y1="2" x2="14" y2="6" />
+    <line x1="8" y1="10" x2="8" y2="14" />
+    <line x1="16" y1="18" x2="16" y2="22" />
+  </>
+)
 
-function GroupIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.91a1 1 0 0 0 0-1.83Z" />
-      <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
-      <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
-    </svg>
-  )
-}
+const groupIcon = mobileSlideGlyph(
+  <>
+    <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.91a1 1 0 0 0 0-1.83Z" />
+    <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+    <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+  </>
+)
 
-function UserCircleIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <circle cx="12" cy="12" r="10" />
-      <path d="M18 20a6 6 0 0 0-12 0" />
-      <circle cx="12" cy="10" r="4" />
-    </svg>
-  )
-}
+const userCircleIcon = mobileSlideGlyph(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M18 20a6 6 0 0 0-12 0" />
+    <circle cx="12" cy="10" r="4" />
+  </>
+)
 
-function SearchIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  )
-}
+const searchIcon = mobileSlideGlyph(
+  <>
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.3-4.3" />
+  </>
+)
 
-function CaretIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  )
-}
+const caretIcon = mobileSlideGlyph(<path d="m6 9 6 6 6-6" />)
 
-function PinIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style={{ marginLeft: 2 }}>
-      <path d="M12 17v5" />
-      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z" />
-    </svg>
-  )
-}
+const pinIcon = mobileSlideGlyph(
+  <>
+    <path d="M12 17v5" />
+    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z" />
+  </>,
+  { marginLeft: 2 }
+)
 
-function PrIcon(): React.JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-      <circle cx="6" cy="6" r="3" />
-      <path d="M6 9v12" />
-      <circle cx="18" cy="18" r="3" />
-      <path d="M13 6h3a2 2 0 0 1 2 2v7" />
-    </svg>
-  )
-}
+const prIcon = mobileSlideGlyph(
+  <>
+    <circle cx="6" cy="6" r="3" />
+    <path d="M6 9v12" />
+    <circle cx="18" cy="18" r="3" />
+    <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+  </>
+)

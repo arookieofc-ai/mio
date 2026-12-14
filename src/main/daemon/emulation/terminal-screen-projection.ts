@@ -16,30 +16,27 @@ function projectTerminalRows(
   lines: string[]
   tailRows: RuntimeTerminalRowMetadata[]
 } {
-  const projected: HeadlessTerminalRow[] = []
+  const lines: string[] = []
+  const metadata: RuntimeTerminalRowMetadata[] = []
   let previous = -2
   rows.forEach((row, index) => {
     if (!row.text.trim()) {
       return
     }
-    projected.push({
-      text: row.text.trimEnd(),
-      metadata: {
-        ...row.metadata,
-        trailingSpaces: row.metadata.trailingSpaces + row.text.length - row.text.trimEnd().length,
-        wrapped: index === previous + 1 && row.metadata.wrapped
-      }
+    lines.push(row.text.trimEnd())
+    metadata.push({
+      ...row.metadata,
+      trailingSpaces: row.metadata.trailingSpaces + row.text.length - row.text.trimEnd().length,
+      wrapped: index === previous + 1 && row.metadata.wrapped
     })
     previous = index
   })
-  const kept = projected.slice(-limit)
-  return {
-    lines: kept.map((row) => row.text),
-    tailRows: kept.map((row, index) => ({
-      ...row.metadata,
-      wrapped: index > 0 && row.metadata.wrapped
-    }))
+  const start = -limit
+  const tailRows = metadata.slice(start)
+  if (tailRows[0]) {
+    tailRows[0].wrapped = false
   }
+  return { lines: lines.slice(start), tailRows }
 }
 
 export function projectTerminalTailLines(

@@ -1,3 +1,4 @@
+import { splitRelativePathLabel } from '../relative-git-path-label'
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { SwipeRowActions } from '../../components/list/SwipeRowActions'
@@ -47,14 +48,6 @@ function conflictKindLabel(kind: GitConflictKind | undefined, t: Translate): str
   }
 }
 
-// Git paths always use '/'; the name leads so it never truncates behind its folder.
-function splitGitPath(path: string): { name: string; folder: string } {
-  const slash = path.lastIndexOf('/')
-  return slash === -1
-    ? { name: path, folder: '' }
-    : { name: path.slice(slash + 1), folder: path.slice(0, slash) }
-}
-
 /** Status letter, file name over its folder, then the row's stats and action. */
 function FileRowBody({
   status,
@@ -77,7 +70,7 @@ function FileRowBody({
 }) {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
-  const { name, folder } = splitGitPath(path)
+  const { name, folder } = splitRelativePathLabel(path)
   const subtitle = detail ? (folder ? `${detail} · ${folder}` : detail) : folder
   return (
     <>
@@ -217,7 +210,7 @@ export function ChangeFileRow({
         <Pressable
           style={[
             styles.fileRow,
-            (detail || splitGitPath(item.path).folder) && styles.fileRowTwoLine,
+            (detail || splitRelativePathLabel(item.path).folder) && styles.fileRowTwoLine,
             !item.canOpen && !hasConflictActions && styles.fileRowUnavailable
           ]}
           onPress={guardPress(() => {
@@ -269,7 +262,7 @@ export function BranchFileRow({
     <Pressable
       style={[
         styles.fileRow,
-        (entry.oldPath || splitGitPath(entry.path).folder) && styles.fileRowTwoLine,
+        (entry.oldPath || splitRelativePathLabel(entry.path).folder) && styles.fileRowTwoLine,
         !entry.canOpen && styles.fileRowUnavailable
       ]}
       onPress={() =>

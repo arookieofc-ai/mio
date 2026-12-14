@@ -14,30 +14,11 @@ import {
   getWorktreeHostIdentity
 } from '../../../../../../shared/worktree/host-qualified-identity'
 import type { RenderRow } from '../listing/render-row'
+import { getRenderRowSidebarKey } from '../listing/sidebar-reveal-row-key'
 import type { PinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
 import { isPinnedWorktreeRow, type WorktreeItemRow } from '../listing/renderable-rows'
 
-export function getRenderRowSidebarKey(row: RenderRow): string | null {
-  if (row.type === 'header') {
-    return row.key
-  }
-  if (row.type === 'item') {
-    return row.rowKey
-  }
-  if (row.type === 'folder-workspace') {
-    return getFolderWorkspaceHostIdentity(row.folderWorkspace)
-  }
-  if (row.type === 'pending-creation') {
-    return `pending:${row.creationId}`
-  }
-  if (row.type === 'imported-worktrees-card') {
-    return row.key
-  }
-  if (row.type === 'new-external-worktrees-inbox') {
-    return row.key
-  }
-  return null
-}
+export { getRenderRowSidebarKey } from '../listing/sidebar-reveal-row-key'
 
 export function rowKeyMatchesRenderRow(row: RenderRow, rowKey: string): boolean {
   if (row.type === 'folder-workspace' && rowKey === folderWorkspaceKey(row.folderWorkspace.id)) {
@@ -128,20 +109,13 @@ export function findPreferredRenderRowIndexForWorktreeIdentity(
     ) {
       return index
     }
-    if (row.type === 'folder-workspace') {
-      continue
-    }
-    const itemRows = row.type === 'item' ? [row] : []
-    const itemRow = itemRows.find(
-      (candidate) => getWorktreeHostIdentity(candidate.worktree) === identity
-    )
-    if (!itemRow) {
+    if (row.type !== 'item' || getWorktreeHostIdentity(row.worktree) !== identity) {
       continue
     }
     if (fallbackIndex === -1) {
       fallbackIndex = index
     }
-    if (pinnedDisplayPolicy === 'duplicate-in-groups' && !isPinnedWorktreeRow(itemRow)) {
+    if (pinnedDisplayPolicy === 'duplicate-in-groups' && !isPinnedWorktreeRow(row)) {
       return index
     }
   }

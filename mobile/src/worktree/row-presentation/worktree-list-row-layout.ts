@@ -12,3 +12,19 @@ export const WORKTREE_ROW_LAYOUT = {
   /** Where the row's text starts. */
   textInset: ROW_ACCENT_WIDTH + spacing.lg + INDICATOR_WIDTH + spacing.sm
 } as const
+
+/** Pending and ready rows share the leading grid, including the reserved active accent. */
+export function worktreeRowFrame<Align extends 'center' | 'flex-start', Padding extends number>(
+  alignItems: Align,
+  paddingVertical: Padding
+) {
+  return {
+    flexDirection: 'row' as const,
+    alignItems,
+    paddingVertical,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.lg,
+    borderLeftWidth: WORKTREE_ROW_LAYOUT.accentWidth,
+    borderLeftColor: 'transparent'
+  }
+}

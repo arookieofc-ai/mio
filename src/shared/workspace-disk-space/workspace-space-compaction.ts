@@ -1,12 +1,8 @@
-import type { WorkspaceSpaceItem } from './workspace-space-types'
+import type { WorkspaceSpaceItem, WorkspaceTopLevelItems } from './workspace-space-types'
 
 export const WORKSPACE_SPACE_MAX_TOP_LEVEL_ITEMS = 48
 
-export function compactWorkspaceSpaceItems(items: WorkspaceSpaceItem[]): {
-  topLevelItems: WorkspaceSpaceItem[]
-  omittedTopLevelItemCount: number
-  omittedTopLevelSizeBytes: number
-} {
+export function compactWorkspaceSpaceItems(items: WorkspaceSpaceItem[]): WorkspaceTopLevelItems {
   const sorted = [...items].sort(
     (a, b) => b.sizeBytes - a.sizeBytes || a.name.localeCompare(b.name)
   )

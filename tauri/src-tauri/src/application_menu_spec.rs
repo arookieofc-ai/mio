@@ -171,14 +171,9 @@ fn hinted(
     hint_other: &'static str,
 ) -> CustomItem {
     CustomItem {
-        id,
-        text_mac: text,
-        text_other: text,
         hint_mac: Some(hint_mac),
         hint_other: Some(hint_other),
-        accelerator_mac: None,
-        accelerator_other: None,
-        checked: None,
+        ..custom(id, text, text)
     }
 }
 
@@ -189,27 +184,16 @@ fn accelerated(
     accelerator_other: &'static str,
 ) -> CustomItem {
     CustomItem {
-        id,
-        text_mac: text,
-        text_other: text,
-        hint_mac: None,
-        hint_other: None,
         accelerator_mac: Some(accelerator_mac),
         accelerator_other: Some(accelerator_other),
-        checked: None,
+        ..custom(id, text, text)
     }
 }
 
 fn checked(id: &'static str, text: &'static str) -> CustomItem {
     CustomItem {
-        id,
-        text_mac: text,
-        text_other: text,
-        hint_mac: None,
-        hint_other: None,
-        accelerator_mac: None,
-        accelerator_other: None,
         checked: Some(true),
+        ..custom(id, text, text)
     }
 }
 

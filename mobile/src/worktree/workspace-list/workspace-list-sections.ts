@@ -1,3 +1,4 @@
+import { groupedBy } from '../../../../src/shared/collections/grouped-by'
 import { orderMainWorktreeFirst } from '../../../../src/shared/sidebar-list/sections/section-order'
 import { withFolderWorkspacesLast } from './folder-workspace-lane-order'
 import { prGroupOfPsLinkedPR } from '../../../../src/shared/sidebar-list/feed-facts/workspace-review-facts'
@@ -229,16 +230,9 @@ export function buildMobileWorkspacePlan(
         sections.push(...tree.sections)
       } else if (groupMode === 'workspace-status') {
         const renderableWorkspaceStatuses = withDefaultWorkspaceStatuses(workspaceStatuses)
-        const byStatus = new Map<string, Worktree[]>()
-        for (const w of canonicalGroupWorktrees) {
-          const key = getWorkspaceStatus(w, renderableWorkspaceStatuses)
-          const list = byStatus.get(key)
-          if (list) {
-            list.push(w)
-          } else {
-            byStatus.set(key, [w])
-          }
-        }
+        const byStatus = groupedBy(canonicalGroupWorktrees, (w) =>
+          getWorkspaceStatus(w, renderableWorkspaceStatuses)
+        )
         for (const status of renderableWorkspaceStatuses) {
           const items = byStatus.get(status.id)
           if (items && items.length > 0) {
@@ -252,16 +246,7 @@ export function buildMobileWorkspacePlan(
           }
         }
       } else if (groupMode === 'pr-status') {
-        const byGroup = new Map<string, Worktree[]>()
-        for (const w of canonicalGroupWorktrees) {
-          const key = prGroupOfPsLinkedPR(w.linkedPR)
-          const list = byGroup.get(key)
-          if (list) {
-            list.push(w)
-          } else {
-            byGroup.set(key, [w])
-          }
-        }
+        const byGroup = groupedBy(canonicalGroupWorktrees, (w) => prGroupOfPsLinkedPR(w.linkedPR))
         for (const groupKey of PR_GROUP_ORDER) {
           const items = byGroup.get(groupKey)
           if (items && items.length > 0) {

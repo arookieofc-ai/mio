@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createDevelopmentRendererProbe } from './hidden-renderer-connection.mjs'
-import { createHiddenGuestProbe, invoke, writeGuestProbeEvidence } from './hidden-guest-probe.mjs'
+import {
+  createHiddenGuestProbe,
+  invoke,
+  pressGuestLeftShift,
+  releaseGuestLeftShift,
+  writeGuestProbeEvidence
+} from './hidden-guest-probe.mjs'
 
 // Live Windows proof for Shift-held chords: Shift-held chords cross the bridge with the shift flag intact, so typing a capital between two Shift taps resets the shared double-tap detector instead of phantom-triggering it, while plain typing still lands in the guest unsuppressed. Refuses visible windows and foreign checkouts like the sibling checks.
 const { root, connections, connectRenderer } = createDevelopmentRendererProbe()
@@ -26,26 +32,9 @@ function step(message) {
 // key into the shared double-tap detector, so the chord must reset it; without
 // the bridge the main window would see down/up/down/up and phantom-trigger.
 async function tapShiftChordShift(page) {
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 8,
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 8,
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
+  await pressGuestLeftShift(page, childKey)
+  await releaseGuestLeftShift(page, childKey)
+  await pressGuestLeftShift(page, childKey)
   await childKey(page, {
     type: 'keyDown',
     modifiers: 8,
@@ -61,25 +50,9 @@ async function tapShiftChordShift(page) {
     code: 'KeyA',
     windowsVirtualKeyCode: 65
   })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 8,
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
+  await releaseGuestLeftShift(page, childKey)
+  await pressGuestLeftShift(page, childKey)
+  await releaseGuestLeftShift(page, childKey)
 }
 
 let server

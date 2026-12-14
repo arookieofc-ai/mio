@@ -57,10 +57,12 @@ export type MobileBotRowFacts = {
   host?: { id: ExecutionHostId; label: string; word?: string }
 }
 
+export type MobileBotGroupFace = ReturnType<typeof mobileBotGroupFace>
+
 /** What a group's row draws over its hidden home's row. */
 export type MobileBotGroupRowFacts = {
   group: BotGroup
-  members: readonly { id: string; name: string; avatar: MobileBotAvatarSource }[]
+  members: readonly MobileBotGroupFace[]
   dot: ReturnType<typeof botGroupStatusOf>
 }
 
@@ -109,6 +111,12 @@ export function mobileBotAvatarSource(
     return { kind: 'upload', botId: bot.id, avatar: bot.avatar, text: botFallback(bot) }
   }
   return { kind: 'text', text: botFallback(bot) }
+}
+
+type BotGroupFaceSource = Pick<Bot, 'id'> & Parameters<typeof mobileBotAvatarSource>[0]
+
+export function mobileBotGroupFace(bot: BotGroupFaceSource) {
+  return { id: bot.id, name: bot.name, avatar: mobileBotAvatarSource(bot) }
 }
 
 // The desktop's words for a bot's state (its row's details card).

@@ -50,13 +50,7 @@ export function renderMobileTasksListState(
 ) {
   const { t } = model
   if (model.loading) {
-    return (
-      <MobileStateView
-        loading
-        title={t('tasks.listState.loading', 'Loading tasks…')}
-        bottomInset={bottomBarHeight}
-      />
-    )
+    return tasksLoadingState(t, bottomBarHeight)
   }
   if (itemCount > 0) {
     return null
@@ -111,11 +105,15 @@ export function renderMobileTasksSupportState(
       />
     )
   }
+  return tasksLoadingState(t, bottomBarHeight)
+}
+
+function tasksLoadingState(t: ConnectionPresentationModel['t'], bottomInset: number) {
   return (
     <MobileStateView
       loading
       title={t('tasks.listState.loading', 'Loading tasks…')}
-      bottomInset={bottomBarHeight}
+      bottomInset={bottomInset}
     />
   )
 }

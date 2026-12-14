@@ -1,4 +1,5 @@
 import type { ReservedRect } from '../../modules/mio-reserved-regions/src'
+import { longestUnoccludedSpan } from './longest-unoccluded-span'
 
 /** The part of a side inset strip below what occludes it, in window points. */
 export type SideRailStrip = {
@@ -50,25 +51,15 @@ export function getSideRailStrip(args: {
     if (!statusColumn) {
       continue
     }
-    const occluded = inStrip
-      .map((region) => ({ from: region.y, to: region.y + region.height }))
-      .sort((a, b) => a.from - b.from)
-    // The longest run of the strip nothing occludes, between the top and bottom insets.
-    let best = { from: 0, to: 0 }
-    let cursor = insets.top
-    for (const span of [...occluded, { from: windowHeight - insets.bottom, to: windowHeight }]) {
-      if (span.from - cursor > best.to - best.from) {
-        best = { from: cursor, to: span.from }
-      }
-      cursor = Math.max(cursor, span.to)
-    }
-    if (best.to - best.from >= MIN_STRIP_HEIGHT) {
+    const blocked = inStrip.map((region) => ({ start: region.y, end: region.y + region.height }))
+    const best = longestUnoccludedSpan(blocked, insets.top, windowHeight - insets.bottom)
+    if (best && best.end - best.start >= MIN_STRIP_HEIGHT) {
       return {
         side,
         width,
-        top: best.from,
-        bottom: windowHeight - best.to,
-        height: best.to - best.from
+        top: best.start,
+        bottom: windowHeight - best.end,
+        height: best.end - best.start
       }
     }
   }

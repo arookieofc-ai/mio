@@ -1,3 +1,4 @@
+import type { MobileIconProps } from '../icons/mobile-icon-props'
 import { createContext, useContext, type ComponentType, type Ref } from 'react'
 import {
   Pressable,
@@ -16,11 +17,9 @@ export const NAV_BAR_BUTTON_SIZE = 36
 /** Set by a bar on light grey (a sheet's header, a grouped page): bgRaised is that grey, so its buttons take a fill that reads on it. */
 export const NavBarButtonOnSheetContext = createContext(false)
 
-type IconProps = { size?: number; color?: string; strokeWidth?: number }
-
 type NavBarButtonProps = {
   ref?: Ref<HostInstance>
-  icon: ComponentType<IconProps>
+  icon: ComponentType<MobileIconProps>
   accessibilityLabel: string
   onPress: () => void
   /** The screen or panel this button opens is showing. */

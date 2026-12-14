@@ -1,6 +1,24 @@
 import { feedback, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
+function explorerMetaText(color: string) {
+  return { color, fontSize: typography.metaSize }
+}
+
+function explorerTextAction(color: string) {
+  return { color, fontSize: 15, fontWeight: '500' as const }
+}
+
+function explorerRowLayout<Gap extends number, P extends number>(gap: Gap, paddingRight: P) {
+  return {
+    minHeight: 48,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap,
+    paddingRight
+  }
+}
+
 export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
@@ -16,13 +34,7 @@ export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
     paddingVertical: spacing.sm
   },
   // ListRow's measures: 48 pt, 15 pt names, a 24 pt icon slot, 12 pt before the text.
-  row: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.lg
-  },
+  row: explorerRowLayout(spacing.sm, spacing.lg),
   resultRow: {
     minHeight: 60,
     paddingLeft: spacing.lg
@@ -75,32 +87,16 @@ export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.metaSize,
     fontWeight: '700'
   },
-  inlineStatusRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.md
-  },
-  inlineStatusText: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize
-  },
+  inlineStatusRow: explorerRowLayout(spacing.sm, spacing.md),
+  inlineStatusText: explorerMetaText(colors.textSecondary),
   inlineStatusFill: {
     flex: 1,
     minWidth: 0,
     color: colors.textSecondary,
     fontSize: typography.metaSize
   },
-  showMoreText: {
-    color: colors.accentBlue,
-    fontSize: 15,
-    fontWeight: '500'
-  },
-  entryCount: {
-    color: colors.textMuted,
-    fontSize: typography.metaSize
-  },
+  showMoreText: explorerTextAction(colors.accentBlue),
+  entryCount: explorerMetaText(colors.textMuted),
   inlineErrorText: {
     flex: 1,
     minWidth: 0,
@@ -113,9 +109,5 @@ export const fileExplorerStylesSheet = themedStyleSheet((colors) => ({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm
   },
-  inlineRetryText: {
-    color: colors.accentBlue,
-    fontSize: 15,
-    fontWeight: '500'
-  }
+  inlineRetryText: explorerTextAction(colors.accentBlue)
 }))

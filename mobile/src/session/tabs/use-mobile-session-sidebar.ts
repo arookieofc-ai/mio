@@ -13,7 +13,7 @@ import {
 import { useDrawerReducedMotion } from '../../components/bottom-drawer/bottom-drawer-constants'
 import { REDUCED_MOTION_FADE_MS, SETTLE_SPRING } from '../../components/motion/sheet-motion-values'
 import { useBackClaim } from '../../navigation/use-back-claim'
-import { SESSION_DOCK_MIN_MAIN_WIDTH } from '../session-panel-host'
+import { DOCKED_PANEL_MIN_MAIN_WIDTH } from '../../layout/docked-panel-width'
 import { HOST_DOCK_MIN_WIDTH } from '../../storage/preferences'
 import { triggerEdgeBump } from '../../platform/haptics/haptics'
 
@@ -46,7 +46,7 @@ export function useMobileSessionSidebar(wideLayout: boolean) {
   // and a source control or files panel still docks beside the session as before.
   const docked =
     wideLayout &&
-    stageWidth >= SIDEBAR_DOCKED_WIDTH + HOST_DOCK_MIN_WIDTH + SESSION_DOCK_MIN_MAIN_WIDTH
+    stageWidth >= SIDEBAR_DOCKED_WIDTH + HOST_DOCK_MIN_WIDTH + DOCKED_PANEL_MIN_MAIN_WIDTH
   const [open, setOpen] = useState(false)
   // Drawn from its first frame until it has closed, so a closed sidebar builds no rows.
   const [shown, setShown] = useState(false)

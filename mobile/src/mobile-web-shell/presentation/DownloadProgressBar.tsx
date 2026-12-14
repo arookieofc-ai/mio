@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useLatestRef } from '../../hooks/use-latest-ref'
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native'
+import { Animated, StyleSheet, View } from 'react-native'
 import type { Translate } from '../../i18n/mobile-i18n'
+import { progressTiming } from '../../components/motion/progress-timing'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { downloadFraction, type DownloadProgressFeed } from './download-progress-feed'
@@ -9,7 +10,6 @@ import { downloadFraction, type DownloadProgressFeed } from './download-progress
 const FILL_EASE_MS = 100
 // Asset events can arrive within a frame; throttle timing starts so each ease paints before the next replaces it.
 const FILL_RESTART_MS = 50
-const useNativeDriver = Platform.OS !== 'web'
 
 export function downloadedMegabytesCaption(
   receivedBytes: number,
@@ -65,13 +65,7 @@ export function DownloadProgressBar({
     let trailing: ReturnType<typeof setTimeout> | undefined
     const follow = (fraction: number, duration: number): void => {
       // Even jumps use the native driver; JS setValue waits for React commits that downloading can delay.
-      easing = Animated.timing(fill, {
-        toValue: fraction,
-        duration,
-        easing: Easing.out(Easing.quad),
-        isInteraction: false,
-        useNativeDriver
-      })
+      easing = progressTiming(fill, fraction, duration)
       easing.start()
     }
     const ease = (fraction: number): void => {

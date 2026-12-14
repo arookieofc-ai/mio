@@ -1,3 +1,4 @@
+import { disabledPrimaryAction, primaryAction } from './source-control-primary-action-presentation'
 import { shouldForcePushWithLeaseForUpstream } from '../../git/remotes/git-upstream-status'
 import { supportsHostedReviewCreation } from '../hosted-review/hosted-review-creation-providers'
 import { resolveCreateReviewIntentEligibility } from './source-control-create-review-intent'
@@ -32,21 +33,11 @@ export function resolveSourceControlPrimaryActionDecision(
   } = inputs
 
   if (isPrIntentInFlight) {
-    return {
-      kind: 'create_pr_intent',
-      labelIntent: 'create_pr',
-      titleIntent: 'prepare_review',
-      disabled: true
-    }
+    return disabledPrimaryAction('create_pr_intent', 'prepare_review', 'create_pr')
   }
 
   if (isCommitting) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'commit_in_progress',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'commit_in_progress')
   }
 
   if (isRemoteOperationActive) {
@@ -57,12 +48,7 @@ export function resolveSourceControlPrimaryActionDecision(
   }
 
   if (hasUnresolvedConflicts) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'resolve_conflicts_before_commit',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'resolve_conflicts_before_commit')
   }
 
   if (
@@ -70,12 +56,7 @@ export function resolveSourceControlPrimaryActionDecision(
     hostedReviewCreation &&
     shouldOfferCreateReviewLoadingAction(hostedReviewCreation)
   ) {
-    return {
-      kind: 'create_pr',
-      labelIntent: 'create_pr',
-      titleIntent: 'checking_review_creation',
-      disabled: true
-    }
+    return disabledPrimaryAction('create_pr', 'checking_review_creation')
   }
 
   const createPrIntent = resolveCreatePrIntentDecision(inputs)
@@ -87,39 +68,19 @@ export function resolveSourceControlPrimaryActionDecision(
   const hasOpenHostedReview = prState === 'open' || prState === 'draft'
 
   if (hasStaged && hasMessage) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'commit_staged_changes',
-      disabled: false
-    }
+    return primaryAction('commit', 'commit_staged_changes')
   }
 
   if (hasStaged && !hasMessage) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'enter_commit_message',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'enter_commit_message')
   }
 
   if (!hasStaged && hasStageableChanges) {
-    return {
-      kind: 'stage',
-      labelIntent: 'stage',
-      titleIntent: 'stage_all_changes',
-      disabled: false
-    }
+    return primaryAction('stage', 'stage_all_changes')
   }
 
   if (!upstreamStatus) {
-    return {
-      kind: 'commit',
-      labelIntent: 'commit',
-      titleIntent: 'stage_file_to_commit',
-      disabled: true
-    }
+    return disabledPrimaryAction('commit', 'stage_file_to_commit')
   }
 
   if (!upstreamStatus.hasUpstream) {
@@ -147,10 +108,7 @@ export function resolveSourceControlPrimaryActionDecision(
   if (upstreamStatus.ahead > 0 && upstreamStatus.behind > 0) {
     if (shouldForcePushWithLeaseForUpstream(upstreamStatus)) {
       return {
-        kind: 'push',
-        labelIntent: 'force_push',
-        titleIntent: 'force_push_with_lease',
-        disabled: false,
+        ...primaryAction('push', 'force_push_with_lease', 'force_push'),
         count: branchCommitsAhead,
         upstreamName: upstreamStatus.upstreamName,
         requiresForceWithLease: true
@@ -158,53 +116,31 @@ export function resolveSourceControlPrimaryActionDecision(
     }
     if (!pullSuppressed) {
       return {
-        kind: 'sync',
-        labelIntent: 'sync',
-        titleIntent: 'sync_counts',
-        disabled: false,
+        ...primaryAction('sync', 'sync_counts'),
         ahead: upstreamStatus.ahead,
         behind: upstreamStatus.behind
       }
     }
   } else if (upstreamStatus.behind > 0) {
     if (!pullSuppressed) {
-      return {
-        kind: 'pull',
-        labelIntent: 'pull',
-        titleIntent: 'pull_count',
-        disabled: false,
-        count: upstreamStatus.behind
-      }
+      return { ...primaryAction('pull', 'pull_count'), count: upstreamStatus.behind }
     }
   } else if (upstreamStatus.ahead > 0) {
-    return {
-      kind: 'push',
-      labelIntent: 'push',
-      titleIntent: 'push_count',
-      disabled: false,
-      count: upstreamStatus.ahead
-    }
+    return { ...primaryAction('push', 'push_count'), count: upstreamStatus.ahead }
   }
 
   if (hostedReviewCreation?.canCreate) {
-    return {
-      kind: 'create_pr',
-      labelIntent: 'create_pr',
-      titleIntent: 'create_review',
-      disabled: false
-    }
+    return primaryAction('create_pr', 'create_review')
   }
 
-  return {
-    kind: 'commit',
-    labelIntent: 'commit',
-    titleIntent: hasUnstagedChanges
+  return disabledPrimaryAction(
+    'commit',
+    hasUnstagedChanges
       ? 'stage_file_to_commit'
       : pullSuppressed
         ? 'nothing_to_commit'
-        : 'nothing_to_commit_up_to_date',
-    disabled: true
-  }
+        : 'nothing_to_commit_up_to_date'
+  )
 }
 
 function shouldOfferCreateReviewLoadingAction(
@@ -240,12 +176,7 @@ export function resolveSourceControlDesktopCommitAreaPrimaryActionDecision(
     inputs.hostedReviewCreation?.canCreate === true &&
     !inputs.isPrIntentInFlight
   ) {
-    return {
-      kind: 'create_pr',
-      labelIntent: 'create_pr',
-      titleIntent: 'create_review',
-      disabled: false
-    }
+    return primaryAction('create_pr', 'create_review')
   }
   return decision
 }
@@ -266,12 +197,7 @@ function resolveCreatePrIntentDecision(
   if (!createPrIntent.eligible) {
     return null
   }
-  return {
-    kind: 'create_pr_intent',
-    labelIntent: 'create_pr',
-    titleIntent: 'prepare_review',
-    disabled: false
-  }
+  return primaryAction('create_pr_intent', 'prepare_review', 'create_pr')
 }
 
 function resolveLinkedReviewSourceControlPrimaryAction(args: {
@@ -282,17 +208,7 @@ function resolveLinkedReviewSourceControlPrimaryAction(args: {
     return null
   }
   if (args.canPushLinkedReviewWithoutUpstream) {
-    return {
-      kind: 'push',
-      labelIntent: 'push',
-      titleIntent: 'push_linked_review',
-      disabled: false
-    }
+    return primaryAction('push', 'push_linked_review')
   }
-  return {
-    kind: 'commit',
-    labelIntent: 'commit',
-    titleIntent: 'linked_review_target_unavailable',
-    disabled: true
-  }
+  return disabledPrimaryAction('commit', 'linked_review_target_unavailable')
 }

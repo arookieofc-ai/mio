@@ -131,10 +131,7 @@ export function buildRuntimeWorktreePsSummaries(args: {
       workspaceStatus: meta?.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
       sortOrder: meta?.sortOrder ?? 0,
       ...(meta?.manualOrder !== undefined ? { manualOrder: meta.manualOrder } : {}),
-      lastActivityAt: worktree.lastActivityAt,
-      ...sortStampSummaryFields(worktree),
-      ...(worktree.createdAt !== undefined ? { createdAt: worktree.createdAt } : {}),
-      ...(worktree.creatorProvenance ? { creatorProvenance: worktree.creatorProvenance } : {}),
+      ...workspaceSummaryTiming(worktree),
       linkedIssue: worktree.linkedIssue,
       linkedPR,
       linkedLinearIssue: meta?.linkedLinearIssue ?? null,
@@ -143,15 +140,7 @@ export function buildRuntimeWorktreePsSummaries(args: {
       linkedItems: getWorkspaceAttachments(meta ?? worktree),
       comment: meta?.comment ?? '',
       isPinned: meta?.isPinned ?? false,
-      isActive: false,
-      unread: meta?.isUnread ?? false,
-      liveTerminalCount: 0,
-      hasAttachedPty: false,
-      unverifiableTerminalCount: 0,
-      lastOutputAt: null,
-      preview: '',
-      status: 'inactive',
-      agents: []
+      ...initialSummaryActivity(meta?.isUnread ?? false)
     })
   }
   const projectGroupById = new Map(
@@ -190,10 +179,7 @@ export function buildRuntimeWorktreePsSummaries(args: {
       workspaceStatus: worktree.workspaceStatus ?? DEFAULT_WORKSPACE_STATUS_ID,
       sortOrder: worktree.sortOrder ?? 0,
       ...(worktree.manualOrder !== undefined ? { manualOrder: worktree.manualOrder } : {}),
-      lastActivityAt: worktree.lastActivityAt,
-      ...sortStampSummaryFields(worktree),
-      ...(worktree.createdAt !== undefined ? { createdAt: worktree.createdAt } : {}),
-      ...(worktree.creatorProvenance ? { creatorProvenance: worktree.creatorProvenance } : {}),
+      ...workspaceSummaryTiming(worktree),
       linkedIssue: worktree.linkedIssue ?? null,
       linkedPR: null,
       linkedLinearIssue: worktree.linkedLinearIssue ?? null,
@@ -202,15 +188,7 @@ export function buildRuntimeWorktreePsSummaries(args: {
       linkedItems: getWorkspaceAttachments(worktree),
       comment: worktree.comment,
       isPinned: worktree.isPinned,
-      isActive: false,
-      unread: worktree.isUnread,
-      liveTerminalCount: 0,
-      hasAttachedPty: false,
-      unverifiableTerminalCount: 0,
-      lastOutputAt: null,
-      preview: '',
-      status: 'inactive',
-      agents: []
+      ...initialSummaryActivity(worktree.isUnread)
     })
   }
   return summaries
@@ -251,16 +229,32 @@ function setPsSummary(
   summaries.set(runtimeWorktreePsRowKey(summary), summary)
 }
 
-function sortStampSummaryFields(
-  worktree: Pick<Worktree, 'smartTier' | 'smartAt'>
-): Pick<RuntimeWorktreePsSummary, 'smartTier' | 'smartAt' | 'sortedByStamps'> {
-  if (!MIO_SIDEBAR_INPUTS_IS_MAIN) {
-    return {}
-  }
+function workspaceSummaryTiming(worktree: Worktree) {
   return {
-    sortedByStamps: true,
-    ...(worktree.smartTier !== undefined
-      ? { smartTier: worktree.smartTier, smartAt: worktree.smartAt }
-      : {})
+    lastActivityAt: worktree.lastActivityAt,
+    ...(MIO_SIDEBAR_INPUTS_IS_MAIN
+      ? {
+          sortedByStamps: true as const,
+          ...(worktree.smartTier !== undefined
+            ? { smartTier: worktree.smartTier, smartAt: worktree.smartAt }
+            : {})
+        }
+      : {}),
+    ...(worktree.createdAt !== undefined ? { createdAt: worktree.createdAt } : {}),
+    ...(worktree.creatorProvenance ? { creatorProvenance: worktree.creatorProvenance } : {})
+  }
+}
+
+function initialSummaryActivity(unread: boolean) {
+  return {
+    isActive: false,
+    unread,
+    liveTerminalCount: 0,
+    hasAttachedPty: false,
+    unverifiableTerminalCount: 0,
+    lastOutputAt: null,
+    preview: '',
+    status: 'inactive' as const,
+    agents: []
   }
 }

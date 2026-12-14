@@ -1,3 +1,5 @@
+import { stepWithMatchingSubtitle, type ExploreStepCopy } from './explore-step-copy'
+
 export type FeatureWallSetupStepId =
   | 'default-agent'
   | 'add-two-repos'
@@ -8,12 +10,7 @@ export type FeatureWallSetupStepId =
   | 'agent-capabilities'
   | 'setup-script'
 
-export type FeatureWallSetupStep = {
-  readonly id: FeatureWallSetupStepId
-  readonly name: string
-  readonly subtitle: string
-  readonly description: string
-}
+export type FeatureWallSetupStep = ExploreStepCopy<FeatureWallSetupStepId>
 
 export const FEATURE_WALL_SETUP_PARALLEL_WORK_STEP_IDS = [
   'two-worktrees',
@@ -23,59 +20,46 @@ export const FEATURE_WALL_SETUP_PARALLEL_WORK_STEP_IDS = [
 export type FeatureWallSetupSectionId = 'parallel-work' | 'setup'
 
 export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] = [
-  {
-    id: 'two-worktrees',
-    name: 'Work on two tasks at once',
-    subtitle: 'Work on two tasks at once',
-    description:
-      'Work in 2 different worktrees at once. Each one is isolated (even in the same project). Perfect for working on 2 features at once.'
-  },
-  {
-    id: 'browser',
-    name: "Use Mio's browser",
-    subtitle: "Use Mio's browser",
-    description:
-      'Browse your web app without leaving Mio. Grab any element and send its exact source and styles to an agent with one click.'
-  },
-  {
-    id: 'notifications',
-    name: 'Turn on notifications',
-    subtitle: 'Turn on notifications',
-    description: 'Know the moment an agent finishes, needs attention, or gets blocked.'
-  },
-  {
-    id: 'default-agent',
-    name: 'Choose your default agent',
-    subtitle: 'Choose your default agent',
-    description: 'Start new work faster with your preferred agent already selected.'
-  },
-  {
-    id: 'agent-capabilities',
-    name: 'Give agents Mio skills',
-    subtitle: 'Give agents Mio skills',
-    description:
-      "Install the skills agents use to drive Mio's browser, control your computer, and coordinate multi-step work."
-  },
-  {
-    id: 'task-sources',
-    name: 'Connect integrations',
-    subtitle: 'Connect integrations',
-    description: 'Start an agent from a task in one click and keep PR status in view.'
-  },
-  {
-    id: 'setup-script',
-    name: 'Automate workspace setup',
-    subtitle: 'Automate workspace setup',
-    description:
-      'Run install and setup commands automatically so every new worktree is ready for agents.'
-  },
-  {
-    id: 'add-two-repos',
-    name: 'Start work in multiple repos',
-    subtitle: 'Start work in multiple repos',
-    description:
-      'Bring your key repos into Mio so you can start agent work without hunting for folders.'
-  }
+  stepWithMatchingSubtitle(
+    'two-worktrees',
+    'Work on two tasks at once',
+    'Work in 2 different worktrees at once. Each one is isolated (even in the same project). Perfect for working on 2 features at once.'
+  ),
+  stepWithMatchingSubtitle(
+    'browser',
+    "Use Mio's browser",
+    'Browse your web app without leaving Mio. Grab any element and send its exact source and styles to an agent with one click.'
+  ),
+  stepWithMatchingSubtitle(
+    'notifications',
+    'Turn on notifications',
+    'Know the moment an agent finishes, needs attention, or gets blocked.'
+  ),
+  stepWithMatchingSubtitle(
+    'default-agent',
+    'Choose your default agent',
+    'Start new work faster with your preferred agent already selected.'
+  ),
+  stepWithMatchingSubtitle(
+    'agent-capabilities',
+    'Give agents Mio skills',
+    "Install the skills agents use to drive Mio's browser, control your computer, and coordinate multi-step work."
+  ),
+  stepWithMatchingSubtitle(
+    'task-sources',
+    'Connect integrations',
+    'Start an agent from a task in one click and keep PR status in view.'
+  ),
+  stepWithMatchingSubtitle(
+    'setup-script',
+    'Automate workspace setup',
+    'Run install and setup commands automatically so every new worktree is ready for agents.'
+  ),
+  stepWithMatchingSubtitle(
+    'add-two-repos',
+    'Start work in multiple repos',
+    'Bring your key repos into Mio so you can start agent work without hunting for folders.'
+  )
 ] as const
 
 export const FEATURE_WALL_SETUP_STEP_IDS = FEATURE_WALL_SETUP_STEPS.map((step) => step.id)

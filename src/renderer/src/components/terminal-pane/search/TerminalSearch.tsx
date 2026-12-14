@@ -1,8 +1,9 @@
 import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { useEffect, useState, useCallback } from 'react'
-import { ChevronUp, ChevronDown, X, CaseSensitive, Regex } from 'lucide-react'
+import { CaseSensitive, Regex } from 'lucide-react'
 import type { SearchAddon } from '@xterm/addon-search'
 import { Button } from '@/components/ui/button'
+import { FIND_BUTTONS } from '@/components/ui/find-navigation-buttons'
 import type { SearchState } from '@/components/terminal-pane/input/keyboard/terminal-keyboard-shortcut-matching'
 import { useTranslate } from '@/i18n/use-translate'
 import { getFindRequestQuery } from '@/lib/text-search/find-query-bounds'
@@ -171,39 +172,24 @@ export default function TerminalSearch({
       <div className="mx-0.5 h-4 w-px bg-border" />
 
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.previous}
         onClick={findPrevious}
-        className="shrink-0"
         title={t('auto.components.TerminalSearch.0f3066256e', 'Previous match')}
-      >
-        <ChevronUp size={14} />
-      </Button>
+      />
 
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.next}
         onClick={findNext}
-        className="shrink-0"
         title={t('auto.components.TerminalSearch.7cb40c04eb', 'Next match')}
-      >
-        <ChevronDown size={14} />
-      </Button>
+      />
 
       <div className="mx-0.5 h-4 w-px bg-border" />
 
       <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
+        {...FIND_BUTTONS.close}
         onClick={onClose}
-        className="shrink-0"
         title={t('auto.components.TerminalSearch.db234b7519', 'Close')}
-      >
-        <X size={14} />
-      </Button>
+      />
     </div>
   )
 }

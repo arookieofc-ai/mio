@@ -5,15 +5,12 @@ import {
   type UsageSessionBreakdownIndex
 } from './usage-session-breakdown-index'
 import { mergeUsageDailyAggregates, mergeUsageSessions } from './usage-rollup-merge'
-import { addUsageTotals, emptyUsageTotals } from './usage-token-rollups'
+import { addUsageTotals, emptyUsageTotals, type UsageTokenTotals } from './usage-token-rollups'
 import {
   usageDailyAggregateKey,
   type UsageAttributedEventFields,
   type UsageDailyAggregate,
-  type UsageLocationBreakdown,
-  type UsageLocationModelBreakdown,
   type UsageMetricFold,
-  type UsageModelBreakdown,
   type UsageSession
 } from './usage-rollup-records'
 
@@ -72,99 +69,75 @@ export function createUsageEventAggregation<
     }
   }
 
-  function foldLocation(
-    target: UsageLocationBreakdown<TMetric>[],
-    event: TEvent,
-    eventMetric: TMetric,
-    index: UsageSessionBreakdownIndex<TMetric>['locations']
-  ): void {
-    const existing = index.get(event.projectKey)
-    if (existing) {
-      existing.eventCount++
-      addUsageTotals(existing, event)
-      metric.fold(existing, eventMetric)
-      return
-    }
+  type BreakdownRow<Identity> = Identity & { eventCount: number } & UsageTokenTotals & TMetric
 
-    const entry: UsageLocationBreakdown<TMetric> = {
+  function defineBreakdownFold<Context, Identity extends object>(
+    contextOf: (event: TEvent) => Context,
+    keyOf: (context: Context, event: TEvent) => string,
+    identityOf: (context: Context, event: TEvent) => Identity
+  ) {
+    return (
+      target: BreakdownRow<Identity>[],
+      event: TEvent,
+      eventMetric: TMetric,
+      index: Map<string, BreakdownRow<Identity>>
+    ): void => {
+      const context = contextOf(event)
+      const existing = index.get(keyOf(context, event))
+      if (existing) {
+        existing.eventCount++
+        addUsageTotals(existing, event)
+        metric.fold(existing, eventMetric)
+        return
+      }
+
+      const entry: BreakdownRow<Identity> = {
+        ...identityOf(context, event),
+        eventCount: 1,
+        inputTokens: event.inputTokens,
+        cachedInputTokens: event.cachedInputTokens,
+        outputTokens: event.outputTokens,
+        reasoningOutputTokens: event.reasoningOutputTokens,
+        totalTokens: event.totalTokens,
+        ...eventMetric
+      }
+      target.push(entry)
+      index.set(keyOf(context, event), entry)
+    }
+  }
+
+  const modelKeyOf = (event: TEvent) => event.model ?? 'unknown'
+  const modelLabelOf = (event: TEvent) => event.model ?? 'Unknown model'
+
+  const foldLocation = defineBreakdownFold(
+    () => null,
+    (_, event) => event.projectKey,
+    (_, event) => ({
       locationKey: event.projectKey,
       projectLabel: event.projectLabel,
       repoId: event.repoId,
-      worktreeId: event.worktreeId,
-      eventCount: 1,
-      inputTokens: event.inputTokens,
-      cachedInputTokens: event.cachedInputTokens,
-      outputTokens: event.outputTokens,
-      reasoningOutputTokens: event.reasoningOutputTokens,
-      totalTokens: event.totalTokens,
-      ...eventMetric
-    }
-    target.push(entry)
-    index.set(event.projectKey, entry)
-  }
-
-  function foldModel(
-    target: UsageModelBreakdown<TMetric>[],
-    event: TEvent,
-    eventMetric: TMetric,
-    index: UsageSessionBreakdownIndex<TMetric>['models']
-  ): void {
-    const key = event.model ?? 'unknown'
-    const existing = index.get(key)
-    if (existing) {
-      existing.eventCount++
-      addUsageTotals(existing, event)
-      metric.fold(existing, eventMetric)
-      return
-    }
-
-    const entry: UsageModelBreakdown<TMetric> = {
+      worktreeId: event.worktreeId
+    })
+  )
+  const foldModel = defineBreakdownFold(
+    modelKeyOf,
+    (key) => key,
+    (key, event) => ({
       modelKey: key,
-      modelLabel: event.model ?? 'Unknown model',
-      eventCount: 1,
-      inputTokens: event.inputTokens,
-      cachedInputTokens: event.cachedInputTokens,
-      outputTokens: event.outputTokens,
-      reasoningOutputTokens: event.reasoningOutputTokens,
-      totalTokens: event.totalTokens,
-      ...eventMetric
-    }
-    target.push(entry)
-    index.set(key, entry)
-  }
-
-  function foldLocationModel(
-    target: UsageLocationModelBreakdown<TMetric>[],
-    event: TEvent,
-    eventMetric: TMetric,
-    index: UsageSessionBreakdownIndex<TMetric>['locationModels']
-  ): void {
-    const modelKey = event.model ?? 'unknown'
-    const existing = index.get(usageLocationModelKey(event.projectKey, modelKey))
-    if (existing) {
-      existing.eventCount++
-      addUsageTotals(existing, event)
-      metric.fold(existing, eventMetric)
-      return
-    }
-
-    const entry: UsageLocationModelBreakdown<TMetric> = {
+      modelLabel: modelLabelOf(event)
+    })
+  )
+  const foldLocationModel = defineBreakdownFold(
+    modelKeyOf,
+    (key, event) => usageLocationModelKey(event.projectKey, key),
+    (key, event) => ({
       locationKey: event.projectKey,
-      modelKey,
-      modelLabel: event.model ?? 'Unknown model',
+      modelKey: key,
+      modelLabel: modelLabelOf(event),
       repoId: event.repoId,
-      worktreeId: event.worktreeId,
-      eventCount: 1,
-      inputTokens: event.inputTokens,
-      cachedInputTokens: event.cachedInputTokens,
-      outputTokens: event.outputTokens,
-      reasoningOutputTokens: event.reasoningOutputTokens,
-      totalTokens: event.totalTokens,
-      ...eventMetric
-    }
-    target.push(entry)
-    index.set(usageLocationModelKey(event.projectKey, modelKey), entry)
-  }
+      worktreeId: event.worktreeId
+    })
+  )
 
   function finalizeSessions(
     sessionsById: Map<string, UsageSession<TMetric>>

@@ -180,19 +180,22 @@ export function derivePipelineStatus(
   return state === 'none' ? 'neutral' : state
 }
 
-type GitLabMRRawForWorkItem = {
+type GitLabWorkItemRowFields = {
   id?: number
   iid?: number
   title: string
   state: string
-  draft?: boolean
   web_url?: string
   url?: string
   updated_at?: string
-  source_branch?: string
-  target_branch?: string
   author?: { username?: string | null } | null
   labels?: ({ name: string } | string)[]
+}
+
+type GitLabMRRawForWorkItem = GitLabWorkItemRowFields & {
+  draft?: boolean
+  source_branch?: string
+  target_branch?: string
   /** Different source/target projects identify fork MRs whose start points may need special routing. */
   source_project_id?: number
   target_project_id?: number
@@ -233,20 +236,8 @@ export function mapMRToWorkItem(
   }
 }
 
-type GitLabIssueRawForWorkItem = {
-  id?: number
-  iid?: number
-  title: string
-  state: string
-  web_url?: string
-  url?: string
-  updated_at?: string
-  author?: { username?: string | null } | null
-  labels?: ({ name: string } | string)[]
-}
-
 export function mapIssueToWorkItem(
-  data: GitLabIssueRawForWorkItem,
+  data: GitLabWorkItemRowFields,
   repoId: string,
   projectRef?: GitLabWorkItem['projectRef']
 ): GitLabWorkItem {

@@ -13,60 +13,28 @@ import type { SparsePreset } from '../../../src/shared/worktree/create-types'
 import type { GitHubProjectRow } from './mobile-tasks-view-state-types'
 import type { JiraIssue } from '../../../src/shared/jira/jira-types'
 
+type TaskRow<Provider extends string, Source> = {
+  key: string
+  provider: Provider
+  title: string
+  subtitle: string
+  status: string
+  updatedAt: string
+  source: Source
+}
+
 export type TaskItem =
-  | {
-      key: string
-      provider: 'github'
-      title: string
-      subtitle: string
-      status: string
-      updatedAt: string
-      source: GitHubWorkItem
-    }
-  | {
-      key: string
-      provider: 'gitlab'
-      title: string
-      subtitle: string
-      status: string
-      updatedAt: string
-      source: GitLabWorkItem
-    }
-  | {
-      key: string
-      provider: 'gitlabTodo'
-      title: string
-      subtitle: string
-      status: string
-      updatedAt: string
-      source: GitLabTodo
-    }
-  | {
-      key: string
-      provider: 'linear'
-      title: string
-      subtitle: string
-      status: string
-      updatedAt: string
-      source: LinearIssue
-    }
-  | {
-      key: string
-      provider: 'jira'
-      title: string
-      subtitle: string
-      status: string
-      updatedAt: string
-      source: JiraIssue
-    }
+  | TaskRow<'github', GitHubWorkItem>
+  | TaskRow<'gitlab', GitLabWorkItem>
+  | TaskRow<'gitlabTodo', GitLabTodo>
+  | TaskRow<'linear', LinearIssue>
+  | TaskRow<'jira', JiraIssue>
 
 export type ActionableTaskItem = Exclude<TaskItem, { provider: 'gitlabTodo' }>
 
 export type HostedReviewMergeMethod = 'merge' | 'squash' | 'rebase'
 
-export type HostedReviewItem =
-  | Extract<TaskItem, { provider: 'github' }>
-  | Extract<TaskItem, { provider: 'gitlab' }>
+export type HostedReviewItem = Extract<TaskItem, { provider: 'github' | 'gitlab' }>
 
 export type PendingHostedMerge = {
   item: HostedReviewItem
@@ -81,7 +49,7 @@ export type PendingProjectGitHubMerge = {
 export type PendingHostedStateChange =
   | {
       source: 'task'
-      item: Extract<TaskItem, { provider: 'github' }> | Extract<TaskItem, { provider: 'gitlab' }>
+      item: HostedReviewItem
       nextState: 'open' | 'opened' | 'closed'
     }
   | {

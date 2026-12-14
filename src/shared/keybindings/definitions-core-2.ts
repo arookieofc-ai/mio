@@ -1,9 +1,12 @@
 import type { KeybindingDefinition } from './types'
-import { platformBindings } from './definitions-support'
+import {
+  defineCoreKeybindings,
+  platformBindings,
+  platformBindingsWithMacOverride
+} from './definitions-support'
 
-export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
-  {
-    id: 'floatingWorkspace.minimize',
+const definitions = defineCoreKeybindings({
+  'floatingWorkspace.minimize': {
     title: 'Minimize Floating Workspace Panel',
     group: 'Global',
     scope: 'global',
@@ -18,164 +21,127 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
       'hide'
     ],
     // Why: unbound everywhere since floatingTerminal.toggle owns show/hide; this exists only for an explicit user-bound "hide panel" shortcut.
-    defaultBindings: {
-      darwin: [],
-      linux: [],
-      win32: []
-    },
+    defaultBindings: platformBindingsWithMacOverride([]),
     allowInTerminal: true
   },
-  {
-    id: 'zoom.in',
+  'zoom.in': {
     title: 'Zoom In',
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'zoom', 'in', 'scale'],
     defaultBindings: platformBindings(['Mod+Equal', 'Mod+Shift+Plus', 'Mod+NumpadAdd'])
   },
-  {
-    id: 'zoom.out',
+  'zoom.out': {
     title: 'Zoom Out',
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'zoom', 'out', 'scale'],
     defaultBindings: platformBindings(['Mod+Minus', 'Mod+NumpadSubtract'])
   },
-  {
-    id: 'zoom.reset',
+  'zoom.reset': {
     title: 'Reset Size',
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'zoom', 'reset', 'size', 'actual'],
     defaultBindings: platformBindings(['Mod+0'])
   },
-  {
-    id: 'worktree.history.back',
+  'worktree.history.back': {
     title: 'Worktree History Back',
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'worktree', 'history', 'back'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowLeft'])
   },
-  {
-    id: 'worktree.history.forward',
+  'worktree.history.forward': {
     title: 'Worktree History Forward',
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'worktree', 'history', 'forward'],
     defaultBindings: platformBindings(['Mod+Alt+ArrowRight'])
   },
-  {
-    id: 'tab.newTerminal',
+  'tab.newTerminal': {
     title: 'New terminal tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'terminal', 'new'],
     defaultBindings: platformBindings(['Mod+T'])
   },
-  {
-    id: 'tab.newAgent',
+  'tab.newAgent': {
     title: 'New agent tab (default agent)',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'agent', 'new', 'default', 'launch'],
     // Why: macOS only — Windows Ctrl+Alt is AltGr and Linux Ctrl+Alt+T is the desktop "open terminal", so no safe default there.
-    defaultBindings: {
-      darwin: ['Mod+Alt+T'],
-      linux: [],
-      win32: []
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+T'])
   },
-  {
-    id: 'tab.newBrowser',
+  'tab.newBrowser': {
     title: 'New browser tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'browser', 'new'],
     defaultBindings: platformBindings(['Mod+Shift+B'])
   },
-  {
-    id: 'tab.newBrowserSplitRight',
+  'tab.newBrowserSplitRight': {
     title: 'New browser tab in right split',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'browser', 'new', 'split', 'right', 'side', 'pane'],
     // Why: macOS only — Ctrl+Alt+letter is AltGr text input on Windows/Linux.
-    defaultBindings: {
-      darwin: ['Mod+Alt+B'],
-      linux: [],
-      win32: []
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+B'])
   },
-  {
-    id: 'tab.newSimulator',
+  'tab.newSimulator': {
     title: 'New mobile emulator tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'simulator', 'emulator', 'mobile', 'ios', 'new'],
     // Why: keep explorer on Mod+Shift+E (VS Code muscle memory); emulator is macOS-only and less common, so it yields to a free chord (#8533).
-    defaultBindings: {
-      darwin: ['Mod+Alt+Shift+E'],
-      linux: [],
-      win32: []
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Alt+Shift+E'])
   },
-  {
-    id: 'tab.newMarkdown',
+  'tab.newMarkdown': {
     title: 'New markdown tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'markdown', 'file', 'new'],
     defaultBindings: platformBindings(['Mod+Shift+M'])
   },
-  {
-    id: 'tab.openMarkdown',
+  'tab.openMarkdown': {
     title: 'Open markdown tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'markdown', 'file', 'open'],
     defaultBindings: platformBindings(['Mod+Shift+O'])
   },
-  {
-    id: 'tab.close',
+  'tab.close': {
     title: 'Close active tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'close', 'tab', 'pane'],
     defaultBindings: platformBindings(['Mod+W'])
   },
-  {
-    id: 'tab.closeAll',
+  'tab.closeAll': {
     title: 'Close all editor tabs',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'close', 'all', 'tabs', 'files', 'editors'],
     defaultBindings: platformBindings(['Mod+Alt+W'])
   },
-  {
-    id: 'tab.rename',
+  'tab.rename': {
     title: 'Rename active tab',
     group: 'Tabs',
     scope: 'tabs',
     conflictGroup: 'workspace-shell',
     searchKeywords: ['shortcut', 'tab', 'rename', 'title', 'label'],
     // Why: macOS only — Cmd+R is free in app/terminal focus; on Windows/Linux Ctrl+R is shell reverse-search, so left unbound.
-    defaultBindings: {
-      darwin: ['Mod+R'],
-      linux: [],
-      win32: []
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+R'])
   },
-  {
-    id: 'tab.reopenClosed',
+  'tab.reopenClosed': {
     title: 'Reopen closed tab',
     group: 'Tabs',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'reopen', 'restore', 'closed'],
     defaultBindings: platformBindings(['Mod+Shift+T'])
   },
-  {
-    id: 'tab.nextSameType',
+  'tab.nextSameType': {
     title: 'Next tab (same type)',
     group: 'Tab Navigation',
     scope: 'tabs',
@@ -183,32 +149,28 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     // Why: the widespread "switch tab" chord (Mod+Shift+Bracket) now drives all-types cycling; same-type moved to Mod+Alt for new installs.
     defaultBindings: platformBindings(['Mod+Alt+BracketRight'])
   },
-  {
-    id: 'tab.previousSameType',
+  'tab.previousSameType': {
     title: 'Previous tab (same type)',
     group: 'Tab Navigation',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'previous', 'switch', 'cycle'],
     defaultBindings: platformBindings(['Mod+Alt+BracketLeft'])
   },
-  {
-    id: 'tab.nextAllTypes',
+  'tab.nextAllTypes': {
     title: 'Next tab (all types)',
     group: 'Tab Navigation',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'next', 'switch', 'cycle', 'all', 'any'],
     defaultBindings: platformBindings(['Mod+Shift+BracketRight'])
   },
-  {
-    id: 'tab.previousAllTypes',
+  'tab.previousAllTypes': {
     title: 'Previous tab (all types)',
     group: 'Tab Navigation',
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'previous', 'switch', 'cycle', 'all', 'any'],
     defaultBindings: platformBindings(['Mod+Shift+BracketLeft'])
   },
-  {
-    id: 'tab.previousRecent',
+  'tab.previousRecent': {
     title: 'Previous recent tab',
     group: 'Tab Navigation',
     scope: 'tabs',
@@ -216,8 +178,7 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings(['Ctrl+Tab']),
     allowInTerminal: true
   },
-  {
-    id: 'tab.nextTerminal',
+  'tab.nextTerminal': {
     title: 'Next terminal tab',
     group: 'Tab Navigation',
     scope: 'tabs',
@@ -225,8 +186,7 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings(['Ctrl+PageDown']),
     allowInTerminal: true
   },
-  {
-    id: 'tab.previousTerminal',
+  'tab.previousTerminal': {
     title: 'Previous terminal tab',
     group: 'Tab Navigation',
     scope: 'tabs',
@@ -234,22 +194,16 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     defaultBindings: platformBindings(['Ctrl+PageUp']),
     allowInTerminal: true
   },
-  {
-    id: 'tab.selectByIndex',
+  'tab.selectByIndex': {
     title: 'Select Tab 1–9',
     group: 'Tab Navigation',
     scope: 'tabs',
     // Separate workspace/tab digit conflict groups allow modifier swaps; resolveWindowShortcutAction checks workspace ranges first.
     searchKeywords: ['shortcut', 'tab', 'select', 'switch', 'number', 'digit', '1-9', 'index'],
     // Why: representative chord for the 1-9 range (see workspace.selectByIndex); each platform avoids the workspace-jump chord (Mod+1-9).
-    defaultBindings: {
-      darwin: ['Ctrl+1'],
-      linux: ['Alt+1'],
-      win32: ['Alt+1']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Ctrl+1'], ['Alt+1'])
   },
-  {
-    id: 'tab.openQuickCommandsMenu',
+  'tab.openQuickCommandsMenu': {
     title: 'Toggle Quick Commands menu',
     group: 'Quick Commands',
     scope: 'tabs',
@@ -258,45 +212,36 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'quick', 'command', 'menu', 'tab', 'group', 'toggle'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'browser.find',
+  'browser.find': {
     title: 'Find in Browser',
     group: 'Browser',
     scope: 'browser',
     searchKeywords: ['shortcut', 'browser', 'find', 'search'],
     defaultBindings: platformBindings(['Mod+F'])
   },
-  {
-    id: 'browser.back',
+  'browser.back': {
     title: 'Go Back in Browser',
     group: 'Browser',
     scope: 'browser',
     searchKeywords: ['shortcut', 'browser', 'history', 'back', 'previous'],
-    defaultBindings: {
-      darwin: ['Mod+BracketLeft'],
-      linux: ['Alt+ArrowLeft'],
-      win32: ['Alt+ArrowLeft']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+BracketLeft'], ['Alt+ArrowLeft'])
   },
-  {
-    id: 'browser.forward',
+  'browser.forward': {
     title: 'Go Forward in Browser',
     group: 'Browser',
     scope: 'browser',
     searchKeywords: ['shortcut', 'browser', 'history', 'forward', 'next'],
-    defaultBindings: {
-      darwin: ['Mod+BracketRight'],
-      linux: ['Alt+ArrowRight'],
-      win32: ['Alt+ArrowRight']
-    }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+BracketRight'], ['Alt+ArrowRight'])
   },
-  {
-    id: 'browser.showHistory',
+  'browser.showHistory': {
     title: 'Show Browser History',
     group: 'Browser',
     scope: 'browser',
     searchKeywords: ['shortcut', 'browser', 'history', 'visited', 'clear'],
     // Why Chrome's split: Ctrl+Y is redo (and readline yank) in pages on Linux/Windows.
-    defaultBindings: { darwin: ['Mod+Y'], linux: ['Mod+H'], win32: ['Mod+H'] }
+    defaultBindings: platformBindingsWithMacOverride(['Mod+Y'], ['Mod+H'])
   }
-]
+})
+
+export type KeybindingCoreIds2 = (typeof definitions)[number]['id']
+export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = definitions

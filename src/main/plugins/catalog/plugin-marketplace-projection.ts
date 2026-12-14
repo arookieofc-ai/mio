@@ -68,17 +68,6 @@ export type PluginMarketplaceListing = {
   images?: PluginHostImages
 } & PluginCatalogListingDetails
 
-/** Display fields a release carries, flattened so list rows need not know release records. */
-export type PluginCatalogListingDetails = {
-  name?: string
-  version?: string
-  license?: string
-  repository?: string
-  homepage?: string
-  updatedAt?: string
-  changelog?: string
-}
-
 const DETAIL_KEYS = [
   'name',
   'license',
@@ -86,7 +75,12 @@ const DETAIL_KEYS = [
   'homepage',
   'updatedAt',
   'changelog'
-] as const satisfies readonly (keyof PluginCatalogListingDetails & keyof PluginCatalogRelease)[]
+] as const satisfies readonly (keyof PluginCatalogRelease)[]
+
+/** Display fields a release carries, flattened so list rows need not know release records. */
+export type PluginCatalogListingDetails = Partial<
+  Record<(typeof DETAIL_KEYS)[number] | 'version', string>
+>
 
 /** Catalog images as the renderer loads them: hash-addressed, verified, never hotlinked. */
 export function pluginCatalogListingImages(release: PluginCatalogRelease | undefined): {

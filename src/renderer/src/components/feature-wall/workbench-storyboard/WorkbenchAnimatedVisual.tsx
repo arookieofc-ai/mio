@@ -13,10 +13,7 @@ import { WorkbenchTerminalSplitMenu } from './WorkbenchTerminalSplitMenu'
 import {
   WORKBENCH_RUN_QUEUE,
   getTwoAgentsReducedMotionLines,
-  type WorkbenchAnimatedVisualVariant,
-  type WorkbenchAnimationPhase,
-  type WorkbenchCursorTarget,
-  type WorkbenchTerminalLine
+  type WorkbenchAnimatedVisualVariant
 } from './workbench-terminal-storyboard-state'
 import { useWorkbenchTerminalCursor } from './use-workbench-terminal-cursor'
 import { useWorkbenchTerminalStoryboard } from './use-workbench-terminal-storyboard'
@@ -24,17 +21,7 @@ import { useWorkbenchTerminalStoryboard } from './use-workbench-terminal-storybo
 const KBD_CLASS =
   'rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[11.5px] text-foreground'
 
-type WorkbenchTerminalVisualState = {
-  phase: WorkbenchAnimationPhase
-  running: (typeof WORKBENCH_RUN_QUEUE)[number]
-  cursorTarget: WorkbenchCursorTarget
-  rightTyped: string
-  rightLines: readonly WorkbenchTerminalLine[]
-  showInputLine: boolean
-  promptGlyph: '$' | '>'
-  showCaret: boolean
-  rippleKey: number
-}
+type WorkbenchTerminalVisualState = ReturnType<typeof useWorkbenchTerminalStoryboard>
 
 export function WorkbenchAnimatedVisual(props: {
   reducedMotion: boolean

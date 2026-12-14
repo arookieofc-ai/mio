@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 import { COMPOSER_CONTROL_SIZE } from '../../components/composer-input/composer-input-styles'
+import { reviewLabel, reviewRow } from '../source-control-style-builders'
 
 export const listStylesSheet = themedStyleSheet((colors) => ({
   listContent: {
@@ -11,11 +12,7 @@ export const listStylesSheet = themedStyleSheet((colors) => ({
   sectionHeaderBleed: {
     marginHorizontal: -spacing.lg
   },
-  sectionAction: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600'
-  },
+  sectionAction: reviewLabel<'600', number>(colors.textPrimary, 13, '600'),
   sectionActions: {
     flexDirection: 'row',
     gap: spacing.lg
@@ -29,9 +26,7 @@ export const listStylesSheet = themedStyleSheet((colors) => ({
   },
   branchStateRow: {
     minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle
@@ -46,9 +41,7 @@ export const listStylesSheet = themedStyleSheet((colors) => ({
   // 2 pt either side of the 44 pt stage button keeps one-line rows at 48.
   fileRow: {
     minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+    ...reviewRow('center', spacing.sm),
     paddingVertical: 2,
     backgroundColor: colors.bgBase,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -117,11 +110,7 @@ export const listStylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  conflictActionText: {
-    color: colors.textPrimary,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
-  },
+  conflictActionText: reviewLabel(colors.textPrimary, typography.metaSize, '600'),
   iconButtonPressed: {
     backgroundColor: colors.translucentFill
   },
@@ -157,11 +146,7 @@ export const listStylesSheet = themedStyleSheet((colors) => ({
   commitButtonDisabled: {
     backgroundColor: colors.composerControl
   },
-  commitButtonText: {
-    color: colors.bgBase,
-    fontSize: typography.bodySize,
-    fontWeight: '600'
-  },
+  commitButtonText: reviewLabel(colors.bgBase, typography.bodySize, '600'),
   commitButtonSecondaryText: {
     color: colors.textPrimary
   },
@@ -172,9 +157,7 @@ export const listStylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   commitFailureLinks: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xl,
+    ...reviewRow('center', spacing.xl),
     minHeight: 28
   },
   commitFailureDetailsText: {

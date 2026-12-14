@@ -24,15 +24,7 @@ function sumSizes(items: readonly TreemapInput[]): number {
   return items.reduce((sum, item) => sum + Math.max(0, item.sizeBytes), 0)
 }
 
-function splitBalanced(items: readonly TreemapInput[]): {
-  first: TreemapInput[]
-  second: TreemapInput[]
-} {
-  const total = sumSizes(items)
-  if (items.length <= 1 || total <= 0) {
-    return { first: [...items], second: [] }
-  }
-
+function getBalancedSplitIndex(items: readonly TreemapInput[], total: number): number {
   const target = total / 2
   let running = 0
   let splitIndex = 0
@@ -45,11 +37,7 @@ function splitBalanced(items: readonly TreemapInput[]): {
     splitIndex = index + 1
   }
 
-  splitIndex = Math.min(items.length - 1, Math.max(1, splitIndex))
-  return {
-    first: items.slice(0, splitIndex),
-    second: items.slice(splitIndex)
-  }
+  return Math.min(items.length - 1, Math.max(1, splitIndex))
 }
 
 function layoutTreemapRecursive(
@@ -78,36 +66,25 @@ function layoutTreemapRecursive(
     return
   }
 
-  const { first, second } = splitBalanced(items)
+  const splitIndex = getBalancedSplitIndex(items, total)
+  const first = items.slice(0, splitIndex)
+  const second = items.slice(splitIndex)
   const firstSize = sumSizes(first)
   const ratio = firstSize / total
 
-  if (bounds.width >= bounds.height) {
-    const firstWidth = bounds.width * ratio
-    layoutTreemapRecursive(first, { ...bounds, width: firstWidth }, depth + 1, output)
-    layoutTreemapRecursive(
-      second,
-      {
-        x: bounds.x + firstWidth,
-        y: bounds.y,
-        width: bounds.width - firstWidth,
-        height: bounds.height
-      },
-      depth + 1,
-      output
-    )
-    return
-  }
-
-  const firstHeight = bounds.height * ratio
-  layoutTreemapRecursive(first, { ...bounds, height: firstHeight }, depth + 1, output)
+  const { x, y, width, height } = bounds
+  const wide = width >= height
+  const size = (wide ? width : height) * ratio
+  const firstWidth = wide ? size : width
+  const firstHeight = wide ? height : size
+  layoutTreemapRecursive(first, { x, y, width: firstWidth, height: firstHeight }, depth + 1, output)
   layoutTreemapRecursive(
     second,
     {
-      x: bounds.x,
-      y: bounds.y + firstHeight,
-      width: bounds.width,
-      height: bounds.height - firstHeight
+      x: wide ? x + size : x,
+      y: wide ? y : y + size,
+      width: wide ? width - size : width,
+      height: wide ? height : height - size
     },
     depth + 1,
     output

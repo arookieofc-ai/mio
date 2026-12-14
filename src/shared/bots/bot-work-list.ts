@@ -3,6 +3,7 @@ import type { ConnectorSource } from '../connectors/external-conversation-link'
 import { CONNECTOR_SOURCE_NAMES } from '../connectors/external-conversation-link'
 import type { BotWorkPullRequest } from './bot-work-pull-request'
 import type { OrchestrationSessionWorkerState } from '../orchestration-session-workers'
+import { formatActivityAge } from '../text/format-activity-age'
 
 export type BotWorkerSummary = {
   /** The work record row. */
@@ -48,15 +49,6 @@ function prWords(pr: BotWorkPullRequest): string {
   return `PR #${pr.number} ${pr.url}`
 }
 
-function age(startedAt: number, now: number): string {
-  const minutes = Math.max(0, Math.round((now - startedAt) / 60_000))
-  if (minutes < 60) {
-    return `${minutes}m`
-  }
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`
-}
-
 export function formatBotWorkerSummary(item: BotWorkerSummary, now: number): string {
   const who = `${item.title}${item.agent ? ` (${item.agent})` : ''}`
   const where = [item.workspace, item.server].filter(Boolean).join(' on ')
@@ -71,7 +63,7 @@ export function formatBotWorkerSummary(item: BotWorkerSummary, now: number): str
     ...(item.state === 'working' && item.progressNote ? [item.progressNote] : []),
     ...(where ? [where] : []),
     ...(item.pr ? [prWords(item.pr)] : []),
-    ...(item.startedAt !== null ? [age(item.startedAt, now)] : []),
+    ...(item.startedAt !== null ? [formatActivityAge(item.startedAt, now)] : []),
     from,
     `dispatch:${item.dispatchId}`
   ].join(' · ')

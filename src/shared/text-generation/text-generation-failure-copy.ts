@@ -121,3 +121,41 @@ export function textGenerationFailureCodeFields(
     ...(failure.errorDetail !== undefined ? { errorDetail: failure.errorDetail } : {})
   }
 }
+
+// Incoming failure details from older/remote hosts can have missing or unknown fields.
+export type TextGenerationDisplayFailure = {
+  error: string
+  errorCode?: unknown
+  errorParams?: unknown
+  errorDetail?: unknown
+}
+
+export type TextGenerationCopyValues = Record<string, string | number>
+
+function isTextGenerationFailureCode(code: unknown): code is TextGenerationFailureCode {
+  return typeof code === 'string' && Object.hasOwn(TEXT_GENERATION_FAILURE_COPY, code)
+}
+
+export function displayTextGenerationFailure(
+  failure: TextGenerationDisplayFailure,
+  render: (code: TextGenerationFailureCode, values: TextGenerationCopyValues) => string
+): string {
+  if (!isTextGenerationFailureCode(failure.errorCode)) {
+    return failure.error
+  }
+  const params: Record<string, unknown> =
+    typeof failure.errorParams === 'object' && failure.errorParams !== null
+      ? { ...failure.errorParams }
+      : {}
+  const values: TextGenerationCopyValues = {}
+  for (const [, slot] of TEXT_GENERATION_FAILURE_COPY[failure.errorCode].matchAll(
+    /\{\{(\w+)\}\}/g
+  )) {
+    const value = slot === 'detail' ? failure.errorDetail : params[slot]
+    if (typeof value !== 'string' && typeof value !== 'number') {
+      return failure.error
+    }
+    values[slot] = value
+  }
+  return render(failure.errorCode, values)
+}

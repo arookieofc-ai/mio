@@ -1,3 +1,4 @@
+import { formatMinuteSecondClock } from '../../../../shared/text/format-minute-second-clock'
 import { useEffect, useRef, useState } from 'react'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { Button } from '@/components/ui/button'
@@ -68,10 +69,6 @@ export function DictationIndicator({
   return notice ? <DictationCleanupNoticePill notice={notice} onClose={dismissNotice} /> : null
 }
 
-function formatElapsed(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
 export function DictationPillElapsed({
   seconds,
   warning = false
@@ -87,7 +84,7 @@ export function DictationPillElapsed({
         warning && 'text-status-warning'
       )}
     >
-      {formatElapsed(seconds)}
+      {formatMinuteSecondClock(seconds)}
     </span>
   )
 }

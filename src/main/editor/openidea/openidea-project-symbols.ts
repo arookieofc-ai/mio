@@ -40,20 +40,19 @@ export async function searchOpenIdeaSymbols(
         }
       })
     )
-    const symbols = matches.flatMap(({ name, kind, container, path, range }) => {
+    const symbols: OpenIdeaSymbolSearchResult['symbols'] = []
+    matches.forEach(({ name, kind, container, path, range }) => {
       const relativePath = paths.get(path)
-      return relativePath
-        ? [
-            {
-              name,
-              kind,
-              container,
-              relativePath,
-              line: range.start.line + 1,
-              column: range.start.col + 1
-            }
-          ]
-        : []
+      if (relativePath) {
+        symbols.push({
+          name,
+          kind,
+          container,
+          relativePath,
+          line: range.start.line + 1,
+          column: range.start.col + 1
+        })
+      }
     })
     return {
       symbols: symbols.slice(0, RESULT_LIMIT),

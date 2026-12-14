@@ -1,60 +1,37 @@
+import { englishIncludes } from './locale-rule-entries.mjs'
 // Korean phrase fixes from high-visibility UI audit round 5.
 export const KO_PHRASE_FIXES_ROUND5 = [
-  { pattern: /검토 필요/g, replacement: '리뷰 필요', whenEnIncludes: 'Needs review' },
-  { pattern: /검토 중/g, replacement: '리뷰 중', whenEnIncludes: 'In review' },
-  {
-    pattern: /마크다운 검토 노트/g,
-    replacement: '마크다운 리뷰 노트',
-    whenEnIncludes: 'Markdown Review Notes'
-  },
-  { pattern: /충돌 검토/g, replacement: '충돌 리뷰', whenEnIncludes: 'Review conflicts' },
-  { pattern: /메모 검토/g, replacement: '리뷰 노트', whenEnIncludes: 'Review notes' },
-  { pattern: /검토 스냅샷/g, replacement: '리뷰 스냅샷', whenEnIncludes: 'review snapshot' },
-  { pattern: /검토를 위해/g, replacement: '리뷰를 위해', whenEnIncludes: 'for review' },
-  { pattern: /검토 작업/g, replacement: '리뷰 작업', whenEnIncludes: 'review task' },
-  { pattern: /지휘자 검토/g, replacement: 'Conductor 리뷰', whenEnIncludes: 'Conductor Review' },
-  { pattern: /다시 검토/g, replacement: '재리뷰', whenEnIncludes: 'Re-review' },
-  { pattern: /검토하고/g, replacement: '리뷰하고', whenEnIncludes: 'Review and' },
-  { pattern: /검토합니다/g, replacement: '리뷰합니다', whenEnIncludes: 'Review the' },
-  { pattern: /검토하세요/g, replacement: '리뷰하세요', whenEnIncludes: 'Review recent' },
-  { pattern: /반복 검토/g, replacement: '반복 리뷰', whenEnIncludes: 'Recurring review' },
-  {
-    pattern: /출시 준비 검토/g,
-    replacement: '출시 준비 리뷰',
-    whenEnIncludes: 'Release readiness review'
-  },
-  {
-    pattern: /일일 변화 검토/g,
-    replacement: '일일 변경 리뷰',
-    whenEnIncludes: 'Daily change review'
-  },
-  { pattern: /점검과 검토/g, replacement: '체크 및 리뷰', whenEnIncludes: 'checks and review' },
-  { pattern: /별도로 검토/g, replacement: '별도로 리뷰', whenEnIncludes: 'reviewed separately' },
-  {
-    pattern: /변경 사항을 검토/g,
-    replacement: '변경 사항을 리뷰',
-    whenEnIncludes: 'review changes'
-  },
-  { pattern: /소스\/인증 검토/g, replacement: 'src/auth 리뷰', whenEnIncludes: 'review src/auth' },
-  {
-    pattern: /인증 예외 사례 검토/g,
-    replacement: '인증 예외 사례 리뷰',
-    whenEnIncludes: 'review auth edge cases'
-  },
-  {
-    pattern: /실행 가능한 문제만/g,
-    replacement: '실행 가능한 이슈만',
-    whenEnIncludes: 'actionable issues'
-  },
-  { pattern: /설정 > 통합/g, replacement: '설정 > 연동', whenEnIncludes: 'Integrations' },
-  { pattern: /Mio 기술/g, replacement: 'Mio 스킬', whenEnIncludes: 'Mio skill' },
-  { pattern: /확인하다 #/g, replacement: '체크 #', whenEnIncludes: 'check #' },
-  { pattern: /제출하다\./g, replacement: '제출.', whenEnIncludes: 'to submit.' },
-  { pattern: /추적하다/g, replacement: '추적', whenEnIncludes: 'trace' },
-  { pattern: /시작하다:/g, replacement: '실행:', whenEnIncludes: 'Launch:' },
-  { pattern: /시작하다/g, replacement: '실행', whenEnIncludes: 'Launch' },
-  { pattern: /표시하다/g, replacement: '표시', whenEnIncludes: 'display' },
-  { pattern: /구성하다/g, replacement: '작성', whenEnIncludes: 'compose' },
-  { pattern: /유지하다/g, replacement: '유지', whenEnIncludes: 'Keep' },
-  { pattern: /확인하다/g, replacement: '검증', whenEnIncludes: 'verify' }
+  englishIncludes(/검토 필요/g, '리뷰 필요', 'Needs review'),
+  englishIncludes(/검토 중/g, '리뷰 중', 'In review'),
+  englishIncludes(/마크다운 검토 노트/g, '마크다운 리뷰 노트', 'Markdown Review Notes'),
+  englishIncludes(/충돌 검토/g, '충돌 리뷰', 'Review conflicts'),
+  englishIncludes(/메모 검토/g, '리뷰 노트', 'Review notes'),
+  englishIncludes(/검토 스냅샷/g, '리뷰 스냅샷', 'review snapshot'),
+  englishIncludes(/검토를 위해/g, '리뷰를 위해', 'for review'),
+  englishIncludes(/검토 작업/g, '리뷰 작업', 'review task'),
+  englishIncludes(/지휘자 검토/g, 'Conductor 리뷰', 'Conductor Review'),
+  englishIncludes(/다시 검토/g, '재리뷰', 'Re-review'),
+  englishIncludes(/검토하고/g, '리뷰하고', 'Review and'),
+  englishIncludes(/검토합니다/g, '리뷰합니다', 'Review the'),
+  englishIncludes(/검토하세요/g, '리뷰하세요', 'Review recent'),
+  englishIncludes(/반복 검토/g, '반복 리뷰', 'Recurring review'),
+  englishIncludes(/출시 준비 검토/g, '출시 준비 리뷰', 'Release readiness review'),
+  englishIncludes(/일일 변화 검토/g, '일일 변경 리뷰', 'Daily change review'),
+  englishIncludes(/점검과 검토/g, '체크 및 리뷰', 'checks and review'),
+  englishIncludes(/별도로 검토/g, '별도로 리뷰', 'reviewed separately'),
+  englishIncludes(/변경 사항을 검토/g, '변경 사항을 리뷰', 'review changes'),
+  englishIncludes(/소스\/인증 검토/g, 'src/auth 리뷰', 'review src/auth'),
+  englishIncludes(/인증 예외 사례 검토/g, '인증 예외 사례 리뷰', 'review auth edge cases'),
+  englishIncludes(/실행 가능한 문제만/g, '실행 가능한 이슈만', 'actionable issues'),
+  englishIncludes(/설정 > 통합/g, '설정 > 연동', 'Integrations'),
+  englishIncludes(/Mio 기술/g, 'Mio 스킬', 'Mio skill'),
+  englishIncludes(/확인하다 #/g, '체크 #', 'check #'),
+  englishIncludes(/제출하다\./g, '제출.', 'to submit.'),
+  englishIncludes(/추적하다/g, '추적', 'trace'),
+  englishIncludes(/시작하다:/g, '실행:', 'Launch:'),
+  englishIncludes(/시작하다/g, '실행', 'Launch'),
+  englishIncludes(/표시하다/g, '표시', 'display'),
+  englishIncludes(/구성하다/g, '작성', 'compose'),
+  englishIncludes(/유지하다/g, '유지', 'Keep'),
+  englishIncludes(/확인하다/g, '검증', 'verify')
 ]

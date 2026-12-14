@@ -2,6 +2,11 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
+const SHARED_SEARCH_KEYWORDS = {
+  browserUse: () =>
+    translateSearchKeyword('auto.components.settings.browser.use.search.ba4eb53b72', 'browser use')
+}
+
 // The steps render only after Agent browser use is on, so both results land on its block.
 export const BROWSER_USE_SETTINGS_TARGET_ID = 'browser-use'
 
@@ -17,10 +22,7 @@ export const getBrowserUsePaneSearchEntries = createLocalizedCatalog(() => [
       "Install the Browser Use skill so agents can operate Mio's browser."
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.use.search.ba4eb53b72',
-        'browser use'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.browserUse(),
       ...translateSearchKeyword('auto.components.settings.browser.use.search.a2d489263e', 'skill'),
       ...translateSearchKeyword('auto.components.settings.browser.use.search.9d97446873', 'agent'),
       ...translateSearchKeyword(
@@ -52,10 +54,7 @@ export const getBrowserUsePaneSearchEntries = createLocalizedCatalog(() => [
       'Import cookies from Chrome, Edge, or other browsers so agents can reuse your logins.'
     ),
     keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.browser.use.search.ba4eb53b72',
-        'browser use'
-      ),
+      ...SHARED_SEARCH_KEYWORDS.browserUse(),
       ...translateSearchKeyword(
         'auto.components.settings.browser.use.search.fb8178824f',
         'cookies'

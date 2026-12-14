@@ -42,19 +42,25 @@ const LEGACY_NORMALIZED_COMPACT_WORKTREE_CARD_PROPERTIES_WITH_AUTOMATION: Worktr
 export const WORKTREE_CARD_PROPERTIES = [
   'status',
   'unread',
+  // Legacy persisted preference. CI status is now represented by linked PR metadata.
   'ci',
+  // Migration-only: legacy detailed cards showed branch identity as a visible row.
   'branch',
+  // Task metadata on workspace cards; provider-specific persisted values kept for older profiles.
   'issue',
   'linear-issue',
   'jira-issue',
   'pr',
   'automation',
+  // Badge marking workspaces created through `mio worktree create`.
   'cli',
   'comment',
   'ports',
+  // Inline agent-activity list rendered in each workspace card; on by default.
   'inline-agents',
+  // Execution-host pill, shown only when the visible workspaces span more than one host; on by default.
   'host'
-] as const satisfies readonly WorktreeCardProperty[]
+] as const
 
 export function normalizeWorktreeCardProperties(
   properties: readonly unknown[] | null | undefined

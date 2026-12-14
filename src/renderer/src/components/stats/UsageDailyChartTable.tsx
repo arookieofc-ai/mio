@@ -4,21 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/colla
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatTokens } from './usage-formatters'
 import { formatBucketRange, formatDayRange } from './usage-daily-bucket-labels'
-import type { UsageChartBucket } from './usage-daily-chart-projection'
-import type { UsageDailyPriorBucket } from './usage-daily-prior-period'
-import type { UsageDailyTokenSeries } from './usage-daily-token-series'
-
-type UsageDailyChartTableProps<T extends { day: string }> = {
-  buckets: UsageChartBucket<T>[]
-  visibleSeries: UsageDailyTokenSeries<T>[]
-  comparePrior: boolean
-  priorByKey: Map<string, UsageDailyPriorBucket>
-  priorTotals: Map<string, number>
-}
-
-function seriesValue<T>(series: UsageDailyTokenSeries<T>, bucket: UsageChartBucket<T>): number {
-  return bucket.entries.reduce((sum, entry) => sum + Math.max(0, series.value(entry)), 0)
-}
+import { sumSeries, type UsageDailyChartSeriesData } from './usage-daily-token-series'
 
 export function UsageDailyChartTable<T extends { day: string }>({
   buckets,
@@ -26,7 +12,7 @@ export function UsageDailyChartTable<T extends { day: string }>({
   comparePrior,
   priorByKey,
   priorTotals
-}: UsageDailyChartTableProps<T>): React.JSX.Element {
+}: UsageDailyChartSeriesData<T>): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const [open, setOpen] = useState(false)
@@ -90,12 +76,15 @@ export function UsageDailyChartTable<T extends { day: string }>({
                     </td>
                     {visibleSeries.map((item) => (
                       <td key={item.key} className="px-2 py-1.5 text-right tabular-nums">
-                        {formatTokens(seriesValue(item, bucket), intlLocale)}
+                        {formatTokens(sumSeries(item, bucket.entries), intlLocale)}
                       </td>
                     ))}
                     <td className="px-2 py-1.5 text-right font-mono text-muted-foreground tabular-nums">
                       {formatTokens(
-                        visibleSeries.reduce((sum, item) => sum + seriesValue(item, bucket), 0),
+                        visibleSeries.reduce(
+                          (sum, item) => sum + sumSeries(item, bucket.entries),
+                          0
+                        ),
                         intlLocale
                       )}
                     </td>

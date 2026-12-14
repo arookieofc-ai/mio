@@ -4,13 +4,14 @@ import { View } from 'react-native'
 import type { AgentWorkingMode } from '../../../../src/shared/agent-status/contracts/agent-status-types'
 import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { radii, type MobilePalette } from '../../theme/mobile-theme'
-import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
+import type { MobilePalette } from '../../theme/mobile-theme'
+import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
 import { ArrivalFade } from '../../components/motion/ArrivalFade'
 import { agentStateLabel } from '../../worktree/agent-lineage/agent-row-display'
 import { AGENT_FAILURE_COLOR, AgentQuestionIcon, WorkingRing } from './AgentStateDot'
+import { agentStatusGlyphStyles } from './agent-status-glyph-styles'
 
 const STATUS_SLOT_SIZE = 12
 
@@ -132,31 +133,10 @@ function AgentStatusGlyph({
   )
 }
 
-const stylesSheet = themedStyleSheet((colors) => ({
-  // Match desktop 12px shell/8px glyph so row baseline remains stable through status transitions.
-  wrapper: {
-    width: STATUS_SLOT_SIZE,
-    height: STATUS_SLOT_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill
-  },
-  dashedRing: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: agentStatusColors(colors).unconfirmed
-  },
-  spinner: {
-    width: 8,
-    height: 8,
-    borderRadius: radii.pill,
-    borderWidth: 2
-  }
-}))
+// Match desktop 12px shell/8px glyph so row baseline remains stable through status transitions.
+const stylesSheet = agentStatusGlyphStyles(
+  STATUS_SLOT_SIZE,
+  8,
+  2,
+  (colors) => agentStatusColors(colors).unconfirmed
+)

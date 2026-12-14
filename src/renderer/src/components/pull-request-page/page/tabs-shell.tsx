@@ -20,9 +20,8 @@ import type { PRComment } from '../../../../../shared/github/comments/comment-ty
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 import type { PullRequestPageProjectOrigin } from '../page-types'
 import {
-  patchCachedPRChecks,
-  patchCachedPRReviewRequests,
-  patchCachedWorkItemBody
+  createWorkItemDetailsUpdateCallbacks,
+  patchCachedPRChecks
 } from '@/components/github-item-dialog/load-item-details/work-item-details-cache'
 import { ChecksPanelLoadingAnnouncement } from '@/components/right-sidebar/checks-panel/presentation/checks-panel-loading-announcement'
 import { ConversationTab } from '../conversation/tab'
@@ -133,26 +132,12 @@ export function PullRequestPageTabs({
             onStateChange={setLocalState}
             projectOrigin={projectOrigin}
             onMutated={invalidateCurrentDetailsCache}
-            onChecksUpdated={(nextChecks) => {
-              if (detailsCacheKey) {
-                patchCachedPRChecks(detailsCacheKey, nextChecks)
-              }
-            }}
-            onBodyUpdated={(nextBody, representation) => {
-              if (detailsCacheKey) {
-                patchCachedWorkItemBody(detailsCacheKey, nextBody, representation)
-              }
-            }}
+            {...createWorkItemDetailsUpdateCallbacks(
+              detailsCacheKey,
+              workItem,
+              onReviewRequestsChange
+            )}
             onCommentAdded={appendOptimisticComment}
-            onReviewersRequested={(nextReviewRequests) => {
-              if (detailsCacheKey) {
-                patchCachedPRReviewRequests(detailsCacheKey, nextReviewRequests)
-              }
-              onReviewRequestsChange?.(
-                { id: workItem.id, repoId: workItem.repoId },
-                nextReviewRequests
-              )
-            }}
           />
         </TabsContent>
 

@@ -1,18 +1,12 @@
 // Where a group's Items rows lead: a member's chat (this group's room in place, its Home, or that chat
 // once its host has the tab ready, else Home, as a card's link does) and a worker where its host finds it.
-import { useEffect, useMemo } from 'react'
-import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
+import { useEffect } from 'react'
 import { findBotGroupRoomOfSession, type BotGroup } from '../../../src/shared/bots/bot-group'
 import type { BotChatTreeWorker } from '../../../src/shared/bots/bot-chat-tree'
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId
-} from '../../../src/shared/execution-host/execution-host'
-import { openMobileStructuredSession } from '../session/native-chat/agent-session/open-mobile-structured-session'
-import { botCardChatOpener } from '../session/native-chat/transcript/bot-cards/mobile-bot-card-chat-open'
+import { parseExecutionHostId } from '../../../src/shared/execution-host/execution-host'
+import { useMobileBotChatOpener } from '../session/native-chat/transcript/bot-cards/use-mobile-bot-chat-opener'
 import { useOpenMobileSession } from '../session/use-open-mobile-session'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { botHomeWorktreeId } from './host-bots-read'
 import type { PhoneBot } from './host-bots-operations'
 import { openBotItemWorker } from './items/bot-item-worker-open'
 import { useOpenBotHome } from './use-open-bot-home'
@@ -34,33 +28,12 @@ export function useMobileBotGroupItemOpeners({
 }) {
   const openMobileSession = useOpenMobileSession()
   const openBotHome = useOpenBotHome()
-  const chatOpener = useMemo(
-    () =>
-      botCardChatOpener({
-        ready: async (bot, chatId, current) =>
-          client
-            ? openMobileStructuredSession({
-                client,
-                current,
-                source: {
-                  kind: 'history',
-                  structuredSession: { sessionId: chatId, workspaceId: botHomeWorktreeId(bot) }
-                }
-              })
-            : { kind: 'superseded' },
-        show: (bot, chatId, opened) =>
-          openMobileSession({
-            hostId,
-            worktreeId: opened.worktreeId,
-            paneKey: chatPaneKey(chatId),
-            name: bot.name
-          }),
-        home: (bot, current) =>
-          openBotHome({ pairedHostId: hostId, executionHost: LOCAL_EXECUTION_HOST_ID }, bot, {
-            current
-          })
-      }),
-    [client, hostId, openMobileSession, openBotHome]
+  const chatOpener = useMobileBotChatOpener(
+    client,
+    hostId,
+    undefined,
+    openMobileSession,
+    openBotHome
   )
   useEffect(() => chatOpener.cancel, [chatOpener])
   return {

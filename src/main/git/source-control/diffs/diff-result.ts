@@ -34,22 +34,24 @@ export function buildDiffResult(
 
   // Why: over the render limit, return metadata instead of huge text so the renderer can show fallback UI.
   const largeDiffRenderLimit = getLargeDiffRenderLimit({ originalContent, modifiedContent })
-  if (largeDiffRenderLimit.limited) {
-    return {
-      kind: 'text',
-      originalContent: '',
-      modifiedContent: '',
-      originalIsBinary: false,
-      modifiedIsBinary: false,
-      largeDiffRenderLimit
-    }
-  }
+  return largeDiffRenderLimit.limited
+    ? emptyTextDiffResult(largeDiffRenderLimit)
+    : textDiffResult(originalContent, modifiedContent)
+}
 
+type LimitedDiff = Extract<ReturnType<typeof getLargeDiffRenderLimit>, { limited: true }>
+
+export function emptyTextDiffResult(largeDiffRenderLimit?: LimitedDiff) {
+  return textDiffResult('', '', largeDiffRenderLimit)
+}
+
+function textDiffResult(originalContent: string, modifiedContent: string, limit?: LimitedDiff) {
   return {
-    kind: 'text',
+    kind: 'text' as const,
     originalContent,
     modifiedContent,
-    originalIsBinary: false,
-    modifiedIsBinary: false
+    originalIsBinary: false as const,
+    modifiedIsBinary: false as const,
+    ...(limit && { largeDiffRenderLimit: limit })
   }
 }

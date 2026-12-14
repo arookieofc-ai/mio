@@ -1,3 +1,7 @@
+import {
+  hostedGitHubBadgeLabel,
+  hostedGitLabBadgeLabel
+} from '../../../../src/shared/source-control/hosted-review/hosted-review-badge-label-copy'
 import type {
   PRReviewDecision,
   ProviderCheckSummary
@@ -33,41 +37,10 @@ function githubReviewDecision(value: string | null | undefined): PRReviewDecisio
 
 // Desktop's task page labels; draft, unknown status and passed checks stay off the row, which already shows them.
 function githubMergeChipLabel(t: Translate, kind: GitHubPRMergeChipKind): string | null {
-  switch (kind) {
-    case 'merged':
-      return t('auto.components.github.pr.merge.state.83ecdbb4a6', 'Merged')
-    case 'closed':
-      return t('auto.components.github.pr.merge.state.4f976d3450', 'Closed')
-    case 'review_required':
-      return t('auto.components.github.pr.merge.state.1f8eb81c0e', 'Approval required')
-    case 'changes_requested':
-      return t('auto.components.github.pr.merge.state.c606463dc2', 'Changes requested')
-    case 'conflicts':
-      return t('auto.components.github.pr.merge.state.7e8bbe3cd7', 'Conflicts')
-    case 'merge_queue':
-      return t('auto.components.github.pr.merge.state.b169f943e1', 'Merge when ready')
-    case 'merge_queue_auto_merge_on':
-      return t('auto.components.github.pr.merge.state.autoMergeOn', 'Auto-merge on')
-    case 'behind':
-      return t('auto.components.github.pr.merge.state.039c072f94', 'Behind')
-    case 'blocked':
-      return t('auto.components.github.pr.merge.state.bf5e4c6c92', 'Blocked')
-    case 'checks_cancelled':
-      return t('auto.components.editor.CheckRunDetailsPanel.91a4c7e2b0', 'Cancelled')
-    case 'mergeable_checks_failed':
-      return t('auto.components.github.pr.merge.state.87fa36ac83', 'Checks failed')
-    case 'mergeable_checks_pending':
-      return t('auto.components.github.pr.merge.state.4e2507176b', 'Checks pending')
-    case 'mergeable_checks_passed':
-    case 'mergeable':
-      return t('auto.components.github.pr.merge.state.def355ff38', 'Able to merge')
-    case 'checking':
-      return t('auto.components.github.pr.merge.state.f958920f3a', 'Checking')
-    case 'draft':
-    case 'merge_status_unavailable':
-    case 'checks_passed':
-      return null
+  if (kind === 'draft' || kind === 'merge_status_unavailable' || kind === 'checks_passed') {
+    return null
   }
+  return hostedGitHubBadgeLabel(kind, t)
 }
 
 export function getGitHubMergeChip(t: Translate, item: GitHubWorkItem): HostedMergeChip | null {
@@ -77,95 +50,32 @@ export function getGitHubMergeChip(t: Translate, item: GitHubWorkItem): HostedMe
   return label === null ? null : { label, tone: chip.tone }
 }
 
+const GITLAB_CHIP_TONES: Record<
+  Exclude<GitLabMRMergeStateKind, 'unreported' | 'unreported_checks_failed' | 'draft'>,
+  HostedReviewMergeTone
+> = {
+  merged: 'neutral',
+  closed: 'danger',
+  conflicts: 'danger',
+  approval_required: 'warning',
+  changes_requested: 'danger',
+  unresolved_threads: 'warning',
+  checks_must_pass: 'warning',
+  checks_running: 'warning',
+  mergeable_checks_pending: 'warning',
+  behind: 'warning',
+  checking: 'neutral',
+  blocked: 'danger',
+  mergeable_checks_failed: 'danger',
+  mergeable: 'success'
+}
+
 function gitlabMergeChip(t: Translate, kind: GitLabMRMergeStateKind): HostedMergeChip | null {
-  switch (kind) {
-    case 'merged':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.fae95ae20d', 'Merged'),
-        tone: 'neutral'
-      }
-    case 'closed':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.88d044c42f', 'Closed'),
-        tone: 'danger'
-      }
-    case 'conflicts':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.96b05e374c', 'Conflicts'),
-        tone: 'danger'
-      }
-    case 'approval_required':
-      return {
-        label: t(
-          'auto.components.right.sidebar.gitlab.mr.merge.state.5105b0e584',
-          'Approval required'
-        ),
-        tone: 'warning'
-      }
-    case 'changes_requested':
-      return {
-        label: t(
-          'auto.components.right.sidebar.gitlab.mr.merge.state.893a999c8c',
-          'Changes requested'
-        ),
-        tone: 'danger'
-      }
-    case 'unresolved_threads':
-      return {
-        label: t(
-          'auto.components.right.sidebar.gitlab.mr.merge.state.01ab632a21',
-          'Unresolved threads'
-        ),
-        tone: 'warning'
-      }
-    case 'checks_must_pass':
-      return {
-        label: t(
-          'auto.components.right.sidebar.gitlab.mr.merge.state.bf628700f6',
-          'Checks must pass'
-        ),
-        tone: 'warning'
-      }
-    case 'checks_running':
-    case 'mergeable_checks_pending':
-      return {
-        label: t(
-          'auto.components.right.sidebar.gitlab.mr.merge.state.65c847ad1e',
-          'Checks pending'
-        ),
-        tone: 'warning'
-      }
-    case 'behind':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.382c70faeb', 'Behind'),
-        tone: 'warning'
-      }
-    case 'checking':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.195917574e', 'Checking'),
-        tone: 'neutral'
-      }
-    case 'blocked':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.4ecc0d90ee', 'Blocked'),
-        tone: 'danger'
-      }
-    case 'mergeable_checks_failed':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.49ac4fec10', 'Checks failed'),
-        tone: 'danger'
-      }
-    case 'mergeable':
-      return {
-        label: t('auto.components.right.sidebar.gitlab.mr.merge.state.04a3015a12', 'Able to merge'),
-        tone: 'success'
-      }
-    // List reads carry no detailed merge status, so GitLab never reported why the MR can't merge yet.
-    case 'unreported':
-    case 'unreported_checks_failed':
-    case 'draft':
-      return null
+  // List reads carry no detailed merge status, so GitLab never reported why the MR can't merge yet.
+  if (kind === 'unreported' || kind === 'unreported_checks_failed' || kind === 'draft') {
+    return null
   }
+  return { label: hostedGitLabBadgeLabel(kind, t), tone: GITLAB_CHIP_TONES[kind] }
 }
 
 export function getGitLabMergeChip(t: Translate, item: GitLabWorkItem): HostedMergeChip | null {

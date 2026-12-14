@@ -111,9 +111,8 @@ export function MobileHomeDesktopRow(props: {
       ? t('components.hostCard.unlockHint', 'Unlock your phone, then tap to retry')
       : null
   // The verdict's own second line (what to check on the desktop); credential copy wins.
-  const verdictDetail =
-    credentialHint === null && 'detail' in props.verdict ? (props.verdict.detail ?? null) : null
-  const details = [credentialHint, verdictDetail].filter((line): line is string => Boolean(line))
+  const detail = credentialHint ?? ('detail' in props.verdict ? props.verdict.detail : null) ?? null
+  const details = detail ? [detail] : []
   const statusLine = connected && worktreeSummary.visual ? worktreeSummary.visual : statusLabel
   const needsYou = connected ? props.needsYou : 0
   const needsYouLabel =

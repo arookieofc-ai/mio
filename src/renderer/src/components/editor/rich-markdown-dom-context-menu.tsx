@@ -1,4 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  positionEditorContextMenu,
+  listenForDomContextMenuDismissal
+} from './dom-context-menu-boundary'
 import { createPortal } from 'react-dom'
 import { ChevronRightIcon } from 'lucide-react'
 import type { Editor } from '@tiptap/react'
@@ -216,29 +220,11 @@ export function RichMarkdownDomContextMenu({
       }
     }
     const close = (): void => setMenu(null)
-    window.addEventListener('pointerdown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown, true)
-    window.addEventListener('blur', close)
-    window.addEventListener('resize', close)
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown, true)
-      window.removeEventListener('blur', close)
-      window.removeEventListener('resize', close)
-    }
+    return listenForDomContextMenuDismissal(onPointerDown, onKeyDown, close)
   }, [menu, editor, openSubmenu, focus, t])
 
   useLayoutEffect(() => {
-    if (!menu || !panelRef.current) {
-      return
-    }
-    // Why: the body portal escapes editor clipping, so clamp the measured
-    // panel into the viewport like the link bubble does.
-    const rect = panelRef.current.getBoundingClientRect()
-    setPosition({
-      x: Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8)),
-      y: Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8))
-    })
+    positionEditorContextMenu(menu, panelRef.current, setPosition)
   }, [menu])
 
   const dispatchEntry = (entry: RichMarkdownDomMenuEntry): void => {

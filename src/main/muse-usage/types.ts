@@ -1,3 +1,8 @@
+import type {
+  UsageProviderStoreState,
+  UsageSourceFileStamp
+} from '../usage/provider-lifecycle/usage-provider-store-contract'
+import type { UsageEventAttribution } from '../usage/worktree-attribution/usage-event-attribution'
 import type { UsageDailyAggregate, UsageSession } from '../usage/rollups/usage-rollup-records'
 import type { AgentUsageTokenTotals } from '../../shared/agent-usage/analytics/usage-analytics-types'
 
@@ -6,11 +11,7 @@ export type MuseUsageMetric = Record<never, never>
 export type MuseUsageSession = UsageSession<MuseUsageMetric>
 export type MuseUsageDailyAggregate = UsageDailyAggregate<MuseUsageMetric>
 
-export type MuseUsageProcessedFile = {
-  path: string
-  mtimeMs: number
-  size: number
-}
+export type MuseUsageProcessedFile = UsageSourceFileStamp
 
 export type MuseUsagePersistedFile = MuseUsageProcessedFile & {
   sessions: MuseUsageSession[]
@@ -25,19 +26,12 @@ export type MuseUsagePersistedFile = MuseUsageProcessedFile & {
   inheritedCwd: string | null
 }
 
-export type MuseUsagePersistedState = {
-  schemaVersion: number
-  worktreeFingerprint: string | null
-  processedFiles: MuseUsagePersistedFile[]
-  sessions: MuseUsageSession[]
-  dailyAggregates: MuseUsageDailyAggregate[]
-  scanState: {
-    enabled: boolean
-    lastScanStartedAt: number | null
-    lastScanCompletedAt: number | null
-    lastScanError: string | null
-  }
-}
+export type MuseUsagePersistedState = UsageProviderStoreState<
+  'processedFiles',
+  MuseUsagePersistedFile,
+  MuseUsageSession,
+  MuseUsageDailyAggregate
+>
 
 export type MuseUsageParsedEvent = AgentUsageTokenTotals & {
   sessionId: string
@@ -47,10 +41,4 @@ export type MuseUsageParsedEvent = AgentUsageTokenTotals & {
   cwd: string | null
 }
 
-export type MuseUsageAttributedEvent = MuseUsageParsedEvent & {
-  day: string
-  projectKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-}
+export type MuseUsageAttributedEvent = MuseUsageParsedEvent & UsageEventAttribution

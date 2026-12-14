@@ -54,19 +54,5 @@ export const mobileHomeUsageStylesSheet = themedStyleSheet((colors) => ({
     color: colors.textMuted,
     marginTop: 2,
     marginLeft: METER_LABEL_WIDTH + METER_GAP
-  },
-  empty: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: 28,
-    marginTop: 32
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs
-  },
-  emptyBody: { fontSize: 15, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' }
+  }
 }))

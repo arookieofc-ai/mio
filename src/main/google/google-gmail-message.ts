@@ -72,17 +72,15 @@ export function bodyText(part: Part | undefined): string {
     if (node.filename) {
       return
     }
-    if (node.mimeType === 'text/plain') {
-      plain.push(decode(node.body?.data))
-    } else if (node.mimeType === 'text/html') {
-      html.push(decode(node.body?.data))
-    }
+    const target =
+      node.mimeType === 'text/plain' ? plain : node.mimeType === 'text/html' ? html : null
+    target?.push(decode(node.body?.data))
     node.parts?.forEach(walk)
   }
   if (part) {
     walk(part)
   }
-  return (plain.length > 0 ? plain.join('\n') : html.map(htmlToText).join('\n')).trim()
+  return (plain.length > 0 ? plain : html.map(htmlToText)).join('\n').trim()
 }
 
 export function attachmentsOf(message: Message): GmailAttachment[] {

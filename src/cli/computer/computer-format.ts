@@ -131,11 +131,8 @@ export function formatListWindows(result: ComputerListWindowsResult): string {
         window.screenIndex === null || window.screenIndex === undefined
           ? ''
           : ` screen:${window.screenIndex}`
-      const state = [
-        window.isMinimized ? 'minimized' : null,
-        window.isOffscreen ? 'offscreen' : null
-      ].filter(Boolean)
-      const stateText = state.length > 0 ? ` ${state.join(',')}` : ''
+      const minimized = window.isMinimized ? ' minimized' : ''
+      const stateText = minimized + (window.isOffscreen ? `${minimized ? ',' : ' '}offscreen` : '')
       return `[${window.index}] id:${id} "${window.title}" (${window.width}x${window.height}${origin})${screen}${stateText}`
     })
     .join('\n')

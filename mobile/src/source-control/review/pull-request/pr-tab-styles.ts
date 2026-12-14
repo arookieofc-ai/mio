@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native'
 import { radii, spacing, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { COMPOSER_TEXT_SIZE } from '../../../components/composer-input/composer-input-styles'
+import { reviewLabel, reviewMonoLabel, reviewRow } from '../../source-control-style-builders'
 
 export const prTabStylesSheet = themedStyleSheet((colors) => ({
   container: { flex: 1, backgroundColor: colors.bgBase },
@@ -17,9 +18,7 @@ export const prTabStylesSheet = themedStyleSheet((colors) => ({
   header: { gap: spacing.xs },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    ...reviewRow<'center', number>('center', 4),
     paddingHorizontal: spacing.sm,
     paddingVertical: 1,
     borderRadius: radii.pill,
@@ -29,9 +28,7 @@ export const prTabStylesSheet = themedStyleSheet((colors) => ({
   number: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
   meta: { color: colors.textSecondary, fontSize: typography.metaSize, flexShrink: 1 },
   title: {
-    color: colors.textPrimary,
-    fontSize: typography.titleSize,
-    fontWeight: '600',
+    ...reviewLabel(colors.textPrimary, typography.titleSize, '600'),
     lineHeight: 24
   },
   refsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
@@ -54,16 +51,8 @@ export const prTabStylesSheet = themedStyleSheet((colors) => ({
   },
   changesTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   changesTitle: { flex: 1, color: colors.textPrimary, fontSize: 15, fontWeight: '500' },
-  additions: {
-    color: colors.gitDecorationAdded,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
-  deletions: {
-    color: colors.gitDecorationDeleted,
-    fontFamily: typography.monoFamily,
-    fontSize: typography.metaSize
-  },
+  additions: reviewMonoLabel(colors.gitDecorationAdded),
+  deletions: reviewMonoLabel(colors.gitDecorationDeleted),
   progressTrack: {
     height: 3,
     borderRadius: radii.pill,
@@ -82,9 +71,7 @@ export const prTabStylesSheet = themedStyleSheet((colors) => ({
   textAction: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
   descriptionMuted: { color: colors.textMuted, fontSize: typography.bodySize },
   showMore: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '600',
+    ...reviewLabel(colors.textPrimary, typography.bodySize, '600'),
     paddingTop: spacing.xs
   },
   errorText: { color: colors.statusRed, fontSize: typography.metaSize },

@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { cn } from '@/lib/class-names'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { getLinearPriorityLabel } from '@/components/task-page/task-page-localized-options'
 import { TextTooltip } from '@/components/ui/tooltip'
 
@@ -20,6 +20,10 @@ function getLinearPriorityBarCount(priority: number): number {
     return 1
   }
   return 0
+}
+
+function priorityDescription(t: Translate, label: string): string {
+  return t('auto.components.linear.priority.icon.priorityValue', 'Priority: {{label}}', { label })
 }
 
 export function getLinearPriorityIconLabel(priority: number): string {
@@ -47,11 +51,7 @@ export function LinearPriorityIcon({
           style={{ backgroundColor: LINEAR_PRIORITY_URGENT_FILL }}
         >
           <span aria-hidden="true">!</span>
-          <span className="sr-only">
-            {t('auto.components.linear.priority.icon.priorityValue', 'Priority: {{label}}', {
-              label
-            })}
-          </span>
+          <span className="sr-only">{priorityDescription(t, label)}</span>
         </span>
       </TextTooltip>
     )
@@ -65,11 +65,7 @@ export function LinearPriorityIcon({
             aria-hidden="true"
             className="size-3 rounded-full border border-muted-foreground/55"
           />
-          <span className="sr-only">
-            {t('auto.components.linear.priority.icon.priorityValue', 'Priority: {{label}}', {
-              label
-            })}
-          </span>
+          <span className="sr-only">{priorityDescription(t, label)}</span>
         </span>
       </TextTooltip>
     )
@@ -105,11 +101,7 @@ export function LinearPriorityIcon({
             )
           })}
         </svg>
-        <span className="sr-only">
-          {t('auto.components.linear.priority.icon.priorityValue', 'Priority: {{label}}', {
-            label
-          })}
-        </span>
+        <span className="sr-only">{priorityDescription(t, label)}</span>
       </span>
     </TextTooltip>
   )

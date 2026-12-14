@@ -4,6 +4,10 @@ import { radii, spacing, concentricRadius } from '../../theme/mobile-theme'
 
 import { FIELD_ROW_HEIGHT } from '../../components/composer-input/composer-input-styles'
 
+function projectMetadataText(color: string) {
+  return { color, fontSize: 11 }
+}
+
 export const mobileTasksProjectPickerStylesSheet = themedStyleSheet((colors) => ({
   boardContainer: {
     gap: spacing.md,
@@ -33,10 +37,7 @@ export const mobileTasksProjectPickerStylesSheet = themedStyleSheet((colors) => 
     fontSize: 13,
     fontWeight: '600'
   },
-  boardCount: {
-    color: colors.textMuted,
-    fontSize: 11
-  },
+  boardCount: projectMetadataText(colors.textMuted),
   boardCard: {
     margin: spacing.sm,
     marginBottom: 0,
@@ -119,10 +120,7 @@ export const mobileTasksProjectPickerStylesSheet = themedStyleSheet((colors) => 
     fontSize: 12,
     fontWeight: '600'
   },
-  projectGroupMeta: {
-    color: colors.textMuted,
-    fontSize: 11
-  },
+  projectGroupMeta: projectMetadataText(colors.textMuted),
   projectFieldPillRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -138,10 +136,7 @@ export const mobileTasksProjectPickerStylesSheet = themedStyleSheet((colors) => 
     paddingHorizontal: spacing.sm,
     paddingVertical: 2
   },
-  projectFieldPillText: {
-    color: colors.textSecondary,
-    fontSize: 11
-  },
+  projectFieldPillText: projectMetadataText(colors.textSecondary),
   projectFieldPillEmptyText: {
     color: colors.textMuted
   },

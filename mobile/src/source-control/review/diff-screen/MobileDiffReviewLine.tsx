@@ -198,6 +198,8 @@ const webPinned: ViewStyle =
       }
     : {}
 
+const diffGutterTint = (color: string, backgroundColor: string) => ({ color, backgroundColor })
+
 // Use 18px lineHeight alone without padding/minHeight to match desktop diff density (STA-1239).
 const stylesSheet = themedStyleSheet((colors) => ({
   row: {
@@ -236,14 +238,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.metaSize,
     lineHeight: 18
   },
-  addedNumber: {
-    color: colors.textPrimary,
-    backgroundColor: colors.diffAddedGutter
-  },
-  deletedNumber: {
-    color: colors.textPrimary,
-    backgroundColor: colors.diffDeletedGutter
-  },
+  addedNumber: diffGutterTint(colors.textPrimary, colors.diffAddedGutter),
+  deletedNumber: diffGutterTint(colors.textPrimary, colors.diffDeletedGutter),
   sign: {
     width: SIGN_WIDTH,
     textAlign: 'center',

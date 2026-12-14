@@ -5,24 +5,18 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/
 import { formatTokens } from './usage-formatters'
 import { formatBucketAxisLabel, formatBucketRange } from './usage-daily-bucket-labels'
 import type { UsageChartBucket } from './usage-daily-chart-projection'
-import type { UsageDailyPriorBucket } from './usage-daily-prior-period'
-import type { UsageDailyTokenSeries } from './usage-daily-token-series'
+import {
+  sumSeries,
+  type UsageDailyChartSeriesData,
+  type UsageDailyTokenSeries
+} from './usage-daily-token-series'
 
-type UsageDailyChartBarsProps<T extends { day: string }> = {
-  buckets: UsageChartBucket<T>[]
-  visibleSeries: UsageDailyTokenSeries<T>[]
+type UsageDailyChartBarsProps<T extends { day: string }> = UsageDailyChartSeriesData<T> & {
   seriesIndex: Map<string, number>
   firstSeriesAt: 'bottom' | 'top'
   tokensLabel: string
   maxScale: number
-  comparePrior: boolean
-  priorByKey: Map<string, UsageDailyPriorBucket>
-  priorTotals: Map<string, number>
   partialLabel: string
-}
-
-function segmentValue<T>(series: UsageDailyTokenSeries<T>, bucket: UsageChartBucket<T>): number {
-  return bucket.entries.reduce((sum, entry) => sum + Math.max(0, series.value(entry)), 0)
 }
 
 function segmentTooltipValue<T>(
@@ -72,7 +66,7 @@ export function UsageDailyChartBars<T extends { day: string }>({
             title={formatBucketRange(bucket)}
           >
             {formatTokens(
-              visibleSeries.reduce((sum, item) => sum + segmentValue(item, bucket), 0),
+              visibleSeries.reduce((sum, item) => sum + sumSeries(item, bucket.entries), 0),
               intlLocale
             )}
           </span>
@@ -122,7 +116,7 @@ export function UsageDailyChartBars<T extends { day: string }>({
                       className={`flex h-full w-full gap-px ${firstSeriesAt === 'bottom' ? 'flex-col-reverse' : 'flex-col justify-end'}`}
                     >
                       {visibleSeries.map((item) => {
-                        const value = segmentValue(item, bucket)
+                        const value = sumSeries(item, bucket.entries)
                         const tooltipValue = segmentTooltipValue(item, bucket)
                         const priorIndex = seriesIndex.get(item.key) ?? -1
                         const priorSeriesValue =
@@ -183,7 +177,7 @@ export function UsageDailyChartBars<T extends { day: string }>({
         {buckets.map((bucket) => {
           const priorTotal = comparePrior ? priorTotals.get(bucket.key) : undefined
           const currentTotal = visibleSeries.reduce(
-            (sum, item) => sum + segmentValue(item, bucket),
+            (sum, item) => sum + sumSeries(item, bucket.entries),
             0
           )
           return (

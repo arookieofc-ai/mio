@@ -1,3 +1,4 @@
+import { disabledPrimaryAction } from './source-control-primary-action-presentation'
 import type {
   SourceControlPrimaryActionDecision,
   SourceControlPrimaryActionDecisionInputs
@@ -19,21 +20,13 @@ export function resolveSourceControlPrimaryActionDuringRemoteOp(
 
   if (inFlightRemoteOpKind === 'force_push') {
     return {
-      kind: 'push',
-      labelIntent: 'force_push',
-      titleIntent: 'force_push_in_progress',
-      disabled: true,
+      ...disabledPrimaryAction('push', 'force_push_in_progress', 'force_push'),
       requiresForceWithLease: true
     }
   }
 
   if (inFlightIsPrimaryKind && candidate.kind !== inFlightRemoteOpKind) {
-    return {
-      kind: inFlightRemoteOpKind,
-      labelIntent: inFlightRemoteOpKind,
-      titleIntent: 'action_in_progress',
-      disabled: true
-    }
+    return disabledPrimaryAction(inFlightRemoteOpKind, 'action_in_progress')
   }
 
   const titleIntent = hasUnresolvedConflicts

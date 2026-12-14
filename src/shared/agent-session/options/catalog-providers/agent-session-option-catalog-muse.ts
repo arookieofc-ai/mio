@@ -1,25 +1,12 @@
+import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionOptionCatalog, CatalogOption } from './agent-session-option-catalog-types'
 
 // `none` is omitted: native-chat-session-option-labels.ts has no translation for it.
-const MUSE_EFFORT: CatalogOption = {
-  id: 'effort',
-  label: 'Reasoning effort',
-  category: 'thought_level',
-  kind: {
-    type: 'select',
-    choices: [
-      { value: 'minimal', label: 'Minimal' },
-      { value: 'low', label: 'Low' },
-      { value: 'medium', label: 'Medium' },
-      { value: 'high', label: 'High' },
-      { value: 'xhigh', label: 'Extra high' },
-      { value: 'max', label: 'Max' },
-      { value: 'ultra', label: 'Ultra' }
-    ],
-    defaultValue: 'high'
-  },
-  apply: {
+const MUSE_EFFORT: CatalogOption = catalogEffortOption(
+  catalogEffortChoices('minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'),
+  'high',
+  {
     ...agentChoiceCliApply(
       'muse',
       [
@@ -32,7 +19,7 @@ const MUSE_EFFORT: CatalogOption = {
       '--reasoning-effort'
     )
   }
-}
+)
 
 export const MUSE_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
   supportsWorkerLaunchPreferences: true,

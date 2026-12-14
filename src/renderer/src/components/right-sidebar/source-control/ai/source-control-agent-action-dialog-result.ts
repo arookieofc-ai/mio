@@ -19,10 +19,8 @@ export type SourceControlAgentScopeNote = {
   globalAgentLabel: string
 }
 
-export type UseSourceControlAgentActionDialogResult = {
-  handleOpenChange: (nextOpen: boolean) => void
+export type SourceControlAgentActionFormState = {
   agentScopeNote: SourceControlAgentScopeNote | null
-  agentOptions: ReturnType<typeof getAgentCatalog>
   selectedAgent: TuiAgent | null
   hasEnabledAgents: boolean
   detecting: boolean
@@ -32,19 +30,16 @@ export type UseSourceControlAgentActionDialogResult = {
   }
   statusCopy: string | null
   agentArgs: string
-  /** False when this launch would be a structured native chat session, which reads no CLI arguments. */
+  /** False when this launch would be a structured native chat session, which reads no CLI arguments; the field is then absent, not disabled. */
   agentArgsApply: boolean
   recipe: SelectedSourceControlActionRecipe
   commandTemplate: string
   saveLaunchRecipe: boolean
   saveTargetValue: string
   saveTargets: { value: string; label: string }[]
-  settings: ReturnType<typeof useAppStore.getState>['settings']
-  repo: ReturnType<typeof useRepoById>
   deliveryPlan: SourceControlAgentActionDeliveryPlanState
   canStart: boolean
   isStarting: boolean
-  isCreateAccepted: boolean
   onAgentPick: (
     agent: TuiAgent,
     surface?: AgentLaunchSurface,
@@ -55,5 +50,13 @@ export type UseSourceControlAgentActionDialogResult = {
   onCommandTemplateChange: (value: string) => void
   onSaveLaunchRecipeChange: (value: boolean) => void
   onSaveAgentDefaultChange: (value: string) => void
+}
+
+export type UseSourceControlAgentActionDialogResult = SourceControlAgentActionFormState & {
+  handleOpenChange: (nextOpen: boolean) => void
+  agentOptions: ReturnType<typeof getAgentCatalog>
+  settings: ReturnType<typeof useAppStore.getState>['settings']
+  repo: ReturnType<typeof useRepoById>
+  isCreateAccepted: boolean
   handleStart: () => Promise<void>
 }

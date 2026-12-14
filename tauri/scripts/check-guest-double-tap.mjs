@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createDevelopmentRendererProbe } from './hidden-renderer-connection.mjs'
-import { createHiddenGuestProbe, invoke, writeGuestProbeEvidence } from './hidden-guest-probe.mjs'
+import {
+  createHiddenGuestProbe,
+  invoke,
+  pressGuestLeftShift,
+  releaseGuestLeftShift,
+  writeGuestProbeEvidence
+} from './hidden-guest-probe.mjs'
 
 // Live Windows proof for bare-modifier double-tap parity: bare modifier taps cross the bridge in down/up order with the tap gap inside the detector window, so the main window can complete a double-tap exactly like a local press while the guest still sees its own key events. Refuses visible windows and foreign checkouts like the sibling checks.
 const { root, connections, connectRenderer } = createDevelopmentRendererProbe()
@@ -23,33 +29,11 @@ function step(message) {
 }
 
 async function tapShiftTwice(page) {
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 8,
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
+  await pressGuestLeftShift(page, childKey)
+  await releaseGuestLeftShift(page, childKey)
   await delay(60)
-  await childKey(page, {
-    type: 'keyDown',
-    modifiers: 8,
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
-  await childKey(page, {
-    type: 'keyUp',
-    key: 'Shift',
-    code: 'ShiftLeft',
-    windowsVirtualKeyCode: 16
-  })
+  await pressGuestLeftShift(page, childKey)
+  await releaseGuestLeftShift(page, childKey)
 }
 
 let server

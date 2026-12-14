@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native'
+import { Animated, StyleSheet, View } from 'react-native'
+import { progressTiming as timing } from '../../components/motion/progress-timing'
 import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
 import { radii } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -12,19 +13,6 @@ const TRICKLE_STEPS: [atMs: number, scale: number][] = [
   [15_000, 0.85],
   [30_000, 0.9]
 ]
-// Why: web has no native driver.
-const useNativeDriver = Platform.OS !== 'web'
-
-function timing(value: Animated.Value, toValue: number, duration: number) {
-  return Animated.timing(value, {
-    toValue,
-    duration,
-    easing: Easing.out(Easing.quad),
-    isInteraction: false,
-    useNativeDriver
-  })
-}
-
 /** A thin line along the bottom edge of the address pill while the desktop page loads. */
 export function MobileBrowserLoadProgress({
   loading,

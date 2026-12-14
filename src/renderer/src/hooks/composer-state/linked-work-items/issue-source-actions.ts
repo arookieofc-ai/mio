@@ -1,34 +1,16 @@
 import type { ComposerModel } from '../composer-model'
+import type { ComposerLinkedWorkItemSelectionField } from './composer-linked-work-item-selection-fields'
 
 type IssueSourceActionsInput = Pick<
   ComposerModel,
+  | ComposerLinkedWorkItemSelectionField
   | 'baseBranch'
   | 'baseBranchNamesWorkspace'
-  | 'branchAutoNameRef'
-  | 'isProjectGroupTarget'
-  | 'lastAutoNameRef'
   | 'lastAutoNoteRef'
-  | 'linkedWorkItem'
-  | 'name'
   | 'noteRef'
-  | 'setBaseBranch'
-  | 'setBranchNameOverride'
-  | 'setBranchNameOverridePreservesNameEdits'
-  | 'setCompareBaseRef'
-  | 'setForkPushWarning'
-  | 'setLinkedGitLabIssue'
-  | 'setLinkedGitLabMR'
-  | 'setLinkedIssue'
-  | 'setLinkedPR'
-  | 'setLinkedTaskSourceContext'
-  | 'setLinkedWorkItem'
-  | 'setName'
   | 'setNote'
-  | 'setPushTarget'
   | 'setReuseEligibleBranch'
   | 'setReuseSelectedBranch'
-  | 'setStartFromResetHint'
-  | 'smartSourceSelectionRef'
 >
 
 import { useCallback, useMemo } from 'react'

@@ -1,10 +1,7 @@
 import type { AgentPickerEntry } from '../../../../../../shared/agent-launch/picker/agent-launch-picker'
 import React, { useCallback, useMemo, useRef } from 'react'
 import { useLatestLayoutRefEffect } from '@/hooks/useLatestRef'
-import {
-  canonicalSourceControlActionSelection,
-  type SelectedSourceControlActionRecipe
-} from '../../../../../../shared/source-control/ai/recipes/source-control-action-selection'
+import { canonicalSourceControlActionSelection } from '../../../../../../shared/source-control/ai/recipes/source-control-action-selection'
 import { Info, RefreshCw, RotateCcw, Settings, Sparkles, TriangleAlert } from 'lucide-react'
 import { AgentLaunchPicker } from '@/components/agent/AgentLaunchPicker'
 import { sourceControlPickerDraft } from '../../../../lib/source-control/ai/source-control-agent-launch-picker'
@@ -24,13 +21,9 @@ import type { SourceControlLaunchActionId } from '../../../../../../shared/sourc
 import type { SourceControlAiWriteTarget } from '../../../../../../shared/source-control/ai/settings/source-control-ai-recipe-save'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import { SourceControlActionVariableChips } from '../../../source-control/SourceControlActionVariableChips'
 import { sourceControlActionRecipeSaveMatchesTarget } from './source-control-action-recipe-match'
-import type {
-  SourceControlAgentScopeNote,
-  UseSourceControlAgentActionDialogResult
-} from './source-control-agent-action-dialog-result'
+import type { SourceControlAgentActionFormState } from './source-control-agent-action-dialog-result'
 import { useTranslate } from '@/i18n/use-translate'
 
 /** Expose only delivery errors the user can fix before launch. */
@@ -38,38 +31,16 @@ export type SourceControlAgentActionDeliveryPlanState =
   | { status: 'idle' }
   | { status: 'error'; error: string }
 
-type SourceControlAgentActionDialogFormProps = {
+type SourceControlAgentActionDialogFormProps = SourceControlAgentActionFormState & {
   actionId: SourceControlLaunchActionId
   baseCommandInput: string
-  agentScopeNote: SourceControlAgentScopeNote | null
   agentOptions: AgentCatalogEntry[]
-  selectedAgent: TuiAgent | null
-  hasEnabledAgents: boolean
-  detecting: boolean
-  surfaceRows: UseSourceControlAgentActionDialogResult['surfaceRows']
-  statusCopy: string | null
-  agentArgs: string
-  /** False when the launch would be structured native chat; the field is then absent, not disabled. */
-  agentArgsApply: boolean
-  recipe: SelectedSourceControlActionRecipe
-  commandTemplate: string
   savedCommandInputTemplate?: string | null
-  saveLaunchRecipe: boolean
-  saveTargetValue: string
-  saveTargets: { value: string; label: string }[]
   settings: GlobalSettings | null
   repo: Pick<Repo, 'id' | 'sourceControlAi'> | null
   canSaveAgentDefault: boolean
-  deliveryPlan: SourceControlAgentActionDeliveryPlanState
-  canStart: boolean
   isCreateAccepted?: boolean
-  isStarting: boolean
   startLabel: string
-  onAgentPick: UseSourceControlAgentActionDialogResult['onAgentPick']
-  onAgentArgsChange: (value: string) => void
-  onCommandTemplateChange: (value: string) => void
-  onSaveLaunchRecipeChange: (value: boolean) => void
-  onSaveAgentDefaultChange: (value: string) => void
   onOpenSettings?: () => void
   onCancel: () => void
   onStart: () => void

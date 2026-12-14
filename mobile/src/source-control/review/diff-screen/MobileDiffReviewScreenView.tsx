@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, View, type LayoutChangeEvent } from 'react-native'
 import type { useMobileDiffReviewController } from '../use-mobile-diff-review-controller'
+import { canFitDockedPanel } from '../../../layout/docked-panel-width'
 import { useResponsiveLayout } from '../../../layout/responsive-layout'
 import { MobileDiffReviewBody } from './MobileDiffReviewBody'
 import {
@@ -24,7 +25,6 @@ import {
   PR_SIDEBAR_DOCK_WIDTH
 } from '../pull-request/mobile-pr-sidebar-styles'
 import {
-  canDockPrSidebar,
   resolvePresentationMode,
   shouldShowTrigger
 } from '../pull-request/mobile-pr-sidebar-presentation'
@@ -47,7 +47,7 @@ export function MobileDiffReviewScreenView({ controller, hostConnection, onBack 
   const { isWideLayout } = useResponsiveLayout()
   const insets = useSafeAreaInsets()
   const [contentRowWidth, setContentRowWidth] = useState(0)
-  const canDockSidebar = canDockPrSidebar({
+  const canDockSidebar = canFitDockedPanel({
     isWideLayout,
     availableWidth: contentRowWidth,
     dockWidth: PR_SIDEBAR_DOCK_WIDTH

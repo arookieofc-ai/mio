@@ -114,11 +114,7 @@ export function resolveWorktreeMemoryNames(
   worktreeId: string,
   store: MemorySnapshotStore,
   projectGroupName: ProjectGroupNameLookup = createProjectGroupNameLookup(store)
-): {
-  worktreeName: string
-  repoId: string
-  repoName: string
-} {
+): Pick<WorktreeMemoryBucket, 'worktreeName' | 'repoId' | 'repoName'> {
   const scope = parseWorkspaceKey(worktreeId)
   // SAFETY: Missing optional capabilities keep the original direct-call failure.
   const folder =

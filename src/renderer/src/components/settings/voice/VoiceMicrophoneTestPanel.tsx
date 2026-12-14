@@ -1,3 +1,4 @@
+import { formatMinuteSecondClock } from '../../../../../shared/text/format-minute-second-clock'
 import { Check, CircleAlert, Loader2, Play, Square } from 'lucide-react'
 import { DictationGrapes } from '@/components/dictation/DictationGrapes'
 import { useTranslate } from '@/i18n/use-translate'
@@ -9,11 +10,6 @@ import {
   type VoiceMicrophoneTestPhase
 } from './use-voice-microphone-test'
 import { VoiceCleanupTry } from './VoiceCleanupTry'
-
-const clock = (seconds: number): string => {
-  const whole = Math.floor(seconds)
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
-}
 
 type VoiceMicrophoneTestPanelProps = {
   phase: VoiceMicrophoneTestPhase
@@ -61,8 +57,8 @@ export function VoiceMicrophoneTestPanel({
               'components.settings.voice.micTest.recording',
               'Recording {{elapsed}} of {{limit}}',
               {
-                elapsed: clock(phase.seconds),
-                limit: clock(MICROPHONE_TEST_MAX_SECONDS)
+                elapsed: formatMinuteSecondClock(Math.floor(phase.seconds)),
+                limit: formatMinuteSecondClock(Math.floor(MICROPHONE_TEST_MAX_SECONDS))
               }
             )}
           </span>
@@ -86,7 +82,7 @@ export function VoiceMicrophoneTestPanel({
         <Play className="size-3.5 shrink-0" />
         <span className="text-xs tabular-nums">
           {t('components.settings.voice.micTest.playing', 'Playing back {{elapsed}}', {
-            elapsed: clock(phase.seconds)
+            elapsed: formatMinuteSecondClock(Math.floor(phase.seconds))
           })}
         </span>
         <Progress

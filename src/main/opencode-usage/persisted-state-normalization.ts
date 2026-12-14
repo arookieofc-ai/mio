@@ -1,3 +1,7 @@
+import {
+  createDefaultUsageProviderState,
+  preserveUsageTrackingPreference
+} from '../usage/provider-lifecycle/create-default-usage-provider-state'
 import type { OpenCodeUsagePersistedState } from './types'
 import {
   normalizeDailyAggregateCost,
@@ -10,30 +14,20 @@ import {
 const SCHEMA_VERSION = 8
 
 export function getDefaultState(): OpenCodeUsagePersistedState {
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    worktreeFingerprint: null,
-    processedDatabases: [],
-    sessions: [],
-    dailyAggregates: [],
-    scanState: {
-      enabled: false,
-      lastScanStartedAt: null,
-      lastScanCompletedAt: null,
-      lastScanError: null
-    }
-  }
+  const {
+    schemaVersion,
+    worktreeFingerprint,
+    processedFiles: processedDatabases,
+    ...report
+  } = createDefaultUsageProviderState(SCHEMA_VERSION)
+  return { schemaVersion, worktreeFingerprint, processedDatabases, ...report }
 }
 
 export function normalizePersistedState(
   state: OpenCodeUsagePersistedState
 ): OpenCodeUsagePersistedState {
   if (state.schemaVersion !== SCHEMA_VERSION) {
-    const defaults = getDefaultState()
-    return {
-      ...defaults,
-      scanState: { ...defaults.scanState, enabled: state.scanState?.enabled ?? false }
-    }
+    return preserveUsageTrackingPreference(getDefaultState(), state.scanState?.enabled)
   }
   return {
     ...state,

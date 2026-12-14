@@ -1,3 +1,4 @@
+import type { MobileIconProps } from '../../components/icons/mobile-icon-props'
 import { useEffect, useRef, useState, type ComponentType, type Ref, type RefObject } from 'react'
 import {
   Keyboard as SoftKeyboard,
@@ -23,8 +24,6 @@ import { MobileBrowserLoadProgress } from './MobileBrowserLoadProgress'
 
 // BottomSearchBar's 44 pt round buttons and pill, docked under the page instead of floating over a list.
 const BAR_CONTROL_SIZE = 44
-
-type IconProps = { size?: number; color?: string; strokeWidth?: number }
 
 type Props = {
   /** The sign-in sheet's page: only the keyboard, no address or page buttons. */
@@ -236,7 +235,7 @@ function AddressPill({
 }
 
 type BarButtonSpec = {
-  icon: ComponentType<IconProps>
+  icon: ComponentType<MobileIconProps>
   accessibilityLabel: string
   onPress: () => void
   disabled?: boolean

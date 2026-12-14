@@ -25,16 +25,15 @@ export function workspaceCleanupRowDetails(
   const review = input.git.merge?.mergedReview
   const files = input.git.atRiskLocalFiles
   return {
-    ...(review?.containsHead ? { prNumber: review.number } : {}),
-    ...(files && hasWorktreeAtRiskLocalFiles(files)
-      ? {
-          ignoredFiles: {
-            count: files.count,
-            samplePaths: files.samplePaths.slice(0, WORKSPACE_CLEANUP_ROW_IGNORED_FILE_LIMIT),
-            complete: files.complete
-          }
+    ...(review?.containsHead && { prNumber: review.number }),
+    ...(files &&
+      hasWorktreeAtRiskLocalFiles(files) && {
+        ignoredFiles: {
+          count: files.count,
+          samplePaths: files.samplePaths.slice(0, WORKSPACE_CLEANUP_ROW_IGNORED_FILE_LIMIT),
+          complete: files.complete
         }
-      : {})
+      })
   }
 }
 
@@ -64,15 +63,12 @@ function rowRank(row: WorkspaceCleanupRunRow): number {
   return row.keepCause === 'waiting' ? 2 : 1
 }
 
-export function summarizeWorkspaceCleanupRun(args: {
-  id: string
-  trigger: WorkspaceCleanupRun['trigger']
-  startedAt: number
-  finishedAt: number
-  rows: WorkspaceCleanupRunRow[]
-  chatHistory?: WorkspaceCleanupRun['chatHistory']
-  error?: string
-}): WorkspaceCleanupRun {
+export function summarizeWorkspaceCleanupRun(
+  args: Pick<WorkspaceCleanupRun, 'id' | 'trigger' | 'startedAt' | 'finishedAt' | 'rows'> & {
+    chatHistory?: WorkspaceCleanupRun['chatHistory']
+    error?: string
+  }
+): WorkspaceCleanupRun {
   const rows = args.rows.filter(
     (row) => row.keepCause === undefined || !WORKSPACE_CLEANUP_UNWATCHED_CAUSES.has(row.keepCause)
   )
@@ -96,11 +92,8 @@ export function summarizeWorkspaceCleanupRun(args: {
     finishedAt: args.finishedAt,
     counts,
     freedBytes,
-    rows: rows
-      .map((row, index) => ({ row, index }))
-      .sort((a, b) => rowRank(a.row) - rowRank(b.row) || a.index - b.index)
-      .slice(0, WORKSPACE_CLEANUP_REPORT_ROW_LIMIT)
-      .map(({ row }) => row),
+    // The filtered array is ours; stable sort retains receipt order within each rank.
+    rows: rows.sort((a, b) => rowRank(a) - rowRank(b)).slice(0, WORKSPACE_CLEANUP_REPORT_ROW_LIMIT),
     ...(args.chatHistory ? { chatHistory: args.chatHistory } : {}),
     ...(args.error ? { error: args.error } : {})
   }

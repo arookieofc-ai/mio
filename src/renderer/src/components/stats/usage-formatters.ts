@@ -54,3 +54,11 @@ export function formatSessionTime(timestamp: string, intlLocale: string = getInt
     minute: '2-digit'
   })
 }
+
+export function formatUsageMultiMetricDay(day: string, intlLocale: string): string {
+  const parsed = new Date(`${day}T12:00:00`)
+  if (Number.isNaN(parsed.getTime())) {
+    return day
+  }
+  return parsed.toLocaleDateString(intlLocale, { month: 'short', day: 'numeric' })
+}

@@ -86,21 +86,20 @@ export function buildShortcutRowVisibility(
     localQuery !== null &&
     matchesGlobalSearch(row) &&
     matchesShortcutLocalSearch(row, localQuery, options.platform)
-  const baseVisibleRows = shortcutRows.filter(matchesSearch)
-  const filterCounts: Record<ShortcutFilter, number> = {
-    all: baseVisibleRows.length,
-    modified: baseVisibleRows.filter((row) => row.modified).length,
-    unassigned: baseVisibleRows.filter((row) => row.effective.length === 0).length,
-    conflicts: baseVisibleRows.filter((row) => row.warnings.length > 0).length
-  }
-  const visibleShortcutGroups = shortcutGroups
-    .map((group) => ({
-      title: group.title,
-      rows: group.rows.filter(
-        (row) => matchesSearch(row) && matchesShortcutFilter(row, options.shortcutFilter)
-      )
-    }))
-    .filter((group) => group.rows.length > 0)
+  const filterCounts = { all: 0, modified: 0, unassigned: 0, conflicts: 0 }
+  const visibleShortcutGroups = shortcutGroups.flatMap(({ title, rows }) => {
+    const visible = rows.filter((row) => {
+      if (!matchesSearch(row)) {
+        return false
+      }
+      filterCounts.all++
+      filterCounts.modified += Number(row.modified)
+      filterCounts.unassigned += Number(row.effective.length === 0)
+      filterCounts.conflicts += Number(row.warnings.length > 0)
+      return matchesShortcutFilter(row, options.shortcutFilter)
+    })
+    return visible.length > 0 ? [{ title, rows: visible }] : []
+  })
 
   return {
     filterCounts,

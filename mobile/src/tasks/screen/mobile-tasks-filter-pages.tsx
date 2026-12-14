@@ -1,6 +1,5 @@
 import type { ConnectionPresentationModel } from '../screen-state/use-mobile-tasks-connection-presentation'
 import { toggleSetValue } from '../../../../src/shared/collections/toggle-set-value'
-import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useEffect } from 'react'
 import { View } from 'react-native'
@@ -27,51 +26,12 @@ import {
 } from '../project-board/mobile-tasks-github-project-pickers'
 import { selectMobileTasksLinearWorkspace } from './mobile-tasks-filter-selection'
 
-export type MobileTasksFilterPageKey =
-  | 'repos'
-  | 'sort'
-  | 'issueSource'
-  | 'project'
-  | 'projectView'
-  | 'projectFields'
-  | 'linearTeams'
-  | 'linearWorkspace'
-  | 'linearLayout'
-  | 'linearGroup'
-  | 'linearOrder'
-  | 'linearDisplay'
-  | 'jiraSite'
+import {
+  mobileTasksFilterPageTitle,
+  type MobileTasksFilterPageKey
+} from './mobile-tasks-filter-page-labels'
 
-function pageTitle(page: MobileTasksFilterPageKey, t: Translate): string {
-  switch (page) {
-    case 'repos':
-      return t('tasks.filterSheet.repositories', 'Repositories')
-    case 'sort':
-      return t('tasks.filterSheet.sort', 'Sort')
-    case 'issueSource':
-      return t('tasks.filterSheet.issueSource', 'Issue source')
-    case 'project':
-      return t('tasks.filterSheet.project', 'Project')
-    case 'projectView':
-      return t('tasks.filterSheet.view', 'View')
-    case 'projectFields':
-      return t('tasks.filterSheet.fields', 'Fields')
-    case 'linearTeams':
-      return t('tasks.filterSheet.teams', 'Teams')
-    case 'linearWorkspace':
-      return t('tasks.filterSheet.workspace', 'Workspace')
-    case 'linearLayout':
-      return t('tasks.filterSheet.layout', 'Layout')
-    case 'linearGroup':
-      return t('tasks.filterSheet.groupBy', 'Group by')
-    case 'linearOrder':
-      return t('tasks.filterSheet.orderBy', 'Order by')
-    case 'linearDisplay':
-      return t('tasks.filterSheet.showOnRows', 'Show on rows')
-    case 'jiraSite':
-      return t('tasks.filterSheet.site', 'Site')
-  }
-}
+export type { MobileTasksFilterPageKey } from './mobile-tasks-filter-page-labels'
 
 function ChoiceRows<T extends string>(props: {
   options: readonly PickerOption<T>[]
@@ -372,7 +332,7 @@ export function MobileTasksFilterPage({
   return (
     <>
       <SheetHeader
-        title={pageTitle(page, t)}
+        title={mobileTasksFilterPageTitle(page, t)}
         onBack={{
           label: t('tasks.filterSheet.backToFilter', 'Back to Filter'),
           onPress: onBack

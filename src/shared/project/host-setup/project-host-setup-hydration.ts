@@ -1,3 +1,4 @@
+import { overlayProjectRows } from '../project-row-overlay'
 import type { Project, ProjectHostSetup } from '../project-types'
 import type { Repo } from '../../repository/repo-types'
 import {
@@ -49,25 +50,6 @@ function normalizeHydratedProjectHostSetupProjection(
   return { projects: normalizedProjects, setups: normalizedSetups, changed }
 }
 
-/** `overlay` rows replace `base` rows of the same id; new ids append in overlay order. */
-function mergeProjectionRowsById<T extends { id: string }>(
-  base: readonly T[],
-  overlay: readonly T[]
-): T[] {
-  const merged = [...base]
-  const indexById = new Map(merged.map((entry, index) => [entry.id, index]))
-  for (const entry of overlay) {
-    const index = indexById.get(entry.id)
-    if (index === undefined) {
-      indexById.set(entry.id, merged.length)
-      merged.push(entry)
-    } else {
-      merged[index] = entry
-    }
-  }
-  return merged
-}
-
 /** Whether some repo has no host setup naming it, by setup repo id or setup id. */
 function hasReposWithoutProjectHostSetup(
   repos: readonly Pick<Repo, 'id'>[],
@@ -93,8 +75,8 @@ function mergeDerivedProjectHostSetupProjection(
   normalized: ProjectHostSetupProjection
 ): ProjectHostSetupProjection {
   return {
-    projects: mergeProjectionRowsById(derived.projects, normalized.projects),
-    setups: mergeProjectionRowsById(derived.setups, normalized.setups)
+    projects: overlayProjectRows(derived.projects, normalized.projects, (entry) => entry.id),
+    setups: overlayProjectRows(derived.setups, normalized.setups, (entry) => entry.id)
   }
 }
 

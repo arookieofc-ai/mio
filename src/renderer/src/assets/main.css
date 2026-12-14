@@ -837,19 +837,8 @@ body[data-modal-overlay-open] [data-toasts-raised] [data-sonner-toaster] {
   margin-top: 2px;
   margin-left: 0;
   margin-right: 0;
-}
 
-/* A toast with an icon starts its copy after it, so its first action does too. */
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] ~ [data-button] {
-  margin-left: 26px;
-}
-
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] ~ [data-button] {
-  margin-left: 0;
-}
-
-/* Why: Sonner's 24px buttons with untokened fills don't match Mio; mirror Button size="sm" default/secondary. */
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] {
+  /* Why: Sonner's 24px buttons with untokened fills don't match Mio; mirror Button size="sm" default/secondary. */
   height: 2rem;
   padding: 0 0.75rem;
   border-radius: calc(var(--radius) - 2px);
@@ -861,6 +850,15 @@ body[data-modal-overlay-open] [data-toasts-raised] [data-sonner-toaster] {
     opacity 0.4s,
     box-shadow 0.2s,
     background-color 150ms;
+}
+
+/* A toast with an icon starts its copy after it, so its first action does too. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] ~ [data-button] {
+  margin-left: 26px;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] ~ [data-button] {
+  margin-left: 0;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button]:hover {
@@ -1207,10 +1205,7 @@ body[data-modal-overlay-open]
     inline-size: calc(var(--spacing) * 7);
   }
 
-  [data-rail-page-search-trigger] {
-    display: inline-flex;
-  }
-
+  [data-rail-page-search-trigger],
   [data-rail-page-search-close] {
     display: inline-flex;
   }
@@ -1350,24 +1345,15 @@ body[data-modal-overlay-open]
   background-clip: padding-box;
 }
 
-.combined-diff-scroll-container {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.combined-diff-scroll-container::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-}
-
-/* Why: horizontal tab strips scroll via chevrons, wheel, and trackpad; a
-   native scrollbar thumb overlays tab labels and looks broken. */
+/* Keep native scrollbars off tab labels and diff content without disabling scrolling. */
+.combined-diff-scroll-container,
 .terminal-tab-strip,
 .project-view-tab-strip {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
+.combined-diff-scroll-container::-webkit-scrollbar,
 .terminal-tab-strip::-webkit-scrollbar,
 .project-view-tab-strip::-webkit-scrollbar {
   width: 0;
@@ -2142,8 +2128,7 @@ html.native-shell .app-layout {
   white-space: nowrap;
 }
 
-.editor-header-path:hover,
-.editor-header-path:focus-visible {
+.editor-header-path:is(:hover, :focus-visible) {
   color: var(--foreground);
 }
 
@@ -2151,8 +2136,7 @@ html.native-shell .app-layout {
   cursor: default;
 }
 
-.editor-header-path--static:hover,
-.editor-header-path--static:focus-visible {
+.editor-header-path--static:is(:hover, :focus-visible) {
   color: var(--muted-foreground);
 }
 
@@ -2695,11 +2679,8 @@ html.native-shell .app-layout {
   }
 }
 
-.agent-working-spinner {
-  animation: agent-spinner-rotate 86400s steps(1036800, end) infinite;
-}
-
 /* The rings' cadence and clock: a smooth spin made the GPU present every refresh; these steps land on the rings' frames. */
+.agent-working-spinner,
 .loading-spinner {
   animation: agent-spinner-rotate 86400s steps(1036800, end) infinite;
 }
@@ -2835,13 +2816,11 @@ html.native-shell .app-layout {
     opacity: 0;
   }
 
-  .agent-disclosure-row:hover .agent-child-disclosure-time,
-  .agent-disclosure-row:focus-within .agent-child-disclosure-time {
+  .agent-disclosure-row:is(:hover, :focus-within) .agent-child-disclosure-time {
     visibility: hidden;
   }
 
-  .agent-disclosure-row:hover [data-agent-child-disclosure-button],
-  .agent-disclosure-row:focus-within [data-agent-child-disclosure-button] {
+  .agent-disclosure-row:is(:hover, :focus-within) [data-agent-child-disclosure-button] {
     opacity: 1;
   }
 }
@@ -2856,11 +2835,6 @@ html.native-shell .app-layout {
   transition:
     background 180ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.compact-agent-summary-panel-expanded {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px transparent;
 }
 
 [data-compact-agent-list='true'] {
@@ -2906,16 +2880,13 @@ html.native-shell .app-layout {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .compact-agent-expansion-grid {
+  .compact-agent-expansion-grid,
+  .compact-agent-summary-panel {
     transition-duration: 0ms;
   }
 
   .compact-agent-expansion-grid-expanded .compact-agent-expansion-content {
     animation-duration: 0ms;
-  }
-
-  .compact-agent-summary-panel {
-    transition-duration: 0ms;
   }
 }
 
@@ -3009,16 +2980,13 @@ html.native-shell .app-layout {
 }
 
 @keyframes editor-reveal-flash {
-  0% {
+  0%,
+  100% {
     opacity: 0;
   }
 
   15% {
     opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
   }
 }
 
@@ -3466,10 +3434,7 @@ html.native-shell .app-layout {
   transition: background 120ms;
 }
 
-.worktree-item:hover {
-  background: var(--accent);
-}
-
+.worktree-item:hover,
 .worktree-item.active {
   background: var(--accent);
 }
@@ -3874,87 +3839,74 @@ html.native-shell .app-layout {
 
 @keyframes onboarding-launch-demo-cursor {
   0%,
-  10% {
+  10%,
+  100% {
     transform: translate(240px, 140px) scale(1);
   }
-  24% {
+  24%,
+  28% {
     transform: translate(80px, 10px) scale(1);
   }
   26% {
     transform: translate(80px, 10px) scale(0.82);
   }
-  28% {
-    transform: translate(80px, 10px) scale(1);
-  }
   36%,
   40% {
     transform: translate(150px, 40px) scale(1);
   }
-  52% {
+  52%,
+  57%,
+  88% {
     transform: translate(130px, 112px) scale(1);
   }
   55% {
     transform: translate(130px, 112px) scale(0.82);
   }
-  57%,
-  88% {
-    transform: translate(130px, 112px) scale(1);
-  }
-  100% {
-    transform: translate(240px, 140px) scale(1);
-  }
 }
 
 @keyframes onboarding-launch-demo-menu {
-  0% {
+  0%,
+  56% {
     opacity: 0;
   }
   27% {
     opacity: 1;
   }
-  56% {
-    opacity: 0;
-  }
 }
 
 @keyframes onboarding-launch-demo-plus {
-  0% {
+  0%,
+  56% {
     background: transparent;
   }
   25% {
     background: var(--accent);
   }
-  56% {
-    background: transparent;
-  }
 }
 
 @keyframes onboarding-launch-demo-picked-row {
-  0% {
+  0%,
+  56% {
     background: transparent;
   }
   50% {
     background: var(--accent);
   }
-  56% {
-    background: transparent;
-  }
 }
 
 @keyframes onboarding-launch-demo-alt {
-  0% {
+  0%,
+  44% {
     opacity: 0;
   }
   33% {
     opacity: 1;
   }
-  44% {
-    opacity: 0;
-  }
 }
 
 @keyframes onboarding-launch-demo-new-tab {
-  0% {
+  0%,
+  94% {
     max-width: 0;
     padding-inline: 0;
     border-width: 0;
@@ -3964,22 +3916,15 @@ html.native-shell .app-layout {
     padding-inline: 8px;
     border-width: 1px;
   }
-  94% {
-    max-width: 0;
-    padding-inline: 0;
-    border-width: 0;
-  }
 }
 
 @keyframes onboarding-launch-demo-terminal {
-  0% {
+  0%,
+  94% {
     visibility: hidden;
   }
   57% {
     visibility: visible;
-  }
-  94% {
-    visibility: hidden;
   }
 }
 
@@ -4232,9 +4177,7 @@ html.native-shell .app-layout {
 /* When a message just lands, briefly tint the recipient line so the new
    text reads as a fresh inbound message rather than ambient text. */
 @keyframes feature-wall-msg-pop {
-  0% {
-    color: rgb(180 83 9);
-  }
+  0%,
   70% {
     color: rgb(180 83 9);
   }

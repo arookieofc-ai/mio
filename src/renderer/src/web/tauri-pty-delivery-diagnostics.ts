@@ -7,7 +7,10 @@ import type {
   PtyRendererDeliveryHealthReply,
   PtyRendererDeliveryStateReport
 } from '../../../shared/terminal/pty/diagnostics/pty-renderer-delivery-health'
-import { EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS } from '../../../shared/terminal/pty/diagnostics/pty-delivery-diagnostics'
+import {
+  EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS,
+  emptyPtyRendererDeliveryDebugSnapshot
+} from '../../../shared/terminal/pty/diagnostics/pty-delivery-diagnostics'
 
 type TauriPtyDeliveryState = {
   sentChars: number
@@ -154,6 +157,7 @@ export function createTauriPtyDeliveryDiagnostics() {
       const pending = perPty.map((state) => Math.max(0, state.receivedChars - state.ackedChars))
       const inFlight = perPty.map(inFlightChars)
       return {
+        ...emptyPtyRendererDeliveryDebugSnapshot(),
         pendingPtyCount: pending.filter((value) => value > 0).length,
         pendingChars: pending.reduce((sum, value) => sum + value, 0),
         maxPendingCharsByPty: Math.max(0, ...pending),
@@ -161,26 +165,16 @@ export function createTauriPtyDeliveryDiagnostics() {
         rendererInFlightChars: inFlight.reduce((sum, value) => sum + value, 0),
         maxRendererInFlightCharsByPty: Math.max(0, ...inFlight),
         activeRendererPtyCount: perPty.filter((state) => state.active).length,
-        flushScheduled: false,
-        peakPendingChars: 0,
-        peakMaxPendingCharsByPty: 0,
         peakRendererInFlightChars,
         peakMaxRendererInFlightCharsByPty,
-        ackGatedFlushSkipCount: 0,
         hiddenDeliveryGatedPtyCount: perPty.filter((state) => state.hidden).length,
         hiddenDeliveryGatedVisiblePtyCount: perPty.filter((state) => state.hidden && state.visible)
           .length,
         hiddenDeliveryGatedActivePtyCount: perPty.filter((state) => state.hidden && state.active)
           .length,
         deliveryInterestPtyCount: perPty.filter((state) => state.interested).length,
-        hiddenDeliveryDroppedChars: 0,
-        hiddenDeliveryDroppedChunks: 0,
-        pendingDroppedChars: 0,
         diagnostics: snapshotDiagnostics(),
-        rendererLifecycleResetCount: 0,
-        lastLifecycleResetClearedChars: 0,
-        rendererPtyDispatcherReady: dispatcherReady,
-        rendererDispatcherReadyForcedCount: 0
+        rendererPtyDispatcherReady: dispatcherReady
       }
     },
     reset: (): void => {

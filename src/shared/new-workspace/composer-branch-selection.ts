@@ -14,13 +14,15 @@ export function resolveComposerBranchSelection(args: {
   localBranchName: string
   currentName: string
   lastAutoName: string
+  matchNamePrefix?: boolean
 }): ComposerBranchSelection {
   const trimmedCurrentName = args.currentName.trim()
   const shouldAutoName =
     !trimmedCurrentName ||
     args.currentName === args.lastAutoName ||
-    args.localBranchName.startsWith(trimmedCurrentName) ||
-    branchRefLabel(args.refName).startsWith(trimmedCurrentName)
+    (args.matchNamePrefix !== false &&
+      (args.localBranchName.startsWith(trimmedCurrentName) ||
+        branchRefLabel(args.refName).startsWith(trimmedCurrentName)))
   if (!shouldAutoName) {
     return {
       baseBranch: args.refName,

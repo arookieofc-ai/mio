@@ -25,6 +25,7 @@ import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import type { MobileQueuedCardControl } from './mobile-queued-card-actions'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+import { queuedImageCountLabel } from './mobile-queued-image-count-label'
 
 const subscribeNever = () => () => undefined
 // The 32pt pill reaches 44pt inside the row's own height; Android drops touches outside the parent.
@@ -158,11 +159,7 @@ function QueuedMessageCardContents({
               <View
                 style={[styles.metaLine, styles.metaFixed]}
                 accessible
-                accessibilityLabel={
-                  count === 1
-                    ? t('session.queuedMessageCardRow.images_one', '{{count}} image', { count })
-                    : t('session.queuedMessageCardRow.images_other', '{{count}} images', { count })
-                }
+                accessibilityLabel={queuedImageCountLabel(t, count)}
               >
                 <ImageIcon size={12} color={colors.textSecondary} strokeWidth={2} />
                 <Text style={styles.metaText}>{count}</Text>

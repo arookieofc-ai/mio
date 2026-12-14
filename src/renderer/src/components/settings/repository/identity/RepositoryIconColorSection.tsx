@@ -7,7 +7,7 @@ import {
 import { Label } from '../../../ui/label'
 import { ColorPicker } from '../../../ui/color-picker'
 import { cn } from '@/lib/class-names'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { TextTooltip } from '@/components/ui/tooltip'
 
 const AUTO_SWATCH_STOPS = [...REPO_COLORS.slice(1), REPO_COLORS[1]].join(', ')
@@ -21,6 +21,18 @@ type RepositoryIconColorSectionProps = {
   autoColor?: string
 }
 
+function chooseRepoColorLabel(t: Translate): string {
+  return t('auto.components.settings.RepositoryIconPicker.0e5f0693c1', 'Choose custom repo color')
+}
+
+function customRepoColorLabel(t: Translate, values: { value0: string }): string {
+  return t(
+    'auto.components.settings.RepositoryIconPicker.913c55833d',
+    'Custom repo color {{value0}}',
+    values
+  )
+}
+
 export function RepositoryIconColorSection({
   badgeColor,
   onBadgeColorChange,
@@ -31,14 +43,8 @@ export function RepositoryIconColorSection({
   const selectedBadgeColor = normalizeRepoBadgeColor(badgeColor) ?? DEFAULT_REPO_BADGE_COLOR
   const isPresetBadgeColor = REPO_COLORS.some((color) => color === selectedBadgeColor)
   const customLabel = isPresetBadgeColor
-    ? t('auto.components.settings.RepositoryIconPicker.0e5f0693c1', 'Choose custom repo color')
-    : t(
-        'auto.components.settings.RepositoryIconPicker.913c55833d',
-        'Custom repo color {{value0}}',
-        {
-          value0: selectedBadgeColor
-        }
-      )
+    ? chooseRepoColorLabel(t)
+    : customRepoColorLabel(t, { value0: selectedBadgeColor })
   const autoLabel = t(
     'auto.components.settings.RepositoryIconPicker.autoColor',
     'Automatic color (kept distinct from other projects)'
@@ -140,15 +146,8 @@ export function RepositoryIconColorSection({
             onChange={onBadgeColorChange}
             label={
               isPresetBadgeColor
-                ? t(
-                    'auto.components.settings.RepositoryIconPicker.0e5f0693c1',
-                    'Choose custom repo color'
-                  )
-                : t(
-                    'auto.components.settings.RepositoryIconPicker.913c55833d',
-                    'Custom repo color {{value0}}',
-                    { value0: selectedBadgeColor }
-                  )
+                ? chooseRepoColorLabel(t)
+                : customRepoColorLabel(t, { value0: selectedBadgeColor })
             }
             selected={!isPresetBadgeColor}
             triggerLabel={t('auto.components.settings.RepositoryIconPicker.custom', 'Custom')}

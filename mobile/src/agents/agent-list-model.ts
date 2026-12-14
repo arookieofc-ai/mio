@@ -145,6 +145,11 @@ export function buildAgentList(
     nameDesktop: names
   })
 
+  const desktopSection = (host: HostAgents, rows: AgentListRow[]): AgentListSection => ({
+    ...section({ key: host.hostId, hostId: host.hostId, rows }, 'desktop', 'workspace', false),
+    ...(host.live ? {} : { lastSeen: { offline: host.offline, at: host.seenAt } })
+  })
+
   if (view.groupBy === 'desktop') {
     const sections = hosts.flatMap((host): AgentListSection[] => {
       const rows = topLevel(host)
@@ -152,17 +157,7 @@ export function buildAgentList(
       if (rows.length === 0 && (host.live || query)) {
         return []
       }
-      return [
-        {
-          ...section(
-            { key: host.hostId, hostId: host.hostId, rows },
-            'desktop',
-            'workspace',
-            false
-          ),
-          ...(host.live ? {} : { lastSeen: { offline: host.offline, at: host.seenAt } })
-        }
-      ]
+      return [desktopSection(host, rows)]
     })
     return { sections, anyLive }
   }
@@ -195,15 +190,7 @@ export function buildAgentList(
     for (const host of hosts) {
       const rows = host.live ? [] : topLevel(host)
       if (rows.length > 0) {
-        sections.push({
-          ...section(
-            { key: host.hostId, hostId: host.hostId, rows },
-            'desktop',
-            'workspace',
-            false
-          ),
-          lastSeen: { offline: host.offline, at: host.seenAt }
-        })
+        sections.push(desktopSection(host, rows))
       }
     }
     return { sections, anyLive }

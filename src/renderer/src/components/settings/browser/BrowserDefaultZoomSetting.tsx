@@ -20,26 +20,21 @@ export function BrowserDefaultZoomSetting({
   const t = useTranslate()
   const selectedZoomLevel = normalizeBrowserPageZoomLevel(value)
 
+  const title = t('auto.components.settings.BrowserDefaultZoomSetting.f3d989184e', 'Default zoom')
+  const description = t(
+    'auto.components.settings.BrowserDefaultZoomSetting.siteDefault',
+    "Zoom for sites you haven't zoomed."
+  )
   return (
     <SearchableSetting
-      title={t('auto.components.settings.BrowserDefaultZoomSetting.f3d989184e', 'Default zoom')}
-      description={t(
-        'auto.components.settings.BrowserDefaultZoomSetting.siteDefault',
-        "Zoom for sites you haven't zoomed."
-      )}
+      title={title}
+      description={description}
       keywords={['browser', 'zoom', 'scale', 'default', 'page zoom', 'site', 'percentage']}
       className="flex items-center justify-between gap-4 py-3"
     >
       <div className="space-y-0.5">
-        <Label>
-          {t('auto.components.settings.BrowserDefaultZoomSetting.f3d989184e', 'Default zoom')}
-        </Label>
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'auto.components.settings.BrowserDefaultZoomSetting.siteDefault',
-            "Zoom for sites you haven't zoomed."
-          )}
-        </p>
+        <Label>{title}</Label>
+        <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <Select value={String(selectedZoomLevel)} onValueChange={(next) => onChange(Number(next))}>
         <SelectTrigger className="h-7 w-28 text-xs">

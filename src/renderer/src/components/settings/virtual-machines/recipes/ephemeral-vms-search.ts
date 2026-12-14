@@ -1,6 +1,6 @@
 import type { SettingsSearchEntry } from '../../search/settings-search'
 import { translate } from '@/i18n/i18n'
-import { translateSearchKeyword } from '../../search/settings-search-keywords'
+import { experimentalKeyword, translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
 export const getEphemeralVmsSearchEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
@@ -10,10 +10,7 @@ export const getEphemeralVmsSearchEntry = createLocalizedCatalog((): SettingsSea
     'Learn how repo-owned recipes give each workspace its own on-demand, disposable environment.'
   ),
   keywords: [
-    ...translateSearchKeyword(
-      'auto.components.settings.experimental.search.0d24759f14',
-      'experimental'
-    ),
+    ...experimentalKeyword(),
     ...translateSearchKeyword('auto.components.settings.ephemeralVms.search.keywordVm', 'vm'),
     ...translateSearchKeyword(
       'auto.components.settings.ephemeralVms.search.keywordSandbox',

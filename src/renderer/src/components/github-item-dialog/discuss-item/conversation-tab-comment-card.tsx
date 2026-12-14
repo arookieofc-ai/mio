@@ -24,9 +24,8 @@ import { CommentReplyForm } from './comment-reply-form'
 import { githubCommentImageUploadAddress } from '@/components/github/github-comment-image-upload-address'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
-export type ConversationCommentCardContext = {
+export type ConversationCommentActions = {
   repoPath: string | null
-  repoId: string | undefined
   sourceContext?: TaskSourceContext | null
   itemType: 'issue' | 'pr'
   prNumber: number
@@ -36,6 +35,10 @@ export type ConversationCommentCardContext = {
   baseSha: string | undefined
   markdownGitHubRepo: GitHubOwnerRepo | null
   resolvedReplyingTo: number | null
+}
+
+export type ConversationCommentCardContext = ConversationCommentActions & {
+  repoId: string | undefined
   setReplyingTo: React.Dispatch<React.SetStateAction<number | null>>
   handleReply: (comment: PRComment, replyBody: string) => Promise<boolean>
 }
@@ -187,20 +190,10 @@ export function renderCommentCard(
   )
 }
 
-export type ConversationTabCommentCardProps = {
+export type ConversationTabCommentCardProps = ConversationCommentActions & {
   comment: PRComment
   isReply?: boolean
-  repoPath: string | null
   repoId: string
-  sourceContext?: TaskSourceContext | null
-  itemType: 'issue' | 'pr'
-  prNumber: number
-  prRepo: GitHubOwnerRepo | null
-  files: GitHubPRFile[]
-  headSha: string | undefined
-  baseSha: string | undefined
-  markdownGitHubRepo: GitHubOwnerRepo | null
-  resolvedReplyingTo: number | null
   onToggleReply: (commentId: number) => void
   onReply: (comment: PRComment, replyBody: string) => Promise<boolean>
   onCancelReply: () => void

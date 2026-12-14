@@ -5,6 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/colla
 import { ProviderIcon } from '../status-bar/usage/provider-usage-panel'
 import { ProviderModelBreakdown } from './ProviderModelBreakdown'
 import { formatUsageCost, formatUsageTokens } from './usage-overview-model'
+import { formatUsageMultiMetricDay as formatDayLabel } from './usage-formatters'
 import type {
   UsageOverviewDailyPoint,
   UsageOverviewModel,
@@ -75,17 +76,6 @@ function providerSessionsSummary(
       activity: activityCountLabel(provider, t, intlLocale)
     }
   )
-}
-
-function formatDayLabel(day: string, intlLocale: string = getIntlLocale()): string {
-  const parsed = new Date(`${day}T12:00:00`)
-  if (Number.isNaN(parsed.getTime())) {
-    return day
-  }
-  return parsed.toLocaleDateString(intlLocale, {
-    month: 'short',
-    day: 'numeric'
-  })
 }
 
 export function TokenMixBar({ overview }: { overview: UsageOverviewModel }): React.JSX.Element {

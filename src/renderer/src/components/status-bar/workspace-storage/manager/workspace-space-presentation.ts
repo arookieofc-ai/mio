@@ -33,9 +33,8 @@ export function isWorkspaceSpaceFilterQueryTooLarge(
   return isClipboardTextByteLengthOverLimit(query, maxBytes)
 }
 
-export type WorkspaceSpaceDeleteReadiness = {
+export type WorkspaceDeletionReadiness = {
   isActive: boolean
-  canOpenWorkspace?: boolean
   changedFileCount: number | null
   dirtyEditorBufferCount: number
   activeAgentCount: number
@@ -44,6 +43,10 @@ export type WorkspaceSpaceDeleteReadiness = {
   reviewLabel: string | null
   issueLabel: string | null
   linearIssueLabel: string | null
+}
+
+export type WorkspaceSpaceDeleteReadiness = WorkspaceDeletionReadiness & {
+  canOpenWorkspace?: boolean
 }
 
 export type WorkspaceSpaceAgentActivityInputs = {

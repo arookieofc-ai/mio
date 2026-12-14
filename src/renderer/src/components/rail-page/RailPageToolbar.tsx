@@ -13,6 +13,10 @@ import { cn } from '@/lib/class-names'
 import { RAIL_PAGE_GUTTER_X } from './RailPage'
 import { RAIL_PAGE_HIDE_NARROW } from './RailPageHeader'
 
+export function SkeletonBar({ className }: { className?: string }): React.JSX.Element {
+  return <div className={cn('animate-pulse rounded bg-muted/60', className)} />
+}
+
 /** The 42px band under the header: views on the left, Filter and Search on the right. */
 export function RailPageToolbar({
   start,

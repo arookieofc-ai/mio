@@ -114,3 +114,11 @@ export function formatCheckTimestamp(
     minute: '2-digit'
   })
 }
+
+/** Keep unparseable provider timestamps visible in the editor's check details. */
+export function formatCheckTimestampOrRaw(
+  input: string | null | undefined,
+  intlLocale: string
+): string | null {
+  return formatCheckTimestamp(input, intlLocale) ?? (input || null)
+}

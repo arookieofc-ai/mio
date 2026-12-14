@@ -63,11 +63,9 @@ export function hexToRgb(hex: string): Rgba {
 }
 
 export function rgbaToHex([r, g, b]: Rgba): string {
-  return `#${[r, g, b]
-    .map((channel) =>
-      Math.round(Math.min(255, Math.max(0, channel)))
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('')}`
+  const hexByte = (channel: number): string =>
+    Math.round(Math.min(255, Math.max(0, channel)))
+      .toString(16)
+      .padStart(2, '0')
+  return `#${hexByte(r)}${hexByte(g)}${hexByte(b)}`
 }

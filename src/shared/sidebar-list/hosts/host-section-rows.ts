@@ -20,10 +20,7 @@ import { getVisibleSidebarHostIds } from './host-filtering'
 import { countWorkspaceRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
 
-export type HostHeaderRow = {
-  type: 'host-header'
-  key: string
-  hostId: ExecutionHostId
+type HostSectionPresentation = {
   kind: ExecutionHostKind
   label: string
   isDefaultLocalLabel?: boolean
@@ -36,24 +33,19 @@ export type HostHeaderRow = {
   // A VM-backed host's lifecycle explains suspended/waking/resume-failed without a transport fault.
   vmState?: ExecutionHostVmState
   connectionStatus?: SshConnectionStatus
+}
+
+export type HostHeaderRow = HostSectionPresentation & {
+  type: 'host-header'
+  key: string
+  hostId: ExecutionHostId
   collapsed: boolean
   count: number
 }
 
 export type HostSectionRow = Row | HostHeaderRow
 
-export type HostSectionOption = {
-  id: ExecutionHostId
-  kind: ExecutionHostKind
-  label: string
-  isDefaultLocalLabel?: boolean
-  detail: string
-  health: ExecutionHostHealth
-  compatibility?: RuntimeCompatVerdict
-  blockedReason?: RuntimeHostBlockedReason
-  vmState?: ExecutionHostVmState
-  connectionStatus?: SshConnectionStatus
-}
+export type HostSectionOption = HostSectionPresentation & { id: ExecutionHostId }
 
 function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
   switch (row.type) {

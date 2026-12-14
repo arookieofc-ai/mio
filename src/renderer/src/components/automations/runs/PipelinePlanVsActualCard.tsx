@@ -8,6 +8,8 @@ import { comparePipelineBaseline } from './pipeline-baseline-comparison-model'
 
 export type PipelineBaselineState = 'none' | 'loading' | 'unavailable' | 'ready'
 
+const NOTICE_CLASS = 'border-t border-border/50 px-3 py-4 text-xs text-muted-foreground'
+
 /**
  * Compares the current run's recorded stage durations with an earlier completed run's recorded
  * durations. It never estimates a stage or a total for time that was not observed.
@@ -53,21 +55,18 @@ export function PipelinePlanVsActualCard({
         )}
       </header>
       {state === 'none' ? (
-        <p className="border-t border-border/50 px-3 py-4 text-xs text-muted-foreground">
+        <p className={NOTICE_CLASS}>
           {t(
             'automations.pipeline.baseline.none',
             'No earlier completed run of this automation has recorded stage timings.'
           )}
         </p>
       ) : state === 'loading' ? (
-        <p
-          role="status"
-          className="border-t border-border/50 px-3 py-4 text-xs text-muted-foreground"
-        >
+        <p role="status" className={NOTICE_CLASS}>
           {t('automations.pipeline.baseline.loading', 'Reading the earlier run’s stage timings…')}
         </p>
       ) : state === 'unavailable' || !comparison ? (
-        <p className="border-t border-border/50 px-3 py-4 text-xs text-muted-foreground">
+        <p className={NOTICE_CLASS}>
           {state === 'unavailable'
             ? t(
                 'automations.pipeline.baseline.unavailable',

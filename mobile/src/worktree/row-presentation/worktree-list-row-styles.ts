@@ -1,18 +1,28 @@
 import { StyleSheet } from 'react-native'
 import { feedback, radii, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
-import { WORKTREE_ROW_LAYOUT } from './worktree-list-row-layout'
+import { worktreeRowFrame, WORKTREE_ROW_LAYOUT } from './worktree-list-row-layout'
+
+function badgeSurface(backgroundColor: string) {
+  return { backgroundColor, paddingHorizontal: 5, paddingVertical: 1, borderRadius: radii.pill }
+}
+
+function iconBadge(backgroundColor: string) {
+  return {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 3,
+    ...badgeSurface(backgroundColor)
+  }
+}
+
+function badgeText(color: string) {
+  return { fontSize: 10, color }
+}
 
 export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
   worktreeRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: spacing.md,
-    paddingLeft: spacing.lg,
-    paddingRight: spacing.lg,
-    // Reserve the active accent bar width so active/inactive rows align.
-    borderLeftWidth: WORKTREE_ROW_LAYOUT.accentWidth,
-    borderLeftColor: 'transparent',
+    ...worktreeRowFrame('flex-start', spacing.md),
     // Opaque, so a swipe's action shows only where the row has moved off it.
     backgroundColor: colors.bgBase
   },
@@ -63,19 +73,8 @@ export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
   textReadOnly: {
     opacity: 0.5
   },
-  prBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.bgRaised,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: radii.pill
-  },
-  prNumber: {
-    fontSize: 10,
-    color: colors.textSecondary
-  },
+  prBadge: iconBadge(colors.bgRaised),
+  prNumber: badgeText(colors.textSecondary),
   // Why: matches the desktop's compact repo chip, a small framed icon ahead of the title.
   repoChip: {
     width: 16,
@@ -87,16 +86,8 @@ export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
     borderColor: colors.borderSubtle,
     backgroundColor: colors.bgRaised
   },
-  folderBadge: {
-    backgroundColor: colors.bgRaised,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: radii.pill
-  },
-  folderBadgeText: {
-    fontSize: 10,
-    color: colors.textSecondary
-  },
+  folderBadge: badgeSurface(colors.bgRaised),
+  folderBadgeText: badgeText(colors.textSecondary),
   worktreeMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -115,19 +106,8 @@ export const worktreeListRowStylesSheet = themedStyleSheet((colors) => ({
     // Why: path takes only leftover space so badges truncate last.
     flex: 1
   },
-  childBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.bgRaised,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: radii.pill
-  },
-  childBadgeText: {
-    fontSize: 10,
-    color: colors.textMuted
-  },
+  childBadge: iconBadge(colors.bgRaised),
+  childBadgeText: badgeText(colors.textMuted),
   // Why the cap is on the name, not the badge: a health word after a long name must stay readable.
   hostBadge: {
     flexShrink: 1

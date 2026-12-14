@@ -1,7 +1,7 @@
 import { getPtyPower } from '../pty-host-bindings'
 import {
   type PtyRendererDeliveryDebugSnapshot,
-  EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS,
+  emptyPtyRendererDeliveryDebugSnapshot,
   createPtyDeliveryBreadcrumbRing
 } from '../../../../shared/terminal/pty/diagnostics/pty-delivery-diagnostics'
 
@@ -30,33 +30,7 @@ export function installPowerSignalBreadcrumbs(): void {
   })
 }
 
-export const EMPTY_PTY_RENDERER_DELIVERY_DEBUG_SNAPSHOT: PtyRendererDeliveryDebugSnapshot = {
-  pendingPtyCount: 0,
-  pendingChars: 0,
-  maxPendingCharsByPty: 0,
-  rendererInFlightPtyCount: 0,
-  rendererInFlightChars: 0,
-  maxRendererInFlightCharsByPty: 0,
-  activeRendererPtyCount: 0,
-  flushScheduled: false,
-  peakPendingChars: 0,
-  peakMaxPendingCharsByPty: 0,
-  peakRendererInFlightChars: 0,
-  peakMaxRendererInFlightCharsByPty: 0,
-  ackGatedFlushSkipCount: 0,
-  hiddenDeliveryGatedPtyCount: 0,
-  hiddenDeliveryGatedVisiblePtyCount: 0,
-  hiddenDeliveryGatedActivePtyCount: 0,
-  deliveryInterestPtyCount: 0,
-  hiddenDeliveryDroppedChars: 0,
-  hiddenDeliveryDroppedChunks: 0,
-  pendingDroppedChars: 0,
-  diagnostics: EMPTY_PTY_MAIN_DELIVERY_DIAGNOSTICS,
-  rendererLifecycleResetCount: 0,
-  lastLifecycleResetClearedChars: 0,
-  rendererPtyDispatcherReady: false,
-  rendererDispatcherReadyForcedCount: 0
-}
+export const EMPTY_PTY_RENDERER_DELIVERY_DEBUG_SNAPSHOT = emptyPtyRendererDeliveryDebugSnapshot()
 
 // Use null-initialized wrapper bridges: Rolldown can fold exported no-op functions and discard later replacements (STA-5661).
 let readPtyRendererDeliveryDebugSnapshotImpl: (() => PtyRendererDeliveryDebugSnapshot) | null = null

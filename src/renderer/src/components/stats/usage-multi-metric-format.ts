@@ -2,6 +2,8 @@ import type { Translate } from '@/i18n/use-translate'
 import { formatCost, formatTokens } from './usage-formatters'
 import type { UsageMultiMetricKey, UsageMultiMetricRawValues } from './usage-multi-metric-model'
 
+export { formatUsageMultiMetricDay } from './usage-formatters'
+
 export type UsageMultiMetricSeriesStyle = {
   stroke: string
   dot: string
@@ -66,12 +68,4 @@ export function formatUsageMultiMetricValue(
     case 'cost':
       return formatCost(raw.cost)
   }
-}
-
-export function formatUsageMultiMetricDay(day: string, intlLocale: string): string {
-  const parsed = new Date(`${day}T12:00:00`)
-  if (Number.isNaN(parsed.getTime())) {
-    return day
-  }
-  return parsed.toLocaleDateString(intlLocale, { month: 'short', day: 'numeric' })
 }

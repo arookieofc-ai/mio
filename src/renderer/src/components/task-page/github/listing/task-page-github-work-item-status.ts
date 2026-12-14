@@ -15,10 +15,6 @@ export function getTaskPageGitHubWorkItemStateLabel(
     if (item.state === 'draft') {
       return t('auto.components.TaskPage.054bf695cc', 'Draft')
     }
-    if (item.state === 'closed') {
-      return t('auto.components.TaskPage.d09bf34db7', 'Closed')
-    }
-    return t('auto.components.TaskPage.606a85c774', 'Open')
   }
 
   return item.state === 'closed'

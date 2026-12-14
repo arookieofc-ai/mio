@@ -2,10 +2,10 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
   align,
-  component,
   flag,
   gap,
-  PLUGIN_DECLARATIVE_TONES
+  PLUGIN_DECLARATIVE_TONES,
+  componentWithStrictProps
 } from './plugin-declarative-prop-schemas'
 
 /** Largest pixel size a Box accepts; bigger sizes would only push the panel off screen. */
@@ -25,35 +25,31 @@ export const PLUGIN_BOX_BACKGROUNDS = [
   ...PLUGIN_DECLARATIVE_TONES
 ] as const
 
-const boxProps = lazyZodSchema(() =>
-  z
-    .object({
-      direction: z.enum(['row', 'column']).optional(),
-      gap,
-      padding: gap,
-      paddingX: gap,
-      paddingY: gap,
-      margin: gap,
-      align,
-      justify: z.enum(['start', 'center', 'end', 'between']).optional(),
-      wrap: flag,
-      grow: flag,
-      shrink: flag,
-      width: length,
-      height: length,
-      minWidth: length,
-      minHeight: length,
-      maxWidth: length,
-      maxHeight: length,
-      /** Lays children out in this many equal columns instead of a row or column. */
-      columns: z.number().int().min(1).max(6).optional(),
-      scroll: z.enum(['x', 'y', 'both']).optional(),
-      border: z.union([z.boolean(), z.enum(PLUGIN_DECLARATIVE_TONES)]).optional(),
-      radius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
-      background: z.enum(PLUGIN_BOX_BACKGROUNDS).optional()
-    })
-    .strict()
-)
-
 /** Catalog 4 (Mio 1.4.248): a general layout container, styled only through tokens. */
-export const PLUGIN_DECLARATIVE_BOX_CATALOG = { Box: component(boxProps, 'any') } as const
+export const PLUGIN_DECLARATIVE_BOX_CATALOG = {
+  Box: componentWithStrictProps('any', () => ({
+    direction: z.enum(['row', 'column']).optional(),
+    gap,
+    padding: gap,
+    paddingX: gap,
+    paddingY: gap,
+    margin: gap,
+    align,
+    justify: z.enum(['start', 'center', 'end', 'between']).optional(),
+    wrap: flag,
+    grow: flag,
+    shrink: flag,
+    width: length,
+    height: length,
+    minWidth: length,
+    minHeight: length,
+    maxWidth: length,
+    maxHeight: length,
+    /** Lays children out in this many equal columns instead of a row or column. */
+    columns: z.number().int().min(1).max(6).optional(),
+    scroll: z.enum(['x', 'y', 'both']).optional(),
+    border: z.union([z.boolean(), z.enum(PLUGIN_DECLARATIVE_TONES)]).optional(),
+    radius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
+    background: z.enum(PLUGIN_BOX_BACKGROUNDS).optional()
+  }))
+} as const

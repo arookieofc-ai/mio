@@ -10,6 +10,7 @@ import { splitPathHeadForElision } from '@/lib/path-display/path-head-elision'
 import { RepoBadgeMark } from '@/components/repo/RepoBadgeLabel'
 import { useWslHostDistro, WslHostMark } from '@/components/wsl-host-mark/WslHostMark'
 import { cn } from '@/lib/class-names'
+import { renderPaletteSessionAge } from './worktree-jump-palette-session-age'
 
 const NO_SECONDARY_MATCHES: readonly { text: string; ranges: readonly MatchRange[] }[] = []
 
@@ -148,18 +149,7 @@ export function PaletteOpenTabPrimaryLine({
       >
         <HighlightedText text={title} matchRanges={titleRanges} />
       </span>
-      {sessionAge ? (
-        <span
-          aria-label={t(
-            'auto.components.WorktreeJumpPalette.lastActiveTime',
-            'Last active {{value0}} ago',
-            { value0: sessionAge }
-          )}
-          className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground/70"
-        >
-          {sessionAge}
-        </span>
-      ) : null}
+      {sessionAge ? renderPaletteSessionAge(sessionAge, t) : null}
       {leadingBadges}
       {secondary ? (
         <>

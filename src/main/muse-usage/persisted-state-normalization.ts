@@ -1,31 +1,19 @@
+import {
+  createDefaultUsageProviderState,
+  preserveUsageTrackingPreference
+} from '../usage/provider-lifecycle/create-default-usage-provider-state'
 import { MUSE_USAGE_SCHEMA_VERSION } from './muse-usage-provider'
 import { normalizeMuseUsagePersistedFiles } from './persisted-file-normalization'
 import type { MuseUsagePersistedState } from './types'
 
 export function getDefaultMuseUsageState(): MuseUsagePersistedState {
-  return {
-    schemaVersion: MUSE_USAGE_SCHEMA_VERSION,
-    worktreeFingerprint: null,
-    processedFiles: [],
-    sessions: [],
-    dailyAggregates: [],
-    scanState: {
-      enabled: false,
-      lastScanStartedAt: null,
-      lastScanCompletedAt: null,
-      lastScanError: null
-    }
-  }
+  return createDefaultUsageProviderState(MUSE_USAGE_SCHEMA_VERSION)
 }
 
 export function normalizeMuseUsageState(state: MuseUsagePersistedState): MuseUsagePersistedState {
   // Rescan incompatible caches while preserving the user's opt-in.
   if (state.schemaVersion !== MUSE_USAGE_SCHEMA_VERSION) {
-    const defaults = getDefaultMuseUsageState()
-    return {
-      ...defaults,
-      scanState: { ...defaults.scanState, enabled: state.scanState?.enabled ?? false }
-    }
+    return preserveUsageTrackingPreference(getDefaultMuseUsageState(), state.scanState?.enabled)
   }
   return {
     ...state,

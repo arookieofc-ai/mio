@@ -479,43 +479,38 @@ fn discover_node_presets(
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "index.js".to_string());
+        let mut push_preset = |variant: &str, label: &str, runtime: Option<PathBuf>| {
+            let mut extra = Map::new();
+            if let Some(runtime) = runtime {
+                extra.insert(
+                    "runtimeExecutable".into(),
+                    Value::String(to_slash_string(&runtime)),
+                );
+            }
+            extra.insert("sourceMaps".into(), Value::Bool(true));
+            extra.insert(
+                "resolveSourceMapLocations".into(),
+                serde_json::json!(["**", "!**/node_modules/**"]),
+            );
+            out.push(DiscoveredLaunchConfig {
+                id: format!("node:{variant}:{file_name}"),
+                name: format!("{label}: {file_name}"),
+                source: "node".to_string(),
+                adapter: "js-debug".to_string(),
+                request: "launch".to_string(),
+                program: Some(to_slash_string(file)),
+                args: Vec::new(),
+                cwd: cwd.clone(),
+                env: BTreeMap::new(),
+                extra_json: serde_json::to_string(&extra).ok(),
+            });
+        };
         if is_ts {
             if let Some(tsx) = find_local_bin(workspace_root.or_else(|| file.parent()), "tsx") {
-                let extra = serde_json::json!({
-                    "runtimeExecutable": to_slash_string(&tsx),
-                    "sourceMaps": true,
-                    "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
-                });
-                out.push(DiscoveredLaunchConfig {
-                    id: format!("node:tsx:{file_name}"),
-                    name: format!("TypeScript (tsx): {file_name}"),
-                    source: "node".to_string(),
-                    adapter: "js-debug".to_string(),
-                    request: "launch".to_string(),
-                    program: Some(to_slash_string(file)),
-                    args: Vec::new(),
-                    cwd: cwd.clone(),
-                    env: BTreeMap::new(),
-                    extra_json: serde_json::to_string(&extra).ok(),
-                });
+                push_preset("tsx", "TypeScript (tsx)", Some(tsx));
             }
         }
-        let extra = serde_json::json!({
-            "sourceMaps": true,
-            "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
-        });
-        out.push(DiscoveredLaunchConfig {
-            id: format!("node:file:{file_name}"),
-            name: format!("Node.js: {file_name}"),
-            source: "node".to_string(),
-            adapter: "js-debug".to_string(),
-            request: "launch".to_string(),
-            program: Some(to_slash_string(file)),
-            args: Vec::new(),
-            cwd,
-            env: BTreeMap::new(),
-            extra_json: serde_json::to_string(&extra).ok(),
-        });
+        push_preset("file", "Node.js", None);
     }
 }
 

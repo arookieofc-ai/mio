@@ -3,13 +3,6 @@ import { projectSelectedSourceControlActionLaunch } from '../../../../../../shar
 import type { SelectedSourceControlActionRecipe } from '../../../../../../shared/source-control/ai/recipes/source-control-action-selection'
 import type { AgentLaunchPreferences } from '@/runtime/agent-launch-settings/host-agent-launch-preferences-resource'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { RuntimeGitContext } from '@/runtime/source-control/git/runtime-git-client-context'
-import type { LaunchSource } from '../../../../../../shared/telemetry/schemas/telemetry-property-schemas'
-import type {
-  SourceControlLaunchActionId,
-  SourceControlActionRecipe
-} from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
-import type { SourceControlAiWriteTarget } from '../../../../../../shared/source-control/ai/settings/source-control-ai-recipe-save'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentLaunchChoice } from '@/lib/agent-session/launch/routing/agent-menu-selection'
@@ -17,12 +10,12 @@ import { buildSourceControlAgentDeliveryPlan } from './buildSourceControlAgentDe
 import type { SourceControlAgentActionDeliveryPlanState } from './SourceControlAgentActionDialogForm'
 import {
   runSourceControlAgentActionStart,
-  type RunSourceControlAgentActionStartArgs
+  type SourceControlAgentLaunchOptions
 } from './runSourceControlAgentActionStart'
 import { buildSourceControlAgentConnectionErrorPlan } from './source-control-agent-action-dialog-support'
 import { runWithFinally } from '@/lib/run-with-finally'
 
-type UseSourceControlAgentActionStartArgs = {
+type UseSourceControlAgentActionStartArgs = SourceControlAgentLaunchOptions & {
   open: boolean
   connectionId?: string | null
   selectedAgent: TuiAgent | null
@@ -34,34 +27,16 @@ type UseSourceControlAgentActionStartArgs = {
   recipe: SelectedSourceControlActionRecipe
   saveLaunchRecipe: boolean
   saveTargetValue: string
-  actionId: SourceControlLaunchActionId
-  repoId?: string | null
   agentLaunchPreferences: AgentLaunchPreferences
   repo: Pick<Repo, 'id' | 'sourceControlAi'> | null
-  worktreeId?: string | null
-  groupId?: string | null
-  placementWorkspaceId?: string
-  initialCwd?: string
   promptDelivery: 'auto-submit' | 'draft' | 'submit-after-ready'
-  launchPlatform?: NodeJS.Platform
   /** SSH uses plain mio; omit the local Linux mio rename in its preview. */
   isRemote?: boolean
-  launchSource: LaunchSource
-  recoveryContext?: RuntimeGitContext | null
   connectionUnavailable: boolean
   /** The dialog's one host observation; Start is gated on it having settled. */
   detectedAgents: TuiAgent[]
   /** The picker's choice as rendered when Start was pressed, captured before any await. */
   launchChoice?: AgentLaunchChoice
-  onStart?: RunSourceControlAgentActionStartArgs['onStart']
-  onSaveAgentDefault?: (
-    target: SourceControlAiWriteTarget,
-    actionId: SourceControlLaunchActionId,
-    recipe: SourceControlActionRecipe
-  ) => void | Promise<void>
-  onLaunchAccepted?: () => void
-  onLaunchAborted?: () => void
-  onLaunched?: RunSourceControlAgentActionStartArgs['onLaunched']
   onClose: () => void
 }
 

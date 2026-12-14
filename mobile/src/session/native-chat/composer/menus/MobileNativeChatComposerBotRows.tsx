@@ -151,6 +151,8 @@ export function MobileNativeChatComposerBotRow({
   }
 }
 
+const botMenuLabel = (color: string, fontSize: number) => ({ color, fontSize })
+
 const stylesSheet = themedStyleSheet((colors) => ({
   row: {
     flexDirection: 'row',
@@ -178,14 +180,8 @@ const stylesSheet = themedStyleSheet((colors) => ({
     minWidth: 0,
     gap: 2
   },
-  name: {
-    color: colors.textPrimary,
-    fontSize: 14
-  },
-  muted: {
-    color: colors.textMuted,
-    fontSize: 12.5
-  },
+  name: botMenuLabel(colors.textPrimary, 14),
+  muted: botMenuLabel(colors.textMuted, 12.5),
   chats: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -193,8 +189,5 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignSelf: 'stretch',
     paddingHorizontal: spacing.xs
   },
-  retry: {
-    color: colors.textSecondary,
-    fontSize: 12.5
-  }
+  retry: botMenuLabel(colors.textSecondary, 12.5)
 }))

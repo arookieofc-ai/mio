@@ -3,10 +3,7 @@ import type {
   PRCheckJob,
   PRCheckRunDetails
 } from '../../../../../../src/shared/github/checks/check-types'
-import {
-  resolveStepOutcome,
-  summarizeJobSteps
-} from '../../../../../../src/shared/source-control/checks/pr-check-step-status'
+import { resolveStepOutcome } from '../../../../../../src/shared/source-control/checks/pr-check-step-status'
 import type { Translate } from '../../../../i18n/mobile-i18n'
 
 // Map check payload to desktop-equivalent summary/annotations/failed jobs without React/RN imports for Node tests.
@@ -55,11 +52,13 @@ function mapAnnotation(annotation: PRCheckAnnotation, t: Translate): CheckDetail
 }
 
 function mapJob(job: PRCheckJob, t: Translate): CheckDetailJob {
-  const failedSteps = summarizeJobSteps(job).failed.map((step) => ({
-    name: step.name,
-    state:
-      step.conclusion ?? step.status ?? t('pullRequest.prCheckDetailContent.unknown', 'unknown')
-  }))
+  const failedSteps = job.steps
+    .filter((step) => resolveStepOutcome(step) === 'failure')
+    .map((step) => ({
+      name: step.name,
+      state:
+        step.conclusion ?? step.status ?? t('pullRequest.prCheckDetailContent.unknown', 'unknown')
+    }))
   return {
     name: job.name,
     state: job.conclusion ?? job.status ?? t('pullRequest.prCheckDetailContent.unknown', 'unknown'),
