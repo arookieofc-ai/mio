@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseJsonOrNull } from '../../json-stream/parse-json-or-null'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { textGenerationFailure } from '../text-generation-failure-copy'
 
@@ -28,13 +29,7 @@ export function parseOpenCodeGenerationOutput(stdout: string): GenerationOutputP
     if (!line.trim()) {
       continue
     }
-    let value: unknown
-    try {
-      value = JSON.parse(line)
-    } catch {
-      return { ok: false, ...textGenerationFailure('openCodeInvalidEvents') }
-    }
-    const parsed = eventSchema.safeParse(value)
+    const parsed = eventSchema.safeParse(parseJsonOrNull(line))
     if (!parsed.success) {
       return { ok: false, ...textGenerationFailure('openCodeInvalidEvents') }
     }

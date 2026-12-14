@@ -6,38 +6,28 @@ import { Progress } from '../../ui/progress'
 import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
-function isAnimatedGif(url: string | undefined): boolean {
-  return typeof url === 'string' && url.toLowerCase().endsWith('.gif')
-}
+import {
+  renderUpdateReleaseMedia,
+  type UpdateReleaseMediaState
+} from './render-update-release-media'
 
 export function UpdateDownloadingContent({
   version,
   percent,
   changelog,
-  prefersReducedMotion,
-  mediaFailed,
-  mediaLoaded,
-  onMediaError,
-  onMediaLoad,
   onCollapse,
-  showReleaseNotes
+  showReleaseNotes,
+  ...media
 }: {
   version: string
   percent: number
   changelog: ChangelogData | null
-  prefersReducedMotion: boolean
-  mediaFailed: boolean
-  mediaLoaded: boolean
-  onMediaError: () => void
-  onMediaLoad: () => void
   onCollapse: () => void
   showReleaseNotes: boolean
-}): React.JSX.Element {
+} & UpdateReleaseMediaState): React.JSX.Element {
   const t = useTranslate()
   const release = changelog?.release
   const releaseNotesUrl = release ? release.releaseNotesUrl : getReleaseNotesUrlForVersion(version)
-  const showMedia =
-    release?.mediaUrl && !mediaFailed && !(prefersReducedMotion && isAnimatedGif(release.mediaUrl))
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-2">
@@ -60,24 +50,7 @@ export function UpdateDownloadingContent({
           <Minus className="size-3.5" />
         </Button>
       </div>
-      {showMedia && release?.mediaUrl && (
-        <div className="relative overflow-hidden rounded-md">
-          {!mediaLoaded && (
-            <div
-              className="w-full bg-muted/50 animate-pulse rounded-md"
-              style={{ aspectRatio: '16/9' }}
-            />
-          )}
-          <img
-            src={release.mediaUrl}
-            alt=""
-            className={`w-full rounded-md ${mediaLoaded ? '' : 'absolute inset-0'}`}
-            style={!mediaLoaded ? { visibility: 'hidden' } : undefined}
-            onError={onMediaError}
-            onLoad={onMediaLoad}
-          />
-        </div>
-      )}
+      {renderUpdateReleaseMedia(release?.mediaUrl, media)}
       <p className="text-sm text-muted-foreground">
         {release
           ? release.description
