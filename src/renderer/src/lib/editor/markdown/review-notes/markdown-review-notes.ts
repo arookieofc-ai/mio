@@ -3,7 +3,7 @@ import { isEcmaWhitespace as isMarkdownReviewCardQuoteWhitespace } from '../../.
 import { quoteMarkdownNoteExcerpt } from '../../../../../../shared/file-review/diff-comments-format'
 import { getDiffCommentLineLabel } from '../../../source-control/review/comments/diff-comment-compat'
 
-const MAX_EXCERPT_LINES = 8
+const EXCERPT_EDGE_LINES = 4
 const MAX_CARD_QUOTE_LENGTH = 60
 
 export type MarkdownReviewNote = DiffComment & { source: 'markdown' }
@@ -34,77 +34,36 @@ export function getMarkdownReviewExcerpt(
 ): string {
   const startLine = Math.max(1, note.startLine ?? note.lineNumber)
   const endLine = Math.max(startLine, note.lineNumber)
-  const selected = getMarkdownReviewSelectedLines(content, startLine, endLine)
-  if (selected.count === 0) {
-    return ''
-  }
-
-  const excerpt =
-    selected.count <= MAX_EXCERPT_LINES
-      ? selected.lines
-      : [...selected.headLines, '...', ...selected.tailLines]
-
-  return excerpt.map((line) => `> ${line}`).join('\n')
-}
-
-function getMarkdownReviewSelectedLines(
-  content: string,
-  startLine: number,
-  endLine: number
-): {
-  count: number
-  lines: string[]
-  headLines: string[]
-  tailLines: string[]
-} {
-  const headLimit = Math.ceil(MAX_EXCERPT_LINES / 2)
-  const tailLimit = Math.floor(MAX_EXCERPT_LINES / 2)
-  const lines: string[] = []
-  const tailLines: string[] = []
-  let count = 0
-
-  forEachMarkdownReviewLine(content, (line, lineNumber) => {
-    if (lineNumber < startLine) {
-      return
-    }
-    if (lineNumber > endLine) {
-      return false
-    }
-    count += 1
-    if (count <= MAX_EXCERPT_LINES) {
-      lines.push(line)
-      return lineNumber >= endLine ? false : undefined
-    }
-    if (count === MAX_EXCERPT_LINES + 1) {
-      tailLines.push(...lines.slice(-(tailLimit - 1)), line)
-      return lineNumber >= endLine ? false : undefined
-    }
-    tailLines.push(line)
-    if (tailLines.length > tailLimit) {
-      tailLines.shift()
-    }
-    return lineNumber >= endLine ? false : undefined
-  })
-
-  return { count, lines, headLines: lines.slice(0, headLimit), tailLines }
-}
-
-function forEachMarkdownReviewLine(
-  content: string,
-  visit: (line: string, lineNumber: number) => boolean | void
-): void {
+  const head: string[] = []
+  const tail: string[] = []
+  let omitted = false
   let lineStart = 0
-  let lineNumber = 1
-  while (lineStart <= content.length) {
+  // The negated comparisons keep unbounded selections when a supplied line number is NaN.
+  for (let lineNumber = 1; lineStart <= content.length && !(lineNumber > endLine); lineNumber++) {
     const newline = content.indexOf('\n', lineStart)
     const index = newline === -1 ? content.length : newline
-    const lineEnd = index > lineStart && content.charCodeAt(index - 1) === 13 ? index - 1 : index
-    if (visit(content.slice(lineStart, lineEnd), lineNumber) === false) {
-      return
+    if (!(lineNumber < startLine)) {
+      const lineEnd = index > lineStart && content.charCodeAt(index - 1) === 13 ? index - 1 : index
+      const line = content.slice(lineStart, lineEnd)
+      if (head.length < EXCERPT_EDGE_LINES) {
+        head.push(line)
+      } else {
+        if (tail.length === EXCERPT_EDGE_LINES) {
+          tail.shift()
+          omitted = true
+        }
+        tail.push(line)
+      }
     }
     lineStart = index + 1
-    lineNumber += 1
   }
+  if (omitted) {
+    head.push('...')
+  }
+  if (tail.length > 0) {
+    head.push(...tail)
+  }
+  return head.map((line) => `> ${line}`).join('\n')
 }
 
 export function getMarkdownReviewHighlightedText(
