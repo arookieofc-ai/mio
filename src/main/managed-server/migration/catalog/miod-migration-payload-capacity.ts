@@ -1,7 +1,10 @@
+import { Buffer } from 'node:buffer'
 import { MAX_MIOD_MIGRATION_MANIFEST_BYTES } from '../../../../shared/miod-migration/miod-migration-manifest-validation'
 import type { MiodMigrationCatalogPayload } from '../../../../shared/miod-migration/miod-migration-manifest'
 
 export const MIOD_MIGRATION_MANIFEST_TOO_LARGE = 'miod_migration_manifest_too_large'
+
+const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value ?? null) ?? '', 'utf8')
 
 /** Name the largest sections and how to trim the largest; a bare error code was unhelpful (#30126). */
 export function describeOversizedMiodMigrationPayload(
@@ -41,11 +44,7 @@ export function describeOversizedMiodMigrationPayload(
     ['sidebar and browser settings', dormant?.clientState, closeTabs]
   ]
   const largest = parts
-    .map(([words, value, trim]) => ({
-      words,
-      trim,
-      bytes: new TextEncoder().encode(JSON.stringify(value ?? null)).byteLength
-    }))
+    .map(([words, value, trim]) => ({ words, trim, bytes: jsonBytes(value) }))
     .sort((left, right) => right.bytes - left.bytes)
     .slice(0, 3)
   const { trim } = largest[0]
