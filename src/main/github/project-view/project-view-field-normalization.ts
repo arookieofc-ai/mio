@@ -8,6 +8,8 @@ import type {
   GitHubProjectUser
 } from '../../../shared/github/projects/project-types'
 
+type RawIteration = { id?: string; title?: string; startDate?: string; duration?: number }
+
 export type RawProjectV2Field = {
   __typename?: string
   id?: string
@@ -15,13 +17,8 @@ export type RawProjectV2Field = {
   dataType?: string
   options?: { id?: string; name?: string; color?: string }[]
   configuration?: {
-    iterations?: { id?: string; title?: string; startDate?: string; duration?: number }[]
-    completedIterations?: {
-      id?: string
-      title?: string
-      startDate?: string
-      duration?: number
-    }[]
+    iterations?: RawIteration[]
+    completedIterations?: RawIteration[]
   }
 }
 
@@ -45,26 +42,17 @@ export function normalizeField(
   if (raw.__typename === 'ProjectV2IterationField' || dataType === 'ITERATION') {
     const cfg = raw.configuration ?? {}
     const iterations: GitHubProjectIteration[] = []
-    for (const it of cfg.completedIterations ?? []) {
-      if (typeof it.id === 'string' && typeof it.title === 'string') {
-        iterations.push({
-          id: it.id,
-          title: it.title,
-          startDate: it.startDate ?? '',
-          duration: typeof it.duration === 'number' ? it.duration : 0,
-          completed: true
-        })
-      }
-    }
-    for (const it of cfg.iterations ?? []) {
-      if (typeof it.id === 'string' && typeof it.title === 'string') {
-        iterations.push({
-          id: it.id,
-          title: it.title,
-          startDate: it.startDate ?? '',
-          duration: typeof it.duration === 'number' ? it.duration : 0,
-          completed: false
-        })
+    for (const key of ['completedIterations', 'iterations'] as const) {
+      for (const it of cfg[key] ?? []) {
+        if (typeof it.id === 'string' && typeof it.title === 'string') {
+          iterations.push({
+            id: it.id,
+            title: it.title,
+            startDate: it.startDate ?? '',
+            duration: typeof it.duration === 'number' ? it.duration : 0,
+            completed: key === 'completedIterations'
+          })
+        }
       }
     }
     return { kind: 'iteration', id: raw.id, name: raw.name, dataType: 'ITERATION', iterations }

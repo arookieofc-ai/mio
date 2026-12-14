@@ -1,3 +1,4 @@
+import { terminalPaletteWithSharedBrightAccents } from './terminal-palette-shared-accents'
 import type { TerminalThemeMap } from './types'
 
 export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
@@ -33,22 +34,18 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#fafafa',
     selectionBackground: '#e5e5e6',
     selectionForeground: '#383a42',
-    black: '#383a42',
-    red: '#e45649',
-    green: '#50a14f',
-    yellow: '#c18401',
-    blue: '#4078f2',
-    magenta: '#a626a4',
-    cyan: '#0184bc',
-    white: '#a0a1a7',
-    brightBlack: '#696c77',
-    brightRed: '#e45649',
-    brightGreen: '#50a14f',
-    brightYellow: '#c18401',
-    brightBlue: '#4078f2',
-    brightMagenta: '#a626a4',
-    brightCyan: '#0184bc',
-    brightWhite: '#fafafa'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#383a42',
+      red: '#e45649',
+      green: '#50a14f',
+      yellow: '#c18401',
+      blue: '#4078f2',
+      magenta: '#a626a4',
+      cyan: '#0184bc',
+      white: '#a0a1a7',
+      brightBlack: '#696c77',
+      brightWhite: '#fafafa'
+    })
   },
 
   'Catppuccin Latte': {
@@ -58,22 +55,18 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#eff1f5',
     selectionBackground: '#acb0be',
     selectionForeground: '#4c4f69',
-    black: '#5c5f77',
-    red: '#d20f39',
-    green: '#40a02b',
-    yellow: '#df8e1d',
-    blue: '#1e66f5',
-    magenta: '#ea76cb',
-    cyan: '#179299',
-    white: '#acb0be',
-    brightBlack: '#6c6f85',
-    brightRed: '#d20f39',
-    brightGreen: '#40a02b',
-    brightYellow: '#df8e1d',
-    brightBlue: '#1e66f5',
-    brightMagenta: '#ea76cb',
-    brightCyan: '#179299',
-    brightWhite: '#bcc0cc'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#5c5f77',
+      red: '#d20f39',
+      green: '#40a02b',
+      yellow: '#df8e1d',
+      blue: '#1e66f5',
+      magenta: '#ea76cb',
+      cyan: '#179299',
+      white: '#acb0be',
+      brightBlack: '#6c6f85',
+      brightWhite: '#bcc0cc'
+    })
   },
 
   'GitHub Light': {
@@ -108,22 +101,18 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#faf4ed',
     selectionBackground: '#dfdad9',
     selectionForeground: '#575279',
-    black: '#f2e9e1',
-    red: '#b4637a',
-    green: '#286983',
-    yellow: '#ea9d34',
-    blue: '#56949f',
-    magenta: '#907aa9',
-    cyan: '#d7827e',
-    white: '#575279',
-    brightBlack: '#9893a5',
-    brightRed: '#b4637a',
-    brightGreen: '#286983',
-    brightYellow: '#ea9d34',
-    brightBlue: '#56949f',
-    brightMagenta: '#907aa9',
-    brightCyan: '#d7827e',
-    brightWhite: '#575279'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#f2e9e1',
+      red: '#b4637a',
+      green: '#286983',
+      yellow: '#ea9d34',
+      blue: '#56949f',
+      magenta: '#907aa9',
+      cyan: '#d7827e',
+      white: '#575279',
+      brightBlack: '#9893a5',
+      brightWhite: '#575279'
+    })
   },
 
   'Gruvbox Light': {
@@ -158,22 +147,18 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#d5d6db',
     selectionBackground: '#9699a3',
     selectionForeground: '#343b58',
-    black: '#0f0f14',
-    red: '#8c4351',
-    green: '#485e30',
-    yellow: '#8f5e15',
-    blue: '#34548a',
-    magenta: '#5a4a78',
-    cyan: '#0f4b6e',
-    white: '#343b58',
-    brightBlack: '#9699a3',
-    brightRed: '#8c4351',
-    brightGreen: '#485e30',
-    brightYellow: '#8f5e15',
-    brightBlue: '#34548a',
-    brightMagenta: '#5a4a78',
-    brightCyan: '#0f4b6e',
-    brightWhite: '#343b58'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#0f0f14',
+      red: '#8c4351',
+      green: '#485e30',
+      yellow: '#8f5e15',
+      blue: '#34548a',
+      magenta: '#5a4a78',
+      cyan: '#0f4b6e',
+      white: '#343b58',
+      brightBlack: '#9699a3',
+      brightWhite: '#343b58'
+    })
   },
 
   'Everforest Light': {
@@ -183,21 +168,17 @@ export const POPULAR_LIGHT_TERMINAL_THEMES: TerminalThemeMap = {
     cursorAccent: '#fdf6e3',
     selectionBackground: '#e6e2cc',
     selectionForeground: '#5c6a72',
-    black: '#5c6a72',
-    red: '#f85552',
-    green: '#8da101',
-    yellow: '#dfa000',
-    blue: '#3a94c5',
-    magenta: '#df69ba',
-    cyan: '#35a77c',
-    white: '#dfd9a8',
-    brightBlack: '#939f91',
-    brightRed: '#f85552',
-    brightGreen: '#8da101',
-    brightYellow: '#dfa000',
-    brightBlue: '#3a94c5',
-    brightMagenta: '#df69ba',
-    brightCyan: '#35a77c',
-    brightWhite: '#fdf6e3'
+    ...terminalPaletteWithSharedBrightAccents({
+      black: '#5c6a72',
+      red: '#f85552',
+      green: '#8da101',
+      yellow: '#dfa000',
+      blue: '#3a94c5',
+      magenta: '#df69ba',
+      cyan: '#35a77c',
+      white: '#dfd9a8',
+      brightBlack: '#939f91',
+      brightWhite: '#fdf6e3'
+    })
   }
 }
