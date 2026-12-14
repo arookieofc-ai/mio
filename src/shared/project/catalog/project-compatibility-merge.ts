@@ -1,3 +1,4 @@
+import { overlayProjectRows } from '../project-row-overlay'
 import type { Project, ProjectHostSetup, ProjectUpdateArgs } from '../project-types'
 import type { Repo } from '../../repository/repo-types'
 import {
@@ -51,18 +52,7 @@ export function mergeProjectCompatibilityProjects(
   base: readonly Project[],
   overlay: readonly Project[]
 ): Project[] {
-  const merged = [...base]
-  const indexById = new Map(merged.map((entry, index) => [entry.id, index]))
-  for (const entry of overlay) {
-    const index = indexById.get(entry.id)
-    if (index === undefined) {
-      indexById.set(entry.id, merged.length)
-      merged.push(entry)
-    } else {
-      merged[index] = mergeProjectCompatibilityProject(merged[index]!, entry)
-    }
-  }
-  return merged
+  return overlayProjectRows(base, overlay, (entry) => entry.id, mergeProjectCompatibilityProject)
 }
 
 export function mergeUpdatedProjectCompatibilityProject(
@@ -228,18 +218,5 @@ export function mergeProjectHostSetupsByOwner(
   base: readonly ProjectHostSetup[],
   overlay: readonly ProjectHostSetup[]
 ): ProjectHostSetup[] {
-  const merged = [...base]
-  const indexByOwner = new Map(
-    merged.map((entry, index) => [getProjectHostSetupOwnerKey(entry), index])
-  )
-  for (const entry of overlay) {
-    const index = indexByOwner.get(getProjectHostSetupOwnerKey(entry))
-    if (index === undefined) {
-      indexByOwner.set(getProjectHostSetupOwnerKey(entry), merged.length)
-      merged.push(entry)
-    } else {
-      merged[index] = entry
-    }
-  }
-  return merged
+  return overlayProjectRows(base, overlay, getProjectHostSetupOwnerKey)
 }
