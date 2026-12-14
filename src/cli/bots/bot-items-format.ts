@@ -1,6 +1,6 @@
 // `mio bot item`: one short line per write, one row per item, and an item with its activity.
 import { formatLocalTime } from '../output/local-time'
-import { formatActivityAge } from '../output/activity-age'
+import { formatActivityAge } from '../../shared/text/format-activity-age'
 import {
   botItemCommentImages,
   BOT_ITEM_STATUSES,
