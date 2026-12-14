@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createTabsSliceMockApi } from '@/store/slices/tabs/tabs-slice-test-harness'
 import { createTestStore, seedStore } from '@/store/testing/app-store-test-fixture'
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import { getDefaultSettings } from '../../../shared/mio-profiles/constants'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import {
   activateChatRailItem,
@@ -22,7 +22,7 @@ createTabsSliceMockApi()
 
 function createRailWorkspaceStore(worktreeId = 'folder:project') {
   const store = createTestStore()
-  const baseSettings = (store.getState().settings ?? {}) as GlobalSettings
+  const baseSettings = store.getState().settings ?? getDefaultSettings('/fixture-home')
   seedStore(store, {
     activeWorktreeId: worktreeId,
     activeView: 'terminal',

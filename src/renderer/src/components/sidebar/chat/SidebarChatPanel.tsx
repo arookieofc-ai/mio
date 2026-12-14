@@ -117,7 +117,7 @@ function SidebarChatEmptyState({
           </p>
         </div>
         <div className="flex items-center gap-1 pt-1">
-          <Button type="button" size="sm" onClick={launchDefault} className="gap-1.5">
+          <Button type="button" size="sm" onClick={launchDefault}>
             {defaultAgent ? <AgentIcon agent={defaultAgent} size={14} /> : null}
             <span>{startLabel}</span>
           </Button>
@@ -126,9 +126,8 @@ function SidebarChatEmptyState({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon-sm"
                 aria-label={t('components.tabGroup.splitPaneLanding.chooseAgent', 'Choose agent')}
-                className="px-2"
               >
                 <ChevronDown className="size-3.5" />
               </Button>
