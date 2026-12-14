@@ -29,15 +29,12 @@ export function filePreviewEditDraftKey(
 }
 
 /** Keeps the preview's unsaved edits in the device store, and offers back the ones a kill left. */
-export function MobileFilePreviewEditDraft(props: {
-  draftKey: string | null
-  base: string | null
-  editable: boolean
-  live: string
-  onRestore: (content: string) => void
-  /** The bar shown when there is no offer, which would sit in the same place. */
-  fallback?: ReactNode
-}) {
+export function MobileFilePreviewEditDraft(
+  props: Parameters<typeof useDocumentEditDraft>[0] & {
+    /** The bar shown when there is no offer, which would sit in the same place. */
+    fallback?: ReactNode
+  }
+) {
   const { offer, restore, discardOffer } = useDocumentEditDraft(props)
   return offer ? (
     <OfferBar offer={offer} onDiscard={discardOffer} onRestore={restore} />

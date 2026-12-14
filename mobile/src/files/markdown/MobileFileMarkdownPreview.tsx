@@ -7,15 +7,11 @@ import {
   MobileFilePreviewSourceText,
   MobileFilePreviewTruncatedNote
 } from '../preview/MobileFilePreviewSourceText'
-import type { MarkdownPreviewMode } from './MobileMarkdownPreviewModeBar'
+import type { MarkdownPreviewDocumentProps } from './MobileMarkdownPreviewModeBar'
 import { filePreviewStylesSheet } from '../preview/mobile-file-preview-styles'
 import { useThemedStyles } from '../../theme/themed-styles'
 
-type Props = {
-  mode: MarkdownPreviewMode
-  relativePath: string
-  content: string
-  truncated: boolean
+type Props = MarkdownPreviewDocumentProps & {
   byteLength: number
   client?: MobileFilePreviewRpcSender | null
   worktreeId?: string

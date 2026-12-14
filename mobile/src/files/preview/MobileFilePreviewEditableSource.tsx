@@ -6,7 +6,7 @@ import { filePreviewStylesSheet } from './mobile-file-preview-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useThemedStyles } from '../../theme/themed-styles'
 
-type Props = {
+export type MobileFilePreviewEditableSourceProps = {
   title: string
   draftContent: string
   lineColumn: MobileFilePreviewLineColumn | null
@@ -20,7 +20,7 @@ export function MobileFilePreviewEditableSource({
   lineColumn,
   saveError,
   onDraftChange
-}: Props) {
+}: MobileFilePreviewEditableSourceProps) {
   const styles = useThemedStyles(filePreviewStylesSheet)
   const t = useMobileTranslation()
   const selectionTargetKey = lineColumn

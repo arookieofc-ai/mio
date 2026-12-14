@@ -22,12 +22,15 @@ export function useMarkdownPreviewMode(relativePath: string, initialLine: number
   return [mode, setMode] as const
 }
 
-type Props = {
+export type MarkdownPreviewDocumentProps = {
   mode: MarkdownPreviewMode
-  onModeChange: (mode: MarkdownPreviewMode) => void
   relativePath: string
   content: string
   truncated: boolean
+}
+
+type Props = MarkdownPreviewDocumentProps & {
+  onModeChange: (mode: MarkdownPreviewMode) => void
 }
 
 export function MobileMarkdownPreviewModeBar({
