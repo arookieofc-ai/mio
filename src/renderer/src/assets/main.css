@@ -1207,10 +1207,7 @@ body[data-modal-overlay-open]
     inline-size: calc(var(--spacing) * 7);
   }
 
-  [data-rail-page-search-trigger] {
-    display: inline-flex;
-  }
-
+  [data-rail-page-search-trigger],
   [data-rail-page-search-close] {
     display: inline-flex;
   }
@@ -2678,11 +2675,8 @@ html.native-shell .app-layout {
   }
 }
 
-.agent-working-spinner {
-  animation: agent-spinner-rotate 86400s steps(1036800, end) infinite;
-}
-
 /* The rings' cadence and clock: a smooth spin made the GPU present every refresh; these steps land on the rings' frames. */
+.agent-working-spinner,
 .loading-spinner {
   animation: agent-spinner-rotate 86400s steps(1036800, end) infinite;
 }
@@ -3446,10 +3440,7 @@ html.native-shell .app-layout {
   transition: background 120ms;
 }
 
-.worktree-item:hover {
-  background: var(--accent);
-}
-
+.worktree-item:hover,
 .worktree-item.active {
   background: var(--accent);
 }
