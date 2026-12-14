@@ -1,3 +1,4 @@
+import type { MobileIconProps } from '../icons/mobile-icon-props'
 import type { ComponentType } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ChevronDown } from 'lucide-react-native'
@@ -5,14 +6,12 @@ import { feedback, radii, spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
-type IconProps = { size?: number; color?: string; strokeWidth?: number }
-
 type FilterChipProps = {
   label: string
   onPress: () => void
   /** A filter is applied, or the chip is the picked option. */
   active?: boolean
-  icon?: ComponentType<IconProps>
+  icon?: ComponentType<MobileIconProps>
   /** Draws a chevron: the chip opens a menu or sheet. */
   menu?: boolean
   disabled?: boolean

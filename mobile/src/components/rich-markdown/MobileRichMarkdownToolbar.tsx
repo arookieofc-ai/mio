@@ -1,3 +1,4 @@
+import type { MobileIconProps } from '../icons/mobile-icon-props'
 import { memo, type ComponentType } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import {
@@ -28,7 +29,7 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useKeyboardPersistingTaps } from '../../platform/keyboard/keyboard-persisting-taps'
 import type { MobileRichMarkdownCommand } from './mobile-rich-markdown-editor-contract'
 
-type Icon = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>
+type Icon = ComponentType<MobileIconProps>
 
 type ToolbarItem = {
   command: MobileRichMarkdownCommand | 'heading'

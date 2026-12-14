@@ -1,3 +1,4 @@
+import type { MobileIconProps } from '../../components/icons/mobile-icon-props'
 import { useMemo, type ComponentType } from 'react'
 import { Text, View } from 'react-native'
 import { Folder, GitBranch, ListChecks } from 'lucide-react-native'
@@ -15,11 +16,10 @@ import { SIDEBAR_MARK_SIZE, SidebarRow } from './MobileSessionSidebarRow'
 import { useCachedHostWorktrees } from './use-cached-host-worktrees'
 import type { MobileSessionSidebar } from './use-mobile-session-sidebar'
 
-type IconProps = { size?: number; color?: string; strokeWidth?: number }
 type Place = {
   key: string
   label: string
-  icon: ComponentType<IconProps>
+  icon: ComponentType<MobileIconProps>
   color?: string
   badge?: number
   current: boolean

@@ -1,18 +1,13 @@
+import type { MobileIconProps } from '../components/icons/mobile-icon-props'
 import Svg, { Path } from 'react-native-svg'
 
 const roundedPathStroke = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-
-type MobileAgentSessionHistoryIconProps = {
-  size?: number
-  color?: string
-  strokeWidth?: number
-}
 
 export function MobileAgentSessionHistoryIcon({
   size = 18,
   color = '#000000',
   strokeWidth = 2
-}: MobileAgentSessionHistoryIconProps) {
+}: MobileIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {/* Why: desktop uses Tabler's category glyph for Agent Session History. */}

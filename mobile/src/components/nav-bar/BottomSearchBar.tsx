@@ -1,3 +1,4 @@
+import type { MobileIconProps } from '../icons/mobile-icon-props'
 import { useEffect, useState, type ComponentType } from 'react'
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
@@ -17,10 +18,8 @@ const FADE_ID = 'bottom-search-bar-fade'
 const BUTTON_SIZE = 44
 const LEADING_SLIDE_MS = 220
 
-type IconProps = { size?: number; color?: string; strokeWidth?: number }
-
 type BarButton = {
-  icon: ComponentType<IconProps>
+  icon: ComponentType<MobileIconProps>
   accessibilityLabel: string
   onPress: () => void
   disabled?: boolean
