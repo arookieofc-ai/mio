@@ -5,6 +5,9 @@ import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-rec
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { isOpenIdeaLibraryPath } from '../../../../shared/editor/openidea-library-path'
 import type { DebugAdapterId, DebugBreakpoint, DebugWatchEntry } from './debug-session-types'
+import { normalizeDebugPathKey } from './debug-path-key'
+
+export { normalizeDebugPathKey }
 
 const BREAKPOINTS_STORAGE_KEY = 'mio.debug.breakpoints.v1'
 const WATCHES_STORAGE_KEY = 'mio.debug.watches.v1'
@@ -23,11 +26,6 @@ function isPersistedBreakpointEntry(entry: unknown): entry is PersistedBreakpoin
     'path' in entry &&
     typeof entry.path === 'string'
   )
-}
-
-export function normalizeDebugPathKey(filePath: string): string {
-  const slashes = filePath.replace(/\\/g, '/')
-  return /^[a-zA-Z]:/.test(slashes) ? slashes.toLowerCase() : slashes
 }
 
 export function inferAdapterForFile(filePath: string): DebugAdapterId {

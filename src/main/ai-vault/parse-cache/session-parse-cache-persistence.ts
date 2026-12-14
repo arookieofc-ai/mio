@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
 import { splitOpenCodeSqliteCandidate } from '../../../shared/agent-session/lifecycle/provider-handles/opencode-sqlite-session-path'
+import type SyncDatabase from '../../sqlite/sync-database'
 import { SessionParseCacheDatabase } from './session-parse-cache-database'
 import { importLegacySessionParseCacheJson } from './session-parse-cache-legacy-json'
 import {
@@ -27,6 +28,7 @@ import {
 const WRITE_DEBOUNCE_MS = 1_500
 const WRITE_MAX_WAIT_MS = 15_000
 const WRITE_CHUNK_ROWS = 500
+const WRITE_FLUSH_ROWS = 2_000
 // Recheck inactive native rows for missing transcripts; inactivity alone does not evict them.
 const RECHECK_AFTER_MS = 30 * 24 * 60 * 60_000
 // Bound cleanup work per scanner start.
@@ -46,6 +48,7 @@ let database: SessionParseCacheDatabase | null | undefined
 const pendingWrites = new Map<string, PersistedSessionParseCacheEntry>()
 const pendingScopeCwds = new Map<string, SessionScopeCwdStamp>()
 let writeTimer: NodeJS.Timeout | null = null
+let lostWrites = 0
 let pendingSince: number | null = null
 
 /** Only the scanner child owns database read-through and write-back. */
@@ -77,7 +80,10 @@ export async function flushSessionParseCachePersist(): Promise<void> {
   clearWriteTimer()
   while (pendingWrites.size > 0) {
     const chunk = takeWriteChunk(pendingWrites)
-    openedDatabase()?.write(chunk, Date.now())
+    const db = openedDatabase()
+    if (db?.isOpen !== true || !db.write(chunk, Date.now())) {
+      lostWrites++
+    }
     if (pendingWrites.size > 0) {
       await yieldToEventLoop()
     }
@@ -101,6 +107,19 @@ function takeWriteChunk<T>(pending: Map<string, T>): [string, T][] {
     }
   }
   return chunk
+}
+
+/** Increases whenever queued rows failed to reach the database, so readers of evicted rows can tell. */
+export function sessionParseCacheLostWrites(): number {
+  return lostWrites
+}
+
+/** Side-table access for scanner-child callers; a missing or failed database is a miss. */
+export function withSessionParseCacheDatabase<T>(
+  operation: (db: SyncDatabase) => T,
+  fallback: T
+): T {
+  return openedDatabase()?.sql(operation, fallback) ?? fallback
 }
 
 function openedDatabase(): SessionParseCacheDatabase | null {
@@ -199,9 +218,10 @@ function scheduleFlush(): void {
   if (writeTimer) {
     clearTimeout(writeTimer)
   }
+  const full = pendingWrites.size >= WRITE_FLUSH_ROWS || pendingScopeCwds.size >= WRITE_FLUSH_ROWS
   writeTimer = setTimeout(
     () => void flushSessionParseCachePersist(),
-    Math.max(0, Math.min(WRITE_DEBOUNCE_MS, pendingSince + WRITE_MAX_WAIT_MS - now))
+    full ? 0 : Math.max(0, Math.min(WRITE_DEBOUNCE_MS, pendingSince + WRITE_MAX_WAIT_MS - now))
   )
   writeTimer.unref?.()
 }

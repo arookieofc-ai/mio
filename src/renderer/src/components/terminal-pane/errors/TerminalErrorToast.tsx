@@ -4,6 +4,7 @@ import {
   isExplainedTerminalError,
   isRemoteTerminalClosedError,
   isPaneOwnerRecoveryError,
+  isPaneOwnerUnaskedDaemonError,
   isFolderWorkspacePathOnlyError,
   humanizeTerminalError
 } from './terminal-error-display'
@@ -22,6 +23,8 @@ import { isWslDistroHoldText } from '@/runtime/hosts/wsl/wsl-distro-hold-copy'
 import { isWslDistroMissingOnlyText } from '@/runtime/hosts/wsl/wsl-distro-missing-copy'
 import { isSshSignInRequiredTerminalError } from './terminal-ssh-sign-in-error'
 import { runWithFinally } from '@/lib/run-with-finally'
+import type { PaneOwnerRetryOutcome } from '../pty-transport/pty-transport-types'
+import { withReleasedPaneOwnerCode } from '../../../../../shared/terminal/pty/lifecycle/pane-owner-unasked-daemon'
 
 export function TerminalErrorToast({
   error,
@@ -42,7 +45,7 @@ export function TerminalErrorToast({
   paneOnClient?: boolean
   onDismiss: () => void
   onRestartDaemon?: () => void
-  onRetry?: () => Promise<boolean>
+  onRetry?: () => Promise<PaneOwnerRetryOutcome>
   onRestoreTerminalFocus?: () => void
   /** Leaves this pane and its saved session untouched. */
   onOpenNewTerminal?: () => void
@@ -73,15 +76,19 @@ export function TerminalErrorToast({
     !isFolderWorkspacePathOnlyError(error) &&
     !isWslDistroHoldText(error) &&
     !isWslDistroMissingOnlyText(error)
-  const humanizedError = humanizeTerminalError(error, agentId, t, {
-    bridgeDistro: wslBridgeDistro
-  })
+  const [retryResult, setRetryResult] = useState<PaneOwnerRetryOutcome>(true)
+  // Why the plain hold copy: a restart cannot help while the session runs in another tab.
+  const humanizedError = humanizeTerminalError(
+    retryResult === 'running-elsewhere' ? withReleasedPaneOwnerCode(error) : error,
+    agentId,
+    t,
+    { bridgeDistro: wslBridgeDistro }
+  )
   // Why: the toast appends its own linked request, so the host's plain-text one would repeat it.
   const displayError = showIssueLink
     ? withoutTerminalSpawnIssueRequest(humanizedError)
     : humanizedError
   const [retrying, setRetrying] = useState(false)
-  const [retryFailed, setRetryFailed] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [environmentFooter, setEnvironmentFooter] = useState<{
     error: string
@@ -115,14 +122,14 @@ export function TerminalErrorToast({
     }
     onRestoreTerminalFocus?.()
     setRetrying(true)
-    setRetryFailed(false)
+    setRetryResult(true)
     await runWithFinally(
       async () => {
         try {
-          setRetryFailed(!(await onRetry()))
+          setRetryResult(await onRetry())
         } catch {
           // Keep the safety warning available when a best-effort remount cannot start.
-          setRetryFailed(true)
+          setRetryResult(false)
         }
       },
       () => setRetrying(false)
@@ -208,12 +215,22 @@ export function TerminalErrorToast({
             {footer}
           </div>
         ) : null}
-        {paneOwnerUnverified && retryFailed ? (
+        {paneOwnerUnverified && retryResult !== true ? (
           <p className="mt-3 text-xs text-destructive">
-            {t(
-              'auto.components.terminal.pane.TerminalErrorToast.retryUnavailable',
-              'Retry could not reconnect yet. Try again shortly.'
-            )}
+            {retryResult === 'running-elsewhere'
+              ? t(
+                  'auto.components.terminal.pane.TerminalErrorToast.retryRunningElsewhere',
+                  'This agent session is already running in another tab.'
+                )
+              : isPaneOwnerUnaskedDaemonError(error)
+                ? t(
+                    'auto.components.terminal.pane.TerminalErrorToast.retryStillHeld',
+                    'Still held. Quit and reopen Mio.'
+                  )
+                : t(
+                    'auto.components.terminal.pane.TerminalErrorToast.retryUnavailable',
+                    'Retry could not reconnect yet. Try again shortly.'
+                  )}
           </p>
         ) : null}
         {showDaemonRestart ||

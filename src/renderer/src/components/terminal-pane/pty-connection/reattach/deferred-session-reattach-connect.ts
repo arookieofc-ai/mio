@@ -169,6 +169,10 @@ function connectDeferredSessionReattach(
   }
   const startFreshInstead = (): Promise<HeldPaneReopenOutcome> =>
     reopenPaneAfterMissingReattach(session, coldRestoreStartup, resumedAgent)
+  const retryHeldPane = (): Promise<boolean> =>
+    connectDeferredSessionReattach(session, deferredReattachSessionId).then(
+      ({ reopened }) => reopened
+    )
 
   void Promise.resolve(reattachPromise)
     .catch(() => null)
@@ -197,22 +201,12 @@ function connectDeferredSessionReattach(
       }
       if (!result && paneOwnerChanged) {
         await abandonPendingSerializer()
-        armPaneOwnerRetry(
-          session,
-          outputCallbacks.generation,
-          () => connectDeferredSessionReattach(session, deferredReattachSessionId),
-          coldRestoreStartup
-        )
+        armPaneOwnerRetry(session, outputCallbacks.generation, retryHeldPane, coldRestoreStartup)
         session.settlePaneAttachAttempt('failed')
         return NOT_REOPENED
       }
       if (!result && paneOwnerUnverified) {
-        armPaneOwnerRetry(
-          session,
-          outputCallbacks.generation,
-          () => connectDeferredSessionReattach(session, deferredReattachSessionId),
-          coldRestoreStartup
-        )
+        armPaneOwnerRetry(session, outputCallbacks.generation, retryHeldPane, coldRestoreStartup)
         await abandonPendingSerializer()
         session.settlePaneAttachAttempt('failed')
         return NOT_REOPENED
@@ -283,12 +277,7 @@ function connectDeferredSessionReattach(
         message.includes(PANE_OWNER_CHANGED_ERROR)
       ) {
         outputCallbacks.callbacks.onError(message)
-        armPaneOwnerRetry(
-          session,
-          outputCallbacks.generation,
-          () => connectDeferredSessionReattach(session, deferredReattachSessionId),
-          coldRestoreStartup
-        )
+        armPaneOwnerRetry(session, outputCallbacks.generation, retryHeldPane, coldRestoreStartup)
         session.settlePaneAttachAttempt('failed')
         return NOT_REOPENED
       }

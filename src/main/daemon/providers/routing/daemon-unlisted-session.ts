@@ -1,4 +1,5 @@
 import { readdir } from 'node:fs/promises'
+import { hasErrorCode } from '../../endpoint/identity/daemon-process-inspection'
 import { isHoldingForNewerProtocolDaemon } from './daemon-newer-protocol-hold'
 import {
   legacyDaemonProcessMayBeAlive,
@@ -43,7 +44,8 @@ export async function mayAnyDaemonRunSession(
  */
 export async function mayUnaskedDaemonRunSessions(
   runtimeDir: string | null,
-  asked: ReadonlySet<number>
+  asked: ReadonlySet<number>,
+  policy: { missingDirIsEmpty?: true; everyProtocol?: true } = {}
 ): Promise<boolean> {
   if (runtimeDir === null || isHoldingForNewerProtocolDaemon()) {
     return true
@@ -53,13 +55,18 @@ export async function mayUnaskedDaemonRunSessions(
     // One directory read instead of a failed open per older protocol; only a present pid file can name a live daemon.
     // Async: this runs on Electron main for every exit proof, so it must not block the thread.
     present = await readdir(runtimeDir)
-  } catch {
-    return true
+  } catch (error) {
+    return !(policy.missingDirIsEmpty && hasErrorCode(error, 'ENOENT'))
   }
   const older = new Set<number>(PREVIOUS_DAEMON_PROTOCOL_VERSIONS)
   const unasked = present
     .map((name) => Number(LEGACY_PID_FILE.exec(name)?.[1]))
-    .filter((version) => older.has(version) && !asked.has(version))
+    .filter(
+      (version) =>
+        (policy.everyProtocol
+          ? Number.isSafeInteger(version) && version > 0
+          : older.has(version)) && !asked.has(version)
+    )
   const alive = await Promise.all(
     unasked.map((version) => legacyDaemonMayStillRun(runtimeDir, version))
   )

@@ -1,7 +1,4 @@
-import {
-  throwIfAiVaultScanCancelled,
-  waitForAiVaultScan
-} from '../scan-lifecycle/ai-vault-scan-cancellation'
+import { throwIfAiVaultScanCancelled } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import { createQoderSessionResumeState } from '../scanners/qoder/session-scanner-qoder-parser'
 import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { inSessionParseFileLane } from './session-parse-file-lane'
@@ -14,20 +11,16 @@ import { createClaudeSessionResumeState } from '../scanners/claude/session-scann
 import { createCodebuddySessionResumeState } from '../scanners/codebuddy/session-scanner-codebuddy-parser'
 import { createCopilotSessionResumeState } from '../scanners/copilot/session-scanner-copilot-parser'
 import { createCursorSessionResumeState } from '../scanners/cursor/session-scanner-cursor-parser'
-import { countSubagentTranscripts } from '../scanners/claude/session-scanner-subagent-transcripts'
-import { countOmpSubagentTranscripts } from '../scanners/omp/session-scanner-omp-subagent-transcripts'
 import {
   fileVersionStamp,
   type ResumableSessionParseState,
   type SessionFileCandidate
 } from '../session-scanner-types'
-import { refreshCachedCodexTitle } from '../scanners/codex/session-scanner-codex-cached-title'
 import {
   getSessionParseCacheEntry,
   noteSessionParseCacheListed,
   sessionParseCacheKey,
-  storeSessionParseCacheEntry,
-  type SessionParseCacheEntry
+  storeSessionParseCacheEntry
 } from './session-parse-cache-store'
 import type { TranscriptMessageSink } from '../transcripts/session-transcript-consumers'
 import { sidecarUnchanged } from './session-sidecar-stat'
@@ -37,6 +30,7 @@ import {
 } from '../transcripts/session-transcript-record-budget'
 import { isCursorAcpSessionStorePath } from '../../../shared/ai-vault/session-display/cursor-acp-session-path'
 import { isMioJournalSessionPath } from '../../../shared/ai-vault/session-display/mio-journal-session-path'
+import { reuseCachedSession } from './session-parse-cache-reuse'
 import {
   enrichSessionFromSidecar,
   reuseUnchangedSidecarSession,
@@ -114,6 +108,24 @@ export function createSessionParseStats(): SessionParseStats {
   }
 }
 
+/** History owns this stat-keyed cursor; returns the lane-selected cache key alongside the row. */
+export async function parseAgentSessionFileCachedWithKey(
+  candidate: SessionFileCandidate,
+  platform: NodeJS.Platform,
+  stats?: SessionParseStats,
+  requireRead?: SessionParseReadRequirement,
+  signal?: AbortSignal,
+  indexing = false,
+  listed = false
+): Promise<{ key: string; session: AiVaultSession | null }> {
+  // Serialize lookup/read/store because overlapping parses share a resume point and message channel.
+  return inSessionParseFileLane(
+    candidate.file.path,
+    () => parseCachedInLane(candidate, platform, stats, requireRead, signal, indexing, listed),
+    signal
+  )
+}
+
 /** History owns this stat-keyed cursor; transcript consumers track their own read coverage. */
 export async function parseAgentSessionFileCached(
   candidate: SessionFileCandidate,
@@ -123,23 +135,16 @@ export async function parseAgentSessionFileCached(
   signal?: AbortSignal,
   indexing = false
 ): Promise<AiVaultSession | null> {
-  // Serialize lookup/read/store because overlapping parses share a resume point and message channel.
-  return inSessionParseFileLane(
-    candidate.file.path,
-    () => parseCachedInLane(candidate, platform, stats, requireRead, signal, indexing),
-    signal
-  )
-}
-
-/** Mark listed rows before parsing to exempt them from the unlisted cache bound. */
-export function parseListedSessionFile(
-  candidate: SessionFileCandidate,
-  platform: NodeJS.Platform,
-  stats: SessionParseStats,
-  signal?: AbortSignal
-): Promise<AiVaultSession | null> {
-  noteSessionParseCacheListed(sessionParseCacheKey(candidate.agent, candidate.file.path))
-  return parseAgentSessionFileCached(candidate, platform, stats, undefined, signal)
+  return (
+    await parseAgentSessionFileCachedWithKey(
+      candidate,
+      platform,
+      stats,
+      requireRead,
+      signal,
+      indexing
+    )
+  ).session
 }
 
 /** Enforce in the path lane: any forbids unchanged reuse; whole requires reading from zero. */
@@ -167,10 +172,14 @@ async function parseCachedInLane(
   stats?: SessionParseStats,
   requireRead?: SessionParseReadRequirement,
   signal?: AbortSignal,
-  indexing = false
-): Promise<AiVaultSession | null> {
+  indexing = false,
+  listed = false
+): Promise<{ key: string; session: AiVaultSession | null }> {
   const { file } = candidate
   const key = sessionParseCacheKey(candidate.agent, file.path)
+  if (listed) {
+    noteSessionParseCacheListed(key)
+  }
   const forceWholeRead =
     requireRead === 'whole' ||
     (requireRead === 'any' && sessionParseCacheCoversTranscript(candidate, key, platform))
@@ -182,7 +191,7 @@ async function parseCachedInLane(
 
   if (entry !== undefined && sessionParseCacheCoversTranscript(candidate, key, platform)) {
     if (sidecarUnchanged(entry.sidecar, file.sidecar)) {
-      return reuseCachedSession(candidate, key, entry, stats, signal)
+      return { key, session: await reuseCachedSession(candidate, key, entry, stats, signal) }
     }
     // Metadata-only sidecar changes can merge onto the saved fold without rereading the transcript.
     if (sidecarEnrichesWithoutReparse(candidate) && entry.foldSession !== undefined) {
@@ -202,7 +211,7 @@ async function parseCachedInLane(
       if (stats) {
         stats.reused++
       }
-      return session
+      return { key, session }
     }
   }
 
@@ -252,7 +261,7 @@ async function parseCachedInLane(
       foldSession: read.session,
       resume: read.resume
     })
-    return enriched.session
+    return { key, session: enriched.session }
   }
 
   let skippedRecords: SkippedTranscriptRecord[] = []
@@ -278,41 +287,5 @@ async function parseCachedInLane(
     resume: null,
     skippedRecords
   })
-  return enriched.session
-}
-
-async function reuseCachedSession(
-  candidate: SessionFileCandidate,
-  key: string,
-  entry: SessionParseCacheEntry,
-  stats?: SessionParseStats,
-  signal?: AbortSignal
-): Promise<AiVaultSession | null> {
-  if (stats) {
-    stats.reused++
-  }
-  let session = entry.session
-  const isJournal = isMioJournalSessionPath(candidate.file.path)
-  // Zero-turn parents may never change again; recount late subagent transcripts outside the cached file signature.
-  if (session && session.messageCount === 0 && !isJournal) {
-    const subagentTranscriptCount =
-      session.agent === 'claude'
-        ? await countSubagentTranscripts(candidate.file.path, signal)
-        : session.agent === 'omp'
-          ? await countOmpSubagentTranscripts(candidate.file.path, signal)
-          : null
-    if (
-      subagentTranscriptCount !== null &&
-      subagentTranscriptCount !== session.subagentTranscriptCount
-    ) {
-      session = { ...session, subagentTranscriptCount }
-    }
-  }
-  // Index titles can change independently of the transcript signature.
-  if (session && candidate.agent === 'codex' && !isJournal) {
-    session = await waitForAiVaultScan(refreshCachedCodexTitle(candidate, session), signal)
-  }
-  throwIfAiVaultScanCancelled(signal)
-  storeSessionParseCacheEntry(key, { ...entry, session })
-  return session
+  return { key, session: enriched.session }
 }

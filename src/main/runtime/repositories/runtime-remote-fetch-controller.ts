@@ -11,8 +11,12 @@ import {
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import { setBoundedMapEntry } from './remote-fetch-cache'
 import { withRepositoryGitCause } from '../../git/repository-git-cause'
+import { probeExactCommitRef } from '../../git/worktrees/creation/worktree-base-ref-probe'
+import { resolveRemoteTrackingBase } from './remote-tracking-base-resolution'
 
-export type RemoteFetchResult = { ok: true } | { ok: false; errorKind: 'git_error' }
+export type RemoteFetchResult =
+  | { ok: true; cached?: boolean }
+  | { ok: false; errorKind: 'git_error' }
 
 export type RemoteTrackingBase = {
   remote: string
@@ -160,7 +164,7 @@ export class RuntimeRemoteFetchController {
       gitOptions
     )
     if (this.getFreshFetchCompletedAt(key) !== null) {
-      return { ok: true }
+      return { ok: true, cached: true }
     }
     const existing = this.fetchInflight.get(key)
     if (existing) {
@@ -168,7 +172,7 @@ export class RuntimeRemoteFetchController {
     }
     const promise = this.enqueueRemoteFetch(remoteKey, async () => {
       if (this.getFreshFetchCompletedAt(key) !== null) {
-        return { ok: true }
+        return { ok: true, cached: true }
       }
       return this.runExactBaseRefresh(repoPath, base, key, gitOptions)
     }).finally(() => {
@@ -266,43 +270,7 @@ export class RuntimeRemoteFetchController {
     baseBranch: string,
     gitOptions: LocalGitExecOptions = {}
   ): Promise<RemoteTrackingBase | null> {
-    const remoteRefPrefix = 'refs/remotes/'
-    if (baseBranch.startsWith('refs/') && !baseBranch.startsWith(remoteRefPrefix)) {
-      return null
-    }
-    const shortBaseBranch = baseBranch.startsWith(remoteRefPrefix)
-      ? baseBranch.slice(remoteRefPrefix.length)
-      : baseBranch
-    // A remote-tracking base needs both a configured remote and a branch component.
-    if (shortBaseBranch.indexOf('/') <= 0 || shortBaseBranch.endsWith('/')) {
-      return null
-    }
-    let remotes: string[]
-    try {
-      const { stdout } = await gitExecFileAsync(['remote'], { cwd: repoPath, ...gitOptions })
-      remotes = stdout
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-    } catch {
-      return null
-    }
-    const remote = remotes
-      .filter((candidate) => shortBaseBranch.startsWith(`${candidate}/`))
-      .sort((a, b) => b.length - a.length)[0]
-    if (!remote) {
-      return null
-    }
-    const branch = shortBaseBranch.slice(remote.length + 1)
-    if (!branch) {
-      return null
-    }
-    return {
-      remote,
-      branch,
-      ref: `refs/remotes/${remote}/${branch}`,
-      base: `${remote}/${branch}`
-    }
+    return resolveRemoteTrackingBase(repoPath, baseBranch, gitOptions)
   }
 
   async hasRemoteTrackingRef(
@@ -310,14 +278,16 @@ export class RuntimeRemoteFetchController {
     base: RemoteTrackingBase,
     gitOptions: LocalGitExecOptions = {}
   ): Promise<boolean> {
-    try {
-      await gitExecFileAsync(['rev-parse', '--verify', `${base.ref}^{commit}`], {
-        cwd: repoPath,
-        ...gitOptions
-      })
-      return true
-    } catch {
-      return false
-    }
+    const probe = await withRepositoryGitCause(
+      repoPath,
+      gitOptions,
+      { family: 'refs', reason: 'remote-probe', cache: 'uncached' },
+      () =>
+        probeExactCommitRef(
+          (gitArgs) => gitExecFileAsync(gitArgs, { cwd: repoPath, ...gitOptions }),
+          base.ref
+        )
+    )
+    return probe.status === 'present'
   }
 }

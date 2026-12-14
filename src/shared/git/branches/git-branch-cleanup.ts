@@ -3,16 +3,17 @@ import { worktreeBaseRefFamily } from '../../worktree/base-refs/base-ref'
 import { refreshBranchCleanupTargetRefs } from './git-branch-cleanup-fetch'
 import {
   branchMergesWithoutTreeChanges,
-  branchNetPatchMatchesTargetSquashCommit,
-  branchOnlyCommitsArePatchEquivalent,
-  readOptionalGitRawStdout,
-  readOptionalGitStdout
+  branchNetPatchMatchesTargetSquashCommit
 } from './git-squash-patch-proof'
+import { branchOnlyCommitsLandExactly } from './git-branch-exact-commit-diffs'
+import { readOptionalGitRawStdout, readOptionalGitStdout } from './git-optional-stdout'
 
 export type GitBranchCleanupExecOptions = {
   stdin?: string
   /** The command's object writes are throwaway; run it against a scratch object store. */
   discardWrittenObjects?: boolean
+  /** Decode stdout one char per byte instead of as UTF-8. */
+  encoding?: 'latin1'
 }
 
 export type GitBranchCleanupExec = (
@@ -109,11 +110,12 @@ async function resolveCommitOid(runGit: GitBranchCleanupExec, ref: string): Prom
   return readOptionalGitStdout(runGit, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
 }
 
-async function hasBranchOnlyMergeCommits(
+/** Null when Git could not count them. */
+async function countBranchOnlyMergeCommits(
   runGit: GitBranchCleanupExec,
   targetOid: string,
   branchRef: string
-): Promise<boolean> {
+): Promise<number | null> {
   const stdout = await readOptionalGitStdout(runGit, [
     'rev-list',
     '--right-only',
@@ -121,7 +123,7 @@ async function hasBranchOnlyMergeCommits(
     '--count',
     `${targetOid}...${branchRef}`
   ])
-  return Number(stdout ?? 0) > 0
+  return stdout !== null && /^\d+$/.test(stdout) ? Number(stdout) : null
 }
 
 export async function branchHasNoUnmergedChangesOnAnyTarget(
@@ -169,7 +171,12 @@ export async function branchHasNoUnmergedChangesOnAnyTarget(
     if (await branchMergesWithoutTreeChanges(runGit, targetOid, branchOid, capabilities)) {
       return true
     }
-    if (await hasBranchOnlyMergeCommits(runGit, targetOid, branchOid)) {
+    const branchOnlyMerges = await countBranchOnlyMergeCommits(runGit, targetOid, branchOid)
+    // Why: the exact-diff proof below skips merges, so it may run only when Git says there are none.
+    if (branchOnlyMerges === null) {
+      continue
+    }
+    if (branchOnlyMerges > 0) {
       if (
         await branchNetPatchMatchesTargetSquashCommit(
           runGit,
@@ -184,7 +191,7 @@ export async function branchHasNoUnmergedChangesOnAnyTarget(
       }
       continue
     }
-    if (await branchOnlyCommitsArePatchEquivalent(runGit, targetOid, branchOid)) {
+    if (await branchOnlyCommitsLandExactly(runGit, targetOid, branchOid)) {
       return true
     }
   }

@@ -21,6 +21,8 @@ import { layoutEditorViewOfOpenFile } from './open-file-layout-view'
 import { editorFileWorkspaces } from './workspace-editor-files'
 import { rekeyEditorBytesDocuments } from '@/components/editor/save/bytes/editor-bytes-document-boxes'
 import { handOffRenamedEditorModels } from '@/components/editor/model-lifetime/identity/editor-model-rename-handoff'
+import { codeNavigationHistory } from '@/store/code-intelligence/code-navigation-history'
+import { openFilesById } from '../file-ids/open-file-path-rekey'
 
 /** Main's renames in `workspaceId`: an owned edit-mode file's record moves from its old path; a view takes the new one. */
 function renamesOf(
@@ -84,7 +86,7 @@ export function renameEditorFilesThroughLayoutOwner(
   if (!planned.ok) {
     return planned
   }
-  const before = new Map(state.openFiles.map((file) => [file.id, file]))
+  const before = openFilesById(state)
   const after = new Map((planned.patch.openFiles ?? []).map((file) => [file.id, file]))
   const rekeyHere = (own: readonly OpenFilePathRekey[]) => (s: AppState) => {
     const next = rekeyOpenFilesPatch(s, own, moveOperationId)
@@ -94,6 +96,7 @@ export function renameEditorFilesThroughLayoutOwner(
     // Why here: this runs as the rename lands, so the old tab's close never frees its bytes.
     rekeyEditorBytesDocuments(own)
     handOffRenamedEditorModels(s, own)
+    codeNavigationHistory.rekeyOpenFiles(before, own)
     return next.patch
   }
   const byWorktree = new Map<string, OpenFilePathRekey[]>()

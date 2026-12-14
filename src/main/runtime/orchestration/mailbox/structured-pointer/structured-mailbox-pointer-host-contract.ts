@@ -3,7 +3,6 @@ import type { AgentMessageSource } from '../../../../../shared/agent-session/jou
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { OrchestrationCliCommand } from '../../workers/launch/orchestration-cli-command'
 import type { OrchestrationMessageWaiter } from '../terminal-pointer/mailbox-pointer-eligibility'
-import type { StructuredPointerTarget } from './structured-mailbox-pointer-delivery'
 import type { SenderSnapshotResolver } from '../senders/agent-message-sender'
 import type { BotItemReportFact } from '../../../../../shared/bots/bot-item-report-hint'
 /** What the structured mailbox lane needs from a chat host: ordinary sends, and reads of what became of them. */
@@ -27,6 +26,12 @@ export type StructuredPointerSendOutcome =
   /** A check took or a waiter claimed its mail before admission; nothing ran. */
   | { kind: 'obsolete' }
 
+export type StructuredPointerTarget = {
+  sessionId: string
+  /** Direct peer mail has no Dispatch; that absence must not prevent worker nudges. */
+  dispatchId: string | null
+}
+
 export type StructuredMailboxPointerHost = {
   send: (input: {
     sessionId: string
@@ -42,6 +47,10 @@ export type StructuredMailboxPointerHost = {
   observeMail?: (attempt: JournalMailAttempt) => Promise<JournalMailObservation>
   /** Have the chat's queue look again: a card it passed over may be decidable now. */
   wakeQueue: (sessionId: string) => void
+  /** A send would start a turn now: nothing running and nothing holding the queue. */
+  idle?: (sessionId: string) => Promise<boolean>
+  /** The card still waits its turn in the chat's queue: not handed over, returned or held. */
+  waitingCard?: (sessionId: string, operationId: string) => Promise<boolean>
   /** Restored mail reached an idle chat: lift a mail-only restart hold and wake its queue. */
   wakeRestoredMailQueue?: (sessionId: string) => Promise<void>
   /** Delete a waiting card and report its actual withdrawal or handoff outcome. */

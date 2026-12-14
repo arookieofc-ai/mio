@@ -329,6 +329,21 @@ export function createRemoteRuntimePtyTransport(
   let sameHandleEndReuseHandle: string | null = null
   let sameHandleEndReuseCount = 0
   let sameHandleEndReuseAttachedAt: number | null = null
+  // Why counted: one "no PTY" answer can be a host mount race; a second in a row is a terminal to wait for.
+  let noPtyRefusal: { handle: string; count: number } | null = null
+  // The published surface a parked pane already tried; only different evidence is worth another check.
+  let noPtyPark: {
+    handle: string
+    incarnationId: string | null
+    sawPending: boolean
+    retry: (epoch: number) => void
+  } | null = null
+  // A user's wake (a reconnect gesture) marks the activation it starts as the user's, never a machine retry's.
+  let userWakeRequested = false
+  // Why: a wake is spent once a terminal binds or recovery settles; a leftover one would wake the next attempt.
+  const clearUserWake = (): void => {
+    userWakeRequested = false
+  }
   let attachGeneration = 0
   let subscriptionGeneration = 0
   // A terminal this pane just created has no history, so an empty first image there is not a gap.
@@ -438,6 +453,10 @@ export function createRemoteRuntimePtyTransport(
     inputReadySubscription = null
     const leftLatchForRetry = previousRecoveryPhase === 'disconnected' && recovery.isActive
     previousRecoveryPhase = recovery.currentPhase
+    // Why: a wake belongs to the attempt it started; a failed or parked one must not wake a later reconnect.
+    if (recovery.currentPhase !== 'recovering' || recovery.awaitingExternalTrigger) {
+      clearUserWake()
+    }
     if (recovery.currentPhase === 'disposed') {
       clearPublishedHandleWait()
       disconnectedInputGrace.reset()
@@ -466,6 +485,8 @@ export function createRemoteRuntimePtyTransport(
       settleSignInConnectWait()
     }
     if (recovery.currentPhase === 'idle') {
+      noPtyRefusal = null
+      noPtyPark = null
       recoveryCause = null
       autoRecoveryWindowSpent = false
       // Why before the reset: input that outlived the grace must not release into the recovered pane.
@@ -717,6 +738,7 @@ export function createRemoteRuntimePtyTransport(
       attempt: recovery.attemptCount,
       ...(recoveryCause && recovery.currentPhase !== 'idle' ? { cause: recoveryCause } : {}),
       ...(recovery.awaitingExternalTrigger ? { waiting: true as const } : {}),
+      ...(noPtyParkActive() ? { waitReason: 'no-pty' as const } : {}),
       ...(ownership
         ? { reason: 'ownership' as const }
         : awaitingSignIn
@@ -727,7 +749,7 @@ export function createRemoteRuntimePtyTransport(
 
   function emitRecoveryState(force = false): void {
     const state = getRecoveryState()
-    const key = `${state.phase}:${state.epoch}:${state.attempt}:${state.reason ?? ''}:${state.cause ?? ''}:${state.waiting ?? ''}`
+    const key = `${state.phase}:${state.epoch}:${state.attempt}:${state.reason ?? ''}:${state.cause ?? ''}:${state.waiting ?? ''}:${state.waitReason ?? ''}`
     if (!force && key === lastRecoveryStateKey) {
       return
     }
@@ -1122,7 +1144,12 @@ export function createRemoteRuntimePtyTransport(
           request === 'list'
             ? (await listHostSessionTabs(worktreeId, requestRemainingMs)).snapshot
             : // Reconnect is machinery, not user wake; leave intentionally slept pending panes asleep.
-              await activateHostSessionSurface(hostTabId, worktree, 'automatic', requestRemainingMs)
+              await activateHostSessionSurface(
+                hostTabId,
+                worktree,
+                userWakeRequested ? 'user' : 'automatic',
+                requestRemainingMs
+              )
         lastRequestError = null
         const nextHandle = findReadyHostSessionHandle(listed, hostTabId)
         if (nextHandle) {
@@ -2615,6 +2642,25 @@ export function createRemoteRuntimePtyTransport(
           retireRemoteTerminalId(-1)
           return
         }
+        if (noPtyPark && noPtyParkActive()) {
+          if (!update.terminalHandle) {
+            noPtyPark.sawPending = true
+            return
+          }
+          if (update.terminalHandle === previousHandle) {
+            // Why: snapshots republish on every sibling title or status change; only a re-minted surface
+            // or a new process behind the handle is worth a check.
+            if (
+              noPtyPark.sawPending ||
+              (update.incarnationId != null && update.incarnationId !== noPtyPark.incarnationId)
+            ) {
+              recovery.retryNow()
+            }
+            return
+          }
+          // Why: the replacement handle attaches below, so the parked retry must not fire over it.
+          recovery.begin()
+        }
         if (!update.terminalHandle) {
           return
         }
@@ -2660,6 +2706,52 @@ export function createRemoteRuntimePtyTransport(
     )
   }
 
+  // Why derived: any failure that replaces the parked retry ends the park without its own bookkeeping.
+  function noPtyParkActive(): boolean {
+    return noPtyPark?.handle === handle && recovery.hasPendingRetry(noPtyPark.retry)
+  }
+
+  // Parks with no timer until the host publishes new evidence, the connection changes, or the user asks.
+  function parkNoConnectedPty(refusedHandle: string): boolean {
+    // Why web surfaces only: other panes have no publish feed to wake a timer-less park (#27178).
+    if (handle !== refusedHandle || !tabId || !isWebTerminalSurfaceTabId(tabId) || !worktreeId) {
+      return false
+    }
+    const retry = (nextEpoch: number): void => {
+      // Why: firing from a latched park opens a fresh window, so a publish during this check is not a post-deadline probe.
+      autoRecoveryWindowSpent = false
+      clearPublishedHandleWait()
+      scheduleResubscribeAfterTransportClose(getRecoveryReplacementPolicy(refusedHandle), nextEpoch)
+    }
+    // Why before parking: the park announces itself, and that state must already name its reason.
+    noPtyPark = {
+      handle: refusedHandle,
+      incarnationId: authoritativePtyIncarnationId,
+      sawPending: false,
+      retry
+    }
+    if (!recovery.parkRetryForExternalTrigger(recovery.currentEpoch, retry)) {
+      noPtyPark = null
+      return false
+    }
+    waitForPublishedHostSessionHandle(toHostSessionTabId(tabId), refusedHandle)
+    return true
+  }
+
+  // Why the generation first: one refusal arrives as several frames, possibly before subscribe resolves;
+  // fencing them keeps one refusal from counting twice or installing the refused stream.
+  function handleStreamNoConnectedPty(refusedHandle: string, refusedPtyId: string | null): void {
+    subscriptionGeneration += 1
+    closeMultiplexedStream()
+    const count = noPtyRefusal?.handle === refusedHandle ? noPtyRefusal.count + 1 : 1
+    noPtyRefusal = { handle: refusedHandle, count }
+    if (count < 2 || !parkNoConnectedPty(refusedHandle)) {
+      // Host window mount timeouts prove no exit; back off and resubscribe so the host can mount the pane.
+      scheduleResubscribeAfterBackoff()
+    }
+    retireIfHostRecordsExit(refusedHandle, refusedPtyId)
+  }
+
   function handleRemoteTerminalError(error: unknown): void {
     const message = runtimeTerminalErrorMessage(error)
     if (message.includes(ownerChanged)) {
@@ -2692,6 +2784,10 @@ export function createRemoteRuntimePtyTransport(
       return
     }
     if (message.includes('no_connected_pty')) {
+      if (noPtyParkActive()) {
+        // Why: a late RPC repeating the answer the pane is parked on must not restart the retry ladder.
+        return
+      }
       // Host window mount timeouts prove no exit; back off and resubscribe so the host can mount the pane.
       const refusedHandle = handle
       closeMultiplexedStream()
@@ -3170,6 +3266,8 @@ export function createRemoteRuntimePtyTransport(
           subscriptionAttached = true
           setAttachmentReady(true)
           connecting = false
+          // Why: a terminal bound to this attempt spends the wake that asked for it.
+          clearUserWake()
           markRecoveryHealthy({
             id: subscribedPtyId!,
             replay: '',
@@ -3235,7 +3333,12 @@ export function createRemoteRuntimePtyTransport(
           }
         },
         onError: (message) => {
-          if (isCurrentSubscription()) {
+          if (!isCurrentSubscription()) {
+            return
+          }
+          if (message.includes('no_connected_pty')) {
+            handleStreamNoConnectedPty(subscribedHandle, subscribedPtyId)
+          } else {
             handleRemoteTerminalError(message)
           }
         },
@@ -4021,6 +4124,7 @@ export function createRemoteRuntimePtyTransport(
 
   function resetTransportForTeardown(): void {
     settleSignInConnectWait()
+    clearUserWake()
     lifecycleEpoch += 1
     attachGeneration += 1
     discardPendingInput()
@@ -4211,6 +4315,26 @@ export function createRemoteRuntimePtyTransport(
         return false
       }
       return replayLastTransportEntryPoint()
+    },
+
+    wakeForUse() {
+      // Why: a parked retry fires only on an outside trigger, and the user's wake is one; a latched
+      // park opens a fresh window through retryNow, so a publish during the check is not a post-deadline probe.
+      if (destroyed || terminalEnded || recovery.currentPhase === 'idle') {
+        return
+      }
+      // Why the edge only: one wake per gesture; a retry per key would cancel backoff and flap the banner.
+      if (userWakeRequested) {
+        return
+      }
+      userWakeRequested = true
+      // Why: with no attempt to carry it, a wake would linger until some reconnect much later.
+      if (
+        !recovery.retryNow() &&
+        (recovery.currentPhase !== 'recovering' || recovery.awaitingExternalTrigger)
+      ) {
+        clearUserWake()
+      }
     },
 
     retryRecovery() {

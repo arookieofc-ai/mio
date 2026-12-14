@@ -110,7 +110,7 @@ export type StructuredAgentSessionState = AgentSessionCurrentRequestsState & {
 
 export type StructuredAgentSessionAction =
   | { type: 'loading' }
-  | { type: 'trim-history' }
+  | { type: 'trim-history'; ownLimit?: number }
   | { type: 'requests-marker'; marker: AgentSessionCurrentRequestsMarker }
   | {
       type: 'requests-complete'
@@ -150,7 +150,7 @@ export function reduceStructuredAgentSession(
   receivedAt: number = Date.now()
 ): StructuredAgentSessionState {
   if (action.type === 'trim-history') {
-    return trimStructuredAgentSessionHistory(state)
+    return trimStructuredAgentSessionHistory(state, action.ownLimit)
   }
   if (action.type === 'requests-marker') {
     return { ...state, ...applyCurrentRequestsMarker(state, action.marker) }

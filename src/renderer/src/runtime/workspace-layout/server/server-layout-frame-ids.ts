@@ -53,23 +53,36 @@ function tabIdRule(kind: string): 'terminal' | 'kept' {
   return rule
 }
 
-/** A server editor tab names its file by path or by owned id; the desktop always uses the owned id. */
-function desktopEditorEntityId(
-  entityId: string,
+/** Pre-index a server layout's editor files once so translating all tabs stays O(tabs + files). */
+function createDesktopEditorEntityIdResolver(
   layout: PublishedWorkspaceLayout,
   environmentId: string
-): string {
-  const filePath =
-    layout.editorFiles.find(
-      (candidate) =>
-        ownedEditorFileId(candidate.filePath, layout.worktreeId, candidate.runtimeEnvironmentId) ===
-        entityId
-    )?.filePath ??
-    // Why only the path: every desktop record of a server file is owned by that server, whichever server record a bare path names.
-    (layout.editorFiles.some((candidate) => candidate.filePath === entityId) ? entityId : null)
-  return filePath === null
-    ? entityId
-    : ownedEditorFileId(filePath, layout.worktreeId, environmentId)
+): (entityId: string) => string {
+  const barePaths = new Set(layout.editorFiles.map((candidate) => candidate.filePath))
+  let byOwnedId: Map<string, string> | null = null
+  return (entityId: string): string => {
+    let filePath: string | null = null
+    if (entityId.startsWith('editor:')) {
+      if (!byOwnedId) {
+        byOwnedId = new Map()
+        for (const candidate of layout.editorFiles) {
+          const owned = ownedEditorFileId(
+            candidate.filePath,
+            layout.worktreeId,
+            candidate.runtimeEnvironmentId
+          )
+          if (!byOwnedId.has(owned)) {
+            byOwnedId.set(owned, candidate.filePath)
+          }
+        }
+      }
+      filePath = byOwnedId.get(entityId) ?? null
+    }
+    filePath ??= barePaths.has(entityId) ? entityId : null
+    return filePath === null
+      ? entityId
+      : ownedEditorFileId(filePath, layout.worktreeId, environmentId)
+  }
 }
 
 /** The handle session.tabs gives a server terminal tab's pane; null while it has none. */
@@ -95,10 +108,10 @@ function desktopPane(
 
 function desktopTab(
   tab: PublishedTab,
-  layout: PublishedWorkspaceLayout,
   host: ExecutionHostId,
   environmentId: string,
-  handleOf: ServerTerminalHandleOf
+  handleOf: ServerTerminalHandleOf,
+  resolveEditorEntityId: (entityId: string) => string
 ): PublishedTab {
   const terminal = tabIdRule(tab.kind) === 'terminal'
   return {
@@ -108,7 +121,7 @@ function desktopTab(
     entityId: terminal
       ? toWebTerminalSurfaceTabId(tab.entityId)
       : tab.kind === 'editor'
-        ? desktopEditorEntityId(tab.entityId, layout, environmentId)
+        ? resolveEditorEntityId(tab.entityId)
         : tab.entityId,
     executionHostId: host,
     ...(tab.terminal
@@ -137,6 +150,7 @@ export function serverLayoutForDesktop(
   handleOf: ServerTerminalHandleOf
 ): PublishedWorkspaceLayout {
   const host = toRuntimeExecutionHostId(environmentId)
+  const resolveEditorEntityId = createDesktopEditorEntityIdResolver(layout, environmentId)
   const terminalEntityByTabId = new Map(
     layout.tabs
       .filter((tab) => tabIdRule(tab.kind) === 'terminal')
@@ -149,14 +163,15 @@ export function serverLayoutForDesktop(
   return {
     ...layout,
     groups: layout.groups.map((group) => ({ ...group, tabIds: group.tabIds.map(tabId) })),
-    tabs: layout.tabs.map((tab) => desktopTab(tab, layout, host, environmentId, handleOf)),
+    tabs: layout.tabs.map((tab) =>
+      desktopTab(tab, host, environmentId, handleOf, resolveEditorEntityId)
+    ),
     editorFiles: layout.editorFiles.map((file) => desktopEditorFile(file, environmentId)),
     browserTabs: layout.browserTabs
   }
 }
 
-/** A desktop editor file id as the server knows it: its own file, owned by no environment; unchanged
- *  when no record names it (`desktopEditorEntityId` then hands it back unchanged too). */
+/** Translate a desktop editor file id to the server's local id when a record names it. */
 export function serverEditorFileId(
   fileId: string,
   worktreeId: string,

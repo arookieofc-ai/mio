@@ -68,7 +68,8 @@ export async function stopStructuredWorker(
   identity: StructuredWorkerIdentity,
   runtime?: StructuredSessionSurfaceRuntime &
     Pick<MioRuntimeService, 'forgetStructuredSessionMail'>,
-  admitClose?: (work: StructuredAgentSessionCloseWork) => boolean
+  admitClose?: (work: StructuredAgentSessionCloseWork) => boolean,
+  keepPersonInputAfter?: number
 ): Promise<StructuredWorkerStopOutcome> {
   const closed = new Set<string>()
   // Any close this stop issued, so a later session's failure cannot erase an earlier close.
@@ -91,6 +92,7 @@ export async function stopStructuredWorker(
     const outcome = await closeStructuredAgentSessionChild(sessionId, {
       ...(runtime ? { runtime } : {}),
       ...(admitClose ? { admitClose } : {}),
+      ...(keepPersonInputAfter !== undefined ? { keepPersonInputAfter } : {}),
       // Release redrive after close but before proof; an unsettled close returns early, leaving an unowned subscription otherwise.
       afterClose: () => releaseStructuredWorkerSession(identity.sessionId, runtime)
     })

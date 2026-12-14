@@ -3,13 +3,16 @@ import { trimBoundedCollection } from '../../../shared/collections/bounded-colle
 import { requestSessionSearchRoots } from './session-scanner-service-root-request'
 import { aiVaultScanWork, trackAiVaultScanProgress } from '../scan-lifecycle/ai-vault-scan-progress'
 import type { AiVaultScanWork } from '../../../shared/ai-vault/scanning/ai-vault-scan-progress'
-import type { AiVaultListResult } from '../../../shared/ai-vault/contracts/ai-vault-types'
+import type {
+  AiVaultListResult,
+  AiVaultSession
+} from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { readAiVaultFirstUserPrompt } from '../prompts/session-first-user-prompt-read'
 import {
   flushSessionParseCachePersist,
   initSessionParseCachePersistence
 } from '../parse-cache/session-parse-cache-persistence'
-import { scanAiVaultSessions } from '../session-scanner'
+import { scanAiVaultSessionsPaged } from '../session-scanner'
 import { invalidateSessionParseCacheEntry } from '../parse-cache/session-parse-cache-store'
 import { SessionScannerServiceSearch } from './session-scanner-service-search'
 import {
@@ -32,6 +35,7 @@ import {
   noteWslDistroMayHaveStopped,
   noteWslDistroWoken
 } from '../../wsl/discovery/wsl-background-distro-gate'
+import { sendAiVaultServiceResult } from './session-scanner-service-result-stream'
 
 if (!process.send) {
   throw new Error('AI Vault service requires a parent IPC channel.')
@@ -47,6 +51,7 @@ const controllers = new Map<number, AbortController>()
 const cancelled = new Set<number>()
 const pending = new Set<number>()
 const titleIndex = new Map<string, CachedAiVaultSessionTitle>()
+let titleIndexGeneration = 0
 const invalidatedPaths = new Set<string>()
 const sessionSearch = new SessionScannerServiceSearch(requestSessionSearchRoots)
 let initialized = false
@@ -65,92 +70,97 @@ function titleKey(request: { agent: string; sessionId: string }): string {
 async function scanReportingProgress(
   request: Extract<AiVaultServiceRequest, { operation: 'scan' }>,
   signal: AbortSignal
-): Promise<{ result: AiVaultListResult; work: AiVaultScanWork | null }> {
+): Promise<{
+  result: AiVaultListResult
+  work: AiVaultScanWork | null
+  pages?: (pageSize: number) => AsyncGenerator<AiVaultSession[]>
+  unconfirmed?: true
+}> {
   const stopProgress = trackAiVaultScanProgress(signal, (work) =>
     send({ type: 'progress', id: request.id, work })
   )
   try {
-    const result = await scanAiVaultSessions({ ...request.options, signal })
-    return { result, work: aiVaultScanWork(signal) }
+    const scan = await scanAiVaultSessionsPaged({ ...request.options, signal })
+    return { ...scan, work: aiVaultScanWork(signal) }
   } finally {
     stopProgress()
   }
 }
 
-async function executeRequest(request: AiVaultServiceRequest): Promise<AiVaultServiceResultValue> {
+// An invalidation during paging cleared the title index; later pages must not refill it.
+function cacheSessionTitles(sessions: readonly AiVaultSession[], generation: number): void {
+  if (generation !== titleIndexGeneration) {
+    return
+  }
+  for (const session of sessions) {
+    if ((session.agent === 'claude' || session.agent === 'codex') && session.title.trim()) {
+      cacheServiceTitle(titleIndex, {
+        agent: session.agent,
+        sessionId: session.sessionId,
+        title: session.title.trim(),
+        ...(session.titleKind ? { kind: session.titleKind } : { transcriptPath: session.filePath })
+      })
+    }
+  }
+}
+
+async function executeRequest(
+  request: AiVaultServiceRequest,
+  signal: AbortSignal
+): Promise<AiVaultServiceResultValue> {
+  if (sessionSearch.handles(request)) {
+    return sessionSearch.execute(request, signal)
+  }
+  if (request.operation === 'titles') {
+    const requests = await resolveHostReadableAiVaultTitleRequests(request.requests, signal)
+    return {
+      operation: 'titles',
+      value: await readAiVaultSessionTitlesFromFiles(requests, {
+        signal,
+        cache: {
+          get: (entry) => titleIndex.get(titleKey(entry)) ?? null,
+          set: (title) => cacheServiceTitle(titleIndex, title)
+        }
+      })
+    }
+  }
+  // These readers ignore the abort signal; OPERATIONS_IGNORING_CANCEL in the deadline module relies on it.
+  if (request.operation === 'subagents') {
+    return {
+      operation: 'subagents',
+      value: await listLocalAiVaultSubagentSessions(request.request)
+    }
+  }
+  if (request.operation === 'firstPrompt') {
+    return {
+      operation: 'firstPrompt',
+      value: await readAiVaultFirstUserPrompt(request.request)
+    }
+  }
+  const startedAt = performance.now()
+  const { result, work, pages } = await scanReportingProgress(request, signal)
+  return {
+    operation: 'scan',
+    value: { result, durationMs: performance.now() - startedAt, work },
+    ...(pages ? { pages } : {})
+  }
+}
+
+async function handleRequest(request: AiVaultServiceRequest): Promise<void> {
   const controller = new AbortController()
   controllers.set(request.id, controller)
   try {
     if (cancelled.delete(request.id)) {
       controller.abort()
     }
-    if (sessionSearch.handles(request)) {
-      return await sessionSearch.execute(request, controller.signal)
-    }
-    if (request.operation === 'titles') {
-      const requests = await resolveHostReadableAiVaultTitleRequests(
-        request.requests,
-        controller.signal
-      )
-      return {
-        operation: 'titles',
-        value: await readAiVaultSessionTitlesFromFiles(requests, {
-          signal: controller.signal,
-          cache: {
-            get: (entry) => titleIndex.get(titleKey(entry)) ?? null,
-            set: (title) => cacheServiceTitle(titleIndex, title)
-          }
-        })
-      }
-    }
-    // These readers ignore the abort signal; OPERATIONS_IGNORING_CANCEL in the deadline module relies on it.
-    if (request.operation === 'subagents') {
-      return {
-        operation: 'subagents',
-        value: await listLocalAiVaultSubagentSessions(request.request)
-      }
-    }
-    if (request.operation === 'firstPrompt') {
-      return {
-        operation: 'firstPrompt',
-        value: await readAiVaultFirstUserPrompt(request.request)
-      }
-    }
-    const startedAt = performance.now()
-    const { result, work } = await scanReportingProgress(request, controller.signal)
-    for (const session of result.sessions) {
-      if ((session.agent === 'claude' || session.agent === 'codex') && session.title.trim()) {
-        cacheServiceTitle(titleIndex, {
-          agent: session.agent,
-          sessionId: session.sessionId,
-          title: session.title.trim(),
-          ...(session.titleKind
-            ? { kind: session.titleKind }
-            : { transcriptPath: session.filePath })
-        })
-      }
-    }
-    return {
-      operation: 'scan',
-      value: { result, durationMs: performance.now() - startedAt, work }
-    }
-  } finally {
-    controllers.delete(request.id)
-    cancelled.delete(request.id)
-    for (const path of invalidatedPaths) {
-      invalidateSessionParseCacheEntry(path)
-    }
-    // Stop re-evicting paths once every read that could overlap the invalidation has finished.
-    if (controllers.size === 0) {
-      invalidatedPaths.clear()
-    }
-  }
-}
-
-async function handleRequest(request: AiVaultServiceRequest): Promise<void> {
-  try {
-    const value = await executeRequest(request)
-    send({ type: 'result', id: request.id, ...value })
+    const titleGeneration = titleIndexGeneration
+    const value = await executeRequest(request, controller.signal)
+    await sendAiVaultServiceResult(
+      request.id,
+      value,
+      () => controller.signal.aborted,
+      (sessions) => cacheSessionTitles(sessions, titleGeneration)
+    )
   } catch (error) {
     send({
       type: 'error',
@@ -160,6 +170,15 @@ async function handleRequest(request: AiVaultServiceRequest): Promise<void> {
     })
   } finally {
     pending.delete(request.id)
+    controllers.delete(request.id)
+    cancelled.delete(request.id)
+    for (const path of invalidatedPaths) {
+      invalidateSessionParseCacheEntry(path)
+    }
+    // Stop re-evicting paths once every read that could overlap the invalidation has finished.
+    if (controllers.size === 0) {
+      invalidatedPaths.clear()
+    }
   }
 }
 
@@ -239,6 +258,7 @@ process.on('message', (raw: AiVaultServiceParentMessage) => {
     }
     trimBoundedCollection(invalidatedPaths, 4_096)
     titleIndex.clear()
+    titleIndexGeneration++
     send({ type: 'invalidated', generation: raw.generation })
     return
   }

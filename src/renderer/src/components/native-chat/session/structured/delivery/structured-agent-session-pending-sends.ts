@@ -14,6 +14,8 @@ export type StructuredAgentSessionPendingSend = {
   usageLimitContinuationOfTurnItemId?: string
   /** Only sending is live work; settled content stays until the host records it or the chat closes. */
   phase: 'sending' | 'recorded' | 'unconfirmed'
+  /** Waiting on staged attachment uploads; a renderer teardown returns it unsent to the composer. */
+  uploadState?: 'uploading' | 'failed'
   /** A read past this acknowledgement supersedes the echo even when its row is off-page. */
   recordedCursor?: AgentJournalCursor
   /** Captured placement only, never evidence that the host received this input. */

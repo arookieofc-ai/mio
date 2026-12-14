@@ -1,31 +1,7 @@
 import type { GitCapabilityCache } from '../commands/git-capability-cache'
 import type { GitBranchCleanupExec } from './git-branch-cleanup'
 import { isUnsupportedMergeTreeWriteTreeError } from './git-merge-tree-capability'
-
-export async function readOptionalGitStdout(
-  runGit: GitBranchCleanupExec,
-  argv: string[],
-  options?: { stdin?: string }
-): Promise<string | null> {
-  try {
-    const { stdout } = await runGit(argv, options)
-    return stdout.trim() || null
-  } catch {
-    return null
-  }
-}
-
-export async function readOptionalGitRawStdout(
-  runGit: GitBranchCleanupExec,
-  argv: string[]
-): Promise<string | null> {
-  try {
-    const { stdout } = await runGit(argv)
-    return stdout || null
-  } catch {
-    return null
-  }
-}
+import { readOptionalGitRawStdout, readOptionalGitStdout } from './git-optional-stdout'
 
 /** `merge-tree --write-tree` exits 1 on a conflict after printing the merged tree's ID first. */
 function printedMergedTreeId(error: unknown): boolean {
@@ -78,22 +54,6 @@ export async function branchMergesWithoutTreeChanges(
     `${targetOid}^{tree}`
   ])
   return Boolean(mergedTree && targetTree && mergedTree.split(/\r?\n/)[0] === targetTree)
-}
-
-export async function branchOnlyCommitsArePatchEquivalent(
-  runGit: GitBranchCleanupExec,
-  targetOid: string,
-  branchRef: string
-): Promise<boolean> {
-  const stdout = await readOptionalGitStdout(runGit, ['cherry', targetOid, branchRef])
-  if (stdout === null) {
-    return false
-  }
-  const lines = stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-  return lines.every((line) => line.startsWith('-'))
 }
 
 function parsePatchId(stdout: string | null): string | null {

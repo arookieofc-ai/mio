@@ -17,7 +17,7 @@ import type {
 } from './code-intelligence-types'
 import { beginWorkspaceReferenceSearch } from './workspace-reference-search'
 import { showCodeDefinitionPreview } from './code-definition-preview'
-import { CodeNavigationHistory } from './code-navigation-history'
+import { codeNavigationHistory as navHistory } from './code-navigation-history'
 
 function navigateToPosition(loc: SourcePosition): void {
   if (loc.workspace) {
@@ -27,7 +27,6 @@ function navigateToPosition(loc: SourcePosition): void {
   }
 }
 
-const navHistory = new CodeNavigationHistory()
 const liveBufferReaders = new Map<string, () => string>()
 let listenersInstalled = false
 let hintTimer: ReturnType<typeof setTimeout> | null = null

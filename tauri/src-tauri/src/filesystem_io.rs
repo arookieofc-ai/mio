@@ -234,6 +234,14 @@ fn should_ignore_watch_path(path: &Path) -> bool {
 fn map_notify_event(event: Event) -> Vec<FsChangeEventDto> {
     let kind = match event.kind {
         EventKind::Create(_) => "create",
+        EventKind::Modify(notify::event::ModifyKind::Metadata(
+            notify::event::MetadataKind::Extended,
+        )) => return Vec::new(),
+        EventKind::Modify(notify::event::ModifyKind::Metadata(
+            notify::event::MetadataKind::Other,
+        )) if event.info() == Some("meta: finder info") => {
+            return Vec::new();
+        }
         EventKind::Modify(_) => "update",
         EventKind::Remove(_) => "delete",
         _ => return Vec::new(),

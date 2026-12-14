@@ -1,4 +1,5 @@
 import { unwrapHostRefusalIpcLines } from './terminal-error-ipc-unwrap'
+import { PANE_OWNER_UNASKED_DAEMON_ERROR } from '../../../../../shared/terminal/pty/lifecycle/pane-owner-unasked-daemon'
 import { translate } from '../../../i18n/i18n'
 import type { Translate } from '../../../i18n/use-translate'
 import {
@@ -120,6 +121,11 @@ export function isPaneOwnerUnverifiedError(error: string): boolean {
   return lines.length > 0 && lines.every((line) => line.includes(PANE_OWNER_UNVERIFIED_MARKER))
 }
 
+/** Held while a daemon this host never asked may still run the pane; quitting Mio releases it. */
+export function isPaneOwnerUnaskedDaemonError(error: string): boolean {
+  return error.includes(PANE_OWNER_UNASKED_DAEMON_ERROR)
+}
+
 /** Owner errors a reattach can recover from: the saved session is kept, and Retry asks again. */
 export function isPaneOwnerRecoveryError(error: string): boolean {
   const lines = error.split('\n').filter((line) => line.length > 0)
@@ -180,7 +186,14 @@ export function humanizeTerminalError(
           'auto.components.terminal.pane.TerminalErrorToast.ownerUnknown',
           "Mio couldn't verify this terminal's owner."
         )
-    humanized = humanized.replaceAll(PANE_OWNER_UNVERIFIED_MARKER, () => explanation)
+    humanized = humanized
+      .replaceAll(PANE_OWNER_UNASKED_DAEMON_ERROR, () =>
+        t(
+          'auto.components.terminal.pane.TerminalErrorToast.ownerUnaskedDaemon',
+          'An older terminal service may still be running this terminal, so Mio didn’t start a second copy. Quit and reopen Mio to try reconnecting it.'
+        )
+      )
+      .replaceAll(PANE_OWNER_UNVERIFIED_MARKER, () => explanation)
   }
   humanized = humanized.replaceAll(PANE_OWNER_CHANGED_MARKER, () =>
     t(

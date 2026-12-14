@@ -304,7 +304,7 @@ export function bindStartFreshSpawn(session: ConnectPanePtySession): void {
           return
         }
         if (ownerRefused) {
-          const retry = () => session.startFreshSpawn(startupOverride, options)
+          const retry = () => session.startFreshSpawn(startupOverride, options).then(Boolean)
           armPaneOwnerRetry(session, outputCallbacks.generation, retry, startupOverride)
           session.settlePaneAttachAttempt?.('failed')
           return

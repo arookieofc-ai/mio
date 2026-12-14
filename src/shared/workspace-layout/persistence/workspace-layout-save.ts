@@ -17,10 +17,16 @@ import {
   FACT_SESSION_FIELDS,
   VIEW_SESSION_FIELDS
 } from './workspace-layout-beside'
-import { editorFileKey, editorTabNamesFile } from '../editor-tabs/workspace-layout-editor-tab-file'
+import { editorFileKey, editorTabFile } from '../editor-tabs/workspace-layout-editor-tab-file'
+import { MIO_LAYOUT_OWNER_IS_MAIN } from '../layout-owner-switch'
 import type { LoadedWorkspaceLayout } from './workspace-layout-load-types'
 import { collectLayoutLeafIdsInOrder } from '../terminal-topology/terminal-pane-tree'
-import { paneKeyOf, tabsInOrder, type WorkspaceLayout } from '../workspace-layout-model'
+import {
+  paneKeyOf,
+  tabsInOrder,
+  type LayoutEditorFile,
+  type WorkspaceLayout
+} from '../workspace-layout-model'
 import { saveTabBarEntry, saveTerminalLayout, saveTerminalRow } from './workspace-layout-save-tabs'
 
 type WorkspaceMaps = {
@@ -102,11 +108,21 @@ function saveWorkspace(
   }
   if (workspace.editorFiles) {
     // Tabs own preview state; persist the file’s copy only when at least one tab is preview.
-    const previewTabs = workspace.tabs.filter((tab) => tab.kind === 'editor' && tab.isPreview)
+    const previewFiles = new Set<string | LayoutEditorFile>()
+    for (const tab of workspace.tabs) {
+      if (tab.kind === 'editor' && tab.isPreview) {
+        const file = MIO_LAYOUT_OWNER_IS_MAIN
+          ? editorTabFile(workspace, tab.entityId)
+          : tab.entityId
+        if (file !== undefined) {
+          previewFiles.add(file)
+        }
+      }
+    }
     session.openFilesByWorktree[key] = workspace.editorFiles.map((file): PersistedOpenFile => ({
       ...file,
       worktreeId,
-      ...(previewTabs.some((tab) => editorTabNamesFile(workspace, tab.entityId, file))
+      ...(previewFiles.has(MIO_LAYOUT_OWNER_IS_MAIN ? file : file.filePath)
         ? { isPreview: true }
         : {}),
       ...view.editorDrafts[key]?.[editorFileKey(file)]
