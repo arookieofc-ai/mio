@@ -93,6 +93,18 @@ export function accumulatorFoldResumeState(
   }
 }
 
+export function filenameSessionResumeState(
+  agent: AiVaultAgent,
+  file: FileWithMtime,
+  consumeRecordLine: (accumulator: SessionAccumulator, line: string) => void,
+  messages?: TranscriptMessageSink
+): ResumableSessionParseState {
+  return accumulatorFoldResumeState(
+    createAccumulator({ agent, file, sessionId: sessionIdFromFileName(file.path), messages }),
+    consumeRecordLine
+  )
+}
+
 export function finalizeSession(
   accumulator: SessionAccumulator,
   platform: NodeJS.Platform,

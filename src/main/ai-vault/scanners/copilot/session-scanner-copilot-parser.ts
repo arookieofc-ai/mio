@@ -6,9 +6,7 @@ import type {
 } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import {
-  accumulatorFoldResumeState,
-  createAccumulator,
-  sessionIdFromFileName,
+  filenameSessionResumeState,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionText } from '../../parsing/session-scanner-messages'
@@ -101,15 +99,7 @@ export function createCopilotSessionResumeState(
   file: FileWithMtime,
   messages?: TranscriptMessageSink
 ): ResumableSessionParseState {
-  return accumulatorFoldResumeState(
-    createAccumulator({
-      agent: 'copilot',
-      file,
-      sessionId: sessionIdFromFileName(file.path),
-      messages
-    }),
-    consumeCopilotRecordLine
-  )
+  return filenameSessionResumeState('copilot', file, consumeCopilotRecordLine, messages)
 }
 
 function extractTrustedFolder(value: unknown): string | null {

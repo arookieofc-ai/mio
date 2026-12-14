@@ -6,9 +6,7 @@ import type {
 } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import {
-  accumulatorFoldResumeState,
-  createAccumulator,
-  sessionIdFromFileName,
+  filenameSessionResumeState,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
 import { addSessionContent } from '../../parsing/session-scanner-messages'
@@ -61,15 +59,7 @@ export function createDroidSessionResumeState(
   file: FileWithMtime,
   messages?: TranscriptMessageSink
 ): ResumableSessionParseState {
-  return accumulatorFoldResumeState(
-    createAccumulator({
-      agent: 'droid',
-      file,
-      sessionId: sessionIdFromFileName(file.path),
-      messages
-    }),
-    consumeDroidRecordLine
-  )
+  return filenameSessionResumeState('droid', file, consumeDroidRecordLine, messages)
 }
 
 function consumeDroidMessage(
