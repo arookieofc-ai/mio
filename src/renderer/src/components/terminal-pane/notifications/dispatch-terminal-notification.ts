@@ -11,7 +11,7 @@ import { useAppStore } from '../../../store/index'
 import { isWorktreeNotificationDeliveryMuted } from '@/attention/worktree-notification-mute'
 import { resolveExplicitTerminalTitleAgentType as resolveCommittedTitleAgentType } from '../../../../../shared/agent-status/title/terminal-title-agent-type'
 import { buildAgentNotificationId } from '../../../../../shared/agent-status/presentation/agent-notification-id'
-import { agentMainAgentVerdict } from '../../../../../shared/agent-status/lifecycle/agent-main-agent-verdict'
+import { agentTurnNotificationFields } from '../../../../../shared/notifications/agent-turn-notification-fields'
 import { shareCompatibleTitleIdentityGroup } from '../../../../../shared/agent-status/title/agent-title-owner'
 import { isFreshNonDoneAgentStatus } from '../../../../../shared/agent-status/contracts/agent-status-freshness'
 import type {
@@ -161,6 +161,7 @@ export function dispatchTerminalNotification(
   }
   const agentNotificationStateStartedAt =
     eventAgentStatusSnapshot?.stateStartedAt ?? freshStoredAgentStatus?.stateStartedAt
+  const turnState = completionTurnState(event, agentStatus)
   const attentionDecision = resolveAgentAttention(
     {
       subject: { workspaceId: worktreeId, surfaceKey: event.paneKey },
@@ -170,7 +171,7 @@ export function dispatchTerminalNotification(
       hasFreshActivityEvidence: Boolean(agentStatus),
       coordinatorOnlyNews:
         event.source === 'agent-task-complete' &&
-        isCoordinatorOnlyNews(completionTurnState(event, agentStatus), () =>
+        isCoordinatorOnlyNews(turnState, () =>
           event.paneKey === undefined
             ? undefined
             : canonicalOrchestrationForRow(state, event.paneKey)
@@ -195,17 +196,10 @@ export function dispatchTerminalNotification(
 
   const sound = readAgentAttentionNotificationSound(state.settings ?? {})
   // Reused pane keys must not expose a prior turn’s prompt without a fresh current snapshot.
-  const agentSnapshot = agentStatus
-    ? {
-        agentType: agentStatus.agentType,
-        agentState: agentStatus.state,
-        agentPrompt: agentStatus.prompt,
-        agentToolName: agentStatus.toolName,
-        agentToolInput: agentStatus.toolInput,
-        agentLastAssistantMessage: agentStatus.lastAssistantMessage,
-        agentTurnOutcome: agentMainAgentVerdict(agentStatus) ?? undefined
-      }
-    : {}
+  const agentSnapshot =
+    event.source === 'agent-task-complete'
+      ? agentTurnNotificationFields(agentStatus, turnState, explicitTitleAgentType)
+      : {}
   const notificationId =
     event.source === 'agent-task-complete'
       ? buildAgentNotificationId({

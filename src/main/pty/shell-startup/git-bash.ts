@@ -62,6 +62,12 @@ export function getGitBashCandidatePaths(env: NodeJS.ProcessEnv = process.env): 
     )
   }
 
+  // Scoop puts only its shims dir on PATH and records the real root here.
+  const gitInstallRoot = readEnv(env, ['GIT_INSTALL_ROOT'])
+  if (gitInstallRoot) {
+    pushCandidate(candidates, seen, pathWin32.join(gitInstallRoot, 'bin', 'bash.exe'))
+  }
+
   const pathValue = readEnv(env, ['Path', 'PATH'])
   if (pathValue) {
     for (const rawSegment of pathValue.split(pathWin32.delimiter)) {
@@ -80,6 +86,9 @@ export function getGitBashCandidatePaths(env: NodeJS.ProcessEnv = process.env): 
       if (basename === 'cmd' && (parentBasename === 'git' || parentBasename === 'portablegit')) {
         pushCandidate(candidates, seen, pathWin32.join(parent, 'bin', 'bash.exe'))
         pushCandidate(candidates, seen, pathWin32.join(parent, 'usr', 'bin', 'bash.exe'))
+      } else if (basename === 'shims' && parentBasename === 'scoop') {
+        const scoopGitRoot = pathWin32.join(parent, 'apps', 'git', 'current')
+        pushCandidate(candidates, seen, pathWin32.join(scoopGitRoot, 'bin', 'bash.exe'))
       } else if (basename === 'git' || basename === 'portablegit') {
         pushCandidate(candidates, seen, pathWin32.join(segment, 'bin', 'bash.exe'))
         pushCandidate(candidates, seen, pathWin32.join(segment, 'usr', 'bin', 'bash.exe'))
@@ -93,7 +102,9 @@ export function getGitBashCandidatePaths(env: NodeJS.ProcessEnv = process.env): 
 /** The install-dir name alone proves the launcher shape; no filesystem probe needed. */
 function isLauncherShapedBashPath(shellPath: string): boolean {
   const normalized = pathWin32.normalize(shellPath).toLowerCase()
-  return /(?:^|\\)(?:git|portablegit)\\bin\\bash\.exe$/.test(normalized)
+  return /(?:^|\\)(?:git|portablegit|apps\\git\\(?:current|\d[^\\]*))\\bin\\bash\.exe$/.test(
+    normalized
+  )
 }
 
 export function resolveGitBashPath(options: GitBashPathOptions = {}): string | null {
@@ -252,7 +263,9 @@ function pathExists(path: string): Promise<boolean> {
 
 export function isGitForWindowsBashPath(shellPath: string): boolean {
   const normalized = pathWin32.normalize(shellPath).toLowerCase()
-  return /(?:^|\\)(?:git|portablegit)(?:\\usr)?\\bin\\bash\.exe$/.test(normalized)
+  return /(?:^|\\)(?:git|portablegit|apps\\git\\(?:current|\d[^\\]*))(?:\\usr)?\\bin\\bash\.exe$/.test(
+    normalized
+  )
 }
 
 /** Distinguish Git for Windows install roots from Cygwin/MSYS2 using Git-specific launchers. */

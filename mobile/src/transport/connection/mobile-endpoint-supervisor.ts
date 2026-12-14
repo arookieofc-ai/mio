@@ -73,9 +73,10 @@ export class MobileEndpointSupervisor {
       this.retryRelay(true)
     })
     // The race owns recovery and must book shared cooldown on failure; recoverRelay already guards stopped/background state.
-    this.directGrace = new MobileRelayDirectGraceTimer(dependencies, logical, hostId, () => {
+    const graceDeps = { logical, directProbe: () => this.directProbe, hysteresis: this.hysteresis }
+    this.directGrace = new MobileRelayDirectGraceTimer(dependencies, graceDeps, hostId, () =>
       this.retryRelay(true, true)
-    })
+    )
     this.sessionEstablisher = new MobileRelaySessionEstablisher({
       logical,
       controller: this.relayReconnect,
@@ -125,6 +126,8 @@ export class MobileEndpointSupervisor {
       canSchedule: () =>
         !dependencies.directUnavailable && this.isActive() && logical.getActivePath() === 'relay',
       canAttempt: () => this.isActive() && !this.operationInFlight,
+      adoptsAtOnce: () => logical.getState() !== 'connected',
+      onProbeResult: (reachable) => this.directGrace.recordDirectProbe(reachable),
       beginOperation: () => (this.operationInFlight = true),
       migrate: (client, path, abort) => this.logical.migrateTo(client, path, undefined, abort),
       onDirectMigrated: async () => {
@@ -230,11 +233,10 @@ export class MobileEndpointSupervisor {
 
   private isActive = (): boolean => !this.stopped && this.backgroundGrace.isForeground()
 
-  private readonly retryRelay = (forceReplacement = false, ownsRecovery = false): void => {
-    this.recoverRelay(forceReplacement, ownsRecovery).catch((error: unknown) =>
+  private readonly retryRelay = (forceReplacement = false, ownsRecovery = false): void =>
+    void this.recoverRelay(forceReplacement, ownsRecovery).catch((error: unknown) =>
       this.logRelay('relay recovery retry failed', String(error).slice(0, 80))
     )
-  }
 
   // forceReplacement bypasses live-direct guards; ownsRecovery books cooldown and retires stale sessions on failure.
   // Lease rotation leaves retry ownership to its timer.
@@ -252,7 +254,8 @@ export class MobileEndpointSupervisor {
     ownsRecovery ||= this.pendingReplace
     this.pendingReplace = false
     // Give connecting/handshaking direct its grace period before unforced relay recovery.
-    if (!forceReplacement && !this.relayReconnect.needsRecovery(this.logical.getState())) {
+    const needsRecovery = this.relayReconnect.needsRecovery(this.logical.getState())
+    if (!forceReplacement && (!needsRecovery || this.directGrace.holdsRelayForDirect())) {
       return
     }
     // Share cooldown across overlapping resume, revival and lease failures to prevent reconnect churn.

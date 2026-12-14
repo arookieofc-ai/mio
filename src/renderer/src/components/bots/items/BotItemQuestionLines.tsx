@@ -3,8 +3,7 @@
 // filled; the card's Needs you tag carries the color.
 // One question: a quick reply posts its words as the owner's comment, and Alt- or Shift-click puts them
 // in the comment box to add to first; Type your answer leads to the box. Several: every line at once
-// (BotItemQuestionStep), picks held until Send. Answered, a line reads "Question → answer", muted,
-// and the answer's own card is not drawn again.
+// (BotItemQuestionStep), picks held until Send. The owner’s reply also appears in the timeline.
 import { Pencil } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -48,6 +47,7 @@ export function BotItemQuestionLines({
   heldScope,
   waiting,
   answers = NO_ANSWERS,
+  answerOnOwnCard,
   byOrder,
   ended = null,
   onShowLive,
@@ -63,6 +63,7 @@ export function BotItemQuestionLines({
   waiting: boolean
   /** Per line, the owner comment that answered it. */
   answers?: readonly (BotItemEvent | null)[]
+  answerOnOwnCard?: boolean
   /** Per line, answered only by a comment naming no line: that comment shows as itself. */
   byOrder?: readonly boolean[]
   /** Why its open lines take no answer: a later ask replaced them, or the owner skipped them. */
@@ -115,7 +116,7 @@ export function BotItemQuestionLines({
           // Each line waits until its own reply; the agent stops waiting when it asks again or the item closes.
           const open = waiting && !answers[index] && !words
           const held = unsent?.[index]
-          if (words) {
+          if (words && !answerOnOwnCard) {
             return (
               <BotItemAnswerLine
                 key={decision.question}

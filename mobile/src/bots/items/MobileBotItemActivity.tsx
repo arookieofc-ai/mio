@@ -296,40 +296,36 @@ export function MobileBotItemActivity({
   return (
     <View>
       {entries.map((entry) =>
-        // Its wait shows under Status; an answer reads on its question's lines.
+        // Its wait shows under Status.
         entry.key === waitKey ? null : entry.kind === 'comment' ? (
-          entry.onAsk ? null : (
-            <MobileBotItemCommentCard
-              key={entry.key}
-              item={item}
-              // A reply already sent for this question answers it, before the host's read says so.
-              entry={
-                entry.waiting && (replied.unknown || replied.asks.has(entry.event.id))
-                  ? { ...entry, waiting: false }
-                  : entry
+          <MobileBotItemCommentCard
+            key={entry.key}
+            item={item}
+            // A reply already sent for this question answers it, before the host's read says so.
+            entry={
+              entry.waiting && (replied.unknown || replied.asks.has(entry.event.id))
+                ? { ...entry, waiting: false }
+                : entry
+            }
+            attachments={attachments}
+            ref={(node) => {
+              if (node) {
+                cards.current.set(entry.key, node)
+              } else {
+                cards.current.delete(entry.key)
               }
-              attachments={attachments}
-              ref={(node) => {
-                if (node) {
-                  cards.current.set(entry.key, node)
-                } else {
-                  cards.current.delete(entry.key)
-                }
-              }}
-              onShowQuestion={showQuestion(entry.replyTo?.eventId)}
-              onShowLive={
-                entry.ended === 'replaced' && liveAsk !== entry.key
-                  ? showQuestion(liveAsk ?? undefined)
-                  : null
-              }
-              sent={sent}
-              asking={asking}
-              onQuote={onQuote}
-              {...(flash?.id === entry.key
-                ? { flash: { at: flash.at, still, end: endFlash } }
-                : {})}
-            />
-          )
+            }}
+            onShowQuestion={showQuestion(entry.replyTo?.eventId)}
+            onShowLive={
+              entry.ended === 'replaced' && liveAsk !== entry.key
+                ? showQuestion(liveAsk ?? undefined)
+                : null
+            }
+            sent={sent}
+            asking={asking}
+            onQuote={onQuote}
+            {...(flash?.id === entry.key ? { flash: { at: flash.at, still, end: endFlash } } : {})}
+          />
         ) : (
           <View key={entry.key} style={styles.event}>
             <View style={styles.eventIcon}>

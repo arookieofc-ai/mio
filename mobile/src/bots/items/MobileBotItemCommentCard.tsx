@@ -44,7 +44,7 @@ export function MobileBotItemCommentCard({
     Partial<
       Pick<
         Extract<BotItemActivityEntry, { kind: 'comment' }>,
-        'answers' | 'byOrder' | 'ended' | 'beside'
+        'answers' | 'answerOnOwnCard' | 'byOrder' | 'ended' | 'beside'
       >
     >
   attachments: MobileBotItemAttachmentSource
@@ -121,6 +121,7 @@ export function MobileBotItemCommentCard({
             askId={event.id}
             waiting={waiting}
             answers={entry.answers}
+            answerOnOwnCard={entry.answerOnOwnCard}
             byOrder={entry.byOrder}
             ended={entry.ended}
             onShowLive={onShowLive ?? undefined}

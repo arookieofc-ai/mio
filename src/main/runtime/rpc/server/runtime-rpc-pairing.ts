@@ -176,7 +176,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   }
 
   // Null when the registry is missing or unreadable: an empty list would revoke every phone.
-  private listRelayedPhones(): { phoneKey: string; name: string }[] | null {
+  protected listRelayedPhones(): { phoneKey: string; name: string }[] | null {
     const registry = this.deviceRegistry
     if (!registry?.isReadable()) {
       return null
@@ -186,8 +186,12 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       .listDevices()
       .filter(
         // Phones delegated by another desktop remain that desktop's relay responsibility.
+        // Keep still-authorized bearer anchors until their bearer is actually retired on keyed sign-in.
         (device) =>
-          device.scope === 'mobile' && device.lastSeenAt > 0 && device.parentDeviceId === undefined
+          device.scope === 'mobile' &&
+          device.lastSeenAt > 0 &&
+          device.parentDeviceId === undefined &&
+          device.bearerRetired !== true
       )
       .map((device) => ({
         phoneKey: device.deviceId,

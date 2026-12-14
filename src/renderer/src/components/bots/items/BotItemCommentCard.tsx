@@ -37,7 +37,7 @@ import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
  *  each side, at the card's hairline, so the two translucent strokes never overlap into a brighter dot;
  *  the spacing part scales with the card's padding at any root font size. */
 const QUESTION_RULE =
-  '-ml-[calc(var(--spacing)*9-1px)] -mr-[calc(var(--spacing)*2-1px)] mt-2.5 border-t border-border pl-[calc(var(--spacing)*9-1px)] pr-[calc(var(--spacing)*2-1px)] pt-2.5'
+  '-ml-[calc(var(--spacing)*9-1px)] -mr-[calc(var(--spacing)*2-1px)] mt-4 border-t border-border pl-[calc(var(--spacing)*9-1px)] pr-[calc(var(--spacing)*2-1px)] pt-2.5'
 
 function NeedsYouTag(): React.JSX.Element {
   const t = useTranslate()
@@ -76,7 +76,7 @@ function Avatar({
 
 type CommentEntry = Pick<
   Extract<BotItemActivityEntry, { kind: 'comment' }>,
-  'event' | 'replyTo' | 'answers' | 'byOrder' | 'ended' | 'beside'
+  'event' | 'replyTo' | 'answers' | 'answerOnOwnCard' | 'byOrder' | 'ended' | 'beside'
 > & { waiting?: boolean }
 
 export function BotItemCommentCard({
@@ -184,6 +184,7 @@ export function BotItemCommentCard({
               }
               waiting={waiting}
               answers={entry.answers}
+              answerOnOwnCard={entry.answerOnOwnCard}
               byOrder={entry.byOrder}
               ended={entry.ended}
               onShowLive={

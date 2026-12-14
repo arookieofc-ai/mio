@@ -43,7 +43,7 @@ export function filterBotCollaboration(
 ): { rows: BotItemActivityEntry[]; counts: Record<BotCollaborationFilter, number> } {
   const counts = { all: 0, handoffs: 0, questions: 0, results: 0, files: 0 }
   const rows = entries.filter((entry) => {
-    if (entry.key === waitKey || (entry.kind === 'comment' && entry.onAsk)) {
+    if (entry.key === waitKey) {
       return false
     }
     counts.all++
@@ -53,5 +53,18 @@ export function filterBotCollaboration(
     }
     return filter === 'all' || matches.includes(filter)
   })
-  return { rows, counts }
+  if (filter === 'all') {
+    return { rows, counts }
+  }
+  const visible = new Set(rows.map((entry) => entry.key))
+  return {
+    counts,
+    rows: rows.map((entry) => {
+      if (entry.kind !== 'comment' || !entry.answerOnOwnCard) {
+        return entry
+      }
+      const answer = entry.answers?.[0]
+      return answer && visible.has(answer.id) ? entry : { ...entry, answerOnOwnCard: false }
+    })
+  }
 }

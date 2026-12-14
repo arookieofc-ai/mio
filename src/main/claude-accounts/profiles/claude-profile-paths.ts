@@ -8,6 +8,7 @@ import {
 } from '../../../shared/agent-accounts/claude/claude-profile-routing'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { ClaudeProfileSurfaceError } from './claude-profile-report'
 
@@ -33,7 +34,7 @@ export function readClaudeProfileObject(file: string): ClaudeProfileRead<Record<
   let text: string | undefined
   try {
     text = readFileSync(file, 'utf8')
-    const value: unknown = JSON.parse(text)
+    const value: unknown = JSON.parse(stripByteOrderMark(text))
     if (!isProfileObject(value)) {
       throw new Error('Expected a profile JSON object')
     }
