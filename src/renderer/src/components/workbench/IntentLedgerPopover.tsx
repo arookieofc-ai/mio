@@ -112,7 +112,7 @@ export function IntentLedgerPopover({
               onClick={() => void exportToRepoAndOpen()}
             >
               <FileJson className="size-3.5" />
-              .mio/intent-ledger.json
+              {t('auto.components.workbench.intent.exportFile', '.mio/intent-ledger.json')}
             </Button>
           </div>
 

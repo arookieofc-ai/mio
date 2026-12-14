@@ -22,8 +22,18 @@ type IntentLedgerExportResponse = IntentLedgerListResponse & {
   exportedCount: number
 }
 
+type AsyncResult<T> = { ok: true; value: T } | { ok: false; error: string }
+
 function repoLedgerFilePath(rootPath: string): string {
   return `${rootPath.replace(/[\\/]+$/, '')}/${REPO_INTENT_LEDGER_REL_PATH}`
+}
+
+async function settleAsync<T>(work: () => Promise<T>): Promise<AsyncResult<T>> {
+  try {
+    return { ok: true, value: await work() }
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) }
+  }
 }
 
 async function readRemoteRepoIntentLedger(
@@ -41,6 +51,104 @@ async function readRemoteRepoIntentLedger(
     return parseIntentLedgerJson(file.content).map((entry) => ({ ...entry, origin: 'repo' }))
   } catch {
     return []
+  }
+}
+
+async function fetchIntentLedgerEntries(
+  rootPath: string,
+  host: ExecutionHostId,
+  connectionId?: string
+): Promise<IntentLedgerScopedEntry[]> {
+  if (connectionId) {
+    return readRemoteRepoIntentLedger(rootPath, connectionId)
+  }
+  const target = ipcOrRuntimeTargetForHostId(host)
+  if (!target) {
+    return []
+  }
+  const res = await callRuntimeRpc<IntentLedgerListResponse>(target, 'pipeline.intent.list', {
+    workdir: rootPath
+  })
+  return res.entries
+}
+
+async function persistIntentLedgerEntry(
+  rootPath: string,
+  host: ExecutionHostId,
+  input: { decision: string; why: string; paths: string[] },
+  connectionId?: string
+): Promise<IntentLedgerScopedEntry[] | null> {
+  if (connectionId) {
+    const existing = await readRemoteRepoIntentLedger(rootPath, connectionId)
+    const next = appendIntentLedgerEntry(existing, {
+      id: createNonSecureContextUuid(),
+      createdAt: Date.now(),
+      source: 'manual',
+      decision: input.decision,
+      why: input.why,
+      paths: input.paths
+    })
+    await window.api.fs.writeFile({
+      filePath: repoLedgerFilePath(rootPath),
+      content: serializeIntentLedgerJson(next),
+      connectionId
+    })
+    return next.map((entry) => ({ ...entry, origin: 'repo' }))
+  }
+  const target = ipcOrRuntimeTargetForHostId(host)
+  if (!target) {
+    return null
+  }
+  const res = await callRuntimeRpc<IntentLedgerListResponse>(target, 'pipeline.intent.add', {
+    workdir: rootPath,
+    decision: input.decision,
+    why: input.why,
+    paths: input.paths
+  })
+  return res.entries
+}
+
+async function removeLocalIntentLedgerEntry(
+  rootPath: string,
+  host: ExecutionHostId,
+  id: string
+): Promise<IntentLedgerScopedEntry[] | null> {
+  const target = ipcOrRuntimeTargetForHostId(host)
+  if (!target) {
+    return null
+  }
+  const res = await callRuntimeRpc<IntentLedgerListResponse>(target, 'pipeline.intent.delete', {
+    workdir: rootPath,
+    id
+  })
+  return res.entries
+}
+
+async function exportIntentLedgerFile(
+  rootPath: string,
+  host: ExecutionHostId,
+  entries: readonly IntentLedgerScopedEntry[],
+  connectionId?: string
+): Promise<{ filePath: string; entries?: IntentLedgerScopedEntry[] } | null> {
+  const defaultPath = repoLedgerFilePath(rootPath)
+  if (connectionId) {
+    await window.api.fs.writeFile({
+      filePath: defaultPath,
+      content: serializeIntentLedgerJson(entries),
+      connectionId
+    })
+    return { filePath: defaultPath }
+  }
+  const target = ipcOrRuntimeTargetForHostId(host)
+  if (!target) {
+    return null
+  }
+  const res = await callRuntimeRpc<IntentLedgerExportResponse>(target, 'pipeline.intent.export', {
+    workdir: rootPath
+  })
+  return {
+    filePath: res.repoLedgerPath || defaultPath,
+    entries: res.entries
   }
 }
 
@@ -68,25 +176,13 @@ export function useWorkbenchIntentLedger({
     }
     setLoading(true)
     setError(null)
-    try {
-      if (connectionId) {
-        setEntries(await readRemoteRepoIntentLedger(rootPath, connectionId))
-        return
-      }
-      const target = ipcOrRuntimeTargetForHostId(host)
-      if (!target) {
-        setEntries([])
-        return
-      }
-      const res = await callRuntimeRpc<IntentLedgerListResponse>(target, 'pipeline.intent.list', {
-        workdir: rootPath
-      })
-      setEntries(res.entries)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setLoading(false)
+    const result = await settleAsync(() => fetchIntentLedgerEntries(rootPath, host, connectionId))
+    if (result.ok) {
+      setEntries(result.value)
+    } else {
+      setError(result.error)
     }
+    setLoading(false)
   }, [connectionId, host, rootPath])
 
   useEffect(() => {
@@ -96,30 +192,13 @@ export function useWorkbenchIntentLedger({
       setError(null)
       return
     }
-    const run = async () => {
-      try {
-        if (connectionId) {
-          const next = await readRemoteRepoIntentLedger(rootPath, connectionId)
-          if (active) {
-            setEntries(next)
-          }
-          return
+    void settleAsync(() => fetchIntentLedgerEntries(rootPath, host, connectionId)).then(
+      (result) => {
+        if (active && result.ok) {
+          setEntries(result.value)
         }
-        const target = ipcOrRuntimeTargetForHostId(host)
-        if (!target) {
-          return
-        }
-        const res = await callRuntimeRpc<IntentLedgerListResponse>(target, 'pipeline.intent.list', {
-          workdir: rootPath
-        })
-        if (active) {
-          setEntries(res.entries)
-        }
-      } catch {
-        // Keep badge count quiet on initial background load; explicit refresh surfaces errors.
       }
-    }
-    void run()
+    )
     return () => {
       active = false
     }
@@ -132,43 +211,19 @@ export function useWorkbenchIntentLedger({
       }
       setSaving(true)
       setError(null)
-      try {
-        if (connectionId) {
-          const existing = await readRemoteRepoIntentLedger(rootPath, connectionId)
-          const next = appendIntentLedgerEntry(existing, {
-            id: createNonSecureContextUuid(),
-            createdAt: Date.now(),
-            source: 'manual',
-            decision: input.decision,
-            why: input.why,
-            paths: input.paths
-          })
-          await window.api.fs.writeFile({
-            filePath: repoLedgerFilePath(rootPath),
-            content: serializeIntentLedgerJson(next),
-            connectionId
-          })
-          setEntries(next.map((entry) => ({ ...entry, origin: 'repo' })))
-          return true
-        }
-        const target = ipcOrRuntimeTargetForHostId(host)
-        if (!target) {
-          return false
-        }
-        const res = await callRuntimeRpc<IntentLedgerListResponse>(target, 'pipeline.intent.add', {
-          workdir: rootPath,
-          decision: input.decision,
-          why: input.why,
-          paths: input.paths
-        })
-        setEntries(res.entries)
-        return true
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
+      const result = await settleAsync(() =>
+        persistIntentLedgerEntry(rootPath, host, input, connectionId)
+      )
+      setSaving(false)
+      if (!result.ok) {
+        setError(result.error)
         return false
-      } finally {
-        setSaving(false)
       }
+      if (!result.value) {
+        return false
+      }
+      setEntries(result.value)
+      return true
     },
     [connectionId, host, rootPath, saving]
   )
@@ -178,23 +233,16 @@ export function useWorkbenchIntentLedger({
       if (!rootPath || saving || connectionId) {
         return
       }
-      const target = ipcOrRuntimeTargetForHostId(host)
-      if (!target) {
-        return
-      }
       setSaving(true)
       setError(null)
-      try {
-        const res = await callRuntimeRpc<IntentLedgerListResponse>(
-          target,
-          'pipeline.intent.delete',
-          { workdir: rootPath, id }
-        )
-        setEntries(res.entries)
-      } catch (cause) {
-        setError(cause instanceof Error ? cause.message : String(cause))
-      } finally {
-        setSaving(false)
+      const result = await settleAsync(() => removeLocalIntentLedgerEntry(rootPath, host, id))
+      setSaving(false)
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      if (result.value) {
+        setEntries(result.value)
       }
     },
     [connectionId, host, rootPath, saving]
@@ -206,43 +254,29 @@ export function useWorkbenchIntentLedger({
     }
     setSaving(true)
     setError(null)
-    try {
-      let filePath = repoLedgerFilePath(rootPath)
-      if (connectionId) {
-        await window.api.fs.writeFile({
-          filePath,
-          content: serializeIntentLedgerJson(entries),
-          connectionId
-        })
-      } else {
-        const target = ipcOrRuntimeTargetForHostId(host)
-        if (!target) {
-          return
-        }
-        const res = await callRuntimeRpc<IntentLedgerExportResponse>(
-          target,
-          'pipeline.intent.export',
-          { workdir: rootPath }
-        )
-        setEntries(res.entries)
-        if (res.repoLedgerPath) {
-          filePath = res.repoLedgerPath
-        }
-      }
-      const state = useAppStore.getState()
-      state.openFile({
-        filePath,
-        relativePath: REPO_INTENT_LEDGER_REL_PATH,
-        worktreeId: activeWorktreeId ?? '',
-        language: 'json',
-        mode: 'edit'
-      })
-      state.setActiveView('terminal')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setSaving(false)
+    const result = await settleAsync(() =>
+      exportIntentLedgerFile(rootPath, host, entries, connectionId)
+    )
+    setSaving(false)
+    if (!result.ok) {
+      setError(result.error)
+      return
     }
+    if (!result.value) {
+      return
+    }
+    if (result.value.entries) {
+      setEntries(result.value.entries)
+    }
+    const state = useAppStore.getState()
+    state.openFile({
+      filePath: result.value.filePath,
+      relativePath: REPO_INTENT_LEDGER_REL_PATH,
+      worktreeId: activeWorktreeId ?? '',
+      language: 'json',
+      mode: 'edit'
+    })
+    state.setActiveView('terminal')
   }, [activeWorktreeId, connectionId, entries, host, rootPath, saving])
 
   return {
