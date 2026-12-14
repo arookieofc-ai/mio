@@ -2,6 +2,14 @@ import { radii, spacing } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { LIST_ROW_PADDING } from '../../../components/list/ListGroup'
 
+const worktreeFieldLabel = (color: string) => ({
+  fontSize: 13,
+  fontWeight: '500' as const,
+  color,
+  paddingHorizontal: LIST_ROW_PADDING,
+  marginBottom: 6
+})
+
 export const newWorktreeFormStylesSheet = themedStyleSheet((colors) => ({
   header: {
     marginTop: -spacing.xs
@@ -15,13 +23,7 @@ export const newWorktreeFormStylesSheet = themedStyleSheet((colors) => ({
     fontSize: 15
   },
   // A field's own label, set like a SectionHeader so it lines up with the field's text.
-  fieldLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.textSecondary,
-    paddingHorizontal: LIST_ROW_PADDING,
-    marginBottom: 6
-  },
+  fieldLabel: worktreeFieldLabel(colors.textSecondary),
   options: {
     gap: spacing.lg,
     paddingTop: spacing.xs,
@@ -39,13 +41,7 @@ export const newWorktreeFormStylesSheet = themedStyleSheet((colors) => ({
   field: {
     marginTop: spacing.lg
   },
-  label: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.textSecondary,
-    paddingHorizontal: LIST_ROW_PADDING,
-    marginBottom: 6
-  },
+  label: worktreeFieldLabel(colors.textSecondary),
   sshBox: {
     backgroundColor: colors.sheetGroup,
     borderRadius: radii.surface,
