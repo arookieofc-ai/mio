@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { positionEditorContextMenu } from '../dom-context-menu-boundary'
 import {
   BookOpenText,
   Braces,
@@ -52,14 +53,7 @@ export function CodeEditorContextMenu({
   const beginRename = useCodeIntelligenceStore((s) => s.beginRename)
 
   useEffect(() => {
-    const rect = panelRef.current?.getBoundingClientRect()
-    if (!rect) {
-      return
-    }
-    setCoords({
-      x: Math.max(8, Math.min(menu.x, window.innerWidth - rect.width - 8)),
-      y: Math.max(8, Math.min(menu.y, window.innerHeight - rect.height - 8))
-    })
+    positionEditorContextMenu({ x: menu.x, y: menu.y }, panelRef.current, setCoords)
   }, [menu.x, menu.y])
 
   useEffect(() => {
