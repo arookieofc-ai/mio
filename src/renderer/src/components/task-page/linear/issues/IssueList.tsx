@@ -64,69 +64,43 @@ export function TaskPageLinearIssueList({
 
       <TaskPageLinearIssueBoard model={model} />
       {selectedLinearProject && linearProjectTab === 'issues' ? (
-        <>
-          <LinearCollectionNotice
-            hasMore={showLinearEmptyFilteredLoadMore}
-            count={linearProjectIssuesResult.items.length}
-            kind="projectIssues"
-            onLoadMore={handleLinearEmptyFilteredLoadMore}
-            loading={activeLinearIssueLoading}
-            loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
-          />
-          {showLinearIssuePagination ? (
-            <div className="flex-none border-t border-border/50 bg-muted/50">
-              <PaginationBar
-                currentPage={visibleLinearIssuePage}
-                totalPages={linearIssueTotalPages}
-                loadingTarget={activeLinearIssueLoadingTargetPage}
-                onPageChange={handleLinearIssuePageChange}
-              />
-            </div>
-          ) : null}
-        </>
+        <LinearCollectionNotice
+          hasMore={showLinearEmptyFilteredLoadMore}
+          count={linearProjectIssuesResult.items.length}
+          kind="projectIssues"
+          onLoadMore={handleLinearEmptyFilteredLoadMore}
+          loading={activeLinearIssueLoading}
+          loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
+        />
       ) : selectedLinearCustomView?.model === 'issue' ? (
-        <>
-          <LinearCollectionNotice
-            hasMore={showLinearEmptyFilteredLoadMore}
-            count={linearCustomViewIssuesResult.items.length}
-            kind="viewIssues"
-            onLoadMore={handleLinearEmptyFilteredLoadMore}
-            loading={activeLinearIssueLoading}
-            loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
-          />
-          {showLinearIssuePagination ? (
-            <div className="flex-none border-t border-border/50 bg-muted/50">
-              <PaginationBar
-                currentPage={visibleLinearIssuePage}
-                totalPages={linearIssueTotalPages}
-                loadingTarget={activeLinearIssueLoadingTargetPage}
-                onPageChange={handleLinearIssuePageChange}
-              />
-            </div>
-          ) : null}
-        </>
+        <LinearCollectionNotice
+          hasMore={showLinearEmptyFilteredLoadMore}
+          count={linearCustomViewIssuesResult.items.length}
+          kind="viewIssues"
+          onLoadMore={handleLinearEmptyFilteredLoadMore}
+          loading={activeLinearIssueLoading}
+          loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
+        />
       ) : (
-        <>
-          <LinearCollectionNotice
-            hasMore={showLinearEmptyFilteredLoadMore}
-            count={linearIssues.length}
-            kind="issues"
-            onLoadMore={handleLinearEmptyFilteredLoadMore}
-            loading={activeLinearIssueLoading}
-            loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
-          />
-          {showLinearIssuePagination ? (
-            <div className="flex-none border-t border-border/50 bg-muted/50">
-              <PaginationBar
-                currentPage={visibleLinearIssuePage}
-                totalPages={linearIssueTotalPages}
-                loadingTarget={activeLinearIssueLoadingTargetPage}
-                onPageChange={handleLinearIssuePageChange}
-              />
-            </div>
-          ) : null}
-        </>
+        <LinearCollectionNotice
+          hasMore={showLinearEmptyFilteredLoadMore}
+          count={linearIssues.length}
+          kind="issues"
+          onLoadMore={handleLinearEmptyFilteredLoadMore}
+          loading={activeLinearIssueLoading}
+          loadMoreLabel={t('taskProviders.linear.fetchMore', 'Fetch more')}
+        />
       )}
+      {showLinearIssuePagination ? (
+        <div className="flex-none border-t border-border/50 bg-muted/50">
+          <PaginationBar
+            currentPage={visibleLinearIssuePage}
+            totalPages={linearIssueTotalPages}
+            loadingTarget={activeLinearIssueLoadingTargetPage}
+            onPageChange={handleLinearIssuePageChange}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }
