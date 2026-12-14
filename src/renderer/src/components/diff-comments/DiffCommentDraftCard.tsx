@@ -7,6 +7,7 @@ import { CornerDownLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
+import { diffCommentDraftTitle } from './diff-comment-draft-line-title'
 import {
   getCommentBodySubmitState,
   hasBoundedCommentBodyText
@@ -91,16 +92,7 @@ export function DiffCommentDraftCard({
   }, [onContentResize])
 
   const labelId = useId()
-  const headerLabel =
-    startLine && startLine !== lineNumber
-      ? t(
-          'auto.components.diff.comments.DiffCommentPopover.c845170b3b',
-          'Lines {{value0}}-{{value1}}',
-          { value0: startLine, value1: lineNumber }
-        )
-      : t('auto.components.diff.comments.DiffCommentPopover.e05063cfc1', 'Line {{value0}}', {
-          value0: lineNumber
-        })
+  const headerLabel = diffCommentDraftTitle(t, lineNumber, startLine)
   const primaryLabel = onStage
     ? t('auto.components.diff.comments.DiffCommentDraftCard.addSingleComment', 'Add single comment')
     : (submitLabel ?? t('auto.components.diff.comments.DiffCommentPopover.5fa4bfebaa', 'Add note'))
