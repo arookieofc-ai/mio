@@ -11,13 +11,12 @@ import {
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { GHEditSectionMetadata } from './gh-edit-section-metadata'
 import { useTranslate } from '@/i18n/use-translate'
-import { GHEditSectionStatusPopover } from './gh-edit-section-status-popover'
 import { GHEditSectionAssigneesPill } from './gh-edit-section-assignees'
 import { GHEditSectionLabelsPill } from './gh-edit-section-labels'
 
 export function GHEditSectionHorizontal({
   item,
-  localState,
+  status,
   localLabels,
   localAssignees,
   repoLabels,
@@ -25,32 +24,18 @@ export function GHEditSectionHorizontal({
   repositoryLabelsUrl,
   attachedWorkspaceLabel,
   hasAttachedWorkspace,
-  isStatePending,
   isAssigneesPending,
   isLabelsPending,
-  statusPopoverOpen,
   assigneePopoverOpen,
   labelPopoverOpen,
-  duplicatePickerOpen,
-  duplicateSearch,
-  duplicateError,
-  duplicatePickerTitle,
-  filteredDuplicateCandidates,
-  directDuplicateTarget,
-  onStatusOpenChange,
   onAssigneeOpenChange,
   onLabelOpenChange,
-  onStateChange,
-  onDuplicateSearchChange,
-  onDuplicateSearchSubmit,
-  onCloseAsDuplicate,
-  onBackFromDuplicate,
-  onOpenDuplicatePicker,
   onAssigneeToggle,
   onLabelToggle,
   onOpenOrUseWorkspace,
   onUse
 }: Omit<React.ComponentProps<typeof GHEditSectionMetadata>, 'layout'> & {
+  item: GitHubWorkItem
   hasAttachedWorkspace: boolean
   onOpenOrUseWorkspace: () => void
   onUse: (item: GitHubWorkItem) => void
@@ -58,26 +43,7 @@ export function GHEditSectionHorizontal({
   const t = useTranslate()
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/60 px-4 py-2.5">
-      <GHEditSectionStatusPopover
-        item={item}
-        variant="pill"
-        localState={localState}
-        isPending={isStatePending}
-        statusPopoverOpen={statusPopoverOpen}
-        duplicatePickerOpen={duplicatePickerOpen}
-        duplicateSearch={duplicateSearch}
-        duplicateError={duplicateError}
-        duplicatePickerTitle={duplicatePickerTitle}
-        filteredDuplicateCandidates={filteredDuplicateCandidates}
-        directDuplicateTarget={directDuplicateTarget}
-        onOpenChange={onStatusOpenChange}
-        onStateChange={onStateChange}
-        onDuplicateSearchChange={onDuplicateSearchChange}
-        onDuplicateSearchSubmit={onDuplicateSearchSubmit}
-        onCloseAsDuplicate={onCloseAsDuplicate}
-        onBackFromDuplicate={onBackFromDuplicate}
-        onOpenDuplicatePicker={onOpenDuplicatePicker}
-      />
+      {status}
       <GHEditSectionLabelsPill
         localLabels={localLabels}
         repoLabels={repoLabels}
