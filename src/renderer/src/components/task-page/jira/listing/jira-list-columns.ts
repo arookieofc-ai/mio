@@ -3,28 +3,15 @@ import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { formatUiNarrowDuration } from '@/i18n/relative-time-format'
 
-export type JiraListColumnId =
-  | 'key'
-  | 'title'
-  | 'status'
-  | 'priority'
-  | 'assignee'
-  | 'parent'
-  | 'sprint'
-  | 'storyPoints'
-  | 'originalEstimate'
-  | 'remainingEstimate'
-  | 'updated'
-
-export type JiraListColumn = {
-  id: JiraListColumnId
+type JiraListColumnLayout<Id extends string> = {
+  id: Id
   widths: readonly [number, number, number]
   /** Always shown; not offered in the column picker. */
   locked?: boolean
   defaultVisible: boolean
 }
 
-export const JIRA_LIST_COLUMNS: readonly JiraListColumn[] = [
+const JIRA_LIST_COLUMN_LAYOUTS = [
   { id: 'key', widths: [90, 96, 104], locked: true, defaultVisible: true },
   { id: 'title', widths: [180, 180, 180], locked: true, defaultVisible: true },
   { id: 'status', widths: [128, 132, 144], defaultVisible: true },
@@ -36,7 +23,12 @@ export const JIRA_LIST_COLUMNS: readonly JiraListColumn[] = [
   { id: 'originalEstimate', widths: [88, 88, 88], defaultVisible: false },
   { id: 'remainingEstimate', widths: [88, 88, 88], defaultVisible: false },
   { id: 'updated', widths: [80, 96, 128], defaultVisible: true }
-]
+] as const satisfies readonly JiraListColumnLayout<string>[]
+
+export type JiraListColumnId = (typeof JIRA_LIST_COLUMN_LAYOUTS)[number]['id']
+export type JiraListColumn = JiraListColumnLayout<JiraListColumnId>
+
+export const JIRA_LIST_COLUMNS: readonly JiraListColumn[] = JIRA_LIST_COLUMN_LAYOUTS
 
 // Device-local, like Linear display preferences, rather than synced through ui.set.
 const STORAGE_KEY = 'mio.jira.list-columns.v1'
