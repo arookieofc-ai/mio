@@ -93,12 +93,9 @@ function automationDraftKey(draft: AutomationDraft): string {
   return JSON.stringify(draft.preset === 'custom' ? draft : { ...draft, customSchedule: '' })
 }
 
-type AutomationEditorDialogProps = {
+export type AutomationEditorSettingsProps = {
   launchAuthority?: AutomationAuthorityRef
-  open: boolean
   isEditing: boolean
-  isSaving: boolean
-  canSave: boolean
   repos: readonly Repo[]
   projectHostSetups: readonly ProjectHostSetup[]
   automationYamlHooksByRepoKey: Record<string, MioHooks | null>
@@ -107,7 +104,19 @@ type AutomationEditorDialogProps = {
   worktrees: Worktree[]
   settings: GlobalSettings | null
   draft: AutomationDraft
+  /** Bots this computer can run an automation as. */
   bots: readonly Bot[]
+  onProjectChange: (projectId: string) => void
+  getRepoHostLabel?: (repo: Repo) => string | null | undefined
+  allowAddProject?: boolean
+  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
+  onSetupDecisionTouched: () => void
+}
+
+type AutomationEditorDialogProps = AutomationEditorSettingsProps & {
+  open: boolean
+  isSaving: boolean
+  canSave: boolean
   /** Present only while creating an Mio automation. */
   createDestination?: AutomationCreateDestinationControl
   /** Present only while editing an Mio automation; selecting another host moves the record. */
@@ -116,12 +125,7 @@ type AutomationEditorDialogProps = {
   notice?: AutomationActionNotice | null
   onNoticeRecover?: (action: AutomationHostRecoveryAction) => void
   onNoticeDismiss?: () => void
-  onProjectChange: (projectId: string) => void
-  getRepoHostLabel?: (repo: Repo) => string | null | undefined
-  allowAddProject?: boolean
   onOpenChange: (open: boolean) => void
-  onDraftChange: (updater: (current: AutomationDraft) => AutomationDraft) => void
-  onSetupDecisionTouched: () => void
   onApplyTemplate: (template: AutomationTemplate) => void
   onSave: () => void
 }
