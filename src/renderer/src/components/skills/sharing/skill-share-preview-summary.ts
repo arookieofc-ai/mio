@@ -2,15 +2,7 @@ import type { SkillSharePreview } from '../../../../../shared/skills/sharing/ski
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 
-export function byteLabel(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
+export { formatByteSize as byteLabel } from '@/lib/files/file-byte-size'
 
 function scriptCountLabel(count: number, t: Translate = translate): string {
   return t('auto.components.skills.share.script', '{{count}} scripts', {
