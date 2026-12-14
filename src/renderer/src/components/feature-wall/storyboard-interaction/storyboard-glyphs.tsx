@@ -22,13 +22,19 @@ export function CursorIcon(): JSX.Element {
   )
 }
 
-function createStrokeIcon(options: {
-  size: number
-  strokeWidth: number
-  path: string
-  lineCap?: 'round'
-  lineJoin?: 'round'
-}): () => JSX.Element {
+function createStrokeIcon(
+  size: number,
+  strokeWidth: number,
+  path: string,
+  rounding: 'caps' | 'joins' | 'both'
+): () => JSX.Element {
+  const round = 'round' as const
+  const options =
+    rounding === 'caps'
+      ? { size, strokeWidth, lineCap: round, path }
+      : rounding === 'joins'
+        ? { size, strokeWidth, lineJoin: round, path }
+        : { size, strokeWidth, lineCap: round, lineJoin: round, path }
   return function StrokeIcon(): JSX.Element {
     return (
       <svg
@@ -48,65 +54,26 @@ function createStrokeIcon(options: {
   }
 }
 
-export const PlusIcon = createStrokeIcon({
-  size: 11,
-  strokeWidth: 2,
-  lineCap: 'round',
-  path: 'M8 3v10M3 8h10'
-})
+export const PlusIcon = createStrokeIcon(11, 2, 'M8 3v10M3 8h10', 'caps')
 
-export const MessageIcon = createStrokeIcon({
-  size: 12,
-  strokeWidth: 1.4,
-  lineJoin: 'round',
-  path: 'M3 4h10v6H7l-3 3v-3H3z'
-})
+export const MessageIcon = createStrokeIcon(12, 1.4, 'M3 4h10v6H7l-3 3v-3H3z', 'joins')
 
-export const SendIcon = createStrokeIcon({
-  size: 12,
-  strokeWidth: 1.4,
-  lineJoin: 'round',
-  path: 'M2 8 14 3l-4 11-2-5-6-1z'
-})
+export const SendIcon = createStrokeIcon(12, 1.4, 'M2 8 14 3l-4 11-2-5-6-1z', 'joins')
 
-export const CornerEnterIcon = createStrokeIcon({
-  size: 11,
-  strokeWidth: 1.5,
-  lineCap: 'round',
-  lineJoin: 'round',
-  path: 'M3 4v4a2 2 0 0 0 2 2h7M9 7l3 3-3 3'
-})
+export const CornerEnterIcon = createStrokeIcon(
+  11,
+  1.5,
+  'M3 4v4a2 2 0 0 0 2 2h7M9 7l3 3-3 3',
+  'both'
+)
 
-export const CheckTinyIcon = createStrokeIcon({
-  size: 12,
-  strokeWidth: 1.7,
-  lineCap: 'round',
-  lineJoin: 'round',
-  path: 'M3.5 8.5l3 3 6-7'
-})
+export const CheckTinyIcon = createStrokeIcon(12, 1.7, 'M3.5 8.5l3 3 6-7', 'both')
 
-export const ArrowUpIcon = createStrokeIcon({
-  size: 12,
-  strokeWidth: 1.5,
-  lineCap: 'round',
-  lineJoin: 'round',
-  path: 'M8 13V3m-4 4 4-4 4 4'
-})
+export const ArrowUpIcon = createStrokeIcon(12, 1.5, 'M8 13V3m-4 4 4-4 4 4', 'both')
 
-export const FileIcon = createStrokeIcon({
-  size: 12,
-  strokeWidth: 1.4,
-  lineJoin: 'round',
-  path: 'M4 2h5l3 3v9H4z'
-})
+export const FileIcon = createStrokeIcon(12, 1.4, 'M4 2h5l3 3v9H4z', 'joins')
 
-export const ChevDownIcon = createStrokeIcon({
-  size: 12,
-  strokeWidth: 1.5,
-  lineCap: 'round',
-  lineJoin: 'round',
-  path: 'M4 6l4 4 4-4'
-})
+export const ChevDownIcon = createStrokeIcon(12, 1.5, 'M4 6l4 4 4-4', 'both')
 
 export function ClaudeLogo(): JSX.Element {
   const t = useTranslate()
