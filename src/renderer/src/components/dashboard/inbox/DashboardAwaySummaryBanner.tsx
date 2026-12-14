@@ -12,16 +12,20 @@ import { installWindowVisibilityInterval } from '@/lib/window-activity/window-vi
 
 const GROUP_ORDER: readonly AwayGroup[] = ['needs-you', 'failed', 'done']
 
-function awayGroupLabel(group: AwayGroup, t: Translate): string {
-  switch (group) {
-    case 'needs-you':
-      return t('dashboardAwaySummary.group.needsYou', 'Needs you')
-    case 'failed':
-      return t('dashboardAwaySummary.group.failed', 'Failed')
-    case 'done':
-      return t('dashboardAwaySummary.group.done', 'Done')
+const AWAY_GROUP_PRESENTATION = {
+  'needs-you': {
+    label: (t: Translate) => t('dashboardAwaySummary.group.needsYou', 'Needs you'),
+    icon: () => <CircleAlert className="size-3 text-agent-question" aria-hidden />
+  },
+  failed: {
+    label: (t: Translate) => t('dashboardAwaySummary.group.failed', 'Failed'),
+    icon: () => <CircleAlert className="size-3 text-destructive" aria-hidden />
+  },
+  done: {
+    label: (t: Translate) => t('dashboardAwaySummary.group.done', 'Done'),
+    icon: () => <Check className="size-3 text-muted-foreground" aria-hidden />
   }
-}
+} satisfies Record<AwayGroup, { label: (t: Translate) => string; icon: () => React.JSX.Element }>
 
 function awayGroupRows(groups: AwaySummaryGroups, group: AwayGroup): AttentionInboxItem[] {
   switch (group) {
@@ -31,17 +35,6 @@ function awayGroupRows(groups: AwaySummaryGroups, group: AwayGroup): AttentionIn
       return groups.failed
     case 'done':
       return groups.done
-  }
-}
-
-function groupIcon(group: AwayGroup): React.JSX.Element {
-  switch (group) {
-    case 'needs-you':
-      return <CircleAlert className="size-3 text-agent-question" aria-hidden />
-    case 'failed':
-      return <CircleAlert className="size-3 text-destructive" aria-hidden />
-    case 'done':
-      return <Check className="size-3 text-muted-foreground" aria-hidden />
   }
 }
 
@@ -174,8 +167,8 @@ export function DashboardAwaySummaryBanner({
                   key={group}
                   className="inline-flex items-center gap-1 rounded-md bg-muted/50 px-1.5 py-0.5 text-2xs text-foreground tabular-nums"
                 >
-                  {groupIcon(group)}
-                  {awayGroupLabel(group, t)}
+                  {AWAY_GROUP_PRESENTATION[group].icon()}
+                  {AWAY_GROUP_PRESENTATION[group].label(t)}
                   <span className="text-muted-foreground">{count}</span>
                 </span>
               )
@@ -201,9 +194,9 @@ export function DashboardAwaySummaryBanner({
               return (
                 <div key={group} className="flex flex-col py-1.5">
                   <div className="flex items-center gap-1.5 px-2 py-1">
-                    {groupIcon(group)}
+                    {AWAY_GROUP_PRESENTATION[group].icon()}
                     <span className="text-2xs font-medium tracking-wider uppercase text-muted-foreground">
-                      {awayGroupLabel(group, t)}
+                      {AWAY_GROUP_PRESENTATION[group].label(t)}
                     </span>
                     <span className="ml-auto text-2xs tabular-nums text-muted-foreground">
                       {rows.length}
