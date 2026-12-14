@@ -41,6 +41,7 @@ import {
 import { mergeDraggedHostSectionOrder } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
 import { sidebarWorkspaceRowFilters } from '../controls/sidebar-filter-actions'
 import type { SidebarListModel, SidebarListModelArgs } from './sidebar-list-model'
+import { selectDetectedWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { withWindowCreations } from './window-worktree-creations'
 export { withWindowCreations } from './window-worktree-creations'
 import { selectPendingWorktreeCreationKeys } from './pending-worktree-creation-keys'
@@ -157,7 +158,7 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
   const externalWorktreeCards = useSidebarExternalWorktreeCards({
     repos,
     visibleReposForRows,
-    detectedWorktreesByRepo: args.detectedWorktreesByRepo,
+    detectedWorktreesByRepo: selectDetectedWorktreesByRepo(args.catalog),
     filterRepoIds: filterState.filterRepoIds
   })
   const { importedWorktreesByRepo, newExternalWorktreesInboxByRepo } = externalWorktreeCards

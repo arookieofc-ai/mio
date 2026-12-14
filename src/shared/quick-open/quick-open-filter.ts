@@ -4,6 +4,7 @@ import {
   isWindowsAbsolutePathLike,
   relativePathInsideRoot
 } from '../file-access/cross-platform-path'
+import { escapeRegex } from '../text/regex-escaping'
 
 // Blocklist (not allowlist) keeps novel dotfiles discoverable; entries here are tool-generated
 // caches/state, never hand-edited. Do NOT add user-authored dotdirs (.config, .ssh, .github) — users open files there.
@@ -30,38 +31,13 @@ export const HIDDEN_DIR_BLOCKLIST: ReadonlySet<string> = new Set([
 const HIDDEN_PATH_BLOCKLIST: readonly string[] = ['.local/share']
 
 // Separate from HIDDEN_DIR_BLOCKLIST: node_modules isn't a dotdir but must still be pruned.
-const NON_DOTTED_PRUNE = 'node_modules'
+const PRUNED_DIRECTORIES = ['node_modules', ...HIDDEN_DIR_BLOCKLIST]
+const BLOCKED_PATH = new RegExp(
+  `(?:^|/)(?:${[...PRUNED_DIRECTORIES, ...HIDDEN_PATH_BLOCKLIST].map(escapeRegex).join('|')})(?:/|$)`
+)
 
-function containsBlockedRelPath(path: string, blockedPath: string): boolean {
-  return (
-    path === blockedPath ||
-    path.startsWith(`${blockedPath}/`) ||
-    path.endsWith(`/${blockedPath}`) ||
-    path.includes(`/${blockedPath}/`)
-  )
-}
-
-/** Segment-walk without split allocation for ~100k-file repos; backstop rg/git pruning when blocked paths slip through. */
 export function shouldIncludeQuickOpenPath(path: string): boolean {
-  for (const blockedPath of HIDDEN_PATH_BLOCKLIST) {
-    if (containsBlockedRelPath(path, blockedPath)) {
-      return false
-    }
-  }
-  let start = 0
-  const len = path.length
-  while (start < len) {
-    let end = path.indexOf('/', start)
-    if (end === -1) {
-      end = len
-    }
-    const segment = path.substring(start, end)
-    if (segment === NON_DOTTED_PRUNE || HIDDEN_DIR_BLOCKLIST.has(segment)) {
-      return false
-    }
-    start = end + 1
-  }
-  return true
+  return !BLOCKED_PATH.test(path)
 }
 
 /** Normalize absolute excludes to root-relative slash prefixes; ignore malformed/outside/equal-root inputs so stale paths cannot fail listing. */
@@ -108,6 +84,42 @@ export function shouldExcludeQuickOpenRelPath(
   return false
 }
 
+export function createQuickOpenExclusionMatcher(
+  prefixes: readonly string[]
+): (path: string) => boolean {
+  if (prefixes.length <= 4) {
+    return (path) => shouldExcludeQuickOpenRelPath(path, prefixes)
+  }
+  const excluded = new Set(prefixes)
+  const lengths = new Set<number>()
+  let shortest = Infinity
+  let longest = 0
+  let initial = prefixes[0].charAt(0)
+  for (const prefix of excluded) {
+    lengths.add(prefix.length)
+    shortest = Math.min(shortest, prefix.length)
+    longest = Math.max(longest, prefix.length)
+    if (prefix[0] !== initial) {
+      initial = ''
+    }
+  }
+  return (path) => {
+    if (initial && path[0] !== initial) {
+      return false
+    }
+    for (
+      let end = path.indexOf('/', shortest);
+      end !== -1 && end <= longest;
+      end = path.indexOf('/', end + 1)
+    ) {
+      if (lengths.has(end) && excluded.has(path.slice(0, end))) {
+        return true
+      }
+    }
+    return lengths.has(path.length) && excluded.has(path)
+  }
+}
+
 // Escape literal directory names so feature[1] cannot accidentally exclude feature1.
 const GLOB_META = new Set<string>(['*', '?', '[', ']', '{', '}', '\\'])
 
@@ -132,9 +144,8 @@ function isParentRelativePath(relPath: string): boolean {
 
 /** Directory-match globs prune traversal, unlike contents-only exclusions; include node_modules. */
 export function buildHiddenDirExcludeGlobs(): string[] {
-  const names = [NON_DOTTED_PRUNE, ...HIDDEN_DIR_BLOCKLIST]
   const out: string[] = []
-  for (const name of names) {
+  for (const name of PRUNED_DIRECTORIES) {
     out.push('--glob', `!**/${escapeGlob(name)}`)
   }
   for (const blockedPath of HIDDEN_PATH_BLOCKLIST) {

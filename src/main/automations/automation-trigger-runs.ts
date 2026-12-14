@@ -25,7 +25,14 @@ export type AutomationOnceEffects = {
 }
 
 export type AutomationTriggerRunContext = {
-  store: Pick<Store, 'listAutomations' | 'listAutomationRuns' | 'getLatestAutomationOccurrence'>
+  store: Pick<
+    Store,
+    | 'listAutomations'
+    | 'findListedAutomation'
+    | 'listAutomationTickEntries'
+    | 'listAutomationRuns'
+    | 'getLatestAutomationOccurrence'
+  >
   runs: AutomationRunWriter
   createDispatchableRun(
     target: AutomationRunTargetResult,
@@ -202,11 +209,13 @@ async function admitEvent(
 
 /** The automation, while it takes the event; one from before it existed (a source's late resend) starts nothing. */
 export function takingAutomation(
-  store: Pick<Store, 'listAutomations'>,
+  store: Pick<Store, 'listAutomations'> & Partial<Pick<Store, 'findListedAutomation'>>,
   automationId: string,
   event: AutomationRunEvent
 ): Automation | null {
-  const automation = store.listAutomations().find((entry) => entry.id === automationId)
+  const automation = store.findListedAutomation
+    ? store.findListedAutomation(automationId)
+    : store.listAutomations().find((entry) => entry.id === automationId)
   return automation?.enabled &&
     event.occurredAt >= automation.createdAt &&
     automation.on?.some((trigger) => trigger.id === event.triggerId)

@@ -32,12 +32,12 @@ export type SidebarListModelArgs = {
   repos: readonly Repo[]
   repoMap: Map<string, Repo>
   allWorktrees: readonly Worktree[]
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
   projectGroups: readonly ProjectGroup[]
   folderWorkspaces: readonly FolderWorkspace[]
   projectGrouping: ProjectGroupingModel
-  detectedWorktreesByRepo: AppState['detectedWorktreesByRepo']
+  catalog: Pick<AppState, 'worktreesByRepo' | 'detectedWorktreesByRepo'>
   prCache: AppState['prCache'] | null
   agentSendTargetWorktreeId: string | null
   /** Session-local text query; blank means no filtering. */
@@ -54,16 +54,18 @@ export type SidebarListModel = {
 }
 
 export type SectionRowsArgs = {
+  catalog: SidebarListModelArgs['catalog']
   agentSendTargetWorktreeId?: string | null
   groupBy: WorktreeGroupBy
   sortBy: SortBy
   projectOrderBy: ProjectOrderBy
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
   defaultHostId: ExecutionHostId
+  allWorktrees: readonly Worktree[]
   worktrees: Worktree[]
   repos: readonly Repo[]
   repoMap: Map<string, Repo>
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
   prCache: AppState['prCache'] | null
   settings: AppState['settings']

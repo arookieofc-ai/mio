@@ -1,4 +1,18 @@
-/** Keeps alternative character positions without recursively retrying path prefixes. */
+export const VIRTUAL_SEPARATOR_COST = 2
+
+export function limitSeparatorRuns(query: string, path: string): string {
+  const physicalCount = path.match(/[-_ ]/g)?.length ?? 0
+  const maxRun = physicalCount + 1
+  return query.replace(/[-_]{2,}/g, (run) => run.slice(0, maxRun))
+}
+
+export function matchesQuickOpenCharacter(expected: string, actual: string): boolean {
+  return (
+    expected === actual ||
+    ((expected === '-' || expected === '_') && (actual === '-' || actual === '_' || actual === ' '))
+  )
+}
+
 export function matchQuickOpenSeparatorAlternatives(
   query: string,
   path: string,
@@ -7,33 +21,35 @@ export function matchQuickOpenSeparatorAlternatives(
   if (!boundaries?.size && !/[-_ ]/.test(path)) {
     return null
   }
-  let previous = new Float64Array(path.length + 1).fill(Infinity)
-  let current = new Float64Array(path.length + 1)
-  previous[0] = 0
-  for (let qi = 0; qi < query.length; qi++) {
-    current.fill(Infinity)
-    const separator = query[qi] === '-' || query[qi] === '_'
-    let best = Infinity
-    for (let ti = 0; ti < path.length; ti++) {
-      if (ti > 0) {
-        best = Math.min(best, previous[ti] - ti)
-      }
-      const actual = path[ti]
-      const matches = separator
-        ? actual === '-' || actual === '_' || actual === ' '
-        : actual === query[qi]
-      if (matches) {
-        const prefix = Math.min(previous[0], best + ti)
-        const boundary = ti > 0 && '/.-_'.includes(path[ti - 1]) ? 5 : 0
-        current[ti + 1] = Math.min(current[ti + 1], prefix - boundary)
-      }
-      if (separator && ti > 0 && boundaries?.has(ti)) {
-        current[ti] = Math.min(current[ti], previous[ti] + 2)
-      }
-    }
-    ;[previous, current] = [current, previous]
+  if (!query.length) {
+    return 0
   }
-  const score = previous.reduce((best, value) => Math.min(best, value), Infinity)
+  const bestScoreMinusEnd = new Float64Array(query.length).fill(Infinity)
+  let score = Infinity
+  for (let position = 0; position < path.length; position++) {
+    const end = position + 1
+    const bonus = position > 0 && '/.-_'.includes(path[position - 1]) ? 5 : 0
+    const atBoundary = end < path.length && boundaries?.has(end)
+    let prefixCost = 0
+    let endingHere = Infinity
+    for (let index = 0; index < query.length; index++) {
+      const expected = query[index]
+      const physical = matchesQuickOpenCharacter(expected, path[position])
+        ? prefixCost - bonus
+        : Infinity
+      endingHere =
+        atBoundary && (expected === '-' || expected === '_')
+          ? Math.min(physical, endingHere + VIRTUAL_SEPARATOR_COST)
+          : physical
+      const previous = bestScoreMinusEnd[index]
+      if (endingHere === Infinity && previous === Infinity) {
+        break
+      }
+      prefixCost = previous + position
+      bestScoreMinusEnd[index] = Math.min(previous, endingHere - end)
+    }
+    score = Math.min(score, endingHere)
+  }
   return Number.isFinite(score) ? score : null
 }
 
@@ -42,15 +58,7 @@ export function filenameContainsSeparatorVariant(filename: string, query: string
   for (let start = 0; start <= filename.length - query.length; start++) {
     let offset = 0
     while (offset < query.length) {
-      const expected = query[offset]
-      const actual = filename[start + offset]
-      if (
-        expected !== actual &&
-        !(
-          (expected === '-' || expected === '_') &&
-          (actual === '-' || actual === '_' || actual === ' ')
-        )
-      ) {
+      if (!matchesQuickOpenCharacter(query[offset], filename[start + offset])) {
         break
       }
       offset++

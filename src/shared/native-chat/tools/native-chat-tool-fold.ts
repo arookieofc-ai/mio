@@ -27,8 +27,8 @@ function isToolOnlyMessage(message: NativeChatMessage): boolean {
 function isHarnessSidecarToolMessage(message: NativeChatMessage): boolean {
   if (
     message.role !== 'user' ||
-    isInterruptionBoundary(message) ||
-    !message.blocks.some(isToolResultBlock)
+    !message.blocks.some(isToolResultBlock) ||
+    isInterruptionBoundary(message)
   ) {
     return false
   }
@@ -111,12 +111,14 @@ export function nativeChatToolFoldKind(message: NativeChatMessage): NativeChatTo
 /** Fold consecutive tool-only messages into their preceding assistant turn. */
 export function foldToolMessages(
   messages: readonly NativeChatMessage[],
-  allocatedIds?: ReadonlySet<string>,
   kinds?: ReadonlyMap<NativeChatMessage, NativeChatToolFoldKind>,
   recordOrphan?: (origin: NativeChatOrphanOrigin) => void
 ): NativeChatMessage[] {
+  if (messages.length === 1 && !messages[0]!.blocks.some(isToolResultBlock)) {
+    return [messages[0]!]
+  }
   const output: NativeChatMessage[] = []
-  const sources = new FoldedToolResultSources(messages, allocatedIds, recordOrphan)
+  const sources = new FoldedToolResultSources(messages, recordOrphan)
   let mutableAssistantIndex = -1
   let clonedAssistantIndex = -1
   for (const message of messages) {

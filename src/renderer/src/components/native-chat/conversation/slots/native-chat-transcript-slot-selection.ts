@@ -2,12 +2,12 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
-import { nativeChatMessagesWaitingBehindLiveTurn } from '../../../../../../shared/native-chat/transcript/turns/native-chat-messages-waiting-behind-live-turn'
+import { createNativeChatWaitingPredicate } from '../../../../../../shared/native-chat/transcript/turns/native-chat-messages-waiting-behind-live-turn'
 import type { NativeChatTranscriptSlot } from './native-chat-transcript-slots'
 import { positionsRevisedFrom } from '../../../../../../shared/agent-session/view/revised-in-place-lists'
 import {
   noteStreamedTextStage,
-  rowsBesideStreamedText,
+  rowsBesideStreamedTextAndToolOutput,
   stageBesideStreamedText
 } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 
@@ -108,11 +108,11 @@ export function splitNativeChatSlotsWaitingBehindLiveTurn(
   journalItems: readonly AgentJournalRenderItem[] | undefined,
   stopping = false,
   journalSubmissions?: readonly AgentJournalSubmission[],
-  host: Parameters<typeof nativeChatMessagesWaitingBehindLiveTurn>[4] = {}
+  host: Parameters<typeof createNativeChatWaitingPredicate>[3] = {}
 ): WaitingSplit {
   const laidOut = stageBesideStreamedText(slots)
   const inputs: WaitingInputs = [
-    journalItems && rowsBesideStreamedText(journalItems),
+    journalItems && rowsBesideStreamedTextAndToolOutput(journalItems),
     stopping,
     journalSubmissions,
     host.latestTurn,
@@ -124,23 +124,17 @@ export function splitNativeChatSlotsWaitingBehindLiveTurn(
     entry.inputs.length !== inputs.length ||
     !entry.inputs.every((input, index) => input === inputs[index])
   ) {
-    const waiting = nativeChatMessagesWaitingBehindLiveTurn(
-      laidOut.flatMap((slot) => (slot.kind === 'message' ? [slot.message] : [])),
-      journalItems,
-      stopping,
-      journalSubmissions,
-      host
-    )
-    const keys = new Set(
-      laidOut
-        .filter(
-          (slot) =>
-            slot.kind === 'message' &&
-            (waiting.has(slot.message.id) ||
-              (slot.message.unsent === true && slot.message.journalPosition === undefined))
-        )
-        .map(nativeChatSlotKey)
-    )
+    const keys = new Set<string>()
+    const waits = createNativeChatWaitingPredicate(journalItems, stopping, journalSubmissions, host)
+    for (const slot of laidOut) {
+      if (slot.kind !== 'message') {
+        continue
+      }
+      const { message } = slot
+      if ((message.unsent === true && message.journalPosition === undefined) || waits(message)) {
+        keys.add(message.id)
+      }
+    }
     entry = { inputs, keys }
     waitingSplits.set(laidOut, entry)
   }

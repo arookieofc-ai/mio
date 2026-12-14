@@ -21,20 +21,20 @@ export function onceDueAt(automation: Pick<Automation, 'once' | 'createdAt'>): n
 }
 
 /** A refused or missed occurrence never starts the agent, so it doesn't spend the one run. */
-function claimsTheRun(run: Pick<AutomationRun, 'status'>): boolean {
-  return !run.status.startsWith('skipped_')
+function claimsTheRun(run: Pick<AutomationRun, 'status' | 'trigger'>): boolean {
+  return run.trigger !== 'manual' && !run.status.startsWith('skipped_')
 }
 
 /** Its one run has started; nothing else may start another. */
 export function onceClaimed(runs: readonly Pick<AutomationRun, 'status' | 'trigger'>[]): boolean {
-  return runs.some((run) => run.trigger !== 'manual' && claimsTheRun(run))
+  return runs.some(claimsTheRun)
 }
 
 /** Its one run started and has since finished, however it ended. */
 export function onceRunFinished(
   runs: readonly Pick<AutomationRun, 'status' | 'trigger'>[]
 ): boolean {
-  const claimed = runs.filter((run) => run.trigger !== 'manual' && claimsTheRun(run))
+  const claimed = runs.filter(claimsTheRun)
   return claimed.length > 0 && claimed.every((run) => isFinalAutomationRunStatus(run.status))
 }
 
@@ -64,12 +64,18 @@ export function pendingWaits<T extends Pick<Automation, 'id' | 'once'>>(
   automations: readonly T[],
   runs: readonly Pick<AutomationRun, 'automationId' | 'status' | 'trigger'>[]
 ): T[] {
+  if (!automations.some((automation) => automation.once)) {
+    return []
+  }
+  const claimed = new Set<string>()
+  for (const run of runs) {
+    if (claimsTheRun(run)) {
+      claimed.add(run.automationId)
+    }
+  }
   return automations
-    .filter(
-      (automation) =>
-        automation.once && !onceClaimed(runs.filter((run) => run.automationId === automation.id))
-    )
-    .sort((a, b) => waitDueAt(a) - waitDueAt(b))
+    .filter((automation) => automation.once && !claimed.has(automation.id))
+    .sort((left, right) => waitDueAt(left) - waitDueAt(right))
 }
 
 /** A wait's deadline; one without sorts last. */

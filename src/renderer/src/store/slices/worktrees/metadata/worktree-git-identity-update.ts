@@ -5,6 +5,7 @@ import { normalizeWorkspaceAttachmentUpdate } from '../../../../../../shared/wor
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import { deriveGitIdentityDisplayName } from './detached-head-display-name'
+import { applyWorktreeRowChanges } from './worktree-meta-update-application'
 import {
   hostedReviewClearUpdates,
   type HostedReviewClearUpdates
@@ -112,14 +113,9 @@ export function createUpdateWorktreeGitIdentity(
     }
 
     set((s) => {
-      const current = s.worktreesByRepo[repoId]
-      if (!current) {
-        return s
-      }
-
-      let changed = false
       const targets = gitIdentityTargets(s, worktreeId, ownerHostId)
-      const next = current.map((worktree) => {
+      const changes = [{ worktreeId, repoId }]
+      const worktreesByRepo = applyWorktreeRowChanges(s.worktreesByRepo, changes, (worktree) => {
         if (!targets.rows.has(worktree)) {
           return worktree
         }
@@ -128,7 +124,6 @@ export function createUpdateWorktreeGitIdentity(
         if (nextHead === worktree.head && nextBranch === worktree.branch) {
           return worktree
         }
-        changed = true
         // Why the copy: a same-path twin shares the id, so every guard and clear names this row.
         // Keyed by the stamp the next listing gives the row, so legacy or partial stamps still match.
         // Only missing parts are filled in; a row's own host or publishing server is never replaced.
@@ -204,12 +199,12 @@ export function createUpdateWorktreeGitIdentity(
         }
       })
 
-      if (!changed) {
+      if (worktreesByRepo === s.worktreesByRepo) {
         return s
       }
 
       return {
-        worktreesByRepo: { ...s.worktreesByRepo, [repoId]: next },
+        worktreesByRepo,
         sortEpoch: s.sortEpoch + 1
       }
     })

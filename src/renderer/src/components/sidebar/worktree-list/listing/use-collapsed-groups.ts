@@ -27,7 +27,7 @@ export function useEffectiveCollapsedGroups(args: {
   visibleWorktrees: readonly Worktree[]
   filterRepoIds?: readonly string[]
   repoMap: Map<string, Repo>
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
   prCache: AppState['prCache'] | null
   workspaceStatuses: readonly WorkspaceStatusDefinition[]

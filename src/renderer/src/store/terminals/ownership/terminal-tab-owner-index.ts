@@ -4,9 +4,11 @@ import {
   type TerminalTabOwnerBuckets,
   type IndexedTerminalTabBucket,
   indexTerminalTabBucket,
-  firstTerminalTabInBucket,
+  firstTerminalTabPosition,
   compareTerminalTabBucketOrder
 } from './terminal-tab-bucket-index'
+
+const noOwners: ReadonlySet<string> = new Set()
 
 function diffUnknownTabOwnerKeys(tabsByWorktree: TerminalTabOwnerBuckets): string[] {
   return Object.keys(tabsByWorktree)
@@ -16,6 +18,10 @@ export type TerminalTabOwnerIndex = {
   getOwners(tabsByWorktree: TerminalTabOwnerBuckets): ReadonlyMap<string, string>
   getOwner(tabsByWorktree: TerminalTabOwnerBuckets, tabId: string): string | null
   getFirstOwner(tabsByWorktree: TerminalTabOwnerBuckets, tabId: string): string | null
+  getFirstLocation<T extends { id: string }>(
+    tabsByWorktree: TerminalTabOwnerBuckets<T>,
+    tabId: string
+  ): { worktreeId: string; index: number; tab: T } | null
   getFirstTab<T extends { id: string }>(
     tabsByWorktree: TerminalTabOwnerBuckets<T>,
     tabId: string
@@ -29,7 +35,7 @@ export type TerminalTabOwnerIndex = {
     tabId: string,
     expectedWorkspaceId: string
   ): boolean
-  getOwnerIds(tabsByWorktree: TerminalTabOwnerBuckets, tabId: string): Iterable<string>
+  getOwnerIds(tabsByWorktree: TerminalTabOwnerBuckets, tabId: string): ReadonlySet<string>
   adoptMetadataOnlyBucketReplacements(
     previousTabsByWorktree: TerminalTabOwnerBuckets,
     nextTabsByWorktree: TerminalTabOwnerBuckets,
@@ -47,8 +53,30 @@ export function createTerminalTabOwnerIndex(): TerminalTabOwnerIndex {
   const firstOwnerByTabId = new Map<string, string>()
   const duplicateTabIds = new Set<string>()
 
-  const removeBucketMembership = (worktreeId: string, tabIds: ReadonlySet<string>): void => {
-    for (const tabId of tabIds) {
+  const replaceBucket = (
+    worktreeId: string,
+    tabs: IndexedTerminalTabBucket['source'] | undefined,
+    affected: Set<string>
+  ): void => {
+    const previous = bucketByWorktreeId.get(worktreeId)
+    if (previous?.source === tabs) {
+      return
+    }
+    if (
+      previous &&
+      tabs &&
+      previous.source.length === tabs.length &&
+      tabs.every((tab, index) => tab.id === previous.source[index].id)
+    ) {
+      previous.source = tabs
+      return
+    }
+    const next = tabs && indexTerminalTabBucket(tabs)
+    for (const tabId of previous?.tabIds ?? []) {
+      if (next?.tabIds.has(tabId)) {
+        continue
+      }
+      affected.add(tabId)
       const worktreeIds = worktreeIdsByTabId.get(tabId)
       if (!worktreeIds) {
         continue
@@ -61,10 +89,16 @@ export function createTerminalTabOwnerIndex(): TerminalTabOwnerIndex {
         worktreeIdsByTabId.delete(tabId)
       }
     }
-  }
-
-  const addBucketMembership = (worktreeId: string, tabIds: ReadonlySet<string>): void => {
-    for (const tabId of tabIds) {
+    if (!next) {
+      bucketByWorktreeId.delete(worktreeId)
+      return
+    }
+    bucketByWorktreeId.set(worktreeId, next)
+    for (const tabId of next.tabIds) {
+      if (previous?.tabIds.has(tabId)) {
+        continue
+      }
+      affected.add(tabId)
       const worktreeIds = worktreeIdsByTabId.get(tabId)
       if (worktreeIds) {
         worktreeIds.add(worktreeId)
@@ -109,28 +143,12 @@ export function createTerminalTabOwnerIndex(): TerminalTabOwnerIndex {
         bucketOrder.set(worktreeId, nextBucketOrder++)
       }
       for (const worktreeId of changes.workspaceIds) {
-        const indexed = bucketByWorktreeId.get(worktreeId)
-        const tabs = tabsByWorktree[worktreeId]
-        if (indexed?.source === tabs) {
-          continue
-        }
-        if (indexed) {
-          for (const tabId of indexed.tabIds) {
-            affectedTabIds.add(tabId)
-          }
-          removeBucketMembership(worktreeId, indexed.tabIds)
-        }
+        const tabs = Object.hasOwn(tabsByWorktree, worktreeId)
+          ? tabsByWorktree[worktreeId]
+          : undefined
+        replaceBucket(worktreeId, tabs, affectedTabIds)
         if (!tabs) {
-          bucketByWorktreeId.delete(worktreeId)
           bucketOrder.delete(worktreeId)
-          continue
-        }
-        const nextBucket = indexTerminalTabBucket(tabs)
-        const { tabIds } = nextBucket
-        bucketByWorktreeId.set(worktreeId, nextBucket)
-        addBucketMembership(worktreeId, tabIds)
-        for (const tabId of tabIds) {
-          affectedTabIds.add(tabId)
         }
       }
       for (const tabId of affectedTabIds) {
@@ -145,39 +163,14 @@ export function createTerminalTabOwnerIndex(): TerminalTabOwnerIndex {
     const nextKeySet = new Set(nextOrderedKeys)
     const affectedTabIds = new Set<string>()
 
-    for (const [worktreeId, indexed] of bucketByWorktreeId) {
-      if (nextKeySet.has(worktreeId)) {
-        continue
+    for (const worktreeId of bucketByWorktreeId.keys()) {
+      if (!nextKeySet.has(worktreeId)) {
+        replaceBucket(worktreeId, undefined, affectedTabIds)
       }
-      for (const tabId of indexed.tabIds) {
-        affectedTabIds.add(tabId)
-      }
-      removeBucketMembership(worktreeId, indexed.tabIds)
-      bucketByWorktreeId.delete(worktreeId)
     }
 
     for (const worktreeId of nextOrderedKeys) {
-      const tabs = tabsByWorktree[worktreeId] ?? []
-      const indexed = bucketByWorktreeId.get(worktreeId)
-      if (indexed?.source === tabs) {
-        continue
-      }
-
-      if (indexed) {
-        for (const tabId of indexed.tabIds) {
-          affectedTabIds.add(tabId)
-        }
-        removeBucketMembership(worktreeId, indexed.tabIds)
-      }
-
-      // Immutable bucket replacement lets ownership scan only changed tab IDs, independent of fleet size.
-      const nextBucket = indexTerminalTabBucket(tabs)
-      const { tabIds } = nextBucket
-      for (const tabId of tabIds) {
-        affectedTabIds.add(tabId)
-      }
-      bucketByWorktreeId.set(worktreeId, nextBucket)
-      addBucketMembership(worktreeId, tabIds)
+      replaceBucket(worktreeId, tabsByWorktree[worktreeId] ?? [], affectedTabIds)
     }
 
     const previousOrderedKeys = source ? diffUnknownTabOwnerKeys(source) : [...bucketOrder.keys()]
@@ -229,33 +222,47 @@ export function createTerminalTabOwnerIndex(): TerminalTabOwnerIndex {
     source = nextTabsByWorktree
   }
 
+  function tabForOwner<T extends { id: string }>(
+    tabs: TerminalTabOwnerBuckets<T>,
+    tabId: string,
+    owner: string | undefined
+  ): T | undefined {
+    if (owner === undefined) {
+      return undefined
+    }
+    const index = firstTerminalTabPosition(bucketByWorktreeId.get(owner), tabId)
+    return index === undefined ? undefined : tabs[owner][index]
+  }
+
   return {
     getOwners: update,
     getOwner: (tabsByWorktree, tabId) => update(tabsByWorktree).get(tabId) ?? null,
     getOwnerIds: (tabsByWorktree, tabId) => {
       update(tabsByWorktree)
-      return worktreeIdsByTabId.get(tabId) ?? []
+      return worktreeIdsByTabId.get(tabId) ?? noOwners
     },
     getFirstOwner: (tabsByWorktree, tabId) => {
       update(tabsByWorktree)
       return firstOwnerByTabId.get(tabId) ?? null
     },
+    getFirstLocation: (tabsByWorktree, tabId) => {
+      update(tabsByWorktree)
+      const worktreeId = firstOwnerByTabId.get(tabId)
+      if (worktreeId === undefined) {
+        return null
+      }
+      const index = firstTerminalTabPosition(bucketByWorktreeId.get(worktreeId), tabId)
+      return index === undefined
+        ? null
+        : { worktreeId, index, tab: tabsByWorktree[worktreeId][index] }
+    },
     getFirstTab: (tabsByWorktree, tabId) => {
       update(tabsByWorktree)
-      const owner = firstOwnerByTabId.get(tabId)
-      return firstTerminalTabInBucket(
-        owner === undefined ? undefined : bucketByWorktreeId.get(owner),
-        owner === undefined ? undefined : tabsByWorktree[owner],
-        tabId
-      )
+      return tabForOwner(tabsByWorktree, tabId, firstOwnerByTabId.get(tabId))
     },
     getTab: (tabsByWorktree, tabId) => {
       const owner = update(tabsByWorktree).get(tabId)
-      return firstTerminalTabInBucket(
-        owner === undefined ? undefined : bucketByWorktreeId.get(owner),
-        owner === undefined ? undefined : tabsByWorktree[owner],
-        tabId
-      )
+      return tabForOwner(tabsByWorktree, tabId, owner)
     },
     hasOwnerOutside: (tabsByWorktree, tabId, expectedWorkspaceId) => {
       update(tabsByWorktree)
@@ -268,63 +275,14 @@ export function createTerminalTabOwnerIndex(): TerminalTabOwnerIndex {
 
 const sharedTerminalTabOwnerIndex = createTerminalTabOwnerIndex()
 
-export function getTerminalTabOwnerWorktreeIds(
-  tabsByWorktree: TerminalTabOwnerBuckets,
-  tabId: string
-): Iterable<string> {
-  return sharedTerminalTabOwnerIndex.getOwnerIds(tabsByWorktree, tabId)
-}
+export const getTerminalTabOwnerWorktreeIds = sharedTerminalTabOwnerIndex.getOwnerIds
+export const getFirstTerminalTabOwnerWorktreeId = sharedTerminalTabOwnerIndex.getFirstOwner
+export const getFirstTerminalTab = sharedTerminalTabOwnerIndex.getFirstTab
+export const getFirstTerminalTabLocation = sharedTerminalTabOwnerIndex.getFirstLocation
 
-export function getFirstTerminalTabOwnerWorktreeId(
-  tabsByWorktree: TerminalTabOwnerBuckets,
-  tabId: string
-): string | null {
-  return sharedTerminalTabOwnerIndex.getFirstOwner(tabsByWorktree, tabId)
-}
-
-export function getFirstTerminalTab<T extends { id: string }>(
-  buckets: TerminalTabOwnerBuckets<T>,
-  tabId: string
-): T | undefined {
-  return sharedTerminalTabOwnerIndex.getFirstTab(buckets, tabId)
-}
-
-export function terminalTabHasOwnerOutside(
-  buckets: TerminalTabOwnerBuckets,
-  tabId: string,
-  expectedWorkspaceId: string
-): boolean {
-  return sharedTerminalTabOwnerIndex.hasOwnerOutside(buckets, tabId, expectedWorkspaceId)
-}
-
-export function getTerminalTabOwners(
-  tabsByWorktree: TerminalTabOwnerBuckets
-): ReadonlyMap<string, string> {
-  return sharedTerminalTabOwnerIndex.getOwners(tabsByWorktree)
-}
-
-export function getTerminalTabOwnerWorktreeId(
-  tabsByWorktree: TerminalTabOwnerBuckets,
-  tabId: string
-): string | null {
-  return sharedTerminalTabOwnerIndex.getOwner(tabsByWorktree, tabId)
-}
-
-export function adoptTerminalTabOwnerMetadataOnlyBuckets(
-  previousTabsByWorktree: TerminalTabOwnerBuckets,
-  nextTabsByWorktree: TerminalTabOwnerBuckets,
-  replacedWorktreeIds: Iterable<string>
-): void {
-  sharedTerminalTabOwnerIndex.adoptMetadataOnlyBucketReplacements(
-    previousTabsByWorktree,
-    nextTabsByWorktree,
-    replacedWorktreeIds
-  )
-}
-
-export function getTerminalTab<T extends { id: string }>(
-  buckets: TerminalTabOwnerBuckets<T>,
-  tabId: string
-): T | undefined {
-  return sharedTerminalTabOwnerIndex.getTab(buckets, tabId)
-}
+export const terminalTabHasOwnerOutside = sharedTerminalTabOwnerIndex.hasOwnerOutside
+export const getTerminalTabOwners = sharedTerminalTabOwnerIndex.getOwners
+export const getTerminalTabOwnerWorktreeId = sharedTerminalTabOwnerIndex.getOwner
+export const adoptTerminalTabOwnerMetadataOnlyBuckets =
+  sharedTerminalTabOwnerIndex.adoptMetadataOnlyBucketReplacements
+export const getTerminalTab = sharedTerminalTabOwnerIndex.getTab

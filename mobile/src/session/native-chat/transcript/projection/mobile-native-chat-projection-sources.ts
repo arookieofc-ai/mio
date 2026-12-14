@@ -8,15 +8,43 @@ import {
   surfaceNativeChatCommandOutputs
 } from '../../../../../../src/shared/native-chat/tools/native-chat-command-output'
 import { isMobileNativeChatSource } from './mobile-native-chat-render-data'
+import {
+  nativeChatToolFoldKind,
+  type NativeChatToolFoldKind
+} from '../../../../../../src/shared/native-chat/tools/native-chat-tool-fold'
 
-export type MobileNativeChatProjectionSource = {
+type Source = {
   raw: NativeChatMessage
   skill?: NativeChatMessage
   parentId?: string | null
   parentCommand?: string | null
   harness?: NativeChatMessage
 }
-type Source = MobileNativeChatProjectionSource
+
+export type MobileNativeChatSources = {
+  positions: ReadonlyMap<string, number>
+  sources: readonly Source[]
+}
+
+function sourceById(index: MobileNativeChatSources, id: string): Source | undefined {
+  const position = index.positions.get(id)
+  return position === undefined ? undefined : index.sources[position]
+}
+
+const foldKinds = new WeakMap<NativeChatMessage, NativeChatToolFoldKind>()
+
+export function mobileNativeChatFoldKinds(rows: readonly NativeChatMessage[]) {
+  const kinds = new Map<NativeChatMessage, NativeChatToolFoldKind>()
+  for (const row of rows) {
+    let kind = foldKinds.get(row)
+    if (!kind) {
+      kind = nativeChatToolFoldKind(row)
+      foldKinds.set(row, kind)
+    }
+    kinds.set(row, kind)
+  }
+  return kinds
+}
 
 type JournalPosition = NonNullable<NativeChatMessage['journalPosition']>
 
@@ -62,23 +90,27 @@ export function prepareMobileNativeChatSource(
   if (!isMobileNativeChatSource(candidate)) {
     return { raw: candidate }
   }
-  const skill = surfaceSkillInvocationUserTurns([candidate], commands)[0]!
-  return { raw: candidate, skill, parentId: nativeChatCommandOutputParentId(skill) }
+  const skill =
+    candidate.role === 'user'
+      ? surfaceSkillInvocationUserTurns([candidate], commands)[0]!
+      : candidate
+  const parentId = nativeChatCommandOutputParentId(skill)
+  if (parentId === null) {
+    return { raw: candidate, skill, parentId, parentCommand: null, harness: skill }
+  }
+  return { raw: candidate, skill, parentId }
 }
 
 export function withMobileNativeChatHarness(
   source: Source,
-  sources: ReadonlyMap<string, Source>,
+  index: MobileNativeChatSources,
   agent: AgentType,
   before: Source | undefined
 ): Source {
-  if (!source.skill) {
+  if (!source.skill || source.parentId == null) {
     return source
   }
-  const parent =
-    source.parentId !== null && source.parentId !== undefined
-      ? sources.get(source.parentId)
-      : undefined
+  const parent = sourceById(index, source.parentId)
   const parentCommand = parent?.skill ? nativeChatCommandName(parent.skill) : null
   if (before?.skill === source.skill && before.parentCommand === parentCommand) {
     return source
@@ -94,19 +126,26 @@ export function verifiedMobileNativeChatCommands(agent: AgentType): Set<string> 
 
 export function prepareMobileNativeChatSources(
   input: readonly NativeChatMessage[],
+  positions: ReadonlyMap<string, number>,
   agent: AgentType,
-  previous?: { sources: ReadonlyMap<string, Source> }
-): Map<string, Source> {
+  previous?: MobileNativeChatSources
+): Source[] {
   const commands = verifiedMobileNativeChatCommands(agent)
-  const sources = new Map<string, Source>()
-  for (const candidate of input) {
-    sources.set(
-      candidate.id,
-      prepareMobileNativeChatSource(candidate, commands, previous?.sources.get(candidate.id))
+  const sources = input.map((candidate) =>
+    prepareMobileNativeChatSource(
+      candidate,
+      commands,
+      previous && sourceById(previous, candidate.id)
     )
-  }
-  for (const [id, source] of sources) {
-    sources.set(id, withMobileNativeChatHarness(source, sources, agent, previous?.sources.get(id)))
+  )
+  const index = { sources, positions }
+  for (const [position, source] of sources.entries()) {
+    sources[position] = withMobileNativeChatHarness(
+      source,
+      index,
+      agent,
+      previous && sourceById(previous, source.raw.id)
+    )
   }
   return sources
 }

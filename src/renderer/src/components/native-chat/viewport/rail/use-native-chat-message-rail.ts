@@ -15,6 +15,7 @@ import {
   nativeChatRailPreviewTurn,
   nativeChatRailTurnReply,
   type NativeChatRailItem,
+  type NativeChatRailLayout,
   type NativeChatRailOutlineEntry,
   type NativeChatRailTurnRows
 } from './native-chat-message-rail-items'
@@ -64,18 +65,18 @@ export function useNativeChatMessageRail({
   const [activeId, setActiveId] = useState<string | null>(null)
   const [wideEnough, setWideEnough] = useState(true)
 
-  const previousItemsRef = useRef<readonly NativeChatRailItem[]>([])
+  const previousRailRef = useRef<NativeChatRailLayout>({ slots: [], items: [] })
   // Rail rows are the user's prompts, which streamed reply text never changes.
   const laidOut = stageBesideStreamedText(slots)
   // Rebuilt only when the slots change: scroll and range renders reuse the last build.
   const loadedItems = useMemo(
-    () => buildNativeChatRailItems(laidOut, previousItemsRef.current),
+    () => buildNativeChatRailItems(laidOut, previousRailRef.current),
     [laidOut]
   )
   // Written after commit so a discarded render cannot become the next one's baseline.
   useEffect(() => {
-    previousItemsRef.current = loadedItems
-  }, [loadedItems])
+    previousRailRef.current = { slots: laidOut, items: loadedItems }
+  }, [loadedItems, laidOut])
   const items = useMemo(
     () => mergeNativeChatRailOutline(outline, loadedItems),
     [outline, loadedItems]
@@ -97,7 +98,9 @@ export function useNativeChatMessageRail({
     const clicked = clickedRef.current
     if (clicked !== null) {
       const top = element.scrollTop
-      const slotIndex = previousItemsRef.current.find((item) => item.id === clicked.id)?.slotIndex
+      const slotIndex = previousRailRef.current.items.find(
+        (item) => item.id === clicked.id
+      )?.slotIndex
       const row = virtualItemsRef.current.find((item) => item.index === slotIndex)
       if (row && row.end > top && row.start < top + element.clientHeight) {
         if (clicked.offset == null) {
@@ -112,7 +115,7 @@ export function useNativeChatMessageRail({
     setActiveId((previous) =>
       findActiveNativeChatRailItem({
         slots: slotsRef.current,
-        ticks: previousItemsRef.current,
+        ticks: previousRailRef.current.items,
         virtualItems: virtualItemsRef.current,
         scrollTop: element.scrollTop,
         clientHeight: element.clientHeight,

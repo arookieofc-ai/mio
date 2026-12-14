@@ -175,7 +175,7 @@ export function captureLegacyRunTarget(
   }
   // Another run may have captured first, even if this write was refused.
   store.stampLegacyAutomationRunContext(automation.id, runContext)
-  return store.listAutomations().find((entry) => entry.id === automation.id) ?? automation
+  return store.findListedAutomation(automation.id) ?? automation
 }
 
 export function resolveAutomationRunTarget(

@@ -71,6 +71,7 @@ export type VirtualizedWorktreeViewportProps = {
   clearPendingRevealSidebarRow: (expected?: PendingSidebarRowReveal | null) => void
   agentSendTargetWorktreeId: string | null
   worktrees: Worktree[]
+  allWorktrees: readonly Worktree[]
   folderWorkspaces: readonly FolderWorkspace[]
   selectedWorktreeIds: ReadonlySet<string>
   selectedWorktrees: readonly Worktree[]
@@ -85,7 +86,7 @@ export type VirtualizedWorktreeViewportProps = {
   ) => readonly Worktree[]
   repoMap: Map<string, Repo>
   defaultHostId: ExecutionHostId
-  worktreeMap: Map<string, Worktree>
+  worktreeMap: ReadonlyMap<string, Worktree>
   worktreeLineageById: Record<string, WorktreeLineage>
   /** selectSidebarChildrenByParentIdentity */
   childrenByParentIdentity: ReadonlyMap<string, readonly Worktree[]>

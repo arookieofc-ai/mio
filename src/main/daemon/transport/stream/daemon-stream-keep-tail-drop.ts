@@ -52,27 +52,23 @@ export function dropOldestQueuedForSession(
   }
   let existingGap: DataGapEvent | null = null
   let insertGapAt = -1
-  for (let i = 0; i < batch.queue.length && toDrop > 0; i++) {
-    const entry = batch.queue[i]
-    if (entry.sessionId !== sessionId) {
-      continue
-    }
-    if (entry.control) {
-      if (entry.control.event === 'dataGap') {
+  let scanned = 0
+  let retained = 0
+  for (; scanned < batch.queue.length && toDrop > 0; scanned++) {
+    const entry = batch.queue[scanned]
+    if (entry.sessionId !== sessionId || entry.control) {
+      if (entry.sessionId === sessionId && entry.control?.event === 'dataGap') {
         existingGap = entry.control
       }
-      continue
-    }
-    if (entry.data.length <= toDrop) {
+    } else if (entry.data.length <= toDrop) {
       toDrop -= entry.data.length
       droppedSequenceChars += entry.sequenceChars ?? entry.data.length
       salvageIntoCap(entry.data)
       if (insertGapAt === -1) {
-        insertGapAt = i
+        insertGapAt = retained
       }
       releaseDaemonStreamEntry(batch, entry)
-      batch.queue.splice(i, 1)
-      i--
+      continue
     } else {
       const cut = clampToSafeSplitIndex(entry.data, 0, toDrop)
       if (cut > 0) {
@@ -85,11 +81,15 @@ export function dropOldestQueuedForSession(
         entry.sequenceChars =
           remainingSequenceChars === entry.data.length ? undefined : remainingSequenceChars
         if (insertGapAt === -1) {
-          insertGapAt = i
+          insertGapAt = retained
         }
       }
       toDrop = 0
     }
+    batch.queue[retained++] = entry
+  }
+  if (retained < scanned) {
+    batch.queue.splice(retained, scanned - retained)
   }
   const dropped = totalDropped - toDrop
   if (dropped <= 0) {

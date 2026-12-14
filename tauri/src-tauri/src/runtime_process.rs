@@ -5,6 +5,7 @@ use serde::Serialize;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{Emitter, State};
@@ -22,6 +23,7 @@ struct RuntimeSlot {
 
 pub struct MiodRuntime {
     slot: Mutex<RuntimeSlot>,
+    close_requested: AtomicBool,
     resource_root: Option<PathBuf>,
 }
 
@@ -83,11 +85,19 @@ impl MiodRuntime {
     pub fn new(resource_root: Option<PathBuf>) -> Self {
         Self {
             slot: Mutex::new(RuntimeSlot::default()),
+            close_requested: AtomicBool::new(false),
             resource_root,
         }
     }
 
+    pub fn prewarm(self: Arc<Self>, app: tauri::AppHandle) {
+        tauri::async_runtime::spawn_blocking(move || {
+            let _ = self.pairing(Some(app));
+        });
+    }
+
     pub fn close_owner(&self) {
+        self.close_requested.store(true, Ordering::Release);
         if let Ok(mut slot) = self.slot.lock() {
             slot.close_owner();
         }
@@ -99,6 +109,7 @@ impl MiodRuntime {
     }
 
     pub fn close_owner_and_wait(&self, timeout: Duration) -> Result<(), String> {
+        self.close_requested.store(true, Ordering::Release);
         {
             let mut slot = self
                 .slot
@@ -155,7 +166,7 @@ impl MiodRuntime {
             .slot
             .lock()
             .map_err(|_| "Runtime lifecycle lock unavailable.")?;
-        if slot.closed {
+        if self.close_requested.load(Ordering::Acquire) {
             return Err("Runtime owner is closing.".into());
         }
         slot.refresh()?;
@@ -186,7 +197,11 @@ impl MiodRuntime {
         slot.child = Some(child);
         let deadline = Instant::now() + Duration::from_secs(60);
         let result = loop {
-            match receiver.recv_timeout(Duration::from_millis(100)) {
+            let readiness = receiver.recv_timeout(Duration::from_millis(100));
+            if self.close_requested.load(Ordering::Acquire) {
+                return Err("Runtime owner is closing.".into());
+            }
+            match readiness {
                 Ok(result) => break result,
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
                     break Err("Runtime output closed.".into());

@@ -3,10 +3,9 @@ import type { MioRuntimeService } from '../../runtime/mio-runtime'
 import { createRuntimeAutomationService } from '../../automations/runtime-automation-service'
 import type { MiodUsageClients } from './miod-usage-service'
 import { isFinalAutomationRunStatus } from '../../../shared/automations/history/automation-run'
+import { bindMiodStopAutomationScheduler } from '../host-lifecycle/managed-stop/miod-managed-stop-admission'
 
 type AutomationStore = Pick<Store, 'listAutomations' | 'listAutomationRuns'>
-
-let stopScheduler: (() => void) | null = null
 
 export function startMiodAutomations(
   runtime: MioRuntimeService,
@@ -20,14 +19,11 @@ export function startMiodAutomations(
     ...usage,
     allowRemoteHostScheduling: true
   })
-  stopScheduler = () => service.stop()
+  const stop = () => service.stop()
+  bindMiodStopAutomationScheduler(stop)
   // Stop before final profile flush so runs cannot persist afterward.
-  registerCleanup(() => service.stop())
+  registerCleanup(stop)
   service.start()
-}
-
-export function stopMiodAutomationScheduler(): void {
-  stopScheduler?.()
 }
 
 /** Pending schedules/runs must keep the host alive. */

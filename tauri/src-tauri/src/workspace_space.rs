@@ -639,17 +639,6 @@ fn require_label(window: &WebviewWindow, expected: &str) -> Result<(), String> {
     }
 }
 
-fn space_url() -> Result<WebviewUrl, String> {
-    if cfg!(debug_assertions) {
-        "http://127.0.0.1:5174/space.html"
-            .parse()
-            .map(WebviewUrl::External)
-            .map_err(|error| format!("invalid Tauri development URL: {error}"))
-    } else {
-        Ok(WebviewUrl::App("space.html".into()))
-    }
-}
-
 #[tauri::command]
 pub async fn mio_workspace_space_open(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window(SPACE_WINDOW_LABEL) {
@@ -666,7 +655,8 @@ pub async fn mio_workspace_space_open(app: AppHandle) -> Result<(), String> {
     // only the map slot is seeded here and the factor lands on page load.
     crate::seed_secondary_window_zoom_level(SPACE_WINDOW_LABEL);
     let visible = !is_background_launch();
-    let window = WebviewWindowBuilder::new(&app, SPACE_WINDOW_LABEL, space_url()?)
+    let space_url = WebviewUrl::App("space.html".into());
+    let window = WebviewWindowBuilder::new(&app, SPACE_WINDOW_LABEL, space_url)
         .title("Mio Space")
         .inner_size(1180.0, 820.0)
         .min_inner_size(700.0, 520.0)

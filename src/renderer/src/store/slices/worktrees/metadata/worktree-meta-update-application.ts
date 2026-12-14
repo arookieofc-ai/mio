@@ -5,6 +5,10 @@ import type { ExecutionHostId } from '../../../../../../shared/execution-host/ex
 import { worktreeRowMatchesMetaHost } from '../listing/worktree-meta-host-match'
 import { branchName } from '@/lib/source-control/branches/branch-name'
 import { normalizeWorkspaceAttachmentUpdate } from '../../../../../../shared/workspace-attachments/workspace-attachments'
+import { updateIndexedWorktreeRows } from '@/lib/workspace/ownership/worktree-catalog-locations'
+import { carryWorktreeSnapshot } from '../listing/worktree-catalog-index'
+import { carrySidebarLineage } from './cross-store-lineage-parents'
+import type { WorktreeMetaBatchUpdate } from './worktree-meta-update-options'
 
 type RequiredKey<T> = { [K in keyof T]-?: undefined extends T[K] ? never : K }[keyof T]
 
@@ -22,58 +26,96 @@ const ERASURE_PROTECTED_KEYS: Record<Extract<RequiredKey<Worktree>, keyof Worktr
   lastActivityAt: true
 }
 
-export function withoutErasedRequiredWorktreeFields(
-  updates: Partial<WorktreeMeta>
-): Partial<WorktreeMeta> {
-  const erased = Object.keys(ERASURE_PROTECTED_KEYS).filter(
-    (key) => updates[key as keyof WorktreeMeta] === undefined && Object.hasOwn(updates, key)
-  )
-  if (erased.length === 0) {
-    return updates
+export type PreparedWorktreeMetaUpdate = WorktreeMetaBatchUpdate & {
+  repoId: string
+  hasLinkedFields: boolean
+}
+
+function isProtectedField(key: string): key is keyof typeof ERASURE_PROTECTED_KEYS {
+  return Object.hasOwn(ERASURE_PROTECTED_KEYS, key)
+}
+
+export function prepareWorktreeMetaUpdate(
+  change: WorktreeMetaBatchUpdate
+): PreparedWorktreeMetaUpdate {
+  let updates = change.updates
+  let hasLinkedFields = false
+  for (const key in change.updates) {
+    if (!Object.hasOwn(change.updates, key)) {
+      continue
+    }
+    if (isProtectedField(key) && change.updates[key] === undefined) {
+      if (updates === change.updates) {
+        updates = { ...updates }
+      }
+      delete updates[key]
+    } else if (key.startsWith('linked')) {
+      hasLinkedFields = true
+    }
+  }
+  return { ...change, repoId: getRepoIdFromWorktreeId(change.worktreeId), updates, hasLinkedFields }
+}
+
+export function applyWorktreeRowUpdate<Row extends Worktree>(
+  worktree: Row,
+  { updates, executionHostId, hasLinkedFields }: PreparedWorktreeMetaUpdate
+): Row {
+  if (!worktreeRowMatchesMetaHost(worktree, executionHostId)) {
+    return worktree
+  }
+  if (
+    updates.lastActivityAt !== undefined &&
+    Object.is(worktree.lastActivityAt, updates.lastActivityAt) &&
+    Object.keys(updates).length === 1
+  ) {
+    return worktree
   }
 
-  const next = { ...updates }
-  for (const key of erased) {
-    delete next[key as keyof WorktreeMeta]
+  const fields = hasLinkedFields ? normalizeWorkspaceAttachmentUpdate(worktree, updates) : updates
+  const next = { ...worktree, ...fields }
+  if (updates.displayNameIsPinned !== undefined) {
+    next.displayNameMode = updates.displayNameIsPinned ? 'fixed' : 'automatic'
+    if (updates.displayNameIsPinned === false && !updates.displayName?.trim()) {
+      const automaticName = branchName(next.branch)
+      // A detached worktree has no branch-derived label; keep the old text until the host
+      // projection supplies its repo/path fallback instead of flashing an empty sidebar row.
+      next.displayName = automaticName || worktree.displayName
+    }
   }
   return next
+}
+
+export function applyWorktreeRowChanges<Change extends { worktreeId: string; repoId: string }>(
+  worktreesByRepo: Record<string, Worktree[]>,
+  changes: readonly Change[],
+  apply: (row: Worktree, change: Change) => Worktree
+): Record<string, Worktree[]> {
+  const next = updateIndexedWorktreeRows(
+    worktreesByRepo,
+    changes,
+    (rows) => rows,
+    (_, rows) => rows,
+    (row, change, bucket) => (bucket === change.repoId ? apply(row, change) : row)
+  )
+  carryWorktreeSnapshot(worktreesByRepo, next, changes)
+  carrySidebarLineage(worktreesByRepo, next, changes)
+  return next
+}
+
+export function applyWorktreeMetaBatch(
+  worktreesByRepo: Record<string, Worktree[]>,
+  changes: readonly PreparedWorktreeMetaUpdate[]
+): Record<string, Worktree[]> {
+  return applyWorktreeRowChanges(worktreesByRepo, changes, applyWorktreeRowUpdate)
 }
 
 export function applyWorktreeUpdates(
   worktreesByRepo: Record<string, Worktree[]>,
   worktreeId: string,
-  rawUpdates: Partial<WorktreeMeta>,
+  updates: Partial<WorktreeMeta>,
   executionHostId?: ExecutionHostId
 ): Record<string, Worktree[]> {
-  const updates = withoutErasedRequiredWorktreeFields(rawUpdates)
-  const repoId = getRepoIdFromWorktreeId(worktreeId)
-  const worktrees = worktreesByRepo[repoId]
-  if (!worktrees) {
-    return worktreesByRepo
-  }
-
-  let changed = false
-  const nextWorktrees = worktrees.map((worktree) => {
-    if (worktree.id !== worktreeId || !worktreeRowMatchesMetaHost(worktree, executionHostId)) {
-      return worktree
-    }
-
-    changed = true
-    const next = { ...worktree, ...normalizeWorkspaceAttachmentUpdate(worktree, updates) }
-    if (updates.displayNameIsPinned !== undefined) {
-      next.displayNameMode = updates.displayNameIsPinned ? 'fixed' : 'automatic'
-      if (updates.displayNameIsPinned === false && !updates.displayName?.trim()) {
-        const automaticName = branchName(next.branch)
-        // A detached worktree has no branch-derived label; keep the old text until the host
-        // projection supplies its repo/path fallback instead of flashing an empty sidebar row.
-        next.displayName = automaticName || worktree.displayName
-      }
-    }
-    return next
-  })
-  if (!changed) {
-    return worktreesByRepo
-  }
-
-  return { ...worktreesByRepo, [repoId]: nextWorktrees }
+  return applyWorktreeMetaBatch(worktreesByRepo, [
+    prepareWorktreeMetaUpdate({ worktreeId, updates, executionHostId })
+  ])
 }

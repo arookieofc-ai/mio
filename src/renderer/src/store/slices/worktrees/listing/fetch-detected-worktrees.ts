@@ -7,6 +7,8 @@ import {
 import type { WorktreeSliceGet, WorktreeSliceSet } from './worktree-slice-types'
 import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { findRepoForHost } from '../../../repos/repo-host-identity'
+import { getIndexedReposById } from '../../../repos/repository-catalog-index'
+import { withCatalogEntry } from '../../../../lib/catalog-reconciliation/catalog-record-reconciliation'
 import { getCurrentDirectSshAuthority } from './direct-ssh-authority'
 import { listDetectedWorktreesForRepoCoalesced } from './detected-worktree-refresh'
 import { worktreeListingRefusal } from './detected-worktree-refresh-admission'
@@ -31,9 +33,10 @@ export function createFetchDetectedWorktrees(
       const requestStartedDetectedWorktrees =
         selectDetectedWorktreesByRepo(ownerState)[repoId]?.worktrees
       const hostId = repoHostId(ownerState, repoId)
-      const ownerWasMissingAtStart = !ownerState.repos.some((repo) => repo.id === repoId)
+      const repoOwners = getIndexedReposById(ownerState.repos, repoId)
+      const ownerWasMissingAtStart = repoOwners.length === 0
       const setup = getProjectHostSetupForRepoHost(ownerState, repoId, hostId)
-      const repoOwner = findRepoForHost(ownerState.repos, repoId, {
+      const repoOwner = findRepoForHost(repoOwners, repoId, {
         hostId,
         settings: ownerState.settings
       })
@@ -92,10 +95,11 @@ export function createFetchDetectedWorktrees(
             : { ...s, ...versionPatch }
           : {
               ...versionPatch,
-              detectedWorktreesByRepo: {
-                ...s.detectedWorktreesByRepo,
-                [repoId]: mergedDetected
-              }
+              detectedWorktreesByRepo: withCatalogEntry(
+                s.detectedWorktreesByRepo,
+                repoId,
+                mergedDetected
+              )
             }
       })
       return admitted ? refresh.result : null

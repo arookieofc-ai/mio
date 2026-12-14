@@ -129,10 +129,31 @@ export function getManualOrderAnchorRepo<R extends ProjectSectionRepo>(
   return anchor
 }
 
+type ProjectEntry = readonly [string, ProjectSectionEntry<ActivityItem, ProjectSectionRepo>]
+
+function compareManualProjects(
+  left: ProjectEntry,
+  right: ProjectEntry,
+  repoOrder: ReadonlyMap<string, number> | undefined
+): number {
+  const leftRank = manualRankForEntry(left, repoOrder)
+  const rightRank = manualRankForEntry(right, repoOrder)
+  if (leftRank !== rightRank) {
+    return leftRank - rightRank
+  }
+  return compareSidebarText(left[1].label, right[1].label) || compareCodePoints(left[0], right[0])
+}
+
+export function createRecentProjectComparator(repoOrder: ReadonlyMap<string, number> | undefined) {
+  const getRecentRank = createRecentRankLookup<ProjectEntry>()
+  return (left: ProjectEntry, right: ProjectEntry) => {
+    const byRecent = compareRecentRank(getRecentRank(left), getRecentRank(right))
+    return byRecent !== 0 ? byRecent : compareManualProjects(left, right, repoOrder)
+  }
+}
+
 /** Order headers by canonical repo order or newest visible workspace activity; inactive projects trail, then manual rank and label break ties. */
-export function sortProjectEntries<
-  T extends readonly [string, ProjectSectionEntry<ActivityItem, ProjectSectionRepo>]
->(
+export function sortProjectEntries<T extends ProjectEntry>(
   entries: T[],
   projectOrderBy: ProjectOrderBy,
   repoOrder: ReadonlyMap<string, number> | undefined
@@ -141,31 +162,11 @@ export function sortProjectEntries<
     if (entries.length < 2) {
       return [...entries]
     }
-    const getRecentRank = createRecentRankLookup<T>()
-    return [...entries].sort((a, b) => {
-      const byRecent = compareRecentRank(getRecentRank(a), getRecentRank(b))
-      if (byRecent !== 0) {
-        return byRecent
-      }
-      const ma = manualRankForEntry(a, repoOrder)
-      const mb = manualRankForEntry(b, repoOrder)
-      if (ma !== mb) {
-        return ma - mb
-      }
-      return compareSidebarText(a[1].label, b[1].label) || compareCodePoints(a[0], b[0])
-    })
+    return [...entries].sort(createRecentProjectComparator(repoOrder))
   }
-  if (!repoOrder) {
-    return entries
-  }
-  return [...entries].sort((a, b) => {
-    const ra = manualRankForEntry(a, repoOrder)
-    const rb = manualRankForEntry(b, repoOrder)
-    if (ra !== rb) {
-      return ra - rb
-    }
-    return compareSidebarText(a[1].label, b[1].label) || compareCodePoints(a[0], b[0])
-  })
+  return repoOrder
+    ? [...entries].sort((left, right) => compareManualProjects(left, right, repoOrder))
+    : entries
 }
 
 /** Anchor headers on the leading manual repo so dragging/actions and row sorting share the persisted ordering source. */

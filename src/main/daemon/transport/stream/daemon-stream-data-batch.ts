@@ -23,6 +23,7 @@ export type PendingStreamDataBatch = {
   droppableQueuedSessionIds: Set<string>
   // Growth tightens the shared budget, requiring re-trimming even sessions that stopped producing.
   lastEvaluatedDroppableSessionCount?: number
+  droppableCharsUpperBound?: number
 }
 
 export function createPendingStreamDataBatch(): PendingStreamDataBatch {

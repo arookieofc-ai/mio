@@ -14,7 +14,7 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { getHostDisplayLabelOverrides } from '../../../../../../shared/execution-host/host-setting-overrides'
-import { planSidebarRows } from '../../../../../../shared/sidebar-list/sidebar-row-plan'
+import { createWindowSidebarRowPlanner } from './window-sidebar-row-plan'
 import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
 import { createHostScopedRepoOf } from '../../../../../../shared/sidebar-list/feed/sidebar-feed-index'
 import { createSidebarPRGroupReader } from '../grouping/pr-group-key'
@@ -106,6 +106,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   const allRepoIds = useMemo(() => repos.map((r) => r.id), [repos])
   const repoOrder = useMemo(() => getLogicalRepoOrderRankById(allRepoIds), [allRepoIds])
   const placeholderRepoIds = useEmptyProjectPlaceholderRepoIds({
+    catalog: args.catalog,
     groupBy: args.groupBy,
     repos,
     visibleRepos: args.visibleReposForRows,
@@ -151,12 +152,13 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   const prCacheForPlan = args.groupBy === 'pr-status' ? args.prCache : null
   const workspaceStatusesForPlan =
     args.groupBy === 'workspace-status' ? args.workspaceStatuses : EMPTY_WORKSPACE_STATUSES
-  const rowPlan = useMemo(
+  const stabilizePlaceholders = useShallow((ids: Set<string>) => ids)
+  const placeholders = stabilizePlaceholders(placeholderRepoIds)
+  const planRows = useMemo(
     () =>
-      planSidebarRows({
+      createWindowSidebarRowPlanner({
         groupBy: args.groupBy,
         sortBy: args.sortBy,
-        worktrees,
         repoMap,
         repoOfWorktree,
         prGroupOf: createSidebarPRGroupReader(repoMap, prCacheForPlan),
@@ -165,10 +167,9 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         projectOrderBy: args.projectOrderBy,
         lineageById: args.worktreeLineageById,
         lineageParentIdentities,
-        worktreeMap: args.worktreeMap,
         nestLineage: true,
         projectGroups: args.visibleProjectGroupsForRows,
-        placeholderRepoIds,
+        placeholderRepoIds: placeholders,
         importedWorktreesByRepo: args.importedWorktreesByRepo,
         newExternalWorktreesInboxByRepo: args.newExternalWorktreesInboxByRepo,
         pendingCreations,
@@ -183,7 +184,6 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     [
       args.groupBy,
       args.sortBy,
-      worktrees,
       repos,
       repoMap,
       repoOfWorktree,
@@ -194,11 +194,10 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       args.projectOrderBy,
       args.worktreeLineageById,
       lineageParentIdentities,
-      args.worktreeMap,
       args.projectGrouping,
       args.visibleProjectGroupsForRows,
       args.visibleFolderWorkspacesForRows,
-      placeholderRepoIds,
+      placeholders,
       args.importedWorktreesByRepo,
       args.newExternalWorktreesInboxByRepo,
       pendingCreations,
@@ -206,6 +205,10 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       args.pinnedDisplayPolicy,
       args.filterRepoIds
     ]
+  )
+  const rowPlan = useMemo(
+    () => planRows(worktrees, args.worktreeMap, args.allWorktrees),
+    [planRows, worktrees, args.worktreeMap, args.allWorktrees]
   )
   const effectiveCollapsedGroups = useEffectiveCollapsedGroups({
     occurrencePlan: rowPlan.occurrencePlan,
@@ -255,6 +258,9 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     [orderedHostOptions, setWorkspaceHostOrder, workspaceHostOrder]
   )
   const sectionRows = useMemo(() => {
+    if (!hostScopedGroups) {
+      return rows
+    }
     const sectioned = addHostSectionRows({
       rows,
       hostOptions: orderedHostOptions,
@@ -267,12 +273,10 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       // Why: projects/workspaces are the primary sidebar object; host sections are only an explicit host-filter view.
       preferProjectGrouping: true
     })
-    return hostScopedGroups
-      ? scopeHostSectionCollapse({
-          rows: sectioned,
-          collapsedGroups: effectiveCollapsedGroups
-        })
-      : sectioned
+    return scopeHostSectionCollapse({
+      rows: sectioned,
+      collapsedGroups: effectiveCollapsedGroups
+    })
   }, [
     args.visibleWorkspaceHostIds,
     args.workspaceHostScope,

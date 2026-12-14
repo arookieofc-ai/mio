@@ -77,7 +77,7 @@ export type UISliceContextual = {
   featureInteractions: FeatureInteractionState
   /** Whether the profile had opened the workspace board before this launch; null until persisted UI loads. */
   workspaceBoardUsedBeforeLaunch: boolean | null
-  recordFeatureInteraction: (id: FeatureInteractionId) => Promise<void>
+  recordFeatureInteraction: (id: FeatureInteractionId, count?: number) => Promise<void>
   contextualToursSeenIds: ContextualTourId[]
   contextualToursAutoEligible: boolean | null
   activeContextualTourId: ContextualTourId | null

@@ -198,14 +198,23 @@ const withoutSentMarkers = new WeakMap<readonly NativeChatBlock[], NativeChatBlo
 export function withoutSentImagePromptMarkers(
   message: Pick<NativeChatMessage, 'role' | 'blocks'>
 ): NativeChatBlock[] {
-  if (message.role !== 'user') {
+  if (message.role !== 'user' || message.blocks.length < 2) {
     return message.blocks
   }
   const cached = withoutSentMarkers.get(message.blocks)
   if (cached) {
     return cached
   }
-  const imageCount = message.blocks.filter((block) => block.type === 'image-ref').length
+  let imageCount = 0
+  for (const block of message.blocks) {
+    if (block.type === 'image-ref') {
+      imageCount++
+    }
+  }
+  if (imageCount === 0) {
+    withoutSentMarkers.set(message.blocks, message.blocks)
+    return message.blocks
+  }
   let changed = false
   const blocks = message.blocks.flatMap((block): NativeChatBlock[] => {
     if (!isTextBlock(block)) {

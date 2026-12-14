@@ -18,6 +18,7 @@ import {
   hasUniqueIndexedRepositoryHost
 } from '@/lib/workspace/ownership/repository-owner-index'
 import { worktreeOwnerHostIds } from '@/lib/workspace/ownership/workspace-catalog-owner-index'
+import { findIndexedWorktreeRows } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import '../cache/cache-identity'
 import { getGitHubRepoCacheKey } from '../../../../../shared/github/cache/github-cache-key'
 import { settingsForGitHubRepoOwner } from '../work-items/work-item-routing'
@@ -126,35 +127,26 @@ function matchesLegacyReviewRepository(
 }
 
 type WorktreeLookupEntry = {
-  owners: Worktree[]
+  owners: readonly Worktree[]
   unique: Worktree | null
 }
 
 export type WorktreeLookupIndex = {
-  byId: Map<string, WorktreeLookupEntry>
-  repoHostIdsByRepoId: Map<string, Set<string>>
+  byId: Pick<ReadonlyMap<string, WorktreeLookupEntry>, 'get'>
+  repoHostIdsByRepoId: ReadonlyMap<string, ReadonlySet<string>>
 }
 
 const EMPTY_WORKTREES_BY_REPO: AppState['worktreesByRepo'] = {}
 const EMPTY_WORKTREE_REPOS: AppState['repos'] = []
+const reviewRepoHosts = new WeakMap<AppState['repos'], WorktreeLookupIndex['repoHostIdsByRepoId']>()
 
-export function buildWorktreeLookupIndex(state: AppState): WorktreeLookupIndex {
-  const byId = new Map<string, WorktreeLookupEntry>()
-  for (const worktrees of Object.values(selectWorktreesByRepo(state) ?? EMPTY_WORKTREES_BY_REPO)) {
-    for (const worktree of worktrees) {
-      const worktreeId = worktree.id
-      const existing = byId.get(worktreeId)
-      if (existing) {
-        existing.owners.push(worktree)
-        existing.unique = null
-      } else {
-        byId.set(worktreeId, { owners: [worktree], unique: worktree })
-      }
-    }
+function getReviewRepoHosts(repos: AppState['repos']) {
+  const cached = reviewRepoHosts.get(repos)
+  if (cached) {
+    return cached
   }
-
   const repoHostIdsByRepoId = new Map<string, Set<string>>()
-  for (const repo of state.repos ?? []) {
+  for (const repo of repos) {
     let hostIds = repoHostIdsByRepoId.get(repo.id)
     if (!hostIds) {
       hostIds = new Set<string>()
@@ -162,7 +154,31 @@ export function buildWorktreeLookupIndex(state: AppState): WorktreeLookupIndex {
     }
     hostIds.add(getRepoExecutionHostId(repo))
   }
-  return { byId, repoHostIdsByRepoId }
+  reviewRepoHosts.set(repos, repoHostIdsByRepoId)
+  return repoHostIdsByRepoId
+}
+
+export function buildWorktreeLookupIndex(state: AppState): WorktreeLookupIndex {
+  const catalog = selectWorktreesByRepo(state) ?? EMPTY_WORKTREES_BY_REPO
+  const entries = new Map<string, WorktreeLookupEntry>()
+  return {
+    byId: {
+      get(id) {
+        const cached = entries.get(id)
+        if (cached) {
+          return cached
+        }
+        const owners = findIndexedWorktreeRows(catalog, null, id)
+        if (!owners.length) {
+          return undefined
+        }
+        const entry = { owners, unique: owners.length === 1 ? owners[0] : null }
+        entries.set(id, entry)
+        return entry
+      }
+    },
+    repoHostIdsByRepoId: getReviewRepoHosts(state.repos ?? EMPTY_WORKTREE_REPOS)
+  }
 }
 
 // Why: worktree/owner updates replace these snapshots, while weak ownership avoids retaining superseded state.

@@ -12,10 +12,6 @@ import {
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import { refreshFolderProjectGroup } from './project-group-folder-refresh'
-import {
-  selectDetectedWorktreesByRepo,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
 import { runWithFinally } from '@/lib/run-with-finally'
 
 export type ProjectGroupNameDialogState =
@@ -79,11 +75,12 @@ function reportProjectGroupDeleteFailures(result: {
 }
 
 export function useProjectGroupDialogs(args: {
+  catalog: Parameters<typeof projectRemovalTargets>[0]
   repos: readonly Repo[]
   repoMap: Map<string, Repo>
   projectGroups: readonly ProjectGroup[]
 }) {
-  const { repos, repoMap, projectGroups } = args
+  const { repos, repoMap, projectGroups, catalog } = args
   const moveProjectToGroup = useAppStore((s) => s.moveProjectToGroup)
   const createProjectGroup = useAppStore((s) => s.createProjectGroup)
   const updateProjectGroup = useAppStore((s) => s.updateProjectGroup)
@@ -223,20 +220,18 @@ export function useProjectGroupDialogs(args: {
   )
   const removeContainedProjects =
     deleteProjectCount > 0 && deleteDialog?.removeContainedProjects === true
-  const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
-  const detectedWorktreesByRepo = useAppStore((s) => selectDetectedWorktreesByRepo(s))
   const deleteUnsavedTargets = useMemo(
     () =>
       removeContainedProjects && deleteTargets
         ? projectRemovalTargets(
-            { worktreesByRepo, detectedWorktreesByRepo },
+            catalog,
             deleteTargets.projects.map((project) => ({
               repoId: project.id,
               hostId: project.hostId
             }))
           )
         : [],
-    [deleteTargets, detectedWorktreesByRepo, removeContainedProjects, worktreesByRepo]
+    [catalog, deleteTargets, removeContainedProjects]
   )
 
   const handleDeleteProjectGroup = useCallback(

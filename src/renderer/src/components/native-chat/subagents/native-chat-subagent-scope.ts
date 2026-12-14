@@ -117,19 +117,40 @@ export function nativeChatSubagentRowsInOrder(
     .sort((a, b) => compareMessages(a.message, b.message))
 }
 
+type TranscriptOrder = {
+  messages: readonly NativeChatMessage[]
+  turnKeys: readonly (string | undefined)[]
+}
+
+type TranscriptMerge = TranscriptOrder & {
+  subagentRows: readonly NativeChatSubagentRow[]
+  result: TranscriptOrder
+}
+
+let lastMerge: WeakRef<TranscriptMerge> | undefined
+
 /** Merge parent and child rows in transcript order so child edits remain in their actual turns. */
 export function nativeChatRowsInTranscriptOrder(
   messages: readonly NativeChatMessage[],
   turnKeys: readonly (string | undefined)[],
   subagentRows: readonly NativeChatSubagentRow[]
-): { messages: readonly NativeChatMessage[]; turnKeys: readonly (string | undefined)[] } {
+): TranscriptOrder {
   if (subagentRows.length === 0) {
     return { messages, turnKeys }
+  }
+  const cached = lastMerge?.deref()
+  if (
+    cached?.messages === messages &&
+    cached.turnKeys === turnKeys &&
+    cached.subagentRows === subagentRows
+  ) {
+    return cached.result
   }
   const merged: NativeChatMessage[] = []
   const mergedTurnKeys: (string | undefined)[] = []
   let next = 0
-  for (const [index, message] of messages.entries()) {
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index]!
     while (
       next < subagentRows.length &&
       compareMessages(subagentRows[next]!.message, message) < 0
@@ -141,9 +162,12 @@ export function nativeChatRowsInTranscriptOrder(
     merged.push(message)
     mergedTurnKeys.push(turnKeys[index])
   }
-  for (const row of subagentRows.slice(next)) {
+  for (; next < subagentRows.length; next++) {
+    const row = subagentRows[next]!
     merged.push(row.message)
     mergedTurnKeys.push(row.turnKey)
   }
-  return { messages: merged, turnKeys: mergedTurnKeys }
+  const result = { messages: merged, turnKeys: mergedTurnKeys }
+  lastMerge = new WeakRef({ messages, turnKeys, subagentRows, result })
+  return result
 }

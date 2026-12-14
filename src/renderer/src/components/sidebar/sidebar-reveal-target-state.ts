@@ -13,8 +13,8 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import {
-  getIndexedAllWorktrees,
-  getIndexedWorktreeMap
+  getIndexedWorktreeById,
+  getIndexedWorktreesById
 } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import { readBotHostIds, readBots, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
@@ -22,7 +22,7 @@ import { readBotGroups, subscribeToBotGroupChanges } from '@/lib/bot-group-catal
 import { withKeptBotHomes } from '@/lib/bot-host-kept-homes'
 import { isBotHostDown } from '@/lib/bot-host-views'
 import { getHostKeyedBotSidebarEntries } from '@/components/bots/bot-sidebar-entry-keys'
-import { getKnownSidebarWorktreeById } from '@/components/sidebar/worktree-list/navigation/folder-reveal'
+import { resolveSidebarWorktree } from '@/components/sidebar/worktree-list/navigation/folder-reveal'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -141,12 +141,14 @@ function ownerInputs(
 function activeIsArchived(state: AppState, workspaceId: string): boolean {
   const worktreesByRepo = selectWorktreesByRepo(state)
   return (
-    getKnownSidebarWorktreeById(
+    resolveSidebarWorktree(
       workspaceId,
-      getIndexedWorktreeMap(worktreesByRepo),
       selectFolderWorkspaces(state) ?? [],
-      getIndexedAllWorktrees(worktreesByRepo),
-      state.activeWorkspaceExecutionHostId
+      state.activeWorkspaceExecutionHostId,
+      (id, hostId) =>
+        hostId
+          ? getIndexedWorktreesById(worktreesByRepo, id).find((row) => row.hostId === hostId)
+          : getIndexedWorktreeById(worktreesByRepo, id)
     )?.isArchived === true
   )
 }

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import type { Worktree } from '../../../../../../shared/worktree/types'
+import { getFolderWorkspaceWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import type { PinnedWorktreeDisplayPolicy } from '../../../../../../shared/sidebar-list/row-types'
@@ -8,16 +9,15 @@ import {
   isActiveSidebarWorkspace,
   type ActiveSidebarWorkspace
 } from '../../../../../../shared/sidebar-list/selection/active-workspace'
-import {
-  getRenderedWorkspaceRowsInSidebarOrder,
-  type RenderedWorkspaceRow
-} from './worktree-sidebar-row-preference'
+import { getSidebarSelectionOrder } from './worktree-sidebar-row-preference'
+import { getSidebarLayoutRows } from '../listing/render-row'
 import { getWorktreeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
   setVisibleWorktreeIds,
   setVisibleWorktreeShortcutTargets
 } from '../listing/visible-worktrees'
-import { useListMultiSelection } from '@/lib/list-interaction/use-list-multi-selection'
+import { useIndexedListMultiSelection } from '@/lib/list-interaction/use-list-multi-selection'
+import { useLatestLayoutRef } from '@/hooks/useLatestRef'
 import { useReusedArrayIdentity } from '../listing/use-reused-array-identity'
 import { useAppStore } from '@/store'
 import { focusActiveWorkspaceSurfaceFromSidebar } from './focus-workspace-surface'
@@ -34,28 +34,38 @@ export function useSidebarWorktreeSelection(args: {
   const { sectionRows, pinnedDisplayPolicy, active } = args
   const { worktreeId: activeWorktreeId, hostId: activeHostId } = active
   // Built rows include grouping/pinning reorder; use their order for selection and Cmd+1–9 parity.
-  const renderedRows = useMemo(
-    () => getRenderedWorkspaceRowsInSidebarOrder(sectionRows, pinnedDisplayPolicy),
-    [pinnedDisplayPolicy, sectionRows]
+  const layoutRows = getSidebarLayoutRows(sectionRows)
+  const { indexByKey, ids, identities, targets } = useMemo(
+    () => getSidebarSelectionOrder(layoutRows, pinnedDisplayPolicy),
+    [layoutRows, pinnedDisplayPolicy]
   )
-  const { renderedWorktrees, repoByWorktree, uniqueWorktreeIds } = useMemo(() => {
-    const worktrees: Worktree[] = []
-    const repoMap = new Map<Worktree, RenderedWorkspaceRow['repo']>()
-    const seenIds = new Set<string>()
-    const ids: string[] = []
-    for (const row of renderedRows) {
-      worktrees.push(row.worktree)
-      repoMap.set(row.worktree, row.repo)
-      if (!seenIds.has(row.worktree.id)) {
-        seenIds.add(row.worktree.id)
-        ids.push(row.worktree.id)
+  const renderedWorktreeIds = useReusedArrayIdentity(ids)
+  const itemAt = useCallback(
+    (index: number) => {
+      const row = sectionRows[index]
+      if (row.type === 'item') {
+        return row.worktree
       }
-    }
-    return { renderedWorktrees: worktrees, repoByWorktree: repoMap, uniqueWorktreeIds: ids }
-  }, [renderedRows])
-  const renderedWorktreeIds = useReusedArrayIdentity(uniqueWorktreeIds)
-  const selection = useListMultiSelection({
-    items: renderedWorktrees,
+      if (row.type === 'folder-workspace') {
+        return getFolderWorkspaceWorktree(row.folderWorkspace)
+      }
+      throw new Error('Expected a selectable workspace row')
+    },
+    [sectionRows]
+  )
+  const repoForWorktree = useCallback(
+    (worktree: Worktree) => {
+      const index = indexByKey.get(getWorktreeHostIdentity(worktree))
+      const row = index === undefined ? undefined : sectionRows[index]
+      return row?.type === 'item' && row.worktree === worktree ? row.repo : undefined
+    },
+    [indexByKey, sectionRows]
+  )
+  const latestRepoForWorktree = useLatestLayoutRef(repoForWorktree)
+  const selection = useIndexedListMultiSelection({
+    indexByKey,
+    orderedKeys: identities,
+    itemAt,
     getKey: getWorktreeHostIdentity,
     getScope: getSidebarContainer
   })
@@ -66,7 +76,7 @@ export function useSidebarWorktreeSelection(args: {
       ? (selection.getItemForKey(focusedKey) ?? null)
       : null
   const focusedWorkspaceExecutionHostId = focusedWorktree
-    ? getWorktreeExecutionHostId(focusedWorktree, repoByWorktree.get(focusedWorktree))
+    ? getWorktreeExecutionHostId(focusedWorktree, repoForWorktree(focusedWorktree))
     : null
   if (focusedKey !== null && focusedWorktree === null) {
     setFocusedKey(null)
@@ -93,14 +103,14 @@ export function useSidebarWorktreeSelection(args: {
         if (
           activeWorktreeId === worktree.id &&
           activeWorkspaceExecutionHostId ===
-            getWorktreeExecutionHostId(worktree, repoByWorktree.get(worktree))
+            getWorktreeExecutionHostId(worktree, latestRepoForWorktree.current(worktree))
         ) {
           focusActiveWorkspaceSurfaceFromSidebar(list)
         }
       }
       return selectionOnly
     },
-    [repoByWorktree, updateSelection]
+    [latestRepoForWorktree, updateSelection]
   )
   const { selectedItems, setAllSelected } = selection
   const previousActiveRef = useRef(active)
@@ -127,32 +137,14 @@ export function useSidebarWorktreeSelection(args: {
 
   // Why layout effect: the Cmd/Ctrl+1–9 handler can fire right after commit; publishing after paint would leave the shortcut cache stale.
   useLayoutEffect(() => {
-    const chipKeysByIdentity = new Map<string, string>()
-    for (const row of sectionRows) {
-      if (row.type === 'item' && row.lineageGroupKey && row.lineageChildCount > 0) {
-        chipKeysByIdentity.set(getWorktreeHostIdentity(row.worktree), row.lineageGroupKey)
-      }
-    }
     setVisibleWorktreeIds(renderedWorktreeIds)
-    const hasLineageChips = chipKeysByIdentity.size > 0
-    setVisibleWorktreeShortcutTargets(
-      renderedWorktrees.map((worktree) => {
-        const lineageGroupKey = hasLineageChips
-          ? chipKeysByIdentity.get(getWorktreeHostIdentity(worktree))
-          : undefined
-        return {
-          id: worktree.id,
-          ...(worktree.hostId ? { executionHostId: worktree.hostId } : {}),
-          ...(lineageGroupKey ? { lineageGroupKey } : {})
-        }
-      })
-    )
+    setVisibleWorktreeShortcutTargets(targets)
     // Why null, not []: [] is a real rendered order (all collapsed/filtered); null tells shortcuts the list is unmounted.
     return () => {
       setVisibleWorktreeIds(null)
       setVisibleWorktreeShortcutTargets(null)
     }
-  }, [renderedWorktreeIds, renderedWorktrees, sectionRows])
+  }, [renderedWorktreeIds, targets])
 
   return {
     renderedWorktreeIds,

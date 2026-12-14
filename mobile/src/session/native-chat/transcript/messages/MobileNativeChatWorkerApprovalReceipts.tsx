@@ -5,6 +5,7 @@ import { createContext, memo, useContext, useMemo } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ShieldCheck, ShieldMinus, ShieldQuestion, ShieldX } from 'lucide-react-native'
 import { anchorNativeChatTimedRows } from '../../../../../../src/shared/native-chat/transcript/native-chat-timed-row-anchors'
+import { appendToGroup } from '../../../../../../src/shared/collections/grouped-by'
 import {
   workerApprovalRecord,
   type WorkerApprovalRecordSentence,
@@ -68,7 +69,7 @@ export function useMobileWorkerApprovalReceiptPlacement(
       const [key = '', messageId = ''] = pair.split(SEP)
       const entry = byId.get(key)
       if (entry) {
-        placed.set(messageId, [...(placed.get(messageId) ?? []), entry])
+        appendToGroup(placed, messageId, entry)
       }
     }
     return placed

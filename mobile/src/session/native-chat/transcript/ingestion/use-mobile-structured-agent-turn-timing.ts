@@ -7,7 +7,8 @@ import type { NativeChatSettledTurns } from '../../../../../../src/shared/native
 import type { AgentSessionLatestTurn } from '../../../../../../src/shared/agent-session/agent-session-wire'
 import type { NativeChatTurnJournal } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
 import type { StructuredAgentHostClock } from '../../../../../../src/shared/agent-session/view/live-read/structured-agent-session-reducer'
-import { selectStructuredAgentTurnBars } from '../../../../../../src/shared/agent-session/view/structured-agent-session-turn-timing'
+import { createTurnBarSelector } from '../../../../../../src/shared/agent-session/view/structured-agent-session-turn-timing'
+import { rowsBesideStreamedTextAndToolOutput } from '../../../../../../src/shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import {
   stepStructuredAgentTurnClock,
   type StructuredAgentTurnClockLatch
@@ -34,10 +35,9 @@ export function useMobileStructuredAgentTurnTiming(
   turnJournal: NativeChatTurnJournal
   workingStartedAt: number | null
 } {
-  const { settledTurns, runningTiming } = useMemo(
-    () => selectStructuredAgentTurnBars(items, submissions, turnId, latestTurn),
-    [items, submissions, turnId, latestTurn]
-  )
+  const timingItems = rowsBesideStreamedTextAndToolOutput(items)
+  const [selectBars] = useState(createTurnBarSelector)
+  const { settledTurns, runningTiming } = selectBars(timingItems, submissions, turnId, latestTurn)
   const turnJournal = useMemo(
     () => ({ items, submissions, latestTurn, ...(working !== undefined ? { working } : {}) }),
     [items, submissions, latestTurn, working]

@@ -10,7 +10,8 @@ const root = join(import.meta.dirname, '../../..', '..')
 const require = createRequire(import.meta.url)
 // require avoids MODULE_TYPELESS_PACKAGE_JSON from ESM-importing TS under typeless package.json.
 const {
-  MIOD_SERVER_ENTRY_FILENAME
+  MIOD_SERVER_ENTRY_FILENAME,
+  MIOD_STARTUP_PREFLIGHT_ENTRY
 } = require('../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts')
 const { turnedOnDarkBuildDefines } = require('../../../dark-build-switches.cjs')
 
@@ -20,6 +21,7 @@ export const MIOD_SERVER_BUILD_TARGET = 'node24'
 // Host entry points must load before Mio selects its bundled runtime.
 const MIOD_COMPAT_BUILD_TARGET = 'node18'
 export const MIOD_CHILD_ENTRY_POINTS = {
+  startupPreflight: 'src/main/miod/runtime-launch/miod-startup-preflight-entry.ts',
   environmentStore:
     'src/shared/remote-runtime/host-store/runtime-environment-store-worker-entry.ts',
   watcher: 'src/main/ipc/filesystem/watcher-process/parcel-watcher-process-entry.ts',
@@ -186,6 +188,12 @@ export async function buildMiodEntry(outfile) {
   return result
 }
 
+function siblingDigest(outfile, filename) {
+  return createHash('sha256')
+    .update(readFileSync(join(dirname(outfile), filename)))
+    .digest('hex')
+}
+
 function buildMiodEntryBundle(outfile, minify) {
   return build({
     ...MIOD_COMMONJS_MODULE_OPTIONS,
@@ -204,6 +212,9 @@ function buildMiodEntryBundle(outfile, minify) {
     sourcemap: false,
     define: {
       ...MIOD_COMMONJS_MODULE_OPTIONS.define,
+      MIOD_STARTUP_PREFLIGHT_SHA256: JSON.stringify(
+        siblingDigest(outfile, MIOD_STARTUP_PREFLIGHT_ENTRY)
+      ),
       'process.env.NODE_ENV': '"production"'
     },
     logLevel: 'error'
@@ -237,9 +248,6 @@ export function buildMiodCli(outfile) {
 }
 
 export function buildMiodLauncher(outfile) {
-  const serverSha256 = createHash('sha256')
-    .update(readFileSync(join(dirname(outfile), MIOD_SERVER_ENTRY_FILENAME)))
-    .digest('hex')
   return build({
     ...MIOD_COMMONJS_MODULE_OPTIONS,
     entryPoints: [join(root, MIOD_LAUNCHER_ENTRY_POINT)],
@@ -253,7 +261,7 @@ export function buildMiodLauncher(outfile) {
     sourcemap: false,
     define: {
       ...MIOD_COMMONJS_MODULE_OPTIONS.define,
-      MIOD_SERVER_SHA256: JSON.stringify(serverSha256)
+      MIOD_SERVER_SHA256: JSON.stringify(siblingDigest(outfile, MIOD_SERVER_ENTRY_FILENAME))
     },
     logLevel: 'error'
   })

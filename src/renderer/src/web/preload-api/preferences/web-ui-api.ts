@@ -6,8 +6,7 @@ import { WEB_PENDING_LINK_API } from './web-pending-link-api'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import { assertClipboardTextWithinLimitWithYield } from '../../../../../shared/clipboard/clipboard-text'
 import type { ReadClipboardTextOptions } from '../../../../../shared/clipboard/clipboard-text'
-import { normalizeFeatureInteractions } from '../../../../../shared/feature-education/interactions/feature-interactions'
-import type { FeatureInteractionId } from '../../../../../shared/feature-education/interactions/feature-interaction-catalog'
+import { recordWebFeatureInteraction } from './web-feature-interactions'
 import { omitPairingLocalUiFields } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PairedUiState } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import {
@@ -27,7 +26,6 @@ import {
   readLocalWebUIState
 } from './web-ui-state'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { callRuntimeResultField } from '../../runtime/client/web-runtime-result-field'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
 import { UI_STORAGE_KEY, noopUnsubscribe, writeJson } from '../web-storage'
 
@@ -104,32 +102,8 @@ export function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
         throw new Error('Explorer root preference is pending host support')
       }
     },
-    recordFeatureInteraction: async (id: FeatureInteractionId) => {
-      const current = readLocalWebUIState()
-      const featureInteractions = normalizeFeatureInteractions(current.featureInteractions)
-      const existing = featureInteractions[id]
-      const optimistic = mergeWebUIState(current, {
-        featureInteractions: {
-          ...featureInteractions,
-          [id]: {
-            firstInteractedAt: existing?.firstInteractedAt ?? Date.now(),
-            interactionCount: (existing?.interactionCount ?? 0) + 1
-          }
-        }
-      })
-      writeJson(UI_STORAGE_KEY, optimistic)
-      try {
-        const host = await callRuntimeResultField<PairedUiState>(
-          'ui',
-          'ui.recordFeatureInteraction',
-          id,
-          15_000
-        )
-        return publishHostUiState(host)
-      } catch {
-        return optimistic
-      }
-    },
+    recordFeatureInteraction: (id, count = 1) =>
+      recordWebFeatureInteraction(id, count, readLocalWebUIState(), publishHostUiState),
     readClipboardText: async (options?: ReadClipboardTextOptions) =>
       assertClipboardTextWithinLimitWithYield(
         await (navigator.clipboard?.readText?.() ?? ''),

@@ -2,7 +2,7 @@ import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-reco
 import '../../../components/terminal-pane/layout/terminal-layout-leaf-traversal'
 import { collectLayoutLeafIdsInOrder } from '../../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
-import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import type { TerminalPaneLayoutNode } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type { AppState } from '../../../store/types'
@@ -35,7 +35,7 @@ export type AgentStatusPaneRoutingIndex = {
   unifiedLabelsByWorktreeId: Map<string, Map<string, string | undefined>>
   layoutsByTabId: AppState['terminalLayoutsByTabId']
   leafIdsByRoot: WeakMap<TerminalPaneLayoutNode, Set<string>>
-  worktreesById: ReturnType<typeof getIndexedWorktreeMap>
+  worktreesByRepo: AppState['worktreesByRepo']
   reposById: ReturnType<typeof getIndexedRepoMap>
 }
 
@@ -134,7 +134,7 @@ function resolveUnifiedLabel(
 
 /** Memoize ownership by relevant slice identity so status-only bursts reuse tab/label indexes. */
 export function createAgentStatusPaneRoutingIndex(store: AppState): AgentStatusPaneRoutingIndex {
-  const worktreesById = getIndexedWorktreeMap(selectWorktreesByRepo(store))
+  const worktreesByRepo = selectWorktreesByRepo(store)
   const reposById = getIndexedRepoMap(store.repos)
   const layoutsKey = store.terminalLayoutsByTabId ?? NO_LAYOUTS
   let indexesByLayout = routingIndexCache.get(store.tabsByWorktree)
@@ -143,7 +143,7 @@ export function createAgentStatusPaneRoutingIndex(store: AppState): AgentStatusP
     cached &&
     cached.unifiedTabsByWorktree === store.unifiedTabsByWorktree &&
     cached.layoutsByTabId === store.terminalLayoutsByTabId &&
-    cached.worktreesById === worktreesById &&
+    selectWorktreesByRepo(cached) === worktreesByRepo &&
     cached.reposById === reposById
   ) {
     return cached
@@ -155,7 +155,7 @@ export function createAgentStatusPaneRoutingIndex(store: AppState): AgentStatusP
     unifiedLabelsByWorktreeId: getUnifiedLabelIndex(store.unifiedTabsByWorktree),
     layoutsByTabId: store.terminalLayoutsByTabId,
     leafIdsByRoot,
-    worktreesById,
+    worktreesByRepo,
     reposById
   }
   if (!indexesByLayout) {
@@ -170,7 +170,7 @@ export function resolveWorktreeConnectionFromRoutingIndex(
   index: AgentStatusPaneRoutingIndex,
   worktreeId: string
 ): AgentStatusWorktreeConnectionResolution {
-  const worktree = index.worktreesById.get(worktreeId)
+  const worktree = getIndexedWorktreeById(selectWorktreesByRepo(index), worktreeId)
   if (!worktree) {
     return { worktreeExists: false, repoConnectionId: null, repoConnectionResolved: false }
   }

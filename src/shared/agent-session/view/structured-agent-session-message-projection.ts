@@ -135,12 +135,19 @@ export function structuredAgentSessionReplacedStartFailureRowIds(
   if (!submissions.some((submission) => submission.dispatchState === 'rejected')) {
     return new Set()
   }
-  const { resent } = structuredAgentSessionRejectedShownInPlace(
+  return rejectedJournalRows(items, submissions).replacedFailures
+}
+
+function rejectedJournalRows(
+  items: readonly AgentJournalRenderItem[],
+  submissions: readonly AgentJournalSubmission[]
+) {
+  const { shown, resent } = structuredAgentSessionRejectedShownInPlace(
     submissions,
     structuredAgentSessionCommandItemIds(items),
     items.filter((item) => isAgentSessionContextClear(item.body)).map((item) => item.sequence)
   )
-  return resent.size > 0 ? startFailureRowsAfter(items, resent) : resent
+  return { shown, replacedFailures: resent.size ? startFailureRowsAfter(items, resent) : resent }
 }
 
 export function projectStructuredAgentSessionMessages(
@@ -188,22 +195,18 @@ export function projectStructuredAgentSessionMessageRows(
   // Avoid placement work on every stream commit when no stopped sends exist.
   const placement =
     stoppedBeforeStart.size > 0 ? placeStoppedSends(items, submissions, stoppedBeforeStart) : null
-  const { shown: inPlace, resent } = structuredAgentSessionRejectedShownInPlace(
-    submissions,
-    structuredAgentSessionCommandItemIds(items),
-    items.filter((item) => isAgentSessionContextClear(item.body)).map((item) => item.sequence)
-  )
-  const replacedFailures = resent.size > 0 ? startFailureRowsAfter(items, resent) : resent
-  const visibleItems: AgentJournalRenderItem[] = []
+  let visibleItems = items
   const unsentItems: AgentJournalRenderItem[] = []
-  for (const item of items) {
-    if (inPlace.has(item.itemId)) {
-      unsentItems.push(item)
-    } else if (!rejected.has(item.itemId) && !replacedFailures.has(item.itemId)) {
-      visibleItems.push(item)
-    }
+  if (rejected.size || stoppedBeforeStart.size) {
+    const { shown, replacedFailures } = rejectedJournalRows(items, submissions)
+    visibleItems = items.filter((item) => {
+      if (shown.has(item.itemId)) {
+        unsentItems.push(item)
+        return false
+      }
+      return !rejected.has(item.itemId) && !replacedFailures.has(item.itemId)
+    })
   }
-  const journalled = new Set(visibleItems.map((item) => item.itemId))
   const submissionsByItemId = new Map(
     submissions.map((submission) => [
       agentJournalSubmissionKey(submission.clientMessageId),
@@ -211,6 +214,7 @@ export function projectStructuredAgentSessionMessageRows(
     ])
   )
   const marks = automationResultMarks(visibleItems)
+  const hasMarks = marks.carried.size > 0 || marks.cleared.size > 0
   const delivered: NativeChatMessage[] = []
   const held: NativeChatMessage[] = []
   const shownStopped = new Set<string>()
@@ -235,7 +239,7 @@ export function projectStructuredAgentSessionMessageRows(
     ) {
       held.push({ ...message, queued: true })
     } else if (!placement || !stoppedBeforeStart.has(message.id)) {
-      delivered.push(withAutomationResultMarks(message, marks))
+      delivered.push(hasMarks ? withAutomationResultMarks(message, marks) : message)
     } else {
       const { opensTurn, position } = placement(message.id)
       moved ||= position !== undefined
@@ -266,13 +270,17 @@ export function projectStructuredAgentSessionMessageRows(
           projectItems(unsentItems).map((message) => ({ ...message, unsent: true as const }))
         )
       : conversation
-  const output = [
-    ...placed,
-    // Held cards follow the conversation outside its runs.
-    ...held,
-    // Host rows supersede client echoes under either client or provider IDs.
-    ...structuredAgentSessionEchoRows(optimistic, journalled, submissionsByItemId)
-  ]
+  const echoes = optimistic.length
+    ? structuredAgentSessionEchoRows(
+        optimistic,
+        new Set(visibleItems.map((item) => item.itemId)),
+        submissionsByItemId
+      )
+    : []
+  const output =
+    placed === delivered && !held.length && !echoes.length
+      ? delivered
+      : [...placed, ...held, ...echoes]
   return {
     output,
     conversationEnd: placed.length,

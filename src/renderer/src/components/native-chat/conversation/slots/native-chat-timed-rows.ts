@@ -1,5 +1,6 @@
 /** Timed rows on the desktop's transcript slots: each draws after the newest message before it. */
 import { useMemo } from 'react'
+import { appendToGroup } from '../../../../../../shared/collections/grouped-by'
 import { stageBesideStreamedText } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import type { NativeChatTranscriptSlot } from './native-chat-transcript-slots'
 import { anchorNativeChatTimedRows } from '../../../../../../shared/native-chat/transcript/native-chat-timed-row-anchors'
@@ -55,7 +56,7 @@ export function useNativeChatTimedRows(
         continue
       }
       if (messageId) {
-        afterMessage.set(messageId, [...(afterMessage.get(messageId) ?? []), row])
+        appendToGroup(afterMessage, messageId, row)
       } else {
         unplaced.push(row)
       }

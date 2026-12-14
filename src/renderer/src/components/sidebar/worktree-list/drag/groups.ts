@@ -3,6 +3,7 @@ import {
   PINNED_GROUP_KEY
 } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import { getNaturalWorktreeKeys } from '../listing/natural-worktree-keys'
+import { getProjectRowPermutation, indexInProjectOrder } from '../listing/project-row-permutation'
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import type { WorktreeDragGroup } from './worktree-manual-order'
@@ -62,12 +63,37 @@ export function getWorktreeDragGroups(rows: HostSectionRow[]): WorktreeDragGroup
   return groups
 }
 
-export function getWorktreeDragIndexes(rows: readonly HostSectionRow[]): {
-  groupKeyByRowKey: Map<string, string>
-  groupIndexByRowKey: Map<string, number>
-} {
+type DragIndexes = {
+  groupKeyByRowKey: ReadonlyMap<string, string>
+  groupIndexByRowKey: ReadonlyMap<string, number>
+}
+
+const projectDragIndexes = new WeakMap<readonly HostSectionRow[], DragIndexes>()
+
+export function getWorktreeDragIndexes(rows: readonly HostSectionRow[]): DragIndexes {
+  const order = getProjectRowPermutation(rows)
+  const original = order && projectDragIndexes.get(order.original)
+  if (order && original) {
+    function* keys(): MapIterator<string> {
+      for (const row of rows) {
+        if (row.type === 'item') {
+          yield row.rowKey
+        }
+      }
+    }
+    return {
+      groupKeyByRowKey: indexInProjectOrder(original.groupKeyByRowKey, keys),
+      groupIndexByRowKey: indexInProjectOrder(
+        original.groupIndexByRowKey,
+        keys,
+        (key) => order.itemPositions?.get(key) ?? original.groupIndexByRowKey.get(key)
+      )
+    }
+  }
   const groupKeyByRowKey = new Map<string, string>()
   const groupIndexByRowKey = new Map<string, number>()
+  let itemCount = 0
+  let withinSection = true
   let groupIndexes: Map<string, number> | undefined
   let lastSectionKey: string | undefined
   let lastSectionCount = 0
@@ -86,6 +112,7 @@ export function getWorktreeDragIndexes(rows: readonly HostSectionRow[]): {
     if (row.type !== 'item') {
       continue
     }
+    itemCount++
     if (row.sectionKey === PINNED_GROUP_KEY) {
       naturalWorktreeKeys ??= getNaturalWorktreeKeys(rows)
       if (naturalWorktreeKeys.has(getWorktreeHostIdentity(row.worktree))) {
@@ -94,6 +121,7 @@ export function getWorktreeDragIndexes(rows: readonly HostSectionRow[]): {
     }
     const sectionKey = row.sectionKey
     if (sectionKey !== lastSectionKey) {
+      withinSection = false
       if (lastSectionKey !== undefined) {
         ;(groupIndexes ??= new Map()).set(lastSectionKey, lastSectionCount)
       }
@@ -104,5 +132,9 @@ export function getWorktreeDragIndexes(rows: readonly HostSectionRow[]): {
     groupIndexByRowKey.set(row.rowKey, lastSectionCount)
     lastSectionCount += 1
   }
-  return { groupKeyByRowKey, groupIndexByRowKey }
+  const indexes = { groupKeyByRowKey, groupIndexByRowKey }
+  if (!order && withinSection && groupKeyByRowKey.size === itemCount) {
+    projectDragIndexes.set(rows, indexes)
+  }
+  return indexes
 }

@@ -5,7 +5,6 @@ import {
 } from '../../../shared/automations/ownership/automation-repo-target'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { Automation } from '../../../shared/automations/automation-definition'
-import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { PersistedState } from '../../../shared/mio-profiles/persisted-state-types'
 import {
   automationCapturedHostIssue as resolveAutomationCapturedHostIssue,
@@ -41,6 +40,7 @@ import {
 } from '../../../shared/automations/ownership/automation-workspace-pin'
 import { summarizeAutomationRunUsage } from '../../../shared/automations/history/automation-usage-summary'
 import type { FolderWorkspaceHostState } from '../../../shared/folder-workspaces/folder-workspace-execution-host'
+import { groupAutomationRuns } from './automation-run-index'
 
 export type AutomationStorageAuthority = 'desktop' | 'runtime'
 
@@ -59,15 +59,7 @@ export function sshTargetGenerationForConnection(
 }
 
 function automationUsageSummaries(state: PersistedState) {
-  const runsByAutomation = new Map<string, AutomationRun[]>()
-  for (const run of state.automationRuns ?? []) {
-    const runs = runsByAutomation.get(run.automationId)
-    if (runs) {
-      runs.push(run)
-    } else {
-      runsByAutomation.set(run.automationId, [run])
-    }
-  }
+  const runsByAutomation = groupAutomationRuns(state.automationRuns ?? [])
   return new Map([...runsByAutomation].map(([id, runs]) => [id, summarizeAutomationRunUsage(runs)]))
 }
 

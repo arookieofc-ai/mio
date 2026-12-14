@@ -17,7 +17,16 @@ import {
 } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { findIndexedDetectedWorktrees } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import { findFirstIndexedWorktree } from '../../../../lib/workspace/ownership/worktree-runtime-owner-index'
-import { withoutErasedRequiredWorktreeFields } from '../metadata/worktree-meta-update-application'
+import {
+  applyWorktreeMetaBatch,
+  applyWorktreeRowUpdate,
+  prepareWorktreeMetaUpdate,
+  type PreparedWorktreeMetaUpdate
+} from '../metadata/worktree-meta-update-application'
+import {
+  reuseDetectedWorktreeLocations,
+  updateIndexedWorktreeRows
+} from '@/lib/workspace/ownership/worktree-catalog-locations'
 import { hostWorktreeTarget } from '../../../../../../shared/worktree/host-qualified-identity'
 import {
   type WorkspaceRecordState,
@@ -34,43 +43,67 @@ import { getFolderWorkspaceWorktree } from '../../../../../../shared/folder-work
 // row's identity to hold while the resolved directory is unchanged.
 let floatingWorkspaceWorktreeCache: { path: string; worktree: Worktree } | null = null
 
-import { worktreeRowMatchesMetaHost } from './worktree-meta-host-match'
-import { branchName } from '@/lib/source-control/branches/branch-name'
-import { normalizeWorkspaceAttachmentUpdate } from '../../../../../../shared/workspace-attachments/workspace-attachments'
+type DetectedCatalog = AppState['detectedWorktreesByRepo']
+const hiddenRowRevisions = new WeakMap<DetectedCatalog, symbol>()
+
+export function getHiddenDetectedRowRevision(catalog: DetectedCatalog): symbol {
+  let revision = hiddenRowRevisions.get(catalog)
+  if (!revision) {
+    revision = Symbol()
+    hiddenRowRevisions.set(catalog, revision)
+  }
+  return revision
+}
+
+export function applyWorktreeCatalogMetaBatch(
+  visible: AppState['worktreesByRepo'],
+  detected: DetectedCatalog,
+  changes: readonly PreparedWorktreeMetaUpdate[]
+) {
+  const nextWorktrees = applyWorktreeMetaBatch(visible, changes)
+  if (changes.length) {
+    reuseDetectedWorktreeLocations(visible, detected)
+  }
+  const nextDetectedWorktrees = applyDetectedWorktreeMetaBatch(detected, changes)
+  return { nextWorktrees, nextDetectedWorktrees }
+}
+
+function applyDetectedWorktreeMetaBatch(
+  detectedWorktreesByRepo: AppState['detectedWorktreesByRepo'],
+  changes: readonly PreparedWorktreeMetaUpdate[]
+): AppState['detectedWorktreesByRepo'] {
+  let hiddenChanged = false
+  const next = updateIndexedWorktreeRows(
+    detectedWorktreesByRepo,
+    changes,
+    (listing) => listing.worktrees,
+    (listing, worktrees) => ({ ...listing, worktrees }),
+    (row, change) => {
+      const updated = applyWorktreeRowUpdate(row, change)
+      if (updated !== row && (!row.visible || !updated.visible)) {
+        hiddenChanged = true
+      }
+      return updated
+    }
+  )
+  if (!hiddenChanged && next !== detectedWorktreesByRepo) {
+    const revision = hiddenRowRevisions.get(detectedWorktreesByRepo)
+    if (revision) {
+      hiddenRowRevisions.set(next, revision)
+    }
+  }
+  return next
+}
 
 export function applyDetectedWorktreeUpdates(
   detectedWorktreesByRepo: AppState['detectedWorktreesByRepo'],
   worktreeId: string,
-  rawUpdates: Partial<WorktreeMeta>,
+  updates: Partial<WorktreeMeta>,
   executionHostId?: ExecutionHostId
 ): AppState['detectedWorktreesByRepo'] {
-  // Why: mirrors applyWorktreeUpdates — detected rows feed the same palette.
-  const updates = withoutErasedRequiredWorktreeFields(rawUpdates)
-  let changed = false
-  const nextByRepo: AppState['detectedWorktreesByRepo'] = {}
-
-  for (const [repoId, result] of Object.entries(detectedWorktreesByRepo)) {
-    let repoChanged = false
-    const nextWorktrees = result.worktrees.map((worktree) => {
-      if (worktree.id !== worktreeId || !worktreeRowMatchesMetaHost(worktree, executionHostId)) {
-        return worktree
-      }
-      repoChanged = true
-      changed = true
-      const next = { ...worktree, ...normalizeWorkspaceAttachmentUpdate(worktree, updates) }
-      if (updates.displayNameIsPinned !== undefined) {
-        next.displayNameMode = updates.displayNameIsPinned ? 'fixed' : 'automatic'
-        if (updates.displayNameIsPinned === false && !updates.displayName?.trim()) {
-          const automaticName = branchName(next.branch)
-          next.displayName = automaticName || worktree.displayName
-        }
-      }
-      return next
-    })
-    nextByRepo[repoId] = repoChanged ? { ...result, worktrees: nextWorktrees } : result
-  }
-
-  return changed ? nextByRepo : detectedWorktreesByRepo
+  return applyDetectedWorktreeMetaBatch(detectedWorktreesByRepo, [
+    prepareWorktreeMetaUpdate({ worktreeId, updates, executionHostId })
+  ])
 }
 
 export function findKnownWorktreeById(

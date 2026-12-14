@@ -13,10 +13,6 @@ export function useNativeChatShownRows(turnRows: NativeChatTurnRows): {
   structureMessages: readonly NativeChatMessage[] | undefined
 } {
   const showCiResultLines = useAppStore((state) => nativeChatShowsCiResultLines(state.settings))
-  const shown = useMemo(
-    () => (showCiResultLines ? turnRows : withoutPullRequestEventRows(turnRows)),
-    [showCiResultLines, turnRows]
-  )
   const { structureMessages, turnKeys } = turnRows
   // Built from the saved rows, so it and the turns it pairs with hold while a reply streams.
   const structure = useMemo(
@@ -26,6 +22,14 @@ export function useNativeChatShownRows(turnRows: NativeChatTurnRows): {
         : withoutPullRequestEventRows({ messages: structureMessages, turnKeys }),
     [showCiResultLines, structureMessages, turnKeys]
   )
+  const shown = useMemo(() => {
+    if (showCiResultLines) {
+      return turnRows
+    }
+    return structure && structureMessages === turnRows.messages
+      ? structure
+      : withoutPullRequestEventRows(turnRows)
+  }, [showCiResultLines, structure, structureMessages, turnRows])
   return {
     messages: shown.messages,
     turnKeys: structure?.turnKeys ?? shown.turnKeys,

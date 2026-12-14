@@ -1,4 +1,6 @@
 import { useEffect, useMemo } from 'react'
+import { getIndexedWorktreeById } from '@/store/slices/worktrees/listing/worktree-catalog-index'
+import type { AppState } from '@/store/types'
 import type { GitConflictOperation } from '../../../../../../shared/git/status/git-status-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
@@ -20,7 +22,7 @@ const CONFLICT_POLL_INTERVAL_MS = 3000
 export function useStaleConflictOperationPolling(args: {
   enabled: boolean
   activeWorktreeId: string | null
-  allWorktrees: { id: string; path: string; repoId: string }[]
+  worktreesByRepo: AppState['worktreesByRepo']
   repoMap: Map<string, Pick<Repo, 'kind'>>
   conflictOperationByWorktree: Record<string, GitConflictOperation>
   setConflictOperation: (worktreeId: string, operation: GitConflictOperation) => void
@@ -30,7 +32,7 @@ export function useStaleConflictOperationPolling(args: {
   const {
     enabled,
     activeWorktreeId,
-    allWorktrees,
+    worktreesByRepo,
     repoMap,
     conflictOperationByWorktree,
     setConflictOperation,
@@ -45,7 +47,7 @@ export function useStaleConflictOperationPolling(args: {
       if (worktreeId === activeWorktreeId || op === 'unknown') {
         continue
       }
-      const worktree = allWorktrees.find((entry) => entry.id === worktreeId)
+      const worktree = getIndexedWorktreeById(worktreesByRepo, worktreeId)
       if (worktree) {
         const repo = repoMap.get(worktree.repoId)
         if (repo && !isGitRepoKind(repo)) {
@@ -55,7 +57,7 @@ export function useStaleConflictOperationPolling(args: {
       }
     }
     return JSON.stringify(result)
-  }, [allWorktrees, conflictOperationByWorktree, activeWorktreeId, repoMap])
+  }, [worktreesByRepo, conflictOperationByWorktree, activeWorktreeId, repoMap])
   useEffect(() => {
     if (!enabled) {
       return

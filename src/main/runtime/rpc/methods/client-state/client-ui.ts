@@ -221,8 +221,9 @@ export const CLIENT_UI_METHODS = [
     name: 'ui.recordFeatureInteraction',
     permission: 'workspace',
     params: FeatureInteractionIdParam,
-    handler: (params, context) => ({
-      ui: uiFmioller(context.runtime.recordFeatureInteraction(params), context)
-    })
+    handler: (params, context) => {
+      const { id, count } = typeof params === 'string' ? { id: params, count: 1 } : params
+      return { ui: uiFmioller(context.runtime.recordFeatureInteraction(id, count), context) }
+    }
   })
 ]

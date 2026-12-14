@@ -27,12 +27,13 @@ const MOBILE_PREVIEWABLE_IMAGE_EXTENSIONS = new Set([
   '.ico'
 ])
 
+const EMPTY_OR_DOT_SEGMENT = /(?:^|[\\/])\.{0,2}(?:[\\/]|$)/
+
 export function isSafeMobileRelativePath(relativePath: string): boolean {
   if (!relativePath || relativePath.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(relativePath)) {
     return false
   }
-  const parts = relativePath.replace(/\\/g, '/').split('/')
-  return parts.every((part) => part !== '' && part !== '.' && part !== '..')
+  return !EMPTY_OR_DOT_SEGMENT.test(relativePath)
 }
 
 export function isMobileMarkdownPath(relativePath: string): boolean {

@@ -38,7 +38,6 @@ export type NativeChatListScope = {
   agentId: string | null
   /** Where the scope's rows start in its agent's subagent rows; 0 for the conversation. */
   offset: number
-  ids: Set<string>
   units: NativeChatFoldUnit[]
   /** Each unit's first row within the scope's rows. */
   starts: number[]
@@ -60,11 +59,17 @@ export type NativeChatListState = {
   ordered: boolean
 }
 
-export function unitStarts(units: readonly NativeChatFoldUnit[]): number[] {
-  let start = 0
-  return units.map((unit) => {
-    const at = start
-    start += unit.rows.length
-    return at
-  })
+export function projectUnitRows(
+  units: readonly NativeChatFoldUnit[],
+  starts: number[] = [],
+  offset = 0
+) {
+  const rows: NativeChatMessage[] = []
+  for (const unit of units) {
+    starts.push(offset + rows.length)
+    for (const row of unit.rows) {
+      rows.push(row)
+    }
+  }
+  return { starts, rows }
 }

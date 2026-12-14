@@ -16,7 +16,7 @@ export type SidebarTextSearchableWorktree = Pick<
 // filters its feed index, but the capped slice, the limit hint and the
 // forced expansion stay identical across both list models.
 export function useSidebarTextSearch<TWorktree extends SidebarTextSearchableWorktree>(
-  worktrees: readonly TWorktree[],
+  worktrees: TWorktree[],
   repoMap: ReadonlyMap<string, { displayName: string }>,
   textQuery: string | undefined,
   collapsedGroups: Set<string>
@@ -30,7 +30,7 @@ export function useSidebarTextSearch<TWorktree extends SidebarTextSearchableWork
   // Why session-local: dsh collapsed search never touches persisted filters.
   const searchActive = query.trim() !== ''
   const filteredWorktrees = useMemo(
-    () => (searchActive ? filterWorktreesByTextQuery(worktrees, repoMap, query) : [...worktrees]),
+    () => (searchActive ? filterWorktreesByTextQuery(worktrees, repoMap, query) : worktrees),
     [worktrees, repoMap, query, searchActive]
   )
   // Why separate memo: the capped slice hides whether more rows matched.
@@ -68,9 +68,9 @@ export function useSidebarTextSearchPlanIndex(
   const planIndex = useMemo(
     () =>
       textSearch.searchActive && textSearch.filteredWorktrees.length !== index.worktrees.length
-        ? { ...index, worktrees: [...textSearch.filteredWorktrees] }
+        ? { ...index, worktrees: textSearch.filteredWorktrees }
         : index,
-    [textSearch, index]
+    [textSearch.searchActive, textSearch.filteredWorktrees, index]
   )
   return {
     planIndex,

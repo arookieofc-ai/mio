@@ -30,15 +30,19 @@ function resolveAppDataPath(): string {
   return env('XDG_CONFIG_HOME') ?? join(homedir(), '.config')
 }
 
-/** Resolve bundle siblings beside the real entry script; cwd and symlink locations can be unrelated. */
-export function resolveMiodInstallRoot(scriptPath = process.argv[1]): string {
+export function resolveMiodEntryScript(scriptPath = process.argv[1]): string {
   if (!scriptPath) {
     throw new Error(
       'miod_install_root_unavailable — process.argv[1] is unset, so this process has no ' +
         'bundle root to resolve sibling entry points against'
     )
   }
-  const absolute = resolve(scriptPath)
+  return resolve(scriptPath)
+}
+
+/** Resolve bundle siblings beside the real entry script; cwd and symlink locations can be unrelated. */
+export function resolveMiodInstallRoot(scriptPath = process.argv[1]): string {
+  const absolute = resolveMiodEntryScript(scriptPath)
   let script = absolute
   try {
     script = realpathSync(absolute)

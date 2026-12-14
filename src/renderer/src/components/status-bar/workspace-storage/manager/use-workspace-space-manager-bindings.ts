@@ -34,10 +34,10 @@ export function useWorkspaceSpaceManagerBindings() {
   const removeWorkspaceSpaceWorktrees = useAppStore((state) => state.removeWorkspaceSpaceWorktrees)
   const removeWorktree = useAppStore((state) => state.removeWorktree)
   const deleteStateByWorktreeId = useAppStore((state) => state.deleteStateByWorktreeId)
-  const repoMap = useAppStore((state) => getIndexedRepoMap(state.repos))
   const repos = useAppStore((state) => state.repos)
-  const worktreeMap = useAppStore((state) => getIndexedWorktreeMap(selectWorktreesByRepo(state)))
   const worktreesByRepo = useAppStore((state) => selectWorktreesByRepo(state))
+  const repoMap = getIndexedRepoMap(repos)
+  const worktreeMap = getIndexedWorktreeMap(worktreesByRepo)
   const sourceWorktreeIds = useMemo(
     () => new Set((analysis?.worktrees ?? []).map((row) => row.worktreeId)),
     [analysis?.worktrees]

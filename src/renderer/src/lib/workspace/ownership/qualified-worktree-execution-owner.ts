@@ -57,30 +57,25 @@ export function resolveQualifiedWorktreeExecutionOwner<W extends WorktreeOwnerRo
 ) {
   const indexed = resolveIndexedWorktreeOwner(worktreesByRepo, worktreeId)
   const worktree =
-    (hostId ? findIndexedWorktreeOwnerForHost(worktreesByRepo, worktreeId, hostId) : null) ??
-    (indexed.kind === 'resolved'
-      ? findIndexedWorktreeOwnerForHost(
-          worktreesByRepo,
-          worktreeId,
-          worktreeOwnerHostIds(indexed.owner)[0]
-        )
-      : null)
+    indexed.kind === 'resolved'
+      ? indexed.owner
+      : hostId && indexed.kind === 'ambiguous'
+        ? findIndexedWorktreeOwnerForHost(worktreesByRepo, worktreeId, hostId)
+        : null
   if (!worktree) {
     return null
   }
   const lookup = getIndexedRepoExecutionHostLookup(repos)
+  const runtimeHosts = worktree.runtimeOwnerEnvironmentId?.trim()
+    ? worktreeOwnerHostIds(worktree)
+    : undefined
   const owner = resolveWorktreeExecutionHost(lookup, {
     repoId: worktree.repoId,
-    hostId: worktree.runtimeOwnerEnvironmentId?.trim()
-      ? worktreeOwnerHostIds(worktree)[0]
-      : worktree.hostId
+    hostId: runtimeHosts ? runtimeHosts[0] : worktree.hostId
   })
   if (
     owner.kind !== 'resolved' ||
-    (hostId &&
-      (worktree.runtimeOwnerEnvironmentId?.trim()
-        ? !worktreeOwnerHostIds(worktree).includes(hostId)
-        : owner.hostId !== hostId))
+    (hostId && (runtimeHosts ? !runtimeHosts.includes(hostId) : owner.hostId !== hostId))
   ) {
     return null
   }

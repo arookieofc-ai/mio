@@ -1,10 +1,12 @@
 import type { PersistedState } from '../../../shared/mio-profiles/persisted-state-types'
 import {
   compareFeatureInteractionUsageBuckets,
+  FEATURE_INTERACTION_USAGE_BUCKET_SPECS,
   getFeatureInteractionUsageBucket
 } from '../../../shared/feature-education/interactions/feature-interaction-usage-buckets'
 import { getFeatureInteractionCategory } from '../../../shared/feature-education/interactions/feature-interaction-categories'
 import {
+  incrementFeatureInteraction,
   normalizeFeatureInteractions,
   normalizeFeatureInteractionTelemetryBuckets
 } from '../../../shared/feature-education/interactions/feature-interactions'
@@ -21,7 +23,8 @@ export type FeatureInteractionOperations = {
 
 export function recordFeatureInteraction(
   operations: FeatureInteractionOperations,
-  id: FeatureInteractionId
+  id: FeatureInteractionId,
+  count = 1
 ): PersistedState['ui'] {
   const featureInteractions = normalizeFeatureInteractions(operations.state.ui?.featureInteractions)
   const telemetryBuckets = normalizeFeatureInteractionTelemetryBuckets(
@@ -29,27 +32,24 @@ export function recordFeatureInteraction(
   )
   const existing = featureInteractions[id]
   const previousCount = existing?.interactionCount ?? 0
-  const nextCount = previousCount + 1
+  const nextCount = previousCount + count
   const previousBucket = getFeatureInteractionUsageBucket(previousCount)
-  const nextBucket = getFeatureInteractionUsageBucket(nextCount)
+  const firstBucket = getFeatureInteractionUsageBucket(previousCount + 1)
   const lastEmittedBucket = telemetryBuckets[id] ?? null
-  const shouldEmit =
-    nextBucket !== null &&
-    (lastEmittedBucket === null ||
-      compareFeatureInteractionUsageBuckets(nextBucket, lastEmittedBucket) > 0)
+  const reached = FEATURE_INTERACTION_USAGE_BUCKET_SPECS.filter(
+    ({ bucket, min }) =>
+      (bucket === firstBucket || (min > previousCount && min <= nextCount)) &&
+      (lastEmittedBucket === null ||
+        compareFeatureInteractionUsageBuckets(bucket, lastEmittedBucket) > 0)
+  )
+  const latest = reached.at(-1)
 
   operations.state.ui = {
     ...operations.state.ui,
-    featureInteractions: {
-      ...featureInteractions,
-      [id]: {
-        firstInteractedAt: existing?.firstInteractedAt ?? Date.now(),
-        interactionCount: nextCount
-      }
-    }
+    featureInteractions: incrementFeatureInteraction(featureInteractions, id, count)
   }
-  operations.state.featureInteractionTelemetryBuckets = shouldEmit
-    ? { ...telemetryBuckets, [id]: nextBucket }
+  operations.state.featureInteractionTelemetryBuckets = latest
+    ? { ...telemetryBuckets, [id]: latest.bucket }
     : telemetryBuckets
   operations.scheduleSave(['ui', 'featureInteractionTelemetryBuckets'])
   // Count-only telemetry must not rehydrate the renderer; notify only on first sight.
@@ -57,13 +57,13 @@ export function recordFeatureInteraction(
     operations.notifyUIChanged()
   }
 
-  if (shouldEmit) {
+  for (const { bucket } of reached) {
     track('feature_interaction_usage_bucket_reached', {
       feature_id: id,
       feature_category: getFeatureInteractionCategory(id),
-      count_bucket: nextBucket,
+      count_bucket: bucket,
       bucket_source:
-        lastEmittedBucket === null && previousBucket !== null && previousBucket === nextBucket
+        lastEmittedBucket === null && previousBucket === bucket
           ? 'observed_existing'
           : 'crossed_now',
       ...getCohortAtEmit()

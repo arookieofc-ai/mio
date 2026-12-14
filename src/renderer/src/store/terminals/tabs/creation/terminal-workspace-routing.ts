@@ -7,7 +7,7 @@ import { resolveLocalWindowsTerminalShellOverrideForTab } from '../../../../../.
 import { WINDOWS_GIT_BASH_SHELL } from '../../../../../../shared/shell/launch/windows-terminal-shell'
 import { getFolderWorkspaceConnectionId } from '@/lib/workspace/ownership/folder-workspace-connection'
 import { getIndexedRepoMap } from '../../../repos/repository-catalog-index'
-import { getIndexedWorktreeMap } from '../../../slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreeById } from '../../../slices/worktrees/listing/worktree-catalog-index'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -66,7 +66,7 @@ export function worktreeUsesWslPath(
     )
     return folderWorkspace ? isWslUncPath(folderWorkspace.folderPath) : false
   }
-  const worktree = getIndexedWorktreeMap(selectWorktreesByRepo(state)).get(worktreeId)
+  const worktree = getIndexedWorktreeById(selectWorktreesByRepo(state), worktreeId)
   return worktree ? isWslUncPath(worktree.path) : false
 }
 
@@ -83,7 +83,7 @@ export function worktreeUsesRemoteConnection(
   if (directRepo) {
     return Boolean(directRepo.connectionId)
   }
-  const worktree = getIndexedWorktreeMap(selectWorktreesByRepo(state)).get(worktreeId)
+  const worktree = getIndexedWorktreeById(selectWorktreesByRepo(state), worktreeId)
   const repo = worktree ? repoMap.get(worktree.repoId) : null
   return Boolean(repo?.connectionId)
 }
@@ -101,7 +101,7 @@ export function getRemoteConnectionIdForWorktree(
   if (directRepo) {
     return directRepo.connectionId?.trim() || null
   }
-  const worktree = getIndexedWorktreeMap(selectWorktreesByRepo(state)).get(worktreeId)
+  const worktree = getIndexedWorktreeById(selectWorktreesByRepo(state), worktreeId)
   const repo = worktree ? repoMap.get(worktree.repoId) : null
   return repo?.connectionId?.trim() || null
 }

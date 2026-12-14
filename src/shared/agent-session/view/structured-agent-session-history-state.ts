@@ -6,6 +6,7 @@ import type {
   StructuredAgentSessionState
 } from './live-read/structured-agent-session-reducer'
 import { compareAgentJournalItems } from '../journal/agent-session-journal-position'
+import { readAgentJournalTurn } from '../lifecycle/records/agent-session-turn-record'
 import {
   MAX_RETAINED_ITEMS,
   MAX_RETAINED_OWN_ITEMS,
@@ -157,6 +158,16 @@ function upsertItems(
   if (incoming.length === 0) {
     return current
   }
+  if (incoming.length === 1) {
+    const item = incoming[0]!
+    const tail = current.at(-1)
+    if (
+      (!tail || compareAgentJournalItems(tail, item) < 0) &&
+      !current.some((row) => row.itemId === item.itemId)
+    ) {
+      return current.concat(item)
+    }
+  }
   // One pass copies the rows and finds every incoming id's row.
   const rowOf = new Map(incoming.map((item) => [item.itemId, -1]))
   const next: AgentJournalRenderItem[] = []
@@ -196,12 +207,23 @@ function upsertItems(
 export function liveItemsWithinWindow(
   state: StructuredAgentSessionState,
   incoming: readonly AgentJournalRenderItem[]
-): readonly AgentJournalRenderItem[] {
+): { liveItems: readonly AgentJournalRenderItem[]; skippedTurn: boolean } {
   const head = state.items[0]
   if (!head || !state.hasOlder) {
-    return incoming
+    return { liveItems: incoming, skippedTurn: false }
   }
-  return incoming.filter((item) => item.sequence >= head.sequence)
+  let skippedTurn = false
+  let kept: AgentJournalRenderItem[] | undefined
+  for (let index = 0; index < incoming.length; index++) {
+    const item = incoming[index]
+    if (item.sequence >= head.sequence) {
+      kept?.push(item)
+    } else {
+      kept ??= incoming.slice(0, index)
+      skippedTurn ||= readAgentJournalTurn(item.body) !== null
+    }
+  }
+  return { liveItems: kept ?? incoming, skippedTurn }
 }
 
 /** Whether older history stays offered after a merge. A trim leaves older rows behind the cursor,

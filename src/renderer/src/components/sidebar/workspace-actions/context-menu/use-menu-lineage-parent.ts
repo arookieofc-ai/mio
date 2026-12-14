@@ -1,6 +1,6 @@
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useMenuScopedField } from './use-menu-scoped-worktree-catalog'
 import { selectSidebarLineageParentIdentities } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import type { AppState } from '@/store/types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
@@ -12,12 +12,7 @@ import {
 import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 import { getEligibleWorktreeParents } from '../parenting/worktree-parent-candidates'
 import { useEligibleFolderParents } from '../parenting/use-eligible-folder-parents'
-import {
-  EMPTY_CROSS_STORE_LINEAGE_BY_STORE_KEY,
-  EMPTY_CYCLIC_LINEAGE_IDS,
-  hasWorktreeParentLink,
-  selectMenuScopedMap
-} from './worktree-context-menu-policy'
+import { EMPTY_CYCLIC_LINEAGE_IDS, hasWorktreeParentLink } from './worktree-context-menu-policy'
 
 /** The menu's parent facts: its links (a parent on another machine included), the parent to open,
  * and how many parents Set Parent offers. Closed menus read empty maps. */
@@ -32,12 +27,9 @@ export function useMenuLineageParent(args: {
   workspaceLineageByChildKey: AppState['workspaceLineageByChildKey']
 }) {
   const { menuOpen, worktree, allWorktrees, worktreeMap, repoMap, worktreeLineageById } = args
-  const crossStoreLineageByStoreKey = useAppStore((s) =>
-    selectMenuScopedMap(
-      menuOpen,
-      s.crossStoreLineageByStoreKey,
-      EMPTY_CROSS_STORE_LINEAGE_BY_STORE_KEY
-    )
+  const crossStoreLineageByStoreKey = useMenuScopedField(
+    menuOpen,
+    (state) => state.crossStoreLineageByStoreKey
   )
   const parentIdentities = useAppStoreWithHostStatuses((s, statuses) =>
     menuOpen ? selectSidebarLineageParentIdentities(s, statuses) : undefined

@@ -18,10 +18,6 @@ import type { BackendServiceCleanup } from './service-composition'
 import { bindMiodStopTerminalAdmission } from '../miod/host-lifecycle/managed-stop/miod-stop-terminal-admission'
 import { beginMiodIdleExit } from '../miod/host-lifecycle/idle-exit/miod-managed-idle-exit-host'
 import {
-  miodSchedulersKeepHostBusy,
-  startMiodSchedulers
-} from '../miod/host-runtime/miod-schedulers'
-import {
   changedAiVaultSearchSettings,
   type AiVaultSearchSettings
 } from '../../shared/ai-vault/search/ai-vault-search-settings'
@@ -55,9 +51,6 @@ export async function activateBackendRuntime(
     timed,
     registerCleanup
   )
-  const { MioRuntimeService } = await import('../runtime/mio-runtime')
-  const { createMiodRuntimeRpcServer } = await import('../miod/host-runtime/miod-runtime-rpc')
-  const { registerHeadlessPtyRuntime } = await import('../ipc/pty/register-headless-runtime')
   const { getLocalPtyProvider } = await import('../ipc/pty/provider/registry')
   const { installMiodObservability } = await import('../miod/diagnostics/miod-observability')
   setObservabilityCleanup(installMiodObservability())
@@ -112,6 +105,11 @@ export async function activateBackendRuntime(
     createMiodProfileStateStartup(runtimeUserDataPath)
   )
   profileShutdown.store = profileStore
+  const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
+    await import('../miod/host-runtime/miod-schedulers')
+  const { MioRuntimeService } = await import('../runtime/mio-runtime')
+  const { createMiodRuntimeRpcServer } = await import('../miod/host-runtime/miod-runtime-rpc')
+  const { registerHeadlessPtyRuntime } = await import('../ipc/pty/register-headless-runtime')
   const { installMiodUsageService } = await import('../miod/host-runtime/miod-usage-service')
   const usageClients = installMiodUsageService(profileStore, runtimeUserDataPath, registerCleanup)
   registerCleanup(() => worktreeRemovalLifetime.close())

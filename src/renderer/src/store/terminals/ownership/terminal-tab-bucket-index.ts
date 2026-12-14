@@ -18,25 +18,26 @@ export function indexTerminalTabBucket(tabs: readonly { id: string }[]): Indexed
   return { source: tabs, tabIds }
 }
 
-export function firstTerminalTabInBucket<T extends { id: string }>(
+export function firstTerminalTabPosition(
   bucket: IndexedTerminalTabBucket | undefined,
-  tabs: readonly T[] | undefined,
   tabId: string
-): T | undefined {
-  if (!bucket || !tabs) {
+): number | undefined {
+  if (!bucket) {
     return undefined
+  }
+  if (bucket.source[0]?.id === tabId) {
+    return 0
   }
   if (!bucket.firstPositions) {
     const firstPositions = new Map<string, number>()
-    tabs.forEach((tab, position) => {
+    bucket.source.forEach((tab, position) => {
       if (!firstPositions.has(tab.id)) {
         firstPositions.set(tab.id, position)
       }
     })
     bucket.firstPositions = firstPositions
   }
-  const position = bucket.firstPositions.get(tabId)
-  return position === undefined ? undefined : tabs[position]
+  return bucket.firstPositions.get(tabId)
 }
 
 export function compareTerminalTabBucketOrder(

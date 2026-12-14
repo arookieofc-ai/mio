@@ -1,6 +1,9 @@
 import { useContext, useMemo } from 'react'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
-import type { NativeChatTurnStatus } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
+import {
+  nativeChatSettledTurnKeys,
+  type NativeChatTurnStatus
+} from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
 import { nativeChatGeneratedImageAnswers } from '../../../../../../src/shared/native-chat/transcript/images/native-chat-generated-image-answers'
 import { MobileNativeChatVisualContext } from '../../visual/mobile-native-chat-visual-context'
 import {
@@ -24,11 +27,7 @@ export function useMobileNativeChatGeneratedImageAnswers(
         ? nativeChatGeneratedImageAnswers(
             messages,
             turnKeys,
-            new Set(
-              Object.entries(completedByTurn).flatMap(([key, status]) =>
-                status.workedSeconds != null ? [key] : []
-              )
-            ),
+            nativeChatSettledTurnKeys(completedByTurn),
             sources
           )
         : messages,

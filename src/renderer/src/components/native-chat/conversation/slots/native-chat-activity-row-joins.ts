@@ -30,16 +30,15 @@ function activityEdges(slot: NativeChatTranscriptSlot | undefined): NativeChatAc
   ) {
     return NO_EDGES
   }
-  const members = slot.itemNotes ?? [slot.message]
-  const edges = {
-    top: nativeChatActivityEdges(members[0]!).top,
-    bottom: nativeChatActivityEdges(members.at(-1)!).bottom
-  }
+  const first = slot.itemNotes?.[0] ?? slot.message
+  const last = slot.itemNotes?.at(-1) ?? slot.message
+  const edges = nativeChatActivityEdges(first)
+  const bottom = first === last ? edges.bottom : nativeChatActivityEdges(last).bottom
   const bar = slot.status !== undefined
   return {
     top: edges.top && !(bar && slot.statusAbove),
     // The opened pull request line is drawn last, under the bar and diff.
-    bottom: slot.openedPullRequests !== undefined || (edges.bottom && !(bar && !slot.statusAbove))
+    bottom: slot.openedPullRequests !== undefined || (bottom && !(bar && !slot.statusAbove))
   }
 }
 

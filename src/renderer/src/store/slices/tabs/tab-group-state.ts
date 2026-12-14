@@ -3,18 +3,48 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { workspaceRootGroupId } from '../../../../../shared/workspace-layout/persistence/workspace-layout-minted-ids'
 import { replaceTabBuckets } from '../../record-transitions/keyed-record-transitions'
+import { readRecordChanges } from '../../record-transitions/keyed-record-change-reads'
+import {
+  createTerminalTabOwnerIndex,
+  type TerminalTabOwnerIndex
+} from '../../terminals/ownership/terminal-tab-owner-index'
+import { buildByIdIndex } from '../../../../../shared/collections/first-row-by-id-index'
+
+type UnifiedTabLookup =
+  | { source: Record<string, Tab[]>; worktreeId: string; byId?: ReadonlyMap<string, Tab> }
+  | { source: Record<string, Tab[]>; owners: TerminalTabOwnerIndex }
+
+let tabLookup: UnifiedTabLookup | undefined
 
 export function findTabAndWorktree(
   tabsByWorktree: Record<string, Tab[]>,
   tabId: string
 ): { tab: Tab; worktreeId: string } | null {
-  for (const [worktreeId, tabs] of Object.entries(tabsByWorktree)) {
-    const tab = tabs.find((t) => t.id === tabId)
-    if (tab) {
-      return { tab, worktreeId }
+  if (tabLookup?.source !== tabsByWorktree) {
+    const previous = tabLookup && 'owners' in tabLookup ? tabLookup : undefined
+    const changes = previous && readRecordChanges(tabsByWorktree, previous.source)
+    if (changes?.kind !== 'addressed' || changes.added.length || changes.deleted.size) {
+      const keys = Object.keys(tabsByWorktree)
+      if (keys.length === 1) {
+        const worktreeId = keys[0]
+        tabLookup = { source: tabsByWorktree, worktreeId }
+        const tab = tabsByWorktree[worktreeId].find((candidate) => candidate.id === tabId)
+        return tab ? { tab, worktreeId } : null
+      }
+    }
+    tabLookup = {
+      source: tabsByWorktree,
+      owners: previous?.owners ?? createTerminalTabOwnerIndex()
     }
   }
-  return null
+  if ('worktreeId' in tabLookup) {
+    const { worktreeId } = tabLookup
+    tabLookup.byId ??= buildByIdIndex(tabsByWorktree[worktreeId])
+    const tab = tabLookup.byId.get(tabId)
+    return tab ? { tab, worktreeId } : null
+  }
+  const location = tabLookup.owners.getFirstLocation(tabsByWorktree, tabId)
+  return location && { tab: location.tab, worktreeId: location.worktreeId }
 }
 
 export function findGroupForTab(

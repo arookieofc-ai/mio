@@ -42,22 +42,27 @@ export function nativeChatActingTurnKeys(
   rows: readonly NativeChatMessage[],
   turnKeys: readonly (string | undefined)[]
 ): ReadonlySet<string> {
-  const quiet = new Set(
-    rows.flatMap((message, index) => {
-      const key = turnKeys[index]
-      const ended =
-        message.role === 'assistant' &&
-        message.blocks.some((block) => block.type === 'text' && isQuietBotResult(block.text))
-      return key !== undefined && ended ? [key] : []
-    })
-  )
+  const quiet = new Set<string>()
+  rows.forEach((message, index) => {
+    const key = turnKeys[index]
+    if (
+      key !== undefined &&
+      message.role === 'assistant' &&
+      !quiet.has(key) &&
+      message.blocks.some((block) => block.type === 'text' && isQuietBotResult(block.text))
+    ) {
+      quiet.add(key)
+    }
+  })
   if (quiet.size === 0) {
     return quiet
   }
-  return new Set(
-    rows.flatMap((message, index) => {
-      const key = turnKeys[index]
-      return key !== undefined && quiet.has(key) && rowActs(message) ? [key] : []
-    })
-  )
+  const acting = new Set<string>()
+  rows.forEach((message, index) => {
+    const key = turnKeys[index]
+    if (key !== undefined && quiet.has(key) && !acting.has(key) && rowActs(message)) {
+      acting.add(key)
+    }
+  })
+  return acting
 }

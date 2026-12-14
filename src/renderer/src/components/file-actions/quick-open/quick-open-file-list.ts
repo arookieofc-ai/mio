@@ -191,8 +191,9 @@ export function useRuntimeFileListForWorktree({
       }))
     const request =
       usesRuntimePathSearch && remoteQuery.length > 0
-        ? debounceRuntimeFileRequest(120, requestAbortController.signal, () =>
-            searchRuntimeFilePaths(requestContext, {
+        ? searchRuntimeFilePaths(
+            requestContext,
+            {
               includeIgnored,
               ...(includeIgnored === false ? { allowLegacyIncludeIgnored: true } : {}),
               followSymlinks,
@@ -201,7 +202,8 @@ export function useRuntimeFileListForWorktree({
               excludePaths,
               ...(connectionId ? { requestToken } : {}),
               signal: requestAbortController.signal
-            })
+            },
+            120
           )
         : hostNameFilter
           ? debounceRuntimeFileRequest(120, requestAbortController.signal, () =>
@@ -246,7 +248,7 @@ export function useRuntimeFileListForWorktree({
           },
           cancelled: () => cancelled
         }).then((merged) => {
-          if (merged) {
+          if (merged && (merged.files !== result.files || merged.recentError !== undefined)) {
             publish(merged)
           }
         })

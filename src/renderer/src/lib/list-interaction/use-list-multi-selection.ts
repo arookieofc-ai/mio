@@ -38,27 +38,49 @@ export function useListMultiSelection<T>({
   /** Pointerdowns outside this element clear the selection. */
   getScope: () => Element | null
 }): ListMultiSelection<T> {
-  // Reuse equal ordered-ID arrays so gesture callbacks stay stable and row memoization survives epoch bumps.
-  const { itemByKey, orderedKeys } = useMemo(() => {
-    const map = new Map<string, T>()
-    const keys: string[] = []
+  const indexByKey = useMemo(() => {
+    const map = new Map<string, number>()
     for (let i = 0; i < items.length; i += 1) {
-      const item = items[i]
-      const key = getKey(item)
+      const key = getKey(items[i])
       if (!map.has(key)) {
-        map.set(key, item)
-        keys.push(key)
+        map.set(key, i)
       }
     }
-    return { itemByKey: map, orderedKeys: keys }
+    return map
   }, [items, getKey])
-  const visibleKeys = useReusedArrayIdentity(orderedKeys)
+  const itemAt = useCallback((index: number) => items[index], [items])
+  return useIndexedListMultiSelection({ indexByKey, itemAt, getKey, getScope })
+}
+
+export function useIndexedListMultiSelection<T>({
+  indexByKey,
+  orderedKeys,
+  itemAt,
+  getKey,
+  getScope
+}: {
+  indexByKey: ReadonlyMap<string, number>
+  orderedKeys?: string[]
+  itemAt: (index: number) => T
+  getKey: (item: T) => string
+  getScope: () => Element | null
+}): ListMultiSelection<T> {
+  const visibleKeys = useReusedArrayIdentity(
+    useMemo(() => orderedKeys ?? [...indexByKey.keys()], [indexByKey, orderedKeys])
+  )
+  const getItemForKey = useCallback(
+    (key: string) => {
+      const index = indexByKey.get(key)
+      return index === undefined ? undefined : itemAt(index)
+    },
+    [indexByKey, itemAt]
+  )
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set())
   const [selectionAnchorKey, setSelectionAnchorKey] = useState<string | null>(null)
 
   // Why: filters/grouping can hide selected rows; prune during render so nothing sees stale ids for unrendered items.
   if (selectedKeys.size > 0 || selectionAnchorKey !== null) {
-    const prunedSelection = pruneSelection(selectedKeys, selectionAnchorKey, itemByKey)
+    const prunedSelection = pruneSelection(selectedKeys, selectionAnchorKey, indexByKey)
     if (!areSelectionsEqual(selectedKeys, prunedSelection.selectedIds)) {
       setSelectedKeys(prunedSelection.selectedIds)
     }
@@ -67,28 +89,32 @@ export function useListMultiSelection<T>({
     }
   }
 
-  // Reuse empty/unchanged selections so context-menu/drag callbacks and row memoization remain stable.
+  const selectedIndexes = useMemo(() => {
+    if (selectedKeys.size === 0) {
+      return []
+    }
+    if (selectedKeys.size === 1) {
+      const onlyKey = selectedKeys.values().next().value
+      const index = onlyKey !== undefined ? indexByKey.get(onlyKey) : undefined
+      return index === undefined ? [] : [index]
+    }
+    const selected: number[] = []
+    for (const [key, index] of indexByKey) {
+      if (selectedKeys.has(key)) {
+        selected.push(index)
+      }
+    }
+    return selected
+  }, [indexByKey, selectedKeys])
   const selectedItems = useReusedArrayIdentity(
     useMemo(() => {
-      if (selectedKeys.size === 0) {
+      if (selectedIndexes.length === 0) {
         return EMPTY_SELECTED_ITEMS
       }
-      if (selectedKeys.size === 1) {
-        const onlyKey = selectedKeys.values().next().value
-        const item = onlyKey !== undefined ? itemByKey.get(onlyKey) : undefined
-        return item !== undefined ? [item] : EMPTY_SELECTED_ITEMS
-      }
-      const selected: T[] = []
-      // Map insertion order matches render order, so one scan preserves order without index wrappers or sorting.
-      for (const [key, item] of itemByKey) {
-        if (selectedKeys.has(key)) {
-          selected.push(item)
-        }
-      }
-      return selected
-    }, [itemByKey, selectedKeys])
+      const selected = selectedIndexes.map((index) => itemAt(index))
+      return selectedKeys.size === 1 && selected[0] === undefined ? EMPTY_SELECTED_ITEMS : selected
+    }, [itemAt, selectedIndexes, selectedKeys.size])
   )
-  const getItemForKey = useCallback((key: string) => itemByKey.get(key), [itemByKey])
 
   useEffect(() => {
     if (selectedKeys.size === 0) {

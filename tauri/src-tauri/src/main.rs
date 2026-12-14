@@ -1178,7 +1178,7 @@ fn append_menu_entry<'a>(
 }
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
@@ -1484,9 +1484,6 @@ fn main() {
             }
             app.manage(debug_dap::DebugDapState::new(app.handle().clone()));
             app.manage(code_lsp::CodeLspState::new(app.handle().clone()));
-            let resource_root = app.path().resource_dir().ok();
-            app.manage(Arc::new(MiodRuntime::new(resource_root)));
-
             let window = app
                 .get_webview_window("main")
                 .ok_or_else(|| tauri::Error::AssetNotFound("main window".to_string()))?;
@@ -1532,8 +1529,12 @@ fn main() {
             apply_background_launch_visibility(app.handle())?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Mio");
+        .build(tauri::generate_context!())
+        .expect("error while building Mio");
+    let runtime = Arc::new(MiodRuntime::new(app.path().resource_dir().ok()));
+    app.manage(Arc::clone(&runtime));
+    runtime.prewarm(app.handle().clone());
+    app.run(|_, _| {});
 }
 
 #[cfg(test)]

@@ -19,11 +19,11 @@ export class AutomationWakeGate {
   settled: () => boolean = () => true
   private heldSince: number | null = null
 
-  admits(store: Pick<Store, 'listAutomations'>): boolean {
+  admits(store: Pick<Store, 'hasEnabledAutomations'>): boolean {
     // Why: each settled() read keeps the awake clock's heartbeat running. With nothing enabled
     // there is nothing to hold, so the heartbeat can idle out. Limit: the first read after one is
     // enabled has no gap evidence from before it, like a fresh process.
-    if (!store.listAutomations().some((automation) => automation.enabled) || this.settled()) {
+    if (!store.hasEnabledAutomations() || this.settled()) {
       return true
     }
     this.heldSince ??= Date.now()
