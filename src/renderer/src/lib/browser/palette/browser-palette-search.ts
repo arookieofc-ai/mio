@@ -1,4 +1,5 @@
 import '../../../../../shared/mio-profiles/constants'
+import { formatNonBlankBrowserUrlLabel } from '../browser-url-label'
 import { MIO_BROWSER_BLANK_URL } from '../../../../../shared/browser/browser-blank-page'
 import type {
   BrowserPage,
@@ -63,15 +64,7 @@ export function isBlankBrowserUrl(url: string): boolean {
 }
 
 export function formatBrowserPaletteUrl(url: string): string {
-  if (isBlankBrowserUrl(url)) {
-    return 'New Tab'
-  }
-  try {
-    const parsed = new URL(url)
-    return `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
-  } catch {
-    return url
-  }
+  return isBlankBrowserUrl(url) ? 'New Tab' : formatNonBlankBrowserUrlLabel(url)
 }
 
 /** Ordered to match the row: the formatted URL is shown, the raw URL is a fallback. */

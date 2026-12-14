@@ -2,18 +2,14 @@ import { getBrowserDisplayTitle } from '../../../../../shared/browser/browser-di
 import type { BrowserWorkspace } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import { translate } from '../../../i18n/i18n'
 import type { Translate } from '../../../i18n/use-translate'
+import { formatNonBlankBrowserUrlLabel } from '@/lib/browser/browser-url-label'
 import { isBlankBrowserUrl } from '@/lib/browser/palette/browser-palette-search'
 
 export function formatBrowserTabUrlLabel(url: string, t: Translate = translate): string {
   if (isBlankBrowserUrl(url)) {
     return t('auto.components.browser.pane.BrowserPane.366bf5d62c', 'New Tab')
   }
-  try {
-    const parsed = new URL(url)
-    return `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
-  } catch {
-    return url
-  }
+  return formatNonBlankBrowserUrlLabel(url)
 }
 
 // Why: blank pages store getBrowserDisplayTitle's untranslated placeholder, which must be
