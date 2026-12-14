@@ -81,18 +81,12 @@ export function renderSnapshot(
 function desktopScreenshotFailureStatus(
   snapshot: BridgeSnapshot
 ): ComputerSnapshotResult['screenshotStatus'] {
-  if (snapshot.screenshotError?.message) {
-    return {
-      state: 'failed',
-      code: 'screenshot_failed',
-      message: snapshot.screenshotError.message
-    }
-  }
   return {
     state: 'failed',
     code: 'screenshot_failed',
-    message:
-      'desktop provider returned no image; grant screen capture permission or pass --no-screenshot to inspect accessibility state only.'
+    message: snapshot.screenshotError?.message
+      ? snapshot.screenshotError.message
+      : 'desktop provider returned no image; grant screen capture permission or pass --no-screenshot to inspect accessibility state only.'
   }
 }
 
