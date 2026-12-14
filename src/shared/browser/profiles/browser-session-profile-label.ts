@@ -4,11 +4,8 @@ export function browserSessionProfileLabel(
   profileId: string | null | undefined,
   defaultLabel: string
 ): string {
-  if (!label?.trim() && profileId && profileId !== 'default') {
-    return profileId
+  if (label?.trim() && profileId !== 'default' && (profileId != null || label !== 'Default')) {
+    return label
   }
-  if (profileId === 'default' || !label?.trim() || (profileId == null && label === 'Default')) {
-    return defaultLabel
-  }
-  return label
+  return profileId && profileId !== 'default' ? profileId : defaultLabel
 }
