@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   NATIVE_CHAT_UNANCHORED_TURN_KEY,
+  nativeChatTurnKeyLookup,
   reduceNativeChatTurnTiming,
   selectNativeChatTurnStatuses,
   type NativeChatSettledTurns,
@@ -41,7 +42,10 @@ export function useMobileNativeChatTurnStatus({
   const activeTurnKey = (enabled ? liveTurnKey : undefined) ?? NATIVE_CHAT_UNANCHORED_TURN_KEY
   const [scopedTiming, setScopedTiming] = useState<ScopedTurnTiming>(() => ({
     scopeKey,
-    timingByTurn: {}
+    timingByTurn:
+      enabled && isWorking && workingStartedAt != null
+        ? { [activeTurnKey]: { startedAt: workingStartedAt, workedSeconds: null } }
+        : EMPTY_TURN_TIMING_BY_TURN
   }))
   // Hide old-scope timing before passive adoption so switched/disabled surfaces cannot expose it.
   const timingByTurn =
@@ -55,7 +59,7 @@ export function useMobileNativeChatTurnStatus({
     if (!enabled) {
       return
     }
-    const validTurnKeys = new Set(turnKeys.filter((turnKey) => turnKey !== undefined))
+    const validTurnKeys = nativeChatTurnKeyLookup(turnKeys)
     const previousActiveTurnKey =
       previousActiveTurn.current?.scopeKey === scopeKey
         ? previousActiveTurn.current.turnKey

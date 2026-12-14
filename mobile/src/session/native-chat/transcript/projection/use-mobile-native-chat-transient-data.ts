@@ -35,6 +35,20 @@ export function projectMobileNativeChatTransientData(
   before?: MobileNativeChatTransientProjection
 ): MobileNativeChatTransientProjection {
   const previews = new Map<NativeChatMessage, Preview>()
+  const pending = new Map<string, Pending>()
+  if (
+    !input.streaming &&
+    !input.pending.length &&
+    (!input.imagePreviewsByMessageId || !Object.keys(input.imagePreviewsByMessageId).length)
+  ) {
+    return {
+      input,
+      previews,
+      pending,
+      stream: undefined,
+      data: reuseData(input.folded, before)
+    }
+  }
   const folded = input.folded.map((source) => {
     const urls = input.imagePreviewsByMessageId?.[source.id]
     if (source.role !== 'user' || !urls?.length) {
@@ -56,7 +70,6 @@ export function projectMobileNativeChatTransientData(
     previews.set(source, preview)
     return preview.row
   })
-  const pending = new Map<string, Pending>()
   const transient = input.pending.map((item) => {
     const held = before?.pending.get(item.id)
     const old = held?.input
@@ -89,18 +102,16 @@ export function projectMobileNativeChatTransientData(
     ...folded,
     ...orderNativeChatDisplayMessages([...(stream ? [stream] : []), ...transient])
   ]
-  return {
-    input,
-    previews,
-    pending,
-    stream,
-    data:
-      before &&
-      data.length === before.data.length &&
-      data.every((row, index) => row === before.data[index])
-        ? before.data
-        : data
-  }
+  return { input, previews, pending, stream, data: reuseData(data, before) }
+}
+
+function reuseData(data: NativeChatMessage[], before?: MobileNativeChatTransientProjection) {
+  return before &&
+    data.length === before.data.length &&
+    data.at(-1) === before.data.at(-1) &&
+    data.every((row, index) => row === before.data[index])
+    ? before.data
+    : data
 }
 
 export function useMobileNativeChatTransientData(input: Input, scope: string): NativeChatMessage[] {

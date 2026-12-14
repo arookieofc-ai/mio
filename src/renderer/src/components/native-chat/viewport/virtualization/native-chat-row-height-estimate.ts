@@ -4,7 +4,7 @@ import { nativeChatProseToMarkdown } from '../../../../../../shared/native-chat/
 import { agentMessageIsCompact } from '../../../../../../shared/agent-session/view/messages/agent-message-presentation'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { withoutSentImagePromptMarkers } from '../../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
-import { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
+import { nativeChatTextOrContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
 import {
   NATIVE_CHAT_USER_MESSAGE_FOLDED_PX,
   nativeChatUserMessageFolds
@@ -73,6 +73,9 @@ export function estimateNativeChatTextLines(
   if (markdown.length === 0) {
     return 0
   }
+  if (maxLines >= 1 && markdown.length <= charsPerLine && !markdown.includes('\n')) {
+    return 1
+  }
   let lines = 0
   let lineStart = 0
   const length = Math.min(markdown.length, Math.ceil(maxLines * Math.max(1, charsPerLine)))
@@ -99,6 +102,20 @@ const metricsCache = new WeakMap<
   }
 >()
 
+const SINGLE_LINE_REPLY: NativeChatRowContentMetrics = Object.freeze({
+  role: 'assistant',
+  compactAgentMessage: false,
+  textLines: 1,
+  userFolds: false,
+  imageCount: 0,
+  toolCount: 0,
+  subagentGroupCount: 0
+})
+const SINGLE_LINE_PROMPT: NativeChatRowContentMetrics = Object.freeze({
+  ...SINGLE_LINE_REPLY,
+  role: 'user'
+})
+
 /** Cache per message identity so streaming and line-height changes reuse wrapped line counts. */
 export function nativeChatRowContentMetrics(
   message: NativeChatMessage,
@@ -112,22 +129,40 @@ export function nativeChatRowContentMetrics(
   ) {
     return cached.metrics
   }
-  const content = deriveNativeChatRowContent(withoutSentImagePromptMarkers(message))
+  const content = nativeChatTextOrContent(withoutSentImagePromptMarkers(message))
+  const textOnly = typeof content === 'string'
   const scanLimit = Math.ceil(maxLines * Math.max(1, typography.charsPerLine))
   const charBudget = Math.max(601, scanLimit)
-  const markdown = nativeChatProseToMarkdown(content.prose, charBudget)
+  const markdown = textOnly
+    ? content.slice(0, charBudget)
+    : nativeChatProseToMarkdown(content.prose, charBudget)
   const textLines = estimateNativeChatTextLines(markdown, typography.charsPerLine, maxLines)
   // Surrogate-safe slicing can stop 1 code unit shy of charBudget; any limit hit means more text may follow.
   const truncated =
     textLines >= maxLines || markdown.length >= scanLimit || markdown.length >= charBudget - 1
+  const compactAgentMessage = agentMessageIsCompact(message)
+  const userFolds = message.role === 'user' && nativeChatUserMessageFolds(markdown)
+  if (
+    textLines === 1 &&
+    !truncated &&
+    !userFolds &&
+    !compactAgentMessage &&
+    (textOnly || (!content.hasImages && !content.tools.length && !content.subagentGroups.length)) &&
+    (message.role === 'assistant' || message.role === 'user')
+  ) {
+    return message.role === 'user' ? SINGLE_LINE_PROMPT : SINGLE_LINE_REPLY
+  }
   const metrics: NativeChatRowContentMetrics = {
     role: message.role,
-    compactAgentMessage: agentMessageIsCompact(message),
+    compactAgentMessage,
     textLines,
-    userFolds: message.role === 'user' && nativeChatUserMessageFolds(markdown),
-    imageCount: content.prose.filter((block) => block.type === 'image-ref').length,
-    toolCount: content.tools.length,
-    subagentGroupCount: content.subagentGroups.length
+    userFolds,
+    imageCount:
+      !textOnly && content.hasImages
+        ? content.prose.filter((block) => block.type === 'image-ref').length
+        : 0,
+    toolCount: textOnly ? 0 : content.tools.length,
+    subagentGroupCount: textOnly ? 0 : content.subagentGroups.length
   }
   metricsCache.set(message, {
     charsPerLine: typography.charsPerLine,

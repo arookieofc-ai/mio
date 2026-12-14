@@ -85,12 +85,39 @@ export function nativeChatRailTurnReply(
   return loaded ?? turn.hostReply
 }
 
+function promptAt(slot: NativeChatTranscriptSlot | undefined): NativeChatMessage | undefined {
+  return slot?.kind === 'message' && slot.message.role === 'user' ? slot.message : undefined
+}
+
+function samePromptSlots(
+  before: readonly NativeChatTranscriptSlot[],
+  slots: readonly NativeChatTranscriptSlot[]
+): boolean {
+  const length = Math.max(before.length, slots.length)
+  for (let index = 0; index < length; index++) {
+    if (before[index] !== slots[index] && promptAt(before[index]) !== promptAt(slots[index])) {
+      return false
+    }
+  }
+  return true
+}
+
+export type NativeChatRailLayout = {
+  slots: readonly NativeChatTranscriptSlot[]
+  items: readonly NativeChatRailItem[]
+}
+
 export function buildNativeChatRailItems(
   slots: readonly NativeChatTranscriptSlot[],
-  previous: readonly NativeChatRailItem[] = []
+  saved?: NativeChatRailLayout
 ): readonly NativeChatRailItem[] {
+  if (saved && samePromptSlots(saved.slots, slots)) {
+    return saved.items
+  }
+  const previous = saved?.items ?? []
   const items: NativeChatRailItem[] = []
-  for (const [slotIndex, slot] of slots.entries()) {
+  for (let slotIndex = 0; slotIndex < slots.length; slotIndex++) {
+    const slot = slots[slotIndex]!
     // Exclude withdrawn sends.
     if (
       slot.kind !== 'message' ||

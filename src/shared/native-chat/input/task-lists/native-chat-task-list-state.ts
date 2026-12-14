@@ -1,4 +1,8 @@
-import { normalizeNativeChatTaskList, type NativeChatTaskList } from './native-chat-task-list'
+import {
+  callsTaskList,
+  normalizeNativeChatTaskList,
+  type NativeChatTaskList
+} from './native-chat-task-list'
 import type { NativeChatMessage, NativeChatToolCallBlock } from '../../native-chat-types'
 import { pairToolBlocks } from '../../tools/native-chat-tool-pairs'
 
@@ -7,27 +11,26 @@ const snapshots = new WeakMap<NativeChatMessage, NativeChatTaskList | null>()
 const callSnapshots = new WeakMap<NativeChatToolCallBlock, NativeChatTaskList | null>()
 
 function callSnapshot(call: NativeChatToolCallBlock): NativeChatTaskList | null {
-  if (!callSnapshots.has(call)) {
-    callSnapshots.set(call, normalizeNativeChatTaskList(call.name, call.input))
+  const cached = callSnapshots.get(call)
+  if (cached !== undefined) {
+    return cached
   }
-  return callSnapshots.get(call) ?? null
+  const list = normalizeNativeChatTaskList(call.name, call.input)
+  callSnapshots.set(call, list)
+  return list
 }
 
 function latestSnapshot(message: NativeChatMessage): NativeChatTaskList | null {
-  if (snapshots.has(message)) {
-    return snapshots.get(message) ?? null
+  const cached = snapshots.get(message)
+  if (cached !== undefined) {
+    return cached
   }
   let list: NativeChatTaskList | null = null
-  if (message.role === 'assistant') {
-    for (const { call, result } of pairToolBlocks(message.blocks)) {
-      if (!call || call.state === 'failed' || result?.isError) {
-        continue
-      }
-      const snapshot = callSnapshot(call)
-      if (snapshot) {
-        list = snapshot
-      }
+  for (const { call, result } of pairToolBlocks(message.blocks)) {
+    if (!call || call.state === 'failed' || result?.isError) {
+      continue
     }
+    list = callSnapshot(call) ?? list
   }
   snapshots.set(message, list)
   return list
@@ -38,7 +41,11 @@ export function nativeChatDockedTaskList(
   messages: readonly NativeChatMessage[]
 ): NativeChatTaskList | null {
   for (let index = messages.length - 1; index >= 0; index--) {
-    const list = latestSnapshot(messages[index])
+    const message = messages[index]
+    if (message.role !== 'assistant' || !message.blocks.some(callsTaskList)) {
+      continue
+    }
+    const list = latestSnapshot(message)
     if (list) {
       return list.tasks.length > 0 ? list : null
     }

@@ -1,7 +1,7 @@
 // Derive reasoning disclosure/headlines from host start/end facts so desktop/mobile show the same lifecycle.
 
 import { isRootAgentJournalItem } from '../../../agent-session/journal/agent-session-journal-producer'
-import { deriveNativeChatRowContent, nativeChatRowRendersContent } from './native-chat-row-content'
+import { nativeChatRowMarkdown, nativeChatRowRendersContent } from './native-chat-row-content'
 import { formatNativeChatDuration } from '../turns/native-chat-turn-status'
 import type { NativeChatMessage } from '../../native-chat-types'
 
@@ -36,7 +36,7 @@ export function selectNativeChatLiveReasoning(
     if (message.state === 'completed') {
       return null
     }
-    const { markdown } = deriveNativeChatRowContent(message.blocks)
+    const markdown = nativeChatRowMarkdown(message.blocks)
     return markdown.trim().length > 0 ? { message, markdown } : null
   }
   return null

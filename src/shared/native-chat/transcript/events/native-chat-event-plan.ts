@@ -70,6 +70,9 @@ export function nativeChatEventPlan<T extends readonly NativeChatMessage[]>(
   messages: T,
   { turnKeys, workers, quiet, turnEndsDrawing }: NativeChatEventPlanInput
 ): T | NativeChatMessage[] {
+  if (!messages.some((message) => eventSubject(message, workers) !== null)) {
+    return messages
+  }
   const bars = nativeChatTurnBarRows(messages, turnKeys)
   const lastRowByTurn = new Map<string, number>()
   turnKeys.forEach((turnKey, index) => {
@@ -81,6 +84,9 @@ export function nativeChatEventPlan<T extends readonly NativeChatMessage[]>(
   let run: number[] = []
   let subject: string | null = null
   const settle = (): void => {
+    if (!run.length) {
+      return
+    }
     if (run.length > 1) {
       runs.push(run)
     }

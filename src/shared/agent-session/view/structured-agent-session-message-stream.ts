@@ -179,11 +179,12 @@ function reuseMessages(
   return {
     ...previous,
     items,
-    output: [
-      ...base.slice(0, previous.conversationEnd),
-      ...rows,
-      ...base.slice(previous.conversationEnd)
-    ],
+    output:
+      previous.conversationEnd === base.length
+        ? base.concat(rows)
+        : base
+            .slice(0, previous.conversationEnd)
+            .concat(rows, base.slice(previous.conversationEnd)),
     conversationEnd: previous.conversationEnd + rows.length
   }
 }

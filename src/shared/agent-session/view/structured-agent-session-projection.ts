@@ -23,7 +23,10 @@ import {
 import type { AgentTurnOutcome } from '../../agent-status/lifecycle/agent-turn-outcome'
 import type { AgentSessionAwaitedQuestion, AgentSessionStatusSummary } from '../agent-session-wire'
 import { structuredAgentSessionAwaitedPrompt } from './structured-agent-session-awaited-prompt'
-import { agentJournalLinkageFields } from '../journal/agent-session-journal-producer'
+import {
+  agentJournalLinkageFields,
+  namesAgentJournalProducer
+} from '../journal/agent-session-journal-producer'
 import { itemBlocks } from './structured-agent-session-item-blocks'
 import { agentJournalItemRowOrigin } from '../journal/agent-session-journal-position'
 import { AGENT_STATUS_TOOL_NAME_MAX_LENGTH } from '../../agent-status/contracts/agent-status-types'
@@ -103,27 +106,26 @@ export function projectStructuredItemToNativeChat(
   }
   // Reducer updates replace journal items, so unchanged rows keep their render caches.
   const projected = itemBlocks(item)
-  const sentAs = item.body.kind === 'message' ? item.body.sentAs : undefined
-  const lifecycle = item.body.kind === 'message' ? messageLifecycle(item.body) : {}
-  const command = item.body.kind === 'message' ? item.body.command : undefined
-  const message: NativeChatMessage | null = projected
-    ? {
-        ...agentJournalItemRowOrigin(item),
-        ...agentJournalLinkageFields(item),
-        role: projected.role,
-        blocks: tookOverGoalBlocks(item.body) ?? projected.blocks,
-        // A send mode this build cannot name renders as an ordinary message.
-        ...(sentAs !== undefined && isAgentJournalMessageSendMode(sentAs) ? { sentAs } : {}),
-        ...lifecycle,
-        ...(command ? { command } : {}),
-        ...nativeChatMessageSenderFields(item.body, projected.role),
-        ...(projected.drawnMarkdown !== undefined
-          ? { drawnMarkdown: projected.drawnMarkdown }
-          : {}),
-        ...(item.shortened && item.body.kind === 'message' ? { shortened: true } : {}),
-        journalRevision: item.revision
-      }
-    : null
+  if (!projected) {
+    projectedItems.set(item, null)
+    return null
+  }
+  const body = item.body.kind === 'message' ? item.body : undefined
+  const sentAs = body?.sentAs
+  const message: NativeChatMessage = {
+    ...agentJournalItemRowOrigin(item),
+    ...(namesAgentJournalProducer(item) && agentJournalLinkageFields(item)),
+    role: projected.role,
+    blocks: tookOverGoalBlocks(item.body) ?? projected.blocks,
+    // A send mode this build cannot name renders as an ordinary message.
+    ...(sentAs !== undefined && isAgentJournalMessageSendMode(sentAs) && { sentAs }),
+    ...(body?.state !== undefined && messageLifecycle(body)),
+    ...(body?.command && { command: body.command }),
+    ...nativeChatMessageSenderFields(item.body, projected.role),
+    ...(projected.drawnMarkdown !== undefined && { drawnMarkdown: projected.drawnMarkdown }),
+    ...(item.shortened && body && { shortened: true }),
+    journalRevision: item.revision
+  }
   projectedItems.set(item, message)
   return message
 }

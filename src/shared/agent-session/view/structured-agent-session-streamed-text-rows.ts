@@ -1,6 +1,6 @@
 import type { AgentJournalRenderItem } from '../journal/agent-session-journal-types'
 import { agentSessionTranscriptRows } from '../conversation-context/agent-session-context-clear'
-import { noteRevisedInPlace, revisedInPlace } from './revised-in-place-lists'
+import { createRevisionBase, noteRevisedInPlace, revisedInPlace } from './revised-in-place-lists'
 
 // A row list maps to the earlier list it differs from only by streamed message text.
 const textOnlyBases = new WeakMap<
@@ -132,6 +132,26 @@ export function rowsBesideStreamedText(
   items: readonly AgentJournalRenderItem[]
 ): readonly AgentJournalRenderItem[] {
   return textOnlyBases.get(items) ?? items
+}
+
+function runningCallBesideOutput(item: AgentJournalRenderItem): string | null {
+  const { revision: _revision, body, ...row } = item
+  if (body.kind !== 'tool-call' || body.state !== 'running' || !body.output) {
+    return null
+  }
+  const { output: _output, ...call } = body
+  return JSON.stringify({ row, call })
+}
+
+const rowsBesideRunningOutput = createRevisionBase<AgentJournalRenderItem>((previous, next) => {
+  const call = runningCallBesideOutput(previous)
+  return call !== null && call === runningCallBesideOutput(next)
+})
+
+export function rowsBesideStreamedTextAndToolOutput(
+  items: readonly AgentJournalRenderItem[]
+): readonly AgentJournalRenderItem[] {
+  return rowsBesideRunningOutput(rowsBesideStreamedText(items))
 }
 
 // A projection of a text-only row revision maps to the projection of the rows it revised.

@@ -5,10 +5,30 @@ export function anchorNativeChatTimedRows(
   dated: readonly { id: string; at: number }[],
   rows: readonly { key: string; at: number }[]
 ): [key: string, messageId: string | null][] {
-  return rows
-    .toSorted((a, b) => a.at - b.at)
-    .flatMap((row): [string, string | null][] => {
-      const anchor = dated.findLast((message) => message.at <= row.at)?.id ?? null
-      return anchor === null && dated.length > 0 ? [] : [[row.key, anchor]]
-    })
+  const ordered = rows.toSorted((left, right) => left.at - right.at)
+  if (!dated.length) {
+    return ordered.map(({ key }) => [key, null])
+  }
+  const anchors: [string, string][] = []
+  let position = dated.length - 1
+  let cutoff = Infinity
+  for (let index = ordered.length - 1; index >= 0; index -= 1) {
+    const row = ordered[index]!
+    if (Number.isNaN(row.at)) {
+      continue
+    }
+    if (row.at > cutoff) {
+      position = dated.length - 1
+    }
+    cutoff = row.at
+    while (position >= 0) {
+      const message = dated[position]!
+      if (message.at <= cutoff) {
+        anchors.push([row.key, message.id])
+        break
+      }
+      position -= 1
+    }
+  }
+  return anchors.toReversed()
 }

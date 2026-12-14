@@ -4,7 +4,7 @@ import {
   type NativeChatActivityJoin
 } from '../../../../../../src/shared/native-chat/transcript/events/native-chat-activity-rows'
 import type { NativeChatResolvedPrompt } from '../../../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
-import { deriveNativeChatRowContent } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-row-content'
+import { nativeChatRowMarkdown } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-row-content'
 import {
   NATIVE_CHAT_EMPTY_TURN_FOLD,
   nativeChatTurnFold,
@@ -15,7 +15,10 @@ import {
   nativeChatRowRendersProse,
   nativeChatRowSpeaksOrActs
 } from '../../../../../../src/shared/native-chat/transcript/folding/native-chat-trailing-run'
-import type { NativeChatTurnStatus } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
+import {
+  nativeChatSettledTurnKeys,
+  type NativeChatTurnStatus
+} from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import {
   nativeChatWorkRunMember,
@@ -65,8 +68,7 @@ function mobileNativeChatWorkRuns({
       member: nativeChatWorkRunMember(message, receipts?.has(message.id) === true, false),
       draws:
         message.role !== 'reasoning' ||
-        (message.id !== liveReasoningId &&
-          deriveNativeChatRowContent(message.blocks).markdown.trim().length > 0),
+        (message.id !== liveReasoningId && nativeChatRowMarkdown(message.blocks).trim().length > 0),
       scope: turnKeys[index]
     }))
   )
@@ -122,6 +124,7 @@ const NO_WORK_RUNS: MobileNativeChatWorkRuns = { heads: new Map(), joined: new S
 export function useMobileNativeChatTranscriptRows({
   enabled,
   rows,
+  runRows,
   turnKeys,
   receipts,
   completedByTurn,
@@ -131,6 +134,7 @@ export function useMobileNativeChatTranscriptRows({
   turnBars: { bars, quiet, active, activeTurnKey } = NO_TURN_BARS
 }: TranscriptRows & {
   enabled: boolean
+  runRows: readonly NativeChatMessage[]
   /** Turn diffs by the row they draw under (undefined: its turn changed nothing); one ends an
    *  item-note cluster there. */
   turnDiffs: ReadonlyMap<string, unknown>
@@ -153,11 +157,7 @@ export function useMobileNativeChatTranscriptRows({
             rows,
             turnKeys,
             receipts,
-            settledTurnKeys: new Set(
-              Object.entries(completedByTurn).flatMap(([turnKey, status]) =>
-                status.workedSeconds != null ? [turnKey] : []
-              )
-            ),
+            settledTurnKeys: nativeChatSettledTurnKeys(completedByTurn),
             expandedTurnKeys
           })
         : NATIVE_CHAT_EMPTY_TURN_FOLD,
@@ -176,9 +176,9 @@ export function useMobileNativeChatTranscriptRows({
   const workRuns = useMemo(
     () =>
       enabled
-        ? mobileNativeChatWorkRuns({ rows, turnKeys, receipts, liveReasoningId })
+        ? mobileNativeChatWorkRuns({ rows: runRows, turnKeys, receipts, liveReasoningId })
         : NO_WORK_RUNS,
-    [enabled, liveReasoningId, receipts, rows, turnKeys]
+    [enabled, liveReasoningId, receipts, runRows, turnKeys]
   )
   const activityJoins = useMemo(() => {
     const barSides = enabled

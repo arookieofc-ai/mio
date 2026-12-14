@@ -6,14 +6,30 @@ export const BOT_QUIET_MARKER = 'NO_REPLY'
 // The marker as the message's last word, however the model dressed it: `NO_REPLY`, **NO_REPLY**,
 // NO_REPLY., **NO_REPLY.** A word that only contains it (XNO_REPLY) doesn't count.
 const QUIET_ENDING = new RegExp(`(?:^|\\s)[\`*_]*${BOT_QUIET_MARKER}[\`*_.!]*\\s*$`)
+const MARKER_CHARACTERS_ONLY = new RegExp(`^[\`*_.!${BOT_QUIET_MARKER}]+$`)
+const MARKER_TAIL_LENGTH = 64
+
+function markerTail(trimmed: string): string {
+  if (trimmed.length <= MARKER_TAIL_LENGTH) {
+    return trimmed
+  }
+  const tail = trimmed.slice(-MARKER_TAIL_LENGTH)
+  return MARKER_CHARACTERS_ONLY.test(tail) ? trimmed : tail
+}
 
 export function isQuietBotResult(message: string): boolean {
-  return QUIET_ENDING.test(message)
+  if (message.length <= MARKER_TAIL_LENGTH) {
+    return message === BOT_QUIET_MARKER || QUIET_ENDING.test(message)
+  }
+  return QUIET_ENDING.test(markerTail(message.trimEnd()))
 }
 
 /** What a quiet message said before its marker; empty when it was only the marker. */
 export function quietBotResultText(message: string): string {
-  return message.replace(QUIET_ENDING, '').trimEnd()
+  const trimmed = message.trimEnd()
+  const tail = markerTail(trimmed)
+  const start = tail.search(QUIET_ENDING)
+  return start < 0 ? trimmed : trimmed.slice(0, trimmed.length - tail.length + start).trimEnd()
 }
 
 // The trailing marker and its opening dressing, once QUIET_ENDING says the message ends with it.
@@ -26,13 +42,15 @@ const HAS_WORD = /[\p{L}\p{N}]/u
  *  (`> NO_REPLY`, `- NO_REPLY`) was only the marker's dressing, so the message stays quiet. */
 export function addressedBotWords(message: string): string | null {
   let words = message.trimEnd()
-  while (isQuietBotResult(words)) {
-    const match = TRAILING_MARKER.exec(words)
-    const rest = match ? words.slice(0, match.index) : ''
+  let tail = markerTail(words)
+  while (QUIET_ENDING.test(tail)) {
+    const match = TRAILING_MARKER.exec(tail)
+    const rest = match ? words.slice(0, words.length - tail.length + match.index) : ''
     if (match?.[1]?.includes('`') && HAS_WORD.test(rest.slice(rest.lastIndexOf('\n') + 1))) {
       break
     }
     words = rest.trimEnd()
+    tail = markerTail(words)
   }
   return HAS_WORD.test(words) ? words : null
 }
@@ -54,16 +72,17 @@ const MARKER_TRAILING_DRESSING = /^[`*_.!]*$/
 /** Words without a last word that is, or may still grow into, the marker: `NO_R`, **NO_REPLY*. */
 function withoutGrowingMarker(words: string): string {
   const trimmed = words.trimEnd()
+  const tail = markerTail(trimmed)
   const wordStart =
-    Math.max(trimmed.lastIndexOf(' '), trimmed.lastIndexOf('\n'), trimmed.lastIndexOf('\t')) + 1
-  const word = trimmed.slice(wordStart)
+    Math.max(tail.lastIndexOf(' '), tail.lastIndexOf('\n'), tail.lastIndexOf('\t')) + 1
+  const word = tail.slice(wordStart)
   const bare = word.replace(MARKER_DRESSING, '')
   const growing =
     bare.length > 0 &&
     (BOT_QUIET_MARKER.startsWith(bare) ||
       (bare.startsWith(BOT_QUIET_MARKER) &&
         MARKER_TRAILING_DRESSING.test(bare.slice(BOT_QUIET_MARKER.length))))
-  return growing ? trimmed.slice(0, wordStart).trimEnd() : words
+  return growing ? trimmed.slice(0, trimmed.length - tail.length + wordStart).trimEnd() : words
 }
 
 /** A bot chat's answer never draws its marker; only a settled turn that said and did nothing reads

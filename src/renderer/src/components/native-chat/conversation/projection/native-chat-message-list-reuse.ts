@@ -25,8 +25,8 @@ import { stripNoiseMessages } from '../../../../../../shared/native-chat/transcr
 import { agentJournalItemSubagentId } from '../../../../../../shared/agent-session/journal/agent-session-journal-producer'
 import { appendedSubagentTurnKey, appendedTurnNeutralItems } from './native-chat-message-list-turns'
 import {
+  projectUnitRows,
   settleUnit,
-  unitStarts,
   type NativeChatListScope,
   type NativeChatListState
 } from './native-chat-message-list-units'
@@ -49,7 +49,7 @@ export function reuseUnits(
   if (subagents && (!appendedItems || (messages.length > before.length && !state.turnKeys))) {
     return null
   }
-  const changed: [NativeChatMessage, NativeChatMessage][] = []
+  const changed: number[] = []
   // A revision in place names its rows; anything else is compared row by row.
   for (const index of positionsRevisedFrom(messages, before) ?? before.keys()) {
     const prior = before[index]!
@@ -71,7 +71,7 @@ export function reuseUnits(
     ) {
       return null
     }
-    changed.push([prior, message])
+    changed.push(index)
   }
   const appended = messages.slice(before.length)
   const appendedIds = new Set<string>()
@@ -129,14 +129,17 @@ export function reuseUnits(
     string,
     { scope: number; unit: number; swaps: Map<NativeChatMessage, NativeChatMessage> }
   >()
-  for (const [prior, message] of changed) {
-    const at = state.place.get(prior)
+  for (const index of changed) {
+    const prior = before[index]!
+    const at =
+      state.place.get(prior) ??
+      (state.scopes[0]?.units[index]?.sources[0] === prior ? { scope: 0, unit: index } : undefined)
     if (!at) {
       return null
     }
     const key = `${at.scope}:${at.unit}`
     const entry = revisedUnits.get(key) ?? { ...at, swaps: new Map() }
-    entry.swaps.set(prior, message)
+    entry.swaps.set(prior, messages[index]!)
     revisedUnits.set(key, entry)
   }
   for (const { scope: scopeIndex, unit: unitIndex, swaps } of revisedUnits.values()) {
@@ -149,7 +152,6 @@ export function reuseUnits(
     const rebuilt = settleUnit(
       buildNativeChatFoldUnit(
         unit.sources.map((source) => swaps.get(source) ?? source),
-        scope.ids,
         state.kinds,
         unit,
         stripNoiseMessages
@@ -194,7 +196,6 @@ export function reuseUnits(
     for (const message of added) {
       state.kinds.set(message, nativeChatToolFoldKind(message))
       state.ids.add(message.id)
-      scope.ids.add(message.id)
     }
     const from = Math.max(0, scope.units.length - 1)
     const head = scope.units[from]
@@ -205,7 +206,7 @@ export function reuseUnits(
     )) {
       const held = members[0] === head?.sources[0] ? head : undefined
       const unit = settleUnit(
-        buildNativeChatFoldUnit(members, scope.ids, state.kinds, held, stripNoiseMessages),
+        buildNativeChatFoldUnit(members, state.kinds, held, stripNoiseMessages),
         held
       )
       if (unit.orphans.length > 0 || (held && held.orphans.length > 0)) {
@@ -218,13 +219,10 @@ export function reuseUnits(
     }
     const start = scope.starts[from] ?? 0
     scope.units.splice(from, scope.units.length - from, ...units)
-    scope.starts = [
-      ...scope.starts.slice(0, from),
-      ...unitStarts(units).map((offset) => start + offset)
-    ]
-    const rows = units.flatMap((unit) => unit.rows)
+    const { starts, rows } = projectUnitRows(units, scope.starts.slice(0, from), start)
+    scope.starts = starts
     if (scope.agentId === null) {
-      conversation = [...conversation.slice(0, start), ...rows]
+      conversation = conversation.slice(0, start).concat(rows)
       revisedAt = null
       return true
     }
@@ -271,7 +269,6 @@ export function reuseUnits(
       scopes.push({
         agentId,
         offset: agentRowsFor(agentId).length,
-        ids: new Set(),
         units: [],
         starts: [],
         turn: { key: turnKey }

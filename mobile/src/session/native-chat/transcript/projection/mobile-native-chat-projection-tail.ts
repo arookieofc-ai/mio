@@ -1,15 +1,16 @@
 import type { AgentType } from '../../../../../../src/shared/agent-status/contracts/agent-status-types'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
-import { nativeChatToolFoldKind } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-fold'
+import {
+  noteRevisedInPlace,
+  positionsRevisedFrom
+} from '../../../../../../src/shared/agent-session/view/revised-in-place-lists'
 import { isOrphanRowId } from '../../../../../../src/shared/native-chat/tools/native-chat-folded-tool-results'
 import { subagentItemBlock } from '../../../../../../src/shared/native-chat/transcript/subagents/native-chat-subagent-items'
-import {
-  hasImagePromptMarker,
-  imageSourcePathsFromMessage,
-  normalizeImageTranscriptUnit
-} from '../../../../../../src/shared/native-chat/transcript/images/native-chat-image-transcript-markers'
+import { mayNeedImageNormalization } from '../../../../../../src/shared/native-chat/transcript/images/native-chat-image-transcript-markers'
 import type { MobileNativeChatProjection } from './mobile-native-chat-projection'
+import { mobileNativeChatMessagePositions } from './mobile-native-chat-message-positions'
 import {
+  mobileNativeChatFoldKinds,
   prepareMobileNativeChatSource,
   verifiedMobileNativeChatCommands,
   withMobileNativeChatHarness
@@ -22,15 +23,10 @@ import {
 import { finishMobileNativeChatMessages } from './mobile-native-chat-render-data'
 
 // A tail harness row that is its own image unit and no roster member leaves every earlier unit as it was.
-function staysInTail(harness: NativeChatMessage): boolean {
-  return (
-    imageSourcePathsFromMessage(harness).length === 0 &&
-    !(harness.role === 'user' && hasImagePromptMarker(harness))
-  )
-}
-
 function rowStaysInTail(row: NativeChatMessage): boolean {
-  return subagentItemBlock(row) === null && !isOrphanRowId(row.id)
+  return (
+    !mayNeedImageNormalization(row) && subagentItemBlock(row) === null && !isOrphanRowId(row.id)
+  )
 }
 
 /** Streaming replaces the last message or appends one: re-project only the last unit or two, or null for a full pass. */
@@ -45,80 +41,53 @@ export function projectMobileNativeChatTail(
     return null
   }
   const replaced = previous.input[kept]
-  if (replaced ? replaced.id !== candidate.id : previous.sources.has(candidate.id)) {
+  if (replaced ? replaced.id !== candidate.id : previous.positions.has(candidate.id)) {
     return null
   }
-  for (let index = 0; index < kept; index += 1) {
-    if (input[index] !== previous.input[index]) {
+  for (const index of positionsRevisedFrom(input, previous.input) ?? previous.input.keys()) {
+    if (index < kept && input[index] !== previous.input[index]) {
       return null
     }
   }
-  const before = previous.sources.get(candidate.id)
-  for (const source of previous.sources.values()) {
-    if (source.parentId === candidate.id && source !== before) {
-      return null
-    }
-  }
-  const sources = new Map(previous.sources)
+  const before = previous.sources[kept]
   const prepared = prepareMobileNativeChatSource(
     candidate,
     verifiedMobileNativeChatCommands(agent),
     before
   )
-  // Set before harnessing: a message may name itself as its command parent.
-  sources.set(candidate.id, prepared)
-  const source = withMobileNativeChatHarness(prepared, sources, agent, before)
-  sources.set(candidate.id, source)
-  const oldImage = before?.harness && previous.images.at(-1)
   if (
-    oldImage &&
-    (oldImage.sources.length !== 1 ||
-      oldImage.sources[0] !== before.harness ||
-      !staysInTail(before.harness))
+    (before?.skill?.role === 'user' || prepared.skill?.role === 'user') &&
+    previous.sources.some((source) => source.parentId === candidate.id && source !== before)
   ) {
     return null
   }
-  const harness = source.harness
-  if (harness && !staysInTail(harness)) {
+  const positions = replaced ? previous.positions : mobileNativeChatMessagePositions(input)
+  const sources = previous.sources.slice()
+  sources[kept] = prepared
+  const source = withMobileNativeChatHarness(prepared, { sources, positions }, agent, before)
+  sources[kept] = source
+  const oldRow = before?.harness
+  const newRow = source.harness
+  if ((oldRow && !rowStaysInTail(oldRow)) || (newRow && !rowStaysInTail(newRow))) {
     return null
   }
-  const image =
-    harness && oldImage?.sources[0] === harness
-      ? oldImage
-      : harness && { sources: [harness], rows: normalizeImageTranscriptUnit([harness]) }
-  const oldRows = oldImage?.rows ?? []
-  const newRows = image?.rows ?? []
-  if (
-    oldRows.length > 1 ||
-    newRows.length > 1 ||
-    !oldRows.every(rowStaysInTail) ||
-    !newRows.every(rowStaysInTail)
-  ) {
-    return null
-  }
-  const kinds = new Map(previous.kinds)
-  oldRows.forEach((row) => kinds.delete(row))
-  newRows.forEach((row) => kinds.set(row, previous.kinds.get(row) ?? nativeChatToolFoldKind(row)))
   // Units start where the scan starts a group, so re-scan from the last head (one earlier if the replaced row was it).
-  const headReplaced = oldRows.length > 0 && previous.units.at(-1)?.sources[0] === oldRows[0]
+  const headReplaced = oldRow && previous.units.at(-1)?.sources[0] === oldRow
   const from = Math.max(0, previous.units.length - (headReplaced ? 2 : 1))
   const dropped = previous.units.slice(from)
   const rescan = dropped.flatMap((unit) => unit.sources)
-  if (oldRows.length > 0 && rescan.pop() !== oldRows[0]) {
+  if (oldRow && rescan.pop() !== oldRow) {
     return null
   }
-  rescan.push(...newRows)
+  if (newRow) {
+    rescan.push(newRow)
+  }
+  const kinds = mobileNativeChatFoldKinds(rescan)
   // Orphan names depend on every earlier id, so a re-projected unit with orphans takes the full pass.
   const rebuilt: Unit[] = []
   for (const members of groupNativeChatFoldUnitMembers(rescan, kinds)) {
     const held = previous.units.findLast((unit) => unit.sources[0]!.id === members[0]!.id)
-    const unit = buildNativeChatFoldUnit(
-      members,
-      NO_IDS,
-      kinds,
-      held,
-      finishMobileNativeChatMessages
-    )
+    const unit = buildNativeChatFoldUnit(members, kinds, held, finishMobileNativeChatMessages)
     if (unit !== held && unit.orphans.length > 0) {
       return null
     }
@@ -127,20 +96,31 @@ export function projectMobileNativeChatTail(
   const unchanged =
     rebuilt.length === dropped.length && rebuilt.every((unit, index) => unit === dropped[index])
   const keptRows = previous.rows.length - dropped.reduce((sum, unit) => sum + unit.rows.length, 0)
+  const units = previous.units.slice()
+  units.splice(from, dropped.length, ...rebuilt)
+  const rows = unchanged ? previous.rows : previous.rows.slice()
+  if (!unchanged) {
+    let position = keptRows
+    const revised: number[] = []
+    for (const unit of rebuilt) {
+      for (const row of unit.rows) {
+        if (row !== rows[position]) {
+          rows[position] = row
+          revised.push(position)
+        }
+        position++
+      }
+    }
+    rows.length = position
+    noteRevisedInPlace(rows, previous.rows, revised)
+  }
   return {
     input,
     agent,
+    positions,
     sources,
-    images: [
-      ...previous.images.slice(0, previous.images.length - (oldImage ? 1 : 0)),
-      ...(image ? [image] : [])
-    ],
-    kinds,
-    units: [...previous.units.slice(0, from), ...rebuilt],
-    rows: unchanged
-      ? previous.rows
-      : [...previous.rows.slice(0, keptRows), ...rebuilt.flatMap((unit) => unit.rows)]
+    images: previous.images,
+    units,
+    rows
   }
 }
-
-const NO_IDS: ReadonlySet<string> = new Set()

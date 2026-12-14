@@ -6,6 +6,7 @@ import {
 } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { projectStructuredItemToNativeChat } from '../../../../../../src/shared/agent-session/view/structured-agent-session-projection'
 import { readMobileNativeChatItem } from './mobile-native-chat-item-read'
+import { mobileNativeChatMessagePositions } from './mobile-native-chat-message-positions'
 import type { MobileNativeChatVisualSource } from '../../visual/mobile-native-chat-visual-read'
 
 export type MobileNativeChatMessageDetail = {
@@ -25,7 +26,7 @@ export function useMobileNativeChatMessageDetail(
     () =>
       recomputeOn([client, sessionId], () => ({
         live: true,
-        raw: new Set<NativeChatMessage>(),
+        raw: new Array<NativeChatMessage>(),
         entries: new Map<NativeChatMessage, NativeChatMessage>()
       })),
     [client, sessionId]
@@ -39,20 +40,28 @@ export function useMobileNativeChatMessageDetail(
     }
   }, [cache])
   useEffect(() => {
-    cache.raw = new Set(messages)
+    cache.raw = messages
+    if (!cache.entries.size) {
+      return
+    }
+    const present = new Set(messages)
     for (const raw of cache.entries.keys()) {
-      if (!cache.raw.has(raw)) {
+      if (!present.has(raw)) {
         cache.entries.delete(raw)
       }
     }
   }, [cache, messages])
-  const byId = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages])
-  const raw = (id: string): NativeChatMessage | undefined => byId.get(id)
+  const raw = (id: string): NativeChatMessage | undefined => {
+    const index = mobileNativeChatMessagePositions(messages).get(id)
+    return index === undefined ? undefined : messages[index]
+  }
   return {
     messages: useMemo(
       () =>
         recomputeOn([revision], () =>
-          messages.map((message) => cache.entries.get(message) ?? message)
+          cache.entries.size
+            ? messages.map((message) => cache.entries.get(message) ?? message)
+            : messages
         ),
       [cache, messages, revision]
     ),
@@ -82,7 +91,7 @@ export function useMobileNativeChatMessageDetail(
               if (!projected?.blocks.some(isTextBlock)) {
                 throw new Error('Message unavailable')
               }
-              if (cache.live && cache.raw.has(original)) {
+              if (cache.live && cache.raw.includes(original)) {
                 cache.entries.set(original, projected)
                 refresh()
               }

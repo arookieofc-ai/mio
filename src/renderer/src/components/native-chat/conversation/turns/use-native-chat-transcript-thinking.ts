@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { rowsBesideStreamedText } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
+import { rowsBesideStreamedTextAndToolOutput } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import { isStructuredAgentSessionThinking } from '../../../../../../shared/agent-session/view/structured-agent-session-live-turn'
 import type { AgentJournalRenderItem } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionLatestTurn } from '../../../../../../shared/agent-session/agent-session-wire'
@@ -11,7 +11,7 @@ export function useNativeChatTranscriptThinking(
   latestTurn: AgentSessionLatestTurn | null | undefined,
   isSubagentView: boolean
 ): boolean {
-  const structureItems = journalItems && rowsBesideStreamedText(journalItems)
+  const structureItems = journalItems && rowsBesideStreamedTextAndToolOutput(journalItems)
   return useMemo(
     () =>
       !isSubagentView &&

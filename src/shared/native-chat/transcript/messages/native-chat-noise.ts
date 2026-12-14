@@ -4,6 +4,10 @@ import { isNativeChatMioCard } from '../../native-chat-mio-card'
 import { isNativeChatProviderTurnStart } from '../turns/native-chat-provider-turn-start'
 
 function messageText(message: NativeChatMessage): string {
+  if (message.blocks.length === 1) {
+    const block = message.blocks[0]!
+    return isTextBlock(block) ? block.text.trim() : ''
+  }
   return message.blocks
     .filter(isTextBlock)
     .map((block) => block.text)
@@ -13,10 +17,10 @@ function messageText(message: NativeChatMessage): string {
 
 /** Harness-injected user/system turns are transport machinery, not conversation. */
 export function isNoiseMessage(message: NativeChatMessage): boolean {
-  if (isNativeChatMioCard(message) || isNativeChatProviderTurnStart(message)) {
+  if (message.role !== 'user' && message.role !== 'system') {
     return false
   }
-  if (message.role !== 'user' && message.role !== 'system') {
+  if (isNativeChatMioCard(message) || isNativeChatProviderTurnStart(message)) {
     return false
   }
   if (message.blocks.some((block) => block.type === 'tool-call' || block.type === 'tool-result')) {
@@ -26,5 +30,9 @@ export function isNoiseMessage(message: NativeChatMessage): boolean {
 }
 
 export function stripNoiseMessages(messages: readonly NativeChatMessage[]): NativeChatMessage[] {
+  if (messages.length === 1) {
+    const row = messages[0]!
+    return isNoiseMessage(row) ? [] : [row]
+  }
   return messages.filter((message) => !isNoiseMessage(message))
 }

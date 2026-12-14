@@ -21,6 +21,7 @@ import {
 import { foldSubagentItems } from '../../../../../../shared/native-chat/transcript/subagents/native-chat-subagent-items'
 import { stripNoiseMessages } from '../../../../../../shared/native-chat/transcript/messages/native-chat-noise'
 import { agentJournalItemSubagentId } from '../../../../../../shared/agent-session/journal/agent-session-journal-producer'
+import { compareAgentJournalPositions } from '../../../../../../shared/agent-session/journal/agent-session-journal-position'
 import {
   noteStreamedTextStage,
   projectionBesideStreamedText,
@@ -29,8 +30,8 @@ import {
 import { reuseUnits } from './native-chat-message-list-reuse'
 import { subagentTurnKeys } from './native-chat-message-list-turns'
 import {
+  projectUnitRows,
   settleUnit,
-  unitStarts,
   type NativeChatListScope,
   type NativeChatListState
 } from './native-chat-message-list-units'
@@ -82,36 +83,41 @@ function projectFully(
   const agentRows = new Map<string, number>()
   let ordered = false
   const order = (rows: readonly NativeChatMessage[]) => {
-    const sorted = orderMessages(rows)
-    ordered = sorted.every(
+    ordered = rows.every(
       (row, index) =>
-        row === rows[index] && row.journalPosition && nativeChatDisplaySortRank(row) === 0
+        row.journalPosition &&
+        nativeChatDisplaySortRank(row) === 0 &&
+        (index === 0 ||
+          compareAgentJournalPositions(rows[index - 1]!.journalPosition!, row.journalPosition) <= 0)
     )
-    return sorted
+    return ordered ? rows.slice() : orderMessages(rows)
   }
   const projectScope = (rows: readonly NativeChatMessage[]): NativeChatMessage[] => {
     const grouped = foldSubagentItems(rows)
     for (const source of grouped) {
       kinds.set(source, previous?.kinds.get(source) ?? nativeChatToolFoldKind(source))
     }
-    const ids = new Set(grouped.map((row) => row.id))
-    const units = buildNativeChatFoldUnits(grouped, kinds, held, stripNoiseMessages, ids).map(
-      (unit) => settleUnit(unit, held.get(unit.sources[0]!.id))
-    )
+    const units = buildNativeChatFoldUnits(grouped, kinds, held, stripNoiseMessages)
     const agentId = rows[0] ? agentJournalItemSubagentId(rows[0]) : null
     const offset = agentId === null ? 0 : (agentRows.get(agentId) ?? 0)
     const scope = scopes.length
-    for (const [index, unit] of units.entries()) {
+    for (let index = 0; index < units.length; index++) {
+      const unit = units[index]!
+      if (held.size) {
+        units[index] = settleUnit(unit, held.get(unit.sources[0]!.id))
+      }
+      if (scope === 0 && unit.sources.length === 1 && unit.sources[0] === messages[index]) {
+        continue
+      }
       for (const source of unit.sources) {
         place.set(source, { scope, unit: index })
       }
     }
-    const starts = unitStarts(units)
-    const projected = units.flatMap((unit) => unit.rows)
+    const { starts, rows: projected } = projectUnitRows(units)
     if (agentId !== null) {
       agentRows.set(agentId, offset + projected.length)
     }
-    scopes.push({ agentId, offset, ids, units, starts })
+    scopes.push({ agentId, offset, units, starts })
     return projected
   }
   const projected = projectNativeChatTranscript(

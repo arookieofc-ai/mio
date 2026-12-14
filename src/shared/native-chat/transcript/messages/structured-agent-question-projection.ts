@@ -8,18 +8,14 @@ import { agentJournalItemRowOrigin } from '../../../agent-session/journal/agent-
 import { agentJournalLinkageFields } from '../../../agent-session/journal/agent-session-journal-producer'
 import type { NativeChatMessage } from '../../native-chat-types'
 import { projectStructuredItemToNativeChat } from '../../../agent-session/view/structured-agent-session-projection'
-import { readAgentJournalTurn } from '../../../agent-session/lifecycle/records/agent-session-turn-record'
+import { readAgentJournalTurnFields } from '../../../agent-session/lifecycle/records/agent-session-turn-record'
 import type { NativeChatResolvedPrompt } from '../../input/questions/native-chat-resolution-receipt'
+import { positionsRevisedFrom } from '../../../agent-session/view/revised-in-place-lists'
 
 type Projection = { message: NativeChatMessage | null; questionKey: string | null }
 type ItemProjector = (item: AgentJournalRenderItem) => NativeChatMessage | null
-const pendingGroups = new WeakMap<
-  AgentJournalQuestionItem,
-  {
-    bodies: readonly AgentJournalQuestionItem[]
-    body: AgentJournalQuestionItem
-  }
->()
+type PendingGroup = { bodies: readonly AgentJournalQuestionItem[]; body: AgentJournalQuestionItem }
+const pendingGroups = new WeakMap<AgentJournalQuestionItem, PendingGroup>()
 
 function pendingGroupBody(bodies: readonly AgentJournalQuestionItem[]): AgentJournalQuestionItem {
   const first = bodies[0]!
@@ -95,13 +91,25 @@ function projectItem(
 }
 
 /** Question presentation is client-local; archives and older RPC consumers keep their projection. */
+type QuestionTranscript = {
+  messages: NativeChatMessage[]
+  receipts: ReadonlyMap<string, NativeChatResolvedPrompt>
+}
+
 function projectQuestions(
   items: readonly AgentJournalRenderItem[],
   project: (item: AgentJournalRenderItem) => Projection
-): {
-  messages: NativeChatMessage[]
-  receipts: ReadonlyMap<string, NativeChatResolvedPrompt>
-} {
+): QuestionStreamState {
+  const messages: NativeChatMessage[] = []
+  const receipts = new Map<string, NativeChatResolvedPrompt>()
+  const rowOf: number[] = []
+  if (!items.some(({ body }) => body.kind === 'question' || body.kind === 'approval')) {
+    for (const item of items) {
+      const { message } = project(item)
+      rowOf.push(message ? messages.push(message) - 1 : -1)
+    }
+    return { items, projection: { messages, receipts }, rowOf }
+  }
   // Count matching question items; a Set would hide extra same-text tool calls that were never journalled as prompts.
   const questionsByTurn = new Map<string, Map<string, number>>()
   const rows: { item: AgentJournalRenderItem; projection: Projection; turn: string }[] = []
@@ -110,7 +118,7 @@ function projectQuestions(
     if (item.body.kind === 'message' && item.body.role === 'user') {
       turn = item.itemId
     }
-    const lifecycle = readAgentJournalTurn(item.body)
+    const lifecycle = readAgentJournalTurnFields(item.body)
     if (lifecycle) {
       turn = lifecycle.turnId
     }
@@ -124,8 +132,6 @@ function projectQuestions(
       questions.set(projection.questionKey, (questions.get(projection.questionKey) ?? 0) + 1)
     }
   }
-  const messages: NativeChatMessage[] = []
-  const receipts = new Map<string, NativeChatResolvedPrompt>()
   let pendingGroup: { id: string; bodies: AgentJournalQuestionItem[] } | null = null
   const finishGroup = (): void => {
     if (!pendingGroup) {
@@ -135,6 +141,7 @@ function projectQuestions(
     pendingGroup = null
   }
   for (const { item, projection, turn: rowTurn } of rows) {
+    const index = rowOf.push(-1) - 1
     if (
       item.body.kind === 'tool-call' &&
       projection.questionKey &&
@@ -165,11 +172,11 @@ function projectQuestions(
       }
     }
     if (projection.message) {
-      messages.push(projection.message)
+      rowOf[index] = messages.push(projection.message) - 1
     }
   }
   finishGroup()
-  return { messages, receipts }
+  return { items, projection: { messages, receipts }, rowOf }
 }
 
 /** Whether revising or appending this item leaves every other row's question grouping and receipts as they were. */
@@ -192,28 +199,16 @@ export function sameQuestionTurnBoundary(
     before.body.kind === after.body.kind &&
     (before.body.kind !== 'message' ||
       (after.body.kind === 'message' && before.body.role === after.body.role)) &&
-    readAgentJournalTurn(before.body)?.turnId === readAgentJournalTurn(after.body)?.turnId
+    readAgentJournalTurnFields(before.body)?.turnId ===
+      readAgentJournalTurnFields(after.body)?.turnId
   )
 }
 
-type QuestionTranscript = ReturnType<typeof projectQuestions>
 type QuestionStreamState = {
   items: readonly AgentJournalRenderItem[]
   projection: QuestionTranscript
   /** Each item's row in `projection.messages`, or -1 when it draws none. */
   rowOf: number[]
-}
-
-function questionRowIndexes(
-  items: readonly AgentJournalRenderItem[],
-  messages: readonly NativeChatMessage[],
-  project: (item: AgentJournalRenderItem) => Projection
-): number[] {
-  let next = 0
-  return items.map((item) => {
-    const message = project(item).message
-    return message !== null && messages[next] === message ? next++ : -1
-  })
 }
 
 function reuseQuestions(
@@ -225,7 +220,7 @@ function reuseQuestions(
     return null
   }
   let messages: NativeChatMessage[] | null = null
-  for (let index = 0; index < previous.items.length; index += 1) {
+  for (const index of positionsRevisedFrom(items, previous.items) ?? previous.items.keys()) {
     const before = previous.items[index]!
     const item = items[index]!
     if (before === item) {
@@ -270,21 +265,22 @@ function reuseQuestions(
 
 /** Each surface owns caches for the item interpretation it renders. */
 export function createStructuredQuestionProjection(
-  projectMessage: ItemProjector = projectStructuredItemToNativeChat
+  projectMessage: ItemProjector = projectStructuredItemToNativeChat,
+  { memoizedJournalRows = projectMessage === projectStructuredItemToNativeChat } = {}
 ) {
   const projections = new WeakMap<AgentJournalRenderItem, Projection>()
-  const histories = new WeakMap<
-    readonly AgentJournalRenderItem[],
-    ReturnType<typeof projectQuestions>
-  >()
-  const project = (item: AgentJournalRenderItem) => projectItem(item, projections, projectMessage)
-  const transcript = (items: readonly AgentJournalRenderItem[]) => {
-    let projection = histories.get(items)
-    if (!projection) {
-      projection = projectQuestions(items, project)
-      histories.set(items, projection)
+  const histories = new WeakMap<readonly AgentJournalRenderItem[], QuestionStreamState>()
+  const project = (item: AgentJournalRenderItem): Projection =>
+    memoizedJournalRows && (item.body.kind === 'message' || item.body.kind === 'turn')
+      ? { message: projectMessage(item), questionKey: null }
+      : projectItem(item, projections, projectMessage)
+  const history = (items: readonly AgentJournalRenderItem[]) => {
+    let state = histories.get(items)
+    if (!state) {
+      state = projectQuestions(items, project)
+      histories.set(items, state)
     }
-    return projection
+    return state
   }
   /** One consumer's transcript across commits: question-neutral revisions and appends reuse its rows and receipts. */
   const stream = () => {
@@ -293,23 +289,13 @@ export function createStructuredQuestionProjection(
       if (previous?.items === items) {
         return previous.projection
       }
-      const reused = previous && reuseQuestions(previous, items, project)
-      if (reused) {
-        previous = reused
-      } else {
-        const projection = transcript(items)
-        previous = {
-          items,
-          projection,
-          rowOf: questionRowIndexes(items, projection.messages, project)
-        }
-      }
+      previous = (previous && reuseQuestions(previous, items, project)) ?? history(items)
       return previous.projection
     }
   }
   return {
-    transcript,
+    transcript: (items: readonly AgentJournalRenderItem[]) => history(items).projection,
     stream,
-    messages: (items: readonly AgentJournalRenderItem[]) => transcript(items).messages
+    messages: (items: readonly AgentJournalRenderItem[]) => history(items).projection.messages
   }
 }

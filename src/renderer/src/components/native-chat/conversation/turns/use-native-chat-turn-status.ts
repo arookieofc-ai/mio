@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import {
   NATIVE_CHAT_UNANCHORED_TURN_KEY,
+  nativeChatTurnKeyLookup,
   reduceNativeChatTurnTiming,
   selectNativeChatTurnStatuses,
   type NativeChatSettledTurns,
@@ -31,11 +32,12 @@ export function useNativeChatTurnStatus({
   completedByTurn: Readonly<Record<string, NativeChatTurnStatus>>
 } {
   const activeTurnKey = liveTurnKey ?? NATIVE_CHAT_UNANCHORED_TURN_KEY
-  const [timingByTurn, setTimingByTurn] = useState<NativeChatTurnTimingByTurn>({})
-  const validTurnKeys = useMemo(
-    () => new Set(turnKeys.filter((turnKey) => turnKey !== undefined)),
-    [turnKeys]
+  const [timingByTurn, setTimingByTurn] = useState<NativeChatTurnTimingByTurn>(() =>
+    isWorking && workingStartedAt != null
+      ? { [activeTurnKey]: { startedAt: workingStartedAt, workedSeconds: null } }
+      : {}
   )
+  const validTurnKeys = useMemo(() => nativeChatTurnKeyLookup(turnKeys), [turnKeys])
 
   useLayoutEffect(() => {
     setTimingByTurn((current) =>

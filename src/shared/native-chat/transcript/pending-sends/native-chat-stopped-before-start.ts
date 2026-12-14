@@ -31,13 +31,13 @@ export function isStoppedBeforeStartBlock(block: NativeChatBlock): boolean {
 /** The row's blocks with that notice as plain words, so prose readers draw and copy it. */
 export function nativeChatBlocksInOwnWords(
   blocks: NativeChatBlock[],
-  stoppedLabel: string = NATIVE_CHAT_STOPPED_BEFORE_START_TEXT
+  stoppedLabel: string | (() => string) = NATIVE_CHAT_STOPPED_BEFORE_START_TEXT
 ): NativeChatBlock[] {
-  return blocks.some(isStoppedBeforeStartBlock)
-    ? blocks.map((block) =>
-        isStoppedBeforeStartBlock(block) ? { type: 'text', text: stoppedLabel } : block
-      )
-    : blocks
+  if (!blocks.some(isStoppedBeforeStartBlock)) {
+    return blocks
+  }
+  const text = typeof stoppedLabel === 'string' ? stoppedLabel : stoppedLabel()
+  return blocks.map((block) => (isStoppedBeforeStartBlock(block) ? { type: 'text', text } : block))
 }
 
 /** opensTurn identifies its interrupted turn; position overrides where its own row draws. */

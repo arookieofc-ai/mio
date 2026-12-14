@@ -2,7 +2,7 @@ import { isQuietBotResult, quietBotResultText } from '../../../bot-quiet-result'
 import { isNativeChatMioCard } from '../../native-chat-mio-card'
 import { nativeChatRowRunsPullRequestCreate } from '../../tools/native-chat-opened-pull-requests'
 import type { NativeChatMessage } from '../../native-chat-types'
-import { deriveNativeChatRowContent } from '../row-content/native-chat-row-content'
+import { nativeChatRowMarkdown } from '../row-content/native-chat-row-content'
 import type { NativeChatTurnStatus } from './native-chat-turn-status'
 
 function fromOtherAgent(message: NativeChatMessage): boolean {
@@ -59,11 +59,14 @@ export function nativeChatQuietTurns(
     if (message.role === 'user' && !opensWithoutAsking(message)) {
       asked.add(key)
     }
+    if (asked.has(key)) {
+      return
+    }
     if (nativeChatRowRunsPullRequestCreate(message)) {
       openedPullRequest.add(key)
     }
     if (message.role === 'assistant') {
-      const words = deriveNativeChatRowContent(message.blocks).markdown
+      const words = nativeChatRowMarkdown(message.blocks)
       if (words.trim()) {
         lastWords.set(key, words)
       }
@@ -82,6 +85,9 @@ export function nativeChatQuietTurns(
     )
   )
   const hidden = new Set<number>()
+  if (!turns.size) {
+    return { rows: hidden, turns }
+  }
   rows.forEach((message, index) => {
     const key = turnKeys[index]
     if (key !== undefined && turns.has(key) && !staysInQuietTurn(message)) {

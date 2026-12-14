@@ -5,12 +5,12 @@ export function nativeChatAutomationTurnKeys(
   rows: readonly NativeChatMessage[],
   turnKeys: readonly (string | undefined)[]
 ): ReadonlySet<string> {
-  return new Set(
-    rows.flatMap((message, index) => {
-      const key = turnKeys[index]
-      return key !== undefined && (message.automationRun || message.automationRunNotStarted)
-        ? [key]
-        : []
-    })
-  )
+  const turns = new Set<string>()
+  rows.forEach((message, index) => {
+    const key = turnKeys[index]
+    if (key !== undefined && (message.automationRun || message.automationRunNotStarted)) {
+      turns.add(key)
+    }
+  })
+  return turns
 }

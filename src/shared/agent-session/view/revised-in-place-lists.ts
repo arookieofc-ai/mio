@@ -38,3 +38,22 @@ export function positionsRevisedFrom<T extends object>(
   const revision = revisions.get(next)
   return revision && revision.from.deref() === from ? revision.at : undefined
 }
+
+export function createRevisionBase<T extends object>(
+  accepts: (previous: T, next: T) => boolean
+): (rows: readonly T[]) => readonly T[] {
+  const bases = new WeakMap<readonly T[], readonly T[]>()
+  return (rows) => {
+    const cached = bases.get(rows)
+    if (cached) {
+      return cached
+    }
+    const revision = revisedInPlace(rows)
+    if (!revision || !revision.at.every((index) => accepts(revision.from[index]!, rows[index]!))) {
+      return rows
+    }
+    const base = bases.get(revision.from) ?? revision.from
+    bases.set(rows, base)
+    return base
+  }
+}
