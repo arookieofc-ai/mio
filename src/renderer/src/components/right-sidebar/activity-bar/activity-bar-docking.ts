@@ -2,14 +2,15 @@ import type {
   ActivityBarSide,
   ActivityBarSideById
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import { resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
 
 export function activityBarSideFor(
   id: string,
   sideById: ActivityBarSideById,
-  defaultSide: ActivityBarSide
+  defaultSide: ActivityBarSide,
+  isBotSurface = false
 ): ActivityBarSide {
-  const side = sideById[id]
-  return side === 'left' || side === 'right' ? side : defaultSide
+  return resolveActivityBarItemSide(id, sideById, defaultSide, isBotSurface)
 }
 
 export function activityBarDockId(side: ActivityBarSide): string {
@@ -22,13 +23,14 @@ export function placeActivityInDock(
   beforeId: string | undefined,
   destination: ActivityBarSide,
   sideById: ActivityBarSideById,
-  defaultSide: ActivityBarSide
+  defaultSide: ActivityBarSide,
+  isBotSurface = false
 ): string[] {
   const remaining = orderedIds.filter((item) => item !== id)
   const index = beforeId
     ? remaining.indexOf(beforeId)
     : remaining.findLastIndex(
-        (item) => activityBarSideFor(item, sideById, defaultSide) === destination
+        (item) => activityBarSideFor(item, sideById, defaultSide, isBotSurface) === destination
       ) + 1
   remaining.splice(index < 0 ? remaining.length : index, 0, id)
   return remaining

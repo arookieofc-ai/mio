@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { Bot } from 'lucide-react'
 import {
   DragOverlay,
   pointerWithin,
@@ -7,6 +8,8 @@ import {
   type DragEndEvent
 } from '@dnd-kit/core'
 import { useAppStore } from '@/store'
+import { useTranslate } from '@/i18n/use-translate'
+import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
 import type { ActivityBarSide } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { activityBarDockId, activityBarSideFor, placeActivityInDock } from './activity-bar-docking'
 import { moveStripActivity, reorderActivityOrders } from './activity-bar-arrangement'
@@ -24,31 +27,52 @@ export function finishActivityBarDrag(
   visibleItems: ActivityBarItem[],
   topStripIds: ReadonlySet<string> | null,
   defaultSide: ActivityBarSide,
-  isBotPage: boolean
+  isBotPage: boolean,
+  isBotSurface = isBotPage
 ): void {
   if (!over || active.id === over.id) {
     return
   }
+  const state = useAppStore.getState()
+  const sideById = state.activityBarSideById
+  const sideOf = (id: string): ActivityBarSide =>
+    activityBarSideFor(id, sideById, defaultSide, isBotSurface)
+  const resolveDestination = (): ActivityBarSide | null => {
+    const overItem = visibleItems.find((entry) => entry.id === over.id)
+    if (overItem) {
+      return sideOf(overItem.id)
+    }
+    if (over.id === activityBarDockId('left')) {
+      return 'left'
+    }
+    if (over.id === activityBarDockId('right')) {
+      return 'right'
+    }
+    return null
+  }
+
+  if (active.id === APP_RAIL_BOTS_DOCK_ID) {
+    if (topStripIds) {
+      return
+    }
+    const destination = resolveDestination()
+    if (destination) {
+      state.setAppRailBotsSide(destination)
+    }
+    return
+  }
+
   const item = visibleItems.find((entry) => entry.id === active.id)
   if (!item) {
     return
   }
-  const state = useAppStore.getState()
   const ids = visibleItems.map((entry) => entry.id)
-  const sideById = state.activityBarSideById
   let next: string[] | null
   if (topStripIds) {
     next = moveStripActivity(ids, topStripIds, item.id, String(over.id))
   } else {
     const overItem = visibleItems.find((entry) => entry.id === over.id)
-    const sideOf = (id: string): ActivityBarSide => activityBarSideFor(id, sideById, defaultSide)
-    const destination = overItem
-      ? sideOf(overItem.id)
-      : over.id === activityBarDockId('left')
-        ? 'left'
-        : over.id === activityBarDockId('right')
-          ? 'right'
-          : null
+    const destination = resolveDestination()
     if (!destination) {
       return
     }
@@ -61,9 +85,17 @@ export function finishActivityBarDrag(
             item.id,
             overItem.id
           )
-        : placeActivityInDock(ids, item.id, overItem?.id, destination, sideById, defaultSide)
+        : placeActivityInDock(
+            ids,
+            item.id,
+            overItem?.id,
+            destination,
+            sideById,
+            defaultSide,
+            isBotSurface
+          )
     if (origin !== destination) {
-      state.setActivityBarSide(item.id, destination)
+      state.setActivityBarSide(item.id, destination, { isBotSurface })
     }
   }
   if (!next) {
@@ -86,15 +118,18 @@ export function SideActivityDragOverlay({
 }: {
   items: ActivityBarItem[]
 }): React.ReactPortal {
+  const t = useTranslate()
   const { active } = useDndContext()
-  const item = items.find((candidate) => candidate.id === active?.id)
-  const Icon = item?.icon
+  const isBots = active?.id === APP_RAIL_BOTS_DOCK_ID
+  const item = isBots ? null : items.find((candidate) => candidate.id === active?.id)
+  const Icon = isBots ? Bot : item?.icon
+  const title = isBots ? t('bots.section.title', 'Bots') : item?.title
   return createPortal(
     <DragOverlay dropAnimation={null}>
-      {item && Icon ? (
+      {Icon && title ? (
         <div className="pointer-events-none flex items-center gap-2 rounded-md border border-border bg-popover px-2 py-1.5 text-xs text-popover-foreground shadow-floating">
           <Icon size={16} />
-          {item.title}
+          {title}
         </div>
       ) : null}
     </DragOverlay>,

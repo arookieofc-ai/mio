@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { ChevronDown, MessageSquare, PanelRightClose } from 'lucide-react'
+import { ChevronDown, MessageSquare, PanelRightClose, SquareTerminal } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
@@ -93,6 +93,12 @@ function SidebarChatEmptyState({
     })
   }, [worktreeId])
 
+  const launchTerminal = useCallback(() => {
+    void useAppStore
+      .getState()
+      .openNewTerminalTabInActiveWorkspace(undefined, { chatPanelDocked: true })
+  }, [])
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <div className="flex h-(--workspace-tab-row-height) shrink-0 items-center justify-between border-b border-border bg-tab-bar px-3">
@@ -112,38 +118,45 @@ function SidebarChatEmptyState({
           <p className="text-[12px] text-muted-foreground">
             {t(
               'sidebarChat.emptyDescription',
-              'Start a conversation here while files or links stay open in the center.'
+              'Start a chat or terminal here while files or links stay open in the center.'
             )}
           </p>
         </div>
-        <div className="flex items-center gap-1 pt-1">
-          <Button type="button" size="sm" onClick={launchDefault}>
-            {defaultAgent ? <AgentIcon agent={defaultAgent} size={14} /> : null}
-            <span>{startLabel}</span>
+        <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+          <div className="flex items-center gap-1">
+            <Button type="button" size="sm" onClick={launchDefault}>
+              {defaultAgent ? <AgentIcon agent={defaultAgent} size={14} /> : null}
+              <span>{startLabel}</span>
+            </Button>
+            <DropdownMenu open={pickerOpen} onOpenChange={setPickerOpen}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={t('components.tabGroup.splitPaneLanding.chooseAgent', 'Choose agent')}
+                >
+                  <ChevronDown className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              {pickerMounted ? (
+                <DropdownMenuContent align="end" sideOffset={6} className="w-60">
+                  <Suspense fallback={null}>
+                    <QuickLaunchAgentMenuItems
+                      worktreeId={worktreeId}
+                      groupId={fallbackGroupId}
+                      dockTerminalInChatPanel={true}
+                      onFocusTerminal={focusTerminalTabSurface}
+                    />
+                  </Suspense>
+                </DropdownMenuContent>
+              ) : null}
+            </DropdownMenu>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={launchTerminal}>
+            <SquareTerminal className="size-3.5" />
+            <span>{t('sidebarChat.newTerminal', 'New Terminal')}</span>
           </Button>
-          <DropdownMenu open={pickerOpen} onOpenChange={setPickerOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={t('components.tabGroup.splitPaneLanding.chooseAgent', 'Choose agent')}
-              >
-                <ChevronDown className="size-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            {pickerMounted ? (
-              <DropdownMenuContent align="end" sideOffset={6} className="w-60">
-                <Suspense fallback={null}>
-                  <QuickLaunchAgentMenuItems
-                    worktreeId={worktreeId}
-                    groupId={fallbackGroupId}
-                    onFocusTerminal={focusTerminalTabSurface}
-                  />
-                </Suspense>
-              </DropdownMenuContent>
-            ) : null}
-          </DropdownMenu>
         </div>
       </div>
     </div>

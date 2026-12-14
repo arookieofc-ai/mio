@@ -20,6 +20,7 @@ export type TabGroupPanelGeometryEntry = {
   groupId: string
   panelRect: DOMRect
   bodyRect: DOMRect
+  sidebarDocked?: boolean
 }
 
 export type TabGroupPanelGeometrySnapshot = {
@@ -71,7 +72,8 @@ export function captureTabGroupPanelGeometrySnapshot(
     entries.push({
       groupId,
       panelRect: panelElement.getBoundingClientRect(),
-      bodyRect: body.getBoundingClientRect()
+      bodyRect: body.getBoundingClientRect(),
+      ...(body.dataset.sidebarDocked === 'true' ? { sidebarDocked: true } : {})
     })
   }
 
@@ -245,6 +247,10 @@ export function resolveActivePaneColumnSplitTarget({
   }
 
   const targetGeometry = geometry?.byGroupId.get(targetGroupId)
+  // A docked Chat sidebar takes whole-pane drops to dock tabs rather than splitting inside the sidebar.
+  if (targetGeometry?.sidebarDocked) {
+    return null
+  }
   const panelRect =
     panelHit?.groupId === targetGroupId ? panelHit.panelRect : targetGeometry?.panelRect
   const splitTarget = resolvePanelEdgePaneColumnSplit({

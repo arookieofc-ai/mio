@@ -1,0 +1,101 @@
+import React, { useEffect, useState } from 'react'
+import { useDraggable } from '@dnd-kit/core'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger
+} from '@/components/ui/context-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
+import { AppRailPopupSide } from './app-rail-popup-side'
+import { renderRailEntryIcon } from './app-rail-entry-icons'
+import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
+import {
+  APP_RAIL_ICON_SIZE,
+  APP_RAIL_ICON_STROKE_WIDTH,
+  AppRailButton,
+  RailItem
+} from './AppRailButton'
+
+export function AppRailBotsItem({
+  label,
+  active,
+  ownsList,
+  listVisible,
+  listRegionPresent,
+  tabStop,
+  canMoveLeft,
+  onActivate,
+  onMoveLeft
+}: {
+  label: string
+  active: boolean
+  ownsList: boolean
+  listVisible: boolean
+  listRegionPresent: boolean
+  tabStop: boolean
+  canMoveLeft: boolean
+  onActivate: () => void
+  onMoveLeft: () => void
+}): React.JSX.Element {
+  const popupSide = React.useContext(AppRailPopupSide)
+  const t = useTranslate()
+  const [tooltipOpen, setTooltipOpen] = useState(false)
+  const { setNodeRef, setActivatorNodeRef, listeners, isDragging } = useDraggable({
+    id: APP_RAIL_BOTS_DOCK_ID,
+    disabled: !canMoveLeft
+  })
+
+  useEffect(() => {
+    if (!tooltipOpen) {
+      return
+    }
+    const close = (): void => setTooltipOpen(false)
+    document.addEventListener('contextmenu', close)
+    return () => document.removeEventListener('contextmenu', close)
+  }, [tooltipOpen])
+
+  const button = (
+    <AppRailButton
+      ref={(node) => {
+        setNodeRef(node)
+        setActivatorNodeRef(node)
+      }}
+      {...(canMoveLeft ? listeners : undefined)}
+      itemId="bots"
+      icon={renderRailEntryIcon('bots', APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
+      label={label}
+      active={active}
+      aria-expanded={ownsList ? listVisible : undefined}
+      aria-controls={ownsList && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined}
+      tabStop={tabStop}
+      className={cn(isDragging && 'opacity-40')}
+      onClick={onActivate}
+    />
+  )
+
+  if (!canMoveLeft) {
+    return <RailItem tooltip={label}>{button}</RailItem>
+  }
+
+  return (
+    <ContextMenu>
+      <Tooltip open={tooltipOpen} onOpenChange={setTooltipOpen}>
+        <ContextMenuTrigger asChild>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+        </ContextMenuTrigger>
+        <TooltipContent side={popupSide} sideOffset={6}>
+          <span className="flex items-center gap-1.5">{label}</span>
+        </TooltipContent>
+      </Tooltip>
+      <ContextMenuContent data-activity-bar-menu="">
+        <ContextMenuItem onSelect={onMoveLeft}>
+          {t('activityBar.moveToLeft', 'Move to left')}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}

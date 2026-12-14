@@ -12,6 +12,14 @@ import {
   extractInlineSubagentsForThread,
   projectSubagentItemKey
 } from './project-session-tree'
+import { buildProjectSessionGroups } from './project-session-groups'
+import { resolveProjectSessionParentsHostId } from './use-project-session-parents'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
+  toSshExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 
 const worktree = makeWorktree({ id: 'wt-1', repoId: 'repo-1' })
 
@@ -303,5 +311,148 @@ describe('buildProjectSessionVirtualItems', () => {
         item.type === 'subagent' ? `${item.model.id}:${item.childrenCollapsed}` : item.type
       )
     ).toEqual(['header', 'thread', 'thread', 'inline-1:false', 'inline-1-child:false', 'thread'])
+  })
+
+  it('nests cross-folder subagents under their parent folder group and resolves SSH managed-miod hosts', () => {
+    const sshHost = toSshExecutionHostId('dev-box')
+    const runtimeHost = toRuntimeExecutionHostId('env-ssh-1')
+    const parentWorktree = makeWorktree({
+      id: folderWorkspaceKey('fw-orca'),
+      repoId: 'grp-orca',
+      hostId: sshHost,
+      runtimeOwnerEnvironmentId: 'env-ssh-1'
+    })
+    const childWorktree = makeWorktree({
+      id: folderWorkspaceKey('fw-code'),
+      repoId: 'grp-code',
+      hostId: sshHost
+    })
+    const parent = makeThread('parent-orca', { worktree: parentWorktree })
+    const child = makeThread('child-code', { worktree: childWorktree, latestTimestamp: 90 })
+    const grandchild = makeThread('grandchild-code', {
+      worktree: childWorktree,
+      latestTimestamp: 80
+    })
+    const parentMap = new Map([
+      ['child-code', 'parent-orca'],
+      ['grandchild-code', 'child-code']
+    ])
+
+    // SSH threads resolve to their managing miod runtime for `agentActivity.sessionParents`.
+    const managedMap = new Map([['dev-box', runtimeHost]])
+    expect(resolveProjectSessionParentsHostId(parent, LOCAL_EXECUTION_HOST_ID, new Map())).toBe(
+      runtimeHost
+    )
+    expect(resolveProjectSessionParentsHostId(child, LOCAL_EXECUTION_HOST_ID, managedMap)).toBe(
+      runtimeHost
+    )
+
+    // Grouping places cross-folder descendants under their parent's group and keeps sibling folders clean.
+    const groups = buildProjectSessionGroups(
+      {
+        repos: [],
+        projectGroups: [
+          {
+            id: 'grp-orca',
+            name: 'orca',
+            parentPath: '/srv/code/orca',
+            parentGroupId: null,
+            executionHostId: sshHost,
+            createdFrom: 'manual',
+            tabOrder: 0,
+            isCollapsed: false,
+            color: null,
+            createdAt: 1,
+            updatedAt: 1
+          },
+          {
+            id: 'grp-code',
+            name: 'code',
+            parentPath: '/srv/code',
+            parentGroupId: null,
+            executionHostId: sshHost,
+            createdFrom: 'manual',
+            tabOrder: 1,
+            isCollapsed: false,
+            color: null,
+            createdAt: 2,
+            updatedAt: 2
+          }
+        ],
+        folderWorkspaces: [
+          {
+            id: 'fw-orca',
+            projectGroupId: 'grp-orca',
+            name: 'orca',
+            folderPath: '/srv/code/orca',
+            executionHostId: sshHost,
+            linkedTask: null,
+            comment: '',
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 0,
+            lastActivityAt: 100,
+            createdAt: 1,
+            updatedAt: 1
+          },
+          {
+            id: 'fw-code',
+            projectGroupId: 'grp-code',
+            name: 'code',
+            folderPath: '/srv/code',
+            executionHostId: sshHost,
+            linkedTask: null,
+            comment: '',
+            isArchived: false,
+            isUnread: false,
+            isPinned: false,
+            sortOrder: 1,
+            lastActivityAt: 90,
+            createdAt: 2,
+            updatedAt: 2
+          }
+        ],
+        defaultHostId: LOCAL_EXECUTION_HOST_ID
+      },
+      [parent, child, grandchild],
+      '',
+      [],
+      undefined,
+      parentMap
+    )
+
+    expect(groups.find((g) => g.label === 'orca')?.threads.map((t) => t.paneKey)).toEqual([
+      'parent-orca',
+      'child-code',
+      'grandchild-code'
+    ])
+    expect(groups.find((g) => g.label === 'code')?.threads).toEqual([])
+
+    // Direct cross-group virtual-item build also relocates cross-folder children beneath their parent.
+    const virtualItems = buildProjectSessionVirtualItems({
+      groups: [
+        { key: 'g-orca', label: 'orca', threads: [parent] },
+        { key: 'g-code', label: 'code', threads: [child, grandchild] }
+      ],
+      collapsedGroupKeys: new Set(),
+      parentPaneKeyByChild: parentMap,
+      expandedSessionKeys: new Set(['parent-orca', 'child-code'])
+    })
+    expect(
+      virtualItems.map((item) =>
+        item.type === 'header'
+          ? `header:${item.group.label}`
+          : item.type === 'thread'
+            ? `thread:${item.thread.paneKey}@${item.depth ?? 0}`
+            : `subagent:${item.model.id}`
+      )
+    ).toEqual([
+      'header:orca',
+      'thread:parent-orca@0',
+      'thread:child-code@1',
+      'thread:grandchild-code@2',
+      'header:code'
+    ])
   })
 })

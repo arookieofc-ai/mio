@@ -136,6 +136,29 @@ export function collapseDockedChatSidebar(store: RailNavigationStore): void {
   }
 }
 
+/** Dock or undock a terminal tab in the Chat panel and reveal the docked Chat sidebar when applicable. */
+export function toggleTerminalChatSidebarDock(
+  store: RailNavigationStore,
+  tabId: string,
+  docked: boolean
+): boolean {
+  const changed = store.getState().setTabChatPanelDocked(tabId, docked)
+  if (!changed || !docked) {
+    return changed
+  }
+  const latest = store.getState()
+  const dock = selectWorkspaceChatDock(latest, latest.activeWorktreeId)
+  if (dock.isDocked) {
+    if (!latest.sidebarChatSelected) {
+      latest.setSidebarChatSelected(true)
+    }
+    if (!latest.sidebarOpen) {
+      latest.setSidebarOpen(true)
+    }
+  }
+  return true
+}
+
 /** Open, toggle, or focus Chat: docks into the right sidebar when non-chat tabs are open, else focuses the center chat. */
 export function activateChatRailItem(store: RailNavigationStore): void {
   const { getState } = store

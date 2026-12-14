@@ -7,6 +7,7 @@ import {
   type ActivityBarSideById,
   type RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
+import { activityBarSideStorageKey, buildBotsDockSideUpdate } from '@/app-shell/workspace-docking'
 import { defaultFileSearchState } from '../editor/search/file-search-state'
 
 export type RightSidebarState = {
@@ -23,6 +24,8 @@ export type RightSidebarState = {
   rightSidebarExplorerViewByWorktree: Record<string, RightSidebarExplorerView>
   /** In memory: the tab the mounted sidebar renders, which differs from rightSidebarTab when that tab is hidden here. */
   rightSidebarEffectiveTab: ActiveRightSidebarTab | null
+  /** In memory: whether the mounted sidebar is showing a bot or bot-group surface. */
+  rightSidebarIsBotSurface: boolean
   activityBarOrder: string[]
   /** Bot pages keep their own order, so their tabs never move workspace tabs. */
   activityBarBotOrder: string[]
@@ -45,8 +48,14 @@ export type RightSidebarState = {
   showAiVaultSearch: () => void
   clearAiVaultSearchFocusRequest: () => void
   setRightSidebarEffectiveTab: (tab: ActiveRightSidebarTab | null) => void
+  setRightSidebarIsBotSurface: (isBotSurface: boolean) => void
   setActivityBarPosition: (position: ActivityBarPosition) => void
-  setActivityBarSide: (tab: ActiveRightSidebarTab, side: ActivityBarSide) => void
+  setActivityBarSide: (
+    tab: ActiveRightSidebarTab,
+    side: ActivityBarSide,
+    options?: { isBotSurface?: boolean }
+  ) => void
+  setAppRailBotsSide: (side: ActivityBarSide) => void
 }
 
 export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightSidebarState {
@@ -61,6 +70,7 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     rightSidebarTabByWorktree: {},
     rightSidebarExplorerViewByWorktree: {},
     rightSidebarEffectiveTab: null,
+    rightSidebarIsBotSurface: false,
     activityBarPosition: DEFAULT_ACTIVITY_BAR_POSITION,
     activityBarSideById: {},
     activityBarOrder: [],
@@ -167,12 +177,32 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     clearAiVaultSearchFocusRequest: () => set({ aiVaultSearchFocusRequested: false }),
     setRightSidebarEffectiveTab: (tab) =>
       set((s) => (s.rightSidebarEffectiveTab === tab ? {} : { rightSidebarEffectiveTab: tab })),
-    setActivityBarPosition: (position) => set({ activityBarPosition: position }),
-    setActivityBarSide: (tab, side) =>
+    setRightSidebarIsBotSurface: (isBotSurface) =>
       set((s) =>
-        s.activityBarSideById[tab] === side
+        s.rightSidebarIsBotSurface === isBotSurface
+          ? {}
+          : { rightSidebarIsBotSurface: isBotSurface }
+      ),
+    setActivityBarPosition: (position) => set({ activityBarPosition: position }),
+    setActivityBarSide: (tab, side, options) =>
+      set((s) => {
+        const key = activityBarSideStorageKey(tab, options?.isBotSurface === true)
+        return s.activityBarSideById[key] === side
           ? s
-          : { activityBarSideById: { ...s.activityBarSideById, [tab]: side } }
-      )
+          : { activityBarSideById: { ...s.activityBarSideById, [key]: side } }
+      }),
+    setAppRailBotsSide: (side) =>
+      set((s) => {
+        const next = buildBotsDockSideUpdate(s.activityBarSideById, side)
+        const currentKeys = Object.keys(s.activityBarSideById)
+        const nextKeys = Object.keys(next)
+        if (
+          currentKeys.length === nextKeys.length &&
+          nextKeys.every((key) => s.activityBarSideById[key] === next[key])
+        ) {
+          return s
+        }
+        return { activityBarSideById: next }
+      })
   }
 }

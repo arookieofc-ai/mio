@@ -7,8 +7,12 @@ import {
   activateChatRailItem,
   activateWorkspacesRailItem,
   collapseDockedChatSidebar,
-  isWorkspacesRailItemActive
+  isWorkspacesRailItemActive,
+  toggleTerminalChatSidebarDock
 } from '@/components/app-rail/app-rail-navigation'
+import { buildPersistedUnifiedTabSessionData } from '@/lib/workspace/persistence/workspace-session-unified-tabs'
+import { parseWorkspaceSession } from '../../../shared/workspace-session/workspace-session-schema'
+import { buildHydratedTabState } from '@/store/slices/tabs/tabs-hydration'
 import {
   countVisibleLayoutGroups,
   hasVisibleLayoutGroup,
@@ -127,5 +131,65 @@ describe('sidebar chat docking state machine', () => {
       id: 'scratch-file'
     })
     expect(selectDockedChatGroupId(store.getState(), FLOATING_TERMINAL_WORKTREE_ID)).toBeNull()
+  })
+
+  it('docks and undocks CLI terminals in the Chat sidebar and round-trips through persistence', () => {
+    const { store, worktreeId } = createRailWorkspaceStore()
+    const file = store.getState().createUnifiedTab(worktreeId, 'editor', { id: 'file-1' })
+    const cli = store.getState().createTab(worktreeId, file.groupId, undefined, {
+      launchAgent: 'codex'
+    })
+
+    // Docking a terminal beside an open file creates the Chat panel and reveals the Chat sidebar.
+    expect(toggleTerminalChatSidebarDock(store, cli.id, true)).toBe(true)
+    const docked = selectWorkspaceChatDock(store.getState(), worktreeId)
+    expect(docked.isDocked).toBe(true)
+    expect(selectChatRailPanel(store.getState())).toBe(true)
+    expect(store.getState().sidebarOpen).toBe(true)
+    expect(store.getState().getTab(cli.id)).toMatchObject({
+      groupId: docked.chatGroupId,
+      chatPanelDocked: true
+    })
+
+    // Creating a second terminal explicitly inside the docked Chat panel keeps it docked;
+    // creating a default terminal without target stays in the main area.
+    const dockedSecond = store.getState().createTab(worktreeId, docked.chatGroupId ?? undefined)
+    expect(store.getState().getTab(dockedSecond.id)).toMatchObject({
+      groupId: docked.chatGroupId,
+      chatPanelDocked: true
+    })
+    const mainTerminal = store.getState().createTab(worktreeId)
+    expect(store.getState().getTab(mainTerminal.id)?.groupId).not.toBe(docked.chatGroupId)
+    expect(store.getState().getTab(mainTerminal.id)?.chatPanelDocked).toBeUndefined()
+
+    // Session persistence preserves docked terminals inside the Chat panel.
+    const saved = buildPersistedUnifiedTabSessionData(store.getState())
+    const parsed = parseWorkspaceSession({
+      activeRepoId: null,
+      activeWorktreeId: worktreeId,
+      activeTabId: null,
+      tabsByWorktree: {},
+      terminalLayoutsByTabId: {},
+      ...saved
+    })
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) {
+      throw new Error('invalid session')
+    }
+    const restored = buildHydratedTabState(parsed.value, new Set([worktreeId]))
+    const restoredChatGroup = restored.groupsByWorktree[worktreeId].find((g) => g.isChatPanel)
+    expect(restoredChatGroup?.tabOrder).toEqual([cli.id, dockedSecond.id])
+    expect(
+      restored.unifiedTabsByWorktree[worktreeId].find((t) => t.id === cli.id)?.chatPanelDocked
+    ).toBe(true)
+
+    // Dragging/moving another terminal into the Chat panel marks it docked; undocking returns it to main.
+    expect(store.getState().dropUnifiedTab(mainTerminal.id, { groupId: docked.chatGroupId! })).toBe(
+      true
+    )
+    expect(store.getState().getTab(mainTerminal.id)?.chatPanelDocked).toBe(true)
+    expect(toggleTerminalChatSidebarDock(store, cli.id, false)).toBe(true)
+    expect(store.getState().getTab(cli.id)?.groupId).toBe(file.groupId)
+    expect(store.getState().getTab(cli.id)?.chatPanelDocked).toBeUndefined()
   })
 })
