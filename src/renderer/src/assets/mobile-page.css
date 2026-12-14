@@ -1515,19 +1515,17 @@
   padding-top: 6px;
 }
 
-.mobile-page-root .mp-wl-spinner {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  border: 2px solid #eab308;
-  border-top-color: transparent;
-  animation: mp-wl-spin 1s linear infinite;
-}
-
+.mobile-page-root .mp-wl-spinner,
 .mobile-page-root .mp-wl-dot {
   width: 8px;
   height: 8px;
   border-radius: 4px;
+}
+
+.mobile-page-root .mp-wl-spinner {
+  border: 2px solid #eab308;
+  border-top-color: transparent;
+  animation: mp-wl-spin 1s linear infinite;
 }
 
 .mobile-page-root .mp-wl-dot.is-green {
