@@ -33,12 +33,7 @@ const { capTerminalScrollbackSessionBuffer } = await import(
 const { TERMINAL_SCROLLBACK_SESSION_BUFFER_BYTE_LIMIT } = await import(
   pathToFileURL(path.join(ROOT, 'src/shared/terminal/replay/terminal-scrollback-limits.ts')).href
 )
-const {
-  indexLegacyPaneKeyRemaps,
-  remapAcknowledgedAgentPaneKeys,
-  remapActivityClearedAtPaneKeys,
-  remapManuallyUnreadTurnPaneKeys
-} = await import(
+const { indexLegacyPaneKeyRemaps, remapWorkspacePaneUi } = await import(
   pathToFileURL(path.join(ROOT, 'src/main/persistence/restoring-sessions/pane-key-remapping.ts'))
     .href
 )
@@ -160,21 +155,23 @@ function beforeWrite(maps, leavesByTab) {
   return maps.map((values) => scanRemap(values, leavesByTab))
 }
 
-function afterWrite([acknowledged, clearedAt, unread], leavesByTab) {
-  const index = indexLegacyPaneKeyRemaps(leavesByTab)
-  const a = remapAcknowledgedAgentPaneKeys(acknowledged, index)
-  const c = remapActivityClearedAtPaneKeys(clearedAt, index)
-  const u = remapManuallyUnreadTurnPaneKeys(unread, index)
-  return [
-    { values: a.acknowledgements, changed: a.changed },
-    { values: c.cutoffs, changed: c.changed },
-    { values: u.turns, changed: u.changed }
-  ]
+const fields = [
+  'acknowledgedAgentsByPaneKey',
+  'activityClearedAtByPaneKey',
+  'manuallyUnreadTurnsByPaneKey'
+]
+
+function afterWrite(ui, leavesByTab) {
+  const patch = remapWorkspacePaneUi(ui, indexLegacyPaneKeyRemaps(leavesByTab))
+  return fields.map((field) => ({
+    values: patch?.[field] ?? ui[field],
+    changed: Object.hasOwn(patch ?? {}, field)
+  }))
 }
 
 function checkWrite(maps, leavesByTab) {
   const before = beforeWrite(maps, leavesByTab)
-  const after = afterWrite(maps, leavesByTab)
+  const after = afterWrite(toPaneUi(maps), leavesByTab)
   if (
     JSON.stringify(before) !== JSON.stringify(after) ||
     before.some((entry, i) => (entry.values === maps[i]) !== (after[i].values === maps[i]))
@@ -209,11 +206,16 @@ const nonEnumerable = Object.defineProperty({}, 'tab-0:0', { value: 1 })
 checkWrite([mixed, inherited, nonEnumerable], legacy)
 checkWrite([undefined, {}, { 'tab-0:0': 2 }], legacy)
 
+function toPaneUi(maps) {
+  return Object.fromEntries(fields.map((field, index) => [field, maps[index]]))
+}
+
 function measureWorkload(label, maps, leaves) {
   checkWrite(maps, leaves)
+  const ui = toPaneUi(maps)
   const samples = [[], []]
   const writesPerSample = 30
-  const runs = [() => beforeWrite(maps, leaves), () => afterWrite(maps, leaves)]
+  const runs = [() => beforeWrite(maps, leaves), () => afterWrite(ui, leaves)]
   for (const run of runs) {
     for (let i = 0; i < writesPerSample; i += 1) {
       run()
