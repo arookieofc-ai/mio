@@ -10,7 +10,11 @@ import {
   type HarnessRuleMode
 } from '../../../../shared/harness/harness-policy'
 
-const LOCAL_STORAGE_KEY = 'mio.workbench.harnessPolicy.v1'
+import {
+  applyDetectedRepoProfile,
+  type DetectedRepoProfile
+} from '../../../../shared/harness/repo-check-profiler'
+import { discoverRepoCheckProfile, type RepoProfileReader } from './repo-check-discovery'
 export const HARNESS_POLICY_REL_PATH = '.mio/harness.yml'
 
 function normalizeMode(raw: unknown, fallback: HarnessRuleMode): HarnessRuleMode {
@@ -140,33 +144,64 @@ export async function runCommitNodeHarnessCheck(
   return { ok: true, warnings }
 }
 
+export type LoadedHarnessPolicy = {
+  policy: HarnessPolicy
+  profile: DetectedRepoProfile
+  fromRepoFile: boolean
+}
+
+const LOCAL_STORAGE_KEY = 'mio.workbench.harnessPolicy.v1'
+
+export async function loadEffectiveHarnessPolicy(
+  rootPath: string | null,
+  connectionId?: string,
+  reader?: Partial<RepoProfileReader>
+): Promise<LoadedHarnessPolicy> {
+  const [profile, base] = await Promise.all([
+    discoverRepoCheckProfile(rootPath, connectionId, reader),
+    (async (): Promise<{ policy: HarnessPolicy; fromRepoFile: boolean }> => {
+      if (rootPath) {
+        const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${HARNESS_POLICY_REL_PATH}`
+        try {
+          const file = await (reader?.read
+            ? reader.read(filePath)
+            : window.api.fs.readFile({ filePath, connectionId }))
+          if (!file.isBinary && file.content.trim()) {
+            return { policy: parseHarnessPolicyYaml(file.content), fromRepoFile: true }
+          }
+        } catch {
+          // Fall through to local preference or default preset.
+        }
+      }
+      try {
+        const cached = window.localStorage.getItem(LOCAL_STORAGE_KEY)
+        if (cached) {
+          return { policy: parseHarnessPolicyYaml(cached), fromRepoFile: false }
+        }
+      } catch {
+        // Ignore storage read errors.
+      }
+      return { policy: structuredClone(HARNESS_PRESETS.standard), fromRepoFile: false }
+    })()
+  ])
+  return {
+    policy: applyDetectedRepoProfile(base.policy, profile),
+    profile,
+    fromRepoFile: base.fromRepoFile
+  }
+}
+
 export async function loadHarnessPolicy(
   rootPath: string | null,
   connectionId?: string,
   read?: (path: string) => Promise<{ content: string; isBinary: boolean }>
 ): Promise<HarnessPolicy> {
-  if (rootPath) {
-    const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${HARNESS_POLICY_REL_PATH}`
-    try {
-      const file = await (read
-        ? read(filePath)
-        : window.api.fs.readFile({ filePath, connectionId }))
-      if (!file.isBinary && file.content.trim()) {
-        return parseHarnessPolicyYaml(file.content)
-      }
-    } catch {
-      // Fall through to local preference or default preset.
-    }
-  }
-  try {
-    const cached = window.localStorage.getItem(LOCAL_STORAGE_KEY)
-    if (cached) {
-      return parseHarnessPolicyYaml(cached)
-    }
-  } catch {
-    // Ignore storage read errors.
-  }
-  return structuredClone(HARNESS_PRESETS.standard)
+  const loaded = await loadEffectiveHarnessPolicy(
+    rootPath,
+    connectionId,
+    read ? { read } : undefined
+  )
+  return loaded.policy
 }
 
 export async function saveHarnessPolicy(

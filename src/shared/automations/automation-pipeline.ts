@@ -94,6 +94,7 @@ export type PipelineVisit = {
   next?: string[]
   rejected?: string[]
   hold?: string
+  resolvedHold?: { question: string; answer: string }
   acceptance?: BugfixRegression
   github?: GitHubWorkflowEvidence
   test?: PipelineTestEvidence

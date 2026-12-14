@@ -10,7 +10,10 @@ import type {
 } from '../../../shared/automations/pipeline-runtime'
 import { didAutomationPrecheckPass } from '../../../shared/automations/launch/automation-precheck'
 import { cleanGeneratedCommitMessage } from '../../../shared/source-control/ai/generation/commit-message-agent-output'
+import { classifyChangedPathsRisk } from '../../../shared/automations/change-risk-classification'
+import { extractCommitIntentEntry } from '../../../shared/intent-ledger/intent-ledger'
 import { errorMessage } from '../../../shared/errors/error-message'
+import { recordWorkspaceIntentEntry } from '../../intent-ledger/intent-ledger-store'
 import { runtimeFileSshTargetId } from '../../runtime/files/file-target'
 import { runOpenCodeReview } from '../../github/review/open-code-review-runner'
 import { failedPrecheckResult } from '../dispatch/precheck-runner'
@@ -163,13 +166,30 @@ export async function executeProjectWorkflowGate(
     if (!evidence.commitSha) {
       warnings.push('Git committed the changes, but Mio could not match the commit receipt.')
     }
+    const commitRisk = evidence.commitPaths
+      ? classifyChangedPathsRisk(evidence.commitPaths)
+      : undefined
+    if (!destination.connectionId) {
+      const intentEntry = extractCommitIntentEntry({
+        message,
+        paths: evidence.commitPaths,
+        runId: visit.runId,
+        commitSha: evidence.commitSha
+      })
+      if (intentEntry) {
+        // Best-effort local ledger capture never blocks or dirties the committed checkout.
+        void recordWorkspaceIntentEntry(destination.cwd, intentEntry).catch(() => {})
+      }
+    }
     return {
       ...successfulResult(
         gate,
         startedAt,
         [evidence.commitSha, message.split('\n')[0], ...warnings].filter(Boolean).join('\n')
       ),
-      ...evidence
+      ...evidence,
+      commitMessage: message,
+      ...(commitRisk ? { commitRisk } : {})
     }
   } catch (error) {
     signal.throwIfAborted()

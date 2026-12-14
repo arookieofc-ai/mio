@@ -10,16 +10,23 @@ import {
   type HarnessRuleMode
 } from '../../../../shared/harness/harness-policy'
 
+import {
+  applyDetectedRepoProfile,
+  type DetectedRepoProfile
+} from '../../../../shared/harness/repo-check-profiler'
+
 const MODES: readonly HarnessRuleMode[] = ['block', 'warn', 'off']
 
 export function HarnessPolicyPopover({
   policy,
   hasRepo,
+  detectedProfile,
   onChangePolicy,
   onEditYaml
 }: {
   policy: HarnessPolicy
   hasRepo: boolean
+  detectedProfile?: DetectedRepoProfile | null
   onChangePolicy: (next: HarnessPolicy) => void
   onEditYaml: () => void
 }): React.JSX.Element {
@@ -35,7 +42,7 @@ export function HarnessPolicyPopover({
           : t('auto.components.workbench.harness.presetCustom', 'Custom')
 
   const selectPreset = (preset: Exclude<HarnessPolicyPresetId, 'custom'>): void => {
-    onChangePolicy(createHarnessPolicyFromPreset(preset))
+    onChangePolicy(applyDetectedRepoProfile(createHarnessPolicyFromPreset(preset), detectedProfile))
   }
 
   const updateCommitMode = (mode: HarnessRuleMode): void => {
@@ -196,6 +203,33 @@ export function HarnessPolicyPopover({
                 ))}
               </div>
             </div>
+            {detectedProfile && detectedProfile.checks.length > 0 ? (
+              <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-2xs font-medium text-muted-foreground">
+                    {t('auto.components.workbench.harness.detectedChecks', 'Auto-detected checks')}
+                  </span>
+                  <span className="font-mono text-3xs text-muted-foreground">
+                    {detectedProfile.checks[0]?.source}
+                  </span>
+                </div>
+                <ul className="flex flex-col gap-1">
+                  {detectedProfile.checks.map((check) => (
+                    <li
+                      key={`${check.kind}:${check.command}`}
+                      className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/30 px-2 py-1"
+                    >
+                      <span className="shrink-0 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
+                        {check.kind}
+                      </span>
+                      <code className="min-w-0 truncate font-mono text-2xs text-foreground">
+                        {check.command}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </div>
       </PopoverContent>

@@ -1,5 +1,5 @@
 import { useWorkflowTarget } from './use-workflow-target'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { ArrowUp, FileCode2, FolderOpen, Plus, RotateCcw, Square, Workflow } from 'lucide-react'
 import { Button } from '../ui/button'
 import { cn } from '@/lib/class-names'
@@ -26,11 +26,7 @@ import { WorkflowYamlGuidePopover } from './WorkflowYamlGuidePopover'
 import { WorkflowTargetFolderPicker } from './WorkflowTargetFolderPicker'
 import { WorkbenchIssueWorkflow } from './WorkbenchIssueWorkflow'
 import { HarnessPolicyPopover } from './HarnessPolicyPopover'
-import { HARNESS_POLICY_REL_PATH, loadHarnessPolicy, saveHarnessPolicy } from './harness-policy-io'
-import {
-  createHarnessPolicyFromPreset,
-  type HarnessPolicy
-} from '../../../../shared/harness/harness-policy'
+import { useWorkbenchHarnessPolicy } from './use-workbench-harness-policy'
 import { useProjectWorkflowStart } from './use-project-workflow-start'
 import { useWorkflowRunner } from './use-workflow-runner'
 import { useWorkflowCatalog } from './use-workflow-catalog'
@@ -70,9 +66,12 @@ function WorkflowProjectPage({
   const getPresetLabel = useCallback((p: WorkflowPreset) => resolvePresetLabel(p, t), [t])
   const getNodeLabel = useCallback((n: WorkflowNodeDef) => resolveNodeLabel(n, t), [t])
 
-  const [harnessPolicy, setHarnessPolicy] = useState<HarnessPolicy>(() =>
-    createHarnessPolicyFromPreset('standard')
-  )
+  const { harnessPolicy, detectedProfile, handleChangePolicy, handleEditHarnessYaml } =
+    useWorkbenchHarnessPolicy({
+      rootPath,
+      connectionId,
+      activeWorktreeId: activeWorktree?.id
+    })
   const { activeRun, runStore, start, retryFailed, stop, clearRun } = useWorkflowRunner(
     getNodeLabel,
     harnessPolicy,
@@ -85,37 +84,6 @@ function WorkflowProjectPage({
       ? { kind: 'ssh', connectionId: selectedRepo.connectionId }
       : { kind: 'local', worktreeId: activeWorktree?.id }
   )
-
-  useEffect(() => {
-    void loadHarnessPolicy(rootPath, connectionId).then(setHarnessPolicy)
-  }, [connectionId, rootPath])
-
-  const handleChangePolicy = useCallback(
-    (next: HarnessPolicy) => {
-      setHarnessPolicy(next)
-      void saveHarnessPolicy(next, rootPath, connectionId)
-    },
-    [connectionId, rootPath]
-  )
-
-  const handleEditHarnessYaml = useCallback(async () => {
-    if (!rootPath) {
-      return
-    }
-    const savedPath = await saveHarnessPolicy(harnessPolicy, rootPath, connectionId)
-    if (!savedPath) {
-      return
-    }
-    const state = useAppStore.getState()
-    state.openFile({
-      filePath: savedPath,
-      relativePath: HARNESS_POLICY_REL_PATH,
-      worktreeId: activeWorktree?.id ?? '',
-      language: 'yaml',
-      mode: 'edit'
-    })
-    state.setActiveView('terminal')
-  }, [activeWorktree?.id, connectionId, harnessPolicy, rootPath])
 
   const handleOpenYamlGuideDoc = useCallback(() => {
     if (!rootPath) {
@@ -159,6 +127,7 @@ function WorkflowProjectPage({
     rootPath,
     host,
     harnessPolicy,
+    detectedVerifyCommand: detectedProfile?.verifyCommand,
     labelOf: getNodeLabel,
     nameOf: getPresetLabel,
     startFolderWorkflow: start
@@ -209,6 +178,7 @@ function WorkflowProjectPage({
             <HarnessPolicyPopover
               policy={harnessPolicy}
               hasRepo={Boolean(rootPath)}
+              detectedProfile={detectedProfile}
               onChangePolicy={handleChangePolicy}
               onEditYaml={() => void handleEditHarnessYaml()}
             />

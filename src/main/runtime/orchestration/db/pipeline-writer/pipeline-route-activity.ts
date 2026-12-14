@@ -5,7 +5,9 @@ import type {
 import type { GitHubWorkflowEvidence } from '../../../../../shared/automations/github-workflow-gate'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import type { OrchestrationDbConnection } from '../orchestration-db'
+import type { TaskRow } from '../orchestration-records'
 import { appendPipelineActivity } from '../tasks/pipeline-activity-store'
+import type { PipelineRoute, PipelineRouteResult } from './pipeline-writer-protocol'
 
 function githubPreview(
   github: GitHubWorkflowEvidence | undefined
@@ -53,4 +55,31 @@ export function recordPipelineRouteActivity(
       error: test.error && sliceAtCodeUnitLimit(test.error, 300)
     }
   })
+}
+
+export function resolvePipelineHoldAnswer(
+  visit: PipelineVisit,
+  question: string | undefined,
+  decision: PipelineRoute
+): void {
+  if (question && 'next' in decision && decision.reason?.trim()) {
+    visit.resolvedHold = { question, answer: decision.reason.trim() }
+  }
+}
+
+export function buildPipelineRouteResult(
+  task: TaskRow,
+  state: PipelineExecution,
+  visit: PipelineVisit,
+  decision: PipelineRoute
+): PipelineRouteResult {
+  const runtimeTarget = state.graph.runtimeTarget
+  return {
+    task,
+    stopped: state.stopped,
+    hold: visit.hold,
+    ...(visit.resolvedHold && 'next' in decision ? { resolvedHold: visit.resolvedHold } : {}),
+    ...(runtimeTarget && !runtimeTarget.connectionId ? { runtimeCwd: runtimeTarget.cwd } : {}),
+    github: visit.github
+  }
 }
