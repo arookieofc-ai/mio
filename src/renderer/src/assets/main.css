@@ -2992,16 +2992,13 @@ html.native-shell .app-layout {
 }
 
 @keyframes editor-reveal-flash {
-  0% {
+  0%,
+  100% {
     opacity: 0;
   }
 
   15% {
     opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
   }
 }
 
@@ -3857,82 +3854,68 @@ html.native-shell .app-layout {
 
 @keyframes onboarding-launch-demo-cursor {
   0%,
-  10% {
+  10%,
+  100% {
     transform: translate(240px, 140px) scale(1);
   }
-  24% {
+  24%,
+  28% {
     transform: translate(80px, 10px) scale(1);
   }
   26% {
     transform: translate(80px, 10px) scale(0.82);
   }
-  28% {
-    transform: translate(80px, 10px) scale(1);
-  }
   36%,
   40% {
     transform: translate(150px, 40px) scale(1);
   }
-  52% {
+  52%,
+  57%,
+  88% {
     transform: translate(130px, 112px) scale(1);
   }
   55% {
     transform: translate(130px, 112px) scale(0.82);
   }
-  57%,
-  88% {
-    transform: translate(130px, 112px) scale(1);
-  }
-  100% {
-    transform: translate(240px, 140px) scale(1);
-  }
 }
 
 @keyframes onboarding-launch-demo-menu {
-  0% {
+  0%,
+  56% {
     opacity: 0;
   }
   27% {
     opacity: 1;
   }
-  56% {
-    opacity: 0;
-  }
 }
 
 @keyframes onboarding-launch-demo-plus {
-  0% {
+  0%,
+  56% {
     background: transparent;
   }
   25% {
     background: var(--accent);
   }
-  56% {
-    background: transparent;
-  }
 }
 
 @keyframes onboarding-launch-demo-picked-row {
-  0% {
+  0%,
+  56% {
     background: transparent;
   }
   50% {
     background: var(--accent);
   }
-  56% {
-    background: transparent;
-  }
 }
 
 @keyframes onboarding-launch-demo-alt {
-  0% {
+  0%,
+  44% {
     opacity: 0;
   }
   33% {
     opacity: 1;
-  }
-  44% {
-    opacity: 0;
   }
 }
 
@@ -4215,9 +4198,7 @@ html.native-shell .app-layout {
 /* When a message just lands, briefly tint the recipient line so the new
    text reads as a fresh inbound message rather than ambient text. */
 @keyframes feature-wall-msg-pop {
-  0% {
-    color: rgb(180 83 9);
-  }
+  0%,
   70% {
     color: rgb(180 83 9);
   }
