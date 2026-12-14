@@ -67,7 +67,7 @@ export const TERMINAL_COLOR_KEYS = [
   'brightCyan',
   'brightWhite',
   'bold'
-] as const satisfies readonly (keyof TerminalColorOverrides)[]
+] as const
 
 export const TERMINAL_ANSI_COLOR_KEYS = [
   'black',
