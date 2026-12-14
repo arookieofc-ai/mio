@@ -86,12 +86,13 @@ export function highlightMobileCode(
   const highlightedCode = code.slice(0, highlightLength)
   try {
     const tree = lowlight.highlight(normalizedLanguage, highlightedCode) as LowlightNode
-    const segments = mergeAdjacentSegments(flattenLowlightNodes(tree.children ?? [], 'plain'))
+    const segments: MobileSyntaxSegment[] = []
+    flattenLowlightNodes(tree.children ?? [], 'plain', segments)
     if (segments.length > maxHighlightSegments) {
       return { segments: [{ text: code, kind: 'plain' }], highlighted: false }
     }
     if (highlightLength < code.length) {
-      appendSegment(segments, { text: code.slice(highlightLength), kind: 'plain' })
+      appendSegment(segments, code.slice(highlightLength), 'plain')
     }
     return { segments, highlighted: true }
   } catch {
@@ -158,24 +159,36 @@ function getHighlightBoundary(code: string, maxHighlightChars: number): number {
 
 function flattenLowlightNodes(
   nodes: LowlightNode[],
-  inheritedKind: MobileSyntaxTokenKind
-): MobileSyntaxSegment[] {
-  const segments: MobileSyntaxSegment[] = []
+  inheritedKind: MobileSyntaxTokenKind,
+  segments: MobileSyntaxSegment[]
+): void {
   for (const node of nodes) {
     if (node.type === 'text') {
-      appendSegment(segments, { text: node.value ?? '', kind: inheritedKind })
-      continue
-    }
-    if (node.type !== 'element') {
-      continue
-    }
-    const kind = tokenKindForClasses(node.properties?.className) ?? inheritedKind
-    for (const segment of flattenLowlightNodes(node.children ?? [], kind)) {
-      appendSegment(segments, segment)
+      appendSegment(segments, node.value ?? '', inheritedKind)
+    } else if (node.type === 'element') {
+      const kind = tokenKindForClasses(node.properties?.className) ?? inheritedKind
+      flattenLowlightNodes(node.children ?? [], kind, segments)
     }
   }
-  return segments
 }
+
+// Buckets follow highlight.js's GitHub theme, except JSON/YAML keys ('attr') are green.
+const TOKEN_GROUPS: readonly [MobileSyntaxTokenKind, readonly string[]][] = [
+  ['plain', ['subst']],
+  ['comment', ['comment', 'quote']],
+  ['keyword', ['keyword', 'doctag', 'template-tag', 'language_']],
+  ['tag', ['name', 'selector-tag', 'selector-pseudo', 'attr']],
+  ['string', ['string', 'regexp', 'symbol', 'bullet']],
+  ['number', ['number', 'literal', 'attribute', 'selector-class', 'selector-id']],
+  ['type', ['type', 'built_in']],
+  ['function', ['title', 'function']],
+  ['variable', ['variable', 'template-variable']],
+  ['meta', ['meta', 'section']]
+]
+
+const TOKEN_PRIORITY = new Map(
+  TOKEN_GROUPS.flatMap(([, tags], priority) => tags.map((tag) => [tag, priority] as const))
+)
 
 function tokenKindForClasses(className: unknown): MobileSyntaxTokenKind | null {
   const classes = Array.isArray(className)
@@ -183,64 +196,30 @@ function tokenKindForClasses(className: unknown): MobileSyntaxTokenKind | null {
     : typeof className === 'string'
       ? className.split(/\s+/)
       : []
-
-  const tokens = new Set(classes.map((value) => value.replace(/^hljs-/, '')))
-  // Buckets follow highlight.js's GitHub theme, except `attr` (JSON/YAML keys) is green as on github.com.
-  if (tokens.has('subst')) {
-    return 'plain'
+  let earliest = TOKEN_GROUPS.length
+  for (const value of classes) {
+    const priority = TOKEN_PRIORITY.get(value.replace(/^hljs-/, ''))
+    if (priority !== undefined && priority < earliest) {
+      earliest = priority
+    }
   }
-  if (hasAny(tokens, ['comment', 'quote'])) {
-    return 'comment'
-  }
-  if (hasAny(tokens, ['keyword', 'doctag', 'template-tag', 'language_'])) {
-    return 'keyword'
-  }
-  if (hasAny(tokens, ['name', 'selector-tag', 'selector-pseudo', 'attr'])) {
-    return 'tag'
-  }
-  if (hasAny(tokens, ['string', 'regexp', 'symbol', 'bullet'])) {
-    return 'string'
-  }
-  if (hasAny(tokens, ['number', 'literal', 'attribute', 'selector-class', 'selector-id'])) {
-    return 'number'
-  }
-  if (hasAny(tokens, ['type', 'built_in'])) {
-    return 'type'
-  }
-  if (hasAny(tokens, ['title', 'function'])) {
-    return 'function'
-  }
-  if (hasAny(tokens, ['variable', 'template-variable'])) {
-    return 'variable'
-  }
-  if (hasAny(tokens, ['meta', 'section'])) {
-    return 'meta'
-  }
-  return null
+  return TOKEN_GROUPS[earliest]?.[0] ?? null
 }
 
-function hasAny(values: Set<string>, candidates: string[]): boolean {
-  return candidates.some((candidate) => values.has(candidate))
-}
-
-function mergeAdjacentSegments(segments: MobileSyntaxSegment[]): MobileSyntaxSegment[] {
-  const merged: MobileSyntaxSegment[] = []
-  for (const segment of segments) {
-    appendSegment(merged, segment)
-  }
-  return merged
-}
-
-function appendSegment(segments: MobileSyntaxSegment[], segment: MobileSyntaxSegment): void {
-  if (!segment.text) {
+function appendSegment(
+  segments: MobileSyntaxSegment[],
+  text: string,
+  kind: MobileSyntaxTokenKind
+): void {
+  if (!text) {
     return
   }
   const previous = segments.at(-1)
-  if (previous?.kind === segment.kind) {
-    previous.text += segment.text
+  if (previous?.kind === kind) {
+    previous.text += text
     return
   }
-  segments.push({ ...segment })
+  segments.push({ text, kind })
 }
 
 function plainHighlightedLine<TLine extends { text: string }>(
