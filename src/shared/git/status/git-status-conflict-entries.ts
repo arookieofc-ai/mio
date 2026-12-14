@@ -16,18 +16,56 @@ export async function parseUnmergedEntry(
   line: string
 ): Promise<GitStatusEntry | null> {
   const parts = line.split(' ')
-  const xy = parts[1]
-  const modeStage1 = parts[3]
-  const modeStage2 = parts[4]
-  const modeStage3 = parts[5]
-  const modeWorktree = parts[6]
   const filePath = unmergedRecordPath(line)
   if (!filePath) {
     return null
   }
+  return unmergedEntryFromStages(
+    worktreePath,
+    filePath,
+    parts[1],
+    [parts[3], parts[4], parts[5]],
+    parts[6]
+  )
+}
 
+type UnmergedStageRecord = { path: string; mode: string; stage: number }
+
+/** Reads one `git ls-files -u -z` record: "<mode> <object> <stage>\t<path>", one per stage. */
+export function parseUnmergedStageRecord(record: string): UnmergedStageRecord | null {
+  const tab = record.indexOf('\t')
+  if (tab === -1) {
+    return null
+  }
+  const [mode, , stageField] = record.slice(0, tab).split(' ')
+  const stage = Number(stageField)
+  if (!mode || !(stage === 1 || stage === 2 || stage === 3)) {
+    return null
+  }
+  return { path: record.slice(tab + 1), mode, stage }
+}
+
+// Git's stagemask (bit n-1 set for stage n) to its porcelain v2 `u` key, as wt-status.c maps it.
+const UNMERGED_XY_BY_STAGE_MASK = ['', 'DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU']
+
+export function unmergedXyFromStages(stages: readonly number[]): string {
+  let stageMask = 0
+  for (const stage of stages) {
+    stageMask |= 1 << (stage - 1)
+  }
+  return UNMERGED_XY_BY_STAGE_MASK[stageMask] ?? ''
+}
+
+/** modeWorktree is absent when the caller read stages from the index alone. */
+export async function unmergedEntryFromStages(
+  worktreePath: string,
+  filePath: string,
+  xy: string,
+  stageModes: readonly string[],
+  modeWorktree?: string
+): Promise<GitStatusEntry | null> {
   // Why: submodule conflicts (mode 160000) are out of scope for v1 — they need different resolution UX.
-  if ([modeStage1, modeStage2, modeStage3].some((mode) => mode === '160000')) {
+  if (stageModes.some((mode) => mode === '160000')) {
     return null
   }
 
@@ -92,7 +130,7 @@ async function getConflictCompatibilityStatus(
     return modeWorktree === '000000' ? 'deleted' : 'modified'
   }
 
-  // Why: only reachable on output no real Git emits (truncated/malformed `u` record).
+  // lstat like Git's mW: index-only reads have no worktree mode, and a dangling symlink still counts as present.
   try {
     await lstat(joinWslUncGitPath(worktreePath, filePath) ?? path.join(worktreePath, filePath))
     return 'modified'

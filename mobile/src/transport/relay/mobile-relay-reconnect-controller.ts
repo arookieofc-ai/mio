@@ -31,7 +31,8 @@ type DialOutcome = { evidence?: Error | null }
 type RetainableRelaySession = Pick<MobileRelayRpcSession, 'getFailure' | 'notifyForeground'>
 
 export class RelayReconnectController {
-  private readonly failureCount = new RelayRecoveryFailureCount(RELAY_STABLE_CONNECTION_MS)
+  /** Recovery dials mark the network they go out on (`handoffs.beginDial`, STA-20052). */
+  readonly failureCount = new RelayRecoveryFailureCount(RELAY_STABLE_CONNECTION_MS)
   private readonly evidence = new RelayRecoveryEvidence()
   private activeRelayConnectedAt: number | null = null
   private nextAttemptAt = 0
@@ -59,9 +60,8 @@ export class RelayReconnectController {
       () => this.nextAttemptAt
     )
     this.credentials = new RelayCredentialEligibility(dependencies.now)
+    this.failureCount.handoffs.useClock(dependencies)
   }
-
-  getFailureCount = (): number => this.failureCount.current()
 
   // Gate reprobes already escalate to 15 min, so only the fast cooldown retry pauses; acquire sends handleDemand.
   setHeld = (held: boolean): void => this.retryTimer.setHeld(held, this.recoveryGate !== null)
@@ -100,6 +100,11 @@ export class RelayReconnectController {
     if (reason === 'app-resume' && this.needsRecovery(logical.getState())) {
       this.reset(true)
     }
+    // A connectivity handoff (STA-20052) gets one dial ahead of the backoff, never ahead of Retry-After.
+    this.failureCount.handoffs.onNudge(reason, () => {
+      this.nextAttemptAt = this.retryAfterUntil
+      this.onRetry()
+    })
     if (
       this.recoveryGate !== 'fresh-credential' &&
       logical.getActivePath() === 'relay' &&
@@ -162,7 +167,8 @@ export class RelayReconnectController {
     if (needsCredentialRefresh) {
       // Keep rejected credentials gated until durable rotation over direct; no relay reprobe is needed while direct lives.
       this.failureCount.reset()
-      this.nextAttemptAt = 0
+      // A director Retry-After still stands: the reprobes that follow never dial ahead of it.
+      this.nextAttemptAt = this.retryAfterUntil
       this.recoveryGate = 'fresh-credential'
       this.reprobe.reset()
       this.retryTimer.clear()
@@ -268,14 +274,12 @@ export class RelayReconnectController {
     const failureCount = this.failureCount.recordAfterConnection(this.activeRelayConnectedAt, now)
     // Why: only a stable authenticated Relay resets the failure streak.
     this.activeRelayConnectedAt = null
-    // Director Retry-After paces overload; HTTP failures carry no relay close code.
-    const redial = hostOffline && this.failureCount.claimAttachTimeoutRedial(error)
-    const delay = this.delays.failureDelayMs(
-      hostOffline,
-      failureCount,
-      redial,
-      this.retryAfterUntil - now
-    )
+    const redial = this.failureCount.noteFailure(hostOffline, error)
+    // A dial from before a connectivity handoff failed on the old network: the new one gets its
+    // single immediate dial (never ahead of Retry-After) instead of this failure's backoff.
+    const delay = this.failureCount.staleDial
+      ? Math.max(0, this.retryAfterUntil - now)
+      : this.delays.failureDelayMs(hostOffline, failureCount, redial, this.retryAfterUntil - now)
     this.nextAttemptAt = now + delay
     if (error instanceof MobileE2EEAuthenticationError) {
       // E2EE rejection can be transient during credential commit; gate slow reprobes instead of waiting forever for a nudge.
@@ -335,6 +339,7 @@ export class RelayReconnectController {
     this.retryTimer.clear()
     this.retryTimer.forgetPause()
     this.reprobe.dropPass()
+    this.failureCount.handoffs.dispose()
     this.activeSession = null
     this.activeRelayConnectedAt = null
   }

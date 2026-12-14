@@ -1,4 +1,5 @@
 /** What the WSL host service drives (the C3 holder, C5 connections and C6 liveness, or an e2e fake), and its dependencies. */
+import type { WslStoppedDistroRecheck } from './wsl-stopped-distro-recheck'
 import type {
   WslHostServerStop,
   WslHostStatus
@@ -60,4 +61,6 @@ export type WslHostServiceDependencies = {
   removed: (environmentId: string) => Promise<void> | void
   /** Test seam; production runs the task once a running list confirms the distro runs again. */
   deferUntilRunning?: (distro: string, key: string, task: () => unknown) => void
+  /** Test seam: the throttled fresh running-list read a user's call takes after a cached stop. */
+  recheckStoppedDistros?: WslStoppedDistroRecheck
 }

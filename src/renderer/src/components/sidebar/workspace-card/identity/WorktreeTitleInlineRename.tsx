@@ -65,7 +65,7 @@ export function WorktreeTitleInlineRename({
 }: WorktreeTitleInlineRenameProps): React.JSX.Element {
   const t = useTranslate()
   const editingRef = useRef(false)
-  // Set while editing and kept only for an Enter/Escape close; cleared once the title remounts.
+  // Set while editing for an Enter/Escape close; kept after the title remounts only while the title holds focus.
   const focusBeforeEditingRef = useRef<Element | null>(null)
   const titleElementRef = useRef<HTMLSpanElement | null>(null)
   const titleResizeObserverRef = useRef<ResizeObserver | null>(null)
@@ -81,20 +81,29 @@ export function WorktreeTitleInlineRename({
   const handleRootRef = useCallback(
     (node: HTMLSpanElement | null): void => {
       const previousFocus = focusBeforeEditingRef.current
-      if (node && previousFocus) {
+      if (
+        !node &&
+        previousFocus === titleElementRef.current &&
+        document.activeElement !== previousFocus
+      ) {
         focusBeforeEditingRef.current = null
+      }
+      titleElementRef.current = node
+      if (node && previousFocus) {
+        // Double-click focuses the title the editor replaces, so focus the title mounted in its place.
+        const target = previousFocus === node || !previousFocus.isConnected ? node : previousFocus
         // Skip when focus already moved on, e.g. a click during an async save.
-        if (previousFocus instanceof HTMLElement && document.activeElement === document.body) {
-          previousFocus.focus({ preventScroll: true })
+        if (target instanceof HTMLElement && document.activeElement === document.body) {
+          target.focus({ preventScroll: true })
         }
+        // Measuring below can re-wrap a focused title in the tooltip trigger, remounting it.
+        focusBeforeEditingRef.current = document.activeElement === node ? node : null
       }
       titleResizeObserverRef.current?.disconnect()
       titleResizeObserverRef.current = null
       removeTitleResizeListenerRef.current?.()
       removeTitleResizeListenerRef.current = null
 
-      // Track rendered-root attachment so hover scrolling reads the span that is on screen.
-      titleElementRef.current = node
       // Wrapped titles cannot truncate; skip measurements and observers that would only churn unused state.
       if (!node || editingRef.current || wrapTitle) {
         measureTitleTruncated(null)

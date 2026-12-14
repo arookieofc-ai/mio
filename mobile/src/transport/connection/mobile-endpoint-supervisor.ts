@@ -65,6 +65,7 @@ export class MobileEndpointSupervisor {
       setForeground: (foreground) => this.setForeground(foreground),
       scheduleDirectProbe: () => this.directProbe.schedule(0),
       readLocalNetwork: dependencies.readLocalNetwork,
+      onNetworkChange: () => void this.directGrace.refreshLastGoodPath(),
       onLocalNetworkArrival: () => this.directProbe.arrive()
     })
     this.leaseRotation = new RelayLeaseRotationTimer(dependencies, () => {
@@ -91,6 +92,7 @@ export class MobileEndpointSupervisor {
       bundle: () => this.bundle,
       adoptBundle: (bundle) => (this.bundle = bundle),
       recordMigration: () => {
+        this.relayReconnect.failureCount.handoffs.noteConnected()
         this.relayRotationPending = false
         this.hysteresis.recordMigration(dependencies.now())
         relayDiagnosticLog.logRelayConnected(this.logRelay)
@@ -144,7 +146,8 @@ export class MobileEndpointSupervisor {
       this.relayReconnect,
       this.leaseRotation,
       this.directProbe,
-      this.directGrace
+      this.directGrace,
+      () => this.nudgeRouter.onForegroundReturn()
     )
   }
 
@@ -225,9 +228,7 @@ export class MobileEndpointSupervisor {
     this.backgroundGrace.stop()
   }
 
-  private isActive(): boolean {
-    return !this.stopped && this.backgroundGrace.isForeground()
-  }
+  private isActive = (): boolean => !this.stopped && this.backgroundGrace.isForeground()
 
   private readonly retryRelay = (forceReplacement = false, ownsRecovery = false): void => {
     this.recoverRelay(forceReplacement, ownsRecovery).catch((error: unknown) =>
@@ -292,7 +293,8 @@ export class MobileEndpointSupervisor {
         withdrewWithoutDial = true
         return
       }
-      this.logical.setRecoveryPath('relay', this.relayReconnect.getFailureCount())
+      this.logical.setRecoveryPath('relay', this.relayReconnect.failureCount.current())
+      this.relayReconnect.failureCount.handoffs.beginDial()
       const dialed = await this.sessionEstablisher.dialEligible(selection.credentials)
       if (dialed.outcome === 'established') {
         // Why: a fresh socket satisfies any replacement intent queued mid-dial.

@@ -16,6 +16,7 @@ import { sourceFileOpenRun } from '../files/session-documents/mobile-source-file
 import { sessionBrowserTabCreate } from '../browser/tab-navigation/mobile-session-browser-operations'
 import { sessionMarkdownNoteCreate } from '../files/session-documents/mobile-markdown-tab-operations'
 import { interpretOrThrowRefusalMessage } from '../transport/rpc/rpc-refusal-message'
+import { isRpcDeliveryUnknown } from '../transport/rpc/rpc-delivery-ambiguity'
 import type {
   MobileBrowserNavigationMethod,
   MobileBrowserNavigationOptions
@@ -146,6 +147,7 @@ export function useMobileSessionContentCreateActions(
     }
     setCreatingBrowser(true)
     setCreateError('')
+    let responseReceived = false
     try {
       const response = await sessionBrowserTabCreate.request(
         client,
@@ -158,6 +160,7 @@ export function useMobileSessionContentCreateActions(
         },
         { timeoutMs: 30_000 }
       )
+      responseReceived = true
       if (!response.ok) {
         releaseProvisionalPageId()
       }
@@ -187,7 +190,10 @@ export function useMobileSessionContentCreateActions(
       scheduleDelayedAction(() => void fetchPendingBrowserSessionTabs(), 1200)
       return true
     } catch (err) {
-      releaseProvisionalPageId()
+      // Clear only known-unsent failures; a written request may still have created the tab.
+      if (!responseReceived && !isRpcDeliveryUnknown(err)) {
+        releaseProvisionalPageId()
+      }
       const message =
         err instanceof Error
           ? err.message
