@@ -64,15 +64,12 @@ function rowRank(row: WorkspaceCleanupRunRow): number {
   return row.keepCause === 'waiting' ? 2 : 1
 }
 
-export function summarizeWorkspaceCleanupRun(args: {
-  id: string
-  trigger: WorkspaceCleanupRun['trigger']
-  startedAt: number
-  finishedAt: number
-  rows: WorkspaceCleanupRunRow[]
-  chatHistory?: WorkspaceCleanupRun['chatHistory']
-  error?: string
-}): WorkspaceCleanupRun {
+export function summarizeWorkspaceCleanupRun(
+  args: Pick<WorkspaceCleanupRun, 'id' | 'trigger' | 'startedAt' | 'finishedAt' | 'rows'> & {
+    chatHistory?: WorkspaceCleanupRun['chatHistory']
+    error?: string
+  }
+): WorkspaceCleanupRun {
   const rows = args.rows.filter(
     (row) => row.keepCause === undefined || !WORKSPACE_CLEANUP_UNWATCHED_CAUSES.has(row.keepCause)
   )
