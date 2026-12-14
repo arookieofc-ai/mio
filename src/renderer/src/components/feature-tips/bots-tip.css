@@ -637,7 +637,8 @@
   font-size: 10.5px;
   color: var(--muted-foreground);
 }
-[data-feature-tip='bots'] .bt-sl-pr-src svg {
+[data-feature-tip='bots'] .bt-sl-pr-src svg,
+[data-feature-tip='bots'] .bt-sl-chip svg {
   width: 11px;
   height: 11px;
   color: var(--foreground);
@@ -692,11 +693,6 @@
   border-radius: 6px;
   padding: 2px 7px;
   background: var(--background);
-}
-[data-feature-tip='bots'] .bt-sl-chip svg {
-  width: 11px;
-  height: 11px;
-  color: var(--foreground);
 }
 
 /* ===== A miniature Mio window, framed by a camera that moves over it. ===== */
@@ -999,9 +995,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-[data-feature-tip='bots'] .bt-item.bt-closed .bt-item-title {
-  color: #929292;
-}
 [data-feature-tip='bots'] .bt-item-ask {
   display: block;
   font-size: 12px;
@@ -1068,7 +1061,9 @@
   white-space: nowrap;
   flex: none;
 }
-[data-feature-tip='bots'] .bt-vstatus > svg {
+[data-feature-tip='bots'] .bt-item.bt-closed .bt-item-title,
+[data-feature-tip='bots'] .bt-vstatus > svg,
+[data-feature-tip='bots'] .bt-cph {
   color: #929292;
 }
 [data-feature-tip='bots'] .bt-vmeta {
@@ -1176,9 +1171,6 @@
   50% {
     opacity: 0;
   }
-}
-[data-feature-tip='bots'] .bt-cph {
-  color: #929292;
 }
 [data-feature-tip='bots'] .bt-crow {
   display: flex;
