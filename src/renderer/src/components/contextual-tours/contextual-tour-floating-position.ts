@@ -86,15 +86,11 @@ export async function getContextualTourFloatingPosition(args: {
   return { arrowPosition, panelPlacement, panelPosition }
 }
 
-export function watchContextualTourFloatingPosition(args: {
-  arrowElement: Element
-  floatingElement: HTMLElement
-  panelHost: HTMLElement | null
-  preferredPlacement?: ContextualTourStepPlacement
-  alignStart?: boolean
-  targetElement: Element
-  onPosition: (position: ContextualTourFloatingPosition) => void
-}): () => void {
+export function watchContextualTourFloatingPosition(
+  args: Parameters<typeof getContextualTourFloatingPosition>[0] & {
+    onPosition: (position: ContextualTourFloatingPosition) => void
+  }
+): () => void {
   let disposed = false
   let updateSequence = 0
   let lastDelivered: ContextualTourFloatingPosition | null = null
