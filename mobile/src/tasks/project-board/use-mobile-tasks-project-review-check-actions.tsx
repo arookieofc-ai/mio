@@ -1,9 +1,10 @@
 import type { ProjectMetadataActionsModel } from './use-mobile-tasks-project-metadata-actions'
 import { useCallback } from 'react'
-import type { GitHubAssignableUser, GitHubDetailFile } from '../mobile-tasks-provider-detail-types'
+import type { GitHubDetailFile } from '../mobile-tasks-provider-detail-types'
 import type { GitHubProjectRow } from '../mobile-tasks-view-state-types'
 import { projectRowGitHubRepository } from '../item-detail/mobile-tasks-item-mapping'
 import { splitReviewerList } from '../item-detail/mobile-tasks-reviewer-linear'
+import { mergeGitHubReviewerRequests } from '../hosted-review/mobile-task-reviewer-request-merge'
 import {
   githubPullRequestChecksRead,
   githubPullRequestChecksRerun,
@@ -52,28 +53,10 @@ export function useMobileTasksProjectReviewCheckActions(model: ProjectMetadataAc
         if (result.ok === false) {
           throw new Error(result.error ?? 'Failed to request reviewers')
         }
-        const nextReviewRequests = (() => {
-          const byLogin = new Map<string, GitHubAssignableUser>()
-          for (const reviewer of projectRowDetail?.provider === 'github'
-            ? projectRowDetail.reviewRequests
-            : []) {
-            const login = reviewer.login.trim()
-            if (login) {
-              byLogin.set(login.toLowerCase(), reviewer)
-            }
-          }
-          for (const login of reviewers) {
-            const normalized = login.trim().replace(/^@/, '')
-            if (normalized && !byLogin.has(normalized.toLowerCase())) {
-              byLogin.set(normalized.toLowerCase(), {
-                login: normalized,
-                name: null,
-                avatarUrl: null
-              })
-            }
-          }
-          return Array.from(byLogin.values())
-        })()
+        const nextReviewRequests = mergeGitHubReviewerRequests(
+          projectRowDetail?.provider === 'github' ? projectRowDetail.reviewRequests : [],
+          reviewers
+        )
         setProjectRowDetail((current) =>
           current?.provider === 'github'
             ? { ...current, reviewRequests: nextReviewRequests }
