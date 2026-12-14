@@ -363,6 +363,8 @@ function WithIcon({
   )
 }
 
+const rowNumberText = (color: string) => ({ color, fontVariant: ['tabular-nums' as const] })
+
 const listRowStylesSheet = themedStyleSheet((colors) => ({
   row: {
     minHeight: 48,
@@ -379,15 +381,10 @@ const listRowStylesSheet = themedStyleSheet((colors) => ({
   leading: { minWidth: LIST_LEADING_SLOT, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 1, minWidth: 0, gap: 2 },
   marked: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start' },
-  marker: {
-    minWidth: 48,
-    paddingRight: spacing.sm,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums']
-  },
+  marker: { minWidth: 48, paddingRight: spacing.sm, ...rowNumberText(colors.textMuted) },
   title: { fontSize: 15, color: colors.textPrimary },
   titleEmphasis: { fontWeight: '500' },
-  titlePrefix: { color: colors.textMuted, fontVariant: ['tabular-nums'] },
+  titlePrefix: rowNumberText(colors.textMuted),
   titleStrong: { fontWeight: '700' },
   titleDestructive: { color: colors.statusRed },
   titleAccent: { color: colors.accentBlue },
