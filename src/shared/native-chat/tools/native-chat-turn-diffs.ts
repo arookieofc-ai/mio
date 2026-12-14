@@ -24,16 +24,20 @@ export type NativeChatTurnDiffEdit = {
   order: number
 }
 
-type NativeChatDiffTotals = Pick<NativeChatEditFile, 'added' | 'removed' | 'truncated'>
-
-export type NativeChatTurnDiffFile = NativeChatDiffTotals & {
+export type NativeChatTurnDiffFile = {
   path: string
+  added: number
+  removed: number
+  truncated: boolean
   target: NativeChatDiffTarget
   edits: NativeChatTurnDiffEdit[]
 }
 
-export type NativeChatTurnDiff = NativeChatDiffTotals & {
+export type NativeChatTurnDiff = {
   files: NativeChatTurnDiffFile[]
+  added: number
+  removed: number
+  truncated: boolean
 }
 
 /** Resolve a patch only when its inline card is opened. */
@@ -121,8 +125,11 @@ export function nativeChatTurnDiffs(
 
 export const NATIVE_CHAT_TURN_DIFF_FILE_LIMIT = 20
 
-export type NativeChatTurnDiffSummary = NativeChatDiffTotals & {
+export type NativeChatTurnDiffSummary = {
   fileCount: number
+  added: number
+  removed: number
+  truncated: boolean
 }
 
 function sameSections(
