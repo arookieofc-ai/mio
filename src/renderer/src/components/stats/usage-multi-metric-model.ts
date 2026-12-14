@@ -46,13 +46,6 @@ export const USAGE_MULTI_METRIC_ORDER: UsageMultiMetricKey[] = [
   'cost'
 ]
 
-const RAW_KEY: Record<UsageMultiMetricKey, keyof UsageMultiMetricRawValues> = {
-  total: 'total',
-  cached: 'cached',
-  sessions: 'sessions',
-  cost: 'cost'
-}
-
 function safeCount(value: number | null | undefined): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     return null
@@ -79,7 +72,7 @@ function buildSeries(
   key: UsageMultiMetricKey,
   points: UsageMultiMetricPoint[]
 ): UsageMultiMetricSeries {
-  const raw = points.map((point) => point.raw[RAW_KEY[key]])
+  const raw = points.map((point) => point.raw[key])
   const present = raw.filter((value): value is number => value !== null)
   const max = present.length > 0 ? Math.max(...present) : 0
   const min = present.length > 0 ? Math.min(...present) : 0
@@ -108,20 +101,18 @@ export function buildUsageMultiMetricProjection(
     .filter((entry) => typeof entry.day === 'string' && entry.day.length > 0)
     .sort((left, right) => left.day.localeCompare(right.day))
   const days = sorted.map((entry) => entry.day)
-  const basePoints: UsageMultiMetricPoint[] = sorted.map((entry, index) => ({
+  const points: UsageMultiMetricPoint[] = sorted.map((entry, index) => ({
     day: entry.day,
     index,
     raw: rawValues(entry),
     normalized: { total: 0, cached: null, sessions: null, cost: null }
   }))
-  const series = USAGE_MULTI_METRIC_ORDER.map((key) => buildSeries(key, basePoints))
-  const points = basePoints.map((point) => {
-    const normalized = { ...point.normalized }
+  const series = USAGE_MULTI_METRIC_ORDER.map((key) => buildSeries(key, points))
+  for (const point of points) {
     for (const item of series) {
-      normalized[item.key] = item.points[point.index]
+      point.normalized[item.key] = item.points[point.index]
     }
-    return { ...point, normalized }
-  })
+  }
   const available = new Set(series.filter((item) => item.hasNonZero).map((item) => item.key))
   const requested = visibleKeys.filter((key) => available.has(key))
   return {
