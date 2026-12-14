@@ -103,7 +103,7 @@ export function useDeleteMioChat(): (target: MioChatDeleteTarget) => Promise<boo
           description: hostLabel
             ? translate(
                 'chats.delete.descriptionHost',
-                "It's deleted permanently from {{host}}. This can't be undone.",
+                "Removes this chat from {{host}}. This can't be undone.",
                 { host: hostLabel }
               )
             : translate('chats.delete.undone', "This can't be undone."),
