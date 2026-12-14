@@ -2,14 +2,16 @@ import { spacing, radii, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { reviewLabel, reviewRow } from '../../source-control-style-builders'
 
+const reviewNoteButton = (width: number) => ({
+  width,
+  height: 22,
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
+  borderRadius: radii.control
+})
+
 export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) => ({
-  diffCommentAddButton: {
-    width: 26,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.control
-  },
+  diffCommentAddButton: reviewNoteButton(26),
   diffCommentAddButtonPressed: {
     backgroundColor: colors.bgPanel
   },
@@ -38,13 +40,7 @@ export const mobileSessionReviewCommentStylesSheet = themedStyleSheet((colors) =
     flex: 1,
     ...reviewLabel(colors.textMuted, typography.metaSize, '600')
   },
-  diffCommentDeleteButton: {
-    width: 22,
-    height: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.control
-  },
+  diffCommentDeleteButton: reviewNoteButton(22),
   diffCommentBody: {
     color: colors.textPrimary,
     fontSize: typography.metaSize,
