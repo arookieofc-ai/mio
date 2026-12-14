@@ -7,6 +7,7 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { NAV_BAR_BUTTON_SIZE, NavBarButton, NavBarButtonOnSheetContext } from './NavBarButton'
 import { useSheetPageTop } from './sheet-page-scroll'
+import { navBarTitleText } from './nav-bar-label-styles'
 
 type SheetTextAction = { label: string; onPress: () => void; disabled?: boolean; busy?: boolean }
 
@@ -166,11 +167,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     minWidth: 0,
     alignItems: 'center'
   },
-  title: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '600'
-  },
+  title: navBarTitleText(colors.textPrimary),
   subtitle: {
     color: colors.textSecondary,
     fontSize: 12
