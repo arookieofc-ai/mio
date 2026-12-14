@@ -1,7 +1,14 @@
 import type { Tab, TabGroup, TabGroupLayoutNode } from './tab-types'
 import { createNonSecureContextUuid } from '../../identifiers/non-secure-context-uuid'
 import { applyTabOrderSortValues } from './tab-order'
-import { isChatPanelTab } from './chat-panel-tabs'
+
+/** Whether a tab belongs in the Chat panel during automatic separation and hydration. */
+export function isChatPanelTab(tab: Pick<Tab, 'contentType' | 'chatPanelDocked'>): boolean {
+  return (
+    tab.contentType === 'agent-session' ||
+    (tab.contentType === 'terminal' && tab.chatPanelDocked === true)
+  )
+}
 
 /** Window-partition slice the fixed panel separates; the runtime owns the saved layout. */
 export type ChatPanelSeparationState = {

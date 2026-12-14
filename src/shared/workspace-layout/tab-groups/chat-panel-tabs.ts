@@ -3,22 +3,17 @@ import { collapseWorktreeGroupLayout } from './tab-group-layout-tree'
 import { applyTabOrderSortValues, dedupeTabOrder } from './tab-order'
 import type { Tab, TabContentType, TabGroup } from './tab-types'
 import {
+  isChatPanelTab,
   separateChatPanelGroups,
   type ChatPanelSeparationOps,
   type ChatPanelSeparationState
 } from './chat-panel-separation'
 
+export { isChatPanelTab }
+
 /** Content types allowed inside the docked Chat panel (native chats and CLI/agent terminals). */
 export function canLiveInChatPanel(contentType: TabContentType): boolean {
   return contentType === 'agent-session' || contentType === 'terminal'
-}
-
-/** Whether a tab belongs in the Chat panel during automatic separation and hydration. */
-export function isChatPanelTab(tab: Pick<Tab, 'contentType' | 'chatPanelDocked'>): boolean {
-  return (
-    tab.contentType === 'agent-session' ||
-    (tab.contentType === 'terminal' && tab.chatPanelDocked === true)
-  )
 }
 
 /** Update a terminal tab's `chatPanelDocked` flag without mutating non-terminal tabs. */
