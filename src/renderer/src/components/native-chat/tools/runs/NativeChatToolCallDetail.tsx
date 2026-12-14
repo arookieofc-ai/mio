@@ -10,6 +10,9 @@ import type {
   NativeChatToolCallsInspectorSort,
   NativeChatToolCallsInspectorStatus
 } from './native-chat-tool-calls-inspector-model'
+import { nativeChatToolCallsInspectorStatusLabel } from './native-chat-tool-call-status-label'
+
+export { nativeChatToolCallsInspectorStatusLabel } from './native-chat-tool-call-status-label'
 
 export const NATIVE_CHAT_TOOL_CALLS_INSPECTOR_STATUS_CLASS: Record<
   NativeChatToolCallsInspectorStatus,
@@ -37,24 +40,6 @@ export function nativeChatToolCallsInspectorFilterLabel(
       return t('components.native-chat.tool.inspector.filters.commands', 'Commands')
     case 'all':
       return t('components.native-chat.tool.inspector.filters.all', 'All')
-  }
-}
-
-export function nativeChatToolCallsInspectorStatusLabel(
-  status: NativeChatToolCallsInspectorStatus,
-  t: Translate
-): string {
-  switch (status) {
-    case 'running':
-      return t('components.native-chat.tool.inspector.status.running', 'Running')
-    case 'completed':
-      return t('components.native-chat.tool.inspector.status.completed', 'Completed')
-    case 'failed':
-      return t('components.native-chat.tool.inspector.status.failed', 'Failed')
-    case 'interrupted':
-      return t('components.native-chat.tool.inspector.status.interrupted', 'Interrupted')
-    case 'unknown':
-      return t('components.native-chat.tool.inspector.status.unknown', 'Settled')
   }
 }
 

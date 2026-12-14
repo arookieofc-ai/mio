@@ -13,6 +13,7 @@ import {
   buildNativeChatToolActivityMatrix,
   type NativeChatToolActivityFilter
 } from './native-chat-tool-activity-model'
+import { nativeChatToolCallsInspectorStatusLabel as outcomeLabel } from './native-chat-tool-call-status-label'
 
 const OUTCOME_COLOR_VAR: Record<NativeChatToolCallsInspectorStatus, string> = {
   completed: 'var(--chart-3)',
@@ -40,21 +41,6 @@ function kindLabel(kind: NativeChatToolCallsInspectorKind, t: Translate): string
       return t('components.native-chat.tool.inspector.filters.commands', 'Commands')
     case 'other':
       return t('components.native-chat.tool.inspector.activity.otherKind', 'Other')
-  }
-}
-
-function outcomeLabel(outcome: NativeChatToolCallsInspectorStatus, t: Translate): string {
-  switch (outcome) {
-    case 'running':
-      return t('components.native-chat.tool.inspector.status.running', 'Running')
-    case 'completed':
-      return t('components.native-chat.tool.inspector.status.completed', 'Completed')
-    case 'failed':
-      return t('components.native-chat.tool.inspector.status.failed', 'Failed')
-    case 'interrupted':
-      return t('components.native-chat.tool.inspector.status.interrupted', 'Interrupted')
-    case 'unknown':
-      return t('components.native-chat.tool.inspector.status.unknown', 'Settled')
   }
 }
 
