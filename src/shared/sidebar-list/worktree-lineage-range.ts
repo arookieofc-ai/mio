@@ -52,6 +52,23 @@ const sectionTreesByPlan = new WeakMap<
 
 let previousPlan: WorktreeOccurrencePlan<Worktree> | undefined
 
+export function refreshRenderedLineageRanges(
+  previous: WorktreeOccurrencePlan<Worktree>,
+  current: WorktreeOccurrencePlan<Worktree>
+): boolean {
+  const rendered = rangesByPlan.get(previous)
+  if (!rendered || previous === current) {
+    return true
+  }
+  const refreshed = buildWorktreeLineageRanges(current)
+  for (const [key, range] of rendered) {
+    if (refreshed.get(key) !== range) {
+      return false
+    }
+  }
+  return true
+}
+
 /** One preorder table per section; ranges share it instead of copying every ancestor's subtree. */
 export function buildWorktreeLineageRanges(
   plan: WorktreeOccurrencePlan<Worktree>

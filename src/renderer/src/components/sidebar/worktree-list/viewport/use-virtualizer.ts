@@ -12,7 +12,8 @@ import {
   getVirtualRowIndex,
   WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP
 } from './virtual-rows'
-import { getRenderRowKey } from '../listing/render-row'
+import { getSidebarHeaderLayout, getSidebarLayoutRows } from '../listing/render-row'
+import { useReusedArrayIdentity } from '../listing/use-reused-array-identity'
 import type { LineageRowProjection } from '../listing/lineage-row-projection'
 import type { RenderRow } from '../listing/render-row'
 import { getWorktreeSidebarRevealTopInset } from '../navigation/worktree-sidebar-reveal'
@@ -42,32 +43,27 @@ export function useWorktreeListVirtualizer(args: {
   scrollOffsetRef: React.MutableRefObject<number>
   programmaticScrollMarks: ProgrammaticScrollMarks
 }) {
-  const { renderRows, firstHeaderIndex, scrollRef, scrollOffsetRef } = args
-  const stickyHeaderIndexes = useMemo(() => getStickyHeaderIndexes(renderRows), [renderRows])
-  const hasHostHeaders = stickyHeaderIndexes.some(
-    (index) => renderRows[index]?.type === 'host-header'
-  )
+  const { firstHeaderIndex, scrollRef, scrollOffsetRef } = args
+  const renderRows = getSidebarLayoutRows(args.renderRows)
+  const { rowKeys } = args.projection
+  const restoreSignal = useReusedArrayIdentity(rowKeys)
+  const headerLayout = getSidebarHeaderLayout(args.renderRows)
+  const stickyHeaderIndexes = useMemo(() => getStickyHeaderIndexes(headerLayout), [headerLayout])
+  const hasHostHeaders = stickyHeaderIndexes.hosts.length > 0
   const activeStickyHeaderIndexRef = useRef<number | null>(null)
   const activeStickyHostIndexRef = useRef<number | null>(null)
   const stickyRangeStartIndexRef = useRef(0)
 
   const getVirtualItemKey = useCallback(
-    (index: number) => {
-      const row = renderRows[index]
-      if (!row) {
-        return `__stale_${index}`
-      }
-      return getRenderRowKey(row)
-    },
-    [renderRows]
+    (index: number) => rowKeys[index] ?? `__stale_${index}`,
+    [rowKeys]
   )
   const getExpectedVirtualRowKey = useCallback(
     (element: Element) => {
       const index = getVirtualRowIndex(element)
-      const row = index === null ? undefined : renderRows[index]
-      return row ? getRenderRowKey(row) : null
+      return index === null ? null : (rowKeys[index] ?? null)
     },
-    [renderRows]
+    [rowKeys]
   )
   const isCurrentVirtualRowElement = useCallback(
     (element: Element) => {
@@ -155,13 +151,9 @@ export function useWorktreeListVirtualizer(args: {
     rangeExtractor: useCallback(
       (range: Range) => {
         stickyRangeStartIndexRef.current = range.startIndex
-        return extractWorktreeVirtualRowIndexes({
-          range,
-          stickyHeaderIndexes,
-          rows: renderRows
-        })
+        return extractWorktreeVirtualRowIndexes({ range, stickyHeaderIndexes })
       },
-      [renderRows, stickyHeaderIndexes]
+      [stickyHeaderIndexes]
     ),
     overscan: 10,
     gap: WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP,
@@ -179,7 +171,7 @@ export function useWorktreeListVirtualizer(args: {
     smoothScrollRevision,
     programmaticScrollMarks: args.programmaticScrollMarks,
     rowIndexByKey: args.projection.rowIndexByKey,
-    restoreSignal: args.projection.restoreSignal,
+    restoreSignal,
     isCurrentVirtualRowElement,
     stickyHeaderIndexes,
     activeStickyHeaderIndexRef,

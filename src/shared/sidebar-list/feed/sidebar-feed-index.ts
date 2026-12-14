@@ -55,15 +55,20 @@ function readRemembered(
 }
 
 function readFeedWorkspaces(domains: SidebarFeedDomains): SidebarFeedWorkspace[] {
-  return [
-    ...[...domains.workspaces].flatMap(
-      ([identity, row]) =>
-        readRemembered(row, () => readFeedWorkspaceRow(identity, row), identity) ?? []
-    ),
-    ...[...domains.pairedServerRows.values()].flatMap(
-      (row) => readRemembered(row, () => readFeedPairedServerRow(row)) ?? []
-    )
-  ]
+  const workspaces: SidebarFeedWorkspace[] = []
+  for (const [identity, row] of domains.workspaces) {
+    const entry = readRemembered(row, () => readFeedWorkspaceRow(identity, row), identity)
+    if (entry) {
+      workspaces.push(entry)
+    }
+  }
+  for (const row of domains.pairedServerRows.values()) {
+    const entry = readRemembered(row, () => readFeedPairedServerRow(row))
+    if (entry) {
+      workspaces.push(entry)
+    }
+  }
+  return workspaces
 }
 
 /** This desktop's own device id on each paired server, by environment id. */
@@ -181,15 +186,55 @@ export function indexSidebarFeed(
   lineagePolicy: FeedLineagePolicy = {}
 ): SidebarFeedIndex {
   const workspaces = readFeedWorkspaces(domains)
+  const worktrees: Worktree[] = []
+  const folderWorkspaces: FolderWorkspace[] = []
+  for (const entry of workspaces) {
+    if (entry.folderWorkspace) {
+      folderWorkspaces.push(entry.folderWorkspace)
+    } else {
+      worktrees.push(entry.worktree)
+    }
+  }
   const repoMap = new Map(repos.map((repo) => [repo.id, repo]))
   return {
     workspaces,
-    worktrees: workspaces.flatMap((entry) => (entry.folderWorkspace ? [] : [entry.worktree])),
-    folderWorkspaces: workspaces.flatMap((entry) => entry.folderWorkspace ?? []),
+    worktrees,
+    folderWorkspaces,
     repoMap,
     repoOf: createHostScopedRepoOf(repos, repoMap),
     lineageParentIdentities: resolveFeedLineageParentIdentities(domains, workspaces, lineagePolicy)
   }
+}
+
+type FeedPlanningIndex = {
+  worktreeMap: ReadonlyMap<string, Worktree>
+  ancestorByIdentity: ReadonlyMap<string, Worktree>
+  worktreesByRepo: Record<string, Worktree[]>
+}
+
+const planningIndexes = new WeakMap<readonly Worktree[], FeedPlanningIndex>()
+
+export function getFeedPlanningIndex(worktrees: readonly Worktree[]): FeedPlanningIndex {
+  const cached = planningIndexes.get(worktrees)
+  if (cached) {
+    return cached
+  }
+  const worktreeMap = new Map<string, Worktree>()
+  const ancestorByIdentity = new Map<string, Worktree>()
+  const worktreesByRepo: Record<string, Worktree[]> = Object.create(null)
+  for (const worktree of worktrees) {
+    if (!worktreeMap.has(worktree.id)) {
+      worktreeMap.set(worktree.id, worktree)
+    }
+    if (!worktree.isArchived) {
+      ancestorByIdentity.set(getWorktreeHostIdentity(worktree), worktree)
+    }
+    const bucket = (worktreesByRepo[worktree.repoId] ??= [])
+    bucket.push(worktree)
+  }
+  const index = { worktreeMap, ancestorByIdentity, worktreesByRepo }
+  planningIndexes.set(worktrees, index)
+  return index
 }
 
 /** Host identities in the owning hosts' stamp order for the sort mode; reads no clock. */

@@ -20,6 +20,8 @@ import {
   getWorktreeIdFromHostIdentity
 } from '../../../../../../shared/worktree/host-qualified-identity'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { createRecentWorktreeOrder } from './recent-worktree-order'
+import { indexSortedWorktrees } from './visible-worktree-indexes'
 
 // Compute settled order synchronously; selection side effects must not reorder rows under the user.
 function useSettledSidebarWorktreeSortOrder(args: {
@@ -39,13 +41,22 @@ function useSettledSidebarWorktreeSortOrder(args: {
     sessionHasHadLiveSmartSignal.current
   )
   const persistedRankTrigger = followsPersistedRanks ? sortOrderEpoch : 0
+  const recentOrder = useMemo(
+    () => (sortBy === 'recent' ? createRecentWorktreeOrder(repoMap) : null),
+    [sortBy, repoMap]
+  )
 
   const recomputedSort = useMemo(() => {
     const state = useAppStore.getState()
+    const rows = getIndexedAllWorktrees(selectWorktreesByRepo(state))
+    if (recentOrder) {
+      return {
+        sortedIds: indexSortedWorktrees(rows, recentOrder(rows, Date.now())),
+        detectedLiveSmartSignal: false
+      }
+    }
     const ranking = rankWorktreesForSort({
-      worktrees: getIndexedAllWorktrees(selectWorktreesByRepo(state)).filter(
-        (worktree) => !worktree.isArchived
-      ),
+      worktrees: rows.filter((worktree) => !worktree.isArchived),
       sortBy,
       latched: sessionHasHadLiveSmartSignal.current,
       repoMap,
@@ -68,12 +79,12 @@ function useSettledSidebarWorktreeSortOrder(args: {
     })
     return {
       // Why host identity: same-id copies on two machines are separate cards with their own ranks.
-      sortedIds: ranking.sorted.map(getWorktreeHostIdentity),
+      sortedIds: indexSortedWorktrees(rows, ranking.sorted),
       detectedLiveSmartSignal: ranking.detectedLiveSmartSignal
     }
     // settledSortEpoch is an intentional trigger not read in the memo; its change signals a recompute.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [settledSortEpoch, persistedRankTrigger, repoMap, sortBy])
+  }, [settledSortEpoch, persistedRankTrigger, repoMap, sortBy, recentOrder])
   // Why: stable ID order prevents rank-only refreshes from echoing an unchanged snapshot.
   const sortedIds = useReusedArrayIdentity(recomputedSort.sortedIds)
 

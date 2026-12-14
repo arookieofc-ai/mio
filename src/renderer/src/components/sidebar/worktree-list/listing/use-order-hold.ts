@@ -115,6 +115,9 @@ export function useOrderHeldWhileEngaged(
 ): string[] {
   const engaged = useListEngaged(list)
   const [shown, setShown] = useState({ ids, sortBy })
+  if (!holdsInThisBuild(list)) {
+    return ids
+  }
   // Only Recent and Smart move on their own; a mode switch applies at once, like adds and removals.
   const holds = engaged && (sortBy === 'recent' || sortBy === 'smart')
   // Reuse an equal order: the render-time setState below would loop on a fresh array each render.
@@ -123,11 +126,10 @@ export function useOrderHeldWhileEngaged(
       ? { ids: mergeHeldOrder(shown.ids, ids), sortBy }
       : { ids: reuseArrayIfEqual(shown.ids, ids), sortBy }
   const changed = next.ids !== shown.ids || next.sortBy !== shown.sortBy
-  const enabled = holdsInThisBuild(list)
-  if (enabled && changed) {
+  if (changed) {
     setShown(next)
   }
-  return enabled ? next.ids : ids
+  return next.ids
 }
 
 /** As above for project sections in Recent order: they keep the stamps they had at engagement. */
