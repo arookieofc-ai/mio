@@ -1,5 +1,15 @@
 import { stepWithMatchingSubtitle, type ExploreStepCopy } from './explore-step-copy'
 
+export type FeatureWallSetupStepId =
+  | 'default-agent'
+  | 'add-two-repos'
+  | 'notifications'
+  | 'two-worktrees'
+  | 'browser'
+  | 'task-sources'
+  | 'agent-capabilities'
+  | 'setup-script'
+
 export type FeatureWallSetupStep = ExploreStepCopy<FeatureWallSetupStepId>
 
 export const FEATURE_WALL_SETUP_PARALLEL_WORK_STEP_IDS = [
@@ -9,7 +19,7 @@ export const FEATURE_WALL_SETUP_PARALLEL_WORK_STEP_IDS = [
 
 export type FeatureWallSetupSectionId = 'parallel-work' | 'setup'
 
-const FEATURE_WALL_SETUP_STEP_DEFINITIONS = [
+export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] = [
   stepWithMatchingSubtitle(
     'two-worktrees',
     'Work on two tasks at once',
@@ -52,13 +62,7 @@ const FEATURE_WALL_SETUP_STEP_DEFINITIONS = [
   )
 ] as const
 
-export type FeatureWallSetupStepId = (typeof FEATURE_WALL_SETUP_STEP_DEFINITIONS)[number]['id']
-export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] =
-  FEATURE_WALL_SETUP_STEP_DEFINITIONS
-
-export const FEATURE_WALL_SETUP_STEP_IDS: FeatureWallSetupStepId[] = FEATURE_WALL_SETUP_STEPS.map(
-  (step) => step.id
-)
+export const FEATURE_WALL_SETUP_STEP_IDS = FEATURE_WALL_SETUP_STEPS.map((step) => step.id)
 
 export function getFeatureWallSetupSteps(): readonly FeatureWallSetupStep[] {
   return FEATURE_WALL_SETUP_STEPS

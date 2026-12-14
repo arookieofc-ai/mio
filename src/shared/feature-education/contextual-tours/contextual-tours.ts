@@ -2,6 +2,18 @@ import { normalizeOrderedSeenIds } from '../normalize-ordered-seen-ids'
 import { BROWSER_EXTENSION_DISCOVERY_TOUR } from '../../browser/extensions/browser-extension-discovery-tour'
 import type { FeatureInteractionId } from '../interactions/feature-interaction-catalog'
 
+export type ContextualTourId =
+  | 'workspace-board'
+  | 'workspace-agent-sessions'
+  | 'browser'
+  | 'browser-extensions'
+  | 'client-hosted-browser'
+  | 'tasks'
+  | 'automations'
+  | 'floating-workspace'
+  | 'workspace-creation'
+  | 'projects-collapse-all'
+
 export type ContextualTourStepControl =
   | { kind: 'auto-rename-branch-from-work' }
   | { kind: 'browser-extension-icons'; colored: boolean }
@@ -43,8 +55,8 @@ export type ContextualTourStep = {
   badge?: 'new'
 }
 
-export type ContextualTourDefinition<Id extends string> = {
-  id: Id
+export type ContextualTour = {
+  id: ContextualTourId
   kind?: 'announcement'
   preserveFocus?: boolean
   allowedActiveModals?: readonly string[]
@@ -264,10 +276,7 @@ export const CONTEXTUAL_TOURS = [
       }
     ]
   }
-] as const satisfies readonly ContextualTourDefinition<string>[]
-
-export type ContextualTourId = (typeof CONTEXTUAL_TOURS)[number]['id']
-export type ContextualTour = ContextualTourDefinition<ContextualTourId>
+] as const satisfies readonly ContextualTour[]
 
 export type ContextualTourStepId = (typeof CONTEXTUAL_TOURS)[number]['steps'][number]['id']
 
