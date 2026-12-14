@@ -14,7 +14,7 @@ export function toolType(fontScale: number) {
 /** One tool line's height: a 20 pt line with 6 pt above and below. */
 export const TOOL_ROW_HEIGHT = 32
 
-function toolLineLayout<Gap extends number>(gap: Gap) {
+export function toolLineLayout<Gap extends number>(gap: Gap) {
   return {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

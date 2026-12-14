@@ -12,7 +12,7 @@ import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { pressedStyle, spacing } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
-import { TOOL_ROW_HEIGHT, toolType } from './mobile-native-chat-tool-styles'
+import { toolLineLayout, toolType } from './mobile-native-chat-tool-styles'
 import { nativeChatEditFileBaseName } from '../../../../../../src/shared/native-chat/tools/native-chat-edit-model'
 
 function FileRow({
@@ -147,19 +147,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
     marginBottom: spacing.md,
     marginHorizontal: spacing.lg
   },
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: TOOL_ROW_HEIGHT
-  },
+  summary: toolLineLayout(spacing.sm),
   caret: { marginLeft: 'auto' },
-  file: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: TOOL_ROW_HEIGHT
-  },
+  file: toolLineLayout(spacing.sm),
   path: { maxWidth: '65%', flexShrink: 1, color: colors.textPrimary },
   directory: { flex: 1, color: colors.textMuted },
   label: { flexShrink: 1, color: colors.textSecondary },
