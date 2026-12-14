@@ -14,6 +14,7 @@ import {
 import { RailPageFilterButton } from '@/components/rail-page/RailPageToolbar'
 import { RailPageFilterPill } from '@/components/rail-page/RailPageFilterPill'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { COLUMN_LABELS } from './artifact-list-column-labels'
 import {
   countArtifactListFilters,
   EMPTY_ARTIFACT_LIST_FILTER,
@@ -56,16 +57,6 @@ function expiresOptions(
   ]
 }
 
-function typeLabel(t: Translate): string {
-  return t('auto.components.artifacts.ArtifactListTableHeader.type', 'Type')
-}
-function updatedLabel(t: Translate): string {
-  return t('auto.components.artifacts.ArtifactListTableHeader.updated', 'Updated')
-}
-function expiresLabel(t: Translate): string {
-  return t('auto.components.artifacts.ArtifactListTableHeader.expires', 'Expires')
-}
-
 export function ArtifactListFilterMenu({
   filter,
   typeOptions,
@@ -102,7 +93,7 @@ export function ArtifactListFilterMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-48">
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>{typeLabel(t)}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{COLUMN_LABELS.type(t)}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="max-h-80 overflow-y-auto scrollbar-sleek">
             {listedTypes.map((option) => (
               <DropdownMenuCheckboxItem
@@ -117,7 +108,7 @@ export function ArtifactListFilterMenu({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>{updatedLabel(t)}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{COLUMN_LABELS.updated(t)}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup
               value={filter.updated}
@@ -137,7 +128,7 @@ export function ArtifactListFilterMenu({
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>{expiresLabel(t)}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{COLUMN_LABELS.expires(t)}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup
               value={filter.expires}
@@ -192,21 +183,21 @@ export function ArtifactListFilterPills({
     <div className="flex flex-wrap items-center gap-1.5">
       {filter.types.length > 0 ? (
         <RailPageFilterPill
-          label={typeLabel(t)}
+          label={COLUMN_LABELS.type(t)}
           value={typeValue}
           onClear={() => onChange({ ...filter, types: [] })}
         />
       ) : null}
       {filter.updated !== 'any' && updatedValue ? (
         <RailPageFilterPill
-          label={updatedLabel(t)}
+          label={COLUMN_LABELS.updated(t)}
           value={updatedValue}
           onClear={() => onChange({ ...filter, updated: 'any' })}
         />
       ) : null}
       {filter.expires !== 'any' && expiresValue ? (
         <RailPageFilterPill
-          label={expiresLabel(t)}
+          label={COLUMN_LABELS.expires(t)}
           value={expiresValue}
           onClear={() => onChange({ ...filter, expires: 'any' })}
         />

@@ -2,6 +2,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { RailPageSortHeader } from '@/components/rail-page/RailPageSortHeader'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { COLUMN_LABELS } from './artifact-list-column-labels'
 import {
   ARTIFACTS_TABLE_GRID_CLASS,
   ARTIFACTS_TABLE_WIDE_ONLY_CLASS
@@ -9,40 +10,12 @@ import {
 import { LIST_TABLE_HEADER_CLASS } from '@/lib/list-interaction/list-table-layout'
 import type { ArtifactListSort, ArtifactListSortField } from './artifact-list-view'
 
-const COLUMNS: readonly {
-  field: ArtifactListSortField
-  key: string
-  fallback: string
-  wideOnly?: boolean
-}[] = [
-  {
-    field: 'name',
-    key: 'auto.components.artifacts.ArtifactListTableHeader.name',
-    fallback: 'Name'
-  },
-  {
-    field: 'type',
-    key: 'auto.components.artifacts.ArtifactListTableHeader.type',
-    fallback: 'Type',
-    wideOnly: true
-  },
-  {
-    field: 'size',
-    key: 'auto.components.artifacts.ArtifactListTableHeader.size',
-    fallback: 'Size',
-    wideOnly: true
-  },
-  {
-    field: 'updated',
-    key: 'auto.components.artifacts.ArtifactListTableHeader.updated',
-    fallback: 'Updated'
-  },
-  {
-    field: 'expires',
-    key: 'auto.components.artifacts.ArtifactListTableHeader.expires',
-    fallback: 'Expires',
-    wideOnly: true
-  }
+const COLUMNS: readonly { field: ArtifactListSortField; wideOnly?: boolean }[] = [
+  { field: 'name' },
+  { field: 'type', wideOnly: true },
+  { field: 'size', wideOnly: true },
+  { field: 'updated' },
+  { field: 'expires', wideOnly: true }
 ]
 
 export function ArtifactListTableHeader({
@@ -71,7 +44,7 @@ export function ArtifactListTableHeader({
         const sortHeader = (
           <RailPageSortHeader
             field={column.field}
-            label={t(column.key, column.fallback)}
+            label={COLUMN_LABELS[column.field](t)}
             sort={sort}
             onSort={onSort}
           />
