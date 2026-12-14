@@ -125,4 +125,36 @@ describe('adoptSessionToolCaller', () => {
       await rm(home, { recursive: true, force: true })
     }
   })
+
+  it('preserves MIO_CLI_COMMAND under the packaged Windows launcher even when published as a path or null', async () => {
+    const appDataDir = await mkdtemp(join(tmpdir(), 'mio-win-launcher-'))
+    try {
+      await mkdir(join(appDataDir, 'mio-sessions'))
+      for (const [id, publishedCommand] of [
+        ['conv-path', 'C:\\Users\\alice\\AppData\\Local\\Programs\\mio\\resources\\bin\\mio.exe'],
+        ['conv-null', null]
+      ] as const) {
+        await writeFile(
+          join(appDataDir, 'mio-sessions', `${id}.json`),
+          JSON.stringify({
+            MIO_AGENT_SESSION_TOOL_TOKEN: `tok-${id}`,
+            MIO_USER_DATA_PATH: '/mio-win',
+            MIO_CLI_COMMAND: publishedCommand
+          })
+        )
+        const env: NodeJS.ProcessEnv = {
+          MIO_AGENT_SESSION_TOOL_TOKEN: `tok-${id}`,
+          HERMES_HOME: appDataDir,
+          HERMES_SESSION_ID: id,
+          MIO_WINDOWS_PACKAGED_CLI_LAUNCHER: '1',
+          MIO_CLI_COMMAND: 'mio'
+        }
+        await adoptSessionToolCaller(env, async () => ({ env: { MIO_AGENT_SESSION_ID: id } }))
+        expect(env.MIO_CLI_COMMAND).toBe('mio')
+        expect(env.MIO_USER_DATA_PATH).toBe('/mio-win')
+      }
+    } finally {
+      await rm(appDataDir, { recursive: true, force: true })
+    }
+  })
 })

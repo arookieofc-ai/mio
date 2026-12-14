@@ -7,6 +7,7 @@ import {
   type RawGiteaPullRequest
 } from './pull-request-mappers'
 import { shouldHideNonOpenReviewOnDefaultBranch } from '../source-control/repo-default-branch'
+import { findOwnedBranchPullRequest } from './pull-request-head-ownership'
 import { getGiteaRepoRef, type GiteaRepoRef } from './repository-ref'
 import { invalidateGiteaPullRequestScan, scanGiteaPullRequests } from './pull-request-scan-cache'
 import {
@@ -152,15 +153,6 @@ async function normalizePullRequest(
   return mapGiteaPullRequest(raw, status)
 }
 
-function matchesBranch(raw: RawGiteaPullRequest, branchName: string): boolean {
-  const ref = raw.head?.ref?.trim()
-  if (ref === branchName) {
-    return true
-  }
-  const label = raw.head?.label?.trim()
-  return label === branchName || label?.endsWith(`:${branchName}`) === true
-}
-
 export async function getGiteaAuthStatus(): Promise<GiteaAuthStatus> {
   const config = getAuthConfig()
   const tokenConfigured = config.token !== null
@@ -278,7 +270,13 @@ export async function getGiteaPullRequestForBranch(
       PULL_REQUEST_PAGE_LIMIT,
       MAX_PULL_REQUEST_PAGES
     )
-    const raw = pullRequests.find((item) => matchesBranch(item, branchName))
+    const raw = await findOwnedBranchPullRequest(pullRequests, {
+      repoPath,
+      branchName,
+      linkedPRNumber,
+      connectionId,
+      localGitOptions: getHostedReviewLocalGitOptions(options)
+    })
     if (raw) {
       const hideOnDefaultBranch = await shouldHideNonOpenReviewOnDefaultBranch({
         state: mapGiteaPullRequestState(raw),

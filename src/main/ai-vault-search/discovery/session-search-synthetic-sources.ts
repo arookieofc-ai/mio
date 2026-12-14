@@ -39,16 +39,26 @@ export function splitSyntheticSessionSource(path: string): SessionSearchSyntheti
 export function sessionSearchEnumeratedContainers(
   candidates: readonly SessionFileCandidate[],
   issues: readonly AiVaultScanIssue[],
-  knownContainers?: readonly string[],
   discoveries: readonly SessionFileDiscovery[] = []
 ): Map<string, Set<string>> {
   const containers = new Map<string, Set<string>>()
-  for (const container of knownContainers ?? []) {
-    containers.set(container, new Set<string>())
-  }
-  // A partial Devin listing cannot prove deletion, even when it returned some rows before failing.
-  for (const { agent, sqliteContainer, files } of discoveries) {
-    if (agent !== 'devin' || !sqliteContainer?.fullyEnumerated) {
+  // A partial or skipped Devin/Mio-journal listing cannot prove deletion, even when it returned some rows.
+  for (const { agent, mioJournal, sqliteContainer, files } of discoveries) {
+    if (!sqliteContainer?.fullyEnumerated) {
+      continue
+    }
+    if (mioJournal) {
+      const ids = containers.get(sqliteContainer.path) ?? new Set<string>()
+      for (const file of files) {
+        const journal = splitMioJournalSessionPath(file.path)
+        if (journal?.dbPath === sqliteContainer.path) {
+          ids.add(journal.mioSessionId)
+        }
+      }
+      containers.set(sqliteContainer.path, ids)
+      continue
+    }
+    if (agent !== 'devin') {
       continue
     }
     const ids = new Set<string>()
@@ -61,7 +71,10 @@ export function sessionSearchEnumeratedContainers(
     containers.set(sqliteContainer.path, ids)
   }
   for (const candidate of candidates) {
-    if (candidate.agent === 'devin' && splitOpenCodeSqliteCandidate(candidate.file.path, 'devin')) {
+    if (
+      (candidate.agent === 'devin' && splitOpenCodeSqliteCandidate(candidate.file.path, 'devin')) ||
+      splitMioJournalSessionPath(candidate.file.path)
+    ) {
       continue
     }
     const synthetic = splitSyntheticSessionSource(candidate.file.path)

@@ -33,3 +33,27 @@ export function marketplaceInstallMoved(
   const installed = marketplaceInstallOf(entry)
   return installed !== null && !isSamePluginSource(installed.plugin, source)
 }
+
+export function trackMarketplaceReplacement(
+  source: { url: string; path?: string },
+  revokeConsent: () => () => Promise<void>
+) {
+  const replacement: {
+    version: string | null
+    repositoryMoved: boolean
+    applyRevokedConsent?: () => Promise<void>
+    beforePublish: (entry: PluginLockEntry | null) => Promise<void>
+  } = {
+    version: null,
+    repositoryMoved: false,
+    async beforePublish(entry) {
+      replacement.version = entry?.version ?? null
+      replacement.repositoryMoved = marketplaceInstallMoved(entry, source)
+      if (replacement.repositoryMoved) {
+        // The content fingerprint does not identify the repository.
+        replacement.applyRevokedConsent = revokeConsent()
+      }
+    }
+  }
+  return replacement
+}

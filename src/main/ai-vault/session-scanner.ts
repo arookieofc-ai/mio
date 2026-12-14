@@ -49,7 +49,7 @@ async function scanAiVaultSessionStores(options: AiVaultScanOptions): Promise<Ai
   // Keep Cursor metadata scoped across discovery and parsing to read the chats tree only once.
   return withSpan('aiVault.scan', (span) =>
     withDevinSessionsDbScan(() =>
-      withCursorChatMetaScan(async () => {
+      withCursorChatMetaScan(options, async () => {
         const limit = options.unlimited
           ? Number.POSITIVE_INFINITY
           : clampPositiveInteger(options.limit, DEFAULT_AI_VAULT_SCAN_LIMIT)

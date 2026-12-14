@@ -13,7 +13,7 @@ type GitBashPathOptions = {
   platform?: NodeJS.Platform
 }
 
-type AsyncGitBashPathOptions = {
+export type AsyncGitBashPathOptions = {
   env?: NodeJS.ProcessEnv
   pathExists?: (path: string) => Promise<boolean>
   platform?: NodeJS.Platform
@@ -187,6 +187,23 @@ export function setGitBashAvailabilityCacheForTests(available: boolean | null): 
   gitBashProbeInFlight = null
 }
 
+/** resolveGitBashPath without blocking the event loop. */
+export async function resolveGitBashPathAsync(
+  options: AsyncGitBashPathOptions = {}
+): Promise<string | null> {
+  const platform = options.platform ?? process.platform
+  if (platform !== 'win32') {
+    return null
+  }
+  const checkPathExists = options.pathExists ?? pathExists
+  for (const candidate of getGitBashCandidatePaths(options.env ?? process.env)) {
+    if (isGitForWindowsBashPath(candidate) && (await checkPathExists(candidate))) {
+      return candidate
+    }
+  }
+  return null
+}
+
 /** isGitBashAvailable without blocking the event loop, for reads a paired client makes. */
 export async function isGitBashAvailableAsync(
   options: AsyncGitBashPathOptions = {}
@@ -195,14 +212,7 @@ export async function isGitBashAvailableAsync(
   if (platform !== 'win32') {
     return false
   }
-  const checkPathExists = options.pathExists ?? pathExists
-  let available = false
-  for (const candidate of getGitBashCandidatePaths(options.env ?? process.env)) {
-    if (isGitForWindowsBashPath(candidate) && (await checkPathExists(candidate))) {
-      available = true
-      break
-    }
-  }
+  const available = (await resolveGitBashPathAsync(options)) !== null
   if (isDefaultAsyncProbeOptions(options)) {
     cachedGitBashAvailability = { available, checkedAt: Date.now() }
   }

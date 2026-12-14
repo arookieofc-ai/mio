@@ -107,10 +107,7 @@ async function runNativeDelete(
     agent === 'codex'
       ? await resolveCodexCommandForDelete()
       : await resolveOpenCodeCommandForDelete()
-  const childEnv: NodeJS.ProcessEnv = { ...process.env, ...env }
-  for (const key of clearInheritedEnv) {
-    delete childEnv[key]
-  }
+  const childEnv = buildNativeDeleteEnv(process.env, env, clearInheritedEnv)
   try {
     const result = await runProcess(
       {
@@ -227,6 +224,33 @@ export function classifySessionDeleteResult(result: {
     outcome: 'failed',
     error: result.output || `Session delete command exited with code ${String(result.code)}.`
   }
+}
+
+/** Build the native delete child env, matching Windows env keys case-insensitively. */
+export function buildNativeDeleteEnv(
+  baseEnv: NodeJS.ProcessEnv,
+  overrides: Record<string, string>,
+  clearInheritedEnv: readonly string[],
+  platform: NodeJS.Platform = process.platform
+): NodeJS.ProcessEnv {
+  const childEnv: NodeJS.ProcessEnv = { ...baseEnv }
+  const caseInsensitive = platform === 'win32'
+  const normalize = (key: string) => (caseInsensitive ? key.toUpperCase() : key)
+  const keysToClear = new Set(clearInheritedEnv.map(normalize))
+  const overrideKeys = caseInsensitive ? new Set(Object.keys(overrides).map(normalize)) : null
+
+  for (const key of Object.keys(childEnv)) {
+    const normalized = normalize(key)
+    if (keysToClear.has(normalized) || overrideKeys?.has(normalized)) {
+      delete childEnv[key]
+    }
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!keysToClear.has(normalize(key))) {
+      childEnv[key] = value
+    }
+  }
+  return childEnv
 }
 
 function dirnameOf(path: string): string {

@@ -7,7 +7,6 @@ import type { AiVaultSession } from '../../../shared/ai-vault/contracts/ai-vault
 import { inSessionParseFileLane } from './session-parse-file-lane'
 import { activeAntigravityWorkspaceResolver } from '../scanners/antigravity/antigravity-workspace-scan'
 import { createAntigravitySessionResumeState } from '../scanners/antigravity/session-scanner-antigravity-parser'
-import { isAntigravityChunkTranscriptPath } from '../scanners/antigravity/session-scanner-antigravity-paths'
 import { createCodexSessionResumeState } from '../scanners/codex/session-scanner-codex-parser'
 import { createDroidSessionResumeState } from '../scanners/droid/session-scanner-droid-parser'
 import { createMessageGraphSessionResumeState } from '../scanners/session-scanner-graph-parsers'
@@ -17,7 +16,11 @@ import { createCopilotSessionResumeState } from '../scanners/copilot/session-sca
 import { createCursorSessionResumeState } from '../scanners/cursor/session-scanner-cursor-parser'
 import { countSubagentTranscripts } from '../scanners/claude/session-scanner-subagent-transcripts'
 import { countOmpSubagentTranscripts } from '../scanners/omp/session-scanner-omp-subagent-transcripts'
-import type { ResumableSessionParseState, SessionFileCandidate } from '../session-scanner-types'
+import {
+  fileVersionStamp,
+  type ResumableSessionParseState,
+  type SessionFileCandidate
+} from '../session-scanner-types'
 import { refreshCachedCodexTitle } from '../scanners/codex/session-scanner-codex-cached-title'
 import {
   getSessionParseCacheEntry,
@@ -80,9 +83,7 @@ function resumableStateFactoryFor(
       return (messages) => createMessageGraphSessionResumeState(agent, candidate.file, messages)
     }
     case 'antigravity':
-      return isAntigravityChunkTranscriptPath(candidate.file.path)
-        ? null
-        : (messages) => createAntigravitySessionResumeState(candidate.file, messages)
+      return (messages) => createAntigravitySessionResumeState(candidate.file, messages)
     case 'devin':
     case 'grok':
     case 'hermes':
@@ -150,12 +151,13 @@ function sessionParseCacheCoversTranscript(
   platform: NodeJS.Platform
 ): boolean {
   const { file } = candidate
+  const stamp = fileVersionStamp(file)
   const entry = getSessionParseCacheEntry(key)
   return (
     entry !== undefined &&
     entry.platform === platform &&
     entry.mtimeMs === file.mtimeMs &&
-    (entry.sizeBytes === null || file.sizeBytes === undefined || entry.sizeBytes === file.sizeBytes)
+    (entry.sizeBytes === null || stamp === undefined || entry.sizeBytes === stamp)
   )
 }
 
@@ -242,7 +244,7 @@ async function parseCachedInLane(
     storeSessionParseCacheEntry(key, {
       agent: candidate.agent,
       mtimeMs: file.mtimeMs,
-      sizeBytes: file.sizeBytes ?? null,
+      sizeBytes: fileVersionStamp(file) ?? null,
       platform,
       session: enriched.session,
       // Preserve transcript work while refused sidecars stay unknown for a metadata-only retry.
@@ -268,7 +270,7 @@ async function parseCachedInLane(
   storeSessionParseCacheEntry(key, {
     agent: candidate.agent,
     mtimeMs: file.mtimeMs,
-    sizeBytes: file.sizeBytes ?? null,
+    sizeBytes: fileVersionStamp(file) ?? null,
     platform,
     session: enriched.session,
     sidecar: enriched.refused ? 'unknown' : file.sidecar,

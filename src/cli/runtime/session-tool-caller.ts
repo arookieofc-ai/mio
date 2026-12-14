@@ -67,6 +67,9 @@ async function applyPublishedSessionCliEnv(env: NodeJS.ProcessEnv, token: string
     return
   }
   for (const key of SHARED_TOOL_PROCESS_CLI_ENV) {
+    if (key === 'MIO_CLI_COMMAND' && env.MIO_WINDOWS_PACKAGED_CLI_LAUNCHER === '1') {
+      continue
+    }
     if (!(key in published)) {
       continue
     }

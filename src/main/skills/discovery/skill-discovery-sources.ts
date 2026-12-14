@@ -109,6 +109,7 @@ function providerRepoSources(
 const PROJECT_SKILL_FOLDERS: readonly (readonly [AgentType, string, SkillProvider[]])[] = [
   ['codex', '.codex', ['codex']],
   ['cursor', '.cursor', ['agent-skills']],
+  ['droid', '.factory', ['agent-skills']],
   ['copilot', '.github', ['agent-skills']],
   ['qoder', '.qoder', ['agent-skills']],
   ['opencode', '.opencode', ['agent-skills']],
@@ -136,6 +137,15 @@ export function buildSkillDiscoverySources(
   const hermesSkillsRoot = args.pathApi
     ? pathApi.join(home, '.hermes', 'skills')
     : (resolveEnvironmentHermesSkillsRoot() ?? resolveDefaultHermesSkillsRoot({ homeDir: home }))
+  const agentHome = (owner: AgentType, label: string, ...folders: string[]) =>
+    source(
+      `home-${owner}`,
+      `${label} home`,
+      pathApi.join(home, ...folders, 'skills'),
+      'home',
+      ['agent-skills'],
+      owner
+    )
   const roots: SkillScanRoot[] = [
     // Why: Codex reads `.agents/skills` today; this legacy home still holds older installs.
     source(
@@ -167,64 +177,16 @@ export function buildSkillDiscoverySources(
     // folded into one scan, so it keeps the relocated root alone.
     ...providerHomeSources(home, pathApi, providerRootOverrides, !args.pathApi),
     // Why: discovery-only agent folders; installs for these agents go to the canonical root.
-    source(
-      'home-opencode',
-      'OpenCode home',
-      pathApi.join(home, '.config', 'opencode', 'skills'),
-      'home',
-      ['agent-skills'],
-      'opencode'
-    ),
-    source(
-      'home-pi',
-      'Pi home',
-      pathApi.join(home, '.pi', 'agent', 'skills'),
-      'home',
-      ['agent-skills'],
-      'pi'
-    ),
-    source(
-      'home-omp',
-      'OMP home',
-      pathApi.join(home, '.omp', 'agent', 'skills'),
-      'home',
-      ['agent-skills'],
-      'omp'
-    ),
-    source(
-      'home-qoder',
-      'Qoder home',
-      pathApi.join(home, '.qoder', 'skills'),
-      'home',
-      ['agent-skills'],
-      'qoder'
-    ),
+    agentHome('droid', 'Droid', '.factory'),
+    agentHome('opencode', 'OpenCode', '.config', 'opencode'),
+    agentHome('pi', 'Pi', '.pi', 'agent'),
+    agentHome('omp', 'OMP', '.omp', 'agent'),
+    agentHome('qoder', 'Qoder', '.qoder'),
     source('home-hermes', 'Hermes home', hermesSkillsRoot, 'home', ['agent-skills'], 'hermes'),
-    source(
-      'home-prime-agent',
-      'Prime Agent home',
-      pathApi.join(home, '.prime', 'agent', 'skills'),
-      'home',
-      ['agent-skills'],
-      'prime-agent'
-    ),
-    // Why: Muse installs to `.agents/skills` but also reads XDG config home.
-    source(
-      'home-muse',
-      'Muse home',
-      pathApi.join(home, '.config', 'muse', 'skills'),
-      'home',
-      ['agent-skills'],
-      'muse'
-    ),
-    source(
-      'home-copilot',
-      'Copilot home',
-      pathApi.join(home, '.copilot', 'skills'),
-      'home',
-      ['agent-skills'],
-      'copilot'
-    ),
+    agentHome('prime-agent', 'Prime Agent', '.prime', 'agent'),
+    // Muse also reads its XDG config home.
+    agentHome('muse', 'Muse', '.config', 'muse'),
+    agentHome('copilot', 'Copilot', '.copilot'),
     // Cursor writes its own built-in skills here; they cannot be deleted like a user's.
     source(
       'home-cursor-builtin',
