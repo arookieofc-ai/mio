@@ -3,6 +3,23 @@ import { radii, spacing } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { LIST_LEADING_INSET, LIST_ROW_PADDING } from '../../../components/list/ListGroup'
 
+const sourceFilterRow = () => ({
+  flexDirection: 'row' as const,
+  flexWrap: 'wrap' as const,
+  gap: spacing.xs
+})
+const selectedSourceFilter = (backgroundColor: string, borderColor: string) => ({
+  backgroundColor,
+  borderColor
+})
+const selectedSourceFilterText = (color: string) => ({ color, fontWeight: '600' as const })
+const sourceListNotice = (color: string) => ({
+  fontSize: 13,
+  color,
+  paddingHorizontal: LIST_ROW_PADDING,
+  paddingBottom: spacing.sm
+})
+
 export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) => ({
   root: {
     flex: 1,
@@ -47,11 +64,7 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     gap: spacing.sm,
     zIndex: 2
   },
-  tabRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs
-  },
+  tabRow: sourceFilterRow(),
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -62,23 +75,13 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     borderWidth: 1,
     borderColor: colors.borderSubtle
   },
-  tabSelected: {
-    backgroundColor: colors.sheetGroup,
-    borderColor: colors.textSecondary
-  },
+  tabSelected: selectedSourceFilter(colors.sheetGroup, colors.textSecondary),
   tabText: {
     fontSize: 13,
     color: colors.textSecondary
   },
-  tabTextSelected: {
-    color: colors.textPrimary,
-    fontWeight: '600'
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs
-  },
+  tabTextSelected: selectedSourceFilterText(colors.textPrimary),
+  chipRow: sourceFilterRow(),
   chip: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
@@ -86,18 +89,12 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     borderWidth: 1,
     borderColor: colors.borderSubtle
   },
-  chipSelected: {
-    backgroundColor: colors.sheetGroup,
-    borderColor: colors.textSecondary
-  },
+  chipSelected: selectedSourceFilter(colors.sheetGroup, colors.textSecondary),
   chipText: {
     fontSize: 12,
     color: colors.textSecondary
   },
-  chipTextSelected: {
-    color: colors.textPrimary,
-    fontWeight: '600'
-  },
+  chipTextSelected: selectedSourceFilterText(colors.textPrimary),
   crossRepo: {
     backgroundColor: colors.sheetGroup,
     borderRadius: radii.surface,
@@ -137,18 +134,8 @@ export const smartWorkspaceSourceDrawerStylesSheet = themedStyleSheet((colors) =
     fontWeight: '600',
     color: colors.bgBase
   },
-  notice: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    paddingHorizontal: LIST_ROW_PADDING,
-    paddingBottom: spacing.sm
-  },
-  errorNotice: {
-    fontSize: 13,
-    color: colors.statusRed,
-    paddingHorizontal: LIST_ROW_PADDING,
-    paddingBottom: spacing.sm
-  },
+  notice: sourceListNotice(colors.textSecondary),
+  errorNotice: sourceListNotice(colors.statusRed),
   loading: {
     paddingVertical: spacing.lg,
     alignItems: 'center'
