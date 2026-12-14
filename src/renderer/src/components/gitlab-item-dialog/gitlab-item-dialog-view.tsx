@@ -9,14 +9,14 @@ import {
   SheetDescription,
   SheetTitle
 } from '@/components/ui/sheet'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasBoundedCommentBodyText } from '@/lib/source-control/review/comments/comment-body-submit-state'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import type { GitLabWorkItem } from '../../../../shared/gitlab/gitlab-types'
 import { normalizeGitLabLabels, StateBadge } from './gitlab-item-dialog-parts'
-import { GitLabConversationTab } from './gitlab-conversation-tab'
-import { GitLabDescriptionTab } from './gitlab-description-tab'
+import { GitLabConversation } from './gitlab-conversation'
+import { GitLabDescription } from './gitlab-description'
 import { GitLabFilesTab } from './gitlab-files-tab'
 import { GitLabPipelineTab } from './gitlab-pipeline-tab'
 import type { GitLabDetailsEditing } from './use-gitlab-details-editing'
@@ -38,6 +38,8 @@ type Props = {
   handleRefresh: () => void
   updateCommentDraft: (value: string) => void
 }
+
+const CONTENT_SCROLL_CLASS = 'min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-sleek'
 
 export function GitLabItemDialogView({
   item,
@@ -64,6 +66,22 @@ export function GitLabItemDialogView({
   const visibleTitle = details?.item.title || item?.title || ''
   const visibleLabels = normalizeGitLabLabels(details?.item.labels ?? item?.labels ?? [])
   const canSubmitComment = hasBoundedCommentBodyText(commentDraft)
+  // Why: a failed reread keeps the loaded content; the error replaces nothing and the write owns its feedback.
+  const detailsError =
+    error && !details ? (
+      <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>
+    ) : null
+  const overview = item ? (
+    <div className="space-y-4">
+      <GitLabDescription
+        item={item}
+        state={state}
+        detailsEditing={detailsEditing}
+        reviewActions={reviewActions}
+      />
+      <GitLabConversation item={item} state={state} reviewActions={reviewActions} />
+    </div>
+  ) : null
 
   return (
     <Sheet open={item !== null} onOpenChange={(open) => !open && onClose()}>
@@ -116,7 +134,7 @@ export function GitLabItemDialogView({
                     </div>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -145,20 +163,12 @@ export function GitLabItemDialogView({
               </div>
             </header>
 
-            <Tabs defaultValue="description" className="flex min-h-0 flex-1 flex-col">
-              <TabsList className="mx-5 mt-3 self-start">
-                <TabsTrigger value="description">
-                  {t('auto.components.GitLabItemDialog.908d8d2a73', 'Description')}
-                </TabsTrigger>
-                <TabsTrigger value="conversation">
-                  {t('auto.components.GitLabItemDialog.c996e2962c', 'Conversation')}
-                  {details?.comments?.length ? (
-                    <span className="ml-1.5 rounded-full bg-muted px-1.5 text-[10px] font-medium">
-                      {details.comments.length}
-                    </span>
-                  ) : null}
-                </TabsTrigger>
-                {isMR ? (
+            {isMR ? (
+              <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
+                <TabsList className="mx-5 mt-3 self-start">
+                  <TabsTrigger value="overview">
+                    {t('auto.components.GitLabItemDialog.overview', 'Overview')}
+                  </TabsTrigger>
                   <TabsTrigger value="files">
                     {t('auto.components.GitLabItemDialog.be3d291837', 'Files')}
                     {details?.files?.length ? (
@@ -167,8 +177,6 @@ export function GitLabItemDialogView({
                       </span>
                     ) : null}
                   </TabsTrigger>
-                ) : null}
-                {isMR ? (
                   <TabsTrigger value="pipeline">
                     {t('auto.components.GitLabItemDialog.02cbe2de44', 'Pipeline')}
                     {details?.pipelineJobs?.length ? (
@@ -177,27 +185,22 @@ export function GitLabItemDialogView({
                       </span>
                     ) : null}
                   </TabsTrigger>
-                ) : null}
-              </TabsList>
-
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-sleek">
-                {/* Why: a failed reread keeps the loaded content; the error replaces nothing and the write owns its feedback. */}
-                {error && !details ? (
-                  <div className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                    {error}
-                  </div>
-                ) : null}
-                <GitLabDescriptionTab
-                  item={item}
-                  state={state}
-                  detailsEditing={detailsEditing}
-                  reviewActions={reviewActions}
-                />
-                <GitLabConversationTab item={item} state={state} reviewActions={reviewActions} />
-                <GitLabFilesTab item={item} state={state} reviewActions={reviewActions} />
-                <GitLabPipelineTab item={item} state={state} pipelineActions={pipelineActions} />
+                </TabsList>
+                <div className={CONTENT_SCROLL_CLASS}>
+                  {detailsError}
+                  <TabsContent value="overview" className="mt-0">
+                    {overview}
+                  </TabsContent>
+                  <GitLabFilesTab item={item} state={state} reviewActions={reviewActions} />
+                  <GitLabPipelineTab item={item} state={state} pipelineActions={pipelineActions} />
+                </div>
+              </Tabs>
+            ) : (
+              <div className={CONTENT_SCROLL_CLASS}>
+                {detailsError}
+                {overview}
               </div>
-            </Tabs>
+            )}
 
             <footer className="flex-none space-y-3 border-t border-border/40 px-5 py-3">
               <div className="flex items-end gap-2">

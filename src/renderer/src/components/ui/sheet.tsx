@@ -51,8 +51,9 @@ const sheetContentVariants = cva(
   {
     variants: {
       side: {
+        // Offset below the fixed Windows/Linux window-controls overlay (0px on macOS/web) so right-sheet header actions stay clear of it.
         right:
-          'inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-[560px]',
+          'top-[var(--window-controls-height,0px)] bottom-0 right-0 h-[calc(100%-var(--window-controls-height,0px))] w-3/4 border-t border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-[560px]',
         left: 'inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-[560px]',
         top: 'inset-x-0 top-0 h-auto border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
         bottom:

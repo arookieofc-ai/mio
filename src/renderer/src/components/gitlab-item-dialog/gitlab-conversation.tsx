@@ -1,5 +1,3 @@
-import { LoaderCircle } from 'lucide-react'
-import { TabsContent } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import type { GitLabWorkItem } from '../../../../shared/gitlab/gitlab-types'
 import { CommentCard } from './gitlab-item-dialog-parts'
@@ -12,17 +10,24 @@ type Props = {
   reviewActions: GitLabReviewActions
 }
 
-export function GitLabConversationTab({ item, state, reviewActions }: Props) {
+export function GitLabConversation({ item, state, reviewActions }: Props) {
   const t = useTranslate()
-  const { details, loading, resolvingThreadId } = state
+  const { details, resolvingThreadId } = state
+  if (!details) {
+    return null
+  }
   const isMR = item.type === 'mr'
   return (
-    <TabsContent value="conversation" className="mt-0 space-y-3">
-      {loading && !details ? (
-        <div className="flex items-center justify-center py-12">
-          <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
-        </div>
-      ) : details?.comments?.length ? (
+    <section className="space-y-3 border-t border-border/40 pt-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold">
+        {t('auto.components.GitLabItemDialog.c996e2962c', 'Conversation')}
+        {details.comments.length > 0 ? (
+          <span className="rounded-full bg-muted px-1.5 text-3xs font-medium text-muted-foreground">
+            {details.comments.length}
+          </span>
+        ) : null}
+      </h3>
+      {details.comments.length > 0 ? (
         details.comments.map((comment) => (
           <CommentCard
             key={comment.id}
@@ -39,6 +44,6 @@ export function GitLabConversationTab({ item, state, reviewActions }: Props) {
           {t('auto.components.GitLabItemDialog.85a8170279', 'No comments yet.')}
         </p>
       )}
-    </TabsContent>
+    </section>
   )
 }
