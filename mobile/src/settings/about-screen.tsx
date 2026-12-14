@@ -6,7 +6,7 @@ import { MioLogo } from '../components/icons/MioLogo'
 import { LIST_LEADING_INSET, ListRow } from '../components/list/ListGroup'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { PRODUCT_NAME } from '../../../src/shared/app-lifecycle/identity/product-name'
-import { spacing, typography } from '../theme/mobile-theme'
+import { spacing, typography, type MobilePalette } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { SettingsScreen, SettingsSection } from './settings-screen-frame'
@@ -78,6 +78,13 @@ export default function AboutScreen({
   )
 }
 
+const footerText = <M extends number>(top: M, colors: MobilePalette, key: keyof MobilePalette) => ({
+  marginTop: top,
+  textAlign: 'center' as const,
+  fontSize: typography.metaSize,
+  color: colors[key]
+})
+
 const stylesSheet = themedStyleSheet((colors) => ({
   brand: {
     alignItems: 'center',
@@ -94,16 +101,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     color: colors.textMuted,
     marginTop: spacing.xs
   },
-  versionText: {
-    marginTop: spacing.lg,
-    textAlign: 'center',
-    fontSize: typography.metaSize,
-    color: colors.textMuted
-  },
-  errorText: {
-    marginTop: spacing.sm,
-    textAlign: 'center',
-    fontSize: typography.metaSize,
-    color: colors.statusRed
-  }
+  versionText: footerText(spacing.lg, colors, 'textMuted'),
+  errorText: footerText(spacing.sm, colors, 'statusRed')
 }))
