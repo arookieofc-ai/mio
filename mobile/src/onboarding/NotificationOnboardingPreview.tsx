@@ -1,25 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Animated, Easing, Text, View } from 'react-native'
 import { MioLogo } from '../components/icons/MioLogo'
-import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { PRODUCT_NAME } from '../../../src/shared/app-lifecycle/identity/product-name'
 import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useReducedMotionEnabled } from '../platform/accessibility/use-reduced-motion'
-
-function sampleNotifications(t: Translate) {
-  return [
-    {
-      title: t('onboarding.notificationOnboardingPreview.codexFinished', 'Codex finished'),
-      body: t('onboarding.notificationOnboardingPreview.testsPassing', 'Tests are passing.')
-    },
-    {
-      title: t('onboarding.notificationOnboardingPreview.claudeNeedsInput', 'Claude needs input'),
-      body: t('onboarding.notificationOnboardingPreview.waitingOnYou', 'Waiting on you.')
-    }
-  ] as const
-}
 
 const ENTER_MS = 676
 const EXIT_MS = 416
@@ -36,7 +22,16 @@ type Props = {
 export function NotificationOnboardingPreview({ active }: Props) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
-  const notifications = sampleNotifications(t)
+  const finished = t('onboarding.notificationOnboardingPreview.codexFinished', 'Codex finished')
+  const testsPassing = t(
+    'onboarding.notificationOnboardingPreview.testsPassing',
+    'Tests are passing.'
+  )
+  const needsInput = t(
+    'onboarding.notificationOnboardingPreview.claudeNeedsInput',
+    'Claude needs input'
+  )
+  const waiting = t('onboarding.notificationOnboardingPreview.waitingOnYou', 'Waiting on you.')
   const reduceMotion = useReducedMotionEnabled()
   const first = useRef(new Animated.Value(0)).current
   const second = useRef(new Animated.Value(0)).current
@@ -91,20 +86,16 @@ export function NotificationOnboardingPreview({ active }: Props) {
       style={styles.stack}
     >
       <Animated.View style={bannerMotion(first)}>
-        <SampleBanner notification={notifications[0]} />
+        <SampleBanner heading={finished} body={testsPassing} />
       </Animated.View>
       <Animated.View style={bannerMotion(second)}>
-        <SampleBanner notification={notifications[1]} />
+        <SampleBanner heading={needsInput} body={waiting} />
       </Animated.View>
     </View>
   )
 }
 
-function SampleBanner({
-  notification
-}: {
-  notification: ReturnType<typeof sampleNotifications>[number]
-}) {
+function SampleBanner({ heading, body }: { heading: string; body: string }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
   return (
@@ -118,10 +109,10 @@ function SampleBanner({
           <Text style={styles.now}>{t('onboarding.notificationOnboardingPreview.now', 'now')}</Text>
         </View>
         <Text style={styles.cardTitle} numberOfLines={1}>
-          {notification.title}
+          {heading}
         </Text>
         <Text style={styles.cardBody} numberOfLines={1}>
-          {notification.body}
+          {body}
         </Text>
       </View>
     </View>
