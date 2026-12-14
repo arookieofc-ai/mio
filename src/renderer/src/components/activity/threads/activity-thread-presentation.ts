@@ -79,24 +79,28 @@ export function activityThreadResponseRenderPreview({
   ).trimEnd()}...`
 }
 
+const FAILED_ACTIVITY_COPY = { title: 'Agent failed', meta: 'failed' }
+const INTERRUPTED_ACTIVITY_COPY = { title: 'Agent interrupted', meta: 'interrupted' }
+const FINISHED_ACTIVITY_COPY = { title: 'Agent finished', meta: 'completed' }
+const ACTIVITY_COMPLETION_COPY = new Map([
+  ['failure', FAILED_ACTIVITY_COPY],
+  // A turn cut short by anything but the user reads as a fault.
+  ['interruption', FAILED_ACTIVITY_COPY],
+  ['cancellation', INTERRUPTED_ACTIVITY_COPY],
+  ['superseded', INTERRUPTED_ACTIVITY_COPY],
+  ['unconfirmed', { title: 'Couldn’t confirm agent finished', meta: 'unconfirmed' }],
+  ['success', FINISHED_ACTIVITY_COPY],
+  [null, FINISHED_ACTIVITY_COPY]
+] as const)
+
 export function agentTitle(event: ActivityEvent): string {
   if (event.state === 'working') {
     return 'Agent working'
   }
   if (event.state === 'done') {
-    switch (agentMainAgentVerdict(event.entry)) {
-      // A turn cut short by anything but the user is a fault, as a failure is.
-      case 'failure':
-      case 'interruption':
-        return 'Agent failed'
-      case 'cancellation':
-      case 'superseded':
-        return 'Agent interrupted'
-      case 'unconfirmed':
-        return 'Couldn’t confirm agent finished'
-      case 'success':
-      case null:
-        return 'Agent finished'
+    const copy = ACTIVITY_COMPLETION_COPY.get(agentMainAgentVerdict(event.entry))
+    if (copy) {
+      return copy.title
     }
   }
   return event.state === 'waiting' ? 'Agent waiting for input' : 'Agent needs input'
@@ -120,18 +124,9 @@ export function agentMeta(event: ActivityEvent): string {
     return `${agent} ${event.state}`
   }
   if (event.state === 'done') {
-    switch (agentMainAgentVerdict(event.entry)) {
-      case 'failure':
-      case 'interruption':
-        return `${agent} failed`
-      case 'cancellation':
-      case 'superseded':
-        return `${agent} interrupted`
-      case 'unconfirmed':
-        return `${agent} unconfirmed`
-      case 'success':
-      case null:
-        return `${agent} completed`
+    const copy = ACTIVITY_COMPLETION_COPY.get(agentMainAgentVerdict(event.entry))
+    if (copy) {
+      return `${agent} ${copy.meta}`
     }
   }
   return event.state === 'waiting' ? `${agent} waiting` : `${agent} blocked`
