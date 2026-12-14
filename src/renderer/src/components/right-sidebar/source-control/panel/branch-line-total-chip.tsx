@@ -29,30 +29,24 @@ function buildAccessibleLabel(added: number, removed: number, t: Translate = tra
 }
 
 // Expose the split in the label because the unfocusable chip's hover panel is inaccessible to keyboard users.
-function appendTestSplitToLabel(
-  label: string,
-  testAdded: number,
-  testRemoved: number,
-  t: Translate = translate
-): string {
-  return t(
-    'auto.components.right.sidebar.source.control.branch.line.total.chip.4c1f70ba92',
-    '{{value0}} — test code: {{value1}} lines added, {{value2}} lines deleted',
-    { value0: label, value1: testAdded, value2: testRemoved }
-  )
-}
-
-function appendGeneratedSplitToLabel(
+function appendSplitLabel(
+  kind: 'test' | 'generated',
   label: string,
   added: number,
-  removed: number,
-  t: Translate = translate
-): string {
-  return t(
-    'auto.components.right.sidebar.source.control.branch.line.total.chip.7f3e1a9c24',
-    '{{value0}} — generated: {{value1}} lines added, {{value2}} lines deleted',
-    { value0: label, value1: added, value2: removed }
-  )
+  removed: number
+) {
+  const values = { value0: label, value1: added, value2: removed }
+  return kind === 'test'
+    ? translate(
+        'auto.components.right.sidebar.source.control.branch.line.total.chip.4c1f70ba92',
+        '{{value0}} — test code: {{value1}} lines added, {{value2}} lines deleted',
+        values
+      )
+    : translate(
+        'auto.components.right.sidebar.source.control.branch.line.total.chip.7f3e1a9c24',
+        '{{value0}} — generated: {{value1}} lines added, {{value2}} lines deleted',
+        values
+      )
 }
 
 type LineTotalSplitRow = { key: string; label: string; added: number; removed: number }
@@ -143,14 +137,14 @@ export const SourceControlBranchLineTotalChip = React.memo(
       let label = buildAccessibleLabel(added, removed)
       // Zero test share still shows in the hover panel; don't announce noise.
       if (testAdded != null && testRemoved != null && (testAdded > 0 || testRemoved > 0)) {
-        label = appendTestSplitToLabel(label, testAdded, testRemoved)
+        label = appendSplitLabel('test', label, testAdded, testRemoved)
       }
       if (
         generatedAdded != null &&
         generatedRemoved != null &&
         (generatedAdded > 0 || generatedRemoved > 0)
       ) {
-        label = appendGeneratedSplitToLabel(label, generatedAdded, generatedRemoved)
+        label = appendSplitLabel('generated', label, generatedAdded, generatedRemoved)
       }
       return label
     }, [added, removed, testAdded, testRemoved, generatedAdded, generatedRemoved])
