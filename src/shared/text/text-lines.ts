@@ -46,10 +46,8 @@ export function normalizeCrlfLineEndings(value: string): string {
     return value
   }
 
-  let normalized = value.slice(0, crlfStart)
-  let chunkStart = crlfStart + 2
-  normalized += '\n'
-  crlfStart = value.indexOf('\r\n', chunkStart)
+  let normalized = ''
+  let chunkStart = 0
 
   while (crlfStart !== -1) {
     normalized += value.slice(chunkStart, crlfStart)
