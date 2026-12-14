@@ -2,6 +2,7 @@
 
 import type { AgentUsageTokenTotals } from '../../../shared/agent-usage/analytics/usage-analytics-types'
 import type { UsageEventAttribution } from '../worktree-attribution/usage-event-attribution'
+import type { UsageSessionRollupInput } from './usage-token-rollups'
 
 export type UsageAttributedEventFields = AgentUsageTokenTotals &
   UsageEventAttribution & {
@@ -29,22 +30,11 @@ export type UsageLocationModelBreakdown<TMetric> = UsageBreakdownRow<
   TMetric
 >
 
-export type UsageSession<TMetric> = {
-  sessionId: string
-  firstTimestamp: string
-  lastTimestamp: string
-  primaryModel: string | null
+export type UsageSession<TMetric> = UsageSessionRollupInput & {
   hasMixedModels: boolean
-  primaryProjectLabel: string
   hasMixedLocations: boolean
   primaryWorktreeId: string | null
   primaryRepoId: string | null
-  eventCount: number
-  totalInputTokens: number
-  totalCachedInputTokens: number
-  totalOutputTokens: number
-  totalReasoningOutputTokens: number
-  totalTokens: number
   locationBreakdown: UsageLocationBreakdown<TMetric>[]
   modelBreakdown: UsageModelBreakdown<TMetric>[]
   locationModelBreakdown: UsageLocationModelBreakdown<TMetric>[]
