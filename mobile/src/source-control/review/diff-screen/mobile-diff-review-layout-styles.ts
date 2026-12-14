@@ -3,12 +3,11 @@ import { radii, spacing, typography } from '../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 import { reviewLabel, reviewRetryStyles, reviewRow } from '../../source-control-style-builders'
 
+const reviewCanvas = (backgroundColor: string) => ({ flex: 1, backgroundColor })
+
 export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
   screen: { flex: 1 },
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
+  safeArea: reviewCanvas(colors.bgBase),
   staleText: reviewLabel(colors.statusAmber, typography.metaSize, '700'),
   fileNotes: {
     gap: spacing.xs,
@@ -76,10 +75,7 @@ export const mobileDiffReviewLayoutStylesSheet = themedStyleSheet((colors) => ({
     flex: 1
   },
   threadLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  diffList: {
-    flex: 1,
-    backgroundColor: colors.bgBase
-  },
+  diffList: reviewCanvas(colors.bgBase),
   // On the page the rows run as wide as the longest line and scroll sideways together. A sideways scroller inside
   // the vertical list keeps each swipe on one axis, as nested scrollers do in WebKit.
   diffListContent: {
