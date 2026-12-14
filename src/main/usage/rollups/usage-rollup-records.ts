@@ -10,28 +10,24 @@ export type UsageAttributedEventFields = AgentUsageTokenTotals &
     model: string | null
   }
 
-export type UsageLocationBreakdown<TMetric> = AgentUsageTokenTotals & {
+type UsageBreakdownRow<TIdentity, TMetric> = AgentUsageTokenTotals &
+  TIdentity & { eventCount: number } & TMetric
+type UsageBreakdownLocation = Pick<UsageEventAttribution, 'repoId' | 'worktreeId'> & {
   locationKey: string
-  projectLabel: string
-  repoId: string | null
-  worktreeId: string | null
-  eventCount: number
-} & TMetric
+}
+type UsageBreakdownModel = { modelKey: string; modelLabel: string }
 
-export type UsageModelBreakdown<TMetric> = AgentUsageTokenTotals & {
-  modelKey: string
-  modelLabel: string
-  eventCount: number
-} & TMetric
+export type UsageLocationBreakdown<TMetric> = UsageBreakdownRow<
+  UsageBreakdownLocation & Pick<UsageEventAttribution, 'projectLabel'>,
+  TMetric
+>
 
-export type UsageLocationModelBreakdown<TMetric> = AgentUsageTokenTotals & {
-  locationKey: string
-  modelKey: string
-  modelLabel: string
-  repoId: string | null
-  worktreeId: string | null
-  eventCount: number
-} & TMetric
+export type UsageModelBreakdown<TMetric> = UsageBreakdownRow<UsageBreakdownModel, TMetric>
+
+export type UsageLocationModelBreakdown<TMetric> = UsageBreakdownRow<
+  UsageBreakdownLocation & UsageBreakdownModel,
+  TMetric
+>
 
 export type UsageSession<TMetric> = {
   sessionId: string
