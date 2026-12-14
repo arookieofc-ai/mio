@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native'
 
+import { reviewLabel, reviewRow } from '../../source-control/source-control-style-builders'
 import { spacing, radii, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet } from '../../theme/themed-styles'
 
@@ -51,36 +52,20 @@ export const mobileSessionReaderStylesSheet = themedStyleSheet((colors) => ({
   diffNotesTitleRow: {
     minWidth: 0,
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs
+    ...reviewRow('center', spacing.xs)
   },
-  diffNotesTitle: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
-  },
-  diffNotesActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs
-  },
+  diffNotesTitle: reviewLabel(colors.textSecondary, typography.metaSize, '600'),
+  diffNotesActions: reviewRow('center', spacing.xs),
   diffNotesActionButton: {
     minHeight: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    ...reviewRow('center', spacing.xs),
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     borderRadius: radii.control,
     paddingHorizontal: spacing.sm,
     backgroundColor: colors.bgRaised
   },
-  diffNotesActionText: {
-    color: colors.textSecondary,
-    fontSize: typography.metaSize,
-    fontWeight: '600'
-  },
+  diffNotesActionText: reviewLabel(colors.textSecondary, typography.metaSize, '600'),
   diffLineBlock: {
     marginBottom: spacing.xs
   },
