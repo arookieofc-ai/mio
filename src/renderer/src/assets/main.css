@@ -3897,7 +3897,8 @@ html.native-shell .app-layout {
 }
 
 @keyframes onboarding-launch-demo-new-tab {
-  0% {
+  0%,
+  94% {
     max-width: 0;
     padding-inline: 0;
     border-width: 0;
@@ -3907,22 +3908,15 @@ html.native-shell .app-layout {
     padding-inline: 8px;
     border-width: 1px;
   }
-  94% {
-    max-width: 0;
-    padding-inline: 0;
-    border-width: 0;
-  }
 }
 
 @keyframes onboarding-launch-demo-terminal {
-  0% {
+  0%,
+  94% {
     visibility: hidden;
   }
   57% {
     visibility: visible;
-  }
-  94% {
-    visibility: hidden;
   }
 }
 
