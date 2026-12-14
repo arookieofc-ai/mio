@@ -19,27 +19,15 @@ type DayTotals = {
 
 const DEFAULT_DAY_LIMIT = 30
 
-function claudeTotals(entry: UsageMultiMetricSources['claude']['daily'][number]): DayTotals {
-  return {
-    totalTokens:
-      entry.inputTokens + entry.outputTokens + entry.cacheReadTokens + entry.cacheWriteTokens,
-    cachedTokens: entry.cacheReadTokens + entry.cacheWriteTokens
-  }
-}
-
-function agentTotals(
-  entry:
-    | UsageMultiMetricSources['codex']['daily'][number]
-    | UsageMultiMetricSources['opencode']['daily'][number]
-    | UsageMultiMetricSources['muse']['daily'][number]
-): DayTotals {
-  return { totalTokens: entry.totalTokens, cachedTokens: entry.cachedInputTokens }
-}
-
-function addDay(byDay: Map<string, DayTotals>, day: string, totals: DayTotals): void {
+function addDay(
+  byDay: Map<string, DayTotals>,
+  day: string,
+  totalTokens: number,
+  cachedTokens: number
+): void {
   const current = byDay.get(day) ?? { totalTokens: 0, cachedTokens: 0 }
-  current.totalTokens += Number.isFinite(totals.totalTokens) ? totals.totalTokens : 0
-  current.cachedTokens += Number.isFinite(totals.cachedTokens) ? totals.cachedTokens : 0
+  current.totalTokens += Number.isFinite(totalTokens) ? totalTokens : 0
+  current.cachedTokens += Number.isFinite(cachedTokens) ? cachedTokens : 0
   byDay.set(day, current)
 }
 
@@ -54,11 +42,16 @@ export function buildUsageMultiMetricDays(
 ): UsageMultiMetricDays {
   const byDay = new Map<string, DayTotals>()
   for (const entry of sources.claude.daily) {
-    addDay(byDay, entry.day, claudeTotals(entry))
+    addDay(
+      byDay,
+      entry.day,
+      entry.inputTokens + entry.outputTokens + entry.cacheReadTokens + entry.cacheWriteTokens,
+      entry.cacheReadTokens + entry.cacheWriteTokens
+    )
   }
   for (const provider of [sources.codex, sources.opencode, sources.muse]) {
     for (const entry of provider.daily) {
-      addDay(byDay, entry.day, agentTotals(entry))
+      addDay(byDay, entry.day, entry.totalTokens, entry.cachedInputTokens)
     }
   }
   const { startDay, endDay } = range
@@ -77,7 +70,7 @@ export function buildUsageMultiMetricDays(
     }))
   return {
     days,
-    hasSessionDays: days.some((day) => day.activeSessions !== null),
-    hasCostDays: days.some((day) => day.estimatedCostUsd !== null)
+    hasSessionDays: false,
+    hasCostDays: false
   }
 }
