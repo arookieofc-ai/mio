@@ -1,3 +1,5 @@
+import { englishTranslate } from '../../i18n/english-translate'
+import { buildFeatureWallSetupChecklistCopy } from './feature-wall-setup-checklist-copy'
 import { stepWithMatchingSubtitle, type ExploreStepCopy } from './explore-step-copy'
 
 export type FeatureWallSetupStep = ExploreStepCopy<FeatureWallSetupStepId>
@@ -9,52 +11,12 @@ export const FEATURE_WALL_SETUP_PARALLEL_WORK_STEP_IDS = [
 
 export type FeatureWallSetupSectionId = 'parallel-work' | 'setup'
 
-const FEATURE_WALL_SETUP_STEP_DEFINITIONS = [
-  stepWithMatchingSubtitle(
-    'two-worktrees',
-    'Work on two tasks at once',
-    'Work in 2 different worktrees at once. Each one is isolated (even in the same project). Perfect for working on 2 features at once.'
-  ),
-  stepWithMatchingSubtitle(
-    'browser',
-    "Use Mio's browser",
-    'Browse your web app without leaving Mio. Grab any element and send its exact source and styles to an agent with one click.'
-  ),
-  stepWithMatchingSubtitle(
-    'notifications',
-    'Turn on notifications',
-    'Know the moment an agent finishes, needs attention, or gets blocked.'
-  ),
-  stepWithMatchingSubtitle(
-    'default-agent',
-    'Choose your default agent',
-    'Start new work faster with your preferred agent already selected.'
-  ),
-  stepWithMatchingSubtitle(
-    'agent-capabilities',
-    'Give agents Mio skills',
-    "Install the skills agents use to drive Mio's browser, control your computer, and coordinate multi-step work."
-  ),
-  stepWithMatchingSubtitle(
-    'task-sources',
-    'Connect integrations',
-    'Start an agent from a task in one click and keep PR status in view.'
-  ),
-  stepWithMatchingSubtitle(
-    'setup-script',
-    'Automate workspace setup',
-    'Run install and setup commands automatically so every new worktree is ready for agents.'
-  ),
-  stepWithMatchingSubtitle(
-    'add-two-repos',
-    'Start work in multiple repos',
-    'Bring your key repos into Mio so you can start agent work without hunting for folders.'
-  )
-] as const
-
-export type FeatureWallSetupStepId = (typeof FEATURE_WALL_SETUP_STEP_DEFINITIONS)[number]['id']
-export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] =
-  FEATURE_WALL_SETUP_STEP_DEFINITIONS
+export type FeatureWallSetupStepId = keyof ReturnType<typeof buildFeatureWallSetupChecklistCopy>
+export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] = Object.entries(
+  buildFeatureWallSetupChecklistCopy(englishTranslate)
+).map(([id, { name, description }]) =>
+  stepWithMatchingSubtitle(id as FeatureWallSetupStepId, name, description)
+)
 
 export const FEATURE_WALL_SETUP_STEP_IDS: FeatureWallSetupStepId[] = FEATURE_WALL_SETUP_STEPS.map(
   (step) => step.id

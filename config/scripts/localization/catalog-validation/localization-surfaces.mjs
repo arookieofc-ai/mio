@@ -42,6 +42,13 @@ export const LOCALIZATION_SURFACES = {
       // Explore Mio shares one catalog with its English-only consumers.
       path.join('src', 'shared', 'feature-education', 'explore', 'agents-orchestration-steps.ts'),
       path.join('src', 'shared', 'feature-education', 'explore', 'feature-wall-tiles.ts'),
+      path.join(
+        'src',
+        'shared',
+        'feature-education',
+        'explore',
+        'feature-wall-setup-checklist-copy.ts'
+      ),
       path.join('src', 'shared', 'feature-education', 'explore', 'feature-wall-workflows.ts'),
       path.join('src', 'shared', 'feature-education', 'explore', 'review-steps.ts'),
       path.join('src', 'shared', 'feature-education', 'explore', 'workbench-steps.ts'),
