@@ -7,6 +7,7 @@ import {
 import { useRetainedProjectSessions } from '@/components/sidebar/project-sessions/retained-project-sessions-registry'
 import { includeProjectChatHistory } from '@/components/sidebar/project-sessions/project-chat-history-threads'
 import { useProjectChatHistory } from '@/components/sidebar/project-sessions/use-project-chat-history'
+import { useProjectSessionParents } from '@/components/sidebar/project-sessions/use-project-session-parents'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { isRunningActivityState } from '../events/activity-event-state'
 import {
@@ -217,7 +218,7 @@ export function useAgentPaneThreads(args: {
     }
     return classifyChildAgents(allThreads, lineage)
   }, [allThreads, badgeOnly, storeData, savedProjectChats])
-  const parentPaneKeyByChild = useMemo(() => {
+  const knownParents = useMemo(() => {
     if (!childClassification) {
       return EMPTY_PARENT_PANE_KEYS
     }
@@ -238,6 +239,12 @@ export function useAgentPaneThreads(args: {
     }
     return merged
   }, [childClassification, projectSessions, retainedProjectSessions, allThreads])
+  const parentPaneKeyByChild = useProjectSessionParents(
+    allThreads,
+    defaultHostId,
+    knownParents,
+    projectSessions && !badgeOnly
+  )
   const hiddenChildAgentPaneKeys =
     badgeOnly || showChildAgents
       ? EMPTY_PANE_KEYS

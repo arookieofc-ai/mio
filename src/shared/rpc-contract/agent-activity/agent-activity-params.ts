@@ -20,6 +20,10 @@ export const AgentActivityClearParams = lazyZodSchema(() =>
   z.object({ paneKeys: AgentActivityPaneKeys })
 )
 
+export const AgentActivitySessionParentsParams = lazyZodSchema(() =>
+  z.object({ sessionIds: z.array(z.string().min(1).max(512)).min(1).max(500) })
+)
+
 /** The host's Dispatch context for each agent row it runs, keyed by the host's pane keys. */
 export const AGENT_ACTIVITY_ORCHESTRATION_METHOD = 'agentActivity.orchestration'
 
