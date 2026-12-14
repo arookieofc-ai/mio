@@ -1,34 +1,32 @@
 import { StyleSheet } from 'react-native'
 import { feedback, radii, spacing, typography } from '../../../theme/mobile-theme'
+import {
+  accessoryGeometry,
+  accessoryKeyLabel,
+  accessoryRowStyle
+} from '../../../theme/input-accessory-geometry'
 import { themedStyleSheet } from '../../../theme/themed-styles'
 
-const KEY_HEIGHT = 32
-const KEY_ROW_HEIGHT = 46
 const KEY_GAP = spacing.sm
-// One key holds all four arrows, so they fit on screen next to Esc, Tab, Ctrl and Alt.
-const ARROW_SEGMENT_WIDTH = 28
 const KEY_RADIUS = radii.control
 // The smart group wraps its keys with this much room on each side, inside the same row.
 const SMART_GROUP_INSET = spacing.xs
 
 /** An arrow segment's touch box: the row's height, and halfway into the gap on the cluster's ends. */
 export const TERMINAL_ARROW_HIT_SLOP = {
-  top: (KEY_ROW_HEIGHT - KEY_HEIGHT) / 2,
-  bottom: (KEY_ROW_HEIGHT - KEY_HEIGHT) / 2
+  top: accessoryGeometry.inset,
+  bottom: accessoryGeometry.inset
 } as const
 
 /** Grows each 32 pt key to the row's height and halfway into its neighbours' gaps. */
 export const TERMINAL_KEY_HIT_SLOP = {
-  top: (KEY_ROW_HEIGHT - KEY_HEIGHT) / 2,
-  bottom: (KEY_ROW_HEIGHT - KEY_HEIGHT) / 2,
+  ...TERMINAL_ARROW_HIT_SLOP,
   left: KEY_GAP / 2,
   right: KEY_GAP / 2
 } as const
 
 const key = {
-  height: KEY_HEIGHT,
-  minWidth: 34,
-  paddingHorizontal: 9,
+  ...accessoryGeometry.key,
   borderRadius: KEY_RADIUS,
   flexDirection: 'row',
   alignItems: 'center',
@@ -52,16 +50,7 @@ export const terminalDockStylesSheet = themedStyleSheet((colors) => ({
     flex: 1,
     minWidth: 0
   },
-  keyRow: {
-    height: KEY_ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: KEY_GAP,
-    paddingHorizontal: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle,
-    backgroundColor: colors.bgPanel
-  },
+  keyRow: accessoryRowStyle(colors, { gap: KEY_GAP, paddingHorizontal: spacing.sm }),
   keyScroll: {
     flex: 1,
     minWidth: 0
@@ -69,25 +58,20 @@ export const terminalDockStylesSheet = themedStyleSheet((colors) => ({
   keyScrollContent: {
     alignItems: 'center',
     gap: KEY_GAP,
-    paddingVertical: (KEY_ROW_HEIGHT - KEY_HEIGHT) / 2
+    paddingVertical: accessoryGeometry.inset
   },
   key: {
     ...key,
     backgroundColor: colors.bgRaised
   },
   arrowCluster: {
-    height: KEY_HEIGHT,
+    height: accessoryGeometry.keyHeight,
     flexDirection: 'row',
     borderRadius: KEY_RADIUS,
     backgroundColor: colors.bgRaised,
     overflow: 'hidden'
   },
-  arrowKey: {
-    width: ARROW_SEGMENT_WIDTH,
-    height: KEY_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
+  arrowKey: { ...accessoryGeometry.arrow },
   arrowKeyDivided: {
     borderLeftWidth: StyleSheet.hairlineWidth,
     borderLeftColor: colors.translucentFill
@@ -100,15 +84,8 @@ export const terminalDockStylesSheet = themedStyleSheet((colors) => ({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.composerBorder
   },
-  keyText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '500',
-    fontFamily: typography.monoFamily
-  },
-  keyPressed: {
-    opacity: feedback.pressedOpacity
-  },
+  keyText: accessoryKeyLabel(colors),
+  keyPressed: { opacity: feedback.pressedOpacity },
   // A Shift, Ctrl or Alt latch armed for the next key, and one locked on (the Duo rail's look).
   // A border on every latch, so arming one doesn't widen it.
   keyLatch: {
@@ -125,7 +102,7 @@ export const terminalDockStylesSheet = themedStyleSheet((colors) => ({
     color: colors.bgBase
   },
   smartGroup: {
-    height: KEY_HEIGHT + SMART_GROUP_INSET * 2,
+    height: accessoryGeometry.keyHeight + SMART_GROUP_INSET * 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SMART_GROUP_INSET,
@@ -138,7 +115,7 @@ export const terminalDockStylesSheet = themedStyleSheet((colors) => ({
   },
   smartDivider: {
     width: StyleSheet.hairlineWidth,
-    height: KEY_HEIGHT - spacing.sm,
+    height: accessoryGeometry.keyHeight - spacing.sm,
     backgroundColor: colors.translucentFill
   },
   smartKeyStack: {

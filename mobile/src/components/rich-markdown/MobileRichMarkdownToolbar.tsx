@@ -20,6 +20,7 @@ import {
   Strikethrough
 } from 'lucide-react-native'
 import { feedback, radii, spacing } from '../../theme/mobile-theme'
+import { accessoryRowStyle } from '../../theme/input-accessory-geometry'
 import type { Translate } from '../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -193,17 +194,9 @@ function ToolbarButton({
   )
 }
 
-// The terminal key row's 46 pt bar with real 44 pt buttons, as the page ignores hitSlop.
+// Use real 44 pt buttons, as the page ignores hitSlop.
 const stylesSheet = themedStyleSheet((colors) => ({
-  toolbar: {
-    height: 46,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle,
-    backgroundColor: colors.bgPanel
-  },
+  toolbar: accessoryRowStyle(colors, { paddingHorizontal: spacing.xs }),
   scroll: { flex: 1, minWidth: 0 },
   scrollContent: { alignItems: 'center' },
   divider: {

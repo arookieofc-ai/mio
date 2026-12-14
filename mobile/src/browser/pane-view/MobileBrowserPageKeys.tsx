@@ -1,17 +1,16 @@
 import { useRef, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { KeyboardOff, X } from 'lucide-react-native'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useKeyboardPersistingTaps } from '../../platform/keyboard/keyboard-persisting-taps'
-import { feedback, radii, spacing, typography } from '../../theme/mobile-theme'
+import { feedback, radii, spacing } from '../../theme/mobile-theme'
+import {
+  accessoryGeometry,
+  accessoryKeyLabel,
+  accessoryRowStyle
+} from '../../theme/input-accessory-geometry'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
-
-// The terminal key rail's sizes (terminal-dock-styles.ts); each key's Pressable is the row's full
-// height, since the page ignores hitSlop.
-const KEY_HEIGHT = 32
-const KEY_ROW_HEIGHT = 46
-const ARROW_SEGMENT_WIDTH = 28
 
 type PageKey = { key: string; label: string }
 
@@ -190,23 +189,15 @@ const stylesSheet = themedStyleSheet((colors) => ({
     left: 0,
     right: 0,
     zIndex: 30,
-    height: KEY_ROW_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderSubtle,
-    backgroundColor: colors.bgPanel
+    ...accessoryRowStyle(colors, { gap: spacing.sm, paddingHorizontal: spacing.sm })
   },
+  // Each Pressable is the row's full height, since the page ignores hitSlop.
   target: {
-    height: KEY_ROW_HEIGHT,
+    height: accessoryGeometry.rowHeight,
     justifyContent: 'center'
   },
   key: {
-    height: KEY_HEIGHT,
-    minWidth: 34,
-    paddingHorizontal: 9,
+    ...accessoryGeometry.key,
     borderRadius: radii.control,
     alignItems: 'center',
     justifyContent: 'center',
@@ -214,41 +205,27 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   // One key split four ways, so all four arrows fit beside Esc and Tab.
   arrows: {
-    height: KEY_ROW_HEIGHT,
+    height: accessoryGeometry.rowHeight,
     flexDirection: 'row'
   },
   arrowsFill: {
     position: 'absolute',
     left: 0,
     right: 0,
-    top: (KEY_ROW_HEIGHT - KEY_HEIGHT) / 2,
-    height: KEY_HEIGHT,
+    top: accessoryGeometry.inset,
+    height: accessoryGeometry.keyHeight,
     borderRadius: radii.control,
     backgroundColor: colors.bgRaised
   },
-  arrow: {
-    width: ARROW_SEGMENT_WIDTH,
-    height: KEY_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
+  arrow: { ...accessoryGeometry.arrow },
   ghostKey: {
-    height: KEY_HEIGHT,
-    minWidth: 34,
-    paddingHorizontal: 9,
+    ...accessoryGeometry.key,
     alignItems: 'center',
     justifyContent: 'center'
   },
   spacer: {
     flex: 1
   },
-  keyText: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '500',
-    fontFamily: typography.monoFamily
-  },
-  pressed: {
-    opacity: feedback.pressedOpacity
-  }
+  keyText: accessoryKeyLabel(colors),
+  pressed: { opacity: feedback.pressedOpacity }
 }))
