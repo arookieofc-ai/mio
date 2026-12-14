@@ -837,19 +837,8 @@ body[data-modal-overlay-open] [data-toasts-raised] [data-sonner-toaster] {
   margin-top: 2px;
   margin-left: 0;
   margin-right: 0;
-}
 
-/* A toast with an icon starts its copy after it, so its first action does too. */
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] ~ [data-button] {
-  margin-left: 26px;
-}
-
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] ~ [data-button] {
-  margin-left: 0;
-}
-
-/* Why: Sonner's 24px buttons with untokened fills don't match Mio; mirror Button size="sm" default/secondary. */
-[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] {
+  /* Why: Sonner's 24px buttons with untokened fills don't match Mio; mirror Button size="sm" default/secondary. */
   height: 2rem;
   padding: 0 0.75rem;
   border-radius: calc(var(--radius) - 2px);
@@ -861,6 +850,15 @@ body[data-modal-overlay-open] [data-toasts-raised] [data-sonner-toaster] {
     opacity 0.4s,
     box-shadow 0.2s,
     background-color 150ms;
+}
+
+/* A toast with an icon starts its copy after it, so its first action does too. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-icon] ~ [data-button] {
+  margin-left: 26px;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button] ~ [data-button] {
+  margin-left: 0;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-button]:hover {
