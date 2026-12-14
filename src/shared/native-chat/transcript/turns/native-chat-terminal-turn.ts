@@ -81,14 +81,11 @@ function opensTerminalTurn(message: NativeChatMessage): boolean {
   return message.role === 'user' ? !isNoiseMessage(message) : isNativeChatProviderTurnStart(message)
 }
 
-export function nativeChatLatestTurnId(messages: readonly NativeChatMessage[]): string | null {
-  return messages.findLast(opensTerminalTurn)?.id ?? null
-}
-
-/** Time finished turns within the transcript clock; ignore unrelated system rows and omit the latest or incomplete turn to preserve pane observations. */
-export function nativeChatTranscriptSettledTurns(
-  messages: readonly NativeChatMessage[]
-): NativeChatSettledTurns {
+/** Read the latest turn and time finished transcript turns, excluding the unsettled latest turn. */
+export function nativeChatTerminalTranscriptTiming(messages: readonly NativeChatMessage[]): {
+  transcriptSettled: NativeChatSettledTurns
+  latestTurnId: string | null
+} {
   const settled = new Map<string, NativeChatSettledTurn>()
   let turn: { id: string; startedAt: number | null; endedAt: number | null } | null = null
   for (const message of messages) {
@@ -109,7 +106,7 @@ export function nativeChatTranscriptSettledTurns(
     }
     turn = { id: message.id, startedAt: message.timestamp, endedAt: null }
   }
-  return settled
+  return { transcriptSettled: settled, latestTurnId: turn?.id ?? null }
 }
 
 /** Overlay the host's latest-turn timing on transcript durations once the turn settles. */

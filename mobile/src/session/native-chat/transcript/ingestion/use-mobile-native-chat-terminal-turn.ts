@@ -11,9 +11,8 @@ import { shouldClearNativeChatWorkingSuppression } from '../../../../../../src/s
 import {
   nativeChatHookLatestTurnWorkedSeconds,
   nativeChatHookTurnStartedAt,
-  nativeChatLatestTurnId,
+  nativeChatTerminalTranscriptTiming,
   nativeChatTerminalSettledTurns,
-  nativeChatTranscriptSettledTurns,
   resolveNativeChatTerminalTurn,
   type NativeChatTerminalTurn
 } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-terminal-turn'
@@ -131,18 +130,17 @@ export function useMobileNativeChatTerminalTurn(args: {
     status ?? undefined,
     hookState === null
   )
-  const transcriptSettled = useMemo(() => nativeChatTranscriptSettledTurns(messages), [messages])
-  const latestTurnId = useMemo(() => nativeChatLatestTurnId(messages), [messages])
+  const transcript = useMemo(() => nativeChatTerminalTranscriptTiming(messages), [messages])
   const settledTurns = useMemo(
     () =>
       nativeChatTerminalSettledTurns({
-        transcriptSettled,
-        latestTurnId,
+        transcriptSettled: transcript.transcriptSettled,
+        latestTurnId: transcript.latestTurnId,
         latestWorkedSeconds,
         turnStartedAt,
         turnActive: turn.turnActive
       }),
-    [latestTurnId, latestWorkedSeconds, transcriptSettled, turn.turnActive, turnStartedAt]
+    [transcript, latestWorkedSeconds, turnStartedAt, turn.turnActive]
   )
   return {
     ...turn,
