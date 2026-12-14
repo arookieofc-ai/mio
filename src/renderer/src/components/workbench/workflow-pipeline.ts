@@ -144,7 +144,7 @@ export function compileWorkflowPipeline(
       testGate: {
         command:
           node.kind === 'accept'
-            ? 'ocr review'
+            ? 'mio review'
             : node.instruction?.trim() ||
               detectedVerifyCommand ||
               harnessPolicy.rules.preCommitGate.commands[0] ||
