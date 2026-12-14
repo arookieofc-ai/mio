@@ -21,6 +21,7 @@ import {
 } from '@/store/code-intelligence/use-code-intelligence-store'
 import { LARGE_FILE_HIGHLIGHT_LIMIT } from './codemirror-languages'
 import { createCodeMirrorPresentation } from './codemirror-presentation'
+import { mapLfPosition } from './codemirror-reveal-position'
 import {
   computeRevealSelectionRange,
   createCodeMirrorEditorState,
@@ -65,6 +66,7 @@ type OpenIdeaCodeEditorProps = {
   revealLine?: number
   revealColumn?: number
   revealMatchLength?: number
+  revealLfPosition?: boolean
   markdownDocuments?: MarkdownDocument[]
   worktreeId?: string
   noteSource?: WorkspaceResource
@@ -89,6 +91,7 @@ export default function OpenIdeaCodeEditor({
   revealLine,
   revealColumn,
   revealMatchLength,
+  revealLfPosition,
   worktreeId,
   noteSource,
   conflictDecorationsEnabled = false,
@@ -358,12 +361,8 @@ export default function OpenIdeaCodeEditor({
     if (!view || !revealLine || revealLine < 1) {
       return
     }
-    const range = computeRevealSelectionRange(
-      view.state.doc,
-      revealLine,
-      revealColumn,
-      revealMatchLength
-    )
+    const { line, column } = mapLfPosition(content, revealLine, revealColumn ?? 1, revealLfPosition)
+    const range = computeRevealSelectionRange(view.state.doc, line, column, revealMatchLength)
     view.dispatch({
       selection: range,
       effects: EditorView.scrollIntoView(range.anchor, { y: 'center' })
@@ -372,7 +371,7 @@ export default function OpenIdeaCodeEditor({
       view.focus()
       useAppStore.getState().setPendingEditorReveal(null)
     }
-  }, [passiveMirror, revealColumn, revealLine, revealMatchLength])
+  }, [content, passiveMirror, revealColumn, revealLfPosition, revealLine, revealMatchLength])
 
   const showDebugBar = !readOnly && !passiveMirror && !autoHeight
 

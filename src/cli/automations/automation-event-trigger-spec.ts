@@ -17,9 +17,7 @@ import { CONNECTOR_SOURCE_NAMES } from '../../shared/connectors/external-convers
 import { legacyPlaceOf, legacySubjectOf } from '../../shared/connector-place-names'
 import { RuntimeClientError } from '../runtime/connection/types'
 import * as own from './automation-own-trigger-spec'
-import { offeredEvents } from './automation-offered-events'
-
-export { offeredEvents }
+import { offeredEvents, offeredEventSources } from './automation-offered-events'
 import { parseRunFilter, RUN_TRIGGER_OPTION } from './automation-workflow-run-spec'
 import {
   EVENT_WORDS,
@@ -40,9 +38,13 @@ import {
   GOOGLE_TRIGGER_OPTIONS,
   parseGoogleTrigger
 } from '../google/google-event-trigger-spec'
-import { GOOGLE_EVENT_SOURCES, isGoogleTrigger } from '../../shared/automation-google-triggers'
+import { isGoogleTrigger } from '../../shared/automation-google-triggers'
 
-type ConnectorEventSource = AutomationConnectorEventTrigger['source']
+export {
+  offeredEvents,
+  offeredEventSources,
+  parseAutomationEventSource
+} from './automation-offered-events'
 
 const FILTER_KEYS = ['in', 'contains', 'subject', 'from', 'on', 'label', 'run'] as const
 type FilterKey = (typeof FILTER_KEYS)[number]
@@ -54,23 +56,25 @@ function invalid(message: string): RuntimeClientError {
   return new RuntimeClientError('invalid_argument', message)
 }
 
-const CONNECTOR_SOURCES: readonly ConnectorEventSource[] = ['slack', 'github', 'linear']
-// Offered only for a bot whose host's Mio Cloud takes webhooks.
-const ALL_SOURCES: readonly AutomationEventSource[] = [
-  ...CONNECTOR_SOURCES,
-  ...GOOGLE_EVENT_SOURCES,
-  'webhook'
-]
+function tokensOf(spec: string): RegExpMatchArray[] {
+  const tokens = [...spec.matchAll(TOKEN)]
+  for (const token of tokens) {
+    if (token.index > 0 && !/\s/.test(spec[token.index - 1])) {
+      throw invalid(`--on "${spec}" needs whitespace between filters.`)
+    }
+    // An unfinished quoted value must not fall through to the bare-word alternative.
+    if (token[3] && /^[a-z-]+="/.test(token[3])) {
+      throw invalid(`--on "${spec}" needs a closing double quote for its filter value.`)
+    }
+  }
+  return tokens
+}
 
 const EVENTS: Pick<AutomationConnectorEventTrigger, 'source' | 'event'>[] = [
   ...AUTOMATION_EVENT_KINDS.slack.map((event) => ({ source: 'slack' as const, event })),
   ...AUTOMATION_EVENT_KINDS.github.map((event) => ({ source: 'github' as const, event })),
   ...AUTOMATION_EVENT_KINDS.linear.map((event) => ({ source: 'linear' as const, event }))
 ]
-
-function isKnownSource(raw: string): raw is AutomationEventSource {
-  return ALL_SOURCES.some((source) => source === raw)
-}
 
 function eventOf(head: string): Pick<AutomationConnectorEventTrigger, 'source' | 'event'> {
   const known = EVENTS.find(({ source, event }) => `${source}.${event}` === head)
@@ -140,7 +144,7 @@ export function formatAutomationEventTrigger(trigger: AutomationEventTrigger): s
 }
 
 export function parseAutomationEventTrigger(spec: string): AutomationEventTrigger {
-  const [head, ...rest] = [...spec.matchAll(TOKEN)]
+  const [head, ...rest] = tokensOf(spec)
   if (!head || head[3] === undefined) {
     throw invalid(`--on needs an event such as slack.mentioned, not "${spec}".`)
   }
@@ -248,14 +252,6 @@ export function describeAutomationEventTrigger(trigger: AutomationEventTrigger):
   ].join(', ')
 }
 
-export function offeredEventSources(
-  only?: AutomationEventSource,
-  bot?: BotConnectors
-): readonly AutomationEventSource[] {
-  const offered = ALL_SOURCES.filter((source) => source !== 'webhook' || bot?.webhooks === true)
-  return only ? offered.filter((source) => source === only) : offered
-}
-
 /** Each source's events and filters, for `mio automations trigger-options`; with a bot, only its connectors' in full. */
 export function formatAutomationTriggerOptions(
   only?: AutomationEventSource,
@@ -319,16 +315,4 @@ export function formatAutomationTriggerOptions(
     'Besides these, only a time starts one: `--trigger` for a schedule, or `--once --by <ISO time>` alone for a one-time reminder ("in 10 minutes"). For an event that isn\'t listed, tell your owner instead of polling for it on a schedule. This list grows as connectors and Mio update: run this again before saying an event can\'t start one.',
     "A run gets your prompt, then the event: its source, kind and time; for Slack, the channel id and message ts (and thread ts in a thread); then, quoted, who did it, where, a link and the text. With --results-to thread (the default when only these events start it), the run answers in the event's thread: `mio bot reply` posts there, and so does its final message. `mio skills get mio-cli --reference automations` has each source's fields."
   ].join('\n\n')
-}
-
-export function parseAutomationEventSource(
-  raw: string | undefined
-): AutomationEventSource | undefined {
-  if (raw === undefined) {
-    return undefined
-  }
-  if (!isKnownSource(raw)) {
-    throw invalid(`--source must be one of ${ALL_SOURCES.join(', ')}`)
-  }
-  return raw
 }

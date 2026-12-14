@@ -190,6 +190,13 @@ describe('rich markdown round trip', () => {
     const fencedListFence = '```\n- ```\nList<T>\n```\n'
     expect(encodeRawMarkdownHtmlForRichEditor(fencedListFence, codec)).toBe(fencedListFence)
   })
+
+  it('keeps fences indented up to three spaces, as inside a list item', () => {
+    const listFence = '- step\n\n    ```tsx\n    <Image src="a" />\n    ```\n'
+    expect(roundTripMarkdown(listFence)).toBe('- step\n  ```tsx\n  <Image src="a" />\n  ```')
+    expect(getMarkdownRichModeUnsupportedReason(listFence)).toBeNull()
+    expect(roundTripMarkdown('  ```ts\n  const a = 1\n  ```\n')).toBe('```ts\nconst a = 1\n```')
+  })
 })
 
 describe('rich markdown heading closing sequence', () => {

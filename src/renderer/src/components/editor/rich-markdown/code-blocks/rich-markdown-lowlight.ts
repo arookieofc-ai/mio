@@ -203,7 +203,15 @@ function createRichMarkdownLowlightPlugin({
   return plugin
 }
 
+// Why: CommonMark allows fences up to three spaces in, e.g. inside a list item, and Tiptap drops those.
+// Backticks only: marked strips the fence indent from code text for ``` fences only.
+const INDENTED_FENCE_START = /^ {1,3}(?=```)/
+
 export const RichMarkdownCodeBlockLowlight = CodeBlock.extend<CodeBlockLowlightOptions>({
+  parseMarkdown(token, helpers) {
+    const raw = token.raw?.replace(INDENTED_FENCE_START, '')
+    return CodeBlock.config.parseMarkdown?.({ ...token, raw }, helpers) ?? []
+  },
   addOptions() {
     return { ...CodeBlockLowlight.options }
   },

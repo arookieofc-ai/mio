@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { Terminal } from '@xterm/headless'
 import {
   TERMINAL_FILE_LINK_TAP_CONFORMANCE_CASES,
   columnForTerminalFileLinkTap
 } from './terminal-file-link-conformance'
 import { classifyTerminalOscLinkTarget } from './terminal-osc-link-target'
+import { findTerminalFileLinksAtBufferPosition } from './terminal-link-buffer-hit-testing'
 import {
   extractTerminalFileLinkReadings,
   extractTerminalFileLinks,
@@ -84,6 +86,14 @@ describe('terminal path helpers', () => {
       expect(paths).not.toContain('file.ts')
     })
 
+    it('links a grep location whose match text starts with an already-matched path', () => {
+      expect(pathTexts('notes.txt:3:/usr/local/bin/tool.ts:4 /usr/lib/a.ts:9:x')).toEqual([
+        'notes.txt',
+        '/usr/local/bin/tool.ts',
+        '/usr/lib/a.ts'
+      ])
+    })
+
     it('links compiler and test-runner locations that end in a colon', () => {
       const location = (lineText: string) =>
         extractTerminalFileLinks(lineText).map(({ pathText, line, column, displayText }) => ({
@@ -101,6 +111,12 @@ describe('terminal path helpers', () => {
       expect(location('Makefile:12: *** missing separator.  Stop.')).toEqual([
         { pathText: 'Makefile', line: 12, column: null, displayText: 'Makefile:12' }
       ])
+      expect(location('pkg/mod.py:1:0: C0114: Missing module docstring')).toEqual([
+        { pathText: 'pkg/mod.py', line: 1, column: null, displayText: 'pkg/mod.py:1:0' }
+      ])
+      expect(location('src/a.ts:0:0: Parsing error')).toEqual([
+        { pathText: 'src/a.ts', line: null, column: null, displayText: 'src/a.ts:0:0' }
+      ])
       expect(location('makefile:2: *** missing separator.  Stop.')).toEqual([
         { pathText: 'makefile', line: 2, column: null, displayText: 'makefile:2' }
       ])
@@ -114,6 +130,44 @@ describe('terminal path helpers', () => {
         { pathText: 'justfile', line: 3, column: 7, displayText: 'justfile:3:7' }
       ])
     })
+  })
+
+  it('hit-tests the location but not the match text in root-level grep output', async () => {
+    const terminal = new Terminal({ cols: 80, rows: 2, allowProposedApi: true })
+    try {
+      await new Promise<void>((resolve) => terminal.write('notes.txt:3:needle', resolve))
+      const linksAt = (x: number) =>
+        findTerminalFileLinksAtBufferPosition(terminal.buffer.active, { x, y: 1 }, terminal.cols)
+      expect(linksAt(11).links).toMatchObject([
+        { pathText: 'notes.txt', line: 3, column: null, displayText: 'notes.txt:3' }
+      ])
+      expect(linksAt(12)).toEqual({ links: [], guesses: [] })
+      expect(linksAt(13)).toEqual({ links: [], guesses: [] })
+    } finally {
+      terminal.dispose()
+    }
+  })
+
+  it('reads the line from Python traceback frames', () => {
+    expect(readingsAt('  File "/home/u/app/main.py", line 42, in <module>', 12)).toEqual([
+      { pathText: '/home/u/app/main.py', line: 42, column: null }
+    ])
+    expect(readingsAt('  File "main.py", line 7, in run', 9)).toEqual([
+      { pathText: 'main.py', line: 7, column: null }
+    ])
+    expect(
+      readingsAt('  File "/home/u/my project/main.py", line 42, in <module>', 20)
+    ).toContainEqual({ pathText: '/home/u/my project/main.py', line: 42, column: null })
+    expect(
+      readingsAt('  File "C:\\Program Files\\Python311\\Lib\\json\\decoder.py", line 337', 12)
+    ).toContainEqual({
+      pathText: 'C:\\Program Files\\Python311\\Lib\\json\\decoder.py',
+      line: 337,
+      column: null
+    })
+    expect(readingsAt('see "src/a.py" for details', 7)).toEqual([
+      { pathText: 'src/a.py', line: null, column: null }
+    ])
   })
 
   describe('extractTerminalFileLinks local path tokens', () => {
