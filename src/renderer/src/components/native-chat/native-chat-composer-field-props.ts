@@ -16,9 +16,41 @@ import type { NativeChatSteerChordPreview } from '../../../../shared/native-chat
 import type { NativeChatComposerImageAttachment } from './attachments/chips/native-chat-image-attachment'
 import type { NativeChatOptionPickerRequest } from './session/options/controls/native-chat-option-picker-request'
 
-export type NativeChatComposerFieldProps = {
-  dock?: React.ReactNode
+export type NativeChatComposerControlProps = {
   editSession?: { cancel: () => void }
+  /** Why the send button is disabled, when the user can do something about it. */
+  sendBlockedReason?: string | null
+  isWorking: boolean
+  /** The draft holds text or images, so Send takes Stop's place while the agent works. */
+  hasDraft?: boolean
+  /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */
+  alternateSend?: NativeChatFollowUpBehavior
+  /** This client's Stop request is in flight: the Stop control is disabled and says so. */
+  isStopping?: boolean
+  attachDisabled: boolean
+  dictationDisabled: boolean
+  isDictating: boolean
+  isDictationHoldMode: boolean
+  onAttach: () => void
+  onDictationToggle: () => void
+  onDictationHoldStart: () => void
+  onDictationHoldEnd: () => void
+  onSend: () => void
+  /** Held Cmd/Ctrl: Send shows, and a click runs, what Cmd/Ctrl+Enter would do. */
+  steerPreview?: NativeChatSteerChordPreview | null
+  onSteerPreview?: () => void
+  onStop?: () => void
+  sessionOptionsSurface: SessionOptionsSurface | null
+  sessionOptionsSnapshot: SessionOptionDescriptor[]
+  /** Absent until the session has reported or the transcript can estimate. */
+  contextUsage?: NativeChatContextUsageSummary | null
+  sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
+  /** The chat's agent, whose permission modes the picker describes. */
+  agent?: string
+}
+
+export type NativeChatComposerFieldProps = NativeChatComposerControlProps & {
+  dock?: React.ReactNode
   /** Own draft persistence and native-drop routing by this pane so drops cannot land in another composer. */
   draftScopeKey: string
   positionTarget?: string
@@ -43,21 +75,8 @@ export type NativeChatComposerFieldProps = {
   /** The paired server a structured chat runs on, which reads back files stored there. */
   attachmentEnvironmentId?: string
   sendButtonDisabled: boolean
-  /** Why the send button is disabled, when the user can do something about it. */
-  sendBlockedReason?: string | null
-  isWorking: boolean
-  /** The draft holds text or images, so Send takes Stop's place while the agent works. */
-  hasDraft?: boolean
-  /** While the agent works: what Cmd/Ctrl+Enter would do instead of a plain send, when it differs. */
-  alternateSend?: NativeChatFollowUpBehavior
-  /** This client's Stop request is in flight: the Stop control is disabled and says so. */
-  isStopping?: boolean
   /** After Stop, describe whether the host queues the next message as a card or holds the send. */
   afterStop?: NativeChatAfterStopSend
-  attachDisabled: boolean
-  dictationDisabled: boolean
-  isDictating: boolean
-  isDictationHoldMode: boolean
   imeEnterGesture: ReturnType<typeof useImeEnterGestureOwnership>
   onDraftChange: (value: string, element: NativeChatComposerInput) => void
   onTextareaSelect: (element: NativeChatComposerInput) => void
@@ -71,21 +90,7 @@ export type NativeChatComposerFieldProps = {
   /** The pointer moved onto an `@` row, which takes the one highlight. */
   onHoverMentionOption?: (index: number) => void
   onRemoveImageAttachment: (id: string) => void
-  onAttach: () => void
-  onDictationToggle: () => void
-  onDictationHoldStart: () => void
-  onDictationHoldEnd: () => void
-  onSend: () => void
-  /** Held Cmd/Ctrl: Send shows, and a click runs, what Cmd/Ctrl+Enter would do. */
-  steerPreview?: NativeChatSteerChordPreview | null
-  onSteerPreview?: () => void
-  onStop?: () => void
-  sessionOptionsSurface: SessionOptionsSurface | null
-  sessionOptionsSnapshot: SessionOptionDescriptor[]
-  contextUsage?: NativeChatContextUsageSummary | null
-  sessionOptionsPickerRequest?: NativeChatOptionPickerRequest | null
   goalMode?: NativeChatComposerGoalMode
-  agent?: string
   launchPrompt?: { placeholder: string }
   workspaceFooter?: React.ReactNode
   /** Send opens `/btw` and `/side` drafts as side chats here. */
