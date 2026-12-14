@@ -1,4 +1,4 @@
-import { catalogEffortOption } from './catalog-effort-option'
+import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -11,16 +11,11 @@ import {
   parseClaudeModelList
 } from '../model-catalog/claude-model-list-probe'
 
-const STANDARD_EFFORT_CHOICES = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' }
-]
+const STANDARD_EFFORT_CHOICES = catalogEffortChoices('low', 'medium', 'high')
 
 const EXTENDED_EFFORT_CHOICES = [
   ...STANDARD_EFFORT_CHOICES,
-  { value: 'xhigh', label: 'Extra high' },
-  { value: 'max', label: 'Max' }
+  ...catalogEffortChoices('xhigh', 'max')
 ]
 
 function claudeEffort(extended: boolean): CatalogOption {
@@ -149,15 +144,15 @@ export const CLAUDE_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
   }
 }
 
-const CODEX_EFFORT_CHOICES = [
-  { value: 'minimal', label: 'Minimal' },
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'xhigh', label: 'Extra high' },
-  { value: 'max', label: 'Max' },
-  { value: 'ultra', label: 'Ultra' }
-]
+const CODEX_EFFORT_CHOICES = catalogEffortChoices(
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+  'ultra'
+)
 
 // Why: Codex can clamp higher values, so expose only each model's advertised levels.
 function codexEffort(ceiling: 'xhigh' | 'max' | 'ultra'): CatalogOption {

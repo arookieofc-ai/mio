@@ -1,4 +1,4 @@
-import { catalogEffortOption } from './catalog-effort-option'
+import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionOptionCatalog, CatalogOption } from './agent-session-option-catalog-types'
 
@@ -24,11 +24,7 @@ export function composeAntigravityLaunchModel(modelId: string, effort: unknown):
 }
 
 const ANTIGRAVITY_EFFORT: CatalogOption = catalogEffortOption(
-  [
-    { value: 'low', label: 'Low' },
-    { value: 'medium', label: 'Medium' },
-    { value: 'high', label: 'High' }
-  ],
+  catalogEffortChoices('low', 'medium', 'high'),
   'high',
   {
     ...agentChoiceCliApply(

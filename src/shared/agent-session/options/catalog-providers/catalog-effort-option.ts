@@ -15,3 +15,22 @@ export function catalogEffortOption(
     apply
   }
 }
+
+const CATALOG_EFFORT_LABELS = {
+  off: 'Off',
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max',
+  ultra: 'Ultra',
+  auto: 'Auto'
+} as const
+
+/** A fresh set of choices; providers retain their own order and any nonstandard labels. */
+export function catalogEffortChoices(
+  ...values: (keyof typeof CATALOG_EFFORT_LABELS)[]
+): SessionOptionSelectChoice[] {
+  return values.map((value) => ({ value, label: CATALOG_EFFORT_LABELS[value] }))
+}

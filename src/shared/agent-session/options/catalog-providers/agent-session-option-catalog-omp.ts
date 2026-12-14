@@ -1,4 +1,4 @@
-import { catalogEffortOption } from './catalog-effort-option'
+import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type {
   AgentSessionOptionCatalog,
@@ -14,16 +14,7 @@ function parseOmpCatalogModels(stdout: string): CatalogModel[] {
 
 // Every level `omp --thinking` accepts.
 const OMP_THINKING: CatalogOption = catalogEffortOption(
-  [
-    { value: 'off', label: 'Off' },
-    { value: 'minimal', label: 'Minimal' },
-    { value: 'low', label: 'Low' },
-    { value: 'medium', label: 'Medium' },
-    { value: 'high', label: 'High' },
-    { value: 'xhigh', label: 'Extra high' },
-    { value: 'max', label: 'Max' },
-    { value: 'auto', label: 'Auto' }
-  ],
+  catalogEffortChoices('off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'auto'),
   // OMP's own config decides the level when none is sent; no listed choice stands for it.
   '',
   agentChoiceCliApply(

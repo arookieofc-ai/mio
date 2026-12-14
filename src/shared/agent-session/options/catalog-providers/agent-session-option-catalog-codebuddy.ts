@@ -1,16 +1,9 @@
-import { catalogEffortOption } from './catalog-effort-option'
+import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionOptionCatalog, CatalogOption } from './agent-session-option-catalog-types'
 
 const CODEBUDDY_EFFORT: CatalogOption = catalogEffortOption(
-  [
-    { value: 'minimal', label: 'Minimal' },
-    { value: 'low', label: 'Low' },
-    { value: 'medium', label: 'Medium' },
-    { value: 'high', label: 'High' },
-    { value: 'xhigh', label: 'Extra high' },
-    { value: 'max', label: 'Max' }
-  ],
+  catalogEffortChoices('minimal', 'low', 'medium', 'high', 'xhigh', 'max'),
   'medium',
   {
     ...agentChoiceCliApply(

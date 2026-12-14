@@ -1,4 +1,4 @@
-import { catalogEffortOption } from './catalog-effort-option'
+import { catalogEffortChoices, catalogEffortOption } from './catalog-effort-option'
 import type {
   AgentSessionOptionCatalog,
   CatalogModel,
@@ -8,12 +8,7 @@ import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-
 import { parseGrokModelList } from '../model-catalog/grok-model-list-probe'
 
 // Omit none (untranslated), minimal and max (never advertised by a grok menu) from the canonical effort ladder.
-const GROK_EFFORT_CHOICES = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'xhigh', label: 'Extra high' }
-]
+const GROK_EFFORT_CHOICES = catalogEffortChoices('low', 'medium', 'high', 'xhigh')
 
 // Expose each model's advertised ceiling; grok merely warns on unsupported tiers.
 function grokEffort(ceiling: 'high' | 'xhigh'): CatalogOption {
