@@ -30,46 +30,51 @@ export function AddRemoteHostSshFormPanel({
   const t = useTranslate()
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>
-          {serverLabel
-            ? t(
-                'auto.components.sidebar.AddRemoteHostDialog.serverSshTitle',
-                'Add SSH host to {{server}}',
-                { server: serverLabel }
-              )
-            : t('auto.components.sidebar.AddRemoteHostDialog.sshTitle', 'Add SSH host')}
-        </DialogTitle>
-        <DialogDescription>
-          {serverLabel
-            ? t(
-                'auto.components.sidebar.AddRemoteHostDialog.serverSshDescription',
-                '{{server}} saves this host and connects to it. Passwords and passphrases are asked for when it connects.',
-                { server: serverLabel }
-              )
-            : t(
-                'auto.components.sidebar.AddRemoteHostDialog.sshDescription',
-                'Add a persistent machine you can log into over SSH.'
-              )}
-        </DialogDescription>
-      </DialogHeader>
+      <div className="shrink-0 border-b border-border/60 px-6 pt-6 pb-4">
+        <DialogHeader className="text-left">
+          <DialogTitle>
+            {serverLabel
+              ? t(
+                  'auto.components.sidebar.AddRemoteHostDialog.serverSshTitle',
+                  'Add SSH host to {{server}}',
+                  { server: serverLabel }
+                )
+              : t('auto.components.sidebar.AddRemoteHostDialog.sshTitle', 'Add SSH host')}
+          </DialogTitle>
+          <DialogDescription>
+            {serverLabel
+              ? t(
+                  'auto.components.sidebar.AddRemoteHostDialog.serverSshDescription',
+                  '{{server}} saves this host and connects to it. Passwords and passphrases are asked for when it connects.',
+                  { server: serverLabel }
+                )
+              : t(
+                  'auto.components.sidebar.AddRemoteHostDialog.sshDescription',
+                  'Add a persistent machine you can log into over SSH.'
+                )}
+          </DialogDescription>
+        </DialogHeader>
+      </div>
 
-      <SshHostFields
-        form={form}
-        disabled={disabled}
-        preferAdvancedOpen={preferAdvancedOpen}
-        configIdentityAlias={configIdentityAlias}
-        onFormChange={onFormChange}
-        onSubmit={onSubmit}
-        offerProxyConnectionReuse={!serverLabel}
-      />
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4 scrollbar-sleek">
+        <SshHostFields
+          form={form}
+          disabled={disabled}
+          preferAdvancedOpen={preferAdvancedOpen}
+          configIdentityAlias={configIdentityAlias}
+          onFormChange={onFormChange}
+          onSubmit={onSubmit}
+          offerProxyConnectionReuse={!serverLabel}
+        />
+      </div>
 
-      <DialogFooter className="sm:justify-between">
+      <DialogFooter variant="bar" className="shrink-0 flex-wrap sm:justify-between">
         {onFillFromConfig ? (
           <Button
             type="button"
             variant="link"
-            className="h-auto self-center justify-start p-0 text-xs text-muted-foreground hover:text-foreground"
+            size="inline"
+            className="h-auto max-w-full self-center justify-start whitespace-normal"
             onClick={onFillFromConfig}
             disabled={disabled}
           >
@@ -81,7 +86,7 @@ export function AddRemoteHostSshFormPanel({
         ) : (
           <span />
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <div className="flex flex-wrap justify-end gap-2 sm:ml-auto">
           <Button type="button" variant="outline" onClick={onCancel} disabled={disabled}>
             {t('auto.components.sidebar.AddRemoteHostDialog.cancel', 'Cancel')}
           </Button>

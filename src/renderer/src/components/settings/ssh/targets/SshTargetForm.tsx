@@ -93,7 +93,8 @@ export function SshTargetForm({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex max-h-[calc(100vh-3rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl"
+        surface="panel"
+        className="flex max-h-[calc(100vh-3rem)] flex-col overflow-clip sm:max-w-xl"
         onPointerDownOutside={guardOutsideDismiss}
         onInteractOutside={guardOutsideDismiss}
       >
@@ -108,44 +109,44 @@ export function SshTargetForm({
             onSave()
           }}
         >
-          <DialogHeader className="shrink-0 gap-1.5 border-b border-border/60 px-6 pt-6 pr-12 pb-4 text-left">
-            <DialogTitle>
-              {isEditing
-                ? t('auto.components.settings.SshTargetForm.editTitle', 'Edit SSH host')
-                : t('auto.components.settings.SshTargetForm.addTitle', 'Add SSH host')}
-            </DialogTitle>
-            <DialogDescription>
-              {isEditing
-                ? t(
-                    'auto.components.settings.SshTargetForm.editDescription',
-                    'Update connection details for this machine. Changes apply on next connect.'
-                  )
-                : t(
-                    'auto.components.settings.SshTargetForm.addDescription',
-                    'Add a persistent machine you can log into over SSH.'
-                  )}
-            </DialogDescription>
-            {showEditingChip ? (
-              <p className="mt-0.5 inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-border/60 bg-muted/20 px-2.5 py-1 text-[11px] text-muted-foreground">
-                {t('auto.components.settings.SshTargetForm.editingPrefix', 'Editing')}
-                {editingLabel !== '' ? (
-                  <span className="font-medium text-foreground">{editingLabel}</span>
-                ) : null}
-                {editingLabel !== '' &&
-                endpointSummary !== '' &&
-                endpointSummary !== editingLabel ? (
-                  <span aria-hidden="true">·</span>
-                ) : null}
-                {endpointSummary !== '' && endpointSummary !== editingLabel ? (
-                  <span className="truncate font-mono text-[11px] text-foreground">
-                    {endpointSummary}
-                  </span>
-                ) : null}
-              </p>
-            ) : null}
-          </DialogHeader>
+          <div className="shrink-0 border-b border-border/60 px-6 pt-6 pb-4">
+            <DialogHeader className="text-left">
+              <DialogTitle>
+                {isEditing
+                  ? t('auto.components.settings.SshTargetForm.editTitle', 'Edit SSH host')
+                  : t('auto.components.settings.SshTargetForm.addTitle', 'Add SSH host')}
+              </DialogTitle>
+              <DialogDescription>
+                {isEditing
+                  ? t(
+                      'auto.components.settings.SshTargetForm.editDescription',
+                      'Update connection details for this machine. Changes apply on next connect.'
+                    )
+                  : t(
+                      'auto.components.settings.SshTargetForm.addDescription',
+                      'Add a persistent machine you can log into over SSH.'
+                    )}
+              </DialogDescription>
+              {showEditingChip ? (
+                <p className="inline-flex max-w-full items-center gap-2 text-sm text-muted-foreground">
+                  {t('auto.components.settings.SshTargetForm.editingPrefix', 'Editing')}
+                  {editingLabel !== '' ? (
+                    <span className="truncate font-medium text-foreground">{editingLabel}</span>
+                  ) : null}
+                  {editingLabel !== '' &&
+                  endpointSummary !== '' &&
+                  endpointSummary !== editingLabel ? (
+                    <span aria-hidden="true">·</span>
+                  ) : null}
+                  {endpointSummary !== '' && endpointSummary !== editingLabel ? (
+                    <span className="truncate font-mono text-foreground">{endpointSummary}</span>
+                  ) : null}
+                </p>
+              ) : null}
+            </DialogHeader>
+          </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 scrollbar-sleek">
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4 scrollbar-sleek">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="ssh-target-label">
@@ -200,7 +201,7 @@ export function SshTargetForm({
                 />
               </div>
               <div className="col-span-2 space-y-1.5">
-                <Label htmlFor="ssh-target-identity" className="flex items-center gap-1.5">
+                <Label htmlFor="ssh-target-identity">
                   <FileKey className="size-3.5" />
                   {t('auto.components.settings.SshTargetForm.8349b7b4fa', 'Identity file')}
                 </Label>
@@ -213,7 +214,7 @@ export function SshTargetForm({
                     '~/.ssh/id_ed25519 (leave empty for SSH agent)'
                   )}
                 />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {t(
                     'auto.components.settings.SshTargetForm.cb91f6375c',
                     'Optional. SSH agent is used by default.'
@@ -221,6 +222,7 @@ export function SshTargetForm({
                 </p>
               </div>
               <SshHostAdvancedFields
+                key={editingId}
                 offerProxyConnectionReuse
                 offerReconnectOnLaunch
                 open={advancedOpen}
@@ -232,7 +234,7 @@ export function SshTargetForm({
             </div>
           </div>
 
-          <DialogFooter className="shrink-0 gap-2 border-t border-border/60 bg-muted/10 px-6 py-4 sm:justify-end">
+          <DialogFooter variant="bar" className="shrink-0 flex-row flex-wrap justify-end">
             <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
               {t('auto.components.settings.SshTargetForm.fea9cb402e', 'Cancel')}
             </Button>
