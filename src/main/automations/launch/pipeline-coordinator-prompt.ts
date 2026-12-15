@@ -1,6 +1,22 @@
 import type { AutomationPipeline } from '../../../shared/automations/automation-pipeline'
 import { runtimePipelineNode } from '../../../shared/automations/pipeline-runtime'
 import { COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE } from '../../../shared/automations/shift-left-alignment'
+import { COORDINATOR_PARALLEL_OWNERSHIP_RULE } from '../../../shared/orchestration/parallel-merge-preflight'
+
+function pipelineHasParallelBranches(pipeline: AutomationPipeline): boolean {
+  if (pipeline.nodes.some((node) => node.join === 'all')) {
+    return true
+  }
+  const outgoing = new Map<string, number>()
+  for (const edge of pipeline.edges ?? []) {
+    const count = (outgoing.get(edge.from) ?? 0) + 1
+    if (count > 1) {
+      return true
+    }
+    outgoing.set(edge.from, count)
+  }
+  return false
+}
 
 export function pipelineCoordinatorPrompt({
   runId,
@@ -26,6 +42,7 @@ export function pipelineCoordinatorPrompt({
     pipeline.nodes.some((node) => node.alignOnHighRisk)
       ? COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE
       : undefined,
+    pipelineHasParallelBranches(pipeline) ? COORDINATOR_PARALLEL_OWNERSHIP_RULE : undefined,
     pipeline.nodes.some((node) => node.testGate && 'regression' in node.testGate)
       ? "If expected behavior is ambiguous, route --hold with one specific question. After the user answers, include their answer in --reason when routing. If they decline to continue a held Run-scoped defect, --finish --reason records a stopped, unverified Run and releases the checkout. Otherwise proceed. On a Run-scoped reproduction, Mio accepts the preparation worker's JSON report or your --acceptance-file <path|-> on task-route --next reproduce. If the report is incomplete, inspect the committed check, assemble its criterion, command, inputs, failure, success and verify as JSON in a temporary file outside the checkout, and retry that route. Mio runs the check."
       : undefined,

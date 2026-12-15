@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { githubWorkflowIssueFromUrl } from '../../shared/automations/github-workflow-gate'
 import { runtimePipelineNode } from '../../shared/automations/pipeline-runtime'
 import { COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE } from '../../shared/automations/shift-left-alignment'
+import { COORDINATOR_PARALLEL_OWNERSHIP_RULE } from '../../shared/orchestration/parallel-merge-preflight'
 import {
   pipelineWorkerFailureStops,
   type AutomationPipeline
@@ -82,6 +83,7 @@ export function buildPipelineCoordinatorInstructions(args: {
       ? 'Mio executes testGate and automatic githubGate visits and routes them from recorded evidence. Leave those visits to Mio and start only agent visits.'
       : undefined,
     hasShiftLeft ? COORDINATOR_SHIFT_LEFT_ALIGNMENT_RULE : undefined,
+    pipeline.nodes.some((n) => n.join === 'all') ? COORDINATOR_PARALLEL_OWNERSHIP_RULE : undefined,
     githubIssue && hasManualGitHubGates
       ? 'On a node with githubGate, use mio orchestration task-route --verify-github --run <runId> --id <taskId>. On the first checks visit include --pr <number> from the worker report. Mio routes from verified GitHub results. If the gate is waiting, verify again after the checks or user action. Leave merging to the user.'
       : undefined,

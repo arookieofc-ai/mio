@@ -1,3 +1,5 @@
+import { classifyIrreversibleCommand } from './irreversible-action-guard'
+
 export type HarnessRuleMode = 'block' | 'warn' | 'off'
 export type HarnessCommitStyle = 'off' | 'conventional' | 'google-cl' | 'custom'
 export type HarnessPolicyPresetId = 'off' | 'standard' | 'google-cl' | 'custom'
@@ -141,6 +143,17 @@ export function checkToolCommandAllowed(
   policy: HarnessPolicy
 ): HarnessCheckResult {
   const gate = policy.rules.preCommitGate
+  if (policy.preset !== 'off' && gate.mode !== 'off') {
+    const irreversible = classifyIrreversibleCommand(command)
+    if (irreversible.irreversible) {
+      return {
+        allowed: false,
+        severity: 'block',
+        ruleId: `irreversible.${irreversible.kind}`,
+        reason: irreversible.reason
+      }
+    }
+  }
   if (gate.mode === 'off' || !gate.forbidNoVerify) {
     return { allowed: true, severity: 'pass', ruleId: 'preCommitGate.noVerify' }
   }

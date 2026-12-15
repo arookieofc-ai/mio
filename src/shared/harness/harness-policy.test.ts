@@ -22,9 +22,12 @@ describe('harness-policy', () => {
     expect(validateCommitMessage('wip', policy).allowed).toBe(true)
   })
 
-  it('blocks --no-verify and dirty completion under google-cl', () => {
+  it('blocks --no-verify, L3 irreversible commands, and dirty completion under google-cl', () => {
     const policy = createHarnessPolicyFromPreset('google-cl')
     expect(checkToolCommandAllowed('git commit -m "x" --no-verify', policy).allowed).toBe(false)
+    const forcePush = checkToolCommandAllowed('git push --force origin main', policy)
+    expect(forcePush.allowed).toBe(false)
+    expect(forcePush.ruleId).toBe('irreversible.git-force-push')
     expect(evaluateCompletionGate(true, policy).allowed).toBe(false)
     expect(evaluateCompletionGate(false, policy).allowed).toBe(true)
   })

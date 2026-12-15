@@ -59,7 +59,8 @@ export const RunPipelineMerge = lazyZodSchema(() =>
   z.object({
     workdir: requiredString('Missing workdir'),
     prNumber: z.number().int().positive(),
-    method: z.enum(['squash', 'merge', 'rebase']).optional()
+    method: z.enum(['squash', 'merge', 'rebase']).optional(),
+    confirmedByHuman: z.boolean().optional()
   })
 )
 export type RunPipelineMerge = z.infer<typeof RunPipelineMerge>
@@ -95,3 +96,27 @@ export const ExportPipelineIntentLedger = lazyZodSchema(() =>
   })
 )
 export type ExportPipelineIntentLedger = z.infer<typeof ExportPipelineIntentLedger>
+
+export const RunParallelMergePreflight = lazyZodSchema(() =>
+  z.object({
+    workdir: requiredString('Missing workdir'),
+    branches: z.array(z.string().min(1)).max(8).optional(),
+    ownedPathClaims: z
+      .array(
+        z.object({
+          workerId: requiredString('Missing workerId'),
+          paths: z.array(z.string())
+        })
+      )
+      .max(16)
+      .optional()
+  })
+)
+export type RunParallelMergePreflight = z.infer<typeof RunParallelMergePreflight>
+
+export const RunFactoryReflect = lazyZodSchema(() =>
+  z.object({
+    workdir: requiredString('Missing workdir')
+  })
+)
+export type RunFactoryReflect = z.infer<typeof RunFactoryReflect>
