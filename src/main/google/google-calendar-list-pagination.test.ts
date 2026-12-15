@@ -80,3 +80,20 @@ it('refuses calendar results when the page limit leaves the list incomplete', as
   expect((await pickCalendar(api, 'one@example.com')).id).toBe('one@example.com')
   expect((await pickCalendar(api, 'primary')).id).toBe('primary@example.com')
 })
+
+it('falls back to calendar names when a name containing @ is not a calendar id', async () => {
+  const api = await googleApi(EMAIL, {
+    now: () => NOW,
+    http: async (input) => {
+      const url = new URL(String(input))
+      if (url.pathname.endsWith('/calendarList')) {
+        return Response.json({
+          items: [{ id: 'team@group.calendar.google.com', summary: 'Team @ Work' }]
+        })
+      }
+      return Response.json({}, { status: 404 })
+    }
+  })
+
+  expect((await pickCalendar(api, 'team @ work')).id).toBe('team@group.calendar.google.com')
+})

@@ -190,7 +190,7 @@ export class StructuredAgentSessionClientDelivery {
   readChildWork = (sessionId: string): AgentChildWorkView[] | undefined =>
     this.statusFeed.readChildWork(sessionId)
 
-  childWorkOpen = (sessionId: string): boolean => this.statusFeed.childWorkOpen(sessionId)
+  childWorkOpen = (id: string, filter?: 'non-agent') => this.statusFeed.childWorkOpen(id, filter)
 
   captureChildWorkStops = (
     sessionId: string,

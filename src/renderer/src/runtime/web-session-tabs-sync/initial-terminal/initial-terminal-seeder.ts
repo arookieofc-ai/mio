@@ -12,6 +12,7 @@ import { hasRecordIndependentRenderableTab } from '../../../store/slices/tabs/ta
 import { findPendingWorktreeCreationId } from '@/lib/workspace/creation/pending-worktree-creation'
 import { hasStructuredAgentLaunchInWorktree } from '@/lib/agent-session/launch/structured-agent-session-launch-status'
 import { isEmptyWorkspaceDefaultSurfacePending } from '@/lib/workspace/activation/initial-surface/empty-workspace-default-surface-claims'
+import { awaitsWorktreeDeleteRetry } from '@/lib/workspace/activation/initial-surface/automatic-default-surface'
 
 type SessionTabsFrame = RuntimeMobileSessionTabsResult & { type: 'snapshot' | 'updated' }
 
@@ -70,7 +71,8 @@ export function createInitialTerminalSeeder(
       hasSplitLandingGroup(state, worktreeId) ||
       hasRecordIndependentRenderableTab(state, worktreeId) ||
       findPendingWorktreeCreationId(state.pendingWorktreeCreations, worktreeId) !== null ||
-      hasStructuredAgentLaunchInWorktree(worktreeId)
+      hasStructuredAgentLaunchInWorktree(worktreeId) ||
+      awaitsWorktreeDeleteRetry(worktreeId)
     ) {
       return
     }

@@ -41,6 +41,7 @@ import { createRichMarkdownAnnotationHighlightExtension } from '../review/rich-m
 import type { RichMarkdownEditorCodec } from '../document/rich-markdown-source-transport'
 import { createRichMarkdownHtmlSuperscriptLink } from '../citations/rich-markdown-html-superscript-link'
 import type { RichMarkdownHtmlSuperscriptLinkContext } from '../citations/rich-markdown-html-superscript-link-context'
+import { RichMarkdownListItem } from '../lists/rich-markdown-list-item'
 import { RichMarkdownOrderedList } from '../lists/rich-markdown-ordered-list'
 import { RichMarkdownParagraph } from './rich-markdown-paragraph'
 import { RichMarkdownHeading } from './rich-markdown-heading'
@@ -50,6 +51,7 @@ import { richMarkdownLowlight } from '../code-blocks/rich-markdown-lowlight-inst
 import { documentResourceAccess } from '@/lib/files/access/local-file-access'
 import { attachRichMarkdownImageErrorLink } from '../images/rich-markdown-image-error-link'
 import {
+  getRichMarkdownImageContextVersion,
   readRichMarkdownImageRuntimeContext,
   resolveRichMarkdownImageUrl
 } from '../images/rich-markdown-image-context'
@@ -84,10 +86,12 @@ export function createRichMarkdownExtensions({
       code: false,
       codeBlock: false,
       orderedList: false,
+      listItem: false,
       heading: false,
       paragraph: false,
       trailingNode: false
     }),
+    RichMarkdownListItem,
     RichMarkdownParagraph,
     RichMarkdownHeading,
     RichMarkdownTrailingParagraph,
@@ -163,7 +167,7 @@ export function createRichMarkdownExtensions({
           const errorLink = imageErrorLink
             ? attachRichMarkdownImageErrorLink(dom, img, () => currentSrc)
             : undefined
-          let currentContextVersion = getImageContextVersion(this.storage)
+          let currentContextVersion = getRichMarkdownImageContextVersion(this.storage)
           let releaseImageLease: (() => void) | undefined
 
           const loadImage = (src: string | undefined): void => {
@@ -171,7 +175,7 @@ export function createRichMarkdownExtensions({
             releaseImageLease = undefined
             const fp = this.storage.filePath as string
             const runtimeContext = readRichMarkdownImageRuntimeContext(this.storage)
-            const contextVersionAtLoad = getImageContextVersion(this.storage)
+            const contextVersionAtLoad = getRichMarkdownImageContextVersion(this.storage)
             if (src && fp) {
               const access = documentResourceAccess(fp)
               releaseImageLease = acquireLocalImageSrcLease(
@@ -208,7 +212,7 @@ export function createRichMarkdownExtensions({
             loadImage(currentSrc)
           })
           const reloadForContextChange = (): void => {
-            currentContextVersion = getImageContextVersion(this.storage)
+            currentContextVersion = getRichMarkdownImageContextVersion(this.storage)
             loadImage(currentSrc)
           }
           const reloadListeners = this.storage.reloadListeners
@@ -235,7 +239,7 @@ export function createRichMarkdownExtensions({
               )
               const newSrc = updatedNode.attrs.src as string | undefined
               errorLink?.update(newSrc !== currentSrc)
-              const nextContextVersion = getImageContextVersion(this.storage)
+              const nextContextVersion = getRichMarkdownImageContextVersion(this.storage)
               if (newSrc !== currentSrc || nextContextVersion !== currentContextVersion) {
                 currentSrc = newSrc
                 currentContextVersion = nextContextVersion
@@ -313,9 +317,4 @@ export function createRichMarkdownExtensions({
   }
 
   return extensions
-}
-
-function getImageContextVersion(storage: Record<string, unknown>): number {
-  const version = storage.contextVersion
-  return typeof version === 'number' ? version : 0
 }

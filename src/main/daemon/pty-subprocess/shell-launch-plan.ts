@@ -61,7 +61,9 @@ export async function createPtyShellLaunchPlan(
   const startupAgentRecognition = recognizeAgentProcessFromCommandLine(opts.command)
   const requestedCwd = opts.cwd || resolveSafePtyDefaultCwd()
   if (opts.command && startupAgentRecognition) {
-    assertSafeAgentStartupCwd(requestedCwd, opts.command)
+    assertSafeAgentStartupCwd(requestedCwd, opts.command, {
+      allowExplicitWindowsDriveRoot: Boolean(opts.cwd?.trim())
+    })
   }
   let spawnCwd = requestedCwd
   let validationCwd = spawnCwd

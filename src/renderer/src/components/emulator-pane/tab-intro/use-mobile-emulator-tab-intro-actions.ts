@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { showMobileEmulatorHiddenToast } from './mobile-emulator-hidden-toast'
 import { CREATE_ROW_MOBILE_EMULATOR_ID } from '../../tab-bar/create-menu/tab-bar-create-row-item'
 import { withNewTabMenuItemHidden } from '../../../../../shared/new-tab-menu/new-tab-menu-layout'
@@ -20,9 +21,8 @@ async function setMobileEmulatorHiddenInMenu(hidden: boolean): Promise<boolean> 
     return true
   } catch (error) {
     toast.error(
-      error instanceof Error
-        ? error.message
-        : translate('emulatorPane.tabIntro.saveFailed', 'Could not update the + menu.')
+      readIpcErrorDetail(error) ??
+        translate('emulatorPane.tabIntro.saveFailed', 'Could not update the + menu.')
     )
     return false
   }

@@ -51,7 +51,7 @@ export function isPeerCoordinatorAddress(value: string | null | undefined): bool
   return !!value?.startsWith(PEER_ADDRESS_PREFIX)
 }
 
-export function peerCoordinatmioller(peerRun: PeerRunRow): OrchestrationPeerCaller {
+export function peerCoordinatorCaller(peerRun: PeerRunRow): OrchestrationPeerCaller {
   const address = peerCoordinatorAddress(peerRun.conversation_id)
   return Object.freeze({
     kind: 'peer',

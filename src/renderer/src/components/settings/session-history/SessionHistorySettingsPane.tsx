@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import {
   AiVaultSearchSettingsSchema,
@@ -36,6 +36,8 @@ import {
   sessionSearchStatusMessage
 } from '../../session-search/session-search-status'
 import { useSessionSearchStatus } from '../../session-search/use-session-search-status'
+import { isWslHostRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { wslHostSessionSearchConnection } from './session-search-wsl-hosts'
 import { useRuntimeEnvironmentCatalog } from '../runtime-environments/catalog/use-runtime-environment-catalog'
 
 export function SessionHistorySettingsPane({
@@ -57,6 +59,13 @@ export function SessionHistorySettingsPane({
   const [refresh, setRefresh] = useState(0)
   const [serverStates, setServerStates] = useState<Record<string, SessionSearchComputerState>>({})
   const { environments, detailsByEnvironmentId } = useRuntimeEnvironmentCatalog()
+  // WSL hosts report their own state. Probing them through the server catalog could wake a distro.
+  const savedEnvironments = useAppStore((state) => state.runtimeEnvironments)
+  const wslHostStatuses = useAppStore((state) => state.wslHostStatuses)
+  const wslHosts = useMemo(
+    () => savedEnvironments.filter(isWslHostRuntimeEnvironment),
+    [savedEnvironments]
+  )
   const localRead = useSessionSearchStatus({
     executionHostId: LOCAL_EXECUTION_HOST_ID,
     active: policy.enabled && !isWebClient,
@@ -65,7 +74,7 @@ export function SessionHistorySettingsPane({
   const mounted = useRef(true)
   useMountedEffect(mounted)
 
-  const servers = isWebClient ? [] : environments
+  const servers = isWebClient ? [] : [...environments, ...wslHosts]
   const localEntry: SessionSearchComputerEntry = {
     id: LOCAL_EXECUTION_HOST_ID,
     name: translateLocalExecutionHostLabel(getLocalExecutionHostLabel()),
@@ -223,6 +232,9 @@ export function SessionHistorySettingsPane({
             <SessionHistoryServerRow
               environment={entry.environment}
               details={detailsByEnvironmentId[entry.id]}
+              {...(isWslHostRuntimeEnvironment(entry.environment)
+                ? { connection: wslHostSessionSearchConnection(wslHostStatuses[entry.id], t) }
+                : {})}
               refresh={refresh}
               onError={setError}
               onStateChange={handleServerState}

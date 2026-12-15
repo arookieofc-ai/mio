@@ -5,7 +5,7 @@ import { OrchestrationError } from '../../../orchestration/orchestration-error'
 import { isGeneratedId } from '../../../orchestration/db/generated-id'
 import { RemoteOwnedPeerRun } from '../../../../../shared/orchestration/remote-owned-wire'
 import {
-  peerCoordinatmioller,
+  peerCoordinatorCaller,
   type OrchestrationPeerCaller
 } from '../../../orchestration/addressing/orchestration-caller-identity'
 
@@ -50,7 +50,7 @@ export function admitOrchestrationPeerCall(
       NO_EFFECTS
     )
   }
-  const caller = peerCoordinatmioller(
+  const caller = peerCoordinatorCaller(
     runtime
       .getOrchestrationDb()
       .admitPeerRun({ peerFingerprint: fingerprint, peerRun: peerRun.data })

@@ -4,6 +4,7 @@ import type {
   AgentJournalMessageItem,
   AgentJournalSubmission
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { USER_MESSAGE_SOURCE } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import type { AgentChildWorkView } from '../../../../shared/agent-status/child-work/agent-status-child-work-view'
 import type { AgentSessionJournal } from '../../agent-session-journal/journal-store'
 import type { JournalWorkAnswer } from '../../agent-session-journal/journal-work-read'
@@ -24,7 +25,9 @@ type OutgrownChildReading = Pick<
   StructuredAgentSessionHostSession,
   'child' | 'operationalRevision'
 > & {
-  journal: Pick<AgentSessionJournal, 'reads' | 'cursor' | 'physicalCursor'>
+  journal: Pick<AgentSessionJournal, 'cursor' | 'physicalCursor'> & {
+    reads: Pick<AgentSessionJournal['reads'], 'outgrownChild'>
+  }
 }
 
 /** Wait for the lead’s wake-up after child completion; unlike idle sweep, immediate restart has no window. */
@@ -34,6 +37,17 @@ function owesWakeUp(
 ): boolean {
   return (childWork ?? []).some(
     (work) => work.settledAt !== undefined && (ended === undefined || work.settledAt > ended)
+  )
+}
+
+/** A person's send, over the client or a host-routed message (Slack, mail); agent turns are not. */
+function isPersonSend(submission: AgentJournalSubmission | undefined): boolean {
+  if (!submission) {
+    return false
+  }
+  return (
+    submission.source?.kind === USER_MESSAGE_SOURCE.kind ||
+    (submission.source === undefined && submission.origin === 'client')
   )
 }
 
@@ -144,12 +158,22 @@ export async function retireOutgrownStructuredAgentSessionChild(
     const cursor = journal.cursor()
     const physical = journal.physicalCursor()
     const revision = session.operationalRevision
+    const facts = await session.journal.reads.outgrownChild({ fence: child.fence })
+    const spentAccount = facts.signedOut === true || facts.usageLimited === true
     const work = await accountSwitch.currentWorkOnce()
     // Uncertain or owed (a lead's wake-up for a finished background task included): keep it.
     // Child work and held sends change without a journal row, so the stop asks again at the end.
+    // A spent account's stalled in-process subagents no longer hold the move: only its live
+    // background commands do.
+    const childWorkBlocks = () =>
+      !spentAccount
+        ? deps.work.childWorkOpen()
+        : (deps.work.nonAgentChildWorkOpen ?? deps.work.childWorkOpen)()
     const owes = (answer: JournalWorkAnswer<'child-work'>) =>
-      structuredAgentSessionChildHasOpenWork(deps.work, answer) ||
-      owesWakeUp(answer.newestTurnCompletedAt, deps.work.childWork())
+      structuredAgentSessionChildHasOpenWork(
+        { ...deps.work, childWorkOpen: childWorkBlocks },
+        answer
+      ) || owesWakeUp(answer.newestTurnCompletedAt, deps.work.childWork())
     if (!work || owes(work)) {
       return
     }
@@ -175,28 +199,47 @@ export async function retireOutgrownStructuredAgentSessionChild(
   const reason =
     child.phase !== 'starting' && !child.close && facts.signedOut
       ? 'signed-out'
-      : picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart)
-        ? 'model'
-        : (await launchedWithOtherPermissionMode(
-              session.child,
-              deps.launchPermission,
-              deps.permissionRequiresAcquisition
-            ))
-          ? 'permission-mode'
-          : (await launchedUnderOtherAccount(
+      : child.phase !== 'starting' && !child.close && facts.usageLimited
+        ? 'usage-limit'
+        : picksNewLaunchModel(facts.nextMessage, deps.next, deps.requiresModelTransitionRestart)
+          ? 'model'
+          : (await launchedWithOtherPermissionMode(
                 session.child,
-                deps.launchAccountHome,
-                deps.launchAccountKey
+                deps.launchPermission,
+                deps.permissionRequiresAcquisition
               ))
-            ? 'account'
-            : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
-              ? 'tools'
-              : null
-  if (
-    reason === null ||
-    structuredAgentSessionChildHasOpenWork(deps.work, await deps.work.currentWork()) ||
-    owesWakeUp(facts.newestTurnCompletedAt, deps.work.childWork())
-  ) {
+            ? 'permission-mode'
+            : (await launchedUnderOtherAccount(
+                  session.child,
+                  deps.launchAccountHome,
+                  deps.launchAccountKey
+                ))
+              ? 'account'
+              : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
+                ? 'tools'
+                : null
+  if (reason === null) {
+    return
+  }
+  const work = await deps.work.currentWork()
+  const spentAccount = reason === 'usage-limit' || reason === 'signed-out'
+  // Once switched away from a spent account, open in-process subagents no longer hold replacement,
+  // and a person's explicit send also retires over background commands instead of failing at once.
+  const switchedSpentAccount =
+    spentAccount &&
+    (await launchedUnderOtherAccount(session.child, deps.launchAccountHome, deps.launchAccountKey))
+  const canDropNonAgentChildWork = switchedSpentAccount && isPersonSend(deps.next)
+  const childWorkBlocks = () =>
+    !switchedSpentAccount
+      ? deps.work.childWorkOpen()
+      : !canDropNonAgentChildWork && (deps.work.nonAgentChildWorkOpen ?? deps.work.childWorkOpen)()
+  const owesWork =
+    structuredAgentSessionChildHasOpenWork(
+      { ...deps.work, childWorkOpen: childWorkBlocks },
+      work
+    ) ||
+    (!spentAccount && owesWakeUp(facts.newestTurnCompletedAt, deps.work.childWork()))
+  if (owesWork) {
     return
   }
   // Says why, so an agent replaced instead of changed live can be traced.

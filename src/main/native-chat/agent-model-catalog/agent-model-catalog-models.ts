@@ -11,12 +11,17 @@ export function mergedAgentModelCatalogModels(
   discovered: AgentModelCatalogListing | null,
   live: AgentModelCatalogListing | null,
   configured: AgentModelCatalogConfiguredDefault | null,
-  modelSpecificEfforts = false
+  modelSpecificEfforts = false,
+  includeOlderModels = false
 ): AgentSessionModelOption[] {
   const liveIsNewer = live !== null && (discovered === null || live.at >= discovered.at)
   const newer = liveIsNewer ? live : discovered
   const older = liveIsNewer ? discovered : live
-  return (newer?.models ?? []).map((model) => {
+  const newerModels = newer?.models ?? []
+  const olderOnlyModels = includeOlderModels
+    ? (older?.models ?? []).filter((model) => !newerModels.some((row) => row.id === model.id))
+    : []
+  return [...newerModels, ...olderOnlyModels].map((model) => {
     const listed = discovered?.models.find((entry) => entry.id === model.id)
     const reported = live?.models.find((entry) => entry.id === model.id)
     const olderModel = older?.models.find((entry) => entry.id === model.id)

@@ -151,7 +151,6 @@ async function create(context: HandlerContext): Promise<void> {
       'Project, issue type and title cannot be blank.'
     )
   }
-  const description = await readJiraBody(context, false)
   const fieldsJson = getOptionalJsonFlag(context.flags, 'fields-json')
   let customFields: Record<string, unknown> | undefined
   if (fieldsJson !== undefined) {
@@ -168,6 +167,7 @@ async function create(context: HandlerContext): Promise<void> {
       )
     }
   }
+  const description = await readJiraBody(context, false)
   const userFieldKeys = getRepeatedStringFlag(context.flags, 'user-field')
   const target = await resolveJiraTarget(context)
   const { result: projects } = await context.client.call<JiraProject[]>('jira.listProjects', {

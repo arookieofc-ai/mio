@@ -11,6 +11,7 @@ import { SheetHeader } from '../../../../components/nav-bar/SheetHeader'
 import { ListGroup, ListRow } from '../../../../components/list/ListGroup'
 import { MobileSwitch } from '../../../../components/controls/MobileSwitch'
 import { normalizeHostedReviewHeadRef } from '../../../../../../src/shared/source-control/hosted-review/hosted-review-refs'
+import { hostedReviewProviderSupportsDraft } from '../../../../../../src/shared/source-control/hosted-review/hosted-review-contracts'
 import {
   hostedReviewCopy,
   mobileHostedReviewCreateIntentProgressMessage
@@ -363,18 +364,20 @@ export function PrCreateSheet({ tab }: { tab: MobilePrTab }) {
               // Generated text describes the base it was asked about, so the base waits for it.
               disabled={creating || generating}
             />
-            <ListRow
-              key="draft"
-              title={t('pullRequest.createSheet.draft', 'Create as draft')}
-              accessory={
-                <MobileSwitch
-                  value={fields.draft}
-                  onValueChange={(value) => update({ draft: value })}
-                  disabled={creating}
-                  accessibilityLabel={t('pullRequest.createSheet.draft', 'Create as draft')}
-                />
-              }
-            />
+            {hostedReviewProviderSupportsDraft(fields.provider) ? (
+              <ListRow
+                key="draft"
+                title={t('pullRequest.createSheet.draft', 'Create as draft')}
+                accessory={
+                  <MobileSwitch
+                    value={fields.draft}
+                    onValueChange={(value) => update({ draft: value })}
+                    disabled={creating}
+                    accessibilityLabel={t('pullRequest.createSheet.draft', 'Create as draft')}
+                  />
+                }
+              />
+            ) : null}
           </ListGroup>
           {commitFailure ? (
             <MobileCommitFailurePanel failure={commitFailure} action={commitFailureAction} />

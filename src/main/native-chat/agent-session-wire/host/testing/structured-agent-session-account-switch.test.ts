@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import type { AgentChildWorkEvidence } from '../../../../../shared/agent-status/child-work/agent-status-child-work-evidence'
 import type { AgentChildWorkView } from '../../../../../shared/agent-status/child-work/agent-status-child-work-view'
 import { AGENT_JOURNAL_THREAD_SCOPE } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
@@ -127,6 +128,70 @@ it('stops an idle chat agent on the outgoing account at the switch, then resumes
   // Before any send: the process that held the old account is gone.
   expect(chat.child()).toBeNull()
 
+  const starts = chat.rig.starts.mock.calls.length
+  await chat.sendAfterStop()
+  expect(chat.rig.starts.mock.calls.length).toBe(starts + 1)
+  expect(chat.child()?.accountHome).toEqual(home('/homes/b'))
+  expect(chat.conversation()).toEqual(conversation)
+})
+
+function liveChildEvidence(id: string, kind: 'agent' | 'command'): AgentChildWorkEvidence {
+  return {
+    type: 'live',
+    observedAt: NOW,
+    child: {
+      handle: { idKind: 'task_id', id },
+      kind,
+      residency: 'background',
+      state: 'working',
+      stoppable: true
+    }
+  }
+}
+
+function endedChildEvidence(id: string): AgentChildWorkEvidence {
+  return {
+    type: 'ended',
+    observedAt: NOW + 10_000,
+    handle: { idKind: 'task_id', id },
+    outcome: 'succeeded'
+  }
+}
+
+it('keeps a spent-account child over a live background command at the switch, then moves once only stalled subagents remain', async () => {
+  const chat = await idleClaudeChat()
+  await chat.hitUsageLimit()
+  chat.rig.host.publishChildWorkEvidence(SESSION, [
+    liveChildEvidence('sub-1', 'agent'),
+    liveChildEvidence('cmd-1', 'command')
+  ])
+  chat.select('/homes/b')
+
+  // Live background commands still hold the automatic move.
+  await chat.moveChats()
+  expect(chat.child()?.accountHome).toEqual(home('/homes/a'))
+
+  // Once only in-process subagents remain stalled on the spent account, the switch retires it.
+  chat.rig.host.publishChildWorkEvidence(SESSION, [endedChildEvidence('cmd-1')])
+  await chat.moveChats()
+  expect(chat.child()).toBeNull()
+})
+
+it('moves a usage-limited chat to the switched account on explicit user send even with open subagents and background commands', async () => {
+  const chat = await idleClaudeChat()
+  const conversation = chat.conversation()
+  await chat.hitUsageLimit()
+  chat.rig.host.publishChildWorkEvidence(SESSION, [
+    liveChildEvidence('sub-1', 'agent'),
+    liveChildEvidence('cmd-1', 'command')
+  ])
+  chat.select('/homes/b')
+
+  // The background switch alone leaves the running background command untouched.
+  await chat.moveChats()
+  expect(chat.child()?.accountHome).toEqual(home('/homes/a'))
+
+  // An explicit user send replaces the spent child on the newly selected account.
   const starts = chat.rig.starts.mock.calls.length
   await chat.sendAfterStop()
   expect(chat.rig.starts.mock.calls.length).toBe(starts + 1)

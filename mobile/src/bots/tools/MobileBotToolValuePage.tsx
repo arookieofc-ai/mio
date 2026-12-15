@@ -25,6 +25,8 @@ export type ToolValueProblem = { text: string; fix?: { label: string; values: st
 
 export function MobileBotToolValuePage(props: {
   title: string
+  busy?: boolean
+  doneDisabled?: boolean
   initial: string[]
   fields: (values: string[]) => ToolValueField[]
   /** Why these values can't be kept; Done stays off while there is one. */
@@ -40,6 +42,8 @@ export function MobileBotToolValuePage(props: {
   const fields = props.fields(values)
   const problem = props.problem?.(values) ?? null
   const ready =
+    !props.busy &&
+    !props.doneDisabled &&
     problem === null &&
     fields.every(
       // A secret may be only spaces; a name may not.
@@ -54,8 +58,17 @@ export function MobileBotToolValuePage(props: {
     <>
       <SheetHeader
         title={props.title}
-        leading={{ label: t('common.cancel', 'Cancel'), onPress: props.onCancel }}
-        trailing={{ label: t('common.done', 'Done'), onPress: done, disabled: !ready }}
+        leading={{
+          label: t('common.cancel', 'Cancel'),
+          onPress: props.onCancel,
+          disabled: props.busy
+        }}
+        trailing={{
+          label: t('common.done', 'Done'),
+          onPress: done,
+          disabled: !ready,
+          busy: props.busy
+        }}
       />
       <View style={styles.fields}>
         {fields.map((field, index) => (
@@ -63,6 +76,7 @@ export function MobileBotToolValuePage(props: {
             key={field.label}
             label={fields.length > 1 ? field.label : undefined}
             accessibilityLabel={field.label}
+            editable={!props.busy}
             value={values[index]}
             onChangeText={(next) => setValues(values.map((v, i) => (i === index ? next : v)))}
             placeholder={field.placeholder}

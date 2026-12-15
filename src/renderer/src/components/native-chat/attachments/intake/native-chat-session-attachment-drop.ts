@@ -17,6 +17,10 @@ import {
   type NativeChatAttachmentStagingOwner,
   type NativeChatRuntimeSessionAttachmentOwner
 } from '../uploads/native-chat-attachment-owner'
+import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
+import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
+import { nativeChatHostOutageKind } from '../../host-access/native-chat-host-outage-latch'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { stageClientFilesForAgent } from '@/runtime/files/imports/agent-file-staging'
 
 export type NativeChatPendingAttachmentOptions = NativeChatAttachmentFocusOptions & {
@@ -79,7 +83,8 @@ export function attachNativeChatSessionAttachmentPaths(args: {
       return prepared.ok
         ? { ok: true, ...(await uploadNativeChatSessionAttachmentPaths(paths, prepared.target)) }
         : prepared
-    }
+    },
+    retryOnHostRegained: owner.environmentId
   })
 }
 
@@ -127,6 +132,8 @@ async function attachNativeChatUploadedPaths(args: {
   isAbandoned: () => boolean
   ownerStillCurrent: () => boolean
   setNotice: (notice: string | null) => void
+  /** The upload's host: a failure it never answered retries once when contact with it returns. */
+  retryOnHostRegained?: string
 }): Promise<void> {
   const { pending } = args
   if (pending.length === 0) {
@@ -137,8 +144,19 @@ async function attachNativeChatUploadedPaths(args: {
       args.chips.drop(chipId)
     }
   }
+  const hostUnreachable = (): boolean => {
+    if (!args.retryOnHostRegained) {
+      return false
+    }
+    return (
+      nativeChatHostOutageKind(
+        runtimeHostConnectionStateForEntry(readRuntimeStatuses().get(args.retryOnHostRegained))
+      ) !== null
+    )
+  }
   let stored: Map<string, string>
   let reasons: Map<string, string>
+  let skipped = new Set<string>()
   try {
     const result = await args.upload(pending.map(({ path }) => path))
     if (!result.ok) {
@@ -154,6 +172,7 @@ async function attachNativeChatUploadedPaths(args: {
       ]),
       ...result.failed.map(({ sourcePath, reason }): [string, string] => [sourcePath, reason])
     ])
+    skipped = new Set(result.skipped.map(({ sourcePath }) => sourcePath))
   } catch (error) {
     stored = new Map()
     const cause = extractIpcErrorMessage(error, '')
@@ -168,34 +187,67 @@ async function attachNativeChatUploadedPaths(args: {
     args.setNotice(nativeChatAttachmentOwnerChangedNotice())
     return
   }
-  const notAttached: { name: string; reason: string }[] = []
-  const references: { id: string; path: string }[] = []
-  for (const { path, chipId } of pending) {
-    const storedPath = stored.get(path)
-    if (!storedPath) {
-      if (args.chips.drop(chipId)) {
-        notAttached.push({ name: basename(path), reason: reasons.get(path) ?? '' })
+  const settle = (items: NativeChatReservedAttachment[]): void => {
+    const notAttached: { name: string; reason: string }[] = []
+    const references: { id: string; path: string }[] = []
+    for (const { path, chipId } of items) {
+      const storedPath = stored.get(path)
+      if (!storedPath) {
+        if (args.chips.drop(chipId)) {
+          notAttached.push({ name: basename(path), reason: reasons.get(path) ?? '' })
+        }
+        continue
       }
-      continue
+      if (isAgentInlineImagePath(storedPath)) {
+        args.chips.resolve(chipId, storedPath, null, args.options)
+        continue
+      }
+      references.push({ id: chipId, path: storedPath })
     }
-    if (isAgentInlineImagePath(storedPath)) {
-      args.chips.resolve(chipId, storedPath, null, args.options)
-      continue
+    // Insertions clear notices, so report failures afterward.
+    if (references.length > 0) {
+      args.chips.attachReferences(references, args.options)
     }
-    references.push({ id: chipId, path: storedPath })
-  }
-  // Insertions clear notices, so report failures afterward.
-  if (references.length > 0) {
-    args.chips.attachReferences(references, args.options)
-  }
-  if (notAttached.length > 0) {
-    const [first] = notAttached
-    const shared = notAttached.every(({ reason }) => reason === first?.reason) ? first?.reason : ''
-    args.setNotice(
-      nativeChatAttachFailedNotice(
-        notAttached.map(({ name }) => name),
-        shared
+    if (notAttached.length > 0) {
+      const [first] = notAttached
+      const shared = notAttached.every(({ reason }) => reason === first?.reason)
+        ? first?.reason
+        : ''
+      args.setNotice(
+        nativeChatAttachFailedNotice(
+          notAttached.map(({ name }) => name),
+          shared
+        )
       )
-    )
+    }
   }
+  const retryOnRegain = new Set(
+    hostUnreachable()
+      ? pending
+          .filter(({ path }) => !stored.has(path) && !skipped.has(path))
+          .map(({ chipId }) => chipId)
+      : []
+  )
+  const retryPending = pending.filter(({ chipId }) => retryOnRegain.has(chipId))
+  settle(pending.filter(({ chipId }) => !retryOnRegain.has(chipId)))
+  // A failure the host never answered keeps only its own chips pending for one retry on reconnect.
+  if (retryPending.length > 0 && args.retryOnHostRegained) {
+    const retry = (): void =>
+      void attachNativeChatUploadedPaths({
+        ...args,
+        pending: retryPending,
+        retryOnHostRegained: undefined
+      })
+    const stop = subscribeRuntimeHostContactRegained(args.retryOnHostRegained, () => {
+      stop()
+      retry()
+    })
+    // Contact can return between the failure and the subscription baseline.
+    if (!hostUnreachable()) {
+      stop()
+      retry()
+    }
+    return
+  }
+  settle(retryPending)
 }

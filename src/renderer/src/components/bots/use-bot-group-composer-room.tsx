@@ -5,6 +5,7 @@ import { useLatestHandler } from '@/lib/use-latest-handler'
 import { botRefKey } from '@/lib/bot-hosts'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { botGroupSingleRecipient } from '../../../../shared/bots/bot-group-mentions'
 import type { NativeChatComposerRoom } from '../native-chat/composer/native-chat-composer-types'
 import { subscribeToNativeChatComposerDraft } from '../native-chat/drafts/native-chat-composer-draft-store'
@@ -41,7 +42,7 @@ export function useBotGroupComposerRoom(
       ),
       ...(group?.remoteMembers ?? []).map((member) => ({
         id: member.botId,
-        hostId: `runtime:${member.environmentId}` as const,
+        hostId: toRuntimeExecutionHostId(member.environmentId),
         name: member.name,
         avatar: member.avatar,
         avatarColor: member.avatarColor,

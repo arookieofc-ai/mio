@@ -23,6 +23,7 @@ import {
 
 const EMPTY_LOCAL: RuntimeGitLocalBranches = { current: null, branches: [] }
 export type BranchPickerOptions = {
+  branch: string
   context: RuntimeGitContext
   repoId: string
   hostId: ExecutionHostId
@@ -57,12 +58,17 @@ export function useBranchPicker(options: BranchPickerOptions) {
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
   const generation = useRef(0)
-  const { context, repoId, hostId, workspaces } = options
+  const { branch, context, repoId, hostId, workspaces } = options
   const { target, worktreeId, worktreePath } = context
   const route = useMemo(
     () => ({ target, worktreeId, worktreePath }),
     [target, worktreeId, worktreePath]
   )
+  useEffect(() => {
+    if (open) {
+      setQuery('')
+    }
+  }, [open, route])
   useEffect(() => {
     if (!open) {
       setLocal(EMPTY_LOCAL)
@@ -71,7 +77,6 @@ export function useBranchPicker(options: BranchPickerOptions) {
     }
     let stale = false
     setError(null)
-    setQuery('')
     void listRuntimeGitBranches(route)
       .then((result) => {
         if (!stale) {
@@ -91,7 +96,7 @@ export function useBranchPicker(options: BranchPickerOptions) {
     return () => {
       stale = true
     }
-  }, [open, route])
+  }, [branch, open, route])
   useEffect(() => {
     if (!open) {
       return

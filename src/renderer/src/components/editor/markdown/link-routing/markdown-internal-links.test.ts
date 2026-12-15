@@ -66,3 +66,17 @@ describe('strips a trailing :line when the fragment carries a line', () => {
     expect(resolveMarkdownLinkTarget(href, source, root)).toEqual(expected)
   })
 })
+
+it('decodes percent-escapes in a Windows drive-path link like its /C:/ spelling', () => {
+  const expected = {
+    kind: 'file',
+    uri: 'file:///C:/Users/John%20Smith/a.ts',
+    absolutePath: 'C:/Users/John Smith/a.ts',
+    relativePath: undefined,
+    line: 3,
+    column: undefined
+  }
+  for (const href of ['C:/Users/John%20Smith/a.ts#L3', '/C:/Users/John%20Smith/a.ts#L3']) {
+    expect(resolveMarkdownLinkTarget(href, String.raw`C:\repo\README.md`, null)).toEqual(expected)
+  }
+})

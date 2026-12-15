@@ -1236,6 +1236,37 @@ function Get-MioExpandCollapseActions($Element) {
     @()
 }
 
+# A check box or switch as on, off or mixed; empty when the element has no toggle state.
+function Get-MioToggleState($Element) {
+    try {
+        $state = $Element.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+    } catch {
+        return ""
+    }
+    switch ($state) {
+        ([Windows.Automation.ToggleState]::On) { return "on" }
+        ([Windows.Automation.ToggleState]::Off) { return "off" }
+        ([Windows.Automation.ToggleState]::Indeterminate) { return "mixed" }
+    }
+    ""
+}
+
+# Why: Invoke and Toggle return without error whether or not the control changed, so its state reading back
+# changed is what verifies the press; the app can apply it a moment after the call returns.
+function Add-MioToggleVerification($Action, $Element, [string]$Before) {
+    if ([string]::IsNullOrEmpty($Before)) { return }
+    $deadline = [DateTime]::UtcNow.AddMilliseconds(300)
+    while ($true) {
+        $after = Get-MioToggleState $Element
+        if (-not [string]::IsNullOrEmpty($after) -and $after -ne $Before) {
+            $Action | Add-Member -NotePropertyName verification -NotePropertyValue ([pscustomobject]@{ state = "verified"; property = "value" })
+            return
+        }
+        if ([DateTime]::UtcNow -ge $deadline) { return }
+        Start-Sleep -Milliseconds 25
+    }
+}
+
 function Get-MioActions($Element, $Patterns = $null) {
     if ($null -eq $Patterns) { $Patterns = @($Element.GetSupportedPatterns()) }
     $actions = New-Object System.Collections.Generic.List[string]
@@ -1362,6 +1393,7 @@ function New-MioElementRecord($Element, [int]$Index, $WindowFrame) {
         localizedControlType = Get-MioProperty $Element "LocalizedControlType"
         className = $className
         value = $value
+        toggleState = if ($patterns -contains [Windows.Automation.TogglePattern]::Pattern) { Get-MioToggleState $Element } else { "" }
         isSelected = Test-MioElementSelected $Element
         isDisabled = Test-MioElementDisabled $Element
         nativeWindowHandle = $nativeWindowHandle
@@ -1440,6 +1472,10 @@ function Render-MioTree($RootElement, $WindowFrame, [bool]$CompactBrowserTabs = 
         $traits = if ($record.isDisabled) { " (disabled)" } else { "" }
         $line = "$($record.index) $role$traits $(Format-MioSnapshotText $title)".TrimEnd()
         $line += Format-MioValueSegment $roleKey $title $record.value
+        # Why: a check box or switch publishes its state only through TogglePattern; without it the line read the same on and off (#67862).
+        if (-not [string]::IsNullOrEmpty($record.toggleState) -and [string]::IsNullOrWhiteSpace($record.value)) {
+            $line += ", Value: $($record.toggleState)"
+        }
         if (-not [string]::IsNullOrWhiteSpace($genericSummary) -and $genericSummary -ne $title) {
             $line += ", Text: " + (Format-MioSnapshotText $genericSummary)
         } elseif ($roleKey -in @("row", "data item", "list item")) {
@@ -2610,6 +2646,7 @@ function Invoke-MioOperation($Operation) {
     # Why: a stale or frameless target must fail before any refusal or raise; a minimized window has no frames until restored.
     $validatePointsBeforeRaise = -not [MioDesktopWin32]::IsIconic($handle)
     $action = $null
+    $toggleBefore = ""
 
     switch ($Operation.tool) {
         "click" {
@@ -2629,6 +2666,7 @@ function Invoke-MioOperation($Operation) {
                 else { $null }
             $alternative = if ($null -eq $Operation.element) { "Click an element by --element-index instead when it lists Invoke, Select or Toggle." } else { "" }
             if ($null -eq $pointerNeed) {
+                $toggleBefore = Get-MioToggleState $element
                 if (Invoke-MioPrimaryAction $element $Operation.element.index $process) {
                     $action = [pscustomobject]@{ path = "accessibility"; actionName = "primaryAction"; fallbackReason = $null }
                     break
@@ -2652,6 +2690,10 @@ function Invoke-MioOperation($Operation) {
         }
         "perform_secondary_action" {
             if ($null -eq $element) { throw "unknown element_index" }
+            # Why: only these two change a toggle, so other actions skip the readback wait.
+            if ((([string]$Operation.action) -replace "\s+", "").ToLowerInvariant() -in @("toggle", "invoke")) {
+                $toggleBefore = Get-MioToggleState $element
+            }
             if (-not (Invoke-MioNamedAction $element $Operation.action)) {
                 throw "$($Operation.action) is not a valid secondary action"
             }
@@ -2757,6 +2799,8 @@ function Invoke-MioOperation($Operation) {
     }
     # Why: an app can activate itself and hand the foreground back during the observe, so sample before it too.
     $patternTookForeground = $action.path -eq "accessibility" -and (Test-MioTargetTookForeground $foregroundBefore $process)
+    # After the foreground sample, which must not wait on the readback.
+    if ($action.path -eq "accessibility") { Add-MioToggleVerification $action $element $toggleBefore }
 
     try {
         try {

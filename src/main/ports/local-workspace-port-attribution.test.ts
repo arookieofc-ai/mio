@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { WorkspacePortProbe } from '../../shared/workspace/ports/workspace-ports'
 import {
   attributePortsToWorkspaces,
@@ -40,5 +40,35 @@ describe('cwd attribution with a filesystem-root workspace', () => {
   it('does not claim ports by command line alone', () => {
     // A root would otherwise own every process whose command line contains an absolute path.
     expect(attributedOwner({ commandLine: 'node /tmp/project/server.js' }, [root])).toBeUndefined()
+  })
+})
+
+describe('path separators', () => {
+  const realPlatform = process.platform
+  const setPlatform = (platform: NodeJS.Platform): void => {
+    Object.defineProperty(process, 'platform', { value: platform })
+  }
+  afterEach(() => setPlatform(realPlatform))
+
+  it('keeps a literal backslash in a POSIX workspace path distinct from a slash path', () => {
+    setPlatform('linux')
+    const workspaces = [
+      workspace('literal', '/tmp/proj\\ect'),
+      workspace('nested', '/tmp/proj/ect')
+    ]
+    expect(attributedOwner({ cwd: '/tmp/proj\\ect/src' }, workspaces)?.worktreeId).toBe('literal')
+    expect(attributedOwner({ cwd: '/tmp/proj/ect/src' }, workspaces)?.worktreeId).toBe('nested')
+    expect(
+      attributedOwner({ commandLine: 'node /tmp/proj/ect/server.js' }, [workspaces[0]])
+    ).toBeUndefined()
+  })
+
+  it('still folds separators and case on Windows', () => {
+    setPlatform('win32')
+    const workspaces = [workspace('repo', '/Repo/App')]
+    expect(attributedOwner({ cwd: '/repo\\app\\src' }, workspaces)?.worktreeId).toBe('repo')
+    expect(
+      attributedOwner({ commandLine: 'node \\REPO\\app\\server.js' }, workspaces)
+    ).toMatchObject({ worktreeId: 'repo', confidence: 'command' })
   })
 })

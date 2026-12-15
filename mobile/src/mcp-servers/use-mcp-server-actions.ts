@@ -2,16 +2,12 @@
 // file, Move, Remove), shows the host's answer at once, and says it applies to new sessions with a
 // Restart action once the host can count the terminals still on the old list.
 import { useCallback, useRef, useState } from 'react'
-import {
-  MCP_FILE_AGENTS,
-  mcpMoveRemovesFrom,
-  type McpFileAgent
-} from '../../../src/shared/mcp-servers/mcp-servers'
-import { formatAgentTypeLabel } from '../../../src/shared/agent-status/presentation/agent-type-label'
+import { mcpMoveRemovesFrom } from '../../../src/shared/mcp-servers/mcp-servers'
+import type { BotToolInput } from '../../../src/shared/bot-tools'
 import type { Translate } from '../i18n/mobile-i18n'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { mcpServerTitle } from './mcp-server-words'
+import { mcpAgentName, isMcpFileAgent, MCP_AGENT_FILES, mcpServerTitle } from './mcp-server-words'
 import {
   mcpServerAgentFilesAllow,
   mcpServerCopy,
@@ -21,6 +17,7 @@ import {
   mcpServerSetSharedProcess,
   mcpServerSetWorkspaces,
   mcpServerSignOut,
+  mcpServerUpdate,
   mcpSessionsRestart,
   mcpSessionsStaleRead,
   type PhoneDiscoveredMcpServer,
@@ -38,22 +35,6 @@ export type McpConfirm = {
 }
 
 export type McpToastAction = { label: string; onPress: () => void }
-
-const AGENT_FILES: Record<McpFileAgent, string> = {
-  grok: '~/.grok/config.toml',
-  cursor: '~/.cursor/mcp.json',
-  droid: '~/.factory/mcp.json'
-}
-
-const isFileAgent = (agent: string): agent is McpFileAgent =>
-  MCP_FILE_AGENTS.some((fileAgent) => fileAgent === agent)
-
-// Gemini CLI isn't an agent Mio launches, but its settings can still hold servers.
-const AGENT_NAMES: Partial<Record<string, string>> = { claude: 'Claude Code', gemini: 'Gemini CLI' }
-
-/** An agent as the bots and the mocks name it: "Claude Code", "GitHub Copilot". */
-export const mcpAgentName = (agent: string): string =>
-  AGENT_NAMES[agent] ?? formatAgentTypeLabel(agent)
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -117,6 +98,7 @@ export function useMcpServerActions(args: {
         applyServer(answer.server)
         void sayApplies()
       }
+      return answer !== null
     },
     [run, applyServer, sayApplies]
   )
@@ -139,7 +121,7 @@ export function useMcpServerActions(args: {
   const setAgents = useCallback(
     (server: PhoneMcpServer, agents: readonly string[], enabled: boolean) => {
       const asking = enabled
-        ? agents.filter(isFileAgent).filter((agent) => list?.agentFiles[agent] !== true)
+        ? agents.filter(isMcpFileAgent).filter((agent) => list?.agentFiles[agent] !== true)
         : []
       if (asking.length === 0) {
         void enable(server, agents, enabled)
@@ -156,7 +138,7 @@ export function useMcpServerActions(args: {
           ? t(
               'mcpServers.agentFileMessage',
               'Mio will keep your MCP servers in {{agent}}’s settings file ({{file}}). Your own entries stay as they are.',
-              { agent: names[0], file: AGENT_FILES[asking[0]] }
+              { agent: names[0], file: MCP_AGENT_FILES[asking[0]] }
             )
           : t(
               'mcpServers.agentFilesMessage',
@@ -190,13 +172,13 @@ export function useMcpServerActions(args: {
       workspaces: PhoneMcpWorkspaces,
       base?: PhoneMcpWorkspaces
     ): Promise<void> => {
-      const write = workspaceWrites.current.then(() =>
-        change(async (live) =>
+      const write = workspaceWrites.current.then(async () => {
+        await change(async (live) =>
           mcpServerSetWorkspaces.interpret(
             await mcpServerSetWorkspaces.request(live, { id: server.id, workspaces, base })
           )
         )
-      )
+      })
       workspaceWrites.current = write
       return write
     },
@@ -208,6 +190,20 @@ export function useMcpServerActions(args: {
       void change(async (live) =>
         mcpServerSetSharedProcess.interpret(
           await mcpServerSetSharedProcess.request(live, { id: server.id, enabled })
+        )
+      ),
+    [change]
+  )
+
+  const update = useCallback(
+    (server: PhoneMcpServer, version: string, config: BotToolInput) =>
+      change(async (live) =>
+        mcpServerUpdate.interpret(
+          await mcpServerUpdate.request(
+            live,
+            { id: server.id, version, config },
+            { failWhenDisconnected: true }
+          )
         )
       ),
     [change]
@@ -291,6 +287,7 @@ export function useMcpServerActions(args: {
     setAgents,
     setWorkspaces,
     setShared,
+    update,
     signOut,
     remove,
     copy,

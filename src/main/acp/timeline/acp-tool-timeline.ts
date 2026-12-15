@@ -15,6 +15,7 @@ import { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { AcpBackgroundTaskUpdate, AcpDialect } from '../acp-dialects/acp-dialect'
 import type { ToolCallUpdate } from '../generated/acp-protocol.generated'
 import { nativeChatToolImageReadPath } from '../../../shared/native-chat/tools/native-chat-tool-viewed-images'
+import { acpCompanionDiffKey } from '../../../shared/native-chat/tools/native-chat-companion-diff'
 import { acpToolImagePaths } from './acp-tool-images'
 
 import {
@@ -255,7 +256,7 @@ export class AcpToolTimeline {
       if (content.type === 'diff') {
         events.push({
           type: 'item.update',
-          item: `diff:${JSON.stringify([update.toolCallId, content.path])}`,
+          item: acpCompanionDiffKey(update.toolCallId, content.path),
           body: {
             kind: 'diff',
             path: content.path,

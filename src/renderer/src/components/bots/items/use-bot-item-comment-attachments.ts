@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { readCachedRuntimeEnvironmentCapability } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
+import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import type { NativeChatStructuredAttachmentSession } from '../../native-chat/attachments/uploads/native-chat-attachment-owner'
 import {
   BOTS_ITEM_ATTACHMENT_STAGING_RUNTIME_CAPABILITY,
@@ -11,6 +12,9 @@ import { botItemAttachmentTarget } from '../../../../../shared/agent-session/age
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItem } from '../../../../../shared/bots/bot-items'
 import { useBotHostLabel } from '../use-bot-host-label'
+import type { NativeChatComposerNotice } from '../../native-chat/composer/controls/native-chat-composer-notice'
+import { useNativeChatHostOutage } from '../../native-chat/host-access/use-native-chat-host-outage'
+import { useNativeChatHostOutageNotice } from '../../native-chat/host-access/use-native-chat-host-outage-notice'
 
 export type BotItemCommentAttachTarget = {
   /** The bot's folder workspace, which drops and pastes resolve their owner against. */
@@ -24,6 +28,8 @@ export type BotItemCommentAttachments = {
   session: NativeChatStructuredAttachmentSession | null
   /** Why a paste or drop can't attach, said in place of attaching. */
   blocked: string | null
+  /** The host's outage, said live while it lasts. */
+  hostNotice: NativeChatComposerNotice | null
 }
 
 export function useBotItemCommentAttachments(
@@ -34,6 +40,9 @@ export function useBotItemCommentAttachments(
   const t = useTranslate()
   const hostLabel = useBotHostLabel(bot.hostId)
   const environmentId = target?.runtimeEnvironmentId ?? null
+  const hostNotice = useNativeChatHostOutageNotice(
+    useNativeChatHostOutage(ipcOrRuntimeTargetForHostId(bot.hostId))
+  )
   // An unknown answer is no: an older host refuses the images field.
   const hostTakes =
     environmentId === null ||
@@ -50,7 +59,7 @@ export function useBotItemCommentAttachments(
     ) === true
       ? botItemAttachmentTarget(item.uid)
       : null
-  return useMemo((): BotItemCommentAttachments => {
+  const access = useMemo((): Omit<BotItemCommentAttachments, 'hostNotice'> => {
     if (!itemTarget && gone) {
       return {
         session: null,
@@ -79,4 +88,6 @@ export function useBotItemCommentAttachments(
       blocked: null
     }
   }, [environmentId, gone, hostLabel, hostTakes, id, itemTarget, t, target, title])
+  // An outage blocks new files but keeps the session that already-attached ones upload through.
+  return { ...access, blocked: hostNotice?.text ?? access.blocked, hostNotice }
 }

@@ -55,6 +55,7 @@ export type UseTerminalPaneLifecycleDeps = PanePtyLifecycleDeps<ParsedAgentStatu
   setTabCanExpandPane: (tabId: string, canExpand: boolean) => void
   setExpandedPane: (paneId: number | null) => void
   syncExpandedLayout: () => void
+  restructureWhileUnzoomed: (restructure: () => void) => void
   persistLayoutSnapshot: () => void
   showPaneTitle: (paneId: number, title: string | null) => void
   setPaneTitles: React.Dispatch<React.SetStateAction<Record<number, string>>>

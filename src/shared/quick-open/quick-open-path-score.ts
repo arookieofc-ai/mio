@@ -1,3 +1,4 @@
+import { filenameMatchBonus, MAX_FILENAME_MATCH_BONUS } from './quick-open-filename-prefix'
 import { getIdentifierBoundaries } from './quick-open-identifier-boundaries'
 import { isSubsequence, quickOpenFilename, quickOpenFilenameIncludes } from './quick-open-path-text'
 import { QuickOpenRankedResults } from './quick-open-ranked-results'
@@ -20,7 +21,6 @@ export type QuickOpenIndexedFile = Readonly<Required<QuickOpenSearchPath> & { in
 export type QuickOpenQueryTerm = { text: string; withoutSeparators: string | undefined }
 
 const WORD_START_BONUS = 5
-const FILENAME_BONUS = 100
 
 function wordStartBonus(path: string, position: number): number {
   const before = path.charCodeAt(position - 1)
@@ -51,9 +51,8 @@ function rankSingleTerm(
   if (!match) {
     return false
   }
-  if (!results.filledBelow(match.score - FILENAME_BONUS)) {
-    const inFilename = termInFilename(file, query, match.last)
-    results.add(file.path, inFilename ? match.score - FILENAME_BONUS : match.score, inputIndex)
+  if (!results.filledBelow(match.score - MAX_FILENAME_MATCH_BONUS)) {
+    results.add(file.path, match.score - filenameBonus(file, query, match.last), inputIndex)
   }
   return true
 }
@@ -87,13 +86,13 @@ function rankSingleCharacterTerms(
     }
     score -= wordStartBonus(lowerPath, position)
   }
-  if (results.filledBelow(score - FILENAME_BONUS * terms.length)) {
+  if (results.filledBelow(score - MAX_FILENAME_MATCH_BONUS * terms.length)) {
     return true
   }
   const filename = file.lowerFilename ?? quickOpenFilename(lowerPath)
   for (const { text } of terms) {
     if (filename.includes(text)) {
-      score -= FILENAME_BONUS
+      score -= filenameMatchBonus(filename, text)
     }
   }
   results.add(file.path, score, inputIndex)
@@ -132,10 +131,14 @@ function matchQuickOpenTerm(
   return { score, last }
 }
 
-function termInFilename(file: QuickOpenSearchPath, query: string, last: number): boolean {
-  return (
+function filenameBonus(file: QuickOpenSearchPath, query: string, last: number): number {
+  const matched =
     file.lowerFilename?.includes(query) ?? quickOpenFilenameIncludes(file.lowerPath, query, last)
-  )
+  if (!matched) {
+    return 0
+  }
+  const filename = file.lowerFilename ?? quickOpenFilename(file.lowerPath)
+  return filenameMatchBonus(filename, query)
 }
 
 export function scoreQuickOpenTerm(
@@ -150,15 +153,14 @@ export function scoreQuickOpenTerm(
     return null
   }
   const { score, last } = match
-  const inFilename =
-    (!progress?.prefixLength || progress.inFilename[sourceIndex] === 1) &&
-    termInFilename(file, query, last)
+  const checkFilename = !progress?.prefixLength || progress.inFilename[sourceIndex] === 1
+  const bonus = checkFilename ? filenameBonus(file, query, last) : 0
   if (progress) {
     progress.positions[matchIndex] = last
     progress.scores[matchIndex] = score
-    progress.inFilename[matchIndex] = Number(inFilename)
+    progress.inFilename[matchIndex] = Number(bonus > 0)
   }
-  return inFilename ? score - FILENAME_BONUS : score
+  return score - bonus
 }
 
 export function rankMatchingFilenames(
@@ -310,7 +312,7 @@ function scoreSeparatorMatch(
     filenameContainsSeparatorVariant(filename, query) ||
     filename.includes(queryWithoutSeparators)
   ) {
-    score -= FILENAME_BONUS
+    score -= filenameMatchBonus(filename, query, queryWithoutSeparators)
   }
   return score
 }

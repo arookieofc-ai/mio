@@ -272,3 +272,17 @@ describe('WSL Git pathspec and lock env forwarding', () => {
     }
   )
 })
+
+describe('WSL direct-git argv', () => {
+  it('never hands wsl.exe --exec an empty argument', () => {
+    stubWin32Wsl()
+    const resolved = resolveGitCommand(['config', '--get', '--default', '', 'init.defaultBranch'], {
+      cwd: '\\\\wsl.localhost\\Ubuntu\\tmp\\repo',
+      wslDistro: 'Ubuntu'
+    })
+
+    expect(resolved.wslMode).toBe('direct-git')
+    expect(resolved.args).not.toContain('')
+    expect(resolved.args.at(-1)).toContain("'--default' '' 'init.defaultBranch'")
+  })
+})

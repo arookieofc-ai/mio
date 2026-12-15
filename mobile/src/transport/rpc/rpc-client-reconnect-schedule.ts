@@ -1,4 +1,4 @@
-import { isAppOutsideForeground } from '../connection/socket-deadline-clock'
+import { isAppInBackground, isAppOutsideForeground } from '../connection/socket-deadline-clock'
 import type { ForegroundNudgeReason } from '../connection/connection-state'
 import { NETWORK_FOLLOW_UP_STALE_DIAL_AGE_MS } from './rpc-stale-dial'
 
@@ -101,17 +101,17 @@ export class RpcClientReconnectSchedule {
   }
 
   retryAfterNetworkHint(retry: (followUp: boolean) => void, waitingInBackoff = false): void {
+    if (isAppInBackground()) {
+      return
+    }
     const now = Date.now()
     const burstStart = this.networkBurstStartedAt
     if (burstStart === null || now < burstStart || now - burstStart >= NETWORK_HINT_QUIET_MS) {
       this.startNetworkBurst(now, retry)
     } else if (!this.networkFollowUpUsed && !this.isDormant()) {
-      // An early hint can arrive before the new path works. Give the burst one follow-up.
+      // Allow one follow-up for a second hint in the burst, shifting any pending follow-up to 4s after it.
       this.networkFollowUpUsed = true
-      this.networkFollowUpTimer = setTimeout(() => {
-        this.networkFollowUpTimer = null
-        retry(true)
-      }, NETWORK_FOLLOW_UP_STALE_DIAL_AGE_MS)
+      this.armNetworkFollowUp(retry)
     } else if (
       waitingInBackoff &&
       this.networkFollowUpTimer === null &&
@@ -122,7 +122,7 @@ export class RpcClientReconnectSchedule {
       this.networkTrailingTimer = setTimeout(
         () => {
           this.networkTrailingTimer = null
-          if (!this.isDormant()) {
+          if (!isAppInBackground() && !this.isDormant()) {
             this.startNetworkBurst(Date.now(), retry)
           }
         },
@@ -154,6 +154,7 @@ export class RpcClientReconnectSchedule {
   }
 
   cancel(): void {
+    this.networkBurstStartedAt = null
     this.clearBackoff()
     this.clearNetworkTimers()
   }
@@ -163,6 +164,22 @@ export class RpcClientReconnectSchedule {
     this.clearNetworkTimers()
     this.networkFollowUpUsed = false
     retry(false)
+    // A single deduplicated network-change hint still gets one 4s follow-up if the new path is not ready yet.
+    if (this.networkBurstStartedAt === now && !isAppInBackground() && !this.isDormant()) {
+      this.armNetworkFollowUp(retry)
+    }
+  }
+
+  private armNetworkFollowUp(retry: (followUp: boolean) => void): void {
+    if (this.networkFollowUpTimer) {
+      clearTimeout(this.networkFollowUpTimer)
+    }
+    this.networkFollowUpTimer = setTimeout(() => {
+      this.networkFollowUpTimer = null
+      if (!isAppInBackground() && !this.isDormant()) {
+        retry(true)
+      }
+    }, NETWORK_FOLLOW_UP_STALE_DIAL_AGE_MS)
   }
 
   private clearBackoff(): void {

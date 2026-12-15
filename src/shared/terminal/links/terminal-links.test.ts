@@ -402,24 +402,29 @@ describe('terminal path helpers', () => {
     }
   )
 
-  it.each(['file:///D:/tmp/test.md#L11-L13', 'file:///D:/tmp/test.md#L11-13'])(
-    'reads the start line of file URL line-range fragment %s',
-    (target) => {
-      const osc = classifyTerminalOscLinkTarget(target, {
-        windowsPathsFirst: true,
-        allowUncHost: false
-      })
-      expect(osc).toMatchObject({
-        kind: 'file-url',
-        target: { filePath: 'D:/tmp/test.md', line: 11 }
-      })
-    }
-  )
+  it.each([
+    'file:///D:/tmp/test.md#L11-L13',
+    'file:///D:/tmp/test.md#L11-13',
+    'file:///D:/tmp/test.md:10#L11-L13'
+  ])('reads the start line of file URL line-range fragment %s', (target) => {
+    const osc = classifyTerminalOscLinkTarget(target, {
+      windowsPathsFirst: true,
+      allowUncHost: false
+    })
+    expect(osc).toMatchObject({
+      kind: 'file-url',
+      target: { filePath: 'D:/tmp/test.md', line: 11 }
+    })
+  })
 
   it.each([
     ['file:///tmp/report%3A12', '/tmp/report:12', null, null],
-    ['file:///tmp/report%3A12:8:3', '/tmp/report:12', 8, 3]
-  ])('keeps an encoded colon in file URL %s as filename text', (target, filePath, line, column) => {
+    ['file:///tmp/report%3A12:8:3', '/tmp/report:12', 8, 3],
+    ['file:///tmp/report%3A12:8:3#L20C5', '/tmp/report:12', 20, 5],
+    ['file:///tmp/a.ts:10#L20C5', '/tmp/a.ts', 20, 5],
+    ['file:///tmp/a.ts:10:3#L20', '/tmp/a.ts', 20, null],
+    ['file:///tmp/:10#L20', '/tmp/:10', 20, null]
+  ])('resolves filename colons and the line of file URL %s', (target, filePath, line, column) => {
     const osc = classifyTerminalOscLinkTarget(target, {
       windowsPathsFirst: false,
       allowUncHost: false

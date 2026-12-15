@@ -78,13 +78,18 @@ export class CodexUsageLimits {
       return false
     }
     const update = record(record(payload)?.rateLimits)
-    // Model-specific buckets do not describe the account's session or weekly limits.
-    if (update && (update.limitId == null || update.limitId === 'codex')) {
+    if (!update) {
+      return true
+    }
+    if (update.limitId == null || update.limitId === 'codex') {
       // Reports may omit unchanged fields.
       this.snapshot = {
         ...this.snapshot,
         ...Object.fromEntries(Object.entries(update).filter(([, value]) => value !== undefined))
       }
+    } else if (update.rateLimitReachedType !== undefined) {
+      // Other buckets' windows are not the account's, but their reached type names the meter that ran out.
+      this.snapshot = { ...this.snapshot, rateLimitReachedType: update.rateLimitReachedType }
     }
     return true
   }
@@ -138,10 +143,11 @@ export class CodexUsageLimits {
       (entry) => typeof entry.resetsAt !== 'number' || entry.resetsAt * 1000 > this.now()
     )
     const fullest = Math.max(...live.map((entry) => entry.usedPercent))
-    const spent =
-      fullest >= NEARLY_SPENT_PERCENT && !reported.some((entry) => entry.usedPercent >= 100)
-        ? live.filter((entry) => entry.usedPercent >= fullest)
-        : reported.filter((entry) => entry.usedPercent >= 100)
+    const spent = live.filter(
+      (entry) =>
+        entry.usedPercent >= 100 ||
+        (fullest >= NEARLY_SPENT_PERCENT && entry.usedPercent === fullest)
+    )
     const reached = this.snapshot.rateLimitReachedType
     const credits = typeof reached === 'string' && reached.endsWith('credits_depleted')
     const window: AgentSessionUsageLimitWindow | undefined = credits

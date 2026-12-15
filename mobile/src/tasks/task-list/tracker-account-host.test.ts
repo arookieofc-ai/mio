@@ -141,21 +141,33 @@ describe('trackerAccountWriteClient', () => {
     expect(other.sent).toEqual([])
   })
 
-  it('lets an older phone app that cannot tag a host send untagged once the destination is confirmed', async () => {
-    const tracker: Tracker = { value: 'runtime:server-a' }
+  it.each(['local', 'runtime:server-a'] as const)(
+    'refuses %s writes on an older shell that cannot carry the RPC executionHost envelope',
+    async (host) => {
+      const tracker: Tracker = { value: host }
+      const { client, sent } = desktop(tracker)
+      const oldApp: RpcClient = { ...client, carriesRpcEnvelope: () => false }
+      const binding = { current: bindTrackerAccount(oldApp, CAPS, 'desktop-a') }
+      await expect(
+        trackerAccountWriteClient(binding, oldApp, {
+          pairedHostId: 'desktop-a',
+          hostCapabilities: CAPS
+        })
+      ).rejects.toMatchObject({ reason: 'unconfirmed', requiresReopen: false })
+      expect(sent.some((call) => call.method === 'jira.connect')).toBe(false)
+    }
+  )
+
+  it('lets a desktop that predates per-host tracker accounts store the account itself, even from an older shell', async () => {
+    const tracker: Tracker = { value: undefined }
     const { client, sent } = desktop(tracker)
     const oldApp: RpcClient = { ...client, carriesRpcEnvelope: () => false }
     await connect(
-      await trackerAccountWriteClient({ current: bindTrackerAccount(oldApp, CAPS) }, oldApp)
-    )
-    expect(sent.at(-1)).toEqual({ method: 'jira.connect', executionHost: undefined })
-  })
-
-  it('lets a desktop that predates per-host tracker accounts store the account itself', async () => {
-    const tracker: Tracker = { value: undefined }
-    const { client, sent } = desktop(tracker)
-    await connect(
-      await trackerAccountWriteClient({ current: bindTrackerAccount(client, CAPS) }, client)
+      await trackerAccountWriteClient(
+        { current: bindTrackerAccount(oldApp, CAPS, 'desktop-a') },
+        oldApp,
+        { pairedHostId: 'desktop-a', hostCapabilities: CAPS }
+      )
     )
     expect(sent.at(-1)).toEqual({ method: 'jira.connect', executionHost: undefined })
   })

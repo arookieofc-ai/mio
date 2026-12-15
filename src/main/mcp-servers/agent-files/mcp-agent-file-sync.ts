@@ -21,7 +21,8 @@ import {
   agentMcpConfigLocations,
   type AgentMcpConfigContext
 } from '../agent-configs/agent-mcp-config-locations'
-import { readMcpHostList } from '../mcp-host-list'
+import { agentFilesOf, readHostEntries } from '../mcp-host-list'
+import { mcpServerSettingsOf } from '../mcp-host-list-launch'
 import { mcpHostListFolder } from '../mcp-host-list-folder'
 import { onMcpHostListChanged } from '../mcp-host-list-changes'
 import { isMcpServersFeatureEnabled } from '../mcp-servers-feature'
@@ -63,7 +64,8 @@ export async function syncMcpAgentFiles(deps: McpAgentFileSyncDeps): Promise<voi
   if (!isMcpServersFeatureEnabled()) {
     return
   }
-  const { servers, agentFiles } = await readMcpHostList(deps.folder)
+  const { entries, file } = await readHostEntries(deps.folder)
+  const agentFiles = agentFilesOf(file)
   for (const agent of MCP_FILE_AGENTS) {
     if (agentFiles[agent] && deps.launcher === null) {
       deps.log(`[mcp-servers] Mio's CLI wasn't found, so ${agent}'s MCP file is left as it is`)
@@ -72,13 +74,13 @@ export async function syncMcpAgentFiles(deps: McpAgentFileSyncDeps): Promise<voi
     const launcher = deps.launcher
     const wanted = new Map<string, McpAgentFileEntry>(
       agentFiles[agent] && launcher !== null
-        ? servers
-            .filter((server) => !server.agentsOff.includes(agent))
-            .map((server) => [
-              mcpAgentFileEntryName(server.name, deps.userDataPath),
+        ? entries
+            .filter((entry) => !mcpServerSettingsOf(entry.extras).agentsOff.includes(agent))
+            .map((entry) => [
+              mcpAgentFileEntryName(entry.server.name, deps.userDataPath),
               mcpAgentFileEntry(
                 { userDataPath: deps.userDataPath, launcher },
-                server.id,
+                entry.id,
                 agent,
                 deps.context.platform
               )

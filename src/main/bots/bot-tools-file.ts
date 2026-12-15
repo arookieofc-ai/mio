@@ -32,6 +32,7 @@ import {
 export type BotToolNewCredential = BotToolCredential | { url: string; signIn: true }
 import { revokeBotToolSignIns } from './tool-oauth/bot-tool-oauth-revoke'
 import { botToolSignInStatusOf } from './tool-oauth/bot-tool-oauth-tokens'
+import { knownLostBotToolLogins, type BotToolLostLoginFix } from './tool-oauth/bot-tool-lost-login'
 
 const stale = () =>
   new Error('Tools changed since this editor opened. Close and reopen it before saving.')
@@ -268,30 +269,40 @@ export function botOwnTool(server: BotToolServer, folder: string): BotOwnTool {
 export function botOwnTools(
   servers: readonly BotToolServer[],
   folder: string,
-  { unreadable = false }: { unreadable?: boolean } = {}
+  {
+    unreadable = false,
+    includeRecovery = false
+  }: { unreadable?: boolean; includeRecovery?: boolean } = {}
 ): BotOwnTool[] {
   const reader = botToolCredentialsReader(folder)
-  return servers.map((server) => ownTool(server, reader, unreadable))
+  // The settings list can show the last known recovery option while a fresh check runs.
+  const lost = includeRecovery ? knownLostBotToolLogins(reader, servers, folder) : undefined
+  return servers.map((server) => ownTool(server, reader, unreadable, lost))
 }
 
 function ownTool(
   server: BotToolServer,
   reader: ReturnType<typeof botToolCredentialsReader>,
-  unreadable: boolean
+  unreadable: boolean,
+  lost?: ReadonlyMap<string, BotToolLostLoginFix>
 ): BotOwnTool {
   const credential = 'url' in server ? server.credential : undefined
+  const fix = credential ? lost?.get(credential) : undefined
   const signIn = credential
     ? (botToolSignInStatusOf(reader.oauth(credential)) ??
       (unreadable && reader.unreadable(credential)
         ? ({ state: 'lost', unreadable: true } as const)
-        : null))
+        : fix === 'sign-in'
+          ? ({ state: 'lost' } as const)
+          : null))
     : null
   return {
     name: server.name,
     detail: botToolDetail(server),
     // A tool with saved values or Mio's own sign-in goes through Mio's relay; its CLI never signs in.
     remote: 'url' in server && !server.credential,
-    ...(signIn ? { signIn } : {})
+    ...(signIn ? { signIn } : {}),
+    ...(fix === 'key' ? { keyMissing: true as const } : {})
   }
 }
 

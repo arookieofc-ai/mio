@@ -18,6 +18,13 @@ export function keepsRicherAgentModelListing(agent: string): boolean {
   return agent === 'antigravity'
 }
 
+export const EXPIRING_AGENT_MODEL_LISTING_TTL_MS = 15 * 60_000
+
+/** Installed or account-hosted catalogs can change without touching a watched local file. */
+export function expiresAgentModelListing(agent: string): boolean {
+  return agent === 'opencode' || agent === 'opencode2' || agent === 'codex' || agent === 'pi'
+}
+
 export function usesModelSpecificAcpEfforts(agent: string): boolean {
   return agent === 'opencode' || agent === 'opencode2' || agent === 'omp' || agent === 'kilo'
 }

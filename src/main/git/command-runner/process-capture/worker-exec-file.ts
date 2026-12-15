@@ -1,6 +1,7 @@
 import { createOutputSink } from '@mio/process-host/bounded-output-sink'
 import type { ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { boundChildOutputAfterExit } from '../../../../shared/process-streams/bounded-child-output-drain'
 import { hasLocalCommandSelection } from '../../../ipc/command-path/command-path-resolver'
 import {
   isWorkerChildStdinWriteError,
@@ -27,6 +28,8 @@ type CaptureCallback = (
   stderr: string | Buffer
 ) => void
 
+export type ExitDrainOptions = { boundOutputAfterExit?: boolean }
+
 /** Process creation blocks its calling loop (fork/exec; CreateProcessW for seconds under endpoint security, #11161, #27362).
  * On POSIX, main keeps what only its launch does: canStart rechecked at creation, and a probed CLI selection run under its own name. */
 export async function capturesOnWorker(
@@ -43,14 +46,24 @@ export async function capturesOnWorker(
   return options.spawnOnWorkerThread === true ? whenSpawnWorkerReady() : spawnWorkerReadyNow()
 }
 
-/** A second, passive stderr listener: execFile still captures every byte. */
-export function observeCapturedStderr(
+export function observeCapturedOutput(
   child: ChildProcess | WorkerThreadChildProcess,
-  observer: (chunk: string) => void
+  { boundOutputAfterExit, onStderr }: ExitDrainOptions & { onStderr?: (chunk: string) => void }
 ): void {
+  if (
+    process.platform === 'win32' &&
+    boundOutputAfterExit &&
+    !(child instanceof WorkerThreadChildProcess)
+  ) {
+    boundChildOutputAfterExit(child)
+  }
+  if (!onStderr) {
+    return
+  }
+  // This listener observes the same stream the capture owns.
   const onData = (chunk: string | Buffer): void => {
     try {
-      observer(typeof chunk === 'string' ? chunk : chunk.toString('utf8'))
+      onStderr(typeof chunk === 'string' ? chunk : chunk.toString('utf8'))
     } catch (error) {
       // Detach throwing observers so stream callbacks cannot crash main.
       child.stderr?.off('data', onData)
@@ -65,7 +78,8 @@ export function workerExecFile(
   command: string,
   args: string[],
   options: CaptureOptions,
-  callback: CaptureCallback
+  callback: CaptureCallback,
+  boundOutputAfterExit?: boolean
 ): WorkerThreadChildProcess {
   return spawnedExecFile(command, options, callback, () =>
     spawnProcessOnWorkerThread({
@@ -74,6 +88,9 @@ export function workerExecFile(
       cwd: options.cwd instanceof URL ? fileURLToPath(options.cwd) : options.cwd,
       // Bun's structured clone rejects process.env itself; send a plain copy (PATH refreshes after launch).
       env: { ...(options.env ?? process.env) },
+      ...(process.platform === 'win32' && boundOutputAfterExit
+        ? { boundOutputAfterExit: true as const }
+        : {}),
       ...(options.ownedPosixGroup ? { terminationBarrier: true as const } : {})
     })
   )

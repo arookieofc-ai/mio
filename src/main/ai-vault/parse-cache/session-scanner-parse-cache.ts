@@ -45,7 +45,7 @@ import {
 } from '../transcripts/session-transcript-reader'
 
 // Resume only append-only folds; return factories so cached resumes avoid allocating throwaway state.
-function resumableStateFactoryFor(
+export function resumableStateFactoryFor(
   candidate: SessionFileCandidate
 ): ((messages: TranscriptMessageSink) => ResumableSessionParseState) | null {
   if (isMioJournalSessionPath(candidate.file.path)) {

@@ -73,12 +73,21 @@ export function useNativeChatComposerNotice(
     []
   )
   const hiddenCharactersNotice = useHiddenCharactersNotice(scopeKey, draft)
+  // A paste refused for the reason a live row already gives leaves with that row.
+  const echoed =
+    notice !== null &&
+    [...(chatNotices ?? []), holdNotice].some((line) => line?.text === notice.text)
+  useEffect(() => {
+    if (echoed) {
+      setNotice(null)
+    }
+  }, [echoed, setNotice])
   const notices = useMemo(
     () => [
       ...(chatNotices ?? []),
       ...(holdNotice ? [holdNotice] : []),
       ...(hiddenCharactersNotice ? [hiddenCharactersNotice] : []),
-      ...(notice
+      ...(notice && !echoed
         ? [
             {
               key: 'composer-attachment',
@@ -89,13 +98,17 @@ export function useNativeChatComposerNotice(
           ]
         : [])
     ],
-    [chatNotices, holdNotice, hiddenCharactersNotice, notice, setNotice]
+    [chatNotices, holdNotice, hiddenCharactersNotice, notice, echoed, setNotice]
   )
   return { notices, setNotice }
 }
 
 /** Retain send/command errors until dismissed or replaced; drop refusals when their visible blocking cause ends. */
-export function useNativeChatComposerError(causes: StructuredConversationCommandCauses): {
+export function useNativeChatComposerError(
+  causes: StructuredConversationCommandCauses,
+  /** A live row's text: an error in its words adds no second line to outlive that row. */
+  liveNoticeText?: string
+): {
   composerError: (NativeChatComposerNoticeContent & { onDismiss: () => void }) | null
   reportComposerError: NativeChatStructuredComposerTransport['onError']
 } {
@@ -113,7 +126,12 @@ export function useNativeChatComposerError(causes: StructuredConversationCommand
       ),
     []
   )
-  const shown = line !== null && (!line.refusedWhile || causes[line.refusedWhile]) ? line : null
+  const shown =
+    line !== null &&
+    line.text !== liveNoticeText &&
+    (!line.refusedWhile || causes[line.refusedWhile])
+      ? line
+      : null
   // Dropped, not hidden: the cause coming back later is not what this refusal was about.
   if (line !== null && shown === null) {
     setLine(null)

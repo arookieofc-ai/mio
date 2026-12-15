@@ -1,26 +1,11 @@
 import type { GitUpstreamStatus } from '../status/git-status-types'
-import { iterateTextLines as iterateGitOutputLines } from '../../text/text-lines'
 import { parseGitRevListAheadBehindCounts } from '../refs/git-rev-list-output'
 
 export type GitCommandRunner = (args: string[]) => Promise<{ stdout: string }>
 
-export function upstreamOnlyCommitsArePatchEquivalent(cherryMarkOutput: string): boolean {
-  let hasCommit = false
-  for (const rawLine of iterateGitOutputLines(cherryMarkOutput)) {
-    const line = rawLine.trim()
-    if (!line) {
-      continue
-    }
-    hasCommit = true
-    if (!line.startsWith('=')) {
-      return false
-    }
-  }
-  return hasCommit
-}
-
 export type DivergedUpstreamProbe = {
   behindCommitsArePatchEquivalent: boolean
+  hasPatchIdCollision?: boolean
   // The upstream tip, so a marker set at rebase time notices any later fetch that moves it.
   upstreamOid?: string
 }
@@ -53,25 +38,10 @@ export async function getGitUpstreamStatusForRef(
     ...(diverged
       ? {
           behindCommitsArePatchEquivalent: diverged.behindCommitsArePatchEquivalent,
+          ...(diverged.hasPatchIdCollision ? { hasPatchIdCollision: true } : {}),
           ...(diverged.upstreamOid ? { upstreamOid: diverged.upstreamOid } : {})
         }
       : {})
-  }
-}
-
-/** Reads `%m %H` right-only cherry-mark lines in topo order, where the upstream tip comes first. */
-export function parseDivergedUpstreamProbe(cherryMarkOutput: string): DivergedUpstreamProbe {
-  let upstreamOid: string | undefined
-  for (const rawLine of iterateGitOutputLines(cherryMarkOutput)) {
-    const oid = rawLine.trim().split(/\s+/)[1]
-    if (oid) {
-      upstreamOid = oid
-      break
-    }
-  }
-  return {
-    behindCommitsArePatchEquivalent: upstreamOnlyCommitsArePatchEquivalent(cherryMarkOutput),
-    ...(upstreamOid ? { upstreamOid } : {})
   }
 }
 

@@ -105,6 +105,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       readHostStructuredAgentSessionWork(workHost, sessionId, { kind: 'child-work' }),
     childWork: () => input.clientDelivery.readChildWork(sessionId),
     childWorkOpen: () => input.clientDelivery.childWorkOpen(sessionId),
+    nonAgentChildWorkOpen: () => input.clientDelivery.childWorkOpen(sessionId, 'non-agent'),
     hasOpenDispatch: () => {
       const record = deps.store.getConversation(sessionId)
       return record !== null && deps.hasOpenDispatch?.(record) === true

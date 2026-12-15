@@ -1,3 +1,4 @@
+import { resolveMcpServerSubPage } from '../mcp-servers/mcp-server-sub-page'
 import { cancelSettingsListReveal } from '../section-layout/settings-list-scroll'
 import { resolveGeneralSubPage } from '../general/general-sub-pages'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -245,10 +246,8 @@ export function useSettingsPageEffects(
       setGeneralSubPage(resolveGeneralSubPage(settingsNavigationTarget.sectionId))
     }
     if (settingsNavigationTarget.pane === 'mcp-servers') {
-      const serverId = settingsNavigationTarget.sectionId
-      const host = settingsNavigationTarget.hostScope ?? settingsHostScope.target
       setMcpServerSubPage(
-        serverId ? { id: serverId, title: '', host: runtimeTargetEnvironmentId(host) } : null
+        resolveMcpServerSubPage(settingsNavigationTarget, settingsHostScope.target)
       )
     }
     cancelSettingsListReveal()

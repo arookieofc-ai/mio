@@ -102,7 +102,7 @@ index eebfda3b3df9b4c8cefcc6a64692053ed5eaeefa..84c4015e971e995fa8a67b5edc49c091
          this._updateRectangle(vertices, offset, currentFg, currentBg, currentStartX, terminal.cols, y);
        }
 diff --git a/src/TextureAtlas.ts b/src/TextureAtlas.ts
-index eff0d0e1c36906b1f14b85fb8db7907bf685c8a7..b91cb53df78351ae48f76a336440965ee53c5958 100644
+index eff0d0e1c36906b1f14b85fb8db7907bf685c8a7..372e86a7b0aeff002d392dc4a1c5a04530771fe0 100644
 --- a/src/TextureAtlas.ts
 +++ b/src/TextureAtlas.ts
 @@ -3,6 +3,7 @@
@@ -113,6 +113,15 @@ index eff0d0e1c36906b1f14b85fb8db7907bf685c8a7..b91cb53df78351ae48f76a336440965e
  import { IColorContrastCache } from 'browser/Types';
  import { DIM_OPACITY, TEXT_BASELINE } from './Constants';
  import { tryDrawCustomGlyph } from './customGlyphs/CustomGlyphRasterizer';
+@@ -13,7 +14,7 @@ import { FourKeyMap } from 'common/MultiKeyMap';
+ import { IdleTaskQueue } from 'common/TaskQueue';
+ import { IColor } from 'common/Types';
+ import { AttributeData } from 'common/buffer/AttributeData';
+-import { Attributes, DEFAULT_COLOR, DEFAULT_EXT, UnderlineStyle } from 'common/buffer/Constants';
++import { Attributes, DEFAULT_COLOR, DEFAULT_EXT, FgFlags, UnderlineStyle } from 'common/buffer/Constants';
+ import { ILogService, IUnicodeService } from 'common/services/Services';
+ import { Emitter } from 'common/Event';
+ 
 @@ -114,21 +115,26 @@ export class TextureAtlas implements ITextureAtlas {
      this._onRemoveTextureAtlasCanvas.dispose();
    }
@@ -189,7 +198,21 @@ index eff0d0e1c36906b1f14b85fb8db7907bf685c8a7..b91cb53df78351ae48f76a336440965e
        }).sort((a, b) => {
          if (b.canvas.width !== a.canvas.width) {
            return b.canvas.width - a.canvas.width;
-@@ -468,6 +476,36 @@ export class TextureAtlas implements ITextureAtlas {
+@@ -301,6 +309,13 @@ export class TextureAtlas implements ITextureAtlas {
+     restrictToCellHeight: boolean,
+     domContainer: HTMLElement | undefined
+   ): IRasterizedGlyph {
++    if (fg & FgFlags.INVISIBLE) {
++      // Preserve scratch width for later joined glyphs without saving canvas state or caching invisible colors.
++      if (typeof key === 'string') {
++        this._ensureCanvasWidth(key.length);
++      }
++      return NULL_RASTERIZED_GLYPH;
++    }
+     $glyph = cacheMap.get(key, bg, fg, ext);
+     if (!$glyph) {
+       $glyph = this._drawToCache(key, bg, fg, ext, restrictToCellHeight, domContainer);
+@@ -468,6 +483,47 @@ export class TextureAtlas implements ITextureAtlas {
      return this._config.colors.contrastCache;
    }
  
@@ -223,10 +246,48 @@ index eff0d0e1c36906b1f14b85fb8db7907bf685c8a7..b91cb53df78351ae48f76a336440965e
 +    }
 +  }
 +
++  private _ensureCanvasWidth(length: number): number {
++    // Allow 1 cell width per character, with a minimum of 2 (CJK), plus some padding. This is used
++    // to draw the glyph to the canvas as well as to restrict the bounding box search to ensure
++    // giant ligatures (eg. =====>) don't impact overall performance.
++    const allowedWidth = Math.min(this._config.deviceCellWidth * Math.max(length, 2) + TMP_CANVAS_GLYPH_PADDING * 2, this._config.deviceMaxTextureSize);
++    if (this._tmpCanvas.width < allowedWidth) {
++      this._tmpCanvas.width = allowedWidth;
++    }
++    return allowedWidth;
++  }
++
    private _drawToCache(codeOrChars: number | string, bg: number, fg: number, ext: number, restrictToCellHeight: boolean, domContainer: HTMLElement | undefined): IRasterizedGlyph {
      const chars = typeof codeOrChars === 'number' ? String.fromCharCode(codeOrChars) : codeOrChars;
  
-@@ -538,7 +576,8 @@ export class TextureAtlas implements ITextureAtlas {
+@@ -482,13 +538,7 @@ export class TextureAtlas implements ITextureAtlas {
+       domContainer.append(this._tmpCanvas);
+     }
+ 
+-    // Allow 1 cell width per character, with a minimum of 2 (CJK), plus some padding. This is used
+-    // to draw the glyph to the canvas as well as to restrict the bounding box search to ensure
+-    // giant ligatures (eg. =====>) don't impact overall performance.
+-    const allowedWidth = Math.min(this._config.deviceCellWidth * Math.max(chars.length, 2) + TMP_CANVAS_GLYPH_PADDING * 2, this._config.deviceMaxTextureSize);
+-    if (this._tmpCanvas.width < allowedWidth) {
+-      this._tmpCanvas.width = allowedWidth;
+-    }
++    const allowedWidth = this._ensureCanvasWidth(chars.length);
+     // Include line height when drawing glyphs
+     const allowedHeight = Math.min(this._config.deviceCellHeight + TMP_CANVAS_GLYPH_PADDING * 4, this._textureSize);
+     if (this._tmpCanvas.height < allowedHeight) {
+@@ -500,11 +550,6 @@ export class TextureAtlas implements ITextureAtlas {
+     this._workAttributeData.bg = bg;
+     this._workAttributeData.extended.ext = ext;
+ 
+-    const invisible = !!this._workAttributeData.isInvisible();
+-    if (invisible) {
+-      return NULL_RASTERIZED_GLYPH;
+-    }
+-
+     const bold = !!this._workAttributeData.isBold();
+     const inverse = !!this._workAttributeData.isInverse();
+     const dim = !!this._workAttributeData.isDim();
+@@ -538,7 +583,8 @@ export class TextureAtlas implements ITextureAtlas {
      const fontWeight = bold ? this._config.fontWeightBold : this._config.fontWeight;
      const fontStyle = italic ? 'italic' : '';
      this._tmpCtx.font =

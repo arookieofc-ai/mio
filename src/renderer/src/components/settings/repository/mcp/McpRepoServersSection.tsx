@@ -17,8 +17,15 @@ import {
 import { SettingsGroup, SettingsGroupSubsection } from '../../section-layout/SettingsGroup'
 import { useMcpServers, useStableMcpTarget } from '../../mcp-servers/use-mcp-servers'
 import { isMcpWorkspaceOn, withMcpWorkspace } from '../../mcp-servers/mcp-server-workspace-choice'
-import { mcpServerLine, mcpServerTitle } from '../../mcp-servers/mcp-server-words'
-import { McpAddServerRow } from '../../mcp-servers/McpServerRows'
+import {
+  mcpServerKeyMissing,
+  mcpServerLine,
+  mcpServerNeedsSignIn,
+  mcpServerStatus,
+  mcpServerTitle,
+  type McpRowStatus
+} from '../../mcp-servers/mcp-server-words'
+import { McpAddServerRow, McpStatusLine } from '../../mcp-servers/McpServerRows'
 import { McpServersAddDialog } from '../../mcp-servers/McpServersAddDialog'
 import {
   McpServerSignInDialog,
@@ -34,11 +41,13 @@ function ServerRow({
   name,
   detail,
   line,
+  status = null,
   control
 }: {
   name: string
   detail?: string
   line: string
+  status?: McpRowStatus | null
   control?: React.ReactNode
 }): React.JSX.Element {
   return (
@@ -47,7 +56,7 @@ function ServerRow({
         <BotToolLogo name={name} detail={detail} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm leading-5 font-medium">{name}</span>
-          <span className="block truncate text-xs leading-4 text-muted-foreground">{line}</span>
+          <McpStatusLine line={line} status={status} />
         </span>
         {control}
       </div>
@@ -121,12 +130,34 @@ export function McpRepoServersSection({
               name={title}
               detail={server.detail}
               line={server.plugin ? server.plugin.name : mcpServerLine(server)}
+              status={mcpServerStatus(server, undefined, hostName, t)}
               control={
-                <Switch
-                  checked={isMcpWorkspaceOn(server.workspaces, repo.id)}
-                  aria-label={title}
-                  onCheckedChange={(on) => setOn(server, on)}
-                />
+                <>
+                  {mcpServerNeedsSignIn(server) ? (
+                    <Button
+                      variant="secondary"
+                      size="pill"
+                      onClick={() =>
+                        setSigningIn({ id: server.id, name: server.name, detail: server.detail })
+                      }
+                    >
+                      {t('settings.mcpServers.signIn', 'Sign in')}
+                    </Button>
+                  ) : mcpServerKeyMissing(server) && !server.plugin ? (
+                    <Button
+                      variant="secondary"
+                      size="pill"
+                      onClick={() => openMcpServersSettings(target, server.id, { enterKey: true })}
+                    >
+                      {t('bots.toolApp.enterKey', 'Enter key')}
+                    </Button>
+                  ) : null}
+                  <Switch
+                    checked={isMcpWorkspaceOn(server.workspaces, repo.id)}
+                    aria-label={title}
+                    onCheckedChange={(on) => setOn(server, on)}
+                  />
+                </>
               }
             />
           )

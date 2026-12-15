@@ -28,7 +28,7 @@ export function CommentsList({
   host?: string
   comments: PRComment[]
   sourceTarget: RuntimeClientTarget
-  onChange: (next: PRComment[]) => void
+  onChange: (update: (current: PRComment[]) => PRComment[]) => void
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -56,7 +56,7 @@ export function CommentsList({
                 toast.error(projectViewErrorMessage(res.error))
                 return
               }
-              onChange(comments.filter((x) => x.id !== c.id))
+              onChange((current) => current.filter((x) => x.id !== c.id))
             }}
             onEdit={async (next) => {
               let failure: string
@@ -70,7 +70,9 @@ export function CommentsList({
                   wakeWslDistro: true
                 })
                 if (res.ok) {
-                  onChange(comments.map((x) => (x.id === c.id ? { ...x, body: next } : x)))
+                  onChange((current) =>
+                    current.map((x) => (x.id === c.id ? { ...x, body: next } : x))
+                  )
                   return true
                 }
                 failure = projectViewErrorMessage(res.error)

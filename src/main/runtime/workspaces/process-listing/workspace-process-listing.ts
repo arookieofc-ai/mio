@@ -107,7 +107,8 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
       hookSnapshots: this.paneAgentStatuses(undefined, savedAgentRecords),
-      readStructuredSummary
+      readStructuredSummary,
+      screenMayHoldDialog: (ptyId) => this.screenMayHoldAgentDialog(ptyId)
     })
     attachRuntimeWorktreeAgentRows({
       summaries,

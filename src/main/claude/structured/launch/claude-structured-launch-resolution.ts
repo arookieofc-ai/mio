@@ -41,7 +41,7 @@ import type {
 } from '../../cli-capabilities/claude-cli-flag-support'
 import { resolveClaudeLaunchFlags } from './claude-structured-launch-flags'
 import { withNativeChatVisualsEnv } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
-import { claudeLaunchResumesTranscript } from './claude-structured-launch-home'
+import { claudeLaunchResumesTranscript, claudeResumeCheck } from './claude-structured-launch-home'
 import type { StructuredAgentLaunchPartResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { claudeSessionIdForMioSession } from '../lifecycle/claude-structured-session-id'
 import {
@@ -226,16 +226,19 @@ export function claudeStructuredLaunchPart(
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.
     const leafUuid = head && continuesChain ? claudeProviderHandleLeafUuid(head) : null
+    const resumeCheck = claudeResumeCheck(record, {
+      router,
+      recordHome: accountHome.path,
+      cwd,
+      hasTranscript: deps.hasTranscript
+    })
     const resumes = async (claudeConfigDir: string): Promise<boolean> =>
       (head !== null || active.pendingClear) &&
       (await claudeLaunchResumesTranscript({
-        router,
+        ...resumeCheck,
         leafUuid,
         providerSessionId,
-        claudeConfigDir,
-        recordHome: accountHome.path,
-        cwd,
-        hasTranscript: deps.hasTranscript
+        claudeConfigDir
       }))
     // Fixed homes can be checked before the final account-routing recheck.
     const resumedWithoutRouter = router ? undefined : await resumes(accountHome.path)
@@ -269,13 +272,10 @@ export function claudeStructuredLaunchPart(
     if (fork?.throughEntryId && !resumesTranscript) {
       // Fork sources must pass the same account-history check as resumes.
       await claudeLaunchResumesTranscript({
-        router,
+        ...resumeCheck,
         leafUuid: fork.throughEntryId,
         providerSessionId: fork.sourceSessionId,
-        claudeConfigDir: launchHome,
-        recordHome: accountHome.path,
-        cwd,
-        hasTranscript: deps.hasTranscript
+        claudeConfigDir: launchHome
       })
     }
     // The host list's servers the launch account's own Claude config doesn't already name.

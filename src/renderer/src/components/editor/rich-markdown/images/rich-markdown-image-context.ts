@@ -43,7 +43,7 @@ type RichMarkdownImageStorage = {
   }
 }
 
-export type RichMarkdownImageNodeStorage = { runtimeContext?: unknown }
+export type RichMarkdownImageNodeStorage = { runtimeContext?: unknown; contextVersion?: unknown }
 
 /** The stored image context; `null` (unresolved owner) is kept so readers refuse instead of going local. */
 export function readRichMarkdownImageRuntimeContext(
@@ -62,13 +62,16 @@ function isRichMarkdownImageRuntimeContext(
   return typeof value === 'object' && value !== null && 'target' in value && 'worktreeId' in value
 }
 
+export function getRichMarkdownImageContextVersion(storage: RichMarkdownImageNodeStorage): number {
+  const version = storage.contextVersion
+  return typeof version === 'number' ? version : 0
+}
+
 export function getRichMarkdownImageResolverContextVersion(editor: Editor): number {
   const image: unknown = 'image' in editor.storage ? editor.storage.image : null
-  if (!image || typeof image !== 'object') {
-    return 0
-  }
-  const version: unknown = 'contextVersion' in image ? image.contextVersion : null
-  return typeof version === 'number' ? version : 0
+  return image && typeof image === 'object' && 'contextVersion' in image
+    ? getRichMarkdownImageContextVersion(image)
+    : 0
 }
 
 export function createRichMarkdownImageResolverContext({

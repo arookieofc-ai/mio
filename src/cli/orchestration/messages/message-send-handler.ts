@@ -10,7 +10,7 @@ import {
 import { withResolvedNextCommands } from '../recovery/orchestration-mutation-recovery'
 import {
   getOptionalStringFlag,
-  getRepeatedStringFlag,
+  getPresentNonBlankRepeatedStringFlag,
   getRequiredStringFlag
 } from '../../arguments/flags'
 import { RuntimeClientError } from '../../runtime/connection/types'
@@ -84,16 +84,11 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
   'orchestration send': async (ctx) => {
     const { flags, client, cwd, json } = ctx
     const type = getOptionalStringFlag(flags, 'type')
+    const files = attachedFiles(flags, cwd)
     const body = await readTextOrFileFlag(flags, cwd, 'body', false)
     // Older runtimes read '' as no body and complete the Task without its report.
     if (type === 'worker_done' && body?.trim() === '') {
       throw new RuntimeClientError('invalid_argument', WORKER_DONE_BLANK_BODY_ERROR)
-    }
-    await refuseAgentServerRoute('send', ctx)
-    await requirePeerMailCarrier(ctx)
-    const to = getOptionalStringFlag(flags, 'to')
-    if (to) {
-      rejectLifecycleGroupRecipient(type, to)
     }
     const outcome = getOptionalStringFlag(flags, 'outcome')
     if (type !== 'worker_done' && outcome !== undefined) {
@@ -101,6 +96,14 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
         'invalid_argument',
         '--outcome is only valid with --type worker_done.'
       )
+    }
+    // Read before any runtime call so a blank or shell-mangled --payload fails without touching the host.
+    const payload = getOptionalStructuredMessagePayload(flags)
+    await refuseAgentServerRoute('send', ctx)
+    await requirePeerMailCarrier(ctx)
+    const to = getOptionalStringFlag(flags, 'to')
+    if (to) {
+      rejectLifecycleGroupRecipient(type, to)
     }
     if (
       (type === 'worker_done' || type === 'heartbeat') &&
@@ -119,7 +122,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       to,
       chat: getOptionalStringFlag(flags, 'chat'),
       item: getOptionalStringFlag(flags, 'item'),
-      ...attachedFiles(flags, cwd),
+      ...files,
       run: getOptionalStringFlag(flags, 'run'),
       on: getOptionalStringFlag(flags, 'on'),
       onClient: getOptionalStringFlag(flags, 'on-client'),
@@ -128,7 +131,7 @@ export const ORCHESTRATION_SEND_HANDLER: Record<string, CommandHandler> = {
       type,
       priority: getOptionalStringFlag(flags, 'priority'),
       threadId: getOptionalStringFlag(flags, 'thread-id'),
-      payload: getOptionalStructuredMessagePayload(flags),
+      payload,
       // Pane keys survive remints; sessions instead authenticate by injected id, never inherited pane keys.
       senderPaneKey:
         from === undefined || readInjectedAgentSessionId()
@@ -252,6 +255,8 @@ function sendFields(value: Exclude<OrchestrationSendResult, { delivery: string }
 
 /** `--file`, each by its full path from the caller's folder. */
 function attachedFiles(flags: Map<string, string | boolean>, cwd: string): { files?: string[] } {
-  const files = getRepeatedStringFlag(flags, 'file').map((path) => resolveCallerFilePath(path, cwd))
+  const files = getPresentNonBlankRepeatedStringFlag(flags, 'file').map((path) =>
+    resolveCallerFilePath(path, cwd)
+  )
   return files.length > 0 ? { files } : {}
 }

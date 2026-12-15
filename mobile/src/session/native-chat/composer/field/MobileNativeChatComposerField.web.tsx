@@ -72,6 +72,22 @@ export function MobileNativeChatComposerField({
     field.addEventListener('paste', listener)
     return () => field.removeEventListener('paste', listener)
   }, [input])
+  const finishComposition = useEffectEvent((field: HTMLTextAreaElement) => {
+    const currentField: unknown = input.current
+    if (currentField === field && !field.readOnly && field.value !== value) {
+      // Reconcile a DOM-only IME commit through the same change handler as typing.
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  })
+  useEffect(() => {
+    const field: unknown = input.current
+    if (!(field instanceof HTMLTextAreaElement)) {
+      return
+    }
+    const finish = () => finishComposition(field)
+    field.addEventListener('compositionend', finish)
+    return () => field.removeEventListener('compositionend', finish)
+  }, [input])
   const shown = dictationPreview
     ? `${dictationPreview.before}${dictationPreview.text}${dictationPreview.after}`
     : value || placeholder || ''

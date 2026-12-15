@@ -26,12 +26,13 @@ import { useMcpServers, useStableMcpTarget } from './use-mcp-servers'
 import { useMcpHostPlatform, useMcpServerAgents } from './mcp-server-agents'
 import { useMcpHostWorkspaces } from './use-mcp-host-workspaces'
 import {
+  mcpServerKeyMissing,
   mcpServerLine,
   mcpServerNeedsSignIn,
   mcpServerTitle,
   mcpServerUnreadable
 } from './mcp-server-words'
-import { McpStatusLine } from './McpServerRows'
+import { McpKeyMissingRow, McpStatusLine } from './McpServerRows'
 import { McpServerLaunchGroup } from './McpServerLaunchGroup'
 import { McpServerAgentsGroup } from './McpServerAgentsGroup'
 import { McpServerWorkspacesGroup } from './McpServerWorkspacesGroup'
@@ -50,6 +51,7 @@ function SignInRow({
   const t = useTranslate()
   const needs = mcpServerNeedsSignIn(server)
   const unreadable = mcpServerUnreadable(server)
+  const lost = unreadable || server.signIn?.state === 'lost'
   return (
     <SettingsGroup>
       <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
@@ -65,7 +67,7 @@ function SignInRow({
                   : null
               }
               status={{
-                label: unreadable
+                label: lost
                   ? t('settings.mcpServers.signInAgain', 'Sign in again')
                   : t('settings.mcpServers.status.needsSignIn', 'Needs sign-in'),
                 tone: 'attention',
@@ -127,12 +129,15 @@ export function McpServerPage({
   target: given,
   hostName,
   serverId,
+  enterKey = false,
   onTitle,
   onBack
 }: {
   target: RuntimeClientTarget
   hostName: string
   serverId: string
+  /** Opened from the list's Enter key action: go to Headers once the details load. */
+  enterKey?: boolean
   /** The breadcrumb's name once the server is read. */
   onTitle: (title: string) => void
   /** Back to the list: the server is gone, or was removed here. */
@@ -146,6 +151,7 @@ export function McpServerPage({
   const workspaces = useMcpHostWorkspaces(target)
   const platform = useMcpHostPlatform(target)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
+  const [headerPromptCount, setHeaderPromptCount] = useState(0)
   const server = list?.servers.find((entry) => entry.id === serverId)
   const title = server ? mcpServerTitle(server.name) : null
   useEffect(() => {
@@ -153,6 +159,11 @@ export function McpServerPage({
       onTitle(title)
     }
   }, [title, onTitle])
+  useEffect(() => {
+    if (enterKey) {
+      setHeaderPromptCount((count) => count + 1)
+    }
+  }, [enterKey])
   const gone = list !== null && !server
   useEffect(() => {
     if (gone) {
@@ -168,6 +179,7 @@ export function McpServerPage({
     )
   }
   const plugin = server.plugin !== undefined
+  const keyMissing = mcpServerKeyMissing(server)
   // An entry that doesn't open may have been a key: its details stay editable to enter it again.
   const editable = !server.signIn || mcpServerUnreadable(server)
   const remove = async (): Promise<void> => {
@@ -208,7 +220,11 @@ export function McpServerPage({
           </p>
         </div>
       </div>
-      {server.signIn ? (
+      {keyMissing ? (
+        <McpKeyMissingRow
+          onEnterKey={!plugin ? () => setHeaderPromptCount((count) => count + 1) : undefined}
+        />
+      ) : server.signIn ? (
         <SignInRow
           target={target}
           server={server}
@@ -221,6 +237,7 @@ export function McpServerPage({
           server={server}
           platform={platform}
           readOnly={plugin}
+          promptHeaderCount={headerPromptCount}
         />
       ) : null}
       {agents && agents.length > 0 ? (

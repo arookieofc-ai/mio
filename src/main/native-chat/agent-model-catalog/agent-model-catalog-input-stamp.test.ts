@@ -28,3 +28,76 @@ it('invalidates the catalog stamp when the runnable CLI behind a same-named dire
     await rm(root, { recursive: true, force: true })
   }
 })
+
+it('invalidates the stamp when a wrapped binary, JS stub runtime, or owning package.json changes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mio-catalog-wrapper-'))
+  try {
+    const libDir = join(root, 'usr', 'lib', 'pi-coding-agent')
+    const binDir = join(root, 'usr', 'bin')
+    await mkdir(libDir, { recursive: true })
+    await mkdir(binDir, { recursive: true })
+    const wrappedBinary = join(libDir, 'pi')
+    const packageJson = join(libDir, 'package.json')
+    const wrapper = join(binDir, 'pi')
+    await writeFile(wrappedBinary, 'binary-v1', { mode: 0o755 })
+    await writeFile(packageJson, '{"version":"1.9.1"}')
+    await writeFile(
+      wrapper,
+      `#!/bin/sh\nexport PI_SKIP_VERSION_CHECK=1\nexec "${wrappedBinary}" "$@"\n`,
+      { mode: 0o755 }
+    )
+    const input = { command: wrapper, cwd: root, env: {} }
+
+    const beforeUpgrade = await agentModelCatalogInputStamp(input)
+    await writeFile(wrappedBinary, 'binary-v2-longer', { mode: 0o755 })
+    const afterBinary = await agentModelCatalogInputStamp(input)
+    expect(afterBinary).not.toBe(beforeUpgrade)
+
+    await writeFile(packageJson, '{"version":"1.10.0"}')
+    expect(await agentModelCatalogInputStamp(input)).not.toBe(afterBinary)
+
+    const pkgRoot = join(root, 'global', 'node_modules', 'pi-coding-agent')
+    const bundleDir = join(pkgRoot, 'dist', 'bundle')
+    await mkdir(bundleDir, { recursive: true })
+    const pkgJson = join(pkgRoot, 'package.json')
+    const runtime = join(bundleDir, 'cli-runtime.js')
+    await writeFile(
+      join(bundleDir, 'cli.js'),
+      '#!/usr/bin/env node\nimport { createRequire } from "node:module";\ncreateRequire(import.meta.url)("./cli-runtime.js");\n',
+      { mode: 0o755 }
+    )
+    await writeFile(runtime, 'console.log("v1")')
+    await writeFile(pkgJson, '{"version":"1.9.1"}')
+    const shim = join(root, 'pi-shim')
+    await writeFile(
+      shim,
+      '#!/bin/sh\nexec node "$basedir/global/node_modules/pi-coding-agent/dist/bundle/cli.js" "$@"\n',
+      { mode: 0o755 }
+    )
+    const stubInput = { command: shim, cwd: root, env: {} }
+
+    const beforeStubUpgrade = await agentModelCatalogInputStamp(stubInput)
+    await writeFile(runtime, 'console.log("v2-with-gpt-6.3-astra")')
+    expect(await agentModelCatalogInputStamp(stubInput)).not.toBe(beforeStubUpgrade)
+    const afterRuntimeUpgrade = await agentModelCatalogInputStamp(stubInput)
+    await writeFile(pkgJson, '{"version":"1.10.0"}')
+    expect(await agentModelCatalogInputStamp(stubInput)).not.toBe(afterRuntimeUpgrade)
+
+    const cmdShim = join(root, 'pi.cmd')
+    await writeFile(
+      cmdShim,
+      '@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (SET _prog=%dp0%\\node.exe)\r\n"%_prog%" "%dp0%\\global\\node_modules\\pi-coding-agent\\dist\\bundle\\cli.js" %*\r\n'
+    )
+    const beforeCmdUpgrade = await agentModelCatalogInputStamp({
+      command: cmdShim,
+      cwd: root,
+      env: {}
+    })
+    await writeFile(pkgJson, '{"version":"1.10.1"}')
+    expect(await agentModelCatalogInputStamp({ command: cmdShim, cwd: root, env: {} })).not.toBe(
+      beforeCmdUpgrade
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

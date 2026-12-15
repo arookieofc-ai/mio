@@ -1,5 +1,8 @@
 import { gzipSync } from 'node:zlib'
-import { encodePowerShellCommand } from '../../../shared/shell/launch/powershell-command-encoding'
+import {
+  encodePowerShellCommand,
+  POWERSHELL_UTF8_OUTPUT_PREAMBLE
+} from '../../../shared/shell/launch/powershell-command-encoding'
 import { CMD_EXE_COMMAND_LINE_MAX_CHARS } from '../../providers/shell-launch/windows/shell-args'
 
 // Stock sshd reparses exec through cmd.exe; budget below its 8,191-character ceiling for the added /c wrapper.
@@ -30,7 +33,8 @@ export function powerShellCommand(
 }
 
 function encodedPowerShellCommand(script: string, executable: WindowsPowerShellExecutable): string {
-  return `${executable} -NoProfile -NonInteractive -EncodedCommand ${encodePowerShellCommand(script)}`
+  const command = `${POWERSHELL_UTF8_OUTPUT_PREAMBLE}${script}`
+  return `${executable} -NoProfile -NonInteractive -EncodedCommand ${encodePowerShellCommand(command)}`
 }
 
 /** Prefix bootstrap variables so payload scripts cannot shadow them. */
