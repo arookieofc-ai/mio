@@ -6,6 +6,7 @@ import type { StructuredSessionWorkspaceRemovedDetails } from '../../../../../..
 // Republish an existing host-owned record's tab for history entries holding only session id; unpublished tabs disappear on sync.
 // Unlike ensure, read workspace/provider from host state so callers cannot redirect publication.
 
+import { canonicalLocalAgentSessionWorkspaceId } from '../../../../../../shared/agent-session/lifecycle/agent-session-workspace-id'
 import {
   agentSessionRefusalFromReference,
   isAgentSessionRefusalError,
@@ -95,7 +96,7 @@ export const STRUCTURED_AGENT_SESSION_REVEAL_METHODS = [
         const record = host.deps.store.getConversation(revealed.sessionId)
         if (
           !record ||
-          record.location.workspaceId !== revealed.workspaceId ||
+          canonicalLocalAgentSessionWorkspaceId(record.location) !== revealed.workspaceId ||
           record.provider !== revealed.agent
         ) {
           throw new StructuredWorkspaceUnavailable('obsolete')

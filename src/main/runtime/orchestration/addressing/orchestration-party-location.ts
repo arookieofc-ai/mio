@@ -5,6 +5,7 @@ import { resolveOrchestrationParty } from './orchestration-party'
 import { getRemoteDispatch } from '../db/remote-owned/remote-dispatch-records'
 import { OrchestrationError } from '../orchestration-error'
 import { ORCHESTRATION_SESSION_CALLER_ERROR_CODES as CODES } from '../../../../shared/orchestration/orchestration-session-caller-codes'
+import { canonicalLocalAgentSessionWorkspaceId } from '../../../../shared/agent-session/lifecycle/agent-session-workspace-id'
 import {
   lineageLiveSession,
   type AgentSessionRecordReader
@@ -130,7 +131,7 @@ function locateSession(
         location: {
           kind: 'chat',
           sessionId: record.sessionId,
-          worktreeId: record.location.workspaceId
+          worktreeId: canonicalLocalAgentSessionWorkspaceId(record.location)
         }
       }
     : { location: null }

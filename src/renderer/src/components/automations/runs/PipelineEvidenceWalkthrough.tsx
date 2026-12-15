@@ -8,6 +8,7 @@ import {
   XCircle
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { PipelineExecution } from '../../../../../shared/automations/automation-pipeline'
 import { didAutomationPrecheckPass } from '../../../../../shared/automations/launch/automation-precheck'
@@ -16,6 +17,8 @@ import {
   isProtectedChangePath,
   orderWalkthroughPaths
 } from '../../../../../shared/automations/change-risk-classification'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { openWorkspaceFileAtLine, PipelineReviewFindingsList } from './PipelineReviewFindingsList'
 
 const MAX_WALKTHROUGH_FILES = 16
 
@@ -31,10 +34,12 @@ function splitCommitSubjectAndWhy(message?: string): { subject: string; why: str
 
 export function PipelineEvidenceWalkthrough({
   state,
-  objective
+  objective,
+  target
 }: {
   state: PipelineExecution
   objective?: string
+  target?: RuntimeClientTarget
 }): React.JSX.Element | null {
   const t = useTranslate()
   const nodeNameById = new Map(state.graph.nodes.map((node) => [node.id, node.name ?? node.id]))
@@ -49,6 +54,7 @@ export function PipelineEvidenceWalkthrough({
   }
 
   const commitTest = commitVisit?.test
+  const runtimeTarget = state.graph.runtimeTarget
   const reviewSummary = state.visits.findLast((visit) => visit.test?.reviewSummary)?.test
     ?.reviewSummary
   const commitParts = splitCommitSubjectAndWhy(commitTest?.commitMessage)
@@ -178,65 +184,12 @@ export function PipelineEvidenceWalkthrough({
         ) : null}
 
         {reviewSummary ? (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className={labelClass}>
-                {t('automations.evidence.reviewHeading', 'Code review')}
-              </h4>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {reviewSummary.model ? (
-                  <Badge variant="outline">
-                    <code className="font-mono">{reviewSummary.model}</code>
-                  </Badge>
-                ) : null}
-                {reviewSummary.heterogeneous ? (
-                  <Badge variant="secondary">
-                    {t('automations.evidence.heterogeneous', 'Heterogeneous')}
-                  </Badge>
-                ) : null}
-              </div>
-            </div>
-            {reviewSummary.findings.length > 0 ? (
-              <ul className="space-y-1.5">
-                {reviewSummary.findings.slice(0, 10).map((finding) => (
-                  <li
-                    key={`${finding.path}:${finding.line}:${finding.severity}:${finding.message}`}
-                    className="space-y-1 rounded-md border border-border/60 bg-muted/20 px-2.5 py-2"
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant={
-                          finding.severity === 'critical' || finding.severity === 'high'
-                            ? 'destructive'
-                            : finding.severity === 'medium'
-                              ? 'warning'
-                              : 'outline'
-                        }
-                      >
-                        {finding.severity}
-                      </Badge>
-                      <code className="font-mono text-2xs text-foreground">
-                        {finding.path}:{finding.line}
-                      </code>
-                      <span className="text-3xs text-muted-foreground">{finding.category}</span>
-                    </div>
-                    <p className="text-muted-foreground">{finding.message}</p>
-                    {finding.suggestion ? (
-                      <p className="text-2xs text-foreground/80">{finding.suggestion}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground">
-                {t(
-                  'automations.evidence.reviewClean',
-                  'No blocking defects across {{count}} reviewed file(s).',
-                  { count: reviewSummary.reviewedFiles }
-                )}
-              </p>
-            )}
-          </div>
+          <PipelineReviewFindingsList
+            reviewSummary={reviewSummary}
+            runtimeTarget={state.graph.runtimeTarget}
+            rpcTarget={target}
+            labelClass={labelClass}
+          />
         ) : null}
 
         {orderedPaths.length > 0 ? (
@@ -256,15 +209,30 @@ export function PipelineEvidenceWalkthrough({
                     key={filePath}
                     className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/15 px-2.5 py-1"
                   >
-                    <span className="flex min-w-0 items-center gap-1.5 font-mono text-2xs text-foreground">
-                      <FileCode2
-                        aria-hidden="true"
-                        className="size-3 shrink-0 text-muted-foreground"
-                      />
-                      <span className="truncate">{filePath}</span>
-                    </span>
+                    {runtimeTarget?.cwd ? (
+                      <Button
+                        type="button"
+                        size="inlineText"
+                        variant="link"
+                        onClick={() => openWorkspaceFileAtLine(runtimeTarget, filePath)}
+                      >
+                        <FileCode2
+                          aria-hidden="true"
+                          className="size-3 shrink-0 text-muted-foreground"
+                        />
+                        <code className="truncate font-mono">{filePath}</code>
+                      </Button>
+                    ) : (
+                      <span className="flex min-w-0 items-center gap-1.5 font-mono text-2xs text-foreground">
+                        <FileCode2
+                          aria-hidden="true"
+                          className="size-3 shrink-0 text-muted-foreground"
+                        />
+                        <span className="truncate">{filePath}</span>
+                      </span>
+                    )}
                     {sensitive ? (
-                      <Badge variant="warning" className="shrink-0">
+                      <Badge variant="warning">
                         {t('automations.evidence.highStakes', 'High-stakes')}
                       </Badge>
                     ) : null}

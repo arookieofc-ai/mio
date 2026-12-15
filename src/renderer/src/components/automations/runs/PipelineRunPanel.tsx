@@ -303,7 +303,11 @@ export function PipelineRunPanel({
         />
       )}
       {!hasRegressionGate && snapshot.pipeline && (
-        <PipelineEvidenceWalkthrough state={snapshot.pipeline} objective={snapshot.objective} />
+        <PipelineEvidenceWalkthrough
+          state={snapshot.pipeline}
+          objective={snapshot.objective}
+          target={target}
+        />
       )}
       {coordinatorPanel}
     </>

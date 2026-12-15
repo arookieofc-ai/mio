@@ -1,6 +1,10 @@
-import { normalizeRuntimePathForComparison } from '../file-access/cross-platform-path'
+import {
+  normalizeRuntimePathForComparison,
+  normalizeRuntimePathSeparators
+} from '../file-access/cross-platform-path'
 import { WORKTREE_ID_SEPARATOR } from '../terminal/pty/lifecycle/pty-session-id-format'
 import type { Repo } from '../repository/repo-types'
+import { isWorktreeHostIdentity } from './host-qualified-identity'
 
 export type ParsedWorktreeId = {
   repoId: string
@@ -104,4 +108,26 @@ export function getWorktreePathBasenameFromId(worktreeId: string): string | null
   }
   const basename = normalizedPath.split(/[\\/]/).findLast(Boolean)?.trim()
   return basename || null
+}
+
+const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[\\/]/
+
+/** Normalize local Windows drive worktree IDs (`repoId::D:\a\b` → `repoId::D:/a/b`) to match Git's
+ *  canonical spelling; leaves UNC/WSL (`\\...`), POSIX, `folder:...`, and host-qualified IDs untouched. */
+export function normalizeWindowsDriveWorktreeId(worktreeId: string): string {
+  if (
+    !worktreeId.includes('\\') ||
+    worktreeId.startsWith('folder:') ||
+    worktreeId.startsWith('worktree:') ||
+    isWorktreeHostIdentity(worktreeId)
+  ) {
+    return worktreeId
+  }
+  return rewriteWorktreeIdPath(worktreeId, (worktreePath) => {
+    if (!WINDOWS_DRIVE_PATH.test(worktreePath) || !worktreePath.includes('\\')) {
+      return worktreePath
+    }
+    const normalized = normalizeRuntimePathSeparators(worktreePath)
+    return normalized.length > 3 ? normalized.replace(/\/+$/, '') : normalized
+  })
 }

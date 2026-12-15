@@ -77,8 +77,14 @@ export async function openMobileStructuredSession(args: {
     }
     return reply
   }
+  const inventoryWorktreeId = args.inventory?.worktreeId
+  const inventoryKey = inventoryWorktreeId ? worktreeIdentityKey(inventoryWorktreeId) : null
+  const canonicalWorktreeId = (worktreeId: string): string =>
+    inventoryWorktreeId && inventoryKey === worktreeIdentityKey(worktreeId)
+      ? inventoryWorktreeId
+      : worktreeId
   const tabs = new Map<string, readonly StructuredSessionOpenTab[]>(
-    args.inventory ? [[worktreeIdentityKey(args.inventory.worktreeId), args.inventory.tabs]] : []
+    args.inventory && inventoryKey ? [[inventoryKey, args.inventory.tabs]] : []
   )
   const party = async (
     operation: typeof structuredOpenLocation | typeof structuredOpenParty,
@@ -104,16 +110,23 @@ export async function openMobileStructuredSession(args: {
     ) {
       return { reason: 'gone', beforeEffects: true } as const
     }
+    if (found.location?.kind === 'chat') {
+      const worktreeId = canonicalWorktreeId(found.location.worktreeId)
+      if (worktreeId !== found.location.worktreeId) {
+        return { ...found, location: { ...found.location, worktreeId } }
+      }
+    }
     return found
   }
-  return openStructuredAgentSession(args.source, {
+  const opened = await openStructuredAgentSession(args.source, {
     current,
     locate: (address, messageIds) => party(structuredOpenLocation, address, messageIds),
     open: (address, messageIds) => party(structuredOpenParty, address, messageIds),
     tabs: (target) => tabs.get(worktreeIdentityKey(target.worktreeId)) ?? [],
     refresh: async (target) => {
+      const worktreeId = canonicalWorktreeId(target.worktreeId)
       const reply = await stage((options) =>
-        structuredOpenTabs.request(args.client, { worktree: `id:${target.worktreeId}` }, options)
+        structuredOpenTabs.request(args.client, { worktree: `id:${worktreeId}` }, options)
       )
       if (!reply.ok) {
         throw Object.assign(new Error('Inventory refused'), reply.error)
@@ -125,7 +138,7 @@ export async function openMobileStructuredSession(args: {
             ? [{ id: tab.id, sessionId: tab.sessionId, agent: tab.agent }]
             : []
         )
-      tabs.set(worktreeIdentityKey(target.worktreeId), rows)
+      tabs.set(worktreeIdentityKey(worktreeId), rows)
     },
     activate: async (tab, target) => {
       if (!isStructuredAgentId(tab.agent)) {
@@ -133,11 +146,12 @@ export async function openMobileStructuredSession(args: {
           code: 'structured_agent_session_unsupported'
         })
       }
+      const worktreeId = canonicalWorktreeId(target.worktreeId)
       const reply = await stage((options) =>
         sessionTabActivate.request(
           args.client,
           {
-            worktree: `id:${target.worktreeId}`,
+            worktree: `id:${worktreeId}`,
             tabId: tab.id,
             navigation: 'caller',
             notifyClients: false,
@@ -172,10 +186,21 @@ export async function openMobileStructuredSession(args: {
       }
       const result = structuredOpenReveal.interpret(reply)
       return result.ok
-        ? { sessionId: result.sessionId, worktreeId: result.workspaceId, agent: result.agent }
+        ? {
+            sessionId: result.sessionId,
+            worktreeId: canonicalWorktreeId(result.workspaceId),
+            agent: result.agent
+          }
         : structuredSessionOpenFailure(result.refusal)
     }
   })
+  if (opened.kind === 'opened') {
+    const worktreeId = canonicalWorktreeId(opened.target.worktreeId)
+    if (worktreeId !== opened.target.worktreeId) {
+      return { ...opened, target: { ...opened.target, worktreeId } }
+    }
+  }
+  return opened
 }
 
 function isRelayResetReply(reply: unknown): boolean {
