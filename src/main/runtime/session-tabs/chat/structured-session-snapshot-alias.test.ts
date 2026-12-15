@@ -219,4 +219,101 @@ describe('structured session snapshot worktree alias unification', () => {
     )
     expect(linuxLookup(NFD_WORKTREE, 'local')).toBeNull()
   })
+
+  it('reclaims empty headless backslash ghost snapshots on renderer sync so alias lookups hit canonical worktree', async () => {
+    const winForward = 'repo-1::D:/code/orca'
+    const winBackslash = 'repo-1::D:\\code\\orca'
+    const runtime = createRuntime()
+    // Seed an empty headless ghost snapshot under the legacy Windows backslash spelling.
+    runtime.storeMobileSessionSnapshot(winBackslash, {
+      worktree: winBackslash,
+      publicationEpoch: 'headless-hydrated:ghost',
+      snapshotVersion: 1,
+      activeGroupId: 'ghost-group',
+      activeTabId: null,
+      activeTabType: null,
+      tabGroups: [{ id: 'ghost-group', activeTabId: null, tabOrder: [] }],
+      tabs: []
+    })
+    expect(runtime.mobileSessionTabsByWorktree.has(winBackslash)).toBe(true)
+
+    await publishRendererGraph(runtime, winForward)
+    projectStructuredSessionTab(
+      runtime,
+      { workspaceId: winBackslash, sessionId: SESSION_ID, agent: 'codex', activate: false },
+      () => {}
+    )
+
+    expect([...runtime.mobileSessionTabsByWorktree.keys()]).toEqual([winForward])
+    expect(runtime.resolveLocalStructuredSessionSnapshotWorktreeId(winBackslash)).toBe(winForward)
+    expect(runtime.getExplicitSessionWorktreeIdSelector(`id:${winBackslash}`)).toBe(winForward)
+    const listed = await runtime.listMobileSessionTabs(`id:${winBackslash}`)
+    expect(listed.worktree).toBe(winForward)
+    expect(listed.tabs.map((tab) => tab.type)).toEqual(['terminal', 'agent-session'])
+  })
+
+  it('folds split Windows backslash tabGroups during headless hydration instead of creating a duplicate ghost snapshot', async () => {
+    const winForward = 'repo-1::D:/code/orca'
+    const winBackslash = 'repo-1::D:\\code\\orca'
+    const repo = {
+      id: 'repo-1',
+      path: 'D:/code/orca',
+      displayName: 'orca',
+      badgeColor: '',
+      addedAt: 0
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: headless hydration reads only getRepo, getRepos, getWorkspaceSession, and getSettings.
+    const runtime = new MioRuntimeService({
+      getRepo: (id: string) => (id === repo.id ? repo : undefined),
+      getRepos: () => [repo],
+      getSettings: () => ({}),
+      getWorkspaceSession: () => ({
+        activeRepoId: 'repo-1',
+        activeWorktreeId: winForward,
+        activeTabId: 'term-1',
+        tabsByWorktree: {
+          [winForward]: [
+            {
+              id: 'term-1',
+              worktreeId: winForward,
+              title: 'pwsh',
+              customTitle: null,
+              color: null,
+              sortOrder: 0,
+              createdAt: 1
+            }
+          ]
+        },
+        terminalLayoutsByTabId: {},
+        tabGroups: {
+          [winForward]: [
+            {
+              id: 'group-canonical',
+              worktreeId: winForward,
+              activeTabId: 'term-1',
+              tabOrder: ['term-1']
+            }
+          ],
+          [winBackslash]: [
+            { id: 'group-ghost', worktreeId: winBackslash, activeTabId: null, tabOrder: [] }
+          ]
+        },
+        tabGroupLayouts: {
+          [winForward]: { type: 'leaf', groupId: 'group-canonical' },
+          [winBackslash]: { type: 'leaf', groupId: 'group-ghost' }
+        },
+        activeGroupIdByWorktree: {
+          [winForward]: 'group-canonical',
+          [winBackslash]: 'group-ghost'
+        }
+      })
+    } as never)
+
+    runtime.hydrateHeadlessMobileSessionTabsFromWorkspaceSession()
+
+    expect([...runtime.mobileSessionTabsByWorktree.keys()]).toEqual([winForward])
+    expect(runtime.mobileSessionTabsByWorktree.has(winBackslash)).toBe(false)
+    expect(runtime.resolveLocalStructuredSessionSnapshotWorktreeId(winBackslash)).toBe(winForward)
+    expect(runtime.getExplicitSessionWorktreeIdSelector(`id:${winBackslash}`)).toBe(winForward)
+  })
 })

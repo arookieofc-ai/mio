@@ -2,16 +2,11 @@ import type { PersistedState } from '../../../shared/mio-profiles/persisted-stat
 import type { WorkspaceSessionState } from '../../../shared/workspace-session/workspace-session-state-types'
 import type { TabGroupLayoutNode } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import { worktreeWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-
-// Worktree-keyed lists whose rows carry their own id; merged rows keep the destination's first.
-const LIST_FIELDS = [
-  'tabsByWorktree',
-  'openFilesByWorktree',
-  'browserTabsByWorktree',
-  'clientHostedBrowserPagesByWorktree',
-  'unifiedTabs',
-  'tabGroups'
-] as const satisfies readonly (keyof WorkspaceSessionState)[]
+import {
+  mergeSessionListRows,
+  SESSION_MERGE_LIST_FIELDS,
+  sessionListRowIds
+} from './worktree-identity-session-list-merge'
 
 // Worktree-keyed single values; the destination's stands only while it names a merged row.
 const VALUE_FIELDS = [
@@ -26,12 +21,9 @@ const VALUE_FIELDS = [
 
 type Keyed = Record<string, unknown> | undefined
 
-function rowId(row: unknown): unknown {
-  return typeof row === 'object' && row !== null && 'id' in row ? row.id : undefined
-}
-
-function idsOf(list: unknown): Set<unknown> {
-  return new Set(Array.isArray(list) ? list.map(rowId) : [])
+export type FoldedWorktreeSessionDestination = {
+  session: WorkspaceSessionState
+  foldedGroupRemap: Map<string, string>
 }
 
 /**
@@ -45,9 +37,20 @@ export function foldWorktreeSessionDestination(
   oldWorktreeId: string,
   newWorktreeId: string
 ): WorkspaceSessionState | null {
+  return (
+    foldWorktreeSessionDestinationWithGroupRemap(session, oldWorktreeId, newWorktreeId)?.session ??
+    null
+  )
+}
+
+export function foldWorktreeSessionDestinationWithGroupRemap(
+  session: WorkspaceSessionState,
+  oldWorktreeId: string,
+  newWorktreeId: string
+): FoldedWorktreeSessionDestination | null {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the worktree-keyed record fields listed above are read, each a Record<string, unknown> or undefined.
   const view = session as unknown as Readonly<Record<string, Keyed>>
-  const touched = [...LIST_FIELDS, ...VALUE_FIELDS].filter(
+  const touched = [...SESSION_MERGE_LIST_FIELDS, ...VALUE_FIELDS].filter(
     (field) => view[field] && newWorktreeId in (view[field] ?? {})
   )
   if (touched.length === 0) {
@@ -55,26 +58,31 @@ export function foldWorktreeSessionDestination(
   }
   const next: Record<string, unknown> = { ...session }
   const mergedLists: Record<string, unknown> = {}
-  for (const field of LIST_FIELDS) {
+  const droppedUnifiedTabIds = new Set<string>()
+  for (const field of SESSION_MERGE_LIST_FIELDS) {
     const record = view[field]
     if (!record || !(newWorktreeId in record)) {
       mergedLists[field] = record?.[oldWorktreeId]
       continue
     }
     const kept: unknown[] = Array.isArray(record[newWorktreeId]) ? record[newWorktreeId] : []
-    const keptIds = idsOf(kept)
     const moved: unknown[] = Array.isArray(record[oldWorktreeId]) ? record[oldWorktreeId] : []
-    const merged = [...kept, ...moved.filter((row) => !keptIds.has(rowId(row)))]
+    const merged = mergeSessionListRows(field, kept, moved, droppedUnifiedTabIds)
     mergedLists[field] = merged
     const { [newWorktreeId]: _dropped, ...rest } = record
     next[field] = { ...rest, [oldWorktreeId]: merged }
   }
-  // The destination's active tab, layout and choices stand while its active tab is a merged row;
-  // otherwise the source's do, so the window opens on a tab that exists.
+  // The destination's active tab, layout and choices stand while its active tab is a merged row,
+  // or when it owns a persisted layout and group set; otherwise the source's stand.
   const activeTab = view.activeTabIdByWorktree?.[newWorktreeId]
+  const destinationGroups = view.tabGroups?.[newWorktreeId]
+  const hasDestinationGroups = Array.isArray(destinationGroups) && destinationGroups.length > 0
   const keepDestination =
-    typeof activeTab === 'string' &&
-    LIST_FIELDS.some((field) => idsOf(mergedLists[field]).has(activeTab))
+    (typeof activeTab === 'string' &&
+      SESSION_MERGE_LIST_FIELDS.some((field) =>
+        sessionListRowIds(field, mergedLists[field]).has(activeTab)
+      )) ||
+    (hasDestinationGroups && view.tabGroupLayouts?.[newWorktreeId] !== undefined)
   for (const field of VALUE_FIELDS) {
     const record = view[field]
     if (!record || !(newWorktreeId in record)) {
@@ -85,7 +93,11 @@ export function foldWorktreeSessionDestination(
     next[field] = { ...rest, [oldWorktreeId]: value }
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a shallow copy of a session with only worktree-keyed record fields re-keyed.
-  return withReachableTabGroups(next as unknown as WorkspaceSessionState, oldWorktreeId)
+  return withReachableTabGroups(
+    next as unknown as WorkspaceSessionState,
+    oldWorktreeId,
+    droppedUnifiedTabIds
+  )
 }
 
 function layoutGroupIds(
@@ -105,8 +117,10 @@ function layoutGroupIds(
  *  fold their tabs into the kept layout's active (or first) group, as one group of the window. */
 function withReachableTabGroups(
   session: WorkspaceSessionState,
-  worktreeId: string
-): WorkspaceSessionState {
+  worktreeId: string,
+  droppedUnifiedTabIds: ReadonlySet<string>
+): FoldedWorktreeSessionDestination {
+  const foldedGroupRemap = new Map<string, string>()
   const groups = session.tabGroups?.[worktreeId]
   const inLayout = layoutGroupIds(session.tabGroupLayouts?.[worktreeId])
   const orphans = (groups ?? []).filter((group) => !inLayout.has(group.id))
@@ -115,36 +129,59 @@ function withReachableTabGroups(
     groups?.find((group) => group.id === activeGroupId && inLayout.has(group.id)) ??
     groups?.find((group) => inLayout.has(group.id))
   if (!groups || !target || orphans.length === 0) {
-    return session
+    return { session, foldedGroupRemap }
   }
   const orphanIds = new Set(orphans.map((group) => group.id))
-  const tabOrder = [...target.tabOrder]
+  for (const orphanId of orphanIds) {
+    foldedGroupRemap.set(orphanId, target.id)
+  }
+  const tabOrder = target.tabOrder.filter((tabId) => !droppedUnifiedTabIds.has(tabId))
   for (const tabId of orphans.flatMap((group) => group.tabOrder)) {
-    if (!tabOrder.includes(tabId)) {
+    if (!droppedUnifiedTabIds.has(tabId) && !tabOrder.includes(tabId)) {
       tabOrder.push(tabId)
+    }
+  }
+  const recentTabIds = (target.recentTabIds ?? []).filter(
+    (tabId) => !droppedUnifiedTabIds.has(tabId)
+  )
+  for (const tabId of orphans.flatMap((group) => group.recentTabIds ?? [])) {
+    if (!droppedUnifiedTabIds.has(tabId) && !recentTabIds.includes(tabId)) {
+      recentTabIds.push(tabId)
     }
   }
   const nextGroups = groups
     .filter((group) => !orphanIds.has(group.id))
-    .map((group) => (group.id === target.id ? { ...group, tabOrder } : group))
+    .map((group) =>
+      group.id === target.id
+        ? { ...group, tabOrder, ...(recentTabIds.length > 0 ? { recentTabIds } : {}) }
+        : group
+    )
   const tabs = session.unifiedTabs?.[worktreeId]
   return {
-    ...session,
-    tabGroups: { ...session.tabGroups, [worktreeId]: nextGroups },
-    // The layout and the active group can come from different sides; never name a folded group.
-    ...(activeGroupId !== undefined && orphanIds.has(activeGroupId)
-      ? { activeGroupIdByWorktree: { ...session.activeGroupIdByWorktree, [worktreeId]: target.id } }
-      : {}),
-    ...(tabs
-      ? {
-          unifiedTabs: {
-            ...session.unifiedTabs,
-            [worktreeId]: tabs.map((tab) =>
-              orphanIds.has(tab.groupId) ? { ...tab, groupId: target.id } : tab
-            )
+    foldedGroupRemap,
+    session: {
+      ...session,
+      tabGroups: { ...session.tabGroups, [worktreeId]: nextGroups },
+      // The layout and the active group can come from different sides; never name a folded group.
+      ...(activeGroupId !== undefined && orphanIds.has(activeGroupId)
+        ? {
+            activeGroupIdByWorktree: {
+              ...session.activeGroupIdByWorktree,
+              [worktreeId]: target.id
+            }
           }
-        }
-      : {})
+        : {}),
+      ...(tabs
+        ? {
+            unifiedTabs: {
+              ...session.unifiedTabs,
+              [worktreeId]: tabs.map((tab) =>
+                orphanIds.has(tab.groupId) ? { ...tab, groupId: target.id } : tab
+              )
+            }
+          }
+        : {})
+    }
   }
 }
 

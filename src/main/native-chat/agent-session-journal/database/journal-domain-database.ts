@@ -7,6 +7,7 @@ import {
   JOURNAL_BUSY_TIMEOUT_MS,
   JOURNAL_SIZE_LIMIT_BYTES,
   journalPragmaNumber,
+  runJournalTransaction,
   type OpenJournalDatabase
 } from './journal-database-worker'
 import {
@@ -20,6 +21,7 @@ import {
   JOURNAL_DOMAIN_SCHEMA_VERSION,
   migrateJournalDomainSchema
 } from './journal-domain-migrations'
+import { normalizeLocalWindowsAgentSessionWorkspaceIds } from './journal-windows-workspace-id-normalization'
 import { importJournalDomainProfile } from './journal-domain-profile-import'
 import { openJournalLegacySource } from './journal-legacy-source'
 import {
@@ -56,6 +58,7 @@ export async function initializeJournalDomainDatabase(stateDirectory: string): P
         } finally {
           source.close()
         }
+        normalizeLocalWindowsAgentSessionWorkspaceIds(db, (run) => runJournalTransaction(db, run))
       }
       const meta = db.prepare(
         'INSERT OR REPLACE INTO agent_session_store_meta (key, value) VALUES (?, ?)'
@@ -92,6 +95,7 @@ function absorbOlderMioWrites(stateDirectory: string, destination: string): void
     try {
       if (!readOnly) {
         reconcileJournalLegacySource(stateDirectory, db)
+        normalizeLocalWindowsAgentSessionWorkspaceIds(db, (run) => runJournalTransaction(db, run))
       }
     } finally {
       db.close()

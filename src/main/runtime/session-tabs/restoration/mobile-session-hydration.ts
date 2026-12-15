@@ -31,6 +31,7 @@ import {
 } from '../../session-lifecycle/projection/mobile-session-tab-merge'
 import { appendBrowserTabOrder } from '../../session-lifecycle/projection/mobile-session-browser-group-projection'
 import { headlessMobileSnapshotContentUnchanged } from '../publication/mobile-session-snapshot-equality'
+import { normalizeLocalHydrationSessionTarget } from './mobile-session-hydration-local-keys'
 
 export abstract class MioRuntimeWithHydrateHeadlessMobileSessionTabsFromWorkspaceSession extends RuntimeSessionTabsInventoryPublication {
   protected abstract buildHeadlessMobileSessionBrowserTabs(
@@ -126,41 +127,40 @@ export abstract class MioRuntimeWithHydrateHeadlessMobileSessionTabsFromWorkspac
     if (hasAuthoritativeWindow && options.allowAttachedWindow !== true) {
       return reconciledWorktreeIds
     }
-    const session =
+    const rawSession =
       options.workspaceSession ??
       (worktreeId
         ? this.getWorkspaceSessionForWorktree(worktreeId)
         : this.store?.getWorkspaceSession?.())
-    if (!session) {
+    if (!rawSession) {
       return reconciledWorktreeIds
     }
+    const {
+      session,
+      worktreeId: hydratedWorktreeId,
+      entries
+    } = normalizeLocalHydrationSessionTarget({
+      session: rawSession,
+      worktreeId,
+      tryGetHostId: (id) => this.workspaceSessions.tryGetHostId(id),
+      repos: this.store?.getRepos?.()
+    })
     // Runtime-only hydration without owned terminals/offscreen backend always yields zero rows; skip per-workspace rebuilds on graph sync.
     if (
       options.onlyRuntimeOwnedTerminals === true &&
       !this.offscreenBrowserBackend &&
-      getRuntimeBrowserPageRegistry(this).listPages(worktreeId ?? '').length === 0 &&
+      getRuntimeBrowserPageRegistry(this).listPages(hydratedWorktreeId ?? '').length === 0 &&
       options.runtimeOwnedTerminalCandidateKnown !== true &&
-      !(worktreeId
+      !(hydratedWorktreeId
         ? this.workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate(
             session,
-            worktreeId,
-            session.tabsByWorktree[worktreeId] ?? []
+            hydratedWorktreeId,
+            session.tabsByWorktree[hydratedWorktreeId] ?? []
           )
         : this.workspaceSessionHasRuntimeOwnedPtyCandidate(session))
     ) {
       return reconciledWorktreeIds
     }
-    // A worktree whose only tabs are editors has no tabsByWorktree key.
-    const entries =
-      worktreeId !== undefined
-        ? ([[worktreeId, session.tabsByWorktree[worktreeId] ?? []]] as const)
-        : [
-            ...new Set([
-              ...Object.keys(session.tabsByWorktree ?? {}),
-              ...Object.keys(session.openFilesByWorktree ?? {}),
-              ...Object.keys(session.tabGroups ?? {})
-            ])
-          ].map((id) => [id, session.tabsByWorktree?.[id] ?? []] as const)
     // Skip removed-repo session keys to avoid phantom workspaces; resolve inventory lazily for parseable keys and preserve unknown inventory as unavailable.
     let liveRepoIds: Set<string> | null | undefined
     for (const [entryWorktreeId, persistedTabs] of entries) {

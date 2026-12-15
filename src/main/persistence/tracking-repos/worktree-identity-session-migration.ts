@@ -152,10 +152,11 @@ export function migrateWorkspaceSessionWorktreeIdentity(
     moveSessionKey(session.defaultTerminalTabsAppliedByWorktreeId)
   )
   if (session.activeWorktreeIdsOnShutdown?.includes(oldWorktreeId)) {
-    setField(
-      'activeWorktreeIdsOnShutdown',
-      session.activeWorktreeIdsOnShutdown.map((id) => (id === oldWorktreeId ? newWorktreeId : id))
-    )
+    setField('activeWorktreeIdsOnShutdown', [
+      ...new Set(
+        session.activeWorktreeIdsOnShutdown.map((id) => (id === oldWorktreeId ? newWorktreeId : id))
+      )
+    ])
   }
   if (session.activeWorktreeId === oldWorktreeId) {
     setField('activeWorktreeId', newWorktreeId)
