@@ -16,6 +16,7 @@ import {
   SshPortForwardManager
 } from '../../ssh/port-forwarding/ssh-port-forward'
 import { setSshPortForwardHandlers } from '../../ssh/port-forwarding/ssh-port-forward-registry'
+import { listSshDetectedPorts } from '../../ssh/port-forwarding/ssh-detected-ports'
 import { Ssh2PortForwardProvider } from '../../ssh/port-forwarding/ssh2-port-forward-provider'
 import { SystemSshPortForwardProvider } from '../../ssh/port-forwarding/system-ssh-port-forward-provider'
 import type { SshConnectionStore } from '../../ssh/targets/ssh-connection-store'
@@ -206,7 +207,7 @@ export function installMiodSshPortForwards(args: {
           holdsIpv6Loopback: false,
           reservedLocalPorts: reserved,
           add: (localPort) =>
-            pfManager.addForward(targetId, conn, localPort, '127.0.0.1', remotePort),
+            pfManager.addForward(targetId, conn, localPort, 'localhost', remotePort),
           remove: (id) => pfManager.removeForwardAndWait(id)
         })
         persist(targetId)
@@ -262,7 +263,7 @@ export function installMiodSshPortForwards(args: {
         tracker.clearEntry(targetId, dropped)
         publish(targetId)
       }),
-    listDetectedPorts: async () => []
+    listDetectedPorts: ({ targetId }) => listSshDetectedPorts(requireConnected(targetId))
   })
 
   return {

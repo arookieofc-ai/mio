@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Plus, Unplug } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
+import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
 import { cn } from '@/lib/class-names'
 import { resolvePortOpenInMioBrowser } from '@/lib/workspace-ports/workspace-port-browser-open'
@@ -39,7 +40,42 @@ export function SshPortsPanel({
   const detectedPortsByConnection = useAppStore((s) => s.detectedPortsByConnection)
   const sshConnectionStates = useAppStore((s) => s.sshConnectionStates)
   const activeWorktree = useActiveWorktree()
-  const isDisconnected = sshConnectionStates.get(activeConnectionId)?.status !== 'connected'
+  const connection = sshConnectionStates.get(activeConnectionId)
+  const isDisconnected = connection?.status !== 'connected'
+
+  useEffect(() => {
+    if (isDisconnected) {
+      return
+    }
+    let stopped = false
+    let retryAt = 0
+    let pending = false
+    const refresh = async (): Promise<void> => {
+      if (pending || Date.now() < retryAt) {
+        return
+      }
+      pending = true
+      try {
+        const ports = await window.api.ssh.listDetectedPorts({ targetId: activeConnectionId })
+        const store = useAppStore.getState()
+        if (!stopped && store.sshConnectionStates.get(activeConnectionId) === connection) {
+          store.setDetectedPorts(activeConnectionId, ports)
+        }
+      } catch {
+        retryAt = Date.now() + 30000
+      }
+      pending = false
+    }
+    const unsubscribe = installWindowVisibilityInterval({
+      run: () => void refresh(),
+      intervalMs: 5000,
+      slowWhileUnfocused: true
+    })
+    return () => {
+      stopped = true
+      unsubscribe()
+    }
+  }, [activeConnectionId, connection, isDisconnected])
 
   const allForwards = useMemo(
     () => portForwardsByConnection[activeConnectionId] ?? [],

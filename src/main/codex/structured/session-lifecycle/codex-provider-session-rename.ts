@@ -127,6 +127,9 @@ export async function runCodexProviderAppServer<T>(
   },
   body: (rpc: CodexAppServerRpc, cwd: string) => Promise<T>
 ): Promise<T> {
+  if (record.providerHandleChain.at(-1)?.sshProject) {
+    throw new Error('Resume this remote Codex chat to access its SSH server.')
+  }
   const { codexHome = requireLegacyAgentSessionAccountHome(record.accountHome).path, ...session } =
     options
   const cwd = await codexProviderProbeCwd(record, invocation)

@@ -1,5 +1,6 @@
 import type { CodexAppServerServerRequest } from '../../app-server/codex-app-server-connection-types'
 import { disposeCodexServerRequest } from '../prompts/codex-server-request-disposition'
+import { localBashApproval } from '../prompts/codex-local-bash'
 import type { CodexJournalTranslationAdmission } from '../journal/codex-structured-journal-contracts'
 import * as codexRewind from '../threads/codex-structured-rewind'
 import type { CodexSession, CodexStructuredSessionEvent } from './codex-structured-session-state'
@@ -67,10 +68,12 @@ export function deliverCodexServerRequest(
   if (!session) {
     return { accepted: true }
   }
+  const local = localBashApproval(session, request)
+  const approval = local?.request ?? request
   const disposition = disposeCodexServerRequest(
     session.prompts,
     session.connection,
-    request,
+    approval,
     session.readOnly ?? null
   )
   const threadId = readCodexThreadId(request.params) ?? session.threadId
@@ -92,12 +95,15 @@ export function deliverCodexServerRequest(
     return admission
   }
   const prompt = disposition.prompt
+  if (local) {
+    prompt.respondLocalBash = local.respond
+  }
   const admission = emit(session, {
     type: 'prompt',
     sessionId,
     threadId: prompt.threadId,
-    method: request.method,
-    params: request.params,
+    method: approval.method,
+    params: approval.params,
     codexItemId: prompt.codexItemId,
     promptKey: prompt.promptKey
   })

@@ -1,6 +1,8 @@
-import { chatWorkingDirectory, directChatTarget } from '../../../ssh/direct/direct-ssh-chat'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { getRepoMainWorktreeId } from '../../../../shared/worktree/id'
+import {
+  chatWorkingDirectory,
+  directChatTarget,
+  repoChatTarget
+} from '../../../ssh/direct/direct-ssh-chat'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { resolveStructuredAgentSessionForkIntent } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-fork-intent'
 import {
@@ -56,26 +58,25 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
     const at = { ...options, agent, runtime: this }
     if (typeof place === 'string') {
       const target = await this.resolveRuntimeFileTarget(place)
-      if (directChatTarget(target.executionHostId) && agent !== 'codex' && agent !== 'claude') {
+      const direct = directChatTarget(target.executionHostId)
+      if (direct && agent !== 'codex' && agent !== 'claude') {
         return { supported: false, reason: 'chat-program' }
       }
       const location = this.structuredAgentSessionLocationForTarget(target)
       return structuredAgentCreateSupportAt({
         ...at,
+        directTarget: direct,
         location,
         workspacePath: () => chatWorkingDirectory(target)
       })
     }
     const repo = await this.resolveRepoSelector(place.repo)
-    const location = this.structuredAgentSessionLocationForRepo(repo)
+    const target = repoChatTarget(repo)
     return structuredAgentCreateSupportAt({
       ...at,
-      location,
-      workspacePath: () =>
-        chatWorkingDirectory({
-          executionHostId: getRepoExecutionHostId(repo),
-          worktree: { id: getRepoMainWorktreeId(repo), path: repo.path }
-        })
+      directTarget: repo.directSsh ? directChatTarget(target.executionHostId) : null,
+      location: this.structuredAgentSessionLocationForRepo(repo),
+      workspacePath: () => chatWorkingDirectory(target)
     })
   }
 

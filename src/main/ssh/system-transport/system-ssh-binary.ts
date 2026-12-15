@@ -1,4 +1,5 @@
 import { accessSync, constants, existsSync, statSync } from 'node:fs'
+import { access, stat } from 'node:fs/promises'
 import { posix, win32 } from 'node:path'
 
 function systemSshPaths(platform: NodeJS.Platform): string[] {
@@ -9,10 +10,10 @@ function systemSshPaths(platform: NodeJS.Platform): string[] {
   return systemRoot ? [win32.join(systemRoot, 'System32', 'OpenSSH', 'ssh.exe')] : []
 }
 
-function findSshOnPath(platform: NodeJS.Platform): string | null {
+function* sshPathCandidates(platform: NodeJS.Platform): Generator<string> {
   const pathValue = process.env.PATH
   if (!pathValue) {
-    return null
+    return
   }
   const pathApi = platform === 'win32' ? win32 : posix
   const executable = platform === 'win32' ? 'ssh.exe' : 'ssh'
@@ -21,7 +22,31 @@ function findSshOnPath(platform: NodeJS.Platform): string | null {
     if (!directory) {
       continue
     }
-    const candidate = pathApi.join(directory, executable)
+    yield pathApi.join(directory, executable)
+  }
+}
+
+export async function findSystemSshAsync(): Promise<string | null> {
+  for (const candidate of [
+    ...systemSshPaths(process.platform),
+    ...sshPathCandidates(process.platform)
+  ]) {
+    try {
+      if ((await stat(candidate)).isFile()) {
+        if (process.platform !== 'win32') {
+          await access(candidate, constants.X_OK)
+        }
+        return candidate
+      }
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
+function findSshOnPath(platform: NodeJS.Platform): string | null {
+  for (const candidate of sshPathCandidates(platform)) {
     try {
       if (!statSync(candidate).isFile()) {
         continue

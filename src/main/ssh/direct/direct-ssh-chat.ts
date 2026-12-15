@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   getRepoDialableSshTargetId,
+  getRepoExecutionHostId,
   getSshTargetIdForExecutionHost,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
@@ -13,6 +14,7 @@ import { getRepoMainWorktreeId, splitWorktreeIdForFilesystem } from '../../../sh
 import type { Repo } from '../../../shared/repository/repo-types'
 import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths'
 import { isDirectSshTarget } from './direct-ssh-workspace'
+import { resolveDirectSshAgent } from './direct-ssh-agent'
 
 export function directChatTarget(host: ExecutionHostId) {
   const id = getSshTargetIdForExecutionHost(host)
@@ -42,6 +44,13 @@ export function directChatWorkspace(repos: readonly Repo[], workspaceId: string)
   return { id, root: repo.path }
 }
 
+export function repoChatTarget(repo: Repo) {
+  return {
+    executionHostId: getRepoExecutionHostId(repo),
+    worktree: { id: getRepoMainWorktreeId(repo), path: repo.path }
+  }
+}
+
 export async function chatWorkingDirectory(target: {
   executionHostId: ExecutionHostId
   worktree: { id: string; path: string }
@@ -67,6 +76,18 @@ export function directChatLaunch(
 ) {
   const workspace = () => sources.directWorkspace?.(record.location.workspaceId)
   const direct = workspace()
+  const ownsWorkspace = () => {
+    const current = sources.store.requireWritableRecord(record.sessionId)
+    const target = workspace()
+    return (
+      !!direct &&
+      current.lease.claimStatus === 'live' &&
+      current.lease.runtimeFence === record.lease.runtimeFence &&
+      target?.id === direct.id &&
+      target.root === direct.root
+    )
+  }
+  const remoteAgent = resolveDirectSshAgent(record, direct ?? null, ownsWorkspace)
   if (!direct) {
     return null
   }
@@ -74,6 +95,7 @@ export function directChatLaunch(
     throw new Error('Use a new Codex or Claude chat for this SSH project.')
   }
   return {
+    remoteAgent,
     instructions: [
       'The project is on the SSH host. Use mio_ssh for project files, AGENTS.md, Git, builds and tests.',
       'Built-in tools including Bash run on the user’s local computer in a separate launch folder. Use them for local tasks. Never substitute local execution for a failed SSH operation.',
@@ -81,16 +103,7 @@ export function directChatLaunch(
     ].join(' '),
     async tools(localTools: SessionMcpTools) {
       const { directChatTools } = await import('./direct-ssh-tools')
-      return directChatTools(record.provider, direct, localTools, () => {
-        const current = sources.store.requireWritableRecord(record.sessionId)
-        const target = workspace()
-        return (
-          current.lease.claimStatus === 'live' &&
-          current.lease.runtimeFence === record.lease.runtimeFence &&
-          target?.id === direct.id &&
-          target.root === direct.root
-        )
-      })
+      return directChatTools(record.provider, direct, localTools, ownsWorkspace)
     }
   }
 }

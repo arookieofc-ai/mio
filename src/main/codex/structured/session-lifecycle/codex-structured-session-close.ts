@@ -78,6 +78,9 @@ export function handleCodexSessionExit(input: {
     })
   }
   session.ended = true
+  for (const call of session.localShell?.calls.values() ?? []) {
+    call.abort()
+  }
   settleCodexRequestEndWaiters(session)
   // Journal recovery settles sends that can no longer receive a provider echo.
   session.dispatchEchoes.clear()

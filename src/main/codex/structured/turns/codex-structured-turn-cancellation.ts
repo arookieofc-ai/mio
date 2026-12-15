@@ -21,6 +21,9 @@ export async function interruptCodexTurn(input: {
   onConfirmed?: () => CodexJournalTranslationAdmission
 }): Promise<AgentSessionCancelOutcome> {
   const { session, threadId, turnId } = input
+  if (threadId === session.threadId) {
+    session.localShell?.calls.get(turnId)?.abort()
+  }
   const remaining =
     input.stoppedAt === undefined ? Infinity : input.stoppedAt + CODEX_STOP_GRACE_MS - Date.now()
   if (remaining <= 0) {

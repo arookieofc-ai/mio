@@ -182,6 +182,7 @@ export async function structuredAgentHostLaunchSources(
 
 /** Report pre-spawn refusals from registered location/release checks without installing the host; log the refusing check. */
 export async function resolveHostStructuredAgentCreateSupport(input: {
+  remoteCodex?: boolean
   agent: StructuredAgentId
   /** The folder a new chat would start in, where its CLI is resolved and its version read. */
   workspacePath: () => Promise<string>
@@ -192,7 +193,9 @@ export async function resolveHostStructuredAgentCreateSupport(input: {
   const supportsLocation =
     structuredAgentRuntimeMetadata(agent)?.supportsLocation(location) ?? false
   const launch = supportsLocation
-    ? await structuredAgentLaunchAdmission(agent, input.workspacePath, runtime)
+    ? input.remoteCodex
+      ? { supported: true }
+      : await structuredAgentLaunchAdmission(agent, input.workspacePath, runtime)
     : null
   const support = resolveStructuredAgentSessionCreateSupport({
     location,

@@ -24,6 +24,14 @@ export type SystemSshLoopbackRouteArgs = {
 }
 
 export function buildSshArgs(target: SshTarget, options?: SystemSshBuildArgsOptions): string[] {
+  return buildSshArgsWithControlPath(target, getMioControlSocketPath(target, options), options)
+}
+
+function buildSshArgsWithControlPath(
+  target: SshTarget,
+  controlPath: string | null,
+  options?: SystemSshBuildArgsOptions
+): string[] {
   const args: string[] = []
 
   if (options?.configFile) {
@@ -43,7 +51,6 @@ export function buildSshArgs(target: SshTarget, options?: SystemSshBuildArgsOpti
   args.push('-T')
 
   // Reuse one SSH connection across execs to avoid a fresh handshake per command.
-  const controlPath = getMioControlSocketPath(target, options)
   const forceDisableControlMaster =
     options?.disableControlMaster === true ||
     target.systemSshConnectionReuse === false ||
@@ -133,7 +140,7 @@ export function buildForwardProcessSshArgs(
   options?: SystemSshBuildArgsOptions
 ): string[] {
   // Why no loopbackRoute: forwards outlive commands, and the route's own forward must take the real proxy.
-  return buildSshArgs(target, {
+  return buildSshArgsWithControlPath(target, null, {
     ...options,
     loopbackRoute: undefined,
     suppressMioControlMaster: true,

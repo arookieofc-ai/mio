@@ -69,6 +69,8 @@ export type AgentSessionHandoffStage = 'new-owner-proving' | 'recovering'
 /** Use spawnToken across platforms; start time requires Windows CIM and is unavailable in some containers. */
 export type AgentSessionProcessIdentity = {
   hostId: string
+  /** This PID belongs to the SSH host and must never be probed or signalled locally. */
+  sshTargetId?: string
   pid: number
   processStartTimeMs: number | null
   spawnToken: string
@@ -211,6 +213,7 @@ export function isAgentSessionProcessIdentity(
   const identity = value as Partial<AgentSessionProcessIdentity>
   return (
     isBoundedString(identity.hostId, MAX_ID_LENGTH) &&
+    (identity.sshTargetId === undefined || isBoundedString(identity.sshTargetId, MAX_ID_LENGTH)) &&
     Number.isSafeInteger(identity.pid) &&
     (identity.pid as number) > 0 &&
     (identity.processStartTimeMs === null ||

@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/class-names'
 import { Switch } from '@/components/ui/switch'
 import type { EditingTarget } from './ssh-target-draft'
+import { SshAgentFields } from './SshAgentFields'
 import { useTranslate } from '@/i18n/use-translate'
 
 // Match composer disclosure styling while reusing the Settings SSH labels and help.
@@ -31,6 +32,7 @@ export function SshHostAdvancedFields({
   const t = useTranslate()
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} className="col-span-2 sm:col-span-2">
+      <SshAgentFields form={form} disabled={disabled} onFormChange={onFormChange} />
       <CollapsibleTrigger asChild>
         {/* Avoid negative margins that clip button highlights in dialog/Settings containers. */}
         <Button type="button" variant="ghost" size="sm" className="px-2 text-xs">

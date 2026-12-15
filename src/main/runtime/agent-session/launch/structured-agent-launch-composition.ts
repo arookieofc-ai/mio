@@ -1,4 +1,5 @@
 import { directChatLaunch } from '../../../ssh/direct/direct-ssh-chat'
+import type { DirectSshAgent } from '../../../ssh/direct/direct-ssh-agent'
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
 
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
@@ -71,6 +72,7 @@ export type StructuredAgentLaunchSources = {
 
 /** Resolve each input lazily once in agent-defined order; refusals before directory reads leave floating records unpinned. */
 export type StructuredAgentLaunchBasis = {
+  remoteAgent?: DirectSshAgent
   /** Exists, belongs to this agent, runs on this host, and pins what this agent drives. */
   record: AgentSessionRecord
   launchDirectory(): Promise<string>
@@ -204,6 +206,7 @@ async function composedPart<L>(
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,
+    ...(direct?.remoteAgent ? { remoteAgent: direct.remoteAgent } : {}),
     launchDirectory,
     baseEnvironment: () => environments.base(),
     launchEnv,

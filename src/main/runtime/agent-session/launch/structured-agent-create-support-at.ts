@@ -1,3 +1,4 @@
+import { runsCodexOverSsh } from '../../../ssh/direct/direct-ssh-agent'
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { StructuredAgentCreateSupportReply } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-create-support-reply'
@@ -9,14 +10,16 @@ import type { resolveHostStructuredAgentCreateSupport } from './structured-agent
 export async function structuredAgentCreateSupportAt(
   input: Parameters<typeof resolveHostStructuredAgentCreateSupport>[0] & {
     location: AgentSessionExecutionLocation
+    directTarget?: string | null
     agent: StructuredAgentId
     requireInstalledChatProgram?: boolean
   }
 ): Promise<StructuredAgentCreateSupportReply & { installation?: AgentCliInstallationProblem }> {
   const { resolveHostStructuredAgentCreateSupport: resolveSupport } =
     await import('./structured-agent-launch-support')
-  const support = await resolveSupport(input)
-  if (support.supported && input.requireInstalledChatProgram) {
+  const remoteCodex = runsCodexOverSsh(input.directTarget ?? null, input.agent)
+  const support = await resolveSupport({ ...input, remoteCodex })
+  if (support.supported && input.requireInstalledChatProgram && !remoteCodex) {
     const { structuredAgentChatProgramNeedsInstall } =
       await import('./structured-agent-availability')
     if (await structuredAgentChatProgramNeedsInstall(input.agent, input.runtime)) {

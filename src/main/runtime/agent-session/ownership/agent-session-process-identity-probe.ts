@@ -196,7 +196,7 @@ export async function probeAgentSessionProcessIdentities(args: {
   const deps = args.deps ?? {}
   const platform = deps.platform ?? process.platform
   const pids = args.identities
-    .filter((identity) => identity.processStartTimeMs !== null)
+    .filter((identity) => !identity.sshTargetId && identity.processStartTimeMs !== null)
     .map((identity) => identity.pid)
   const readStartTimes = deps.readProcessStartTimesMs ?? readProcessStartTimesMs
   const startTimes = await readStartTimes(pids, platform).catch(() => new Map())
@@ -224,6 +224,9 @@ export async function probeAgentSessionProcessIdentity(args: {
   const deps = args.deps ?? {}
   if (args.observedExit) {
     return { outcome: 'exit-observed' }
+  }
+  if (identity.sshTargetId) {
+    return { outcome: 'indeterminate', reason: 'SSH channel ownership is local to its runtime' }
   }
   const isPidPresent = deps.isPidPresent ?? defaultIsPidPresent
   if (!isPidPresent(identity.pid)) {

@@ -16,6 +16,8 @@ export type EditingTarget = {
   jumpHost: string
   systemSshConnectionReuse: boolean
   systemSshProxyConnectionReuse: boolean
+  agentMode: NonNullable<SshTarget['agentMode']>
+  allowLocalShell: boolean
   allowRemoteCliControl: boolean
   reconnectOnLaunch: boolean
 }
@@ -32,6 +34,8 @@ export const EMPTY_FORM: EditingTarget = {
   jumpHost: '',
   systemSshConnectionReuse: true,
   systemSshProxyConnectionReuse: false,
+  agentMode: 'magpie',
+  allowLocalShell: false,
   allowRemoteCliControl: true,
   reconnectOnLaunch: true
 }
@@ -51,6 +55,8 @@ export function getEditingTargetForSshTarget(target: SshTarget): EditingTarget {
     jumpHost: target.jumpHost ?? '',
     systemSshConnectionReuse: target.systemSshConnectionReuse !== false,
     systemSshProxyConnectionReuse: target.systemSshProxyConnectionReuse === true,
+    agentMode: target.agentMode ?? 'local',
+    allowLocalShell: target.allowLocalShell === true,
     allowRemoteCliControl: isRemoteCliControlAllowed(target),
     reconnectOnLaunch: target.reconnectOnLaunch !== false
   }
@@ -190,6 +196,8 @@ export function isSshTargetFormDirty(current: EditingTarget, baseline: EditingTa
     current.jumpHost !== baseline.jumpHost ||
     current.systemSshConnectionReuse !== baseline.systemSshConnectionReuse ||
     current.systemSshProxyConnectionReuse !== baseline.systemSshProxyConnectionReuse ||
+    current.agentMode !== baseline.agentMode ||
+    current.allowLocalShell !== baseline.allowLocalShell ||
     current.allowRemoteCliControl !== baseline.allowRemoteCliControl ||
     current.reconnectOnLaunch !== baseline.reconnectOnLaunch
   )

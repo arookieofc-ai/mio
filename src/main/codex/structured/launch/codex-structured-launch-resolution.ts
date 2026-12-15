@@ -140,6 +140,51 @@ export function codexStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<CodexStructuredLaunch> {
   return async (basis) => {
     const { record } = basis
+    const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
+    const resumeThreadId = head?.handle.nativeId ?? null
+    const model = record.options?.model
+    const permission =
+      basis.permissionMode === 'own'
+        ? {}
+        : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }
+    if (basis.remoteAgent) {
+      const remoteAgent = basis.remoteAgent
+      const localShell = remoteAgent.localShell && !basis.readOnly
+      return {
+        launch: {
+          command: 'codex',
+          args: ['app-server'],
+          codexHome: null,
+          remoteAgent: { ...remoteAgent, localShell },
+          resumeThreadId,
+          ...(model ? { model } : {}),
+          ...permission,
+          ...(basis.readOnly
+            ? { readOnly: basis.readOnly, threadConfig: codexReadOnlyThreadConfig(basis.readOnly) }
+            : {}),
+          ...(head?.origin === 'created' && resumeThreadId
+            ? {
+                supersedeIfUnsaved: await nothingExchangedOn(
+                  deps.savedSession,
+                  record.sessionId,
+                  resumeThreadId,
+                  head.mintedAtFence
+                )
+              }
+            : {}),
+          developerInstructions: [
+            'This session runs on the SSH server. Use the built-in tools for all project work.',
+            localShell
+              ? 'Use mio_local_bash only for tasks that specifically require the user’s local computer. It requires their approval for each command.'
+              : ''
+          ]
+            .filter(Boolean)
+            .join(' ')
+        },
+        env: {},
+        inheritedEnvToDelete: []
+      }
+    }
     const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome)
     const { command, prefixArgs, configuredProgram, niubashEnv } =
       await resolveCodexStructuredInvocation({
@@ -154,10 +199,6 @@ export function codexStructuredLaunchPart(
       process.platform
     )
     const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
-    const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
-    const resumeThreadId = head?.handle.nativeId ?? null
-    // Match the first turn's model to avoid duplicate prompt injection on a model switch.
-    const model = record.options?.model
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
     const selectedHome = await deps.prepareLaunchAccountHome?.(record, launchDirectory)
@@ -233,9 +274,7 @@ export function codexStructuredLaunchPart(
         ...(supersedeIfUnsaved ? { supersedeIfUnsaved } : {}),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(tools.directSsh ? { directSsh: true } : {}),
-        ...(basis.permissionMode === 'own'
-          ? {}
-          : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }),
+        ...permission,
         ...(model ? { model } : {}),
         ...(developerInstructions ? { developerInstructions } : {}),
         ...(visuals ? { visuals } : {}),

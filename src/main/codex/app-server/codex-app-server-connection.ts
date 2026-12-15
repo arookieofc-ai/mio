@@ -1,9 +1,7 @@
 import type { ProviderProcessSpawner } from '../../provider-process/provider-process-spawn'
-import { isJsonRpcAnswerAbove as isCodexAnswerAbove } from '../../provider-relay/relayed-json-rpc-lines'
 import { spawnProcess } from '@mio/process-host'
 import { spawnManagedProviderProcess } from '../../provider-process/managed-provider-process'
-import { awaitProviderChildSpawn } from '../../provider-process/provider-child'
-import { createClaudeChildTreeReaper } from '../../claude/child-process/claude-agent-sdk-exit-proof'
+import { openCodexProcess, type CodexChannelProcess } from './codex-app-server-process'
 import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 import { buildCodexAppServerExitError } from './codex-app-server-exit-error'
 import { withProviderSpawnAbsence } from '../../provider-process/provider-executable-missing'
@@ -22,12 +20,7 @@ import type {
   CodexAppServerConnection,
   CodexAppServerConnectionHandlers
 } from './codex-app-server-connection-types'
-import { launchRelayedProviderProcess } from '../../provider-relay/app-provider-relays'
-import {
-  CODEX_RELAY_WORK_MARKERS,
-  codexConnectionRelay,
-  keptInitializeResult
-} from './codex-app-server-relay'
+import { codexConnectionRelay, keptInitializeResult } from './codex-app-server-relay'
 
 // Structured chat needs a persistent transport for approvals and streamed turns.
 export type CodexAppServerLaunch = ProviderProcessLaunch
@@ -40,35 +33,18 @@ async function connectCodexAppServer(
   handlers: CodexAppServerConnectionHandlers = {},
   spawnImpl: ProviderProcessSpawner,
   initialize: boolean,
-  relayChatKey?: string
+  relayChatKey?: string,
+  external?: CodexChannelProcess
 ): Promise<CodexAppServerConnection> {
-  // Answers to this app's own requests pass a reattach's hold; everything else waits for the chat.
-  let requestFloor = Number.POSITIVE_INFINITY
-  const relayed = relayChatKey
-    ? await launchRelayedProviderProcess(launch, {
-        chatKey: relayChatKey,
-        markers: CODEX_RELAY_WORK_MARKERS,
-        passWhileHeld: (line) => isCodexAnswerAbove(line, requestFloor)
-      })
-    : null
-  const managed =
-    relayed?.managed ??
-    spawnManagedProviderProcess(launch, {
-      spawnImpl,
-      site: 'codex-app-server-teardown'
-    })
+  const { managed, relayed, tree, requestFloor, awaitSpawn } = await openCodexProcess(
+    launch,
+    () => spawnManagedProviderProcess(launch, { spawnImpl, site: 'codex-app-server-teardown' }),
+    relayChatKey,
+    external
+  )
   const { child } = managed
-  // The daemon reaps a relayed agent's group itself.
-  const tree = relayed
-    ? undefined
-    : createClaudeChildTreeReaper(child, {
-        site: 'codex-app-server-child-close',
-        exited: () => managed.rootVerdict === 'exited',
-        supervised: managed.supervised
-      })
   const reattached = relayed?.reattached === true
   const keptInitialize = reattached ? keptInitializeResult(relayed.child) : null
-  requestFloor = relayed?.child.attachResult?.maxClientRequestId ?? 0
 
   // A reattached agent already saw the last app's requests; new ids start above them.
   let nextRequestId = requestFloor + 1
@@ -189,6 +165,9 @@ async function connectCodexAppServer(
     const timeoutMs =
       options.timeoutMs === undefined ? DEFAULT_CODEX_REQUEST_TIMEOUT_MS : options.timeoutMs
     return new Promise<unknown>((resolve, reject) => {
+      if (method === 'turn/start' || method === 'turn/steer') {
+        external?.beforeTurn?.(typeof params?.model === 'string' ? params.model : undefined)
+      }
       // Null requests are bounded by their caller; timed requests belong to this call.
       const timer =
         timeoutMs === null
@@ -267,7 +246,7 @@ async function connectCodexAppServer(
     },
     get processTreeUnproven() {
       const result = connection.closeResult
-      return result?.root === 'exited' && result.tree !== 'exited'
+      return !external && result?.root === 'exited' && result.tree !== 'exited'
     },
     get closeResult() {
       const result = managed.lastCloseResult
@@ -288,7 +267,7 @@ async function connectCodexAppServer(
   let handshaking = false
   try {
     // A spawn that failed has no pid; its error is already recorded.
-    await awaitProviderChildSpawn(child)
+    await awaitSpawn()
     if (child.pid !== undefined) {
       await handlers.onSpawned?.(child.pid)
     } else if (terminalError) {
@@ -308,6 +287,14 @@ async function connectCodexAppServer(
       : buildExitError(error instanceof Error ? error : new Error(String(error)))
   }
   return connection
+}
+
+export function connectCodexChannel(
+  launch: CodexAppServerLaunch,
+  handlers: CodexAppServerConnectionHandlers,
+  channel: CodexChannelProcess
+): Promise<CodexAppServerConnection> {
+  return connectCodexAppServer(launch, handlers, spawnProcess, false, undefined, channel)
 }
 
 /** Publishes the transport after its process identity is recorded, before initialization. */

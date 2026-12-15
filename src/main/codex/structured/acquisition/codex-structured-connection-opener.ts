@@ -1,4 +1,5 @@
 import {
+  connectCodexChannel,
   spawnCodexAppServerConnection,
   spawnRelayedCodexAppServerConnection
 } from '../../app-server/codex-app-server-connection'
@@ -28,13 +29,27 @@ export function codexConnectionOpener(
   sessionId: string,
   launch: Pick<
     CodexStructuredLaunch,
-    'visuals' | 'linkedSkillsRoot' | 'codexVersion' | 'customCommand' | 'appBoundGrants'
+    | 'visuals'
+    | 'linkedSkillsRoot'
+    | 'codexVersion'
+    | 'customCommand'
+    | 'appBoundGrants'
+    | 'remoteAgent'
+    | 'model'
   >,
   /** The chat's start: cancelled or superseded, or its Stop aborted the signal. */
   startup: { attempt?: { readonly cancelled: boolean }; signal?: AbortSignal | undefined } = {},
   platform: NodeJS.Platform = process.platform,
   pool: () => Pick<ReturnType<typeof sharedCodexServerPool>, 'open'> = sharedCodexServerPool
 ): CodexConnectionOpen {
+  const { remoteAgent } = launch
+  if (remoteAgent) {
+    return async (spec, handlers) => {
+      const { openSshCodexChannel } = await import('../../../ssh/direct/direct-ssh-codex-channel')
+      const channel = await openSshCodexChannel(remoteAgent, launch.model, startup.signal)
+      return connectCodexChannel(spec, handlers ?? {}, channel)
+    }
+  }
   if (deps.openConnection) {
     return deps.openConnection
   }
