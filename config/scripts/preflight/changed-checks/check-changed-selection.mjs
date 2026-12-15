@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { affectsLocalizationExtraction } from '../../localization/extraction-policy/localization-extraction-change-scope.mjs'
 import {
@@ -340,10 +341,62 @@ export const VERIFY_CHECKS = [
 const TRANSLATION_USE = /\b(?:t|translate\w*)\(|useTranslation|i18n/
 // Mirrors KEY_LITERAL_RE in verify-localization-extraction.mjs: quoted dotted literals keep keys referenced.
 const KEY_LITERAL = /['"`]([A-Za-z][\w-]*(?:\.[\w-]+)+)['"`]/g
-// A plain exported string may be a namespace that an unchanged consumer passes to useTranslation.
-const EXPORTED_STRING_CONSTANT =
-  /\bexport\s+(?:const|default)\b[^;]*?['"`]|^\s*const\s+\w+\s*(?::[^=\n]+)?=\s*['"`]/m
 const SCRIPT_SOURCE = /\.[cm]?[jt]sx?$/
+const require = createRequire(import.meta.url)
+
+// An unchanged consumer may use an exported string as a translation namespace.
+function exportsStringConstant(file, text) {
+  if (!/\bexport\b/.test(text) || !/['"`]/.test(text)) {
+    return false
+  }
+  const ts = require('typescript-api')
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest)
+  if (source.parseDiagnostics.length) {
+    return true
+  }
+  const exported = new Set()
+  for (const statement of source.statements) {
+    if (
+      ts.isExportDeclaration(statement) &&
+      !statement.moduleSpecifier &&
+      !statement.isTypeOnly &&
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause)
+    ) {
+      for (const element of statement.exportClause.elements) {
+        exported.add((element.propertyName ?? element.name).text)
+      }
+    }
+    if (ts.isExportAssignment(statement) && ts.isIdentifier(statement.expression)) {
+      exported.add(statement.expression.text)
+    }
+  }
+  function containsString(node) {
+    if (ts.isFunctionLike(node) || ts.isTypeNode(node)) {
+      return false
+    }
+    return (
+      ts.isStringLiteralLike(node) ||
+      ts.isTemplateExpression(node) ||
+      ts.forEachChild(node, containsString)
+    )
+  }
+  return source.statements.some((statement) => {
+    if (ts.isExportAssignment(statement)) {
+      return containsString(statement.expression)
+    }
+    if (!ts.isVariableStatement(statement)) {
+      return false
+    }
+    const direct = statement.modifiers?.some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword
+    )
+    return statement.declarationList.declarations.some(
+      ({ name, initializer }) =>
+        initializer && (direct || exported.has(name.text)) && containsString(initializer)
+    )
+  })
+}
 
 function flattenCatalogKeys(value, prefix = '', keys = new Set()) {
   if (typeof value === 'string') {
@@ -382,9 +435,7 @@ function translationEvidence(readVersions) {
       return readVersions(file).some(
         (text) =>
           text !== null &&
-          (TRANSLATION_USE.test(text) ||
-            EXPORTED_STRING_CONSTANT.test(text) ||
-            namesCatalogKey(text))
+          (TRANSLATION_USE.test(text) || namesCatalogKey(text) || exportsStringConstant(file, text))
       )
     }
   }
