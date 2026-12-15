@@ -1,23 +1,20 @@
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { translate } from '@/i18n/i18n'
-import {
-  resolveNodeLabel,
-  resolvePresetLabel,
-  WORKFLOW_PRESETS
-} from '../../../workbench/workflow-presets'
-import { loadRepoYamlWorkflows, projectBugfixPreset } from '../../../workbench/workflow-yaml'
 import { loadEffectiveHarnessPolicy } from '../../../workbench/harness-policy-io'
 import {
   projectWorkflowInput,
   startProjectWorkflow
 } from '../../../workbench/project-workflow-start'
+import { resolveNodeLabel, resolvePresetLabel } from '../../../workbench/workflow-presets'
 import {
-  workflowCatalogKey,
-  useWorkflowSelectionStore
+  useWorkflowSelectionStore,
+  workflowCatalogKey
 } from '../../../workbench/workflow-selection-store'
-import type { WorkflowWorkspace } from './native-chat-workflow-workspace'
+import { loadRepoYamlWorkflows } from '../../../workbench/workflow-yaml'
 import { chatWorkflowReader } from './native-chat-workflow-reader'
+import type { WorkflowWorkspace } from './native-chat-workflow-workspace'
+
 export async function submitChatWorkflow(
   owner: WorkflowWorkspace,
   workflowId: string,
@@ -27,17 +24,8 @@ export async function submitChatWorkflow(
 ) {
   const reader = chatWorkflowReader(owner)
   const saved = useWorkflowSelectionStore.getState()
-  const candidates = workflowId.startsWith('yaml:')
-    ? await loadRepoYamlWorkflows(owner.path, undefined, reader)
-    : WORKFLOW_PRESETS.filter((p) => !saved.hiddenPresetIds.includes(p.id))
-  const selected = candidates.find((p) => p.id === workflowId)
-  const base =
-    selected?.id === 'bugfix'
-      ? (projectBugfixPreset(
-          await loadRepoYamlWorkflows(owner.path, undefined, reader),
-          owner.path
-        ) ?? selected)
-      : selected
+  const candidates = await loadRepoYamlWorkflows(owner.path, undefined, reader)
+  const base = candidates.find((p) => p.id === workflowId)
   if (!base || !isTuiAgent(agent)) {
     throw new Error(
       translate(

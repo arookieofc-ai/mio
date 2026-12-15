@@ -20,6 +20,7 @@ import type {
   AgentPickerEntry
 } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 import { WorkbenchWorkflowMap } from './WorkbenchWorkflowMap'
+import { WorkflowEmptyState } from './WorkflowEmptyState'
 import { WorkflowNodeConfigStrip } from './workflow-node-config-strip'
 import { WorkflowRunProgressCard } from './workflow-run-progress-card'
 import { WorkflowYamlGuidePopover } from './WorkflowYamlGuidePopover'
@@ -136,7 +137,7 @@ function WorkflowProjectPage({
   })
   async function submitRequirement() {
     const trimmed = requirement.trim()
-    if (!trimmed || activeRun?.running || workflow.starting) {
+    if (!selectedPreset || !trimmed || activeRun?.running || workflow.starting) {
       return
     }
     if (
@@ -167,8 +168,12 @@ function WorkflowProjectPage({
         <div className="mx-auto flex w-full max-w-(--chat-content-max-width) items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
             <Workflow className="size-3.5 shrink-0 text-primary" />
-            <span className="truncate">{getPresetLabel(selectedPreset)}</span>
-            {selectedPreset.filePath && rootPath ? (
+            <span className="truncate">
+              {selectedPreset
+                ? getPresetLabel(selectedPreset)
+                : t('auto.components.workbench.flow.emptyHeading', 'Custom Workflows')}
+            </span>
+            {selectedPreset?.filePath && rootPath ? (
               <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
                 {selectedPreset.filePath.slice(rootPath.length).replace(/^[\\/]+/, '')}
               </span>
@@ -193,16 +198,18 @@ function WorkflowProjectPage({
             <FactoryHealthPopover rootPath={rootPath} host={host} connectionId={connectionId} />
             {rootPath ? (
               <>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={isRunning}
-                  onClick={() => void handleOpenOrCreateYaml(false)}
-                >
-                  <FileCode2 className="size-3.5" />
-                  {t('auto.components.workbench.flow.editYaml', 'Edit YAML')}
-                </Button>
+                {selectedPreset?.filePath ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    disabled={isRunning}
+                    onClick={() => void handleOpenOrCreateYaml(false)}
+                  >
+                    <FileCode2 className="size-3.5" />
+                    {t('auto.components.workbench.flow.editYaml', 'Edit YAML')}
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   size="xs"
@@ -236,7 +243,7 @@ function WorkflowProjectPage({
               }
               onClose={clearRun}
             />
-          ) : (
+          ) : selectedPreset ? (
             <>
               <WorkbenchWorkflowMap
                 key={selectedPreset.id}
@@ -270,6 +277,12 @@ function WorkflowProjectPage({
                 />
               ) : null}
             </>
+          ) : (
+            <WorkflowEmptyState
+              hasRootPath={Boolean(rootPath)}
+              disabled={isRunning}
+              onCreateWorkflow={() => void handleOpenOrCreateYaml(true)}
+            />
           )}
         </div>
       </div>
@@ -294,7 +307,7 @@ function WorkflowProjectPage({
                 inputRef={composerInputRef}
                 isComposing={() => composingRef.current}
                 initialValue={requirement}
-                disabled={isRunning}
+                disabled={isRunning || !selectedPreset}
                 onChange={(input) => setRequirement(input.value)}
                 onSelect={() => {}}
                 onCompositionStart={() => {
@@ -377,7 +390,7 @@ function WorkflowProjectPage({
                     </NativeChatComposerPrimaryButton>
                   ) : (
                     <NativeChatComposerPrimaryButton
-                      disabled={workflow.starting || !requirement.trim()}
+                      disabled={workflow.starting || !selectedPreset || !requirement.trim()}
                       aria-label={t('auto.components.workbench.flow.start', 'Start Workflow')}
                       onClick={submitRequirement}
                     >

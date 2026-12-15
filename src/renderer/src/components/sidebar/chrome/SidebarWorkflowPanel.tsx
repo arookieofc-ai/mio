@@ -1,13 +1,5 @@
 import { useCallback } from 'react'
-import {
-  BookOpen,
-  ChevronLeft,
-  Ellipsis,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  ShieldCheck
-} from 'lucide-react'
+import { BookOpen, ChevronLeft, Ellipsis, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
@@ -43,10 +35,8 @@ function SidebarWorkflowActions(): React.JSX.Element {
   const connectionId =
     targetDir && targetDir !== repo?.path ? undefined : (repo?.connectionId ?? undefined)
 
-  const hiddenPresetIds = useWorkflowSelectionStore((s) => s.hiddenPresetIds)
   const setSelectedWorkflowId = useWorkflowSelectionStore((s) => s.setSelectedWorkflowId)
   const triggerWorkflowRefresh = useWorkflowSelectionStore((s) => s.triggerWorkflowRefresh)
-  const restoreHiddenPresets = useWorkflowSelectionStore((s) => s.restoreHiddenPresets)
 
   const openFileInEditor = useCallback(
     (
@@ -133,15 +123,6 @@ function SidebarWorkflowActions(): React.JSX.Element {
           <BookOpen className="size-3.5" />
           {t('workbench.workflowNavMenu.openGuide', 'YAML 语法文档')}
         </DropdownMenuItem>
-        {hiddenPresetIds.length > 0 ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={restoreHiddenPresets}>
-              <RotateCcw className="size-3.5" />
-              {t('workbench.workflowNavMenu.restorePresets', '恢复隐藏的预设工作流')}
-            </DropdownMenuItem>
-          </>
-        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

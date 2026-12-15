@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, FileCode2, Pencil, Play, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Copy, FileCode2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -14,31 +15,30 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import {
-  WORKFLOW_PRESETS,
   resolvePresetDescription,
   resolvePresetLabel,
   useWorkflowSelectionStore,
   type WorkflowPreset
 } from '../../workbench/workflow-presets'
-import { loadRepoYamlWorkflows, serializeWorkflowYaml } from '../../workbench/workflow-yaml'
+import {
+  buildSampleWorkflowYaml,
+  loadRepoYamlWorkflows,
+  serializeWorkflowYaml
+} from '../../workbench/workflow-yaml'
 
 function SidebarWorkflowItem({
-  preset,
   label,
   active,
   onSelect,
   onEditYaml,
-  onSaveAsYaml,
   onRename,
   onDuplicate,
   onDelete
 }: {
-  preset: WorkflowPreset
   label: string
   active: boolean
   onSelect: () => void
   onEditYaml: () => void
-  onSaveAsYaml: () => void
   onRename: (nextName: string) => Promise<void>
   onDuplicate: () => void
   onDelete: () => void
@@ -114,11 +114,7 @@ function SidebarWorkflowItem({
                 : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
             )}
           >
-            {preset.filePath ? (
-              <FileCode2 className="size-3 shrink-0 opacity-70" />
-            ) : (
-              <Play className="size-2.5 shrink-0 opacity-60" />
-            )}
+            <FileCode2 className="size-3 shrink-0 opacity-70" />
             <span className="truncate">{label}</span>
           </button>
         )}
@@ -132,43 +128,23 @@ function SidebarWorkflowItem({
           }
         }}
       >
-        {preset.filePath ? (
-          <>
-            <ContextMenuItem onSelect={onEditYaml}>
-              <FileCode2 className="size-3.5" />
-              {t('workbench.workflowMenu.editYaml', '编辑 YAML')}
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={startRename}>
-              <Pencil className="size-3.5" />
-              {t('workbench.workflowMenu.rename', '重命名')}
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={onDuplicate}>
-              <Copy className="size-3.5" />
-              {t('workbench.workflowMenu.duplicate', '创建副本')}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive" onSelect={onDelete}>
-              <Trash2 className="size-3.5" />
-              {t('workbench.workflowMenu.delete', '删除')}
-            </ContextMenuItem>
-          </>
-        ) : (
-          <>
-            <ContextMenuItem onSelect={onSelect}>
-              <Play className="size-3.5" />
-              {t('workbench.workflowMenu.open', '打开工作流')}
-            </ContextMenuItem>
-            <ContextMenuItem onSelect={onSaveAsYaml}>
-              <FileCode2 className="size-3.5" />
-              {t('workbench.workflowMenu.saveAsYaml', '另存为 YAML 编辑')}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem variant="destructive" onSelect={onDelete}>
-              <Trash2 className="size-3.5" />
-              {t('workbench.workflowMenu.delete', '删除')}
-            </ContextMenuItem>
-          </>
-        )}
+        <ContextMenuItem onSelect={onEditYaml}>
+          <FileCode2 className="size-3.5" />
+          {t('workbench.workflowMenu.editYaml', '编辑 YAML')}
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={startRename}>
+          <Pencil className="size-3.5" />
+          {t('workbench.workflowMenu.rename', '重命名')}
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={onDuplicate}>
+          <Copy className="size-3.5" />
+          {t('workbench.workflowMenu.duplicate', '创建副本')}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem variant="destructive" onSelect={onDelete}>
+          <Trash2 className="size-3.5" />
+          {t('workbench.workflowMenu.delete', '删除')}
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )
@@ -189,8 +165,6 @@ export function SidebarWorkflowList(): React.JSX.Element {
 
   const selectedWorkflowId = useWorkflowSelectionStore((s) => s.selectedWorkflowId)
   const setSelectedWorkflowId = useWorkflowSelectionStore((s) => s.setSelectedWorkflowId)
-  const hiddenPresetIds = useWorkflowSelectionStore((s) => s.hiddenPresetIds)
-  const hidePreset = useWorkflowSelectionStore((s) => s.hidePreset)
   const triggerWorkflowRefresh = useWorkflowSelectionStore((s) => s.triggerWorkflowRefresh)
   const refreshToken = useWorkflowSelectionStore((s) => s.refreshToken)
   const [yamlWorkflows, setYamlWorkflows] = useState<WorkflowPreset[]>([])
@@ -204,10 +178,12 @@ export function SidebarWorkflowList(): React.JSX.Element {
     void loadRepoYamlWorkflows(rootPath, connectionId).then((loaded) => {
       if (!cancelled) {
         setYamlWorkflows(loaded)
-        if (
-          loaded.length > 0 &&
-          useWorkflowSelectionStore.getState().selectedWorkflowId === 'dev-e2e'
-        ) {
+        const currentSelected = useWorkflowSelectionStore.getState().selectedWorkflowId
+        if (loaded.length === 0) {
+          if (currentSelected !== null) {
+            setSelectedWorkflowId(null)
+          }
+        } else if (!loaded.some((w) => w.id === currentSelected)) {
           setSelectedWorkflowId(loaded[0].id)
         }
       }
@@ -236,6 +212,20 @@ export function SidebarWorkflowList(): React.JSX.Element {
     [activeWorktreeId, rootPath]
   )
 
+  const handleCreateWorkflow = useCallback(async () => {
+    if (!rootPath) {
+      return
+    }
+    const slug = `workflow-${Date.now().toString().slice(-4)}`
+    const fileName = `${slug}.yml`
+    const filePath = `${rootPath.replace(/[\\/]+$/, '')}/.mio/workflows/${fileName}`
+    const yamlContent = buildSampleWorkflowYaml(`Custom Workflow (${slug})`)
+    await window.api.fs.writeFile({ filePath, content: yamlContent, connectionId })
+    setSelectedWorkflowId(`yaml:${fileName}`)
+    triggerWorkflowRefresh()
+    openYamlInEditor(filePath)
+  }, [connectionId, openYamlInEditor, rootPath, setSelectedWorkflowId, triggerWorkflowRefresh])
+
   const handleRename = useCallback(
     async (preset: WorkflowPreset, nextName: string) => {
       if (!preset.filePath) {
@@ -252,59 +242,40 @@ export function SidebarWorkflowList(): React.JSX.Element {
     [connectionId, t, triggerWorkflowRefresh]
   )
 
-  const handleDuplicateOrSaveAsYaml = useCallback(
-    async (preset: WorkflowPreset, isDuplicate: boolean) => {
+  const handleDuplicate = useCallback(
+    async (preset: WorkflowPreset) => {
       if (!rootPath) {
         return
       }
       const baseLabel = resolvePresetLabel(preset, t)
-      const nextName = isDuplicate ? `${baseLabel} (Copy)` : baseLabel
-      const slug = isDuplicate
-        ? `workflow-${Date.now().toString().slice(-4)}`
-        : `${preset.id}-${Date.now().toString().slice(-4)}`
+      const slug = `workflow-${Date.now().toString().slice(-4)}`
       const fileName = `${slug}.yml`
       const filePath = `${rootPath.replace(/[\\/]+$/, '')}/.mio/workflows/${fileName}`
       const content = serializeWorkflowYaml(
-        nextName,
+        `${baseLabel} (Copy)`,
         resolvePresetDescription(preset, t),
         preset.nodes
       )
       await window.api.fs.writeFile({ filePath, content, connectionId })
       setSelectedWorkflowId(`yaml:${fileName}`)
       triggerWorkflowRefresh()
-      if (!isDuplicate) {
-        openYamlInEditor(filePath)
-      }
     },
-    [connectionId, openYamlInEditor, rootPath, setSelectedWorkflowId, t, triggerWorkflowRefresh]
-  )
-
-  const visiblePresets = useMemo(
-    () => WORKFLOW_PRESETS.filter((p) => !hiddenPresetIds.includes(p.id)),
-    [hiddenPresetIds]
-  )
-
-  const items = useMemo(
-    () => (yamlWorkflows.length > 0 ? [...yamlWorkflows, ...visiblePresets] : visiblePresets),
-    [visiblePresets, yamlWorkflows]
+    [connectionId, rootPath, setSelectedWorkflowId, t, triggerWorkflowRefresh]
   )
 
   const handleDelete = useCallback(
     async (preset: WorkflowPreset) => {
+      if (!preset.filePath) {
+        return
+      }
       const label = resolvePresetLabel(preset, t)
       const confirmed = await confirm({
         title: t('workbench.workflowMenu.deleteTitle', '删除工作流'),
-        description: preset.filePath
-          ? t(
-              'workbench.workflowMenu.deleteYamlDescription',
-              '确定要删除工作流「{{name}}」吗？这将从 .mio/workflows 中移除对应的 YAML 文件。',
-              { name: label }
-            )
-          : t(
-              'workbench.workflowMenu.deletePresetDescription',
-              '确定要从列表中移除预设工作流「{{name}}」吗？',
-              { name: label }
-            ),
+        description: t(
+          'workbench.workflowMenu.deleteYamlDescription',
+          '确定要删除工作流「{{name}}」吗？这将从 .mio/workflows 中移除对应的 YAML 文件。',
+          { name: label }
+        ),
         confirmLabel: t('workbench.workflowMenu.deleteConfirm', '删除'),
         cancelLabel: t('workbench.workflowMenu.deleteCancel', '取消'),
         confirmVariant: 'destructive'
@@ -312,29 +283,48 @@ export function SidebarWorkflowList(): React.JSX.Element {
       if (!confirmed) {
         return
       }
-      if (preset.filePath) {
-        await window.api.fs.deletePath({ targetPath: preset.filePath, connectionId })
-        triggerWorkflowRefresh()
-      } else {
-        hidePreset(preset.id)
-      }
+      await window.api.fs.deletePath({ targetPath: preset.filePath, connectionId })
+      triggerWorkflowRefresh()
       if (useWorkflowSelectionStore.getState().selectedWorkflowId === preset.id) {
-        const nextPreset = items.find((w) => w.id !== preset.id)
-        setSelectedWorkflowId(nextPreset?.id ?? WORKFLOW_PRESETS[0].id)
+        const nextPreset = yamlWorkflows.find((w) => w.id !== preset.id)
+        setSelectedWorkflowId(nextPreset?.id ?? null)
       }
     },
-    [confirm, connectionId, hidePreset, items, setSelectedWorkflowId, t, triggerWorkflowRefresh]
+    [confirm, connectionId, setSelectedWorkflowId, t, triggerWorkflowRefresh, yamlWorkflows]
   )
+
+  if (yamlWorkflows.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-2 px-3 py-2 text-xs text-worktree-sidebar-foreground/60">
+        <p>
+          {t(
+            'workbench.workflowNavMenu.emptySidebar',
+            'No custom workflows yet. Create a YAML file in .mio/workflows/.'
+          )}
+        </p>
+        {rootPath ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => void handleCreateWorkflow()}
+          >
+            <Plus className="size-3.5" />
+            {t('workbench.workflowNavMenu.newWorkflow', '新建工作流')}
+          </Button>
+        ) : null}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-0.5 px-2 pb-2">
-      {items.map((preset) => {
+      {yamlWorkflows.map((preset) => {
         const active = selectedWorkflowId === preset.id
         const label = resolvePresetLabel(preset, t)
         return (
           <SidebarWorkflowItem
             key={preset.id}
-            preset={preset}
             label={label}
             active={active}
             onSelect={() => setSelectedWorkflowId(preset.id)}
@@ -343,9 +333,8 @@ export function SidebarWorkflowList(): React.JSX.Element {
                 openYamlInEditor(preset.filePath)
               }
             }}
-            onSaveAsYaml={() => void handleDuplicateOrSaveAsYaml(preset, false)}
             onRename={(nextName) => handleRename(preset, nextName)}
-            onDuplicate={() => void handleDuplicateOrSaveAsYaml(preset, true)}
+            onDuplicate={() => void handleDuplicate(preset)}
             onDelete={() => void handleDelete(preset)}
           />
         )
