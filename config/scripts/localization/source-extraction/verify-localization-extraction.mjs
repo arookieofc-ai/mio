@@ -106,8 +106,14 @@ export function collectKeyLiterals(sourceText, evidence) {
 
 async function collectSourceKeyEvidence(root) {
   const evidence = { literals: new Set(), dynamicPrefixes: new Set() }
-  for (const file of await collectSourceFiles(root, path.join(root, KEY_LITERAL_SCAN_ROOT))) {
-    collectKeyLiterals(await fs.readFile(file, 'utf8'), evidence)
+  const files = await collectSourceFiles(root, path.join(root, KEY_LITERAL_SCAN_ROOT))
+  const batchSize = 16
+  for (let start = 0; start < files.length; start += batchSize) {
+    const batch = files.slice(start, start + batchSize)
+    const sources = await Promise.all(batch.map((file) => fs.readFile(file, 'utf8')))
+    for (const source of sources) {
+      collectKeyLiterals(source, evidence)
+    }
   }
   return evidence
 }
@@ -237,15 +243,18 @@ async function extractToTemporaryCatalog(root, tempDir) {
   const cliPath = path.join(root, 'node_modules', 'i18next-cli', 'dist', 'esm', 'cli.js')
   const outputPattern = path.join(tempDir, '{{language}}.json')
   // Treat extraction as check evidence, not another committed catalog feature authors must synchronize.
-  const [{ runProcessSync }, { describeProcessFailure }, { resolvePinnedBunExecutable }] =
-    await Promise.all([
-      import('@mio/process-host'),
-      import('../../tool-invocation/process-failure-message.mjs'),
-      import('../../tool-invocation/pinned-bun-executable.mjs')
-    ])
+  const [
+    { runProcess, runProcessSync },
+    { describeProcessFailure },
+    { resolvePinnedBunExecutable }
+  ] = await Promise.all([
+    import('@mio/process-host'),
+    import('../../tool-invocation/process-failure-message.mjs'),
+    import('../../tool-invocation/pinned-bun-executable.mjs')
+  ])
   // Missing or unusable optional Bun keeps the existing parent runtime.
   const program = resolvePinnedBunExecutable(root, runProcessSync) ?? process.execPath
-  const result = runProcessSync({
+  const result = await runProcess({
     program,
     args: [cliPath, '--config', 'config/i18next.config.ts', 'extract', '--sync-primary', '--quiet'],
     cwd: root,
@@ -266,11 +275,18 @@ export async function main(root = process.cwd()) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mio-i18next-extraction-'))
 
   try {
-    const [extractedCatalog, englishCatalog, keyEvidence] = await Promise.all([
+    // Let the extractor finish writing before cleanup even if a source read fails.
+    const results = await Promise.allSettled([
       extractToTemporaryCatalog(root, tempDir),
       fs.readFile(path.join(root, EN_CATALOG_PATH), 'utf8').then(JSON.parse),
       collectSourceKeyEvidence(root)
     ])
+    const [extractedCatalog, englishCatalog, keyEvidence] = results.map((result) => {
+      if (result.status === 'rejected') {
+        throw result.reason
+      }
+      return result.value
+    })
     const result = compareExtraction(extractedCatalog, englishCatalog)
     const unreferenced = findUnreferencedKeys(result.orphans, result.extracted, keyEvidence)
 
