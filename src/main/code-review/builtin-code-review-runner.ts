@@ -1,4 +1,5 @@
 import { classifyChangedPathsRisk } from '../../shared/automations/change-risk-classification'
+import { classifyIrreversibleDiff } from '../../shared/harness/irreversible-action-guard'
 import {
   evaluateCodeReviewVerdict,
   formatBuiltinReviewReport,
@@ -119,6 +120,22 @@ export async function runBuiltinCodeReview(
     )
     const batches = chunkReviewFiles(scope.selected)
     const allFindings: CodeReviewFinding[] = []
+
+    for (const file of scope.selected) {
+      const irreversible = classifyIrreversibleDiff(file.numberedPatch)
+      if (irreversible.irreversible) {
+        const firstLine = [...file.changedLines][0] ?? 1
+        allFindings.push({
+          path: file.path,
+          line: firstLine,
+          severity: 'critical',
+          category: 'irreversible-l3',
+          message: `${irreversible.reason} (${irreversible.matched})`,
+          suggestion:
+            'Confirm explicit human sign-off and document a rollback/backfill plan before applying this migration.'
+        })
+      }
+    }
 
     for (let index = 0; index < batches.length; index++) {
       request.signal?.throwIfAborted()

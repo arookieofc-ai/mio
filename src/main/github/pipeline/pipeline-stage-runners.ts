@@ -1,4 +1,5 @@
 import { runProcess } from '@mio/process-host'
+import { recordWorkspaceIntentEntry } from '../../intent-ledger/intent-ledger-store'
 
 export type PipelineCheckGateResult = {
   passed: boolean
@@ -23,6 +24,7 @@ export type PipelineMainHealthResult = {
 export type PipelineMergeResult = {
   merged: boolean
   blockedByMainCi?: boolean
+  requiresHumanConfirmation?: boolean
   mainCiRunId?: number
   output: string
 }
@@ -147,8 +149,16 @@ export async function runPipelineMerge(request: {
   workdir: string
   prNumber: number
   method?: 'squash' | 'merge' | 'rebase'
+  confirmedByHuman?: boolean
   timeoutMs?: number
 }): Promise<PipelineMergeResult> {
+  if (!request.confirmedByHuman) {
+    return {
+      merged: false,
+      requiresHumanConfirmation: true,
+      output: `L3 irreversible action: merging PR #${request.prNumber} requires explicit human confirmation (confirmedByHuman: true).`
+    }
+  }
   const health = await runPipelineMainHealthCheck({ workdir: request.workdir })
   if (!health.healthy) {
     return {
@@ -165,8 +175,17 @@ export async function runPipelineMerge(request: {
     cwd: request.workdir,
     timeoutMs: request.timeoutMs ?? 60_000
   })
+  const merged = result.code === 0
+  if (merged) {
+    void recordWorkspaceIntentEntry(request.workdir, {
+      source: 'hold-decision',
+      paths: [],
+      decision: `Approved L3 merge for PR #${request.prNumber} (${method})`,
+      why: 'Explicit human confirmation granted for irreversible PR merge.'
+    }).catch(() => {})
+  }
   return {
-    merged: result.code === 0,
+    merged,
     output: formatProcessOutput(result.stdout, result.stderr)
   }
 }

@@ -27,6 +27,7 @@ import { WorkflowTargetFolderPicker } from './WorkflowTargetFolderPicker'
 import { WorkbenchIssueWorkflow } from './WorkbenchIssueWorkflow'
 import { HarnessPolicyPopover } from './HarnessPolicyPopover'
 import { IntentLedgerPopover } from './IntentLedgerPopover'
+import { FactoryHealthPopover } from './FactoryHealthPopover'
 import { useWorkbenchHarnessPolicy } from './use-workbench-harness-policy'
 import { useProjectWorkflowStart } from './use-project-workflow-start'
 import { useWorkflowRunner } from './use-workflow-runner'
@@ -189,6 +190,7 @@ function WorkflowProjectPage({
               connectionId={connectionId}
               activeWorktreeId={activeWorktree?.id}
             />
+            <FactoryHealthPopover rootPath={rootPath} host={host} connectionId={connectionId} />
             {rootPath ? (
               <>
                 <Button

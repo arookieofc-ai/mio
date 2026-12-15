@@ -5,11 +5,14 @@ import {
   GetPipelineConfig,
   ListPipelineIntentLedger,
   ReadPipelineAgentResult,
+  RunFactoryReflect,
+  RunParallelMergePreflight,
   RunPipelineCheckGate,
   RunPipelineCiWatch,
   RunPipelineMerge,
   RunPipelineReview
 } from '../../../../shared/rpc-contract/github/github-pipeline-params'
+import { analyzeWorkspaceFactoryReflect } from '../../../automations/factory-reflect-service'
 import { loadPipelineConfig } from '../../../github/pipeline/pipeline-config-loader'
 import { ensurePipelineConfigWatch } from '../../../github/pipeline/pipeline-config-watcher'
 import {
@@ -24,6 +27,7 @@ import {
   listWorkspaceIntentLedger,
   recordWorkspaceIntentEntry
 } from '../../../intent-ledger/intent-ledger-store'
+import { runParallelMergePreflight } from '../../../orchestration/merge-tree-preflight-runner'
 import { defineMethod } from '../core'
 import { readPipelineAgentResult } from './pipeline-agent-result'
 
@@ -98,5 +102,18 @@ export const PIPELINE_CONFIG_METHODS = [
     permission: 'workspace',
     params: ExportPipelineIntentLedger,
     handler: async (params) => exportWorkspaceIntentLedgerToRepo(params.workdir)
+  }),
+  defineMethod({
+    name: 'pipeline.parallel.preflight',
+    permission: 'workspace',
+    params: RunParallelMergePreflight,
+    handler: async (params) => runParallelMergePreflight(params)
+  }),
+  defineMethod({
+    name: 'pipeline.factory.reflect',
+    permission: 'workspace',
+    params: RunFactoryReflect,
+    handler: async (params, ctx) =>
+      analyzeWorkspaceFactoryReflect(params.workdir, ctx.runtime.getOrchestrationDb())
   })
 ]
