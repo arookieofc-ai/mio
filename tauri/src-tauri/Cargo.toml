@@ -5,7 +5,7 @@ default-members = ["."]
 
 [package]
 name = "mio"
-version = "1.4.229"
+version = "1.4.230"
 description = "Mio desktop shell"
 authors = ["Mio contributors"]
 edition = "2021"

@@ -10,6 +10,10 @@ import { LAZY_WORKSPACE_CLEANUP_RPC_METHOD_GROUPS } from './lazy-workspace-clean
 export const DEFAULT_LAZY_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
   ...LAZY_INTEGRATION_RPC_METHOD_GROUPS,
   prefixRpcMethodGroup(
+    ['project.architecture.'],
+    async () => (await import('./project-architecture')).PROJECT_ARCHITECTURE_METHODS
+  ),
+  prefixRpcMethodGroup(
     ['pipeline.'],
     async () => (await import('./pipeline-config')).PIPELINE_CONFIG_METHODS
   ),

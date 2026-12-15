@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { ChevronLeft, ChevronRight, MessageSquare } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MessageSquare, Network } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -145,6 +145,24 @@ export function ChatSessionChangesSection(props: Parameters<typeof useChatChange
                 removed={record.sessionSummary.removed}
               />
             ) : null}
+            {record?.worktreeId && record.sessionSummary.fileCount > 0 && (
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={t('architecture.openImpact', 'Show change impact')}
+                title={t('architecture.openImpact', 'Show change impact')}
+                onClick={() =>
+                  useAppStore.getState().openArchitecturePage({
+                    worktreeId: record.worktreeId!,
+                    tabId: record.tabId,
+                    sessionId: record.sessionId,
+                    turnKey: viewMode === 'current-turn' ? activeTurnKey : null
+                  })
+                }
+              >
+                <Network />
+              </Button>
+            )}
             {showInlineFilter ? (
               <SourceControlFilterToggle
                 filterQuery={filterQuery}

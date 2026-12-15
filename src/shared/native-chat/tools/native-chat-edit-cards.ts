@@ -109,7 +109,6 @@ export function buildEditSummaries(
   return summaries
 }
 
-// Only the journal's path-only Diff envelope has counts that can be read without tool normalization.
 function deriveEditSummaries(blocks: NativeChatBlock[]): Map<
   NativeChatToolCallBlock,
   {
@@ -131,42 +130,47 @@ function deriveEditSummaries(blocks: NativeChatBlock[]): Map<
     if (!call || !isEditToolName(call.name)) {
       continue
     }
-    const input = call.input
-    const journalDiff =
-      call.name === 'Diff' &&
-      call.state !== 'running' &&
-      call.state !== 'failed' &&
-      result &&
-      !result.isError &&
-      !result.editPatch &&
-      result.output &&
-      input &&
-      typeof input === 'object' &&
-      'path' in input &&
-      typeof input.path === 'string' &&
-      Object.keys(input).every((key) => key === 'path' || key === 'paths')
-        ? {
-            output: result.output,
-            path: input.path,
-            paths: 'paths' in input ? nativeChatDiffChangedPaths(input.paths) : null
-          }
-        : undefined
-    if (!journalDiff) {
-      const files = normalizedToolEditFiles(call, result)
-      if (files?.length) {
-        summaries.set(call, { files, key: `${call.name}:${index}`, result })
-      }
-      continue
-    }
-    const cached = diffSummaries.get(call)
-    let files = cached && cached.result === result ? cached.files : undefined
-    if (files === undefined) {
-      files = editFilesFromPatchText(journalDiff.output, journalDiff.path, true, journalDiff.paths)
-      diffSummaries.set(call, { result, files })
-    }
+    const files = summarizedToolEditFiles(call, result)
     if (files?.length) {
       summaries.set(call, { files, key: `${call.name}:${index}`, result })
     }
   }
   return summaries
+}
+
+// Only the journal's path-only Diff envelope has counts that can be read without tool normalization.
+export function summarizedToolEditFiles(
+  call: NativeChatToolCallBlock,
+  result: NativeChatToolResultBlock | undefined
+): NativeChatEditFileSummary[] | null {
+  const input = call.input
+  const journalDiff =
+    call.name === 'Diff' &&
+    call.state !== 'running' &&
+    call.state !== 'failed' &&
+    result &&
+    !result.isError &&
+    !result.editPatch &&
+    result.output &&
+    input &&
+    typeof input === 'object' &&
+    'path' in input &&
+    typeof input.path === 'string' &&
+    Object.keys(input).every((key) => key === 'path' || key === 'paths')
+      ? {
+          output: result.output,
+          path: input.path,
+          paths: 'paths' in input ? nativeChatDiffChangedPaths(input.paths) : null
+        }
+      : undefined
+  if (!journalDiff) {
+    return normalizedToolEditFiles(call, result)
+  }
+  const cached = diffSummaries.get(call)
+  let files = cached && cached.result === result ? cached.files : undefined
+  if (files === undefined) {
+    files = editFilesFromPatchText(journalDiff.output, journalDiff.path, true, journalDiff.paths)
+    diffSummaries.set(call, { result, files })
+  }
+  return files
 }

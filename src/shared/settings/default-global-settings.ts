@@ -201,6 +201,7 @@ export function buildDefaultSettings(args: {
     orchestrationWorkerAutoReleaseEnabled: true,
     orchestrationCoordinatorApprovalsEnabled: false,
     showArtifactsButton: false,
+    showArchitectureButton: true,
     showSkillsButton: false,
     showPluginsButton: false,
     showMobileButton: true,

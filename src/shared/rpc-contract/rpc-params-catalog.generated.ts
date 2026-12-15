@@ -1292,6 +1292,7 @@ export const RPC_PARAMS_BY_METHOD = {
     Schema169.PreflightDetectRemoteWindowsTerminalCapabilities,
   'preflight.installedAgents': Schema169.PreflightAgentDetection,
   'preflight.refreshAgents': Schema169.PreflightAgentRefresh,
+  'project.architecture.analyze': Schema170.AnalyzeArchitecture,
   'project.list': null,
   'project.update': Schema170.ProjectUpdate,
   'projectGroup.checkHooks': Schema171.ProjectGroupHooksCheck,

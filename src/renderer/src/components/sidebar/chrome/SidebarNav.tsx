@@ -1,5 +1,14 @@
 import React from 'react'
-import { BookOpen, CalendarClock, EyeOff, Files, Search, Smartphone, Workflow } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarClock,
+  EyeOff,
+  Files,
+  Network,
+  Search,
+  Smartphone,
+  Workflow
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
@@ -72,6 +81,8 @@ const SidebarNav = React.memo(function SidebarNav({
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openWorkbenchPage = useAppStore((s) => s.openWorkbenchPage)
+  const openArchitecture = useAppStore((s) => s.openArchitecturePage)
+  const showArchitecture = useAppStore((s) => s.settings?.showArchitectureButton !== false)
   const openMobilePage = useAppStore((s) => s.openMobilePage)
   const openArtifactsPage = useAppStore((s) => s.openArtifactsPage)
   const openSkillsPage = useAppStore((s) => s.openSkillsPage)
@@ -156,6 +167,22 @@ const SidebarNav = React.memo(function SidebarNav({
           {t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')}
         </button>
       )}
+      {showArchitecture && !appRailVisible ? (
+        <button
+          type="button"
+          onClick={() => openArchitecture()}
+          aria-current={activeView === 'architecture' ? 'page' : undefined}
+          className={cn(
+            'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium',
+            activeView === 'architecture'
+              ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
+          )}
+        >
+          <Network className="size-4 shrink-0" strokeWidth={1.75} />
+          {t('architecture.title', 'Project architecture')}
+        </button>
+      ) : null}
       <SetupGuideSidebarEntry />
       {appRailVisible ? null : (
         <React.Suspense fallback={null}>

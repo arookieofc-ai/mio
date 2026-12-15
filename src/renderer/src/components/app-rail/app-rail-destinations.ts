@@ -20,6 +20,7 @@ const DESTINATION_VISIBLE: Record<
   (settings: AppState['settings']) => boolean
 > = {
   tasks: (settings) => settings?.showTasksButton !== false,
+  architecture: (settings) => settings?.showArchitectureButton !== false,
   automations: shouldShowAutomationsButton,
   artifacts: shouldShowArtifactsButton,
   skills: shouldShowSkillsButton,
@@ -31,6 +32,7 @@ const DESTINATION_VISIBLE: Record<
 const DESTINATION_SETTING: Record<
   AppRailDestinationId,
   | 'showTasksButton'
+  | 'showArchitectureButton'
   | 'showAutomationsButton'
   | 'showArtifactsButton'
   | 'showSkillsButton'
@@ -38,6 +40,7 @@ const DESTINATION_SETTING: Record<
   | 'showMobileButton'
 > = {
   tasks: 'showTasksButton',
+  architecture: 'showArchitectureButton',
   automations: 'showAutomationsButton',
   artifacts: 'showArtifactsButton',
   skills: 'showSkillsButton',
@@ -52,6 +55,7 @@ export function setRailDestinationShown(id: AppRailDestinationId, shown: boolean
 
 const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
   tasks: (state) => state.openTaskPage(),
+  architecture: (state) => state.openArchitecturePage(),
   automations: (state) => state.openAutomationsPage(),
   artifacts: (state) => state.openArtifactsPage(),
   skills: (state) => state.openSkillsPage(),
@@ -73,6 +77,8 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('appRail.chat', 'Chat')
     case 'workbench':
       return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
+    case 'architecture':
+      return t('architecture.title', 'Project architecture')
     case 'bots':
       return t('bots.section.title', 'Bots')
     case 'tasks':

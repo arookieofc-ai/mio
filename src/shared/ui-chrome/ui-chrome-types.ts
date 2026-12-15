@@ -106,4 +106,5 @@ export type TopLevelView =
   | 'plugins'
   | 'artifacts'
   | 'workbench'
+  | 'architecture'
   | 'mobile'

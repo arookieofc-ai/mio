@@ -188,6 +188,7 @@ export type UISliceCore = {
   previousViewBeforePlugins: Exclude<UiViewHistory, 'plugins'>
   previousViewBeforeArtifacts: Exclude<UiViewHistory, 'artifacts'>
   previousViewBeforeWorkbench: Exclude<UiViewHistory, 'workbench'>
+  previousViewBeforeArchitecture: Exclude<UiViewHistory, 'architecture'>
   setActiveView: (view: UISliceCore['activeView']) => void
   taskPageData: TaskPageData
   taskResumeState: TaskResumeState | undefined
@@ -245,6 +246,14 @@ export type UISliceCore = {
   closeArtifactsPage: () => void
   openWorkbenchPage: () => void
   closeWorkbenchPage: () => void
+  architectureFocus: {
+    worktreeId: string
+    tabId: string
+    sessionId: string | null
+    turnKey: string | null
+  } | null
+  openArchitecturePage: (focus?: UISliceCore['architectureFocus']) => void
+  closeArchitecturePage: () => void
   openMobilePage: () => void
   closeMobilePage: () => void
   openPluginsPage: () => void
