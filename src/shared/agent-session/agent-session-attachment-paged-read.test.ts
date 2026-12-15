@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
 import type { AttachmentTextRequest } from '../attachment-text/attachment-text-source'
-import { readAttachmentBase64InRanges } from './agent-session-attachment-paged-read'
+import {
+  attachmentBase64Ranges,
+  readAttachmentBase64InRanges
+} from './agent-session-attachment-paged-read'
 
 // The host's readTextChunk contract: one snapshot per file version, a refusal on a stale one.
 function host(versions: Buffer[], enforceSnapshot = true) {
@@ -50,4 +53,54 @@ it('stops at the cap and refuses a file that changes mid-read', async () => {
   // A host that skips its own check still cannot splice two versions.
   const changed = host([bytes, Buffer.alloc(600_000, 2)], false)
   await expect(readAttachmentBase64InRanges(changed.read, '/p.png', 1_000_000)).rejects.toThrow()
+})
+
+it('reassembles out-of-order concurrent range reads in strictly ascending offset order', async () => {
+  const bytes = Buffer.from(Array.from({ length: 1_600_001 }, (_, index) => (index * 13) % 256))
+  const digest = createHash('sha256').update(bytes).digest('hex')
+  const pending: { request: AttachmentTextRequest; resolve: (value: unknown) => void }[] = []
+  const read = (request: AttachmentTextRequest): Promise<unknown> => {
+    if (request.offset === 0 && request.length === 1) {
+      return Promise.resolve({
+        snapshot: digest,
+        size: bytes.length,
+        contentBase64: bytes.subarray(0, 1).toString('base64'),
+        bytesRead: 1,
+        eof: false
+      })
+    }
+    return new Promise((resolve) => {
+      pending.push({ request, resolve })
+    })
+  }
+  const offsets: number[] = []
+  const parts: string[] = []
+  const done = (async () => {
+    for await (const range of attachmentBase64Ranges(read, '/store/id/big.png', 2_000_000, {
+      concurrency: 2
+    })) {
+      offsets.push(range.offset)
+      parts.push(range.base64)
+    }
+  })()
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  expect(pending).toHaveLength(2)
+  for (let tick = 0; tick < 50; tick += 1) {
+    await Promise.resolve()
+    while (pending.length > 0) {
+      const item = pending.pop()!
+      const chunk = bytes.subarray(item.request.offset, item.request.offset + item.request.length)
+      item.resolve({
+        snapshot: digest,
+        size: bytes.length,
+        contentBase64: chunk.toString('base64'),
+        bytesRead: chunk.length,
+        eof: item.request.offset + chunk.length === bytes.length
+      })
+    }
+  }
+  await done
+  expect(offsets).toEqual([...offsets].sort((a, b) => a - b))
+  expect(offsets.at(-1)).toBe(bytes.length)
+  expect(Buffer.from(parts.join(''), 'base64').equals(bytes)).toBe(true)
 })

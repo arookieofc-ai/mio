@@ -6,6 +6,7 @@ import type {
   WorktreeLineage,
   WorktreeLineageWarning
 } from '../../../../shared/worktree/lineage-types'
+import type { OrchestrationWorkspaceProvenance } from '../../../../shared/worktree/types'
 import { crossStoreCreateLineage } from './runtime-worktree-lineage-recording'
 import type { CrossStoreLineageResolution } from './runtime-worktree-lineage-recording'
 import type { ResolvedWorktree } from '../catalog/runtime-worktree-path-identity'
@@ -30,7 +31,7 @@ export type ResolvedWorkspaceParent =
       instanceId: string | null
     }
 
-export type WorktreeLineageResolution =
+export type WorktreeLineageResolution = (
   | {
       kind: 'lineage'
       parent: ResolvedWorkspaceParent
@@ -43,6 +44,9 @@ export type WorktreeLineageResolution =
     }
   | CrossStoreLineageResolution
   | { kind: 'none'; warnings: WorktreeLineageWarning[] }
+) & {
+  orchestrationProvenance?: OrchestrationWorkspaceProvenance
+}
 
 export type WorktreeLineageCandidate = {
   source: 'env-workspace' | 'cwd-context' | 'terminal-context' | 'orchestration-context'
@@ -252,6 +256,13 @@ export async function resolveRuntimeWorktreeCreateLineage(
       ? { createdByTerminalHandle: input.callerTerminalHandle }
       : {})
   }
+}
+
+export function withLineageProvenance<
+  T extends { orchestrationProvenance?: OrchestrationWorkspaceProvenance }
+>(args: T, res?: WorktreeLineageResolution): T {
+  const orchestrationProvenance = args.orchestrationProvenance ?? res?.orchestrationProvenance
+  return orchestrationProvenance ? { ...args, orchestrationProvenance } : args
 }
 
 /** Match update/hydrate/projection host boundaries (#12757): reject explicit cross-host parents before create, warn/drop inferred ones; unknown hosts stay permissive. */

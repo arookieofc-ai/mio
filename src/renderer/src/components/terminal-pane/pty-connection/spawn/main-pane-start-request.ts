@@ -93,6 +93,9 @@ export function startPaneThroughMainThenAttach(
   })
 }
 
+/** Sessions whose sleeping startPane already replied ok without leaving sleeping: never spin. */
+const sleepingStartPaneSettled = new WeakSet<ConnectPanePtySession>()
+
 /** Replace window starts with main-owned starts; sleeping panes wait for first view, while held panes attach and honor refusal. */
 export function defersToMainPaneStart(
   session: ConnectPanePtySession,
@@ -107,6 +110,9 @@ export function defersToMainPaneStart(
   if (useAppStore.getState().terminalPaneStartsByPaneKey[session.cacheKey]?.status !== 'sleeping') {
     return false
   }
+  if (sleepingStartPaneSettled.has(session)) {
+    return false
+  }
   const startOnView = (): void => {
     session.mainPaneStartOnReveal = null
     const today = (): void => {
@@ -117,7 +123,20 @@ export function defersToMainPaneStart(
     const refused = (): void => {
       session.mainPaneStartOnReveal = startOnView
     }
-    if (!startPaneThroughMain(session, { attach: connect, today, refused })) {
+    const attach = (): void => {
+      if (
+        useAppStore.getState().terminalPaneStartsByPaneKey[session.cacheKey]?.status === 'sleeping'
+      ) {
+        // Main replied ok without leaving sleeping: break the startPane loop instead of recursing.
+        sleepingStartPaneSettled.add(session)
+        if (!session.deps.restoredPtyIdByLeafId?.[session.pane.leafId]) {
+          showPaneStartFailure(session, 'terminal_not_started')
+          return
+        }
+      }
+      connect()
+    }
+    if (!startPaneThroughMain(session, { attach, today, refused })) {
       today()
     }
   }

@@ -36,6 +36,7 @@ import { agentCliInstallationFacts } from '../../../../shared/agent-launch/catal
 const TYPED_START_REFUSALS = [
   'savedConversationMissing',
   'notSignedIn',
+  'antigravityAuthUnreachable',
   'cliMissing',
   'historyTooLarge',
   'managedAccountEnvOverride',

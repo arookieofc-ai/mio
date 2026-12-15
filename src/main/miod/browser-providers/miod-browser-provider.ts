@@ -7,6 +7,7 @@ import {
   type RuntimeBrowserCommandsFactory,
   type RuntimeBrowserUnavailableCause
 } from '../../runtime/browser/installation/runtime-browser-commands-factory'
+import type { RuntimeMobileSessionBrowserTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import { ExternalChromiumBrowserProcess } from './chromium/external-chromium-browser-process'
 import type { ExternalChromiumLaunch } from './chromium/external-chromium-browser-session'
 import { resolveMiodAgentBrowserBinary } from './miod-agent-browser-binary'
@@ -25,6 +26,8 @@ export type MiodBrowserProvider = {
   factory: RuntimeBrowserCommandsFactory
   isAvailable(): boolean
   supportsGoogleCookieClear?(): boolean
+  /** Live engine pages in a workspace, listed to clients with the session tabs. */
+  listEngineSessionTabs?(worktreeId: string): readonly RuntimeMobileSessionBrowserTab[]
   stop(): Promise<void>
 }
 
@@ -193,6 +196,7 @@ async function startElectronServeProvider(
   return {
     kind: 'electron',
     supportsGoogleCookieClear: () => processHandle.supportsGoogleCookieClear(),
+    listEngineSessionTabs: (worktreeId) => processHandle.sessionTabsForWorktree(worktreeId),
     factory: (host) => processHandle.createCommands(host),
     isAvailable: () => processHandle.isAvailable(),
     stop: async () => {

@@ -5,10 +5,16 @@ import { Button } from '@/components/ui/button'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import {
   nativeChatTextAttachmentPaths,
-  chatTextAttachmentName
+  chatTextAttachmentName,
+  isCommittedChatAttachmentCandidate
 } from '../../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import { NativeChatTextAttachmentPreview } from './NativeChatTextAttachmentPreview'
 import { NativeChatMarkdownImageOwnerContext } from '../images/native-chat-markdown-image-owner'
+import {
+  isNativeChatStagedFileInScope,
+  useIsNativeChatStagedFileInScope,
+  useNativeChatStagedScopePaths
+} from '../../drafts/native-chat-draft-attachment-staging'
 
 export const NativeChatTextAttachmentOpener = createContext<
   ((path: string, text?: string) => void) | null
@@ -16,49 +22,74 @@ export const NativeChatTextAttachmentOpener = createContext<
 
 export function NativeChatTextAttachmentScope({
   enabled,
+  draftScopeKey,
   children
 }: {
   enabled: boolean
+  draftScopeKey?: string | null
   children: ReactNode
 }) {
   return enabled ? (
-    <StructuredAttachmentScope>{children}</StructuredAttachmentScope>
+    <StructuredAttachmentScope draftScopeKey={draftScopeKey}>{children}</StructuredAttachmentScope>
   ) : (
     <>{children}</>
   )
 }
 
-function StructuredAttachmentScope({ children }: { children: ReactNode }) {
+function StructuredAttachmentScope({
+  draftScopeKey,
+  children
+}: {
+  draftScopeKey?: string | null
+  children: ReactNode
+}) {
   const imageOwner = useContext(NativeChatMarkdownImageOwnerContext)
   const context = imageOwner?.runtimeContext ?? null
+  const effectiveTarget = context?.target ?? null
   const visible = imageOwner?.isVisible ?? true
   const owner = JSON.stringify(context)
   const [selection, setSelection] = useState<{
     owner: string
     path: string
     text?: string
+    stagedScope?: string
   } | null>(null)
-  // Only the preview retires when its chat hides or changes owner; the editor stays mounted.
-  if (selection && (selection.owner !== owner || !visible)) {
+  const selectedStagedAlive = useIsNativeChatStagedFileInScope(
+    selection?.stagedScope,
+    selection?.path ?? ''
+  )
+  const expired = Boolean(
+    selection?.stagedScope && (selection.stagedScope !== draftScopeKey || !selectedStagedAlive)
+  )
+  // Only the preview retires when its chat hides, changes owner, or releases its staged file.
+  if (selection && (selection.owner !== owner || !visible || expired)) {
     setSelection(null)
   }
-  const selected = visible && selection?.owner === owner ? selection : null
+  const selected = visible && !expired && selection?.owner === owner ? selection : null
   const open = useCallback(
     (path: string, text?: string) => {
       if (visible) {
-        setSelection({ owner, path, text })
+        if (text !== undefined) {
+          setSelection({ owner, path, text })
+        } else if (draftScopeKey && isNativeChatStagedFileInScope(draftScopeKey, path)) {
+          setSelection({ owner, path, stagedScope: draftScopeKey })
+        } else {
+          setSelection({ owner, path })
+        }
       }
     },
-    [owner, visible]
+    [draftScopeKey, owner, visible]
   )
   return (
     <NativeChatTextAttachmentOpener.Provider value={open}>
       {children}
       {selected ? (
         <NativeChatTextAttachmentPreview
-          key={JSON.stringify([selected.path, context])}
-          {...selected}
-          target={context?.target ?? null}
+          key={JSON.stringify([selected.path, selected.stagedScope ?? null, context])}
+          path={selected.path}
+          text={selected.text}
+          stagedScope={selected.stagedScope}
+          target={effectiveTarget}
           onClose={() => setSelection(null)}
         />
       ) : null}
@@ -68,16 +99,21 @@ function StructuredAttachmentScope({ children }: { children: ReactNode }) {
 
 function AttachmentButton({
   path,
-  runtimeContext
+  runtimeContext,
+  stagedScope
 }: {
   path: string
   runtimeContext?: RuntimeFileOperationArgs | null
+  stagedScope?: string | null
 }) {
   const t = useTranslate()
   useUiLanguageRevision()
   const [open, setOpen] = useState(false)
   const opener = useContext(NativeChatTextAttachmentOpener)
   const visible = useContext(NativeChatMarkdownImageOwnerContext)?.isVisible ?? true
+  const effectiveTarget = runtimeContext?.target ?? null
+  const stagedInScope = useIsNativeChatStagedFileInScope(stagedScope, path)
+  const staged = Boolean(stagedScope && stagedInScope)
   if (open && !visible) {
     setOpen(false)
   }
@@ -87,7 +123,16 @@ function AttachmentButton({
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => visible && (opener ? opener(path) : setOpen(true))}
+        onClick={() => {
+          if (!visible) {
+            return
+          }
+          if (opener && !staged) {
+            opener(path)
+          } else {
+            setOpen(true)
+          }
+        }}
       >
         {chatTextAttachmentName(
           path,
@@ -97,7 +142,8 @@ function AttachmentButton({
       {open && visible ? (
         <NativeChatTextAttachmentPreview
           path={path}
-          target={runtimeContext?.target ?? null}
+          stagedScope={staged ? (stagedScope ?? undefined) : undefined}
+          target={effectiveTarget}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -109,16 +155,27 @@ export function NativeChatTextAttachments({
   content,
   structured,
   runtimeContext,
+  stagedScope,
   renderText
 }: {
   content: string
   structured: boolean
   runtimeContext?: RuntimeFileOperationArgs | null
+  stagedScope?: string | null
   renderText: (text: string) => ReactNode
 }) {
+  const stagedPaths = useNativeChatStagedScopePaths(stagedScope)
   const paths = useMemo(
-    () => (structured ? nativeChatTextAttachmentPaths(content) : []),
-    [content, structured]
+    () =>
+      structured
+        ? nativeChatTextAttachmentPaths(
+            content,
+            stagedScope
+              ? (path) => isCommittedChatAttachmentCandidate(path) || stagedPaths.has(path)
+              : undefined
+          )
+        : [],
+    [content, stagedPaths, stagedScope, structured]
   )
   return (
     <>
@@ -128,6 +185,7 @@ export function NativeChatTextAttachments({
           key={JSON.stringify([path, runtimeContext])}
           path={path}
           runtimeContext={runtimeContext}
+          stagedScope={stagedScope}
         />
       ))}
     </>

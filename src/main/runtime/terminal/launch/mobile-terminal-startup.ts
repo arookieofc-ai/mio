@@ -21,6 +21,7 @@ import {
   agentLaunchQuotingShell,
   type AgentLaunchRuntime
 } from '../../../../shared/agent-launch/startup/agent-launch-runtime'
+import type { SessionOptionValue } from '../../../../shared/native-chat/input/native-chat-session-options'
 
 export type MobileTerminalCommandOptions = {
   command?: string
@@ -49,6 +50,8 @@ export type MobileTerminalCommand = {
   startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']
   launchConfig?: SleepingAgentLaunchConfig
   launchAgent?: TuiAgent
+  /** Options `command` applies, shown on paired phones until the agent is typed into. */
+  sessionOptions?: Record<string, SessionOptionValue>
   /** What the command was quoted for; the create spawns with it. */
   launchRuntime?: AgentLaunchRuntime
 }
@@ -162,6 +165,7 @@ export abstract class MioRuntimeWithResolveMobileSessionTerminalCommand extends 
       envToDelete: opts.envToDelete,
       launchConfig: startupPlan.launchConfig,
       launchAgent: opts.agent,
+      ...(startupPlan.sessionOptions ? { sessionOptions: startupPlan.sessionOptions } : {}),
       startupCommandDelivery: startupPlan.startupCommandDelivery,
       launchRuntime
     }

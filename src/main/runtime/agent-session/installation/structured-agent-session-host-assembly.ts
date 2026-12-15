@@ -70,11 +70,21 @@ export async function installOnJournal(
     adapter,
     logger: deps.logger
   })
-  const nameProvider = (record: AgentSessionRecord): void => void providerNaming.push(record)
+  const isReadOnly = (sessionId: string): boolean =>
+    (deps.readOnlySession?.(sessionId) ?? null) !== null
+  const nameProvider = (record: AgentSessionRecord): void => {
+    if (!isReadOnly(record.sessionId)) {
+      void providerNaming.push(record)
+    }
+  }
   host = new StructuredAgentSessionHost({
     store,
     adapter,
-    nameProviderConversation: (record) => void providerNaming.push(record, true),
+    nameProviderConversation: (record) => {
+      if (!isReadOnly(record.sessionId)) {
+        void providerNaming.push(record, true)
+      }
+    },
     agents,
     recoveryCapsule: new AgentSessionRecoveryCapsule(deps.stateDirectory),
     journalDatabase,
@@ -105,6 +115,8 @@ export async function installOnJournal(
     ...(deps.hasOpenDispatch ? { hasOpenDispatch: deps.hasOpenDispatch } : {}),
     ...(deps.quietTurnEnd ? { quietTurnEnd: deps.quietTurnEnd } : {}),
     ...(deps.isBotHome ? { isBotHome: deps.isBotHome } : {}),
+    isReadOnlySession: (sessionId) => (deps.readOnlySession?.(sessionId) ?? null) !== null,
+    ephemeralSession: isReadOnly,
     ...(deps.queuedAgentMessageOwed ? { queuedAgentMessageOwed: deps.queuedAgentMessageOwed } : {}),
     ...(deps.startupLimits ? { startupLimits: deps.startupLimits } : {}),
     ...(deps.onSessionTabHidden ? { onSessionTabHidden: deps.onSessionTabHidden } : {}),

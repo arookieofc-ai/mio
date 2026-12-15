@@ -7,7 +7,6 @@ import type {
   AgentJournalSubmission
 } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
 import { agentSessionVisibleFailureFacts } from '../../../../../../src/shared/agent-session/failures/agent-session-visible-failures'
-import { mapSettledWithConcurrency } from '../../../../../../src/shared/concurrency/map-with-concurrency'
 import type {
   AgentSessionQueuedMessage,
   AgentSessionQueuedMessageDeleteResult,
@@ -32,8 +31,6 @@ import { useMobileWaitingAgentMailArrivalAnnouncement } from '../../transcript/a
 import type { MobileQueuedMessageInlineEditor } from './mobile-queued-message-edit-draft'
 // The host owns queued drafts; render its published cards even when it cannot queue new sends.
 
-const CLEAR_DELETE_CONCURRENCY = 8
-
 // Notify only after copying into the composer, before Delete leaves.
 export type MobileQueuedMessageEdit = (messageId: string, onCopied?: () => void) => Promise<boolean>
 
@@ -41,6 +38,8 @@ export type MobileStructuredQueuedMessageControls = {
   cards: MobileQueuedMessageCard[]
   /** The queue the steer shortcut presses the head of: waiting mail drawn in the transcript counts. */
   steerOrder: readonly MobileQueuedMessageCard[]
+  steerInterrupts: boolean
+  mailSteerInterrupts: boolean
   send: (messageId: string) => Promise<boolean>
   delete: (messageId: string) => Promise<boolean>
   clear: (messageIds: string[]) => Promise<boolean>
@@ -75,6 +74,8 @@ export function useMobileStructuredQueuedMessageControls(args: {
   composerScopeKey?: string | null
   reorderCapable?: boolean
   agentName?: string
+  chatAgent?: string
+  steerInterrupts: boolean
   journalItems?: readonly AgentJournalRenderItem[]
   /** The chat draws a transcript; an empty or loading one keeps agent mail as cards, with their controls. */
   transcriptShown: boolean
@@ -118,6 +119,7 @@ export function useMobileStructuredQueuedMessageControls(args: {
       agentWorking,
       queuePaused: queuePause !== null,
       agentName: args.agentName,
+      chatAgent: args.chatAgent,
       statedFailures: failureItems ? agentSessionVisibleFailureFacts(failureItems) : []
     })
     // Preview changes display order; published membership and current handoff visibility stay intact.
@@ -129,6 +131,7 @@ export function useMobileStructuredQueuedMessageControls(args: {
   }, [
     agentWorking,
     args.agentName,
+    args.chatAgent,
     failureItems,
     orderedMessages,
     queuePause,
@@ -206,39 +209,10 @@ export function useMobileStructuredQueuedMessageControls(args: {
     (messageId: string) => deleteQueued(messageId, false),
     [deleteQueued]
   )
+  const { clear: clearMessages } = composerActions
   const clear = useCallback(
-    async (messageIds: string[]): Promise<boolean> => {
-      if (messageIds.length === 0) {
-        return false
-      }
-      const results = await mapSettledWithConcurrency(
-        messageIds,
-        CLEAR_DELETE_CONCURRENCY,
-        (messageId) =>
-          mutate<AgentSessionQueuedMessageDeleteResult>(
-            'agentSession.queuedMessageDelete',
-            'agentSession.queuedMessageDelete',
-            { messageId }
-          )
-      )
-      const dispatched = results.some(
-        (result) =>
-          result.status === 'fulfilled' &&
-          result.value.status === 'accepted' &&
-          !result.value.value.deleted &&
-          result.value.value.disposition === 'dispatched'
-      )
-      if (dispatched) {
-        onSendError('This message was already sent.')
-      }
-      return resolved(
-        !dispatched &&
-          results.every(
-            (result) => result.status === 'fulfilled' && result.value.status === 'accepted'
-          )
-      )
-    },
-    [mutate, onSendError, resolved]
+    async (messageIds: string[]) => resolved(await clearMessages(messageIds)),
+    [clearMessages, resolved]
   )
   const edit = useCallback<MobileQueuedMessageEdit>(
     async (messageId, onCopied) => {
@@ -307,6 +281,8 @@ export function useMobileStructuredQueuedMessageControls(args: {
   return {
     cards,
     steerOrder: mailLeads ? allCards : cards,
+    steerInterrupts: args.steerInterrupts,
+    mailSteerInterrupts: args.steerInterrupts || args.chatAgent === 'hermes',
     send,
     delete: deleteDraft,
     clear,

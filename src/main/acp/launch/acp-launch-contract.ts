@@ -13,11 +13,13 @@ import type {
   StructuredAgentTranscriptImport
 } from '../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 
+import type { StructuredAgentSessionGoneRun } from '../../native-chat/agent-session-wire/host/structured-agent-session-conversation-open'
 import type { AcpSignInWatch } from '../process/acp-agent-connection'
 import type { AcpLaunchGate } from './acp-launch-gate'
 import type { PublishSharedToolProcessSessionEnv } from '../../runtime/agent-session/environment/shared-tool-process-session-env'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AcpModelDiscovery } from '../discovery/acp-model-discovery-policy'
+import type { AcpAuthErrorClassifier } from './acp-auth-error-classifier'
 import type {
   Implementation,
   InitializeResponse,
@@ -68,6 +70,7 @@ export type AcpLaunchSpec = {
     antigravityChatAuth?: AntigravityChatAuthConfig
   ): string[]
   dialect: AcpDialect
+  classifyAuthError?: AcpAuthErrorClassifier
   /** Initialize's fixed identity for an agent that needs one; absent sends Mio's. */
   clientInfo?: Implementation
   loginCommand: readonly string[]
@@ -112,6 +115,9 @@ export type AcpLaunchSpec = {
   /** How the agent names each turn its reopen replays, when a reopened chat catches up on the
    *  turns made outside it; absent, the replay is only dropped. */
   historyCatchUp?: AcpHistoryTurnIdentity
+  /** Reconciles an at-rest journal with external provider transcript changes on disk (no child). */
+  reconcileAtRestHistory?: (input: StructuredAgentSessionGoneRun) => Promise<void>
+  forgetAtRestHistory?: (sessionId: string) => void
   modelDiscovery: AcpModelDiscovery
   /** Loads Mio's visuals skill and linked projects' skills; absent loads none. */
   skillRoots?: AcpSkillRootsLoader

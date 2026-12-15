@@ -6,6 +6,7 @@ import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activ
 import type { BotDeepLinkOutcome } from '../../../../shared/bot-deep-link'
 import { watchAccessRequests } from '@/lib/bot-access-requests'
 import { openAccessRequestLink, openBotLinkHome } from '@/lib/bot-link-open'
+import { logBotDeepLinkOutcome, logBotDeepLinkReceived } from '@/lib/bot-link-open-feedback'
 import { openBotShareLink } from '@/components/bots/sharing/bot-share-receive-open'
 import { botGitHubErrorMessage } from '@/components/bots/github/bot-github-copy'
 import { botLinearErrorMessage } from '@/components/bots/linear/bot-linear-copy'
@@ -15,6 +16,12 @@ import { botHostTarget } from '@/lib/bot-hosts'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 
 function openBotLink(outcome: BotDeepLinkOutcome): void {
+  if (outcome.kind === 'chat' || outcome.kind === 'home') {
+    logBotDeepLinkReceived({
+      kind: outcome.kind,
+      ...('botId' in outcome ? { botId: outcome.botId } : {})
+    })
+  }
   if (outcome.kind === 'chat') {
     // The chat path every session list uses: it reveals a closed tab and explains its own failures.
     // Main found the link in this app's own store, so the chat is this app's, whatever is selected.
@@ -24,6 +31,9 @@ function openBotLink(outcome: BotDeepLinkOutcome): void {
       { structuredSession: { workspaceId, sessionId } },
       undefined,
       botHostTarget(LOCAL_EXECUTION_HOST_ID)
+    ).then(
+      (opened) => logBotDeepLinkOutcome('chat', opened ? 'opened' : 'failed', { sessionId }),
+      (error: unknown) => logBotDeepLinkOutcome('chat', 'failed', { sessionId }, error)
     )
   } else if (outcome.kind === 'home') {
     void openBotLinkHome(outcome.botId, outcome.conversation ?? null)

@@ -68,6 +68,8 @@ export const TerminalCreateParams = lazyZodSchema(() =>
     launchToken: OptionalString,
     trustWorktreeId: z.string().min(1).max(32_768).optional(),
     launchAgent: z.string().refine(isTuiAgent).optional(),
+    /** The options `command` applies; main reads them through readLaunchSessionOptions. */
+    launchSessionOptions: z.unknown().optional(),
     terminalKittyKeyboardProtocol: z.boolean().optional(),
     terminalColorQueryReplies: TerminalColorQueryReplyColorsParam.optional(),
     /** The creator's palette and cursor, validated by the host; older hosts drop it. */

@@ -1,20 +1,25 @@
 import { codeBlockMarkdown } from './html-code-block-markdown'
 import {
+  endsSourceBreak,
   inlineNodesMarkdown,
   LINE_BREAK_TAG,
   pushChildNodesInReverse,
   trailingLineBreaks
 } from './html-inline-markdown'
-import { openingFence } from './markdown-code-fence'
+import { escapeFenceLikeLines } from './markdown-code-fence'
+import { WRAP_INDENT_ATTRIBUTE } from './markdown-inline-render'
 import { escapeBulletRuleText } from './markdown-list-parse'
 
+// Only a wrap break writes a newline here; an empty line between two would end the item, so it is dropped.
 function itemInlineMarkdown(nodes: Iterable<Node>): string {
-  const markdown = inlineNodesMarkdown(nodes, 'item')
-    .replace(/\r\n?|\n/g, ' ')
-    .trim()
-  // A lone trailing <br> is the browser's invisible caret placeholder; a run of two draws an empty line.
+  const markdown = escapeFenceLikeLines(
+    inlineNodesMarkdown(nodes, 'item')
+      .replace(/\n\s*\n/g, '\n')
+      .trim()
+  )
+  // A lone trailing <br> not from the source is the browser's invisible caret placeholder; a run of two draws an empty line.
   const trailing = trailingLineBreaks(markdown)
-  return trailing.count === 1 && trailing.start > 0
+  return trailing.count === 1 && trailing.start > 0 && !endsSourceBreak(nodes)
     ? markdown.slice(0, trailing.start).trimEnd()
     : markdown
 }
@@ -92,10 +97,6 @@ function listItemCodeBlocks(item: Element, isTask: boolean): string | null {
         return null
       }
       if (tag === 'pre') {
-        const language = node.getAttribute('data-language') ?? ''
-        if (openingFence(`\`\`\`${language}`)?.language !== language) {
-          return null
-        }
         flush()
         push(codeBlockMarkdown(node), true)
         continue
@@ -135,6 +136,18 @@ function itemLine(prefix: string, text: string, isTask: boolean): string {
   return isTask && !text ? prefix.trimEnd() : prefix + text
 }
 
+// Blank separator lines stay empty; every other line after the first takes the indent.
+function indentFollowingLines(text: string, indent: string): string {
+  return text.replace(/\n(?=[^\n])/g, `\n${indent}`)
+}
+
+function wrappedLineIndent(item: Element, continuation: string): string {
+  const offset = Number(
+    item.querySelector(`br[${WRAP_INDENT_ATTRIBUTE}]`)?.getAttribute(WRAP_INDENT_ATTRIBUTE) ?? 0
+  )
+  return ' '.repeat(Math.max(0, continuation.length + offset))
+}
+
 // Nested lines are left as written because the reader keeps indented rule lines as items.
 function escapeRuleText(marker: string, text: string, depth: number): string {
   return depth === 0 && marker === '- ' ? escapeBulletRuleText(text) : text
@@ -163,15 +176,11 @@ export function listMarkdown(element: Element, depth: number): string {
       }
       const blocks = listItemCodeBlocks(item, isTask)
       const continuation = indent + ' '.repeat(tag === 'ol' ? marker.length : 2)
-      // Blank separator lines stay empty; content lines take the item's continuation indent.
-      const line = blocks
-        ? indent +
-          marker +
-          escapeRuleText(marker, blocks, depth)
-            .split('\n')
-            .map((text, lineIndex) => (lineIndex === 0 || !text ? text : continuation + text))
-            .join('\n')
-        : itemLine(indent + marker, escapeRuleText(marker, listItemText(item), depth), isTask)
+      const text = escapeRuleText(marker, blocks ?? listItemText(item), depth)
+      // Outside a code block only a wrap break writes a newline, so a one-line item skips the lookup.
+      const followingIndent =
+        !blocks && text.includes('\n') ? wrappedLineIndent(item, continuation) : continuation
+      const line = itemLine(indent + marker, indentFollowingLines(text, followingIndent), isTask)
       // Children of a wide ordered marker start at its content column, or readers end the item.
       const nestedIndent = blocks
         ? ' '.repeat(Math.max(0, continuation.length - indent.length - 2))

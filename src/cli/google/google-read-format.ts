@@ -102,9 +102,14 @@ function cappedUntrusted(label: string, text: string, hint: string): string {
   return `${untrustedContent(label, clipped)}\n${truncationNote(text.length, hint, clipped.length)}`
 }
 
-export const accountFlag = (account: string) => ` --account ${account}`
+export const accountFlag = (account: string, serverFlag?: string) =>
+  ` --account ${account}${serverFlag ? ` ${serverFlag}` : ''}`
 
-export function formatGmailSearch(view: GmailSearchView, query: string): string {
+export function formatGmailSearch(
+  view: GmailSearchView,
+  query: string,
+  serverFlag?: string
+): string {
   if (view.threads.length === 0) {
     return `No mail for ${view.account} matches ${JSON.stringify(query)}.`
   }
@@ -126,13 +131,13 @@ export function formatGmailSearch(view: GmailSearchView, query: string): string 
     ),
     ...(view.nextPageToken
       ? [
-          `Next page: mio gmail search ${JSON.stringify(query)} --page ${view.nextPageToken}${accountFlag(view.account)}`
+          `Next page: mio gmail search ${JSON.stringify(query)} --page ${view.nextPageToken}${accountFlag(view.account, serverFlag)}`
         ]
       : [])
   ].join('\n')
 }
 
-export function formatGmailRead(view: GmailReadView, ref: string): string {
+export function formatGmailRead(view: GmailReadView, ref: string, serverFlag?: string): string {
   // The reader budgets headers and attachment lines into its page, so this needs no cap.
   const messages = view.messages.map((message) => {
     const headers = [
@@ -160,12 +165,14 @@ export function formatGmailRead(view: GmailReadView, ref: string): string {
     untrustedContent('subject', sliceAtCodeUnitLimit(view.subject, 1_000) || '(no subject)'),
     ...messages,
     ...(view.nextOffset !== undefined
-      ? [`More: mio gmail read ${ref} --offset ${view.nextOffset}${accountFlag(view.account)}`]
+      ? [
+          `More: mio gmail read ${ref} --offset ${view.nextOffset}${accountFlag(view.account, serverFlag)}`
+        ]
       : [])
   ].join('\n')
 }
 
-export function formatCalendarList(view: CalendarListView): string {
+export function formatCalendarList(view: CalendarListView, serverFlag?: string): string {
   const window = `${formatWhen(Date.parse(view.from), view.timeZone)} – ${formatWhen(Date.parse(view.to), view.timeZone)}`
   const head = [
     formatNow(view.now, view.timeZone),
@@ -185,7 +192,7 @@ export function formatCalendarList(view: CalendarListView): string {
     '`mio calendar get <ref>` shows one in full.',
     ...(view.nextPageToken
       ? [
-          `Next page: mio calendar list --calendar ${view.calendar.id} --from ${view.from} --to ${view.to} --page ${view.nextPageToken}${accountFlag(view.account)}`
+          `Next page: mio calendar list --calendar ${view.calendar.id} --from ${view.from} --to ${view.to} --page ${view.nextPageToken}${accountFlag(view.account, serverFlag)}`
         ]
       : [])
   ].join('\n')

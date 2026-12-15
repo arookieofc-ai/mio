@@ -74,6 +74,7 @@ export function NativeChatComposerField({
   onDictationHoldEnd,
   onSend,
   steerPreview = null,
+  steerInterrupts,
   onSteerPreview,
   onStop,
   sessionOptionsSurface,
@@ -269,6 +270,7 @@ export function NativeChatComposerField({
                     key={attachment.id}
                     attachment={attachment}
                     hostEnvironmentId={attachmentEnvironmentId}
+                    stagedScope={draftScopeKey}
                     number={numberImages ? index + 1 : undefined}
                     onRemove={onRemoveImageAttachment}
                   />
@@ -366,6 +368,7 @@ export function NativeChatComposerField({
                 onDictationHoldEnd={dictationHoldEnd}
                 onSend={send}
                 steerPreview={steerPreview}
+                steerInterrupts={steerInterrupts}
                 onSteerPreview={runSteerPreview}
                 onStop={onStop ? stop : undefined}
                 sessionOptionsSurface={sessionOptionsSurface}

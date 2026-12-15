@@ -19,6 +19,7 @@ import {
 } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
 import { BotItemCommentImages } from './BotItemCommentImages'
 import { BotItemCommentFiles } from './BotItemCommentFiles'
+import { NativeChatTextAttachmentScope } from '../../native-chat/media/text/NativeChatTextAttachments'
 import { stripSentImagePromptMarkers } from '../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { botInitial } from '../../../../../shared/bots/bot-avatar-fallback'
 import { BotAvatar, BotAvatarTile } from '../BotAvatar'
@@ -86,7 +87,8 @@ export function BotItemCommentCard({
   onJump,
   liveAskId,
   failed,
-  quickReplies
+  quickReplies,
+  stagedScope
 }: {
   bot: Bot
   item: BotItem
@@ -99,6 +101,8 @@ export function BotItemCommentCard({
   failed?: { retry: () => void; discard: () => void }
   /** On the question the item waits on, until the owner replies. */
   quickReplies?: BotItemQuickReplyActions
+  /** The pending comment's own draft scope while its files are still on this device. */
+  stagedScope?: string | null
 }): React.JSX.Element {
   const t = useTranslate()
   const { event, replyTo } = entry
@@ -171,8 +175,14 @@ export function BotItemCommentCard({
         ) : null}
         <div className="pl-7">
           {words.trim() ? <BotItemMarkdown text={words} /> : null}
-          <BotItemCommentImages images={images} />
-          <BotItemCommentFiles paths={files} />
+          <BotItemCommentImages images={images} stagedScope={stagedScope} />
+          {stagedScope ? (
+            <NativeChatTextAttachmentScope enabled draftScopeKey={stagedScope}>
+              <BotItemCommentFiles paths={files} stagedScope={stagedScope} />
+            </NativeChatTextAttachmentScope>
+          ) : (
+            <BotItemCommentFiles paths={files} />
+          )}
           {shape.decisions.length > 0 ? (
             <BotItemQuestionLines
               shape={shape}

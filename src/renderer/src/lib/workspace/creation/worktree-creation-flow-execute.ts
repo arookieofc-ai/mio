@@ -36,6 +36,8 @@ import {
   showWorktreeCreationError
 } from '@/lib/workspace/creation/worktree-creation-surface'
 import { prepareCreatedWorktreeActivation } from '@/lib/workspace/creation/worktree-creation-initial-tabs'
+import { verifyRefusingHost } from '@/lib/workspace/creation/worktree-creation-refusal-check'
+import { recoverWorktreeCreationActivation } from '@/lib/workspace/creation/worktree-creation-activation-recovery'
 import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 
 export async function executeWorktreeCreation(
@@ -131,6 +133,7 @@ export async function executeWorktreeCreation(
     if (recoverWorktreeLegacyPreparation(creationId, preparedRequest, error)) {
       return
     }
+    verifyRefusingHost(creationHostId, error)
     const message = getWorkspaceCreateErrorToastMessage(formatWorkspaceCreateError(error))
     showWorktreeCreationError(
       useAppStore.getState(),
@@ -185,45 +188,17 @@ export async function executeWorktreeCreation(
       activation = activateAndRevealWorktree(worktree.id, prepared.options)
       primaryTabId ??= activation === false ? null : activation.primaryTabId
     } catch (error) {
-      console.error('worktree create: activate-and-reveal failed', worktree.id, error)
-      // Activation can publish then throw; only freshly seeded/stamped startup tabs prove primary ownership, never default order.
-      const stateAfterActivationFailure = useAppStore.getState()
-      const existingTabs = stateAfterActivationFailure.tabsByWorktree[worktree.id] ?? []
-      const launchAgent = startupOpt?.launchAgent ?? preparedRequest.agent
-      const verifiedLaunchTabId =
-        result.startupTerminal?.tabId ??
-        (launchAgent ? existingTabs.find((tab) => tab.launchAgent === launchAgent)?.id : undefined)
-      if (verifiedLaunchTabId && !primaryTabId) {
-        // Startup terminal ids and stamped agent tabs are the only safe primary
-        // ids when activation returned no result.
-        primaryTabId = verifiedLaunchTabId
-      } else if (!primaryTabId && (existingTabs.length === 0 || startupOpt)) {
-        try {
-          primaryTabId = ensureWorktreeHasInitialTerminal(
-            useAppStore.getState(),
-            worktree.id,
-            startupOpt,
-            result.setup,
-            preparedRequest.issueCommand,
-            defaultTabs,
-            // Activation failed before providing its promised surface, so recovery must seed one.
-            { ...onCreationHost, ...windowStartup.terminalOptions }
-          )
-        } catch (recoveryError) {
-          console.error('worktree create: recovery seed failed', worktree.id, recoveryError)
-        }
-      }
-      if (!backendSpawned) {
-        try {
-          ensureWebRuntimeWorktreeTerminalAfterWake(worktree.id, {
-            startup: startupOpt,
-            agent: windowStartup.agent,
-            unknownHostCountIsEmpty: true
-          })
-        } catch (recoveryError) {
-          console.error('worktree create: after-wake recovery failed', worktree.id, recoveryError)
-        }
-      }
+      primaryTabId = recoverWorktreeCreationActivation({
+        worktreeId: worktree.id,
+        request: preparedRequest,
+        result,
+        windowStartup,
+        defaultTabs,
+        backendSpawned,
+        executionHostId: creationHostId,
+        primaryTabId,
+        error
+      })
     }
   } else {
     // Why: backgrounded creates still need explicit setup/issue terminals, but must not activate them.

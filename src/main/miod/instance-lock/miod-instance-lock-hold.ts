@@ -21,9 +21,12 @@ export type MiodInstanceLock = {
 
 const ownedProfileLocks = new Map<string, MiodLockRecord>()
 
-export function ownsMiodProfileDirectory(directory: string): boolean {
+export function ownsMiodProfileDirectory(directory: string, required?: MiodInstanceLock): boolean {
   for (const [path, record] of ownedProfileLocks) {
     const child = relative(dirname(path), directory)
+    if (required && (record !== required.record || path !== required.path || child !== '')) {
+      continue
+    }
     if (child.startsWith('..') || isAbsolute(child)) {
       continue
     }
@@ -110,6 +113,9 @@ export function holdMiodInstanceLock(
   let released = false
   const stopHeartbeat = startMiodLockHeartbeat(() => {
     if (beatMiodInstanceLock(lockPath, record, publish) === 'lost') {
+      if (ownedProfileLocks.get(lockPath) === record) {
+        ownedProfileLocks.delete(lockPath)
+      }
       stopHeartbeat()
       onExclusivityLost()
     }

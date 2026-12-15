@@ -110,6 +110,10 @@ export async function activateBackendRuntime(
     createMiodProfileStateStartup(runtimeUserDataPath, desktopLauncherChannel)
   )
   profileShutdown.store = profileStore
+  const { setNetworkProxySettingsSource } =
+    await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
+  setNetworkProxySettingsSource(() => profileStore.getSettings())
+  registerCleanup(() => setNetworkProxySettingsSource(null))
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
     await import('../miod/host-runtime/miod-schedulers')
   const { MioRuntimeService } = await import('../runtime/mio-runtime')

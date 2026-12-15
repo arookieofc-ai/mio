@@ -42,6 +42,7 @@ type EditorPanelRenderModelParams = {
   markdownDefaultViewMode?: MarkdownDefaultViewMode
   markdownRichModeSizeOverridden: boolean
   isChangesMode: boolean
+  hasGitBaseline: boolean
   canOpenWorkspaceFileBrowser: boolean
   /** Enabled plugins' editors for this file, in priority order. */
   customEditors?: readonly ActivePluginCustomEditor[]
@@ -58,6 +59,7 @@ export function getEditorPanelRenderModel({
   markdownDefaultViewMode,
   markdownRichModeSizeOverridden,
   isChangesMode,
+  hasGitBaseline,
   canOpenWorkspaceFileBrowser,
   customEditors = [],
   customEditorChoice
@@ -135,7 +137,7 @@ export function getEditorPanelRenderModel({
   const isBinaryEditSurface =
     activeFile.mode === 'edit' && fileContents[activeFile.id]?.isBinary === true
   const availableEditorToggleModes =
-    isBinaryEditSurface || !canToggleChangesModeForFile(activeFile)
+    isBinaryEditSurface || !hasGitBaseline || !canToggleChangesModeForFile(activeFile)
       ? editorToggleModes.filter((mode) => mode !== 'changes')
       : editorToggleModes
   const inlineFileContent = activeFile.mode === 'edit' ? fileContents[activeFile.id] : undefined

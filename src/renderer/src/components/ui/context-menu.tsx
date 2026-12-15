@@ -8,7 +8,7 @@ import { cn } from '@/lib/class-names'
 import { handleOverlayCloseAutoFocus } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { OverlayFocusScope, useOverlayFocusScope } from './use-overlay-focus-scope'
 import { handleImeOverlayEscape } from '@/lib/text-input/ime/ime-overlay-escape'
-import { keepFocusWhileMenuCloses } from './menu-item-closing-focus'
+import { keepItemFromStealingFocus } from './menu-item-closing-focus'
 import { useMenuPointerHighlight } from './menu-pointer-highlight'
 import { MENU_SURFACE_CLASS } from './menu-surface'
 import {
@@ -50,6 +50,8 @@ function ContextMenuSubTrigger({
   inset,
   children,
   density,
+  onPointerMove,
+  onPointerLeave,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & {
   inset?: boolean
@@ -61,6 +63,8 @@ function ContextMenuSubTrigger({
       data-slot="context-menu-sub-trigger"
       data-inset={inset}
       className={cn(menuSubTriggerVariants({ density: rowDensity, menu: 'context' }), className)}
+      onPointerMove={keepItemFromStealingFocus(onPointerMove)}
+      onPointerLeave={keepItemFromStealingFocus(onPointerLeave)}
       {...props}
     >
       {children}
@@ -181,8 +185,8 @@ function ContextMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(menuItemVariants({ density: rowDensity, menu: 'context' }), className)}
-      onPointerMove={keepFocusWhileMenuCloses(onPointerMove)}
-      onPointerLeave={keepFocusWhileMenuCloses(onPointerLeave)}
+      onPointerMove={keepItemFromStealingFocus(onPointerMove)}
+      onPointerLeave={keepItemFromStealingFocus(onPointerLeave)}
       {...props}
     />
   )

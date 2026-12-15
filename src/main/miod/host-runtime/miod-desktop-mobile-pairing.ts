@@ -39,6 +39,8 @@ const requestSchema = lazyZodSchema(() => {
       action: z.literal('pair'),
       address,
       connectionMode: z.enum(['local-only', 'automatic']).optional(),
+      /** Relay only: false advertises no direct address, so the listener stays on loopback. */
+      localPath: z.boolean().optional(),
       rotate: z.boolean().optional()
     }),
     z.strictObject({
@@ -76,6 +78,7 @@ async function createMobileQr(
   const offer = await requestMobilePairingOffer(rpc, {
     address: request.address,
     connectionMode: request.connectionMode ?? 'local-only',
+    localPath: request.localPath,
     rotate: request.rotate,
     offerTtlMs: MOBILE_PAIRING_OFFER_TTL_MS
   })

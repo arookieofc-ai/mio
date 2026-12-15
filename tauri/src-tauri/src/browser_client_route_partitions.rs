@@ -358,7 +358,11 @@ pub async fn mio_browser_client_route_import_from_browser(
     // without a noted lease the request identity is the fallback, mirroring
     // the renderer-registry behavior.
     if require_import_browser_profile(&profiles.list(), &args.profile_id).is_err() {
-        return Ok(json!({ "ok": false, "reason": "Session profile not found." }));
+        return Ok(json!({
+            "ok": false,
+            "reason": "Session profile not found.",
+            "reasonCode": "profileNotFound"
+        }));
     }
     let opening = authorities.get(&args.environment_id);
     let identity = ClientRoutePartitionIdentity {
@@ -379,11 +383,16 @@ pub async fn mio_browser_client_route_import_from_browser(
     let Some(browser) = browser else {
         return Ok(json!({
             "ok": false,
-            "reason": "Browser not found on this system."
+            "reason": "Browser not found on this system.",
+            "reasonCode": "browserNotFound"
         }));
     };
     if let Err(reason) = reject_import_profile_traversal(args.browser_profile.as_deref()) {
-        return Ok(json!({ "ok": false, "reason": reason }));
+        return Ok(json!({
+            "ok": false,
+            "reason": reason,
+            "reasonCode": "invalidBrowserProfile"
+        }));
     }
     if let Some(profile) = args.browser_profile.as_deref() {
         if !browser
@@ -393,7 +402,9 @@ pub async fn mio_browser_client_route_import_from_browser(
         {
             return Ok(json!({
                 "ok": false,
-                "reason": format!("No cookies database found for profile \"{profile}\".")
+                "reason": format!("No cookies database found for profile \"{profile}\"."),
+                "reasonCode": "browserProfileDatabaseMissing",
+                "reasonParams": { "profile": profile }
             }));
         }
     }

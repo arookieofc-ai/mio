@@ -31,6 +31,7 @@ export function structuredStatusSummariesEqual(
     a.latestPrompt === b.latestPrompt &&
     a.model === b.model &&
     a.fallbackModel === b.fallbackModel &&
+    a.steering === b.steering &&
     a.permissionMode === b.permissionMode &&
     a.launchPermissionMode === b.launchPermissionMode &&
     a.runningPermissionMode === b.runningPermissionMode &&
@@ -89,7 +90,7 @@ export function permissionReportOnly(
   return Boolean(
     previous &&
     structuredStatusSummariesEqual(
-      { ...previous, runtimePermission: summary.runtimePermission },
+      { ...previous, runtimePermission: summary.runtimePermission, steering: summary.steering },
       summary
     )
   )

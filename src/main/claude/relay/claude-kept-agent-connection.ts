@@ -100,16 +100,21 @@ function keptInitialization(line: string | null): unknown {
 export function claudeChatConnectionOpener(
   chatKey: string,
   open: typeof openClaudeStreamJsonConnection = openClaudeStreamJsonConnection,
-  /** App-bound grants end with this run: a new agent keeps today's launch, outside the daemon. */
-  { appBoundGrants }: { appBoundGrants?: true } = {}
+  /** App-bound grants and ephemeral runs end with this app, outside the daemon. */
+  {
+    appBoundGrants,
+    options
+  }: { appBoundGrants?: true; options?: { persistSession?: boolean } } = {}
 ): (
   launch: ClaudeStreamJsonLaunch,
   handlers: ClaudeStreamJsonConnectionHandlers
 ) => Promise<ClaudeStreamJsonConnection> {
+  const ephemeral = options?.persistSession === false
+  const appBound = appBoundGrants || ephemeral ? (true as const) : undefined
   return async (launch, handlers) =>
     // Kept agents were all started without this run's grants.
-    (await openKeptClaudeAgentConnection(chatKey, launch, handlers, appBoundGrants)) ??
-    open(appBoundGrants ? launch : { ...launch, relayChatKey: chatKey }, handlers)
+    (await openKeptClaudeAgentConnection(chatKey, launch, handlers, appBound)) ??
+    open(appBound ? launch : { ...launch, relayChatKey: chatKey }, handlers)
 }
 
 /** The agent had already ended, or the daemon answered with a refusal; a lost reply proves nothing. */

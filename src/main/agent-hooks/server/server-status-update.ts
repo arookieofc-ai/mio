@@ -2,11 +2,7 @@ import { AgentHookServerStatusRowMutation } from './server-status-row-mutation'
 
 import { retainHookRootContext } from '../../../shared/agent-hook-listener/pane-provider-session'
 import { deriveCliWriterTopology } from './cli-writer-observation'
-import { previewHookPresence } from '../../../shared/agent-hook-listener/presence/agent-hook-presence-transition'
-import {
-  needsHookRootEvidence,
-  readHookProcessVerdict
-} from '../../../shared/agent-hook-listener/presence/agent-hook-owner-presence'
+import { previewServerHookPresence } from './server-hook-presence'
 import { markCodexLeadTurnInterrupted } from '../../../shared/agent-hook-listener/providers/codex/codex-state'
 import { reconcileCodexStatusEvent } from '../../../shared/agent-hook-listener/providers/codex/codex-session-start'
 import {
@@ -41,23 +37,11 @@ export abstract class AgentHookServerStatusUpdate extends AgentHookServerStatusR
   ): EnrichedAgentHookEventPayload | undefined {
     const restated = this.restatingStatus
     this.restatingStatus = false
-    const recordedRow = this.state.lastStatusByPaneKey.get(incoming.paneKey)
-    const sender = incoming.agentPresence?.process
-    const rootContext = previewHookPresence(
+    const rootContext = previewServerHookPresence(
+      this.state,
       incoming,
-      recordedRow,
       (origin === 'hook' || origin === 'launch') && !restated,
-      retireBinding,
-      // A relay's owner is root proof only with the binding this link issued for the pane; its
-      // PID is never probed here. Without it the baseline never displaces a record.
-      incoming.connectionId
-        ? incoming.rooted && needsHookRootEvidence(recordedRow, sender)
-          ? 'root'
-          : undefined
-        : readHookProcessVerdict(this.state, recordedRow, {
-            paneKey: incoming.paneKey,
-            process: sender
-          })
+      retireBinding
     )
     const { event: rootIdentityIncoming, statusAdmissionSession } = rootContext
     const transitioned = rootContext.transitioned
@@ -65,7 +49,13 @@ export abstract class AgentHookServerStatusUpdate extends AgentHookServerStatusR
       return undefined
     }
     const enrichedTransition = { ...rootIdentityIncoming, ...transitioned }
-    const { authorityRestartId, codexRosterAuthority, rooted: _, ...payload } = enrichedTransition
+    const {
+      authorityRestartId,
+      codexRosterAuthority,
+      rooted: _rooted,
+      spooledAgeMs: _spooledAgeMs,
+      ...payload
+    } = enrichedTransition
     if (!this.canWriteLegacyStatusRow(payload)) {
       return undefined
     }

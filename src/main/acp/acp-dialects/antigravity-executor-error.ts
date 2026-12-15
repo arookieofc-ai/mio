@@ -10,6 +10,9 @@ const KEY_REASON = /\breason:API_KEY_[A-Z_]+/
 const EXECUTOR_API_ERROR =
   /^(\u26a0 agent executor error: [^\n]*?Error (\d{3}), Message: ([^\n]*?)), Status: ([A-Z_]+)(?:, Details: ([^\n]*))?$/
 
+export const ANTIGRAVITY_LOST_MODELS_MESSAGE =
+  'Antigravity lost track of its models. Send your message again to restart it and continue this chat.'
+
 /** agy's executor-error line for a Google API error as Google's sentence first, then the whole
  *  line, broken at its Status and Details, under Details. Other notices keep their own words. */
 export function antigravityExecutorErrorWords(

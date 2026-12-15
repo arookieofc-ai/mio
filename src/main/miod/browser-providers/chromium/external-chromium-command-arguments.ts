@@ -79,8 +79,6 @@ export function externalChromiumCommandArguments(
       return ['set', 'offline', ...optional('state')]
     case 'browserSetHeaders':
       return ['set', 'headers', text('headers')]
-    case 'browserSetCredentials':
-      return ['set', 'credentials', text('user'), text('pass')]
     case 'browserSetMedia':
       return agentBrowserSetMediaArguments(params.colorScheme, params.reducedMotion)
     case 'browserClipboardRead':

@@ -194,7 +194,14 @@ export type FilesystemApi = {
       connectionId?: string
       access?: LocalFileAccess
       wakeWslDistro?: boolean
-    }) => Promise<{ size: number; isDirectory: boolean; mtime: number }>
+      includeFileIdentity?: boolean
+    }) => Promise<{
+      size: number
+      isDirectory: boolean
+      mtime: number
+      ctime?: number
+      fileIdentity?: string
+    }>
     /** Local only: the first or deepest symlink below `rootPath` on the way to `path`, or null (the root watch can't see past one). */
     findSymlinkBelowRoot: (args: {
       rootPath: string

@@ -19,7 +19,10 @@ import {
   isPathInsideOrEqual,
   normalizeRuntimePathForComparison
 } from '../../../shared/file-access/cross-platform-path'
-import { antigravityChatBrainDir } from '../../antigravity/antigravity-chat-home'
+import {
+  antigravityChatBrainDir,
+  antigravityManagedChatBrainDirs
+} from '../../antigravity/antigravity-chat-home'
 import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths'
 import {
   sessionDeleteAgentSource,
@@ -92,7 +95,11 @@ export function validateAiVaultSessionDeleteTarget(
       ? {
           includeAntigravityIdeSessions: true,
           ...(args.rootOptions === undefined && hasAppEnvironment()
-            ? { antigravityChatBrainDir: antigravityChatBrainDir(getProfileUserDataPath()) }
+            ? {
+                antigravityChatBrainDir: antigravityChatBrainDir(getProfileUserDataPath()),
+                antigravityManagedChatBrainDirs:
+                  antigravityManagedChatBrainDirs(getProfileUserDataPath())
+              }
             : {}),
           ...args.rootOptions
         }

@@ -12,7 +12,10 @@ import type { ModelInfo, ToolCallUpdate } from '../generated/acp-protocol.genera
 import type { StructuredAgentListedSelection } from '../../native-chat/agent-session-wire/providers/structured-agent-definition'
 import { pendingAcpResolution, type AcpDialect, type AcpRequestPresentation } from './acp-dialect'
 import { acpReplyNoticeFailure } from './acp-reply-notice-failure'
-import { antigravityExecutorErrorWords } from './antigravity-executor-error'
+import {
+  ANTIGRAVITY_LOST_MODELS_MESSAGE,
+  antigravityExecutorErrorWords
+} from './antigravity-executor-error'
 import { antigravityQuotaFailure, isAntigravityQuotaNotice } from './antigravity-quota-notice'
 import {
   ANTIGRAVITY_EFFORT_LEVELS,
@@ -242,6 +245,9 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
     questionForm(method, params) ??
     questionRequest(method, params) ??
     warnedApproval(method, params),
+  // agy cannot run a prompt when open returns no model catalog.
+  needsModelList: true,
+  emptyModelListMessage: ANTIGRAVITY_LOST_MODELS_MESSAGE,
   // Calls past WaitMsBeforeAsync, subagents and schedules finish after end_turn (#40447).
   reactiveWakeups: true,
   normalizeToolUpdate,

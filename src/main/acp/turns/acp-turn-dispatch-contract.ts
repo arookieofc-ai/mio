@@ -22,8 +22,9 @@ export type AcpTurnSend = {
   prompt: ContentBlock[]
   requestedAt: number
   adopted?: true
+  steerCommand?: () => ReturnType<AcpStructuredConnection['prompt']> | undefined
 }
-export type AcpSteerMode = 'mail' | 'cancel'
+export type AcpSteerMode = 'mail' | 'steer' | 'cancel'
 
 export type AcpStructuredTurnsDeps = {
   connection: Pick<AcpStructuredConnection, 'prompt' | 'cancel' | 'requestExtension'>

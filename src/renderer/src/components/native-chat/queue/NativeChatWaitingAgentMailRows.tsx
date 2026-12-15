@@ -1,3 +1,4 @@
+import { systemSenderDisplayLabel } from '../messages/agent-senders/native-chat-agent-message-sender-label'
 import { memo, useContext, useState } from 'react'
 import { NativeChatAgentMessageCard } from '../messages/rows/NativeChatAgentMessageCard'
 import {
@@ -107,7 +108,10 @@ function heldRowLabel(
   t: Translate
 ): string {
   const heading = agentMessageHeading(from, message)
+  const primary = agentMessagePrimarySender(from)
   const name =
-    agentMessageSavedName(agentMessagePrimarySender(from)) ?? agentMessageRowFallback(heading, t)
+    (primary ? systemSenderDisplayLabel(primary.party.address, t) : null) ??
+    agentMessageSavedName(primary) ??
+    agentMessageRowFallback(heading, t)
   return `${agentMessageRowLead(heading, t)} ${name}, ${t('components.native-chat.agentMessage.row.notSentYet', 'not sent yet')}`
 }

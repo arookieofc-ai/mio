@@ -233,7 +233,8 @@ function openServerFrames(
           environmentId,
           serverTabId: (desktopTabId) => translator.serverTabId(worktreeId, desktopTabId),
           desktopTabId: (serverTabId) => translator.desktopTabId(worktreeId, serverTabId),
-          redraw: () => sync.redraw([worktreeId])
+          redraw: () => sync.redraw([worktreeId]),
+          serverLayout: () => translator.serverLayout(worktreeId)
         }
       : null
   )

@@ -97,6 +97,8 @@ export abstract class RateLimitServiceState {
   protected codexOnlyFetchQueued = false
   protected claudeOnlyFetchQueued = false
   protected grokOnlyFetchQueued = false
+  protected missingKimiFetchQueued = false
+  protected kimiUsageAbortController = new AbortController()
   protected activeFetchAbortControllers = new Set<AbortController>()
   protected fetchIdleResolvers: (() => void)[] = []
   protected codexFetchGeneration = 0

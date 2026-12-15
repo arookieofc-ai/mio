@@ -109,10 +109,12 @@ export function MobileBotGroupTurn({
   onStop,
   onReply,
   client,
+  hostKey,
   folderId
 }: {
   turn: BotGroupTurn
   client: RpcClient
+  hostKey?: string
   folderId?: string
   session?: MobileBotGroupSession
   fontScale: number
@@ -157,19 +159,17 @@ export function MobileBotGroupTurn({
     () => ({ surfaceId: turn.operationId, sessionId: turn.sessionId }),
     [turn.operationId, turn.sessionId]
   )
+  const { avatar, avatarColor, avatarOutfit } = turn
   const identity = useMemo(
     () => ({
       name: turn.botName,
-      avatar: mobileBotAvatarSource({
-        id: turn.botId,
-        name: turn.botName,
-        avatar: turn.avatar,
-        avatarColor: turn.avatarColor,
-        avatarOutfit: turn.avatarOutfit
-      }),
+      avatar: mobileBotAvatarSource(
+        { id: turn.botId, name: turn.botName, avatar, avatarColor, avatarOutfit },
+        hostKey
+      ),
       showName: true
     }),
-    [turn.botId, turn.botName, turn.avatar, turn.avatarColor, turn.avatarOutfit]
+    [turn.botId, turn.botName, avatar, avatarColor, avatarOutfit, hostKey]
   )
   const settled = clock !== null && !working
   const fold = useMemo(

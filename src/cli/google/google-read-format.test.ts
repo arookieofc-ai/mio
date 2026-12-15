@@ -130,4 +130,70 @@ describe('Google read output', () => {
     expect(lines.at(-2)).toMatch(/^\[Mio: truncated at 20000 of \d+ characters\./)
     expect(lines.at(-3)).toBe('>>>')
   })
+
+  it('repeats the server selector in Gmail and Calendar continuation commands', () => {
+    const serverFlag = '--environment build-server'
+    const search = formatGmailSearch(
+      {
+        account: 'ada@acme.dev',
+        nextPageToken: 'p2',
+        threads: [
+          {
+            ref: 'gmail:thread:t1',
+            subject: 'Plan',
+            from: 'Sam',
+            at: NOW,
+            snippet: 'hi',
+            messages: 1,
+            unread: false
+          }
+        ]
+      },
+      'x',
+      serverFlag
+    )
+    expect(search.split('\n').at(-1)).toBe(
+      'Next page: mio gmail search "x" --page p2 --account ada@acme.dev --environment build-server'
+    )
+    const read = formatGmailRead(
+      {
+        account: 'ada@acme.dev',
+        ref: 'gmail:thread:t1',
+        subject: 'Hi',
+        messages: [],
+        nextOffset: 20_000
+      },
+      'gmail:thread:t1',
+      serverFlag
+    )
+    expect(read.split('\n').at(-1)).toBe(
+      'More: mio gmail read gmail:thread:t1 --offset 20000 --account ada@acme.dev --environment build-server'
+    )
+    const calendar = formatCalendarList(
+      {
+        account: 'ada@acme.dev',
+        now: NOW,
+        timeZone: 'America/New_York',
+        calendar: { id: 'primary', name: 'Ada' },
+        from: '2026-11-03T00:00:00-05:00',
+        to: '2026-11-05T00:00:00-05:00',
+        events: [
+          {
+            ref: 'calendar:primary:event:e1',
+            title: 'Design review',
+            start: '2026-11-03T15:00:00-05:00',
+            end: '2026-11-03T15:30:00-05:00',
+            allDay: false,
+            attendees: [],
+            recurring: false
+          }
+        ],
+        nextPageToken: 'c2'
+      },
+      serverFlag
+    )
+    expect(calendar.split('\n').at(-1)).toBe(
+      'Next page: mio calendar list --calendar primary --from 2026-11-03T00:00:00-05:00 --to 2026-11-05T00:00:00-05:00 --page c2 --account ada@acme.dev --environment build-server'
+    )
+  })
 })

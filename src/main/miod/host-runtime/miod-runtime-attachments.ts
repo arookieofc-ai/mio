@@ -35,11 +35,29 @@ export async function attachMiodRuntimeServices(args: {
   args.attachAccounts()
   const { startMiodSshHost } = await import('./miod-ssh-host')
   startMiodSshHost({ runtime, store, registerCleanup, desktop: desktopLauncherChannel })
-  const [{ onRuntimeEnvironmentStatusSnapshot }, { resetRuntimeEnvironmentStatusOwners }] =
-    await Promise.all([
-      import('../../ipc/runtime-environments/status/runtime-environment-status-owner'),
-      import('../../ipc/runtime-environments/connections/runtime-environment-request-connections')
-    ])
+  const [
+    { onRuntimeEnvironmentStatusSnapshot },
+    { resetRuntimeEnvironmentStatusOwners },
+    { setRefusedPairingHandlers },
+    { forgetManagedMiodAutomaticFailures },
+    { handleManagedSharedControlRefusal, recoverRefusedManagedPairing },
+    { getProfileUserDataPath }
+  ] = await Promise.all([
+    import('../../ipc/runtime-environments/status/runtime-environment-status-owner'),
+    import('../../ipc/runtime-environments/connections/runtime-environment-request-connections'),
+    import('../../ipc/runtime-environments/pairing/runtime-environment-pairing-refusal-registry'),
+    import('../../managed-server/lifecycle/miod-managed-tunnel'),
+    import('../../ipc/runtime-environments/pairing/runtime-environment-managed-pairing-refusal'),
+    import('../../mio-profiles/profile-storage-paths')
+  ])
+  setRefusedPairingHandlers({
+    recover: (environmentId) =>
+      recoverRefusedManagedPairing(getProfileUserDataPath(), environmentId),
+    sharedControl: (environmentId, refusedPairingKey) =>
+      handleManagedSharedControlRefusal(getProfileUserDataPath(), environmentId, refusedPairingKey),
+    connectRequested: (environmentId) =>
+      forgetManagedMiodAutomaticFailures(getProfileUserDataPath(), environmentId)
+  })
   const unsubRuntimeEnvironmentStatus = onRuntimeEnvironmentStatusSnapshot((snapshot) => {
     runtime.notifyRuntimeEnvironmentStatusChanged(snapshot)
   })

@@ -67,7 +67,8 @@ export const STATES: Record<string, DropdownActionInputs> = {
       behind: 2,
       behindCommitsArePatchEquivalent: true
     },
-    primaryActionKind: 'push'
+    primaryActionKind: 'push',
+    primaryRequiresForceWithLease: true
   }),
   unpublished: state({
     upstreamStatus: { hasUpstream: false, ahead: 0, behind: 0 },
@@ -94,6 +95,14 @@ export const STATES: Record<string, DropdownActionInputs> = {
   busy: state({ isRemoteOperationActive: true, inFlightRemoteOpKind: 'fetch' })
 }
 
+const TWINS = {
+  hasUpstream: true,
+  upstreamName: 'origin/feature',
+  ahead: 1,
+  behind: 1,
+  hasPatchIdCollision: true
+}
+
 /** States where the new menu deliberately differs from main's enabled set (owner-approved). */
 export const CHANGED_STATES: Record<string, DropdownActionInputs> = {
   // Tracked edits without rebase.autoStash: Git would refuse, so Rebase is disabled with the reason.
@@ -113,5 +122,21 @@ export const CHANGED_STATES: Record<string, DropdownActionInputs> = {
     conflictOperation: 'rebase',
     rebaseContinueReady: true,
     upstreamStatus: { hasUpstream: false, ahead: 0, behind: 0 }
+  }),
+  // Whitespace twins: Pull is primary; Sync and Commit & Sync stay visible but disabled.
+  twins: state({
+    upstreamStatus: TWINS,
+    rebaseBehindCount: 0,
+    divergedTwinsNextStep: 'pull',
+    primaryActionKind: 'pull'
+  }),
+  // Twins after Mio's own rebase produced this tip: Force Push is primary, Pull stays listed.
+  twinsAfterMioRebase: state({
+    upstreamStatus: TWINS,
+    rebaseBehindCount: 0,
+    suppressPullAfterRebase: true,
+    divergedTwinsNextStep: 'force_push',
+    primaryActionKind: 'push',
+    primaryRequiresForceWithLease: true
   })
 }

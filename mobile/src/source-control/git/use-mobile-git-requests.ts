@@ -89,7 +89,7 @@ async function readUpstreamStatusForSync(
 ): Promise<MobileGitUpstreamStatus> {
   let reply: unknown
   try {
-    reply = await sendGitRequest('git.upstreamStatus')
+    reply = await sendGitRequest('git.upstreamStatus', { divergedProbeMode: 'fast' })
   } catch (err) {
     const code = err instanceof Error ? (err as GitRequestError).code : undefined
     const message = err instanceof Error ? err.message : String(err)

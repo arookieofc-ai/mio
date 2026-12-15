@@ -24,6 +24,8 @@ import {
   resolveProviderTimelineRequestOpen,
   resolveProviderTimelineTurnOpen,
   resolveProviderTimelineTurnOpener,
+  resolveUrlApprovalSubject,
+  type UrlApprovalSubjectResolution,
   type ProviderTimelineRequest
 } from '../../agent-session-timeline/provider-timeline-writer-resolution'
 import {
@@ -59,6 +61,7 @@ type TimelineItemResolution =
       keepsSavedCall?: true
     }
   | { kind: 'literal'; identity: AgentJournalItemIdentity; body: AgentJournalItemBody }
+  | UrlApprovalSubjectResolution
   | { kind: 'acp-loss-warning'; identity: AgentJournalItemIdentity; body: AgentJournalItemBody }
   | {
       kind: 'request-open'
@@ -110,6 +113,7 @@ export type JournalTimelineItemResult = (
   | { kind: 'resolved'; item: JournalResolvedItem }
   | { kind: 'dropped'; reason: 'turn-settled'; turnItemId: string }
   | { kind: 'dropped'; reason: 'item-settled' }
+  | { kind: 'dropped'; reason: 'request-pending' }
   | { kind: 'dropped' }
 ) & { stopped?: true }
 
@@ -149,6 +153,8 @@ function resolveTimelineItem(
   switch (resolution.kind) {
     case 'literal':
       return resolved({ identity: resolution.identity, body: resolution.body })
+    case 'approval-subject':
+      return resolved(resolveUrlApprovalSubject(view, resolution))
     case 'acp-loss-warning': {
       const identity = parseAgentJournalItemKey(agentJournalItemKey(resolution.identity))
       const key =

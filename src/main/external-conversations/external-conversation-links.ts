@@ -63,7 +63,15 @@ export function writeLink(
   const validated = parseExternalConversationLink(link) ?? link
   writeWorkspaceRecord(store, workspace, { externalConversations: [...others, validated] })
   // The record writer refuses ambiguous hosts; verify that the link actually persisted.
-  if (!readLinks(store, workspace).some((current) => current.paneKey === link.paneKey)) {
+  if (
+    !readLinks(store, workspace).some(
+      (current) =>
+        sameConversation(current, link) &&
+        current.paneKey === link.paneKey &&
+        current.sessionId === link.sessionId &&
+        current.bot?.botId === link.bot?.botId
+    )
+  ) {
     throw new Error('external_conversation_link_unwritten')
   }
 }
@@ -71,9 +79,9 @@ export function writeLink(
 /** Drops a conversation's link, as when its chat is gone; null when there was none. */
 export function removeLink(
   store: ExternalConversationLinkStore,
-  key: ConversationKey
+  key: ConversationKey,
+  linked = findLink(store, key)
 ): LinkedConversation | null {
-  const linked = findLink(store, key)
   if (linked) {
     revokeAgentSessionPublicationFences([
       JSON.stringify(['conversation', key.source, key.externalId])

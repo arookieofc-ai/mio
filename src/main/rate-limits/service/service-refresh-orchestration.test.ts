@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { RateLimitService } from './rate-limit-service'
 import { fetchActiveClaudeRateLimits } from '../providers/claude/claude-active-usage-fetch'
+import { fetchKimiRateLimits } from '../providers/kimi/kimi-fetcher'
 import { fetchInactiveClaudeAccountUsage } from '../providers/claude/claude-managed-account-usage'
 import {
   consumeCodexRateLimitResetCredit,
@@ -158,6 +159,33 @@ describe('RateLimitService', () => {
       home: '/claude/account-b',
       provenance: '/claude/account-b'
     })
+  })
+
+  it('discards a disabled Kimi read and recovers only Kimi after the shared poll finishes', async () => {
+    const service = new RateLimitService()
+    const release = service.addUsageViewer()
+    const started = deferred<AbortSignal | undefined>()
+    const stale = deferred<ProviderRateLimits>()
+    vi.mocked(fetchKimiRateLimits)
+      .mockImplementationOnce((options) => {
+        started.resolve(options?.signal)
+        return stale.promise
+      })
+      .mockResolvedValueOnce(okProvider('kimi', 23))
+    vi.mocked(fetchCodexRateLimits).mockResolvedValueOnce(okProvider('codex', 51))
+
+    const refresh = service.refresh()
+    const signal = await started.promise
+    service.setKimiUsageEnabled(false)
+    expect(signal?.aborted).toBe(true)
+    expect(service.getState().kimi).toMatchObject({ status: 'unavailable', session: null })
+    service.setKimiUsageEnabled(true)
+    stale.resolve(okProvider('kimi', 93))
+    const settled = await refresh
+    release()
+
+    expect(settled.kimi?.session?.usedPercent).toBe(23)
+    expect(settled.codex?.session?.usedPercent).toBe(51)
   })
 
   it('cancels pending Claude usage and rejects its reply even after polling is enabled again', async () => {

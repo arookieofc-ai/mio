@@ -18,7 +18,8 @@ export async function refreshCurrentMioProfileAuth(
   userDataPath: string
 ): Promise<RefreshCurrentMioProfileAuthResult> {
   const active = ensureActiveMioProfile(userDataPath)
-  const auth = () => getMioProfileAuthStatusFromProfile(active, userDataPath)
+  const auth = () =>
+    getMioProfileAuthStatusFromProfile(ensureActiveMioProfile(userDataPath), userDataPath)
   if (!active.profile.cloud) {
     return { status: 'local', auth: auth() }
   }
@@ -76,7 +77,7 @@ export async function refreshCurrentMioProfileAuth(
     }
     return {
       status: 'refreshed',
-      auth: getMioProfileAuthStatusFromProfile(ensureActiveMioProfile(userDataPath), userDataPath),
+      auth: auth(),
       activeProfileId: list.activeProfileId,
       profiles: list.profiles
     }

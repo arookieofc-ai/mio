@@ -6,13 +6,14 @@ import type {
 } from './runtime-worktree-lineage-resolution'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 
-/** A create from a session in a bot's home is the bot's whatever parent flag its agent chose (or skipped); only a worker's own link or an explicit other parent outranks it. */
+/** A create from a session in a bot's home nests under that home unless it named a parent, asked for no parent, or a worker's own link outranks it. */
 export function botCreatedLineage(
   resolution: WorktreeLineageResolution,
-  botHome: ResolvedWorkspaceParent | null
+  botHome: ResolvedWorkspaceParent | null,
+  input: WorktreeLineageInput
 ): WorktreeLineageResolution {
-  // A parent on another machine is always one the caller named.
-  if (!botHome || resolution.kind === 'crossStore') {
+  // A parent on another machine or an explicit no-parent create is always what the caller asked for.
+  if (!botHome || resolution.kind === 'crossStore' || input.noParent === true) {
     return resolution
   }
 

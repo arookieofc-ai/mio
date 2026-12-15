@@ -113,6 +113,7 @@ export abstract class MioRuntimeWithCreateRuntimeOwnedMobileSessionTerminal exte
         env: opts.env,
         envToDelete: opts.envToDelete,
         ...(opts.launchConfig ? { launchConfig: opts.launchConfig } : {}),
+        appliedSessionOptions: opts.appliedSessionOptions,
         ...(opts.resumeProviderSession
           ? { resumeProviderSession: opts.resumeProviderSession }
           : {}),

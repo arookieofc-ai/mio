@@ -38,6 +38,10 @@ import { nativeChatCommandOpensTerminal } from '../../../../../../src/shared/nat
 import { mobileNativeChatSessionOptionSay } from './native-chat-session-option-copy'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
+import {
+  forgetMobileNativeChatAppliedSessionOptionFill,
+  useMobileNativeChatAppliedSessionOptionSeed
+} from './use-mobile-native-chat-applied-session-option-seed'
 
 export type MobileNativeChatSessionOptionsController = {
   optionSurface?: SessionOptionsSurface
@@ -71,6 +75,7 @@ type HookArgs = {
   reportedModel: string | null
   reportedEffort?: string
   reportingSessionId?: string
+  appliedSessionOptions?: Record<string, SessionOptionValue>
   discoveredModels?: CatalogModel[] | null
   modelSwitchCommand?: string
   dispatchCommand: (
@@ -95,6 +100,7 @@ function startScopeOverForAgent(scopeKey: string, agent: string): void {
   if (cachedAgent !== undefined && cachedAgent !== agent) {
     writeNativeChatSessionOptionCache(scopeKey, createNativeChatSessionOptionRecord(agent))
     appliedReportByScope.delete(scopeKey)
+    forgetMobileNativeChatAppliedSessionOptionFill(`${scopeKey}\0${agent}`)
   }
 }
 
@@ -221,6 +227,7 @@ export function useMobileNativeChatSessionOptions(
     return created
   }, [agent, canSwitchOmpModel, identity, scopeKey, surfaces, t])
   const surface = entry?.surface ?? null
+  useMobileNativeChatAppliedSessionOptionSeed(surface, identity, args.appliedSessionOptions)
 
   useEffect(() => {
     if (entry && discoveredModels && entry.models !== discoveredModels) {

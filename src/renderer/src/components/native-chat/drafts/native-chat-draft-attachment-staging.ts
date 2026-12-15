@@ -2,6 +2,13 @@ import { formatNativeChatFileReference } from '../../../../../shared/native-chat
 import { nativeChatTextAttachmentParts } from '../../../../../shared/native-chat/attachments/native-chat-text-attachment-references'
 import type { NativeChatComposerDraft } from './native-chat-composer-draft-storage'
 import { releaseBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
+import { syncStagedScopePaths } from './native-chat-staged-scope'
+
+export {
+  isNativeChatStagedFileInScope,
+  useIsNativeChatStagedFileInScope,
+  useNativeChatStagedScopePaths
+} from './native-chat-staged-scope'
 
 export type NativeChatStagedInput = {
   text: string
@@ -23,6 +30,14 @@ const staged = new Map<string, StagedFiles>()
 
 function currentFiles(files: StagedFiles): StagedFiles {
   return files.movedTo ? currentFiles(files.movedTo) : files
+}
+
+function syncFilesScopes(files: StagedFiles): void {
+  for (const [scope, held] of staged) {
+    if (held === files || currentFiles(held) === files) {
+      syncStagedScopePaths(scope, files.paths)
+    }
+  }
 }
 
 function inputPaths(files: StagedFiles, input: NativeChatStagedInput): string[] {
@@ -55,6 +70,7 @@ export function stageNativeChatDraftFile(scope: string, path: string): void {
   }
   files.paths.add(path)
   files.draftPaths.add(path)
+  syncFilesScopes(files)
 }
 
 export function moveNativeChatStagedFiles(from: string, to: string): void {
@@ -80,6 +96,8 @@ export function moveNativeChatStagedFiles(from: string, to: string): void {
   }
   staged.set(to, files)
   staged.delete(from)
+  syncStagedScopePaths(from)
+  syncFilesScopes(files)
   files.draft = undefined
 }
 
@@ -162,11 +180,13 @@ function releaseFiles(files: StagedFiles, paths: string[]): void {
   }
   if (!files.paths.size) {
     for (const [scope, held] of staged) {
-      if (held === files) {
+      if (held === files || currentFiles(held) === files) {
         staged.delete(scope)
+        syncStagedScopePaths(scope)
       }
     }
   }
+  syncFilesScopes(files)
 }
 
 export function releaseNativeChatStagedFiles(scope: string): void {

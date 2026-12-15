@@ -3,7 +3,6 @@ import type { Translate } from '@/i18n/use-translate'
 import { agentSessionWriteNoticeText } from '@/components/native-chat/messages/notices/agent-session-write-notice-text'
 import { QUEUED_MESSAGE_PAUSED_SEND_FAILED } from '../../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import {
-  queuedMessageCardSteers,
   queuedMessageReturnedNotice,
   type QueuedMessageCard
 } from '../../../../../shared/agent-session/view/structured-agent-session-queued-cards'
@@ -43,33 +42,5 @@ export function queuedMessageCardCaption(
     case 'queue-paused':
       // Plainly queued; a paused queue's header row carries the why.
       return null
-  }
-}
-
-/** Steer's or Send's label and tooltip: Steer only into a turn that is running (`queuedMessageCardSteers`). */
-export function queuedMessageCardSendNow(
-  card: Pick<QueuedMessageCard, 'hold' | 'command'>,
-  agentWorking: boolean,
-  t: Translate = translate
-): {
-  /** Steer's ↳, or Send's paper plane. */
-  steers: boolean
-  label: string
-  hint: string
-} {
-  if (!agentWorking || !queuedMessageCardSteers(card)) {
-    return {
-      steers: false,
-      label: t('components.native-chat.queuedMessages.send', 'Send'),
-      hint: t('components.native-chat.queuedMessages.sendHint', 'Send this message now')
-    }
-  }
-  return {
-    steers: true,
-    label: t('components.native-chat.queuedMessages.steer', 'Steer'),
-    hint: t(
-      'components.native-chat.queuedMessages.steerHint',
-      'Send now, while the agent keeps working'
-    )
   }
 }

@@ -13,6 +13,7 @@ import {
 import { BotItemActivityRow } from './BotItemActivityRow'
 import { BotItemCommentCard } from './BotItemCommentCard'
 import { BotItemWaitCard } from './BotItemWaitCard'
+import { botItemCommentDraftScope } from './bot-item-comment-draft'
 import { revealBotItemComment } from './bot-item-comment-reveal'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 import type { BotItemPendingComments } from '../../../../../shared/bots/bot-item-pending-comments'
@@ -127,6 +128,7 @@ export function BotItemActivityList({
               bot={bot}
               item={item}
               entry={beside === null ? { event } : { event, beside }}
+              stagedScope={botItemCommentDraftScope(bot, item.uid)}
               failed={
                 failed
                   ? {

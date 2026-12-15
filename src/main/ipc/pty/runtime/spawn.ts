@@ -19,10 +19,16 @@ export async function spawnPtyFromRuntimeController(
 ) {
   const args = { ...request, sessionId: normalizePtySpawnSessionId(request.sessionId) }
   const ctx = createRuntimePtySpawnState(deps, args)
+  let launchSessionOptions = args.appliedSessionOptions
   const outcome = await runPtySpawn({
     state: ctx,
     prepare: async () => {
+      const planned = ctx.args.command
       ctx.args = await applyAgentLaunchPluginHook(ctx.args, deps.runtime)
+      // A plugin's own command may not apply the planned options.
+      if (ctx.args.command !== planned) {
+        launchSessionOptions = undefined
+      }
       await prepareRuntimePtySpawn(ctx)
       await buildRuntimePtySpawnOptions(ctx)
     },
@@ -30,8 +36,10 @@ export async function spawnPtyFromRuntimeController(
       sessionId: ctx.sessionId,
       savedResumePaneKey: ctx.spawnIdentityPaneKey,
       launchConfig: ctx.args.launchConfig,
+      launchSessionOptions,
       suppressRefusedLaunch: () => {
         ctx.launchCommand = undefined
+        launchSessionOptions = undefined
         ctx.env = ctx.spawnOptions.env
       },
       paneKey: ctx.spawnIdentityPaneKey,

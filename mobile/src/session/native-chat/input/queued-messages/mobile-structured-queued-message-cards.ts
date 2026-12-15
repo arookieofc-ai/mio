@@ -8,6 +8,7 @@ import {
   type AgentSessionQueuedMessage
 } from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
 import {
+  headSendableQueuedMessageCard,
   projectQueuedMessageCards,
   queuedMessageCardLine,
   queuedMessageCardNeedsAttention,
@@ -22,6 +23,31 @@ export type MobileQueuedMessageCard = QueuedMessageCard & {
   needsAttention: boolean
   // Leave plain waits uncaptioned; the question or queue-pause row already explains the hold.
   caption: string | null
+}
+
+/** The card an empty Cmd/Ctrl+Enter presses, or null where it presses none. */
+export function mobileNativeChatChordHeadId(
+  {
+    cards,
+    steerHeld,
+    agentWorking = false,
+    steerInterrupts = false,
+    editor
+  }: {
+    cards?: readonly MobileQueuedMessageCard[]
+    steerHeld?: boolean
+    agentWorking?: boolean
+    steerInterrupts?: boolean
+    editor?: { messageId: string }
+  },
+  alternateSteers: boolean
+): string | null {
+  // Mid-turn only where the chord's other way is steer, or a second press would steer the card
+  // the first one just queued; with no turn running the card's own Send (a paused queue after Stop).
+  const steers = !steerHeld && (alternateSteers || !agentWorking)
+  const head =
+    cards && steers ? headSendableQueuedMessageCard(cards, agentWorking, steerInterrupts) : null
+  return head && editor?.messageId !== head.messageId ? head.messageId : null
 }
 
 function queuedMessageCardCaption(
@@ -62,6 +88,7 @@ export function mobileQueuedMessageCards(
   t: Translate,
   facts: {
     agentWorking?: boolean
+    chatAgent?: string
     queuePaused?: boolean
     agentName?: string
     statedFailures?: readonly AgentSessionFailureFact[]

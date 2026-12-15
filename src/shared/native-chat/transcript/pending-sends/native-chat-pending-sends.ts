@@ -310,3 +310,13 @@ export function isPendingMessageId(id: string): boolean {
 export function isLaunchPromptMessageId(id: string): boolean {
   return id.startsWith('launch-pending:')
 }
+
+export function isNativeChatTemporaryUserMessage(
+  message: Pick<NativeChatMessage, 'id' | 'pendingSend'>
+): boolean {
+  return (
+    message.pendingSend !== undefined ||
+    isPendingMessageId(message.id) ||
+    isLaunchPromptMessageId(message.id)
+  )
+}

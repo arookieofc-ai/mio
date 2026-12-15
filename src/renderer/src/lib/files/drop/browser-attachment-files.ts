@@ -17,6 +17,10 @@ export function readBrowserAttachmentFile(token: string): File | null {
   return heldFiles.get(token) ?? null
 }
 
+export function isBrowserAttachmentFileToken(token: string): boolean {
+  return token.startsWith(TOKEN_PREFIX)
+}
+
 /** Releases whatever an attach left unclaimed (refused, abandoned, failed); other paths are ignored. */
 export function releaseBrowserAttachmentFiles(paths: readonly string[]): void {
   for (const path of paths) {

@@ -1,6 +1,7 @@
 import type { GitUpstreamStatus } from '../../../../shared/git/status/git-status-types'
 import type { GitRuntimeOptions } from '../../command-runner/git-runtime-options'
 import { readUnexpiredMapEntry } from '../../../../shared/cache/expiring-map'
+import { resolvedUpstreamNameCache } from './resolved-upstream-name-cache'
 
 const EFFECTIVE_UPSTREAM_NEGATIVE_CACHE_TTL_MS = 5 * 60_000
 export const MAX_EFFECTIVE_UPSTREAM_NEGATIVE_CACHE_ENTRIES = 512
@@ -29,6 +30,17 @@ export function getEffectiveUpstreamStatusCacheKey(
   options: GitRuntimeOptions = {}
 ): string {
   return [worktreePath, options.wslDistro ?? 'host', branchName, upstreamName ?? ''].join('\0')
+}
+
+// Fetch moves origin/* for every worktree of the repo and the cache key has no repo identity, so drop all.
+export function clearEffectiveUpstreamStatusCaches(): void {
+  effectiveUpstreamStatusCache.clear()
+  effectiveUpstreamStatusInFlight.clear()
+  // A branch tracking origin/main may now have origin/<branch>; re-resolve instead of revalidating the old name.
+  resolvedUpstreamNameCache.clear()
+  // Probes begun before this point carry an older generation and must not write their stale answer back.
+  effectiveUpstreamStatusWriteGeneration.clear()
+  evictedWriteGeneration = ++writeGenerationSequence
 }
 
 function hasPendingEffectiveUpstreamStatusProbe(cacheKey: string): boolean {

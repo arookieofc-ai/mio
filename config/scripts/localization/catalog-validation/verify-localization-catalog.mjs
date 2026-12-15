@@ -25,6 +25,7 @@ import {
   resolveLocaleSourceKey,
   syncLocalePluralForms
 } from '../../locale-catalog/locale-plural-forms.mjs'
+import * as rawElements from './verify-localization-catalog-raw-elements.mjs'
 
 const LOCALIZATION_FUNCTION_NAMES = new Set([
   't',
@@ -74,20 +75,15 @@ function reportAt(root, filePath, sourceFile, node, key, fallback) {
   }
 }
 
-export function collectLocalizationKeyReferences(filePath, sourceText, root = process.cwd()) {
-  const sourceKind =
-    filePath.endsWith('.tsx') || filePath.endsWith('.jsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    sourceKind
-  )
+export { reportRawElementTranslationViolations } from './verify-localization-catalog-raw-elements.mjs'
+
+function scanLocalizationFile(filePath, sourceText, root = process.cwd(), rawElementViolations) {
   const references = []
 
-  function visit(node) {
-    if (ts.isCallExpression(node)) {
+  rawElements.scanSourceFileWithRawElementGuard(ts, filePath, sourceText, root, {
+    localizationFunctionNames: LOCALIZATION_FUNCTION_NAMES,
+    violations: rawElementViolations,
+    onCall(node, sourceFile) {
       const name = expressionNameText(node.expression)
       const functionName = name?.split('.').at(-1)
       const firstArg = node.arguments[0]
@@ -107,12 +103,18 @@ export function collectLocalizationKeyReferences(filePath, sourceText, root = pr
         }
       }
     }
+  })
 
-    ts.forEachChild(node, visit)
-  }
-
-  visit(sourceFile)
   return references
+}
+
+export function collectLocalizationKeyReferences(
+  filePath,
+  sourceText,
+  root = process.cwd(),
+  rawElementViolations
+) {
+  return scanLocalizationFile(filePath, sourceText, root, rawElementViolations)
 }
 
 function formatMissingReferences(missing) {
@@ -479,16 +481,23 @@ async function reportPluginCatalog(root, catalog, pluginCatalogPath) {
 export async function collectLocalizationReferences(root, roots = LOCALIZATION_SOURCE_ROOTS) {
   const sourceRoots = roots.map((sourceRoot) => path.join(root, sourceRoot))
   const references = []
+  const rawElementViolations = []
 
   for (const sourceRoot of sourceRoots) {
     const files = await collectSourceFiles(root, sourceRoot)
     for (const filePath of files) {
       references.push(
-        ...collectLocalizationKeyReferences(filePath, await fs.readFile(filePath, 'utf8'), root)
+        ...collectLocalizationKeyReferences(
+          filePath,
+          await fs.readFile(filePath, 'utf8'),
+          root,
+          rawElementViolations
+        )
       )
     }
   }
 
+  rawElements.attachRawElementScanViolations(references, rawElementViolations)
   return references
 }
 
@@ -525,6 +534,10 @@ export async function main(
   let catalogKeys = new Set(flattenCatalogKeys(catalog))
   const references =
     sharedReferences ?? (await collectLocalizationReferences(root, surface.sourceRoots))
+
+  if (rawElements.reportRawElementTranslationViolations(references)) {
+    return 1
+  }
 
   // Why: runs before --fix so an ambiguous key never gets its first sentence written to en.json.
   if (reportReusedFallbackKeys(references)) {

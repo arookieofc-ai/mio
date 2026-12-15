@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { getCommentBodySubmitState } from '@/lib/source-control/review/comments/comment-body-submit-state'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import type { GitLabWorkItem } from '../../../../shared/gitlab/gitlab-types'
+import type { GitLabMergeMRResult, GitLabWorkItem } from '../../../../shared/gitlab/gitlab-types'
 import { showGitLabMutationError } from './gitlab-item-dialog-parts'
 import type { GitLabDialogRepoSelector } from './gitlab-item-dialog-types'
 import type { GitLabItemDialogState } from './use-gitlab-item-dialog-state'
@@ -52,7 +52,7 @@ export function useGitLabPrimaryActions(
       try {
         const api = gitLabApiFor(repoSelector)
         const input = { ...repoSelector, iid: item.number }
-        const res = await {
+        const res: GitLabMergeMRResult = await {
           close: () => api.closeMR(input),
           reopen: () => api.reopenMR(input),
           merge: () => api.mergeMR(input)
@@ -60,7 +60,11 @@ export function useGitLabPrimaryActions(
         if (res.ok) {
           if (mountedRef.current) {
             useAppStore.getState().recordFeatureInteraction('gitlab-tasks')
-            toast.success(mrActionCopy[action](item.number))
+            toast.success(
+              res.autoMerge
+                ? translate('auto.components.GitHubItemDialog.a35ea5a0f6', 'Auto-merge enabled')
+                : mrActionCopy[action](item.number)
+            )
           }
         } else {
           if (mountedRef.current) {

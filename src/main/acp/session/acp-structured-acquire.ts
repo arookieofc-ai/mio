@@ -34,7 +34,10 @@ import { acpRunRequests, acpToolFreeRun, stopAtToolWork } from './acp-tool-free-
 import { withAcpUrlElicitation } from '../requests/acp-url-elicitation'
 import { AcpLoadHistory } from '../history/acp-history-replay'
 import { asReattachHistory } from '../history/acp-reattach-history'
-import { reportsAcpOptions, routeAcpSessionEvent } from '../timeline/acp-session-event-routing'
+import {
+  reportAcpReadySessionUpdate,
+  routeAcpSessionEvent
+} from '../timeline/acp-session-event-routing'
 import type { AcpStructuredSessionAdapterDeps } from './acp-structured-session-adapter-deps'
 import type { AcpStructuredTurnsDeps } from '../turns/acp-turn-dispatch-contract'
 import { createStructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -159,11 +162,17 @@ export async function acquireAcpStructuredSession(input: {
     whenLane(() => {
       const update = event.kind === 'known' ? event.notification : event.raw
       relayed?.turns.observeSessionUpdate(update)
+      let steeringChanged = false
       if (slot.lane) {
         if (slot.reattaching) {
           slot.history?.keep('session/update', update)
         }
-        routeAcpSessionEvent({ lane: slot.lane, options }, event, now(), slot.reattaching)
+        steeringChanged = routeAcpSessionEvent(
+          { lane: slot.lane, options },
+          event,
+          now(),
+          slot.reattaching
+        )
         if (
           event.kind === 'known' &&
           event.notification.update.sessionUpdate === 'available_commands_update'
@@ -171,20 +180,8 @@ export async function acquireAcpStructuredSession(input: {
           events?.publish()
         }
       }
-      if (
-        childState.isAcpReadySession(session) &&
-        !session.ended &&
-        event.kind === 'known' &&
-        reportsAcpOptions(event.notification.update)
-      ) {
-        deps.onEvent?.({
-          type: 'options-reported',
-          sessionId,
-          fence: acquire.fence,
-          acquisitionGeneration: generation,
-          reportedOptions: options.observedCurrent(launchPermission.permissionModes),
-          catalogListing: { models: options.read().models }
-        })
+      if (childState.isAcpReadySession(session) && !session.ended) {
+        reportAcpReadySessionUpdate(session, event, deps.onEvent, steeringChanged)
       }
     })
   )

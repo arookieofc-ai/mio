@@ -4,7 +4,10 @@ import type { sendStructuredAgentSessionTurn } from '../operations/structured-ag
 import type { UsageLimitCutReads } from './structured-agent-session-usage-limit-cold-cuts'
 
 export type UsageLimitContinueDeps = UsageLimitCutReads & {
-  host: Pick<HostDeps, 'usageLimitAutoContinue' | 'logger' | 'launchAccountHome'> & {
+  host: Pick<
+    HostDeps,
+    'usageLimitAutoContinue' | 'logger' | 'launchAccountHome' | 'ephemeralSession'
+  > & {
     store: Pick<
       AgentSessionRecordStore,
       | 'listVisibleSessionIds'
@@ -23,5 +26,7 @@ export type UsageLimitContinueDeps = UsageLimitCutReads & {
   publish: (id: string) => void
   /** Runs after the automatic continue `continueId` was accepted; never rejects. */
   resumeStoppedGoal?: (id: string, continueId: string) => Promise<void>
+  agentBusy?: (id: string) => boolean
+  hasLiveAgent?: (id: string) => boolean
   now: () => number
 }

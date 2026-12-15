@@ -1,3 +1,4 @@
+import { noteRunQuestionTakers } from '../questions/run-question-takers'
 import type { RunRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
 import { LEGACY_CONTRACT_VERSION } from '../contract-constants'
@@ -38,6 +39,7 @@ export function bindRun(
   // Why: the mailboxes this call actually changed; a call that changed none notifies no one.
   const changed = new Set<string>()
   let movedLegacyMail = false
+  let rebound = false
   const runMailbox = `run:${params.runId}`
   this.db.exec('BEGIN IMMEDIATE')
   try {
@@ -199,6 +201,7 @@ export function bindRun(
           coordinator.mioSessionId,
           params.runId
         )
+      rebound = true
       changed.add(runMailbox)
       this.fenceUnacknowledgedMailboxDeliveries(`run:${params.runId}`)
       const previous = runCoordinatorKey(run)
@@ -228,6 +231,9 @@ export function bindRun(
   } catch (error) {
     this.db.exec('ROLLBACK')
     throw error
+  }
+  if (rebound) {
+    noteRunQuestionTakers(this, params.runId)
   }
   if (movedLegacyMail) {
     // Legacy takeover moves mail between handles this call does not enumerate.

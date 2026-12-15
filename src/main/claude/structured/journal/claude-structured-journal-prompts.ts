@@ -6,11 +6,15 @@ import type {
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalTurnScope } from '../../../../shared/agent-session/journal/agent-session-journal-turn-scope'
 import { agentJournalItemKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
-import { cancelledJournalPromptBody } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import {
+  boundJournalPromptBody,
+  cancelledJournalPromptBody
+} from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
 import type {
   StructuredAgentSessionEventSink,
   StructuredAgentSessionSinkAdmission
 } from '../../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
+import { ClaudeUrlElicitations } from './claude-url-elicitations'
 import {
   claudeApprovalItem,
   claudePromptIdentity,
@@ -51,6 +55,7 @@ function cancelledPromptBody(
 
 export class ClaudeJournalPrompts {
   private readonly items = new Map<string, ClaudeJournalPromptEntry>()
+  private readonly urlElicitations: ClaudeUrlElicitations
   private pendingCancellationTotal = 0
 
   get size(): number {
@@ -74,7 +79,9 @@ export class ClaudeJournalPrompts {
         prompt: Extract<ClaudeStructuredSessionEvent, { type: 'prompt' }>['prompt']
       ) => AgentJournalProducerLinkage
     }
-  ) {}
+  ) {
+    this.urlElicitations = new ClaudeUrlElicitations(deps.sink)
+  }
 
   /** Attribute the card to its asker; any pending card still puts the session in attention. */
   handle(event: Extract<ClaudeStructuredSessionEvent, { type: 'prompt' }>): void {
@@ -91,7 +98,27 @@ export class ClaudeJournalPrompts {
         this.deps.sink.appendItem(identity, body, options)
       }
     }
-    if (event.prompt.kind === 'question') {
+    const form = event.prompt.elicitation
+    if (form) {
+      const identity = claudePromptIdentity({
+        sessionId: event.sessionId,
+        promptKey: event.prompt.promptKey
+      })
+      const body = boundJournalPromptBody(form.body)
+      items.push({ identity, body, turnScope })
+      append(identity, body)
+      this.deps.bindPromptItemId?.(agentJournalItemKey(identity), event.prompt.promptKey)
+      if (body.kind === 'approval' && form.elicitationId && form.serverName !== undefined) {
+        this.urlElicitations.track({
+          promptKey: event.prompt.promptKey,
+          identity,
+          body,
+          turnScope,
+          serverName: form.serverName,
+          elicitationId: form.elicitationId
+        })
+      }
+    } else if (event.prompt.kind === 'question') {
       for (const question of (this.deps.questionItems ?? claudeQuestionItems)({
         sessionId: event.sessionId,
         prompt: event.prompt
@@ -208,6 +235,7 @@ export class ClaudeJournalPrompts {
   }
 
   cancel(promptKey: string): StructuredAgentSessionSinkAdmission {
+    this.urlElicitations.forget(promptKey)
     const admission = this.admitCancellation(promptKey)
     const entry = this.items.get(promptKey)
     if (entry) {
@@ -236,8 +264,13 @@ export class ClaudeJournalPrompts {
     return ADMITTED
   }
 
-  resolve(promptKey: string): void {
+  resolve(promptKey: string, accepted = true): void {
     this.deletePrompt(promptKey)
+    this.urlElicitations.resolve(promptKey, accepted)
+  }
+
+  completeElicitation(message: Record<string, unknown>, at: number): boolean {
+    return this.urlElicitations.complete(message, at)
   }
 
   *openCards(): IterableIterator<ClaudeOpenPromptCard> {
@@ -263,6 +296,7 @@ export class ClaudeJournalPrompts {
 
   clear(): void {
     this.items.clear()
+    this.urlElicitations.clear()
     this.pendingCancellationTotal = 0
   }
 }

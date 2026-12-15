@@ -140,6 +140,23 @@ export abstract class RateLimitServiceProviderCycles extends RateLimitServiceFul
     })
   }
 
+  protected async runFetchKimiOnlyCycle(signal: AbortSignal): Promise<void> {
+    const kimiSignal = AbortSignal.any([signal, this.kimiUsageAbortController.signal])
+    if (kimiSignal.aborted) {
+      return
+    }
+    const previous = this.state.kimi
+    this.updateState({ ...this.state, kimi: this.withFetchingStatus(previous, 'kimi') })
+    const kimi = await this.fetchKimiWithResolvedHome(kimiSignal).catch((error) =>
+      providerFetchError('kimi', error)
+    )
+    if (kimiSignal.aborted) {
+      return
+    }
+    this.trackActiveFailureStreak('kimi', kimi)
+    this.updateState({ ...this.state, kimi: this.applyStalePolicy(kimi, previous) })
+  }
+
   protected async runFetchGrokOnlyCycle(signal: AbortSignal): Promise<void> {
     if (signal.aborted) {
       return

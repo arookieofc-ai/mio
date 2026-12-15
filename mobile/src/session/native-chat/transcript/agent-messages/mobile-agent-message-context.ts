@@ -22,7 +22,7 @@ const senderKey = (sender: Sender | undefined) =>
     ? `chat:${senderSession(sender)}`
     : `terminal:${sender?.party.terminalHandle ?? ''}`
 
-export function createMobileAgentMessageSource() {
+export function createMobileAgentMessageSource(hostKey?: string, worktreeId?: string) {
   let tabs: readonly MobileSessionTab[] | undefined
   let terminals: readonly TerminalIdentity[] | undefined
   let identities = new Map<string, string | undefined>()
@@ -34,6 +34,20 @@ export function createMobileAgentMessageSource() {
   const views = new WeakMap<Sender, AgentMessageSenderView>()
   const listeners = new Set<() => void>()
   return {
+    hostKey: hostKey ?? '',
+    locatedWorktree(sender: Sender, _dispatchId?: string) {
+      if (!hostKey) {
+        return null
+      }
+      const tab = indexed.get(senderKey(sender))?.tab
+      if (!tab) {
+        return null
+      }
+      return {
+        host: hostKey,
+        worktreeId: tab.type === 'agent-session' ? (worktreeId ?? null) : null
+      }
+    },
     update(
       nextTabs: readonly MobileSessionTab[],
       nextTerminals: readonly TerminalIdentity[],

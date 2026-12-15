@@ -12,6 +12,7 @@ import type {
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { UNPUBLISHED_WORKTREE_PUBLICATION_EPOCH } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { getRuntimeBrowserPageRegistry } from '../../browser/client-pages/runtime-browser-page-registry'
+import { listEngineBrowserTabs } from '../../session-lifecycle/projection/headless-browser-tab-persisted-props'
 import { getMobileSessionTabOrderIds } from '../../session-lifecycle/projection/mobile-session-tab-merge'
 import { readCreatedWorkspaceLaunch } from '../../../agent-launch/agent-launch-created-workspace'
 import type { AgentSenderRevision } from '../../../../shared/orchestration/mailbox/agent-sender-associations'
@@ -261,12 +262,16 @@ export abstract class MioRuntimeWithScheduleMobileSessionTabsChanged extends Mio
   protected getListedBrowserTabsByPageId(worktreeId: string): Map<string, BrowserTabInfo> {
     const liveTabs = this.agentBrowserBridge?.tabList?.(worktreeId).tabs ?? []
     const byPageId = new Map(liveTabs.map((tab) => [tab.browserPageId, tab]))
-    for (const [index, page] of getRuntimeBrowserPageRegistry(this)
-      .listPages(worktreeId)
-      .entries()) {
+    let nextIndex = liveTabs.length
+    for (const tab of listEngineBrowserTabs(worktreeId)) {
+      if (!byPageId.has(tab.browserPageId)) {
+        byPageId.set(tab.browserPageId, { ...tab, index: nextIndex++ })
+      }
+    }
+    for (const page of getRuntimeBrowserPageRegistry(this).listPages(worktreeId)) {
       byPageId.set(page.browserPageId, {
         browserPageId: page.browserPageId,
-        index: liveTabs.length + index,
+        index: nextIndex++,
         url: page.url,
         title: page.title,
         active: page.active,

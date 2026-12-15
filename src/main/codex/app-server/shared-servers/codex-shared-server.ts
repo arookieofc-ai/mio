@@ -19,16 +19,17 @@ import { CodexSharedServerTurns } from './codex-shared-server-turns'
 import { stopCodexLeaseWriter } from './codex-shared-server-writer-stop'
 import { CodexSharedServerRouter } from './codex-shared-server-router'
 import { retiringHungCodexServers } from './codex-shared-server-hang-watch'
+import { refuseUnownedCodexFrame } from './codex-shared-server-refusal'
 
 const RELEASE_REQUEST_TIMEOUT_MS = 5_000
 const INITIALIZE_TIMEOUT_MS = 15_000
-const NO_OWNER_ERROR_CODE = -32000
 
 /** One Codex app-server many chats lease; each chat's threads route to that chat alone. */
 export class CodexSharedServer implements CodexSharedLeaseHost {
   readonly leases = new Set<CodexSharedServerLease>()
   /** Not offered to new chats; stops once its last chat leaves. */
   draining = false
+  initializeResult: unknown
   private physical: CodexAppServerConnection | null = null
   private hasExited = false
   private reaping: Promise<void> | null = null
@@ -78,7 +79,10 @@ export class CodexSharedServer implements CodexSharedLeaseHost {
     })
     this.physical = connection
     try {
-      await initializeCodexAppServerConnection(connection, INITIALIZE_TIMEOUT_MS)
+      this.initializeResult = await initializeCodexAppServerConnection(
+        connection,
+        INITIALIZE_TIMEOUT_MS
+      )
     } catch (error) {
       // A server that never initialized serves nobody; the next chat gets a fresh one.
       this.draining = true
@@ -319,14 +323,8 @@ export class CodexSharedServer implements CodexSharedLeaseHost {
     return (await this.physical.close()) && this.physical.closeResult?.root === 'exited'
   }
 
-  refuse(frame: CodexSharedServerFrame): void {
-    if (frame.kind === 'request' && !this.closed) {
-      this.physical?.respondWithError(
-        frame.request.id,
-        NO_OWNER_ERROR_CODE,
-        'no Mio chat holds this thread'
-      )
-    }
+  refuse = (frame: CodexSharedServerFrame): void => {
+    refuseUnownedCodexFrame(this.physical, this.closed, frame)
   }
 
   private onExit(error: Error): void {

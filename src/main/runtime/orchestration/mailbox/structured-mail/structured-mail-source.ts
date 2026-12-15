@@ -120,6 +120,12 @@ export function structuredMailSource(input: {
     const agreed = values.every((value) => value?.relation === relation)
     const workerReports =
       !accepted && agreed && values.every((value) => value && reportsToConversation(value))
+    const deliveryId = workerReports ? values[0]?.workerDispatch?.creator_answer_delivery_id : null
+    const answerDeliveryId =
+      deliveryId &&
+      values.every((value) => value?.workerDispatch?.creator_answer_delivery_id === deliveryId)
+        ? deliveryId
+        : undefined
     const askAnswers = group.every(({ message }) =>
       answersConversationAsk(input.db, message, input.sessionId)
     )
@@ -128,7 +134,8 @@ export function structuredMailSource(input: {
       ...((accepted?.relation ?? relation) && agreed
         ? { relation: accepted?.relation ?? relation }
         : {}),
-      ...(workerReports || askAnswers ? { toConversation: true as const } : {})
+      ...(workerReports || askAnswers ? { toConversation: true as const } : {}),
+      ...(answerDeliveryId ? { answerDeliveryId } : {})
     })
   }
   return {

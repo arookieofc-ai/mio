@@ -77,6 +77,8 @@ export function hostTestRestingOptionsJournal(
 ) {
   return {
     reads: {
+      cursor: async () => ({ epoch: 'test', sequence: items.length }),
+      usageLimitCut: async () => null,
       threadGoalSource: async () => ({ goal: null, row: null }),
       contextUsage: async () => null,
       contextFloor: async () => null

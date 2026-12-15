@@ -42,7 +42,9 @@ export async function botChatFor(
     return refused(refusal)
   }
   // A DM that ran in the bot's Chat, then given its own chat, opens one rather than keep the Chat.
-  const linked = findLink(store, key)
+  const found = findLink(store, key)
+  // Ignore links owned by another bot so a moved connector opens this bot's own chat.
+  const linked = found && (!found.link.bot || found.link.bot.botId === bot.botId) ? found : null
   if (bot.kind === 'bot' && linked && linked.link.bot?.kind !== 'bot-chat') {
     return linkedChat(linked.workspace.worktreeId, linked.link)
   }

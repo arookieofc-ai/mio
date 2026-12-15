@@ -15,6 +15,7 @@ import { useNativeChatDictation } from '../../native-chat/composer/editor/use-na
 import { NativeChatComposerNotices } from '../../native-chat/composer/controls/NativeChatComposerNotices'
 import { useBotItemCommentNotices } from './use-bot-item-comment-notices'
 import { NativeChatPromptEditor } from '../../native-chat/composer/editor/NativeChatPromptEditor'
+import { NativeChatTextAttachmentScope } from '../../native-chat/media/text/NativeChatTextAttachments'
 import { useNativeChatComposerKeyDown } from '../../native-chat/composer/editor/use-native-chat-composer-keydown'
 import { NativeChatComposerMenus } from '../../native-chat/composer/pickers/NativeChatComposerMenus'
 import { NativeChatComposerRoomProvider } from '../../native-chat/NativeChatComposerRoomProvider'
@@ -302,41 +303,20 @@ function BotItemCommentField({
       keyDown(event)
     }
   })
-  const settle = (): void => {
-    if (input.current) {
-      events.onImeSettled(input.current)
-    }
-  }
   const editorCompositionStart = useLatestHandler(() => ime.setComposing(true))
   const editorCompositionEnd = useLatestHandler(() => {
     ime.setComposing(false)
-    settle()
+    if (input.current) {
+      events.onImeSettled(input.current)
+    }
   })
   const editorBlur = useLatestHandler(() => {
     const composing = ime.isComposing()
     ime.reset()
-    if (composing) {
-      settle()
+    if (composing && input.current) {
+      events.onImeSettled(input.current)
     }
   })
-  const focusAtEnd = (event: React.MouseEvent<HTMLDivElement>): void => {
-    const target = event.target
-    const control =
-      target instanceof Element
-        ? target.closest(
-            '[contenteditable], textarea, button, a, input, select, [role="button"], [tabindex]'
-          )
-        : null
-    if (
-      !input.current ||
-      // Only controls inside the card keep the click; the item pane around it is focusable too.
-      (control && event.currentTarget.contains(control)) ||
-      window.getSelection()?.toString()
-    ) {
-      return
-    }
-    caretToEnd()
-  }
   return (
     // Click-to-focus for the padding; the editor itself stays the keyboard target.
     // The chat composer's surface: attach, the text, then mic and send at its foot.
@@ -344,7 +324,24 @@ function BotItemCommentField({
       <div
         ref={box}
         data-native-chat-composer-scope={scopeKey}
-        onClick={focusAtEnd}
+        onClick={(event) => {
+          const target = event.target
+          const control =
+            target instanceof Element
+              ? target.closest(
+                  '[contenteditable], textarea, button, a, input, select, [role="button"], [tabindex]'
+                )
+              : null
+          if (
+            !input.current ||
+            // Only controls inside the card keep the click; the item pane around it is focusable too.
+            (control && event.currentTarget.contains(control)) ||
+            window.getSelection()?.toString()
+          ) {
+            return
+          }
+          caretToEnd()
+        }}
         className={cn(
           'mx-3 mb-3 mt-2 flex shrink-0 cursor-text flex-col rounded-xl border border-chat-composer-border bg-chat-composer-surface p-2 shadow-xs',
           reply.glowing && 'native-chat-composer-glow'
@@ -369,6 +366,7 @@ function BotItemCommentField({
                 key={attachment.id}
                 attachment={attachment}
                 hostEnvironmentId={attachTo?.runtimeEnvironmentId ?? undefined}
+                stagedScope={scopeKey}
                 number={index + 1}
                 onRemove={attachments.removeImageAttachment}
               />
@@ -378,31 +376,33 @@ function BotItemCommentField({
         <div className={cn('flex flex-wrap items-end gap-0.5', nav && BOT_ITEM_TOOL_ROW_TOUCH_FIT)}>
           {takesFiles ? <NativeChatAttachButton onAttach={fileDrops.pickAttachments} /> : null}
           <div ref={field} className={cn('min-w-0 flex-1', layout.slot)}>
-            <NativeChatPromptEditor
-              key={scopeKey}
-              scopeKey={scopeKey}
-              imageRow={imageRow}
-              inputRef={input}
-              isComposing={ime.isComposing}
-              initialValue={draft}
-              disabled={false}
-              aria-label={t('bots.items.comment.label', 'Comment')}
-              aria-expanded={mentions.autocomplete.mode !== 'none'}
-              aria-controls={mentions.autocomplete.mode !== 'none' ? picker.listboxId : undefined}
-              placeholder={reply.placeholder}
-              onChange={editorChange}
-              onSelect={editorSelect}
-              onPasteCapture={editorPaste}
-              onKeyDownCapture={editorKeyDown}
-              onCompositionStart={editorCompositionStart}
-              onCompositionEnd={editorCompositionEnd}
-              onBlur={editorBlur}
-              className={cn(
-                'scrollbar-sleek block overflow-y-auto bg-transparent py-1.5 text-[13px] leading-5 text-chat-foreground-strong outline-none [&_p.is-editor-empty:only-child]:before:!h-auto [&_p.is-editor-empty:only-child]:before:mr-[-100%] [&_p.is-editor-empty:only-child]:before:w-full [&_p.is-editor-empty:only-child]:before:truncate',
-                layout.inset,
-                layout.height
-              )}
-            />
+            <NativeChatTextAttachmentScope enabled draftScopeKey={scopeKey}>
+              <NativeChatPromptEditor
+                key={scopeKey}
+                scopeKey={scopeKey}
+                imageRow={imageRow}
+                inputRef={input}
+                isComposing={ime.isComposing}
+                initialValue={draft}
+                disabled={false}
+                aria-label={t('bots.items.comment.label', 'Comment')}
+                aria-expanded={mentions.autocomplete.mode !== 'none'}
+                aria-controls={mentions.autocomplete.mode !== 'none' ? picker.listboxId : undefined}
+                placeholder={reply.placeholder}
+                onChange={editorChange}
+                onSelect={editorSelect}
+                onPasteCapture={editorPaste}
+                onKeyDownCapture={editorKeyDown}
+                onCompositionStart={editorCompositionStart}
+                onCompositionEnd={editorCompositionEnd}
+                onBlur={editorBlur}
+                className={cn(
+                  'scrollbar-sleek block overflow-y-auto bg-transparent py-1.5 text-[13px] leading-5 text-chat-foreground-strong outline-none [&_p.is-editor-empty:only-child]:before:!h-auto [&_p.is-editor-empty:only-child]:before:mr-[-100%] [&_p.is-editor-empty:only-child]:before:w-full [&_p.is-editor-empty:only-child]:before:truncate',
+                  layout.inset,
+                  layout.height
+                )}
+              />
+            </NativeChatTextAttachmentScope>
           </div>
           {/* The buttons' height, so the arrows center on + and send rather than on their trimmed margins. */}
           {nav ? (

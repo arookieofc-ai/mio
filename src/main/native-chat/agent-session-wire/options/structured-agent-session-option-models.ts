@@ -1,5 +1,6 @@
 // Include unlisted current models without inferred capabilities, for both live and resting reads.
 
+import type { AgentSessionCapabilities } from '../../../../shared/agent-session/capabilities/agent-session-capabilities'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
@@ -27,6 +28,30 @@ export type StructuredAgentSessionRestingOptions = Pick<
 > & {
   inventory: AgentSessionModelCatalogResult
   fallback: AgentSessionOptionsResult['models']
+}
+
+export function structuredAgentSessionInputCapabilities(
+  capabilities: AgentSessionCapabilities | null,
+  liveSteerCommand: boolean | undefined,
+  live: StructuredAgentSessionLiveOptions | null,
+  options: Pick<AgentSessionOptionsResult, 'steering' | 'acceptsImages'>
+): Pick<
+  AgentSessionOptionsResult,
+  'conversationCommands' | 'compactInstructions' | 'steering' | 'acceptsImages'
+> {
+  return {
+    conversationCommands: capabilities?.compact ? ['clear', 'compact'] : ['clear'],
+    ...(capabilities?.compact && capabilities.compactInstructions
+      ? { compactInstructions: true }
+      : {}),
+    // Hermes advertises /steer only after its command list arrives.
+    steering: liveSteerCommand
+      ? (live?.steering ?? 'queue')
+      : capabilities?.steering === 'inject' && options.steering === 'queue'
+        ? 'queue'
+        : capabilities?.steering,
+    acceptsImages: capabilities?.imagePrompts === true && options.acceptsImages !== false
+  }
 }
 
 export function structuredAgentSessionOptionModels<TModel extends AgentSessionModelOption>(

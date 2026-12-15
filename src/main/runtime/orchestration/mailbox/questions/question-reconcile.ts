@@ -32,8 +32,11 @@ const QUESTION_KINDS: readonly QuestionKind[] = ['worker-ask', 'remote-ask', 'bo
 
 /** Writes the notice and the question's outcome, inside the decision's transaction. 'unverified'
  *  leaves the question awaiting: its asker can't be resolved yet, so a later edge tries again.
- *  'sending': the notice goes to a paired computer, which records the outcome once it lands. */
-export type QuestionNoticeWriter = (notice: QuestionNotice) => 'told' | 'unverified' | 'sending'
+ *  'sending': the notice goes to a paired computer, which records the outcome once it lands.
+ *  'held': its taker waits on a person and may still answer, so it stays awaiting for its end. */
+export type QuestionNoticeWriter = (
+  notice: QuestionNotice
+) => 'told' | 'unverified' | 'sending' | 'held'
 
 // Takers that never run again: a caller with no agent behind it, or a drop.
 const NEVER_RUNS = /^(shell|reply|mio|dropped:.*)$/

@@ -65,7 +65,7 @@ export type JournalStepOutcome =
     }
   | {
       kind: 'dropped'
-      reason?: 'turn-settled' | 'item-settled'
+      reason?: 'turn-settled' | 'item-settled' | 'request-pending'
       turnItemId?: string
       stopped?: true
     }

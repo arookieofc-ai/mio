@@ -99,7 +99,16 @@ export class RuntimeWorktreeLineageController {
     ) {
       throw new RuntimeLineageError(LINEAGE_PARENT_AMBIGUOUS, formatAmbiguousCwdParentMessage())
     }
-    return retained
+    const ctx = input?.orchestrationContext
+    return ctx?.taskId
+      ? {
+          ...retained,
+          orchestrationProvenance: {
+            taskId: ctx.taskId,
+            ...(ctx.orchestrationRunId ? { orchestrationRunId: ctx.orchestrationRunId } : {})
+          }
+        }
+      : retained
   }
 
   /** The parent a same-store create would infer from this caller context, as a ref for a child in
@@ -110,6 +119,7 @@ export class RuntimeWorktreeLineageController {
       WorktreeLineageInput,
       | 'envParentWorkspace'
       | 'callerTerminalHandle'
+      | 'callerAgentSessionId'
       | 'cwdParentWorktree'
       | 'cwdParentAmbiguous'
       | 'comment'

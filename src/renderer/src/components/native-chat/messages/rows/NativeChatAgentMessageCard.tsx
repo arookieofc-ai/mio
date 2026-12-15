@@ -20,6 +20,7 @@ import {
 import { agentMessageTranscriptText } from '../../../../../../shared/agent-session/view/messages/agent-message-display-text'
 import { agentMessagePreviewLine } from '../../../../../../shared/agent-session/view/messages/agent-message-preview-line'
 import { agentMessageSessionWorker } from '../../../../../../shared/agent-session/view/messages/agent-message-dispatch'
+import { senderBotMark } from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
 import {
   sessionWorkerIsRunning,
   type OrchestrationSessionWorker
@@ -101,7 +102,7 @@ export function NativeChatAgentMessageCard({
   const dispatchId = message.agentStartDispatchId ?? worker?.dispatchId
   const { shown, more } = agentMessageSendersShown(from)
   // Mail from several senders resolves each by its own address, as the sender names do.
-  const senderDispatchId = shown.length > 1 ? undefined : dispatchId
+  const senderDispatchId = shown.length > 1 ? undefined : message.agentStartDispatchId
   const canCopy = agentMessageCanCopy(text)
   const merged = message.mergedEvents ?? []
   const hasImages = message.blocks.some((block) => block.type === 'image-ref')
@@ -126,7 +127,7 @@ export function NativeChatAgentMessageCard({
       icon={
         <AgentMessageAvatar
           sender={sender}
-          dispatchId={dispatchId}
+          dispatchId={senderDispatchId}
           agentType={worker?.agent ?? view.agentType}
           worktreeId={worktreeId}
           target={target}
@@ -287,18 +288,12 @@ function AgentMessageAvatar({
   target?: RuntimeClientTarget
 }): React.JSX.Element {
   const bot = useAgentMessageSenderBot(sender, worktreeId, target, dispatchId)
-  return bot ? (
-    <BotAvatar bot={bot} className={BOT_TILE} />
-  ) : sender?.bot && sender.host ? (
-    // A paired computer's agent, which this computer's catalog doesn't hold.
-    <CarriedBotAvatar
-      name={sender.name ?? ''}
-      avatar={sender.botAvatar ?? null}
-      className={BOT_TILE}
-    />
-  ) : (
-    <AgentTypeIcon agentType={agentType} size={14} />
+  const mark = senderBotMark(
+    sender,
+    bot ? <BotAvatar bot={bot} className={BOT_TILE} /> : null,
+    ({ name, avatar }) => <CarriedBotAvatar name={name} avatar={avatar} className={BOT_TILE} />
   )
+  return mark ?? <AgentTypeIcon agentType={agentType} size={14} />
 }
 
 /** The worker's Dispatch as its host records it decides the badge, so a restarted worker never

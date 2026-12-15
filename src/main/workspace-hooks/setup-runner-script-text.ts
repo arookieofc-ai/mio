@@ -14,7 +14,8 @@ const WINDOWS_RUNNER_SHEBANG_REFUSAL = [
   ''
 ].join('\r\n')
 
-export function buildWindowsRunnerScript(script: string): string {
+// Hooks stop at the first failing line; a precheck runs every line and reports the last one's code, as sh does.
+export function buildWindowsRunnerScript(script: string, failFast = true): string {
   // Inherited delayed expansion would consume literal ! characters in user scripts.
   const header = '@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\n'
   // cmd /c reports the last command's code, not ERRORLEVEL, when exit /b runs inside a ( ) block.
@@ -48,7 +49,8 @@ export function buildWindowsRunnerScript(script: string): string {
       emitted !== command && continuesOnNextLine(emitted, 0)
         ? emitted.slice(0, -1).trimEnd()
         : emitted,
-      state
+      state,
+      failFast
     )
     runnerScript += line.text
     state = line.state
@@ -56,7 +58,7 @@ export function buildWindowsRunnerScript(script: string): string {
 
   // A ^ on the last line continues into nothing, so cmd drops it.
   return continuedCommand
-    ? `${runnerScript}${buildRunnerLine(continuedCommand.slice(0, -1).trimEnd(), state).text}`
+    ? `${runnerScript}${buildRunnerLine(continuedCommand.slice(0, -1).trimEnd(), state, failFast).text}`
     : runnerScript
 }
 
@@ -64,14 +66,15 @@ type CmdParseState = { blockDepth: number; inForSet: boolean }
 
 function buildRunnerLine(
   command: string,
-  state: CmdParseState
+  state: CmdParseState,
+  failFast: boolean
 ): { text: string; state: CmdParseState } {
   if (!command) {
     return { text: '\r\n', state }
   }
   const line = callEachCommand(command, state)
   // exit /b keeps ERRORLEVEL. No check before a block's body, inside a for set, or after a comment.
-  const skipCheck = line.isComment || line.opensBlock || line.state.inForSet
+  const skipCheck = !failFast || line.isComment || line.opensBlock || line.state.inForSet
   return {
     text: `${line.text}\r\n${skipCheck ? '' : 'if errorlevel 1 exit /b\r\n'}`,
     state: line.state

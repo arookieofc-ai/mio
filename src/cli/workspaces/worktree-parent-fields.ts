@@ -4,6 +4,7 @@ import type {
   CrossStoreInferredSource,
   CrossStoreParentRef
 } from '../../shared/worktree/lineage-types'
+import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import {
   assertFolderParentSetSupported,
   supportsCrossStoreLineage
@@ -15,7 +16,7 @@ import { resolveWorktreeCreateCwdContext } from '../workspace-selection/workspac
 import { mayNameFolderWorkspace } from '../workspace-selection/folder-workspace-selector'
 import { parentCwdNextSteps, withWorktreeSelectorRecovery } from './worktree-selector-recovery'
 import { getOptionalParentSelector } from '../workspace-selection/caller-folder-workspace'
-import type { CreateParentSelector } from './worktree-create-parent-selector'
+import { getEnvParentWorkspace, type CreateParentSelector } from './worktree-create-parent-selector'
 import {
   resolveCrossEnvironmentParent,
   resolveParentEnvironment
@@ -66,17 +67,17 @@ export async function resolveCreateParentFields(
     noParent
   }
   if (client.isRemote) {
+    const callerAgentSessionId = readInjectedAgentSessionId()
     const inferParent =
       !explicitParent.parentWorktree && !explicitParent.parentWorkspace && !noParent
+    const caller = {
+      envParentWorkspace: inferParent ? inferredParent : getEnvParentWorkspace(),
+      callerTerminalHandle: args.callerTerminalHandle,
+      ...(callerAgentSessionId ? { callerAgentSessionId } : {})
+    }
     return {
       ...targetParent,
-      ...(inferParent
-        ? await inferCallerCrossStoreParent(
-            client,
-            { envParentWorkspace: inferredParent, callerTerminalHandle: args.callerTerminalHandle },
-            args.cwd
-          )
-        : {})
+      ...(inferParent ? await inferCallerCrossStoreParent(client, caller, args.cwd) : {})
     }
   }
   return {
@@ -89,12 +90,18 @@ export async function resolveCreateParentFields(
   }
 }
 
+type RemoteCallerContext = {
+  envParentWorkspace?: string
+  callerTerminalHandle?: string
+  callerAgentSessionId?: string
+}
+
 /** No parent flag against a server: this machine's Mio resolves the caller's env, terminal and cwd
  * context exactly as its same-machine create would. Short of a valid parent it creates unnested with
  * one note, and noParent keeps the server's own create-time inference from nesting it anyway. */
 async function inferCallerCrossStoreParent(
   client: RuntimeClient,
-  context: { envParentWorkspace: string | undefined; callerTerminalHandle: string | undefined },
+  context: RemoteCallerContext,
   cwd: string
 ): Promise<Record<string, unknown>> {
   // Optional nesting must not hold up the server create behind a stalled Mio on this machine.
@@ -113,7 +120,12 @@ async function inferCallerCrossStoreParent(
       return {}
     }
   )
-  if (!context.envParentWorkspace && !context.callerTerminalHandle && !cwdContext.parentWorktree) {
+  if (
+    !context.envParentWorkspace &&
+    !context.callerTerminalHandle &&
+    !context.callerAgentSessionId &&
+    !cwdContext.parentWorktree
+  ) {
     return {}
   }
   const notNested = (reason: string): Record<string, unknown> => {

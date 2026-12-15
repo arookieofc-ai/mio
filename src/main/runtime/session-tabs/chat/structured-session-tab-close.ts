@@ -17,6 +17,7 @@ import type {
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
 import type { BrowserSessionTabSelectionOptions } from '../../browser/tabs/browser-tab-create-publication'
 import { getRuntimeBrowserPageRegistry } from '../../browser/client-pages/runtime-browser-page-registry'
+import { hasRuntimeBrowserEngineSessionTab } from '../../browser/installation/runtime-browser-commands-factory'
 import { applyBrowserSessionTabSelection } from '../../browser/tabs/browser-session-tab-selection-snapshot'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionCloseCause } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-host-lifetime'
@@ -192,7 +193,8 @@ export abstract class MioRuntimeWithCloseStructuredAgentSessionTab extends MioRu
     // Client-placed pages use the registry, not offscreen backing.
     if (
       !this.offscreenBrowserBackend &&
-      !getRuntimeBrowserPageRegistry(this).getPage(browserPageId)
+      !getRuntimeBrowserPageRegistry(this).getPage(browserPageId) &&
+      !hasRuntimeBrowserEngineSessionTab(worktreeId, browserPageId)
     ) {
       return
     }

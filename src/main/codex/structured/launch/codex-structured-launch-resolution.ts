@@ -147,6 +147,26 @@ export function codexStructuredLaunchPart(
       basis.permissionMode === 'own'
         ? {}
         : { permissionPolicy: codexStructuredPermissionPolicy(basis.permissionMode ?? 'ask') }
+    const threadIdentity = async () => {
+      // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
+      // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
+      // Ephemeral read-only threads are never saved to disk, so a cold retry always replaces them.
+      const supersedeIfUnsaved =
+        resumeThreadId !== null &&
+        head?.origin === 'created' &&
+        (basis.readOnly !== null ||
+          (await nothingExchangedOn(
+            deps.savedSession,
+            record.sessionId,
+            resumeThreadId,
+            head.mintedAtFence
+          )))
+      return {
+        resumeThreadId,
+        ...(supersedeIfUnsaved ? { supersedeIfUnsaved } : {}),
+        ...(basis.readOnly ? { ephemeral: true as const } : {})
+      }
+    }
     if (basis.remoteAgent) {
       const remoteAgent = basis.remoteAgent
       const localShell = remoteAgent.localShell && !basis.readOnly
@@ -156,21 +176,11 @@ export function codexStructuredLaunchPart(
           args: ['app-server'],
           codexHome: null,
           remoteAgent: { ...remoteAgent, localShell },
-          resumeThreadId,
+          ...(await threadIdentity()),
           ...(model ? { model } : {}),
           ...permission,
           ...(basis.readOnly
             ? { readOnly: basis.readOnly, threadConfig: codexReadOnlyThreadConfig(basis.readOnly) }
-            : {}),
-          ...(head?.origin === 'created' && resumeThreadId
-            ? {
-                supersedeIfUnsaved: await nothingExchangedOn(
-                  deps.savedSession,
-                  record.sessionId,
-                  resumeThreadId,
-                  head.mintedAtFence
-                )
-              }
             : {}),
           developerInstructions: [
             'This session runs on the SSH server. Use the built-in tools for all project work.',
@@ -248,17 +258,6 @@ export function codexStructuredLaunchPart(
       }
       threadConfig['mcp_servers.mio_ssh.required'] = true
     }
-    // Codex saves a thread at its first turn; one that exchanged a turn lost its history, not nothing.
-    // Turns written since this thread's creation fence ran on it, even before Codex echoed the send.
-    const supersedeIfUnsaved =
-      resumeThreadId !== null &&
-      head?.origin === 'created' &&
-      (await nothingExchangedOn(
-        deps.savedSession,
-        record.sessionId,
-        resumeThreadId,
-        head.mintedAtFence
-      ))
     return {
       launch: {
         command,
@@ -270,8 +269,7 @@ export function codexStructuredLaunchPart(
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
         args: [...prefixArgs, ...codexMioHooksOffArgs(codexHome), ...args, 'app-server'],
         codexHome: accountHome.path,
-        resumeThreadId,
-        ...(supersedeIfUnsaved ? { supersedeIfUnsaved } : {}),
+        ...(await threadIdentity()),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(tools.directSsh ? { directSsh: true } : {}),
         ...permission,

@@ -155,7 +155,7 @@ describe('Tauri browser automation engine', () => {
     )
   })
 
-  it('sets basic-auth credentials as a preemptive header', async () => {
+  it('scopes basic-auth credentials to the page through the native handler', async () => {
     await executeTauriBrowserClientAutomation('page-1', 1, 'browser.snapshot', {})
     const value = await executeTauriBrowserClientAutomation('page-1', 1, 'browser.setCredentials', {
       user: 'alice',
@@ -163,15 +163,24 @@ describe('Tauri browser automation engine', () => {
     })
     expect(value).toEqual({ applied: true })
     expect(native.invoke).toHaveBeenCalledWith(
-      'mio_browser_cdp',
+      'mio_browser_set_http_auth_credentials',
       expect.objectContaining({
         args: expect.objectContaining({
           browserPageId: 'page-1',
-          method: 'Network.setExtraHTTPHeaders',
-          params: { headers: { Authorization: `Basic ${btoa('alice:s3cret')}` } }
+          username: 'alice',
+          password: 's3cret'
         })
       })
     )
+    expect(
+      native.invoke.mock.calls.some(
+        ([command, args]) =>
+          command === 'mio_browser_cdp' &&
+          isRecord(args) &&
+          isRecord(args.args) &&
+          args.args.method === 'Network.setExtraHTTPHeaders'
+      )
+    ).toBe(false)
   })
 
   it('rejects credentials without a user', async () => {
@@ -226,7 +235,7 @@ describe('Tauri browser automation engine', () => {
       name: 'probe1',
       value: 'cv'
     })
-    expect(result).toEqual({ success: true })
+    expect(result).toEqual({ set: true })
     expect(seen.length).toBe(1)
   })
 

@@ -23,7 +23,10 @@ export const isUsageLimitChatOpen = (store: OpenChats, id: string): boolean =>
 
 /** Everything but a reset to wait for: Mio would continue this cut once it has one. */
 export function usageLimitCutContinuable(
-  host: Pick<UsageLimitContinueDeps['host'], 'store' | 'usageLimitAutoContinue'>,
+  host: Pick<
+    UsageLimitContinueDeps['host'],
+    'store' | 'usageLimitAutoContinue' | 'ephemeralSession'
+  >,
   id: string,
   cut: HostUsageLimitCut
 ): boolean {
@@ -31,6 +34,7 @@ export function usageLimitCutContinuable(
   return (
     cut.chain < USAGE_LIMIT_CONTINUE_CHAIN_LIMIT &&
     host.usageLimitAutoContinue?.isEnabled() === true &&
+    host.ephemeralSession?.(id) !== true &&
     record !== null &&
     record.location.executionHostId === host.store.hostId &&
     !host.usageLimitAutoContinue?.isWorkspaceAsleep(record.location.workspaceId) &&

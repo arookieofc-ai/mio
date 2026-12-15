@@ -137,6 +137,13 @@ export function runtimePairingRepairRoute(
   return isRepairableWithAccessLink(environment) ? 'access-link' : 'connect'
 }
 
+/** A user-paired host reached directly; Mio has no relay endpoint that keeps its own recovery. */
+export function isDirectUserPairedRuntimeEnvironment(
+  environment: Pick<PublicKnownRuntimeEnvironment, 'source' | 'miodDeployment'>
+): boolean {
+  return runtimePairingRepairRoute(environment) === 'access-link'
+}
+
 /** A WSL distro added as a host; keyed by its deployment record's kind, never by its name. */
 export function isWslHostRuntimeEnvironment<
   T extends { miodDeployment?: MiodDeploymentLink | null }

@@ -5,6 +5,16 @@ import { createRichMarkdownExtensions } from '../../rich-markdown/schema/rich-ma
 import { createRichMarkdownEditorCodec } from '../../rich-markdown/document/rich-markdown-source-transport'
 import { getMarkdownRichModeUnsupportedReason } from './markdown-rich-mode'
 
+function createTestEditor(markdown: string): Editor {
+  const codec = createRichMarkdownEditorCodec()
+  return new Editor({
+    element: null,
+    extensions: createRichMarkdownExtensions({ codec }),
+    content: encodeRawMarkdownHtmlForRichEditor(markdown, codec),
+    contentType: 'markdown'
+  })
+}
+
 function roundTripMarkdown(content: string): string {
   const codec = createRichMarkdownEditorCodec()
   const editor = new Editor({
@@ -130,6 +140,39 @@ describe('rich markdown round trip', () => {
     expect(once).toBe(expected)
     expect(roundTripMarkdown(once)).toBe(expected)
   })
+
+  it('keeps the parent bullet a paragraph when Enter then Tab leaves an empty nested bullet', () => {
+    const editor = createTestEditor('- one\n- two\n')
+    try {
+      editor.commands.setTextSelection('- one'.length + 1)
+      expect(editor.state.selection.$from.parentOffset).toBe('one'.length)
+      expect(editor.commands.splitListItem('listItem')).toBe(true)
+      expect(editor.commands.sinkListItem('listItem')).toBe(true)
+      const reopened = createTestEditor(editor.getMarkdown())
+      try {
+        expect(reopened.getJSON()).toEqual(editor.getJSON())
+      } finally {
+        reopened.destroy()
+      }
+    } finally {
+      editor.destroy()
+    }
+  })
+
+  it.each(['- a\n\n  ---\n- b', '- a\n\n  b\n\n  - \n- c'])(
+    'does not turn list item text above a dash line into a heading in %j',
+    (source) => {
+      const editor = createTestEditor(source)
+      const reopened = createTestEditor(editor.getMarkdown())
+      try {
+        expect(JSON.stringify(editor.getJSON())).not.toContain('heading')
+        expect(reopened.getJSON()).toEqual(editor.getJSON())
+      } finally {
+        reopened.destroy()
+        editor.destroy()
+      }
+    }
+  )
 
   it('preserves a standalone image as its own block', () => {
     expect(roundTripMarkdown('Intro\n\n![shot](shot.png)\n\nOutro\n')).toBe(

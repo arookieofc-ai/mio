@@ -17,9 +17,6 @@ const EMPTY_COLLAPSED_FILES = new Set<string>()
 export function useFileSearchPanel(explorerView: 'files' | 'search') {
   const activeWorktree = useActiveWorktree()
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const openFile = useAppStore((s) => s.openFile)
-  const setPendingEditorReveal = useAppStore((s) => s.setPendingEditorReveal)
-
   const searchState = useAppStore((s) =>
     activeWorktreeId ? s.fileSearchStateByWorktree[activeWorktreeId] : null
   )
@@ -233,17 +230,19 @@ export function useFileSearchPanel(explorerView: 'files' | 'search') {
       if (!deferredResultsAreCurrent) {
         return
       }
+      const { openFile, setMarkdownViewMode, setPendingEditorReveal } = useAppStore.getState()
       openMatchResult({
         resultOwner: deferredSearchResults.owner,
         fileResult,
         match,
         openFile,
+        setMarkdownViewMode,
         setPendingEditorReveal,
         revealRafRef,
         revealInnerRafRef
       })
     },
-    [deferredSearchResults.owner, openFile, setPendingEditorReveal, deferredResultsAreCurrent]
+    [deferredSearchResults.owner, deferredResultsAreCurrent]
   )
 
   return {

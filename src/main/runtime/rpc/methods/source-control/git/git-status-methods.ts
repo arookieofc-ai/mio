@@ -3,6 +3,7 @@ import type { GitConflictOperation } from '../../../../../../shared/git/status/g
 import {
   GitStatusParams,
   GitSubmoduleStatus,
+  GitUpstreamStatusParams,
   WorktreeSelector
 } from '../../../../../../shared/rpc-contract/source-control/git-params'
 import { defineMethod } from '../../../core'
@@ -88,6 +89,17 @@ export const GIT_STATUS_METHODS = [
       projectConflictOperation(
         await runtime.getRuntimeGitConflictOperation(params.worktree),
         clientCapabilities
+      )
+  }),
+  defineMethod({
+    name: 'git.upstreamStatus',
+    permission: 'workspace',
+    params: GitUpstreamStatusParams,
+    handler: async (params, { runtime }) =>
+      runtime.getRuntimeGitUpstreamStatus(
+        params.worktree,
+        params.pushTarget,
+        params.divergedProbeMode ? { divergedProbeMode: params.divergedProbeMode } : undefined
       )
   })
 ]

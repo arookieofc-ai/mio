@@ -94,6 +94,9 @@ export function folderWorkspaceToWorktree(folderWorkspace: FolderWorkspace): Wor
     id: folderWorkspaceKey(folderWorkspace.id),
     repoId: folderWorkspaceRepoId(folderWorkspace.projectGroupId),
     ...(creatorProvenance ? { creatorProvenance } : {}),
+    ...(folderWorkspace.orchestrationProvenance
+      ? { orchestrationProvenance: folderWorkspace.orchestrationProvenance }
+      : {}),
     displayName: folderWorkspace.name,
     comment: folderWorkspace.comment,
     linkedIssue:

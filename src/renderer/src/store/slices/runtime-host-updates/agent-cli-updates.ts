@@ -24,6 +24,7 @@ import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/
 import { PrioritySemaphore } from '../../../../../shared/concurrency/priority-semaphore'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
+import { isRemovedRuntimeEnvironmentId } from '../../host-catalog/removed-runtime-host-rows'
 
 // Chat starts come in bursts; one ask per host in this window is enough.
 const CHECK_INTERVAL_MS = 10 * 60_000
@@ -72,7 +73,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
   const writeHost = (key: string, write: (host: AgentCliUpdateHost) => AgentCliUpdateHost) =>
     set((state) => {
       // A run result from a removed host must not list it again.
-      if (state.removedRuntimeEnvironmentIds.has(key)) {
+      if (isRemovedRuntimeEnvironmentId(key, state.removedRuntimeEnvironmentIds)) {
         return state
       }
       const next = new Map(state.agentCliUpdates)

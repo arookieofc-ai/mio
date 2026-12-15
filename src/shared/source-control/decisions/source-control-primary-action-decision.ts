@@ -114,6 +114,19 @@ export function resolveSourceControlPrimaryActionDecision(
         requiresForceWithLease: true
       }
     }
+    // Sync stops on whitespace twins: Pull merges both; Force Push only after Mio's own rebase.
+    if (inputs.divergedTwinsNextStep === 'force_push') {
+      return {
+        ...primaryAction('push', 'force_push_replaces', 'force_push'),
+        ahead: upstreamStatus.ahead,
+        behind: upstreamStatus.behind,
+        upstreamName: upstreamStatus.upstreamName,
+        requiresForceWithLease: true
+      }
+    }
+    if (inputs.divergedTwinsNextStep === 'pull') {
+      return { ...primaryAction('pull', 'pull_count'), count: upstreamStatus.behind }
+    }
     if (!pullSuppressed) {
       return {
         ...primaryAction('sync', 'sync_counts'),

@@ -40,6 +40,13 @@ export async function readLocalFileContent(
         ? (await readImageFileSignature(handle))?.mimeType
         : undefined)
     const sizeLimit = mimeType ? MAX_PREVIEWABLE_BINARY_SIZE : MAX_TEXT_FILE_SIZE
+    if (
+      !mimeType &&
+      stats.size > BINARY_PROBE_BYTES &&
+      isBinaryBuffer(await readLocalFilePrefix(handle, BINARY_PROBE_BYTES))
+    ) {
+      return { content: '', isBinary: true }
+    }
     if (stats.size > sizeLimit) {
       throw fileTooLargeError(stats.size, sizeLimit)
     }
@@ -52,13 +59,6 @@ export async function readLocalFileContent(
         isImage: true,
         mimeType
       }
-    }
-    // Probe large unknown binaries before allocating their whole body.
-    if (
-      stats.size > BINARY_PROBE_BYTES &&
-      isBinaryBuffer(await readLocalFilePrefix(handle, BINARY_PROBE_BYTES))
-    ) {
-      return { content: '', isBinary: true }
     }
     const buffer = await readLocalFileBounded(handle, sizeLimit, stats.size)
     if (isBinaryBuffer(buffer)) {

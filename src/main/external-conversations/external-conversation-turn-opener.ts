@@ -83,6 +83,33 @@ export function isConversationReport(body: AgentJournalRenderItem['body']): bool
   )
 }
 
+export function openerAnswerDeliveryId(
+  body: AgentJournalRenderItem['body'] | undefined,
+  conversation: { source: string; externalId: string }
+): string | undefined {
+  if (body?.kind !== 'message') {
+    return undefined
+  }
+  const matching = [
+    ...(body.connectorDelivery ? [body.connectorDelivery] : []),
+    ...(body.connectorClaim?.origin ?? [])
+  ].filter(
+    (stamp) =>
+      stamp.conversation.source === conversation.source &&
+      stamp.conversation.externalId === conversation.externalId
+  )
+  if (matching.length > 0) {
+    const first = matching[0]!.deliveryId
+    return matching.every((stamp) => stamp.deliveryId === first) ? first : undefined
+  }
+  if (!isConversationReport(body)) {
+    return undefined
+  }
+  const senders = body.from?.senders ?? []
+  const first = senders[0]?.answerDeliveryId
+  return first && senders.every((sender) => sender.answerDeliveryId === first) ? first : undefined
+}
+
 /** The latest turn's opening message, by position: the fallback when its id can't be resolved. */
 export function latestTurnOpener(
   items: readonly AgentJournalRenderItem[]

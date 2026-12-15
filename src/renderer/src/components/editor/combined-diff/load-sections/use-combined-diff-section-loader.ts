@@ -20,7 +20,7 @@ import {
   getDiffSectionLoadErrorResult
 } from './combined-diff-section-load-timeout'
 import { getInitialCombinedDiffSectionLoadIndices } from './combined-diff-initial-section-load'
-import { isUnchangedDiffSectionReload } from './combined-diff-section-load-state'
+import { hasUnsavedEdit, isUnchangedDiffSectionReload } from './combined-diff-section-load-state'
 import { isRetiredIndexPin, takeIndexPin } from './combined-diff-index-pin'
 import type { CombinedDiffSectionLoadRegistry } from './combined-diff-section-load-registry'
 import { acquireCombinedDiffSectionOperation } from './combined-diff-section-connection'
@@ -79,7 +79,12 @@ export function useCombinedDiffSectionLoader({
         return
       }
       deferredLoadRequestsRef.current.delete(index)
-      if (loadedIndicesRef.current.has(index) || loadingIndicesRef.current.has(index)) {
+      const section = sectionsRef.current[index]
+      if (
+        hasUnsavedEdit(section) ||
+        loadedIndicesRef.current.has(index) ||
+        loadingIndicesRef.current.has(index)
+      ) {
         return
       }
       const indexPins = pendingIndexOidReloadsRef.current
@@ -153,7 +158,7 @@ export function useCombinedDiffSectionLoader({
       // Sustained writes can invalidate every fetch; commit after one discard and refetch again to avoid starving visible updates.
       supersededLoadIndicesRef.current.delete(index)
       // User edits outrank incoming disk content.
-      if (sectionsRef.current[index]?.dirty) {
+      if (hasUnsavedEdit(sectionsRef.current[index])) {
         loadedIndicesRef.current.add(index)
         return
       }
@@ -197,11 +202,12 @@ export function useCombinedDiffSectionLoader({
           } catch {
             return prev
           }
-          return provenanceChanged
-            ? prev.map((section, i) =>
-                i === index && !section.dirty ? { ...section, operation } : section
-              )
-            : [...prev]
+          // An accepted reload, unchanged or not, is the refresh a stale baseline waits for.
+          return prev.map((section, i) =>
+            i === index && !hasUnsavedEdit(section) && (provenanceChanged || section.baselineStale)
+              ? { ...section, operation, baselineStale: undefined }
+              : section
+          )
         })
         return
       }
@@ -215,7 +221,7 @@ export function useCombinedDiffSectionLoader({
           return prev
         }
         return prev.map((s, i) =>
-          i === index && !s.dirty
+          i === index && !hasUnsavedEdit(s)
             ? {
                 ...s,
                 diffResult: storedResult,
@@ -225,6 +231,7 @@ export function useCombinedDiffSectionLoader({
                 loading: false,
                 error,
                 largeDiffRenderLimit,
+                baselineStale: undefined,
                 // Changed content needs a fresh generation because model paths otherwise retain the old snapshot.
                 contentGeneration: wasShowingContent
                   ? (s.contentGeneration ?? 0) + 1

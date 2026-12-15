@@ -93,7 +93,7 @@ export class DeviceRegistry extends DeviceRegistrySightings {
       // Widen advertised reach, never narrow it and break an off-host link already handed out.
       const widen =
         pairingReach === 'network' &&
-        (existing.pairingReach === 'this-computer' ||
+        (existing.pairingReach !== 'network' ||
           (options.restoresNetworkExposure === true && existing.restoresNetworkExposure !== true))
       // Removed on disk meanwhile: mint a fresh offer rather than hand out a revoked one.
       const offered = widen

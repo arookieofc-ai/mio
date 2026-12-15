@@ -1,6 +1,10 @@
 // Layout-owner windows draw main’s locally owned, held workspaces; paired servers remain mirror-owned. Local tab changes stay drawn until main answers (layout-owner-drawn-tab-holds). Records frames apply binding/title deltas directly and rebuild other changed workspaces from store. Startup/reopen/new/whole workspaces use full save/Loader builds (E2a/E2b).
 
-import { showFramePatch, withMovedTabsSelected } from '@/store/slices/tabs/moved-tab-selection'
+import {
+  showFramePatch,
+  withFramePatchSelections,
+  type FramePatchSelectionsTaken
+} from '@/store/slices/tabs/moved-tab-selection'
 import { useAppStore } from '@/store/index'
 import type { AppState } from '@/store/types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
@@ -40,7 +44,7 @@ import {
   type LayoutFrameTerminalQueries
 } from './layout-frame-terminal-panes'
 import { isTabPaneTreeHeld, onTabPaneTreeRedraw } from '../intents/layout-owner-pane-tree-holds'
-import { takeTabRowFields, type MovedTabSelection } from '../intents/layout-owner-pane-intents'
+import { takeTabRowFields } from '../intents/layout-owner-pane-intents'
 import {
   isDrawnGroupLayoutHeld,
   isDrawnTabHeld,
@@ -86,10 +90,10 @@ export function openWorkspaceLayoutFrameSync(
   let paneTreeKeys = new Set<string>()
   const paneStartsShown = framePaneFactsShown()
 
-  /** The moved tabs' selections this flush's writes took. */
-  let selectionsTaken: MovedTabSelection[] = []
+  /** The moved and followed tabs' selections this flush's writes took. */
+  let selectionsTaken: FramePatchSelectionsTaken[] = []
   const show = (patch: LayoutFrameBuildPatch, rebuiltWorkspaces?: readonly string[]): void => {
-    selectionsTaken.push(...showFramePatch(store, patch, rebuiltWorkspaces))
+    selectionsTaken.push(showFramePatch(store, patch, rebuiltWorkspaces))
   }
 
   // Each change against the cache's copy it applies to, before the frame replaces it.
@@ -222,7 +226,7 @@ export function openWorkspaceLayoutFrameSync(
       workspaceBuilt,
       rowFieldsTaken,
       held: holds.held,
-      selectTakenMovedTabs: (state) => withMovedTabsSelected(state, selectionsTaken)
+      selectTakenMovedTabs: (state) => withFramePatchSelections(state, selectionsTaken)
     })
     followHeldTabs()
   }

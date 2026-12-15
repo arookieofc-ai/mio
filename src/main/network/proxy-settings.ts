@@ -205,6 +205,12 @@ async function awaitProxySessionApplication(proxySession: ProxySession): Promise
   }
 }
 
+/** Synchronous readiness check: true only once the newest policy applied (or none is tracked). */
+export function isProxySessionApplicationReady(proxySession: ProxySession): boolean {
+  const state = sessionProxyApplications.get(proxySession)
+  return !state || (!state.retired && state.readiness === 'ready')
+}
+
 /** Readiness without waiting: true only once the newest policy applied (or none is tracked). */
 export function getProxySessionApplicationReadiness(
   proxySession: ProxySession
@@ -224,6 +230,9 @@ export function isProxySessionPinnedOverride(proxySession: ProxySession): boolea
   const state = sessionProxyApplications.get(proxySession)
   return state !== undefined && !state.retired && state.appliedKey !== null
 }
+
+export const proxySessionPolicyGeneration = (proxySession: ProxySession): unknown =>
+  sessionProxyApplications.get(proxySession)?.tail
 
 export function applyProxySettingsToSession(
   proxySession: ProxySession,

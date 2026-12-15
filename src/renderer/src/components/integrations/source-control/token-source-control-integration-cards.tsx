@@ -4,10 +4,18 @@ import {
   IntegrationCardDetails,
   IntegrationCardShell
 } from '../presentation/integration-card-shell'
-import { usePreflightCardStatuses } from './source-control-preflight-card-status'
+import {
+  usePreflightCardStatuses,
+  type ReviewProviderCardProps
+} from './source-control-preflight-card-status'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { tokenProviderStatusLabel } from './token-source-control-status'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
+import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
+import { getIntegrationHostScope } from '../../provider-accounts/provider-account-scope'
+import { useScopeServerName } from '../../provider-accounts/use-provider-host-scope'
+import { useIntegrationSubordinateRowClass } from '../presentation/integration-card-presentation'
 
 type TokenProvider = 'azureDevOps' | 'gitea'
 
@@ -151,13 +159,33 @@ const TOKEN_PROVIDERS: Record<
   }
 }
 
-function TokenSourceControlIntegrationCard({
-  provider
-}: {
-  provider: TokenProvider
-}): React.JSX.Element {
+function TokenProviderScope({ hostScope }: { hostScope: SettingsHostScope }): React.JSX.Element {
   const t = useTranslate()
-  const { statuses, unavailable, refresh } = usePreflightCardStatuses(provider)
+  const serverName = useScopeServerName(hostScope.target)
+  const className = useIntegrationSubordinateRowClass('text-xs')
+  return (
+    <ProviderHostScopeControl
+      labelPrefix={t(
+        'auto.components.settings.cli.source.control.integration.cards.account_scope_prefix',
+        'Account scope'
+      )}
+      scope={getIntegrationHostScope(hostScope.target, serverName, t)}
+      className={className}
+      followsHostPicker
+    />
+  )
+}
+
+function TokenSourceControlIntegrationCard({
+  provider,
+  hostScope,
+  pickedPreflight
+}: { provider: TokenProvider } & ReviewProviderCardProps): React.JSX.Element {
+  const t = useTranslate()
+  const { statuses, unavailable, unreachableNote, refresh } = usePreflightCardStatuses(
+    provider,
+    pickedPreflight
+  )
   const config = TOKEN_PROVIDERS[provider]
   const status = unavailable ? 'unavailable' : statuses[`${provider}Status`]
   const configured = status === 'configured'
@@ -181,9 +209,10 @@ function TokenSourceControlIntegrationCard({
     >
       {status !== 'checking' && !configured ? (
         <IntegrationCardDetails>
+          {hostScope ? <TokenProviderScope hostScope={hostScope} /> : null}
           <p className="text-xs text-muted-foreground">
             {status === 'unavailable'
-              ? config.unavailable(t)
+              ? (unreachableNote ?? config.unavailable(t))
               : status === 'not-configured'
                 ? config.setup(t)
                 : config.authFailed(t)}
@@ -215,15 +244,37 @@ function TokenSourceControlIntegrationCard({
             </Button>
           </div>
         </IntegrationCardDetails>
+      ) : status !== 'checking' && configured && hostScope ? (
+        <IntegrationCardDetails>
+          <TokenProviderScope hostScope={hostScope} />
+        </IntegrationCardDetails>
       ) : null}
     </IntegrationCardShell>
   )
 }
 
-export function AzureDevOpsIntegrationCard(): React.JSX.Element {
-  return <TokenSourceControlIntegrationCard provider="azureDevOps" />
+export function AzureDevOpsIntegrationCard({
+  hostScope,
+  pickedPreflight
+}: ReviewProviderCardProps): React.JSX.Element {
+  return (
+    <TokenSourceControlIntegrationCard
+      provider="azureDevOps"
+      hostScope={hostScope}
+      pickedPreflight={pickedPreflight}
+    />
+  )
 }
 
-export function GiteaIntegrationCard(): React.JSX.Element {
-  return <TokenSourceControlIntegrationCard provider="gitea" />
+export function GiteaIntegrationCard({
+  hostScope,
+  pickedPreflight
+}: ReviewProviderCardProps): React.JSX.Element {
+  return (
+    <TokenSourceControlIntegrationCard
+      provider="gitea"
+      hostScope={hostScope}
+      pickedPreflight={pickedPreflight}
+    />
+  )
 }

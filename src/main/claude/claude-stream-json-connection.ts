@@ -1,9 +1,13 @@
 import { isNonNullObject as isRecord } from '../../shared/validation/is-record'
-import { withMioClaudeChatEntrypoint } from '../../shared/agent-launch/startup/claude-chat-entrypoint'
 import { claudeStartupAnswerObservation } from './child-process/claude-startup-answer-observation'
 import type { ProviderProcessSpawner } from '../provider-process/provider-process-spawn'
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk'
-import type { CanUseTool, OnUserDialog, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type {
+  CanUseTool,
+  OnElicitation,
+  OnUserDialog,
+  SDKUserMessage
+} from '@anthropic-ai/claude-agent-sdk'
 import { spawnProcess } from '@mio/process-host'
 import { buildClaudeChildProcessEnv } from './child-process/claude-child-process-environment'
 import { withoutInheritedClaudeConfigDir } from './structured/launch/claude-config-dir-pin'
@@ -26,6 +30,7 @@ import { claudeStreamJsonExitError } from './sdk-transport/claude-stream-json-ex
 import { withObservedProviderExit } from '../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import type { ProviderProcessCloseOptions } from '../provider-process/provider-process-close'
 import { withLostProviderOutcome } from '../provider-process/provider-process-exit-status'
+import { claudeStreamJsonQueryOptions } from './claude-stream-json-query-options'
 
 /** Bound output draining after proven exit so inherited pipes cannot hold close open. */
 export const CLAUDE_READER_DRAIN_AFTER_EXIT_MS = 2_000
@@ -63,6 +68,8 @@ export type ClaudeStreamJsonConnectionHandlers = {
   canUseTool?: CanUseTool
   /** `request_user_dialog` control; the CLI only emits kinds declared in `supportedDialogKinds`. */
   onUserDialog?: OnUserDialog
+  /** An MCP server's request for input; without it the SDK declines every one. */
+  onElicitation?: OnElicitation
   /** A transport/process fault; a physical root exit arrives marked observed and is followed by onExit. */
   onFault?: (error: Error) => void
   /** Report observed root exit once; expected stays true even after an unproven close attempt. */
@@ -117,15 +124,7 @@ export async function openClaudeStreamJsonConnection(
   const inbox = createClaudeUserMessageQueue()
   const session = (queryImpl ?? query)({
     prompt: inbox.messages,
-    options: {
-      ...launch.options,
-      cwd: launch.cwd,
-      env: withMioClaudeChatEntrypoint(env, process.platform),
-      pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
-      spawnClaudeCodeProcess: spawner.spawn,
-      ...(handlers.canUseTool ? { canUseTool: handlers.canUseTool } : {}),
-      ...(handlers.onUserDialog ? { onUserDialog: handlers.onUserDialog } : {})
-    }
+    options: claudeStreamJsonQueryOptions(launch, handlers, env, spawner.spawn)
   })
   // A failed launch also fails the stand-in the SDK holds, which ends the query.
   await spawner.bound

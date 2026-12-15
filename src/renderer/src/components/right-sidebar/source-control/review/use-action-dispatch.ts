@@ -1,11 +1,9 @@
 import type React from 'react'
 import { useCallback } from 'react'
-import { shouldForcePushWithLeaseForUpstream } from '../../../../../../shared/git/remotes/git-upstream-status'
 import type { DropdownActionKind } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-item-types'
 import type { SourceControlCommitAction } from '../commit/use-commit-action'
 import { handleSourceControlCommitShortcut } from '../commit/commit-shortcut'
 import type { SourceControlFileListing } from '../listing/use-file-listing'
-import type { SourceControlWorktreeContext } from '../listing/use-worktree-context'
 import type { SourceControlConflictAbort } from '../sync/use-conflict-abort'
 import type { SourceControlRebaseContinue } from '../sync/use-rebase-continue'
 import type { SourceControlRemoteActionRunner } from '../sync/use-remote-action-runner'
@@ -25,8 +23,6 @@ export function useSourceControlActionDispatch({
   isCreatingPr,
   primaryAction,
   prGenerating,
-  remoteStatus,
-  remoteStatusForActions,
   runCompoundCommitAction,
   runCreatePrIntent,
   runRemoteAction
@@ -42,8 +38,6 @@ export function useSourceControlActionDispatch({
   isCreatingPr: boolean
   primaryAction: SourceControlActionModel['primaryAction']
   prGenerating: boolean
-  remoteStatus: SourceControlWorktreeContext['remoteStatus']
-  remoteStatusForActions: SourceControlWorktreeContext['remoteStatus']
   runCompoundCommitAction: SourceControlRemoteActionRunner['runCompoundCommitAction']
   runCreatePrIntent: () => Promise<void>
   runRemoteAction: SourceControlRemoteActionRunner['runRemoteAction']
@@ -112,11 +106,7 @@ export function useSourceControlActionDispatch({
         return
       case 'push':
         // Force Push retains kind push in the primary model; dispatch the explicit force path.
-        handleActionInvoke(
-          shouldForcePushWithLeaseForUpstream(remoteStatusForActions ?? remoteStatus)
-            ? 'force_push'
-            : 'push'
-        )
+        handleActionInvoke(primaryAction.requiresForceWithLease ? 'force_push' : 'push')
         return
       case 'commit':
       case 'pull':
@@ -132,8 +122,7 @@ export function useSourceControlActionDispatch({
     handleActionInvoke,
     handleStageAllPrimary,
     primaryAction.kind,
-    remoteStatus,
-    remoteStatusForActions,
+    primaryAction.requiresForceWithLease,
     runCreatePrIntent
   ])
 

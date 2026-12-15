@@ -31,6 +31,7 @@ import WorktreeCreationTabStrip from './WorktreeCreationTabStrip'
 import { PendingCreationQueuedMessages } from './PendingCreationQueuedMessages'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { WorktreeSetupSteps } from './WorktreeSetupSteps'
+import { useFailedSetupRepair } from '../runtime-access/rejected-host-repair'
 import { deriveWorktreeSetupSteps } from './worktree-setup-steps'
 import { useWorktreeCreationClock } from './worktree-creation-clock'
 import { pendingChatAccountOwner } from '@/lib/workspace/ownership/visible-account-surface'
@@ -82,6 +83,12 @@ export default function PendingNativeChatCreation({
   // Progress shows only in the steps card after a send, never above the composer.
   const now = useWorktreeCreationClock(status === 'creating' && held)
   const suppressFocus = entry?.request.suppressTerminalFocusOnCompletion === true
+  const repair = useFailedSetupRepair(
+    creationId,
+    executionHostId ?? entry?.request.workspaceRunContext?.hostId ?? entry?.request.executionHostId,
+    status === 'error',
+    t
+  )
 
   const transport = React.useMemo((): NativeChatStructuredComposerTransport => {
     const sendBlockedReason =
@@ -193,8 +200,9 @@ export default function PendingNativeChatCreation({
       <WorktreeSetupSteps
         steps={deriveWorktreeSetupSteps(entry, now)}
         agentLabel={agentLabel}
-        error={isError ? failureText(entry, t) : null}
+        error={isError ? (repair.message ?? failureText(entry, t)) : null}
         onRetry={() => retryBackgroundWorktreeCreation(creationId)}
+        onRepair={repair.state === 'rejected' ? repair.openRepair : undefined}
         onDismiss={dismiss}
       />
     ) : null
@@ -251,6 +259,7 @@ export default function PendingNativeChatCreation({
           workspacePending
         />
       </div>
+      {repair.dialog}
     </div>
   )
 }
@@ -285,6 +294,7 @@ function HeldMessageRow({
       markdown={markdown}
       prose={prose}
       rowRef={rowRef}
+      stagedScope={pendingCreationChatDraftScopeKey(creationId)}
       onRefolded={() => {}}
     />
   )

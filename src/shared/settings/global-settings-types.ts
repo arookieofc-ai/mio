@@ -331,6 +331,8 @@ export type GlobalSettings = GlobalSettingsBase &
     skipDeleteAutomationConfirm: boolean
     /** Why: deleting an artifact breaks a public link others may already hold; keep this skip separate from local deletions. */
     skipDeleteArtifactConfirm: boolean
+    /** Why: Force Push can overwrite others' commits on the remote; keep this skip separate from local confirmations. */
+    skipForcePushConfirm: boolean
     /** Why: a Codex rate-limit reset spends a scarce credit on the live account; keep this skip separate from local confirmations. */
     skipCodexRateLimitResetConfirm: boolean
     /** Default preset in the new-workspace GitHub task view. */

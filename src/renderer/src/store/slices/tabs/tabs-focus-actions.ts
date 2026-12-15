@@ -7,6 +7,7 @@ import type { AppState } from '../../types'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { withPreviewEnded } from './tab-preview-flag'
 import { endsPreviewHere, promotePreviewTabsThroughLayoutOwner } from './preview-tab-promotion'
+import { clearPendingFrameDrawnFollow } from '@/runtime/web-session-tabs-sync/frame-drawn/frame-drawn-follow-intent'
 import {
   replaceRecordEntries,
   replaceTabBuckets
@@ -94,6 +95,7 @@ export function createTabsFocusActions(
 
     activateTab: (tabId, opts) => {
       const promoted: Tab[] = []
+      let activatedWorktreeId: string | null = null
       set((state) => {
         const scopedWorktreeId = opts?.worktreeId
         let found: ReturnType<typeof findTabAndWorktree>
@@ -110,11 +112,15 @@ export function createTabsFocusActions(
           return state
         }
         const { tab, worktreeId } = found
+        activatedWorktreeId = worktreeId
         if (MIO_LAYOUT_OWNER_IS_MAIN && tab.isPreview && !opts?.preservePreview) {
           promoted.push(tab)
         }
         return tabActivationPatch(state, tab, worktreeId, opts, endsPreviewHere(state, worktreeId))
       })
+      if (activatedWorktreeId !== null) {
+        clearPendingFrameDrawnFollow(activatedWorktreeId)
+      }
       // Switch point: main makes the activated preview permanent; its frame clears the flag.
       if (MIO_LAYOUT_OWNER_IS_MAIN && promoted.length > 0) {
         promotePreviewTabsThroughLayoutOwner(get(), set, promoted)

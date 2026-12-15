@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import {
   resolveStartupShell,
-  tokenizeStartupCommand
+  tokenizeStartupCommand,
+  type AgentStartupShell
 } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { changeBotToolEntries } from '../../bots/bot-tools-file'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
@@ -148,7 +149,7 @@ describe('the host list in an agent terminal', () => {
     expect(teammateEnv({ MIO_MCP_TOKEN: TOKEN })).not.toHaveProperty('MIO_MCP_TOKEN')
   })
 
-  it('gives an Agent Teams lead the config after its claude-teams subcommand, which forwards it to claude', async () => {
+  it('gives an Agent Teams lead the config after the args its claude-teams subcommand forwards to claude', async () => {
     process.env.MIO_MCP_SERVERS = '1'
     const hostFolder = await hostList()
     const input = launch('claude-agent-teams', 'mio claude-teams --foo')
@@ -157,8 +158,8 @@ describe('the host list in an agent terminal', () => {
     const parsed = tokenizeStartupCommand(command!, 'posix')
     const tokens = parsed.ok ? parsed.tokens : []
     expect(tokens.slice(0, 2)).toEqual(['mio', 'claude-teams'])
-    expect(tokens[2]).toMatch(/^--mcp-config=/)
-    expect(tokens.slice(3)).toEqual(['--foo'])
+    expect(tokens[2]).toBe('--foo')
+    expect(tokens[3]).toMatch(/^--mcp-config=/)
     expect(command).not.toContain(TOKEN)
     expect(pane?.agent).toBe('claude')
     // Teammates start with the team's env, so the relay env they need is taken from the lead's.
@@ -167,6 +168,48 @@ describe('the host list in an agent terminal', () => {
       NO_PROXY: expect.stringContaining('127.0.0.1'),
       no_proxy: expect.stringContaining('127.0.0.1')
     })
+  })
+
+  it('places the Claude MCP config after its own options and before --, falling back when an arg expands', async () => {
+    process.env.MIO_MCP_SERVERS = '1'
+    const hostFolder = await hostList()
+    const cases: [AgentStartupShell, string, RegExp][] = [
+      [
+        'posix',
+        "claude '--dangerously-skip-permissions' '--resume' 'session-1' -- 'fix it'",
+        /^claude '--dangerously-skip-permissions' '--resume' 'session-1' '--mcp-config=[^']+' -- 'fix it'$/
+      ],
+      [
+        'posix',
+        'claude --append-system-prompt -- --resume session-1',
+        /^claude --append-system-prompt -- --resume session-1 '--mcp-config=[^']+'$/
+      ],
+      [
+        'posix',
+        "claude --add-dir $HOME -- 'hi'",
+        /^claude '--mcp-config=[^']+' --add-dir \$HOME -- 'hi'$/
+      ],
+      [
+        'cmd',
+        'claude --prefill "Fix the bug!"',
+        /^claude --prefill "Fix the bug!" "--mcp-config=[^"]+"$/
+      ],
+      [
+        'cmd',
+        'claude --add-dir %VAR% -- "hi"',
+        /^claude "--mcp-config=[^"]+" --add-dir %VAR% -- "hi"$/
+      ],
+      [
+        'powershell',
+        "& claude --add-dir $var '--' 'hi'",
+        /^& claude '--mcp-config=[^']+' --add-dir \$var '--' 'hi'$/
+      ],
+      ['posix', 'claude --model', /^claude '--mcp-config=[^']+' --model$/]
+    ]
+    for (const [shell, command, expected] of cases) {
+      const input = { ...launch('claude', command), shell }
+      expect((await withTerminalMcpServers(input, { relay, hostFolder })).command).toMatch(expected)
+    }
   })
 
   it('gives a team made before its lead’s spawn the lead’s relay env, only with the switch on and the team’s token', async () => {

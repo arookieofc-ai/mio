@@ -1,9 +1,12 @@
 import { resolve } from 'node:path'
 import { CrewChanges } from '../crew/crew-changes'
 import Database from '../../../sqlite/sync-database'
+import { isSqliteCorruption } from '../../../sqlite/sqlite-read-failure'
+import { isUnusableDatabaseError } from '../../../sqlite/versioned-cache-database'
 import { attachOrchestrationDbMethods } from './attach-orchestration-db-methods'
 import type { MailHandBack } from './messages/helper-mailbox-hand-back'
 import { hardenOrchestrationDatabaseFiles } from './database-file-permissions'
+import { setAsideUnusableOrchestrationDb } from './orchestration-db-file'
 import { backfillFederatedStubHomeRuns } from './federation/federated-stub-home-run-backfill'
 import type { OrchestrationDbMethods } from './orchestration-db-methods'
 import {
@@ -33,8 +36,8 @@ import { WorkerDockSourcePresence } from './worker-dock-source-presence'
 class OrchestrationDbCore {
   readonly crewChanges = new CrewChanges()
   readonly filePath: string | null
-  db: Database.Database
-  readonly workerDockSources: WorkerDockSourcePresence
+  db!: Database.Database
+  workerDockSources!: WorkerDockSourcePresence
 
   // Cache Dispatch emptiness to skip per-terminal queries on 16ms graph ticks for users without orchestration.
   hasAnyDispatchContextsCache: boolean | undefined
@@ -69,6 +72,33 @@ class OrchestrationDbCore {
 
   constructor(dbPath: (string & {}) | ':memory:') {
     this.filePath = dbPath && dbPath !== ':memory:' ? resolve(dbPath) : null
+    try {
+      this.open(dbPath)
+    } catch (error) {
+      if (dbPath === ':memory:' || !(isSqliteCorruption(error) || isUnusableDatabaseError(error))) {
+        this.db?.close()
+        throw error
+      }
+      // Every later access would throw too and quit the app at each launch; keep the bytes for recovery.
+      const aside = setAsideUnusableOrchestrationDb(dbPath, () => this.db?.close())
+      console.warn(
+        `[orchestration] unreadable database moved to ${aside}; starting a new one`,
+        error
+      )
+      const failed = this.db
+      try {
+        this.open(dbPath)
+      } catch (retryError) {
+        // The replacement may have opened before init failed; the caller never receives it to close.
+        if (this.db !== failed) {
+          this.db?.close()
+        }
+        throw retryError
+      }
+    }
+  }
+
+  private open(dbPath: string): void {
     this.db = new Database(dbPath)
     // First, so opening beside another connection's checkpoint waits rather than failing.
     this.db.pragma('busy_timeout = 5000')
@@ -93,7 +123,8 @@ class OrchestrationDbCore {
       // reply_to: the message a reply answers, when its sender named one.
       ['messages', ['answer_sender_snapshot', 'reply_to']],
       ['federation_relay_items', ['answer_sender_report']],
-      ['message_dispatch_provenance', ['sender_snapshot']]
+      ['message_dispatch_provenance', ['sender_snapshot']],
+      ['dispatch_contexts', ['creator_answer_delivery_id']]
     ] as const) {
       const existing = new Set(
         this.db

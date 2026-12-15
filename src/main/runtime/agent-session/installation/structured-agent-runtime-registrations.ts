@@ -221,6 +221,12 @@ function createAcpAdapter(
           : createAcpAgentConnection),
       onChildWorkEvidence: (sessionId, evidence, producer) =>
         context.host()?.publishChildWorkEvidence(sessionId, evidence, producer),
+      persistResumePoint: async ({ sessionId, fence, handle }) => {
+        await context.store.updateRecord(sessionId, {
+          kind: 'resume-point',
+          args: { fence, handle, now: Date.now() }
+        })
+      },
       keptWork: async (sessionId) => {
         const work = await context.host()?.currentWork(sessionId)
         // The oldest unanswered send is the prompt the agent owes; later ones are queued behind it.

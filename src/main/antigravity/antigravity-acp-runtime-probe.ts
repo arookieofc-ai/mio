@@ -34,7 +34,8 @@ type InitializeOutcome = {
 type InitializeCheck = (
   connection: AcpAgentConnection,
   initialized: InitializeResponse,
-  folder: string
+  folder: string,
+  launchContext?: { args: readonly string[]; launchedAtMs: number }
 ) => Promise<void>
 
 async function initializeFromDisposableFolder(
@@ -47,17 +48,19 @@ async function initializeFromDisposableFolder(
   let connection: AcpAgentConnection | undefined
   const outcome: InitializeOutcome = { initialized: null, failed: false, failure: null }
   try {
+    const launched = launch(folder)
+    const launchedAtMs = Date.now()
     outcome.initialized = await runAgentModelCatalogSession(
       () => {
         connection = createAcpAgentConnection(
-          { ...launch(folder), cwd: folder },
+          { ...launched, cwd: folder },
           { clientInfo: AGY_ACP_CLIENT_INFO }
         )
         return connection
       },
       async (started) => {
         const response = await started.initialize()
-        await check?.(started, response, folder)
+        await check?.(started, response, folder, { args: launched.args, launchedAtMs })
         return response
       },
       { label: 'Antigravity', timeoutMs, ...(signal ? { signal } : {}) }

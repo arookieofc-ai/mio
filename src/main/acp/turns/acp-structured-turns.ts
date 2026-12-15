@@ -48,13 +48,11 @@ export class AcpStructuredTurns {
       cancel: () => this.cancelForSteer(),
       onSettled: () => this.notifyIdle()
     })
-    if (this.steersMail) {
-      deps.lane.onTurnOpened(() => {
-        if (this.steers.held && joinableTurn()) {
-          this.steers.advance()
-        }
-      })
-    }
+    deps.lane.onTurnOpened(() => {
+      if (this.steers.held && joinableTurn()) {
+        this.steers.advance()
+      }
+    })
   }
 
   capturePendingSend(clientMessageId: string): () => boolean {

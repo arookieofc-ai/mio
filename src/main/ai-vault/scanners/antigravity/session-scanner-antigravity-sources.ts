@@ -27,6 +27,10 @@ export function antigravityBrainRootDirs(
       ? ANTIGRAVITY_HISTORY_ROOTS
       : (['antigravity-cli'] as const)
   const home = options.antigravityAppHome ?? homedir()
+  const managedRoots = new Set(options.antigravityManagedChatBrainDirs)
+  if (options.antigravityChatBrainDir) {
+    managedRoots.add(options.antigravityChatBrainDir)
+  }
   return [
     options.antigravityBrainDir ?? join(home, '.gemini', 'antigravity-cli', 'brain'),
     ...(options.includeAntigravityIdeSessions === true &&
@@ -35,10 +39,8 @@ export function antigravityBrainRootDirs(
           .filter((origin) => origin !== 'antigravity-cli')
           .map((origin) => join(home, '.gemini', origin, 'brain'))
       : []),
-    // Unowned rows resume only as references, which clients without the opt-in would launch as agy IDs.
-    ...(options.includeAntigravityIdeSessions === true && options.antigravityChatBrainDir
-      ? [options.antigravityChatBrainDir]
-      : []),
+    // Only opted-in clients can safely reopen managed transcripts as references.
+    ...(options.includeAntigravityIdeSessions === true ? managedRoots : []),
     ...wslHomeDirs.flatMap((homeDir) =>
       origins.map((origin) => join(homeDir, '.gemini', origin, 'brain'))
     )

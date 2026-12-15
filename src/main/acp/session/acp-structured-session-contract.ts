@@ -33,6 +33,7 @@ export type AcpStructuredSession = {
   lane: AcpStructuredLane
   prompts: AcpStructuredPrompts
   options: AcpStructuredOptions
+  modelResume?: { sync(): Promise<void>; drain(): Promise<void> }
   turns: AcpStructuredTurns
   closeRequested: boolean
   /** Why Mio stopped this agent after its own failure (stream loss, a refused journal write). */

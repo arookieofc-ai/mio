@@ -17,6 +17,7 @@ import type { AcpStructuredSession } from './acp-structured-session-contract'
 import { applyAcpMessageOptions, mailModelCommand } from '../turns/acp-message-execution-options'
 import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 import * as stop from '../turns/acp-structured-stop'
+import { acpSteerCommand } from '../turns/acp-pending-steers'
 import { acpDispatchPrompt } from '../turns/acp-prompt-content'
 import {
   ACP_STOP_GRACE_MS,
@@ -30,11 +31,7 @@ import {
 } from '../options/acp-live-permission-mode'
 import { acpControlsSettled, writeAcpSessionOption } from '../options/acp-session-option-write'
 import { acpOptionWriteBound, withAcpModelFallback } from '../turns/acp-model-command'
-import {
-  acpChildStopCapabilities,
-  closeAcpChildSessions,
-  stopAcpChildren
-} from '../turns/acp-structured-child-stop'
+import { acpChildStopCapabilities, stopAcpChildren } from '../turns/acp-structured-child-stop'
 import { acpChildKeptLaunchOutgrown, acpChildRelayOpenWork } from './acp-child-relay-open-work'
 import * as childState from './children/acp-structured-child'
 import { AcpStructuredChildren } from './children/acp-structured-child-lifecycle'
@@ -55,6 +52,8 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   private readonly preparingMail = new WeakMap<AcpStructuredSession, number>()
   constructor(private readonly deps: AcpStructuredSessionAdapterDeps) {
     this.atRestCommands = deps.atRestCommands
+    const { reconcileAtRestHistory, forgetAtRestHistory } = deps.spec
+    Object.assign(this, reconcileAtRestHistory && { reconcileAtRestHistory, forgetAtRestHistory })
     this.children = new AcpStructuredChildren(deps)
     this.copies = new AcpConversationCopies(deps)
     this.textTasks = new AcpTextTasks(deps)
@@ -160,16 +159,18 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
       input.signal?.throwIfAborted()
       await input.beforeDispatch?.()
       input.signal?.throwIfAborted()
-      const commit = fallback.admitting(() =>
+      const commit = fallback.admitting(() => {
+        const steerCommand = acpSteerCommand(session, input.body)
         session.turns.dispatch(
           {
             clientMessageId: input.clientMessageId,
             prompt,
+            steerCommand,
             requestedAt: input.requestedAt ?? this.now()
           },
-          mail ? 'mail' : 'cancel'
+          steerCommand ? 'steer' : mail ? 'mail' : 'cancel'
         )
-      )
+      })
       await admitStructuredAgentSessionInput(input.admitFreshInput, commit)
       // Admission precedes provider confirmation of the send.
       return { state: 'admitted' }
@@ -182,25 +183,8 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
     return session.turns.compact(input.command)
   }
 
-  cancelTurn: SessionAdapter['cancelTurn'] = async (input) => {
-    const session = this.live(input.sessionId)
-    // Refuse a stale named turn; a handover with no journal turn can stop the in-flight prompt.
-    const liveTurnId = (await input.resolveLiveTurnId?.()) ?? session.lane.openTurnId
-    if (input.turnId !== undefined && liveTurnId !== null && input.turnId !== liveTurnId) {
-      return { cancelled: false, refusal: { turnNotRunning: true } }
-    }
-    // A chat Stop ends subagents too, even when the root turn ended just before it arrived;
-    // a permission card's Cancel stops only its own turn.
-    if (!input.prompt) {
-      closeAcpChildSessions(session)
-    }
-    if (!stop.acpStopHasWork(session)) {
-      return { cancelled: false, refusal: { turnNotRunning: true } }
-    }
-    // The host waits for turn completion or grace expiry, never for the cancel write.
-    stop.interruptAcpTurn(session)
-    return { cancelled: true }
-  }
+  cancelTurn: SessionAdapter['cancelTurn'] = (input) =>
+    stop.cancelAcpTurn(this.live(input.sessionId), input)
 
   private readonly graceMs = (): number => this.deps.stopGraceMs ?? ACP_STOP_GRACE_MS
 
@@ -248,6 +232,9 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
     // Bound option writes so they cannot hold the session queue indefinitely.
     const bound = { ...this.writeBound(session, input.signal), key: input.key, value: input.value }
     await writeAcpSessionOption(session.connection, session.options, write, bound)
+    if (input.key === 'model' || input.key === 'effort') {
+      await session.modelResume?.sync()
+    }
     return session.options.reported()
   }
 

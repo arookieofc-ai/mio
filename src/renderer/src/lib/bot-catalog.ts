@@ -67,7 +67,8 @@ const NO_BOTS: readonly Bot[] = []
 
 let loaded = false
 
-function subscribe(listener: () => void): () => void {
+/** Subscribes to the bot catalog and starts the shared load on the first listener. */
+export function subscribeToBotCatalog(listener: () => void): () => void {
   const unsubscribe = subscribeToBotChanges(listener)
   if (!loaded) {
     loaded = true
@@ -77,6 +78,7 @@ function subscribe(listener: () => void): () => void {
   }
   return unsubscribe
 }
+const subscribe = subscribeToBotCatalog
 
 const subscribeToNothing = (): (() => void) => () => {}
 const readNoBots = (): readonly Bot[] => NO_BOTS

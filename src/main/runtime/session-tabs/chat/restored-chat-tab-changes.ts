@@ -2,7 +2,10 @@ import { MioRuntimeWithCloseMobileSessionTab } from '../../session-lifecycle/clo
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeMobileSessionSnapshotTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
-import { isReopenedChatTabId } from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
+import {
+  isReopenedChatTabId,
+  structuredAgentSessionHostTabId
+} from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { directChatWorkspace } from '../../../ssh/direct/direct-ssh-chat'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -153,6 +156,14 @@ export abstract class MioRuntimeWithStructuredSessionTabProjection extends MioRu
       (isReopenedChatTabId(expectedTabId) || isReopenedChatTabId(publishedTabId))
       ? publishedTabId === expectedTabId
       : true
+  }
+
+  selectLaunchedChatInPlace(worktreeId: string, sessionId: string): void {
+    this.emitClientEvent({
+      type: 'selectLaunchedChatInPlace',
+      worktreeId,
+      tabId: structuredAgentSessionHostTabId(sessionId)
+    })
   }
 
   currentLocalStructuredSessionPresentation(

@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::browser_cdp_events::{drop_cdp_subscriptions_for_page, BrowserCdpEventState};
+use crate::browser_http_auth::BrowserHttpAuthState;
 use crate::browser_identity::{browser_user_agent, BrowserIdentityState};
 use crate::doc_preview::{
     grant_id_for_page, guest_script, handle_preview_navigation, notice_preview_download_blocked,
@@ -61,6 +62,7 @@ pub struct BrowserWebviewState {
     pending_attachment_downloads: Mutex<HashMap<String, PendingAttachmentDownload>>,
     navigation_epochs: Mutex<HashMap<String, u64>>,
     navigation_in_flight: Mutex<HashMap<String, String>>,
+    http_auth: Mutex<BrowserHttpAuthState>,
     active_grab_ops: Mutex<HashMap<String, String>>,
     /// Most recently DOM-focused child webview (the guest posts `focus`/`blur`
     /// over the shortcut bridge; the last `focus` wins). Drives the host-side
@@ -263,6 +265,21 @@ pub struct BrowserPageCreateArgs {
 #[serde(rename_all = "camelCase")]
 pub struct BrowserPageIdArgs {
     pub browser_page_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserHttpAuthCredentialsArgs {
+    pub browser_page_id: String,
+    pub username: String,
+    pub password: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserHttpAuthCredentialsResult {
+    pub ok: bool,
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1418,10 +1435,10 @@ fn clear_remembered_certificate_bypasses(
 #[cfg(windows)]
 fn install_lifecycle_hooks(webview: &tauri::Webview<tauri::Wry>, app: &AppHandle, page_id: &str) {
     use webview2_com::{
-        take_pwstr, FaviconChangedEventHandler, Microsoft::Web::WebView2::Win32::*,
-        NavigationCompletedEventHandler, NavigationStartingEventHandler, ProcessFailedEventHandler,
-        SourceChangedEventHandler, WebMessageReceivedEventHandler,
-        WebResourceResponseReceivedEventHandler,
+        take_pwstr, BasicAuthenticationRequestedEventHandler, FaviconChangedEventHandler,
+        Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler,
+        NavigationStartingEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
+        WebMessageReceivedEventHandler, WebResourceResponseReceivedEventHandler,
     };
     use windows_core::{Interface, BOOL, HSTRING, PCWSTR, PWSTR};
 
@@ -1450,6 +1467,54 @@ fn install_lifecycle_hooks(webview: &tauri::Webview<tauri::Wry>, app: &AppHandle
         let result = (|| -> Result<(), String> {
             let controller = platform.controller();
             let core = unsafe { controller.CoreWebView2() }.map_err(|error| error.to_string())?;
+            if let Ok(core10) = core.cast::<ICoreWebView2_10>() {
+                let app_for_auth = app.clone();
+                let page_id_for_auth = page_id.clone();
+                let auth_handler = BasicAuthenticationRequestedEventHandler::create(Box::new(
+                    move |_sender, args| {
+                        let Some(args) = args else {
+                            return Ok(());
+                        };
+                        let mut raw_uri = PWSTR::null();
+                        unsafe { args.Uri(&mut raw_uri)? };
+                        let uri_text = take_pwstr(raw_uri);
+                        let Ok(request_url) = Url::parse(&uri_text) else {
+                            return Ok(());
+                        };
+                        let mut raw_challenge = PWSTR::null();
+                        unsafe { args.Challenge(&mut raw_challenge)? };
+                        let challenge = take_pwstr(raw_challenge);
+                        let credentials = {
+                            let state = app_for_auth.state::<BrowserWebviewState>();
+                            let Ok(mut http_auth) = state.http_auth.lock() else {
+                                return Ok(());
+                            };
+                            http_auth.credentials_for_challenge(
+                                &page_id_for_auth,
+                                &request_url,
+                                &challenge,
+                            )
+                        };
+                        let Some(credentials) = credentials else {
+                            return Ok(());
+                        };
+                        let response = unsafe { args.Response()? };
+                        let username = HSTRING::from(credentials.username);
+                        let password = HSTRING::from(credentials.password);
+                        unsafe {
+                            response.SetUserName(PCWSTR::from_raw(username.as_ptr()))?;
+                            response.SetPassword(PCWSTR::from_raw(password.as_ptr()))?;
+                        }
+                        Ok(())
+                    },
+                ));
+                let mut auth_token = 0_i64;
+                if let Err(error) = unsafe {
+                    core10.add_BasicAuthenticationRequested(&auth_handler, &mut auth_token)
+                } {
+                    eprintln!("mio browser HTTP authentication handler unavailable: {error}");
+                }
+            }
             // Redirects announce before commit so the pane can drop a stale favicon.
             let app_for_redirect = app.clone();
             let page_id_for_redirect = page_id.clone();
@@ -3234,6 +3299,9 @@ pub async fn mio_browser_create(
     let initial_url = Url::parse("about:blank").map_err(|error| error.to_string())?;
     let page_id = args.browser_page_id.clone();
     reset_certificate_page(&app, &state, &page_id);
+    if let Ok(mut http_auth) = state.http_auth.lock() {
+        http_auth.reset_page(&page_id);
+    }
     let link_chord_token = random_link_chord_token()?;
     let app_for_navigation = app.clone();
     let page_id_for_navigation = page_id.clone();
@@ -3289,6 +3357,9 @@ pub async fn mio_browser_create(
                 &page_id_for_context_menu,
                 url.as_str(),
             );
+            if let Ok(mut http_auth) = state.http_auth.lock() {
+                http_auth.record_top_level_navigation(&page_id_for_context_menu, url);
+            }
             let preview_state = app_for_context_menu.state::<DocPreviewState>();
             if let Some(allowed) = handle_preview_navigation(
                 &app_for_context_menu,
@@ -3652,6 +3723,9 @@ pub fn mio_browser_close(
 ) -> Result<(), String> {
     revoke_grants_for_page(&app.state::<DocPreviewState>(), &args.browser_page_id);
     reset_certificate_page(&app, &state, &args.browser_page_id);
+    if let Ok(mut http_auth) = state.http_auth.lock() {
+        http_auth.clear_page(&args.browser_page_id);
+    }
     let label = child_label(&state, &args.browser_page_id)?;
     emit_page_event(
         &app,
@@ -4175,6 +4249,45 @@ pub fn mio_browser_set_handled_shortcuts(
 #[tauri::command]
 pub fn mio_browser_get_handled_shortcuts(state: State<BrowserWebviewState>) -> Vec<String> {
     read_handled_shortcuts(&state)
+}
+
+#[tauri::command]
+pub fn mio_browser_set_http_auth_credentials(
+    app: AppHandle,
+    state: State<'_, BrowserWebviewState>,
+    args: BrowserHttpAuthCredentialsArgs,
+) -> Result<BrowserHttpAuthCredentialsResult, String> {
+    if args.username.is_empty() {
+        return Err("browser_invalid_params".to_string());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (&app, &state, &args);
+        return Err("browser HTTP authentication is only available on Windows".to_string());
+    }
+    #[cfg(windows)]
+    {
+        let webview = child_webview(&app, &state, &args.browser_page_id)?;
+        let current_url = webview.url().ok();
+        let in_flight_url = state
+            .navigation_in_flight
+            .lock()
+            .ok()
+            .and_then(|in_flight| in_flight.get(&args.browser_page_id).cloned())
+            .and_then(|url| Url::parse(&url).ok());
+        let origin = state
+            .http_auth
+            .lock()
+            .map_err(|_| "browser HTTP auth state is poisoned".to_string())?
+            .set_credentials(
+                &args.browser_page_id,
+                current_url.as_ref(),
+                in_flight_url.as_ref(),
+                args.username,
+                args.password,
+            );
+        Ok(BrowserHttpAuthCredentialsResult { ok: true, origin })
+    }
 }
 
 const MAX_CDP_PARAMS_BYTES: usize = 256 * 1024;

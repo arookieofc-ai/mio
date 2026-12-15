@@ -49,6 +49,11 @@ export class BotWorktreeLineageController extends RuntimeWorktreeLineageControll
     // The bot's home replaces an ambiguous cwd parent, so that ambiguity refuses nothing here.
     const { cwdParentAmbiguous: _ambiguous, ...unambiguous } = input
     const resolution = await super.resolveCreate(unambiguous, childHostId)
-    return enforceCreateLineageHostBoundary(botCreatedLineage(resolution, botHome), childHostId)
+    const placed = enforceCreateLineageHostBoundary(
+      botCreatedLineage(resolution, botHome, input),
+      childHostId
+    )
+    const provenance = resolution.orchestrationProvenance
+    return provenance ? { ...placed, orchestrationProvenance: provenance } : placed
   }
 }

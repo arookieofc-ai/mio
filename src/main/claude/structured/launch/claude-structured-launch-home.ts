@@ -43,6 +43,8 @@ export type ClaudeTranscriptResumeInput = {
   launchedHome?: string
   /** The launch cwd; Claude keeps its transcript in this folder's project bucket. */
   cwd?: string
+  /** Ephemeral runs write no transcript, so a missing file starts fresh even with a saved leaf. */
+  ephemeral?: boolean
   hasTranscript?: typeof claudeTranscriptExists
 }
 
@@ -65,7 +67,7 @@ export async function claudeLaunchResumesTranscript(
   input: ClaudeTranscriptResumeInput
 ): Promise<boolean> {
   const { router, providerSessionId, claudeConfigDir, cwd } = input
-  if (!router && input.leafUuid !== null) {
+  if (!input.ephemeral && !router && input.leafUuid !== null) {
     return true
   }
   const hasTranscript = input.hasTranscript ?? claudeTranscriptExists
@@ -87,6 +89,6 @@ export async function claudeLaunchResumesTranscript(
       )
     }
   }
-  // A stored leaf still requires resume when its transcript folder is no longer known.
-  return true
+  // Ephemeral runs write no transcript, so a saved leaf starts fresh when no home holds one.
+  return !input.ephemeral
 }

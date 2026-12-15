@@ -3,7 +3,7 @@ import type { Readable, Writable } from 'node:stream'
 import { z } from 'zod'
 import { AcpRpcError } from '../transport/acp-errors'
 import { AcpPromptRequest } from './acp-prompt-request'
-import { callAcpSession } from './acp-session-call'
+import { callAcpSession, callAcpSteerCommand } from './acp-session-call'
 import { AcpJsonRpcPeer, type AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import { answerAcpPermission, readAcpPermissionRequest } from './acp-permission-requests'
 import { readAcpSessionEvent, type AcpSessionEvent } from './acp-session-events'
@@ -175,6 +175,11 @@ export class AcpSessionRuntime {
   async prompt(prompt: PromptRequest['prompt'], meta?: Meta): Promise<PromptResponse> {
     const params: PromptRequest = { sessionId: this.sessionId(), prompt, ...withMeta(meta) }
     return this.prompts.run(() => this.call('session/prompt', params, PromptResponseSchema))
+  }
+
+  steerCommand(text: string, settled?: () => void): Promise<PromptResponse> {
+    const { onAuthAnswered } = this.options
+    return callAcpSteerCommand(this.peer, this.sessionId(), text, onAuthAnswered, settled)
   }
 
   /** Stop and steering share this notification; the adapter owns their completion policy. */

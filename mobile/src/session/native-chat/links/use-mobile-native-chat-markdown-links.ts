@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as z from 'zod'
 import { relativePathInsideRoot } from '../../../../../src/shared/file-access/cross-platform-path'
+import { isWindowsFileLinkHost } from '../../../../../src/shared/file-links/file-uri-path'
 import {
   githubReferenceRepo,
   type GitHubRepoReference
@@ -10,6 +11,7 @@ import {
   createNativeChatFileLinkChecker,
   type NativeChatFileLinkExistence
 } from '../../../../../src/shared/native-chat/file-access/native-chat-file-link-existence'
+import { nativeChatRootName } from '../../../../../src/shared/native-chat/file-access/native-chat-root-name'
 import {
   createPathExistenceBatch,
   requirePathExistenceResults
@@ -62,7 +64,8 @@ export function createMobileNativeChatFileLinkExistence(
     }
   })
   const worktree = `id:${worktreeId}`
-  return createNativeChatFileLinkChecker<string>({
+  const rootName = nativeChatRootName(pathBase ?? worktreePath)
+  const checker = createNativeChatFileLinkChecker<string>({
     lookup: (link) => {
       const resolved = resolveTerminalFileLink(link, pathBase ?? worktreePath, null)
       const relativePath = resolved
@@ -82,6 +85,14 @@ export function createMobileNativeChatFileLinkExistence(
     },
     ask: (relativePath) => pathsExist(worktree, relativePath)
   })
+  return {
+    ...checker,
+    windowsHost: isWindowsFileLinkHost(pathBase ?? worktreePath, worktreePath),
+    // Why: an older host links code spans unchecked, so a stripped guess would go unverified.
+    get rootName() {
+      return hostChecks ? rootName : undefined
+    }
+  }
 }
 
 // Only the fields the `#123` rule reads; a malformed remote leaves refs as text.

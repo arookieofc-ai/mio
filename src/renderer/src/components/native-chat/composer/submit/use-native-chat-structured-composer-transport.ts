@@ -230,6 +230,7 @@ export function useNativeChatStructuredComposerTransport(args: {
         : {}),
       sendOut: controller.sendOut,
       sendFollowUp: controller.sendFollowUp,
+      steerInterrupts: controller.queuedMessages.steerInterrupts,
       ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
       optionsSurface: controller.optionSurface,
       conversationCommands: controller.conversationCommands,

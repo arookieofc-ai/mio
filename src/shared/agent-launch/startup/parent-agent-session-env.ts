@@ -29,7 +29,20 @@ export const PARENT_AGENT_SESSION_STAMP_ENV_KEYS = [
   'CODEX_WINDOWS_REGISTERED_CORE'
 ] as const
 
-const stampKeys = new Set<string>(PARENT_AGENT_SESSION_STAMP_ENV_KEYS)
+// Host-owned integration tokens read by Mio itself; child agents, chats, and terminals should not inherit them.
+export const MIO_HOST_CREDENTIAL_ENV_KEYS = [
+  'MIO_AZURE_DEVOPS_TOKEN',
+  'MIO_AZURE_DEVOPS_PAT',
+  'MIO_AZURE_DEVOPS_ACCESS_TOKEN',
+  'MIO_GITEA_TOKEN',
+  'MIO_BITBUCKET_ACCESS_TOKEN',
+  'MIO_BITBUCKET_API_TOKEN'
+] as const
+
+const stampKeys = new Set<string>([
+  ...PARENT_AGENT_SESSION_STAMP_ENV_KEYS,
+  ...MIO_HOST_CREDENTIAL_ENV_KEYS
+])
 
 export function canonicalAgentSessionStampEnvKey(key: string, platform: NodeJS.Platform): string {
   const normalized = platform === 'win32' ? key.toUpperCase() : key

@@ -6,9 +6,11 @@ import {
 } from '../../shared/connector-work-link-contract'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { ConversationBots } from '../external-conversations/external-conversation-bots'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { MioRuntimeService } from '../runtime/mio-runtime'
 import { runtimeBotChats, startBotSession } from './bot-chat-session'
 import type { BotController } from './bot-controller'
+import { botSessionAgent } from './bot-preamble'
 import type { BotWorkRecord } from './bot-work-record'
 
 export function botConversations(deps: {
@@ -17,6 +19,8 @@ export function botConversations(deps: {
   ensureChat: (botId: string) => Promise<string>
   /** A new native chat in the bot's home. */
   startSession: (bot: Bot) => Promise<string>
+  /** Live provider of an existing session; absent falls back to `bot.agent`. */
+  sessionProvider?: (sessionId: string) => string | undefined
   botWork: Pick<BotWorkRecord, 'pullRequests'>
 }): ConversationBots {
   const find = (botId: string) => deps.bots.list().find((entry) => entry.id === botId)
@@ -33,7 +37,8 @@ export function botConversations(deps: {
       }
       const sessionId =
         kind === 'bot-chat' ? await deps.ensureChat(botId) : await deps.startSession(bot)
-      return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent: bot.agent }
+      const agent = botSessionAgent(bot.agent, deps.sessionProvider?.(sessionId))
+      return { worktreeId: folderWorkspaceKey(bot.folderWorkspaceId), sessionId, agent }
     },
     workLinks: async ({ bot, source, externalId }) =>
       bot
@@ -61,6 +66,8 @@ export function runtimeBotConversations(runtime: MioRuntimeService): Conversatio
     bots: runtime.bots,
     ensureChat: chats.ensure,
     startSession: (bot) => startBotSession(runtime, bot, { background: true }),
+    sessionProvider: (sessionId) =>
+      getStructuredAgentSessionHost()?.deps.store.getConversation(sessionId)?.provider,
     botWork: runtime.botWork
   })
 }

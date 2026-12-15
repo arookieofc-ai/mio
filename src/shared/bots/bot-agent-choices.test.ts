@@ -6,6 +6,7 @@ import {
 import {
   botAgentChoices,
   botNewChatAgents,
+  hostNewChatAgents,
   newBotAgent,
   readyBotDefaultAgent,
   type BotAgentMenuModel
@@ -14,10 +15,18 @@ import {
 const settled = (
   rows: NewTabAgentMenuRow[],
   detectedIds: string[] | null = rows.map((row) => row.agent)
-): BotAgentMenuModel => ({ state: 'settled', rows, detection: { detectedIds } })
+): Extract<BotAgentMenuModel, { state: 'settled' }> => ({
+  state: 'settled',
+  rows,
+  detection: { detectedIds }
+})
 
 describe('botNewChatAgents', () => {
-  it('lists only the agents enabled here, the bot’s own first', () => {
+  it('lists nothing while the menu is still learning the host', () => {
+    expect(botNewChatAgents({ agent: 'claude' }, { state: 'loading' })).toEqual([])
+  })
+
+  it('lists the agents that start here as the + menu does, the bot’s own first', () => {
     const model = settled(
       [
         { kind: 'chat', agent: 'claude' },
@@ -31,8 +40,52 @@ describe('botNewChatAgents', () => {
     )
     expect(botNewChatAgents({ agent: 'droid' }, model)).toEqual([
       { agent: 'droid' },
+      { agent: 'claude' }
+    ])
+    expect(botNewChatAgents({ agent: 'droid' }, model, true)).toEqual([
+      { agent: 'droid' },
       { agent: 'claude' },
       { agent: 'cursor', unavailable: 'not-on-host' }
+    ])
+  })
+
+  it('lists every agent when none starts a side chat, and never offers one that can’t', () => {
+    const noneStarts = settled([
+      { kind: 'chat-unavailable', agent: 'copilot', reason: 'too-old' },
+      { kind: 'cli', agent: 'copilot' },
+      { kind: 'chat-unavailable', agent: 'claude', reason: 'windows' },
+      { kind: 'cli', agent: 'claude' }
+    ])
+    expect(botNewChatAgents({ agent: 'claude' }, noneStarts)).toEqual([
+      { agent: 'claude', unavailable: 'windows' },
+      { agent: 'copilot', unavailable: 'too-old' }
+    ])
+    expect(botNewChatAgents({ agent: 'pi' }, settled([{ kind: 'cli', agent: 'pi' }]))).toEqual([
+      { agent: 'pi', unavailable: 'not-on-host' }
+    ])
+    const installFirst = settled([{ kind: 'chat', agent: 'claude', setup: true }], [])
+    expect(botNewChatAgents({ agent: 'claude' }, installFirst, true)).toEqual([
+      { agent: 'claude', unavailable: 'not-installed' }
+    ])
+  })
+
+  it('keeps a CLI too old for chat listed, disabled, and never an agent with no chat', () => {
+    const model = settled([
+      { kind: 'chat', agent: 'claude' },
+      { kind: 'chat-unavailable', agent: 'copilot', reason: 'too-old' },
+      { kind: 'cli', agent: 'copilot' },
+      { kind: 'chat-unavailable', agent: 'cursor', reason: 'not-on-host' },
+      { kind: 'cli', agent: 'cursor' },
+      { kind: 'cli', agent: 'pi' }
+    ])
+    expect(botNewChatAgents({ agent: 'claude' }, model)).toEqual([
+      { agent: 'claude' },
+      { agent: 'copilot', unavailable: 'too-old' }
+    ])
+    expect(hostNewChatAgents(model)).toEqual([
+      { agent: 'claude' },
+      { agent: 'cursor', unavailable: 'not-on-host' },
+      { agent: 'copilot', unavailable: 'too-old' }
     ])
   })
 

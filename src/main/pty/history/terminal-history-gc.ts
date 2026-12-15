@@ -165,7 +165,6 @@ async function executeHistoryGc(
       ...sessionFolderOwners,
       liveWorktreeIds,
       goneByWorktreeId: new Map(),
-      mountProofByParentKey: new Map(),
       candidates: []
     }
     const main = await gcScanRoot(getHistoryRoot(), liveWorktreeIds, sessionFolders, signal)

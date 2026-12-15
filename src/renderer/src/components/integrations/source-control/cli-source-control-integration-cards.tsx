@@ -11,12 +11,16 @@ import {
   useIntegrationSubordinateRowClass
 } from '../presentation/integration-card-presentation'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
-import { usePreflightCardStatuses } from './source-control-preflight-card-status'
+import {
+  usePreflightCardStatuses,
+  type ReviewProviderCardProps
+} from './source-control-preflight-card-status'
 import { usePreflightHostScope } from './preflight-host-scope'
 import type { PreflightStatusHost } from '@/store/slices/preflight/preflight'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
 
 type CliProvider = 'gh' | 'glab'
 type CliIntegration = {
@@ -153,9 +157,11 @@ function integrationStatusLabel(
 
 function ProviderAccountScopeDetails({
   host,
+  hostScope,
   children
 }: {
   host: PreflightStatusHost | null
+  hostScope?: SettingsHostScope
   children?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
@@ -167,7 +173,8 @@ function ProviderAccountScopeDetails({
     t(
       'auto.components.settings.cli.source.control.integration.cards.scopeFollowsWorkspace',
       'Checked with the CLI on the host that runs the open workspace.'
-    )
+    ),
+    hostScope
   )
   const subordinateRowClass = useIntegrationSubordinateRowClass('text-xs')
 
@@ -180,16 +187,24 @@ function ProviderAccountScopeDetails({
         )}
         scope={accountScope}
         className={subordinateRowClass}
+        followsHostPicker={hostScope !== undefined}
       />
       {children}
     </IntegrationCardDetails>
   )
 }
 
-function CliIntegrationCard({ provider }: { provider: CliProvider }): React.JSX.Element {
+function CliIntegrationCard({
+  provider,
+  hostScope,
+  pickedPreflight
+}: { provider: CliProvider } & ReviewProviderCardProps): React.JSX.Element {
   const t = useTranslate()
   const config = CLI_INTEGRATIONS[provider]
-  const { statuses, unavailable, host, refresh } = usePreflightCardStatuses(provider)
+  const { statuses, unavailable, unreachableNote, host, refresh } = usePreflightCardStatuses(
+    provider,
+    pickedPreflight
+  )
   const status = unavailable
     ? 'unavailable'
     : provider === 'gh'
@@ -216,11 +231,13 @@ function CliIntegrationCard({ provider }: { provider: CliProvider }): React.JSX.
       statusTone={connected ? 'connected' : 'attention'}
       statusLabel={integrationStatusLabel(status, t)}
     >
-      <ProviderAccountScopeDetails host={host}>
+      <ProviderAccountScopeDetails host={host} hostScope={hostScope}>
         {status !== 'checking' && !connected ? (
           status === 'unavailable' ? (
             <>
-              <p className="text-xs text-muted-foreground">{config.unavailableMessage(t)}</p>
+              <p className="text-xs text-muted-foreground">
+                {unreachableNote ?? config.unavailableMessage(t)}
+              </p>
               {recheckButton}
             </>
           ) : status === 'not-installed' ? (
@@ -267,10 +284,20 @@ function CliIntegrationCard({ provider }: { provider: CliProvider }): React.JSX.
   )
 }
 
-export function GitHubIntegrationCard(): React.JSX.Element {
-  return <CliIntegrationCard provider="gh" />
+export function GitHubIntegrationCard({
+  hostScope,
+  pickedPreflight
+}: ReviewProviderCardProps): React.JSX.Element {
+  return (
+    <CliIntegrationCard provider="gh" hostScope={hostScope} pickedPreflight={pickedPreflight} />
+  )
 }
 
-export function GitLabIntegrationCard(): React.JSX.Element {
-  return <CliIntegrationCard provider="glab" />
+export function GitLabIntegrationCard({
+  hostScope,
+  pickedPreflight
+}: ReviewProviderCardProps): React.JSX.Element {
+  return (
+    <CliIntegrationCard provider="glab" hostScope={hostScope} pickedPreflight={pickedPreflight} />
+  )
 }

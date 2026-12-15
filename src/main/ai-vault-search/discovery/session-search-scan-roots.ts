@@ -26,7 +26,11 @@ export type SessionSearchDiscovery = {
 
 function searchDiscoveryRoots(roots: SessionSearchScanRoots): AiVaultScanOptions {
   // Search already reads Mio-owned conversations from the journal.
-  const { antigravityChatBrainDir: _managedBrain, ...externalRoots } = roots
+  const {
+    antigravityChatBrainDir: _managedBrain,
+    antigravityManagedChatBrainDirs: _managedBrains,
+    ...externalRoots
+  } = roots
   return { ...externalRoots, includeAntigravityIdeSessions: true }
 }
 

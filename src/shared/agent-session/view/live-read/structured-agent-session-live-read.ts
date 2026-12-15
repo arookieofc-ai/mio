@@ -22,6 +22,7 @@ import type { StructuredAgentSessionAction } from './structured-agent-session-re
 import { createReconnectScheduler } from './structured-agent-session-reconnect'
 import { createStructuredAgentSessionSubscribeAsks } from './structured-agent-session-subscribe-asks'
 import type { StructuredAgentSessionSubscribeCapabilities } from './structured-agent-session-subscribe-asks'
+import { createLiveReadEventApplier } from './structured-agent-session-live-event-applier'
 
 /** One `agentSession.subscribe` stream, opened by whichever transport the client has. */
 export type StructuredAgentSessionLiveSubscribe = (
@@ -84,15 +85,13 @@ export function startStructuredAgentSessionLiveRead(args: {
   let shouldStopCoalescedEvent = (): boolean => true
   const coalescer = coalescing.createStructuredAgentSessionEventCoalescer((event) => {
     if (!shouldStopCoalescedEvent()) {
-      args.applyEvent(event)
+      live.apply(event)
     }
   }, args.coalesce)
   const reconnectScheduler = createReconnectScheduler({
     shouldStop: () => stopped || connected || failedFinally,
     reconnect: () => void open()
   })
-  // A reachable-again host should bypass outage-expanded retry delay.
-  const stopHostContactWatch = args.subscribeRetryNow(() => reconnectScheduler.retryNow())
   const loseContact = (): void => {
     connected = false
     // Flush before marking contact lost or buffered frames would appear to restore contact.
@@ -137,6 +136,7 @@ export function startStructuredAgentSessionLiveRead(args: {
     replaceMarker: (marker) => args.applyRequests?.({ type: 'requests-marker', marker }),
     error: reportReadFailure
   })
+  const live = createLiveReadEventApplier(args, () => stopped, reconnectScheduler, requestReader)
   /** Resume from the last applied cursor on a new stream, which starts with whole items. */
   const replaceStream = (eventOpenGeneration: number): void => {
     replacedOpenGeneration = eventOpenGeneration
@@ -191,16 +191,12 @@ export function startStructuredAgentSessionLiveRead(args: {
     if (opensSubscription) {
       coalescer.flush()
       if (isCurrentOpenGeneration(eventOpenGeneration)) {
-        args.applyEvent(event, { opensSubscription: true })
-        requestReader.observe(event.currentRequests)
+        live.apply(event, { opensSubscription: true })
       }
       return
     }
     shouldStopCoalescedEvent = captureHistoryReadGuard()
     coalescer.push(event)
-    if (event.type !== 'end' && event.currentRequests?.sessionId === args.sessionId) {
-      requestReader.observe(event.currentRequests)
-    }
   }
   async function open(): Promise<void> {
     if (stopped || connected) {
@@ -312,7 +308,7 @@ export function startStructuredAgentSessionLiveRead(args: {
       requestReader.invalidate()
       openGeneration += 1
       args.onHistoryReadInvalidated()
-      stopHostContactWatch()
+      live.dispose()
       reconnectScheduler.dispose()
       coalescer.dispose()
       asks.dispose()

@@ -24,8 +24,16 @@ import {
 } from './mobile-push-delivery-policy'
 
 const PUSH_RETRY_DELAY_MS = 2_000
-// Split requests at the gateway's per-send limit so extra paired phones still receive notifications.
-export const MAX_REGISTRATIONS_PER_SEND = 20
+
+import {
+  dropDeadPushRegistrations,
+  livePushTargets,
+  MAX_REGISTRATIONS_PER_SEND,
+  type PushTarget
+} from './push-registration-liveness'
+
+// Kept on this module: badge sync and tests import them from the dispatcher.
+export { MAX_REGISTRATIONS_PER_SEND, livePushTargets, dropDeadPushRegistrations }
 
 export type PushDispatcherRegistry = {
   listDevices(): readonly { deviceId: string; pushRegistration?: MobilePushRegistration }[]
@@ -45,13 +53,6 @@ export type PushCoverageRequest = NotificationPushCoverageRequest
 
 const NO_COVERAGE: ReadonlySet<string> = new Set()
 const NOTHING_QUEUED: ReadonlySet<string> = new Set()
-
-type PushTarget = {
-  deviceId: string
-  registration: MobilePushRegistration
-  /** The burst slot this push holds, so another host can learn whether it went out. */
-  slot?: string
-}
 
 export class PushDispatcher {
   private readonly slots = new PushBurstSlots()
@@ -261,67 +262,17 @@ export class PushDispatcher {
       this.outcomes.record(result.reason)
       // Retry transport misses once; an identical refused payload will be refused again.
       if (attempt === 0 && result.reason === 'unreachable') {
-        this.scheduleRetry(() => {
-          void this.deliver(targets, notification, attempt + 1)
-        }, PUSH_RETRY_DELAY_MS)
+        // Inside this delivery, so a mirroring host's coverage ask waits for the retry's outcome.
+        return await new Promise((resolve) => {
+          this.scheduleRetry(
+            () => resolve(this.deliver(targets, notification, attempt + 1)),
+            PUSH_RETRY_DELAY_MS
+          )
+        })
       }
     } catch (error) {
       console.warn('[push] Push send failed:', error)
     }
     return NOTHING_QUEUED
-  }
-}
-
-/** One target per phone token: re-pairing a phone leaves a row per pairing, and each would push. */
-export function livePushTargets(
-  devices: ReturnType<PushDispatcherRegistry['listDevices']>,
-  now: number
-): PushTarget[] {
-  const targets: PushTarget[] = []
-  const indexByDigest = new Map<string, number>()
-  for (const { deviceId, pushRegistration: registration } of devices) {
-    if (!registration || registration.expiresAt <= now) {
-      continue
-    }
-    const digest = registration.tokenDigest
-    const index = digest === undefined ? undefined : indexByDigest.get(digest)
-    if (index === undefined) {
-      if (digest !== undefined) {
-        indexByDigest.set(digest, targets.length)
-      }
-      targets.push({ deviceId, registration })
-    } else if (registration.expiresAt > targets[index].registration.expiresAt) {
-      // The newest registration carries the phone's current filter.
-      targets[index] = { deviceId, registration }
-    }
-  }
-  return targets
-}
-
-/** Forgets registrations the gateway reports dead, unless the device re-registered since. */
-export function dropDeadPushRegistrations(
-  registry: PushDispatcherRegistry,
-  targets: readonly { deviceId: string; registration: MobilePushRegistration }[],
-  results: readonly { registrationId: string; status: string }[]
-): void {
-  for (const result of results) {
-    if (result.status !== 'dead') {
-      continue
-    }
-    const target = targets.find(
-      (entry) => entry.registration.registrationId === result.registrationId
-    )
-    if (
-      !target ||
-      registry.listDevices().find((device) => device.deviceId === target.deviceId)
-        ?.pushRegistration !== target.registration
-    ) {
-      continue
-    }
-    try {
-      registry.setPushRegistration(target.deviceId, null)
-    } catch (error) {
-      console.warn('[push] Failed to drop a dead push registration:', error)
-    }
   }
 }

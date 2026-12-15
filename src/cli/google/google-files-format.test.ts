@@ -56,3 +56,26 @@ it('keeps the exact tab name in the sheets continuation command', () => {
     '--tab "O\'Brien  Notes" --range A2:A2'
   )
 })
+
+it('repeats the server selector in Drive, Docs and Sheets continuation commands', () => {
+  const serverFlag = '--environment build-server'
+  expect(
+    formatDriveList(
+      {
+        account: 'ada@acme.dev',
+        files: [{ id: 'file-1', name: 'plan.txt', mimeType: 'text/plain' }],
+        nextPageToken: 'p2'
+      },
+      'mio drive list "file-1"',
+      serverFlag
+    )
+  ).toContain(
+    'Next page: mio drive list "file-1" --page p2 --account ada@acme.dev --environment build-server'
+  )
+  expect(formatDocsRead({ ...view, openComments: 0, nextOffset: 20_000 }, serverFlag)).toContain(
+    'More: mio docs read document-1234567890 --offset 20000 --account ada@acme.dev --environment build-server'
+  )
+  expect(formatSheetsRead(sheetsView, serverFlag)).toContain(
+    'More rows: mio sheets read sheet-1 --tab "Data" --range A2:A2 --account ada@acme.dev --environment build-server'
+  )
+})

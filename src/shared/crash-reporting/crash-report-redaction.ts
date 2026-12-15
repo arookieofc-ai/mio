@@ -31,6 +31,13 @@ const SECRET_ASSIGNMENT_PATTERN = new RegExp(
   'gi'
 )
 
+const QUOTED_FILE_URL = /(["'`])file:\/\/(?:(?!\1)[^<>\n\r])+\1/gi
+const FILE_URL = /\bfile:\/\/[^\s"'`<>)]+/gi
+
+export function redactCrashReportFileUrls(value: string): string {
+  return value.replace(QUOTED_FILE_URL, '[redacted-path]').replace(FILE_URL, '[redacted-path]')
+}
+
 // Quoted paths retain spaces; unquoted paths stop at whitespace to preserve prose.
 const PATH_PATTERNS = [
   /(["'`])\/[A-Za-z0-9._-]+\/(?:(?!\1)[^<>\n\r])+\1/g,
@@ -67,7 +74,7 @@ export function sanitizeCrashReportString(
   value: string,
   maxLength = MAX_STRING_DETAIL_LENGTH
 ): string {
-  let sanitized = value
+  let sanitized = redactCrashReportFileUrls(value)
   for (const pattern of PATH_PATTERNS) {
     sanitized = sanitized.replace(pattern, '[redacted-path]')
   }
@@ -125,11 +132,14 @@ export function sanitizeCrashReportBreadcrumbs(
       }
       const data = breadcrumb.data ? sanitizeCrashReportDetails(breadcrumb.data) : {}
       const origin = breadcrumb.origin
-        ? sanitizeCrashReportString(breadcrumb.origin).slice(0, 80)
+        ? sliceAtCodeUnitLimit(sanitizeCrashReportString(breadcrumb.origin), 80)
         : ''
       return {
         createdAt: sanitizeCrashReportString(breadcrumb.createdAt),
-        name: sanitizeCrashReportString(breadcrumb.name).slice(0, MAX_BREADCRUMB_NAME_LENGTH),
+        name: sliceAtCodeUnitLimit(
+          sanitizeCrashReportString(breadcrumb.name),
+          MAX_BREADCRUMB_NAME_LENGTH
+        ),
         ...(Object.keys(data).length > 0 ? { data } : {}),
         ...(origin ? { origin } : {})
       }

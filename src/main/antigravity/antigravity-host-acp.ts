@@ -15,6 +15,11 @@ import {
   isValidAppVersion
 } from '../../shared/app-lifecycle/identity/app-version'
 import { initializeAntigravityAcp } from './antigravity-acp-runtime-probe'
+import {
+  AntigravityOAuthNetworkError,
+  readAntigravityOAuthNetworkError
+} from './antigravity-oauth-network-error'
+import { resolveProviderChildEnv } from '../provider-process/provider-process-launch'
 import { antigravityTakesSystemPrompt } from '../acp/launch/acp-instructions'
 import { stripByteOrderMark } from '../../shared/text/byte-order-mark'
 
@@ -29,6 +34,7 @@ export const AGY_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions'
 // agy.exe took 6-7s to list sessions while Mio started, and Windows has no managed fallback.
 const PROBE_TIMEOUT_MS = process.platform === 'win32' ? 15_000 : 5_000
 const RECHECK_MS = 5 * 60_000
+const NETWORK_ERROR_RECHECK_MS = 30_000
 // ACP's "authentication required" error.
 const ACP_AUTH_REQUIRED_CODE = -32000
 
@@ -173,7 +179,7 @@ async function askAntigravityHostAcp(
       () => ({ command, args: ['acp', AGY_SKIP_PERMISSIONS_FLAG], env, envToDelete }),
       PROBE_TIMEOUT_MS,
       undefined,
-      async (connection, initialized, folder) => {
+      async (connection, initialized, folder, launchContext) => {
         answered = true
         if (!isCompatibleAntigravityHostAcp(initialized)) {
           throw new IncompatibleHostAcp()
@@ -182,7 +188,27 @@ async function askAntigravityHostAcp(
         // answer "Authentication required" until it has. Unlike session/new, listing writes no
         // conversation into agy's history.
         if (sessions) {
-          await connection.listSessions({ cwd: folder })
+          try {
+            await connection.listSessions({ cwd: folder })
+          } catch (error) {
+            if (
+              launchContext &&
+              error instanceof AcpAgentError &&
+              error.code === ACP_AUTH_REQUIRED_CODE
+            ) {
+              const network = await readAntigravityOAuthNetworkError({
+                args: launchContext.args,
+                cwd: folder,
+                env: resolveProviderChildEnv({ env, envToDelete }, process.env),
+                pid: connection.pid,
+                launchedAtMs: launchContext.launchedAtMs
+              })
+              if (network) {
+                throw new AntigravityOAuthNetworkError(network.detail)
+              }
+            }
+            throw error
+          }
         }
       }
     ).then(
@@ -196,6 +222,10 @@ async function askAntigravityHostAcp(
         return 'ready'
       },
       (error: unknown): AntigravityHostAcpAnswer => {
+        if (error instanceof AntigravityOAuthNetworkError) {
+          check.retryAt = now() + NETWORK_ERROR_RECHECK_MS
+          return 'unanswered'
+        }
         if (error instanceof AcpAgentError && error.code === ACP_AUTH_REQUIRED_CODE) {
           return 'signedOut'
         }

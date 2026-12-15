@@ -1,5 +1,5 @@
 import { quoteCliCommandArgument } from '../arguments/shell-command-quote'
-import { isLocalEnvironmentSelector } from './local-environment-selector'
+import { isLocalEnvironmentSelector, LOCAL_ENVIRONMENT } from './local-environment-selector'
 
 /** How this invocation chose a paired server: `label` names it, `flag` repeats it (absent when inherited from the environment). */
 export type RemoteServerSelection = { label: string; flag?: string }
@@ -41,4 +41,14 @@ export function describeRemoteServerSelection(
   const ambientPairing =
     env.MIO_PAIRING_CODE !== undefined ? 'MIO_PAIRING_CODE' : 'MIO_REMOTE_PAIRING'
   return env[ambientPairing]?.trim() ? { label: ambientPairing } : undefined
+}
+
+/** The flag a printed follow-up command repeats, so it reaches the host this output came from. */
+export function followUpServerFlag(
+  flags: ReadonlyMap<string, string | boolean>
+): string | undefined {
+  // Why: without the local pin, an inherited MIO_ENVIRONMENT or pairing code would send the follow-up to a paired server.
+  return isLocalEnvironmentSelector(flags.get('environment'))
+    ? `--environment ${LOCAL_ENVIRONMENT}`
+    : describeRemoteServerSelection(flags)?.flag
 }

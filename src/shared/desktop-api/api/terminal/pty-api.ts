@@ -47,6 +47,7 @@ import type {
   NewerDaemonHeldScreen,
   NewerDaemonReopenResult
 } from '../../../terminal/daemon/newer-daemon-hold'
+import type { SessionOptionValue } from '../../../native-chat/input/native-chat-session-options'
 
 export type PtyApi = {
   spawn: (opts: {
@@ -87,6 +88,8 @@ export type PtyApi = {
     // A restore no user act asked for; main holds it for a stopped WSL distro. Older mains ignore it.
     wslPassiveRestore?: true
     agentLaunch?: AgentPaneLaunchRequest
+    // The options `command` applies; older mains ignore it.
+    launchSessionOptions?: Record<string, SessionOptionValue>
     // Main emits agent_started only after a successful spawn.
     telemetry?: { agent_kind: AgentKind; launch_source: LaunchSource; request_kind: RequestKind }
   }) => Promise<

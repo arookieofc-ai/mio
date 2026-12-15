@@ -7,6 +7,8 @@ import type { StablePaneOwner } from '../pane/stable-owner'
 import type { ReplacedPaneOwner } from '../pane/replaced-pane-owner'
 import type { PtySpawnIpcArgs, PtySpawnIpcDeps } from './spawn-types'
 import type { PaneAgentLaunch } from './spawn-agent-launch-end'
+import type { SessionOptionValue } from '../../../../shared/native-chat/input/native-chat-session-options'
+import { readLaunchSessionOptions } from '../../../../shared/agent-launch/startup/launch-session-options'
 
 export type PtyIpcSpawnState = PtySpawnState & {
   deps: PtySpawnIpcDeps
@@ -17,6 +19,7 @@ export type PtyIpcSpawnState = PtySpawnState & {
   replacedPaneOwner: ReplacedPaneOwner | null
   paneSpawnOperation?: PaneSpawnOperation
   paneAgentLaunch: PaneAgentLaunch | null
+  launchSessionOptions?: Readonly<Record<string, SessionOptionValue>>
   effectiveSessionId: string | undefined
   baseEnv: Record<string, string> | undefined
   effectiveLaunchConfig: SleepingAgentLaunchConfig | undefined
@@ -35,6 +38,7 @@ export type PtyIpcSpawnState = PtySpawnState & {
   effectiveShellOverride: string | undefined
   nativeWindowsConptySpawn: boolean
   codexResumeLaunch: CodexResumeLaunch
+  validateCodexResumeDispatch?: () => void
   spawnEnv: Record<string, string> | undefined
   combinedEnvToDelete: string[] | undefined
   initiallyHidden: boolean
@@ -53,6 +57,10 @@ export function createPtyIpcSpawnState(
     earlyWorktreeId: undefined,
     replacedPaneOwner: null,
     paneAgentLaunch: null,
+    // A main-planned launch sets its own; a renderer-built command names the options it applied.
+    ...(args.agentLaunch === undefined && args.command
+      ? { launchSessionOptions: readLaunchSessionOptions(args.launchSessionOptions) }
+      : {}),
     effectiveSessionId: undefined,
     baseEnv: undefined,
     effectiveLaunchConfig: undefined,

@@ -90,12 +90,7 @@ export const RUNTIME_ENVIRONMENTS_METHODS = [
     name: 'runtimeEnvironments.verifyAndAddFromPairingCode',
     permission: 'host-admin',
     params: RuntimeEnvironmentsVerifyAndAddParams,
-    handler: ({ name, pairingCode, allowLoopback }) =>
-      verifyAndAddRuntimeEnvironment(getProfileUserDataPath(), {
-        name,
-        pairingCode,
-        allowLoopback
-      })
+    handler: (params) => verifyAndAddRuntimeEnvironment(getProfileUserDataPath(), params)
   }),
   defineMethod({
     name: 'runtimeEnvironments.repairFromPairingCode',

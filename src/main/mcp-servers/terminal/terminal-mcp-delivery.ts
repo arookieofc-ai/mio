@@ -2,10 +2,12 @@
 // relay token, the per-launch config file, and the checks a CLI must pass before its route is used.
 import { homedir } from 'node:os'
 import type { BotToolServer } from '../../../shared/bot-tools'
+import type { AgentType } from '../../../shared/agent-status/contracts/agent-status-types'
 import {
   findAgentExecutableIndex,
   isAgentExecutableToken,
-  withArgsAfterAgentExecutable
+  withArgsAfterAgentExecutable,
+  withArgsBeforeAgentTerminator
 } from '../../../shared/agent-launch/startup/agent-executable-args'
 import {
   quoteStartupArg,
@@ -144,22 +146,28 @@ export async function launchTextFilePath(
   return launch.wsl ? wslGuestDrivePath(launch.wsl.distro, path) : path
 }
 
+/** `args` after the executable (or `subcommand`), or with `beforeTerminatorOf` after the launch's
+ *  own args, before that agent's `--`. */
 export function withArgs(
   launch: TerminalMcpLaunch,
   executables: readonly string[],
   args: readonly string[],
-  subcommand?: string
+  subcommand?: string,
+  beforeTerminatorOf?: AgentType
 ): string | null {
-  return withArgsAfterAgentExecutable(
-    launch.command,
-    launch.shell,
-    (tokens, shell) =>
-      findAgentExecutableIndex(tokens, shell, (token) =>
-        isAgentExecutableToken(token, executables)
-      ),
-    args.map((arg) => ` ${quoteStartupArg(arg, launch.shell)}`).join(''),
-    subcommand
-  )
+  const findIndex = (tokens: readonly string[], shell: AgentStartupShell): number =>
+    findAgentExecutableIndex(tokens, shell, (token) => isAgentExecutableToken(token, executables))
+  const quotedArgs = args.map((arg) => ` ${quoteStartupArg(arg, launch.shell)}`).join('')
+  return beforeTerminatorOf
+    ? withArgsBeforeAgentTerminator(
+        launch.command,
+        launch.shell,
+        findIndex,
+        quotedArgs,
+        beforeTerminatorOf,
+        subcommand
+      )
+    : withArgsAfterAgentExecutable(launch.command, launch.shell, findIndex, quotedArgs, subcommand)
 }
 
 export const NOT_PLAIN = 'its launch command isn’t a plain call of the CLI'

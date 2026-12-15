@@ -32,6 +32,8 @@ import { formatWindowLabel } from './rate-limit-window-localized-label'
 import { formatPoolCardLabel } from './usage-pool-label'
 import { formatResetsInCaption } from './usage-reset-caption'
 import { UsageBar, UsageValue } from './usage-meter'
+import { formatBlockedUsageReason } from './usage-blocked-reason'
+import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
 import { TextTooltip } from '@/components/ui/tooltip'
 
 export function formatTimeAgo(ts: number, t: Translate = translate): string {
@@ -195,7 +197,8 @@ function ProviderRateLimitWindowSection({
   mutedClass,
   emptyBarClass,
   usagePercentageDisplay,
-  now
+  now,
+  blockedReason
 }: {
   window: RateLimitWindow | null
   label: string
@@ -204,6 +207,8 @@ function ProviderRateLimitWindowSection({
   emptyBarClass: string
   usagePercentageDisplay: UsagePercentageDisplay
   now: number
+  /** Set while a spent window blocks this one; null once that window's known reset has passed. */
+  blockedReason?: string | null
 }): React.JSX.Element | null {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -213,7 +218,11 @@ function ProviderRateLimitWindowSection({
   const caption = formatResetsInCaption(window.resetsAt, now, intlLocale, t)
 
   return (
-    <div className="space-y-1.5" data-usage-window={label}>
+    <div
+      className={`space-y-1.5 ${blockedReason !== undefined ? 'opacity-50' : ''}`}
+      data-usage-window={label}
+      title={blockedReason ?? undefined}
+    >
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 truncate">
           <span className={`font-semibold ${textClass}`}>{label}</span>
@@ -229,7 +238,7 @@ function ProviderRateLimitWindowSection({
       <UsageBar
         usedPercent={window.usedPercent}
         display={usagePercentageDisplay}
-        tone="health"
+        tone={blockedReason !== undefined ? 'plain' : 'health'}
         className="h-[6px] w-full"
         trackClassName={emptyBarClass}
       />
@@ -261,6 +270,7 @@ export function ProviderPanel({
   const t = useTranslate()
   const signInRequired = p?.status === 'error' && isCodexUsageSignInRequired(p)
   const windowSections = p && !signInRequired ? getWindowSections(p, t) : []
+  const blocked = p ? getBlockedUsageWindows(p) : null
   const now = useResetCountdownClock(windowSections.map((section) => section.window?.resetsAt))
   const textClass = inverted ? 'text-background' : 'text-foreground'
   const mutedClass = inverted ? 'text-background/60' : 'text-muted-foreground'
@@ -378,6 +388,11 @@ export function ProviderPanel({
           emptyBarClass={emptyBarClass}
           usagePercentageDisplay={usagePercentageDisplay}
           now={now}
+          blockedReason={
+            s.window && blocked?.has(s.window)
+              ? formatBlockedUsageReason(p, blocked.get(s.window), now, t)
+              : undefined
+          }
         />
       ))}
 

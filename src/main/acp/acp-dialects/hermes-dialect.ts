@@ -85,7 +85,21 @@ function decisionRequest(method: string, params: unknown): AcpRequestPresentatio
     : undefined
 }
 
+// oxlint-disable-next-line no-control-regex -- Python str.strip() consumes U+001C-U+001F and keeps U+FEFF.
+const STEER_SPACE = /[\p{White_Space}\u001C-\u001F]/u
+
 export const HERMES_ACP_DIALECT: AcpDialect = {
+  steerCommand: {
+    receipt(text) {
+      // Match Python's 80-code-point preview, including astral characters and line breaks.
+      let end = text.length
+      while (end > 0 && STEER_SPACE.test(text.charAt(end - 1))) {
+        end -= 1
+      }
+      const preview = text.slice(0, end).replace(/^(.{80}).+$/su, '$1...')
+      return `⏩ Steer queued for the active turn: ${preview}`
+    }
+  },
   normalizeToolUpdate,
   // Titles are `<tool>: <preview>`; the preview is the call's input, not its name.
   toolName: (update) => (update.title ? TOOL_TITLE.exec(update.title)?.[1] : undefined),

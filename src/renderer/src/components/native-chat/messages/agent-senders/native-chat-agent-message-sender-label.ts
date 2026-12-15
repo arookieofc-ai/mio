@@ -2,7 +2,14 @@ import {
   hasAgentSenderPublication,
   selectAgentSenderAssociation
 } from '@/runtime/native-chat/agent-senders/agent-sender-associations'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { readHostBots, subscribeToBotCatalog, useBotsEnabled } from '@/lib/bot-catalog'
+import {
+  createSameHostBotIndexCache,
+  isLocalBotSender,
+  resolveSameHostSenderBot
+} from '../../../../../../shared/agent-session/view/messages/agent-message-sender-bot'
+import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
   useLeasedSenderSelector,
   useStableSenderTarget
@@ -12,7 +19,7 @@ import {
   resolveAgentMessageSenderName
 } from '../../../../../../shared/agent-session/view/messages/agent-message-presentation'
 import { translate } from '@/i18n/i18n'
-import type { Translate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import {
   structuredChatTabBySessionId,
   structuredChatWorkspacesBySessionId
@@ -31,6 +38,24 @@ import type { AgentMessageSender } from '../../../../../../shared/agent-session/
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useBotForWorkspace } from '@/components/bots/bot-workspace'
 import type { Bot } from '../../../../../../shared/bot-types'
+
+export function systemSenderDisplayLabel(address: string, t: Translate = translate): string | null {
+  const at = address.indexOf(' on ')
+  const own = at > 0 ? address.slice(0, at) : address
+  const suffix = at > 0 ? address.slice(at) : ''
+  switch (own) {
+    case 'mio:automations':
+      return `${t('components.native-chat.agentMessage.automationsSender', 'Automations')}${suffix}`
+    case 'mio:items':
+      return `${t('components.native-chat.agentMessage.itemsSender', 'Items')}${suffix}`
+    case 'mio:background-tasks':
+      return `${t('components.native-chat.agentMessage.backgroundTasksSender', 'Background tasks')}${suffix}`
+    case 'mio:side-chat':
+      return `${t('components.native-chat.agentMessage.sideChatSender', 'Side chat')}${suffix}`
+    default:
+      return null
+  }
+}
 
 export function unnamedSenderLabel(t: Translate = translate): string {
   return t('components.native-chat.agentMessage.unnamedSender', 'an agent')
@@ -159,7 +184,9 @@ function useAgentMessageSenderChat(
   target?: RuntimeClientTarget,
   dispatchId?: string
 ): LabelSource {
-  const { address, mioSessionId, terminalHandle } = sender?.party ?? {}
+  // A peer label can name an attached chat and change which host same-host lookup excludes.
+  const party = sender?.bot && !isLocalBotSender(sender) ? undefined : sender?.party
+  const { address, mioSessionId, terminalHandle } = party ?? {}
   const stableTarget = useStableSenderTarget(target)
   const select = useMemo(
     () =>
@@ -180,16 +207,51 @@ function useAgentMessageSenderChat(
   return useLeasedSenderSelector(NO_ROWS, select)
 }
 
-/** The bot whose home the sender's chat is in; null for any other sender. */
+const subscribeToNothing = (): (() => void) => () => {}
+const sameHostBotIndex = createSameHostBotIndexCache<Bot>()
+
+function useSameHostFallbackBot(
+  sender: AgentMessageSender | undefined,
+  receivingHostId: ReturnType<typeof normalizeExecutionHostId>,
+  enabled: boolean
+): Bot | null {
+  const botsEnabled = useBotsEnabled()
+  const active = enabled && botsEnabled && receivingHostId !== null
+  const read = useCallback((): Bot | null => {
+    if (!active || !receivingHostId) {
+      return null
+    }
+    return resolveSameHostSenderBot(sender, sameHostBotIndex(readHostBots(receivingHostId)))
+  }, [active, receivingHostId, sender])
+  return useSyncExternalStore(active ? subscribeToBotCatalog : subscribeToNothing, read, read)
+}
+
+function useSenderChatBot(chat: LabelSource, sender: AgentMessageSender | undefined): Bot | null {
+  const hostId = normalizeExecutionHostId(chat.host)
+  return useBotForWorkspace(
+    hostId && isLocalBotSender(sender) ? chat.worktreeId : null,
+    hostId ?? undefined
+  )
+}
+
+/** The bot whose home the sender's chat is in, or the receiving host's bot for same-host bot mail; null for any other sender. */
 export function useAgentMessageSenderBot(
   sender: AgentMessageSender | undefined,
   chatWorktreeId: string | null,
   target?: RuntimeClientTarget,
   dispatchId?: string
 ): Bot | null {
-  return useBotForWorkspace(
-    useAgentMessageSenderChat(sender, chatWorktreeId, target, dispatchId).worktreeId
+  const chat = useAgentMessageSenderChat(sender, chatWorktreeId, target, dispatchId)
+  const localBot = useSenderChatBot(chat, sender)
+  const receivingHostId = normalizeExecutionHostId(
+    chat.host ?? (target ? executionHostIdForStructuredTarget(target) : null)
   )
+  const sameHostFallbackBot = useSameHostFallbackBot(
+    sender,
+    receivingHostId,
+    localBot === null && isLocalBotSender(sender) && sender.bot === true
+  )
+  return localBot ?? sameHostFallbackBot
 }
 
 /** Live chat names follow the sender's chat on the receiving chat's host; CLI names stay as recorded. */
@@ -200,10 +262,15 @@ export function useAgentMessageSenderName(
   dispatchId?: string
 ): string | null {
   const chat = useAgentMessageSenderChat(sender, chatWorktreeId, target, dispatchId)
-  const bot = useBotForWorkspace(chat.worktreeId)
+  const bot = useSenderChatBot(chat, sender)
+  const t = useTranslate()
   const conversationName = useStructuredConversationName(chat.host, chat.sessionId)
   if (!sender) {
     return null
+  }
+  const systemLabel = systemSenderDisplayLabel(sender.party.address, t)
+  if (systemLabel !== null) {
+    return systemLabel
   }
   return resolveAgentMessageSenderName({
     localChat: Boolean(chat.sessionId),

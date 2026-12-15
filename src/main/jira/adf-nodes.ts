@@ -15,3 +15,20 @@ export function adfChildren(value: unknown): unknown[] {
 export function adfString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
+
+const ADF_INLINE_NODE_TYPES = new Set([
+  'text',
+  'hardBreak',
+  'mention',
+  'emoji',
+  'date',
+  'status',
+  'inlineCard',
+  'mediaInline',
+  'placeholder',
+  'inlineExtension'
+])
+
+export function isAdfInlineNode(value: unknown): boolean {
+  return ADF_INLINE_NODE_TYPES.has(adfString(adfRecord(value).type))
+}

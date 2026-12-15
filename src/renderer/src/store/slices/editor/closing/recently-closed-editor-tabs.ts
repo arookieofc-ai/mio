@@ -10,6 +10,7 @@ import {
 import { pushRecentlyClosedTabKind } from '../../tabs/recently-closed-tabs'
 import { mirroredEditorCloseNotifier } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
 import { MAX_RECENT_CLOSED_EDITOR_TABS, type OpenFile } from '../types/open-file'
+import { editorBufferPathKey } from '../buffers/editor-buffer-identity'
 import { mayShareEditorBackingFile } from '../file-ids/editor-file-ids'
 import {
   deleteUntouchedUntitledFile,
@@ -62,7 +63,15 @@ export function createRecentlyClosedEditorTabs(
           ? { groupIndex: restoredPosition.groupIndex }
           : {})
       })
-      restoreRecentlyClosedTabPosition(get, worktreeId, restoredFileId, restoredPosition)
+      if (typeof restoredFileId === 'string') {
+        restoreRecentlyClosedTabPosition(get, worktreeId, restoredFileId, restoredPosition)
+      } else {
+        void restoredFileId.then((id) => {
+          if (id) {
+            restoreRecentlyClosedTabPosition(get, worktreeId, id, restoredPosition)
+          }
+        })
+      }
       return true
     },
 
@@ -73,9 +82,10 @@ export function createRecentlyClosedEditorTabs(
       const pendingFilesByPath = new Map<string, OpenFile[]>()
       for (const file of state.openFiles) {
         if (file.isDirty || file.id in state.editorDrafts) {
-          const pendingFiles = pendingFilesByPath.get(file.filePath) ?? []
+          const key = editorBufferPathKey(file.filePath, true)
+          const pendingFiles = pendingFilesByPath.get(key) ?? []
           pendingFiles.push(file)
-          pendingFilesByPath.set(file.filePath, pendingFiles)
+          pendingFilesByPath.set(key, pendingFiles)
         }
       }
       // Why: like closeFile — untitled unedited files are empty placeholders that shouldn't survive close-all.
@@ -83,7 +93,7 @@ export function createRecentlyClosedEditorTabs(
         (f) =>
           shouldDeleteUntouchedUntitledFile(f, f.id in state.editorDrafts) &&
           (!activeWorktreeId || f.worktreeId === activeWorktreeId) &&
-          !(pendingFilesByPath.get(f.filePath) ?? []).some((candidate) =>
+          !(pendingFilesByPath.get(editorBufferPathKey(f.filePath, true)) ?? []).some((candidate) =>
             mayShareEditorBackingFile(candidate, f)
           )
       )

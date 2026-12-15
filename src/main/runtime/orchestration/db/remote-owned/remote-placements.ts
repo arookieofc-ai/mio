@@ -192,43 +192,6 @@ export function releaseRemotePlacement(
 }
 
 /**
- * The server confirmed it runs `dispatchId` for the Task (launch, then record). Recorded only while
- * the link is still open and the Task is still placed there, so a late answer after a reset records
- * nothing. Identity only; the Dispatch's state comes from the server's queue.
- */
-export function recordRemoteStart(
-  db: OrchestrationDb,
-  params: {
-    conversationId: string
-    taskId: string
-    dispatchId: string
-    requestKey: string
-    peerRunId?: string
-    agent?: string | null
-    /** The workspace the server's answer says the start created. */
-    worktreeId?: string | null
-  }
-): RemoteDispatchRow | undefined {
-  const transaction = beginLifecycleWriteTransaction(db.db, 'record_remote_start')
-  try {
-    const link = getOpenRemoteRunLink(db, params.conversationId)
-    const placement = getRemotePlacement(db, params.taskId)
-    const ours =
-      placement?.conversation_id === params.conversationId &&
-      (placement.request_key === params.requestKey || placement.dispatch_id === params.dispatchId)
-    const record = link && ours ? adoptRemoteAttempt(db, link, params) : undefined
-    if (record && params.peerRunId) {
-      noteRemoteRunLinkPeerRun(db, params.conversationId, params.peerRunId)
-    }
-    commitLifecycleWriteTransaction(db.db, transaction)
-    return record
-  } catch (error) {
-    rollbackLifecycleWriteTransaction(db.db, transaction)
-    throw error
-  }
-}
-
-/**
  * A Dispatch the server started for a Task placed through this link becomes the Task's current
  * attempt. Called inside its caller's transaction, after the caller re-read the link as open.
  */
@@ -238,7 +201,7 @@ export function adoptRemoteAttempt(
   attempt: RemoteDispatchIdentity
 ): RemoteDispatchRow {
   const known = getRemoteDispatch(db, attempt.dispatchId)
-  const record = ensureRemoteDispatchRecord(db, link, attempt)
+  const record = ensureRemoteDispatchRecord(db, link, attempt, known)
   const placement = getRemotePlacement(db, attempt.taskId)
   if (
     placement?.conversation_id !== link.conversation_id ||

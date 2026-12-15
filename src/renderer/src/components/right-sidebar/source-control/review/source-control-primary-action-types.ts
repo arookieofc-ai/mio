@@ -16,6 +16,8 @@ export type PrimaryAction = {
   title: string
   disabled: boolean
   isWaitingForRemoteOperation?: boolean
+  // Primary Push face is Force Push; dispatch must take the lease-force path.
+  requiresForceWithLease?: boolean
 }
 
 export type PrimaryActionInputs = SourceControlPrimaryActionDecisionInputs & {

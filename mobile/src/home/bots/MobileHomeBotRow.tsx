@@ -59,7 +59,7 @@ export const MobileHomeBotRow = memo(function MobileHomeBotRow(props: {
       avatar={
         row.kind === 'bot' ? (
           <MobileBotRowAvatar
-            avatar={mobileBotAvatarSource(row.bot)}
+            avatar={mobileBotAvatarSource(row.bot, row.computerKey)}
             dot={row.dot}
             stopped={limitText !== null}
             surface={surface}

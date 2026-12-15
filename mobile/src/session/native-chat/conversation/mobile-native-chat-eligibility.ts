@@ -1,5 +1,6 @@
 import { isStructuredAgentId } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type { AgentStatusEntry } from '../../../../../src/shared/agent-status/contracts/agent-status-types'
+import type { SessionOptionValue } from '../../../../../src/shared/native-chat/input/native-chat-session-options'
 import {
   isNativeChatAgentAvailable,
   nativeChatAvailabilityAgent
@@ -31,6 +32,7 @@ export type MobileNativeChatTab = {
   nativeChatIdentity?: MobileNativeChatIdentity
   launchDraft?: string
   launchDraftCreatedAt?: number
+  appliedSessionOptions?: Record<string, SessionOptionValue>
   sessionId?: string | null
   agent?: string | null
 }
@@ -126,6 +128,13 @@ export function resolveMobileNativeChatSessionId(tab: MobileNativeChatTab | null
     )
   }
   return null
+}
+
+export function mobileNativeChatTabAppliedSessionOptions(
+  tab: MobileNativeChatTab | null,
+  agent: string | null | undefined
+): MobileNativeChatTab['appliedSessionOptions'] {
+  return tab && tab.launchAgent === agent ? tab.appliedSessionOptions : undefined
 }
 
 export function isMobileFolderNativeChatReadable(value: unknown, worktreeId: string): boolean {

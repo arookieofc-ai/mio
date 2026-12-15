@@ -218,6 +218,7 @@ export function createClaudeJournalTranslator(
       messageContext.usageLimits.observe(event.message, turn.command?.rejections)
       messageContext.assistantFailures.authRetry(event.message, turn.command ? null : turn.id)
       if (
+        !prompts.completeElicitation(event.message, event.observedAt ?? Date.now()) &&
         !journalClaudeMessage(
           messageContext,
           event.message,

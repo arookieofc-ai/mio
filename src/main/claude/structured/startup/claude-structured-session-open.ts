@@ -168,6 +168,7 @@ async function openStartingClaudeSession(
             claudeConfigDir: session.initialization.claudeConfigDir,
             cwd: session.initialization.cwd,
             sink: events,
+            skipEmptyCommit: true,
             signal,
             assertCurrent: () => {
               current()

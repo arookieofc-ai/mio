@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  getRuntimeEnvironmentRevision,
+  onRuntimeEnvironmentRevisionsPublished
+} from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { useRuntimeHostStatusSelector } from '@/store/slices/runtime-status/views/use-runtime-status-view'
@@ -36,8 +40,10 @@ const HOST_SETTINGS_TIMEOUT_MS = 15_000
 // Rows of one pane mount together; they share one settings.get per host.
 const inFlightReads = new Map<string, Promise<HostSettings>>()
 
-function readHostSettings(environmentId: string): Promise<HostSettings> {
-  const pending = inFlightReads.get(environmentId)
+function readHostSettings(environmentId: string, connectionEpoch?: string): Promise<HostSettings> {
+  const pairingRevision = getRuntimeEnvironmentRevision(environmentId)
+  const key = `${environmentId}@${pairingRevision ?? ''}${connectionEpoch ? `/${connectionEpoch}` : ''}`
+  const pending = inFlightReads.get(key)
   if (pending) {
     return pending
   }
@@ -45,9 +51,16 @@ function readHostSettings(environmentId: string): Promise<HostSettings> {
     { kind: 'environment', environmentId },
     'settings.get',
     undefined,
-    { timeoutMs: HOST_SETTINGS_TIMEOUT_MS }
-  ).finally(() => inFlightReads.delete(environmentId))
-  inFlightReads.set(environmentId, read)
+    {
+      timeoutMs: HOST_SETTINGS_TIMEOUT_MS,
+      expectedEnvironmentPairingRevision: pairingRevision
+    }
+  ).finally(() => {
+    if (inFlightReads.get(key) === read) {
+      inFlightReads.delete(key)
+    }
+  })
+  inFlightReads.set(key, read)
   return read
 }
 
@@ -55,6 +68,7 @@ function readHostSettings(environmentId: string): Promise<HostSettings> {
  *  returns undefined for an older host; settings.update is strict, so such a host would refuse the write. */
 export function useServerSettingValue<T>(args: {
   environmentId: string | null
+  connectionEpoch?: string
   read: (settings: HostSettingsReply) => T | undefined
   updateFailedMessage: string
 }): {
@@ -63,10 +77,16 @@ export function useServerSettingValue<T>(args: {
   update: (updates: Record<string, unknown>, shown?: T, onFailure?: () => void) => Promise<void>
   retry: () => void
 } {
-  const { environmentId, read, updateFailedMessage } = args
-  const [remote, setRemote] = useState<{ environmentId: string; setting: HostSetting<T> } | null>(
-    null
+  const { environmentId, connectionEpoch, read, updateFailedMessage } = args
+  const pairingRevision = useSyncExternalStore(
+    onRuntimeEnvironmentRevisionsPublished,
+    () => (environmentId ? getRuntimeEnvironmentRevision(environmentId) : undefined),
+    () => (environmentId ? getRuntimeEnvironmentRevision(environmentId) : undefined)
   )
+  const ownerKey = environmentId
+    ? `${environmentId}@${pairingRevision ?? ''}${connectionEpoch ? `/${connectionEpoch}` : ''}`
+    : null
+  const [remote, setRemote] = useState<{ ownerKey: string; setting: HostSetting<T> } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const hostConnected = useRuntimeHostStatusSelector(environmentId, (entry) =>
     environmentId ? isConnectedRuntimeHostState(runtimeHostConnectionStateForEntry(entry)) : false
@@ -77,41 +97,41 @@ export function useServerSettingValue<T>(args: {
     (owner: string, settings: HostSettingsReply): void => {
       const value = read(settings)
       setRemote({
-        environmentId: owner,
+        ownerKey: owner,
         setting: value === undefined ? { state: 'unsupported' } : { state: 'ready', value }
       })
     },
     [read]
   )
   const retry = useCallback(() => {
-    if (!environmentId) {
+    if (!ownerKey) {
       return
     }
     setRemote((prev) =>
-      prev?.environmentId === environmentId && prev.setting.state === 'error' ? null : prev
+      prev?.ownerKey === ownerKey && prev.setting.state === 'error' ? null : prev
     )
     setAttempt((count) => count + 1)
-  }, [environmentId])
+  }, [ownerKey])
 
   useEffect(() => {
-    if (!environmentId) {
+    if (!environmentId || !ownerKey) {
       return
     }
     let current = true
     const loaded = ++generation.current
-    void readHostSettings(environmentId).then(
+    void readHostSettings(environmentId, connectionEpoch).then(
       (result) => {
         if (current && loaded === generation.current) {
-          settle(environmentId, result.settings)
+          settle(ownerKey, result.settings)
         }
       },
       (error: unknown) => {
         console.error('Failed to load host settings:', error)
         if (current && loaded === generation.current) {
           setRemote((prev) =>
-            prev?.environmentId === environmentId && prev.setting.state === 'ready'
+            prev?.ownerKey === ownerKey && prev.setting.state === 'ready'
               ? prev
-              : { environmentId, setting: { state: 'error' } }
+              : { ownerKey, setting: { state: 'error' } }
           )
         }
       }
@@ -119,31 +139,34 @@ export function useServerSettingValue<T>(args: {
     return () => {
       current = false
     }
-  }, [environmentId, settle, attempt, hostConnected])
+  }, [environmentId, connectionEpoch, ownerKey, settle, attempt, hostConnected])
 
   return {
     setting:
-      environmentId && remote?.environmentId === environmentId
+      environmentId && ownerKey && remote?.ownerKey === ownerKey
         ? remote.setting
         : { state: 'loading' },
     retry,
     update: async (updates, shown, onFailure) => {
-      if (!environmentId) {
+      if (!environmentId || !ownerKey) {
         return
       }
       const written = ++generation.current
       if (shown !== undefined) {
-        setRemote({ environmentId, setting: { state: 'ready', value: shown } })
+        setRemote({ ownerKey, setting: { state: 'ready', value: shown } })
       }
       try {
         const result = await callRuntimeRpc<HostSettings>(
           { kind: 'environment', environmentId },
           'settings.update',
           updates,
-          { timeoutMs: HOST_SETTINGS_TIMEOUT_MS }
+          {
+            timeoutMs: HOST_SETTINGS_TIMEOUT_MS,
+            expectedEnvironmentPairingRevision: pairingRevision
+          }
         )
         if (written === generation.current) {
-          settle(environmentId, result.settings)
+          settle(ownerKey, result.settings)
         }
       } catch (error) {
         // Text rows write per keystroke; one toast per host.
@@ -155,10 +178,10 @@ export function useServerSettingValue<T>(args: {
           onFailure?.()
         }
         // Put back what the host really has, unless a later edit took over.
-        void readHostSettings(environmentId).then(
+        void readHostSettings(environmentId, connectionEpoch).then(
           (result) => {
             if (written === generation.current) {
-              settle(environmentId, result.settings)
+              settle(ownerKey, result.settings)
             }
           },
           () => {}

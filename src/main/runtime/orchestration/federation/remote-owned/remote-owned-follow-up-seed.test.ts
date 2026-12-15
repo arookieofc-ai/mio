@@ -5,11 +5,8 @@ import type { MioRuntimeService } from '../../../mio-runtime'
 import { eraseRpcMethods, isStreamingMethod, type RpcContext } from '../../../rpc/core'
 import { ORCHESTRATION_METHODS } from '../../../rpc/methods/orchestration/orchestration'
 import type { OrchestrationWorkerServer } from '../environment-transport'
-import {
-  adoptRemoteAttempt,
-  recordRemoteStart,
-  reserveRemotePlacement
-} from '../../db/remote-owned/remote-placements'
+import { adoptRemoteAttempt, reserveRemotePlacement } from '../../db/remote-owned/remote-placements'
+import { recordRemoteStart } from '../../db/remote-owned/remote-start-answer'
 import { getRemoteDispatch } from '../../db/remote-owned/remote-dispatch-records'
 import { openRemoteRunLink } from '../../db/remote-owned/remote-run-links'
 import { routeRemoteOwnedCall } from './remote-owned-route'

@@ -63,7 +63,7 @@ function BotChatPickerEntry({
   const { startSideChat, newHomeChat } = useBotNewChatLaunch(bot)
   // The menu model is a new object on every parent render; keep the offered agents until what
   // they say changes, so only a real inventory or availability change rebuilds the options.
-  const agents = botNewChatAgents(bot, agentMenu)
+  const agents = botNewChatAgents(bot, agentMenu, true)
   const agentsKey = agents
     .map(({ agent, unavailable }) => (unavailable ? `${agent}:${unavailable}` : agent))
     .join(',')

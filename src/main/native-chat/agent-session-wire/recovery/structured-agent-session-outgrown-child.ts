@@ -115,6 +115,17 @@ async function launchedWithOtherTools(
   return await changed().catch(() => false)
 }
 
+/** The installed CLI changed since this child launched; a start resumes on the new binary. */
+async function launchedWithOutdatedCli(
+  child: OutgrownChildReading['child'],
+  outdated: (() => Promise<boolean>) | undefined
+): Promise<boolean> {
+  if (!child || child.phase === 'starting' || child.close || !outdated) {
+    return false
+  }
+  return await outdated().catch(() => false)
+}
+
 /** Retire under serialization only when no work is owed; failed Stop leaves a close for startup to join. */
 export async function retireOutgrownStructuredAgentSessionChild(
   sessionId: string,
@@ -128,6 +139,7 @@ export async function retireOutgrownStructuredAgentSessionChild(
     launchAccountHome?: () => Promise<AgentSessionAccountHome | null>
     launchAccountKey?: () => string | null
     launchToolsChanged?: () => Promise<boolean>
+    launchCliOutdated?: () => Promise<boolean>
     /** The send about to be handed over; a new model pick may need the requested approval mode. */
     next?: AgentJournalSubmission
     requiresModelTransitionRestart?: (next: AgentJournalSubmission) => boolean
@@ -217,7 +229,9 @@ export async function retireOutgrownStructuredAgentSessionChild(
               ? 'account'
               : (await launchedWithOtherTools(session.child, deps.launchToolsChanged))
                 ? 'tools'
-                : null
+                : (await launchedWithOutdatedCli(session.child, deps.launchCliOutdated))
+                  ? 'cli-upgrade'
+                  : null
   if (reason === null) {
     return
   }

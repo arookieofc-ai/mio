@@ -6,6 +6,7 @@ import type { StructuredAgentSessionAtRestCommands } from '../../native-chat/age
 import type { StructuredAgentSessionChildWorkProducer } from '../../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
 import type { StructuredAgentSessionLifecycleEvent } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
+import type { AgentSessionProviderHandle } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionJournalIdentity } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AcpDispatchSettlement } from '../turns/acp-turn-dispatch-contract'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
@@ -19,6 +20,11 @@ export const ACP_OPTION_WRITE_TIMEOUT_MS = 30_000
 
 export type AcpStructuredSessionAdapterDeps = {
   spec: AcpLaunchSpec
+  persistResumePoint?: (write: {
+    sessionId: string
+    fence: number
+    handle: AgentSessionProviderHandle
+  }) => Promise<void>
   textTaskLaunch?: AcpLaunchInvocationDeps
   atRestCommands?: StructuredAgentSessionAtRestCommands
   /** Sealed with the reservation's spawn token. */

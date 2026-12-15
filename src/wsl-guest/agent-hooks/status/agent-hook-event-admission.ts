@@ -38,6 +38,7 @@ type RelayHookAdmissionHost = {
 
 export type RelayHookAdmissionOptions = {
   isReplay?: boolean
+  spooledAt?: number
   checkPresence?: boolean
   onAccepted?: (event: AgentHookEventPayload) => void
 }

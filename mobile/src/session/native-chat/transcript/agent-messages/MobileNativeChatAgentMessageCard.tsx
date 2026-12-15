@@ -21,6 +21,7 @@ import { mobileNativeChatDisplayCopyText } from '../messages/mobile-native-chat-
 import { MobileNativeChatMarkdown } from '../message-content/MobileNativeChatMarkdown'
 import { MobileNativeChatMessageTime } from '../messages/MobileNativeChatMessageTime'
 import { MobileAgentIcon } from '../../../../components/icons/MobileAgentIcon'
+import { MobileBotAvatar } from '../../../../bots/MobileBotAvatar'
 import { MobileSourceCopyButton } from '../../../../components/code-presentation/MobileSourceCopyButton'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../../i18n/mobile-i18n'
@@ -32,6 +33,7 @@ import {
   useMobileAgentMessageView
 } from './mobile-agent-message-context'
 import { MobileWaitingAgentMailActions } from './MobileWaitingAgentMailActions'
+import { useMobileAgentMessageBotAvatar } from './mobile-agent-message-bot-avatar'
 import {
   MobileNativeChatEventName,
   MobileNativeChatEventRow
@@ -138,11 +140,13 @@ export const MobileNativeChatAgentMessageCard = memo(function MobileNativeChatAg
   // A sender's status change redraws the row; the body's text and first line are read once per body.
   const text = useMemo(() => mobileNativeChatDisplayCopyText(message), [message])
   const sender = agentMessagePrimarySender(from)
+  const dispatchId = message.agentStartDispatchId
   const heading = agentMessageHeading(from, message)
   const unnamed = mobileAgentMessageUnnamed(heading, t)
   const senderName = useMobileAgentMessageName(sender) ?? unnamed
   const view = useMobileAgentMessageView(sender)
   const { shown, more } = agentMessageSendersShown(from)
+  const senderDispatchId = shown.length > 1 ? undefined : dispatchId
   const words = mobileAgentMessageLead(heading, t)
   const kind = kindWord(heading, t)
   const preview = useMemo(() => agentMessagePreviewLine(text).line, [text])
@@ -168,7 +172,7 @@ export const MobileNativeChatAgentMessageCard = memo(function MobileNativeChatAg
       testID={waiting ? 'agent-message-card-waiting' : 'agent-message-card'}
       // The first line wraps once beside the open button, chevron and time.
       wordsLines={2}
-      icon={<SenderMark agentType={view.agentType} />}
+      icon={<SenderMark agentType={view.agentType} sender={sender} dispatchId={senderDispatchId} />}
       // The live state never marks a row failed: a restarted worker would un-fail it. Waiting mail shows no status.
       badge={!waiting && view.dot === 'working' ? 'running' : null}
       label={`${words} ${senderName}${from.senders.length > 1 ? ` +${from.senders.length - 1}` : ''}${
@@ -348,11 +352,19 @@ function OpenSender({
 
 /** The sender's own agent mark. */
 function SenderMark({
-  agentType
+  agentType,
+  sender,
+  dispatchId
 }: {
   agentType: ReturnType<typeof useMobileAgentMessageView>['agentType']
+  sender: Sender | undefined
+  dispatchId?: string
 }) {
   const colors = useMobileColors()
+  const avatar = useMobileAgentMessageBotAvatar(sender, dispatchId)
+  if (avatar) {
+    return <MobileBotAvatar avatar={avatar} size={14} />
+  }
   return agentType ? (
     <MobileAgentIcon agentId={agentType} size={14} />
   ) : (

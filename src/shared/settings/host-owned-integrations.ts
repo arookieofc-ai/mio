@@ -1,4 +1,4 @@
-export const HOST_OWNED_INTEGRATIONS = ['linear', 'jira'] as const
+export const HOST_OWNED_INTEGRATIONS = ['linear', 'jira', 'bitbucket'] as const
 export type HostOwnedIntegration = (typeof HOST_OWNED_INTEGRATIONS)[number]
 
 export function hostAcceptsIntegrationWrite(

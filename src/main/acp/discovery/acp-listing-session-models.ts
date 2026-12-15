@@ -5,8 +5,10 @@ import {
   type StructuredAgentResolutionOperation
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import type { AgentSessionModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
+import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { AcpSessionModelDiscovery } from './acp-model-discovery-policy'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
+import { rethrowClassifiedAcpAuthError } from '../launch/acp-auth-error-classifier'
 import type { AcpSessionStarted, AcpSessionStartOptions } from '../protocol/acp-session-setup'
 import { AcpStructuredOptions } from '../options/acp-structured-options'
 import type {
@@ -28,9 +30,38 @@ export type AcpModelCatalogSessionConnection = Omit<
   AcpModelCatalogConnection,
   'requestSessionFreeExtension'
 > & {
+  readonly pid?: number
   start(options: AcpSessionStartOptions): Promise<AcpSessionStarted>
   setConfigOption(configId: string, value: string): Promise<SetSessionConfigOptionResponse>
   deleteSession(sessionId: string): Promise<unknown>
+}
+
+export type AcpListingAuthContext = {
+  env: Readonly<Record<string, string>>
+  antigravityChatAuth?: AntigravityChatAuthConfig
+  launchArgs?: readonly string[]
+  launchCwd?: string
+  launchedAtMs?: number
+}
+
+export type AcpReadSessionModelsResult = {
+  models: AgentSessionModelOption[]
+  attemptedModels: string[]
+}
+
+export function acpListingAuthContext(
+  env: Readonly<Record<string, string>>,
+  antigravityChatAuth: AntigravityChatAuthConfig | undefined,
+  launchArgs: readonly string[],
+  launchCwd: string
+): AcpListingAuthContext {
+  return {
+    env,
+    ...(antigravityChatAuth ? { antigravityChatAuth } : {}),
+    launchArgs,
+    launchCwd,
+    launchedAtMs: Date.now()
+  }
 }
 
 // OpenCode can answer -32603 while its providers are still opening; a later attempt lists them.
@@ -67,8 +98,9 @@ export async function readSessionModels(
     ) => void
     demanded: NonNullable<AgentModelCatalogProgress['demanded']>
   },
-  onSessionStarted?: (sessionId: string) => void
-): Promise<{ models: AgentSessionModelOption[]; attemptedModels: string[] }> {
+  onSessionStarted?: (sessionId: string) => void,
+  authContext?: AcpListingAuthContext
+): Promise<AcpReadSessionModelsResult> {
   const initialized = await connection.initialize()
   assertStructuredAgentResolutionCurrent(operation)
   observeAcpForkSupport(spec.agent, initialized)
@@ -76,7 +108,19 @@ export async function readSessionModels(
   if (!deletes && !listing.sessionFolderArgs && !listing.discardSession) {
     throw new Error(`${spec.agent} cannot delete a session, so it lists its models only in chats`)
   }
-  const started = await startListingSession(connection, workspace, operation)
+  const started = await startListingSession(connection, workspace, operation).catch(
+    (error: unknown) =>
+      authContext?.launchArgs && authContext.launchCwd
+        ? rethrowClassifiedAcpAuthError(spec.classifyAuthError, error, {
+            args: authContext.launchArgs,
+            cwd: authContext.launchCwd,
+            env: authContext.env,
+            pid: connection.pid,
+            launchedAtMs: authContext.launchedAtMs,
+            antigravityChatAuth: authContext.antigravityChatAuth
+          })
+        : Promise.reject(error)
+  )
   onSessionStarted?.(started.sessionId)
   let stopped = false
   const cleanup = async (): Promise<void> => {
@@ -184,4 +228,52 @@ export async function readSessionModels(
       await cleanup()
     }
   }
+}
+
+export function readAcpProbeSessionModels(input: {
+  spec: AcpLaunchSpec
+  listing: AcpSessionModelDiscovery
+  connection: AcpModelCatalogSessionConnection
+  workspace: string
+  operation?: StructuredAgentResolutionOperation
+  selectedModels?: readonly string[]
+  launchedModel?: string
+  ready?: AgentModelCatalogReady<AcpReadSessionModelsResult>
+  publish?: AgentModelCatalogProgress
+  onSessionStarted?: (sessionId: string) => void
+  authContext?: AcpListingAuthContext
+}): Promise<AcpReadSessionModelsResult> {
+  const { publish } = input
+  return readSessionModels(
+    input.spec,
+    input.listing,
+    input.connection,
+    input.workspace,
+    input.operation,
+    input.selectedModels,
+    input.launchedModel,
+    input.spec.dialect.effortChangesModel ? input.ready : undefined,
+    publish
+      ? (result) =>
+          publish(
+            {
+              ...result,
+              models: [...result.models],
+              attemptedModels: [...result.attemptedModels],
+              origin: 'probe',
+              complete: false
+            },
+            true
+          )
+      : undefined,
+    publish?.defer && publish.demanded
+      ? {
+          defer: (read, known) =>
+            publish.defer?.(() => ({ ...read(), origin: 'probe', complete: false }), known),
+          demanded: publish.demanded
+        }
+      : undefined,
+    input.onSessionStarted,
+    input.authContext
+  )
 }

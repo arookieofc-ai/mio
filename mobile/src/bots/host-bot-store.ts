@@ -1,5 +1,9 @@
 import { createListenerSubscription } from '../../../src/shared/events/listener-set'
 import { useSyncExternalStore } from 'react'
+import {
+  createSameHostBotIndexCache,
+  type SameHostBotIndex
+} from '../../../src/shared/agent-session/view/messages/agent-message-sender-bot'
 import type { BotRowStatus } from '../../../src/shared/bots/bot-row-status'
 import type { ConnectorCloudStatus } from '../../../src/shared/bots/connector-cloud-status'
 import type { PhoneBot } from './host-bots-operations'
@@ -18,14 +22,32 @@ type HostBotsEntry = {
   threadReplies: boolean
 }
 
+type HostBotIndex = SameHostBotIndex<PhoneBot>
+type BotAvatarReference = Pick<PhoneBot, 'name' | 'avatar'>
+
 const entries = new Map<string, HostBotsEntry>()
+// The listing key each published bot object came from, so its upload reads only from that host.
+const botHostKeys = new WeakMap<BotAvatarReference, string>()
+const indexForBots = createSameHostBotIndexCache<PhoneBot>()
 const listeners = new Set<() => void>()
+const botsListeners = new Set<() => void>()
 
 function notify(): void {
   listeners.forEach((listener) => listener())
 }
 
+function notifyBots(): void {
+  notify()
+  botsListeners.forEach((listener) => listener())
+}
+
 const subscribe = createListenerSubscription(listeners)
+const subscribeBots = createListenerSubscription(botsListeners)
+
+/** Subscribes only to bot catalog edits, skipping status ticks. */
+export function subscribeHostBots(listener: () => void): () => void {
+  return subscribeBots(listener)
+}
 
 export function publishHostBots(
   key: string,
@@ -33,6 +55,9 @@ export function publishHostBots(
     Partial<Pick<HostBotsEntry, 'needsYou' | 'connectorStatus' | 'threadReplies'>>
 ): void {
   const { bots, hideBotCreated, needsYou = {}, connectorStatus, threadReplies = false } = read
+  for (const bot of bots) {
+    botHostKeys.set(bot, key)
+  }
   entries.set(key, {
     bots,
     hideBotCreated,
@@ -41,7 +66,7 @@ export function publishHostBots(
     threadReplies,
     statusByBotId: entries.get(key)?.statusByBotId ?? new Map()
   })
-  notify()
+  notifyBots()
 }
 
 /** Takes a host's reply to an edit, so every screen shows it before the next read. */
@@ -50,11 +75,12 @@ export function publishHostBot(key: string, bot: PhoneBot): void {
   if (!entry) {
     return
   }
+  botHostKeys.set(bot, key)
   entries.set(key, {
     ...entry,
     bots: entry.bots.map((current) => (current.id === bot.id ? bot : current))
   })
-  notify()
+  notifyBots()
 }
 
 export function publishHostBotStatuses(
@@ -72,6 +98,17 @@ export function publishHostBotStatuses(
   }
   entries.set(key, { ...entry, statusByBotId })
   notify()
+}
+
+/** The listing key this exact bot object was published under; copies have none. */
+export function hostKeyOfBot(bot: BotAvatarReference): string | undefined {
+  return botHostKeys.get(bot)
+}
+
+/** Cached O(1) bot lookup maps for one host's current bot array. */
+export function readHostBotIndex(key: string): HostBotIndex | null {
+  const bots = entries.get(key)?.bots
+  return bots ? indexForBots(bots) : null
 }
 
 export function useHostBotsEntry(key: string | null): HostBotsEntry | null {

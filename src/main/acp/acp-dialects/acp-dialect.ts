@@ -165,8 +165,13 @@ export type AcpListedChatModel = {
 export type AcpDialect = {
   /** The session steering extension can join a prompt without cancelling it. */
   sessionSteering?: (initialized: InitializeResponse) => boolean
+  steerCommand?: { receipt: (text: string) => string }
   /** Effort replaces part of the native composite model selection. */
   effortChangesModel?: true
+  /** An open that lists no models cannot run a prompt. */
+  needsModelList?: true
+  /** User-facing detail when `needsModelList` rejects an open with no models. */
+  emptyModelListMessage?: string
   subagentStop?: {
     /** Probe without a target to establish support without cancelling a child. */
     probe: { method: string; params: unknown }
@@ -289,6 +294,22 @@ export type AcpDialect = {
   /** This agent's mode values, mapped to Mio's Build/Plan interaction mode. */
   interactionModes?: Readonly<Record<AgentSessionInteractionMode, string>>
 }
+
+export type AcpOptionsDialect = Pick<
+  AcpDialect,
+  | 'modelEfforts'
+  | 'familyEfforts'
+  | 'withheldCommands'
+  | 'steerCommand'
+  | 'chatModelIds'
+  | 'effortChangesModel'
+  | 'clampsUnlistedEffort'
+  | 'builtinCommands'
+  | 'skillDescription'
+  | 'fastConfigId'
+  | 'thinkingConfigId'
+  | 'interactionModes'
+>
 
 export type AcpChildStops = { subagents: boolean; backgroundTasks: boolean }
 

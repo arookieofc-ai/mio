@@ -12,6 +12,7 @@ import {
 import { agentSessionFailureStatedByRow } from '../failures/agent-session-visible-failures'
 import { agentSessionWriteNotDoneParts } from '../failures/agent-session-refusal-notice'
 import type { AgentSessionWriteNoticePart } from '../failures/agent-session-write-notice-copy'
+import { acpSteerCommandText } from '../requests/acp-command-text'
 import { dispatchWasWithdrawn } from '../requests/structured-agent-session-dispatch-rejection'
 import { structuredAgentSessionAttemptFailureParts } from '../failures/structured-agent-session-rejection-words'
 import type {
@@ -71,20 +72,27 @@ export type QueuedMessageCard = {
   from?: AgentMessageSource
   /** Typed by someone other than the host's owner, on their paired computer. */
   typedByOther?: OtherPersonTypist
+  interruptsTurn?: true
 }
 
 export function queuedMessageCardText(body: AgentSessionQueuedMessage['body']): string {
   return body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n')
 }
 
-export function queuedMessageCardImages(
-  body: AgentSessionQueuedMessage['body']
-): Pick<QueuedMessageCard, 'images'> {
+export function queuedMessageCardContent(
+  body: AgentSessionQueuedMessage['body'],
+  chatAgent: string | undefined
+): Pick<QueuedMessageCard, 'text' | 'images' | 'interruptsTurn'> {
   const images = body.blocks.flatMap((block) => (block.type === 'image-ref' ? [block] : []))
-  return images.length > 0 ? { images } : {}
+  return {
+    text: queuedMessageCardText(body),
+    ...(images.length > 0 ? { images } : {}),
+    ...(chatAgent === 'hermes' && !acpSteerCommandText(body) ? { interruptsTurn: true } : {})
+  }
 }
 
 type QueuedMessageCardSession = {
+  chatAgent?: string
   queuePaused?: boolean
   agentWorking?: boolean
   /** Draw a steer on its way into the running turn as the person's message, not as a card. */
@@ -144,19 +152,18 @@ export function projectQueuedMessageCards(
       message.body.origin === 'automation-run'
         ? readAutomationRunMessage(message.body.automationRun)
         : undefined
-    const text = queuedMessageCardText(message.body)
+    const content = queuedMessageCardContent(message.body, session.chatAgent)
     return {
       messageId: message.messageId,
       position: message.position,
-      text,
+      ...content,
       // Waiting agent mail may go straight to the transcript without rendering a queue card.
       get displayText() {
         return (
           run?.automation.name ??
-          (from ? (agentMessageDisplayText(message.body.blocks, from) ?? text) : undefined)
+          (from ? (agentMessageDisplayText(message.body.blocks, from) ?? content.text) : undefined)
         )
       },
-      ...queuedMessageCardImages(message.body),
       state: message.state,
       hold,
       ...(resumeEligible ? { resumeEligible: true as const } : {}),
@@ -232,19 +239,23 @@ export function queuedMessagesQueuePause(
   return agentMailWaiting || cards.some((card) => card.resumeEligible) ? queuePause : null
 }
 
-/** Steer moves turn-waiting cards mid-turn, even during queue pause; returned/individually held cards use Send, commands never steer. */
+const canSendQueuedHead = (card: Pick<QueuedMessageCard, 'hold' | 'command'>): boolean =>
+  card.hold !== 'paused' && card.hold !== 'returned' && !card.command
+
 export function queuedMessageCardSteers(
-  card: Pick<QueuedMessageCard, 'hold' | 'command'>
+  card: Pick<QueuedMessageCard, 'hold' | 'command' | 'interruptsTurn'>
 ): boolean {
-  return card.hold !== 'paused' && card.hold !== 'returned' && !card.command
+  return canSendQueuedHead(card) && !card.interruptsTurn
 }
 
-/** The card Cmd/Ctrl+Shift+Enter steers: the head only, never one behind it. */
-export function headSteerableQueuedMessageCard(
-  cards: readonly QueuedMessageCard[]
+export function headSendableQueuedMessageCard(
+  cards: readonly QueuedMessageCard[],
+  agentWorking: boolean,
+  steerInterrupts = false
 ): QueuedMessageCard | null {
   const head = cards[0]
-  return head && head.hold !== 'sending' && queuedMessageCardSteers(head) ? head : null
+  const eligible = agentWorking && !steerInterrupts ? queuedMessageCardSteers : canSendQueuedHead
+  return head && head.hold !== 'sending' && eligible(head) ? head : null
 }
 
 /** The card's line: its text, or for a card of images alone, the image's name or their count. */

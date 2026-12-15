@@ -1,6 +1,7 @@
-import type {
-  WorktreeLineageInput,
-  WorktreeLineageResolution
+import {
+  withLineageProvenance,
+  type WorktreeLineageInput,
+  type WorktreeLineageResolution
 } from '../lineage/runtime-worktree-lineage-resolution'
 import { RuntimeLineageError, LINEAGE_PARENT_AMBIGUOUS } from '../lineage/runtime-lineage-error'
 import type { Repo } from '../../../../shared/repository/repo-types'
@@ -110,13 +111,19 @@ export abstract class MioRuntimeWithCreateManagedWorktree extends MioRuntimeWith
       this.notifyActivateWorktree.bind(this),
       args.navigation
     )
+    const lineageInput =
+      args.lineage || args.comment ? { ...args.lineage, comment: args.comment } : undefined
     // Match IPC routing: executionHostId-only SSH repos must not create locally.
     const createRoute = resolveWorktreeCreateRoute(repo)
     if (isFolderRepo(repo)) {
+      const folderLineage =
+        !args.orchestrationProvenance && lineageInput?.orchestrationContext
+          ? await this.resolveLineageForWorktreeCreate(lineageInput, repo).catch(() => undefined)
+          : undefined
       const { createRuntimeFolderWorktree } = await import('./runtime-folder-worktree-create')
       // A folder workspace is a registration, not a filesystem create, so it is host-agnostic.
       return createRuntimeFolderWorktree({
-        request: args,
+        request: withLineageProvenance(args, folderLineage),
         repo,
         startup: effectiveStartup,
         startupFollowup: effectiveStartupFollowup,
@@ -139,8 +146,6 @@ export abstract class MioRuntimeWithCreateManagedWorktree extends MioRuntimeWith
         }
       })
     }
-    const lineageInput =
-      args.lineage || args.comment ? { ...args.lineage, comment: args.comment } : undefined
     const lineageResolution = await this.resolveLineageForWorktreeCreate(lineageInput, repo).catch(
       async (error: unknown) => {
         if (error instanceof RuntimeLineageError && error.code === LINEAGE_PARENT_AMBIGUOUS) {
@@ -154,6 +159,7 @@ export abstract class MioRuntimeWithCreateManagedWorktree extends MioRuntimeWith
         throw error
       }
     )
+    const stampedArgs = withLineageProvenance(args, lineageResolution)
     if (createRoute.kind === 'runtime') {
       throw new ExecutionHostNotDispatchableError(createRoute.hostId)
     }
@@ -175,7 +181,7 @@ export abstract class MioRuntimeWithCreateManagedWorktree extends MioRuntimeWith
       import('../startup/runtime-local-worktree-terminal-startup')
     ])
     const localCreate = await createRuntimeLocalManagedWorktree({
-      request: args,
+      request: stampedArgs,
       repo,
       store: this.requireStore(),
       createdWithAgent: effectiveCreatedWithAgent,

@@ -10,11 +10,15 @@ import {
 import { useNativeChatLinkClick } from '../../native-chat/links/actions/native-chat-link-click-context'
 import { NativeChatTextAttachmentOpener } from '../../native-chat/media/text/NativeChatTextAttachments'
 import { TextTooltip } from '@/components/ui/tooltip'
+import { isNativeChatStagedFileInScope } from '../../native-chat/drafts/native-chat-draft-attachment-staging'
+import { isBrowserAttachmentFileToken } from '@/lib/files/drop/browser-attachment-files'
 
 export function BotItemCommentFiles({
-  paths
+  paths,
+  stagedScope
 }: {
   paths: readonly string[]
+  stagedScope?: string | null
 }): React.JSX.Element | null {
   const t = useTranslate()
   const onLinkClick = useNativeChatLinkClick()
@@ -30,7 +34,12 @@ export function BotItemCommentFiles({
           path,
           t('components.native-chat.composer.pastedTextLabel', 'Pasted text')
         )
-        const fallback = openText && isCommittedChatAttachmentCandidate(path) ? openText : null
+        const staged = Boolean(stagedScope && isNativeChatStagedFileInScope(stagedScope, path))
+        const previewOnly = staged || isBrowserAttachmentFileToken(path)
+        const preview =
+          openText && (previewOnly || isCommittedChatAttachmentCandidate(path))
+            ? () => openText(path)
+            : null
         const href = createNativeChatFileHref(path, 'literal')
         return (
           <TextTooltip key={path} text={name}>
@@ -39,10 +48,12 @@ export function BotItemCommentFiles({
               className="min-w-0 max-w-full truncate text-primary underline underline-offset-2 hover:text-primary/80"
               onClick={(event) => {
                 event.preventDefault()
-                if (onLinkClick) {
+                if (previewOnly) {
+                  preview?.()
+                } else if (onLinkClick) {
                   onLinkClick(event, href)
                 } else {
-                  fallback?.(path)
+                  preview?.()
                 }
               }}
             >

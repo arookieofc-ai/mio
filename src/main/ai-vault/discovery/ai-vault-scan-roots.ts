@@ -12,7 +12,10 @@ import { filterPathsToRunningWslDistrosAsync } from '../../wsl/filesystem/wsl-ru
 import type { AiVaultScanOptions } from '../session-scanner-types'
 import { getManagedDataAccountService } from '../../managed-data-accounts/service'
 import { managedOpenCodeAccountDataDirs } from '../../opencode/accounts/opencode-managed-account-data-dirs'
-import { antigravityChatBrainDir } from '../../antigravity/antigravity-chat-home'
+import {
+  antigravityChatBrainDir,
+  antigravityManagedChatBrainDirs
+} from '../../antigravity/antigravity-chat-home'
 import { journalDomainDatabasePath } from '../../native-chat/agent-session-journal/database/journal-database-paths'
 import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths'
 import { defaultDevinCliDirectory } from '../scanners/devin/session-scanner-devin-sources'
@@ -36,6 +39,7 @@ type LocalAiVaultScanRoots = Required<
     | 'opencodeAccountDataDirs'
     | 'devinAccountCliDirs'
     | 'antigravityChatBrainDir'
+    | 'antigravityManagedChatBrainDirs'
     | 'mioJournalDbPath'
     | 'folderWorkspacePathsById'
   >
@@ -93,6 +97,7 @@ export async function resolveLocalAiVaultScanRoots(options?: {
       devinAccountCliDirs,
       // The chat host's state root, as structured-session-account-home resolves it.
       antigravityChatBrainDir: antigravityChatBrainDir(getProfileUserDataPath()),
+      antigravityManagedChatBrainDirs: antigravityManagedChatBrainDirs(getProfileUserDataPath()),
       mioJournalDbPath: journalDomainDatabasePath(getProfileUserDataPath()),
       ...(getAiVaultSessionSources().getFolderWorkspacePathsById
         ? { folderWorkspacePathsById: getAiVaultSessionSources().getFolderWorkspacePathsById!() }

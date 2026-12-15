@@ -47,6 +47,7 @@ export function startMiodBrowserProvider(options: MiodBrowserProviderOptions): {
     },
     {
       supportsGoogleCookieClear: () => provider?.supportsGoogleCookieClear?.() === true,
+      listEngineSessionTabs: (worktreeId) => provider?.listEngineSessionTabs?.(worktreeId) ?? [],
       headless: true,
       clientHostingWithoutEngine: true,
       isAvailable: engineAvailable

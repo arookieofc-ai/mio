@@ -97,6 +97,11 @@ export function ensureManagedMiodServing(
   return next.check
 }
 
+/** An explicit Connect must not reuse a cached verdict from before it. */
+export function forgetManagedMiodServingVerdict(environmentId: string): void {
+  checks.delete(environmentId)
+}
+
 async function checkAndStart(input: MiodManagedServingInput): Promise<MiodManagedServing> {
   if (await input.probe(input.environment, PROBE_TIMEOUT_MS)) {
     getManagedMiodCrashLoopBrake().noteServing(input.environment.id)

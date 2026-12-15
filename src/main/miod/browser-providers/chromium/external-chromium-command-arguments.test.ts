@@ -27,4 +27,21 @@ describe('externalChromiumCommandArguments browserExec', () => {
       externalChromiumCommandArguments('browserExec', { command: '"" tab new' })
     ).toThrow('empty command')
   })
+
+  it('refuses raw set credentials passthrough', () => {
+    expect(() =>
+      externalChromiumCommandArguments('browserExec', {
+        command: 'set credentials alice s3cret'
+      })
+    ).toThrow('set credentials')
+  })
+
+  it('does not forward credentials to the target-wide agent-browser header command', () => {
+    expect(
+      externalChromiumCommandArguments('browserSetCredentials', {
+        user: 'alice',
+        pass: 's3cret'
+      })
+    ).toBeNull()
+  })
 })

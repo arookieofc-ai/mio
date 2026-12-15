@@ -12,10 +12,6 @@ import {
   type ConnectorTurnFor
 } from '../../shared/connectors/connector-cloud-contract'
 import { botTurnFor } from './bot-turn-for'
-import {
-  formatMioSessionAddress,
-  isMioSessionId
-} from '../../shared/agent-session/identity/mio-session-address'
 import { capAnswer } from '../connector-cloud/connector-snapshot'
 import type { ConnectorResult } from '../connector-cloud/connector-cloud-request'
 import type { ConnectorBotPostBody } from '../connector-cloud/connector-replies'
@@ -34,8 +30,10 @@ import {
 import { chatThatTookIt } from './bot-automation-sessions'
 import { missedItsThread } from '../automations/bot-automation-launch'
 import { requireStructuredHost, runtimeBotChats } from './bot-chat-session'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { botSessionAgent } from './bot-preamble'
 import { runtimeBotRunNotStarted, showBotRunNotStarted } from './bot-run-not-started'
-import { isQuietBotResult } from '../../shared/bot-quiet-result'
+import { isOnlyQuietMarkerLines, quietBotResultText } from '../../shared/bot-quiet-result'
 import { structuredAgentSessionRefusalLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { ANSWERED_TOGETHER_NOTICE } from '../../shared/automations/history/automation-run-answered-together'
@@ -77,6 +75,8 @@ export type BotRunDeliveryDependencies = BotOwnerNoticeDeps &
     ): Promise<ConnectorResult<{ notices?: string[] }>> | null
     /** Whom the run's conversation acts for, so its Slack post counts as them (bot-turn-for.ts). */
     turnForOf(sessionId: string): Promise<ConnectorTurnFor>
+    /** Live provider of the run's session; absent falls back to `bot.agent`. */
+    sessionProvider?: (sessionId: string) => string | undefined
   }
 
 export type BotRunResult = {
@@ -92,28 +92,9 @@ export type BotRunResult = {
   ended: BotTurnEnd
 }
 
-/** The run's conversation as the Chat shows the sender of its result. */
-function runSender(sessionId: string, name: string): AgentMessageSource {
-  return {
-    kind: 'agent',
-    senders: isMioSessionId(sessionId)
-      ? [
-          {
-            party: {
-              address: formatMioSessionAddress(sessionId),
-              terminalHandle: null,
-              mioSessionId: sessionId
-            },
-            name
-          }
-        ]
-      : [],
-    orchestration: null
-  }
-}
-
 const COPY = {
   failed: (outcome: string) => `The bot's turn ended without finishing (${outcome}).`,
+  emptyResult: "The bot's turn ended with no message to deliver.",
   chatResult: (automation: string, message: string) => `Result of "${automation}":\n\n${message}`,
   cloudOff: "Mio Cloud isn't connected, so the result wasn't posted.",
   signedOut: (place: string, server: MioSignInServer, botName: string) => {
@@ -165,60 +146,86 @@ export async function deliverBotRunResult(
     )
     const error = COPY.failed(ended.outcome)
     await resultNote.leave(deps, result, 'couldNotFinish', ended.message.trim() || error)
+    const agent = botSessionAgent(bot.agent, deps.sessionProvider?.(result.sessionId))
     const why =
       ended.error ??
-      structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(bot.agent) ?? undefined)
+      structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(agent) ?? undefined)
     return { status: 'dispatch_failed', error: why ?? error }
   }
-  const message = ended.message.trim()
+  const raw = ended.message.trim()
+  const quiet = isOnlyQuietMarkerLines(raw)
+  const message = quiet ? '' : quietBotResultText(raw)
+  const outputSnapshot = message
+    ? { format: 'plain_text' as const, content: message, capturedAt: Date.now(), truncated: false }
+    : null
   const completed: BotRunCompletion = {
     status: 'completed',
-    outputSnapshot: message
-      ? { format: 'plain_text', content: message, capturedAt: Date.now(), truncated: false }
-      : null
+    outputSnapshot
   }
-  const { resultsTo } = target
-  if (message && !isQuietBotResult(message) && missedItsThread(automation, result.run, resultsTo)) {
-    return { ...completed, error: COPY.notInThread }
-  }
-  if (message && !isQuietBotResult(message) && resultsTo === 'thread' && target.threadPost) {
-    const text = capAnswer(message, CONNECTOR_CLIENT_LIMITS.maxLastAssistantMessageBytes)
-    const posted = await deps.replyInThread(
-      target.threadPost,
-      `run-result:${result.run.id}`,
-      text,
-      await deps.turnForOf(result.sessionId)
+  const failNotDelivered = async (
+    error: string,
+    options?: { skipNote?: boolean }
+  ): Promise<BotRunCompletion> => {
+    notifyBotCouldNotFinish(
+      deps,
+      bot,
+      automation,
+      {
+        title: BOT_COULD_NOT_FINISH_COPY.title(bot.name),
+        body: BOT_COULD_NOT_FINISH_COPY.notDelivered(automation.name)
+      },
+      result.sessionId
     )
-    if (!posted?.ok) {
-      return { ...completed, error: posted ? COPY.postFailed : COPY.cloudOff }
+    if (!options?.skipNote) {
+      await resultNote.leave(deps, result, 'couldNotFinish', error)
     }
-    await noteNotices(deps, result, posted.value.notices)
+    return { status: 'dispatch_failed', outputSnapshot, error }
+  }
+  if (quiet) {
     return completed
   }
-  // A run in the Chat already left its result there; one linked to its event's thread posts it there.
-  if (
-    !message ||
-    isQuietBotResult(message) ||
-    resultsTo === 'none' ||
-    resultsTo === 'thread' ||
-    (resultsTo === 'chat' && target.runsIn === 'chat')
-  ) {
+  const { resultsTo } = target
+  if (missedItsThread(automation, result.run, resultsTo)) {
+    return failNotDelivered(COPY.notInThread)
+  }
+  // A run with nowhere to post or already running in the Chat needs no delivery.
+  if (resultsTo === 'none' || (resultsTo === 'chat' && target.runsIn === 'chat')) {
+    return completed
+  }
+  if (!message) {
+    return failNotDelivered(COPY.emptyResult)
+  }
+  if (resultsTo === 'thread') {
+    if (target.threadPost) {
+      const text = capAnswer(message, CONNECTOR_CLIENT_LIMITS.maxLastAssistantMessageBytes)
+      const posted = await deps.replyInThread(
+        target.threadPost,
+        `run-result:${result.run.id}`,
+        text,
+        await deps.turnForOf(result.sessionId)
+      )
+      if (!posted?.ok) {
+        return failNotDelivered(posted ? COPY.postFailed : COPY.cloudOff)
+      }
+      await resultNote.noteNotices(deps.noteToRun, result, posted.value.notices)
+    }
     return completed
   }
   if (resultNote.takesNote(target)) {
-    return { ...completed, ...(await resultNote.leave(deps, result, 'finished', message)) }
+    const noted = await resultNote.leave(deps, result, 'finished', message)
+    return noted.error ? failNotDelivered(noted.error, { skipNote: true }) : completed
   }
   if (resultsTo === 'chat') {
     try {
       await deps.sendToChat(
         bot,
         COPY.chatResult(automation.name, message),
-        runSender(result.sessionId, automation.name)
+        resultNote.runSender(result.sessionId, automation.name)
       )
       return completed
     } catch (error) {
       console.warn('[bots] could not send a run result to the Chat', error)
-      return { ...completed, error: COPY.chatFailed }
+      return failNotDelivered(COPY.chatFailed)
     }
   }
   const text = capAnswer(message, CONNECTOR_CLIENT_LIMITS.maxLastAssistantMessageBytes)
@@ -237,7 +244,7 @@ export async function deliverBotRunResult(
       .catch((noteError: unknown) =>
         console.warn('[bots] could not note an unposted result in its run', noteError)
       )
-    return { ...completed, error }
+    return failNotDelivered(error)
   }
   const turnFor = 'channel' in resultsTo ? await deps.turnForOf(result.sessionId) : undefined
   const posted = await deps.postAsBot(
@@ -249,26 +256,10 @@ export async function deliverBotRunResult(
         : { postId, issue: place, text }
   )
   if (!posted?.ok) {
-    return { ...completed, error: posted ? COPY.postFailed : COPY.cloudOff }
+    return failNotDelivered(posted ? COPY.postFailed : COPY.cloudOff)
   }
-  await noteNotices(deps, result, posted.value?.notices)
+  await resultNote.noteNotices(deps.noteToRun, result, posted.value?.notices)
   return completed
-}
-
-// Why the result can't wake an Mio bot it mentions, said in the run where it shows.
-async function noteNotices(
-  deps: BotRunDeliveryDependencies,
-  result: BotRunResult,
-  notices: readonly string[] | undefined
-): Promise<void> {
-  if (!notices?.length) {
-    return
-  }
-  await deps
-    .noteToRun(result.sessionId, `result-notices:${result.run.id}`, notices.join('\n'))
-    .catch((noteError: unknown) =>
-      console.warn('[bots] could not note a result’s notices in its run', noteError)
-    )
 }
 
 export function runtimeBotRunRefusals(
@@ -314,6 +305,8 @@ export function runtimeBotRunResults(runtime: MioRuntimeService): BotRunResults 
               ?.reply({ replyId, conversation, turnId: Date.now(), text, turnFor }) ?? null,
           // The host delivers the run's own result: no request to verify.
           turnForOf: (sessionId) => botTurnFor(runtime, sessionId, 'host'),
+          sessionProvider: (id) =>
+            getStructuredAgentSessionHost()?.deps.store.getConversation(id)?.provider,
           ...runtimeBotOwnerNotice(runtime)
         },
         result

@@ -208,7 +208,9 @@ export function groupRow(
   now: number,
   t: Translate
 ): HomeBotRow {
-  const faces = botGroupMemberBots(group, bots).map(mobileBotGroupFace)
+  const faces = botGroupMemberBots(group, bots).map((bot) =>
+    mobileBotGroupFace(bot, place.computerKey)
+  )
   const line = groupLine(group, faces.length + (group.remoteMembers?.length ?? 0), t)
   return {
     kind: 'group',
@@ -275,7 +277,9 @@ export function keptRows(
       ...kept(`${place.placeKey}\ngroup:${group.id}`, group.name),
       kind: 'group',
       group,
-      faces: botGroupMemberBots(group, bots).map(mobileBotGroupFace),
+      faces: botGroupMemberBots(group, bots).map((bot) =>
+        mobileBotGroupFace(bot, place.computerKey)
+      ),
       dot: null
     }))
   ]

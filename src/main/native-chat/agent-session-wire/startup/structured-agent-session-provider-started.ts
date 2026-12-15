@@ -152,7 +152,12 @@ function settleReady(
       )
       const sourceChild = current.child
       context.runtimeState.startupAttempts.ready(event.sessionId, child)
-      noteStructuredAgentSessionRuntimeOptions(current.child, event.reportedOptions, true)
+      noteStructuredAgentSessionRuntimeOptions(
+        current.child,
+        event.reportedOptions,
+        true,
+        event.steering
+      )
       context.publishStatus?.(event.sessionId)
       await noteStructuredAgentSessionReportedOptions(
         context,
@@ -220,7 +225,7 @@ export async function settleStructuredAgentSessionOptionsReported(
   ) {
     return
   }
-  noteStructuredAgentSessionRuntimeOptions(child, event.reportedOptions)
+  noteStructuredAgentSessionRuntimeOptions(child, event.reportedOptions, false, event.steering)
   if (child.phase === 'starting') {
     const readiness = context.runtimeState.startupAttempts.readiness(event.sessionId, {
       generation: event.acquisitionGeneration,

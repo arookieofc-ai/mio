@@ -45,7 +45,7 @@ const mioFileLine = (file: DriveFileSummary) =>
 /** Names as Google has them, fenced: a file name or title is anyone's text. */
 const names = (lines: string[]) => untrustedContent('names as Google has them', lines.join('\n'))
 
-export function formatDriveList(view: DriveListView, more: string): string {
+export function formatDriveList(view: DriveListView, more: string, serverFlag?: string): string {
   const incomplete = view.incompleteSearch
     ? ['[Mio: Google did not search every drive; some files may be missing.]']
     : []
@@ -65,7 +65,7 @@ export function formatDriveList(view: DriveListView, more: string): string {
     ),
     ...incomplete,
     ...(view.nextPageToken
-      ? [`Next page: ${more} --page ${view.nextPageToken}${accountFlag(view.account)}`]
+      ? [`Next page: ${more} --page ${view.nextPageToken}${accountFlag(view.account, serverFlag)}`]
       : [])
   ].join('\n')
 }
@@ -73,7 +73,7 @@ export function formatDriveList(view: DriveListView, more: string): string {
 const partLine = (part: { from: number; to: number; of: number } | undefined) =>
   part ? [`[Mio: characters ${part.from}–${part.to} of ${part.of}]`] : []
 
-export function formatDriveRead(view: DriveReadView): string {
+export function formatDriveRead(view: DriveReadView, serverFlag?: string): string {
   const about = [
     `Name: ${view.file.name}`,
     ...(view.file.owner ? [`Owner: ${view.file.owner}`] : []),
@@ -90,7 +90,7 @@ export function formatDriveRead(view: DriveReadView): string {
     ...partLine(view.part),
     ...(view.nextOffset !== undefined
       ? [
-          `More: mio drive read ${view.file.id} --offset ${view.nextOffset}${accountFlag(view.account)}`
+          `More: mio drive read ${view.file.id} --offset ${view.nextOffset}${accountFlag(view.account, serverFlag)}`
         ]
       : [])
   ].join('\n')
@@ -116,7 +116,7 @@ function commentBlock(comment: DocsComment, index: number): string {
   )
 }
 
-export function formatDocsRead(view: DocsReadView): string {
+export function formatDocsRead(view: DocsReadView, serverFlag?: string): string {
   const hidden = view.part && view.part.from > 0 ? 0 : view.openComments - view.comments.length
   const atLeast = view.moreComments ? '+' : ''
   const commentLines =
@@ -148,7 +148,9 @@ export function formatDocsRead(view: DocsReadView): string {
     ),
     ...partLine(view.part),
     ...(view.nextOffset !== undefined
-      ? [`More: mio docs read ${view.id} --offset ${view.nextOffset}${accountFlag(view.account)}`]
+      ? [
+          `More: mio docs read ${view.id} --offset ${view.nextOffset}${accountFlag(view.account, serverFlag)}`
+        ]
       : [])
   ].join('\n')
 }
@@ -160,7 +162,7 @@ export function formatDocsWrite(view: DocsWriteView): string {
   ].join('\n')
 }
 
-export function formatSheetsRead(view: SheetsReadView): string {
+export function formatSheetsRead(view: SheetsReadView, serverFlag?: string): string {
   const tab = splitA1(view.range).tab
   const about = [
     `Title: ${view.title}`,
@@ -184,7 +186,7 @@ export function formatSheetsRead(view: SheetsReadView): string {
     ),
     ...(view.nextRange
       ? [
-          `More rows: mio sheets read ${view.id}${tab ? ` --tab ${JSON.stringify(tab)}` : ''} --range ${view.nextRange}${accountFlag(view.account)}`
+          `More rows: mio sheets read ${view.id}${tab ? ` --tab ${JSON.stringify(tab)}` : ''} --range ${view.nextRange}${accountFlag(view.account, serverFlag)}`
         ]
       : [])
   ].join('\n')

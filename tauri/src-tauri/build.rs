@@ -123,6 +123,7 @@ fn main() {
             "mio_browser_capture_selection_screenshot",
             "mio_browser_cdp",
             "mio_browser_cdp_session",
+            "mio_browser_set_http_auth_credentials",
             "mio_browser_cdp_subscribe",
             "mio_browser_cdp_unsubscribe",
             "mio_browser_stage_upload_chunk",

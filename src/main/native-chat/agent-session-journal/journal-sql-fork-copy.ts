@@ -1,4 +1,3 @@
-import { setImmediate } from 'node:timers/promises'
 import { throwIfSignalAborted } from '../../../shared/concurrency/abort-signal-reason'
 import type { JournalSqlReaderPool, JournalSqlForkReader } from './journal-sql-reader-pool'
 import type { JournalForkPreparationInput } from './journal-fork-preparation'
@@ -41,7 +40,6 @@ export class JournalSqlForkCopy {
         if (step.sourceReleased) {
           return copy
         }
-        await setImmediate()
       }
     } catch (error) {
       await copy.close().catch(() => undefined)
@@ -87,10 +85,7 @@ export class JournalSqlForkCopy {
             }
             consumed += ack.accepted
             auxiliary = ack.auxiliary
-            await setImmediate()
           } while (consumed < step.items.length || auxiliary)
-        } else {
-          await setImmediate()
         }
       }
     } catch (error) {

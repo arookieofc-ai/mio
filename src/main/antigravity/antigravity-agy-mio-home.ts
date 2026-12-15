@@ -20,7 +20,11 @@ import { hasAntigravityChatApiKey } from './antigravity-chat-api-key-store'
 import { envHasGeminiApiKey } from './antigravity-chat-credential'
 import { copyAgyLoginIntoMioHome } from './agy-login-copy'
 import { restoreSelectedAntigravityAccount } from './native-account-launch'
-import { ANTIGRAVITY_CHAT_HOME_FOLDER } from './antigravity-chat-home'
+import {
+  ANTIGRAVITY_AGY_CHAT_HOME_FOLDER,
+  ANTIGRAVITY_CHAT_HOME_FOLDER,
+  ANTIGRAVITY_MANAGED_CHAT_HOMES
+} from './antigravity-chat-home'
 import { writeAntigravityChatSettings } from './antigravity-chat-account'
 import {
   AGY_HOME_SKILL_FOLDERS,
@@ -29,10 +33,8 @@ import {
   linkAntigravityUserSkills
 } from './antigravity-chat-user-skills'
 
-/** Under Mio's data folder: new chats on any method but a Google account run here. */
-export const ANTIGRAVITY_AGY_CHAT_HOME_FOLDER = 'antigravity-agy-chat'
+export { ANTIGRAVITY_AGY_CHAT_HOME_FOLDER }
 const VARIABLE = 'GEMINI_HOME'
-const MIO_HOME_FOLDERS = [ANTIGRAVITY_AGY_CHAT_HOME_FOLDER, ANTIGRAVITY_CHAT_HOME_FOLDER]
 
 export function antigravityAgyMioAccountHome(stateDirectory: string): AgentSessionAccountHome {
   return { variable: VARIABLE, path: join(stateDirectory, ANTIGRAVITY_AGY_CHAT_HOME_FOLDER) }
@@ -45,7 +47,7 @@ export function antigravityMioHomeFolder(home: AgentSessionAccountHome): string 
     return null
   }
   const name = home.path.split(/[\\/]+/).findLast(Boolean)
-  return name && MIO_HOME_FOLDERS.includes(name) ? name : null
+  return name && ANTIGRAVITY_MANAGED_CHAT_HOMES.includes(name) ? name : null
 }
 
 export function isAntigravityAgyMioAccountHome(home: AgentSessionAccountHome): boolean {

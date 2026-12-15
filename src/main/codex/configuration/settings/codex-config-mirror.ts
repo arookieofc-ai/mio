@@ -1,10 +1,7 @@
 import { readMcpServerTomlOwnership } from '../toml/config-toml-mcp-servers'
 import { join } from 'node:path'
 import { observeAgentStateFile } from '../codex-path-observation'
-import {
-  recoverInterruptedGuardedFileOperation,
-  writeFileAtomicallyIfUnchanged
-} from '../../../filesystem/atomic-file-publication'
+import { writeFileAtomicallyIfUnchanged } from '../../../filesystem/atomic-file-publication'
 import { getMioManagedCodexHomePath, getSystemCodexHomePath } from '../homes/codex-home-paths'
 import {
   promoteCodexRuntimeSettingsToSystem,
@@ -12,7 +9,7 @@ import {
   type CodexSettingsPromotionHomes,
   type CodexSettingsPromotionPlan
 } from './config-settings-promotion'
-import { observeCodexSettingsBaseline, readCodexSettingsBaseline } from './config-settings-baseline'
+import { readCodexSettingsBaseline } from './config-settings-baseline'
 import { getCodexConfigSyncStatus, reportCodexConfigSyncOutcome } from './config-sync-stall'
 import { preserveRuntimeConflictValues } from './codex-config-settings-preservation'
 import {
@@ -27,9 +24,9 @@ import {
   resolveCodexConfigMirrorHomes
 } from './codex-config-mirror-source'
 import { mergeSystemCodexConfigIntoRuntime } from './codex-config-mirror-merge'
+import { RUNTIME_CONFIG_WRITE } from './codex-config-write-options'
 
-// Mirrored MCP environment tokens require owner-only writes.
-const RUNTIME_CONFIG_WRITE = { mode: 0o600 } as const
+export { syncSystemConfigIntoLegacySharedCodexHome } from './codex-config-legacy-mirror'
 
 export function syncSystemConfigIntoManagedCodexHome(
   homes: CodexSettingsPromotionHomes = {
@@ -132,85 +129,6 @@ function writeCodexDaemonSocketGuard(runtimeHomePath: string, runtimeConfig: str
   }
 }
 
-/** One-way refresh for retained PTYs; promoting stale settings from this retired home could overwrite live config. */
-export function syncSystemConfigIntoLegacySharedCodexHome(
-  homes: CodexSettingsPromotionHomes = {
-    runtimeHomePath: getMioManagedCodexHomePath(),
-    systemHomePath: getSystemCodexHomePath()
-  }
-): void {
-  const runtimeConfigPath = join(homes.runtimeHomePath, 'config.toml')
-  recoverInterruptedGuardedFileOperation(runtimeConfigPath)
-  const systemConfigObservation = observeAgentStateFile(join(homes.systemHomePath, 'config.toml'))
-  if (systemConfigObservation.kind === 'indeterminate') {
-    throw systemConfigObservation.error
-  }
-  const rawSystemConfig =
-    systemConfigObservation.kind === 'present' ? systemConfigObservation.value : ''
-  const runtimeConfigObservation = observeAgentStateFile(runtimeConfigPath)
-  if (runtimeConfigObservation.kind === 'indeterminate') {
-    throw runtimeConfigObservation.error
-  }
-  const runtimeConfigBeforeMirror =
-    runtimeConfigObservation.kind === 'present' ? runtimeConfigObservation.value : null
-  const daemonGuarded = codexDaemonSocketPathExceedsLimit(homes.runtimeHomePath)
-  // A missing cloud-synced source does not prove the user cleared config.
-  let mirroredRuntimeConfig = runtimeConfigBeforeMirror ?? ''
-  if (rawSystemConfig.trim() !== '') {
-    const realHomes = resolveCodexConfigMirrorHomes(homes)
-    mirroredRuntimeConfig =
-      runtimeConfigBeforeMirror !== null
-        ? mergeSystemCodexConfigIntoRuntime(
-            runtimeConfigBeforeMirror,
-            guardSystemConfigForRuntimeMerge(
-              prepareSystemConfigForRuntimeMirror(
-                rawSystemConfig,
-                realHomes.system,
-                realHomes.runtime
-              ),
-              homes.runtimeHomePath,
-              daemonGuarded
-            ),
-            realHomes,
-            ...readLegacySharedHomeMcpOwnership(homes.runtimeHomePath)
-          )
-        : prepareSystemConfigForFreshRuntimeMirror(
-            rawSystemConfig,
-            realHomes.system,
-            realHomes.runtime
-          )
-  }
-  const nextRuntimeConfig = applyMeasuredRuntimeOwnedConfig(
-    mirroredRuntimeConfig,
-    homes.runtimeHomePath,
-    runtimeConfigBeforeMirror,
-    daemonGuarded
-  )
-  if ((runtimeConfigBeforeMirror ?? '') === nextRuntimeConfig) {
-    return
-  }
-  // Compare before replacement so concurrent trust writes from retained Codex processes win.
-  writeFileAtomicallyIfUnchanged(
-    runtimeConfigPath,
-    runtimeConfigBeforeMirror,
-    nextRuntimeConfig,
-    RUNTIME_CONFIG_WRITE
-  )
-}
-
-// The last baseline identifies system-owned MCP servers; never advance it during this one-way refresh.
-function readLegacySharedHomeMcpOwnership(
-  runtimeHomePath: string
-): [mirroredMcpServerNames: ReadonlySet<string>, mirroredMcpServerRoot: boolean] {
-  const observation = observeCodexSettingsBaseline(runtimeHomePath)
-  if (observation.kind === 'indeterminate') {
-    throw new Error('Codex settings baseline could not be read')
-  }
-  return observation.kind === 'present'
-    ? [observation.baseline.mcpServers, observation.baseline.mcpServerRoot]
-    : [new Set(), true]
-}
-
 type CodexConfigMirrorResult =
   | { status: 'skipped-missing-source' }
   | { status: 'superseded' }
@@ -238,16 +156,21 @@ function syncSystemConfigIntoManagedCodexHomeUnsafe(
   if (runtimeConfigObservation.kind === 'indeterminate') {
     return { status: 'refused-indeterminate', error: runtimeConfigObservation.error }
   }
-  const runtimeConfigExists = runtimeConfigObservation.kind === 'present'
+  const runtimeConfig =
+    runtimeConfigObservation.kind === 'present' ? runtimeConfigObservation.value : null
+  // Refuse to mirror over a runtime save that landed after promotion read it; the next pass promotes it first.
+  if (
+    promotionPlan.observedRuntimeConfig !== undefined &&
+    runtimeConfig !== promotionPlan.observedRuntimeConfig
+  ) {
+    return { status: 'superseded' }
+  }
   const rawSystemConfig =
     systemConfigObservation.kind === 'present' ? systemConfigObservation.value : ''
   // Missing/blank cloud-synced configs may be unhydrated; preserve existing runtime settings.
   if (rawSystemConfig.trim() === '') {
-    writeCodexDaemonSocketGuard(
-      runtimeHomePath,
-      runtimeConfigExists ? runtimeConfigObservation.value : null
-    )
-    return runtimeConfigExists
+    writeCodexDaemonSocketGuard(runtimeHomePath, runtimeConfig)
+    return runtimeConfig !== null
       ? { status: 'skipped-missing-source' }
       : {
           status: 'mirrored',
@@ -257,23 +180,19 @@ function syncSystemConfigIntoManagedCodexHomeUnsafe(
         }
   }
 
+  // A concurrent trust write wins whether the mirror is fresh or merged.
+  const commitMirror = (next: string): boolean =>
+    writeFileAtomicallyIfUnchanged(runtimeConfigPath, runtimeConfig, next, RUNTIME_CONFIG_WRITE)
   const realHomes = resolveCodexConfigMirrorHomes(homes)
   const resourceLinkHome = guestHome ? undefined : realHomes.runtime
-  if (!runtimeConfigExists) {
+  if (runtimeConfig === null) {
     const freshRuntimeConfig = applyRuntimeOwnedConfig(
       prepareSystemConfigForFreshRuntimeMirror(rawSystemConfig, realHomes.system, resourceLinkHome),
       runtimeHomePath,
       null
     )
     const ownership = readMcpServerTomlOwnership(freshRuntimeConfig)
-    if (
-      !writeFileAtomicallyIfUnchanged(
-        runtimeConfigPath,
-        null,
-        freshRuntimeConfig,
-        RUNTIME_CONFIG_WRITE
-      )
-    ) {
+    if (!commitMirror(freshRuntimeConfig)) {
       return { status: 'superseded' }
     }
     return {
@@ -292,8 +211,6 @@ function syncSystemConfigIntoManagedCodexHomeUnsafe(
   )
   const { names: mirroredMcpServerNames, ownsRoot: mirroredMcpServerRoot } =
     readMcpServerTomlOwnership(systemConfig)
-  // Reuse the observed snapshot rather than mixing reads across path-state changes.
-  const runtimeConfig = runtimeConfigObservation.value
   const preserved = preserveRuntimeConflictValues(
     mergeSystemCodexConfigIntoRuntime(
       runtimeConfig,
@@ -310,17 +227,7 @@ function syncSystemConfigIntoManagedCodexHomeUnsafe(
     runtimeConfig,
     daemonGuarded
   )
-  // Why: hook passes on the trust worker write this file too; a save made since this read wins,
-  // and the next pass merges again.
-  if (
-    nextRuntimeConfig !== runtimeConfig &&
-    !writeFileAtomicallyIfUnchanged(
-      runtimeConfigPath,
-      runtimeConfig,
-      nextRuntimeConfig,
-      RUNTIME_CONFIG_WRITE
-    )
-  ) {
+  if (nextRuntimeConfig !== runtimeConfig && !commitMirror(nextRuntimeConfig)) {
     return { status: 'superseded' }
   }
   return {

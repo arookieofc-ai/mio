@@ -15,6 +15,7 @@ import {
   BotItemsOwnerStatus
 } from '../../../../shared/rpc-contract/bots-items-params'
 import { BotItemError } from '../../../bots/bot-item-error'
+import { readOwnerStatusCloseInputs } from '../../../bots/bot-item-passive-wake'
 import type { BotItemRecord } from '../../../bots/bot-items-schema'
 import type { BotItemsRemote } from '../../../bots/bot-items-ops'
 import { defineMethod } from '../core'
@@ -158,16 +159,15 @@ const STATUS = defineMethod({
   handler: async (params, context) => {
     const actor = botItemOwnerActor(context)
     const { botItems } = context.runtime
-    const store = botItems.store()
-    const items = await Promise.all(params.items.map((ref) => resolveItem(store, ref)))
-    const uids = items.map((item) => item.uid)
-    const result = await store.ownerStatus(
+    const { items, uids, inactiveWorkLinks } = await readOwnerStatusCloseInputs(botItems, params)
+    const result = await botItems.store().ownerStatus(
       {
         uids,
         to: params.status,
         ...(params.reason !== undefined ? { reason: params.reason } : {}),
         ...(params.note !== undefined ? { note: params.note } : {}),
-        ...(params.comment !== undefined ? { comment: params.comment } : {})
+        ...(params.comment !== undefined ? { comment: params.comment } : {}),
+        ...(inactiveWorkLinks ? { inactiveWorkLinks } : {})
       },
       actor
     )

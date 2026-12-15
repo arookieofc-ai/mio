@@ -13,7 +13,6 @@ import {
   nextResumeRun,
   resumeRunInFlight,
   resumeRunPendingIds,
-  settledResumeRun,
   unsentResumeIds,
   withoutResumeRunSessions,
   type ResumeRun,
@@ -32,6 +31,7 @@ import {
 } from '../runs/native-chat-restart-continuation-chunks'
 import { watchResumeRunStatus } from '../runs/native-chat-resume-run-status-watch'
 import { createRestartActionTurn } from './native-chat-restart-action-turn'
+import { settleNativeChatRestartRun } from './native-chat-restart-run-settlement'
 
 let nextOccurrence = 0
 
@@ -184,12 +184,13 @@ export function createNativeChatRestartOccurrence(
   }
 
   /** One host action owns the selection; its status feed reports each chat before the reply.
-   *  `took`: the host's own launch action already took these chats; follow it and send nothing. */
+   *  `took`: the host's own launch action already took these chats; follow it and send nothing.
+   *  Resolves whether the host answered. */
   async function continueNativeChatRestartOffer(
     sessionIds: readonly string[],
     startedBy: ResumeRunStarter = 'user',
     took?: NativeChatRestartOffer['candidates']
-  ): Promise<void> {
+  ): Promise<boolean> {
     const hostTook = took !== undefined
     // The host's own launch action already started its chats: it waits its turn, never drops.
     // Re-checked after each wait: another action may take the turn first. From here to begin()
@@ -200,7 +201,7 @@ export function createNativeChatRestartOccurrence(
     // Checked before any further await, so an activation while one is in flight sends nothing.
     const requested = hostTook ? [...new Set(sessionIds)] : unsentResumeIds(run, sessionIds)
     if (!current() || requested.length === 0 || !turn.idle()) {
-      return
+      return false
     }
     const issued = turn.begin()
     const actionCurrent = () => current() && turn.begun() === issued
@@ -251,21 +252,15 @@ export function createNativeChatRestartOccurrence(
           releaseRunStatus = undefined
         }
         if (run === actionRun) {
-          setRun(
-            settledResumeRun(
-              actionRun,
-              new Set(outcomes.attempted),
-              outcomes.skipped,
-              outcomes.continued
-            )
-          )
+          setRun(settleNativeChatRestartRun(target, actionRun, outcomes, hostTook, offer))
         }
       }
     }
-    // The toast reports the settled result, even after it was closed mid-run.
-    if (actionCurrent()) {
+    // The toast reports the settled result, even after it was closed mid-run, unless nothing is left.
+    if (current() && run !== null && !run.inFlight) {
       requestNativeChatResumeOnRestartDialog()
     }
+    return outcomes.attempted.length > 0
   }
 
   /**
@@ -314,6 +309,8 @@ export function createNativeChatRestartOccurrence(
   }
 
   const discovery = createRemoteRestartOfferLifecycle({
+    target,
+    followHostLaunch: (ids, taken) => continueNativeChatRestartOffer(ids, 'launch', taken),
     read: (allowed) => readNativeChatRestartOffer(allowed, true),
     requestDialog: () => {
       if (current()) {

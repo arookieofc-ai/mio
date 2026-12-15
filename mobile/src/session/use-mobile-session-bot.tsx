@@ -181,31 +181,38 @@ export function useMobileSessionBot(
     }
   }
 
-  const botNewTabActions: MobileNewTabBotActions | null = routeBot
-    ? {
-        homeChat: {
-          label: t('bots.newHomeChat.action', 'New Home Chat'),
-          status: t('bots.newHomeChat.hint', 'starts fresh'),
-          renderIcon: () => <MobileBotAvatar avatar={routeBot.avatar} size={16} />,
-          onPress: () => setConfirmingHomeChat(true)
-        },
-        sideChatsTitle: t('bots.sideChatsWith', 'Side chats with {{name}}', {
-          name: routeBot.bot.name
-        }),
-        // The bot's own agent is the host's default, even one this build can't name.
-        sideChats: [
-          { agent: routeBot.bot.agent, pick: undefined },
-          ...(agentChoices ?? [])
-            .filter((agent) => agent !== routeBot.bot.agent)
-            .map((agent) => ({ agent, pick: agent }))
-        ].map(({ agent, pick }) => ({
+  let botNewTabActions: MobileNewTabBotActions | null = null
+  if (routeBot) {
+    const homeChatHint = t('bots.newHomeChat.hint', 'starts fresh')
+    botNewTabActions = {
+      homeChat: {
+        label: t('bots.newHomeChat.sheetLabel', 'Home chat'),
+        status: homeChatHint,
+        accessibilityLabel: `${t('bots.newHomeChat.action', 'New Home Chat')}, ${homeChatHint}`,
+        renderIcon: () => <MobileBotAvatar avatar={routeBot.avatar} size={16} />,
+        onPress: () => setConfirmingHomeChat(true)
+      },
+      sideChatsTitle: t('bots.sideChatsWith', 'Side chats with {{name}}', {
+        name: routeBot.bot.name
+      }),
+      // The bot's own agent is the host's default, even one this build can't name.
+      sideChats: [
+        { agent: routeBot.bot.agent, pick: undefined },
+        ...(agentChoices ?? [])
+          .filter((agent) => agent !== routeBot.bot.agent)
+          .map((agent) => ({ agent, pick: agent }))
+      ].map(({ agent, pick }) => {
+        const agentName = botAgentLabel(agent)
+        return {
           id: agent,
-          label: t('bots.newAgentChat', 'New {{agent}} Chat', { agent: botAgentLabel(agent) }),
+          label: agentName,
+          accessibilityLabel: t('bots.newAgentChat', 'New {{agent}} Chat', { agent: agentName }),
           renderIcon: () => <MobileAgentIcon agentId={agent} size={16} />,
           onPress: () => startSideChat(routeBot.bot.id, pick)
-        }))
-      }
-    : null
+        }
+      })
+    }
+  }
 
   return {
     routeBot,

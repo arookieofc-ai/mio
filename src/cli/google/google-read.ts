@@ -18,6 +18,7 @@ import {
 } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { callGoogle, googleCallParams } from './google-call'
+import { followUpServerFlag } from '../hosts/remote-server-selection'
 import {
   formatCalendarEvent,
   formatCalendarList,
@@ -39,7 +40,7 @@ export const GOOGLE_READ_HANDLERS: Record<string, CommandHandler> = {
       ...(page ? { pageToken: page } : {}),
       ...(limit !== undefined ? { limit } : {})
     })
-    printResult(result, json, (view) => formatGmailSearch(view, query))
+    printResult(result, json, (view) => formatGmailSearch(view, query, followUpServerFlag(flags)))
   },
   'gmail read': async ({ flags, client, json, cwd }) => {
     const download = getOptionalStringFlag(flags, 'download')
@@ -70,7 +71,7 @@ export const GOOGLE_READ_HANDLERS: Record<string, CommandHandler> = {
       ref,
       ...(offset !== undefined ? { offset } : {})
     })
-    printResult(result, json, (view) => formatGmailRead(view, ref))
+    printResult(result, json, (view) => formatGmailRead(view, ref, followUpServerFlag(flags)))
   },
   'calendar list': async ({ flags, client, json }) => {
     if (flags.get('calendars') === true) {
@@ -94,7 +95,7 @@ export const GOOGLE_READ_HANDLERS: Record<string, CommandHandler> = {
       ...optional('to'),
       ...(page ? { pageToken: page } : {})
     })
-    printResult(result, json, formatCalendarList)
+    printResult(result, json, (view) => formatCalendarList(view, followUpServerFlag(flags)))
   },
   'calendar get': async ({ flags, client, json }) => {
     const calendar = getOptionalStringFlag(flags, 'calendar')

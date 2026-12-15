@@ -147,5 +147,6 @@ export async function planPaneAgentLaunch(ctx: PtyIpcSpawnState): Promise<void> 
     intent.sessionOptions
   )
   ctx.paneAgentLaunch.launchRuntime = planned.launchRuntime
+  ctx.launchSessionOptions = planned.appliedSessionOptions
   ctx.args = withPlannedLaunch(args, planned)
 }

@@ -5,7 +5,10 @@ import {
   structuredAgentSessionCatalogScopeOwned
 } from '../options/structured-agent-session-catalog-reads'
 import { revealStructuredAgentSession } from './structured-agent-session-reveal'
+import { scheduleOpenStructuredAgentSessionAtRestHistory } from './structured-agent-session-at-rest-history-refresh'
+import type { StructuredAgentSessionConversations } from './structured-agent-session-conversations'
 import { hostStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-host-current-work'
+import type { AgentSessionSubscribeInput } from '../publication/subscribers/agent-session-subscribe-input'
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { StructuredAttentionRead } from '../../../../shared/agent-session/view/agent-session-attention'
@@ -35,7 +38,8 @@ import type { RemoteServerUpdateStoppedChat } from '../../../../shared/remote-ru
 
 type ReadContext = {
   deps: StructuredAgentSessionHostDeps
-  sessions: Map<string, StructuredAgentSessionHostSession>
+  sessions: Map<string, StructuredAgentSessionHostSession> &
+    Pick<StructuredAgentSessionConversations, 'observeConversationPublications'>
   serialize: <T>(id: string, task: () => Promise<T>) => Promise<T>
   seal: (id: string) => void
   readCommands: StructuredAgentSessionClientDelivery['readCommandsSettled']
@@ -75,6 +79,13 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
       )
     }
   }))
+  // Opening returns the saved journal; external history catches up afterward.
+  const atRestHistory = scheduleOpenStructuredAgentSessionAtRestHistory(context)
+  const openForReveal = async (sessionId: string): Promise<StructuredAgentSessionHostSession> => {
+    const opened = await context().conversation(sessionId)
+    atRestHistory.request(sessionId)
+    return opened
+  }
   const journalOf = async (id: string) => (await context().conversation(id)).journal
   return {
     currentWorkAtRest: async (sessionId: string) => {
@@ -196,10 +207,12 @@ export function createStructuredAgentSessionConversationReads(context: () => Rea
     supportsCreate: (location: AgentSessionExecutionLocation, agent: string) =>
       providerSupport.adapterSupportsCreate(context().deps.adapter, location, agent),
     knownAgentIds: () => providerSupport.knownAgentIds(context().deps),
-    revealSession: (id: string) => {
-      const { deps, conversation } = context()
-      return revealStructuredAgentSession(deps, id, conversation)
-    },
+    subscribe: (
+      input: AgentSessionSubscribeInput,
+      background: { subscribe: (input: AgentSessionSubscribeInput) => Promise<() => void> }
+    ): Promise<() => void> =>
+      atRestHistory.subscribe(input, (wrapped) => background.subscribe(wrapped)),
+    revealSession: (id: string) => revealStructuredAgentSession(context().deps, id, openForReveal),
     sessionAgent: (id: string) => context().deps.store.getConversation(id)?.provider ?? null,
     /** After an out-of-turn options write, so an open tab re-reads the chat's options. */
     publishStatus: (id: string) => context().publishStatus(id),

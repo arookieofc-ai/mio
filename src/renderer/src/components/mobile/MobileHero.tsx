@@ -36,6 +36,7 @@ export function HeroFlow({
   pairQrDataUrl,
   pairQrSize = null,
   pairingUrl,
+  pairingEndpoint = null,
   pairingQrError,
   relayMintFailure,
   onUseLan,
@@ -170,6 +171,7 @@ export function HeroFlow({
             pairQrDataUrl={pairQrDataUrl}
             pairQrSize={pairQrSize}
             pairingUrl={pairingUrl}
+            pairingEndpoint={pairingEndpoint}
             pairingQrError={pairingQrError}
             relayMintFailure={relayMintFailure}
             onUseLan={onUseLan}

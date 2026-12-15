@@ -1,15 +1,18 @@
 import { createHash } from 'node:crypto'
 import { readFile, realpath, stat } from 'node:fs/promises'
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { BoundedMap } from '../../../shared/collections/bounded-map'
 import {
   openLocalRegularFile,
   readLocalFileBounded
 } from '../../filesystem/local-file-io/local-regular-file-read'
-import { isRunnableCommandAsync } from '../../../shared/shell/command-resolution/cli-fs-reads'
 import {
-  getExecutableNames,
-  normalizePathEntry
-} from '../../../shared/shell/command-resolution/node-cli-command-resolution'
+  fileIdentity,
+  resolveCommandPaths,
+  stableStamp,
+  type CommandStampInput,
+  type FileIdentity
+} from './agent-command-paths'
 import { agentModelCatalogScriptEntry } from './agent-model-catalog-script-entry'
 
 // Config files are small; anything larger keeps the cheaper file-identity stamp.
@@ -18,10 +21,16 @@ const MAX_WRAPPER_BYTES = 4096
 // Package roots sit above a bundle/dist/cli folder, never further up than this.
 const PACKAGE_SUBDIRS = new Set(['bundle', 'dist', 'bin', 'lib', 'cli', 'build', 'out'])
 
-async function readSmallTextFile(path: string, maxBytes: number): Promise<string | null> {
+const wrapperTargetCache = new BoundedMap<string, string | null>({ maxEntries: 64 })
+
+/** Returns `undefined` on open/read failure, `null` when empty, oversized, or binary. */
+async function readSmallTextFile(
+  path: string,
+  maxBytes: number
+): Promise<string | null | undefined> {
   const opened = await openLocalRegularFile(path).catch(() => null)
   if (!opened) {
-    return null
+    return undefined
   }
   try {
     if (opened.stats.size === 0 || opened.stats.size > maxBytes) {
@@ -34,7 +43,7 @@ async function readSmallTextFile(path: string, maxBytes: number): Promise<string
     }
     return bytes.toString('utf8')
   } catch {
-    return null
+    return undefined
   } finally {
     await opened.handle.close().catch(() => undefined)
   }
@@ -120,36 +129,89 @@ function parseJsStubTarget(text: string, stubPath: string): string | null {
   return match ? resolve(dirname(stubPath), match[1]!) : null
 }
 
-/** Follow shell/.cmd wrappers and tiny JS launcher stubs, then stamp the owning package.json. */
-async function installPackageStamps(entryPath: string): Promise<unknown[]> {
-  const target = await realpath(entryPath).catch(() => null)
-  if (!target) {
-    return []
+/** Returns `undefined` on transient I/O failure (not cached), `null` when confirmed non-wrapper. */
+async function cachedWrapperTarget(
+  entry: FileIdentity,
+  parse: (text: string, path: string) => string | null,
+  tag: 'wrapper' | 'stub'
+): Promise<string | null | undefined> {
+  if (entry.size === 0 || entry.size > MAX_WRAPPER_BYTES) {
+    return null
   }
+  const cacheKey = JSON.stringify([tag, ...entry.stamp])
+  if (wrapperTargetCache.has(cacheKey)) {
+    return wrapperTargetCache.get(cacheKey) ?? null
+  }
+  const text = await readSmallTextFile(entry.target, MAX_WRAPPER_BYTES)
+  if (text === undefined) {
+    return undefined
+  }
+  const target = text ? parse(text, entry.target) : null
+  wrapperTargetCache.set(cacheKey, target)
+  return target
+}
+
+/** Follow shell/.cmd wrappers and tiny JS launcher stubs, then stamp the owning package.json. */
+async function installPackageStamps(
+  entry: FileIdentity,
+  failClosed = false
+): Promise<unknown[] | null> {
   const stamps: unknown[] = []
-  let effective = target
-  const text = await readSmallTextFile(target, MAX_WRAPPER_BYTES)
-  if (text) {
-    const wrapped = parseWrapperTarget(text, target) ?? parseJsStubTarget(text, target)
-    if (wrapped && wrapped !== target) {
-      stamps.push(await fileStamp(wrapped))
-      const wrappedReal = await realpath(wrapped).catch(() => null)
-      if (wrappedReal) {
-        effective = wrappedReal
-        const nestedText = await readSmallTextFile(wrappedReal, MAX_WRAPPER_BYTES)
-        const nestedStub = nestedText ? parseJsStubTarget(nestedText, wrappedReal) : null
-        if (nestedStub && nestedStub !== wrappedReal) {
-          stamps.push(await fileStamp(nestedStub))
+  let effective = entry.target
+  const wrapped = await cachedWrapperTarget(
+    entry,
+    (text, path) => parseWrapperTarget(text, path) ?? parseJsStubTarget(text, path),
+    'wrapper'
+  )
+  if (failClosed && wrapped === undefined) {
+    return null
+  }
+  if (wrapped && wrapped !== entry.target) {
+    const wrappedIdentity = await fileIdentity(wrapped)
+    if (failClosed && !wrappedIdentity) {
+      return null
+    }
+    stamps.push(
+      wrappedIdentity
+        ? failClosed
+          ? stableStamp(wrappedIdentity)
+          : wrappedIdentity.stamp
+        : [wrapped, 'unknown']
+    )
+    if (wrappedIdentity) {
+      effective = wrappedIdentity.target
+      const nested = /\.[cm]?js$/i.test(effective)
+        ? await cachedWrapperTarget(wrappedIdentity, parseJsStubTarget, 'stub')
+        : null
+      if (failClosed && nested === undefined) {
+        return null
+      }
+      if (nested && nested !== effective) {
+        const nestedIdentity = failClosed ? await fileIdentity(nested) : null
+        if (failClosed && !nestedIdentity) {
+          return null
         }
+        stamps.push(failClosed ? stableStamp(nestedIdentity!) : await fileStamp(nested))
       }
     }
   }
   let dir = dirname(effective)
   for (let depth = 0; depth <= 2; depth += 1) {
     const candidate = join(dir, 'package.json')
-    const info = await stat(candidate).catch(() => null)
-    if (info?.isFile()) {
-      stamps.push(await fileStamp(candidate, true))
+    const pkgInfo = await stat(candidate).catch((error: NodeJS.ErrnoException) =>
+      failClosed && error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR'
+        ? ('error' as const)
+        : null
+    )
+    if (pkgInfo === 'error') {
+      return null
+    }
+    if (pkgInfo?.isFile()) {
+      const pkgIdentity = failClosed ? await fileIdentity(candidate) : null
+      if (failClosed && !pkgIdentity) {
+        return null
+      }
+      stamps.push(failClosed ? stableStamp(pkgIdentity!) : await fileStamp(candidate, true))
       break
     }
     const parent = dirname(dir)
@@ -185,6 +247,25 @@ async function fileStamp(path: string, byContent = false): Promise<unknown> {
   }
 }
 
+/** Observe executable + wrapper/script/package identity without running the CLI; null when unreadable so callers fail closed. */
+export async function agentExecutableStamp(input: CommandStampInput): Promise<string | null> {
+  const paths = input.command ? await resolveCommandPaths(input) : null
+  const executableIdentity = paths ? await fileIdentity(paths.executable) : null
+  const scriptIdentity =
+    executableIdentity && paths?.script ? await fileIdentity(paths.script) : null
+  const extras =
+    executableIdentity && (!paths?.script || scriptIdentity)
+      ? await installPackageStamps(scriptIdentity ?? executableIdentity, true)
+      : null
+  return extras
+    ? JSON.stringify([
+        stableStamp(executableIdentity!),
+        scriptIdentity ? stableStamp(scriptIdentity) : null,
+        extras
+      ])
+    : null
+}
+
 /** Observe install/config identity without running the CLI; config contents are only hashed. */
 export async function agentModelCatalogInputStamp(input: {
   command: string
@@ -193,29 +274,15 @@ export async function agentModelCatalogInputStamp(input: {
   env: NodeJS.ProcessEnv
   configFiles?: readonly string[]
 }): Promise<string> {
-  const pathEnv = input.env.PATH ?? input.env.Path ?? ''
-  let executable = resolve(input.cwd, input.command)
-  if (!isAbsolute(input.command) && !/[\\/]/.test(input.command)) {
-    search: for (const entry of pathEnv.split(delimiter)) {
-      const directory = normalizePathEntry(process.platform, entry)
-      for (const name of getExecutableNames(process.platform, input.command)) {
-        const candidate = resolve(input.cwd, directory, name)
-        if (await isRunnableCommandAsync(process.platform, candidate)) {
-          executable = candidate
-          break search
-        }
-      }
-    }
-  }
-  const interpreter = basename(input.command)
-    .replace(/\.exe$/i, '')
-    .toLowerCase()
-  const operand = agentModelCatalogScriptEntry(interpreter, input.prefixArgs ?? [])
-  const script = operand ? resolve(input.cwd, operand) : undefined
+  const { executable, script } = await resolveCommandPaths(input)
+  const executableIdentity = await fileIdentity(executable)
+  const scriptIdentity = script ? await fileIdentity(script) : null
+  const entryIdentity = script ? scriptIdentity : executableIdentity
+  // Persisted Mio catalogs keep the package slot even for standalone executables.
   return JSON.stringify([
-    await fileStamp(executable),
-    script ? await fileStamp(script) : null,
-    await installPackageStamps(script ?? executable),
+    executableIdentity?.stamp ?? [executable, 'unknown'],
+    script ? (scriptIdentity?.stamp ?? [script, 'unknown']) : null,
+    entryIdentity ? ((await installPackageStamps(entryIdentity)) ?? []) : [],
     await Promise.all((input.configFiles ?? []).map((file) => fileStamp(file, true)))
   ])
 }

@@ -18,7 +18,11 @@ import { cn } from '@/lib/class-names'
 import { withoutPendingNativeChatVisualDirectiveTail } from '../../../../../shared/native-chat/visuals/native-chat-visual-directive'
 import { NativeChatMarkdownCodeBlockContext } from './native-chat-markdown-code-block-context'
 import { useNativeChatVisualMarkdownExtension } from '../media/visuals/native-chat-visual-markdown-extension'
-import { useNativeChatFileLinkExists } from '../links/actions/use-native-chat-file-link-existence'
+import {
+  useNativeChatFileLinkExists,
+  useNativeChatFileLinkRootName,
+  useNativeChatFileLinkWindowsHost
+} from '../links/actions/use-native-chat-file-link-existence'
 import { NativeChatMarkdownImageLinkContext } from '../media/images/NativeChatMarkdownImage'
 import { NativeChatDeferredMarkdownImage } from '../media/images/NativeChatDeferredMarkdownImage'
 import { remarkNativeChatFileDestinations } from './native-chat-markdown-file-destinations'
@@ -52,7 +56,12 @@ function useWordFadeArmed(fading: boolean): boolean {
 
 type NativeChatMarkdownProps = Omit<
   ComponentProps<typeof CommentMarkdown>,
-  'fileLinkExists' | 'onLinkClick' | 'allowFileUriLinks' | 'singleTildeStrikethrough'
+  | 'fileLinkExists'
+  | 'fileLinkWindowsHost'
+  | 'fileLinkRootName'
+  | 'onLinkClick'
+  | 'allowFileUriLinks'
+  | 'singleTildeStrikethrough'
 > & {
   /** Underline file paths in the text that exist in the chat's workspace, when the chat can open them. */
   linkifyFilePaths?: boolean
@@ -113,9 +122,25 @@ function containsImage(children: ReactNode): boolean {
   )
 }
 
+const HEADING_SPACING =
+  'mt-5 mb-2.5 font-semibold first:mt-0 [&+:is(div,pre,blockquote,hr,h1,h2,h3,h4,h5,h6)]:mt-2.5'
+
+function nativeChatHeading(
+  Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6',
+  className = HEADING_SPACING
+): CommentMarkdownExtension['components']['h1'] {
+  return ({ children }) => <Tag className={className}>{children}</Tag>
+}
+
 // The chat's own text blocks: list items take the paragraphs' line height (the shared comment
 // renderer gives them leading-relaxed), 10px between blocks and 3px between items at 13px.
 const NATIVE_CHAT_TEXT_BLOCK_COMPONENTS: CommentMarkdownExtension['components'] = {
+  h1: nativeChatHeading('h1', `${HEADING_SPACING} leading-tight`),
+  h2: nativeChatHeading('h2', `${HEADING_SPACING} leading-tight`),
+  h3: nativeChatHeading('h3', `${HEADING_SPACING} leading-tight`),
+  h4: nativeChatHeading('h4'),
+  h5: nativeChatHeading('h5'),
+  h6: nativeChatHeading('h6'),
   p: ({ children }) => <p className="my-2.5 first:mt-0 last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="my-2.5 ml-5 list-disc space-y-0.75">{children}</ul>,
   ol: ({ children, start }) => (
@@ -225,6 +250,8 @@ export function NativeChatMarkdown({
     linkifyFilePaths && onLinkClick !== undefined,
     streaming
   )
+  const fileLinkWindowsHost = useNativeChatFileLinkWindowsHost()
+  const fileLinkRootName = useNativeChatFileLinkRootName()
   const { githubRepo } = useContext(NativeChatLinkPeekContext)
   const contentGrowing = growing || streaming
   const codeBlockContext = useMemo(
@@ -249,6 +276,8 @@ export function NativeChatMarkdown({
         math
         extension={extension}
         fileLinkExists={fileLinkExists}
+        fileLinkWindowsHost={fileLinkWindowsHost}
+        fileLinkRootName={fileLinkRootName}
         fadeFrom={fadeFrom}
         renderMermaid={!streaming}
         keepMermaidSourceWhilePending

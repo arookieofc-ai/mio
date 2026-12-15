@@ -39,13 +39,20 @@ const GoogleHostChoiceDialog = lazy(() =>
 )
 
 /** Each account connector's own setup, as Add connector opens it; `start` opens one. `workspace`:
- *  the org or workspace asked for, e.g. by a chat card. */
-export function useConnectorSetup(bot: Bot): {
-  start: (connector: BotConnectorId, options?: { workspace?: string }) => void
+ *  the org or workspace asked for, e.g. by a chat card; `teamId` for a Slack update. */
+export function useConnectorSetup(bot: Bot | null): {
+  start: (connector: BotConnectorId, options?: { workspace?: string; teamId?: string }) => void
   dialogs: React.JSX.Element
 } {
   const [setupOpen, setSetupOpen] = useState<BotConnectorId | 'google-accounts' | null>(null)
-  const start = (connector: BotConnectorId, options: { workspace?: string } = {}): void => {
+  const [slackTeamId, setSlackTeamId] = useState<string | undefined>()
+  const start = (
+    connector: BotConnectorId,
+    options: { workspace?: string; teamId?: string } = {}
+  ): void => {
+    if (!bot) {
+      return
+    }
     if (handOffConnectorSetup(bot, connector)) {
       return
     }
@@ -89,37 +96,43 @@ export function useConnectorSetup(bot: Bot): {
       openGitHubInstall(bot)
       return
     }
+    setSlackTeamId(connector === 'slack' ? options.teamId : undefined)
     setSetupOpen(connector)
   }
   const dialogs = (
     <Suspense fallback={null}>
-      {setupOpen === 'slack' ? (
-        <BotSlackSetupDialog
-          bot={bot}
-          open
-          onOpenChange={(next) => setSetupOpen(next ? 'slack' : null)}
-        />
-      ) : null}
-      {setupOpen === 'linear' ? (
-        <BotLinearSetupDialog
-          bot={bot}
-          open
-          onOpenChange={(next) => setSetupOpen(next ? 'linear' : null)}
-        />
-      ) : null}
-      {setupOpen === 'google-accounts' ? (
-        <GoogleAccountsDialog
-          bot={bot}
-          open
-          onOpenChange={(next) => setSetupOpen(next ? 'google-accounts' : null)}
-        />
-      ) : null}
-      {setupOpen === 'google' ? (
-        <GoogleHostChoiceDialog
-          bot={bot}
-          open
-          onOpenChange={(next) => setSetupOpen(next ? 'google' : null)}
-        />
+      {bot ? (
+        <>
+          {setupOpen === 'slack' ? (
+            <BotSlackSetupDialog
+              bot={bot}
+              teamId={slackTeamId}
+              open
+              onOpenChange={(next) => setSetupOpen(next ? 'slack' : null)}
+            />
+          ) : null}
+          {setupOpen === 'linear' ? (
+            <BotLinearSetupDialog
+              bot={bot}
+              open
+              onOpenChange={(next) => setSetupOpen(next ? 'linear' : null)}
+            />
+          ) : null}
+          {setupOpen === 'google-accounts' ? (
+            <GoogleAccountsDialog
+              bot={bot}
+              open
+              onOpenChange={(next) => setSetupOpen(next ? 'google-accounts' : null)}
+            />
+          ) : null}
+          {setupOpen === 'google' ? (
+            <GoogleHostChoiceDialog
+              bot={bot}
+              open
+              onOpenChange={(next) => setSetupOpen(next ? 'google' : null)}
+            />
+          ) : null}
+        </>
       ) : null}
     </Suspense>
   )

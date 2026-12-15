@@ -1,14 +1,9 @@
 import type { ReactNode } from 'react'
 import { useSyncExternalStore } from 'react'
 import { Text, View, useWindowDimensions, type LayoutRectangle } from 'react-native'
-import {
-  AlertCircle,
-  CornerDownRight,
-  Image as ImageIcon,
-  MoreHorizontal,
-  Send
-} from 'lucide-react-native'
-import { queuedMessageCardSteers } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
+import { AlertCircle, Image as ImageIcon, MoreHorizontal } from 'lucide-react-native'
+import { queuedMessageCardSendNowAction } from '../../../../../../src/shared/agent-session/view/queued-message-send-now-action'
+import { mobileQueuedSendLabel } from './mobile-queued-send-label'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import type { MobileQueuedMessageCard } from './mobile-structured-queued-message-cards'
 import type { MobileQueuedMessageInlineEditor } from './mobile-queued-message-edit-draft'
@@ -42,6 +37,7 @@ type QueuedMessageCardRowProps = {
   steerHeld: boolean
   /** Steer only into a running turn; an idle agent's card reads Send. */
   agentWorking: boolean
+  steerInterrupts: boolean
   /** Leads the first row's meta line ("Queued ·"); later rows show only the sender. */
   lead?: string
   /** Spoken for the lead, and announced as the count changes: the queue has no header of its own. */
@@ -89,6 +85,7 @@ function QueuedMessageCardContents({
   headLight,
   steerHeld,
   agentWorking,
+  steerInterrupts,
   lead,
   leadLabel,
   divided,
@@ -104,9 +101,13 @@ function QueuedMessageCardContents({
   const t = useMobileTranslation()
   const narrow = useWindowDimensions().width < QUEUED_ROW_NARROW_WIDTH
   const returned = card.state === 'returned'
-  // A card that needs attention offers its retry, Send, which is what its caption names.
   const busy = busyControl !== undefined
-  const steers = agentWorking && !card.needsAttention && queuedMessageCardSteers(card)
+  const action = queuedMessageCardSendNowAction(
+    card,
+    agentWorking && (steerInterrupts || card.interruptsTurn || !card.needsAttention),
+    steerInterrupts
+  )
+  const { label, hint, Icon } = mobileQueuedSendLabel(t, action, returned)
   const count = card.images?.length ?? 0
   const lit = useSyncExternalStore(
     headLight?.subscribe ?? subscribeNever,
@@ -180,34 +181,15 @@ function QueuedMessageCardContents({
         </View>
         {card.waitsForAgent ? null : (
           <MobilePendingButton
-            label={
-              steers
-                ? t('session.queuedMessageCardRow.steer', 'Steer')
-                : t('session.queuedMessageCardRow.send', 'Send')
-            }
-            accessibilityLabel={
-              returned
-                ? t('session.queuedMessageCardRow.sendAgainHint', 'Send this message again')
-                : steers
-                  ? t(
-                      'session.queuedMessageCardRow.steerHint',
-                      'Submit without interrupting the model'
-                    )
-                  : t('session.queuedMessageCardRow.sendHint', 'Send this message')
-            }
+            label={label}
+            accessibilityLabel={hint}
             hitSlop={STEER_HIT_SLOP}
             // Filled like the composer's primary while Steer queued would press it.
             style={[styles.steerPill, lit && styles.litAction]}
             labelStyle={[styles.steerLabel, lit && styles.litActionLabel]}
             icon={
-              narrow ? null : steers ? (
-                <CornerDownRight
-                  size={12}
-                  color={lit ? colors.bgBase : colors.textPrimary}
-                  strokeWidth={2}
-                />
-              ) : (
-                <Send size={12} color={lit ? colors.bgBase : colors.textPrimary} strokeWidth={2} />
+              narrow ? null : (
+                <Icon size={12} color={lit ? colors.bgBase : colors.textPrimary} strokeWidth={2} />
               )
             }
             spinnerColor={lit ? colors.bgBase : colors.textPrimary}

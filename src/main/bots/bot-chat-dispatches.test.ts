@@ -10,10 +10,8 @@ import '../runtime/orchestration/db/dispatch-row-writer'
 import '../runtime/orchestration/db/attempt-outcome-projection'
 import { botDispatches, workerRecordDispatchIds } from './bot-chat-dispatches'
 import { openRemoteRunLink } from '../runtime/orchestration/db/remote-owned/remote-run-links'
-import {
-  recordRemoteStart,
-  reserveRemotePlacement
-} from '../runtime/orchestration/db/remote-owned/remote-placements'
+import { reserveRemotePlacement } from '../runtime/orchestration/db/remote-owned/remote-placements'
+import { recordRemoteStart } from '../runtime/orchestration/db/remote-owned/remote-start-answer'
 import { placeBotChatDispatches } from '../../shared/bots/bot-chat-tree-model'
 import { botWorkspaceChats } from '../../shared/bots/bot-workspace-chats'
 

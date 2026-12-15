@@ -109,6 +109,7 @@ const REASON_WORDS = {
     providerStartFailed: { fact: 'providerStartFailed', action: 'retry' },
     savedConversationMissing: { fact: 'savedConversationMissing', action: 'goElsewhere' },
     notSignedIn: { fact: 'notSignedIn', action: 'actFirst' },
+    antigravityAuthUnreachable: { fact: 'antigravityAuthUnreachable', action: 'retry' },
     cliMissing: { fact: 'cliMissing', action: 'actFirst' },
     historyTooLarge: { fact: 'historyTooLarge', action: 'goElsewhere' },
     managedAccountEnvOverride: { fact: 'managedAccountEnvOverride', action: 'actFirst' },

@@ -12,18 +12,25 @@ export function MobileAgentMessageProvider({
   tabs,
   terminals,
   scopeKey,
+  hostKey,
+  worktreeId,
   open,
   children
 }: {
   tabs: readonly MobileSessionTab[]
   terminals: readonly { handle: string; agentIdentity?: string }[]
   scopeKey: unknown
+  hostKey?: string
+  worktreeId?: string
   open?: React.ContextType<typeof MobileAgentMessageOpenContext>
   children: React.ReactNode
 }) {
   const source = useMemo(
-    () => recomputeOn([scopeKey], () => createMobileAgentMessageSource()),
-    [scopeKey]
+    () =>
+      recomputeOn([scopeKey, hostKey, worktreeId], () =>
+        createMobileAgentMessageSource(hostKey, worktreeId)
+      ),
+    [scopeKey, hostKey, worktreeId]
   )
   const now = useNow(60_000)
   useLayoutEffect(() => source.update(tabs, terminals, now), [source, tabs, terminals, now])

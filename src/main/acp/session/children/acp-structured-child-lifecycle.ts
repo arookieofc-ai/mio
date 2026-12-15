@@ -179,6 +179,7 @@ export class AcpStructuredChildren {
       session.lane.flush()
     }
     const proven = await session.connection.close()
+    await session.modelResume?.drain()
     if (proven) {
       this.finish(session, session.exitObservedAt ?? this.now())
     }

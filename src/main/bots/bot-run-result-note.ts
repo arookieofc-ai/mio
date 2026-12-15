@@ -1,5 +1,10 @@
 // An automation run's result as a note in its bot's Chat: the person sees it, the bot reads it later.
 
+import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
+import {
+  formatMioSessionAddress,
+  isMioSessionId
+} from '../../shared/agent-session/identity/mio-session-address'
 import type { MioRuntimeService } from '../runtime/mio-runtime'
 import type { AutomationBotTarget } from '../../shared/automations/automation-definition'
 import { hasAutomationSchedule } from '../../shared/automation-event-triggers'
@@ -26,15 +31,18 @@ export function takesNote(
   return target.resultsTo === 'chat' && target.runsIn === 'new' && !target.letBotReact
 }
 
-/** Nothing for a target that takes no note. Writing can fail; the run still ended, so its history
- *  records only the miss. */
+/** Finished notes go only where the target takes a note; couldn't-finish notes go to Home Chat for
+ *  every run in its own conversation (runsIn 'chat' is already there). Writing can fail; the run
+ *  still ended, so its history records only the miss. */
 export async function leave(
   deps: BotRunNoteDependencies,
   result: BotRunResult,
   outcome: AutomationResultNote['outcome'],
   text: string
 ): Promise<{ error?: string }> {
-  if (!takesNote(result.target)) {
+  const shouldLeave =
+    outcome === 'couldNotFinish' ? result.target.runsIn === 'new' : takesNote(result.target)
+  if (!shouldLeave) {
     return {}
   }
   try {
@@ -75,4 +83,39 @@ export function runtimeNoteToChat(
       automationResultNoteClientMessageId(note.runId),
       automationResultNoteBody(note)
     )
+}
+
+/** The run's conversation as the Chat shows the sender of its result. */
+export function runSender(sessionId: string, name: string): AgentMessageSource {
+  return {
+    kind: 'agent',
+    senders: isMioSessionId(sessionId)
+      ? [
+          {
+            party: {
+              address: formatMioSessionAddress(sessionId),
+              terminalHandle: null,
+              mioSessionId: sessionId
+            },
+            name
+          }
+        ]
+      : [],
+    orchestration: null
+  }
+}
+
+/** Why the result can't wake an Mio bot it mentions, said in the run where it shows. */
+export async function noteNotices(
+  noteToRun: (sessionId: string, noteId: string, text: string) => Promise<unknown>,
+  result: Pick<BotRunResult, 'sessionId' | 'run'>,
+  notices: readonly string[] | undefined
+): Promise<void> {
+  if (!notices?.length) {
+    return
+  }
+  await noteToRun(result.sessionId, `result-notices:${result.run.id}`, notices.join('\n')).catch(
+    (noteError: unknown) =>
+      console.warn('[bots] could not note a result’s notices in its run', noteError)
+  )
 }

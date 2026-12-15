@@ -18,6 +18,7 @@ import {
 } from '../../../../shared/remote-runtime/session-graph/runtime-navigation'
 
 import { seedResumeLaunchIdentity } from '../../../ipc/pty/pane/resume-launch-identity'
+import type { TerminalCreateOptions } from './terminal-create-options'
 // Allow lost-response reconnect retries for one minute; later intentional resumes fork fresh.
 const MOBILE_TERMINAL_CREATE_RESULT_TTL_MS = 60_000
 
@@ -67,6 +68,7 @@ export type OwnedMobileTerminalCreateOptions = {
   presentation?: RuntimeTerminalPresentation
   supportsSplitGroupPlacement?: boolean
   launchConfig?: SleepingAgentLaunchConfig
+  appliedSessionOptions?: TerminalCreateOptions['appliedSessionOptions']
   resumeProviderSession?: AgentProviderSessionMetadata
   resumeOrigin?: 'saved'
   spawnIntent?: SpawnIntent

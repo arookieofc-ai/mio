@@ -101,16 +101,30 @@ export function createCloudLinkedMioProfileRecord(
 
 export function linkMioProfileToCloud(
   profileId: string,
-  cloud: MioProfileCloudSummary,
-  userDataPath: string
+  cloud: MioProfileCloudSummary | undefined,
+  userDataPath: string,
+  options?: { recordUnexpectedSignout?: boolean }
 ): MioProfileListState {
   const index = loadOrCreateProfileIndex(userDataPath)
   const currentProfile = index.profiles.find((profile) => profile.id === profileId)
   if (!currentProfile) {
     throw new Error('unknown_mio_profile')
   }
-  reconcileCurrentArtifactCloudCleanup(profileId, userDataPath, currentProfile.cloud)
-  const cleanupNeedsCommit = artifactCloudCleanupNeedsCommit(profileId, userDataPath, cloud)
+  const existing = currentProfile.cloud
+  let nextCloud: MioProfileCloudSummary
+  if (cloud) {
+    nextCloud = cloud
+  } else {
+    if (!options?.recordUnexpectedSignout || !existing || existing.unexpectedSignoutEventId) {
+      return { activeProfileId: index.activeProfileId, profiles: index.profiles }
+    }
+    nextCloud = { ...existing, unexpectedSignoutEventId: randomUUID() }
+  }
+  let cleanupNeedsCommit = false
+  if (cloud) {
+    reconcileCurrentArtifactCloudCleanup(profileId, userDataPath, existing)
+    cleanupNeedsCommit = artifactCloudCleanupNeedsCommit(profileId, userDataPath, cloud)
+  }
   const now = Date.now()
   let found = false
   let cloudIdentityChanged = false
@@ -120,17 +134,18 @@ export function linkMioProfileToCloud(
     }
     found = true
     cloudIdentityChanged = Boolean(
-      profile.cloud &&
-      (profile.cloud.userId !== cloud.userId ||
-        profile.cloud.cloudProfileId !== cloud.cloudProfileId ||
-        (profile.cloud.activeOrgId ?? '') !== (cloud.activeOrgId ?? ''))
+      cloud &&
+      existing &&
+      (existing.userId !== cloud.userId ||
+        existing.cloudProfileId !== cloud.cloudProfileId ||
+        (existing.activeOrgId ?? '') !== (cloud.activeOrgId ?? ''))
     )
-    return toCloudLinkedProfile(profile, cloud, now)
+    return cloud ? toCloudLinkedProfile(profile, nextCloud, now) : { ...profile, cloud: nextCloud }
   })
   if (!found) {
     throw new Error('unknown_mio_profile')
   }
-  if (cloudIdentityChanged || cleanupNeedsCommit) {
+  if (cloud && (cloudIdentityChanged || cleanupNeedsCommit)) {
     prepareArtifactCloudCleanup(profileId, userDataPath, cloud)
   }
   const nextIndex = {
@@ -138,7 +153,7 @@ export function linkMioProfileToCloud(
     profiles
   }
   writeProfileIndex(getMioProfileIndexPath(userDataPath), nextIndex)
-  if (cloudIdentityChanged || cleanupNeedsCommit) {
+  if (cloud && (cloudIdentityChanged || cleanupNeedsCommit)) {
     commitArtifactCloudCleanup(profileId, userDataPath, cloud)
     completeArtifactCloudCleanupIfCommitted(profileId, userDataPath, cloud)
   }

@@ -36,12 +36,16 @@ export type CodexAppServerConnection = {
   resumeReading?: () => void
   /** Resolves true only after the child emitted `exit` or `close`; false is unproven. */
   close: () => Promise<boolean>
+  /** Prevents new chats from joining an outdated shared server; no-op on dedicated connections. */
+  markOutdated?: () => void
   /** The last close's separate root and workload observations. */
   readonly closeResult?: ProviderProcessCloseResult | null
   /** The root exited, but the forced kill of its process tree could not prove the tree gone. */
   readonly processTreeUnproven?: boolean
   /** Present when the terminal daemon runs this app-server for the chat. */
   readonly relay?: {
+    /** Stable per-app-server daemon relay id, preserved across Mio restarts while the server lives. */
+    readonly relayId?: string
     /** It kept running from before this app started; its thread is already loaded and live. */
     readonly reattached: boolean
     /** The app-server runs for this chat alone, so every thread it loads is one of the chat's. */
@@ -54,6 +58,8 @@ export type CodexAppServerConnection = {
     openWork: () => Record<string, string[][]> | undefined
     /** Reattach only: gives the agent back to the daemon, unread output kept, for a later open. */
     keep?: () => Promise<void>
+    /** Flushes and acks a reattached replay before replacing the process; false when still pending. */
+    settleReplayForOutgrown?: () => Promise<boolean>
   }
 }
 import type { ProviderProcessCloseResult } from '../../provider-process/provider-process-close'

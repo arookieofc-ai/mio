@@ -3,8 +3,8 @@ import { spawnProcess } from '@mio/process-host'
 import { spawnManagedProviderProcess } from '../../provider-process/managed-provider-process'
 import { openCodexProcess, type CodexChannelProcess } from './codex-app-server-process'
 import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
-import { buildCodexAppServerExitError } from './codex-app-server-exit-error'
-import { withProviderSpawnAbsence } from '../../provider-process/provider-executable-missing'
+import { withLostProviderOutcome } from '../../provider-process/provider-process-exit-status'
+import { buildManagedCodexExitError } from './codex-app-server-exit-error'
 import { afterProviderOutputDrains } from '../../provider-process/provider-exit-output-drain'
 import {
   initializeCodexAppServerConnection,
@@ -15,7 +15,6 @@ import { CodexAppServerTimeoutError } from './codex-app-server-request-error'
 import { createCodexAppServerRecordDispatcher } from './codex-app-server-record-dispatch'
 import { createCodexRecordReader } from './codex-agent-message-delta-merging'
 import { withProviderRequestTimeout } from '../../provider-process/provider-request-timeout'
-import { withLostProviderOutcome } from '../../provider-process/provider-process-exit-status'
 import type {
   CodexAppServerConnection,
   CodexAppServerConnectionHandlers
@@ -54,10 +53,8 @@ async function connectCodexAppServer(
   // Several listeners can report one failure; preserve its first, specific cause.
   let terminalError: Error | null = null
 
-  function buildExitError(cause?: Error, protocolFailure = false): Error {
-    const error = buildCodexAppServerExitError(managed.stderrTail(), cause, protocolFailure)
-    return withLostProviderOutcome(withProviderSpawnAbsence(error, managed.spawnAbsence), child)
-  }
+  const buildExitError = (cause?: Error, protocolFailure = false): Error =>
+    buildManagedCodexExitError(managed, cause, protocolFailure)
 
   const dispatcher = createCodexAppServerRecordDispatcher({
     handlers,

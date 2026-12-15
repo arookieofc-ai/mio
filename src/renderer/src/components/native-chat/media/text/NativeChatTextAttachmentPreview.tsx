@@ -11,6 +11,7 @@ import {
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { createAttachmentTextPreviewHook } from '../../../../../../shared/attachment-text/use-attachment-text-preview'
 import {
@@ -52,7 +53,14 @@ async function exportTextAttachment({
     if (action === 'copy') {
       const content = await source.copyText()
       source.assertCurrent()
-      await window.api.ui.writeClipboardText(content)
+      // Only clipboard write failures toast here; read and staleness errors stay in the banner.
+      const written = await copyClipboardText({
+        text: content,
+        failureMessage: t('components.native-chat.composerWorkspace.copyFailed', 'Failed to copy')
+      })
+      if (!written) {
+        return
+      }
       source.assertCurrent()
       toast.success(
         t('components.native-chat.textAttachmentPreview.copiedContents', 'Copied contents')
@@ -117,18 +125,23 @@ async function exportTextAttachment({
 export function NativeChatTextAttachmentPreview({
   path,
   text,
+  stagedScope,
   target,
   onClose
 }: {
   path: string
   text?: string
+  stagedScope?: string
   target: RuntimeClientTarget | null
   onClose: () => void
 }) {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   useUiLanguageRevision()
-  const read = useMemo(() => createChatAttachmentReader(target, text), [target, text])
+  const read = useMemo(
+    () => createChatAttachmentReader(target, text, stagedScope),
+    [stagedScope, target, text]
+  )
   const { source, revision, busy, error, setError, setBusy, demand, retry } =
     useAttachmentTextPreview(path, read)
   const name =
@@ -211,9 +224,11 @@ export function NativeChatTextAttachmentPreview({
         {error ? (
           <div role="alert" className="shrink-0 text-sm">
             <p>{formatAttachmentPreviewError(error, t)}</p>
-            <Button variant="outline" size="sm" disabled={busy} onClick={retry}>
-              {t('common.retry', 'Retry')}
-            </Button>
+            {error === 'This file is too large to preview.' ? null : (
+              <Button variant="outline" size="sm" disabled={busy} onClick={retry}>
+                {t('common.retry', 'Retry')}
+              </Button>
+            )}
           </div>
         ) : null}
         <AttachmentTextScrollView source={source} revision={revision} demand={demand} />

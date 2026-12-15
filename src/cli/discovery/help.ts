@@ -144,9 +144,10 @@ const FLAG_HELP_OVERRIDES: Readonly<Record<string, string>> = {
   'chat rename:session':
     '--session <id>        Chat session id (defaults to the chat this runs in)',
   'chat rename:name': '--name <text>         New name for the chat',
-  'computer hotkey:key': '--key <key-combo>      Modifier chord with one key, e.g. CmdOrCtrl+A',
+  'computer hotkey:key':
+    '--key <key-combo>      Modifier chord with one key, e.g. CmdOrCtrl+A; a punctuation key is its unshifted character (CmdOrCtrl+, or CmdOrCtrl+Shift+/)',
   'computer press-key:key':
-    '--key <key>            Single key, e.g. Return, Escape, Tab, Left, or PageUp',
+    '--key <key>            Single key: Return, Escape, Tab, Space, Backspace, Delete, Insert, Home, End, PageUp, PageDown, Left, Right, Up, Down, or one letter, digit or unshifted punctuation character',
   'orchestration *:full':
     '--full                 Print the full record Mio returned instead of the concise view',
   'linear *:workspace': '--workspace <id>      Connected Linear workspace id',

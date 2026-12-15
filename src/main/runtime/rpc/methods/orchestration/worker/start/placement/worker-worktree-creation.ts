@@ -15,6 +15,7 @@ import {
 } from '../../../../../../../../shared/workspace/identity/workspace-scope'
 import type { WorkerEffect, WorkerSetupReceipt } from './worker-placement-topology'
 import type { CrossStoreParentRef } from '../../../../../../../../shared/worktree/lineage-types'
+import { MIO_SESSION_ADDRESS_PREFIX } from '../../../../../../../../shared/agent-session/identity/mio-session-address-prefix'
 import { bindWorkerTerminal } from '../../../../../../orchestration/db/worker-terminal/worker-bound-terminals'
 
 /** The repo a new worker worktree is created in, and its parent for `new-child`. */
@@ -191,6 +192,10 @@ export async function createWorkerWorktree(args: {
             : {}),
           noParent: requestedWorktree === 'new-top-level',
           callerTerminalHandle: params.from,
+          // A chat caller has no terminal; its session places the create among bots.
+          ...(params.from.startsWith(MIO_SESSION_ADDRESS_PREFIX)
+            ? { callerAgentSessionId: params.from.slice(MIO_SESSION_ADDRESS_PREFIX.length) }
+            : {}),
           orchestrationContext: args.orchestrationContext
         }
   })

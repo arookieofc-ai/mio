@@ -32,6 +32,7 @@ import { randomV4Uuid } from '../platform/random-v4-uuid'
 import { groupStylesSheet } from './mobile-bot-group-styles'
 import { MobileBotGroupMembers } from './MobileBotGroupMembers'
 import { MobileBotGroupPost } from './MobileBotGroupPost'
+import { hostBotsKey } from './host-bots-read'
 import { ActionSheetModal } from '../components/sheets/ActionSheetModal'
 import { ModelPill } from '../session/native-chat/input/session-options/MobileNativeChatSessionOptionRows'
 import { MobileNativeChatComposer } from '../session/native-chat/composer/MobileNativeChatComposer'
@@ -243,6 +244,7 @@ export function MobileBotGroupRoom({
                 key={message.id}
                 message={message}
                 client={client}
+                hostKey={hostBotsKey(hostId)}
                 botFolderById={botFolderById}
                 sessions={sessions}
                 fontScale={fontScale}

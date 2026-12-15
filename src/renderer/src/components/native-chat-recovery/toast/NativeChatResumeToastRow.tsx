@@ -95,6 +95,7 @@ export function NativeChatResumeToastRow({
   age,
   busy,
   remote,
+  brief = false,
   onAction
 }: {
   row: ResumeToastRow
@@ -102,19 +103,28 @@ export function NativeChatResumeToastRow({
   age: string
   busy: boolean
   remote: boolean
+  brief?: boolean
   onAction: (action: ResumeFailureAction, sessionId: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const actions = rowActions(row, remote, t)
-  const reason = row.openOnly
-    ? t('auto.components.NativeChatResumeFailureGuidance.fallbackShort', 'Couldn’t resume.')
-    : row.failure
-      ? resumeFailureGuidance(row.failure, t).text
-      : row.state === 'needs-you' || row.state === 'stopped'
-        ? resumeActivityLabel(row.candidate.activity, t)?.summary
-        : undefined
+  const actions: ResumeFailureAction[] = brief
+    ? row.candidate.surface === 'terminal'
+      ? []
+      : ['open']
+    : rowActions(row, remote, t)
+  const reason = brief
+    ? undefined
+    : row.openOnly
+      ? t('auto.components.NativeChatResumeFailureGuidance.fallbackShort', 'Couldn’t resume.')
+      : row.failure
+        ? resumeFailureGuidance(row.failure, t).text
+        : row.state === 'needs-you' || row.state === 'stopped'
+          ? resumeActivityLabel(row.candidate.activity, t)?.summary
+          : undefined
   return (
-    <li className="flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent/40">
+    <li
+      className={`flex min-w-0 gap-2 rounded-md px-2 py-1.5 hover:bg-accent/40 ${brief ? 'items-center' : 'items-start'}`}
+    >
       <StateMark row={row} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
@@ -122,8 +132,20 @@ export function NativeChatResumeToastRow({
             <span className="min-w-0 flex-1 truncate text-xs text-foreground/90">{name}</span>
           </TextTooltip>
           <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{age}</span>
+          {brief &&
+            actions.map((action) => (
+              <Button
+                key={action}
+                variant="outline"
+                size="xs"
+                aria-label={`${actionLabel(action, row, t)}: ${name}`}
+                onClick={() => onAction(action, row.candidate.sessionId)}
+              >
+                {actionLabel(action, row, t)}
+              </Button>
+            ))}
         </div>
-        {reason && (
+        {!brief && reason && (
           // One line beside the buttons; a long activity label truncates, its full text on hover.
           <TextTooltip text={reason}>
             <p className="mt-0.5 truncate text-[11px] leading-snug text-muted-foreground">
@@ -131,7 +153,7 @@ export function NativeChatResumeToastRow({
             </p>
           </TextTooltip>
         )}
-        {actions.length > 0 && (
+        {!brief && actions.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {actions.map((action) => (
               <Button

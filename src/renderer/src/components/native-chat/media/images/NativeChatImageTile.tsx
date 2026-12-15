@@ -11,14 +11,21 @@ import {
   isApprovedRemoteChatImageUrl
 } from '../../../../../../shared/native-chat/media/remote-chat-image-url'
 import { NativeChatRemoteImageGate } from './NativeChatRemoteImageGate'
-import { ImageLabelChip, useTranscriptImageSrc, type ImageRef } from './transcript-image-source'
+import {
+  ImageLabelChip,
+  LOCAL_STAGED_IMAGE_CONTEXT,
+  useTranscriptImageSrc,
+  type ImageRef
+} from './transcript-image-source'
 import { TextTooltip } from '@/components/ui/tooltip'
+import { useIsNativeChatStagedFileInScope } from '../../drafts/native-chat-draft-attachment-staging'
 
 /** A thumbnail that asks to open the viewer; it reads its image only near the viewport. `className`
  *  sizes the tile (80 px squares by default) and `imageClassName` fits the image in it. */
 export function NativeChatImageTile({
   block,
   runtimeContext,
+  stagedScope,
   onOpen,
   onRemoteImageLoaded,
   remoteLoaded = false,
@@ -27,6 +34,7 @@ export function NativeChatImageTile({
 }: {
   block: ImageRef
   runtimeContext: RuntimeFileOperationArgs | null | undefined
+  stagedScope?: string | null
   onOpen: () => void
   onRemoteImageLoaded?: (url: string) => void
   remoteLoaded?: boolean
@@ -55,6 +63,7 @@ export function NativeChatImageTile({
           <NativeChatImageTileContent
             block={block}
             runtimeContext={runtimeContext}
+            stagedScope={stagedScope}
             onOpen={onOpen}
             className={className}
             imageClassName={imageClassName}
@@ -67,6 +76,7 @@ export function NativeChatImageTile({
     <NativeChatImageTileContent
       block={block}
       runtimeContext={runtimeContext}
+      stagedScope={stagedScope}
       onOpen={onOpen}
       className={className}
       imageClassName={imageClassName}
@@ -77,12 +87,14 @@ export function NativeChatImageTile({
 function NativeChatImageTileContent({
   block,
   runtimeContext,
+  stagedScope,
   onOpen,
   className = 'size-20',
   imageClassName = 'size-full object-cover'
 }: {
   block: ImageRef
   runtimeContext: RuntimeFileOperationArgs | null | undefined
+  stagedScope?: string | null
   onOpen: () => void
   className?: string
   imageClassName?: string
@@ -91,7 +103,18 @@ function NativeChatImageTileContent({
   const [near, setNear] = useState(false)
   const [thumbnailErrorSrc, setThumbnailErrorSrc] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
-  const { source, displaySrc, external } = useTranscriptImageSrc(block, runtimeContext, near)
+  const inStagedScope = useIsNativeChatStagedFileInScope(stagedScope, block.path ?? '')
+  const stagedNow = Boolean(block.path && !block.url?.trim()) && inStagedScope
+  const [wasStagedPath, setWasStagedPath] = useState<string | null>(null)
+  if (stagedNow && block.path && wasStagedPath !== block.path) {
+    setWasStagedPath(block.path)
+  }
+  const effectiveContext = stagedNow
+    ? LOCAL_STAGED_IMAGE_CONTEXT
+    : block.path && wasStagedPath === block.path
+      ? null
+      : runtimeContext
+  const { source, displaySrc, external } = useTranscriptImageSrc(block, effectiveContext, near)
   const label = nativeChatImageLabel(block)
   const viewImageLabel = t('components.native-chat.composer.viewAttachment', 'View image')
 
@@ -103,7 +126,7 @@ function NativeChatImageTileContent({
     return observeTranscriptVisibility(element, setNear)
   }, [])
 
-  const previewable = Boolean(source) && (external || runtimeContext !== null)
+  const previewable = Boolean(source) && (external || effectiveContext !== null)
   const showPreview = previewable && near && Boolean(displaySrc) && displaySrc !== thumbnailErrorSrc
 
   // Keep the observed tile mounted when its placeholder gives way to the image.

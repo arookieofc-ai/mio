@@ -4,7 +4,8 @@ import { createRootDispatch } from '../root-dispatch-test-fixture'
 import type { OrchestrationWorkerServer } from '../../federation/environment-transport'
 import { reconcileLifecycleMessage } from '../../workers/lifecycle/lifecycle-reconciliation'
 import { importRemoteOwnedItem } from './remote-owned-import'
-import { adoptRemoteAttempt, recordRemoteStart, reserveRemotePlacement } from './remote-placements'
+import { adoptRemoteAttempt, reserveRemotePlacement } from './remote-placements'
+import { recordRemoteStart } from './remote-start-answer'
 import { openRemoteRunLink, remoteServerPin, type RemoteRunLinkRow } from './remote-run-links'
 
 const SERVER: OrchestrationWorkerServer = {

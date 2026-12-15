@@ -8,6 +8,7 @@ import type { LayoutEditorView } from '../editor-tabs/layout-editor-view'
 import { editorRowHost } from '../../workspace-session/session-tab-file-host'
 import type { DesktopLayoutView } from '../persistence/workspace-layout-beside'
 import { editorFileKey, editorTabFile } from '../editor-tabs/workspace-layout-editor-tab-file'
+import { isCombinedDiffSource } from '../published-layout/session-tabs-rowless-tabs'
 import type { LayoutContentTab, LayoutEditorFile, WorkspaceLayout } from '../workspace-layout-model'
 
 export type EditorRowScope = {
@@ -123,7 +124,7 @@ export function diffTabRow(
     return null
   }
   const { diffSource } = editorView.view
-  if (diffSource?.startsWith('combined-')) {
+  if (isCombinedDiffSource(diffSource)) {
     return null
   }
   const { file } = editorView

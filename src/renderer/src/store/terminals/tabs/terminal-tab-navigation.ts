@@ -1,5 +1,6 @@
 import { resolveActiveTabOwnerWorktreeId } from '../ownership/active-tab-owner-worktree'
 import { getTerminalTabOwnerWorktreeId } from '../ownership/terminal-tab-owner-index'
+import { clearPendingFrameDrawnFollow } from '@/runtime/web-session-tabs-sync/frame-drawn/frame-drawn-follow-intent'
 import type { TerminalSlice, TerminalStoreGet, TerminalStoreSet } from '../terminal-state'
 import { ownsGlobalSelection } from '../../workspaces/selection/global-selection-owner'
 import { replaceTabBuckets } from '../../record-transitions/keyed-record-transitions'
@@ -75,6 +76,9 @@ export function createTerminalTabNavigationActions(
           : { activeTabId, activeTabIdByWorktree }
       })
       const state = get()
+      if (tabOwnerWorktreeId !== null) {
+        clearPendingFrameDrawnFollow(tabOwnerWorktreeId)
+      }
       const ownerUnifiedTabs =
         tabOwnerWorktreeId !== null &&
         Object.hasOwn(state.unifiedTabsByWorktree, tabOwnerWorktreeId)
@@ -98,6 +102,7 @@ export function createTerminalTabNavigationActions(
     getTerminalTabOwnerWorktreeId: (tabId) =>
       getTerminalTabOwnerWorktreeId(get().tabsByWorktree, tabId),
     setActiveTabForWorktree: (worktreeId, tabId) => {
+      clearPendingFrameDrawnFollow(worktreeId)
       set((s) => ({
         activeTabIdByWorktree: {
           ...s.activeTabIdByWorktree,

@@ -6,9 +6,6 @@ import {
 } from '../input/terminal-command-paint-record'
 import { getPtyExecutionHost } from '../../../../shared/terminal/pty/lifecycle/terminal-execution-host'
 import type { RuntimePtyWorktreeRecord } from '../records/runtime-terminal-state-records'
-import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
-import { splitWorktreeIdForFilesystem } from '../../../../shared/worktree/id'
-import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import { cloneAgentSessionOwnerBinding } from '../../../../shared/agent-session/lifecycle/leases/claimed-agent-pty-owner-snapshot'
 import { advertisedUrlWatcher } from '../../../ports/advertised-url-watcher'
 import { maxTimestamp } from '../../workspaces/process-listing/runtime-worktree-status-projection'
@@ -27,6 +24,7 @@ import {
   SURFACE_CLAIM_WITHOUT_STANDING
 } from '../surface/pty-recorded-surface-topology'
 import { followExportedPaneKeys } from './exported-pane-key-follow'
+import { freshPtyWorktreeRecord, type PtyWorktreeRecordSeed } from './fresh-pty-worktree-record'
 
 export abstract class MioRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRepoScanRefresh {
   /** Switch-on, a pane main owns is no proof its terminal runs: its record decides (L80). */
@@ -39,6 +37,9 @@ export abstract class MioRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRe
     const prior = mainPaneRecordFacts(pty)
     this.terminalIdentity.setPtyConnected(pty, connected)
     pty.disconnectedAt = connected ? null : (pty.disconnectedAt ?? Date.now())
+    if (!prior?.connected && connected) {
+      this.onPtyConnectedLive(pty.ptyId)
+    }
     if (MIO_LAYOUT_OWNER_IS_MAIN) {
       noteMainPaneRecordChange(this, prior, pty)
     }
@@ -58,26 +59,7 @@ export abstract class MioRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRe
   protected recordPtyWorktree(
     ptyId: string,
     worktreeId: string,
-    state: Partial<
-      Pick<
-        RuntimePtyWorktreeRecord,
-        | 'connected'
-        | 'lastOutputAt'
-        | 'preview'
-        | 'tabId'
-        | 'paneKey'
-        | 'spawnPaneKey'
-        | 'surfaceRecordedAtGraphSequence'
-        | 'title'
-        | 'connectionId'
-        | 'runtimeSessionOwned'
-        | 'isWsl'
-        | 'wslDistro'
-        | 'incarnationId'
-        | 'agentSessionOwners'
-        | 'worktreeInferredFromCwd'
-      >
-    > = {}
+    state: PtyWorktreeRecordSeed = {}
   ): RuntimePtyWorktreeRecord {
     // Switch point: main's layout is the one answer to a terminal's pane, so no claim is copied.
     const prior = MIO_LAYOUT_OWNER_IS_MAIN ? mainPaneRecordFacts(this.ptysById.get(ptyId)) : null
@@ -88,85 +70,30 @@ export abstract class MioRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRe
     const previousTitle = pty?.title
     if (!pty) {
       const titleObservedAt = state.title ? this.nextTitleObservationSequence() : null
-      const connectionId = state.connectionId ?? parseAppSshPtyId(ptyId)?.connectionId ?? null
-      const worktreePath = splitWorktreeIdForFilesystem(worktreeId)?.worktreePath
-      const fallbackWslDistro =
-        process.platform === 'win32' && connectionId === null && worktreePath
-          ? parseWslUncPath(worktreePath)?.distro
-          : undefined
-      const wslDistro =
-        connectionId === null
-          ? (state.wslDistro ?? this.wslDistroByPtyId.get(ptyId) ?? fallbackWslDistro ?? null)
-          : null
-      pty = {
+      const fresh = freshPtyWorktreeRecord({
         ptyId,
-        incarnationId: state.incarnationId ?? null,
         worktreeId,
-        ...(state.worktreeInferredFromCwd ? { worktreeInferredFromCwd: true } : {}),
-        connectionId,
-        runtimeSessionOwned: state.runtimeSessionOwned ?? false,
-        isWsl: state.isWsl ?? null,
-        wslDistro,
-        ...(MIO_LAYOUT_OWNER_IS_MAIN
-          ? {}
-          : {
-              tabId: state.tabId ?? null,
-              paneKey: state.paneKey ?? null,
-              // Graph silence cannot contradict a never-observed claim, especially headless; the next statement decides.
-              surfaceRecordedAtGraphSequence: Math.max(
-                this.graphSequence,
-                state.surfaceRecordedAtGraphSequence ?? this.graphSequence
-              )
-            }),
-        ...(state.spawnPaneKey ? { spawnPaneKey: state.spawnPaneKey } : {}),
-        launchConfig: null,
-        launchToken: null,
-        launchIncarnationId: null,
-        launchAgent: null,
-        launchCommandAgent: null,
-        agentSessionOwners: (state.agentSessionOwners ?? []).map(cloneAgentSessionOwnerBinding),
-        foregroundAgent: null,
-        connected: state.connected ?? true,
-        disconnectedAt: state.connected === false ? Date.now() : null,
-        lastExitCode: null,
-        lastExitCause: null,
-        lastAgentStatus: null,
-        lastAgentStatusObservedLive: false,
-        lastAgentStatusStartedAtEpochMs: null,
-        lastAgentStatusRichInvalidatedAtEpochMs: null,
-        lastOscTitle: null,
-        lastOscTitleAt: null,
-        lastOscTitleEpochMs: null,
-        managementTitle: null,
-        managementTitleAt: null,
-        controllerTitle: null,
-        title: state.title || null,
-        titleUpdatedAt: titleObservedAt,
-        titleObservedAtEpochMs: titleObservedAt !== null ? Date.now() : null,
-        lastOutputAt: state.lastOutputAt ?? null,
-        tailBuffer: [],
-        tailTranscriptBuffer: [],
-        tailTranscriptChars: 0,
-        tailPartialLine: '',
-        tailPendingAnsi: '',
-        tailRedrawCursor: null,
-        tailTruncated: false,
-        tailLinesTotal: 0,
-        preview: state.preview ?? '',
-        waitBlockedAt: null
-      }
+        seed: state,
+        titleObservedAt,
+        graphSequence: this.graphSequence,
+        currentWslDistro: this.wslDistroByPtyId.get(ptyId)
+      })
+      pty = fresh.record
       if (state.title) {
         this.setPtyManagementTitleFromObservedTitle(pty, state.title, titleObservedAt ?? 0)
       }
       pty = this.terminalIdentity.createPty(pty)
-      if (wslDistro) {
-        this.wslDistroByPtyId.set(ptyId, wslDistro)
-      } else if (connectionId !== null) {
+      if (fresh.wslDistro) {
+        this.wslDistroByPtyId.set(ptyId, fresh.wslDistro)
+      } else if (fresh.connectionId !== null) {
         // Restored SSH ids can collide with local parser state; establish connection ownership before parsing bytes.
         this.wslDistroByPtyId.delete(ptyId)
       }
       // Restored/discovered PTYs bypass registerPty, so bind URL enrichment here.
       advertisedUrlWatcher.bindPty(ptyId, worktreeId)
+      if (pty.connected) {
+        this.onPtyConnectedLive(ptyId)
+      }
       if (prior !== null) {
         noteMainPaneRecordChange(this, prior, pty)
       }
@@ -261,6 +188,9 @@ export abstract class MioRuntimeWithRecordPtyWorktree extends RuntimeWorkspaceRe
     }
     // Bind URL enrichment at the common worktree-resolution point, including restore and controller discovery.
     advertisedUrlWatcher.bindPty(ptyId, worktreeId)
+    if (!prior?.connected && pty.connected) {
+      this.onPtyConnectedLive(ptyId)
+    }
     if (prior !== null) {
       noteMainPaneRecordChange(this, prior, pty)
     }

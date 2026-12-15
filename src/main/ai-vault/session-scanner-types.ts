@@ -31,6 +31,7 @@ export type AiVaultScanOptions = {
   antigravityAppHome?: string
   /** Mio's managed Antigravity chat transcripts; resolved by the host process. */
   antigravityChatBrainDir?: string
+  antigravityManagedChatBrainDirs?: readonly string[]
   includeAntigravityIdeSessions?: boolean
   copilotSessionsDir?: string
   cursorProjectsDir?: string

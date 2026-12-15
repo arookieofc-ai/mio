@@ -1,3 +1,4 @@
+import { isConversationReport, openerAnswerDeliveryId } from './external-conversation-turn-opener'
 import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { AgentStatusState } from '../../shared/agent-status/contracts/agent-status-types'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
@@ -85,4 +86,23 @@ function journalTurnOpening({
     return 'delivery'
   }
   return body?.kind === 'message' && stamps ? 'local' : 'unknown'
+}
+
+export function conversationReportEnd(
+  turn: EndedChatTurn,
+  link: ExternalConversationLink,
+  origin: ConnectorTurnOrigin
+) {
+  // Mail finishing what its conversation asked (its workers' reports, another bot's answer to its
+  // request) woke the chat, so the answer goes back there; other mail is answered in Mio.
+  const opener = turn.opener ?? turn.latestOpener
+  const reported =
+    origin === 'local' &&
+    link.bot?.kind !== 'bot-chat' &&
+    Boolean(opener && isConversationReport(opener.body))
+  const answerDeliveryId =
+    reported && !turn.turnAnsweredOthers && !turn.typedByAnother
+      ? openerAnswerDeliveryId(opener?.body, link)
+      : undefined
+  return { reported, answerDeliveryId }
 }

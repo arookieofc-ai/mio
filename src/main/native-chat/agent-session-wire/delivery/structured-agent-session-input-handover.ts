@@ -1,13 +1,14 @@
-import {
-  StructuredAgentSessionInputNotAdmitted,
-  type StructuredAgentSessionInputAdmission
-} from './structured-agent-session-input-admission'
+import { StructuredAgentSessionInputNotAdmitted } from './structured-agent-session-input-admission'
+import { createStructuredAgentSessionFreshInputAdmission } from './structured-agent-session-fresh-input-admission'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { continuingStructuredAgentSessionInput } from './structured-agent-session-handing-over'
-import type { StructuredAgentSessionDeliveryLoopDeps } from './structured-agent-session-delivery-loop-deps'
-import { awaitToolsRefresh } from './structured-agent-session-delivery-loop-deps'
+import {
+  awaitToolsRefresh,
+  launchRefreshDue,
+  type StructuredAgentSessionDeliveryLoopDeps
+} from './structured-agent-session-delivery-loop-deps'
 import type {
   StructuredAgentSessionHostSession,
   StructuredAgentSessionProviderChild
@@ -47,8 +48,7 @@ export async function beginStructuredAgentSessionInputHandover(
   const ownsInput = () => deps.sessions.get(sessionId) === session
   const isBound = () => deps.sessions.get(sessionId) === session && session.child === binding
   const isCurrent = () => isBound() && !binding.close
-  const toolsRefresh = async () =>
-    (await deps.launchToolsRefreshDue?.(sessionId, next.clientMessageId)) ?? 'not-due'
+  const toolsRefresh = () => launchRefreshDue(deps, sessionId, next.clientMessageId)
   const toolsDue = async () => (await toolsRefresh()) === 'due'
   const validate = (signal?: AbortSignal) =>
     assertStructuredAgentSessionInputReady({
@@ -85,42 +85,15 @@ export async function beginStructuredAgentSessionInputHandover(
       record: () => deps.record(sessionId),
       turnContext: deps.turnContext,
 
-      admitFreshInput: async (enqueue, signal, prepare, kind = 'fresh') => {
-        let admission: StructuredAgentSessionInputAdmission | undefined
-        const invoked = deps.serialize(sessionId, async () => {
-          await validate(signal)
-          const body = kind === 'fresh' ? await prepare(binding.fence) : undefined
-          await validate(signal)
-          const mode = deps.immediatePermission?.(sessionId)
-          if (
-            mode &&
-            (deps.adapter.permissionModeRequiresAcquisition?.(sessionId, mode) ??
-              mode !== binding.permissionMode)
-          ) {
-            return { kind: 'acquire' as const, reason: 'permission' as const }
-          }
-          // A new turn after Mio changed the bot's tools starts a child that has them; a send that
-          // joins work still owed goes to this child with the tools it has.
-          // Pending too: an outgrown kept child gets no input until it can be replaced.
-          if ((await toolsRefresh()) !== 'not-due') {
-            return { kind: 'acquire' as const, reason: 'tools' as const }
-          }
-          const retained = await deps.retainedWork?.(sessionId, next.clientMessageId)
-          await validate(signal)
-          admission = enqueue(mode ?? 'own', retained === true, body)
-          return admission
-        })
-        try {
-          return await waitForPromiseWithSignal(invoked, signal)
-        } catch (error) {
-          // Enqueue is synchronous; Promise delivery must not turn an actual write into a withdrawal.
-          if (admission?.kind === 'sent') {
-            return admission
-          }
-          await validate(signal)
-          throw error
-        }
-      },
+      admitFreshInput: createStructuredAgentSessionFreshInputAdmission({
+        deps,
+        sessionId,
+        clientMessageId: next.clientMessageId,
+        fence: () => binding.fence,
+        permissionMode: () => binding.permissionMode,
+        validate,
+        launchRefresh: toolsRefresh
+      }),
       continueInput: async (signal, rebind, reason = 'auto') => {
         const failed = (
           cause: StartFailure['cause'],
