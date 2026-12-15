@@ -23,6 +23,7 @@ import { ARTIFACT_METHODS } from './artifacts/artifacts'
 import { SKILL_METHODS } from './skills/skills'
 import { LINK_PREVIEW_METHODS } from './link-preview/link-preview'
 import { DIAGNOSTICS_METHODS } from './host-management/diagnostics'
+import { OBSERVABILITY_TRACE_METHODS } from './host-management/observability-trace'
 import { MANAGED_SERVER_METHODS } from './host-management/managed-server'
 import { AI_VAULT_METHODS } from './history/ai-vault'
 import { MANAGED_RUNTIME_INSTALL_METHODS } from './host-management/managed-runtime-install'
@@ -140,6 +141,7 @@ const SERVICE_RPC_METHODS = [
   ...STATS_METHODS,
   ...USAGE_ANALYTICS_METHODS,
   ...DIAGNOSTICS_METHODS,
+  ...OBSERVABILITY_TRACE_METHODS,
   ...TERMINAL_DAEMON_METHODS,
   ...ACCOUNT_METHODS,
   ...CODEX_CONFIG_SYNC_METHODS,

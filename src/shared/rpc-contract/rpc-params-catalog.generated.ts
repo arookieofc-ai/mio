@@ -4,7 +4,7 @@ import type { z } from 'zod'
 import * as Schema3 from '../agent-accounts/antigravity/antigravity-chat-auth-config'
 import * as Schema5 from '../agent-launch/startup/host-account-launch-env'
 import * as Schema30 from '../ai-vault/search/ai-vault-search-contract'
-import * as Schema214 from '../backend/backend-service-contract'
+import * as Schema215 from '../backend/backend-service-contract'
 import * as Schema41 from '../bots/bot-group'
 import * as Schema44 from '../bots/bot-offer-answers'
 import * as Schema52 from '../browser/client-hosting/browser-client-file-channel-protocol'
@@ -66,8 +66,8 @@ import * as Schema60 from './browser/browser-tab-create-params'
 import * as Schema63 from './cli-params'
 import * as Schema175 from './client-ui/client-events-params'
 import * as Schema181 from './client-ui/client-settings-params'
-import * as Schema212 from './client-ui/client-ui-notification-mute-params'
-import * as Schema209 from './client-ui/client-ui-params'
+import * as Schema213 from './client-ui/client-ui-notification-mute-params'
+import * as Schema210 from './client-ui/client-ui-params'
 import * as Schema185 from './client-ui/client-workspace-view-params'
 import * as Schema186 from './client-ui/sidebar-session-params'
 import * as Schema64 from './clipboard/clipboard-params'
@@ -124,8 +124,8 @@ import * as Schema174 from './host-management/runtime-client-capabilities-params
 import * as Schema195 from './host-management/status-params'
 import * as Schema116 from './jira/jira-favourite-filter-params'
 import * as Schema115 from './jira/jira-params'
-import * as Schema211 from './jira/jira-quick-filter-params'
-import * as Schema208 from './jira/jira-saved-filter-params'
+import * as Schema212 from './jira/jira-quick-filter-params'
+import * as Schema209 from './jira/jira-saved-filter-params'
 import * as Schema120 from './linear/linear-agent-access-params'
 import * as Schema122 from './linear/linear-issue-list-params'
 import * as Schema119 from './linear/linear-params'
@@ -137,6 +137,7 @@ import * as Schema129 from './mcp-servers-params'
 import * as Schema130 from './mio-account-params'
 import * as Schema138 from './native-chat/native-chat-params'
 import * as Schema140 from './notifications/notifications-params'
+import * as Schema208 from './observability/trace-params'
 import * as Schema141 from './orca-import/orca-import-params'
 import * as Schema142 from './orchestration/orchestration-approval-answer-params'
 import * as Schema147 from './orchestration/orchestration-federation-control-params'
@@ -202,18 +203,18 @@ import * as Schema196 from './terminal/terminal-stream-params'
 import * as Schema28 from './terminal/terminal-unary-params'
 import * as Schema200 from './terminal/terminal-viewport-methods-params'
 import * as Schema203 from './terminal/terminal-viewport-schemas-params'
-import * as Schema213 from './updater/updater-params'
-import * as Schema215 from './webhooks-params'
-import * as Schema216 from './workspace-cleanup/workspace-cleanup-runner-params'
-import * as Schema217 from './workspace-cleanup/workspace-cleanup-scan-params'
+import * as Schema214 from './updater/updater-params'
+import * as Schema216 from './webhooks-params'
+import * as Schema217 from './workspace-cleanup/workspace-cleanup-runner-params'
+import * as Schema218 from './workspace-cleanup/workspace-cleanup-scan-params'
 import * as Schema118 from './workspace-layout/workspace-layout-held-panes-params'
 import * as Schema117 from './workspace-layout/workspace-layout-params'
 import * as Schema93 from './workspaces/folder-workspace-params'
-import * as Schema218 from './workspaces/workspace-ports-params'
-import * as Schema210 from './workspaces/workspace-view-collapse-params'
-import * as Schema221 from './workspaces/worktree-create-params'
-import * as Schema219 from './workspaces/worktree-params'
-import * as Schema220 from './workspaces/worktree-provisioned-root-params'
+import * as Schema219 from './workspaces/workspace-ports-params'
+import * as Schema211 from './workspaces/workspace-view-collapse-params'
+import * as Schema222 from './workspaces/worktree-create-params'
+import * as Schema220 from './workspaces/worktree-params'
+import * as Schema221 from './workspaces/worktree-provisioned-root-params'
 import * as Schema184 from '../sidebar-list/catalog/repo-icon-data-urls-contract'
 import * as Schema183 from '../sidebar-list/feed/sidebar-inputs-feed-contract'
 import * as Schema187 from '../skills/bundled/bundled-skill-plan'
@@ -1509,74 +1510,77 @@ export const RPC_PARAMS_BY_METHOD = {
   'terminalDaemon.restartSevered': Schema206.TerminalDaemonRestartSeveredParams,
   'terminalDaemon.setLimit': Schema207.TerminalLimitUpdateParams,
   'terminalDaemon.severedStatus': null,
+  'trace.list': Schema208.TraceListParams,
+  'trace.logs': Schema208.TraceLogsParams,
+  'trace.show': Schema208.TraceShowParams,
   'ui.get': null,
   'ui.getJiraQuickFilters': null,
   'ui.getJiraSavedFilters': null,
-  'ui.mutateJiraSavedFilters': Schema208.JiraSavedFilterMutationParam,
-  'ui.recordFeatureInteraction': Schema209.FeatureInteractionIdParam,
-  'ui.set': Schema209.UiUpdate,
-  'ui.setCollapsed': Schema210.SetCollapsedParams,
-  'ui.setJiraQuickFilters': Schema211.JiraQuickFilterStateParam,
-  'ui.setWorkspaceNotificationMuted': Schema212.UiSetWorkspaceNotificationMuted,
-  'updater.check': Schema213.UpdaterCheckParams,
+  'ui.mutateJiraSavedFilters': Schema209.JiraSavedFilterMutationParam,
+  'ui.recordFeatureInteraction': Schema210.FeatureInteractionIdParam,
+  'ui.set': Schema210.UiUpdate,
+  'ui.setCollapsed': Schema211.SetCollapsedParams,
+  'ui.setJiraQuickFilters': Schema212.JiraQuickFilterStateParam,
+  'ui.setWorkspaceNotificationMuted': Schema213.UiSetWorkspaceNotificationMuted,
+  'updater.check': Schema214.UpdaterCheckParams,
   'updater.download': null,
   'updater.getStatus': null,
   'updater.install': null,
-  'usage.call': Schema214.UsageCallParams,
-  'webhooks.call': Schema215.WebhookCallShow,
-  'webhooks.calls': Schema215.WebhookCalls,
-  'webhooks.card': Schema215.WebhookCard,
-  'webhooks.check': Schema215.WebhookCheck,
-  'webhooks.delete': Schema215.WebhookDelete,
-  'webhooks.list': Schema215.WebhooksList,
-  'webhooks.pause': Schema215.WebhookPause,
-  'webhooks.reveal': Schema215.WebhookReveal,
-  'webhooks.rotate': Schema215.WebhookRotate,
-  'webhooks.sample': Schema215.WebhookSample,
-  'webhooks.secret': Schema215.WebhookSecret,
-  'workspaceCleanup.codexHistoryDiskUsage': Schema216.WorkspaceCleanupCodexHistoryDiskUsageParams,
+  'usage.call': Schema215.UsageCallParams,
+  'webhooks.call': Schema216.WebhookCallShow,
+  'webhooks.calls': Schema216.WebhookCalls,
+  'webhooks.card': Schema216.WebhookCard,
+  'webhooks.check': Schema216.WebhookCheck,
+  'webhooks.delete': Schema216.WebhookDelete,
+  'webhooks.list': Schema216.WebhooksList,
+  'webhooks.pause': Schema216.WebhookPause,
+  'webhooks.reveal': Schema216.WebhookReveal,
+  'webhooks.rotate': Schema216.WebhookRotate,
+  'webhooks.sample': Schema216.WebhookSample,
+  'webhooks.secret': Schema216.WebhookSecret,
+  'workspaceCleanup.codexHistoryDiskUsage': Schema217.WorkspaceCleanupCodexHistoryDiskUsageParams,
   'workspaceCleanup.getCachedScan': null,
-  'workspaceCleanup.preview': Schema216.WorkspaceCleanupPreviewParams,
+  'workspaceCleanup.preview': Schema217.WorkspaceCleanupPreviewParams,
   'workspaceCleanup.releaseCodexHistoryDiskUsage':
-    Schema216.WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
+    Schema217.WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
   'workspaceCleanup.report': null,
-  'workspaceCleanup.reportUnsavedEditors': Schema216.WorkspaceCleanupReportUnsavedEditorsParams,
-  'workspaceCleanup.runNow': Schema216.WorkspaceCleanupRunNowParams,
-  'workspaceCleanup.scan': Schema217.WorkspaceCleanupScanParams,
-  'workspaceCleanup.scanStream': Schema217.WorkspaceCleanupScanParams,
-  'workspacePorts.kill': Schema218.WorkspacePortKillParams,
-  'workspacePorts.killHost': Schema218.WorkspacePortKillHostParams,
-  'workspacePorts.probePage': Schema218.WorkspacePortProbePageParams,
-  'workspacePorts.scan': Schema218.WorkspacePortScanParams,
-  'workspacePorts.scanHost': Schema218.WorkspacePortScanHostParams,
-  'worktree.activate': Schema219.WorktreeActivate,
-  'worktree.adoptProvisionedRoot': Schema220.WorktreeAdoptProvisionedRoot,
-  'worktree.archive': Schema219.WorktreeArchive,
-  'worktree.autoName.availability': Schema219.WorktreeAutoNameParams,
-  'worktree.autoName.dismiss': Schema219.WorktreeAutoNameParams,
-  'worktree.autoName.retry': Schema219.WorktreeAutoNameParams,
-  'worktree.autoName.wait': Schema219.WorktreeAutoNameWaitParams,
-  'worktree.create': Schema221.WorktreeCreate,
-  'worktree.detectedList': Schema219.WorktreeDetectedListParams,
-  'worktree.forceDeleteBranch': Schema219.WorktreeForceDeleteBranch,
+  'workspaceCleanup.reportUnsavedEditors': Schema217.WorkspaceCleanupReportUnsavedEditorsParams,
+  'workspaceCleanup.runNow': Schema217.WorkspaceCleanupRunNowParams,
+  'workspaceCleanup.scan': Schema218.WorkspaceCleanupScanParams,
+  'workspaceCleanup.scanStream': Schema218.WorkspaceCleanupScanParams,
+  'workspacePorts.kill': Schema219.WorkspacePortKillParams,
+  'workspacePorts.killHost': Schema219.WorkspacePortKillHostParams,
+  'workspacePorts.probePage': Schema219.WorkspacePortProbePageParams,
+  'workspacePorts.scan': Schema219.WorkspacePortScanParams,
+  'workspacePorts.scanHost': Schema219.WorkspacePortScanHostParams,
+  'worktree.activate': Schema220.WorktreeActivate,
+  'worktree.adoptProvisionedRoot': Schema221.WorktreeAdoptProvisionedRoot,
+  'worktree.archive': Schema220.WorktreeArchive,
+  'worktree.autoName.availability': Schema220.WorktreeAutoNameParams,
+  'worktree.autoName.dismiss': Schema220.WorktreeAutoNameParams,
+  'worktree.autoName.retry': Schema220.WorktreeAutoNameParams,
+  'worktree.autoName.wait': Schema220.WorktreeAutoNameWaitParams,
+  'worktree.create': Schema222.WorktreeCreate,
+  'worktree.detectedList': Schema220.WorktreeDetectedListParams,
+  'worktree.forceDeleteBranch': Schema220.WorktreeForceDeleteBranch,
   'worktree.lineageList': null,
-  'worktree.list': Schema219.WorktreeListParams,
-  'worktree.listRetiredNames': Schema219.WorktreeDetectedListParams,
-  'worktree.persistSortOrder': Schema219.WorktreeSortOrder,
-  'worktree.prefetchCreateBase': Schema221.WorktreePrefetchCreateBase,
-  'worktree.previewNestedRemoval': Schema219.WorktreePreviewNestedRemoval,
-  'worktree.ps': Schema219.WorktreePsParams,
+  'worktree.list': Schema220.WorktreeListParams,
+  'worktree.listRetiredNames': Schema220.WorktreeDetectedListParams,
+  'worktree.persistSortOrder': Schema220.WorktreeSortOrder,
+  'worktree.prefetchCreateBase': Schema222.WorktreePrefetchCreateBase,
+  'worktree.previewNestedRemoval': Schema220.WorktreePreviewNestedRemoval,
+  'worktree.ps': Schema220.WorktreePsParams,
   'worktree.releaseBotHome': Schema34.WorktreeReleaseBotHome,
-  'worktree.resolveCallerParent': Schema219.WorktreeResolveCallerParent,
-  'worktree.resolveMrBase': Schema219.WorktreeResolveMrBase,
-  'worktree.resolvePrBase': Schema219.WorktreeResolvePrBase,
-  'worktree.restore': Schema219.WorktreeRestore,
-  'worktree.rm': Schema219.WorktreeRemove,
-  'worktree.runApprovedSetup': Schema219.WorktreeRunApprovedSetup,
-  'worktree.set': Schema219.WorktreeSet,
-  'worktree.show': Schema219.WorktreeShow,
-  'worktree.sleep': Schema219.WorktreeSleepParams,
-  'worktree.teardownMissingTerminals': Schema219.WorktreeTeardownMissingTerminalsParams
+  'worktree.resolveCallerParent': Schema220.WorktreeResolveCallerParent,
+  'worktree.resolveMrBase': Schema220.WorktreeResolveMrBase,
+  'worktree.resolvePrBase': Schema220.WorktreeResolvePrBase,
+  'worktree.restore': Schema220.WorktreeRestore,
+  'worktree.rm': Schema220.WorktreeRemove,
+  'worktree.runApprovedSetup': Schema220.WorktreeRunApprovedSetup,
+  'worktree.set': Schema220.WorktreeSet,
+  'worktree.show': Schema220.WorktreeShow,
+  'worktree.sleep': Schema220.WorktreeSleepParams,
+  'worktree.teardownMissingTerminals': Schema220.WorktreeTeardownMissingTerminalsParams
 } as const
 
 // Why: these methods bind a schema the shared contract cannot hold because its value

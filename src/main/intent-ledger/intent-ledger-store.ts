@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { captureIntentLedgerDecision } from '../observability/trace-capture'
 import {
   appendIntentLedgerEntry,
   mergeIntentLedgers,
@@ -90,6 +91,7 @@ export async function recordWorkspaceIntentEntry(
   const next = appendIntentLedgerEntry(existing, created)
   await mkdir(path.dirname(filePath), { recursive: true })
   await writeFile(filePath, serializeIntentLedgerJson(next), 'utf8')
+  captureIntentLedgerDecision(created, cwd)
   return created
 }
 

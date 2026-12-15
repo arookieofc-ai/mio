@@ -10,6 +10,11 @@ export type IntentLedgerEntry = {
   why: string
   runId?: string
   commitSha?: string
+  issueKey?: string
+  prKey?: string
+  agent?: string
+  model?: string
+  sessionId?: string
 }
 
 export type IntentLedgerScopedEntry = IntentLedgerEntry & {
@@ -77,6 +82,21 @@ function parseEntry(raw: unknown): IntentLedgerEntry | null {
       : {}),
     ...(typeof record.commitSha === 'string' && record.commitSha.trim()
       ? { commitSha: record.commitSha.trim() }
+      : {}),
+    ...(typeof record.issueKey === 'string' && record.issueKey.trim()
+      ? { issueKey: record.issueKey.trim() }
+      : {}),
+    ...(typeof record.prKey === 'string' && record.prKey.trim()
+      ? { prKey: record.prKey.trim() }
+      : {}),
+    ...(typeof record.agent === 'string' && record.agent.trim()
+      ? { agent: record.agent.trim() }
+      : {}),
+    ...(typeof record.model === 'string' && record.model.trim()
+      ? { model: record.model.trim() }
+      : {}),
+    ...(typeof record.sessionId === 'string' && record.sessionId.trim()
+      ? { sessionId: record.sessionId.trim() }
       : {})
   }
 }
@@ -167,6 +187,11 @@ export function extractCommitIntentEntry(input: {
   paths?: readonly string[]
   runId?: string
   commitSha?: string
+  issueKey?: string
+  prKey?: string
+  agent?: string
+  model?: string
+  sessionId?: string
 }): Omit<IntentLedgerEntry, 'id' | 'createdAt'> | null {
   const lines = input.message.trim().split(/\r?\n/)
   const subject = lines[0]?.trim() ?? ''
@@ -188,7 +213,12 @@ export function extractCommitIntentEntry(input: {
     decision: subject.slice(0, 200),
     why: why.slice(0, 500),
     ...(input.runId ? { runId: input.runId } : {}),
-    ...(input.commitSha ? { commitSha: input.commitSha } : {})
+    ...(input.commitSha ? { commitSha: input.commitSha } : {}),
+    ...(input.issueKey ? { issueKey: input.issueKey } : {}),
+    ...(input.prKey ? { prKey: input.prKey } : {}),
+    ...(input.agent ? { agent: input.agent } : {}),
+    ...(input.model ? { model: input.model } : {}),
+    ...(input.sessionId ? { sessionId: input.sessionId } : {})
   }
 }
 

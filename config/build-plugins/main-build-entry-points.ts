@@ -37,6 +37,7 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
   'pipeline-writer-entry': resolve(
     'src/main/runtime/orchestration/db/pipeline-writer/pipeline-writer-entry.ts'
   ),
+  'trace-ledger-worker-entry': resolve('src/main/observability/trace-ledger-worker-entry.ts'),
   'orchestration-reader-entry': resolve(
     'src/main/runtime/orchestration/db/reader-worker/orchestration-reader-entry.ts'
   ),

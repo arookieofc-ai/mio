@@ -17,6 +17,13 @@ import { WorkerThreadRequestQueue } from '../../../../worker-threads/worker-thre
 import { spawnWorkerThread } from '../../../../worker-threads/worker-thread-spawn'
 import { OrchestrationError } from '../../orchestration-error'
 import { recordWorkspaceIntentEntry } from '../../../../intent-ledger/intent-ledger-store'
+import {
+  capturePipelineHoldEvent,
+  capturePipelineRunCreated,
+  resolvePipelineAuthor,
+  resolvePipelineTraceKey
+} from '../../../../observability/trace-capture'
+import { readPipelineExecution } from '../tasks/pipeline-execution'
 import type { OrchestrationDb } from '../orchestration-db'
 import type { PipelineRuntimeTarget } from '../../../../../shared/automations/pipeline-runtime'
 import type {
@@ -106,6 +113,16 @@ export async function createPipelineTasks(
     defaults,
     overrides
   })
+  capturePipelineRunCreated({
+    runId,
+    sessionId,
+    objective,
+    githubIssue,
+    worktreePath: runtimeTarget?.cwd,
+    agent: defaults?.agent,
+    model: defaults?.model,
+    effort: defaults?.effort
+  })
 }
 
 function notifyPipelineTopologyChanged(db: OrchestrationDb, runId: string): void {
@@ -137,14 +154,42 @@ export async function routePipelineVisit(
   if (!result || !('task' in result)) {
     throw new Error('Missing workflow route result.')
   }
+  const execution = !db.isClosed ? readPipelineExecution(db, run.id) : null
+  const githubIssue = execution?.graph.githubIssue
+  const author = execution ? resolvePipelineAuthor(execution.graph) : {}
+  const visitNodeId = execution?.visits.find((entry) => entry.taskId === taskId)?.nodeId
+  if (result.hold) {
+    capturePipelineHoldEvent({
+      runId: run.id,
+      taskId,
+      nodeId: visitNodeId,
+      githubIssue,
+      worktreePath: result.runtimeCwd,
+      kind: 'hold.opened',
+      question: result.hold
+    })
+  }
   if (result.resolvedHold && result.runtimeCwd) {
+    capturePipelineHoldEvent({
+      runId: run.id,
+      taskId,
+      nodeId: visitNodeId,
+      githubIssue,
+      worktreePath: result.runtimeCwd,
+      kind: 'hold.resolved',
+      question: result.resolvedHold.question,
+      answer: result.resolvedHold.answer
+    })
     // Capture human decisions made on held workflow questions for future runs in this workspace.
     void recordWorkspaceIntentEntry(result.runtimeCwd, {
       source: 'hold-decision',
       paths: [],
       decision: result.resolvedHold.answer,
       why: result.resolvedHold.question,
-      runId: run.id
+      runId: run.id,
+      issueKey: resolvePipelineTraceKey(run.id, githubIssue),
+      agent: author.agent,
+      model: author.model
     }).catch(() => {})
   }
   notifyPipelineTopologyChanged(db, run.id)
