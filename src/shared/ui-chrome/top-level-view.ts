@@ -12,6 +12,7 @@ const TOP_LEVEL_VIEW_LOOKUP: Record<TopLevelView, true> = {
   plugins: true,
   artifacts: true,
   workbench: true,
+  architecture: true,
   mobile: true
 }
 

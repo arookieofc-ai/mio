@@ -6,7 +6,11 @@ export const CARD_HEIGHT = 112
 export const COLUMN_SPACING = CARD_WIDTH + 96
 
 // Ignore DFS back edges when ranking columns so repair routes can return to earlier steps.
-export function pipelineMapLayout(graph: MapGraph) {
+export function pipelineMapLayout(graph: {
+  nodes: readonly { id: string }[]
+  edges: readonly { from: string; to: string }[]
+  entry: readonly string[]
+}) {
   const outgoing = new Map<string, string[]>(graph.nodes.map(({ id }) => [id, []]))
   for (const { from, to } of graph.edges) {
     if (outgoing.has(to)) {

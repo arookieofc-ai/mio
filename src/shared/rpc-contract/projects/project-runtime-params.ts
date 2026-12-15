@@ -1,11 +1,19 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
+import { WorktreeSelector } from '../filesystem/files-target-params'
 import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId,
   parseExecutionHostId
 } from '../../execution-host/execution-host'
+
+export const AnalyzeArchitecture = lazyZodSchema(() =>
+  WorktreeSelector.extend({
+    agent: z.enum(['codex', 'claude']),
+    language: z.enum(['zh', 'en'])
+  })
+)
 
 export const ProjectProviderIdentity = lazyZodSchema(() =>
   z.object({

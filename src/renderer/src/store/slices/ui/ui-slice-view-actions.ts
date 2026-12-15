@@ -135,6 +135,25 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: state.previousViewBeforeArtifacts,
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
+    openArchitecturePage: (focus = null) => {
+      if (get().activeView === 'architecture') {
+        return
+      }
+      get().recordViewVisit('architecture')
+      set((state) => ({
+        activeView: 'architecture',
+        architectureFocus: focus,
+        previousViewBeforeArchitecture:
+          state.activeView === 'architecture'
+            ? state.previousViewBeforeArchitecture
+            : state.activeView
+      }))
+    },
+    closeArchitecturePage: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeArchitecture,
+        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'architecture')
+      })),
     openWorkbenchPage: () => {
       get().recordViewVisit('workbench')
       set((state) => ({

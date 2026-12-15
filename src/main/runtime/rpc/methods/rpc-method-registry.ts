@@ -73,6 +73,7 @@ import { NOTIFICATION_METHODS } from './notifications/notifications'
 import { FILE_METHODS } from './files/files'
 import { GIT_METHODS } from './source-control/git/git'
 import { PIPELINE_CONFIG_METHODS } from './pipeline-config'
+import { PROJECT_ARCHITECTURE_METHODS } from './project-architecture'
 import { CLIPBOARD_METHODS } from './clipboard/clipboard'
 import { CLI_METHODS } from './cli'
 import { MIOD_TERMINAL_CENSUS_METHODS } from './miod/miod-terminal-census'
@@ -156,6 +157,7 @@ const SERVICE_RPC_METHODS = [
   ...GIT_METHODS,
   ...GITHUB_METHODS,
   ...PIPELINE_CONFIG_METHODS,
+  ...PROJECT_ARCHITECTURE_METHODS,
   ...GITLAB_METHODS,
   ...BITBUCKET_METHODS,
   ...HOSTED_REVIEW_METHODS,

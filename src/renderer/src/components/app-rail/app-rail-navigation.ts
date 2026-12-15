@@ -19,6 +19,7 @@ type PageCloseActions = Pick<
   | 'closeMobilePage'
   | 'closePluginsPage'
   | 'closeWorkbenchPage'
+  | 'closeArchitecturePage'
 >
 
 /** The store API the rail navigates through (the real `useAppStore`, or a fake in tests). */
@@ -31,6 +32,7 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
   tasks: 'closeTaskPage',
   automations: 'closeAutomationsPage',
   artifacts: 'closeArtifactsPage',
+  architecture: 'closeArchitecturePage',
   skills: 'closeSkillsPage',
   settings: 'closeSettingsPage',
   activity: 'closeActivityPage',

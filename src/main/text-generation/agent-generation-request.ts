@@ -88,6 +88,7 @@ export async function runGenerationRequest(input: {
           })
         : runLocalPlanForAgent({
             agentId: input.params.agentId,
+            timeoutMs: input.operation === 'architecture' ? 300_000 : undefined,
             plan,
             target: input.target,
             operation: input.operation,
