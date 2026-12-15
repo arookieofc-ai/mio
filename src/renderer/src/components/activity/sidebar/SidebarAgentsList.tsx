@@ -1,8 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { SidebarActivityBadge } from './sidebar-activity-badge'
-import { activityThreadStatusId } from '@/components/activity/threads/activity-thread-presentation'
+import { countSidebarActivityBadge, SidebarActivityBadge } from './sidebar-activity-badge'
 import { Input } from '@/components/ui/input'
 import { buildProjectSessionGroups } from '@/components/sidebar/project-sessions/project-session-groups'
 import { sessionTabKey } from '@/components/sidebar/project-sessions/project-session-tabs'
@@ -84,23 +83,15 @@ export default function SidebarAgentsList({
     projectSessions: listProps.projectSessions,
     badgeOnly: !active
   })
-  const { visibleThreads } = threads
-
-  const counts = { attention: 0, working: 0 }
-  for (const thread of visibleThreads) {
-    if (!thread.currentAgentState) {
-      continue
-    }
-    const status = activityThreadStatusId(thread)
-    if (status === 'waiting' || status === 'blocked') {
-      counts.attention += 1
-    } else if (status === 'working' || status === 'monitoring') {
-      counts.working += 1
-    }
-  }
+  const { visibleThreads, childAgentPaneKeys } = threads
 
   const badge = badgeTarget
-    ? createPortal(<SidebarActivityBadge counts={counts} />, badgeTarget)
+    ? createPortal(
+        <SidebarActivityBadge
+          counts={countSidebarActivityBadge(visibleThreads, childAgentPaneKeys)}
+        />,
+        badgeTarget
+      )
     : null
   if (!active) {
     return badge

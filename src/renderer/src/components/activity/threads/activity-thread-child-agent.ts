@@ -50,6 +50,124 @@ function firstReportedTerminalHandle(thread: ChildAgentClassifiableThread): stri
   return undefined
 }
 
+function orchestrationHasParent(
+  paneKey: string,
+  selfTerminalHandle: string | undefined,
+  orchestration: AgentStatusOrchestrationContext | undefined,
+  paneKeyByTerminalHandle: ReadonlyMap<string, string>
+): boolean {
+  if (!orchestration) {
+    return false
+  }
+  if (orchestration.parentPaneKey && orchestration.parentPaneKey !== paneKey) {
+    return true
+  }
+  if (
+    orchestration.parentTerminalHandle &&
+    orchestration.parentTerminalHandle !== selfTerminalHandle
+  ) {
+    return true
+  }
+  if (orchestration.coordinatorHandle) {
+    if (selfTerminalHandle && orchestration.coordinatorHandle !== selfTerminalHandle) {
+      return true
+    }
+    const coordinatorPaneKey = paneKeyByTerminalHandle.get(orchestration.coordinatorHandle)
+    if (coordinatorPaneKey && coordinatorPaneKey !== paneKey) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Direct explicit parentPaneKey per thread, even when the parent itself is absent from `threads`. */
+export function collectDirectParentPaneKeys(
+  threads: readonly ChildAgentClassifiableThread[],
+  runtimeOrchestrationByPaneKey?: Readonly<Record<string, AgentStatusOrchestrationContext>>
+): Map<string, string> {
+  const parents = new Map<string, string>()
+  for (const thread of threads) {
+    let parentPaneKey: string | undefined
+    for (const entry of candidateEntries(thread)) {
+      if (
+        entry.orchestration?.parentPaneKey &&
+        entry.orchestration.parentPaneKey !== thread.paneKey
+      ) {
+        parentPaneKey = entry.orchestration.parentPaneKey
+        break
+      }
+    }
+    if (!parentPaneKey) {
+      const restored = runtimeOrchestrationByPaneKey?.[thread.paneKey]?.parentPaneKey
+      if (restored && restored !== thread.paneKey) {
+        parentPaneKey = restored
+      }
+    }
+    if (parentPaneKey) {
+      parents.set(thread.paneKey, parentPaneKey)
+    }
+  }
+  return parents
+}
+
+/** Every thread with child/worker lineage, regardless of whether its parent is present or the child is live. */
+export function collectChildAgentPaneKeys(
+  threads: readonly ChildAgentClassifiableThread[],
+  runtimeOrchestrationByPaneKey?: Readonly<Record<string, AgentStatusOrchestrationContext>>,
+  parentPaneKeyByChild?: ReadonlyMap<string, string>
+): Set<string> {
+  const childPaneKeys = new Set<string>()
+  if (threads.length === 0) {
+    return childPaneKeys
+  }
+  const paneKeyByTerminalHandle = new Map<string, string>()
+  const selfTerminalHandles = threads.map((thread) => {
+    const handle = firstReportedTerminalHandle(thread)
+    if (handle && !paneKeyByTerminalHandle.has(handle)) {
+      paneKeyByTerminalHandle.set(handle, thread.paneKey)
+    }
+    return handle
+  })
+  for (let index = 0; index < threads.length; index += 1) {
+    const thread = threads[index]
+    const resolvedParent = parentPaneKeyByChild?.get(thread.paneKey)
+    if (resolvedParent && resolvedParent !== thread.paneKey) {
+      childPaneKeys.add(thread.paneKey)
+      continue
+    }
+    const selfTerminalHandle = selfTerminalHandles[index]
+    let isChild = false
+    for (const entry of candidateEntries(thread)) {
+      if (
+        orchestrationHasParent(
+          thread.paneKey,
+          selfTerminalHandle,
+          entry.orchestration,
+          paneKeyByTerminalHandle
+        )
+      ) {
+        isChild = true
+        break
+      }
+    }
+    if (
+      !isChild &&
+      orchestrationHasParent(
+        thread.paneKey,
+        selfTerminalHandle,
+        runtimeOrchestrationByPaneKey?.[thread.paneKey],
+        paneKeyByTerminalHandle
+      )
+    ) {
+      isChild = true
+    }
+    if (isChild) {
+      childPaneKeys.add(thread.paneKey)
+    }
+  }
+  return childPaneKeys
+}
+
 /** What one thread feeds child classification; threads with equal inputs classify the same. */
 export function childAgentLineageInputs(thread: ChildAgentClassifiableThread): {
   terminalHandle: string | undefined

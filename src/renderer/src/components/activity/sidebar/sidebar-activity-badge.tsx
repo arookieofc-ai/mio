@@ -1,6 +1,28 @@
+import { activityThreadStatusId } from '@/components/activity/threads/activity-thread-presentation'
+import type { AgentPaneThread } from '@/components/activity/threads/activity-thread-types'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+
+/** Counts live root-agent turns for the sidebar bell badge, excluding child/subagent workers. */
+export function countSidebarActivityBadge(
+  threads: readonly AgentPaneThread[],
+  childAgentPaneKeys: ReadonlySet<string>
+): { attention: number; working: number } {
+  const counts = { attention: 0, working: 0 }
+  for (const thread of threads) {
+    if (!thread.currentAgentState || childAgentPaneKeys.has(thread.paneKey)) {
+      continue
+    }
+    const status = activityThreadStatusId(thread)
+    if (status === 'waiting' || status === 'blocked') {
+      counts.attention += 1
+    } else if (status === 'working' || status === 'monitoring') {
+      counts.working += 1
+    }
+  }
+  return counts
+}
 
 export function SidebarActivityBadge({
   counts
