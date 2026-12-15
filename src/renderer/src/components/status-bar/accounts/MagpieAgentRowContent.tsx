@@ -53,7 +53,7 @@ export function MagpieAgentRowContent({
         {draggable ? (
           <GripVertical
             aria-hidden="true"
-            className="size-3 shrink-0 cursor-grab text-muted-foreground/40 transition-colors group-hover/magpie-row:text-muted-foreground"
+            className="size-3 shrink-0 touch-none cursor-grab text-muted-foreground/40 transition-colors group-hover/magpie-row:text-muted-foreground"
           />
         ) : null}
         <span className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-3xs font-semibold uppercase text-muted-foreground">
