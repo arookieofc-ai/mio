@@ -7,7 +7,6 @@ import {
 import { useRetainedProjectSessions } from '@/components/sidebar/project-sessions/retained-project-sessions-registry'
 import { includeProjectChatHistory } from '@/components/sidebar/project-sessions/project-chat-history-threads'
 import { useProjectChatHistory } from '@/components/sidebar/project-sessions/use-project-chat-history'
-import { useProjectSessionParents } from '@/components/sidebar/project-sessions/use-project-session-parents'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { isRunningActivityState } from '../events/activity-event-state'
 import {
@@ -21,7 +20,7 @@ import {
   type ActivityThreadSnapshot
 } from './activity-thread-projection'
 import { createThreadInputReader } from './activity-thread-input-reader'
-import { classifyChildAgents } from './activity-thread-child-agent'
+import { useActivityThreadChildLineage } from './use-activity-thread-child-lineage'
 import {
   EMPTY_PAIRED_DEVICE_IDS_BY_ENVIRONMENT,
   getPairedDeviceIdsByEnvironment
@@ -30,7 +29,6 @@ import {
   filterThreadsByActivityScope,
   resolveActivityScopeRepoIds
 } from '../thread-list/activity-scope-filter'
-import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import {
   createActivityThreadSearchMatcher,
   buildActivityThreadGroups,
@@ -42,8 +40,6 @@ import type {
 } from '../../../../../shared/agent-status/presentation/agents-view-thread-filters'
 import type { ActivityThreadGroup, AgentPaneThread } from './activity-thread-types'
 
-const EMPTY_PANE_KEYS: ReadonlySet<string> = new Set()
-const EMPTY_PARENT_PANE_KEYS: ReadonlyMap<string, string> = new Map()
 const EMPTY_THREADS: AgentPaneThread[] = []
 const EMPTY_GROUPS: ActivityThreadGroup[] = []
 
@@ -89,6 +85,7 @@ export function useAgentPaneThreads(args: {
   markAllReadThreads: AgentPaneThread[]
   visibleThreadGroups: ActivityThreadGroup[]
   parentPaneKeyByChild: ReadonlyMap<string, string>
+  childAgentPaneKeys: ReadonlySet<string>
 } {
   const {
     query,
@@ -195,60 +192,17 @@ export function useAgentPaneThreads(args: {
     effectiveSelectedPaneKey
   ])
 
-  // Classify children over all threads so scoped-out parents do not orphan workers; reuse map for project session nesting.
-  const childClassification = useMemo(() => {
-    if (badgeOnly) {
-      return null
-    }
-    // History rows carry durable dispatch lineage only; live runtime contexts stay authoritative.
-    let lineage = storeData.runtimeAgentOrchestrationByPaneKey
-    const historyKeys = savedProjectChats.filter((entry) => entry.parentPaneKey)
-    if (historyKeys.length > 0) {
-      lineage = { ...lineage }
-      for (const entry of historyKeys) {
-        const paneKey = chatPaneKey(entry.sessionId)
-        if (!lineage[paneKey] && entry.parentPaneKey) {
-          lineage[paneKey] = {
-            taskId: `history:${entry.sessionId}`,
-            dispatchId: `history:${entry.sessionId}`,
-            parentPaneKey: entry.parentPaneKey
-          }
-        }
-      }
-    }
-    return classifyChildAgents(allThreads, lineage)
-  }, [allThreads, badgeOnly, storeData, savedProjectChats])
-  const knownParents = useMemo(() => {
-    if (!childClassification) {
-      return EMPTY_PARENT_PANE_KEYS
-    }
-    if (!projectSessions || retainedProjectSessions.length === 0) {
-      return childClassification.parentPaneKeyByChild
-    }
-    const merged = new Map(childClassification.parentPaneKeyByChild)
-    const presentKeys = new Set(allThreads.map((thread) => thread.paneKey))
-    for (const record of retainedProjectSessions) {
-      if (
-        record.parentPaneKey &&
-        !merged.has(record.paneKey) &&
-        presentKeys.has(record.paneKey) &&
-        presentKeys.has(record.parentPaneKey)
-      ) {
-        merged.set(record.paneKey, record.parentPaneKey)
-      }
-    }
-    return merged
-  }, [childClassification, projectSessions, retainedProjectSessions, allThreads])
-  const parentPaneKeyByChild = useProjectSessionParents(
-    allThreads,
-    defaultHostId,
-    knownParents,
-    projectSessions && !badgeOnly
-  )
-  const hiddenChildAgentPaneKeys =
-    badgeOnly || showChildAgents
-      ? EMPTY_PANE_KEYS
-      : (childClassification?.hidden ?? EMPTY_PANE_KEYS)
+  const { parentPaneKeyByChild, childAgentPaneKeys, hiddenChildAgentPaneKeys } =
+    useActivityThreadChildLineage({
+      allThreads,
+      runtimeAgentOrchestrationByPaneKey: storeData.runtimeAgentOrchestrationByPaneKey,
+      savedProjectChats,
+      retainedProjectSessions,
+      defaultHostId,
+      projectSessions,
+      showChildAgents,
+      badgeOnly
+    })
 
   // Defer list filtering while typed input updates at full priority.
   const deferredQuery = useDeferredValue(query)
@@ -269,7 +223,7 @@ export function useAgentPaneThreads(args: {
       ) {
         return false
       }
-      // Why: child agents (e.g. dispatched orchestration workers) are hidden by default to keep top-level agent views focused on root tasks; a live child always keeps its own row.
+      // Why: child agents (e.g. dispatched orchestration workers) are hidden by default to keep top-level agent views and notifications focused on root tasks.
       if (
         !showChildAgents &&
         hiddenChildAgentPaneKeys.has(thread.paneKey) &&
@@ -317,6 +271,7 @@ export function useAgentPaneThreads(args: {
     visibleThreads,
     markAllReadThreads,
     visibleThreadGroups,
-    parentPaneKeyByChild
+    parentPaneKeyByChild,
+    childAgentPaneKeys
   }
 }
