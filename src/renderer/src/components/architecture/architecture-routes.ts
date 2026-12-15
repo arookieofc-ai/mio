@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { RoutingScene } from './architecture-layout'
 
+function loadArchitectureRouter() {
+  return import('./route-architecture')
+}
+
 export function useArchitectureRoutes(scene: RoutingScene) {
   const [result, setResult] = useState<{ scene: RoutingScene; paths: string[] }>()
   useEffect(() => {
@@ -9,7 +13,7 @@ export function useArchitectureRoutes(scene: RoutingScene) {
     }
     let live = true
     const fallback = () => {
-      void import('./route-architecture')
+      void loadArchitectureRouter()
         .then(({ routeArchitecture }) => {
           if (live) {
             setResult({ scene, paths: routeArchitecture(scene) })
