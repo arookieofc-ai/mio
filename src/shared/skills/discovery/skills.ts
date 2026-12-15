@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { AgentType } from '../../agent-status/contracts/agent-status-types'
 import type { ProjectExecutionRuntimeResolution } from '../../execution-host/project-execution-runtime'
+import type { SkillQualityReport } from '../quality/skill-quality-validator'
 
 export type SkillProvider = 'codex' | 'claude' | 'agent-skills'
 
@@ -25,6 +26,7 @@ export type DiscoveredSkill = {
   skillFilePath: string
   installed: boolean
   updatedAt: number | null
+  quality?: SkillQualityReport
 }
 
 export type SkillDiscoverySource = {

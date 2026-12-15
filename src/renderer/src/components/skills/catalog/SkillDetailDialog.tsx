@@ -16,6 +16,7 @@ import { formatClipboardFilePath } from '@/lib/clipboard/clipboard-file-path'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { DiscoveredSkill } from '../../../../../shared/skills/discovery/skills'
 import { sourceKindLabel } from '../presentation/skill-display-labels'
+import { formatSkillQualityIssue, formatSkillTokenCount } from '../presentation/skill-quality-copy'
 import { skillAgentLabel } from './skill-agent-filter'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 
@@ -129,6 +130,43 @@ export function SkillDetailDialog({
                 ? uiDateTimeFormat(UPDATED_OPTIONS, intlLocale).format(new Date(skill.updatedAt))
                 : t('auto.components.skills.SkillRow.updatedUnknown', 'No date')}
             </DetailRow>
+            {skill.quality ? (
+              <DetailRow label={t('auto.components.skills.quality.label', 'Quality')}>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      variant={
+                        skill.quality.status === 'error'
+                          ? 'destructive'
+                          : skill.quality.status === 'warn'
+                            ? 'warning'
+                            : 'outline'
+                      }
+                    >
+                      {skill.quality.status === 'error'
+                        ? t('auto.components.skills.quality.statusError', 'Needs attention')
+                        : skill.quality.status === 'warn'
+                          ? t('auto.components.skills.quality.statusWarn', 'Consider trimming')
+                          : t('auto.components.skills.quality.statusOk', 'Healthy')}
+                    </Badge>
+                    <span className="text-muted-foreground tabular-nums">
+                      {t('auto.components.skills.quality.estimatedTokens', '{{tokens}} tokens', {
+                        tokens: formatSkillTokenCount(skill.quality.estimatedTokens)
+                      })}
+                    </span>
+                  </div>
+                  {skill.quality.issues.length > 0 ? (
+                    <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+                      {skill.quality.issues.map((issue) => (
+                        <li key={`${issue.code}:${issue.detail ?? ''}`}>
+                          {formatSkillQualityIssue(issue, t)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </DetailRow>
+            ) : null}
             <DetailRow label={t('auto.components.skills.SkillRow.detailPath', 'Path')}>
               {/* Use a labelled button so its tooltip cannot cover the path itself. */}
               <span className="flex min-w-0 items-start gap-2">

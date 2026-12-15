@@ -1,5 +1,6 @@
 import { posix as pathPosix } from 'node:path'
 import { summarizeSkillMarkdown } from '../../../shared/skills/discovery/skill-metadata'
+import { validateSkillMarkdown } from '../../../shared/skills/quality/skill-quality-validator'
 import type {
   DiscoveredSkill,
   SkillDiscoveryResult,
@@ -86,7 +87,8 @@ export function readWslSkillDiscoveryObservation(
         directoryPath,
         skillFilePath,
         installed: true,
-        updatedAt: Number.isFinite(updatedAtSeconds) ? updatedAtSeconds * 1000 : null
+        updatedAt: Number.isFinite(updatedAtSeconds) ? updatedAtSeconds * 1000 : null,
+        quality: validateSkillMarkdown(markdown, { directoryName })
       }
     })
   }
