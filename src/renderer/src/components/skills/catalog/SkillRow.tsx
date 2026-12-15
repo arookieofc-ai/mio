@@ -19,6 +19,10 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { DiscoveredSkill, SkillProvider } from '../../../../../shared/skills/discovery/skills'
 import { sourceKindLabel } from '../presentation/skill-display-labels'
 import {
+  formatSkillQualityBadgeLabel,
+  formatSkillQualityIssue
+} from '../presentation/skill-quality-copy'
+import {
   SkillRowContextActions,
   SkillRowDropdownActions,
   type SkillRowAction
@@ -205,6 +209,20 @@ export function SkillRow({
                 <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px]">
                   {t('auto.components.skills.SkillsPage.35b9a724a0', 'Available')}
                 </Badge>
+              ) : null}
+              {skill.quality && skill.quality.status !== 'ok' ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex shrink-0">
+                      <Badge variant={skill.quality.status === 'error' ? 'destructive' : 'warning'}>
+                        {formatSkillQualityBadgeLabel(skill.quality, t)}
+                      </Badge>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={4}>
+                    {formatSkillQualityIssue(skill.quality.issues[0], t)}
+                  </TooltipContent>
+                </Tooltip>
               ) : null}
               {showReason ? (
                 <Tooltip>

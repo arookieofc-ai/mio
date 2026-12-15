@@ -133,6 +133,7 @@ async function scanRoot(
         skillFilePath,
         installed: true,
         updatedAt: summary.updatedAt,
+        quality: summary.quality,
         canonicalSkillFilePath
       } satisfies ScannedSkill
     })
