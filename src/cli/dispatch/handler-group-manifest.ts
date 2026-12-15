@@ -248,6 +248,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     load: async () => (await import('../diagnostics/diagnostics.js')).DIAGNOSTICS_HANDLERS
   },
   {
+    name: 'trace',
+    keys: ['trace show', 'trace logs', 'trace list'],
+    load: async () => (await import('../trace/trace.js')).TRACE_HANDLERS
+  },
+  {
     name: 'speech',
     keys: ['speech openai-key status', 'speech openai-key set', 'speech openai-key clear'],
     load: async () => (await import('../speech/speech.js')).SPEECH_HANDLERS

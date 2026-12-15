@@ -14,6 +14,7 @@ import { classifyChangedPathsRisk } from '../../../shared/automations/change-ris
 import { extractCommitIntentEntry } from '../../../shared/intent-ledger/intent-ledger'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { recordWorkspaceIntentEntry } from '../../intent-ledger/intent-ledger-store'
+import { resolvePipelineAuthor, resolvePipelineTraceKey } from '../../observability/trace-capture'
 import { runtimeFileSshTargetId } from '../../runtime/files/file-target'
 import { runOpenCodeReview } from '../../github/review/open-code-review-runner'
 import { failedPrecheckResult } from '../dispatch/precheck-runner'
@@ -181,11 +182,15 @@ export async function executeProjectWorkflowGate(
       ? classifyChangedPathsRisk(evidence.commitPaths)
       : undefined
     if (!destination.connectionId) {
+      const author = resolvePipelineAuthor(graph)
       const intentEntry = extractCommitIntentEntry({
         message,
         paths: evidence.commitPaths,
         runId: visit.runId,
-        commitSha: evidence.commitSha
+        commitSha: evidence.commitSha,
+        issueKey: resolvePipelineTraceKey(visit.runId, graph.githubIssue),
+        agent: author.agent,
+        model: author.model
       })
       if (intentEntry) {
         // Best-effort local ledger capture never blocks or dirties the committed checkout.

@@ -15,6 +15,10 @@ import { executeRegressionGate } from './bugfix-regression-gate'
 import { executeProjectWorkflowGate } from './project-workflow-gates'
 import type { ProjectWorkflowRuntime } from './workflow-git-target'
 import { executePipelineTest, pipelineTestReport } from './pipeline-test-execution'
+import {
+  capturePipelineGitHubPrLink,
+  capturePipelineTestOutcome
+} from '../../observability/trace-capture'
 
 const QUIET_RECHECK_MS = 45_000
 
@@ -92,6 +96,7 @@ export async function advanceManagedPipeline(
         undefined,
         { result: pipelineTestReport(test), test }
       )
+      capturePipelineTestOutcome({ runId, state, visit, test })
       return { advanced: true }
     }
     if (node?.githubGate?.automatic && (status === 'ready' || status === 'completed')) {
@@ -101,6 +106,13 @@ export async function advanceManagedPipeline(
         await routePipelineVisit(db, run, visit.taskId, decision.route, decision.evidence, {
           result: 'Mio verifies this gate using GitHub.'
         })
+        if (decision.evidence) {
+          capturePipelineGitHubPrLink({
+            runId,
+            githubIssue: state.graph.githubIssue,
+            evidence: decision.evidence
+          })
+        }
       }
       if ('next' in decision.route) {
         return { advanced: true }

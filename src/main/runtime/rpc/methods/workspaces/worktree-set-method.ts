@@ -1,6 +1,7 @@
 import { WorktreeSet } from '../../../../../shared/rpc-contract/workspaces/worktree-params'
 import { displayNameUpdatePinsLabel } from '../../../../../shared/worktree/metadata/display-name-provenance'
 import { getWorkspaceStatusWarning } from '../../../../../shared/workspace/status/workspace-status-warning'
+import { captureWorktreeTraceLinks } from '../../../../observability/trace-capture'
 import { defineMethod } from '../../core'
 
 export const WORKTREE_SET_METHOD = defineMethod({
@@ -82,6 +83,7 @@ export const WORKTREE_SET_METHOD = defineMethod({
     if (acknowledgement) {
       runtime.acknowledgeNotificationAttention(acknowledgement)
     }
+    captureWorktreeTraceLinks(worktree)
     const warning = getWorkspaceStatusWarning(
       params.workspaceStatus,
       () => runtime.getUIState().workspaceStatuses
