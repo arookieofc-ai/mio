@@ -126,5 +126,9 @@ export function answerCodexPrompt(
   }
   // Forget before responding to prevent duplicate replies.
   registry.forget(prompt)
+  if (prompt.respondLocalBash) {
+    prompt.respondLocalBash(prepared.kind === 'decision' && prepared.decision === 'accept')
+    return
+  }
   connection.respond(prompt.requestId, reply)
 }

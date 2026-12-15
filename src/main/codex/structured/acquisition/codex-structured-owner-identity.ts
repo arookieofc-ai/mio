@@ -22,19 +22,22 @@ export function codexSpawnedProcessIdentity(
     readProcessStartTime?: (pid: number) => Promise<number | null>
   },
   /** A shared server outlives the chat; without a start time recovery never signals it. */
-  sharedServer: () => boolean = () => false
+  sharedServer: () => boolean = () => false,
+  sshTargetId?: string
 ): {
   onSpawned: (pid: number) => Promise<void>
   read: (pid: number | undefined) => Promise<AgentSessionProcessIdentity>
 } {
   let spawned: Promise<AgentSessionProcessIdentity> | undefined
   const startTime = async (pid: number) => (sharedServer() ? null : readStartTime(pid))
+  const identify = (pid: number | undefined) =>
+    codexProcessIdentity({ ...input, pid, sshTargetId }, startTime)
   return {
     onSpawned: async (pid) => {
-      spawned = codexProcessIdentity({ ...input, pid }, startTime)
+      spawned = identify(pid)
       await input.onSpawned?.(await spawned)
     },
-    read: (pid) => spawned ?? codexProcessIdentity({ ...input, pid }, startTime)
+    read: (pid) => spawned ?? identify(pid)
   }
 }
 
@@ -43,6 +46,7 @@ export async function codexProcessIdentity(
     identity: AgentSessionJournalIdentity
     spawnToken: string
     pid: number | undefined
+    sshTargetId?: string
   },
   readStartTime: (pid: number) => Promise<number | null> = readProcessStartTimeMs
 ): Promise<AgentSessionProcessIdentity> {
@@ -53,13 +57,14 @@ export async function codexProcessIdentity(
   let processStartTimeMs: number | null = null
   for (
     let attempt = 0;
-    attempt < START_TIME_READ_ATTEMPTS && processStartTimeMs === null;
+    !input.sshTargetId && attempt < START_TIME_READ_ATTEMPTS && processStartTimeMs === null;
     attempt += 1
   ) {
     processStartTimeMs = await readStartTime(input.pid)
   }
   return {
     hostId: input.identity.hostId,
+    ...(input.sshTargetId ? { sshTargetId: input.sshTargetId } : {}),
     pid: input.pid,
     processStartTimeMs,
     spawnToken: input.spawnToken
@@ -78,11 +83,12 @@ type CodexProviderHandleLinkInput = {
 )
 
 export function codexProviderHandleLink(
-  input: CodexProviderHandleLinkInput
+  input: CodexProviderHandleLinkInput & { sshProject?: string }
 ): AgentSessionProviderHandleLink {
   return {
     linkId: input.linkId ?? `codex-${input.fence}-${input.threadId}`.slice(0, 128),
     handle: codexProviderHandle(input.threadId),
+    ...(input.sshProject ? { sshProject: input.sshProject } : {}),
     origin: input.origin ?? (input.resumed ? 'resumed' : 'created'),
     mintedAtFence: input.fence,
     observedAt: input.observedAt,

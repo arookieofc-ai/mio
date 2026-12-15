@@ -6,6 +6,7 @@ import { createSshOperationAbortError } from '../../connection/ssh-exec-options'
 import { buildForwardProcessSshArgs, type SystemSshBuildArgsOptions } from '../system-ssh-args'
 import { findSystemSsh } from '../system-ssh-binary'
 import { reserveLocalForwardPort } from './system-ssh-forward-port-reservation'
+import { insertForwardArgsBeforeDestination } from './system-ssh-forward-arguments'
 import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 
 export const SYSTEM_SSH_FORWARD_STARTUP_GRACE_MS = 750
@@ -53,23 +54,14 @@ export function buildSystemSshPortForwardArgs(
   options?: SystemSshBuildArgsOptions
 ): string[] {
   const args = buildForwardProcessSshArgs(target, options)
-  const destinationIndex = args.lastIndexOf('--')
   // Ignore collisions with configured forwards already held by the main login; ClearAllForwardings would drop our -L too. Probe ours instead.
-  const forwardArgs = [
+  return insertForwardArgsBeforeDestination(args, [
     '-N',
     '-o',
     'ExitOnForwardFailure=no',
     '-L',
     `127.0.0.1:${localPort}:${remoteHost}:${remotePort}`
-  ]
-  if (destinationIndex === -1) {
-    args.unshift(...forwardArgs)
-  } else {
-    // Why: OpenSSH parses options only before `--`; after it, args are the
-    // destination and optional remote command.
-    args.splice(destinationIndex, 0, ...forwardArgs)
-  }
-  return args
+  ])
 }
 
 /** Only managed tunnels may cancel a master's persisted forward; generic fixed-port callers never do. */
@@ -283,7 +275,7 @@ export function systemSshForwardError(
   )
 }
 
-function bestErrorLine(stderr: string): string {
+export function bestErrorLine(stderr: string): string {
   return (
     stderr
       .split(/\r?\n/)

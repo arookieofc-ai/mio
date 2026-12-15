@@ -64,7 +64,7 @@ type AdvertisedPortUrlFields = {
   remotePort: number
 }
 
-function advertisedProtocolForPort(port: AdvertisedPortUrlFields): 'http' | 'https' {
+export function advertisedProtocolForPort(port: AdvertisedPortUrlFields): 'http' | 'https' {
   if (port.advertisedProtocol) {
     return port.advertisedProtocol
   }

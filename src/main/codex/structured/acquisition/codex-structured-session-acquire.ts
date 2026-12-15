@@ -97,8 +97,6 @@ export async function acquireCodexStructuredSession(input: {
     subagentExecutions,
     prompts: acquisition.prompts
   })
-  let sharedServer = (): boolean => false
-  const spawnIdentity = codexSpawnedProcessIdentity(acquireInput, deps, () => sharedServer())
   try {
     await stopSupersededCodexAcquisition({
       sessionId,
@@ -137,18 +135,20 @@ export async function acquireCodexStructuredSession(input: {
           }
     acquisitions.assertCurrent(sessionId, attempt)
     account = launch.codexHome ? deps.resolveAccountKind?.(launch.codexHome) : undefined
-    const startup = { attempt, signal: acquireInput.signal }
-    const open = codexConnectionOpener(deps, sessionId, launch, startup)
+    const open = codexConnectionOpener(deps, sessionId, launch, {
+      attempt,
+      signal: acquireInput.signal
+    })
     // Read at spawn: a Windows shared open can fall back to the chat's own server.
-    sharedServer = () => opensSharedCodexServer(open)
+    const spawnIdentity = codexSpawnedProcessIdentity(
+      acquireInput,
+      deps,
+      () => opensSharedCodexServer(open),
+      launch.remoteAgent?.id
+    )
+    const { command, args, cwd, env, envToDelete } = launch
     const connection = await open(
-      {
-        command: launch.command,
-        args: launch.args,
-        cwd: launch.cwd,
-        ...(launch.env ? { env: launch.env } : {}),
-        ...(launch.envToDelete ? { envToDelete: launch.envToDelete } : {})
-      },
+      { command, args, cwd, ...(env ? { env } : {}), ...(envToDelete ? { envToDelete } : {}) },
       {
         onNotification: codexAcquisitionNotificationHandler({
           acquisition,

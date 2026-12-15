@@ -61,6 +61,8 @@ export function buildSshTargetSavePayload(form: EditingTarget): SshTargetSavePay
     ...(systemSshProxyConnectionReuse ? { systemSshProxyConnectionReuse } : {}),
     ...(reconnectOnLaunch === false ? { reconnectOnLaunch } : {}),
     // Send explicit true/false because older servers interpret absence as disabled.
+    agentMode: form.agentMode,
+    allowLocalShell: form.agentMode !== 'local' && form.allowLocalShell,
     allowRemoteCliControl: form.allowRemoteCliControl
   }
 

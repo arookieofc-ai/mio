@@ -224,7 +224,7 @@ export async function openCodexStructuredSession(
     account: start.account,
     codexHome: launch.codexHome,
     connection,
-    ...codexSessionLifecycle(input.fence, generation),
+    ...codexSessionLifecycle(input.fence, generation, launch.remoteAgent),
     threadId: opened.threadId,
     historyMode: opened.historyMode,
     permissions: {
@@ -295,6 +295,7 @@ export async function openCodexStructuredSession(
   return {
     link: codexProviderHandleLink({
       threadId: opened.threadId,
+      ...(launch.remoteAgent ? { sshProject: launch.remoteAgent.project } : {}),
       ...(opened.supersededThreadId
         ? { resumed: false, supersedesThreadId: opened.supersededThreadId }
         : { resumed: launch.resumeThreadId !== null }),

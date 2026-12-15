@@ -330,10 +330,13 @@ export function AddRemoteHostDialog({
       }}
     >
       <DialogContent
+        surface={renderMode === 'ssh' && !showSshConfigPicker ? 'panel' : 'default'}
         className={
           showSshConfigPicker
             ? 'flex max-h-[min(90vh,560px)] flex-col gap-0 overflow-hidden sm:max-w-xl'
-            : 'scrollbar-sleek max-h-[min(90vh,560px)] overflow-y-auto sm:max-w-xl'
+            : renderMode === 'ssh'
+              ? 'flex max-h-[calc(100vh-3rem)] flex-col overflow-clip sm:max-w-xl'
+              : 'scrollbar-sleek max-h-[min(90vh,560px)] overflow-y-auto sm:max-w-xl'
         }
       >
         {showSshConfigPicker ? (

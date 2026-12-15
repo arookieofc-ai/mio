@@ -125,7 +125,7 @@ export function SshHostFields({
           )}
         />
         {configIdentityAlias && form.identityFile.trim() === '' ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {t(
               'auto.components.sidebar.AddRemoteHostDialog.identityFileFromConfigHint',
               'Left empty on purpose: Mio uses every key ~/.ssh/config resolves for {{value0}}. Type a path to use just that key.',

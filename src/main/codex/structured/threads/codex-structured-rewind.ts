@@ -239,6 +239,7 @@ export function observeCodexRewindActivity(
     session.activeTurnIds?.add(turnId)
   }
   if (turnId && method === 'turn/completed') {
+    session.localShell?.calls.get(turnId)?.abort()
     session.activeTurnIds?.delete(turnId)
     session.abortedTurnIds?.delete(turnId)
   }

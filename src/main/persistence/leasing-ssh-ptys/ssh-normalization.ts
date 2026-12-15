@@ -43,6 +43,16 @@ export function normalizeSshTarget(t: SshTarget): SshTarget {
   delete target.remoteRuntimeResolution
   delete target.experimentalPtySourceCreditV1
   delete target.allowRemoteCliControlReset
+  if (
+    target.agentMode !== 'remote' &&
+    target.agentMode !== 'magpie' &&
+    target.agentMode !== 'local'
+  ) {
+    delete target.agentMode
+  }
+  if (typeof target.allowLocalShell !== 'boolean') {
+    delete target.allowLocalShell
+  }
   // Preserve explicit synced unlimited grace (0) over a stale relay setting.
   const relayGracePeriodSeconds =
     legacySyncEnabled === true && typeof legacyGracePeriodSeconds === 'number'

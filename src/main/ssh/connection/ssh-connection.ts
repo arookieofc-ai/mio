@@ -84,6 +84,7 @@ import {
   recoverFailedSsh2Attempt,
   type Ssh2CredentialFallbackHost
 } from '../authentication/ssh2-credential-fallback'
+import { closeSshReverseForwards } from './ssh-reverse-forward-lifecycle'
 
 /** The sign-in a connection holds in memory, handed to the connection that replaces it. */
 export type SshCachedCredentials = { password: string | null; passphrase: string | null }
@@ -794,6 +795,7 @@ export class SshConnection {
         return
       }
       this.client = null
+      closeSshReverseForwards(this)
       this.reconnector.scheduleReconnect()
     }
     client.on('end', onDrop)
@@ -804,6 +806,7 @@ export class SshConnection {
       }
       console.warn(`[ssh] Connection error for ${this.target.label}: ${err.message}`)
       this.client = null
+      closeSshReverseForwards(this)
       this.reconnector.scheduleReconnect()
     })
   }
@@ -837,6 +840,7 @@ export class SshConnection {
 
   /** Teardown shared by reconnect and disconnect, after each has closed the ssh2 client. */
   private closeSessionTransports(): void {
+    closeSshReverseForwards(this)
     this.closePendingSsh2Clients()
     this.killProxy()
     this.systemOperationAbortController.abort()

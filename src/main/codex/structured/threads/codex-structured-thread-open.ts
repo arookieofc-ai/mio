@@ -12,6 +12,8 @@ import {
 import type { CodexAppServerConnection } from '../../app-server/codex-app-server-connection-types'
 import type { CodexStructuredPermissionPolicy } from '../../../../shared/agent-launch/permissions/codex-permission-policy'
 import { readCodexThreadId } from '../../app-server/codex-structured-thread-facts'
+import { LOCAL_BASH_TOOL } from '../prompts/codex-local-bash'
+import type { DirectSshAgent } from '../../../ssh/direct/direct-ssh-agent'
 import {
   readCodexSandboxPolicy,
   type CodexSandboxPolicy
@@ -74,6 +76,7 @@ export async function openCodexThread(
   launch: {
     cwd: string
     resumeThreadId: string | null
+    remoteAgent?: DirectSshAgent
     supersedeIfUnsaved?: boolean
     permissionPolicy?: CodexStructuredPermissionPolicy
     /** Avoid a duplicate base prompt caused by switching models on the first turn. */
@@ -90,6 +93,7 @@ export async function openCodexThread(
   const config = { ...launch.threadConfig, ...shellEnvironmentSetConfig(launch.commandEnv) }
   const threadSettings = {
     cwd: launch.cwd,
+    ...(launch.remoteAgent?.mode === 'magpie' ? { modelProvider: 'mio_ssh' } : {}),
     ...launch.permissionPolicy,
     ...(Object.keys(config).length > 0 ? { config } : {})
   }
@@ -101,6 +105,7 @@ export async function openCodexThread(
         ...threadSettings,
         // Codex shows a server's form in Full Access only on a user thread.
         threadSource: 'user',
+        ...(launch.remoteAgent?.localShell ? { dynamicTools: [LOCAL_BASH_TOOL] } : {}),
         ...(launch.model ? { model: launch.model } : {}),
         // A resumed thread keeps the instructions it started with; Codex ignores new ones.
         ...(launch.developerInstructions

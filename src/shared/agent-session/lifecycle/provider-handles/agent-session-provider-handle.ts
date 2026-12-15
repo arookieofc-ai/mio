@@ -60,6 +60,8 @@ export type AgentSessionProviderHandleLink = {
   /** Runtime fence in force when this link was minted; never decreases along the chain. */
   mintedAtFence: number
   observedAt: number
+  /** A remote thread can only resume on the SSH project that created it. */
+  sshProject?: string
   /** Key of the link a fork was seeded from. Only set when `origin` is `forked`. */
   forkedFromKey?: string
   /** Key of the unsaved creation this creation replaced. Only set when `origin` is `created`. */
@@ -124,6 +126,8 @@ export function isAgentSessionProviderHandleLink(
     Number.isSafeInteger(link.mintedAtFence) &&
     (link.mintedAtFence as number) >= 0 &&
     Number.isSafeInteger(link.observedAt) &&
+    (link.sshProject === undefined ||
+      (typeof link.sshProject === 'string' && /^[a-f0-9]{64}$/.test(link.sshProject))) &&
     (link.origin === 'forked'
       ? isAgentSessionProviderHandleKeyFor(handle, link.forkedFromKey)
       : link.forkedFromKey === undefined) &&

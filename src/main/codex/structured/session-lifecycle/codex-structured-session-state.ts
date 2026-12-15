@@ -1,4 +1,6 @@
 import type { CodexProviderInvocationDeps } from './codex-provider-session-rename'
+import type { DirectSshAgent } from '../../../ssh/direct/direct-ssh-agent'
+import { createLocalBashSession } from '../prompts/codex-local-bash'
 import type { CodexAppliedSettings } from '../catalog/codex-structured-applied-settings'
 import type { StructuredAgentSessionChildWorkProducer } from '../../../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -43,6 +45,7 @@ export type CodexStructuredLaunch = CodexBotLaunchOptions & {
   /** Replace an unsaved thread created by this session; never supersede a proven resume. */
   supersedeIfUnsaved?: boolean
   directSsh?: boolean
+  remoteAgent?: DirectSshAgent
   permissionPolicy?: CodexStructuredPermissionPolicy
   /** Open on the chosen model to avoid a first-turn switch. */
   model?: string
@@ -144,6 +147,7 @@ export type CodexStructuredSessionAdapterDeps = {
 }
 
 export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly'> & {
+  localShell?: { authorize: () => void; calls: Map<string, AbortController> }
   events?: StructuredAgentSessionEventSink
   account?: AgentSessionAccountKind
   /** CODEX_HOME this app-server launched under. */
@@ -210,9 +214,14 @@ export function mintCodexAcquisitionGeneration(deps: CodexStructuredSessionAdapt
 
 export function codexSessionLifecycle(
   fence: number,
-  acquisitionGeneration: string
-): Pick<CodexSession, 'ended' | 'fence' | 'acquisitionGeneration' | 'turnOpenWaits'> {
+  acquisitionGeneration: string,
+  agent?: DirectSshAgent
+): Pick<
+  CodexSession,
+  'ended' | 'fence' | 'acquisitionGeneration' | 'turnOpenWaits' | 'localShell'
+> {
   return {
+    ...createLocalBashSession(agent),
     ended: false,
     fence,
     acquisitionGeneration,

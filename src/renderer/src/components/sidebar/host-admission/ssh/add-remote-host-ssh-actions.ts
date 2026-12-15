@@ -88,6 +88,8 @@ export async function saveNewSshHostFromForm<T extends SshTargetIdentity>({
     ...(systemSshConnectionReuse === false ? { systemSshConnectionReuse } : {}),
     ...(systemSshProxyConnectionReuse ? { systemSshProxyConnectionReuse } : {}),
     // Send true/false explicitly because older servers interpret absence as disabled.
+    agentMode: form.agentMode,
+    allowLocalShell: form.agentMode !== 'local' && form.allowLocalShell,
     allowRemoteCliControl: form.allowRemoteCliControl
   }
 

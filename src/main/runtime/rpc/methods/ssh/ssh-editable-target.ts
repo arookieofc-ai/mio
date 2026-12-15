@@ -48,6 +48,8 @@ export function pickSshEditableFields(source: SshEditableTargetInput): SshEditab
     systemSshProxyConnectionReuse: source.systemSshProxyConnectionReuse,
     reconnectOnLaunch: source.reconnectOnLaunch,
     remoteRuntime: source.remoteRuntime,
+    agentMode: source.agentMode,
+    allowLocalShell: source.allowLocalShell,
     allowRemoteCliControl: source.allowRemoteCliControl
   } satisfies Record<SshEditableTargetField, unknown>
 }

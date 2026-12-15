@@ -33,13 +33,20 @@ export async function requireSupportedCodexCli(
 
 /** Check every acquired child against the same sealed launch the app-server will use. */
 export function withSupportedCodexCli<
-  L extends ProviderProcessLaunch & { prefixArgs?: readonly string[] }
+  L extends ProviderProcessLaunch & {
+    prefixArgs?: readonly string[]
+    remoteAgent?: { root: string }
+  }
 >(
   resolveLaunch: StructuredAgentLaunchResolver<L>,
   readVersion: AgentCliVersionReader = readCodexCliVersion
 ): StructuredAgentLaunchResolver<L> {
   return async (request) => {
     const launch = await resolveLaunch(request)
+    if (launch.remoteAgent) {
+      // The SSH command resolves the CLI on the server. Local command overrides stay on this host.
+      return { ...launch, cwd: launch.remoteAgent.root, env: {}, envToDelete: [], commandEnv: {} }
+    }
     const codexVersion = await requireSupportedCodexCli(
       {
         program: launch.command,

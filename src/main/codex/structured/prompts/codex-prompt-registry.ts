@@ -28,6 +28,7 @@ export const CODEX_USER_INPUT_METHOD = 'item/tool/requestUserInput'
 export const CODEX_MCP_ELICITATION_METHOD = 'mcpServer/elicitation/request'
 
 export type CodexPendingPrompt = {
+  respondLocalBash?: (approved: boolean) => void
   requestId: number | string
   method: string
   threadId: string

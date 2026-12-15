@@ -69,3 +69,33 @@ function formatIPv6Address(hex: string): string {
   }
   return groups.map((group) => group.replace(/^0+/, '') || '0').join(':')
 }
+
+export function parseLsofListeningOutput(output: string): RawListeningPort[] {
+  const ports: RawListeningPort[] = []
+  let pid: number | undefined
+  let processName: string | undefined
+  let socketId: string | undefined
+
+  for (const line of output.split('\n')) {
+    const tag = line[0]
+    const value = line.slice(1)
+    if (tag === 'p') {
+      const parsedPid = Number.parseInt(value, 10)
+      pid = Number.isFinite(parsedPid) ? parsedPid : undefined
+      processName = socketId = undefined
+    } else if (tag === 'c') {
+      processName = value
+    } else if (tag === 'f') {
+      socketId = undefined // A file record lacking d must not inherit the preceding socket identity.
+    } else if (tag === 'd') {
+      socketId = value || undefined
+    } else if (tag === 'n') {
+      const parsed = parseAddressWithPort(value)
+      if (parsed) {
+        ports.push({ pid, processName, ...(socketId ? { socketId } : {}), ...parsed })
+      }
+    }
+  }
+
+  return dedupeRawPorts(ports)
+}

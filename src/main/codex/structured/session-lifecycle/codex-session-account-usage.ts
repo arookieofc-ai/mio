@@ -42,20 +42,26 @@ export function readCodexSessionAccountUsage(
   readInvocation: () => CodexProviderInvocationDeps | undefined
 ): NonNullable<StructuredAgentSessionAdapter['readAccountUsage']> {
   return async (record, signal) => {
-    const codexHome = requireLegacyAgentSessionAccountHome(record.accountHome).path
+    const remote = record.providerHandleChain.at(-1)?.sshProject
+    const codexHome = remote ? null : requireLegacyAgentSessionAccountHome(record.accountHome).path
     const live = sessions.get(record.sessionId)
     const connection = live?.connection
     if (
       connection &&
       !connection.closed &&
-      live.codexHome &&
-      normalizeRuntimePathForComparison(live.codexHome) ===
-        normalizeRuntimePathForComparison(codexHome)
+      (remote ||
+        (live.codexHome &&
+          codexHome &&
+          normalizeRuntimePathForComparison(live.codexHome) ===
+            normalizeRuntimePathForComparison(codexHome)))
     ) {
       const usage = await readUsage((method, params, options) =>
         connection.request(method, params, options)
       )
       return { ...usage, live: true }
+    }
+    if (!codexHome) {
+      throw new Error('Resume this remote Codex chat to read usage on the SSH server.')
     }
     const invocation = readInvocation()
     if (!invocation) {
