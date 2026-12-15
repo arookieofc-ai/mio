@@ -85,10 +85,13 @@ export function absorbHeadlessStructuredAliasSnapshots(args: {
     const aliasChatTabs = aliasSnapshot.tabs.filter(
       (tab): tab is RuntimeMobileSessionAgentTab => tab.type === 'agent-session'
     )
-    if (aliasChatTabs.length === 0 || aliasChatTabs.length !== aliasSnapshot.tabs.length) {
+    if (aliasChatTabs.length !== aliasSnapshot.tabs.length) {
       continue
     }
     absorbedWorktreeIds.push(aliasId)
+    if (aliasChatTabs.length === 0) {
+      continue
+    }
     if (!merged) {
       merged = { ...aliasSnapshot, worktree: frameWorktree }
       continue

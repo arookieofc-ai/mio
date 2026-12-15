@@ -1,4 +1,9 @@
 import { decodeSavedLocalPtyReference } from '../../restoring-sessions/saved-local-terminal-ids'
+import { normalizeLocalWindowsMobileClientTabSelections } from '../../restoring-sessions/windows-mobile-tab-selection-normalization'
+import {
+  collectLocalWindowsKeyNormalizationOptions,
+  normalizeLocalWindowsWorkspaceSessionKeys
+} from '../../restoring-sessions/windows-worktree-key-normalization'
 import { normalizePersistedMobileClientTabSelections } from '../../../runtime/client/navigation/client-session-tab-selection-persistence'
 import type { SshRemotePtyLease } from '../../../../shared/remote-runtime/ssh/ssh-types'
 import { normalizeFeatureInteractionTelemetryBuckets } from '../../../../shared/feature-education/interactions/feature-interactions'
@@ -50,8 +55,31 @@ export function normalizeLoadedProfileState(
   const { defaults, migratedExternalVisibility, osc52ClipboardNoticePending } = terminal
   const { normalizedOnboarding, normalizedProjectGroups, loadedCompactWorktreeCards } = profile
   const projectCatalog = normalizeLoadedProjectCatalog(parsed, markNeedsSave)
+  const localWindowsKeyOptions = collectLocalWindowsKeyNormalizationOptions(
+    migratedExternalVisibility.repos
+  )
   // Normalize local first; host partitions drop global fields already owned here.
-  const workspaceSession = normalizeLoadedLocalSession(parsed, defaults, markNeedsSave)
+  const loadedLocalSession = normalizeLoadedLocalSession(parsed, defaults, markNeedsSave)
+  const normalizedLocalSession = normalizeLocalWindowsWorkspaceSessionKeys(
+    loadedLocalSession,
+    localWindowsKeyOptions
+  )
+  if (normalizedLocalSession.changed) {
+    markNeedsSave()
+  }
+  const workspaceSession = normalizedLocalSession.session
+  const normalizedMobileSelections = normalizeLocalWindowsMobileClientTabSelections(
+    normalizePersistedMobileClientTabSelections(parsed.mobileClientTabSelectionsByDeviceId),
+    {
+      workspaceSession,
+      foldedGroupRemap: normalizedLocalSession.foldedGroupRemap,
+      canonicalByIdentity: normalizedLocalSession.canonicalByIdentity,
+      options: localWindowsKeyOptions
+    }
+  )
+  if (normalizedMobileSelections.changed) {
+    markNeedsSave()
+  }
   const parsedBotOrder = Array.isArray(parsed.botOrder)
     ? parsed.botOrder.filter((id): id is string => typeof id === 'string')
     : undefined
@@ -149,9 +177,7 @@ export function normalizeLoadedProfileState(
       ? {}
       : { worktreeMetaByIdentity: hydrateWorktreeMetaAliasProjection(parsed) }),
     worktreeLineageById,
-    mobileClientTabSelectionsByDeviceId: normalizePersistedMobileClientTabSelections(
-      parsed.mobileClientTabSelectionsByDeviceId
-    ),
+    mobileClientTabSelectionsByDeviceId: normalizedMobileSelections.selections,
     workspaceLineageByChildKey,
     crossStoreLineageByChildKey: normalizeCrossStoreLineageByChildKey(
       parsed.crossStoreLineageByChildKey

@@ -1,6 +1,7 @@
 // Open a chat on demand without starting a child; failed journal opens retain a Retry tab.
 
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { canonicalLocalAgentSessionWorkspaceId } from '../../../../shared/agent-session/lifecycle/agent-session-workspace-id'
 import { journalOpenRefusal } from '../../agent-session-journal/replay/journal-open-failure'
 import type {
   StructuredAgentSessionHostDeps,
@@ -24,7 +25,7 @@ export async function revealStructuredAgentSession(
   return {
     sessionId,
     // Record-authoritative workspace prevents caller-directed tab publication.
-    workspaceId: record.location.workspaceId,
+    workspaceId: canonicalLocalAgentSessionWorkspaceId(record.location),
     agent: record.provider,
     readable: openRefusal === null,
     ...(openRefusal ? { openRefusal } : {})
