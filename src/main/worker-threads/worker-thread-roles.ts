@@ -26,6 +26,7 @@ export type WorkerThreadRole =
   | 'mio-profile-state-writer'
   | 'mio-row-cache-checkpoint'
   | 'mio-session-search'
+  | 'mio-trace-ledger'
   | 'mio-usage-scan'
   | 'mio-warp-theme-parser'
   | 'mio-workspace-space-scan'

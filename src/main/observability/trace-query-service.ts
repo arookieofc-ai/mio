@@ -9,11 +9,8 @@ import type {
   TraceLogsResult,
   TraceSnapshot
 } from '../../shared/observability/trace-records'
-import {
-  getSharedTraceLedgerStore,
-  type ResolvedTraceLookup,
-  type TraceLedgerStore
-} from './trace-ledger-store'
+import { getSharedTraceLedgerClient } from './trace-ledger-worker-client'
+import type { ResolvedTraceLookup, TraceLedgerClient } from './trace-ledger-worker-protocol'
 
 async function readSingleCommitMessage(workdir: string, sha: string): Promise<string | null> {
   try {
@@ -31,11 +28,11 @@ async function readSingleCommitMessage(workdir: string, sha: string): Promise<st
 }
 
 export async function resolveTraceWithCommitPrFallback(
-  store: TraceLedgerStore,
+  client: TraceLedgerClient,
   query: string,
   options?: { workdir?: string; defaultRepoSlug?: string }
 ): Promise<ResolvedTraceLookup | null> {
-  const local = store.resolveLocalQuery(query, options?.defaultRepoSlug)
+  const local = await client.resolveLocalQuery(query, options?.defaultRepoSlug)
   if (local) {
     return local
   }
@@ -51,14 +48,14 @@ export async function resolveTraceWithCommitPrFallback(
   if (!extracted) {
     return null
   }
-  const prLink = store.findPrLinkByNumber(extracted.number, {
+  const prLink = await client.findPrLinkByNumber(extracted.number, {
     provider: extracted.provider,
     repoSlug: extracted.repoSlug ?? options.defaultRepoSlug
   })
   if (!prLink) {
     return null
   }
-  store.cacheMergeCommitSha(prLink.prKey, parsed.sha)
+  await client.cacheMergeCommitSha(prLink.prKey, parsed.sha)
   return {
     traceKey: prLink.traceKey,
     resolution: {
@@ -73,19 +70,19 @@ export async function resolveTraceWithCommitPrFallback(
 
 export async function showObservabilityTrace(
   input: { query: string; workdir?: string; defaultRepoSlug?: string },
-  store: TraceLedgerStore | null = getSharedTraceLedgerStore()
+  client: TraceLedgerClient | null = getSharedTraceLedgerClient()
 ): Promise<TraceSnapshot | null> {
-  if (!store || !input.query.trim()) {
+  if (!client || !input.query.trim()) {
     return null
   }
-  const resolved = await resolveTraceWithCommitPrFallback(store, input.query, {
+  const resolved = await resolveTraceWithCommitPrFallback(client, input.query, {
     workdir: input.workdir,
     defaultRepoSlug: input.defaultRepoSlug
   })
   if (!resolved) {
     return null
   }
-  return store.getTraceSnapshot(resolved.traceKey, resolved.resolution)
+  return client.getTraceSnapshot(resolved.traceKey, resolved.resolution)
 }
 
 export async function listObservabilityTraceLogs(
@@ -97,19 +94,19 @@ export async function listObservabilityTraceLogs(
     workdir?: string
     defaultRepoSlug?: string
   },
-  store: TraceLedgerStore | null = getSharedTraceLedgerStore()
+  client: TraceLedgerClient | null = getSharedTraceLedgerClient()
 ): Promise<TraceLogsResult | null> {
-  if (!store || !input.query.trim()) {
+  if (!client || !input.query.trim()) {
     return null
   }
-  const resolved = await resolveTraceWithCommitPrFallback(store, input.query, {
+  const resolved = await resolveTraceWithCommitPrFallback(client, input.query, {
     workdir: input.workdir,
     defaultRepoSlug: input.defaultRepoSlug
   })
   if (!resolved) {
     return null
   }
-  const page = store.listTraceEvents({
+  const page = await client.listTraceEvents({
     traceKey: resolved.traceKey,
     kind: input.kind,
     limit: input.limit,
@@ -122,9 +119,9 @@ export async function listObservabilityTraceLogs(
   }
 }
 
-export function listRecentObservabilityTraces(
+export async function listRecentObservabilityTraces(
   limit?: number,
-  store: TraceLedgerStore | null = getSharedTraceLedgerStore()
-): TraceListItem[] {
-  return store ? store.listRecentTraces(limit) : []
+  client: TraceLedgerClient | null = getSharedTraceLedgerClient()
+): Promise<TraceListItem[]> {
+  return client ? client.listRecentTraces(limit) : []
 }

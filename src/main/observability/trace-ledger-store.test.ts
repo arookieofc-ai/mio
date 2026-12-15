@@ -15,7 +15,23 @@ import {
   capturePipelineRunCreated
 } from './trace-capture'
 import { TraceLedgerStore } from './trace-ledger-store'
+import type { TraceLedgerClient } from './trace-ledger-worker-protocol'
 import { listObservabilityTraceLogs, showObservabilityTrace } from './trace-query-service'
+
+function toAsyncClient(store: TraceLedgerStore): TraceLedgerClient {
+  return {
+    upsertTrace: async (input) => store.upsertTrace(input),
+    linkPullRequest: async (input) => store.linkPullRequest(input),
+    recordEvent: async (input) => store.recordEvent(input),
+    findPrLinkByNumber: async (prNumber, options) => store.findPrLinkByNumber(prNumber, options),
+    cacheMergeCommitSha: async (prKey, sha) => store.cacheMergeCommitSha(prKey, sha),
+    resolveLocalQuery: async (rawQuery, defaultRepoSlug) =>
+      store.resolveLocalQuery(rawQuery, defaultRepoSlug),
+    getTraceSnapshot: async (traceKey, resolution) => store.getTraceSnapshot(traceKey, resolution),
+    listTraceEvents: async (input) => store.listTraceEvents(input),
+    listRecentTraces: async (limit) => store.listRecentTraces(limit)
+  }
+}
 
 describe('issue-rooted observability trace ledger', () => {
   const stores: TraceLedgerStore[] = []
@@ -60,6 +76,7 @@ describe('issue-rooted observability trace ledger', () => {
 
   it('correlates sessions, decisions, tests, reviews, and PRs under one Issue trace', async () => {
     const store = openStore()
+    const client = toAsyncClient(store)
     const issue = { repository: 'acme/app', number: 108 }
 
     capturePipelineRunCreated(
@@ -71,7 +88,7 @@ describe('issue-rooted observability trace ledger', () => {
         agent: 'claude',
         model: 'claude-sonnet-4-6'
       },
-      store
+      client
     )
     captureIntentLedgerDecision(
       {
@@ -88,7 +105,7 @@ describe('issue-rooted observability trace ledger', () => {
         sessionId: 'sess-alpha'
       },
       '/repo/app',
-      store
+      client
     )
     capturePipelineGitHubPrLink(
       {
@@ -105,10 +122,10 @@ describe('issue-rooted observability trace ledger', () => {
           observedAt: 1700000200000
         }
       },
-      store
+      client
     )
 
-    const byIssue = await showObservabilityTrace({ query: 'gh:acme/app#108' }, store)
+    const byIssue = await showObservabilityTrace({ query: 'gh:acme/app#108' }, client)
     expect(byIssue?.trace.traceKey).toBe('gh:acme/app#108')
     expect(byIssue?.pullRequests).toHaveLength(1)
     expect(byIssue?.pullRequests[0]?.prKey).toBe('gh:acme/app#332')
@@ -116,17 +133,17 @@ describe('issue-rooted observability trace ledger', () => {
     expect(byIssue?.decisions[0]?.decision).toBe('Cap exponential backoff at 3 attempts')
     expect(byIssue?.decisions[0]?.model).toBe('claude-sonnet-4-6')
 
-    const byPr = await showObservabilityTrace({ query: 'pr:332' }, store)
+    const byPr = await showObservabilityTrace({ query: 'pr:332' }, client)
     expect(byPr?.resolution.resolvedVia).toBe('pr-link')
     expect(byPr?.trace.traceKey).toBe('gh:acme/app#108')
 
-    const byMergeSha = await showObservabilityTrace({ query: '9999888877' }, store)
+    const byMergeSha = await showObservabilityTrace({ query: '9999888877' }, client)
     expect(byMergeSha?.resolution.resolvedVia).toBe('sha-index')
     expect(byMergeSha?.trace.traceKey).toBe('gh:acme/app#108')
 
     const decisionLogs = await listObservabilityTraceLogs(
       { query: 'pr:332', kind: 'decision.recorded' },
-      store
+      client
     )
     expect(decisionLogs?.events).toHaveLength(1)
     expect(decisionLogs?.events[0]?.sessionId).toBe('sess-alpha')
@@ -134,6 +151,7 @@ describe('issue-rooted observability trace ledger', () => {
 
   it('resolves an unindexed squash commit SHA to its PR and Issue via single-commit git lookup', async () => {
     const store = openStore()
+    const client = toAsyncClient(store)
     store.linkPullRequest({
       prKey: 'gh:acme/app#332',
       traceKey: 'gh:acme/app#108',
@@ -157,14 +175,14 @@ describe('issue-rooted observability trace ledger', () => {
 
     const resolved = await showObservabilityTrace(
       { query: squashSha.slice(0, 10), workdir: repoDir },
-      store
+      client
     )
     expect(resolved?.resolution.resolvedVia).toBe('commit-subject-pr')
     expect(resolved?.resolution.matchedPrKey).toBe('gh:acme/app#332')
     expect(resolved?.trace.traceKey).toBe('gh:acme/app#108')
 
     // Subsequent lookup hits the cached local SHA index without needing workdir.
-    const cached = await showObservabilityTrace({ query: squashSha.slice(0, 10) }, store)
+    const cached = await showObservabilityTrace({ query: squashSha.slice(0, 10) }, client)
     expect(cached?.resolution.resolvedVia).toBe('sha-index')
   })
 })

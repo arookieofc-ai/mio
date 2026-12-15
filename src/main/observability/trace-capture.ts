@@ -7,12 +7,13 @@ import { didAutomationPrecheckPass } from '../../shared/automations/launch/autom
 import type { PipelineTestEvidence } from '../../shared/automations/pipeline-runtime'
 import { formatPrKey, resolveTraceKeyFromContext } from '../../shared/observability/trace-identity'
 import { extractFailedTestCases } from '../../shared/observability/trace-records'
-import { getSharedTraceLedgerStore, type TraceLedgerStore } from './trace-ledger-store'
+import { getSharedTraceLedgerClient } from './trace-ledger-worker-client'
+import type { TraceLedgerClient } from './trace-ledger-worker-protocol'
 
 export { captureIntentLedgerDecision, captureWorktreeTraceLinks } from './trace-worktree-capture'
 
-function safeStore(override?: TraceLedgerStore | null): TraceLedgerStore | null {
-  return override === undefined ? getSharedTraceLedgerStore() : override
+function safeClient(override?: TraceLedgerClient | null): TraceLedgerClient | null {
+  return override === undefined ? getSharedTraceLedgerClient() : override
 }
 
 export function resolvePipelineTraceKey(
@@ -46,15 +47,15 @@ export function capturePipelineRunCreated(
     model?: string
     effort?: string
   },
-  storeOverride?: TraceLedgerStore | null
+  storeOverride?: TraceLedgerClient | null
 ): void {
-  const store = safeStore(storeOverride)
-  if (!store) {
+  const client = safeClient(storeOverride)
+  if (!client) {
     return
   }
-  try {
-    const traceKey = resolvePipelineTraceKey(input.runId, input.githubIssue)
-    store.recordEvent({
+  const traceKey = resolvePipelineTraceKey(input.runId, input.githubIssue)
+  void client
+    .recordEvent({
       traceKey,
       runId: input.runId,
       sessionId: input.sessionId,
@@ -73,9 +74,7 @@ export function capturePipelineRunCreated(
         worktreePath: input.worktreePath
       }
     })
-  } catch {
-    // Best-effort observability capture must never disrupt workflow execution.
-  }
+    .catch(() => {})
 }
 
 export function capturePipelineTestOutcome(
@@ -85,27 +84,27 @@ export function capturePipelineTestOutcome(
     visit: PipelineVisit
     test: PipelineTestEvidence
   },
-  storeOverride?: TraceLedgerStore | null
+  storeOverride?: TraceLedgerClient | null
 ): void {
-  const store = safeStore(storeOverride)
-  if (!store) {
+  const client = safeClient(storeOverride)
+  if (!client) {
     return
   }
-  try {
-    const traceKey = resolvePipelineTraceKey(input.runId, input.state.graph.githubIssue)
-    const author = resolvePipelineAuthor(input.state.graph)
-    const worktreePath = input.state.graph.runtimeTarget?.cwd
-    const boundPr = input.state.visits.find((entry) => entry.github)?.github
-    const prKey =
-      boundPr && input.state.graph.githubIssue
-        ? formatPrKey('gh', boundPr.number, input.state.graph.githubIssue.repository)
-        : undefined
-    if (input.test.reviewSummary) {
-      const review = input.test.reviewSummary
-      const categories = [
-        ...new Set(review.findings.map((finding) => finding.category.trim()).filter(Boolean))
-      ]
-      store.recordEvent({
+  const traceKey = resolvePipelineTraceKey(input.runId, input.state.graph.githubIssue)
+  const author = resolvePipelineAuthor(input.state.graph)
+  const worktreePath = input.state.graph.runtimeTarget?.cwd
+  const boundPr = input.state.visits.find((entry) => entry.github)?.github
+  const prKey =
+    boundPr && input.state.graph.githubIssue
+      ? formatPrKey('gh', boundPr.number, input.state.graph.githubIssue.repository)
+      : undefined
+  if (input.test.reviewSummary) {
+    const review = input.test.reviewSummary
+    const categories = [
+      ...new Set(review.findings.map((finding) => finding.category.trim()).filter(Boolean))
+    ]
+    void client
+      .recordEvent({
         traceKey,
         prKey,
         runId: input.runId,
@@ -130,18 +129,20 @@ export function capturePipelineTestOutcome(
           worktreePath
         }
       })
-      return
-    }
-    const passed = didAutomationPrecheckPass(input.test)
-    const combinedOutput = `${input.test.stderr ?? ''}\n${input.test.stdout ?? ''}`
-    const failedCases = passed ? [] : extractFailedTestCases(combinedOutput)
-    const errorSummary =
-      input.test.error?.trim() ||
-      (!passed ? combinedOutput.trim().split(/\r?\n/).slice(-3).join(' | ').slice(0, 300) : '')
-    const isTestCommand = /\b(test|vitest|jest|pytest|mocha|ava|cargo test|go test)\b/i.test(
-      input.test.command
-    )
-    store.recordEvent({
+      .catch(() => {})
+    return
+  }
+  const passed = didAutomationPrecheckPass(input.test)
+  const combinedOutput = `${input.test.stderr ?? ''}\n${input.test.stdout ?? ''}`
+  const failedCases = passed ? [] : extractFailedTestCases(combinedOutput)
+  const errorSummary =
+    input.test.error?.trim() ||
+    (!passed ? combinedOutput.trim().split(/\r?\n/).slice(-3).join(' | ').slice(0, 300) : '')
+  const isTestCommand = /\b(test|vitest|jest|pytest|mocha|ava|cargo test|go test)\b/i.test(
+    input.test.command
+  )
+  void client
+    .recordEvent({
       traceKey,
       prKey,
       runId: input.runId,
@@ -166,9 +167,7 @@ export function capturePipelineTestOutcome(
         worktreePath
       }
     })
-  } catch {
-    // Best-effort capture never breaks managed pipeline routing.
-  }
+    .catch(() => {})
 }
 
 export function capturePipelineGitHubPrLink(
@@ -177,17 +176,17 @@ export function capturePipelineGitHubPrLink(
     githubIssue?: GitHubWorkflowIssue
     evidence: GitHubWorkflowEvidence
   },
-  storeOverride?: TraceLedgerStore | null
+  storeOverride?: TraceLedgerClient | null
 ): void {
-  const store = safeStore(storeOverride)
-  if (!store) {
+  const client = safeClient(storeOverride)
+  if (!client) {
     return
   }
-  try {
-    const repoSlug = input.githubIssue?.repository
-    const traceKey = resolvePipelineTraceKey(input.runId, input.githubIssue)
-    const prKey = formatPrKey('gh', input.evidence.number, repoSlug)
-    store.linkPullRequest({
+  const repoSlug = input.githubIssue?.repository
+  const traceKey = resolvePipelineTraceKey(input.runId, input.githubIssue)
+  const prKey = formatPrKey('gh', input.evidence.number, repoSlug)
+  void client
+    .linkPullRequest({
       prKey,
       traceKey,
       prNumber: input.evidence.number,
@@ -202,9 +201,7 @@ export function capturePipelineGitHubPrLink(
       state: input.evidence.state,
       at: input.evidence.observedAt
     })
-  } catch {
-    // Best-effort capture never breaks GitHub gate evaluation.
-  }
+    .catch(() => {})
 }
 
 export function capturePipelineHoldEvent(
@@ -218,15 +215,15 @@ export function capturePipelineHoldEvent(
     question: string
     answer?: string
   },
-  storeOverride?: TraceLedgerStore | null
+  storeOverride?: TraceLedgerClient | null
 ): void {
-  const store = safeStore(storeOverride)
-  if (!store) {
+  const client = safeClient(storeOverride)
+  if (!client) {
     return
   }
-  try {
-    const traceKey = resolvePipelineTraceKey(input.runId, input.githubIssue)
-    store.recordEvent({
+  const traceKey = resolvePipelineTraceKey(input.runId, input.githubIssue)
+  void client
+    .recordEvent({
       traceKey,
       runId: input.runId,
       taskId: input.taskId,
@@ -245,7 +242,5 @@ export function capturePipelineHoldEvent(
         worktreePath: input.worktreePath
       }
     })
-  } catch {
-    // Best-effort capture never interrupts hold resolution.
-  }
+    .catch(() => {})
 }

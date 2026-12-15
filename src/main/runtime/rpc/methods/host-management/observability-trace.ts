@@ -41,7 +41,7 @@ export const OBSERVABILITY_TRACE_METHODS = [
     permission: 'workspace',
     params: TraceListParams,
     handler: async (params) => ({
-      traces: listRecentObservabilityTraces(params?.limit)
+      traces: await listRecentObservabilityTraces(params?.limit)
     })
   })
 ]

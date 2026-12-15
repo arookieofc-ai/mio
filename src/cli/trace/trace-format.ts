@@ -15,7 +15,7 @@ export function formatTraceSnapshot(snapshot: TraceSnapshot | null): string {
   const { trace, resolution, pullRequests, sessions, decisions, testRuns, reviews, holds } =
     snapshot
   const lines: string[] = [
-    `Trace: ${trace.traceKey}${trace.title ? ` — ${trace.title}` : ''}`,
+    `Trace: ${trace.traceKey}${trace.title ? ` - ${trace.title}` : ''}`,
     `Resolved via: ${resolution.resolvedVia}${resolution.matchedPrKey ? ` (${resolution.matchedPrKey})` : ''}${resolution.matchedCommitSha ? ` [${resolution.matchedCommitSha.slice(0, 10)}]` : ''}`
   ]
   if (trace.branch || trace.worktreePath) {

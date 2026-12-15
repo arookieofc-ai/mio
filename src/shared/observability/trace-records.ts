@@ -157,7 +157,7 @@ export type TraceListItem = TraceRecord & {
 }
 
 const FAILED_TEST_PATTERNS: readonly RegExp[] = [
-  /^\s*(?:FAIL|×|✕|✗)\s+(.{3,160})$/,
+  /^\s*(?:FAIL|\u00d7|\u2715|\u2717)\s+(.{3,160})$/,
   /^\s*FAILED\s+([^\s]+::[^\s]+)/,
   /^\s*---\s+FAIL:\s+([^\s(]+)/
 ]

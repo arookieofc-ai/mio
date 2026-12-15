@@ -8,24 +8,25 @@ import {
   resolveTraceKeyFromContext
 } from '../../shared/observability/trace-identity'
 import type { Worktree } from '../../shared/worktree/types'
-import { getSharedTraceLedgerStore, type TraceLedgerStore } from './trace-ledger-store'
+import { getSharedTraceLedgerClient } from './trace-ledger-worker-client'
+import type { TraceLedgerClient } from './trace-ledger-worker-protocol'
 
-function safeStore(override?: TraceLedgerStore | null): TraceLedgerStore | null {
-  return override === undefined ? getSharedTraceLedgerStore() : override
+function safeClient(override?: TraceLedgerClient | null): TraceLedgerClient | null {
+  return override === undefined ? getSharedTraceLedgerClient() : override
 }
 
 export function captureIntentLedgerDecision(
   entry: IntentLedgerEntry,
   worktreePath?: string,
-  storeOverride?: TraceLedgerStore | null
+  storeOverride?: TraceLedgerClient | null
 ): void {
-  const store = safeStore(storeOverride)
+  const client = safeClient(storeOverride)
   const traceKey = entry.issueKey ?? (entry.runId ? `run:${entry.runId}` : undefined)
-  if (!store || !traceKey) {
+  if (!client || !traceKey) {
     return
   }
-  try {
-    store.recordEvent({
+  void client
+    .recordEvent({
       traceKey,
       prKey: entry.prKey,
       runId: entry.runId,
@@ -44,9 +45,7 @@ export function captureIntentLedgerDecision(
       },
       traceMeta: { worktreePath }
     })
-  } catch {
-    // Best-effort capture never breaks intent ledger writes.
-  }
+    .catch(() => {})
 }
 
 function resolveWorktreeTraceKey(worktree: Worktree): string | undefined {
@@ -75,32 +74,34 @@ function resolveWorktreeTraceKey(worktree: Worktree): string | undefined {
 
 export function captureWorktreeTraceLinks(
   worktree: Worktree,
-  storeOverride?: TraceLedgerStore | null
+  storeOverride?: TraceLedgerClient | null
 ): void {
-  const store = safeStore(storeOverride)
-  if (!store) {
+  const client = safeClient(storeOverride)
+  if (!client) {
     return
   }
-  try {
-    const traceKey = resolveWorktreeTraceKey(worktree)
-    if (!traceKey) {
-      return
-    }
-    store.upsertTrace({
+  const traceKey = resolveWorktreeTraceKey(worktree)
+  if (!traceKey) {
+    return
+  }
+  void client
+    .upsertTrace({
       traceKey,
       title: worktree.displayName || undefined,
       worktreePath: worktree.path,
       branch: worktree.branch || undefined
     })
-    const prAttachments = (worktree.linkedItems ?? []).filter(
-      (item) =>
-        (item.type === 'pr' || item.type === 'mr') &&
-        (item.provider === 'github' || item.provider === 'gitlab') &&
-        item.number > 0
-    )
-    for (const item of prAttachments) {
-      const provider: 'gh' | 'gl' = item.provider === 'gitlab' ? 'gl' : 'gh'
-      store.linkPullRequest({
+    .catch(() => {})
+  const prAttachments = (worktree.linkedItems ?? []).filter(
+    (item) =>
+      (item.type === 'pr' || item.type === 'mr') &&
+      (item.provider === 'github' || item.provider === 'gitlab') &&
+      item.number > 0
+  )
+  for (const item of prAttachments) {
+    const provider: 'gh' | 'gl' = item.provider === 'gitlab' ? 'gl' : 'gh'
+    void client
+      .linkPullRequest({
         prKey: formatPrKey(provider, item.number),
         traceKey,
         prNumber: item.number,
@@ -110,9 +111,11 @@ export function captureWorktreeTraceLinks(
         headBranch: worktree.branch || undefined,
         headSha: worktree.head || undefined
       })
-    }
-    if (worktree.linkedPR && worktree.linkedPR > 0) {
-      store.linkPullRequest({
+      .catch(() => {})
+  }
+  if (worktree.linkedPR && worktree.linkedPR > 0) {
+    void client
+      .linkPullRequest({
         prKey: formatPrKey('gh', worktree.linkedPR),
         traceKey,
         prNumber: worktree.linkedPR,
@@ -120,9 +123,11 @@ export function captureWorktreeTraceLinks(
         headBranch: worktree.branch || undefined,
         headSha: worktree.head || undefined
       })
-    }
-    if (worktree.linkedGitLabMR && worktree.linkedGitLabMR > 0) {
-      store.linkPullRequest({
+      .catch(() => {})
+  }
+  if (worktree.linkedGitLabMR && worktree.linkedGitLabMR > 0) {
+    void client
+      .linkPullRequest({
         prKey: formatPrKey('gl', worktree.linkedGitLabMR),
         traceKey,
         prNumber: worktree.linkedGitLabMR,
@@ -130,8 +135,6 @@ export function captureWorktreeTraceLinks(
         headBranch: worktree.branch || undefined,
         headSha: worktree.head || undefined
       })
-    }
-  } catch {
-    // Best-effort capture never breaks worktree metadata mutations.
+      .catch(() => {})
   }
 }

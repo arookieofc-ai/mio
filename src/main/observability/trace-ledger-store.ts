@@ -1,5 +1,3 @@
-import path from 'node:path'
-import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type {
   TraceEventKind,
   TraceEventRecord,
@@ -8,58 +6,29 @@ import type {
   TraceResolutionInfo,
   TraceSnapshot
 } from '../../shared/observability/trace-records'
-import Database, { isSqliteAvailable } from '../sqlite/sync-database'
+import Database from '../sqlite/sync-database'
 import { decodeTracePrLink } from './trace-ledger-projection'
 import {
   findPrLinkByNumber,
   readRecentTraces,
   readTraceEventsPage,
   readTraceSnapshot,
-  resolveLocalTraceQuery,
-  type ResolvedTraceLookup
+  resolveLocalTraceQuery
 } from './trace-ledger-reader'
 import { TRACE_LEDGER_SCHEMA_SQL } from './trace-ledger-schema'
+import type {
+  LinkPullRequestInput,
+  RecordTraceEventInput,
+  ResolvedTraceLookup,
+  UpsertTraceInput
+} from './trace-ledger-worker-protocol'
 
-export type { ResolvedTraceLookup } from './trace-ledger-reader'
-
-export type UpsertTraceInput = {
-  traceKey: string
-  title?: string | null
-  repoSlug?: string | null
-  worktreePath?: string | null
-  branch?: string | null
-  at?: number
-}
-
-export type LinkPullRequestInput = {
-  prKey: string
-  traceKey: string
-  prNumber: number
-  provider: 'gh' | 'gl'
-  repoSlug?: string | null
-  url?: string | null
-  title?: string | null
-  headBranch?: string | null
-  headSha?: string | null
-  mergeCommitSha?: string | null
-  state?: string | null
-  at?: number
-}
-
-export type RecordTraceEventInput = {
-  traceKey: string
-  prKey?: string | null
-  runId?: string | null
-  taskId?: string | null
-  sessionId?: string | null
-  agent?: string | null
-  model?: string | null
-  kind: TraceEventKind
-  at?: number
-  summary: string
-  payload?: Record<string, unknown>
-  traceMeta?: Omit<UpsertTraceInput, 'traceKey' | 'at'>
-}
+export type {
+  LinkPullRequestInput,
+  RecordTraceEventInput,
+  ResolvedTraceLookup,
+  UpsertTraceInput
+} from './trace-ledger-worker-protocol'
 
 export class TraceLedgerStore {
   private readonly db: Database
@@ -245,23 +214,4 @@ export class TraceLedgerStore {
   listRecentTraces(limit = 20): TraceListItem[] {
     return readRecentTraces(this.db, limit)
   }
-}
-
-let sharedTraceStore: TraceLedgerStore | null | undefined
-
-export function getSharedTraceLedgerStore(): TraceLedgerStore | null {
-  if (sharedTraceStore !== undefined) {
-    return sharedTraceStore
-  }
-  if (!isSqliteAvailable()) {
-    sharedTraceStore = null
-    return null
-  }
-  try {
-    const dbPath = path.join(getAppEnvironment().getPath('userData'), 'observability-traces.db')
-    sharedTraceStore = new TraceLedgerStore(dbPath)
-  } catch {
-    sharedTraceStore = null
-  }
-  return sharedTraceStore
 }
