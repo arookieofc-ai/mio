@@ -96,8 +96,8 @@ export function useMobileStructuredAgentSession(
     mutate,
     onOptionError: onSendError,
     optionStamp: useMobileStructuredSessionOptionStamp({
-      client,
-      sessionId,
+      ...stateArgs,
+      submissions: state.submissions,
       enabled: enabled && connected && hostSupport?.statusFeed === true
     }),
     turnId,

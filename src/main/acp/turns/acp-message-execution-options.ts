@@ -8,7 +8,7 @@ import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session
 import { compareAppVersions } from '../../../shared/app-lifecycle/identity/app-version'
 import { confirmsListedEffortAtSend } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import { AcpAgentError } from '../transport/acp-errors'
-import { AcpModelCommandRefusedError } from './acp-model-command'
+import { AcpModelCommandRefusedError, acpModelRefusal } from './acp-model-command'
 import type { AcpStructuredSession } from '../session/acp-structured-session-contract'
 import type { AcpListedChatModel } from '../acp-dialects/acp-dialect'
 import {
@@ -107,7 +107,7 @@ export async function applyAcpMessageOptions(
         const detail = acpPromptErrorDetail(session.spec.dialect, error)
         const rejection = acpAuthenticationRequired(session.spec.dialect, error)
           ? acpSignInRequiredFailure(session.spec.dialect, error)
-          : undefined
+          : acpModelRefusal(session.spec.dialect, session.options, error)
         throw withProviderDiagnostic(
           new AgentSessionOptionRejectedError(error, 'optionRejected', rejection),
           providerDiagnostic(detail, 'person')

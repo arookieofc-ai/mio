@@ -149,6 +149,7 @@ export class AcpTurnFailures {
       return []
     }
     this.rows.set(turn, evidence)
+    const unavailableModel = this.dialect.unavailableModel?.(evidence.text)
     const failure = authenticationRequired
       ? agentSessionFailureFact('notSignedIn', {
           detail: diagnostic,
@@ -161,7 +162,11 @@ export class AcpTurnFailures {
               detail: diagnostic,
               usageLimit: limit
             })
-          : null
+          : unavailableModel
+            ? agentSessionFailureFact('modelUnavailable', {
+                detail: providerDiagnostic(unavailableModel, 'log')
+              })
+            : null
     return [
       {
         type: 'item.update',

@@ -3,6 +3,7 @@ import { useNativeChatViewGuardRef } from '../../pane/ownership/native-chat-view
 import type { StructuredAgentSessionViewArgs } from './structured-agent-session-view-contract'
 import { useStructuredAgentSessionCommandMenu } from '../../composer/pickers/structured-agent-session-command-refresh'
 import { useMemo } from 'react'
+import { withModelRefusalStamp } from '../../../../../../shared/agent-session/options/reconciliation/structured-agent-session-option-state'
 import { useStructuredAgentSessionSendOptions } from './delivery/use-structured-agent-session-send-options'
 import { useStructuredAgentSessionSends } from './delivery/use-structured-agent-session-sends'
 import { useStructuredAgentSessionCommandWrite } from './writes/use-structured-agent-session-command-write'
@@ -114,7 +115,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     providerVisible,
     providerStarting,
     ...(args.providerRunning ? { providerRunning: true } : {}),
-    ...(args.hostOptionStamp ? { hostOptionStamp: args.hostOptionStamp } : {}),
+    hostOptionStamp: withModelRefusalStamp(args.hostOptionStamp, transportState.submissions),
     fence: state.fence,
     turnId: transportState.turnId,
     hasTurn: transportState.latestTurn != null || transportState.submissions.length > 0,

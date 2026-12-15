@@ -6,7 +6,7 @@ import {
   providerDiagnostic,
   type SubmissionRejectionFact
 } from '../../../shared/agent-session/failures/agent-session-failure'
-import { acpPromptErrorDetail } from './acp-prompt-failure'
+import { acpAuthenticationRequired, acpPromptErrorDetail } from './acp-prompt-failure'
 import type { AcpAgentError } from '../transport/acp-errors'
 import { acpAgentName } from '../session/acp-structured-agent-definitions'
 import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
@@ -161,11 +161,17 @@ export function absorbsAcpModelCommandOutput(
 
 /** OMP says "No model selected" whether a launch selector never resolved or it lacks a sign-in,
  *  so the refusal states only that; the next send applies the chat's selection again. */
-export function acpNoModelSelected(
+export function acpModelRefusal(
   dialect: AcpStructuredSession['spec']['dialect'],
   options: AcpStructuredOptions,
   error: AcpAgentError
 ): SubmissionRejectionFact | undefined {
+  const id = dialect.unavailableModel?.(acpPromptErrorDetail(dialect, error))
+  if (id && !acpAuthenticationRequired(dialect, error)) {
+    options.invalidateInput('model')
+    options.modelRefusal = { id }
+    return agentSessionFailureFact('modelUnavailable', { detail: providerDiagnostic(id, 'log') })
+  }
   if (!dialect.modelCommand?.noModel(error)) {
     return undefined
   }

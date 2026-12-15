@@ -228,6 +228,7 @@ export type AcpDialect = {
   /** A retry of a failed model call this update announces; null when the agent says retrying is over. */
   providerRetry?(update: SessionUpdate): AgentSessionProviderRetry | null | undefined
   promptErrorDetail?(error: AcpAgentError): string | undefined
+  unavailableModel?(detail: string): string | undefined
   promptFailure?(
     error: AcpAgentError,
     at: number

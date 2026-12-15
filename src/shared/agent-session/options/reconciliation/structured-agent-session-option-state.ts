@@ -1,4 +1,6 @@
 import type { AgentSessionStatusSummary } from '../../agent-session-wire'
+import type { AgentJournalSubmission } from '../../journal/agent-session-journal-types'
+import { readAgentSessionFailureFact } from '../../failures/agent-session-failure'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import type { SessionOptionValue } from '../../../native-chat/input/native-chat-session-options'
 import type { TrackedNativeChatSessionOption } from '../../../native-chat/input/session-options/native-chat-session-option-state'
@@ -72,6 +74,18 @@ export function replaceStructuredAgentSessionAnsweredValues(
       delete record.values[id]
     }
   }
+}
+
+/** A refused send can change the menu without starting a turn or changing the saved model. */
+export function withModelRefusalStamp(
+  stamp: string | undefined,
+  submissions: readonly AgentJournalSubmission[]
+) {
+  const latest = submissions.at(-1)
+  return latest?.dispatchState === 'rejected' &&
+    readAgentSessionFailureFact(latest.rejection)?.kind === 'modelUnavailable'
+    ? JSON.stringify([stamp, latest.clientMessageId, latest.resolvedAt])
+    : stamp
 }
 
 /** The host status's option values as one stamp: another device's pick moves it, so options re-read. */
