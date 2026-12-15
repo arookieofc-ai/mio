@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { useAppStore } from '@/store/index'
 import {
   createHarnessPolicyFromPreset,
@@ -41,7 +43,9 @@ export function useWorkbenchHarnessPolicy({
   const handleChangePolicy = useCallback(
     (next: HarnessPolicy) => {
       setHarnessPolicy(next)
-      void saveHarnessPolicy(next, rootPath, connectionId)
+      void saveHarnessPolicy(next, rootPath, connectionId).catch((error) => {
+        toast.error(errorMessage(error))
+      })
     },
     [connectionId, rootPath]
   )
@@ -50,19 +54,23 @@ export function useWorkbenchHarnessPolicy({
     if (!rootPath) {
       return
     }
-    const savedPath = await saveHarnessPolicy(harnessPolicy, rootPath, connectionId)
-    if (!savedPath) {
-      return
+    try {
+      const savedPath = await saveHarnessPolicy(harnessPolicy, rootPath, connectionId)
+      if (!savedPath || !activeWorktreeId) {
+        return
+      }
+      const state = useAppStore.getState()
+      state.openFile({
+        filePath: savedPath,
+        relativePath: HARNESS_POLICY_REL_PATH,
+        worktreeId: activeWorktreeId,
+        language: 'yaml',
+        mode: 'edit'
+      })
+      state.setActiveView('terminal')
+    } catch (error) {
+      toast.error(errorMessage(error))
     }
-    const state = useAppStore.getState()
-    state.openFile({
-      filePath: savedPath,
-      relativePath: HARNESS_POLICY_REL_PATH,
-      worktreeId: activeWorktreeId ?? '',
-      language: 'yaml',
-      mode: 'edit'
-    })
-    state.setActiveView('terminal')
   }, [activeWorktreeId, connectionId, harnessPolicy, rootPath])
 
   return { harnessPolicy, detectedProfile, handleChangePolicy, handleEditHarnessYaml }

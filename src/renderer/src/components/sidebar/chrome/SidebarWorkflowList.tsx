@@ -20,11 +20,10 @@ import {
   useWorkflowSelectionStore,
   type WorkflowPreset
 } from '../../workbench/workflow-presets'
-import {
-  buildSampleWorkflowYaml,
-  loadRepoYamlWorkflows,
-  serializeWorkflowYaml
-} from '../../workbench/workflow-yaml'
+import { toast } from 'sonner'
+import { errorMessage } from '../../../../../shared/errors/error-message'
+import { loadRepoYamlWorkflows, serializeWorkflowYaml } from '../../workbench/workflow-yaml'
+import { createSampleWorkflowYamlFile, writeWorkbenchFile } from '../../workbench/workflow-yaml-io'
 
 function SidebarWorkflowItem({
   label,
@@ -216,15 +215,24 @@ export function SidebarWorkflowList(): React.JSX.Element {
     if (!rootPath) {
       return
     }
-    const slug = `workflow-${Date.now().toString().slice(-4)}`
-    const fileName = `${slug}.yml`
-    const filePath = `${rootPath.replace(/[\\/]+$/, '')}/.mio/workflows/${fileName}`
-    const yamlContent = buildSampleWorkflowYaml(`Custom Workflow (${slug})`)
-    await window.api.fs.writeFile({ filePath, content: yamlContent, connectionId })
-    setSelectedWorkflowId(`yaml:${fileName}`)
-    triggerWorkflowRefresh()
-    openYamlInEditor(filePath)
-  }, [connectionId, openYamlInEditor, rootPath, setSelectedWorkflowId, triggerWorkflowRefresh])
+    try {
+      const { fileName, filePath } = await createSampleWorkflowYamlFile(rootPath, connectionId)
+      setSelectedWorkflowId(`yaml:${fileName}`)
+      triggerWorkflowRefresh()
+      if (activeWorktreeId) {
+        openYamlInEditor(filePath)
+      }
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }, [
+    activeWorktreeId,
+    connectionId,
+    openYamlInEditor,
+    rootPath,
+    setSelectedWorkflowId,
+    triggerWorkflowRefresh
+  ])
 
   const handleRename = useCallback(
     async (preset: WorkflowPreset, nextName: string) => {
@@ -247,18 +255,21 @@ export function SidebarWorkflowList(): React.JSX.Element {
       if (!rootPath) {
         return
       }
-      const baseLabel = resolvePresetLabel(preset, t)
-      const slug = `workflow-${Date.now().toString().slice(-4)}`
-      const fileName = `${slug}.yml`
-      const filePath = `${rootPath.replace(/[\\/]+$/, '')}/.mio/workflows/${fileName}`
-      const content = serializeWorkflowYaml(
-        `${baseLabel} (Copy)`,
-        resolvePresetDescription(preset, t),
-        preset.nodes
-      )
-      await window.api.fs.writeFile({ filePath, content, connectionId })
-      setSelectedWorkflowId(`yaml:${fileName}`)
-      triggerWorkflowRefresh()
+      try {
+        const baseLabel = resolvePresetLabel(preset, t)
+        const slug = `workflow-${Date.now().toString().slice(-4)}`
+        const fileName = `${slug}.yml`
+        const content = serializeWorkflowYaml(
+          `${baseLabel} (Copy)`,
+          resolvePresetDescription(preset, t),
+          preset.nodes
+        )
+        await writeWorkbenchFile(rootPath, ['.mio', 'workflows'], fileName, content, connectionId)
+        setSelectedWorkflowId(`yaml:${fileName}`)
+        triggerWorkflowRefresh()
+      } catch (error) {
+        toast.error(errorMessage(error))
+      }
     },
     [connectionId, rootPath, setSelectedWorkflowId, t, triggerWorkflowRefresh]
   )

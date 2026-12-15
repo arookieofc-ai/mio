@@ -15,6 +15,7 @@ import {
   type DetectedRepoProfile
 } from '../../../../shared/harness/repo-check-profiler'
 import { discoverRepoCheckProfile, type RepoProfileReader } from './repo-check-discovery'
+import { ensureWorkbenchDirs } from './workflow-yaml-io'
 export const HARNESS_POLICY_REL_PATH = '.mio/harness.yml'
 
 function normalizeMode(raw: unknown, fallback: HarnessRuleMode): HarnessRuleMode {
@@ -218,6 +219,7 @@ export async function saveHarnessPolicy(
   if (!rootPath) {
     return null
   }
+  await ensureWorkbenchDirs(rootPath, ['.mio'], connectionId)
   const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${HARNESS_POLICY_REL_PATH}`
   await window.api.fs.writeFile({ filePath, content: yamlText, connectionId })
   return filePath

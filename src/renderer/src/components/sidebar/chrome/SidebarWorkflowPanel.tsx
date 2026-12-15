@@ -12,10 +12,12 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { toast } from 'sonner'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 import { SidebarWorkflowList } from './SidebarWorkflowList'
 import { SidebarContentViewport } from '../SidebarContentViewport'
 import { useWorkflowSelectionStore } from '../../workbench/workflow-presets'
-import { buildSampleWorkflowYaml } from '../../workbench/workflow-yaml'
+import { createSampleWorkflowYamlFile } from '../../workbench/workflow-yaml-io'
 import {
   HARNESS_POLICY_REL_PATH,
   loadHarnessPolicy,
@@ -62,27 +64,42 @@ function SidebarWorkflowActions(): React.JSX.Element {
     if (!rootPath) {
       return
     }
-    const slug = `workflow-${Date.now().toString().slice(-4)}`
-    const fileName = `${slug}.yml`
-    const relPath = `.mio/workflows/${fileName}`
-    const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${relPath}`
-    const yamlContent = buildSampleWorkflowYaml(`Custom Workflow (${slug})`)
-    await window.api.fs.writeFile({ filePath, content: yamlContent, connectionId })
-    setSelectedWorkflowId(`yaml:${fileName}`)
-    triggerWorkflowRefresh()
-    openFileInEditor(filePath, relPath, 'yaml', 'edit')
-  }, [connectionId, openFileInEditor, rootPath, setSelectedWorkflowId, triggerWorkflowRefresh])
+    try {
+      const { fileName, relPath, filePath } = await createSampleWorkflowYamlFile(
+        rootPath,
+        connectionId
+      )
+      setSelectedWorkflowId(`yaml:${fileName}`)
+      triggerWorkflowRefresh()
+      if (activeWorktreeId) {
+        openFileInEditor(filePath, relPath, 'yaml', 'edit')
+      }
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }, [
+    activeWorktreeId,
+    connectionId,
+    openFileInEditor,
+    rootPath,
+    setSelectedWorkflowId,
+    triggerWorkflowRefresh
+  ])
 
   const handleEditHarness = useCallback(async () => {
     if (!rootPath) {
       return
     }
-    const policy = await loadHarnessPolicy(rootPath, connectionId)
-    const savedPath = await saveHarnessPolicy(policy, rootPath, connectionId)
-    if (savedPath) {
-      openFileInEditor(savedPath, HARNESS_POLICY_REL_PATH, 'yaml', 'edit')
+    try {
+      const policy = await loadHarnessPolicy(rootPath, connectionId)
+      const savedPath = await saveHarnessPolicy(policy, rootPath, connectionId)
+      if (savedPath && activeWorktreeId) {
+        openFileInEditor(savedPath, HARNESS_POLICY_REL_PATH, 'yaml', 'edit')
+      }
+    } catch (error) {
+      toast.error(errorMessage(error))
     }
-  }, [connectionId, openFileInEditor, rootPath])
+  }, [activeWorktreeId, connectionId, openFileInEditor, rootPath])
 
   const handleOpenGuide = useCallback(() => {
     if (!rootPath) {

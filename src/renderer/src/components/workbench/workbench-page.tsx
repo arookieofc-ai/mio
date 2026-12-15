@@ -1,5 +1,6 @@
 import { useWorkflowTarget } from './use-workflow-target'
 import { useCallback, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { ArrowUp, FileCode2, FolderOpen, Plus, RotateCcw, Square, Workflow } from 'lucide-react'
 import { Button } from '../ui/button'
 import { cn } from '@/lib/class-names'
@@ -33,6 +34,7 @@ import { useWorkbenchHarnessPolicy } from './use-workbench-harness-policy'
 import { useProjectWorkflowStart } from './use-project-workflow-start'
 import { useWorkflowRunner } from './use-workflow-runner'
 import { useWorkflowCatalog } from './use-workflow-catalog'
+import { openWorkbenchYamlGuide } from './workflow-yaml-io'
 import {
   resolveNodeLabel,
   resolvePresetLabel,
@@ -69,17 +71,19 @@ function WorkflowProjectPage({
   const getPresetLabel = useCallback((p: WorkflowPreset) => resolvePresetLabel(p, t), [t])
   const getNodeLabel = useCallback((n: WorkflowNodeDef) => resolveNodeLabel(n, t), [t])
 
-  const { harnessPolicy, detectedProfile, handleChangePolicy, handleEditHarnessYaml } =
-    useWorkbenchHarnessPolicy({
-      rootPath,
-      connectionId,
-      activeWorktreeId: activeWorktree?.id
-    })
-  const { activeRun, runStore, start, retryFailed, stop, clearRun } = useWorkflowRunner(
-    getNodeLabel,
-    harnessPolicy,
-    { repo: selectedRepo, folder: selectedFolder, dirPath: rootPath, scopeKey, host }
-  )
+  const harness = useWorkbenchHarnessPolicy({
+    rootPath,
+    connectionId,
+    activeWorktreeId: activeWorktree?.id
+  })
+  const runner = useWorkflowRunner(getNodeLabel, harness.harnessPolicy, {
+    repo: selectedRepo,
+    folder: selectedFolder,
+    dirPath: rootPath,
+    scopeKey,
+    host
+  })
+  const { activeRun } = runner
   const agentObservation = useAgentMenuObservation(
     activeWorktree?.id ?? null,
     true,
@@ -88,40 +92,14 @@ function WorkflowProjectPage({
       : { kind: 'local', worktreeId: activeWorktree?.id }
   )
 
-  const handleOpenYamlGuideDoc = useCallback(() => {
-    if (!rootPath) {
-      return
-    }
-    const relativePath = 'docs/workbench-yaml-guide.md'
-    const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${relativePath}`
-    const state = useAppStore.getState()
-    state.openFile({
-      filePath,
-      relativePath,
-      worktreeId: activeWorktree?.id ?? '',
-      language: 'markdown',
-      mode: 'markdown-preview'
-    })
-    state.setActiveView('terminal')
-  }, [activeWorktree?.id, rootPath])
-
-  const {
-    selectedPreset,
-    editingNodeId,
-    setEditingNodeId,
-    editingNode,
-    handleOpenOrCreateYaml,
-    handleInsertNode,
-    handleDeleteNode,
-    handleMoveNode,
-    handleSaveNodeConfig
-  } = useWorkflowCatalog({
+  const catalog = useWorkflowCatalog({
     host,
     rootPath,
     connectionId,
     activeWorktreeId: activeWorktree?.id,
     t
   })
+  const { selectedPreset, editingNode } = catalog
 
   const workflow = useProjectWorkflowStart({
     selectedRepo,
@@ -129,15 +107,29 @@ function WorkflowProjectPage({
     activeWorktree,
     rootPath,
     host,
-    harnessPolicy,
-    detectedVerifyCommand: detectedProfile?.verifyCommand,
+    harnessPolicy: harness.harnessPolicy,
+    detectedVerifyCommand: harness.detectedProfile?.verifyCommand,
     labelOf: getNodeLabel,
     nameOf: getPresetLabel,
-    startFolderWorkflow: start
+    startFolderWorkflow: runner.start
   })
+  const noWorkflowHint = rootPath
+    ? t(
+        'auto.components.workbench.flow.emptyDescription',
+        'Create a YAML workflow under .mio/workflows/ to customize your own steps, checks, and agents.'
+      )
+    : t(
+        'auto.components.workbench.flow.emptyNoWorkspace',
+        'Select a repository or folder below, then create a YAML workflow tailored to your project.'
+      )
+
   async function submitRequirement() {
     const trimmed = requirement.trim()
-    if (!selectedPreset || !trimmed || activeRun?.running || workflow.starting) {
+    if (!trimmed || activeRun?.running || workflow.starting) {
+      return
+    }
+    if (!selectedPreset) {
+      toast.info(noWorkflowHint)
       return
     }
     if (
@@ -183,11 +175,11 @@ function WorkflowProjectPage({
           <div className="flex items-center gap-1.5">
             <WorkbenchIssueWorkflow host={host} />
             <HarnessPolicyPopover
-              policy={harnessPolicy}
+              policy={harness.harnessPolicy}
               hasRepo={Boolean(rootPath)}
-              detectedProfile={detectedProfile}
-              onChangePolicy={handleChangePolicy}
-              onEditYaml={() => void handleEditHarnessYaml()}
+              detectedProfile={harness.detectedProfile}
+              onChangePolicy={harness.handleChangePolicy}
+              onEditYaml={() => void harness.handleEditHarnessYaml()}
             />
             <IntentLedgerPopover
               rootPath={rootPath}
@@ -204,7 +196,7 @@ function WorkflowProjectPage({
                     size="xs"
                     variant="ghost"
                     disabled={isRunning}
-                    onClick={() => void handleOpenOrCreateYaml(false)}
+                    onClick={() => void catalog.handleOpenOrCreateYaml(false)}
                   >
                     <FileCode2 className="size-3.5" />
                     {t('auto.components.workbench.flow.editYaml', 'Edit YAML')}
@@ -215,14 +207,14 @@ function WorkflowProjectPage({
                   size="xs"
                   variant="ghost"
                   disabled={isRunning}
-                  onClick={() => void handleOpenOrCreateYaml(true)}
+                  onClick={() => void catalog.handleOpenOrCreateYaml(true)}
                 >
                   <Plus className="size-3.5" />
                   {t('auto.components.workbench.flow.newYaml', 'New YAML')}
                 </Button>
                 <WorkflowYamlGuidePopover
                   hasRepo={Boolean(rootPath)}
-                  onOpenGuideDoc={handleOpenYamlGuideDoc}
+                  onOpenGuideDoc={() => openWorkbenchYamlGuide(rootPath, activeWorktree?.id)}
                 />
               </>
             ) : null}
@@ -233,15 +225,15 @@ function WorkflowProjectPage({
           {activeRun ? (
             <WorkflowRunProgressCard
               activeRun={activeRun}
-              runStore={runStore}
-              onStop={stop}
-              onRetry={retryFailed}
+              runStore={runner.runStore}
+              onStop={runner.stop}
+              onRetry={runner.retryFailed}
               onOpenWorktree={
                 activeRun.worktreeId
                   ? () => openWorktreeInTerminal(activeRun.worktreeId!)
                   : undefined
               }
-              onClose={clearRun}
+              onClose={runner.clearRun}
             />
           ) : selectedPreset ? (
             <>
@@ -250,10 +242,10 @@ function WorkflowProjectPage({
                 preset={selectedPreset}
                 defaultAgent={selectedAgent ?? 'claude'}
                 labelOf={getNodeLabel}
-                selected={editingNodeId ?? undefined}
-                onSelect={(id) => setEditingNodeId((prev) => (prev === id ? null : id))}
-                onInsertNode={handleInsertNode}
-                onDeleteNode={handleDeleteNode}
+                selected={catalog.editingNodeId ?? undefined}
+                onSelect={(id) => catalog.setEditingNodeId((prev) => (prev === id ? null : id))}
+                onInsertNode={catalog.handleInsertNode}
+                onDeleteNode={catalog.handleDeleteNode}
               />
 
               {editingNode ? (
@@ -270,10 +262,10 @@ function WorkflowProjectPage({
                   agentModel={agentObservation.model}
                   worktreeId={activeWorktree?.id}
                   hasYamlFile={Boolean(selectedPreset.filePath)}
-                  onSave={(patch) => void handleSaveNodeConfig(editingNode.id, patch)}
-                  onMove={(dir) => void handleMoveNode(editingNode.id, dir)}
-                  onDelete={() => handleDeleteNode(editingNode.id)}
-                  onClose={() => setEditingNodeId(null)}
+                  onSave={(patch) => void catalog.handleSaveNodeConfig(editingNode.id, patch)}
+                  onMove={(dir) => void catalog.handleMoveNode(editingNode.id, dir)}
+                  onDelete={() => catalog.handleDeleteNode(editingNode.id)}
+                  onClose={() => catalog.setEditingNodeId(null)}
                 />
               ) : null}
             </>
@@ -281,7 +273,7 @@ function WorkflowProjectPage({
             <WorkflowEmptyState
               hasRootPath={Boolean(rootPath)}
               disabled={isRunning}
-              onCreateWorkflow={() => void handleOpenOrCreateYaml(true)}
+              onCreateWorkflow={() => void catalog.handleOpenOrCreateYaml(true)}
             />
           )}
         </div>
@@ -307,7 +299,7 @@ function WorkflowProjectPage({
                 inputRef={composerInputRef}
                 isComposing={() => composingRef.current}
                 initialValue={requirement}
-                disabled={isRunning || !selectedPreset}
+                disabled={isRunning}
                 onChange={(input) => setRequirement(input.value)}
                 onSelect={() => {}}
                 onCompositionStart={() => {
@@ -327,10 +319,14 @@ function WorkflowProjectPage({
                     submitRequirement()
                   }
                 }}
-                placeholder={t(
-                  'auto.components.workbench.flow.requirementPlaceholder',
-                  'Describe your requirement or task (Enter to start)...'
-                )}
+                placeholder={
+                  selectedPreset
+                    ? t(
+                        'auto.components.workbench.flow.requirementPlaceholder',
+                        'Describe your requirement or task (Enter to start)...'
+                      )
+                    : noWorkflowHint
+                }
                 className={cn(
                   'w-full bg-transparent px-2 py-1 text-sm outline-none',
                   'min-h-12 max-h-[calc(8lh+0.5rem)] text-chat-foreground-strong placeholder:text-chat-foreground-faint',
@@ -375,7 +371,7 @@ function WorkflowProjectPage({
                     </Button>
                   ) : null}
                   {activeRun?.error && !isRunning ? (
-                    <Button type="button" size="xs" variant="outline" onClick={retryFailed}>
+                    <Button type="button" size="xs" variant="outline" onClick={runner.retryFailed}>
                       <RotateCcw className="size-3.5" />
                       {t('auto.components.workbench.flow.retryNode', 'Retry Node')}
                     </Button>
@@ -384,7 +380,7 @@ function WorkflowProjectPage({
                     <NativeChatComposerPrimaryButton
                       variant="destructive"
                       aria-label={t('auto.components.workbench.flow.stop', 'Stop')}
-                      onClick={stop}
+                      onClick={runner.stop}
                     >
                       <Square className="size-3.5 fill-current" />
                     </NativeChatComposerPrimaryButton>

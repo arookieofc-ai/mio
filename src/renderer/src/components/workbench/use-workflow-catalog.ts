@@ -13,11 +13,8 @@ import {
   type WorkflowNodeKind,
   type WorkflowPreset
 } from './workflow-presets'
-import {
-  buildSampleWorkflowYaml,
-  loadRepoYamlWorkflows,
-  serializeWorkflowYaml
-} from './workflow-yaml'
+import { loadRepoYamlWorkflows, serializeWorkflowYaml } from './workflow-yaml'
+import { createSampleWorkflowYamlFile } from './workflow-yaml-io'
 import { getDefaultNodeTemplate } from './workflow-node-templates'
 import { runWithBusyFlag } from '@/lib/run-with-busy-flag'
 
@@ -135,11 +132,14 @@ export function useWorkflowCatalog({
 
   const openYamlInEditor = useCallback(
     (filePath: string, relativePath: string) => {
+      if (!activeWorktreeId) {
+        return
+      }
       const state = useAppStore.getState()
       state.openFile({
         filePath,
         relativePath,
-        worktreeId: activeWorktreeId ?? '',
+        worktreeId: activeWorktreeId,
         language: 'yaml',
         mode: 'edit'
       })
@@ -158,16 +158,18 @@ export function useWorkflowCatalog({
         openYamlInEditor(selectedPreset.filePath, rel)
         return
       }
-      const slug = `workflow-${Date.now().toString().slice(-4)}`
-      const fileName = `${slug}.yml`
-      const relPath = `.mio/workflows/${fileName}`
-      const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${relPath}`
-      const yamlContent = buildSampleWorkflowYaml(`Custom Workflow (${slug})`)
-      await window.api.fs.writeFile({ filePath, content: yamlContent, connectionId })
-      await refreshYamlWorkflows()
-      triggerWorkflowRefresh()
-      setSelectedPresetId(`yaml:${fileName}`)
-      openYamlInEditor(filePath, relPath)
+      try {
+        const { fileName, relPath, filePath } = await createSampleWorkflowYamlFile(
+          rootPath,
+          connectionId
+        )
+        await refreshYamlWorkflows()
+        triggerWorkflowRefresh()
+        setSelectedPresetId(`yaml:${fileName}`)
+        openYamlInEditor(filePath, relPath)
+      } catch (error) {
+        reportWorkflowEditError(error)
+      }
     },
     [
       connectionId,

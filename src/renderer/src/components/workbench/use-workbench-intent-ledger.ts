@@ -3,6 +3,7 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { ensureWorkbenchDirs } from './workflow-yaml-io'
 import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import {
   appendIntentLedgerEntry,
@@ -88,6 +89,7 @@ async function persistIntentLedgerEntry(
       why: input.why,
       paths: input.paths
     })
+    await ensureWorkbenchDirs(rootPath, ['.mio'], connectionId)
     await window.api.fs.writeFile({
       filePath: repoLedgerFilePath(rootPath),
       content: serializeIntentLedgerJson(next),
@@ -132,6 +134,7 @@ async function exportIntentLedgerFile(
 ): Promise<{ filePath: string; entries?: IntentLedgerScopedEntry[] } | null> {
   const defaultPath = repoLedgerFilePath(rootPath)
   if (connectionId) {
+    await ensureWorkbenchDirs(rootPath, ['.mio'], connectionId)
     await window.api.fs.writeFile({
       filePath: defaultPath,
       content: serializeIntentLedgerJson(entries),
