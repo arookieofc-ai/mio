@@ -26,10 +26,6 @@ export type AcpOptionWrite =
   | { method: 'config'; configId: string; value: string }
   | { method: 'model'; modelId: string }
 
-function isSelect(option: SessionConfigOption): option is SelectOption {
-  return option.type === 'select'
-}
-
 export class AcpStructuredOptions {
   constructor(
     private readonly dialect: Pick<
@@ -59,6 +55,7 @@ export class AcpStructuredOptions {
   private resolvesConfig = false
   readonly picked = new Set<string>()
   readonly appliedInput = new Map<string, string>()
+  modelRefusal?: { id: string }
   readonly applied = new Map<string, string>()
   // A control without refreshed options leaves the prior current values unproven.
   private readonly unobservedCurrent = new Set<'model' | 'effort'>()
@@ -119,6 +116,7 @@ export class AcpStructuredOptions {
   ): void {
     this.configOptions = response.configOptions ?? []
     this.models = response.models ?? null
+    this.modelRefusal = undefined
     this.resolvesConfig = origin === 'new'
     this.appliedInput.clear()
     this.unobservedCurrent.clear()
@@ -138,6 +136,7 @@ export class AcpStructuredOptions {
     if (resolvedModel !== undefined) {
       this.selectorProof = { ...this.currentValues(), model: resolvedModel }
     } else if (key === 'model') {
+      this.modelRefusal = undefined
       this.selectorProof = null
     } else if (this.selectorProof) {
       this.selectorProof = { ...this.selectorProof, effort: this.currentValues().effort }
@@ -163,6 +162,7 @@ export class AcpStructuredOptions {
     this.configOptions = configOptions
     if (this.writing === 0 && this.unsettled.size === 0) {
       if (this.select('model')) {
+        this.modelRefusal = undefined
         this.unobservedCurrent.delete('model')
       }
       if (this.effortOption()) {
@@ -344,13 +344,13 @@ export class AcpStructuredOptions {
 
   private idSelect(id: string | undefined): SelectOption | null {
     const option = id ? this.configOptions.find((entry) => entry.id === id) : undefined
-    return option && isSelect(option) ? option : null
+    return option?.type === 'select' ? option : null
   }
 
   private select(category: string): SelectOption | null {
     const option = this.configOptions.find(
       (entry) => entry.category === category || (category === 'model' && entry.id === 'model')
     )
-    return option && isSelect(option) ? option : null
+    return option?.type === 'select' ? option : null
   }
 }

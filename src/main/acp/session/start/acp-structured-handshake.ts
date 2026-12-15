@@ -33,7 +33,7 @@ import { withAcpSessionOpen } from '../../launch/acp-instructions'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
 import { AcpStructuredTurns } from '../../turns/acp-structured-turns'
 import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
-import { acpNoModelSelected } from '../../turns/acp-model-command'
+import { acpModelRefusal } from '../../turns/acp-model-command'
 import { assertAcpStartingSession, type AcpStructuredChild } from '../children/acp-structured-child'
 
 type AcpHandshakeInput = {
@@ -311,7 +311,7 @@ export async function initializeAcpStructuredSession(
     now,
     settle: onSettled,
     sessionLost: input.onSessionLost,
-    modelRefusal: (error) => acpNoModelSelected(spec.dialect, options, error)
+    modelRefusal: (error) => acpModelRefusal(spec.dialect, options, error)
   })
   return {
     link,

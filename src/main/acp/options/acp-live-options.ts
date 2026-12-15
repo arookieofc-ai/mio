@@ -11,6 +11,7 @@ export async function readAcpLiveOptions(
   const options = withLiveCatalogListing(session.options.read())
   return {
     ...options,
+    modelRefusal: session.options.modelRefusal,
     current: {
       ...options.current,
       reportedPermissionMode: session.options.reportedPermissionMode(permissionModes)

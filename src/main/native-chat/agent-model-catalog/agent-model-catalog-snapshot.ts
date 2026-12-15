@@ -221,7 +221,8 @@ export function projectAgentModelCatalogSnapshot(
           ? false
           : verified || bound.keepDefault,
         deps.listingNamesConfiguredModel?.has(params.agent) === true,
-        !independent || verified
+        // A session relisting after a refusal needs the probe's rows without remembered extras.
+        !(params.sessionId && params.relist && display.seen) && (!independent || verified)
       )
     : null
   return {

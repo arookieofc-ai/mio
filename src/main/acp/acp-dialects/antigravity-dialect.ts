@@ -246,6 +246,7 @@ export const ANTIGRAVITY_ACP_DIALECT: AcpDialect = {
   reactiveWakeups: true,
   normalizeToolUpdate,
   promptErrorDetail,
+  unavailableModel: (detail) => /^Unknown model ID:\s*(\S+)\s*$/i.exec(detail)?.[1],
   sessionLost: (error, sessionId) => {
     const detail = acpErrorDataWords(error.data)
     return (

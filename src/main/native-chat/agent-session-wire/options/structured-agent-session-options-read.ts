@@ -1,6 +1,9 @@
 import { readAcpForkSupport } from '../../../acp/capabilities/acp-fork-support'
 import { supportsSessionAccountUsage } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
-import { structuredAgentSessionCatalogScopeOwned } from './structured-agent-session-catalog-reads'
+import {
+  relistAfterModelRefusal,
+  structuredAgentSessionCatalogScopeOwned
+} from './structured-agent-session-catalog-reads'
 import { withinAgentModelCatalogRead } from '../../agent-model-catalog/agent-model-catalog-operation'
 import { AGENT_MODEL_CATALOG_PICKER_WAIT_MS } from '../../agent-model-catalog/agent-model-catalog-listing-waiters'
 import {
@@ -114,10 +117,19 @@ export async function readStructuredAgentSessionOptions(
     ))
   let options: Omit<AgentSessionOptionsResult, 'rewind'>
   if (live) {
-    const { catalogListing, effortFixed: _fixed, projectCurrent: _project, ...answer } = live
+    const {
+      catalogListing,
+      modelRefusal,
+      effortFixed: _fixed,
+      projectCurrent: _project,
+      ...answer
+    } = live
     options = answer
-    // Fill missing live listings from saved catalog state; absent records keep the child’s answer.
-    if (!catalogListing && !answer.listedModelIds && store.getConversation(sessionId)) {
+    if (modelRefusal) {
+      const catalog = context.deps.modelCatalog
+      options = await relistAfterModelRefusal(catalog, catalogScope.records, modelRefusal, answer)
+    } else if (!catalogListing && !answer.listedModelIds && store.getConversation(sessionId)) {
+      // Fill missing live listings from saved catalog state.
       const { listedModelIds } = await atRest()
       options = listedModelIds ? { ...answer, listedModelIds } : answer
     }
