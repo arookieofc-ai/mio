@@ -22,7 +22,7 @@ import { useNativeChatComposerPaste } from './use-native-chat-composer-paste'
 
 vi.mock('@/store', async () => {
   const { create } = await import('zustand')
-  return { useAppStore: create(() => ({})) }
+  return { useAppStore: create(() => ({ runtimeStatusByEnvironmentId: new Map() })) }
 })
 
 afterEach(() => {
