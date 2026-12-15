@@ -54,6 +54,7 @@ on:
       - '.github/actions/prepare-headless-compiler/**'
       - 'config/scripts/runtime-verification/headless-detector/headless-detector-compiler-cache.mjs'
       - '.github/actions/prepare-wayland-clipboard/**'
+      - 'native/wayland-clipboard/Dockerfile'
 
 permissions:
   contents: read
