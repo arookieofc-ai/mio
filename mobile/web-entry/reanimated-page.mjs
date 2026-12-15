@@ -15,6 +15,7 @@ export {
 } from 'react-native-reanimated/lib/module/animation/index'
 export { ReduceMotion } from 'react-native-reanimated/lib/module/commonTypes'
 export { NativeEventsManager } from 'react-native-reanimated/lib/module/createAnimatedComponent/index'
+export { cubicBezier } from 'react-native-reanimated/lib/module/css/easing/index'
 export { Easing } from 'react-native-reanimated/lib/module/Easing'
 export {
   useAnimatedReaction,

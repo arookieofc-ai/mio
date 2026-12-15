@@ -4,7 +4,6 @@ import type {
   OnUserDialog,
   Options as ClaudeAgentSdkOptions
 } from '@anthropic-ai/claude-agent-sdk'
-import { withMioClaudeChatEntrypoint } from '../../shared/agent-launch/startup/claude-chat-entrypoint'
 import type { ClaudeCodeProcessSpawn } from './child-process/claude-agent-sdk-process-spawn'
 import type { ClaudeStructuredSdkOptions } from './structured/launch/claude-structured-launch-resolution'
 
@@ -14,9 +13,12 @@ type ClaudeStreamJsonQueryLaunch = {
   pathToClaudeCodeExecutable: string
 }
 
-type ClaudeStreamJsonInteractionHandlers = {
+export type ClaudeStreamJsonInteractionHandlers = {
+  /** The SDK handles request IDs, aborts and deduplication; cannot combine with permissionPromptToolName. */
   canUseTool?: CanUseTool
+  /** An MCP server's request for input; without it the SDK declines every one. */
   onElicitation?: OnElicitation
+  /** `request_user_dialog` control; the CLI only emits kinds declared in `supportedDialogKinds`. */
   onUserDialog?: OnUserDialog
 }
 
@@ -29,7 +31,7 @@ export function claudeStreamJsonQueryOptions(
   return {
     ...launch.options,
     cwd: launch.cwd,
-    env: withMioClaudeChatEntrypoint(env, process.platform),
+    env,
     pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
     spawnClaudeCodeProcess: spawn,
     ...(handlers.canUseTool ? { canUseTool: handlers.canUseTool } : {}),
