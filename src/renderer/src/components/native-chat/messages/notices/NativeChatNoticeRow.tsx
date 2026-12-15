@@ -244,6 +244,7 @@ export function NativeChatNoticeRow({
   const factSurface =
     failure &&
     [
+      'antigravityAuthUnreachable',
       'notSignedIn',
       'savedConversationMissing',
       'pluginInputRequired',

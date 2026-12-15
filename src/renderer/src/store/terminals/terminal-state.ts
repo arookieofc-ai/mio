@@ -87,6 +87,8 @@ export type TerminalState = {
       agentArgsOverride?: string | null
       draftPrompt?: string
       sessionOptions?: Record<string, SessionOptionValue>
+      /** Options `command` applies, for paired phones only. */
+      launchSessionOptions?: Record<string, SessionOptionValue>
       /** Initial prompt-start status for agents that lack native prompt hooks. */
       initialAgentStatus?: {
         agent: TuiAgent

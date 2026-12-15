@@ -14,6 +14,7 @@ export const BOT_ITEMS_OPS = [
   'linkedDispatchRefs',
   'list',
   'needsYou',
+  'ownerStatusTargets',
   'viewRows',
   'showRows',
   'closes',

@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
-import { useMountedEffect } from '@/hooks/useMountedRef'
+import { useEffect, useRef, useState } from 'react'
 import {
   isPluginUiLanguage,
   normalizeUiLanguage,
   type UiLanguage
 } from '../../../../shared/i18n/ui-language'
 import { useTranslate } from '@/i18n/use-translate'
+import { useLanguageReadiness } from '@/i18n/language-readiness'
 import { track } from '@/diagnostics/telemetry/telemetry'
 import { useAppStore } from '@/store'
 import { onboardingLanguageMetadata } from '../onboarding/onboarding-language-telemetry'
@@ -32,7 +32,27 @@ export function useUiLanguageSelection({
   const [error, setError] = useState<string | null>(null)
   const selectionPending = useRef(false)
   const mounted = useRef(true)
-  useMountedEffect(mounted)
+  useEffect(() => {
+    mounted.current = true
+    const unsubscribeSettings = useAppStore.subscribe((state, previous) => {
+      if (
+        state.settings !== previous.settings &&
+        state.settings?.uiLanguage !== previous.settings?.uiLanguage
+      ) {
+        setError(null)
+      }
+    })
+    const unsubscribeReadiness = useLanguageReadiness.subscribe((state, previous) => {
+      if (state.error !== previous.error) {
+        setError(null)
+      }
+    })
+    return () => {
+      mounted.current = false
+      unsubscribeSettings()
+      unsubscribeReadiness()
+    }
+  }, [])
   const choose = async (language: UiLanguage, name: string): Promise<void> => {
     if (selectionPending.current || disabled) {
       return

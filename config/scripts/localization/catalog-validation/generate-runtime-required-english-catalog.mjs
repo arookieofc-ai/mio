@@ -3,7 +3,10 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-import { collectLocalizationReferences } from './verify-localization-catalog.mjs'
+import {
+  collectLocalizationReferences,
+  reportRawElementTranslationViolations
+} from './verify-localization-catalog.mjs'
 import { flattenCatalogEntries } from './flatten-catalog-entries.mjs'
 import { readLocalizationSurface } from './localization-surfaces.mjs'
 
@@ -89,6 +92,9 @@ export async function main(root = process.cwd(), argv = process.argv.slice(2), s
   )
   const references =
     sharedReferences ?? (await collectLocalizationReferences(root, surface.sourceRoots))
+  if (reportRawElementTranslationViolations(references)) {
+    return 1
+  }
   const requiredKeys = collectRuntimeRequiredKeys(catalogEntries, references)
   const outputPath = path.join(root, surface.runtimeRequiredPath)
   const outputLabel = path.relative(root, outputPath).split(path.sep).join('/')

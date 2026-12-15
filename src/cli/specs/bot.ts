@@ -28,6 +28,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'worktree'
     ],
     repeatableFlags: ['worktree'],
+    booleanFlags: ['offer'],
     notes: [
       ...BOT_NOTES,
       "Run it from a bot's chat when your owner asks for a new bot, or work fits no bot `mio bot list` shows. Nothing is created until they press Create bot (or Edit it first); a Not now comes back as a message.",

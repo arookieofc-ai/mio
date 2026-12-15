@@ -1,6 +1,8 @@
 // A conversation's native chat (structured session): its deliveries, prompts, turns and Stop.
 import { randomUUID } from 'node:crypto'
-import { isConversationReport } from './external-conversation-turn-opener'
+import { typedOnAnotherDevice } from '../bots/bot-typed-in-mio'
+import { isConversationReport, openerAnswerDeliveryId } from './external-conversation-turn-opener'
+import { conversationOwnsTurn } from './external-conversation-turn-state'
 import {
   endedTurn,
   endedTurnAttribution,
@@ -11,6 +13,7 @@ import type { AgentJournalTurnOutcome } from '../../shared/agent-status/lifecycl
 import { computeAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/agent-session-mutation-envelope'
 import type { AgentSessionMutationEnvelope } from '../../shared/agent-session/agent-session-wire'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
+import { isNativeChatAgent } from '../../shared/agent-launch/permissions/agent-chat-permission-support'
 import {
   findLinkForSession,
   sameConversation,
@@ -40,7 +43,11 @@ export type ConversationChat = StructuredAgentTurnHost &
     | 'publishedWork'
     | 'conversation'
   > & {
-    deps: { store: { getConversation(sessionId: string): { currentFence: number } | null } }
+    deps: {
+      store: {
+        getConversation(sessionId: string): { currentFence: number; provider?: string } | null
+      }
+    }
   }
 
 /** The native-chat host is installed lazily and can be replaced, so readers follow it. */
@@ -66,6 +73,23 @@ export function runtimeChatHost(runtime: {
 
 export function currentChat(chats: ConversationChatHost | undefined): ConversationChat | null {
   return chats?.current() ?? null
+}
+
+/** Live provider of a linked chat, falling back to the agent recorded on its link. */
+export function liveLinkAgent(
+  agentOf: ((sessionId: string) => string | undefined) | undefined,
+  link: Pick<ExternalConversationLink, 'sessionId' | 'agent'>
+): ExternalConversationLink['agent'] {
+  const live = agentOf?.(link.sessionId)
+  return live && isNativeChatAgent(live) ? live : link.agent
+}
+
+/** Live provider of a session on `chats`, or undefined when absent. */
+export function sessionProviderOf(
+  chats: ConversationChatHost | undefined,
+  sessionId: string
+): string | undefined {
+  return chats?.current()?.deps?.store?.getConversation(sessionId)?.provider
 }
 
 /** A chat's prompt raised or turn ended, as its host's own feed reports it. */
@@ -132,6 +156,19 @@ export function watchChatNews(
   }
 }
 
+export function runningTurnAnswerDeliveryId(
+  chats: ConversationChatHost | undefined,
+  sessionId: string,
+  link: ExternalConversationLink | undefined
+): string | undefined {
+  const work = currentChat(chats)?.publishedWork(sessionId)
+  const opener = work?.activeTurnOpener
+  if (!opener || !link || work.activeTurnSteered || typedOnAnotherDevice(opener)) {
+    return undefined
+  }
+  return openerAnswerDeliveryId(opener.body, link)
+}
+
 /** Whether mail finishing its conversation's ask (isConversationReport) opened the chat's running turn;
  *  read from its journal, so it holds across watches and restarts. */
 export function runningTurnOpenedByConversationReport(
@@ -157,9 +194,23 @@ export function chatTurnFacts(
     const link = claim && findLinkForSession(store, sessionId)?.link
     return !!link && claim.origin.some((stamp) => sameConversation(link, stamp.conversation))
   }
-  return {
+  const facts = {
     delivered: (sessionId: string) => pending(sessionId) || claimed(sessionId),
     reported: (sessionId: string) => runningTurnOpenedByConversationReport(chats, sessionId)
+  }
+  return {
+    ...facts,
+    owns(sessionId: string, mirrored: () => boolean | undefined) {
+      const linked = findLinkForSession(store, sessionId)
+      return Boolean(linked && (conversationOwnsTurn(linked.link, facts) || mirrored()))
+    },
+    answerDeliveryId(sessionId: string) {
+      return runningTurnAnswerDeliveryId(
+        chats,
+        sessionId,
+        findLinkForSession(store, sessionId)?.link
+      )
+    }
   }
 }
 

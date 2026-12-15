@@ -93,6 +93,7 @@
     "allow-mio-browser-capture-selection-screenshot",
     "allow-mio-browser-cdp",
     "allow-mio-browser-cdp-session",
+    "allow-mio-browser-set-http-auth-credentials",
     "allow-mio-browser-cdp-subscribe",
     "allow-mio-browser-cdp-unsubscribe",
     "allow-mio-browser-get-handled-shortcuts",

@@ -33,6 +33,7 @@ export function noticeLineText(
   const surface =
     failure &&
     [
+      'antigravityAuthUnreachable',
       'savedConversationMissing',
       'pluginInputRequired',
       'modelUnavailable',

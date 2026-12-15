@@ -1,5 +1,6 @@
 // A chat that will never read again hands its Runs to the chat that reads its mail now, so their
 // workers' later reports and asks reach someone instead of waiting on a closed chat.
+import { noteRunQuestionTakers } from '../questions/run-question-takers'
 import {
   formatMioSessionAddress,
   type MioSessionId
@@ -58,6 +59,9 @@ export function handOverCoordinatorChatRuns(
   } catch (error) {
     db.db.exec('ROLLBACK')
     throw error
+  }
+  for (const run of runs) {
+    noteRunQuestionTakers(db, run.id)
   }
   db.crewChanges.notify(
     Object.assign(new Set(['topology'] as const), { trafficAddresses: changed })

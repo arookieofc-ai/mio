@@ -1,7 +1,8 @@
 import { isAgentSessionInteractionMode } from '../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import {
   structuredAgentSessionRuntimeFallbackModel,
-  structuredAgentSessionRuntimePermission
+  structuredAgentSessionRuntimePermission,
+  structuredAgentSessionRuntimeSteering
 } from '../options/structured-agent-session-ran-options'
 import type { AgentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import type { AgentSessionStatusSummary } from '../../../../shared/agent-session/agent-session-wire'
@@ -71,6 +72,7 @@ export function structuredAgentSessionStatusSummary({
   const fastMode = record?.options?.fastMode
   const serviceTier = record?.options?.serviceTier
   const interactionMode = record?.options?.interactionMode
+  const steering = session.child ? structuredAgentSessionRuntimeSteering(session.child) : undefined
   const fallbackModel = session.child
     ? structuredAgentSessionRuntimeFallbackModel(session.child)
     : undefined
@@ -100,6 +102,7 @@ export function structuredAgentSessionStatusSummary({
       : {}),
     ...(model ? { model } : {}),
     ...(fallbackModel ? { fallbackModel } : {}),
+    ...(steering ? { steering } : {}),
     ...(isAgentChatPermissionMode(permissionMode) ? { permissionMode } : {}),
     ...(session.child?.permissionMode
       ? {
@@ -219,6 +222,7 @@ export function releasedStructuredStatusSummary(
     restartResume: _restartResume,
     reportedModel: _reportedModel,
     fallbackModel: _fallbackModel,
+    steering: _steering,
     ...retained
   } = previous
   return { ...retained, runtimePermission: null }

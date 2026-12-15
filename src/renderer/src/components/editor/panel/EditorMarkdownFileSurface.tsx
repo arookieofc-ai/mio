@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button'
 import { RICH_MARKDOWN_MAX_SIZE_BYTES } from '../../../../../shared/editor/markdown/rich-markdown-size-limit'
 import { formatBytes } from '../../../../../shared/text/format-bytes'
 import { MarkdownPreview, RichMarkdownEditor } from '../editor-lazy-views'
+import { extractFrontMatter } from '../../../../../shared/markdown/markdown-front-matter'
 import {
-  extractFrontMatter,
   frontMatterRichEditing,
   markdownFrontMatterInner
 } from '../markdown/source-scanning/markdown-frontmatter'

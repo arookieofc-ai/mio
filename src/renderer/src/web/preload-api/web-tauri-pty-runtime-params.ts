@@ -17,6 +17,7 @@ export function tauriPtyRuntimeCreateParams(opts: TauriPtySpawnOptions): Record<
     resumeProviderSession: opts.resumeProviderSession,
     launchToken: opts.launchToken,
     launchAgent: opts.launchAgent,
+    launchSessionOptions: opts.launchSessionOptions,
     startupCommandDelivery: opts.startupCommandDelivery,
     shell: opts.shellOverride,
     terminalKittyKeyboardProtocol: opts.terminalKittyKeyboardProtocol,

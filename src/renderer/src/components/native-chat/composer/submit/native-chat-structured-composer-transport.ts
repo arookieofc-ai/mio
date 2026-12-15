@@ -34,6 +34,7 @@ export type NativeChatStructuredComposerTransport = {
   sendBlockedReason?: string
   /** What a plain send does now, and whether Cmd/Ctrl+Enter would send it the other way. */
   sendFollowUp?: NativeChatSendFollowUp
+  steerInterrupts?: boolean
   /** `onSent` fires once a conversation command leaves for the host, before its reply. */
   dispatchCommand: (
     text: string,

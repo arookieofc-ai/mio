@@ -86,11 +86,25 @@ describe('v47-v48 bot dispatch migrations', () => {
       const task = db.createTask({ runId, spec: 'after open' })
       const dispatch = createRootDispatch(db, task.id, `term_${task.id}`)
       expect(dispatch.creator_turn_source).toBeNull()
+      expect(dispatch.creator_answer_delivery_id).toBeNull()
       expect(dispatch.origin_ref).toBeNull()
     } finally {
       db.close()
     }
   }
+
+  it.each([55, SCHEMA_VERSION])(
+    'repairs the missing delivery id at schema %i without losing work',
+    (version) => {
+      const path = dbPath()
+      const taskId = seedWithDispatch(path)
+      const raw = new Database(path)
+      raw.exec('ALTER TABLE dispatch_contexts DROP COLUMN creator_answer_delivery_id')
+      raw.pragma(`user_version = ${version}`)
+      raw.close()
+      expectCurrentSchema(path, taskId)
+    }
+  )
 
   /** Strip what v47 and v48 add, as a database last opened by a build at v46 has it. */
   function rewindToV46(path: string): void {

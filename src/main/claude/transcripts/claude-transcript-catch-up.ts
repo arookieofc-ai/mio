@@ -18,7 +18,7 @@ import type { AgentJournalCursor } from '../../../shared/agent-session/journal/a
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { resolveSessionFilePath } from '../../native-chat/session-file-resolver'
 import { createClaudeTranscriptImportPlan } from './claude-transcript-import-plan'
-import { readClaudeTranscriptTail } from './claude-transcript-tail'
+import { readClaudeTranscriptTail, type ClaudeTranscriptTail } from './claude-transcript-tail'
 import { isClaudeTranscriptRootPrompt } from './claude-transcript-root-prompt'
 import {
   claudeTranscriptItemKeys,
@@ -49,6 +49,7 @@ type ClaudeHistoryView = {
   origin: JournalHistoryOrigin | null
   covered?: ReadonlySet<string>
   hasRows: boolean
+  hasRunningTurn?: boolean
   newest: { key: string; sequence: number; index: number } | null
   /** Root turns the chat holds. */
   turns: number
@@ -64,12 +65,25 @@ export async function catchUpClaudeTranscript(input: {
   /** No turn end was saved (the first turn never finished in Mio): import after the first prompt. */
   fromFirstPrompt?: boolean
   claudeConfigDir: string
-  cwd: string
+  /** Names the project bucket to probe first; without it every bucket is searched. */
+  cwd?: string
   sink: StructuredAgentSessionEventSink
   signal?: AbortSignal
   assertCurrent?: () => void
   timeoutMs?: number
   logger?: StructuredAgentSessionLogger
+  /** The transcript file, when the caller already found it. */
+  transcriptPath?: string
+  /** Optional bounds and validation for at-rest reconciliation. */
+  maxBytes?: number
+  maxRecords?: number
+  strictSuffix?: boolean
+  allowFullRecovery?: boolean
+  skipEmptyCommit?: boolean
+  skipIfRunningTurn?: boolean
+  validateTail?: (tail: ClaudeTranscriptTail) => boolean
+  /** Called only when catch-up declines deterministically (not on transient/stale/abort skips). */
+  onDeterministicDecline?: () => void
 }): Promise<boolean> {
   if (input.leafUuid === '' && input.fromFirstPrompt && (await firstTurnSettled(input.sessionId))) {
     return false
@@ -88,6 +102,9 @@ export async function catchUpClaudeTranscript(input: {
     readView: (history): Promise<ClaudeHistoryView> =>
       captureHistoryCatchUpView(history, async () => {
         const hasRows = await history.reads.hasItems()
+        const hasRunningTurn = input.skipIfRunningTurn
+          ? (await history.reads.runningTurn()) !== null
+          : false
         let newest: { key: string; sequence: number; index: number } | null = null
         let turns = 0
         await history.reads.visitItems(
@@ -117,17 +134,21 @@ export async function catchUpClaudeTranscript(input: {
           copy.providerHandle.sessionId === input.providerSessionId
             ? nativeCopyIds(copy)
             : undefined
-        return { hasRows, newest, origin, covered, turns }
+        return { hasRows, hasRunningTurn, newest, origin, covered, turns }
       }),
     // An import over the caps leaves nothing behind; settled, so an unchanged chat doesn't retry it.
     prepare: (context) =>
       prepare(context).catch((error: unknown) => {
         if (error instanceof Error && OVER_CAPS.has(error.message)) {
           settle?.()
+          input.onDeterministicDecline?.()
         }
         throw error
       })
   })
+  if (outcome === 'nothing') {
+    input.onDeterministicDecline?.()
+  }
   const caughtUp = complete && (outcome === 'committed' || outcome === 'checked')
   if (caughtUp) {
     settle?.()
@@ -145,6 +166,9 @@ export async function catchUpClaudeTranscript(input: {
     // Decided from the journal first, so a chat with nothing to import touches no files.
     const planned = await view()
     check()
+    if (planned.hasRunningTurn) {
+      return null
+    }
     // Only a chat on its first turn: an older one without a saved leaf is left as it is.
     const afterFirstPrompt =
       input.leafUuid === '' && !planned.covered && !!input.fromFirstPrompt && planned.turns === 1
@@ -156,12 +180,14 @@ export async function catchUpClaudeTranscript(input: {
     }
     const claudeProjectsDir = join(input.claudeConfigDir, 'projects')
     // A moved project can leave its transcript outside the cwd's bucket; the resolver probes both.
-    const filePath = await resolveSessionFilePath(
-      'claude',
-      input.providerSessionId,
-      { claudeProjectsDir, cwd: input.cwd },
-      signal
-    )
+    const filePath =
+      input.transcriptPath ??
+      (await resolveSessionFilePath(
+        'claude',
+        input.providerSessionId,
+        { claudeProjectsDir, ...(input.cwd === undefined ? {} : { cwd: input.cwd }) },
+        signal
+      ))
     check()
     if (!filePath) {
       return null
@@ -180,22 +206,38 @@ export async function catchUpClaudeTranscript(input: {
       : input.leafUuid
     check()
     let leafAbsent = leaf === '' && (!!planned.covered || afterFirstPrompt)
+    let invalidSuffix = false
     const tail = leafAbsent
       ? null
       : await readClaudeTranscriptTail({
           filePath,
           leafUuid: leaf,
+          ...(input.maxBytes === undefined ? {} : { maxBytes: input.maxBytes }),
+          ...(input.maxRecords === undefined ? {} : { maxRecords: input.maxRecords }),
+          ...(input.strictSuffix ? { strictSuffix: true } : {}),
           ...claudeTranscriptLeaf(leaf),
           check,
           onLeafAbsent: () => {
             leafAbsent = true
+          },
+          onInvalidSuffix: () => {
+            invalidSuffix = true
           }
         })
     check()
-    if (!tail && !(leafAbsent && (planned.covered || afterFirstPrompt))) {
+    if (
+      !tail &&
+      !(input.allowFullRecovery !== false && leafAbsent && (planned.covered || afterFirstPrompt))
+    ) {
+      if (invalidSuffix) {
+        return null
+      }
       // Past the tail's read budget: as over the caps as a too-large import.
       settleHere()
       warn('leaf-not-in-tail')
+      return null
+    }
+    if (tail && input.validateTail && !input.validateTail(tail)) {
       return null
     }
     const items = await createClaudeTranscriptItemReader(
@@ -241,7 +283,11 @@ export async function catchUpClaudeTranscript(input: {
         await recoverClaudeTranscript({ filePath, signal, restore, yieldTurn })
       }
       complete = true
-      return await staging.finish()
+      const plans = await staging.finish()
+      if (input.skipEmptyCommit && (!plans || plans.every((plan) => plan.mutations.length === 0))) {
+        return []
+      }
+      return plans
     } finally {
       staging.dispose()
     }

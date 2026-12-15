@@ -1,6 +1,4 @@
-/** Paired launches move the requesting connection's view, whatever the target.
- * A created workspace's Setup tab is the window's own active tab, so host-wide activation of the agent alone would not survive the window's republish.
- * In-process callers retain host navigation; folder creation activates nothing. */
+/** Paired launches move the caller's view. A new workspace also selects its chat in place on the host. */
 
 import type { AgentLaunchResult as AgentLaunchPublishedSurface } from '../../../../../shared/agent-launch/contracts/agent-launch-intent'
 
@@ -17,7 +15,7 @@ export function agentLaunchCallerNavigationId(context: Pick<RpcContext, 'caller'
 }
 
 /** Bookkeeping, never a gate: the agent already runs, so a failure here only leaves the view as it was. */
-async function selectAgentLaunchTabFmioller(
+async function selectAgentLaunchTabForCaller(
   runtime: Pick<MioRuntimeService, 'selectCreatedMobileSessionTabForClient'>,
   surface: AgentLaunchPublishedSurface,
   clientNavigationId: string
@@ -53,11 +51,15 @@ export async function selectLaunchedTab(
   context: Pick<RpcContext, 'runtime' | 'caller' | 'clientKind'>,
   surface: AgentLaunchPublishedSurface,
   presentation: AgentLaunchParams['presentation'],
-  callerNavigationId: string | null
+  callerNavigationId: string | null,
+  createdWorkspace = false
 ): Promise<void> {
   if (callerNavigationId !== null) {
     if (presentation !== 'background') {
-      await selectAgentLaunchTabFmioller(context.runtime, surface, callerNavigationId)
+      await selectAgentLaunchTabForCaller(context.runtime, surface, callerNavigationId)
+      if (createdWorkspace && surface.outcome.kind === 'structured') {
+        context.runtime.selectLaunchedChatInPlace(surface.worktreeId, surface.outcome.sessionId)
+      }
     }
     return
   }

@@ -7,11 +7,8 @@ import { withModelRefusalStamp } from '../../../../../../shared/agent-session/op
 import { useStructuredAgentSessionSendOptions } from './delivery/use-structured-agent-session-send-options'
 import { useStructuredAgentSessionSends } from './delivery/use-structured-agent-session-sends'
 import { useStructuredAgentSessionCommandWrite } from './writes/use-structured-agent-session-command-write'
-import { structuredAgentSessionSendQueues } from '../../queue/structured-agent-session-queue-request'
-import {
-  nativeChatQueueFollowUps,
-  nativeChatSendFollowUp
-} from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
+import { structuredAgentSessionFollowUpActions } from '../../queue/structured-agent-session-queue-request'
+import { nativeChatQueueFollowUps } from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useStructuredLegacyLaunchStop } from '@/lib/agent-session/launch/structured-agent-session-legacy-launch-stop'
 import {
@@ -105,6 +102,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     contextUsage: usageSupport,
     rewind: rewindSupport,
     forkSupport,
+    steering,
     sessionSupport
   } = useStructuredAgentSessionOptions({
     agent,
@@ -138,7 +136,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   // Resolved per send, so a send's alternate flips the setting before the queue's own rules.
   const queue = {
     capability: queueCapability,
-    followUpsQueue: queueFollowUps,
+    followUpsQueue: queueFollowUps || steering === 'queue',
     isWorking,
     stopping: stopControl.stopping,
     session: transportState,
@@ -217,6 +215,8 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   const editTransport = useQueuedMessageEditTransport(target, sessionId, write)
   const queuedController = useStructuredAgentSessionQueuedMessages({
     ...transportState,
+    chatAgent: agent,
+    steerInterrupts: steering === 'queue',
     enabled: queueCapability === 'supported' && transportState.fence !== null,
     hasPendingPrompt: prompts.length > 0,
     isWorking,
@@ -303,10 +303,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     stopPressed: stopControl.pressed,
     queuedMessages: queuedController,
     capturePresentation,
-    /** A plain send would queue: the host takes it, the setting or a waiting command asks, and no unanswerable prompt blocks it. */
-    sendsQueue: structuredAgentSessionSendQueues(queue),
-    /** What a plain send does now, and whether its alternate would send any differently. */
-    sendFollowUp: nativeChatSendFollowUp((alt) => structuredAgentSessionSendQueues(queue, alt)),
+    ...structuredAgentSessionFollowUpActions(queue),
     cancel: (turnId: string | undefined, prompt?: { itemId: string; expectedRevision: number }) =>
       cancelStructuredAgentSessionPrompt(admit(), turnId, prompt),
     stopBackgroundTask: (taskId?: string) =>

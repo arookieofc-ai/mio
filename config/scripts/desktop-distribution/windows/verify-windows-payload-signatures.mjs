@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isDirectInvocation } from '../../tool-invocation/script-entry-detection.mjs'
 import { parseExpectedSigners } from './verify-windows-inner-signature.mjs'
 
 // Smart App Control refuses to load any unsigned Windows binary, so every one we ship must be signed.
@@ -268,6 +268,6 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectInvocation(import.meta.url, process.argv[1])) {
   process.exitCode = main()
 }

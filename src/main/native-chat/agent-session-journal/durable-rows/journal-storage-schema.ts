@@ -80,6 +80,7 @@ const sender = lazyZodSchema(() =>
     agent: salvaged,
     relation: salvaged,
     toConversation: salvaged,
+    answerDeliveryId: salvaged,
     bot: salvaged,
     host: salvaged,
     botAvatar: salvaged

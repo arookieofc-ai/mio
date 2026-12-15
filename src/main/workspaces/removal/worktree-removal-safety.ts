@@ -27,6 +27,7 @@ const MIO_OWNED_PROVENANCE_META_KEYS = [
   'mioCreationWorkspaceLayout',
   'automationProvenance',
   'cliProvenance',
+  'orchestrationProvenance',
   'creatorProvenance'
 ] as const
 type UnregisteredMioCleanupMeta = Pick<

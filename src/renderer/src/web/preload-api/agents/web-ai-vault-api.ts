@@ -1,12 +1,13 @@
 import {
   createSessionSearchClient,
-  isUnknownSessionSearchMethod,
   unavailableSessionSearchStatus
 } from '../../../../../shared/ai-vault/search/ai-vault-search-client'
-import { AiVaultSearchStatusSchema } from '../../../../../shared/ai-vault/search/ai-vault-search-contract'
-import type { AiVaultSearchStatus } from '../../../../../shared/ai-vault/search/ai-vault-search-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { pairedSearchStatus } from './paired-ai-vault-search-status'
+import { callRuntimeRpc, callRuntimeRpcResponse } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { pairingEnvironmentId } from '../../../../../shared/remote-runtime/relay/relayed-wsl-host-id'
 import { isTauriNativeHost } from '../../tauri-native-host'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import type {
@@ -55,7 +56,9 @@ import { requireActiveEnvironment } from '../../runtime/client/web-runtime-sessi
 import { noopUnsubscribe } from '../web-storage'
 import { translate } from '@/i18n/i18n'
 
-function pairedSearchTarget(hostId: ExecutionHostScope | undefined): RuntimeClientTarget | null {
+function tauriRuntimeTarget(
+  hostId: string | null | undefined
+): Extract<RuntimeClientTarget, { kind: 'environment' }> | null {
   const host = parseRoutableExecutionHostId(hostId)
   if (
     !isTauriNativeHost() ||
@@ -67,27 +70,15 @@ function pairedSearchTarget(hostId: ExecutionHostScope | undefined): RuntimeClie
   return { kind: 'environment', environmentId: host.environmentId }
 }
 
-async function pairedSearchStatus(
-  target: RuntimeClientTarget,
-  enabled?: boolean
-): Promise<AiVaultSearchStatus> {
-  try {
-    const status =
-      enabled === undefined
-        ? await callRuntimeRpc(
-            target,
-            'aiVault.searchStatus',
-            {},
-            { background: true, wake: false }
-          )
-        : await callRuntimeRpc(target, 'aiVault.setSearchEnabled', { enabled })
-    return AiVaultSearchStatusSchema.parse(status)
-  } catch (error) {
-    if (isUnknownSessionSearchMethod(error)) {
-      throw new Error('host-too-old', { cause: error })
-    }
-    throw error
+/** A poll never wakes a host; a person's list may. A poll wins over a wake. */
+function runtimeListIntent(args: AiVaultListArgs | undefined): {
+  background?: boolean
+  wake?: boolean
+} {
+  if (args?.background === true) {
+    return { background: true, wake: false }
   }
+  return args?.wake === true ? { wake: true } : {}
 }
 
 export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
@@ -97,7 +88,7 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
   )
   return {
     searchSessions: (request, executionHostScope) => {
-      const target = pairedSearchTarget(executionHostScope)
+      const target = tauriRuntimeTarget(executionHostScope)
       if (target) {
         return createSessionSearchClient(
           (method, params) => callRuntimeRpc(target, method, params),
@@ -109,7 +100,7 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
         : Promise.resolve({ kind: 'unavailable', reason: 'no-service' })
     },
     searchStatus: (executionHostScope) => {
-      const target = pairedSearchTarget(executionHostScope)
+      const target = tauriRuntimeTarget(executionHostScope)
       if (target) {
         return pairedSearchStatus(target)
       }
@@ -118,47 +109,72 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
         : Promise.resolve(unavailableSessionSearchStatus())
     },
     setSearchEnabled: (hostId, enabled) => {
-      const target = pairedSearchTarget(hostId)
+      const target = tauriRuntimeTarget(hostId)
       return target ? pairedSearchStatus(target, enabled) : Promise.reject(new Error('unsupported'))
     },
     clearSearchIndex: () =>
       Promise.reject(new Error('Clearing Agent Session History is unavailable in the browser.')),
     buildHandoffPack: () => Promise.reject(new Error('unsupported')),
-    listSessions: (args?: AiVaultListArgs) => {
+    listSessions: async (args?: AiVaultListArgs) => {
       const environment = requireActiveEnvironment()
-      const executionHostId = runtimeExecutionOwner(environment.id)
-      const requestedScope = normalizeExecutionHostScope(
-        args?.executionHostScope ?? executionHostId
-      )
-      const targetsOwnRuntime =
-        requestedScope !== ALL_EXECUTION_HOSTS_SCOPE &&
-        matchesOwnRuntimeHost(requestedScope, environment.id)
-      if (requestedScope !== ALL_EXECUTION_HOSTS_SCOPE && !targetsOwnRuntime) {
-        return Promise.resolve(webAiVaultUnavailableResult(requestedScope))
+      const ownHost = runtimeExecutionOwner(environment.id)
+      const scope = normalizeExecutionHostScope(args?.executionHostScope ?? ownHost)
+      const target = tauriRuntimeTarget(scope)
+      if (
+        !target &&
+        scope !== ALL_EXECUTION_HOSTS_SCOPE &&
+        !matchesOwnRuntimeHost(scope, environment.id)
+      ) {
+        return webAiVaultUnavailableResult(scope)
       }
-      const hostPairingRevision = environment.pairingRevision ?? environment.createdAt
-      return callRuntimeResult<AiVaultListResult>('aiVault.listSessions', {
+      const executionHostId = target ? runtimeExecutionOwner(target.environmentId) : ownHost
+      const params = {
         includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions,
         limit: args?.limit,
         unlimited: args?.unlimited,
         force: args?.force,
-        ...(targetsOwnRuntime && args?.afterFingerprint !== undefined
+        ...(scope !== ALL_EXECUTION_HOSTS_SCOPE && args?.afterFingerprint !== undefined
           ? { afterFingerprint: args.afterFingerprint }
           : {}),
         scopePaths: args?.scopePaths,
         ...(args?.scopeOnly === true ? { scopeOnly: true } : {}),
         ...(executionHostId === LOCAL_EXECUTION_HOST_ID ? {} : { executionHostId })
-      }).then((result) =>
-        // Fence later host mutations on these rows to the pairing that listed them.
-        result.sessions && executionHostId !== LOCAL_EXECUTION_HOST_ID
-          ? {
-              ...result,
-              sessions: result.sessions.map((session) => ({ ...session, hostPairingRevision }))
-            }
-          : result
-      )
+      }
+      // Pin later deletions to the pairing that supplied these rows.
+      const hostPairingRevision = target
+        ? getRuntimeEnvironmentRevision(pairingEnvironmentId(target.environmentId))
+        : (environment.pairingRevision ?? environment.createdAt)
+      const result = target
+        ? await callRuntimeRpc<AiVaultListResult>(
+            target,
+            'aiVault.listSessions',
+            params,
+            runtimeListIntent(args)
+          )
+        : await callRuntimeResult<AiVaultListResult>('aiVault.listSessions', params)
+      if (
+        executionHostId === LOCAL_EXECUTION_HOST_ID ||
+        hostPairingRevision === undefined ||
+        !result.sessions
+      ) {
+        return result
+      }
+      return {
+        ...result,
+        sessions: result.sessions.map((session) => ({ ...session, hostPairingRevision }))
+      }
     },
     resolveSessionTitles: (args: AiVaultSessionTitlesArgs) => {
+      const target = tauriRuntimeTarget(args.executionHostScope)
+      if (target) {
+        return callRuntimeRpc<AiVaultSessionTitlesResult>(
+          target,
+          'aiVault.resolveSessionTitles',
+          { requests: args.requests },
+          // Tab titles sync on their own: a poll, never a use or wake of an idle host.
+          { background: true, wake: false }
+        ).catch(() => ({ titles: [] }))
+      }
       const environment = requireActiveEnvironment()
       if (
         args.executionHostScope &&
@@ -172,8 +188,18 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
     },
     // No RPC cancel verb; refreshId drops late results, but the unused scan runs until its timeout.
     cancelListSessions: () => Promise.resolve(),
-    prepareSessionResume: (args: AiVaultPrepareSessionResumeRequest) =>
-      callRuntimeResult<AiVaultPrepareSessionResumeResult>('aiVault.prepareSessionResume', args),
+    prepareSessionResume: (args: AiVaultPrepareSessionResumeRequest) => {
+      const target = tauriRuntimeTarget(args.executionHostId)
+      return target
+        ? callRuntimeRpc<AiVaultPrepareSessionResumeResult>(
+            target,
+            'aiVault.prepareSessionResume',
+            args,
+            // Only a person resumes a session: it may start a host Mio stopped idle.
+            { wake: true }
+          )
+        : callRuntimeResult<AiVaultPrepareSessionResumeResult>('aiVault.prepareSessionResume', args)
+    },
     // A browser reaches only its own paired runtime; an older one leaves the preview hand-off.
     prepareSessionHandoff: async (args: AiVaultSessionHandoffArgs) => {
       if (!addressesOwnRuntime(args.executionHostId)) {
@@ -190,8 +216,29 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
     listSubagentSessions: () => Promise.resolve({ sessions: [], issues: [] }),
     // Why: full first-prompt re-parse is local-FS only; web/runtime falls back to preview text.
     getFirstUserPrompt: () => Promise.resolve({ prompt: null }),
-    // A browser can delete only on its own paired runtime, which validates the path itself.
     deleteSession: async (args: AiVaultDeleteSessionArgs) => {
+      const target = tauriRuntimeTarget(args.executionHostId)
+      if (target) {
+        try {
+          return readRuntimeAiVaultDeleteSessionResponse(
+            await callRuntimeRpcResponse<unknown>(
+              target,
+              'aiVault.deleteSession',
+              runtimeAiVaultDeleteSessionParams(args),
+              {
+                wake: true,
+                expectedEnvironmentPairingRevision: args.expectedEnvironmentPairingRevision
+              }
+            ),
+            args.agent
+          )
+        } catch (error) {
+          if (error instanceof RuntimeRpcCallError) {
+            return readRuntimeAiVaultDeleteSessionResponse(error.response, args.agent)
+          }
+          throw error
+        }
+      }
       if (!addressesOwnRuntime(args.executionHostId)) {
         return { outcome: 'rejected', agent: args.agent, reason: 'non-local-host' }
       }

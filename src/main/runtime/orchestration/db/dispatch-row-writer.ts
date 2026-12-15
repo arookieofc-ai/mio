@@ -9,9 +9,9 @@ export const DISPATCH_CONTEXT_CLAIM_SQL = `INSERT INTO dispatch_contexts (
   id, run_id, task_id, contract_version, launch_token_hash,
   assignee_handle, assignee_pane_key, assignee_mio_session_id, process_incarnation,
   creator_dispatch_id, creator_handle, creator_pane_key, creator_mio_session_id,
-  creator_turn_source, status, failure_count, depth, dispatched_at
+  creator_turn_source, creator_answer_delivery_id, status, failure_count, depth, dispatched_at
 )
-SELECT ?, run_id, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'dispatched', ?, ?, datetime('now')
+SELECT ?, run_id, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'dispatched', ?, ?, datetime('now')
 FROM tasks
 WHERE id = ? AND status = 'ready'
   AND NOT EXISTS (
@@ -39,9 +39,9 @@ WHERE id = ? AND status = 'ready'
 const STARTING_DISPATCH_CONTEXT_SQL = `INSERT INTO dispatch_contexts (
    id, run_id, task_id, contract_version, launch_token_hash, retry_of_dispatch_id,
    creator_dispatch_id, creator_handle, creator_pane_key, creator_mio_session_id,
-   creator_turn_source, depth, status, failure_count, dispatched_at, follow_up_of_dispatch_id,
+   creator_turn_source, creator_answer_delivery_id, depth, status, failure_count, dispatched_at, follow_up_of_dispatch_id,
    origin_ref, for_message_id, chat_lineage
- ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, datetime('now'), ?, ?, ?, ?)`
+ ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, datetime('now'), ?, ?, ?, ?)`
 
 const REMOTE_DISPATCH_ATTACHMENT_SQL = `INSERT INTO remote_dispatch_attachments (
    dispatch_id, home_run_id, task_id, home_peer_fingerprint, protocol_version, runtime_epoch, depth
@@ -72,6 +72,7 @@ export function claimDispatchContextRow(
     creatorPaneKey?: string | null
     creatorMioSessionId?: MioSessionId | null
     creatorTurnSource?: DispatchCreatorTurnSource | null
+    creatorAnswerDeliveryId?: string | null
     priorFailures: number
     depth: number
     taskId: string
@@ -94,6 +95,7 @@ export function claimDispatchContextRow(
       params.creatorPaneKey ?? null,
       params.creatorMioSessionId ?? null,
       params.creatorTurnSource ?? null,
+      params.creatorAnswerDeliveryId ?? null,
       params.priorFailures,
       params.depth,
       params.taskId,
@@ -121,6 +123,7 @@ export function insertStartingDispatchContextRow(
     creatorPaneKey?: string | null
     creatorMioSessionId?: MioSessionId | null
     creatorTurnSource?: DispatchCreatorTurnSource | null
+    creatorAnswerDeliveryId?: string | null
     priorFailures: number
     followUpOfDispatchId?: string | null
     originRef?: string | null
@@ -141,6 +144,7 @@ export function insertStartingDispatchContextRow(
     params.creatorPaneKey ?? null,
     params.creatorMioSessionId ?? null,
     params.creatorTurnSource ?? null,
+    params.creatorAnswerDeliveryId ?? null,
     params.depth,
     params.priorFailures,
     params.followUpOfDispatchId ?? null,

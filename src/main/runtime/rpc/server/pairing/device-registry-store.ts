@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { removeStaleDurableWriteTempFiles } from '../../../../filesystem/durable-file-write'
 import { DEVICE_REGISTRY_FILENAME } from './mobile-pairing-files'
 import { withoutEphemeralRows } from './ephemeral-device-rows'
-import { DeviceRegistryWriter } from './device-registry-disk-merge'
+import { DeviceRegistryWriter, mergeDeviceRegistrySave } from './device-registry-disk-merge'
 import { isPairedMobileDevice, type DeviceEntry } from './device-entry'
 import { usesLegacyE2EE } from './device-sighting'
 
@@ -20,6 +20,17 @@ export class DeviceRegistryStore {
   private registryLostRows = false
   private corruptFilePending = false
   protected pendingLastSeenFlush: NodeJS.Timeout | null = null
+  protected pendingLastSeenFlushDueAt = Number.POSITIVE_INFINITY
+  protected inFlightLastSeenFlush: Promise<void> | null = null
+  /** First sightings must retry if a deferred flush fails transiently. */
+  protected deferredRetryPending = false
+  /** Incremented on foreground saves and external edits to invalidate an older async flush stage. */
+  protected writeGeneration = 0
+  protected dirtyGeneration = 0
+  protected persistedGeneration = 0
+  protected retryEpoch = 0
+  /** Wall-clock time each live device was last successfully published to disk. */
+  protected readonly lastPublishedSightingAt = new Map<string, number>()
   private readonly writer: DeviceRegistryWriter
   private onPairedDevicesChanged: (() => void) | null = null
   private pairedDevicesKey = ''
@@ -63,6 +74,7 @@ export class DeviceRegistryStore {
       clearTimeout(this.pendingLastSeenFlush)
       this.pendingLastSeenFlush = null
     }
+    this.pendingLastSeenFlushDueAt = Number.POSITIVE_INFINITY
   }
 
   /** Auth checks see a disk removal (an admin revoke) within a second; `fresh` planners see it now. */
@@ -72,6 +84,7 @@ export class DeviceRegistryStore {
       const adopted = this.writer.adoptExternalEdits(this.devices, options)
       if (adopted) {
         this.devices = adopted
+        this.writeGeneration++
         this.publishPairedDevicesChange(adopted)
       }
     }
@@ -88,6 +101,7 @@ export class DeviceRegistryStore {
     if (this.devices.length !== read.devices.length) {
       this.saveOrLog({ durable: true }, 'drop session-only devices after restart', read.devices)
     }
+    this.seedLoadedSightingTimes(this.devices)
     this.pairedDevicesKey = pairedDevicesKeyOf(this.devices)
   }
 
@@ -120,17 +134,99 @@ export class DeviceRegistryStore {
     before: readonly DeviceEntry[] = this.devices
   ): DeviceEntry[] {
     this.assertReadable()
+    const savedDirtyGeneration = this.dirtyGeneration
+    let reconciled = false
+    const reconcile = (written: DeviceEntry[]): void => {
+      if (reconciled) {
+        return
+      }
+      reconciled = true
+      this.writeGeneration++
+      this.persistedGeneration = savedDirtyGeneration
+      this.recordPublishedAt(written, Date.now())
+      // Every save includes current timestamps, making a pending deferred flush redundant.
+      this.cancelPendingLastSeenFlush()
+      this.deferredRetryPending = false
+      // Memory takes the write before listeners run, so a listener reads the devices it was told of.
+      this.devices = written
+      this.publishPairedDevicesChange(written)
+    }
     const written = this.writer.write(before, devices, {
       ...options,
       backupCorrupt: this.corruptFilePending,
       onCorruptBackedUp: () => {
         this.corruptFilePending = false
+      },
+      // Strict writes may throw on post-rename dir sync; reconcile once before surfacing the error.
+      onPublished: reconcile
+    })
+    reconcile(written)
+    return written
+  }
+
+  protected async saveDeferredAsync(
+    snapshotDevices: readonly DeviceEntry[],
+    batchWriteGeneration: number,
+    batchDirtyGeneration: number,
+    batchRetryEpoch: number
+  ): Promise<'published' | 'stale'> {
+    this.assertReadable()
+    return this.writer.writeAsync(snapshotDevices, snapshotDevices, {
+      backupCorrupt: this.corruptFilePending,
+      onCorruptBackedUp: () => {
+        this.corruptFilePending = false
+      },
+      isValid: () => this.writeGeneration === batchWriteGeneration,
+      onPublished: (persisted) => {
+        if (this.writeGeneration !== batchWriteGeneration) {
+          return
+        }
+        const merged = mergeDeviceRegistrySave(
+          snapshotDevices,
+          this.devices,
+          {
+            devices: persisted,
+            unreadable: false,
+            doubtful: false,
+            lostRows: false,
+            corruptFilePending: false
+          },
+          this.writer.getRemovedIds()
+        )
+        this.devices = merged
+        this.recordPublishedAt(persisted, Date.now())
+        if (batchDirtyGeneration > this.persistedGeneration) {
+          this.persistedGeneration = batchDirtyGeneration
+        }
+        if (batchRetryEpoch === this.retryEpoch) {
+          this.deferredRetryPending = false
+        }
+        this.publishPairedDevicesChange(merged)
       }
     })
-    // Every save includes current timestamps, making a pending refresh redundant.
-    this.cancelPendingLastSeenFlush()
-    this.publishPairedDevicesChange(written)
-    return written
+  }
+
+  private seedLoadedSightingTimes(devices: readonly DeviceEntry[]): void {
+    for (const device of devices) {
+      if (device.lastSeenAt > 0 && !this.lastPublishedSightingAt.has(device.deviceId)) {
+        this.lastPublishedSightingAt.set(device.deviceId, device.lastSeenAt)
+      }
+    }
+  }
+
+  private recordPublishedAt(devices: readonly DeviceEntry[], publishedAt: number): void {
+    const liveIds = new Set<string>()
+    for (const device of devices) {
+      liveIds.add(device.deviceId)
+      if (device.lastSeenAt > 0) {
+        this.lastPublishedSightingAt.set(device.deviceId, publishedAt)
+      }
+    }
+    for (const deviceId of this.lastPublishedSightingAt.keys()) {
+      if (!liveIds.has(deviceId)) {
+        this.lastPublishedSightingAt.delete(deviceId)
+      }
+    }
   }
 
   private publishPairedDevicesChange(devices: readonly DeviceEntry[]): void {

@@ -76,6 +76,7 @@ function revokedLiveSummary(summary: AgentSessionStatusSummary): AgentSessionSta
     !summary.hostExecutionOwned &&
     !summary.stopping &&
     !summary.restartResume &&
+    !summary.steering &&
     summary.runtimePermission === null
   ) {
     return null
@@ -85,6 +86,7 @@ function revokedLiveSummary(summary: AgentSessionStatusSummary): AgentSessionSta
     hostExecutionPhase: _phase,
     stopping: _stopping,
     restartResume: _restartResume,
+    steering: _steering,
     ...retained
   } = summary
   return { ...retained, runtimePermission: null }

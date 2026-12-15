@@ -193,6 +193,7 @@ export async function createCloudLinkedMioProfile(
   args: CreateCloudLinkedMioProfileArgs
 ): Promise<CreateCloudLinkedMioProfileResult> {
   const active = ensureActiveMioProfile(userDataPath)
+  const currentAuth = () => getCurrentMioProfileAuthStatus(userDataPath)
   if (isMioCloudDevAuthEnabled()) {
     const result = createDevCloudLinkedMioProfile(active, userDataPath, args)
     if (result.status !== 'created') {
@@ -203,7 +204,7 @@ export async function createCloudLinkedMioProfile(
     }
     return {
       status: 'created',
-      auth: getCurrentMioProfileAuthStatus(userDataPath),
+      auth: currentAuth(),
       activeProfileId: result.list.activeProfileId,
       profiles: result.list.profiles,
       profile: result.list.profile
@@ -225,17 +226,14 @@ export async function createCloudLinkedMioProfile(
       (session) => createMioCloudProfile(configState.config, session, args)
     )
     if (operation.status !== 'ok') {
-      return {
-        status: 'reconnect-required',
-        auth: getMioProfileAuthStatusFromProfile(active, userDataPath)
-      }
+      return { status: 'reconnect-required', auth: currentAuth() }
     }
     const created = operation.value
     const list = createCloudLinkedMioProfileRecord(created.cloud, { name: args.name }, userDataPath)
     signInCloudSession(list.profile.id, userDataPath, created)
     return {
       status: 'created',
-      auth: getCurrentMioProfileAuthStatus(userDataPath),
+      auth: currentAuth(),
       activeProfileId: list.activeProfileId,
       profiles: list.profiles,
       profile: list.profile
@@ -243,7 +241,7 @@ export async function createCloudLinkedMioProfile(
   } catch (error) {
     return {
       status: 'failed',
-      auth: getCurrentMioProfileAuthStatus(userDataPath),
+      auth: currentAuth(),
       error: error instanceof Error ? error.message : String(error)
     }
   }
@@ -254,6 +252,7 @@ export async function selectCurrentMioProfileOrg(
   orgId: string
 ): Promise<SelectMioProfileOrgResult> {
   const active = ensureActiveMioProfile(userDataPath)
+  const currentAuth = () => getCurrentMioProfileAuthStatus(userDataPath)
   if (isMioCloudDevAuthEnabled()) {
     const result = selectDevMioCloudOrg(active, userDataPath, orgId)
     if (result.status !== 'updated') {
@@ -264,7 +263,7 @@ export async function selectCurrentMioProfileOrg(
     }
     return {
       status: 'selected',
-      auth: getCurrentMioProfileAuthStatus(userDataPath),
+      auth: currentAuth(),
       activeProfileId: result.list.activeProfileId,
       profiles: result.list.profiles
     }
@@ -285,21 +284,18 @@ export async function selectCurrentMioProfileOrg(
       orgId
     })
     if (!list) {
-      return {
-        status: 'reconnect-required',
-        auth: getMioProfileAuthStatusFromProfile(active, userDataPath)
-      }
+      return { status: 'reconnect-required', auth: currentAuth() }
     }
     return {
       status: 'selected',
-      auth: getCurrentMioProfileAuthStatus(userDataPath),
+      auth: currentAuth(),
       activeProfileId: list.activeProfileId,
       profiles: list.profiles
     }
   } catch (error) {
     return {
       status: 'failed',
-      auth: getCurrentMioProfileAuthStatus(userDataPath),
+      auth: currentAuth(),
       error: error instanceof Error ? error.message : String(error)
     }
   }

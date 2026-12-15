@@ -115,10 +115,24 @@ export function createTabsBulkCloseActions(
           (tab) => selected.has(tab.id) && !isTabClosePending(tab.id)
         )
       )
-      const retire = editorTabsRetirement(set, get, before, tabs)
       closeRetiringTabs(set, get, tabs)
+      const waiting = tabs.filter((tab) => isPendingTab(tab.id))
+      if (waiting.length < tabs.length) {
+        // Tabs closed here retire now, as when none waits on main: a server tab closing on its
+        // layout beside them must not hold their host close until its frame redrew them (#68892).
+        editorTabsRetirement(
+          set,
+          get,
+          before,
+          tabs.filter((tab) => !waiting.includes(tab))
+        )()
+      }
+      if (waiting.length === 0) {
+        return
+      }
+      const retire = editorTabsRetirement(set, get, before, waiting)
       const retireAfterAnswers = (): void => {
-        const pending = tabs.filter((tab) => isPendingTab(tab.id)).map((tab) => tab.id)
+        const pending = waiting.filter((tab) => isPendingTab(tab.id)).map((tab) => tab.id)
         if (pending.length > 0) {
           afterPendingTabs(pending, retireAfterAnswers)
         } else {

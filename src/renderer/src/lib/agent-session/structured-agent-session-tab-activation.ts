@@ -52,7 +52,9 @@ export function activateStructuredAgentSessionTab(args: {
   state.activateTab(tab.id, { worktreeId: args.worktreeId })
   state.setActiveTabType('agent-session', args.worktreeId)
   requestNativeChatComposerFocus(tab.id)
-  activateStructuredAgentSessionTabOnOwner(args.worktreeId, tab.entityId, args.target)
+  activateStructuredAgentSessionTabOnOwner(args.worktreeId, tab.entityId, args.target, {
+    shownHere: true
+  })
   if (args.flashPane) {
     flashChatPaneRim(tab.id)
   }
@@ -64,19 +66,20 @@ export function activateStructuredAgentSessionTabOnOwner(
   worktreeId: string,
   sessionId: string,
   target?: RuntimeClientTarget,
-  options?: { callerOnly?: boolean }
+  options?: { callerOnly?: boolean; shownHere?: boolean }
 ): void {
   const environmentId = runtimeEnvironmentIdOrLocalUnlessTwin(useAppStore.getState(), worktreeId)
-  void callRuntimeRpc(
-    target ?? runtimeTargetForOwnerEnvironment(environmentId),
-    'session.tabs.activate',
-    {
-      worktree: toRuntimeWorktreeSelector(worktreeId),
-      tabId: `agent-session:${sessionId}`,
-      // Why both: navigation scopes new hosts to this client; notifyClients:false protects old hosts.
-      ...(options?.callerOnly ? { notifyClients: false, navigation: 'caller' as const } : {})
-    }
-  )
+  const owner = target ?? runtimeTargetForOwnerEnvironment(environmentId)
+  void callRuntimeRpc(owner, 'session.tabs.activate', {
+    worktree: toRuntimeWorktreeSelector(worktreeId),
+    tabId: `agent-session:${sessionId}`,
+    // Why both: navigation scopes new hosts to this client; notifyClients:false protects old hosts.
+    ...(options?.callerOnly
+      ? { notifyClients: false, navigation: 'caller' as const }
+      : options?.shownHere && owner.kind === 'local'
+        ? { navigation: 'caller' as const }
+        : {})
+  })
 }
 
 export function activateStructuredAgentSessionById(args: {

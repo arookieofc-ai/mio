@@ -107,7 +107,8 @@ export function moveTabToNewPaneColumn(args: {
 export function moveTabToGroup(
   args: { worktreeId: string; unifiedTabId: string; groupId: string; index?: number },
   dropUnifiedTab = useAppStore.getState().dropUnifiedTab,
-  completion?: TabDropCompletion
+  completion?: TabDropCompletion,
+  onOwnerSettled?: () => void
 ): 'owner' | 'moved' | false {
   const { worktreeId, unifiedTabId, groupId, index } = args
   const at = index === undefined ? {} : { index }
@@ -116,7 +117,8 @@ export function moveTabToGroup(
     dropTabThroughLayoutOwner(
       worktreeId,
       { kind: 'move', tabId: unifiedTabId, groupId, ...at },
-      completion
+      completion,
+      onOwnerSettled
     )
   ) {
     return 'owner'

@@ -44,7 +44,7 @@ import {
 } from './runtime-rpc-long-poll'
 
 import {
-  type MobilePairingOffer,
+  type MobileRelayPairingOfferInFlight,
   type MobileRelayPairingProvider,
   type MioRuntimeRpcServerOptions,
   type PairingOfferUnavailable,
@@ -110,13 +110,7 @@ export class RuntimeRpcState {
   // Why: lets an automatic mint install a provider whose launch-time construction failed.
   protected mobileRelayPairingProviderInstaller: (() => Promise<unknown>) | null = null
   protected mobileRelayPairingOfferQueue: Promise<void> = Promise.resolve()
-  protected mobileRelayPairingOfferInFlight: {
-    generation: number
-    createdByDeviceId: string | undefined
-    address: string | null
-    rotate: boolean
-    request: Promise<MobilePairingOffer>
-  } | null = null
+  protected mobileRelayPairingOfferInFlight: MobileRelayPairingOfferInFlight | null = null
   protected mobilePairingOfferGeneration = 0
   protected onUnpairedDeviceAuthFailure: (() => void) | null = null
   protected onPairedDevicesChanged: (() => void) | null = null
@@ -244,7 +238,7 @@ export class RuntimeRpcState {
         .some(
           (device) =>
             device.lastSeenAt > 0 &&
-            device.pairingReach !== 'this-computer' &&
+            device.pairingReach === 'network' &&
             (!this.ignoreLegacyBootstrapRuntimeExposure ||
               device.scope === 'mobile' ||
               device.restoresNetworkExposure === true)

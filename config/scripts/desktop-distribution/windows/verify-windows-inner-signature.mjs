@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { isDirectInvocation } from '../../tool-invocation/script-entry-detection.mjs'
 
 export const DEFAULT_EXPECTED_SIGNER =
   'CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US'
@@ -203,6 +203,6 @@ export function main(argv = process.argv.slice(2)) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectInvocation(import.meta.url, process.argv[1])) {
   main()
 }

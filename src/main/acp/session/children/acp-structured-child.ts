@@ -21,6 +21,7 @@ export type AcpStructuredChild = Pick<
   | 'closeRequested'
   | 'failureClose'
   | 'journalClosed'
+  | 'modelResume'
   | 'historyCatchUp'
   | 'ended'
   | 'exitObservedAt'

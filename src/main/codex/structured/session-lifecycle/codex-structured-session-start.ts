@@ -42,6 +42,7 @@ import {
   reportedCodexThreadOptions
 } from '../catalog/codex-structured-service-tier'
 import { readCodexConfiguredLaunchDefaults } from '../launch/codex-configured-launch-defaults'
+import { captureCodexLaunchedCli } from '../launch/codex-launched-cli-freshness'
 import {
   assertCodexConnectionOpen,
   codexSessionLifecycle,
@@ -94,31 +95,27 @@ export async function openCodexStructuredSession(
     acquisitions.assertCurrent(sessionId, attempt)
     assertCodexConnectionOpen(connection, sessionId)
   }
+  const wait = <T>(promise: Promise<T>): Promise<T> =>
+    waitForPromiseWithSignal(promise, openInput.signal)
   current()
-  await waitForPromiseWithSignal(
-    initializeCodexAppServerConnection(connection, null),
-    openInput.signal
-  )
+  const init = await wait(initializeCodexAppServerConnection(connection, null))
   current()
-  const mcpOff = launch.readOnly
-    ? await waitForPromiseWithSignal(codexReadOnlyMcpOff(connection, launch.cwd), openInput.signal)
-    : null
+  const mcpOff = launch.readOnly ? await wait(codexReadOnlyMcpOff(connection, launch.cwd)) : null
   // Codex merges headers by server name, including servers from managed config.
   if (launch.directSsh) {
-    const { names } = await waitForPromiseWithSignal(
+    const { names } = await wait(
       readCodexLaunchMcpServers(
         connection,
         launch.cwd,
         'Could not check Codex for a mio_ssh conflict.'
-      ),
-      openInput.signal
+      )
     )
     if (names.includes('mio_ssh')) {
       throw new Error('The mio_ssh tool name is already in use.')
     }
   }
   current()
-  const threadLaunch = await waitForPromiseWithSignal(
+  const threadLaunch = await wait(
     withCodexSkillRootsThreadConfig(
       connection,
       mcpOff ? { ...launch, threadConfig: { ...launch.threadConfig, ...mcpOff } } : launch,
@@ -126,23 +123,21 @@ export async function openCodexStructuredSession(
         sessionId,
         ...(deps.logger ? { logger: deps.logger } : {})
       }
-    ),
-    openInput.signal
+    )
   )
   current()
   const commandEnv = {
     ...launch.commandEnv,
     ...(launch.visuals ? { [NATIVE_CHAT_SCRATCH_DIR_ENV]: launch.visuals.folder } : {})
   }
-  const opened = await waitForPromiseWithSignal(
+  const opened = await wait(
     openCodexThread(
       connection,
       { ...threadLaunch, commandEnv },
       // Long rollout/MCP setup relies on the host ceiling and cancellation unless a timeout is supplied.
       deps.requestTimeoutMs ?? null,
       openInput.signal
-    ),
-    openInput.signal
+    )
   )
   current()
   start.setPrimaryThreadId(opened.threadId)
@@ -157,7 +152,7 @@ export async function openCodexStructuredSession(
     (returnedTurns.length > 0 || (launch.resumeThreadId !== null && !opened.supersededThreadId))
   ) {
     const sink = input.events
-    await waitForPromiseWithSignal(
+    await wait(
       withStructuredHistoryInvocation(attempt, openInput.signal, (signal) =>
         catchUpCodexThread({
           connection,
@@ -174,15 +169,14 @@ export async function openCodexStructuredSession(
           ...(deps.requestTimeoutMs !== undefined ? { timeoutMs: deps.requestTimeoutMs } : {}),
           ...(deps.logger ? { logger: deps.logger } : {})
         })
-      ),
-      openInput.signal
+      )
     )
     current()
   }
   // The agent's own state first; the replay released after it only fills in content.
   const kept: KeptCodexSnapshot =
-    keptRunning && translator
-      ? await waitForPromiseWithSignal(
+    keptRunning && translator && !opened.ephemeral
+      ? await wait(
           openKeptCodexState({
             connection,
             translator,
@@ -197,19 +191,21 @@ export async function openCodexStructuredSession(
                 threadId,
                 error
               })
-          }),
-          openInput.signal
+          })
         )
       : { turns: [], spawns: [] }
   current()
   const keptTurns = kept.turns
-  const configured =
-    opened.serviceTier === undefined
-      ? await waitForPromiseWithSignal(
-          readCodexConfiguredLaunchDefaults(connection, deps.requestTimeoutMs, launch.cwd),
-          openInput.signal
-        )
-      : null
+  const [configured, launchedCli] = await wait(
+    Promise.all([
+      opened.serviceTier === undefined
+        ? readCodexConfiguredLaunchDefaults(connection, deps.requestTimeoutMs, launch.cwd)
+        : null,
+      launch.remoteAgent
+        ? undefined
+        : captureCodexLaunchedCli(launch, init, sessionId, connection.relay, attempt.freshness)
+    ])
+  )
   current()
   const serviceTier =
     opened.serviceTier === undefined
@@ -220,9 +216,11 @@ export async function openCodexStructuredSession(
   const catalogAccess = codexAcquireCatalogAccess(deps, launch, sessionId)
   const session: CodexSession = {
     ...(launch.readOnly ? { readOnly: launch.readOnly } : {}),
+    ...(opened.ephemeral ? { ephemeral: true as const } : {}),
     events: input.events,
     account: start.account,
     codexHome: launch.codexHome,
+    launchedCli,
     connection,
     ...codexSessionLifecycle(input.fence, generation, launch.remoteAgent),
     threadId: opened.threadId,

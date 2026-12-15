@@ -1,6 +1,8 @@
 import type { Store } from '../persistence/loading-store/store'
-import { beginProfileShutdownCheckpoint } from '../persistence/profile-shutdown-checkpoint'
-import { flushMiodProfileStoreForShutdown } from '../miod/host-lifecycle/miod-lifecycle'
+import {
+  beginProfileShutdownCheckpoint,
+  flushMiodProfileStoreForShutdown
+} from '../persistence/profile-shutdown-checkpoint'
 
 /** Capture acquired profile resources even when activation fails before runtime construction. */
 export class BackendCoreProfileShutdown {

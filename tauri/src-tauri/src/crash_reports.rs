@@ -440,7 +440,7 @@ fn format_crash_report_text(
         lines.push("--- end user notes ---".to_string());
     }
     format_diagnostic_lines(&mut lines, diagnostic);
-    lines.join("\n")
+    crate::diagnostics::redact_file_urls(&lines.join("\n"))
 }
 
 fn failure_message(error: &str) -> Value {

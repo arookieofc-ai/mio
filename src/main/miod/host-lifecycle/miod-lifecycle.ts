@@ -12,6 +12,7 @@ import {
 } from '../../backend/service-composition'
 import type { MiodManagedStopInstance } from '../../../shared/remote-runtime/miod-lifecycle/miod-stop-request'
 import { acquireMiodInstanceLock } from '../instance-lock/miod-instance-lock'
+import { setJournalRetirementDesktop } from '../../native-chat/agent-session-journal/journal-legacy-retirement-desktop'
 import {
   markMiodRunFailed,
   miodRunFailed,
@@ -268,6 +269,8 @@ export async function startMiodWithHost<T extends object>(
       )
     }
   })
+  // Until guest detection succeeds, retirement has no desktop permission.
+  await setJournalRetirementDesktop(instanceLock, desktopLauncherChannel).catch(() => {})
   const previous = instanceLock.previousUnexpectedExit
   recordMiodPreviousUnexpectedExit(previous)
   if (previous) {
@@ -308,20 +311,4 @@ export async function startMiodWithHost<T extends object>(
     },
     checkpoint
   )
-}
-
-export async function flushMiodProfileStoreForShutdown(
-  store: { flushFinalOrThrowAsync(): Promise<void>; freezeWritesAsync(): Promise<void> },
-  paneGrids?: { flushPaneGrids(): Promise<void> | null } | null
-): Promise<void> {
-  // A pane's grid still inside its write burst joins the final save.
-  const flushing = paneGrids?.flushPaneGrids()
-  if (flushing) {
-    await flushing
-  }
-  try {
-    await store.flushFinalOrThrowAsync()
-  } finally {
-    await store.freezeWritesAsync()
-  }
 }

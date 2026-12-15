@@ -73,7 +73,7 @@ export function isCurrentEditorSourceWorkspace(
   )
 }
 
-export function openEditorSource(
+export async function openEditorSource(
   filePath: string,
   line: number,
   column: number,
@@ -105,7 +105,7 @@ export function openEditorSource(
     (file) => normalizeRuntimePathForComparison(file.filePath) === pathKey
   )
   const editorPath = existing?.filePath ?? filePath
-  const id = state.openFile(
+  const opened = state.openFile(
     {
       filePath: editorPath,
       relativePath: existing?.relativePath ?? relativePath,
@@ -115,21 +115,26 @@ export function openEditorSource(
       ...(library ? { readOnly: true } : {}),
       mode: 'edit'
     },
-    { executionHostId, focusEditor: true, suppressActiveRuntimeFallback: environmentId === null }
+    {
+      executionHostId,
+      focusEditor: true,
+      suppressActiveRuntimeFallback: environmentId === null,
+      requireSelectionForResult: true
+    }
   )
+  const id = typeof opened === 'string' ? opened : await opened
   const next = useAppStore.getState()
-  if (
-    !next.openFiles.some(
-      (file) =>
-        file.id === id &&
-        file.worktreeId === worktreeId &&
-        (file.runtimeEnvironmentId ?? null) === environmentId
-    )
-  ) {
+  const view = next.openFiles.find(
+    (file) =>
+      file.id === id &&
+      file.worktreeId === worktreeId &&
+      (file.runtimeEnvironmentId ?? null) === environmentId
+  )
+  if (!view) {
     return
   }
   if (!isWorkspaceSelected(next, { worktreeId, executionHostId })) {
     next.setActiveWorktree(worktreeId, executionHostId)
   }
-  scheduleEditorLineReveal(useAppStore.getState, editorPath, line, column, id)
+  scheduleEditorLineReveal(useAppStore.getState, view.filePath, line, column, view.id)
 }

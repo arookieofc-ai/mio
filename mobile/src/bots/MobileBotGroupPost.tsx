@@ -21,6 +21,7 @@ import { MobileBotGroupTurn, type MobileBotGroupSession } from './MobileBotGroup
 export function MobileBotGroupPost({
   message,
   client,
+  hostKey,
   botFolderById,
   sessions,
   fontScale,
@@ -29,6 +30,7 @@ export function MobileBotGroupPost({
 }: {
   message: BotGroupMessage
   client: RpcClient
+  hostKey?: string
   botFolderById: ReadonlyMap<string, string | undefined>
   sessions: ReadonlyMap<string, MobileBotGroupSession>
   fontScale: number
@@ -73,6 +75,7 @@ export function MobileBotGroupPost({
           key={turn.operationId}
           turn={turn}
           client={client}
+          hostKey={hostKey}
           folderId={botFolderById.get(turn.botId)}
           session={sessions.get(turn.sessionId)}
           fontScale={fontScale}

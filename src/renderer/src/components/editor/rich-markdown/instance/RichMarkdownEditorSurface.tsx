@@ -13,6 +13,7 @@ import { RichMarkdownAnnotationOverlay } from '../review/RichMarkdownAnnotationO
 import { RichMarkdownReviewNoteLayer } from '../review/RichMarkdownReviewNoteLayer'
 import { RichMarkdownReviewRailActions } from '../review/RichMarkdownReviewRailActions'
 import { RichMarkdownTableControls } from '../tables/RichMarkdownTableControls'
+import { RichMarkdownTableOfContentsCollapse } from '../viewport/RichMarkdownTableOfContentsCollapse'
 import type { DocLinkMenuRow, DocLinkMenuState } from '../doc-links/rich-markdown-commands'
 import type {
   SlashCommand,
@@ -197,13 +198,17 @@ export function RichMarkdownEditorSurface({
 }: RichMarkdownEditorSurfaceProps): React.JSX.Element {
   return (
     <div className="rich-markdown-editor-layout">
-      {showTableOfContents ? (
+      <RichMarkdownTableOfContentsCollapse
+        open={showTableOfContents}
+        editor={editor}
+        scrollContainerRef={scrollContainerRef}
+      >
         <MarkdownTableOfContentsPanel
           items={tableOfContentsItems}
           onClose={onCloseTableOfContents ?? (() => {})}
           onNavigate={onNavigateTableOfContentsItem}
         />
-      ) : null}
+      </RichMarkdownTableOfContentsCollapse>
       <div
         ref={rootRef}
         onBlur={onFocusLeave}

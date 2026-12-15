@@ -37,9 +37,11 @@ import {
   type AcpLaunchInvocationDeps
 } from '../launch/acp-structured-launch-resolution'
 import {
-  readSessionModels,
+  acpListingAuthContext,
+  readAcpProbeSessionModels,
   type AcpModelCatalogConnection,
-  type AcpModelCatalogSessionConnection
+  type AcpModelCatalogSessionConnection,
+  type AcpReadSessionModelsResult
 } from './acp-listing-session-models'
 import { AcpAgentExitedError } from '../transport/acp-errors'
 import { signedOutAsUnavailable } from './acp-listing-signed-out'
@@ -184,9 +186,10 @@ export function createAcpModelCatalogProbe(
                   ...spec.args({ fullAccess: false, pluginDirs: [], model }),
                   ...(folderArgs && folder ? folderArgs(folder.path) : [])
                 ]
+                const auth = acpListingAuthContext(env, antigravityChatAuth, args, launch.cwd)
                 return await runAgentModelCatalogSession<
                   AcpModelCatalogSessionConnection,
-                  Awaited<ReturnType<typeof readSessionModels>>
+                  AcpReadSessionModelsResult
                 >(
                   () =>
                     (listingProcess = gate.retain(
@@ -196,38 +199,19 @@ export function createAcpModelCatalogProbe(
                       )
                     )),
                   (connection, ready) =>
-                    readSessionModels(
+                    readAcpProbeSessionModels({
                       spec,
                       listing,
                       connection,
-                      sessionCwd,
+                      workspace: sessionCwd,
                       operation,
-                      options?.selectedModels,
-                      model,
-                      spec.dialect.effortChangesModel ? ready : undefined,
-                      (result) =>
-                        publish?.(
-                          {
-                            ...result,
-                            models: [...result.models],
-                            attemptedModels: [...result.attemptedModels],
-                            origin: 'probe',
-                            complete: false
-                          },
-                          true
-                        ),
-                      publish?.defer && publish.demanded
-                        ? {
-                            defer: (read, known) =>
-                              publish.defer?.(
-                                () => ({ ...read(), origin: 'probe', complete: false }),
-                                known
-                              ),
-                            demanded: publish.demanded
-                          }
-                        : undefined,
-                      (sessionId) => started.push(sessionId)
-                    ),
+                      selectedModels: options?.selectedModels,
+                      launchedModel: model,
+                      ready,
+                      publish,
+                      onSessionStarted: (sessionId) => started.push(sessionId),
+                      authContext: auth
+                    }),
                   run
                 )
               } finally {

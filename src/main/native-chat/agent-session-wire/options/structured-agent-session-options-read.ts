@@ -26,6 +26,7 @@ import { journalOpenReadRefusal } from '../../agent-session-journal/replay/journ
 import {
   confirmedCurrentOptions,
   structuredAgentSessionCapabilityView,
+  structuredAgentSessionInputCapabilities,
   type StructuredAgentSessionLiveOptions,
   type StructuredAgentSessionRestingOptions as RestingOptions
 } from './structured-agent-session-option-models'
@@ -294,12 +295,12 @@ export async function readStructuredAgentSessionOptions(
             supported: false,
             reason: 'unsupported'
           }),
-    conversationCommands: capabilities?.compact ? ['clear', 'compact'] : ['clear'],
-    ...(capabilities?.compact && capabilities.compactInstructions
-      ? { compactInstructions: true }
-      : {}),
-    // Live children may narrow declared capabilities, never expand them.
-    acceptsImages: capabilities?.imagePrompts === true && options.acceptsImages !== false,
+    ...structuredAgentSessionInputCapabilities(
+      capabilities,
+      agents.definition(agent)?.liveSteerCommand,
+      live,
+      options
+    ),
     ...structuredAgentSessionThreadGoalReport(
       capabilities?.threadGoal === true,
       goalSource.goal,

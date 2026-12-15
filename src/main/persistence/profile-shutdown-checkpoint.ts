@@ -13,3 +13,19 @@ export function beginProfileShutdownCheckpoint(
   )
   return checkpoint
 }
+
+export async function flushMiodProfileStoreForShutdown(
+  store: { flushFinalOrThrowAsync(): Promise<void>; freezeWritesAsync(): Promise<void> },
+  paneGrids?: { flushPaneGrids(): Promise<void> | null } | null
+): Promise<void> {
+  // A pane's grid still inside its write burst joins the final save.
+  const flushing = paneGrids?.flushPaneGrids()
+  if (flushing) {
+    await flushing
+  }
+  try {
+    await store.flushFinalOrThrowAsync()
+  } finally {
+    await store.freezeWritesAsync()
+  }
+}

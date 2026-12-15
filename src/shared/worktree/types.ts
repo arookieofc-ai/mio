@@ -172,6 +172,8 @@ export type WorktreeMetadataFields = {
   mobileDiffReview?: MobileDiffReviewState
   automationProvenance?: AutomationWorkspaceProvenance
   cliProvenance?: CliWorkspaceProvenance
+  /** Orchestration dispatch provenance stamped at create; survives re-parent and Move to Project. */
+  orchestrationProvenance?: OrchestrationWorkspaceProvenance
 }
 
 /** Only CLI-created workspaces carry this; missing means not CLI-created, including older rows. */
@@ -182,6 +184,12 @@ export type CliWorkspaceProvenance = {
   callerTerminalHandle?: string
   /** Agent requested via `--agent`, when one was passed. */
   startupAgent?: TuiAgent
+}
+
+/** Task provenance stamped when an orchestration worker dispatch creates a workspace. */
+export type OrchestrationWorkspaceProvenance = {
+  taskId: string
+  orchestrationRunId?: string
 }
 
 export type WorkspaceCreatorProvenance =

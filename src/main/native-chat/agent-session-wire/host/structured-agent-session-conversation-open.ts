@@ -27,6 +27,7 @@ import type {
   StructuredAgentSessionHostDeps,
   StructuredAgentSessionHostSession
 } from './structured-agent-session-host-types'
+import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 
 export type OpenedStructuredAgentSessionConversation = {
   session: StructuredAgentSessionHostSession
@@ -39,6 +40,17 @@ export type StructuredAgentSessionConversationOpenDeps = {
   >
   journalDatabase: JournalSqlDatabase
   logger: StructuredAgentSessionHostDeps['logger']
+  agents?: Pick<StructuredAgentRegistry, 'registration'>
+}
+
+/** A chat whose last run ended while no agent of this app held it. */
+export type StructuredAgentSessionGoneRun = {
+  record: AgentSessionConversationView
+  journal: AgentSessionJournal
+  logger: StructuredAgentSessionHostDeps['logger']
+  assertCurrent?: () => void
+  /** Aborted when the chat closes or the host stops. */
+  signal?: AbortSignal
 }
 
 /** Acquisition retains prior death evidence because reservation clears it. */

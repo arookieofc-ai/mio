@@ -106,6 +106,27 @@ export async function releaseSessionRoute(
   return released
 }
 
+export function routeHasOwnedAcquisition(
+  routes: Map<string, SessionRoute>,
+  sessionId: string
+): boolean {
+  const route = routes.get(sessionId)
+  return (
+    ((route?.state === 'stopped' || route?.state === 'kill-delivered') && !!route.acquisition) ||
+    route?.registration.adapter.hasOwnedAcquisition?.(sessionId) === true
+  )
+}
+
+export function stoppedRouteAcquisition(
+  routes: Map<string, SessionRoute>,
+  sessionId: string
+): StructuredAgentSessionAcquisitionReceipt | undefined {
+  const route = routes.get(sessionId)
+  return route?.state === 'stopped' || route?.state === 'kill-delivered'
+    ? route.acquisition
+    : undefined
+}
+
 /** Retain the terminal writer evidence until the host durably acknowledges release. */
 export async function stopSessionRoute(
   route: SessionRoute,

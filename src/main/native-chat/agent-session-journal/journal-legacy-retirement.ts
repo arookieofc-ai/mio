@@ -8,8 +8,7 @@ import {
 import {
   legacyDestinationIdentity,
   legacyFilePresent,
-  legacyCompanionsPresent,
-  removeLeftoverLegacyCompanions
+  legacyCompanionsPresent
 } from './journal-legacy-retirement-files'
 import type { LegacySourceHeld, LegacySourceRetiring } from './journal-legacy-retirement-state'
 import {
@@ -23,12 +22,12 @@ import {
   legacyProofFailureOutcome,
   type LegacyJournalRetirementOutcome
 } from './journal-legacy-retirement-outcome'
-import { LEGACY_JOURNAL_RETIREMENT_DELETES } from './journal-legacy-retirement-deletion'
+import { journalRetirementDesktop } from './journal-legacy-retirement-desktop'
+import { legacyJournalRetirementDeletes } from './journal-legacy-retirement-deletion'
 import type { JournalSqlReaderPool } from './journal-sql-reader-pool'
 import type { JournalSqlConversions } from './journal-sql-conversions'
 import { JournalLegacyProof, type LegacyProofObservation } from './journal-legacy-proof'
 import {
-  absorbedWal,
   deletedBefore,
   observeLegacySource,
   heldFor,
@@ -67,8 +66,6 @@ export class JournalLegacyRetirement {
   private observed: (LegacyProofObservation & { walBytes: string }) | undefined
   // The first finished walk this launch: a retry walks only from saved progress, so counts less.
   private finishedWalk: FinishedWalk | undefined
-  // Removing the side files a removal cut short left, after the main file was gone.
-  private leftovers = false
 
   constructor(
     private readonly directory: string,
@@ -80,12 +77,13 @@ export class JournalLegacyRetirement {
     conversions: Pick<JournalSqlConversions, 'ensure'>,
     boundary: () => Promise<boolean>,
     private readonly report: (error: unknown) => void,
-    private readonly ownsProfile = () => ownsMiodProfileDirectory(directory),
+    private readonly ownsProfile = () =>
+      ownsMiodProfileDirectory(directory, journalRetirementDesktop()),
     private readonly lock = acquireJournalLegacyFileLock,
     rest: (started: number) => Promise<void> = async () => {},
     private readonly eligibility = createJournalLegacyFileEligibility(),
     private readonly version = journalRunningMioVersion(),
-    private readonly deletes = LEGACY_JOURNAL_RETIREMENT_DELETES
+    private readonly deletes = legacyJournalRetirementDeletes(directory)
   ) {
     this.filename = journalDatabasePath(directory)
     this.reporter = new LegacyJournalRetirementReporter(writer, version, deletes)
@@ -112,8 +110,6 @@ export class JournalLegacyRetirement {
       if (error instanceof JournalLegacyIneligibleError && !this.done) {
         this.done = true
         await this.outcome({ outcome: 'deferred', defer: 'unsupported_storage' }).catch(() => {})
-      } else if (this.leftovers) {
-        await this.outcome({ outcome: 'deferred', defer: 'leftover_files' }).catch(() => {})
       } else {
         const failed = legacyProofFailureOutcome(
           error,
@@ -150,23 +146,12 @@ export class JournalLegacyRetirement {
     if ((!present || this.version !== null) && !this.ownsProfile()) {
       return this.launchReport.defer('not_owner', this.deletes)
     }
-    // No other Mio runs this profile while we hold its lock, so an absent original stays absent.
     if (!present) {
       const { reported, retirement } = await readRetirementState(this.writer)
       this.reporter.saved(reported)
       if (await legacyCompanionsPresent(this.filename)) {
-        // Finishing a removal cut short deletes too, so a build that keeps the file keeps these.
-        if (!this.deletes) {
-          this.done = true
-          return this.outcome({ outcome: 'deferred', defer: 'leftover_files' })
-        }
-        this.leftovers = true
-        await removeLeftoverLegacyCompanions(this.filename, absorbedWal(retirement))
-        // A WAL this store never proved absorbed stays, so the file isn't fully gone.
-        if (await legacyCompanionsPresent(this.filename)) {
-          this.done = true
-          return this.outcome({ outcome: 'deferred', defer: 'leftover_files' })
-        }
+        this.done = true
+        return this.outcome({ outcome: 'deferred', defer: 'leftover_files' })
       }
       this.done = true
       return this.outcome({ outcome: deletedBefore(retirement) ? 'deleted_before' : 'absent' })
@@ -266,9 +251,9 @@ export class JournalLegacyRetirement {
       lease = await this.lock(this.filename, signal)
       // Checked again while held: from here no SQLite connection can open or write the original.
       if (
+        !(await legacySourceUnchanged(this.filename, this.directory, observation)) ||
         !lease.held() ||
-        !this.ownsProfile() ||
-        !(await legacySourceUnchanged(this.filename, this.directory, observation))
+        !this.ownsProfile()
       ) {
         return this.later()
       }
@@ -292,6 +277,9 @@ export class JournalLegacyRetirement {
       }
     }
     // Reported once the lock and the reader gate are released: reporting waits on the writer.
+    if (this.done && (await legacyCompanionsPresent(this.filename))) {
+      return this.outcome({ ...removal, outcome: 'deferred', defer: 'leftover_files' })
+    }
     await this.outcome(removal)
   }
 

@@ -1,3 +1,4 @@
+import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-session-adapter-deps'
 import type { AcpSessionEvent } from '../protocol/acp-session-events'
 import type { SessionUpdate } from '../generated/acp-protocol.generated'
 import { acpWithCurrentMode } from '../options/acp-select-choices'
@@ -6,11 +7,43 @@ import type { AcpStructuredSession } from '../session/acp-structured-session-con
 import { asReattachHistory } from '../history/acp-reattach-history'
 
 /** Updates that change the session's options, each of which reports them to the chat. */
-export function reportsAcpOptions(update: SessionUpdate): boolean {
+function reportsAcpOptions(update: SessionUpdate): boolean {
   return (
     update.sessionUpdate === 'config_option_update' ||
     update.sessionUpdate === 'current_mode_update'
   )
+}
+
+export function reportAcpReadySessionUpdate(
+  session: AcpStructuredSession,
+  event: AcpSessionEvent,
+  onEvent: AcpStructuredSessionAdapterDeps['onEvent'],
+  steeringChanged: boolean
+): void {
+  if (
+    event.kind !== 'known' ||
+    event.notification.sessionId !== session.lane.translator.providerSessionId
+  ) {
+    return
+  }
+  if (!reportsAcpOptions(event.notification.update) && !steeringChanged) {
+    return
+  }
+  const { options, sessionId, fence, acquisitionGeneration, permissionModes } = session
+  if (event.notification.update.sessionUpdate === 'config_option_update' && options.writing === 0) {
+    void session.modelResume?.sync()
+  }
+  onEvent?.({
+    type: 'options-reported',
+    sessionId,
+    fence,
+    acquisitionGeneration,
+    reportedOptions: options.observedCurrent(permissionModes),
+    ...(options.dialect.steerCommand
+      ? { steering: options.hasSteerCommand ? ('inject' as const) : ('queue' as const) }
+      : {}),
+    catalogListing: { models: options.read().models }
+  })
 }
 
 /** Update options before journaling so synchronous reads see the latest frame. */
@@ -19,14 +52,25 @@ export function routeAcpSessionEvent(
   event: AcpSessionEvent,
   at: number,
   reattaching = false
-): void {
+): boolean {
+  let steeringChanged = false
   if (
     event.kind === 'known' &&
     event.notification.sessionId === session.lane.translator.providerSessionId
   ) {
     const { update } = event.notification
+    const receipt = !reattaching ? session.options.steerReceipt : undefined
+    if (
+      receipt &&
+      update.sessionUpdate === 'agent_message_chunk' &&
+      update.content.type === 'text' &&
+      (update.content.text === receipt || update.content.text === `${receipt}\n`)
+    ) {
+      session.options.steerReceipt = undefined
+      return false
+    }
     if (update.sessionUpdate === 'available_commands_update') {
-      session.options.adoptCommands(update.availableCommands)
+      steeringChanged = session.options.adoptCommands(update.availableCommands)
     } else if (update.sessionUpdate === 'config_option_update') {
       session.options.adoptConfigOptions(update.configOptions)
     } else if (update.sessionUpdate === 'current_mode_update') {
@@ -37,7 +81,7 @@ export function routeAcpSessionEvent(
     }
   }
   if (absorbsAcpModelCommandOutput(session.options, event)) {
-    return
+    return steeringChanged
   }
   const { translator } = session.lane
   session.lane.apply(
@@ -49,4 +93,5 @@ export function routeAcpSessionEvent(
         )
       : translator.sessionEvent(event, at)
   )
+  return steeringChanged
 }

@@ -1,3 +1,5 @@
+import type { MobileSessionController } from './use-mobile-session-controller'
+import type { useWorkspaceExecutionHost } from '../navigation/workspace-execution-host'
 import { useCallback, useMemo, useRef } from 'react'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import { recomputeOn } from '../hooks/recompute-on'
@@ -7,33 +9,36 @@ import {
   structuredSessionOpenFailure,
   type StructuredSessionOpenFailure
 } from '../../../src/shared/agent-session/view/open-structured-agent-session'
-import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import { mobileStructuredSessionOpenMessage } from './native-chat/agent-session/mobile-structured-session-open-message'
 import { openMobileStructuredSession } from './native-chat/agent-session/open-mobile-structured-session'
 import { openMobileAgentMessageTerminal } from './tabs/mobile-agent-message-terminal'
-import type { MobileSessionKeyboardStateModel } from '../terminal/session/input-controls/use-mobile-session-keyboard-state'
 import { chatPaneKey } from '../../../src/shared/agent-session/view/structured-agent-session-projection'
 
 export function useMobileAgentMessageNavigation(
-  client: RpcClient | null,
-  navigate: (worktreeId: string, paneKey: string) => void,
-  sourceKey: string,
-  showToast: (message: string, duration?: number) => void,
-  {
+  controller: MobileSessionController,
+  executionHost: ReturnType<typeof useWorkspaceExecutionHost>
+) {
+  const {
+    client,
+    hostId,
     worktreeId,
+    activeSessionTab,
+    showToast,
     activeSessionTabIdRef,
     selectedSessionTabIdRef,
     sessionTabsRef,
     pendingSelectionRef
-  }: Pick<
-    MobileSessionKeyboardStateModel,
-    | 'worktreeId'
-    | 'activeSessionTabIdRef'
-    | 'selectedSessionTabIdRef'
-    | 'sessionTabsRef'
-    | 'pendingSelectionRef'
-  >
-) {
+  } = controller
+  const sourceKey = JSON.stringify([hostId, executionHost, worktreeId, activeSessionTab?.id])
+  const navigate = useCallback(
+    (senderWorktreeId: string, paneKey: string) => {
+      const execution = executionHost ? `&executionHost=${encodeURIComponent(executionHost)}` : ''
+      controller.router.push(
+        `/h/${encodeURIComponent(hostId)}/session/${encodeURIComponent(senderWorktreeId)}?paneKey=${encodeURIComponent(paneKey)}${execution}`
+      )
+    },
+    [controller.router, hostId, executionHost]
+  )
   // A chat only a newer Mio on this computer reopens says so as the shared update line.
   const hostUpdateLine = useHostUpdateToast().message
   const scope = useRef<{ active: boolean; attempt?: { key: string } }>({ active: false })

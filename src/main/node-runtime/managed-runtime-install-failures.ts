@@ -4,7 +4,6 @@ import {
   sanitizeAgentFailureDetail,
   stripAnsiControlSequences
 } from '../../shared/source-control/ai/generation/commit-message-agent-output'
-import { redactString } from '../../shared/observability/redactor'
 import type { ManagedRuntimeStartFailure } from './managed-runtime-release'
 
 /** The whole archive downloaded and its hash isn't the pinned one: the release itself differs. */
@@ -49,16 +48,13 @@ export function startFailureText(failure: ManagedRuntimeStartFailure): string {
     case 'timeout':
       return `It timed out after ${Math.round(failure.timeoutMs / 1000)} seconds.`
     case 'version': {
-      const answered = sanitizeAgentFailureDetail(
-        redactString(stripAnsiControlSequences(failure.answered))
-      )
+      const answered = sanitizeAgentFailureDetail(stripAnsiControlSequences(failure.answered))
       return `It answered as version ${answered ?? 'unknown'}, expected ${failure.expected}.`
     }
     case 'exit': {
       const { code, signal } = failure.exit
       const status = code !== null ? `code ${code}` : `signal ${signal ?? 'unknown'}`
-      const stderr = redactString(stripAnsiControlSequences(failure.stderr))
-      const detail = sanitizeAgentFailureDetail(excerptAgentFailureOutput('', stderr))
+      const detail = sanitizeAgentFailureDetail(excerptAgentFailureOutput('', failure.stderr))
       return detail ? `It exited with ${status}: ${detail}` : `It exited with ${status}.`
     }
   }

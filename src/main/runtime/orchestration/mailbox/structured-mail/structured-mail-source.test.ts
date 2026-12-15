@@ -4,7 +4,10 @@ import '../../db/contract-constants'
 import '../../db/messages/mailbox-routing-page'
 import '../../db/dispatch-row-writer'
 import { structuredMailSource } from './structured-mail-source'
-import { isConversationReport } from '../../../../external-conversations/external-conversation-turn-opener'
+import {
+  isConversationReport,
+  openerAnswerDeliveryId
+} from '../../../../external-conversations/external-conversation-turn-opener'
 import type { DispatchStatus } from '../../db/orchestration-records'
 
 describe('structured mail conversation routing', () => {
@@ -109,4 +112,109 @@ it("sends the owner's answer to an item question a thread asked back to that thr
   } finally {
     db.close()
   }
+})
+
+describe('structured mail answerDeliveryId coalescing', () => {
+  let db: OrchestrationDb | null = null
+  afterEach(() => {
+    db?.close()
+    db = null
+  })
+
+  function batchFor(deliveryIds: readonly (string | undefined)[], sameWorker = false) {
+    db?.close()
+    db = new OrchestrationDb(':memory:')
+    const current = db
+    const run = current.createRun({
+      objective: 'thread work',
+      coordinatorHandle: 'term_coordinator',
+      coordinatorPaneKey: null
+    })
+    const messages = deliveryIds.map((answerDeliveryId, index) => {
+      const task = current.createTask({ runId: run.id, spec: `work-${index}` })
+      const handle = sameWorker ? 'term_worker_shared' : `term_worker_${index}`
+      const dispatch = current.createDispatchContext({
+        taskId: task.id,
+        assigneeHandle: handle,
+        creator: {
+          kind: 'terminal',
+          handle: 'term_coordinator',
+          turnSource: 'connector',
+          ...(answerDeliveryId ? { answerDeliveryId } : {})
+        },
+        maxDepth: Number.MAX_SAFE_INTEGER
+      })
+      const message = current.insertMessage({
+        runId: run.id,
+        from: handle,
+        to: `run:${run.id}`,
+        subject: `Done ${index}`,
+        type: 'worker_done',
+        payload: JSON.stringify({ taskId: task.id, dispatchId: dispatch.id, outcome: 'succeeded' }),
+        senderDispatchId: dispatch.id
+      })
+      current.db
+        .prepare(`UPDATE dispatch_contexts SET status = 'completed' WHERE id = ?`)
+        .run(dispatch.id)
+      return message
+    })
+    const source = (batch: readonly (typeof messages)[number][]) =>
+      structuredMailSource({
+        db: current,
+        mailboxHandle: `run:${run.id}`,
+        dispatchId: null,
+        batch,
+        senderSnapshot: (sender) => ({ name: sender.address, agent: null })
+      })
+    return {
+      messages,
+      source,
+      from: source(messages)
+    }
+  }
+
+  const conversation = { source: 'slack', externalId: 'T1:C1:1712.1:UBOT' }
+
+  it('carries answerDeliveryId when every coalesced worker finished the same delivery', () => {
+    const result = batchFor(['d-same', 'd-same'])
+    expect(
+      openerAnswerDeliveryId(
+        { kind: 'message', role: 'user', blocks: [], from: result.from },
+        conversation
+      )
+    ).toBe('d-same')
+    expect(result.from.senders.map((sender) => sender.answerDeliveryId)).toEqual([
+      'd-same',
+      'd-same'
+    ])
+    for (const message of result.messages) {
+      expect(result.source([message]).senders[0]?.answerDeliveryId).toBe('d-same')
+    }
+  })
+
+  it('fails closed when coalesced workers came from different deliveries (different or same handle)', () => {
+    for (const sameWorker of [false, true]) {
+      const result = batchFor(['d-teammate', 'd-owner'], sameWorker)
+      expect(
+        openerAnswerDeliveryId(
+          { kind: 'message', role: 'user', blocks: [], from: result.from },
+          conversation
+        )
+      ).toBeUndefined()
+      expect(result.source([result.messages[0]!]).senders[0]?.answerDeliveryId).toBe('d-teammate')
+      expect(result.source([result.messages[1]!]).senders[0]?.answerDeliveryId).toBe('d-owner')
+    }
+  })
+
+  it('fails closed when any coalesced worker has no delivery id', () => {
+    const result = batchFor(['d-teammate', undefined], true)
+    expect(
+      openerAnswerDeliveryId(
+        { kind: 'message', role: 'user', blocks: [], from: result.from },
+        conversation
+      )
+    ).toBeUndefined()
+    expect(result.source([result.messages[0]!]).senders[0]?.answerDeliveryId).toBe('d-teammate')
+    expect(result.source([result.messages[1]!]).senders[0]?.answerDeliveryId).toBeUndefined()
+  })
 })

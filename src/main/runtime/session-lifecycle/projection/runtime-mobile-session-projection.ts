@@ -1,6 +1,5 @@
 import { frameAgentStatus } from './frame-agent-status'
 import {
-  normalizeCompatibleAgentStatusEntryForOwner,
   normalizeCompatibleAgentTitleForOwner,
   resolveCompatibleAgentTypeForOwner
 } from '../../../../shared/agent-status/title/agent-title-owner'
@@ -14,22 +13,19 @@ import type {
 import { isTerminalLeafId, makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { resolveTerminalTabTitle } from '../../../../shared/workspace-layout/tab-groups/tab-title-resolution'
 import { indexAgentStatusRowsByPaneKey } from '../../../agent-hooks/runtime/agent-status-pane-index'
-import {
-  demoteRuntimeMobileAgentStatus,
-  renewRuntimeMobileAgentStatusFromPtyTitle,
-  selectRuntimeHookAgentRowForPane
-} from './runtime-mobile-agent-status-projection'
+import { selectRuntimeHookAgentRowForPane } from './runtime-mobile-agent-status-projection'
 import { finalizeRuntimeMobileSessionTabsResult } from './runtime-mobile-session-result-finalization'
 import { withStructuredChatStatus } from './runtime-mobile-structured-tab-status'
 import type { RuntimeMobileSessionProjectionHost } from './runtime-mobile-session-projection-contract'
 import {
   getLatestAgentCandidateTitle,
   getLeafDisplayRecord,
-  getPtyDisplayRecord,
-  terminalTitleBlocksExplicitAgentStatus
+  getPtyDisplayRecord
 } from '../../workspaces/process-listing/runtime-worktree-status-projection'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { projectRuntimeMobileSessionTitle } from './runtime-mobile-session-title-projection'
+import { runtimeMobileSessionAppliedSessionOptions } from './runtime-mobile-session-applied-options'
+import { resolveRuntimeMobileTerminalAgentStatus } from './runtime-mobile-session-terminal-agent-status'
 
 export function projectRuntimeMobileSessionTabs(
   snapshot: RuntimeMobileSessionTabsSnapshot,
@@ -192,60 +188,15 @@ export function projectRuntimeMobileSessionTabs(
         (acceptedRow?.payload.state === 'done' && tab.agentStatus.state === 'done'))
         ? host.buildPtyStatus(statusPty, tab, null, retainedAgentStatus, getHookRowsForPane)
         : null
-    const normalizedTabAgentStatus = resolvedHostProjection
-      ? resolvedHostProjection.agentStatus
-        ? {
-            ...resolvedHostProjection.agentStatus,
-            // The hook-built projection passes a null handle and omits orchestration; paired clients nest workers by the renderer row's.
-            ...(tab.agentStatus?.terminalHandle
-              ? { terminalHandle: tab.agentStatus.terminalHandle }
-              : {}),
-            ...(tab.agentStatus?.orchestration
-              ? { orchestration: tab.agentStatus.orchestration }
-              : {}),
-            updatedAt: Math.max(
-              resolvedHostProjection.agentStatus.updatedAt,
-              tab.agentStatus?.updatedAt ?? 0
-            )
-          }
-        : null
-      : renewRuntimeMobileAgentStatusFromPtyTitle(
-          tab.agentStatus
-            ? normalizeCompatibleAgentStatusEntryForOwner(
-                {
-                  ...tab.agentStatus,
-                  ...(hookProviderSession ? { providerSession: hookProviderSession } : {})
-                },
-                ownerAgent,
-                ownerOptions
-              )
-            : null,
-          statusPty,
-          { preserveQuestionUnderShellTitle: true }
-        )
-    // Live prompt/tool status must survive non-agent titles or interactivePrompt disappears.
-    const hasLiveAgentSignal =
-      normalizedTabAgentStatus?.interactivePrompt != null ||
-      normalizedTabAgentStatus?.toolName != null
-    // A title renew already dated against the hook (e.g. ConPTY's spawn-time shell title) cannot re-demote it (#32467).
-    const hookOutlivedAdjudicatedTitle =
-      normalizedTabAgentStatus?.state !== 'done' &&
-      statusPty?.lastOscTitleEpochMs != null &&
-      liveTitleEvidence === (statusPty.lastOscTitle?.trim() || null)
-    // Only shell/management proves release; neutral Terminal/editor/cwd titles cannot justify done that fights clients' live status.
-    const keepFullAgentStatus =
-      normalizedTabAgentStatus &&
-      (hookOutlivedAdjudicatedTitle ||
-        !terminalTitleBlocksExplicitAgentStatus(liveTitleEvidence) ||
-        hasLiveAgentSignal)
-    const agentStatus = keepFullAgentStatus
-      ? { agentStatus: normalizedTabAgentStatus }
-      : // Idle titles drop stale working spinners but retain transcript identity for native chat.
-        normalizedTabAgentStatus?.agentType != null
-        ? {
-            agentStatus: demoteRuntimeMobileAgentStatus(normalizedTabAgentStatus, statusPty)
-          }
-        : null
+    const agentStatus = resolveRuntimeMobileTerminalAgentStatus({
+      tabStatus: tab.agentStatus,
+      resolvedHostProjection,
+      ownerAgent,
+      ownerOptions,
+      hookProviderSession,
+      statusPty,
+      liveTitleEvidence
+    })
     // PTY handles survive renderer graph syncs; epoch-bound leaf handles do not.
     const terminalPty = liveLeafPtyId
       ? host.recordPty(liveLeafPtyId, snapshot.worktree, {
@@ -306,6 +257,7 @@ export function projectRuntimeMobileSessionTabs(
       ...(tab.launchDraftCreatedAt !== undefined
         ? { launchDraftCreatedAt: tab.launchDraftCreatedAt }
         : {}),
+      ...runtimeMobileSessionAppliedSessionOptions(terminalPty, host),
       isActive: tab.isActive,
       ...(terminalHandle
         ? { status: 'ready' as const, terminal: terminalHandle }

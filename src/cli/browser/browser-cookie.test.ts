@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { BrowserCookieSetResult } from '../../shared/browser/runtime/runtime-browser-contracts'
 import type { HandlerContext } from '../dispatch/dispatch'
 import { BROWSER_COOKIE_HANDLERS } from './browser-cookie'
 
@@ -36,7 +37,7 @@ describe('browser cookie flags', () => {
         ['value', 'abc'],
         [flag, value]
       ],
-      { success: true }
+      { set: true } satisfies BrowserCookieSetResult
     )
 
     await expect(run).rejects.toThrow(`Missing value for --${flag}`)
@@ -48,6 +49,40 @@ describe('browser cookie flags', () => {
 
     await run
 
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('reports success from the host set field', async () => {
+    const { run } = runCookieHandler(
+      'cookie set',
+      [
+        ['name', 'session'],
+        ['value', 'abc']
+      ],
+      { set: true } satisfies BrowserCookieSetResult
+    )
+
+    await run
+
+    expect(String(vi.mocked(console.log).mock.calls.at(-1)?.[0])).toBe('Cookie "session" set')
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('exits non-zero when the host reports the cookie was not set', async () => {
+    const { run } = runCookieHandler(
+      'cookie set',
+      [
+        ['name', 'session'],
+        ['value', 'abc']
+      ],
+      { set: false } satisfies BrowserCookieSetResult
+    )
+
+    await run
+
+    expect(String(vi.mocked(console.log).mock.calls.at(-1)?.[0])).toBe(
+      'Failed to set cookie "session"'
+    )
     expect(process.exitCode).toBe(1)
   })
 })

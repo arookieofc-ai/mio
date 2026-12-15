@@ -59,6 +59,8 @@ export type StructuredAgentSessionConversationDelivery = {
   /** Settle edges affect status/steer holds without rows or renewed idle activity. */
   afterSettleEdge: (sessionId: string, journal: AgentSessionJournal) => void
   dispose: () => void
+  /** Whether a committed send is still waiting for its delivery pass. */
+  hasPendingWake: (sessionId: string) => boolean
   /** After an account switch; see `retireStructuredAgentSessionChildOnOtherAccount`. */
   offAccount: (sessionId: string, committed: () => boolean) => Promise<void>
   adoptOpened: (
@@ -293,6 +295,7 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       afterCommit(sessionId, journal)
     },
     adoptOpened,
+    hasPendingWake: (sessionId) => wakesQueued.has(sessionId),
     offAccount: (sessionId, committed) =>
       retireStructuredAgentSessionChildOnOtherAccount(sessionId, {
         committed,

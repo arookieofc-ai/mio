@@ -1,4 +1,8 @@
 import { killWithDescendantSweep } from '../../pty/process-retirement/pty-descendant-termination'
+import {
+  hangUpPosixPtyRoot,
+  shouldHangUpPosixPtyRoot
+} from '../../pty/process-retirement/posix-pty-root-hangup'
 import { excludeShellBackgroundJobs } from '../../pty/process-retirement/pty-shell-job-preservation'
 import { terminateShutdownDescendants } from '../sessions/terminal-descendant-shutdown'
 import type { Session } from '../sessions/session'
@@ -141,13 +145,25 @@ export class TerminalSessionTeardown {
   /** Immediate close must reach detached tools even when startup did not identify an agent. */
   private async forceKillPlainShellSession(sessionId: string, session: Session): Promise<void> {
     session.beginTermination()
+    const ownsRoot = (): boolean => this.sessions.get(sessionId) === session && session.isAlive
+    let hangUpRoot = false
     await killWithDescendantSweep(session.pid, () => {}, {
-      ownsRoot: () => this.sessions.get(sessionId) === session && session.isAlive,
+      ownsRoot,
       terminateOwnedTree: () => session.terminateOwnedTree(),
       terminateDescendants: (snapshot) =>
-        terminateShutdownDescendants(snapshot, session.shellIsRootChild),
+        terminateShutdownDescendants(snapshot, session.shellIsRootChild).then((verdict) => {
+          hangUpRoot = shouldHangUpPosixPtyRoot(verdict, session.shellIsRootChild)
+        }),
       awaitEscalation: true
     })
+    if (hangUpRoot) {
+      await hangUpPosixPtyRoot(
+        session.pid,
+        () => session.signal('SIGHUP'),
+        ownsRoot,
+        session.physicalCompletion
+      )
+    }
     await session.forceKillAndWaitForExit()
   }
 

@@ -15,6 +15,9 @@ export function startMiodSchedulers(
   startMiodAutomations(runtime, store, usage, registerCleanup)
   const cleanupRunner = startWorkspaceCleanupRunner(runtime, store)
   registerCleanup(() => cleanupRunner?.stop())
+  void store.gcStaleWorktreeMeta().catch((error) => {
+    console.warn('[worktrees] Failed to collect stale worktree metadata:', error)
+  })
 }
 
 /** A cleanup run mid-removal must finish before idle exit, like a pending automation run. */

@@ -825,7 +825,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.submoduleStatus': Schema94.GitSubmoduleStatus,
   'git.switchBranch': Schema95.GitSwitchBranch,
   'git.unstage': Schema94.GitFilePath,
-  'git.upstreamStatus': Schema95.GitTargetedRemote,
+  'git.upstreamStatus': Schema95.GitUpstreamStatusParams,
   'github.addIssueComment': Schema96.IssueComment,
   'github.addPRReviewComment': Schema97.PRReviewComment,
   'github.addPRReviewCommentReply': Schema97.PRReviewCommentReply,

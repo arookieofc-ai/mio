@@ -97,7 +97,7 @@ pub fn detect_installed_browsers() -> Vec<DetectedBrowser> {
         });
     }
 
-    if let Some(browser) = detect_firefox() {
+    if let Some(browser) = detect_firefox(true) {
         detected.push(browser);
     }
     if let Some(browser) = detect_safari() {
@@ -184,18 +184,32 @@ fn discover_chromium_profiles(browser_root: &Path) -> Vec<DetectedBrowserProfile
     }
 }
 
-fn detect_firefox() -> Option<DetectedBrowser> {
+fn detect_firefox(require_cookies: bool) -> Option<DetectedBrowser> {
     let root = firefox_profiles_root()?;
-    let profiles = discover_firefox_profiles(&root);
+    detect_firefox_in(&root, require_cookies)
+}
+
+fn detect_firefox_in(root: &Path, require_cookies: bool) -> Option<DetectedBrowser> {
+    let profiles = discover_firefox_profiles(root)
+        .into_iter()
+        .filter(|profile| {
+            let folder = root.join(&profile.directory);
+            folder.join("cookies.sqlite").is_file() || folder.join("places.sqlite").is_file()
+        })
+        .collect::<Vec<_>>();
     let selected_profile = profiles
         .iter()
         .find(|profile| {
             root.join(&profile.directory)
                 .join("cookies.sqlite")
                 .is_file()
-        })?
-        .directory
-        .clone();
+        })
+        .map(|profile| profile.directory.clone());
+    let selected_profile = match selected_profile {
+        Some(profile) => profile,
+        None if require_cookies => return None,
+        None => profiles.first()?.directory.clone(),
+    };
     Some(DetectedBrowser {
         family: "firefox".to_owned(),
         label: "Firefox".to_owned(),
@@ -316,7 +330,9 @@ fn is_safe_profile_directory(directory: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{discover_chromium_profiles, is_safe_profile_directory, profile_priority};
+    use super::{
+        detect_firefox_in, discover_chromium_profiles, is_safe_profile_directory, profile_priority,
+    };
     use serde_json::json;
     use std::fs;
 
@@ -349,5 +365,47 @@ mod tests {
         assert!(!is_safe_profile_directory("Profile/1"));
         assert!(!is_safe_profile_directory(""));
         assert_eq!(profile_priority("abc.default-release"), 0);
+    }
+
+    #[test]
+    fn firefox_detection_excludes_non_profile_folders() {
+        let root = tempfile::tempdir().expect("temporary directory");
+        let profile = root.path().join("abc.default-release");
+        fs::create_dir(&profile).expect("create profile");
+        fs::write(profile.join("cookies.sqlite"), b"").expect("write cookies");
+        for folder in [
+            "Crash Reports",
+            "Pending Pings",
+            "Profile Groups",
+            "user-backup",
+        ] {
+            fs::create_dir(root.path().join(folder)).expect("create non-profile folder");
+        }
+        fs::write(root.path().join("Profile Groups").join("store.sqlite"), b"")
+            .expect("write non-profile database");
+
+        let detected = detect_firefox_in(root.path(), true).expect("firefox detected");
+        assert_eq!(
+            detected
+                .profiles
+                .iter()
+                .map(|profile| profile.directory.as_str())
+                .collect::<Vec<_>>(),
+            vec!["abc.default-release"]
+        );
+        assert_eq!(detected.selected_profile, "abc.default-release");
+    }
+
+    #[test]
+    fn firefox_detection_includes_history_only_profiles_only_when_cookies_are_optional() {
+        let root = tempfile::tempdir().expect("temporary directory");
+        let profile = root.path().join("his.history-only");
+        fs::create_dir(&profile).expect("create profile");
+        fs::write(profile.join("places.sqlite"), b"").expect("write history");
+
+        assert!(detect_firefox_in(root.path(), true).is_none());
+        let detected = detect_firefox_in(root.path(), false).expect("history profile detected");
+        assert_eq!(detected.selected_profile, "his.history-only");
+        assert_eq!(detected.profiles.len(), 1);
     }
 }

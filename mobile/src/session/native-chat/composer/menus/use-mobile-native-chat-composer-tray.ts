@@ -34,6 +34,7 @@ import {
 
 /** The head queued card as an empty Cmd/Ctrl+Enter reaches it. */
 export type MobileNativeChatSteerHead = {
+  interrupts: boolean
   /** Whether the chord would press it now, read from the rendered queue. */
   steers: (alternateSteers: boolean) => boolean
   /** Runs its own Steer or Send; false where that press is unavailable. */
@@ -68,6 +69,7 @@ export function useMobileNativeChatComposerTray({
   workerApprovals
 }: {
   queued: MobileNativeChatQueuedMessagesProps & {
+    mailSteerInterrupts?: boolean
     /** One card list per conversation: a pending action in one never disables another's. */
     sessionKey: string
     /** Other agents' waiting mail, which the transcript draws instead of a card. */
@@ -98,6 +100,8 @@ export function useMobileNativeChatComposerTray({
     sessionKey,
     steerHeld,
     agentWorking,
+    steerInterrupts,
+    mailSteerInterrupts,
     agentMail,
     agentMailEditable
   } = queued
@@ -128,10 +132,21 @@ export function useMobileNativeChatComposerTray({
             edit: hasEdit ? editMail : undefined,
             editable,
             steerHeld: steerHeld === true,
-            agentWorking: agentWorking === true
+            agentWorking: agentWorking === true,
+            steerInterrupts: mailSteerInterrupts === true
           }
         : undefined,
-    [actions, onSend, onDelete, hasEdit, editMail, editable, steerHeld, agentWorking]
+    [
+      actions,
+      onSend,
+      onDelete,
+      hasEdit,
+      editMail,
+      editable,
+      steerHeld,
+      agentWorking,
+      mailSteerInterrupts
+    ]
   )
   const waitingAgentMail = useMemo(
     () =>
@@ -180,6 +195,7 @@ export function useMobileNativeChatComposerTray({
           steerHeld,
           headLight,
           agentWorking,
+          steerInterrupts,
           steerOrder
         })
       ),
@@ -187,9 +203,10 @@ export function useMobileNativeChatComposerTray({
       // Shares the cards' action guard, so a press here and on a card never overlap.
       waitingAgentMail,
       steerHead: {
+        interrupts: agentWorking === true && steerInterrupts === true,
         steers: (alternateSteers: boolean) => {
           const head = mobileNativeChatChordHeadId(
-            { cards: steerOrder, steerHeld, agentWorking, editor },
+            { cards: steerOrder, steerHeld, agentWorking, steerInterrupts, editor },
             alternateSteers
           )
           // A card whose own action is on its way would refuse the press, as desktop hides it then.
@@ -197,7 +214,7 @@ export function useMobileNativeChatComposerTray({
         },
         run: (alternateSteers: boolean) => {
           const head = mobileNativeChatChordHeadId(
-            { cards: steerOrder, steerHeld, agentWorking, editor },
+            { cards: steerOrder, steerHeld, agentWorking, steerInterrupts, editor },
             alternateSteers
           )
           return head !== null && actions.run(head, onSend)
@@ -227,6 +244,7 @@ export function useMobileNativeChatComposerTray({
       headLight,
       actions,
       agentWorking,
+      steerInterrupts,
       waitingAgentMail
     ]
   )

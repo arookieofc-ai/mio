@@ -1,5 +1,7 @@
 // Leaf ownership registry for store-free senders: only paired workspaces currently drawn by server-layout-frames take server intents.
 
+import type { PublishedWorkspaceLayout } from '../../../../../shared/workspace-layout/published-layout/workspace-layout-published'
+
 /** A workspace a server's frames draw, as `layout.apply` reaches that server's main. */
 export type ServerLayoutApplyRoute = {
   environmentId: string
@@ -9,6 +11,8 @@ export type ServerLayoutApplyRoute = {
   desktopTabId: (serverTabId: string) => string
   /** Draws the workspace from the server's frames again, over whatever the window drew. */
   redraw: () => void
+  /** The server's latest layout for this workspace, under the server's ids. */
+  serverLayout?: () => PublishedWorkspaceLayout | undefined
 }
 
 /** Whose main answered a layout intent, and whose frames show the answer. */

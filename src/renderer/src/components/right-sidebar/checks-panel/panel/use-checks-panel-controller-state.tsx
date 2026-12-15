@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useRef, useState, type SetStateAction } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useWorktreeGitOwnerTarget } from '../../source-control/sync/worktree-git-owner-target'
 import { useWorktreeGitCopyHostId } from '@/lib/workspace/ownership/worktree-git-copy'
 import { useAppStore } from '@/store/index'
+import { useStore } from 'zustand'
+import { getWorktreeOperationStore } from '../../source-control/panel/worktree-operation-store'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import type { AppState } from '@/store/types'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
@@ -21,19 +23,14 @@ import type {
   SourceControlActionRecipe,
   SourceControlLaunchActionId
 } from '../../../../../../shared/source-control/ai/recipes/source-control-ai-actions'
-import type { PRCheckDetail } from '../../../../../../shared/github/checks/check-types'
-import type { PRComment } from '../../../../../../shared/github/comments/comment-types'
 import type { PRRefreshErrorType } from '../../../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 import type { GitLabProjectRef } from '../../../../../../shared/gitlab/gitlab-types'
-import type { PRCommentsListSelectionClearRequest } from '../comments/pr-comments-list-selection'
 import {
   buildChecksPanelGitStatusContextKey,
   type ChecksPanelGitStatusSnapshot
 } from '../refresh/checks-panel-git-status-snapshot'
 import type { ChecksAgentComposerState, HostedReviewCreationSnapshot } from './panel-state-types'
-
-const EMPTY_CHECKS: PRCheckDetail[] = []
-const EMPTY_COMMENTS: PRComment[] = []
+import { useChecksPanelChecksCommentsState } from './use-checks-panel-checks-comments-state'
 
 export function useChecksPanelControllerState() {
   // The sidebar remains mounted while closed; stop hidden checks/comments/cwd polling.
@@ -77,6 +74,7 @@ export function useChecksPanelControllerState() {
   const isRemoteOperationActive = useAppStore((s) => s.isRemoteOperationActive)
   const pushBranch = useAppStore((s) => s.pushBranch)
   const syncBranch = useAppStore((s) => s.syncBranch)
+  const pullBranch = useAppStore((s) => s.pullBranch)
   const fetchUpstreamStatus = useAppStore((s) => s.fetchUpstreamStatus)
   const setRightSidebarOpen = useAppStore((s) => s.setRightSidebarOpen)
   const setRightSidebarTab = useAppStore((s) => s.setRightSidebarTab)
@@ -95,43 +93,7 @@ export function useChecksPanelControllerState() {
     activeWorktreeId ? readDetectedAgentsForWorktree(s, activeWorktreeId) : s.detectedAgentIds
   )
 
-  const [checksState, setChecksState] = useState<PRCheckDetail[] | null>(null)
-  const checks = checksState ?? EMPTY_CHECKS
-  // The GitLab parent pipeline from the same reply as its jobs; every other checks write clears it.
-  const [gitLabPipelineCheck, setGitLabPipelineCheck] = useState<PRCheckDetail | null>(null)
-  // Distinguish failed reads from No checks configured.
-  const [checksError, setChecksError] = useState<string | null>(null)
-  const setChecks = useCallback(
-    (next: PRCheckDetail[] | null, pipelineCheck: PRCheckDetail | null = null) => {
-      setChecksError(null)
-      setChecksState(next)
-      setGitLabPipelineCheck(pipelineCheck)
-    },
-    []
-  )
-  const [checksLoading, setChecksLoading] = useState(false)
-  const [{ data: commentsState, error: commentsError }, setCommentsRead] = useState<{
-    data: PRComment[] | null | undefined
-    error: string | null
-  }>({ data: undefined, error: null })
-  const comments = commentsState ?? EMPTY_COMMENTS
-  const setCommentsError = useCallback((error: string | null) => {
-    setCommentsRead((current) => (current.error === error ? current : { ...current, error }))
-  }, [])
-  const setComments = useCallback((next: SetStateAction<PRComment[]> | null | undefined) => {
-    setCommentsRead((current) => {
-      if (typeof next !== 'function') {
-        return { data: next, error: null }
-      }
-      const data = next(current.data ?? EMPTY_COMMENTS)
-      return current.data == null && data.length === 0 ? current : { data, error: null }
-    })
-  }, [])
-  const [commentsLoading, setCommentsLoading] = useState(false)
-  const commentsRef = useRef<PRComment[]>([])
-  const [commentsSelectionClearRequest, setCommentsSelectionClearRequest] =
-    useState<PRCommentsListSelectionClearRequest | null>(null)
-  const commentsSelectionClearTokenRef = useRef(0)
+  const checksCommentsState = useChecksPanelChecksCommentsState()
   const [emptyRefreshing, setEmptyRefreshing] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const refreshInFlightRef = useRef(false)
@@ -192,7 +154,6 @@ export function useChecksPanelControllerState() {
   // Fork MR pipelines live in the source project; fetch job traces from the MR project rather than the repo remote.
   const gitLabProjectRefRef = useRef<GitLabProjectRef | null>(null)
   const conflictSummaryRefreshKeyRef = useRef<string | null>(null)
-  commentsRef.current = comments
   const prGenerationRecords = useAppStore((s) => s.pullRequestGenerationRecords)
   const allocatePullRequestGenerationRequestId = useAppStore(
     (s) => s.allocatePullRequestGenerationRequestId
@@ -251,6 +212,11 @@ export function useChecksPanelControllerState() {
   // Route Git by workspace ownership rather than focused server.
   const ownerTarget = useWorktreeGitOwnerTarget(activeWorktreeId)
   const ownerCopyHostId = useWorktreeGitCopyHostId(activeWorktreeId)
+  // Read-only view of Source Control's record for this copy; Source Control owns marker retirement.
+  const mioRebase = useStore(
+    getWorktreeOperationStore(activeWorktreeId, ownerCopyHostId, activeWorktree?.instanceId),
+    (s) => s.mioRebase
+  )
   const repoConnectionId = repo?.connectionId?.trim() || null
   // Separate local host/WSL distros; remote IDs already scope SSH/runtime contexts.
   const localExecutionScope = useMemo<string | null>(() => {
@@ -281,6 +247,7 @@ export function useChecksPanelControllerState() {
   const panelContextKeyRef = useRef(panelContextKey)
   panelContextKeyRef.current = panelContextKey
   return {
+    ...checksCommentsState,
     rightSidebarOpen,
     rightSidebarTab,
     isPanelVisible,
@@ -304,6 +271,7 @@ export function useChecksPanelControllerState() {
     isRemoteOperationActive,
     pushBranch,
     syncBranch,
+    pullBranch,
     fetchUpstreamStatus,
     setRightSidebarOpen,
     setRightSidebarTab,
@@ -318,26 +286,6 @@ export function useChecksPanelControllerState() {
     setPRCommentReaction,
     resolveReviewThread,
     detectedAgentIds,
-    checks,
-    checksLoaded: checksState !== null,
-    gitLabPipelineCheck,
-    setChecks,
-    checksLoading,
-    setChecksLoading,
-    checksError,
-    setChecksError,
-    comments,
-    commentsLoaded: commentsState != null,
-    commentsUnavailable: commentsState === null,
-    setComments,
-    commentsError,
-    setCommentsError,
-    commentsLoading,
-    setCommentsLoading,
-    commentsRef,
-    commentsSelectionClearRequest,
-    setCommentsSelectionClearRequest,
-    commentsSelectionClearTokenRef,
     emptyRefreshing,
     setEmptyRefreshing,
     isRefreshing,
@@ -410,6 +358,7 @@ export function useChecksPanelControllerState() {
     ownerSettings,
     ownerTarget,
     ownerCopyHostId,
+    mioRebase,
     repoConnectionId,
     localExecutionScope,
     sshConnectionStatus,

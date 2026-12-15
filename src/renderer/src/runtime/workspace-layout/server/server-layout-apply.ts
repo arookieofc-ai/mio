@@ -10,8 +10,9 @@ import type { AppState } from '@/store/types'
 import type { LayoutApplyHandlers, WindowLayoutCommand } from '../commands/layout-apply-send'
 import { serverLayoutApplyRoute, type ServerLayoutApplyRoute } from './server-layout-apply-routes'
 import { serverEditorFileId } from './server-layout-frame-ids'
+import { closesOnServerLayout } from './server-rowless-tab-close'
 
-/** Server main accepts placement, pane resize/move, props/nonterminal names, chat panes, default-tabs marks and editor opens. Never send close/start/sleep/wake intents: local-window close assumes terminals already stopped, and terminal lifecycle needs server RPC side effects. */
+/** Server main accepts placement, pane resize/move, props/nonterminal names, chat panes, default-tabs marks, editor opens and closes of tabs session.tabs cannot name. Never send other close/start/sleep/wake intents: local-window close assumes terminals already stopped, and terminal lifecycle needs server RPC side effects. */
 export const SERVER_ROUTED_LAYOUT_COMMANDS = [
   'moveTab',
   'splitGroup',
@@ -25,7 +26,8 @@ export const SERVER_ROUTED_LAYOUT_COMMANDS = [
   'renameTab',
   'movePaneToNewTab',
   'setDefaultTabsApplied',
-  'openEditorTab'
+  'openEditorTab',
+  'closeTabs'
 ] as const satisfies readonly WindowLayoutCommand['type'][]
 
 type ServerRoutedCommand = Extract<
@@ -35,7 +37,11 @@ type ServerRoutedCommand = Extract<
 
 const ROUTED: ReadonlySet<string> = new Set(SERVER_ROUTED_LAYOUT_COMMANDS)
 
-function isServerRouted(command: WindowLayoutCommand): command is ServerRoutedCommand {
+function isServerRouted(
+  command: WindowLayoutCommand,
+  environmentId: string,
+  worktreeId: string
+): command is ServerRoutedCommand {
   // A terminal's own name goes by terminal.rename, which also names the server's terminal.
   if (command.type === 'renameTab' && command.kind === 'custom') {
     return !isWebTerminalSurfaceTabId(command.tabId)
@@ -43,6 +49,10 @@ function isServerRouted(command: WindowLayoutCommand): command is ServerRoutedCo
   // This desktop's guess that a launched agent exited must not clear the server's relaunch record.
   if (command.type === 'setTabProps' && command.clearLaunchAgent) {
     return false
+  }
+  // Editor tabs close by session.tabs.close, except one it lists no row for (#68892).
+  if (command.type === 'closeTabs') {
+    return closesOnServerLayout(environmentId, worktreeId, command.tabIds[0])
   }
   return ROUTED.has(command.type)
 }
@@ -66,7 +76,7 @@ export function serverLayoutApplyFor(
   command: WindowLayoutCommand,
   drawn: ServerMoveDrawnTabs = {}
 ): ServerLayoutApply | null {
-  if (!isServerRouted(command)) {
+  if (!isServerRouted(command, environmentId, worktreeId)) {
     return null
   }
   const route = serverLayoutApplyRoute(environmentId, worktreeId)
@@ -84,6 +94,11 @@ export function serverLayoutApplyFor(
   if (command.type === 'openEditorTab') {
     // A new tab has no server id yet: editor tab ids are kept, so the proposed one is the server's.
     return { route, command: serverEditorOpen(worktreeId, command) }
+  }
+  if (command.type === 'closeTabs') {
+    // A tab the server's frames never held is this desktop's alone to close.
+    const serverTabId = route.serverTabId(command.tabIds[0])
+    return serverTabId ? { route, command: { ...command, tabIds: [serverTabId] } } : null
   }
   const tabId = route.serverTabId(command.tabId)
   if (!tabId) {

@@ -144,6 +144,39 @@ public static class MioDesktopWin32 {
         return name != "tooltips_class32" && name != "#32768" && name != "SysShadow";
     }
 
+    // True when owner is in hwnd's owner chain; a dialog can be owned through another dialog, and the selected window can itself be owned.
+    private static bool IsOwnedBy(IntPtr hwnd, IntPtr owner) {
+        const uint ownerWindow = 4;
+        for (var depth = 0; depth < 16 && hwnd != IntPtr.Zero; depth++) {
+            hwnd = GetWindow(hwnd, ownerWindow);
+            if (hwnd == owner && owner != IntPtr.Zero) { return true; }
+        }
+        return false;
+    }
+
+    // The process hosting a control that input may go to, or 0. UI Automation lists an owned file dialog in the
+    // target's tree even when another process hosts it (Chromium runs the Windows picker in a utility process).
+    public static uint ControlProcessId(IntPtr hwnd, int processId, IntPtr target, out IntPtr dialog) {
+        dialog = IntPtr.Zero;
+        uint owner;
+        if (!IsWindow(hwnd) || GetWindowThreadProcessId(hwnd, out owner) == 0) { return 0; }
+
+        const uint rootAncestor = 2;
+        var root = GetAncestor(hwnd, rootAncestor);
+        var className = new System.Text.StringBuilder(256);
+        var ownedDialog = root != IntPtr.Zero && root != target &&
+            GetClassName(root, className, className.Capacity) != 0 && className.ToString() == "#32770" &&
+            IsOwnedBy(root, target) && IsTargetWindow(root, (int)owner);
+        // Why: the target's own controls pass on the process alone, as they did before dialogs were known.
+        if (owner == (uint)processId) {
+            if (ownedDialog) { dialog = root; }
+            return owner;
+        }
+        if (!ownedDialog || !IsTargetWindow(target, processId)) { return 0; }
+        dialog = root;
+        return owner;
+    }
+
     // Process.MainWindowHandle's rule (first visible unowned window in z-order) without transient popups.
     public static IntPtr FindMainTargetWindow(int processId) {
         const uint ownerWindow = 4;
@@ -884,9 +917,8 @@ function Restore-MioWindow([IntPtr]$Handle, $RootElement) {
 function Test-MioTargetTookForeground([IntPtr]$Before, $Process) {
     $after = [MioDesktopWin32]::GetForegroundWindow()
     if ($after -eq $Before) { return $false }
-    $owner = [uint32]0
-    [void][MioDesktopWin32]::GetWindowThreadProcessId($after, [ref]$owner)
-    $owner -eq $Process.Id
+    $dialog = [IntPtr]::Zero
+    [MioDesktopWin32]::ControlProcessId($after, $Process.Id, $Process.TargetWindow, [ref]$dialog) -ne 0
 }
 
 function Test-MioWindowFocused([IntPtr]$WindowHandle) {
@@ -1024,29 +1056,55 @@ function Get-MioNativeEdit($Element, $Process) {
     if ($handle -eq [IntPtr]::Zero) { return $null }
     [pscustomobject]@{
         handle = $handle
-        processId = [int]$Process.Id
+        process = $Process
         rich = $className -match "RichEdit"
         sensitive = Test-MioSensitiveElement $Element
     }
 }
 
-function Assert-MioWindowOwner([IntPtr]$Handle, [int]$ProcessId) {
+function Assert-MioWindowOwner([IntPtr]$Handle, $Process, [switch]$PassThru) {
     # Why: a window handle can be recycled for another process between the tree read and the message.
-    $owner = [uint32]0
-    if ([MioDesktopWin32]::IsWindow($Handle)) {
-        [void][MioDesktopWin32]::GetWindowThreadProcessId($Handle, [ref]$owner)
-    }
-    if ($owner -ne $ProcessId) {
+    $dialog = [IntPtr]::Zero
+    $owner = [MioDesktopWin32]::ControlProcessId($Handle, $Process.Id, $Process.TargetWindow, [ref]$dialog)
+    if ($owner -eq 0) {
         throw "stale element: the control's window no longer belongs to the target app; run get-app-state again and use a fresh element index"
+    }
+    if ($dialog -ne [IntPtr]::Zero) {
+        $dialogProcess = if ($owner -eq $Process.Id) { $Process } else { Get-Process -Id $owner -ErrorAction SilentlyContinue }
+        if ($null -eq $dialogProcess) {
+            throw "stale element: the dialog's process exited; run get-app-state again and use a fresh element index"
+        }
+        Assert-MioProcessAllowed $dialogProcess ([MioDesktopWin32]::GetWindowTitle($dialog))
+        Assert-MioInputAllowed $dialogProcess
+        if ($PassThru) { return $dialog }
     }
 }
 
-# The element's own window when it is a native control of BaseClass owned by the target process.
+# The owned dialog an element sits in, once it passes the blocked-app and elevation checks; $null when the element
+# is in the target window itself or its window can't be told, which UI Automation actions never needed to know.
+function Get-MioElementDialog($Element, $Process) {
+    # A UIA child without an HWND shares its nearest native ancestor's window.
+    $current = $Element
+    # Why: a walk limit only against a cycle; the tree renderer's depth limit skips unnamed panes, so it can't bound this.
+    for ($step = 0; $null -ne $current -and $step -lt 256; $step++) {
+        $control = try { [IntPtr][int64]$current.Current.NativeWindowHandle } catch { return $null }
+        if ($control -ne [IntPtr]::Zero) {
+            $dialog = [IntPtr]::Zero
+            [void][MioDesktopWin32]::ControlProcessId($control, $Process.Id, $Process.TargetWindow, [ref]$dialog)
+            if ($dialog -eq [IntPtr]::Zero) { return $null }
+            return Assert-MioWindowOwner $control $Process -PassThru
+        }
+        $current = try { [Windows.Automation.TreeWalker]::RawViewWalker.GetParent($current) } catch { $null }
+    }
+    $null
+}
+
+# The element's own window when it is a native control of BaseClass in the target app.
 function Get-MioNativeControl($Element, $Process, [string]$BaseClass) {
     if (-not (Test-MioNativeClass (Get-MioProperty $Element "ClassName") $BaseClass)) { return $null }
     $handle = try { [IntPtr][int64]$Element.Current.NativeWindowHandle } catch { [IntPtr]::Zero }
     if ($handle -eq [IntPtr]::Zero) { return $null }
-    Assert-MioWindowOwner $handle ([int]$Process.Id)
+    Assert-MioWindowOwner $handle $Process
     $handle
 }
 
@@ -1057,23 +1115,36 @@ function ConvertTo-MioEditNewlines([string]$Text, [bool]$Collapse) {
 }
 
 function Invoke-MioEditTextInsertion($Edit, [int]$Index, [string]$Text, [switch]$ReplaceAll) {
-    Assert-MioWindowOwner $Edit.handle $Edit.processId
+    Assert-MioWindowOwner $Edit.handle $Edit.process
     $style = [MioDesktopWin32]::GetWindowLong($Edit.handle, -16)
     if (($style -band 0x0800) -ne 0) { throw "element $Index text is not settable: the field is read-only" }
     $insert = ConvertTo-MioEditNewlines $Text $false
+    # RichEdit counts a line break as one character, even when readback returns CRLF.
+    $normalized = if ($Edit.rich) { ConvertTo-MioEditNewlines $Text $true } else { $insert }
     $before = if ($Edit.sensitive) { $null } else { [MioDesktopWin32]::GetEditText($Edit.handle, $EditReadbackLimit) }
-    $selection = [MioDesktopWin32]::GetEditSelection($Edit.handle)
+    $selection = if (-not $ReplaceAll) { [MioDesktopWin32]::GetEditSelection($Edit.handle) }
     # Why: an edit cuts text past its EM_SETLIMITTEXT limit, which would leave a partial write; refuse it untouched instead.
     $limit = [MioDesktopWin32]::SendControlMessage($Edit.handle, 0x00D5, [IntPtr]::Zero, [IntPtr]::Zero)
     if ($null -ne $limit -and $limit -gt 0) {
-        # Why: RichEdit counts a line break as one character, so its lengths are compared without CRLF.
-        # Why: a readback cut at the read limit holds only a prefix, so the field reports its own length then.
-        $current = if ($null -ne $before -and $before.Length -lt $EditReadbackLimit) { (ConvertTo-MioEditNewlines $before $Edit.rich).Length } else { [MioDesktopWin32]::SendControlMessage($Edit.handle, 0x000E, [IntPtr]::Zero, [IntPtr]::Zero) }
-        $replaced = if ($ReplaceAll) { $current } elseif ($null -ne $selection) { [Math]::Abs($selection[1] - $selection[0]) } else { 0 }
-        $length = $current - $replaced + (ConvertTo-MioEditNewlines $Text $Edit.rich).Length
-        if ($null -ne $current -and $length -gt $limit) { throw "element $Index text is not settable: the result would be $length characters, past the field's $limit-character limit" }
+        $length = $normalized.Length
+        if (-not $ReplaceAll) {
+            # Why: a readback cut at the read limit holds only a prefix, so the field reports its own length then.
+            $current = if ($null -ne $before -and $before.Length -lt $EditReadbackLimit) { (ConvertTo-MioEditNewlines $before $Edit.rich).Length } else { [MioDesktopWin32]::SendControlMessage($Edit.handle, 0x000E, [IntPtr]::Zero, [IntPtr]::Zero) }
+            if ($null -ne $current) {
+                $length += $current
+                if ($null -ne $selection) { $length -= [Math]::Abs($selection[1] - $selection[0]) }
+            }
+        }
+        if ($length -gt $limit) { throw "element $Index text is not settable: the result would be $length characters, past the field's $limit-character limit" }
     }
-    Assert-MioWindowOwner $Edit.handle $Edit.processId
+    Assert-MioWindowOwner $Edit.handle $Edit.process
+    if ($ReplaceAll) {
+        # EM_REPLACESEL preserves multiline change notifications without focusing the edit.
+        if ($null -eq [MioDesktopWin32]::SendControlMessage($Edit.handle, 0x00B1, [IntPtr]::Zero, [IntPtr](-1))) {
+            throw "window_not_responding: the text field did not answer in time; nothing was written"
+        }
+        Assert-MioWindowOwner $Edit.handle $Edit.process
+    }
     if (-not [MioDesktopWin32]::ReplaceEditSelection($Edit.handle, $insert)) {
         throw "window_not_responding: the text field did not answer the insertion in time; the text may still land, so run get-app-state before retrying"
     }
@@ -1081,14 +1152,15 @@ function Invoke-MioEditTextInsertion($Edit, [int]$Index, [string]$Text, [switch]
     $after = if ($null -eq $before) { $null } else { [MioDesktopWin32]::GetEditText($Edit.handle, $EditReadbackLimit) }
     # Why: a text past the read limit can't show the whole result, so it neither proves nor disproves the insertion.
     if ($null -eq $after -or $before.Length -ge $EditReadbackLimit -or $after.Length -ge $EditReadbackLimit) { return $action }
-    # Why: RichEdit counts a line break as one character in its selection but may read it back as CRLF.
     $current = if ($Edit.rich) { ConvertTo-MioEditNewlines $before $true } else { $before }
     $actual = if ($Edit.rich) { ConvertTo-MioEditNewlines $after $true } else { $after }
     $expected = $null
-    if ($null -ne $selection -and [Math]::Max($selection[0], $selection[1]) -le $current.Length) {
+    if ($ReplaceAll) {
+        $expected = $normalized
+    } elseif ($null -ne $selection -and [Math]::Max($selection[0], $selection[1]) -le $current.Length) {
         $start = [Math]::Min($selection[0], $selection[1])
         $end = [Math]::Max($selection[0], $selection[1])
-        $expected = $current.Substring(0, $start) + (ConvertTo-MioEditNewlines $Text $Edit.rich) + $current.Substring($end)
+        $expected = $current.Substring(0, $start) + $normalized + $current.Substring($end)
     }
     if ($null -ne $expected -and $actual -ceq $expected) {
         $action.verification = [pscustomobject]@{ state = "verified"; property = "elementText" }
@@ -1372,11 +1444,20 @@ function Test-MioPlainTextSubtree($Element, [int]$MaxDepth = 4) {
     (Visit-MioPlainText $Element 0) -and $script:sawMioText
 }
 
+# The managed UIA proxy can report BS_SPLITBUTTON and BS_DEFSPLITBUTTON as a pane without Invoke.
+function Test-MioNativeSplitButton([string]$ClassName, [IntPtr]$Handle) {
+    $ClassName -eq "Button" -and $Handle -ne [IntPtr]::Zero -and
+        ([MioDesktopWin32]::GetWindowLong($Handle, -16) -band 0xF) -in @(0xC, 0xD)
+}
+
 function New-MioElementRecord($Element, [int]$Index, $WindowFrame) {
     $controlType = try { [string]$Element.Current.ControlType.ProgrammaticName } catch { "" }
     $nativeWindowHandle = try { [int64]$Element.Current.NativeWindowHandle } catch { 0 }
     $className = Get-MioProperty $Element "ClassName"
     $patterns = @($Element.GetSupportedPatterns())
+    if (Test-MioNativeSplitButton $className ([IntPtr]$nativeWindowHandle)) {
+        $controlType = "ControlType.SplitButton"
+    }
     $value = Get-MioValueText $Element
     if ([string]::IsNullOrEmpty($value) -and $patterns -contains [Windows.Automation.RangeValuePattern]::Pattern) {
         $value = Get-MioRangeValueText $Element
@@ -1390,7 +1471,7 @@ function New-MioElementRecord($Element, [int]$Index, $WindowFrame) {
         automationId = Get-MioProperty $Element "AutomationId"
         name = Get-MioProperty $Element "Name"
         controlType = $controlType
-        localizedControlType = Get-MioProperty $Element "LocalizedControlType"
+        localizedControlType = if ($controlType -eq "ControlType.SplitButton") { "button" } else { Get-MioProperty $Element "LocalizedControlType" }
         className = $className
         value = $value
         toggleState = if ($patterns -contains [Windows.Automation.TogglePattern]::Pattern) { Get-MioToggleState $Element } else { "" }
@@ -1483,6 +1564,9 @@ function Render-MioTree($RootElement, $WindowFrame, [bool]$CompactBrowserTabs = 
             if (-not [string]::IsNullOrWhiteSpace($rowSummary) -and $rowSummary -ne $title) {
                 $line += ", Text: " + (Format-MioSnapshotText $rowSummary)
             }
+        }
+        if ($record.controlType -eq "ControlType.SplitButton" -and $record.actions -contains "Invoke") {
+            $line += ", Primary Action: Invoke"
         }
         if ($meaningfulActions.Count -gt 0) {
             $line += ", Secondary Actions: " + ($meaningfulActions -join ", ")
@@ -1953,8 +2037,8 @@ function Invoke-MioNativeButtonClick($Element, $Process) {
 }
 
 # False only when the element offers none of these patterns; a pattern that fails is an error, never a cue for a real click.
-function Invoke-MioPrimaryAction($Element, $Index, $Process) {
-    if (Invoke-MioNativeButtonClick $Element $Process) { return $true }
+function Invoke-MioPrimaryAction($Element, $Index, $Process, $Dialog) {
+    if ($null -eq $Dialog -and (Invoke-MioNativeButtonClick $Element $Process)) { return $true }
     foreach ($pattern in @(
         [Windows.Automation.InvokePattern]::Pattern,
         [Windows.Automation.SelectionItemPattern]::Pattern,
@@ -1986,7 +2070,10 @@ function Invoke-MioNamedAction($Element, [string]$Action) {
     if ($null -ne $Action) { $wanted = ($Action -replace "\s+", "").ToLowerInvariant() }
     switch ($wanted) {
         "invoke" {
-            $pattern = $Element.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+            $pattern = $null
+            if (-not $Element.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+                return $false
+            }
             $pattern.Invoke()
             return $true
         }
@@ -2053,13 +2140,13 @@ function Set-MioNativeComboValue($Element, $Process, [string]$Value) {
     if ($exact.Count -eq 0) { return $null }
     if ($exact.Count -gt 1) { throw "element value is not settable by name: more than one option is named '$Value'" }
     # CB_SETCURSEL changes the selection without opening the list; CBN_SELCHANGE runs the app's own change handler.
-    Assert-MioWindowOwner $combo ([int]$Process.Id)
+    Assert-MioWindowOwner $combo $Process
     if ($null -eq [MioDesktopWin32]::SendControlMessage($combo, 0x014E, [IntPtr]$exact[0], [IntPtr]::Zero)) {
         throw "window_not_responding: the combo box did not answer in time; the selection may still change, so run get-app-state before retrying"
     }
     $parent = [MioDesktopWin32]::GetParent($combo)
     if ($parent -ne [IntPtr]::Zero) {
-        Assert-MioWindowOwner $parent ([int]$Process.Id)
+        Assert-MioWindowOwner $parent $Process
         $command = [IntPtr]((1 -shl 16) -bor ([MioDesktopWin32]::GetDlgCtrlID($combo) -band 0xFFFF))
         [void][MioDesktopWin32]::SendControlMessage($parent, 0x0111, $command, $combo)
     }
@@ -2080,12 +2167,6 @@ function Set-MioNativeComboValue($Element, $Process, [string]$Value) {
 function Set-MioNativeEditValue($Element, $Process, [int]$Index, [string]$Value) {
     $edit = Get-MioNativeEdit $Element $Process
     if ($null -eq $edit) { return $null }
-    # Why: UI Automation's ValuePattern focuses the field first, which activates its background window; selecting
-    # everything and replacing it runs the edit's own change notification, which WM_SETTEXT skips for multiline edits.
-    Assert-MioWindowOwner $edit.handle $edit.processId
-    if ($null -eq [MioDesktopWin32]::SendControlMessage($edit.handle, 0x00B1, [IntPtr]::Zero, [IntPtr](-1))) {
-        throw "window_not_responding: the text field did not answer in time; nothing was written"
-    }
     $action = Invoke-MioEditTextInsertion $edit $Index $Value -ReplaceAll
     $verification = if ($action.verification.state -eq "verified") {
         [pscustomobject]@{ state = "verified"; property = "value" }
@@ -2109,6 +2190,7 @@ function Set-MioElementValue($Element, $Process, [int]$Index, [string]$Value) {
         $edit = Set-MioNativeEditValue $Element $Process $Index $Value
         if ($null -ne $edit) { return $edit }
     }
+    $pattern = $null
     try {
         $pattern = $Element.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
         if (-not $pattern.Current.IsReadOnly) {
@@ -2116,6 +2198,14 @@ function Set-MioElementValue($Element, $Process, [int]$Index, [string]$Value) {
             return [pscustomobject]@{ verification = $null }
         }
     } catch {}
+    # A combo can hide its editable child in the compact tree. Never retry a refused or failed value write.
+    if ($null -ne $Process -and $native -and $null -eq $pattern -and $Element.Current.ControlType -eq [Windows.Automation.ControlType]::ComboBox) {
+        $condition = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Edit)
+        $child = $Element.FindFirst([Windows.Automation.TreeScope]::Children, $condition)
+        if ($null -ne $child -and -not (Test-MioElementDisabled $child)) {
+            return Set-MioNativeEditValue $child $Process $Index $Value
+        }
+    }
     if (-not (Test-MioRangeValueWritable $Element)) { return $null }
     $range = $Element.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern)
     $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -2353,7 +2443,8 @@ function Assert-MioElementFound($Element, $Record) {
 }
 
 # Screen point for real mouse input: the element's center when the request names one, else window-local x/y.
-function Get-MioPointerPoint($Element, $Record, $X, $Y, [string]$XName, [string]$YName, $WindowFrame) {
+function Get-MioPointerPoint($Element, $Record, $X, $Y, [string]$XName, [string]$YName, $WindowFrame, [string]$Boundary = "target window") {
+    if ($null -eq $WindowFrame) { throw "stale element: cannot read the $Boundary bounds; run get-app-state again" }
     if ($null -ne $Record) {
         $point = Get-MioElementScreenPoint $Element
         if ($null -eq $point) { throw "stale element frame; run get-app-state again and use a fresh element index" }
@@ -2631,10 +2722,12 @@ function Invoke-MioOperation($Operation) {
     $process = Find-MioProcess $Operation.app
     Assert-MioInputAllowed $process
     $handle = Resolve-MioTargetWindow $process $Operation.windowId $Operation.windowIndex
+    $process | Add-Member -NotePropertyName TargetWindow -NotePropertyValue $handle
     $root = Get-MioRootElement $process $handle
     $restoreWindow = [bool]$Operation.restoreWindow
     $windowFrame = if ($null -ne $Operation.windowBounds) { $Operation.windowBounds } else { Get-MioWindowFrame $handle $root }
     $element = Find-MioElement $root $Operation.element
+    $dialog = if ($null -ne $element) { Get-MioElementDialog $element $process }
     $fromElement = Find-MioElement $root $Operation.fromElement
     $toElement = Find-MioElement $root $Operation.toElement
     $typesIntoElement = $Operation.tool -eq "type_text" -and $null -ne $Operation.element
@@ -2667,19 +2760,37 @@ function Invoke-MioOperation($Operation) {
             $alternative = if ($null -eq $Operation.element) { "Click an element by --element-index instead when it lists Invoke, Select or Toggle." } else { "" }
             if ($null -eq $pointerNeed) {
                 $toggleBefore = Get-MioToggleState $element
-                if (Invoke-MioPrimaryAction $element $Operation.element.index $process) {
+                if (Invoke-MioPrimaryAction $element $Operation.element.index $process $dialog) {
                     $action = [pscustomobject]@{ path = "accessibility"; actionName = "primaryAction"; fallbackReason = $null }
                     break
                 }
                 $pointerNeed = "element $($Operation.element.index) has no Invoke, Select or Toggle action, so clicking it needs the real mouse"
                 $alternative = "For a text field, use set-value instead."
             }
-            if ($validatePointsBeforeRaise) { [void](Get-MioPointerPoint $element $Operation.element $Operation.x $Operation.y "x" "y" $windowFrame) }
+            $clickHandle = $handle
+            $clickRoot = $root
+            $boundary = "target window"
+            if ($null -ne $dialog) {
+                $clickHandle = $dialog
+                $clickRoot = Get-MioRootElement $process $dialog
+                $windowFrame = Get-MioWindowFrame $dialog $clickRoot
+                $validatePointsBeforeRaise = -not [MioDesktopWin32]::IsIconic($dialog)
+                $boundary = "target window (owned dialog)"
+            }
+            if ($validatePointsBeforeRaise) { [void](Get-MioPointerPoint $element $Operation.element $Operation.x $Operation.y "x" "y" $windowFrame $boundary) }
             if (-not $restoreWindow) {
                 throw (New-MioForegroundRefusal $process $pointerNeed $alternative)
             }
-            $windowFrame = Restore-MioPointerWindow $process $handle $root
-            $point = Get-MioPointerPoint $element $Operation.element $Operation.x $Operation.y "x" "y" $windowFrame
+            $windowFrame = Restore-MioPointerWindow $process $clickHandle $clickRoot
+            $point = Get-MioPointerPoint $element $Operation.element $Operation.x $Operation.y "x" "y" $windowFrame $boundary
+            if ($null -ne $dialog) {
+                if ($dialog -ne (Get-MioElementDialog $element $process)) {
+                    throw "stale element: the owned dialog changed; run get-app-state again and use a fresh element index"
+                }
+                if (-not (Test-MioWindowFocused $dialog)) {
+                    throw "window_not_focused: the owned dialog lost focus; no pointer input was sent"
+                }
+            }
             $cursor = Get-MioCursorPosition
             try {
                 Send-MioMouseClick $point.x $point.y $button $clickCount $Operation.modifiers

@@ -1,5 +1,7 @@
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
+import type { StructuredAgentSessionConversationDelivery } from '../delivery/structured-agent-session-host-delivery'
+import type { StructuredAgentSessionHostRuntimeState } from '../host/structured-agent-session-host-runtime-state'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
 import { StructuredAgentSessionUsageLimitContinue } from './structured-agent-session-usage-limit-continue'
 import {
@@ -13,16 +15,43 @@ import { usageLimitContinueHostCalls } from './structured-agent-session-usage-li
 export function start(
   context: StructuredAgentSessionMutationContext,
   host: Parameters<typeof usageLimitContinueHostCalls>[0],
-  delivery: Pick<StructuredAgentSessionClientDelivery, 'publishStatus' | 'readUsageLimitCut'>
+  {
+    clientDelivery,
+    conversationDelivery,
+    runtimeState
+  }: {
+    clientDelivery: Pick<
+      StructuredAgentSessionClientDelivery,
+      'publishStatus' | 'readUsageLimitCut'
+    >
+    conversationDelivery: Pick<StructuredAgentSessionConversationDelivery, 'hasPendingWake'>
+    runtimeState: Pick<
+      StructuredAgentSessionHostRuntimeState,
+      'hasDeliveryWork' | 'hasPendingIngress'
+    >
+  }
 ): StructuredAgentSessionUsageLimitContinue {
   const limit = new StructuredAgentSessionUsageLimitContinue({
     host: context.deps,
     sessions: context.sessions,
-    readLoadedCut: delivery.readUsageLimitCut,
+    readLoadedCut: clientDelivery.readUsageLimitCut,
     readSavedCut: (id) => readSavedUsageLimitCut(context.deps.journalDatabase, id),
     serialize: context.serialize,
     ...usageLimitContinueHostCalls(host, context.now),
-    publish: delivery.publishStatus,
+    publish: clientDelivery.publishStatus,
+    agentBusy: (id) => {
+      const child = context.sessions.get(id)?.child
+      return (
+        conversationDelivery.hasPendingWake(id) ||
+        runtimeState.hasDeliveryWork(id) ||
+        runtimeState.hasPendingIngress(id) ||
+        (child != null &&
+          (child.phase === 'starting' ||
+            context.childWorkOpen(id) ||
+            context.deps.journalDatabase.isSessionActive(id)))
+      )
+    },
+    hasLiveAgent: (id) => context.sessions.get(id)?.child != null,
     now: context.now
   })
   limit.start()

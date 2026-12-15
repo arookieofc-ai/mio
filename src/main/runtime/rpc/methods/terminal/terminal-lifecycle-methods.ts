@@ -20,6 +20,7 @@ import {
 } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import { TerminalSplit } from '../../../../../shared/rpc-contract/terminal/terminal-split-params'
 import { TerminalResizeForClient } from '../../../../../shared/rpc-contract/terminal/terminal-stream-params'
+import { readLaunchSessionOptions } from '../../../../../shared/agent-launch/startup/launch-session-options'
 
 export const TERMINAL_LIFECYCLE_METHODS = [
   defineMethod({
@@ -51,6 +52,24 @@ export const TERMINAL_LIFECYCLE_METHODS = [
         : pairedViewer && params.presentation === 'focused'
           ? 'background'
           : params.presentation
+      const appliedSessionOptions = params.command
+        ? readLaunchSessionOptions(params.launchSessionOptions)
+        : undefined
+      const launchOptions = {
+        command: params.command,
+        ...(params.shell ? { shellOverride: params.shell } : {}),
+        startupCommandDelivery: params.startupCommandDelivery,
+        env: params.env,
+        envToDelete: params.envToDelete,
+        ...(params.launchConfig ? { launchConfig: params.launchConfig } : {}),
+        ...(params.resumeProviderSession
+          ? { resumeProviderSession: params.resumeProviderSession }
+          : {}),
+        ...(params.launchToken ? { launchToken: params.launchToken } : {}),
+        ...(params.launchAgent ? { launchAgent: params.launchAgent } : {}),
+        ...(appliedSessionOptions ? { appliedSessionOptions } : {}),
+        ...(params.trustWorktreeId ? { trustWorktreeId: params.trustWorktreeId } : {})
+      }
       // Switch point: the window's own new tab, which main starts; refused as a pane-named split is.
       if (params.windowTab) {
         // Only transport-proven local IPC owns these host tabs; paired viewers create tabs on their own hosts.
@@ -67,19 +86,8 @@ export const TERMINAL_LIFECYCLE_METHODS = [
             params.worktree.slice('id:'.length),
             { tabId: params.tabId, leafId: params.leafId },
             {
-              command: params.command,
+              ...launchOptions,
               ...(params.cwd ? { cwd: params.cwd } : {}),
-              ...(params.shell ? { shellOverride: params.shell } : {}),
-              startupCommandDelivery: params.startupCommandDelivery,
-              env: params.env,
-              envToDelete: params.envToDelete,
-              ...(params.launchConfig ? { launchConfig: params.launchConfig } : {}),
-              ...(params.resumeProviderSession
-                ? { resumeProviderSession: params.resumeProviderSession }
-                : {}),
-              ...(params.launchToken ? { launchToken: params.launchToken } : {}),
-              ...(params.launchAgent ? { launchAgent: params.launchAgent } : {}),
-              ...(params.trustWorktreeId ? { trustWorktreeId: params.trustWorktreeId } : {}),
               terminalImageViewerSupported: terminalImageViewerSupported(context)
             }
           )
@@ -94,20 +102,9 @@ export const TERMINAL_LIFECYCLE_METHODS = [
           runtime.createTerminal(canonicalWorktreeSelector, {
             // A CLI command (typed or an agent's) or a window's create is the user's act.
             wslUserAct: true,
-            command: params.command,
+            ...launchOptions,
             terminalImageViewerSupported: terminalImageViewerSupported(context),
-            ...(params.shell ? { shellOverride: params.shell } : {}),
-            startupCommandDelivery: params.startupCommandDelivery,
-            env: params.env,
-            envToDelete: params.envToDelete,
-            ...(params.launchConfig ? { launchConfig: params.launchConfig } : {}),
-            ...(params.resumeProviderSession
-              ? { resumeProviderSession: params.resumeProviderSession }
-              : {}),
             ...(params.resumeOrigin ? { resumeOrigin: params.resumeOrigin } : {}),
-            ...(params.launchToken ? { launchToken: params.launchToken } : {}),
-            ...(params.launchAgent ? { launchAgent: params.launchAgent } : {}),
-            ...(params.trustWorktreeId ? { trustWorktreeId: params.trustWorktreeId } : {}),
             ...(params.terminalKittyKeyboardProtocol === true
               ? { terminalKittyKeyboardProtocol: true }
               : {}),

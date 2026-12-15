@@ -1,5 +1,10 @@
 import { codeFenceFor } from './markdown-code-fence'
-import { BARE_URL_LINK_ATTRIBUTE, WORKSPACE_IMAGE_PATH_ATTRIBUTE } from './markdown-inline-render'
+import {
+  BARE_URL_LINK_ATTRIBUTE,
+  SOURCE_BREAK_ATTRIBUTE,
+  WORKSPACE_IMAGE_PATH_ATTRIBUTE,
+  WRAP_INDENT_ATTRIBUTE
+} from './markdown-inline-render'
 
 export function pushChildNodesInReverse(parent: Node, pending: (Node | null)[]): void {
   for (let index = parent.childNodes.length - 1; index >= 0; index -= 1) {
@@ -109,9 +114,10 @@ function isCollapsibleText(node: Node): boolean {
 }
 
 // The last node that draws something, so a trailing <br> is found through marks and wrappers.
-function lastRenderedLeaf(node: Node): Node | null {
-  for (let child = node.lastChild; child; child = child.previousSibling) {
-    if (child.nodeType === Node.TEXT_NODE) {
+function lastRenderedLeaf(nodes: ArrayLike<Node>): Node | null {
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const child = nodes[index]
+    if (child?.nodeType === Node.TEXT_NODE) {
       if (!isCollapsibleText(child)) {
         return child
       }
@@ -127,7 +133,7 @@ function lastRenderedLeaf(node: Node): Node | null {
     if (tag === 'label' || tag === 'ul' || tag === 'ol') {
       continue
     }
-    const leaf = lastRenderedLeaf(child)
+    const leaf = lastRenderedLeaf(child.childNodes)
     if (leaf) {
       return leaf
     }
@@ -135,10 +141,22 @@ function lastRenderedLeaf(node: Node): Node | null {
   return null
 }
 
+const isBr = (node: Node | null | undefined): node is Element =>
+  node instanceof Element && node.tagName.toLowerCase() === 'br'
+
+/** Whether a line break is where the source wrapped a list item, rather than one typed here. */
+export const isWrapBreak = (node: Node | null | undefined): boolean =>
+  isBr(node) && node.hasAttribute(WRAP_INDENT_ATTRIBUTE)
+
 function endsWithLineBreak(node: Node): boolean {
-  const leaf =
-    node instanceof Element && node.tagName.toLowerCase() === 'br' ? node : lastRenderedLeaf(node)
-  return leaf instanceof Element && leaf.tagName.toLowerCase() === 'br'
+  const leaf = isBr(node) ? node : lastRenderedLeaf(node.childNodes)
+  return isBr(leaf) && !isWrapBreak(leaf)
+}
+
+/** Whether these nodes end in a `<br>` tag from the source, so it is not the browser's caret placeholder. */
+export function endsSourceBreak(nodes: Iterable<Node>): boolean {
+  const leaf = lastRenderedLeaf(Array.from(nodes))
+  return isBr(leaf) && leaf.hasAttribute(SOURCE_BREAK_ATTRIBUTE)
 }
 
 // Serialize task label as empty: checkbox chrome is replaced by list writer’s Markdown marker.
@@ -157,7 +175,10 @@ export function inlineMarkdown(
   }
   const tag = node.tagName.toLowerCase()
   if (tag === 'br') {
-    return breaks === 'newline' ? '\n' : LINE_BREAK_TAG
+    if (breaks === 'newline') {
+      return '\n'
+    }
+    return breaks === 'item' && isWrapBreak(node) ? '\n' : LINE_BREAK_TAG
   }
   if (tag === 'strong' || tag === 'b') {
     return markMarkdown('**', inlineChildren(node, breaks), breaks)

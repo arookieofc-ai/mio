@@ -12,6 +12,8 @@ import type {
 import {
   acquireSessionRoute,
   releaseSessionRoute,
+  routeHasOwnedAcquisition,
+  stoppedRouteAcquisition,
   stopSessionRoute,
   type SessionRoute
 } from './structured-agent-session-acquisition-route'
@@ -158,6 +160,9 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   keptLaunchOutgrown = (id: string, toolsOutdated: boolean, owesWork: () => Promise<boolean>) =>
     this.liveOwnerOrNull(id)?.keptLaunchOutgrown?.(id, toolsOutdated, owesWork)
 
+  requiresCliUpgradeRestart = (id: string, fence: number, owes: () => Promise<boolean>) =>
+    this.liveOwnerOrNull(id)?.requiresCliUpgradeRestart?.(id, fence, owes) ?? false
+
   steeringMode = (id: string) => this.liveOwnerOrNull(id)?.steeringMode?.(id)
 
   requiresModelTransitionRestart: NonNullable<Adapter['requiresModelTransitionRestart']> = (
@@ -286,22 +291,11 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     return stopSessionRoute(route, () => stop(route.registration.adapter))
   }
 
-  hasOwnedAcquisition = (sessionId: string): boolean => {
-    const route = this.routes.get(sessionId)
-    return (
-      ((route?.state === 'stopped' || route?.state === 'kill-delivered') && !!route.acquisition) ||
-      route?.registration.adapter.hasOwnedAcquisition?.(sessionId) === true
-    )
-  }
+  hasOwnedAcquisition = (sessionId: string): boolean =>
+    routeHasOwnedAcquisition(this.routes, sessionId)
 
-  stoppedAcquisition = (
-    sessionId: string
-  ): StructuredAgentSessionAcquisitionReceipt | undefined => {
-    const route = this.routes.get(sessionId)
-    return route?.state === 'stopped' || route?.state === 'kill-delivered'
-      ? route.acquisition
-      : undefined
-  }
+  stoppedAcquisition = (sessionId: string): StructuredAgentSessionAcquisitionReceipt | undefined =>
+    stoppedRouteAcquisition(this.routes, sessionId)
 
   async closeAll(): Promise<void> {
     if (this.allAdaptersClosed) {

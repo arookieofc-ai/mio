@@ -80,7 +80,7 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.stat(args)
       }
       return invokeNative('mio_stat', {
-        args: { filePath: args.filePath }
+        args: { filePath: args.filePath, includeFileIdentity: args.includeFileIdentity }
       })
     },
     pathExists: async (args) => {

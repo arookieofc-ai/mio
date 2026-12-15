@@ -23,9 +23,17 @@ import {
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { isCodexHistorySharedAcrossAccounts } from '../../../codex-accounts/runtime-home/routing/codex-history-sharing'
+import { CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE } from '../../../ipc/pty/host-env/codex-home'
 
 export function createCodexSessionResumeLaunchPreparation(deps: {
-  getRuntimeHome: () => CodexRuntimeHomeService | null
+  getRuntimeHome: () => Pick<
+    CodexRuntimeHomeService,
+    | 'getHostCodexHomePathsForSessionDiscovery'
+    | 'isHostSystemDefaultRealHomeSelected'
+    | 'prepareAccountHistoryForPinnedHome'
+    | 'resolveSelectedHostAccountCodexHomePathForResume'
+  > | null
   getSettings: () => GlobalSettings | undefined
 }) {
   // Pinned homes bypass the selected-account preparation done by pane spawn.
@@ -63,17 +71,22 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     useSelectedAccount?: boolean
   }): Promise<CodexSessionResumePreparation | null> {
     const runtimeHome = deps.getRuntimeHome()
-    if (args.target.runtime === 'wsl' || !runtimeHome || !deps.getSettings()) {
+    const initialSettings = deps.getSettings()
+    if (args.target.runtime === 'wsl' || !runtimeHome || !initialSettings) {
       return null
     }
     const systemHomePath = getSystemCodexHomePath()
     const trustedHomes = trustedCodexResumeHomes(runtimeHome, systemHomePath)
+    const sharingEnabled = isCodexHistorySharedAcrossAccounts(initialSettings)
+    const effectiveUseSelectedAccount = args.useSelectedAccount === true && sharingEnabled
     // Refuse unreadable selections before provenance matching can choose another account.
     const selectedAccountCodexHome = runtimeHome.resolveSelectedHostAccountCodexHomePathForResume()
     await settleLegacySessionCopyBeforeResume(
       args.providerSession.transcriptPath,
       resolveMioManagedCodexHomePath()
     )
+    let requireCrossHomeSharing = false
+    let preparedTargetHome = systemHomePath
     const preparation = await prepareCodexSessionResume({
       sessionId: args.providerSession.id,
       transcriptPath: args.providerSession.transcriptPath,
@@ -95,7 +108,7 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
               isHostSystemDefaultRealHomeSelected: () =>
                 runtimeHome.isHostSystemDefaultRealHomeSelected(),
               systemCodexHomePath: systemHomePath,
-              leaveSwapToAccountRestart: args.useSelectedAccount === true
+              leaveSwapToAccountRestart: effectiveUseSelectedAccount
             }
           )
         } catch (error) {
@@ -109,28 +122,67 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
             error
           )
         }
-        const resumeHome = args.useSelectedAccount
-          ? await prepareCodexAccountRestartResume({
-              sourceHome: sessionSource.homePath,
-              transcriptPath: sessionSource.transcriptPath,
-              targetHome: selectedAccountCodexHome ?? systemHomePath,
-              systemCodexHomePath: systemHomePath
-            })
-          : migrated.useRealCodexHome
-            ? systemHomePath
-            : sessionSource.homePath
+        let resumeHome: string
+        if (effectiveUseSelectedAccount) {
+          const selectedHome = runtimeHome.resolveSelectedHostAccountCodexHomePathForResume()
+          const targetHome = selectedHome ?? systemHomePath
+          const crossesHomes =
+            normalizeRuntimePathForComparison(sessionSource.homePath) !==
+            normalizeRuntimePathForComparison(targetHome)
+          const currentSettings = deps.getSettings()
+          if (
+            crossesHomes &&
+            (!currentSettings || !isCodexHistorySharedAcrossAccounts(currentSettings))
+          ) {
+            throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+          }
+          requireCrossHomeSharing = crossesHomes
+          preparedTargetHome = targetHome
+          resumeHome = await prepareCodexAccountRestartResume({
+            sourceHome: sessionSource.homePath,
+            transcriptPath: sessionSource.transcriptPath,
+            targetHome,
+            systemCodexHomePath: systemHomePath
+          })
+        } else {
+          resumeHome = migrated.useRealCodexHome ? systemHomePath : sessionSource.homePath
+        }
         await prepareCodexPinnedLaunchHome(resumeHome, systemHomePath)
         return resumeHome
       }
     })
-    return preparation.outcome === 'resume'
-      ? {
-          ...preparation,
-          reconcileSharedRuntimeAuth:
-            normalizeRuntimePathForComparison(preparation.codexHomePath) ===
-            normalizeRuntimePathForComparison(getMioManagedCodexHomePath())
+    if (preparation.outcome !== 'resume') {
+      return preparation
+    }
+    const validateDispatch = requireCrossHomeSharing
+      ? (launchCodexHomePath: string | null): void => {
+          const currentSettings = deps.getSettings()
+          if (!currentSettings || !isCodexHistorySharedAcrossAccounts(currentSettings)) {
+            throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+          }
+          const currentSelected = runtimeHome.resolveSelectedHostAccountCodexHomePathForResume()
+          if (
+            normalizeRuntimePathForComparison(currentSelected ?? systemHomePath) !==
+            normalizeRuntimePathForComparison(preparedTargetHome)
+          ) {
+            throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+          }
+          if (
+            launchCodexHomePath !== null &&
+            normalizeRuntimePathForComparison(launchCodexHomePath) !==
+              normalizeRuntimePathForComparison(preparedTargetHome)
+          ) {
+            throw new Error(CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE)
+          }
         }
-      : preparation
+      : undefined
+    return {
+      ...preparation,
+      ...(validateDispatch ? { validateDispatch } : {}),
+      reconcileSharedRuntimeAuth:
+        normalizeRuntimePathForComparison(preparation.codexHomePath) ===
+        normalizeRuntimePathForComparison(getMioManagedCodexHomePath())
+    }
   }
 
   return { prepareCodexSessionResumeForLaunch, prepareCodexPinnedLaunchHome }

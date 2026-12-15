@@ -121,6 +121,8 @@ function MobileMarkdownContent({
     chatMath,
     {
       fileLinkExists,
+      fileLinkWindowsHost: links?.fileLinks?.windowsHost,
+      fileLinkRootName: links?.fileLinks?.rootName,
       githubRepo: links?.githubRepo,
       slackMentions,
       slackPeople

@@ -28,6 +28,7 @@ export type FetchAllCyclePrepared = {
   claudeProvenance: string
   codexTarget: NormalizedCodexAccountSelectionTarget
   previousState: InternalRateLimitState
+  kimiSignal: AbortSignal
   codexFetchGated: boolean
   codexStateBeforeFetch: ProviderRateLimits | null
   codexProvenance: string | null
@@ -156,6 +157,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
         }
       : null
 
+    const kimiSignal = AbortSignal.any([signal, this.kimiUsageAbortController.signal])
     this.updateState({
       ...previousState,
       claude: this.claudeStateAtCycleStart(previousState.claude),
@@ -167,7 +169,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       opencodeGo: opencodeConfigChanged
         ? this.withFetchingStatus(null, 'opencode-go')
         : this.withFetchingStatus(previousState.opencodeGo, 'opencode-go'),
-      kimi: this.withFetchingStatus(previousState.kimi, 'kimi'),
+      kimi: kimiSignal.aborted ? this.state.kimi : this.withFetchingStatus(this.state.kimi, 'kimi'),
       antigravity: antigravityFetchAllowed
         ? this.withFetchingStatus(previousState.antigravity, 'antigravity')
         : (previousState.antigravity ?? antigravityUsageDisabledSnapshot()),
@@ -256,7 +258,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
           networkProxySettings: this.networkProxySettingsResolver?.(),
           signal
         }),
-        this.fetchKimiWithResolvedHome(),
+        this.fetchKimiWithResolvedHome(kimiSignal),
         miniMaxConfigResult.error
           ? Promise.resolve(this.getMiniMaxCredentialError(miniMaxConfigResult.error))
           : fetchMiniMaxRateLimits({
@@ -290,6 +292,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       claudeProvenance,
       codexTarget,
       previousState,
+      kimiSignal,
       codexFetchGated,
       codexStateBeforeFetch,
       codexProvenance,

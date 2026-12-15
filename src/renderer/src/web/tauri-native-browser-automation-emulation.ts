@@ -6,6 +6,7 @@ import {
   readString,
   requireString
 } from './tauri-native-browser-automation-cdp'
+import { invokeNative } from './tauri-native-host'
 
 export async function viewportAutomationSet(
   context: AutomationCommandContext,
@@ -131,30 +132,19 @@ export async function credentialsAutomationSet(
   context: AutomationCommandContext,
   params: Record<string, unknown>
 ): Promise<{ applied: boolean }> {
-  // Why preemptive Basic: without a CDP event pipe the host cannot answer
-  // auth challenges when they arrive, so the credential rides every request
-  // like agent-browser's `set credentials` achieves for basic-auth sites.
-  // The result carries no secret, keeping it out of logs and budgets.
   const user = requireString(params, 'user')
   const pass = requireString(params, 'pass')
   if (!user) {
     throw new Error('browser_invalid_params')
   }
-  const bytes = new TextEncoder().encode(`${user}:${pass}`)
-  let binary = ''
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-  const encoded = btoa(binary)
-  await context.send('Network.enable', {}).catch(() => {
+  await invokeNative('mio_browser_set_http_auth_credentials', {
+    args: {
+      browserPageId: context.browserPageId,
+      username: user,
+      password: pass
+    }
+  }).catch(() => {
     throw new Error('browser_cdp_error')
   })
-  await context
-    .send('Network.setExtraHTTPHeaders', {
-      headers: { Authorization: `Basic ${encoded}` }
-    })
-    .catch(() => {
-      throw new Error('browser_cdp_error')
-    })
   return { applied: true }
 }

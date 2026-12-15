@@ -6,9 +6,11 @@ import type {
 } from '../../../shared/remote-runtime/ssh/ssh-types'
 import { isOwnedSshTargetId } from '../../../shared/execution-host/execution-host'
 import { withTimeoutResult } from '../../../shared/concurrency/promise-timeout-fallback'
+import { getManagedMiodFenceEnvironmentId } from '../../../shared/remote-runtime/ssh/managed-miod-ssh-owner'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 import type { Store } from '../../persistence/loading-store/store'
 import type { MioRuntimeService } from '../../runtime/mio-runtime'
+import { noteRuntimeEnvironmentConnectRequested } from '../../ipc/runtime-environments/pairing/runtime-environment-pairing-refusal-registry'
 import { clearSshCredentialDeclined } from '../../ssh/authentication/ssh-credential-decline'
 import { SshConnectionManager } from '../../ssh/connection/ssh-connection-manager'
 import {
@@ -119,6 +121,10 @@ export function startMiodSshHost(args: {
       if (options?.automatic !== true) {
         clearSshCredentialDeclined(targetId)
         clearSshUserDisconnected(targetId)
+        const managedEnvironmentId = getManagedMiodFenceEnvironmentId(target)
+        if (managedEnvironmentId) {
+          noteRuntimeEnvironmentConnectRequested(managedEnvironmentId)
+        }
       }
       const existing = connectInFlight.get(targetId)
       if (existing) {

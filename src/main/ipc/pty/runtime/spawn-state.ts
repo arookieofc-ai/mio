@@ -28,6 +28,7 @@ export type RuntimePtySpawnState = PtySpawnState & {
   codexResumeArgvDropped: boolean
   /** The dropped resume owes the user a notice: the pane runs a fresh session. */
   codexResumeUnavailable: boolean
+  validateCodexResumeDispatch?: () => void
   materializedPaneKey: string | null
   spawnIdentityPaneKey: string | null
   result: PtySpawnState['result'] & {

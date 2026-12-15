@@ -12,6 +12,7 @@ import { basename } from '@/lib/path'
 import { getFileTypeIcon } from '@/lib/file-icons/file-type-icons'
 import { NativeChatPromptPill } from './NativeChatPromptPill'
 import { isNativeChatPastedTextPath } from '../../../../../../shared/native-chat/attachments/native-chat-image-label'
+import { useIsNativeChatStagedFileInScope } from '../../drafts/native-chat-draft-attachment-staging'
 import {
   nativeChatPastedTextOperations,
   nativeChatPasteNotSavedNotice,
@@ -28,7 +29,10 @@ export function NativeChatFileReferencePill({ node, selected }: NodeViewProps): 
   const open = useContext(NativeChatTextAttachmentOpener)
   const scope = useNativeChatPastedTextScope()
   const live = pasteId ? nativeChatPastedTextOperations.get(pasteId) : undefined
-  const canOpen = open && (live?.scopeKey === scope || isCommittedChatAttachmentCandidate(path))
+  const stagedInScope = useIsNativeChatStagedFileInScope(scope || null, path)
+  const staged = Boolean(scope && stagedInScope)
+  const canOpen =
+    open && (live?.scopeKey === scope || staged || isCommittedChatAttachmentCandidate(path))
   const unsaved = state === 'unsaved'
   const pasted = unsaved || Boolean(pasteId) || isNativeChatPastedTextPath(path)
   const label = unsaved

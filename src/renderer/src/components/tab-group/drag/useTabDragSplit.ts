@@ -70,6 +70,7 @@ export function useTabDragSplit({
   const tabInsertion = useHoveredTabInsertion(isTabDragData, getDragPointer)
   const {
     acquireWebviewDragPassthrough,
+    holdWebviewDragPassthrough,
     installMissedEndFallback,
     releaseMissedEndFallback,
     releaseWebviewDragPassthrough,
@@ -96,21 +97,21 @@ export function useTabDragSplit({
   const pointerSensor = useSensor(TabDragPointerSensor, pointerSensorOptions)
   const sensors = useSensors(pointerSensor)
 
-  const clearDragState = useCallback(() => {
-    tabDragActiveRef.current = false
-    releaseWebviewDragPassthrough()
-    releaseMissedEndFallback()
-    setActiveDrag(null)
-    clearHoveredDropTarget()
-    tabInsertion.clear()
-    preDragActivationSnapshotRef.current = null
-    dragGeometryRef.current = null
-  }, [
-    clearHoveredDropTarget,
-    releaseMissedEndFallback,
-    releaseWebviewDragPassthrough,
-    tabInsertion
-  ])
+  const clearDragState = useCallback(
+    (releasePassthrough = true) => {
+      tabDragActiveRef.current = false
+      if (releasePassthrough) {
+        releaseWebviewDragPassthrough()
+      }
+      releaseMissedEndFallback()
+      setActiveDrag(null)
+      clearHoveredDropTarget()
+      tabInsertion.clear()
+      preDragActivationSnapshotRef.current = null
+      dragGeometryRef.current = null
+    },
+    [clearHoveredDropTarget, releaseMissedEndFallback, releaseWebviewDragPassthrough, tabInsertion]
+  )
   clearDragStateRef.current = clearDragState
 
   const restorePreDragActivation = useCallback(() => {
@@ -138,13 +139,13 @@ export function useTabDragSplit({
   )
 
   const finishDrag = useCallback(
-    (restoreSnapshot: boolean, activeData?: TabDragItemData) => {
+    (restoreSnapshot: boolean, activeData?: TabDragItemData, keepPassthrough = false) => {
       if (restoreSnapshot) {
         restorePreDragActivation()
       } else if (activeData) {
         restoreSourceGroupAfterCrossGroupDrop(activeData)
       }
-      clearDragState()
+      clearDragState(!keepPassthrough)
     },
     [clearDragState, restorePreDragActivation, restoreSourceGroupAfterCrossGroupDrop]
   )
@@ -193,10 +194,11 @@ export function useTabDragSplit({
         worktreeId,
         dragGeometryRef,
         dropUnifiedTab,
-        finishDrag
+        finishDrag,
+        holdWebviewDragPassthrough
       })
     },
-    [dragGeometryRef, dropUnifiedTab, finishDrag, worktreeId]
+    [dragGeometryRef, dropUnifiedTab, finishDrag, holdWebviewDragPassthrough, worktreeId]
   )
 
   // Escape/aborted drags arrive here without onDragEnd; clear previews and restore the snapshot.

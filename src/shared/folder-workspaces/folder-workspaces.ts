@@ -8,6 +8,24 @@ import { normalizeWorkspaceCreatorProvenance } from '../workspace/identity/works
 import { getWorkspaceAttachments } from '../workspace-attachments/workspace-attachments'
 import { isSmartTier } from '../sidebar-list/sorting/sort-stamps'
 import { normalizeMiodRetainedMarker } from '../remote-runtime/miod-lifecycle/miod-retained-marker'
+import type { OrchestrationWorkspaceProvenance } from '../worktree/types'
+
+function normalizeOrchestrationProvenance(
+  value: unknown
+): OrchestrationWorkspaceProvenance | undefined {
+  if (!value || typeof value !== 'object' || !('taskId' in value)) {
+    return undefined
+  }
+  const taskId = typeof value.taskId === 'string' ? value.taskId.trim() : ''
+  if (!taskId) {
+    return undefined
+  }
+  const run =
+    'orchestrationRunId' in value && typeof value.orchestrationRunId === 'string'
+      ? value.orchestrationRunId.trim()
+      : ''
+  return run ? { taskId, orchestrationRunId: run } : { taskId }
+}
 
 export function normalizeFolderWorkspaceName(
   name: string | null | undefined,
@@ -56,6 +74,7 @@ export function normalizeFolderWorkspaces(
     const linkedTask = normalizeWorkspaceLinkedItem(raw.linkedTask)
     const linkedTaskSourceContext = normalizeStoredTaskSourceContext(raw.linkedTaskSourceContext)
     const creatorProvenance = normalizeWorkspaceCreatorProvenance(raw.creatorProvenance)
+    const orchestrationProvenance = normalizeOrchestrationProvenance(raw.orchestrationProvenance)
     const miodRetained = normalizeMiodRetainedMarker(raw.miodRetained)
     seen.add(raw.id)
     // Do not persist fetch-time executionHostId: it may name an unowned runtime authority and lacks a generation fence.
@@ -72,6 +91,7 @@ export function normalizeFolderWorkspaces(
             ? null
             : (group.connectionId ?? null),
       ...(creatorProvenance ? { creatorProvenance } : {}),
+      ...(orchestrationProvenance ? { orchestrationProvenance } : {}),
       linkedTask,
       ...(raw.linkedItems !== undefined
         ? {

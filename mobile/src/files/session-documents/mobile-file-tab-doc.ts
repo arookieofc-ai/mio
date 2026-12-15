@@ -1,6 +1,7 @@
 import { mobileFileMedia, type MobileFileMedia } from '../media/mobile-file-media'
 import { buildImageDataUri } from '../../../../src/shared/file-preview/image-data-uri'
 import { classifyMobileArtifact } from '../preview/mobile-artifact-kind'
+import { readMobileHtmlFileViaChunks } from '../preview/mobile-html-chunk-read'
 import {
   buildMobileDiffLines,
   type MobileDiffLine
@@ -28,6 +29,8 @@ export type MobileFileTabDocRequest = {
   diffSource?: 'staged' | 'unstaged' | 'branch' | 'commit'
   oldPath?: string
   ignoreTrimWhitespace?: boolean
+  /** Stops a long chunked HTML read once the tab is re-read. */
+  isCurrent?: () => boolean
 }
 
 export async function resolveMobileFileTabDoc(
@@ -75,6 +78,24 @@ export async function resolveMobileFileTabDoc(
   const reply = await fileTabTextRead.request(client, { worktree, relativePath })
   const result = fileTabTextRead.interpret(reply)
   if (artifactKind === 'html') {
+    if (result.truncated) {
+      const whole = await readMobileHtmlFileViaChunks(
+        client,
+        { worktreeId: request.worktreeId, relativePath },
+        { isCurrent: request.isCurrent }
+      ).catch(() => null)
+      if (whole?.status === 'ready') {
+        return { status: 'ready', kind: 'html', content: whole.content }
+      }
+      // A cut-off page renders blank or broken; show its source with the truncation note instead.
+      return {
+        status: 'ready',
+        kind: 'file',
+        content: result.content,
+        truncated: true,
+        byteLength: result.byteLength
+      }
+    }
     return { status: 'ready', kind: 'html', content: result.content }
   }
   return {

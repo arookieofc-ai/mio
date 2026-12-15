@@ -45,6 +45,7 @@ import {
   antigravityHostAccountHome,
   isAntigravityHostAccountHome
 } from './antigravity-host-acp'
+import { classifyAntigravityAuthError } from './antigravity-oauth-network-error'
 
 // Chats and terminals share agy's conversation store when a chat runs the host's `agy acp`. A bare
 // `-c` is not refused: managed chats live elsewhere, so it would block agy for every Chat user.
@@ -103,6 +104,7 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
   env: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
   scrubEnvironment: scrubAgyHostEnvironment,
   dialect: { ...ANTIGRAVITY_ACP_DIALECT, signInAccount: 'system' },
+  classifyAuthError: classifyAntigravityAuthError,
   loginCommand: agentSessionSetupFor('antigravity')?.loginCommand ?? [],
   modelDiscovery: AGY_SESSION_MODEL_DISCOVERY,
   account: {

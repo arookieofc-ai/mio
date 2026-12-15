@@ -11,6 +11,7 @@ import type {
   GitStatusResult,
   GitUpstreamStatus
 } from '../../../git/status/git-status-types'
+import type { GitUpstreamDivergedProbeMode } from '../../../git/remotes/git-upstream-status'
 import type { GitPushTarget } from '../../../worktree/types'
 import type { WorktreeAtRiskLocalFiles } from '../../../worktree/removal/at-risk-local-files'
 import type {
@@ -110,6 +111,7 @@ export type GitInspectionApi = {
     worktreePath: string
     connectionId?: string
     pushTarget?: GitPushTarget
+    divergedProbeMode?: GitUpstreamDivergedProbeMode
   }) => Promise<GitUpstreamStatus>
   branchDiff: (args: {
     worktreePath: string

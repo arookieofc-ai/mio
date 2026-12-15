@@ -8,7 +8,6 @@ import type { MioRuntimeWithReconcileHeadlessMobileSessionBrowserTabs as Reconci
 import type { RuntimeDesktopWindow } from '../../construction/runtime-desktop-surface'
 import { RuntimeSessionTabsInventoryPublication } from '../inventory/session-tabs-inventory-publication'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
-import { getRuntimeBrowserPageRegistry } from '../../browser/client-pages/runtime-browser-page-registry'
 import { splitWorktreeIdForFilesystem } from '../../../../shared/worktree/id'
 import { buildHeadlessMobileSessionTerminalTabs } from '../../terminal/surface/mobile-session-terminal-projection'
 import { buildHeadlessMobileSessionEditorTabs } from './headless-editor-tabs'
@@ -32,6 +31,7 @@ import {
 import { appendBrowserTabOrder } from '../../session-lifecycle/projection/mobile-session-browser-group-projection'
 import { headlessMobileSnapshotContentUnchanged } from '../publication/mobile-session-snapshot-equality'
 import { normalizeLocalHydrationSessionTarget } from './mobile-session-hydration-local-keys'
+import { hasLiveMobileSessionBrowserRows } from './mobile-session-live-browser-rows'
 
 export abstract class MioRuntimeWithHydrateHeadlessMobileSessionTabsFromWorkspaceSession extends RuntimeSessionTabsInventoryPublication {
   protected abstract buildHeadlessMobileSessionBrowserTabs(
@@ -149,7 +149,7 @@ export abstract class MioRuntimeWithHydrateHeadlessMobileSessionTabsFromWorkspac
     if (
       options.onlyRuntimeOwnedTerminals === true &&
       !this.offscreenBrowserBackend &&
-      getRuntimeBrowserPageRegistry(this).listPages(hydratedWorktreeId ?? '').length === 0 &&
+      !hasLiveMobileSessionBrowserRows(this, hydratedWorktreeId) &&
       options.runtimeOwnedTerminalCandidateKnown !== true &&
       !(hydratedWorktreeId
         ? this.workspaceSessionWorktreeHasRuntimeOwnedPtyCandidate(

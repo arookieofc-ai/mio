@@ -21,7 +21,7 @@ import {
   readNodeFileWithinLimit
 } from '../../../shared/file-content/node-bounded-file-reader'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
-import type { AcpDialect } from '../acp-dialects/acp-dialect'
+import { acpCommandName } from '../../../shared/agent-session/requests/acp-command-text'
 import { isAcpWithheldCommand } from '../options/acp-session-slash-command'
 import { ACP_MAX_LINE_BYTES } from '../transport/acp-peer-limits'
 import { acpAgentName } from '../session/acp-structured-agent-definitions'
@@ -193,13 +193,6 @@ export async function acpPromptBlocks(
   return blocks
 }
 
-function isWithheldCommand(body: AgentJournalMessageItem, dialect: AcpDialect): boolean {
-  const [block, ...rest] = body.blocks
-  const text = block?.type === 'text' && rest.length === 0 ? block.text.trim() : ''
-  // Arguments do not make a withheld command safe, e.g. `/allow-all on`.
-  return text.startsWith('/') && isAcpWithheldCommand(dialect, text.slice(1).split(/\s/, 1)[0])
-}
-
 export async function acpDispatchPrompt(
   body: AgentJournalMessageItem,
   session: {
@@ -208,7 +201,8 @@ export async function acpDispatchPrompt(
     cwd: string
   }
 ): Promise<ContentBlock[] | AgentJournalDispatchRejection> {
-  if (isWithheldCommand(body, session.spec.dialect)) {
+  const command = acpCommandName(body)
+  if (command && isAcpWithheldCommand(session.spec.dialect, command)) {
     return agentSessionFailureWords(agentSessionFailureFact('commandUnavailable'), {
       surface: 'rejection',
       agentName: acpAgentName(session.spec.agent)

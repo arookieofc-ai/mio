@@ -99,6 +99,10 @@ export class AcpToolTimeline {
     return input === undefined ? body : { ...body, input }
   }
 
+  callState = (
+    toolCallId: string
+  ): { body: AgentJournalToolCallItem; pending?: true } | undefined => this.tools.get(toolCallId)
+
   /** Mio inferred this task from a call still running at its turn's end. */
   backgrounds(toolCallId: string): boolean {
     return this.backgrounded.has(toolCallId)

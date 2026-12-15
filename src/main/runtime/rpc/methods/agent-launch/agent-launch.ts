@@ -13,9 +13,9 @@ import {
 } from '../../../../../shared/new-workspace/worktree-create-collision'
 import { executeAgentLaunch } from '../../../../agent-launch/agent-launch-executor'
 import { trackTerminalSpawnDispatch } from '../../../../agent-launch/agent-launch-not-started'
-import type { MioRuntimeService } from '../../../mio-runtime'
 import { defineMethod, type RpcContext } from '../../core'
 import {
+  activeAgentLaunchesFor,
   admitAgentLaunchOperation,
   agentLaunchOperationCallerKey,
   type ReplaySafeLaunch
@@ -76,8 +76,8 @@ async function runAgentLaunch(
       context,
       replaySafe?.attachOperationId,
       replaySafe?.callerKey,
-      // Worktree creation keeps host-wide chat activation, so a windowless host's other clients open the new worktree on the chat.
-      callerNavigationId !== null && intent.target.kind !== 'create-worktree',
+      // Workspace creation keeps host-wide chat activation, so the host's other clients open the new workspace on the chat.
+      callerNavigationId !== null && intent.target.kind === 'existing',
       replaySafe?.terminalSpawn,
       view
     ),
@@ -91,7 +91,13 @@ async function runAgentLaunch(
       }
       view.early?.surfacePublished(surface)
       replaySafe?.recordSurface(withPlacement(surface, view))
-      await selectLaunchedTab(context, surface, view.presentation, callerNavigationId)
+      await selectLaunchedTab(
+        context,
+        surface,
+        view.presentation,
+        callerNavigationId,
+        intent.target.kind !== 'existing'
+      )
     }
   })
   return withPlacement(result, view)
@@ -125,25 +131,6 @@ function runLegacyAgentLaunch(
     )
   }
   return execute()
-}
-
-type ActiveAgentLaunch = {
-  fingerprint: string
-  promise: Promise<AgentLaunchResult>
-}
-
-const activeAgentLaunchesByRuntime = new WeakMap<
-  MioRuntimeService,
-  Map<string, ActiveAgentLaunch>
->()
-
-function activeAgentLaunchesFor(runtime: MioRuntimeService): Map<string, ActiveAgentLaunch> {
-  let active = activeAgentLaunchesByRuntime.get(runtime)
-  if (!active) {
-    active = new Map()
-    activeAgentLaunchesByRuntime.set(runtime, active)
-  }
-  return active
 }
 
 async function executeReplaySafeAgentLaunch(

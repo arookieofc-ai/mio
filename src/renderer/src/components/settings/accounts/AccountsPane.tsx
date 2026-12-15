@@ -229,6 +229,7 @@ export function AccountsPane({
   }
   // Usage credentials belong beside the selected host’s poller.
   const usageCredentialHost = { owner: accountOwner, label: remoteServerLabel }
+  const usageCredentialHostNamed = Boolean(remoteServerName?.trim())
   const usageHostSettings = useUsageHostSettings(
     accountOwner,
     remoteServerLabel,
@@ -241,7 +242,7 @@ export function AccountsPane({
     createAccountsPaneRunners({
       settings,
       accountOwner,
-      hostLabel: accountRuntimeSentenceLabel,
+      hostLabel: usageCredentialHostNamed ? remoteServerLabel : null,
       isCurrentAccountOwner,
       accountRuntime,
       isRemoteAccountScope,

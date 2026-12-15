@@ -19,6 +19,8 @@ export function hostBotGroupRow(input: {
   group: BotGroup
   drawnHome: WorkspaceListItem
   sectionListKey: string
+  /** `hostBotsKey` of the host whose list these bots came from. */
+  hostKey?: string
   bots: readonly ListedBot[]
   agentByPaneKey: ReadonlyMap<string, AgentRow>
 }): WorkspaceListItem {
@@ -33,7 +35,9 @@ export function hostBotGroupRow(input: {
       inFolderScanGroup: false,
       botGroupFacts: {
         group,
-        members: botGroupMemberBots(group, input.bots).map(mobileBotGroupFace),
+        members: botGroupMemberBots(group, input.bots).map((bot) =>
+          mobileBotGroupFace(bot, input.hostKey)
+        ),
         dot: botGroupStatusOf(group, (paneKey) => input.agentByPaneKey.get(paneKey))
       }
     }

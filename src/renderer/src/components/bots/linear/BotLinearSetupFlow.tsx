@@ -44,6 +44,7 @@ import {
 import { LinkedPeople } from './LinearSetupParts'
 import { botLinearSetupStep, withLinearWorkspace } from './linear-setup-step'
 import { MioCloudSignInDialogBody, mioCloudSignInReason } from '../mio-cloud-sign-in'
+import { copyLinkText } from '@/lib/clipboard/copy-link-text'
 
 export const LINEAR = { id: 'linear', Icon: LinearIcon } as const
 
@@ -323,9 +324,13 @@ export function BotLinearSetupFlow({
               <Button
                 variant="outline"
                 onClick={() => {
-                  void window.api.ui.writeClipboardText(step.installUrl).then(() => {
-                    void awaitLinearChange(bot.hostId)
-                    toast.success(t('bots.linear.setup.copied', 'Link copied.'))
+                  void copyLinkText(
+                    step.installUrl,
+                    t('bots.linear.setup.copied', 'Link copied.')
+                  ).then((copied) => {
+                    if (copied) {
+                      void awaitLinearChange(bot.hostId)
+                    }
                   })
                 }}
               >

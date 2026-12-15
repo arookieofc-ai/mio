@@ -9,7 +9,8 @@ export type BrowserIdentityModeRecord = {
   version: typeof BROWSER_IDENTITY_MODE_VERSION
   mode: BrowserUserAgentMode
   explicitSelection: boolean
-  migrationNoticePending: boolean
+  // Kept for older builds that reject records missing boolean migrationNoticePending.
+  migrationNoticePending: false
 }
 
 export function browserIdentityModeRecordPath(userDataPath: string): string {

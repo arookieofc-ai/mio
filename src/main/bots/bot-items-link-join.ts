@@ -118,6 +118,16 @@ export class BotItemLinkJoin {
     this.states.noteWrite(dispatchIds, deleted)
   }
 
+  /** Lightweight link views for close-guard checks, skipping PR reads when asked. */
+  async readCloseGuardLinkViews(
+    links: readonly BotItemLinkRecord[],
+    { pullRequests = true }: { pullRequests?: boolean; openPrOnly?: boolean } = {}
+  ): Promise<BotItemLinkView[]> {
+    const refs = links.flatMap((link) => (link.kind === 'dispatch' ? [link.ref] : []))
+    const workers = await this.readLinkedWorkers(refs, { pullRequests })
+    return links.map((link) => this.linkView(link, workers.get(link.ref)))
+  }
+
   /** Server-hosted work shows no PR state until a remote PR read exists. */
   private async workerPr(
     worker: BotWorkWorker,

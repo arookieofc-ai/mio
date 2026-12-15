@@ -22,6 +22,27 @@ import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
 import { agentLaunchFailureMessage } from './agent-launch-failure-code'
 import type { AgentLaunchParams } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-params'
 
+type ActiveAgentLaunch = {
+  fingerprint: string
+  promise: Promise<AgentLaunchResult>
+}
+
+const activeAgentLaunchesByRuntime = new WeakMap<
+  RpcContext['runtime'],
+  Map<string, ActiveAgentLaunch>
+>()
+
+export function activeAgentLaunchesFor(
+  runtime: RpcContext['runtime']
+): Map<string, ActiveAgentLaunch> {
+  let active = activeAgentLaunchesByRuntime.get(runtime)
+  if (!active) {
+    active = new Map()
+    activeAgentLaunchesByRuntime.set(runtime, active)
+  }
+  return active
+}
+
 /** Partition the ledger by transport-proven caller; an unnamed caller gets no replay safety or shared namespace. */
 export function agentLaunchOperationCallerKey(context: Pick<RpcContext, 'caller'>): string {
   if (!context.caller) {

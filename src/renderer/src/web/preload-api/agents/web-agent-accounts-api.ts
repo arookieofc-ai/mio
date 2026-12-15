@@ -99,13 +99,6 @@ function subscribeCodexPendingLoginUrl(callback: (url: string | null) => void): 
   }
 }
 
-function servingHostLabel(): string {
-  return translate(
-    'auto.components.settings.AccountsPane.remoteServerFallback',
-    'the remote server'
-  )
-}
-
 export function createClaudeAccountsApi(): PreloadApi['claudeAccounts'] {
   return {
     list: async () => (await fetchAccountsSnapshot(false)).claude,
@@ -147,7 +140,7 @@ export function createClaudeAccountsApi(): PreloadApi['claudeAccounts'] {
         { accountId, displayName },
         ACCOUNT_MUTATION_TIMEOUT_MS
       ).catch((error: unknown) => {
-        throw renameUnsupportedOnOldHost(error, servingHostLabel())
+        throw renameUnsupportedOnOldHost(error, null)
       }),
     select: ({ accountId, runtime }) => {
       // No targeted Claude select RPC; null would clear host lane, while concrete account IDs identify their lane.
@@ -209,7 +202,7 @@ export function createCodexAccountsApi(): PreloadApi['codexAccounts'] {
         { accountId, displayName },
         ACCOUNT_MUTATION_TIMEOUT_MS
       ).catch((error: unknown) => {
-        throw renameUnsupportedOnOldHost(error, servingHostLabel())
+        throw renameUnsupportedOnOldHost(error, null)
       }),
     // Why: a WSL lane needs the targeted RPC, or a null selection would clear the host lane.
     select: ({ accountId, runtime, wslDistro }) =>

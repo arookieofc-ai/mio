@@ -47,8 +47,9 @@ export function launchTokenHash(token: string | undefined): string | null {
 /** Consume through complete newlines only; a writer may still be finishing the trailing record. */
 export async function readSpoolFile(
   path: string,
-  now = Date.now()
-): Promise<{ records: SpoolRecord[]; consumed: number }> {
+  now = Date.now(),
+  options?: { includePrefixHash?: boolean }
+): Promise<{ records: SpoolRecord[]; consumed: number; prefixHash?: string }> {
   let bytes: Buffer
   try {
     bytes = await readFile(path)
@@ -86,13 +87,18 @@ export async function readSpoolFile(
       // Torn lines are discarded while later complete lines remain replayable.
     }
   }
-  return { records, consumed }
+  const prefixHash =
+    options?.includePrefixHash && consumed > 0
+      ? createHash('sha256').update(bytes.subarray(0, consumed)).digest('hex')
+      : undefined
+  return { records, consumed, prefixHash }
 }
 
 export type SpoolDrainOptions = {
   endpointDir: string
   getPersistedLaunchTokenHash: (paneKey: string) => string | undefined
   ingest: (record: SpoolRecord) => Promise<void> | void
+  deferConsume?: (consume: () => void) => void
   now?: number
 }
 
@@ -123,18 +129,38 @@ async function spoolCandidates(endpointDir: string): Promise<{ path: string; mti
     .slice(0, AGENT_HOOK_SPOOL_MAX_FILES)
 }
 
-async function consumeSpoolPrefix(path: string, consumed: number): Promise<void> {
+async function consumeSpoolPrefix(
+  path: string,
+  consumed: number,
+  expectedPrefixHash?: string
+): Promise<void> {
   try {
     const handle = await open(path, 'r+')
     try {
       // Keep the inode so a concurrent append handle cannot silently orphan writes.
       const size = (await handle.stat()).size
-      if (size > consumed) {
-        // Preserve appends made since the read by shifting the unread tail before truncation.
-        const tail = Buffer.alloc(size - consumed)
-        await handle.read(tail, 0, tail.length, consumed)
-        await handle.write(tail, 0, tail.length, 0)
-        await handle.truncate(tail.length)
+      if (size < consumed) {
+        // File was truncated/rotated since the read; keep any records written after rotation.
+        return
+      }
+      const needPrefixCheck = Boolean(expectedPrefixHash && consumed > 0)
+      const readOffset = needPrefixCheck ? 0 : consumed
+      const readLength = size - readOffset
+      const buf = Buffer.alloc(readLength)
+      if (readLength > 0) {
+        await handle.read(buf, 0, readLength, readOffset)
+      }
+      if (
+        needPrefixCheck &&
+        createHash('sha256').update(buf.subarray(0, consumed)).digest('hex') !== expectedPrefixHash
+      ) {
+        return
+      }
+      // Preserve appends made since the read by shifting the unread tail before truncation.
+      const tailLen = size - consumed
+      if (tailLen > 0) {
+        await handle.write(buf, needPrefixCheck ? consumed : 0, tailLen, 0)
+        await handle.truncate(tailLen)
       } else {
         await handle.truncate(0)
       }
@@ -181,16 +207,43 @@ async function pruneHookMetadataCache(endpointDir: string, now: number): Promise
 export async function drainAgentHookSpoolAsync(options: SpoolDrainOptions): Promise<number> {
   const now = options.now ?? Date.now()
   await pruneHookMetadataCache(options.endpointDir, now)
+  const toConsume: { path: string; consumed: number; prefixHash?: string }[] = []
   let drained = 0
+  const includePrefixHash = Boolean(options.deferConsume)
   for (const candidate of await spoolCandidates(options.endpointDir)) {
-    const { records, consumed } = await readSpoolFile(candidate.path, now)
+    const { records, consumed, prefixHash } = await readSpoolFile(candidate.path, now, {
+      includePrefixHash
+    })
     for (const record of records) {
       if (matchesLaunchToken(record, options)) {
         await options.ingest({ ...record, isReplay: true })
         drained += 1
       }
     }
-    await consumeSpoolPrefix(candidate.path, consumed)
+    if (consumed > 0) {
+      toConsume.push({ path: candidate.path, consumed, prefixHash })
+    }
+  }
+  let done = false
+  const consumeAll = (): Promise<void> => {
+    if (done) {
+      return Promise.resolve()
+    }
+    done = true
+    return Promise.all(
+      toConsume.map(({ path, consumed, prefixHash }) =>
+        consumeSpoolPrefix(path, consumed, options.deferConsume ? prefixHash : undefined)
+      )
+    ).then(() => undefined)
+  }
+  if (options.deferConsume) {
+    if (toConsume.length > 0) {
+      options.deferConsume(() => {
+        void consumeAll()
+      })
+    }
+  } else {
+    await consumeAll()
   }
   return drained
 }

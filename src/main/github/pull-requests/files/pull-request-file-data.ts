@@ -22,7 +22,6 @@ type RESTPRFile = {
   status: string
   additions: number
   deletions: number
-  changes: number
   patch?: string
 }
 
@@ -45,10 +44,6 @@ function mapFileStatus(raw: string): GitHubPRFile['status'] {
     default:
       return 'modified'
   }
-}
-
-function isBinaryHint(file: RESTPRFile): boolean {
-  return file.patch === undefined && file.changes > 0
 }
 
 export type PRDetailMetadata = Pick<
@@ -148,7 +143,8 @@ export async function getPRFiles(
         status: mapFileStatus(file.status),
         additions: file.additions,
         deletions: file.deletions,
-        isBinary: isBinaryHint(file),
+        // GitHub also omits the patch of large text files; reading the contents detects real binaries.
+        isBinary: false,
         reviewCommentLineNumbers: right,
         reviewCommentLeftLineNumbers: left
       }

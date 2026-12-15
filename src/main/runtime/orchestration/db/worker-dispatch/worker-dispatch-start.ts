@@ -5,7 +5,11 @@ import { ORCHESTRATION_CONTRACT_VERSION as CURRENT_CONTRACT_VERSION } from '../.
 import { generateId } from '../generated-id'
 import type { OrchestrationDb } from '../orchestration-db'
 import { insertStartingDispatchContextRow } from '../dispatch-row-writer'
-import { recordedCreatorIdentity, type DispatchCreator } from '../dispatch-depth'
+import {
+  inheritConnectorTurnSource,
+  recordedCreatorIdentity,
+  type DispatchCreator
+} from '../dispatch-depth'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
 import { taskNotFoundError } from '../../coordinator/dispatch/task-dispatch-refusal'
 import { claimTaskForStart } from '../tasks/task-start-claim'
@@ -174,6 +178,9 @@ export function createStartingWorkerDispatch(
           accepting.requestId
         )
     }
+    const predecessors = [params.retryOf, params.followUpOf].map((earlier) =>
+      earlier ? this.getDispatchContextById(earlier) : undefined
+    )
     insertStartingDispatchContextRow(this.db, {
       id,
       runId: task.run_id,
@@ -186,23 +193,17 @@ export function createStartingWorkerDispatch(
       creatorDispatchId,
       followUpOfDispatchId: params.followUpOf ?? null,
       originRef:
-        params.originRef ??
-        [params.retryOf, params.followUpOf]
-          .map((earlier) => (earlier ? this.getDispatchContextById(earlier)?.origin_ref : null))
-          .find((ref) => ref) ??
-        null,
+        params.originRef ?? predecessors.find((row) => row?.origin_ref)?.origin_ref ?? null,
       forMessageId:
         params.forMessageId ??
-        [params.retryOf, params.followUpOf]
-          .map((earlier) => (earlier ? this.getDispatchContextById(earlier)?.for_message_id : null))
-          .find((ref) => ref) ??
+        predecessors.find((row) => row?.for_message_id)?.for_message_id ??
         null,
       chatLineage:
-        params.chatLineage === true ||
-        [params.retryOf, params.followUpOf].some(
-          (earlier) => earlier && this.getDispatchContextById(earlier)?.chat_lineage === 1
-        ),
-      ...recordedCreatorIdentity(params.creator)
+        params.chatLineage === true || predecessors.some((row) => row?.chat_lineage === 1),
+      ...inheritConnectorTurnSource(
+        recordedCreatorIdentity(params.creator),
+        predecessors.filter((row) => row?.run_id === task.run_id)
+      )
     })
     if (params.takesMailOf) {
       takeFollowUpMail(this, params.takesMailOf, id)

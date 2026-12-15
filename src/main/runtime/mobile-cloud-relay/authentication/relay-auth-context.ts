@@ -1,24 +1,17 @@
 import type { MioCloudAuthConfig } from '../../../mio-profiles/cloud-auth/profile-cloud-auth-config'
 import { ensureActiveMioProfile } from '../../../mio-profiles/profile-index-store'
 import { readFreshMioCloudSession } from '../../../mio-profiles/cloud-session/profile-cloud-session-refresh'
-import { relayAuthConfigAt } from '../session-lifecycle/relay-renewal-origin'
 import type { RelayAuthContext } from './relay-auth-identity'
 
 export async function readRelayAuthContext(
   authConfig: MioCloudAuthConfig,
-  userDataPath: string,
-  // A director-provided origin for the session refresh (relay token renewal); see RelayRenewalOrigin.
-  authOrigin?: string
+  userDataPath: string
 ): Promise<RelayAuthContext | null> {
   const active = ensureActiveMioProfile(userDataPath)
   if (!active.profile.cloud) {
     return null
   }
-  const session = await readFreshMioCloudSession(
-    authOrigin ? relayAuthConfigAt(authConfig, authOrigin) : authConfig,
-    active,
-    userDataPath
-  )
+  const session = await readFreshMioCloudSession(authConfig, active, userDataPath)
   if (session.status !== 'found') {
     return null
   }

@@ -8,6 +8,7 @@ import {
   journalDomainInputEligibility,
   selectJournalEligibleQueueCard
 } from './journal-domain-input-eligibility'
+import { journalDomainLatestSteerId } from './journal-domain-status-inputs'
 import { journalSqlFailure } from './journal-sql-failure'
 import { isQueuedAgentJournalSubmission } from '../../../shared/agent-session/requests/agent-session-queued-submission'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -37,6 +38,11 @@ export function readJournalSqlWorkState(
     const displayed = work.isCurrentItem(item.itemId) ? context.displayed(item.itemId) : null
     return displayed ? [displayed] : []
   })
+  const activeTurn = work.activeTurn()
+  const activeTurnOpener = activeTurn ? newestTurnOpener(context) : null
+  const opener = activeTurnOpener?.body
+  const carriesDelivery =
+    opener?.kind === 'message' && (opener.connectorDelivery || opener.connectorClaim || opener.from)
   const floor = context.commandFloor()
   const owed = context
     .recoverableSubmissions()
@@ -77,8 +83,13 @@ export function readJournalSqlWorkState(
     owesAnySend: work.owesAnySend(),
     owedEnteredSubmissions: owedPhaseSubmissions(context, work, 'entered-submissions'),
     owedSendingSubmissions: owedPhaseSubmissions(context, work, 'sending-submissions'),
-    activeTurn: work.activeTurn(),
-    activeTurnOpener: work.activeTurn() ? newestTurnOpener(context) : null,
+    activeTurn,
+    activeTurnOpener,
+    ...(activeTurn &&
+    carriesDelivery &&
+    journalDomainLatestSteerId(context.scope, activeTurn.item.itemId) !== undefined
+      ? { activeTurnSteered: true as const }
+      : {}),
     latestTurn: work.publishedLatestTurn(
       latestStructuredAgentSessionTurn(boundary ? [boundary] : [])
     ),

@@ -1,7 +1,8 @@
 import { parseExplicitFileLinkTarget } from '../../file-links/explicit-file-link-target'
 import type { ParsedTerminalFileLink } from './terminal-links'
 
-const LEADING_TRIM_CHARS = new Set(['(', '[', '{', '"', "'"])
+// Why: a TUI icon or inline-code padding leaves a variation selector before a path, making `/abs/a.ts` look relative.
+const LEADING_TRIM_CHARS = new Set(['(', '[', '{', '"', "'", '\uFE0E', '\uFE0F'])
 const TRAILING_TRIM_CHARS = new Set([')', ']', '}', '"', "'", ',', ';', '.', ':'])
 
 export const ROOTED_PATH_START_PATTERN = /^(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/])/

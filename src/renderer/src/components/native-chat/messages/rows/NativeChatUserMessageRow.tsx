@@ -27,6 +27,10 @@ import { NativeChatConnectorNoAccessNote } from '../../NativeChatConnectorNoAcce
 import { NativeChatDetailsDisclosure } from '../diagnostics/NativeChatProviderDetails'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import type { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
+import { useContext } from 'react'
+import { NativeChatMarkdownImageOwnerContext } from '../../media/images/native-chat-markdown-image-owner'
+import { structuredAgentSessionDraftScopeKey } from '../../drafts/native-chat-draft-scope'
+import { isNativeChatTemporaryUserMessage } from '../../../../../../shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 
 const USER_META_REVEAL =
   'transition-opacity can-hover:pointer-events-none can-hover:opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 [.group:has(:focus-visible)_&]:pointer-events-auto [.group:has(:focus-visible)_&]:opacity-100'
@@ -69,6 +73,7 @@ export function NativeChatUserMessageRow({
   onRefolded,
   runtimeContext,
   structuredAttachments = false,
+  stagedScope,
   rewind,
   deliveryNotice
 }: {
@@ -79,6 +84,7 @@ export function NativeChatUserMessageRow({
   onRefolded: () => void
   structuredAttachments?: boolean
   runtimeContext?: RuntimeFileOperationArgs | null
+  stagedScope?: string | null
   rewind?: NativeChatRewindSurface
   deliveryNotice?: NativeChatDeliveryNotice
 }): React.JSX.Element {
@@ -87,6 +93,14 @@ export function NativeChatUserMessageRow({
   const from = message.from
   const sending = deliveryNotice?.sending === true
   const slackPost = useNativeChatSlackMirrorPost(message.id)
+  const sessionId = useContext(NativeChatMarkdownImageOwnerContext)?.sessionId
+  const temporary = isNativeChatTemporaryUserMessage(message) || stagedScope !== undefined
+  const resolvedStagedScope =
+    stagedScope !== undefined
+      ? stagedScope
+      : temporary && sessionId
+        ? structuredAgentSessionDraftScopeKey(sessionId)
+        : null
   // A bot request's answer shows on its card, not as a mailbox pointer.
   const folded = useFoldedIntoBotRequest(from)
   // A Slack message draws its markup; copy keeps `markdown`, its readable form.
@@ -130,6 +144,7 @@ export function NativeChatUserMessageRow({
               <NativeChatImageAttachments
                 blocks={prose}
                 runtimeContext={runtimeContext}
+                stagedScope={resolvedStagedScope}
                 enablePreview={runtimeContext !== undefined}
               />
               <NativeChatUserMessageBody
@@ -138,6 +153,7 @@ export function NativeChatUserMessageRow({
                 drawnMarkdown={drawn}
                 structuredAttachments={structuredAttachments}
                 runtimeContext={runtimeContext}
+                stagedScope={resolvedStagedScope}
                 onRefolded={onRefolded}
               />
             </>
@@ -145,6 +161,7 @@ export function NativeChatUserMessageRow({
             <NativeChatImageAttachments
               blocks={prose}
               runtimeContext={runtimeContext}
+              stagedScope={resolvedStagedScope}
               enablePreview={runtimeContext !== undefined}
             />
           )}

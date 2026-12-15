@@ -27,6 +27,7 @@ type EditablePreviewSourceProps = MobileFilePreviewEditableSourceProps & { saveE
 type Props = EditablePreviewSourceProps & {
   preview: MobileFilePreviewResult
   client?: MobileFilePreviewRpcSender | null
+  connected: boolean
   worktreeId?: string
   relativePath: string
   editable: boolean
@@ -62,6 +63,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
       <MobileFileMediaPreview
         media={preview.media}
         client={options.client ?? null}
+        connected={options.connected}
         title={options.title}
       />
     )
@@ -87,6 +89,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
         mode={options.markdownMode}
         relativePath={options.relativePath}
         client={options.client}
+        connected={options.connected}
         worktreeId={options.worktreeId}
         content={preview.content}
         truncated={preview.truncated}

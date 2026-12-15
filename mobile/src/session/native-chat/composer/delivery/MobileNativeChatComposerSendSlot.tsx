@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react'
 import { View, type TextInputInstance } from 'react-native'
 import { mobileNativeChatComposerStylesSheet as stylesSheet } from '../field/mobile-native-chat-composer-styles'
+import { hermesDraftInterruptsTurn } from '../../../../../../src/shared/agent-session/view/queued-message-send-now-action'
 import { isStructuredAgentSessionHostCommand } from '../../../../../../src/shared/agent-session/view/structured-agent-session-composer'
 import { agentSessionInteractionCommand } from '../../../../../../src/shared/agent-session/options/permissions/agent-session-interaction-mode'
 import type { NativeChatSendFollowUp } from '../../../../../../src/shared/native-chat/input/composer/native-chat-follow-up-behavior'
@@ -69,6 +70,9 @@ export function MobileNativeChatComposerSendSlot({
 }): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const dictationFailed = useMobileNativeChatDictationFailed()
+  const steerInterrupts =
+    steerHead?.interrupts === true ||
+    (structured !== null && agent === 'hermes' && hermesDraftInterruptsTurn(value, attachmentCount))
   const steerChord = useMobileNativeChatSteerChordPreview({
     fieldRef,
     hasDraft: value.trim() !== '' || attachmentCount > 0,
@@ -119,6 +123,7 @@ export function MobileNativeChatComposerSendSlot({
         // As desktop, the preview takes Send's slot at once, with no ease.
         <MobileNativeChatSteerPreviewButton
           preview={steerChord.preview}
+          steerInterrupts={steerInterrupts}
           onPress={steerChord.runPreview}
         />
       ) : control ? (
@@ -131,6 +136,7 @@ export function MobileNativeChatComposerSendSlot({
               canSend={canSend}
               sending={sending}
               sendFollowUp={followUp}
+              steerInterrupts={steerInterrupts}
               onSend={onSend}
             />
           )}

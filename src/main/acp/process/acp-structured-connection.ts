@@ -33,6 +33,7 @@ export type AcpStructuredConnection = Pick<
   readonly lastCloseResult?: AcpAgentConnection['lastCloseResult']
   readonly lostBeforeExit?: AcpAgentConnection['lostBeforeExit']
   readonly kept?: AcpAgentConnection['kept']
+  steerCommand?: AcpAgentConnection['steerCommand']
   /** The earlier app's prompt to a kept agent, when this agent reads its failure differently. */
   earlierPrompt?: (sentAt?: number) => ReturnType<AcpKeptSession['earlierPrompt']>
 }

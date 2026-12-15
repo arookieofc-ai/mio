@@ -281,6 +281,10 @@ export type StructuredAgentSessionHostDeps = {
   /** A turn here that ends this way is no news (a bot's look-around: its owner hears through Up
    *  next and the failure rule); absent: only the quiet marker is. */
   quietTurnEnd?: QuietTurnEnd
+  /** A bot's look-around or tidy-up launches and runs its turns asking, whatever its chat chose. */
+  isReadOnlySession?: (sessionId: string) => boolean
+  /** An ephemeral session saves no provider history on disk, so usage-limit auto-continue skips it. */
+  ephemeralSession?: (sessionId: string) => boolean
   /** Whether a workspace is a bot's home, whose quiet-marker answers previews skip; absent: none is. */
   isBotHome?: (workspaceId: string) => boolean
   /** Carries the user's chat name into the agent's own conversation; never delays the caller. */

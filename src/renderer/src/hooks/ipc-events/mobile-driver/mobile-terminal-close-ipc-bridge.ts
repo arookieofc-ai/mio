@@ -100,7 +100,15 @@ export function registerMobileAndTerminalCloseIpcBridge(
             },
             { selection }
           )
-          positionFile(fileId, position, selection === 'focus')
+          if (typeof fileId === 'string') {
+            positionFile(fileId, position, selection === 'focus')
+          } else {
+            void fileId.then((id) => {
+              if (id) {
+                positionFile(id, position, selection === 'focus')
+              }
+            })
+          }
         })
       }
     )

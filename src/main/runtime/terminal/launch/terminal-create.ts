@@ -1,10 +1,6 @@
 import type { TerminalWorkspaceCreationEvidence } from './terminal-workspace-scope'
-import {
-  recordTerminalLaunchMetadata,
-  resolveTerminalLaunchResult,
-  terminalLaunchPublicFacts
-} from './terminal-launch-result'
-import { revealCreatedTerminal } from './terminal-create-reveal'
+import { recordTerminalLaunchMetadata, resolveTerminalLaunchResult } from './terminal-launch-result'
+import { completeCreatedTerminal } from './terminal-create-completion'
 import type { PaneSpawnOperation } from '../../../ipc/pty/pane/pane-spawn-operation'
 import { MioRuntimeWithTerminalCreateDeduplication } from './terminal-create-deduplication'
 import { type PaneStartArgsOf, spawnInAdmittedPane } from './runtime-pane-admission'
@@ -143,6 +139,9 @@ export abstract class MioRuntimeWithCreateTerminal extends MioRuntimeWithTermina
             launchAgent: launchOpts.launchAgent,
             ...(launchOpts.trustWorktreeId ? { trustWorktreeId: launchOpts.trustWorktreeId } : {}),
             launchConfig: effectiveLaunchConfig,
+            ...(launchOpts.appliedSessionOptions
+              ? { appliedSessionOptions: launchOpts.appliedSessionOptions }
+              : {}),
             ...(launchToken ? { launchToken } : {}),
             commandDelivery: 'provider',
             startupCommandDelivery: launchOpts.startupCommandDelivery,
@@ -265,41 +264,24 @@ export abstract class MioRuntimeWithCreateTerminal extends MioRuntimeWithTermina
             ...(savedStartupCwd !== workspace.path ? { startupCwd: savedStartupCwd } : {})
           })
         }
-        const reveal = revealCreatedTerminal({
+        return await completeCreatedTerminal({
           notifier: this.notifier,
           workspace,
-          ptyId: result.id,
-          handle,
-          cwd: savedStartupCwd,
-          launchOpts: {
-            ...launchOpts,
-            title: launch.effectiveTitle?.trim() || pty?.title || undefined,
-            launchAgent: pty?.launchAgent ?? undefined,
-            viewMode: launch.effectiveViewMode
-          },
-          effectiveLaunchConfig: pty?.launchConfig ?? undefined,
-          launchToken: pty?.launchToken ?? undefined,
-          adoptedStablePane: launch.adoptedStablePane,
-          presentation,
-          opts,
-          tabId,
-          leafId
-        })
-        const { surface, warning } = reveal instanceof Promise ? await reveal : reveal
-        return {
-          ...terminalLaunchPublicFacts(result, launch.adoptedStablePane, pty),
+          result,
+          launch,
+          pty,
           handle,
           savedStartupCwd,
           tabId,
+          leafId,
           paneKey,
-          ptyId: result.id,
-          worktreeId: workspace.id,
-          title: launch.effectiveTitle?.trim() || pty?.title || null,
-          ...this.getPtyExecutionHostMetadata(result.id),
-          surface,
-          ...(result.startupCwdFallback ? { startupCwdFallback: result.startupCwdFallback } : {}),
-          ...(warning ? { warning } : {})
-        }
+          launchOpts,
+          effectiveLaunchConfig,
+          launchToken,
+          presentation,
+          opts,
+          executionHost: this.getPtyExecutionHostMetadata(result.id)
+        })
       } finally {
         teamAllocation.release()
         releaseStablePaneCreate()

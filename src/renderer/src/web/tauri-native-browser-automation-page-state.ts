@@ -177,7 +177,7 @@ export async function cookiesAutomationGet(
 export async function cookieAutomationSet(
   context: AutomationCommandContext,
   params: Record<string, unknown>
-): Promise<{ success: boolean }> {
+): Promise<{ set: boolean }> {
   const name = requireString(params, 'name')
   const value = requireString(params, 'value')
   const info = readAutomationPageInfo(context.browserPageId)
@@ -213,7 +213,7 @@ export async function cookieAutomationSet(
   if (!isRecord(response) || response.success === false) {
     throw new Error('browser_cdp_error')
   }
-  return { success: true }
+  return { set: true }
 }
 
 export async function cookieAutomationDelete(

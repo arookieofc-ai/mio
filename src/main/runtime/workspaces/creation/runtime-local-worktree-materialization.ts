@@ -111,6 +111,9 @@ export async function materializeRuntimeLocalWorktree<T>(args: {
         ? { automationProvenance: request.automationProvenance }
         : {}),
       ...(request.cliProvenance ? { cliProvenance: request.cliProvenance } : {}),
+      ...(request.orchestrationProvenance
+        ? { orchestrationProvenance: request.orchestrationProvenance }
+        : {}),
       creatorProvenance: request.creatorProvenance ?? { kind: 'host' },
       ...(request.comment !== undefined ? { comment: request.comment } : {}),
       ...(request.manualOrder !== undefined ? { manualOrder: request.manualOrder } : {}),

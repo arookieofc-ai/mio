@@ -47,10 +47,21 @@ import {
   supersedeCloudConnectAttempts
 } from '../cloud-auth/profile-cloud-connect-attempts'
 import { linkMioProfileToCloud } from '../cloud-auth/profile-cloud-index'
-import { readCloudSession, signInCloudSession } from './profile-cloud-session-owner'
+import {
+  readCloudSession,
+  sessionFromExchange,
+  signInCloudSession,
+  signOutRevokedCloudSession
+} from './profile-cloud-session-owner'
 import { readFreshMioCloudSession } from './profile-cloud-session-refresh'
+import { onMioCloudSessionInvalidated } from './profile-cloud-session-invalidation'
 import { saveMioCloudSession } from './profile-cloud-session-store'
-import { ensureActiveMioProfile } from '../profile-index-store'
+import { getMioProfileIndexPath } from '../profile-storage-paths'
+import { ensureActiveMioProfile, readProfileIndex } from '../profile-index-store'
+import {
+  getCurrentMioProfileAuthStatus,
+  signOutCurrentMioProfile
+} from '../cloud-auth/profile-cloud-service'
 
 // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: revoke is mocked; nothing reads an endpoint.
 const config = {} as MioCloudAuthConfig
@@ -127,6 +138,8 @@ describe('commitExchangedCloudSession', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
     rmSync(userDataPath, { recursive: true, force: true })
   })
 
@@ -301,5 +314,93 @@ describe('commitExchangedCloudSession', () => {
     await expect(commit(exchangeFor('user-a', 'a2-token'), { mayCommit })).resolves.toMatchObject({
       status: 'committed'
     })
+  })
+
+  it('persists one unexpectedSignoutEventId per revocation, clears it on sign-in, and skips it on explicit sign-out', async () => {
+    vi.stubEnv('MIO_CLOUD_API_URL', 'https://auth.example.test')
+    vi.stubEnv('MIO_CLOUD_CLIENT_ID', 'client-sample')
+
+    const expiredExchange = { ...exchangeFor('user-a', 'a-expired'), expiresAt: 1 }
+    signInAs(expiredExchange)
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(JSON.stringify({ error: 'invalid_refresh_token', reason: 'revoked' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' }
+        })
+    )
+    const observedEvents: (string | undefined)[] = []
+    const unsubscribe = onMioCloudSessionInvalidated(() => {
+      observedEvents.push(
+        getCurrentMioProfileAuthStatus(userDataPath).cloud?.unexpectedSignoutEventId
+      )
+    })
+    try {
+      const refreshResult = await readFreshMioCloudSession(
+        { ...config, refreshEndpoint: 'https://auth.example.test/refresh' },
+        ensureActiveMioProfile(userDataPath),
+        userDataPath
+      )
+      expect(refreshResult).toEqual({ status: 'reconnect-required' })
+    } finally {
+      unsubscribe()
+    }
+
+    const firstStatus = getCurrentMioProfileAuthStatus(userDataPath)
+    const firstEventId = firstStatus.cloud?.unexpectedSignoutEventId
+    expect(firstStatus.state).toBe('reconnect-required')
+    expect(firstEventId).toMatch(/\S+/)
+    expect(observedEvents).toEqual([firstEventId])
+
+    // A concurrent waiter seeing the same rejected token must not mint a second event id.
+    expect(
+      signOutRevokedCloudSession(profileId, userDataPath, sessionFromExchange(expiredExchange))
+    ).toBe(false)
+    expect(
+      readProfileIndex(getMioProfileIndexPath(userDataPath))?.profiles.find(
+        (p) => p.id === profileId
+      )?.cloud?.unexpectedSignoutEventId
+    ).toBe(firstEventId)
+
+    // If session-file deletion failed and the same revoked token is rejected again after restart,
+    // keep the existing event id instead of minting a new one for the same sign-out.
+    signInCloudSession(profileId, userDataPath, expiredExchange)
+    expect(
+      signOutRevokedCloudSession(profileId, userDataPath, sessionFromExchange(expiredExchange))
+    ).toBe(true)
+    expect(getCurrentMioProfileAuthStatus(userDataPath).cloud?.unexpectedSignoutEventId).toBe(
+      firstEventId
+    )
+
+    // Signing back in clears the marker; a later revocation mints a distinct event id.
+    await expect(commit(exchangeFor('user-a', 'a-token-2'))).resolves.toMatchObject({
+      status: 'committed'
+    })
+    const reconnectedStatus = getCurrentMioProfileAuthStatus(userDataPath)
+    expect(reconnectedStatus.state).toBe('connected')
+    expect(reconnectedStatus.cloud?.unexpectedSignoutEventId).toBeUndefined()
+
+    expect(
+      signOutRevokedCloudSession(
+        profileId,
+        userDataPath,
+        sessionFromExchange(exchangeFor('user-a', 'a-token-2'))
+      )
+    ).toBe(true)
+    const secondStatus = getCurrentMioProfileAuthStatus(userDataPath)
+    const secondEventId = secondStatus.cloud?.unexpectedSignoutEventId
+    expect(secondStatus.state).toBe('reconnect-required')
+    expect(secondEventId).toMatch(/\S+/)
+    expect(secondEventId).not.toBe(firstEventId)
+
+    // Explicit sign-out unlinks the profile and never records an unexpected sign-out event.
+    await expect(commit(exchangeFor('user-a', 'a-token-3'))).resolves.toMatchObject({
+      status: 'committed'
+    })
+    const signedOut = await signOutCurrentMioProfile(userDataPath)
+    expect(signedOut.status).toBe('signed-out')
+    expect(signedOut.auth.state).toBe('local')
+    expect(signedOut.auth.cloud).toBeUndefined()
   })
 })

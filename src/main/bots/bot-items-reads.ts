@@ -17,8 +17,19 @@ import {
   text
 } from './bot-items-rows'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
+import { BotItemError } from './bot-item-error'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
 import { BotItemsTables } from './bot-items-tables'
+
+export type BotItemOwnerStatusTarget = {
+  uid: string
+  number: number
+  ownerBotId: string
+  chatId: string
+  title: string
+  status: BotItemStatus
+  questionEvent: number | null
+}
 
 export type BotItemListQuery = {
   botId: string
@@ -145,6 +156,58 @@ export class BotItemsReads extends BotItemsTables {
         lastActivityAt: Number(row.last_activity_at),
         snoozedUntil: optionalInteger(row, 'snoozed_until')
       }))
+  }
+
+  /** Owner-status targets without reading descriptions or events, plus only work links for a commentless close. */
+  ownerStatusTargets(
+    refs: readonly string[],
+    includeWorkLinks = false
+  ): { items: BotItemOwnerStatusTarget[]; workLinks: BotItemLinkRecord[] } {
+    if (refs.length === 0) {
+      return { items: [], workLinks: [] }
+    }
+    const cols = this.readOnly
+      ? '*'
+      : 'uid, number, owner_bot_id, chat_id, title, status, question_event'
+    const byUid = this.db.prepare(`SELECT ${cols} FROM items WHERE uid = ?`)
+    const byNumber = this.db.prepare(`SELECT ${cols} FROM items WHERE number = ?`)
+    const items: BotItemOwnerStatusTarget[] = []
+    for (const ref of refs) {
+      const trimmed = ref.trim()
+      const numeric = /^\d+$/.test(trimmed)
+      const row = numeric ? byNumber.get(Number(trimmed)) : byUid.get(trimmed)
+      if (!row) {
+        throw new BotItemError(
+          'not_found',
+          numeric
+            ? `No item ${trimmed} on this computer. \`mio bot item list --all\` lists them.`
+            : `Item ${trimmed} was never made: a request named it, but making it failed. If it is still wanted, add it with \`mio bot item add\`.`
+        )
+      }
+      items.push({
+        uid: text(row, 'uid'),
+        number: integer(row, 'number'),
+        ownerBotId: text(row, 'owner_bot_id'),
+        chatId: text(row, 'chat_id'),
+        title: text(row, 'title'),
+        status: statusOf(row.status),
+        questionEvent: optionalInteger(row, 'question_event')
+      })
+    }
+    if (!includeWorkLinks) {
+      return { items, workLinks: [] }
+    }
+    const uids = [...new Set(items.map((item) => item.uid))]
+    const workLinks = this.db
+      .prepare(
+        `SELECT * FROM item_links
+          WHERE item_uid IN (SELECT value FROM json_each(?))
+            AND kind IN ('dispatch', 'automation')
+          ORDER BY added_event, ref`
+      )
+      .all(JSON.stringify(uids))
+      .flatMap((row) => linkRecordOf(row) ?? [])
+    return { items, workLinks }
   }
 
   /** The close each item's `closedAt` names: who made it, and whom its chat acted for when it says.

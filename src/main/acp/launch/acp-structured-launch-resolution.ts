@@ -21,8 +21,7 @@ import {
 
 import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { agentSessionProviderHandleKey } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { acpLaunchResume } from './acp-launch-resume'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import type { AgentCliVersionReader } from '../../agent-launch/preflight/agent-cli-version-probe'
@@ -36,10 +35,7 @@ import {
 import type { AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
 import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
-import {
-  nothingExchangedOn,
-  type SavedProviderTurnReads
-} from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
+import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
 import {
   childEnvironmentView,
   loadAcpSkillRoots,
@@ -87,6 +83,7 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
   toolsKey?: string
   /** The saved model the launch line carries. */
   launchModel?: string
+  intendedOptions?: Readonly<Record<string, string>>
   /** Set by the account's preparation (`prepareAcpLaunch`). */
   preparedAccount?: AcpPreparedAccount
   /** The launched program's version, when its check or managed release names it. */
@@ -96,6 +93,7 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
   resume: {
     sessionId: string
     key: string
+    cursor?: string
     /** A chat-created session with no exchanged turn may never have been saved. */
     mayBeUnsaved: () => Promise<boolean>
     /** The writer decides which lost conversations still need warning rows. */
@@ -278,10 +276,14 @@ export function acpStructuredLaunchPart(
     // A loader that needs the agent's version reads nothing without it (a kept agent's launch).
     const ownRead = !spec.ownMcpServers || (launchedVersion ?? null) !== null
     const { mcpServers, toolsKey } = await acpLaunchServers(tools, ownServers, toolsOff, ownRead)
-    const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
+    const resume = acpLaunchResume(
+      record.providerHandleChain,
+      deps.savedSession,
+      identity.sessionId
+    )
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
-    const model = spec.launchesWithModel && !head ? record.options?.model : undefined
+    const model = spec.launchesWithModel && !resume ? record.options?.model : undefined
     const args = [
       ...spec.args({ fullAccess, pluginDirs: skill?.pluginDirs ?? [], model }),
       ...(skill?.args ?? []),
@@ -312,24 +314,12 @@ export function acpStructuredLaunchPart(
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(model ? { launchModel: model } : {}),
+        ...(spec.agent === 'antigravity' && record.options
+          ? { intendedOptions: record.options }
+          : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),
-        resume: head
-          ? {
-              sessionId: head.handle.nativeId,
-              key: agentSessionProviderHandleKey(head.handle),
-              mayBeUnsaved: async () =>
-                head.origin === 'created' &&
-                (await nothingExchangedOn(
-                  deps.savedSession,
-                  identity.sessionId,
-                  head.handle.nativeId
-                )),
-              lossKeys: record.providerHandleChain.flatMap((link) =>
-                link.replaces?.reason === 'restore-failed' ? [link.replaces.key] : []
-              )
-            }
-          : null
+        resume
       },
       env: withNativeChatVisualsEnv(
         withSessionMcpToolsEnv({ ...env, ...skill?.env, ...instructions?.env }, tools),

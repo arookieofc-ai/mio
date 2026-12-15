@@ -38,6 +38,24 @@ it('an earlier pairing cannot absorb or retire a replacement click', async () =>
   await second
 })
 
+it('a superseding re-click aborts a stuck open for the same link and starts fresh', async () => {
+  const stuck = holdOpen()
+  const reclick = holdOpen()
+  let stuckSignal!: AbortSignal
+  const first = runBotThreadOpen('linked thread', (signal) => {
+    stuckSignal = signal
+    return stuck.promise
+  })
+  const second = runBotThreadOpen('linked thread', () => reclick.promise, { supersede: true })
+  expect(second).not.toBe(first)
+  expect(stuckSignal.aborted).toBe(true)
+
+  stuck.finish()
+  await first
+  reclick.finish()
+  await second
+})
+
 it.each([true, false])(
   'only deliberate focus confirms a pane reached by hover while a link is pending (pane changes: %s)',
   async (paneChanged) => {

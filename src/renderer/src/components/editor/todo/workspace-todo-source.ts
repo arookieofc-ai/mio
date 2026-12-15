@@ -104,12 +104,12 @@ export function createWorkspaceTodoSource(request: WorkspacePanelRequest, root: 
         })
       }
     },
-    open(file: TodoFile, match: TodoMatch) {
+    async open(file: TodoFile, match: TodoMatch) {
       if (!current()) {
         return
       }
       const state = useAppStore.getState()
-      const id = state.openFile(
+      const opened = state.openFile(
         {
           filePath: file.path,
           relativePath: file.relativePath,
@@ -121,9 +121,14 @@ export function createWorkspaceTodoSource(request: WorkspacePanelRequest, root: 
         {
           executionHostId: hostId,
           suppressActiveRuntimeFallback: !environmentId,
-          focusEditor: true
+          focusEditor: true,
+          requireSelectionForResult: true
         }
       )
+      const id = typeof opened === 'string' ? opened : await opened
+      if (!id || !current()) {
+        return
+      }
       const latest = useAppStore.getState()
       const view = latest.openFiles.find((candidate) => candidate.id === id)
       if (view && owns(view, latest)) {

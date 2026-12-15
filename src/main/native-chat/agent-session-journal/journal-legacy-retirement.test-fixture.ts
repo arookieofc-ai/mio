@@ -71,11 +71,7 @@ export async function fakeLease(filename: string) {
     held: () => true,
     close: async () => {},
     retire: async () => {
-      for (const name of [filename, `${filename}-wal`, `${filename}-shm`]) {
-        if (existsSync(name)) {
-          unlinkSync(name)
-        }
-      }
+      unlinkSync(filename)
       return true
     }
   }
@@ -255,7 +251,7 @@ export async function profile(
   /** A launch of the Mio at `version`, owning the profile unless told otherwise. */
   const launch = (
     version: string | null = '1.0.1',
-    owns = true,
+    owns: boolean | (() => boolean) = true,
     lock = native ? acquireJournalLegacyFileLock : fakeLease,
     eligibility?: ConstructorParameters<typeof JournalLegacyRetirement>[9],
     // A build that deletes unless a test says otherwise: most of these test what the proof requires.
@@ -268,7 +264,7 @@ export async function profile(
       conversions,
       async () => true,
       (error) => errors.push(error),
-      () => owns,
+      typeof owns === 'function' ? owns : () => owns,
       lock,
       undefined,
       eligibility ?? (native ? undefined : { check: async () => {}, present: () => {} }),

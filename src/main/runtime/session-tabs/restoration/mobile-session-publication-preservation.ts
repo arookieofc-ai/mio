@@ -10,6 +10,10 @@ import type {
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { getMobileSessionSnapshotTabIdentityKeys } from '../../session-lifecycle/projection/mobile-session-tab-merge'
 import { getRuntimeBrowserPageRegistry } from '../../browser/client-pages/runtime-browser-page-registry'
+import {
+  hasEngineBrowserRowsToReconcile,
+  hasRuntimeBrowserEngineSessionTab
+} from '../../browser/installation/runtime-browser-commands-factory'
 import { isHeadlessBuiltPublication } from '../publication/mobile-session-snapshot-equality'
 import { sameRuntimeBrowserPlacement } from '../../../../shared/browser/client-hosting/runtime-browser-placement'
 import type {
@@ -87,9 +91,12 @@ export abstract class MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab ext
       ) {
         return true
       }
-      // Offscreen browsers exist only server-side; preserve them across renderer graph merges.
+      // Engine browsers exist only server-side; preserve them across renderer graph merges.
       if (!this.offscreenBrowserBackend) {
-        return false
+        return (
+          typeof tab.browserPageId === 'string' &&
+          hasRuntimeBrowserEngineSessionTab(snapshot.worktree, tab.browserPageId)
+        )
       }
       // Merges keep the renderer epoch, so runtime-owned pages are those outside the accepted identity set.
       return (
@@ -249,10 +256,16 @@ export abstract class MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab ext
     this.persistClientHostedBrowserPagesForWorktree(worktreeId)
     const hasClientBrowserPages =
       getRuntimeBrowserPageRegistry(this).listPages(worktreeId).length > 0
-    if (this.offscreenBrowserBackend || hasClientBrowserPages) {
+    const hasEngineTabs =
+      !this.offscreenBrowserBackend &&
+      hasEngineBrowserRowsToReconcile(
+        worktreeId,
+        this.mobileSessionTabsByWorktree.get(worktreeId)?.tabs
+      )
+    if (this.offscreenBrowserBackend || hasEngineTabs || hasClientBrowserPages) {
       const reconciled = this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(
         worktreeId,
-        hasClientBrowserPages
+        hasClientBrowserPages && !hasEngineTabs
           ? { allowAttachedWindow: true, onlyRuntimeOwnedTerminals: true }
           : undefined
       )

@@ -111,7 +111,9 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
     if (shouldApplyOpencode) {
       this.trackActiveFailureStreak('opencode-go', opencodeGo)
     }
-    this.trackActiveFailureStreak('kimi', kimi)
+    if (!prepared.kimiSignal.aborted) {
+      this.trackActiveFailureStreak('kimi', kimi)
+    }
     if (shouldApplyMiniMax) {
       this.trackActiveFailureStreak('minimax', miniMax)
     }
@@ -133,7 +135,9 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
           ? opencodeGo
           : this.applyStalePolicy(opencodeGo, previousState.opencodeGo)
         : this.state.opencodeGo,
-      kimi: this.applyStalePolicy(kimi, previousState.kimi),
+      kimi: prepared.kimiSignal.aborted
+        ? this.state.kimi
+        : this.applyStalePolicy(kimi, previousState.kimi),
       minimax: shouldApplyMiniMax
         ? miniMaxConfigChanged
           ? miniMax

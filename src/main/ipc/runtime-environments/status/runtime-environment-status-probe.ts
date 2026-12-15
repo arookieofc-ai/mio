@@ -16,6 +16,7 @@ import {
 import { runtimeEnvironmentChangedFailure } from '../requests/runtime-environment-revision-guard'
 import { attachRemoteControlDiagnostics } from './runtime-environment-status-diagnostics'
 import { withTailscaleHintForResponse } from '../requests/runtime-environment-tailscale-response'
+import { noteRuntimeEnvironmentConnectRequested } from '../pairing/runtime-environment-pairing-refusal-registry'
 
 export async function getRuntimeEnvironmentStatus(
   userDataPath: string,
@@ -26,6 +27,9 @@ export async function getRuntimeEnvironmentStatus(
   followRepair = true
 ): Promise<RuntimeRpcResponse<RuntimeStatus>> {
   const environment = await resolveEnvironment(userDataPath, selector)
+  if (options?.reconnect) {
+    noteRuntimeEnvironmentConnectRequested(environment.id)
+  }
   if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
     return {
       id: 'status.get',

@@ -105,6 +105,10 @@ export async function launchFederatedWorkerAgent(args: {
           ...(args.launchPreferences ? { startupLaunchPreferences: args.launchPreferences } : {}),
           activate: false,
           ...(args.creatorProvenance ? { creatorProvenance: args.creatorProvenance } : {}),
+          orchestrationProvenance: {
+            taskId: params.taskId,
+            ...(params.runId ? { orchestrationRunId: params.runId } : {})
+          },
           lineage: params.crossStoreParent
             ? {
                 crossStoreParent: params.crossStoreParent,

@@ -6,6 +6,7 @@ import type { MobileSocketTransportMetadata } from '../mobile/mobile-socket-wiri
 import type { ServeNetworkSourceOptions } from './serve-network-source-policy'
 import type { PairingRelay } from '../../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { RuntimePairingReach } from '../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import type { MobileRelayMintFailure } from '../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import type {
   DeviceCredentialInstalled,
@@ -87,6 +88,27 @@ export type MobilePairingOfferAvailable = {
 }
 
 export type MobilePairingOffer = PairingOfferUnavailable | MobilePairingOfferAvailable
+
+export type MobilePairingOfferArgs = {
+  address?: string | null
+  connectionMode?: MobilePairingConnectionMode
+  name?: string
+  rotate?: boolean
+  offerTtlMs?: number
+  createdByDeviceId?: string
+  reach?: RuntimePairingReach
+  // 'as-bound': advertise only what the listener answers now and never widen it.
+  exposure?: 'widen' | 'as-bound'
+}
+
+export type MobileRelayPairingOfferInFlight = {
+  generation: number
+  createdByDeviceId: string | undefined
+  address: string | null
+  reach: RuntimePairingReach
+  rotate: boolean
+  request: Promise<MobilePairingOffer>
+}
 
 export type PairingIdentityInitialization =
   | { ok: true; deviceRegistry: DeviceRegistry; e2eeKeypair: E2EEKeypair }

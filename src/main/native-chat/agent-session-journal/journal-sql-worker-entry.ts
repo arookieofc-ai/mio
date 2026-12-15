@@ -1,7 +1,7 @@
 import { legacyDestinationFileIdentity } from './journal-legacy-retirement-files'
 import { JournalForkStages } from './journal-fork-stages'
 import { createJournalDeferredIndexController } from './database/journal-deferred-indexes'
-import { JOURNAL_ENDED_TURN_COUNTS_SCHEMA } from './database/journal-ended-turn-counts'
+import { installJournalEndedTurnCounts } from './database/journal-ended-turn-counts'
 import { runJournalTransaction } from './database/journal-database-worker'
 import { mkdirSync, lstatSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -97,7 +97,7 @@ async function open(): Promise<void> {
       legacyCustody = new JournalLegacyCustody(sourcePath, beforeInitialization)
     }
     if (!readOnly) {
-      runJournalTransaction(db, (writer) => writer.exec(JOURNAL_ENDED_TURN_COUNTS_SCHEMA))
+      runJournalTransaction(db, (writer) => installJournalEndedTurnCounts(writer))
     }
     forks = new JournalForkStages(db, stateDirectory)
     commands = new JournalSqlCommand(db, stateDirectory, forks)

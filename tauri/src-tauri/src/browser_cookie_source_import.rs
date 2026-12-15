@@ -63,8 +63,14 @@ pub async fn import_cookies_from_browser(
             "reason": "Safari cookie import is not supported on this Tauri build."
         }));
     }
-    let path = browser_cookie_path(browser, profile_directory)
-        .ok_or_else(|| format!("No cookies database found for {}.", browser.label))?;
+    let Some(path) = browser_cookie_path(browser, profile_directory) else {
+        return Ok(json!({
+            "ok": false,
+            "reason": format!("{} cookies database not found.", browser.label),
+            "reasonCode": "databaseNotFound",
+            "reasonParams": { "browser": browser.label.as_str() }
+        }));
+    };
     let rows = read_source_rows(&path, browser.family.as_str())?;
     if rows.is_empty() {
         return Ok(

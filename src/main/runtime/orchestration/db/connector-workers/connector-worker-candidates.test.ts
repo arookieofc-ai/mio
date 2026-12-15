@@ -38,16 +38,22 @@ afterEach(() => {
 function startWorker(creatorDispatchId?: string): string {
   const task = db.createTask({ runId, spec: 'work' })
   const { dispatch } = db.createStartingWorkerDispatch({
-    creator: { kind: 'session', mioSessionId: chat },
+    creator: {
+      kind: 'session',
+      mioSessionId: chat,
+      ...(creatorDispatchId
+        ? {}
+        : { turnSource: 'connector' as const, answerDeliveryId: 'delivery-1' })
+    },
     maxDepth: Number.MAX_SAFE_INTEGER,
     taskId: task.id,
     startOptions: {}
   })
-  db.db
-    .prepare(
-      `UPDATE dispatch_contexts SET creator_turn_source = ?, creator_dispatch_id = ? WHERE id = ?`
-    )
-    .run(creatorDispatchId ? null : 'connector', creatorDispatchId ?? null, dispatch.id)
+  if (creatorDispatchId) {
+    db.db
+      .prepare('UPDATE dispatch_contexts SET creator_dispatch_id = ? WHERE id = ?')
+      .run(creatorDispatchId, dispatch.id)
+  }
   db.prepareStartingWorkerAuthority({
     dispatchId: dispatch.id,
     handle: `term_agent_${dispatch.id}`,
@@ -61,6 +67,25 @@ function startWorker(creatorDispatchId?: string): string {
   })
   return dispatch.id
 }
+
+it('keeps the answer delivery on a follow-up only for the original creator', () => {
+  for (const creator of [chat, createMioSessionId(randomUUID)]) {
+    const prior = startWorker()
+    expect(db.getDispatchContextById(prior)?.creator_answer_delivery_id).toBe('delivery-1')
+    db.db.prepare("UPDATE dispatch_contexts SET status = 'completed' WHERE id = ?").run(prior)
+    const task = db.createTask({ runId, spec: 'follow up' })
+    const { dispatch } = db.createStartingWorkerDispatch({
+      creator: { kind: 'session', mioSessionId: creator },
+      maxDepth: Number.MAX_SAFE_INTEGER,
+      taskId: task.id,
+      followUpOf: prior,
+      startOptions: {}
+    })
+    expect(db.getDispatchContextById(dispatch.id)?.creator_answer_delivery_id).toBe(
+      creator === chat ? 'delivery-1' : null
+    )
+  }
+})
 
 const openChildrenOf = () =>
   readConnectorWorkerCandidates(db, [chat], NOW).candidates.map((candidate) => [

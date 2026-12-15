@@ -8,10 +8,14 @@ import {
   hasEnvKeyValue,
   readInheritedBypassRules
 } from './configured-proxy-child-env'
-import { defaultProxySession, type ProxySession } from './electron-default-proxy-session'
+import type { ProxySession } from './electron-default-proxy-session'
 import { osSystemProxySession } from './os-system-proxy-session'
-import { onProxySessionReadinessChanged } from './proxy-session-readiness-listeners'
-import { getProxySessionApplicationReadiness, isProxySessionPinnedOverride } from './proxy-settings'
+import { isProxySessionPinnedOverride } from './proxy-settings'
+import {
+  coalescedProxySessionReadiness,
+  coalescedResolveProxy,
+  safeDefaultProxySession
+} from './system-proxy-lookup-cache'
 import {
   buildSettingsGoBypassRules,
   excludeTargetsBypassedByNoProxy,
@@ -23,16 +27,6 @@ import {
 
 const SYSTEM_PROXY_LOOPBACK_BYPASS = ['localhost', '127.0.0.1', '::1'] as const
 export const DEFAULT_SYSTEM_PROXY_RESOLVE_TIMEOUT_MS = 3_000
-
-// Coalesce concurrent native lookups and session-readiness waits per session so stalled calls cannot pile up reactions.
-const inFlightSystemProxyLookups = new WeakMap<ProxySession, Map<string, Promise<string>>>()
-const inFlightProxySessionReadiness = new WeakMap<ProxySession, Promise<boolean>>()
-
-// Evict stale or stalled entries whenever session proxy settings transition so recovery can re-probe cleanly.
-onProxySessionReadinessChanged((proxySession) => {
-  inFlightSystemProxyLookups.delete(proxySession)
-  inFlightProxySessionReadiness.delete(proxySession)
-})
 
 export type ResolvedChildProxyEnv = {
   env: NodeJS.ProcessEnv | undefined
@@ -70,75 +64,6 @@ function hasInheritedGoProxyForUrls(
       platform
     )
   )
-}
-
-function safeDefaultProxySession(): ProxySession | null {
-  try {
-    return defaultProxySession()
-  } catch {
-    return null
-  }
-}
-
-function coalescedResolveProxy(proxySession: ProxySession, targetUrl: string): Promise<string> {
-  let byUrl = inFlightSystemProxyLookups.get(proxySession)
-  if (!byUrl) {
-    byUrl = new Map()
-    inFlightSystemProxyLookups.set(proxySession, byUrl)
-  }
-  const existing = byUrl.get(targetUrl)
-  if (existing) {
-    return existing
-  }
-  let raw: Promise<string>
-  try {
-    raw = Promise.resolve(proxySession.resolveProxy(targetUrl))
-  } catch (error) {
-    return Promise.reject(error)
-  }
-  const pending = raw.then(
-    (value) => {
-      if (byUrl.get(targetUrl) === pending) {
-        byUrl.delete(targetUrl)
-      }
-      return value
-    },
-    (error) => {
-      if (byUrl.get(targetUrl) === pending) {
-        byUrl.delete(targetUrl)
-      }
-      throw error
-    }
-  )
-  byUrl.set(targetUrl, pending)
-  return pending
-}
-
-function coalescedProxySessionReadiness(proxySession: ProxySession): boolean | Promise<boolean> {
-  const existing = inFlightProxySessionReadiness.get(proxySession)
-  if (existing) {
-    return existing
-  }
-  const readiness = getProxySessionApplicationReadiness(proxySession)
-  if (typeof readiness === 'boolean') {
-    return readiness
-  }
-  const pending = readiness.then(
-    (value) => {
-      if (inFlightProxySessionReadiness.get(proxySession) === pending) {
-        inFlightProxySessionReadiness.delete(proxySession)
-      }
-      return value
-    },
-    (error) => {
-      if (inFlightProxySessionReadiness.get(proxySession) === pending) {
-        inFlightProxySessionReadiness.delete(proxySession)
-      }
-      throw error
-    }
-  )
-  inFlightProxySessionReadiness.set(proxySession, pending)
-  return pending
 }
 
 async function awaitBounded<T>(

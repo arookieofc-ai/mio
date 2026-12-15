@@ -1,6 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
-import { childProcessHasExited } from '@mio/process-host/process-tree-termination'
+import { spawn } from 'node:child_process'
+import { killLocalPrecheckProcessTree } from './local-precheck-process-tree'
 import { createOutputSink } from '@mio/process-host/bounded-output-sink'
 import type { ClientChannel } from 'ssh2'
 import type { AutomationPrecheck } from '../../../shared/automations/automation-definition'
@@ -8,8 +7,8 @@ import type { AutomationPrecheckResult } from '../../../shared/automations/histo
 import { MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS } from '../../../shared/automations/launch/automation-precheck'
 import { getSshConnectionManager } from '../../ssh/targets/ssh-target-registry'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { admitSelfInitiatedTreeKill } from '../../pty/process-retirement/own-chromium-tree-kill-guard'
 import { errorMessage } from '../../../shared/errors/error-message'
+import { resolveHookCommand } from '../../workspace-hooks/windows-hook-command'
 import { decodeWindowsShellOutput } from '../../windows/windows-shell-output-decoding'
 
 export type AutomationPrecheckExecutionTarget =
@@ -95,69 +94,31 @@ export function failedPrecheckResult(
   })
 }
 
-export function killLocalPrecheckProcessTree(
-  child: ChildProcess
-): ReturnType<typeof setTimeout> | null {
-  const pid = child.pid
-  if (!pid) {
-    child.kill()
-    return null
-  }
-
-  if (process.platform === 'win32') {
-    // An exited root's pid may be reused before close; only the handle kill is safe then.
-    if (
-      childProcessHasExited(child) ||
-      !admitSelfInitiatedTreeKill({
-        pid,
-        site: 'automation-precheck-timeout',
-        scope: 'win-taskkill-tree'
-      })
-    ) {
-      child.kill()
-      return null
-    }
-    try {
-      // Shell prechecks can leave descendants running after the root exits.
-      const killer = spawn(
-        windowsSystem32Binary('taskkill.exe'),
-        ['/pid', String(pid), '/t', '/f'],
-        {
-          stdio: 'ignore',
-          windowsHide: true
-        }
-      )
-      killer.on('error', () => child.kill())
-      killer.unref()
-    } catch {
-      child.kill()
-    }
-    return null
-  }
-
-  try {
-    process.kill(-pid, 'SIGTERM')
-  } catch {
-    child.kill()
-  }
-
-  const forceKillTimer = setTimeout(() => {
-    try {
-      process.kill(-pid, 'SIGKILL')
-    } catch {
-      /* Ignore errors from the final best-effort group kill. */
-    }
-  }, 2000)
-  forceKillTimer.unref?.()
-  return forceKillTimer
-}
-
-function runLocalPrecheck(
+async function runLocalPrecheck(
   precheck: AutomationPrecheck,
   target: Extract<AutomationPrecheckExecutionTarget, { type: 'local' }>,
   signal?: AbortSignal
 ): Promise<AutomationPrecheckResult> {
   const startedAt = Date.now()
+  try {
+    const runner = await resolveHookCommand(precheck.command, { failFast: false })
+    try {
+      return await spawnLocalPrecheck(precheck, target, runner.command, startedAt, signal)
+    } finally {
+      await runner.cleanup?.()
+    }
+  } catch (error) {
+    return failedPrecheckResult(precheck, startedAt, errorMessage(error))
+  }
+}
+
+function spawnLocalPrecheck(
+  precheck: AutomationPrecheck,
+  target: Extract<AutomationPrecheckExecutionTarget, { type: 'local' }>,
+  command: string,
+  startedAt: number,
+  signal?: AbortSignal
+): Promise<AutomationPrecheckResult> {
   const timeoutMs = precheck.timeoutSeconds * 1000
   return new Promise((resolve) => {
     const stdout = createOutputSink(MAX_PRECHECK_OUTPUT_BYTES, 'tail')
@@ -167,7 +128,7 @@ function runLocalPrecheck(
     let timeout: ReturnType<typeof setTimeout> | null = null
     let forceKillTimer: ReturnType<typeof setTimeout> | null = null
 
-    const child = spawn(precheck.command, {
+    const child = spawn(command, {
       cwd: target.cwd,
       detached: process.platform !== 'win32',
       env: process.env,

@@ -11,9 +11,16 @@ export function decodeAntigravityTranscriptLine(
   line: string
 ): { recordId: string; message: NativeChatMessage } | null {
   const record = parseJsonObject(line)
-  if (!record) {
-    return null
-  }
+  return record ? decodeAntigravityTranscriptRecord(record) : null
+}
+
+export function isAntigravitySystemMessageRecord(record: Record<string, unknown>): boolean {
+  return extractString(record.type) === 'SYSTEM_MESSAGE'
+}
+
+export function decodeAntigravityTranscriptRecord(
+  record: Record<string, unknown>
+): { recordId: string; message: NativeChatMessage } | null {
   // Some agy builds write the step index as a string.
   const step = typeof record.step_index === 'number' ? String(record.step_index) : record.step_index
   if (typeof step !== 'string' || !/^\d+$/.test(step)) {

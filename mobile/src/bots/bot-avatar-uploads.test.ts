@@ -13,7 +13,7 @@ describe('bot avatar uploads', () => {
     const client = createFakeRpcClient()
     const shown = new Map<string, string | null>()
     function Avatar({ botId }: { botId: string }) {
-      shown.set(botId, useBotAvatarUpload(botId, `upload:${botId}`))
+      shown.set(botId, useBotAvatarUpload(botId, `upload:${botId}`, 'host-1'))
       return null
     }
     const settle = () => act(async () => {})
@@ -68,6 +68,46 @@ describe('bot avatar uploads', () => {
     await draw(['a', 'b', 'c'], 1)
     expect([shown.get('a'), shown.get('b'), shown.get('c')]).toEqual([PICTURE, PICTURE, PICTURE])
     expect(reads()).toEqual([2, 1, 1])
+    act(() => renderer.unmount())
+  })
+
+  it('draws each host’s same-id upload from that host’s own client', async () => {
+    const botId = 'twin'
+    const hostA = { key: 'host-a\nlocal', client: createFakeRpcClient(), png: 'AAAA' }
+    const hostB = { key: 'host-b\nlocal', client: createFakeRpcClient(), png: 'BBBB' }
+    const shown = new Map<string, string | null>()
+    function Avatar({ name, hostKey }: { name: string; hostKey?: string }) {
+      shown.set(name, useBotAvatarUpload(botId, 'upload:v1', hostKey))
+      return null
+    }
+    const settle = () => act(async () => {})
+    noteListedBots(hostA.client, hostA.key, [{ id: botId, avatar: 'upload:v1' }])
+    noteListedBots(hostB.client, hostB.key, [{ id: botId, avatar: 'upload:v1' }])
+    let renderer!: ReactTestRenderer
+    act(() => {
+      renderer = create(
+        createElement(
+          'View',
+          null,
+          createElement(Avatar, { key: 'a', name: 'A', hostKey: hostA.key }),
+          createElement(Avatar, { key: 'b', name: 'B', hostKey: hostB.key }),
+          createElement(Avatar, { key: 'none', name: 'none' })
+        )
+      )
+    })
+    await settle()
+    expect(hostA.client.requests.map((request) => request.args[1])).toEqual([{ botId }])
+    expect(hostB.client.requests).toHaveLength(0)
+    hostA.client.requests[0]?.resolve({ id: 'a', ok: true, result: { png: hostA.png } })
+    await settle()
+    expect(shown.get('A')).toBe(`data:image/png;base64,${hostA.png}`)
+    expect(shown.get('B')).toBeNull()
+    expect(hostB.client.requests.map((request) => request.args[1])).toEqual([{ botId }])
+    hostB.client.requests[0]?.resolve({ id: 'b', ok: true, result: { png: hostB.png } })
+    await settle()
+    expect(shown.get('B')).toBe(`data:image/png;base64,${hostB.png}`)
+    expect(shown.get('A')).not.toBe(shown.get('B'))
+    expect(shown.get('none')).toBeNull()
     act(() => renderer.unmount())
   })
 })

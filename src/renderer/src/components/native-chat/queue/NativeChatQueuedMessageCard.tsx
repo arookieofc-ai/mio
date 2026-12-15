@@ -1,15 +1,7 @@
 import { QueuedMessageImageCount } from '@/components/native-chat/queue/NativeChatQueuedMessageImageCount'
 import type { QueuedMessageDragPresentation } from '@/components/native-chat/queue/NativeChatQueuedMessageRows'
 import { useId, useState } from 'react'
-import {
-  AlertCircle,
-  ChevronDown,
-  CornerDownRight,
-  ListEnd,
-  Pencil,
-  Send,
-  Trash2
-} from 'lucide-react'
+import { AlertCircle, ChevronDown, ListEnd, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TextTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/class-names'
@@ -46,9 +38,10 @@ import {
 } from '@/components/native-chat/composer/editor/native-chat-unkerned-runs'
 import { NativeChatSteerDeliveryReceipt } from '@/components/native-chat/queue/NativeChatSteerDeliveryReceipt'
 import {
-  queuedMessageCardCaption,
-  queuedMessageCardSendNow
-} from '@/components/native-chat/queue/native-chat-queued-message-caption'
+  queuedMessageCardSendNow,
+  QueuedMessageSendNowIcon
+} from './NativeChatQueuedMessageSendNow'
+import { queuedMessageCardCaption } from '@/components/native-chat/queue/native-chat-queued-message-caption'
 
 export { queuedMessageCardCaption, queuedMessageCardSendNow }
 
@@ -59,6 +52,7 @@ export function NativeChatQueuedMessageCard({
   statedFailures,
   showsSteerShortcut,
   agentWorking,
+  steerInterrupts,
   steerHeld = false,
   pending = null,
   onSteer,
@@ -76,8 +70,8 @@ export function NativeChatQueuedMessageCard({
   statedFailures?: readonly AgentSessionFailureFact[]
   /** Only the head card answers Cmd/Ctrl+Shift+Enter; only it may show the chord. */
   showsSteerShortcut: boolean
-  /** The agent is working: a steerable card's action reads Steer, otherwise Send. */
   agentWorking: boolean
+  steerInterrupts?: boolean
   /** The chat reads Stopping: the card waits for the stop (`NativeChatQueuedMessageList`). */
   steerHeld?: boolean
   /** Disable the card during its own action or Clear all; spin only the pressed action. */
@@ -100,7 +94,7 @@ export function NativeChatQueuedMessageCard({
   const returned = card.state === 'returned'
   const attention = queuedMessageCardNeedsAttention(card)
   const failed = attention && caption !== null
-  const sendNow = queuedMessageCardSendNow(card, agentWorking, t)
+  const sendNow = queuedMessageCardSendNow(card, agentWorking, t, steerInterrupts)
   const busy = pending !== null
   const isMac = isMacPlatform()
   // Allow inspecting clipped text before acting; another agent may have authored the card.
@@ -299,10 +293,8 @@ export function NativeChatQueuedMessageCard({
                   <NativeChatPendingIcon pending={pending === 'send'} className={STEER_GLYPH}>
                     {failed && drag?.grip ? (
                       <AlertCircle className={cn(STEER_GLYPH, 'text-destructive')} />
-                    ) : sendNow.steers ? (
-                      <CornerDownRight className={STEER_GLYPH} />
                     ) : (
-                      <Send className={STEER_GLYPH} />
+                      <QueuedMessageSendNowIcon action={sendNow.action} className={STEER_GLYPH} />
                     )}
                   </NativeChatPendingIcon>
                   {failed

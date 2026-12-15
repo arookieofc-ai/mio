@@ -1,0 +1,46 @@
+/** A paired machine's own WSL host, as this client reaches it: through that machine, never directly.
+ *  Its id names both, so it never collides with a server this client paired with itself. */
+export type RelayedWslHostTarget = {
+  /** The paired machine's environment id on this client. */
+  pairedEnvironmentId: string
+  /** The WSL host's environment id on the paired machine. */
+  hostEnvironmentId: string
+}
+
+const PREFIX = 'relayed-wsl:'
+
+/** Null for every other environment id, including a malformed relayed one. */
+export function parseRelayedWslHostEnvironmentId(
+  environmentId: string | null | undefined
+): RelayedWslHostTarget | null {
+  if (!environmentId?.startsWith(PREFIX)) {
+    return null
+  }
+  const parts = environmentId.slice(PREFIX.length).split(':')
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return null
+  }
+  try {
+    const pairedEnvironmentId = decodeURIComponent(parts[0])
+    const hostEnvironmentId = decodeURIComponent(parts[1])
+    return pairedEnvironmentId && hostEnvironmentId
+      ? { pairedEnvironmentId, hostEnvironmentId }
+      : null
+  } catch {
+    return null
+  }
+}
+
+/** The local pairing and transport used to reach this host. */
+export function pairingEnvironmentId(environmentId: string): string {
+  return parseRelayedWslHostEnvironmentId(environmentId)?.pairedEnvironmentId ?? environmentId
+}
+
+/** Whether this id names a WSL host relayed through one of these machines. */
+export function isRelayedThroughAny(
+  environmentId: string,
+  machineIds: ReadonlySet<string>
+): boolean {
+  const target = parseRelayedWslHostEnvironmentId(environmentId)
+  return target !== null && machineIds.has(target.pairedEnvironmentId)
+}

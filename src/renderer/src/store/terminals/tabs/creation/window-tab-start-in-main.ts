@@ -6,6 +6,7 @@ import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pa
 import { collectLeafIds } from '../../../../../../shared/workspace-layout/terminal-topology/terminal-pane-layout-tree'
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
 import { isSupportedWindowsShellOverride } from '../../../../../../shared/shell/launch/windows-terminal-shell'
+import { commandSessionOptions } from '@/lib/agent-session/launch/startup/command-session-options'
 import type { AppState } from '../../../types'
 import type { TerminalPaneStart } from '../../terminal-state'
 import { getRemoteConnectionIdForWorktree, worktreeUsesWslPath } from './terminal-workspace-routing'
@@ -119,6 +120,7 @@ export function startWindowTabInMain(
       : {}),
     ...(startup?.launchToken ? { launchToken: startup.launchToken } : {}),
     ...(startup?.launchAgent ? { launchAgent: startup.launchAgent } : {}),
+    ...commandSessionOptions(startup),
     ...(startup?.trustWorktreeId ? { trustWorktreeId: startup.trustWorktreeId } : {})
   }).then(
     (reply) => releaseOnceDrawn(store, tab.id, leafId, reply?.terminal?.ptyId ?? null, mark),

@@ -1,10 +1,14 @@
+import { mapSettledWithConcurrency } from '../../../../../../src/shared/concurrency/map-with-concurrency'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type {
   AgentSessionQueuedMessage,
+  AgentSessionQueuedMessageDeleteResult,
   AgentSessionQueuedMessageMoveResult
 } from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
 import type { DragReorderMove } from '../../../../components/reorder/drag-reorder-positions'
 import type { MobileStructuredAgentMutate } from '../../agent-session/use-mobile-structured-agent-mutation'
+
+const CLEAR_DELETE_CONCURRENCY = 8
 
 type QueuedMessages = readonly AgentSessionQueuedMessage[] | null | undefined
 
@@ -17,7 +21,41 @@ export function useMobileQueuedMessageComposerActions(args: {
   mutate: MobileStructuredAgentMutate
   onSendError: (message: string) => void
 }) {
-  const { messages, sessionKey, mutate } = args
+  const { messages, sessionKey, mutate, onSendError } = args
+  const clear = useCallback(
+    async (messageIds: string[]): Promise<boolean> => {
+      if (messageIds.length === 0) {
+        return false
+      }
+      const results = await mapSettledWithConcurrency(
+        messageIds,
+        CLEAR_DELETE_CONCURRENCY,
+        (messageId) =>
+          mutate<AgentSessionQueuedMessageDeleteResult>(
+            'agentSession.queuedMessageDelete',
+            'agentSession.queuedMessageDelete',
+            { messageId }
+          )
+      )
+      const dispatched = results.some(
+        (result) =>
+          result.status === 'fulfilled' &&
+          result.value.status === 'accepted' &&
+          !result.value.value.deleted &&
+          result.value.value.disposition === 'dispatched'
+      )
+      if (dispatched) {
+        onSendError('This message was already sent.')
+      }
+      return (
+        !dispatched &&
+        results.every(
+          (result) => result.status === 'fulfilled' && result.value.status === 'accepted'
+        )
+      )
+    },
+    [mutate, onSendError]
+  )
   const currentScope = useRef<string | null>(sessionKey)
   useLayoutEffect(() => {
     currentScope.current = sessionKey
@@ -75,6 +113,7 @@ export function useMobileQueuedMessageComposerActions(args: {
     [args, messages, mutate, sessionKey]
   )
   return {
+    clear,
     messages:
       preview?.scope === sessionKey && preview.source === messages ? preview.messages : messages,
     move: args.reorderCapable && args.enabled ? move : undefined

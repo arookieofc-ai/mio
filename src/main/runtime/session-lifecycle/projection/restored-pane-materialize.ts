@@ -8,7 +8,11 @@ import type {
 import { MioRuntimeWithBuildHeadlessMobileSessionBrowserTabs } from './build-headless-mobile-session-browser-tabs'
 import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import { isUnclaimedRunningSleepRecord, markResumedRecordLive } from './sleep-record-pane-claim'
+import {
+  isSavedResumeRefused,
+  isUnclaimedRunningSleepRecord,
+  markResumedRecordLive
+} from './sleep-record-pane-claim'
 import { isWorktreeTerminalsSleepingError } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
@@ -29,7 +33,7 @@ import type { NewerDaemonReopenResult } from '../../../../shared/terminal/daemon
 import type { WorkspaceLayoutStream } from '../../terminal/surface/workspace-layout-stream'
 import { claimMovedPaneHistorySession } from './moved-pane-history-claim'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
-import { agentProviderSessionsEqual } from '../../../../shared/agent-session/lifecycle/resume/agent-provider-session-equality'
+import { storedPaneBindingForTab } from './stored-pane-binding'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 
 export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuildHeadlessMobileSessionBrowserTabs {
@@ -50,10 +54,10 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
 
   private restoredPanes: RestoredPaneStarter | null = null
 
-  /** Publishes the pane's start status (layout-owner build): starting, or failed with its reason. */
+  /** Publishes the pane's start status (layout-owner build): starting, clear, or failed with its reason. */
   protected abstract showRestoredPaneStart(
     paneKey: string,
-    start: 'starting' | { failed: unknown }
+    start: 'starting' | 'clear' | { failed: unknown }
   ): void
 
   /** Start once if no terminal exists; all workspace wakes and non-window restore triggers use this in main-owned layouts. Null if main no longer holds the pane. */
@@ -68,6 +72,8 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
         this.showRestoredPaneStart(`${target.tabId}:${target.leafId}`, 'starting'),
       failed: (target, error) =>
         this.showRestoredPaneStart(`${target.tabId}:${target.leafId}`, { failed: error }),
+      clearStatus: (target) =>
+        this.showRestoredPaneStart(`${target.tabId}:${target.leafId}`, 'clear'),
       start: async (target, plan, startTrigger) => {
         this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(target.worktreeId)
         // Read main's layout: relaunch clients may ask before graph sync, and projections are absent while a window is attached.
@@ -153,19 +159,13 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
   }
 
   /** The pane's stored terminal; undefined while unbound, null once main no longer holds it. */
-  protected storedPaneBinding({
-    worktreeId,
-    tabId,
-    leafId
-  }: RestoredPane): string | null | undefined {
-    const session = this.getWorkspaceSessionForWorktree(worktreeId)
-    const row = session?.tabsByWorktree?.[worktreeId]?.find((candidate) => candidate.id === tabId)
-    if (!row) {
-      return null
-    }
-    const layout = session?.terminalLayoutsByTabId?.[tabId]
-    // Why: a tab saved with no layout is one pane, the one the projection lists for it.
-    return layout ? layout.ptyIdsByLeafId?.[leafId] : (row.ptyId ?? undefined)
+  protected storedPaneBinding(pane: RestoredPane): string | null | undefined {
+    return storedPaneBindingForTab(
+      pane,
+      (worktreeId, tabId) => this.getWorkspaceSessionHostIdsForTab(worktreeId, tabId),
+      (hostId) => this.store?.getWorkspaceSession?.(hostId),
+      (worktreeId) => this.getWorkspaceSessionForWorktree(worktreeId)
+    )
   }
 
   /** Starts a pending terminal row in its own pane, resuming the agent the host recorded there. */
@@ -253,20 +253,7 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
           ...(resumeClaim
             ? {
                 onPtyCreated: (ptyId: string, result: RuntimeTerminalCreate) => {
-                  const decision = result.savedResumeDecision
-                  if (
-                    !result.isReattach &&
-                    result.agentSessionDisposition !== 'adopted' &&
-                    decision &&
-                    decision.agent === resumeStartup?.launchAgent &&
-                    decision.verdict !== 'admitted' &&
-                    decision.verdict === result.agentResumeRefused &&
-                    agentProviderSessionsEqual(
-                      decision.agent,
-                      decision.providerSession,
-                      resumeStartup?.resumeProviderSession
-                    )
-                  ) {
+                  if (isSavedResumeRefused(result, resumeStartup)) {
                     resumeClaim.settleFailure(false)
                   } else {
                     resumeClaim.bind(ptyId)

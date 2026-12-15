@@ -52,6 +52,14 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceProvide
     return this.runFetchQueue((signal) => this.runFetchGrokOnlyCycle(signal))
   }
 
+  protected async fetchKimiOnly(): Promise<void> {
+    if (this.isFetching) {
+      this.missingKimiFetchQueued = this.state.kimi === null
+      return
+    }
+    return this.runFetchQueue((signal) => this.runFetchKimiOnlyCycle(signal))
+  }
+
   private async runFetchQueue(first: FetchCycle): Promise<void> {
     this.isFetching = true
     try {
@@ -87,6 +95,14 @@ export abstract class RateLimitServiceFetchQueue extends RateLimitServiceProvide
       this.grokOnlyFetchQueued = false
       return (signal) => this.runFetchGrokOnlyCycle(signal)
     }
+    if (this.missingKimiFetchQueued) {
+      this.missingKimiFetchQueued = false
+      if (this.state.kimi === null && this.shouldBackgroundPoll()) {
+        return (signal) => this.runFetchKimiOnlyCycle(signal)
+      }
+    }
     return null
   }
+
+  protected abstract shouldBackgroundPoll(): boolean
 }

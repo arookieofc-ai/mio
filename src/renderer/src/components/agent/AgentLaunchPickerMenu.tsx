@@ -4,7 +4,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useEffect, useRef, useState, type ComponentProps, type Ref } from 'react'
 import { useAppStore } from '@/store/index'
-import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { isRemovedRuntimeHostId } from '@/store/host-catalog/removed-runtime-host-rows'
 import { Input } from '@/components/ui/input'
 import { Terminal } from 'lucide-react'
 import { agentPickerBlankTerminalMatches } from '@/lib/agent-catalog/agent-picker-search'
@@ -64,11 +64,9 @@ export function useRetiredAgentPickerDrafts(
       entries,
       draftScope,
       (target) => {
-        const host = parseExecutionHostId(target.executionHostId)
+        const removed = state.removedRuntimeEnvironmentIds
         return (
-          !(
-            host?.kind === 'runtime' && state.removedRuntimeEnvironmentIds?.has(host.environmentId)
-          ) &&
+          !(removed && isRemovedRuntimeHostId(target.executionHostId, removed)) &&
           (!target.worktreeId || hasWorkspace(target.worktreeId)) &&
           (!target.repoId || hasRepo(target.repoId))
         )
@@ -89,6 +87,7 @@ export function AgentLaunchPickerMenu({
   draftForEntry,
   runLaunch,
   entries,
+  agent,
   hideSearch,
   initialQuery = '',
   searchInputRef,
@@ -108,6 +107,8 @@ export function AgentLaunchPickerMenu({
   draftForEntry?: (entry: AgentPickerEntry) => AgentPickerDraft
   runLaunch: AgentPickerMenuLaunch
   entries: AgentPickerEntry[]
+  /** The form's current agent, kept visible even when not installed on the host. */
+  agent?: AgentPickerEntry['agent'] | null
   hideSearch?: boolean
   /** Seeds the search field; read once when the menu mounts. */
   initialQuery?: string
@@ -134,7 +135,7 @@ export function AgentLaunchPickerMenu({
   const openSetup = activeSetup?.id ?? null
   const root = useRef<HTMLDivElement>(null)
   const setups = setupDisabled ? [] : searchAgentPickerSetups(entries, query)
-  const visible = listAgentPickerEntries(entries, query, value?.agent)
+  const visible = listAgentPickerEntries(entries, query, [value?.agent, agent])
   // Filtering changes presentation; an active owner survives its result row disappearing.
   if (activeSetup) {
     const entry = entries.find((entry) => entry.agent === activeSetup.agent)

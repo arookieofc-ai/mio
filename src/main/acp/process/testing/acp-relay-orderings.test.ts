@@ -244,8 +244,8 @@ class Journal {
     this.attachText = new Map()
   }
 
-  read(line: string): void {
-    const params = ChunkLine.safeParse(JSON.parse(line)).data?.params
+  read(frame: unknown): void {
+    const params = ChunkLine.safeParse(frame).data?.params
     if (!params) {
       return
     }
@@ -285,8 +285,11 @@ async function run(
     stdout.push = (chunk: unknown) => {
       if (typeof chunk === 'string') {
         const line = chunk.trimEnd()
-        journal.read(line)
         const parsed: unknown = JSON.parse(line)
+        // Only text chunks carry messageId. Long tool progress runs still reach the relay.
+        if (line.includes('"messageId"')) {
+          journal.read(parsed)
+        }
         if (typeof parsed === 'object' && parsed !== null && 'params' in parsed) {
           turns.observeSessionUpdate(parsed.params)
         }
@@ -448,24 +451,32 @@ function replaysInOrder(text: string, got: string): boolean {
 }
 
 describe('ACP relay orderings', () => {
-  // Thousands of seeded runs take a few seconds, past the default on slow runners.
-  it('saves every message whole across seeded orderings of output, acks, cuts and restarts', async () => {
-    const failures: string[] = []
-    for (let seed = 1; seed <= SEEDS && failures.length < 5; seed += 1) {
-      // Odd seeds also crash: then a line saved twice may show twice, but none may be lost.
-      const { expected, saved, crashed } = await run(seed, seed % 2 === 1)
-      for (const [key, text] of expected) {
-        const got = saved.get(key) ?? ''
-        if (crashed ? !replaysInOrder(text, got) : got !== text) {
-          failures.push(`seed ${seed} ${key}: saved ${got} want ${text}`)
+  const batchSize = 1000
+  const ranges = Array.from({ length: Math.ceil(SEEDS / batchSize) }, (_, index) => ({
+    first: index * batchSize + 1,
+    last: Math.min(SEEDS, (index + 1) * batchSize)
+  }))
+  it.each(ranges)(
+    'saves every message whole across output, acks, cuts and restarts (seeds $first–$last)',
+    async ({ first, last }) => {
+      const failures: string[] = []
+      for (let seed = first; seed <= last && failures.length < 5; seed += 1) {
+        // Odd seeds also crash: then a line saved twice may show twice, but none may be lost.
+        const { expected, saved, crashed } = await run(seed, seed % 2 === 1)
+        for (const [key, text] of expected) {
+          const got = saved.get(key) ?? ''
+          if (crashed ? !replaysInOrder(text, got) : got !== text) {
+            failures.push(`seed ${seed} ${key}: saved ${got} want ${text}`)
+          }
+        }
+        for (const key of saved.keys()) {
+          if (!expected.has(key)) {
+            failures.push(`seed ${seed}: row ${key} is no message's`)
+          }
         }
       }
-      for (const key of saved.keys()) {
-        if (!expected.has(key)) {
-          failures.push(`seed ${seed}: row ${key} is no message's`)
-        }
-      }
-    }
-    expect(failures).toEqual([])
-  }, 60_000)
+      expect(failures).toEqual([])
+    },
+    60_000
+  )
 })

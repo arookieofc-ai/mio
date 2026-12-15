@@ -24,7 +24,12 @@ async function main(): Promise<void> {
   const pendingDir = join(homedir(), '.local', 'share', 'mio', 'codex-index-pending')
   let result: string
   if (mode === 'unshare') {
-    const complete = await unshareCodexAccountHistory({ accountHome, storeHome, onWarning })
+    const complete = await unshareCodexAccountHistory({
+      accountHome,
+      storeHome,
+      platform: 'linux',
+      onWarning
+    })
     result = complete ? 'unshared' : 'incomplete'
   } else {
     result = await shareCodexAccountHistory({

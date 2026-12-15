@@ -5,10 +5,14 @@ export function isCommittedChatAttachmentCandidate(path: string): boolean {
   return !hasBinaryFileExtension(path) && isChatAttachmentStorePath(path)
 }
 
+export function isAbsoluteChatPath(path: string): boolean {
+  return /^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path)
+}
+
 /** An absolute path to a committed file in a chat attachment store, of any kind. */
 export function isChatAttachmentStorePath(path: string): boolean {
   return (
-    /^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path) &&
+    isAbsoluteChatPath(path) &&
     new RegExp(
       `(?:^|[\\\\/])${AGENT_SESSION_ATTACHMENTS_DIR_NAME}[\\\\/][0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}[\\\\/][^\\\\/]+$`,
       'i'
@@ -61,10 +65,15 @@ export function chatTextAttachmentName(path: string, pastedText = 'Pasted text')
   return /^mio-paste-.*\.txt$/.test(name) ? pastedText : name
 }
 
-export function nativeChatTextAttachmentPaths(text: string): string[] {
+export function nativeChatTextAttachmentPaths(
+  text: string,
+  acceptPath: (path: string) => boolean = isCommittedChatAttachmentCandidate
+): string[] {
   return [
     ...new Set(
-      nativeChatTextAttachmentParts(text, true).flatMap((part) => (part.path ? [part.path] : []))
+      nativeChatTextAttachmentParts(text, true, acceptPath).flatMap((part) =>
+        part.path ? [part.path] : []
+      )
     )
   ]
 }

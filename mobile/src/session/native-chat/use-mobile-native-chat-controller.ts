@@ -1,5 +1,5 @@
 import { asyncQuestionSourceScope } from '../../../../src/shared/native-chat/input/native-chat-ask'
-import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
+import { useRef, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import type { MobileNativeChatTab } from './conversation/mobile-native-chat-eligibility'
@@ -7,7 +7,7 @@ import type { StructuredAgentSessionHostSupport } from './agent-session/mobile-s
 import { useMobileNativeChatDrafts } from './composer/drafts/use-mobile-native-chat-drafts'
 import { useMobileNativeChatWorkspaceCatalog } from './composer/attachments/use-mobile-native-chat-workspace-catalog'
 import { useMobileNativeChatMessageSend } from './transcript/sending/use-mobile-native-chat-message-send'
-import { useMobileNativeChatSessionOptionController } from './input/session-options/use-mobile-native-chat-session-option-controller'
+import { useMobileNativeChatActiveSessionOptions } from './input/session-options/use-mobile-native-chat-active-session-options'
 import { useMobileNativeChatSessionLane } from './conversation/use-mobile-native-chat-session-lane'
 import { useMobileStructuredNativeChatSendBridge } from './composer/delivery/use-mobile-structured-native-chat-send-bridge'
 import { useMobileNativeChatTerminalTurn } from './transcript/ingestion/use-mobile-native-chat-terminal-turn'
@@ -15,9 +15,9 @@ import type { MobileNativeChatController } from './mobile-native-chat-controller
 import { useMobileBridgeChatPromptWrites } from './input/prompts/use-mobile-bridge-chat-prompt-writes'
 import { useMobileNativeChatActiveResolution } from './conversation/use-mobile-native-chat-active-resolution'
 import { useMobileNativeChatPromptController } from './input/prompts/use-mobile-native-chat-prompt-controller'
-import { nativeChatPendingSendPlacement } from '../../../../src/shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 import { mobileNativeChatScopeKey } from './conversation/mobile-native-chat-scope-key'
 import { useMobileNativeChatCiResultLines } from './preferences/use-mobile-native-chat-ci-result-lines'
+import { useMobileNativeChatSendEpochPlacement } from './transcript/sending/use-mobile-native-chat-send-epoch-placement'
 
 export function useMobileNativeChatController(args: {
   itemLink?: Parameters<typeof useMobileNativeChatSessionLane>[0]['itemLink']
@@ -168,21 +168,11 @@ export function useMobileNativeChatController(args: {
   })
   const activeTurn = activeChatStructured ? structuredNativeChat : terminalTurn
   const workingEpoch = terminalTurn.workingEpoch
-  const placedChatPending = useMemo(
-    () =>
-      chatPending.map((entry) => ({
-        ...entry,
-        pendingSend: nativeChatPendingSendPlacement(entry, workingEpoch)
-      })),
-    [chatPending, workingEpoch]
-  )
-  const captureTerminalSendOrigin = useCallback(
-    (text: string, sentAt?: number) => {
-      const origin = captureSendOrigin(text, sentAt)
-      return origin ? { ...origin, queuedDuringWorkingEpoch: workingEpoch } : null
-    },
-    [captureSendOrigin, workingEpoch]
-  )
+  const { placedPending, captureTerminalSendOrigin } = useMobileNativeChatSendEpochPlacement({
+    pending: chatPending,
+    workingEpoch,
+    captureSendOrigin
+  })
 
   const workspaceCatalog = useMobileNativeChatWorkspaceCatalog(args, activeChatAgent)
 
@@ -219,36 +209,23 @@ export function useMobileNativeChatController(args: {
     onSendError
   })
 
-  const { nativeChatSessionOptions, recordCommand: recordNativeChatSessionOptionCommand } =
-    useMobileNativeChatSessionOptionController({
-      client,
-      activeChatStructured,
-      activeSessionTabId,
-      agent: activeChatResolution?.agent ?? null,
-      dispatchCommand: handleNativeChatDispatchCommand,
-      hostId,
-      isTabChatView,
-      isWorking: activeTurn.isWorking,
-      reportedStatus: activeSessionTab?.agentStatus,
-      structured: {
-        optionPickerRequest: structuredNativeChat.optionPickerRequest,
-        optionSurface: structuredNativeChat.optionSurface,
-        conversationCommands: structuredNativeChat.conversationCommands,
-        compactInstructions: structuredNativeChat.compactInstructions,
-        snapshot: structuredNativeChat.optionSnapshot,
-        pendingId: structuredNativeChat.pendingOptionId,
-        appliesOnAttach: structuredNativeChat.appliesOnAttach,
-        heldPick: structuredNativeChat.heldPick,
-        setOption: structuredNativeChat.setStructuredOption,
-        invokeAction: structuredNativeChat.invokeStructuredOption
-      },
-      toggleTabChatView,
-      worktreeId
-    })
-  useLayoutEffect(() => {
-    recordSessionOptionCommandRef.current = recordNativeChatSessionOptionCommand
-    appendComposerTextRef.current = appendComposerText
-  }, [appendComposerText, recordNativeChatSessionOptionCommand])
+  const nativeChatSessionOptions = useMobileNativeChatActiveSessionOptions({
+    client,
+    activeChatStructured,
+    activeSessionTabId,
+    activeSessionTab,
+    agent: activeChatResolution?.agent,
+    dispatchCommand: handleNativeChatDispatchCommand,
+    hostId,
+    isTabChatView,
+    isWorking: activeTurn.isWorking,
+    structured: structuredNativeChat,
+    toggleTabChatView,
+    worktreeId,
+    recordSessionOptionCommandRef,
+    appendComposerText,
+    appendComposerTextRef
+  })
 
   return {
     reportQueuedEditError: onSendError,
@@ -264,7 +241,7 @@ export function useMobileNativeChatController(args: {
     chatDraftKey,
     setChatComposerText,
     getChatComposerEditGeneration,
-    chatPending: placedChatPending,
+    chatPending: placedPending,
     chatImagePreviewsByMessageId: activeChatStructured
       ? structuredNativeChat.imagePreviewsByMessageId
       : chatImagePreviewsByMessageId,

@@ -1,3 +1,4 @@
+import type { GitLabMergeMRResult } from '../../../shared/gitlab/gitlab-types'
 import type { IssueSourcePreference } from '../../../shared/repository/repo-types'
 import { acquire, release } from '../requests/glab-request-admission'
 import { glabHostEnvOptions, glabRepoExecOptions } from '../projects/gitlab-project-ref-resolution'
@@ -12,6 +13,9 @@ import { invalidateReviewLookupsAfterPRMutation } from '../../github/pull-reques
 // failure, including "has already been merged", must surface.
 const GLAB_MR_ALREADY_CLOSED = 'this merge request has been closed'
 const GLAB_MR_ALREADY_OPEN = 'this merge request is already open'
+// Why: while a pipeline runs, glab exits 0 after only enabling auto-merge; its wording differs by version.
+const GLAB_MR_AUTO_MERGE_SET =
+  /will merge when pipeline succeeds|will auto-merge|auto-merge enabled/i
 
 type MergeRequestMutationResult = { ok: true } | { ok: false; error: string }
 
@@ -24,16 +28,18 @@ async function mutateMR(
     projectRef?: ProjectRef | null
     localGitOptions?: LocalGitExecOptions
     alreadyAppliedMessage?: string
+    mapSuccess?: (stdout: string) => GitLabMergeMRResult
   }
-): Promise<MergeRequestMutationResult> {
+): Promise<GitLabMergeMRResult> {
   const {
     preference,
     connectionId,
     projectRef,
     localGitOptions = {},
-    alreadyAppliedMessage
+    alreadyAppliedMessage,
+    mapSuccess
   } = options
-  return withProjectRef<MergeRequestMutationResult>(
+  return withProjectRef<GitLabMergeMRResult>(
     repoPath,
     preference,
     connectionId,
@@ -41,11 +47,11 @@ async function mutateMR(
     async (projectRef, repoFlag) => {
       await acquire()
       try {
-        await glabExecFileAsync(buildArgs(repoFlag), {
+        const { stdout } = await glabExecFileAsync(buildArgs(repoFlag), {
           ...glabRepoExecOptions(repoPath, connectionId, localGitOptions),
           ...glabHostEnvOptions(projectRef)
         })
-        return { ok: true }
+        return mapSuccess?.(stdout) ?? { ok: true }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err)
         if (alreadyAppliedMessage && msg.toLowerCase().includes(alreadyAppliedMessage)) {
@@ -105,7 +111,7 @@ export function mergeMR(
   connectionId?: string | null,
   projectRef?: ProjectRef | null,
   localGitOptions: LocalGitExecOptions = {}
-): Promise<MergeRequestMutationResult> {
+): Promise<GitLabMergeMRResult> {
   return mutateMR(
     repoPath,
     (repoFlag) => {
@@ -113,6 +119,13 @@ export function mergeMR(
         method === 'squash' ? ['--squash'] : method === 'rebase' ? ['--rebase'] : []
       return ['mr', 'merge', String(iid), '-R', repoFlag, '--yes', ...methodFlag]
     },
-    { preference, connectionId, projectRef, localGitOptions }
+    {
+      preference,
+      connectionId,
+      projectRef,
+      localGitOptions,
+      mapSuccess: (stdout) =>
+        GLAB_MR_AUTO_MERGE_SET.test(stdout) ? { ok: true, autoMerge: true } : { ok: true }
+    }
   )
 }

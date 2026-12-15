@@ -24,7 +24,8 @@ import {
 import { LegacyWorkerRuntimeRecovery } from '../../orchestration/terminal-authority/legacy-worker-runtime-recovery'
 import {
   panesBoundToAnotherWorkspace,
-  panesBoundToGoneLocalTerminals
+  panesBoundToGoneLocalTerminals,
+  panesBoundToLiveLocalTerminals
 } from '../../terminal/recovery/foreign-pane-bindings'
 import {
   type ExecutionHostId,
@@ -38,6 +39,7 @@ export const FIRST_SURFACE_PLACEMENT_WAIT_MS = 500
 export abstract class MioRuntimeWithRestoredTerminalPlacement extends LegacyWorkerRuntimeRecovery {
   abstract applyLayoutCommand(command: WindowLayoutCommand): Promise<LayoutApplyReply>
   protected abstract notePaneSleeping(paneKey: string): void
+  protected abstract clearPaneSleepingStatus(paneKey: string): void
 
   private placementRun: Promise<LiveTerminalPlacement> | null = null
   private placementQueued: 'all' | Set<string> | null = null
@@ -177,7 +179,7 @@ export abstract class MioRuntimeWithRestoredTerminalPlacement extends LegacyWork
     })
     // Only a census that answered proves a terminal gone; an unread one leaves panes as they are.
     if (censusRead && scope === 'all') {
-      this.markDeadBoundPanesSleeping()
+      this.reconcileLocalBoundPaneSleepStatuses()
     }
     return placement
   }
@@ -190,6 +192,20 @@ export abstract class MioRuntimeWithRestoredTerminalPlacement extends LegacyWork
           (ptyId) => this.ptysById.get(ptyId)?.connected === true
         )
       : []) {
+      this.notePaneSleeping(paneKey)
+    }
+  }
+
+  private reconcileLocalBoundPaneSleepStatuses(): void {
+    const session = this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
+    if (!session) {
+      return
+    }
+    const isLive = (ptyId: string): boolean => this.ptysById.get(ptyId)?.connected === true
+    for (const paneKey of panesBoundToLiveLocalTerminals(session, isLive)) {
+      this.clearPaneSleepingStatus(paneKey)
+    }
+    for (const paneKey of panesBoundToGoneLocalTerminals(session, isLive)) {
       this.notePaneSleeping(paneKey)
     }
   }

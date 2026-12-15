@@ -1,8 +1,11 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { expect, it } from 'vitest'
-import { agentModelCatalogInputStamp } from './agent-model-catalog-input-stamp'
+import {
+  agentExecutableStamp,
+  agentModelCatalogInputStamp
+} from './agent-model-catalog-input-stamp'
 
 it('invalidates the catalog stamp when the runnable CLI behind a same-named directory changes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mio-catalog-path-'))
@@ -24,6 +27,33 @@ it('invalidates the catalog stamp when the runnable CLI behind a same-named dire
     const updated = await agentModelCatalogInputStamp(input)
     expect(updated).not.toBe(previous)
     expect(updated).toBe(await agentModelCatalogInputStamp({ ...input, command: executable }))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('retains the persisted order of package and config stamps across upgrades', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mio-catalog-persisted-stamp-'))
+  try {
+    const executable = join(root, 'plain-cli')
+    const config = join(root, 'missing-config.json')
+    await writeFile(executable, Buffer.alloc(8192), { mode: 0o755 })
+    const real = await realpath(executable)
+    const info = await stat(real)
+    const stamp = await agentModelCatalogInputStamp({
+      command: executable,
+      cwd: root,
+      env: {},
+      configFiles: [config]
+    })
+    expect(stamp).toBe(
+      JSON.stringify([
+        [real, info.ino, info.size, info.ctimeMs, info.mtimeMs],
+        null,
+        [],
+        [[config, 'unknown']]
+      ])
+    )
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -93,10 +123,23 @@ it('invalidates the stamp when a wrapped binary, JS stub runtime, or owning pack
       cwd: root,
       env: {}
     })
-    await writeFile(pkgJson, '{"version":"1.10.1"}')
-    expect(await agentModelCatalogInputStamp({ command: cmdShim, cwd: root, env: {} })).not.toBe(
-      beforeCmdUpgrade
-    )
+    const beforeExec = await agentExecutableStamp({ command: cmdShim, cwd: root, env: {} })
+    await writeFile(pkgJson, '{"version":"1.10.10"}')
+    expect(
+      await agentModelCatalogInputStamp({
+        command: cmdShim,
+        cwd: root,
+        env: {}
+      })
+    ).not.toBe(beforeCmdUpgrade)
+    const afterExec = await agentExecutableStamp({ command: cmdShim, cwd: root, env: {} })
+    expect([beforeExec !== null, afterExec !== null, afterExec !== beforeExec]).toEqual([
+      true,
+      true,
+      true
+    ])
+    await unlink(cmdShim)
+    expect(await agentExecutableStamp({ command: cmdShim, cwd: root, env: {} })).toBeNull()
   } finally {
     await rm(root, { recursive: true, force: true })
   }

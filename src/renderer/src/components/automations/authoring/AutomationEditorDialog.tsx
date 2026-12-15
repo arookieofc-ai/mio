@@ -11,7 +11,7 @@ import {
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
-import { filterEnabledTuiAgents } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import { listedAgentIds } from '../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
 import type {
   AutomationLaunchPreferences,
   AutomationLaunchSetupPatch
@@ -200,15 +200,15 @@ export function AutomationEditorDialog({
   const chatSupported = automationChatSupport(routeState, draft, launchWorkspace)
   const surface = automationDraftSurface(draft, settings, chatSupported)
   const visibleAgents = React.useMemo(() => {
+    const catalog = getAgentCatalog()
     const enabledIds = new Set(
-      filterEnabledTuiAgents(
-        getAgentCatalog().map((agent) => agent.id),
-        settings?.disabledTuiAgents
-      )
+      listedAgentIds({
+        detected: catalog.map((agent) => agent.id),
+        disabled: settings?.disabledTuiAgents,
+        kept: draft.agentId
+      })
     )
-    return getAgentCatalog().filter(
-      (agent) => enabledIds.has(agent.id) || agent.id === draft.agentId
-    )
+    return catalog.filter((agent) => enabledIds.has(agent.id))
   }, [draft.agentId, settings?.disabledTuiAgents])
 
   return (

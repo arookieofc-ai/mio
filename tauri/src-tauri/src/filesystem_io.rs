@@ -50,12 +50,17 @@ pub struct ReadFileChunkResultDto {
     pub content_base64: String,
     pub bytes_read: usize,
     pub eof: bool,
+    pub size: u64,
+    pub mtime: u64,
+    pub ctime: u64,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatArgs {
     pub file_path: String,
+    #[serde(default)]
+    pub include_file_identity: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,6 +69,9 @@ pub struct StatResultDto {
     pub size: u64,
     pub is_directory: bool,
     pub mtime: u64,
+    pub ctime: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_identity: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -99,6 +107,30 @@ fn mtime_ms(meta: &fs::Metadata) -> u64 {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+#[cfg(unix)]
+fn ctime_ms(meta: &fs::Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt;
+    let seconds = meta.ctime().max(0) as u64;
+    let nanos = meta.ctime_nsec().max(0) as u64;
+    seconds
+        .saturating_mul(1000)
+        .saturating_add(nanos / 1_000_000)
+}
+
+#[cfg(windows)]
+fn ctime_ms(meta: &fs::Metadata) -> u64 {
+    meta.created()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn ctime_ms(_meta: &fs::Metadata) -> u64 {
+    0
 }
 
 fn image_mime_for_path(path: &Path) -> Option<&'static str> {
@@ -179,15 +211,20 @@ fn read_file_chunk_sync(
 ) -> Result<ReadFileChunkResultDto, String> {
     let mut file =
         File::open(file_path).map_err(|err| format!("Failed to open '{file_path}': {err}"))?;
-    let total_len = file
+    let meta = file
         .metadata()
-        .map_err(|err| format!("Failed to stat '{file_path}': {err}"))?
-        .len();
+        .map_err(|err| format!("Failed to stat '{file_path}': {err}"))?;
+    let total_len = meta.len();
+    let mtime = mtime_ms(&meta);
+    let ctime = ctime_ms(&meta);
     if offset >= total_len || length == 0 {
         return Ok(ReadFileChunkResultDto {
             content_base64: String::new(),
             bytes_read: 0,
             eof: true,
+            size: total_len,
+            mtime,
+            ctime,
         });
     }
     file.seek(SeekFrom::Start(offset))
@@ -210,16 +247,34 @@ fn read_file_chunk_sync(
         content_base64: BASE64.encode(&buf),
         bytes_read: read_total,
         eof,
+        size: total_len,
+        mtime,
+        ctime,
     })
 }
 
-fn stat_sync(file_path: &str) -> Result<StatResultDto, String> {
+fn stat_sync(file_path: &str, include_file_identity: bool) -> Result<StatResultDto, String> {
     let meta =
         fs::metadata(file_path).map_err(|err| format!("Failed to stat '{file_path}': {err}"))?;
+    let file_identity = if include_file_identity && meta.is_file() {
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::unix::fs::MetadataExt;
+            (meta.ino() != 0).then(|| format!("{}:{}", meta.dev(), meta.ino()))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            None
+        }
+    } else {
+        None
+    };
     Ok(StatResultDto {
+        file_identity,
         size: meta.len(),
         is_directory: meta.is_dir(),
         mtime: mtime_ms(&meta),
+        ctime: ctime_ms(&meta),
     })
 }
 
@@ -403,7 +458,7 @@ pub async fn mio_read_file_chunk(
 #[tauri::command]
 pub async fn mio_stat(args: StatArgs) -> Result<StatResultDto, String> {
     let file_path = args.file_path;
-    tokio::task::spawn_blocking(move || stat_sync(&file_path))
+    tokio::task::spawn_blocking(move || stat_sync(&file_path, args.include_file_identity))
         .await
         .map_err(|err| format!("stat task failed: {err}"))?
 }
@@ -516,7 +571,7 @@ mod tests {
         assert!(chunk.eof);
         assert_eq!(BASE64.decode(chunk.content_base64).unwrap(), b"world");
 
-        let st = stat_sync(txt.to_str().unwrap()).unwrap();
+        let st = stat_sync(txt.to_str().unwrap(), false).unwrap();
         assert_eq!(st.size, 11);
         assert!(!st.is_directory);
 

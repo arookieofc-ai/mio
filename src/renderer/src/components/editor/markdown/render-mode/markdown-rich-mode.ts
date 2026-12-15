@@ -5,7 +5,7 @@ import {
   getRichMarkdownRoundTripOutput,
   hasRichMarkdownReferenceDefinition
 } from './markdown-round-trip'
-import { extractFrontMatter } from '../source-scanning/markdown-frontmatter'
+import { extractFrontMatter } from '../../../../../../shared/markdown/markdown-front-matter'
 import {
   canRenderMarkdownAtSize,
   exceedsMarkdownRenderOverrideSizeLimit

@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Image as ImageIcon } from 'lucide-react'
 import { cn } from '../../../../lib/class-names'
 import { useTranslate } from '../../../../i18n/use-translate'
@@ -21,6 +21,7 @@ import {
 } from '../../../../../../shared/native-chat/media/remote-chat-image-url'
 import {
   ImageLabelChip,
+  LOCAL_STAGED_IMAGE_CONTEXT,
   renderableImageSource,
   TRANSCRIPT_IMAGE_ACCESS,
   transcriptImageIdentity,
@@ -29,6 +30,8 @@ import {
 } from './transcript-image-source'
 
 import { NativeChatImageTile } from './NativeChatImageTile'
+import { useIsNativeChatStagedFileInScope } from '../../drafts/native-chat-draft-attachment-staging'
+import { useStagedImageContexts } from './native-chat-staged-image-context'
 
 export { NativeChatImageTile }
 
@@ -37,16 +40,40 @@ export function NativeChatImageViewer({
   blocks,
   index,
   onIndexChange,
-  runtimeContext
+  runtimeContext,
+  stagedScope
 }: {
   blocks: readonly ImageRef[]
   /** The image shown; null when closed. */
   index: number | null
   onIndexChange: (index: number | null) => void
   runtimeContext: RuntimeFileOperationArgs | null | undefined
+  stagedScope?: string | null
 }): React.JSX.Element {
   const block = index === null ? undefined : blocks[index]
-  const read = useTranscriptImageSrc(block, runtimeContext, block !== undefined)
+  const inStagedScope = useIsNativeChatStagedFileInScope(
+    block?.path ? stagedScope : null,
+    block?.path ?? ''
+  )
+  const stagedNow = Boolean(block?.path && !block.url?.trim()) && inStagedScope
+  const [wasStagedPath, setWasStagedPath] = useState<string | null>(null)
+  if (stagedNow && block?.path && wasStagedPath !== block.path) {
+    setWasStagedPath(block.path)
+  } else if (block === undefined && wasStagedPath !== null) {
+    setWasStagedPath(null)
+  }
+  const stagedExpired = Boolean(block?.path && wasStagedPath === block.path && !stagedNow)
+  useEffect(() => {
+    if (stagedExpired) {
+      onIndexChange(null)
+    }
+  }, [stagedExpired, onIndexChange])
+  const effectiveContext = stagedNow
+    ? LOCAL_STAGED_IMAGE_CONTEXT
+    : stagedExpired
+      ? null
+      : runtimeContext
+  const read = useTranscriptImageSrc(block, effectiveContext, block !== undefined && !stagedExpired)
   // The read keeps the last image's source until the next one's loads: never show it under this name.
   const [left, setLeft] = useState<{ index: number; src: string | undefined } | null>(null)
   const displaySrc =
@@ -68,7 +95,7 @@ export function NativeChatImageViewer({
     <PanZoomImageDialog
       open={block !== undefined}
       onOpenChange={(open) => !open && onIndexChange(null)}
-      src={displaySrc}
+      src={displaySrc ?? null}
       title={label}
       showTitle
       onPrevious={step(-1)}
@@ -124,11 +151,13 @@ function galleryAttachment(
 export function NativeChatImageAttachments({
   blocks,
   runtimeContext,
+  stagedScope,
   enablePreview: enablePreviewProp,
   className
 }: {
   blocks: NativeChatBlock[]
   runtimeContext?: RuntimeFileOperationArgs | null
+  stagedScope?: string | null
   /** Callers without an image owner get label-only chips. */
   enablePreview?: boolean
   className?: string
@@ -152,10 +181,11 @@ export function NativeChatImageAttachments({
   const viewableImages = images.filter(isImageViewable)
   const group = useRef<HTMLDivElement>(null)
   const galleryMessageId = useContext(NativeChatGalleryMessageContext)
+  const contextOf = useStagedImageContexts(images, runtimeContext, stagedScope)
   // Only images a tile can show join, so a label chip never becomes a step.
   const shown = enablePreview
     ? images.flatMap((block) => {
-        const image = galleryAttachment(block, runtimeContext, loadedRemoteUrls)
+        const image = galleryAttachment(block, contextOf(block), loadedRemoteUrls)
         return image ? [{ block, image }] : []
       })
     : []
@@ -219,13 +249,15 @@ export function NativeChatImageAttachments({
         const imageKeyBase = `${label}-${image.url ?? ''}-${image.path ?? ''}`
         const occurrence = imageKeyCounts.get(imageKeyBase) ?? 0
         imageKeyCounts.set(imageKeyBase, occurrence + 1)
-        const identity = transcriptImageIdentity(image, runtimeContext)
+        const imageContext = contextOf(image)
+        const identity = transcriptImageIdentity(image, imageContext)
         const remote = classifyRemoteImageRefBlock(image)
         return (
           <NativeChatImageTile
             key={`${imageKeyBase}-${identity}-${occurrence}`}
             block={image}
-            runtimeContext={runtimeContext}
+            runtimeContext={imageContext}
+            stagedScope={stagedScope}
             remoteLoaded={
               remote
                 ? loadedRemoteUrls.has(remote.url) || isApprovedRemoteChatImageUrl(remote.url)
@@ -247,7 +279,8 @@ export function NativeChatImageAttachments({
         blocks={viewableImages}
         index={viewing}
         onIndexChange={setViewing}
-        runtimeContext={runtimeContext}
+        runtimeContext={contextOf(viewing === null ? undefined : viewableImages[viewing])}
+        stagedScope={stagedScope}
       />
     </div>
   )

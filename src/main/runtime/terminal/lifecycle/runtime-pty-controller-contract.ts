@@ -38,6 +38,7 @@ import type { WriteSettlement } from '../../../../shared/terminal/pty/lifecycle/
 import type { StartupCwdFallback } from '../../../../shared/shell/launch/startup-cwd-fallback'
 import type { TerminalInputKind } from '../../../../shared/terminal/input/terminal-input-kind'
 import type { PaneResumeOutcome } from '../../../../shared/workspace-layout/published-layout/workspace-layout-published'
+import type { SessionOptionValue } from '../../../../shared/native-chat/input/native-chat-session-options'
 
 export type PtyInventoryRefreshOptions = {
   includeForegroundProcessEvidence?: boolean
@@ -88,6 +89,8 @@ export type RuntimePtyController = {
     launchAgent?: TuiAgent
     trustWorktreeId?: string
     launchConfig?: WorktreeStartupLaunch['launchConfig']
+    /** Options `command` applies, recorded for the process once it commits. */
+    appliedSessionOptions?: Readonly<Record<string, SessionOptionValue>>
     launchToken?: string
     commandDelivery?: 'renderer' | 'provider'
     startupCommandDelivery?: WorktreeStartupLaunch['startupCommandDelivery']

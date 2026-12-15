@@ -167,6 +167,46 @@ fn is_sensitive_key(key: &str) -> bool {
     .any(|part| key == *part || key.contains(part))
 }
 
+pub(crate) fn redact_file_urls(text: &str) -> String {
+    const SCHEME: &str = "file://";
+    let mut output = String::with_capacity(text.len());
+    let mut cursor = 0;
+    for (start, _) in text.to_ascii_lowercase().match_indices(SCHEME) {
+        if start < cursor {
+            continue;
+        }
+        let previous = text[cursor..start].chars().next_back();
+        if previous.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+            continue;
+        }
+        let path_start = start + SCHEME.len();
+        let path = &text[path_start..];
+        let quote = previous.filter(|&c| matches!(c, '"' | '\'' | '`'));
+        if let Some(quote) = quote {
+            let line = path
+                .split(['\r', '\n', '<', '>'])
+                .next()
+                .unwrap_or_default();
+            if let Some(end) = line.find(quote).filter(|end| *end > 0) {
+                output.push_str(&text[cursor..start - 1]);
+                output.push_str("[redacted-path]");
+                cursor = path_start + end + 1;
+                continue;
+            }
+        }
+        let end = path
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`' | '<' | '>' | ')'))
+            .unwrap_or(path.len());
+        if end > 0 {
+            output.push_str(&text[cursor..start]);
+            output.push_str("[redacted-path]");
+            cursor = path_start + end;
+        }
+    }
+    output.push_str(&text[cursor..]);
+    output
+}
+
 fn redact(value: Value) -> Value {
     match value {
         Value::Object(object) => Value::Object(
@@ -182,6 +222,7 @@ fn redact(value: Value) -> Value {
                 .collect::<Map<_, _>>(),
         ),
         Value::Array(values) => Value::Array(values.into_iter().map(redact).collect()),
+        Value::String(text) if text.contains("://") => Value::String(redact_file_urls(&text)),
         other => other,
     }
 }
@@ -553,8 +594,21 @@ pub async fn mio_diagnostics_delete_bundle(ticket_id: String) -> Result<(), Stri
 
 #[cfg(test)]
 mod tests {
-    use super::{valid_identifier, validate_upload_url};
+    use super::{redact_file_urls, valid_identifier, validate_upload_url};
     use url::Url;
+
+    #[test]
+    fn removes_local_file_urls_from_report_text_without_swallowing_other_frames() {
+        let frames = "at (FILE:///C:/Users/李/doc.js:3) 'file://nas/My Docs/notes'\nfile:// scheme";
+        assert_eq!(
+            redact_file_urls(frames),
+            "at ([redacted-path]) [redacted-path]\nfile:// scheme"
+        );
+        assert_eq!(
+            redact_file_urls("\"file:///home/me/a\nnext\""),
+            "\"[redacted-path]\nnext\""
+        );
+    }
 
     #[test]
     fn accepts_generated_style_identifiers_and_rejects_path_text() {

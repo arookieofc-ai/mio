@@ -23,6 +23,7 @@ import {
 import { isValidPiProviderSessionOnly } from './server-status-identity'
 import {
   normalizeRemoteEnvelopeFields,
+  resolveRemoteEvidenceObservedAt,
   type RemoteAgentStatusEnvelope
 } from './server-remote-envelope-normalization'
 import { AgentHookServerIngestStructuredChildren } from './server-ingest-structured-children'
@@ -126,8 +127,8 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
       }
       return
     }
-    const age = envelope.evidenceAgeMs
-    if (age !== undefined && (typeof age !== 'number' || !Number.isSafeInteger(age) || age < 0)) {
+    const evidenceObservedAt = resolveRemoteEvidenceObservedAt(envelope)
+    if (evidenceObservedAt === null) {
       return
     }
     const validatedPayload = normalizeAgentStatusPayload(envelope.payload)
@@ -284,18 +285,19 @@ export abstract class AgentHookServerIngestRemote extends AgentHookServerIngestS
     this.recordCurrentAuthorityObservation(event)
     this.applyNormalizedStatus(
       event,
-      applyClaudeBackgroundWork
-        ? () => {
-            if (envelope.claudeRunningNonAgentTask) {
-              // The relay's own row names the commands; this host only gates on the fact.
-              this.state.claudeRunningNonAgentTasksByPaneKey.set(paneKey, [])
-            } else {
-              this.state.claudeRunningNonAgentTasksByPaneKey.delete(paneKey)
-            }
+      () => {
+        if (applyClaudeBackgroundWork) {
+          if (envelope.claudeRunningNonAgentTask) {
+            // The relay's own row names the commands; this host only gates on the fact.
+            this.state.claudeRunningNonAgentTasksByPaneKey.set(paneKey, [])
+          } else {
+            this.state.claudeRunningNonAgentTasksByPaneKey.delete(paneKey)
           }
-        : undefined,
+        }
+        this.observeRemoteModelWaitHook(event)
+      },
       'hook',
-      typeof age === 'number' ? Math.max(0, Date.now() - age) : undefined
+      evidenceObservedAt
     )
   }
 }

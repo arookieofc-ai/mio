@@ -101,7 +101,8 @@ function fallBackToFork(
   deadlineMs: number
 ): null {
   if (Date.now() > deadlineMs) {
-    throw error
+    const base = error instanceof Error ? error.message : String(error)
+    throw new Error(`macOS launchd fallback failed (${reason}): ${base}`, { cause: error })
   }
   setLastMacDaemonForkReason(reason)
   console.warn(
@@ -166,7 +167,8 @@ export async function launchMacDaemonFromStableBundle(
   // Permit fallback only after proving this job cannot start.
   const abandon = async (reason: MacStableLaunchFallbackReason, error: unknown): Promise<null> => {
     if (!(await releaseMacDaemonJob(service))) {
-      throw error
+      const base = error instanceof Error ? error.message : String(error)
+      throw new Error(`macOS launchd abandon failed (${reason}): ${base}`, { cause: error })
     }
     void retireUnusedMacDaemonCopy(bundle.directory)
     return fallBackToFork(reason, error, deadlineMs)
@@ -215,7 +217,7 @@ export async function launchMacDaemonFromStableBundle(
     maxOutputBytes: 8192
   }).finally(removeJobFile)
   if (bootstrap.timedOut) {
-    throw new Error('Could not start the macOS terminal service')
+    throw new Error('Could not start the macOS terminal service: launchctl bootstrap timed out')
   }
   if (bootstrap.code !== 0) {
     return await abandon('bootstrap-refused', new Error('launchd refused the terminal service'))
@@ -229,10 +231,13 @@ export async function launchMacDaemonFromStableBundle(
       break
     } catch (error) {
       client.disconnect()
-      // A helper refused at exec cannot answer; fall back once its job stops.
+      // A helper refused at exec cannot answer; fall back once its job stops or readiness times out.
       const state = await readMacDaemonJobState(service)
-      if (state === 'stopped' || state === 'missing' || Date.now() >= readyByMs) {
+      if (state === 'stopped' || state === 'missing') {
         return await abandon('exited-before-ready', error)
+      }
+      if (Date.now() >= readyByMs) {
+        return await abandon('deadline', error)
       }
       await delay(JOB_CHECK_INTERVAL_MS)
     }

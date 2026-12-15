@@ -35,6 +35,8 @@ export type ProviderProcessExit = {
   processless: boolean
   /** Root absence is known independently of the missing CLI wait status. */
   outcomeLost?: true
+  /** The CLI's native owner ended without reporting it, as when both are killed from outside Mio. */
+  ownerLost?: true
 }
 
 type ManagedProviderProcessOptions = {
@@ -185,7 +187,8 @@ export function spawnManagedProviderProcess(
       code,
       signal,
       processless: false,
-      ...(child.outcomeLost ? { outcomeLost: true } : {})
+      // Only a native owner loses the outcome; Mio-initiated stops report one.
+      ...(child.outcomeLost ? { outcomeLost: true, ownerLost: true } : {})
     })
   )
   child.on('error', (error) => {

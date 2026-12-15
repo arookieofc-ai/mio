@@ -19,6 +19,15 @@ describe('deriveToolInputPreview', () => {
     ).toBe('/repo/analysis.ipynb')
   })
 
+  it('previews Codex apply_patch by the first file its patch edits', () => {
+    expect(
+      deriveToolInputPreview('apply_patch', {
+        command:
+          '*** Begin Patch\n*** Update File: src/app.ts\n@@\n-a\n+b\n*** Add File: src/new.ts\n+x\n*** End Patch\n'
+      })
+    ).toBe('src/app.ts')
+  })
+
   it('previews AskUserQuestion by its questions[].question text', () => {
     expect(
       deriveToolInputPreview('AskUserQuestion', {
@@ -50,5 +59,13 @@ describe('deriveToolInputPreview', () => {
       })
     ).toBe('Fallback question?')
     expect(deriveToolInputPreview('AskUserQuestion', { questions: [] })).toBeUndefined()
+  })
+
+  it('previews skill tools by the skill name', () => {
+    expect(deriveToolInputPreview('Skill', { skill: 'code-review', args: 'main' })).toBe(
+      'code-review'
+    )
+    expect(deriveToolInputPreview('skill', { skill: 'code-review' })).toBe('code-review')
+    expect(deriveToolInputPreview('activate_skill', { name: 'code-review' })).toBe('code-review')
   })
 })

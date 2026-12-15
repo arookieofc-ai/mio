@@ -1,5 +1,6 @@
 // A remote host's Dispatches live on it, so its worker lineage is read from it and stored under it.
 
+import { isRemovedRuntimeEnvironmentId } from '@/store/host-catalog/removed-runtime-host-rows'
 import { isRecord } from '../../../../shared/validation/is-record'
 import { useAppStore } from '@/store'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -85,7 +86,10 @@ function clearRetry(read: HostRead): void {
 }
 
 function hostRemoved(environmentId: string): boolean {
-  return useAppStore.getState().removedRuntimeEnvironmentIds?.has(environmentId) === true
+  return isRemovedRuntimeEnvironmentId(
+    environmentId,
+    useAppStore.getState().removedRuntimeEnvironmentIds
+  )
 }
 
 /** Only well-formed contexts under bounded keys, at most the host-side cap; a malformed reply reads as none. */

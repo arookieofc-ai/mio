@@ -13,6 +13,7 @@ import {
   type MobileSessionTabCloseOptions
 } from './mobile-session-tab-close-outcome'
 import { getRuntimeBrowserPageRegistry } from '../../browser/client-pages/runtime-browser-page-registry'
+import { tryCloseRuntimeBrowserEngineTab } from '../../browser/installation/runtime-browser-commands-factory'
 import type { RuntimeEdgeCommandSurface } from '../../construction/runtime-edge-command-controller'
 import { rendererPublicationThrottle } from '../../../window/visibility/renderer-publication-throttle'
 import { retireHeadlessMobileSessionEditorTab } from '../../session-tabs/restoration/headless-editor-tabs'
@@ -275,6 +276,8 @@ export abstract class MioRuntimeWithCloseMobileSessionTab extends MioRuntimeWith
           worktree: `id:${worktreeId}`,
           page: clientPage.browserPageId
         })
+      } else if (await tryCloseRuntimeBrowserEngineTab(this, worktreeId, tab.browserPageId)) {
+        return finishCommittedClose()
       } else if (this.isOffscreenMobileSessionBrowserTab(snapshot, tab)) {
         await this.offscreenBrowserBackend!.closeTab(tab.browserPageId!).catch(() => {})
         this.retireRuntimeOwnedBrowserSessionTab(worktreeId, tab.browserPageId!)

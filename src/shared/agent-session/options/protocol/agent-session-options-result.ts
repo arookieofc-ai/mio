@@ -43,6 +43,7 @@ export type AgentSessionOptionsResult = {
   contextUsage?: { current: AgentSessionContextUsage; contextFloor?: AgentJournalCursor }
   /** This session takes image attachments. Absent = unknown (an older host). */
   acceptsImages?: boolean
+  steering?: 'inject' | 'queue'
   models: AgentSessionModelOption[]
   /** False means inventory is unknown; retain existing rows. Absent keeps older hosts' authoritative-list behavior. */
   modelsKnown?: false

@@ -157,12 +157,14 @@ export function signOutRevokedCloudSession(
   failed: MioCloudSession
 ): boolean {
   const current = readCloudSession(profileId, userDataPath)
-  if (current.status === 'found' && current.session.refreshToken !== failed.refreshToken) {
+  if (current.status !== 'found' || current.session.refreshToken !== failed.refreshToken) {
     return false
   }
-  // An unreadable token may differ from the failed one, so deletion is unsafe.
-  if (current.status === 'unreadable') {
-    return false
+  try {
+    // Persist the unexpected sign-out event id without clearing the profile's cloud link.
+    linkMioProfileToCloud(profileId, undefined, userDataPath, { recordUnexpectedSignout: true })
+  } catch {
+    // Still clear the revoked token when the index is unwritable.
   }
   signOutCloudSession(profileId, userDataPath)
   return true

@@ -12,6 +12,7 @@ import {
   readAgentProcessPresence,
   type AgentProcessPresence
 } from '../../../shared/agent-status/process/agent-process-presence'
+import { AGENT_HOOK_SPOOL_MAX_AGE_MS } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
 import {
   isAgentHookSource,
   type AgentHookSource
@@ -40,6 +41,7 @@ type RemoteEnvelopeFieldInput = {
   isReplay?: boolean
   turnEndedAt?: unknown
   turnEndDisposition?: unknown
+  spooledAgeMs?: unknown
 }
 
 export type RemoteAgentStatusEnvelope = RemoteEnvelopeFieldInput & {
@@ -80,6 +82,25 @@ export type RemoteEnvelopeFields = {
   toolAgentType?: string
   providerSession?: NonNullable<ReturnType<typeof normalizeAgentProviderSession>>
   agentPresence?: AgentProcessPresence
+  spooledAgeMs?: number
+}
+
+export function resolveRemoteEvidenceObservedAt(
+  envelope: Pick<RemoteAgentStatusEnvelope, 'evidenceAgeMs' | 'spooledAgeMs' | 'isReplay'>
+): number | undefined | null {
+  const { evidenceAgeMs: age, spooledAgeMs, isReplay } = envelope
+  if (
+    (age !== undefined && (typeof age !== 'number' || !Number.isSafeInteger(age) || age < 0)) ||
+    (spooledAgeMs !== undefined &&
+      (isReplay !== true ||
+        typeof spooledAgeMs !== 'number' ||
+        !Number.isSafeInteger(spooledAgeMs) ||
+        spooledAgeMs < 0 ||
+        spooledAgeMs > AGENT_HOOK_SPOOL_MAX_AGE_MS))
+  ) {
+    return null
+  }
+  return age !== undefined ? Math.max(0, Date.now() - age) : undefined
 }
 
 function trimRemoteEnvelopeString(value: unknown): string | undefined {
@@ -135,6 +156,13 @@ export function normalizeRemoteEnvelopeFields(
     teammateName: trimRemoteEnvelopeString(envelope.teammateName),
     toolAgentType: trimRemoteEnvelopeString(envelope.toolAgentType),
     providerSession: normalizeAgentProviderSession(envelope.providerSession) ?? undefined,
-    agentPresence: readAgentProcessPresence(envelope.agentPresence)
+    agentPresence: readAgentProcessPresence(envelope.agentPresence),
+    ...(envelope.isReplay === true &&
+    typeof envelope.spooledAgeMs === 'number' &&
+    Number.isSafeInteger(envelope.spooledAgeMs) &&
+    envelope.spooledAgeMs >= 0 &&
+    envelope.spooledAgeMs <= AGENT_HOOK_SPOOL_MAX_AGE_MS
+      ? { spooledAgeMs: envelope.spooledAgeMs }
+      : {})
   }
 }

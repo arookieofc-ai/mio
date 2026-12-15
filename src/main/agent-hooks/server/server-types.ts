@@ -34,6 +34,8 @@ export type IncomingAgentHookEvent = AgentHookEventPayload & {
   codexRosterAuthority?: CodexRemoteRosterAuthority
   /** The relay echoed this link's current binding for the pane on the owner it proved. */
   rooted?: true
+  /** Guest-clock age of a spooled relay event handed over on attach. */
+  spooledAgeMs?: number
 }
 
 export type EnrichedAgentHookEventPayload = AgentHookEventPayload & {

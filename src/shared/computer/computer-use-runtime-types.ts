@@ -134,6 +134,8 @@ export type ComputerActionVerification =
         | 'suspected_noop'
         // Typed or pasted text was read back and the focused field does not hold what inserting it should produce.
         | 'text_mismatch'
+        // Text was typed while a control (a list, tab or button) had the focus, not a text field.
+        | 'focus_not_text_field'
       // Only on value_mismatch from a non-secure field; results never repeat the requested value.
       actualPreview?: string | null
     }

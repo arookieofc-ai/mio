@@ -29,6 +29,8 @@ export type RestoredPaneStartPorts = {
   starting?: (pane: RestoredPane) => void
   /** Shows a start that failed, with its reason; the pane keeps what it restores from. */
   failed?: (pane: RestoredPane, error: unknown) => void
+  /** The pane already has a live terminal or is no longer held: clear any stale start status. */
+  clearStatus?: (pane: RestoredPane) => void
   /** Starts the pane in place, resuming its recorded agent; resolves to the terminal bound to it. */
   start: (
     pane: RestoredPane,
@@ -64,15 +66,18 @@ export class RestoredPaneStarter {
     const bound = this.ports.boundPtyId(pane)
     if (bound === null) {
       this.started.delete(key)
+      this.ports.clearStatus?.(pane)
       return Promise.resolve(null)
     }
     if (this.isOwnLive(pane, bound)) {
       this.started.delete(key)
+      this.ports.clearStatus?.(pane)
       return Promise.resolve({ id: bound })
     }
     const started = this.started.get(key)
     // Why: until the started terminal's binding is written, the stored layout still names the old one.
     if (started && this.ports.isLive(started.id)) {
+      this.ports.clearStatus?.(pane)
       return Promise.resolve(started)
     }
     this.started.delete(key)
@@ -88,6 +93,7 @@ export class RestoredPaneStarter {
       .catch((error: unknown) => {
         const winner = this.ports.boundPtyId(pane)
         if (this.isOwnLive(pane, winner)) {
+          this.ports.clearStatus?.(pane)
           return { id: winner }
         }
         this.ports.failed?.(pane, error)

@@ -1,10 +1,13 @@
 import {
   isExpiredPairingOffer,
   isPendingTokenRow,
+  mobilePairingConnectionModeOf,
   sameGrants,
   type DeviceEntry,
   type TokenDeviceEntry
 } from './device-entry'
+import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { RuntimePairingReach } from '../../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
 
@@ -64,4 +67,24 @@ export function withoutExpiredUnboundOffers(
 ): DeviceEntry[] {
   const unbound = new Set(expiredPairingOffers(devices, seen).filter((d) => !d.relayBinding))
   return unbound.size === 0 ? devices : devices.filter((d) => !unbound.has(d))
+}
+
+/** Rotate on a mode or issuer reach change, or when a pending Relay offer cannot be reused. */
+export function hasPendingMobileOfferRequiringRotation(
+  offers: readonly DeviceEntry[],
+  policy: {
+    connectionMode: MobilePairingConnectionMode
+    hasReusablePending: boolean
+    reach: RuntimePairingReach
+    createdByDeviceId?: string
+  }
+): boolean {
+  return offers.some(
+    (offer) =>
+      mobilePairingConnectionModeOf(offer) !== policy.connectionMode ||
+      (!policy.hasReusablePending && offer.relayBinding !== undefined) ||
+      // The owner's list includes delegated offers. Only compare reach for the same issuer.
+      (offer.createdByDeviceId === policy.createdByDeviceId &&
+        (offer.pairingReach ?? 'network') !== policy.reach)
+  )
 }

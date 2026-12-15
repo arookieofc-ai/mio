@@ -3,7 +3,8 @@ import { OrchestrationDb } from '../orchestration-db'
 import { createRootDispatch } from '../root-dispatch-test-fixture'
 import type { OrchestrationWorkerServer } from '../../federation/environment-transport'
 import { importRemoteOwnedItem } from './remote-owned-import'
-import { recordRemoteStart, reserveRemotePlacement } from './remote-placements'
+import { reserveRemotePlacement } from './remote-placements'
+import { recordRemoteStart } from './remote-start-answer'
 import { openRemoteRunLink, remoteServerPin } from './remote-run-links'
 
 const SERVER: OrchestrationWorkerServer = {

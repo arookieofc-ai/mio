@@ -252,7 +252,7 @@ async function renameOnHost<T>(
   target: Extract<RuntimeClientTarget, { kind: 'environment' }>,
   method: 'accounts.renameClaude' | 'accounts.renameCodex',
   rename: ProviderAccountRename,
-  hostLabel: string
+  hostLabel: string | null
 ): Promise<T> {
   try {
     return await callRuntimeRpc<T>(target, method, rename, {
@@ -264,22 +264,28 @@ async function renameOnHost<T>(
 }
 
 /** Hosts older than account names lack the rename methods; say what to do instead of the raw RPC error. */
-export function renameUnsupportedOnOldHost(error: unknown, hostLabel: string): unknown {
-  return error instanceof RuntimeRpcCallError && error.code === 'method_not_found'
-    ? new Error(
-        translate(
+export function renameUnsupportedOnOldHost(error: unknown, hostLabel: string | null): unknown {
+  if (!(error instanceof RuntimeRpcCallError && error.code === 'method_not_found')) {
+    return error
+  }
+  return new Error(
+    hostLabel === null
+      ? translate(
+          'accounts.rename.unsupportedHostNoName',
+          'Update Mio on the remote server to change this setting there.'
+        )
+      : translate(
           'accounts.rename.unsupportedHost',
           'Update Mio on {{host}} to change this setting there.',
           { host: hostLabel }
         )
-      )
-    : error
+  )
 }
 
 export function renameClaudeProviderAccount(
   target: RuntimeClientTarget,
   rename: ProviderAccountRename,
-  hostLabel: string
+  hostLabel: string | null
 ): Promise<ClaudeRateLimitAccountsState> {
   return target.kind === 'environment'
     ? renameOnHost(target, 'accounts.renameClaude', rename, hostLabel)
@@ -289,7 +295,7 @@ export function renameClaudeProviderAccount(
 export function renameCodexProviderAccount(
   target: RuntimeClientTarget,
   rename: ProviderAccountRename,
-  hostLabel: string
+  hostLabel: string | null
 ): Promise<CodexRateLimitAccountsState> {
   return target.kind === 'environment'
     ? renameOnHost(target, 'accounts.renameCodex', rename, hostLabel)

@@ -261,7 +261,7 @@ export function NewWorkspaceComposerAdvancedSection({
             />
           ) : null}
 
-          {hasOpenedAdvanced && sparseControlsEnabled ? (
+          {hasOpenedAdvanced && sparseControlsEnabled && selectedRepoIsGit ? (
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
                 {t('auto.components.NewWorkspaceComposerCard.d861de981b', 'Sparse checkout')}

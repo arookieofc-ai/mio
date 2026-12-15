@@ -30,13 +30,19 @@ export function commitTabDragDrop({
   worktreeId,
   dragGeometryRef,
   dropUnifiedTab,
-  finishDrag
+  finishDrag,
+  holdWebviewDragPassthrough
 }: {
   event: DragEndEvent
   worktreeId: string
   dragGeometryRef: RefObject<TabGroupPanelGeometrySnapshot | null>
   dropUnifiedTab: AppState['dropUnifiedTab']
-  finishDrag: (restoreSnapshot: boolean, activeData?: TabDragItemData) => void
+  finishDrag: (
+    restoreSnapshot: boolean,
+    activeData?: TabDragItemData,
+    keepPassthrough?: boolean
+  ) => void
+  holdWebviewDragPassthrough: () => () => void
 }): void {
   const activeData = event.active.data.current
   const overData = event.over?.data.current
@@ -58,17 +64,25 @@ export function commitTabDragDrop({
   })
   if (paneColumnSplit) {
     // End the drag now; main’s answer draws the requested pane placement.
-    if (
-      MIO_LAYOUT_OWNER_IS_MAIN &&
-      dropTabThroughLayoutOwner(worktreeId, {
-        kind: 'split',
-        tabId: activeData.unifiedTabId,
-        groupId: paneColumnSplit.groupId,
-        direction: paneColumnSplit.zone
-      })
-    ) {
-      finishDrag(true)
-      return
+    if (MIO_LAYOUT_OWNER_IS_MAIN) {
+      const releasePassthrough = holdWebviewDragPassthrough()
+      if (
+        dropTabThroughLayoutOwner(
+          worktreeId,
+          {
+            kind: 'split',
+            tabId: activeData.unifiedTabId,
+            groupId: paneColumnSplit.groupId,
+            direction: paneColumnSplit.zone
+          },
+          undefined,
+          releasePassthrough
+        )
+      ) {
+        finishDrag(true, undefined, true)
+        return
+      }
+      releasePassthrough()
     }
     const moved = dropUnifiedTab(activeData.unifiedTabId, {
       groupId: paneColumnSplit.groupId,
@@ -137,19 +151,35 @@ export function commitTabDragDrop({
         insertion.side
       )
       if (nextOrder) {
-        if (
+        if (MIO_LAYOUT_OWNER_IS_MAIN) {
+          const releasePassthrough = holdWebviewDragPassthrough()
+          if (
+            reorderTabInGroup(
+              worktreeId,
+              {
+                kind: 'reorder',
+                tabId: activeData.unifiedTabId,
+                groupId: overData.groupId,
+                tabOrder: nextOrder
+              },
+              releasePassthrough
+            )
+          ) {
+            finishDrag(true, undefined, true)
+            return
+          }
+          releasePassthrough()
+        } else {
           reorderTabInGroup(worktreeId, {
             kind: 'reorder',
             tabId: activeData.unifiedTabId,
             groupId: overData.groupId,
             tabOrder: nextOrder
           })
-        ) {
-          finishDrag(true)
-          return
         }
       }
     } else {
+      const releasePassthrough = MIO_LAYOUT_OWNER_IS_MAIN ? holdWebviewDragPassthrough() : null
       const moved = moveTabToGroup(
         {
           worktreeId,
@@ -162,12 +192,15 @@ export function commitTabDragDrop({
             insertion.side
           )
         },
-        dropUnifiedTab
+        dropUnifiedTab,
+        undefined,
+        releasePassthrough ?? undefined
       )
       if (moved === 'owner') {
-        finishDrag(true)
+        finishDrag(true, undefined, true)
         return
       }
+      releasePassthrough?.()
       if (moved) {
         shouldRestorePreDragActivation = false
       }
@@ -182,18 +215,22 @@ export function commitTabDragDrop({
 
   if (isPaneDropData(overData)) {
     if (activeData.groupId !== overData.groupId) {
+      const releasePassthrough = MIO_LAYOUT_OWNER_IS_MAIN ? holdWebviewDragPassthrough() : null
       const moved = moveTabToGroup(
         {
           worktreeId,
           unifiedTabId: activeData.unifiedTabId,
           groupId: overData.groupId
         },
-        dropUnifiedTab
+        dropUnifiedTab,
+        undefined,
+        releasePassthrough ?? undefined
       )
       if (moved === 'owner') {
-        finishDrag(true)
+        finishDrag(true, undefined, true)
         return
       }
+      releasePassthrough?.()
       if (moved) {
         shouldRestorePreDragActivation = false
       }

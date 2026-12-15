@@ -6,6 +6,7 @@ import { createCodexRelayAckFloor } from './codex-relay-ack-floor'
 import { CODEX_RELAY_ITEM_CONTINUATION } from './codex-relay-item-continuation'
 import type { CodexAppServerConnection } from './codex-app-server-connection-types'
 import type { RelayedProviderChild } from '../../provider-relay/relayed-provider-child'
+import { settleRelayedReplay } from '../../provider-relay/relayed-provider-replay-settle'
 import { CODEX_COMMAND_APPROVAL_METHOD } from '../structured/prompts/codex-prompt-registry'
 
 /** Recorded with each Codex relay; this build reattaches it. */
@@ -88,15 +89,27 @@ export function keptInitializeResult(
 
 /** What a Codex connection exposes of its relayed app-server. */
 export function codexConnectionRelay(
-  child: Pick<RelayedProviderChild, 'releaseOutput' | 'attachResult'>,
+  child: RelayedProviderChild,
   reattached: boolean,
   keep?: () => Promise<void>,
   ownServer = true
 ): NonNullable<CodexAppServerConnection['relay']> {
   return {
+    ...(child.relayId ? { relayId: child.relayId } : {}),
     reattached,
     ownServer,
     ...(keep ? { keep } : {}),
+    ...(reattached
+      ? {
+          settleReplayForOutgrown: async (): Promise<boolean> => {
+            if (child.replayAcked()) {
+              return true
+            }
+            await settleRelayedReplay(child)
+            return child.replayAcked()
+          }
+        }
+      : {}),
     releaseOutput: () => child.releaseOutput(),
     endedWork: () => child.attachResult?.endedWork,
     openWork: () => child.attachResult?.openWork

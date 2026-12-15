@@ -7,6 +7,15 @@ export const BOT_QUIET_MARKER = 'NO_REPLY'
 // NO_REPLY., **NO_REPLY.** A word that only contains it (XNO_REPLY) doesn't count.
 const QUIET_ENDING = new RegExp(`(?:^|\\s)[\`*_]*${BOT_QUIET_MARKER}[\`*_.!]*\\s*$`)
 const MARKER_CHARACTERS_ONLY = new RegExp(`^[\`*_.!${BOT_QUIET_MARKER}]+$`)
+// One marker line, however dressed or with a short glued token (`NO_REPLYgm`, `NO_REPLY志`).
+const MARKER_TAIL = '(?:[`*_.!]*|[^\\s_]\\S{0,15})'
+// The tail is checked in a lookahead (atomic in JS) so a stack followed by prose cannot backtrack exponentially.
+const MARKER_LINE = `[\`*_]*${BOT_QUIET_MARKER}(?=${MARKER_TAIL}(?!\\S))\\S*`
+const ONLY_MARKER_LINES = new RegExp(
+  `^\\s*${MARKER_LINE}(?:[^\\S\\n]*\\n\\s*${MARKER_LINE})*\\s*$`,
+  'u'
+)
+const MARKER_ONLY_LINE = new RegExp(`^[ \\t]*${MARKER_LINE}[ \\t]*$`, 'u')
 const MARKER_TAIL_LENGTH = 64
 
 function markerTail(trimmed: string): string {
@@ -18,40 +27,77 @@ function markerTail(trimmed: string): string {
 }
 
 export function isQuietBotResult(message: string): boolean {
+  if (ONLY_MARKER_LINES.test(message)) {
+    return true
+  }
+  const trimmed = message.trimEnd()
+  const lineStart = trimmed.lastIndexOf('\n') + 1
+  if (lineStart > 0 && MARKER_ONLY_LINE.test(trimmed.slice(lineStart))) {
+    return true
+  }
   if (message.length <= MARKER_TAIL_LENGTH) {
     return message === BOT_QUIET_MARKER || QUIET_ENDING.test(message)
   }
-  return QUIET_ENDING.test(markerTail(message.trimEnd()))
+  return QUIET_ENDING.test(markerTail(trimmed))
+}
+
+const TRAILING_MARKER = new RegExp(`([\`*_]*)${BOT_QUIET_MARKER}[\`*_.!]*\\s*$`)
+const HAS_WORD = /[\p{L}\p{N}]/u
+
+/** A message with only marker lines, however stacked or glued, says nothing. */
+export function isOnlyQuietMarkerLines(message: string): boolean {
+  return ONLY_MARKER_LINES.test(message)
+}
+
+function stripTrailingQuietMarkers(message: string): string {
+  let words = message.trimEnd()
+  for (;;) {
+    const lineStart = words.lastIndexOf('\n') + 1
+    if (
+      lineStart > 0 &&
+      words.slice(lineStart).trim() &&
+      MARKER_ONLY_LINE.test(words.slice(lineStart))
+    ) {
+      words = words.slice(0, lineStart).trimEnd()
+      continue
+    }
+    const tail = markerTail(words)
+    if (!QUIET_ENDING.test(tail)) {
+      return words
+    }
+    const match = TRAILING_MARKER.exec(tail)
+    if (!match) {
+      return words
+    }
+    const rest = words.slice(0, words.length - tail.length + match.index)
+    if (match?.[1]?.includes('`') && HAS_WORD.test(rest.slice(rest.lastIndexOf('\n') + 1))) {
+      return words
+    }
+    const next = rest.trimEnd()
+    if (next === words) {
+      return words
+    }
+    words = next
+  }
 }
 
 /** What a quiet message said before its marker; empty when it was only the marker. */
 export function quietBotResultText(message: string): string {
-  const trimmed = message.trimEnd()
-  const tail = markerTail(trimmed)
-  const start = tail.search(QUIET_ENDING)
-  return start < 0 ? trimmed : trimmed.slice(0, trimmed.length - tail.length + start).trimEnd()
+  if (ONLY_MARKER_LINES.test(message)) {
+    return ''
+  }
+  return stripTrailingQuietMarkers(message)
 }
-
-// The trailing marker and its opening dressing, once QUIET_ENDING says the message ends with it.
-const TRAILING_MARKER = new RegExp(`([\`*_]*)${BOT_QUIET_MARKER}[\`*_.!]*\\s*$`)
-const HAS_WORD = /[\p{L}\p{N}]/u
 
 /** What a bot's quiet message says to someone who addressed it, or null when it says nothing. Each
  *  trailing marker goes (`Answer NO_REPLY NO_REPLY` says "Answer"), but not a quoted mention after
  *  words on its line (Use \`NO_REPLY\`), which is part of the answer. A rest with no letter or digit
  *  (`> NO_REPLY`, `- NO_REPLY`) was only the marker's dressing, so the message stays quiet. */
 export function addressedBotWords(message: string): string | null {
-  let words = message.trimEnd()
-  let tail = markerTail(words)
-  while (QUIET_ENDING.test(tail)) {
-    const match = TRAILING_MARKER.exec(tail)
-    const rest = match ? words.slice(0, words.length - tail.length + match.index) : ''
-    if (match?.[1]?.includes('`') && HAS_WORD.test(rest.slice(rest.lastIndexOf('\n') + 1))) {
-      break
-    }
-    words = rest.trimEnd()
-    tail = markerTail(words)
+  if (ONLY_MARKER_LINES.test(message)) {
+    return null
   }
+  const words = stripTrailingQuietMarkers(message)
   return HAS_WORD.test(words) ? words : null
 }
 
@@ -71,18 +117,34 @@ const MARKER_TRAILING_DRESSING = /^[`*_.!]*$/
 
 /** Words without a last word that is, or may still grow into, the marker: `NO_R`, **NO_REPLY*. */
 function withoutGrowingMarker(words: string): string {
-  const trimmed = words.trimEnd()
-  const tail = markerTail(trimmed)
-  const wordStart =
-    Math.max(tail.lastIndexOf(' '), tail.lastIndexOf('\n'), tail.lastIndexOf('\t')) + 1
-  const word = tail.slice(wordStart)
-  const bare = word.replace(MARKER_DRESSING, '')
-  const growing =
-    bare.length > 0 &&
-    (BOT_QUIET_MARKER.startsWith(bare) ||
-      (bare.startsWith(BOT_QUIET_MARKER) &&
-        MARKER_TRAILING_DRESSING.test(bare.slice(BOT_QUIET_MARKER.length))))
-  return growing ? trimmed.slice(0, trimmed.length - tail.length + wordStart).trimEnd() : words
+  let trimmed = words.trimEnd()
+  for (;;) {
+    const lineStart = trimmed.lastIndexOf('\n') + 1
+    const line = trimmed.slice(lineStart)
+    if (lineStart > 0 && line.trim() && MARKER_ONLY_LINE.test(line)) {
+      trimmed = trimmed.slice(0, lineStart).trimEnd()
+      continue
+    }
+    const tail = markerTail(trimmed)
+    const wordStart =
+      Math.max(tail.lastIndexOf(' '), tail.lastIndexOf('\n'), tail.lastIndexOf('\t')) + 1
+    const word = tail.slice(wordStart)
+    const bare = word.replace(MARKER_DRESSING, '')
+    const growing =
+      bare.length > 0 &&
+      (BOT_QUIET_MARKER.startsWith(bare) ||
+        ONLY_MARKER_LINES.test(bare) ||
+        (bare.startsWith(BOT_QUIET_MARKER) &&
+          MARKER_TRAILING_DRESSING.test(bare.slice(BOT_QUIET_MARKER.length))))
+    if (!growing) {
+      return trimmed
+    }
+    const next = trimmed.slice(0, trimmed.length - tail.length + wordStart).trimEnd()
+    if (next === trimmed) {
+      return trimmed
+    }
+    trimmed = next
+  }
 }
 
 /** A bot chat's answer never draws its marker; only a settled turn that said and did nothing reads

@@ -90,19 +90,34 @@ function migrateLegacyWorktreeMetadata(
   return changed
 }
 
-export function removeWorktreeMetadataForHost(
+export function removeWorktreeMetadataForTargets(
   state: PersistedState,
-  worktreeId: string,
-  executionHostId: ExecutionHostId | undefined
+  targets: readonly { worktreeId: string; hostId: ExecutionHostId | undefined }[]
 ): boolean {
-  let changed = false
-  for (const alias of Object.keys(state.worktreeIdentityAliases ?? {})) {
-    if (getWorktreeIdFromHostIdentity(alias) !== worktreeId) {
+  if (targets.length === 0) {
+    return false
+  }
+  const removeAnyHostIds = new Set<string>()
+  const hostsByWorktreeId = new Map<string, Set<ExecutionHostId>>()
+  for (const target of targets) {
+    if (target.hostId === undefined) {
+      removeAnyHostIds.add(target.worktreeId)
       continue
     }
+    let hosts = hostsByWorktreeId.get(target.worktreeId)
+    if (!hosts) {
+      hosts = new Set()
+      hostsByWorktreeId.set(target.worktreeId, hosts)
+    }
+    hosts.add(target.hostId)
+  }
+  let changed = false
+  for (const alias of Object.keys(state.worktreeIdentityAliases ?? {})) {
+    const worktreeId = getWorktreeIdFromHostIdentity(alias)
+    const aliasHost = getExecutionHostIdFromWorktreeHostIdentity(alias)
     if (
-      executionHostId !== undefined &&
-      getExecutionHostIdFromWorktreeHostIdentity(alias) !== executionHostId
+      !removeAnyHostIds.has(worktreeId) &&
+      (aliasHost === undefined || !hostsByWorktreeId.get(worktreeId)?.has(aliasHost))
     ) {
       continue
     }
@@ -110,6 +125,14 @@ export function removeWorktreeMetadataForHost(
     changed = true
   }
   return pruneUnreferencedWorktreeIdentityMeta(state) || changed
+}
+
+export function removeWorktreeMetadataForHost(
+  state: PersistedState,
+  worktreeId: string,
+  executionHostId: ExecutionHostId | undefined
+): boolean {
+  return removeWorktreeMetadataForTargets(state, [{ worktreeId, hostId: executionHostId }])
 }
 
 /** Migrate only this host's locator alias; local moves cannot rewrite another host's paths. */

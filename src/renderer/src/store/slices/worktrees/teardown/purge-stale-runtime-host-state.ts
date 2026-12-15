@@ -14,8 +14,16 @@ import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
 import {
   dropRuntimeHostedCatalogRows,
+  isRemovedRuntimeEnvironmentId,
   isRemovedRuntimeHostId
 } from '../../../host-catalog/removed-runtime-host-rows'
+import {
+  dropEmptyRowsOfRetiredRepos,
+  pruneRemovedRuntimeHostCaches,
+  retiredRepoIdsOf,
+  withDetectedRows
+} from './removed-runtime-host-caches'
+import { pruneRemovedRuntimeHostMetadata } from './removed-runtime-host-metadata'
 import { dropWorktreeRowsForRemovedRuntimeEnvironments } from './stale-runtime-worktree-rows'
 import { buildFullWorktreePurgeState } from './worktree-purge-state'
 import { removeWorktreeVisitEntriesForTargets } from '@/lib/workspace/activation/worktree-visit-recency'
@@ -94,7 +102,7 @@ export function createPurgeStaleRuntimeHostState(
                   continue
                 }
                 const ownerWasRemoved = row.runtimeOwnerEnvironmentId
-                  ? removed.has(row.runtimeOwnerEnvironmentId)
+                  ? isRemovedRuntimeEnvironmentId(row.runtimeOwnerEnvironmentId, removed)
                   : isRemovedRuntimeHostId(row.hostId, removed)
                 const ownerSet = ownerWasRemoved
                   ? repoIdsWithRemovedOwners
@@ -167,20 +175,23 @@ export function createPurgeStaleRuntimeHostState(
             repoIdsWithoutSurvivingOwners
           )
 
-          const worktreesChanged = worktreeDrop.rowsByRepo !== s.worktreesByRepo
-          const detectedChanged = detectedDrop.rowsByRepo !== detectedRows
+          // A repo that left `repos` with no owner left keeps no empty row list behind.
+          const retired = retiredRepoIdsOf(s.repos, repoIdsWithoutSurvivingOwners)
+          const worktreeRows = dropEmptyRowsOfRetiredRepos(worktreeDrop.rowsByRepo, retired)
+          const detectedWorktreeRows = dropEmptyRowsOfRetiredRepos(detectedDrop.rowsByRepo, retired)
+          const worktreesChanged = worktreeRows !== s.worktreesByRepo
+          const detectedChanged = detectedWorktreeRows !== detectedRows
 
           const removedRows = [...worktreeDrop.removedRows, ...detectedDrop.removedRows]
           for (const row of removedRows) {
             // A row's execution host is the recency owner. Runtime ownership
             // is the only host evidence available for legacy rows without it.
-            addRemovedWorktreeTarget(
-              row.id,
-              row.hostId ??
-                (row.runtimeOwnerEnvironmentId
-                  ? toRuntimeExecutionHostId(row.runtimeOwnerEnvironmentId)
-                  : undefined)
-            )
+            const runtimeHostId =
+              row.runtimeOwnerEnvironmentId &&
+              isRemovedRuntimeEnvironmentId(row.runtimeOwnerEnvironmentId, removed)
+                ? toRuntimeExecutionHostId(row.runtimeOwnerEnvironmentId)
+                : undefined
+            addRemovedWorktreeTarget(row.id, runtimeHostId ?? row.hostId)
           }
           const removedWorktreeIds = new Set([
             ...removedRows.map((row) => row.id),
@@ -235,67 +246,41 @@ export function createPurgeStaleRuntimeHostState(
 
           const restoredSessionOwnersChanged =
             survivingRestoredSessionOwners !== s.restoredRuntimeHostIdByWorkspaceSessionKey
-          let survivingVisibilityDefaults = s.worktreeVisibilityDefaultsByHost
-          for (const environmentId of removed) {
-            const hostId = toRuntimeExecutionHostId(environmentId)
-            if (hostId in survivingVisibilityDefaults) {
-              if (survivingVisibilityDefaults === s.worktreeVisibilityDefaultsByHost) {
-                survivingVisibilityDefaults = { ...survivingVisibilityDefaults }
-              }
-              delete survivingVisibilityDefaults[hostId]
-            }
-          }
-          const visibilityDefaultsChanged =
-            survivingVisibilityDefaults !== s.worktreeVisibilityDefaultsByHost
-          const visibilitySupportChanged = removed.has(
-            s.worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId ?? ''
+          const hostMetadataPatch = pruneRemovedRuntimeHostMetadata(
+            { ...s, ...purgeState },
+            removed
           )
-          const visibilitySourceSupportChanged = removed.has(
-            s.worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId ?? ''
-          )
+          const hostCachePatch = pruneRemovedRuntimeHostCaches(s, removed)
           if (
+            !hostMetadataPatch &&
+            !hostCachePatch &&
             !reposChanged &&
             !setupsChanged &&
             !groupsChanged &&
             !worktreesChanged &&
             !detectedChanged &&
             !restoredSessionOwnersChanged &&
-            !visibilityDefaultsChanged &&
-            !visibilitySupportChanged &&
-            !visibilitySourceSupportChanged &&
             removedWorktreeIds.size === 0
           ) {
             return s
           }
 
           const detectedWorktreesByRepo = detectedChanged
-            ? Object.fromEntries(
-                Object.entries(s.detectedWorktreesByRepo).map(([repoId, result]) => [
-                  repoId,
-                  { ...result, worktrees: detectedDrop.rowsByRepo[repoId] }
-                ])
-              )
+            ? withDetectedRows(s.detectedWorktreesByRepo, detectedWorktreeRows)
             : s.detectedWorktreesByRepo
 
           const rowsChanged = worktreesChanged || detectedChanged
           return {
             ...purgeState,
+            ...hostMetadataPatch,
+            ...hostCachePatch,
             ...(reposChanged ? { repos: survivingRepos } : {}),
             ...(setupsChanged ? { projectHostSetups: survivingSetups } : {}),
             ...(groupsChanged ? { projectGroups, folderWorkspaces } : {}),
-            ...(worktreesChanged ? { worktreesByRepo: worktreeDrop.rowsByRepo } : {}),
+            ...(worktreesChanged ? { worktreesByRepo: worktreeRows } : {}),
             ...(detectedChanged ? { detectedWorktreesByRepo } : {}),
             ...(restoredSessionOwnersChanged
               ? { restoredRuntimeHostIdByWorkspaceSessionKey: survivingRestoredSessionOwners }
-              : {}),
-            ...(visibilityDefaultsChanged
-              ? { worktreeVisibilityDefaultsByHost: survivingVisibilityDefaults }
-              : {}),
-            ...(visibilitySupportChanged
-              ? { worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId: null }
-              : {}),
-            ...(visibilitySourceSupportChanged
-              ? { worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId: null }
               : {}),
             ...(rowsChanged ? { sortEpoch: s.sortEpoch + 1 } : {}),
             // Why: mirror validateRepoScopedUi so a filtered/active sidebar can't reference a purged repo id.

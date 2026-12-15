@@ -1,5 +1,6 @@
 import { codeBlockMarkdown } from './html-code-block-markdown'
-import { escapeTableCell } from './markdown-table-rows'
+import { alignedSeparator, escapeTableCell } from './markdown-table-rows'
+import { escapeFenceLikeLines } from './markdown-code-fence'
 import {
   inlineChildren,
   inlineMarkdown,
@@ -9,6 +10,10 @@ import {
   trailingLineBreaks
 } from './html-inline-markdown'
 import { holdsUnownedList, listMarkdown } from './html-list-markdown'
+
+function paragraphMarkdown(nodes: Iterable<Node>): string {
+  return escapeFenceLikeLines(inlineNodesMarkdown(nodes).trim())
+}
 
 function* paragraphCodeNodes(element: Element): Generator<Node | null> {
   const pending: (Node | null)[] = []
@@ -34,13 +39,13 @@ function hasParagraphCodeBlock(element: Element): boolean {
   return false
 }
 
-function inlineBlockBuffer(prefix = '') {
+function inlineBlockBuffer(prefix = '', escapeFences = true) {
   const blocks: string[] = []
   const inline: Node[] = []
   const flushInline = () => {
     const markdown = inlineNodesMarkdown(inline).trim()
     if (markdown) {
-      blocks.push(prefix + markdown)
+      blocks.push(prefix + (escapeFences ? escapeFenceLikeLines(markdown) : markdown))
     }
     inline.length = 0
   }
@@ -109,7 +114,7 @@ function quoteMarkdown(element: Element): string {
 
 function headingCodeMarkdown(element: Element): string {
   const prefix = '#'.repeat(Number(element.tagName.slice(1)))
-  const { blocks, inline, flushInline } = inlineBlockBuffer(`${prefix} `)
+  const { blocks, inline, flushInline } = inlineBlockBuffer(`${prefix} `, false)
   for (const child of Array.from(element.childNodes)) {
     if (child instanceof Element && child.tagName.toLowerCase() === 'pre') {
       flushInline()
@@ -134,7 +139,7 @@ function tableCellMarkdown(cell: Element): string {
 // Unknown block elements serialize inline content so browser-created tags cannot lose user text.
 export function blockMarkdown(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
-    return textContent(node).trim()
+    return escapeFenceLikeLines(textContent(node).trim())
   }
   if (!(node instanceof Element)) {
     return ''
@@ -150,7 +155,7 @@ export function blockMarkdown(node: Node): string {
     if (node.querySelector('pre') && hasParagraphCodeBlock(node)) {
       return blocksAroundLists(node, true)
     }
-    return holdsUnownedList(node) ? blocksAroundLists(node) : inlineChildren(node).trim()
+    return holdsUnownedList(node) ? blocksAroundLists(node) : paragraphMarkdown(node.childNodes)
   }
   if (tag === 'blockquote') {
     return quoteMarkdown(node)
@@ -170,7 +175,9 @@ export function blockMarkdown(node: Node): string {
       Array.from(row.children).map((cell) => escapeTableCell(tableCellMarkdown(cell)))
     const headers = cellsFor(rows[0]!)
     const bodyRows = rows.slice(1).map(cellsFor)
-    const separator = headers.map(() => '---').join(' | ')
+    const separator = Array.from(rows[0]!.children, (cell) =>
+      alignedSeparator(cell.getAttribute('align'))
+    ).join(' | ')
     const body = bodyRows.length
       ? `\n${bodyRows.map((row) => `| ${row.join(' | ')} |`).join('\n')}`
       : ''
@@ -182,5 +189,5 @@ export function blockMarkdown(node: Node): string {
   if (tag === 'img') {
     return inlineMarkdown(node)
   }
-  return inlineChildren(node).trim()
+  return paragraphMarkdown(node.childNodes)
 }

@@ -5,7 +5,8 @@ import { eraseRpcMethods, isStreamingMethod, type RpcContext } from '../../../rp
 import { ORCHESTRATION_METHODS } from '../../../rpc/methods/orchestration/orchestration'
 import type { OrchestrationWorkerServer } from '../environment-transport'
 import { OrchestrationError } from '../../orchestration-error'
-import { recordRemoteStart, reserveRemotePlacement } from '../../db/remote-owned/remote-placements'
+import { reserveRemotePlacement } from '../../db/remote-owned/remote-placements'
+import { recordRemoteStart } from '../../db/remote-owned/remote-start-answer'
 import { openRemoteRunLink } from '../../db/remote-owned/remote-run-links'
 import { routeRemoteOwnedCall } from './remote-owned-route'
 

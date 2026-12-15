@@ -16,6 +16,8 @@ type RuntimeTerminalOpenOptions = {
   launchConfig?: SleepingAgentLaunchConfig
   launchToken?: string
   launchAgent?: TuiAgent
+  /** Options `command` applies; the window spawns with them so paired phones can show them. */
+  sessionOptions?: Record<string, string | boolean>
   viewMode?: 'terminal' | 'chat'
   activate?: boolean
   presentation?: RuntimeTerminalPresentation

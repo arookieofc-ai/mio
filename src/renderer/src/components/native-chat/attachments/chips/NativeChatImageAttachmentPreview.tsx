@@ -18,6 +18,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { nativeChatImageNumberLabel } from '../../composer/editor/NativeChatImageReferencePill'
 import { TextTooltip } from '@/components/ui/tooltip'
+import { useIsNativeChatStagedFileInScope } from '../../drafts/native-chat-draft-attachment-staging'
 
 type Props = {
   attachment: NativeChatComposerImageAttachment
@@ -25,6 +26,8 @@ type Props = {
   number?: number
   /** The paired server the chat runs on; a file stored there is read back through it. */
   hostEnvironmentId?: string
+  /** Owning draft scope while the image is still pending on this device. */
+  stagedScope?: string | null
   /** Absent where the image only shows, as an answer held to send later does. */
   onRemove?: (id: string) => void
 }
@@ -32,6 +35,7 @@ type Props = {
 export function NativeChatImageAttachmentPreview({
   attachment,
   hostEnvironmentId,
+  stagedScope,
   number,
   onRemove
 }: Props): React.JSX.Element {
@@ -49,6 +53,7 @@ export function NativeChatImageAttachmentPreview({
     <NativeChatImageThumbnail
       attachment={attachment}
       hostEnvironmentId={hostEnvironmentId}
+      stagedScope={stagedScope}
       number={number}
       onRemove={onRemove}
     />
@@ -145,6 +150,7 @@ function NativeChatUnavailableImageChip({
 function NativeChatImageThumbnail({
   attachment,
   hostEnvironmentId,
+  stagedScope,
   number,
   onRemove
 }: Props): React.JSX.Element {
@@ -174,9 +180,12 @@ function NativeChatImageThumbnail({
     return () => observer.disconnect()
   }, [])
   const isPending = attachment.pending === true
+  const stagedInScope = useIsNativeChatStagedFileInScope(stagedScope, attachment.path)
   // A stored attachment is a path on the paired server, read back through that server.
   const readEnvironmentId =
-    hostEnvironmentId && isAgentSessionAttachmentStorePath(attachment.path)
+    hostEnvironmentId &&
+    isAgentSessionAttachmentStorePath(attachment.path) &&
+    !(stagedScope && stagedInScope)
       ? hostEnvironmentId
       : undefined
   const hostReadContext = useMemo(

@@ -4,7 +4,8 @@ import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { SshConnection } from '../../ssh/connection/ssh-connection'
 
 import { probeManagedMiodTunnel } from './miod-managed-tunnel-resume'
-import { ensureManagedMiodServing } from './miod-managed-serving'
+import { ensureManagedMiodServing, forgetManagedMiodServingVerdict } from './miod-managed-serving'
+import { getManagedMiodCrashLoopBrake } from './miod-managed-crash-loop'
 import { MiodManagedTunnelManager } from './miod-managed-tunnel-manager'
 import { buildOnBindableLocalPort } from './miod-managed-tunnel-local-port'
 import { getRemoteRuntimeSharedControlAnsweredAt } from '../../ipc/runtime-environments/connections/runtime-environment-shared-control-answers'
@@ -18,7 +19,8 @@ import {
 } from './miod-managed-tunnel-target'
 import {
   liveManagedMiodPairingRepairDeps,
-  ManagedMiodPairingRepairs
+  ManagedMiodPairingRepairs,
+  pairingRevisionOf
 } from './miod-managed-pairing-repair'
 import {
   buildWithPairingRepair,
@@ -86,6 +88,38 @@ export async function rebuildMiodManagedTunnel(
       )
     )
   )
+}
+
+/** Reprove pinned-server refusal before repair; foreign servers must fail identity validation. */
+export function recoverRefusedManagedMiodPairing(
+  userDataPath: string,
+  environmentId: string
+): Promise<'built' | 'repaired'> {
+  return rebuildMiodManagedTunnel(userDataPath, environmentId)
+}
+
+/** Ignore failures belonging to older pairing revisions. */
+export async function managedMiodPairingFailureStands(
+  userDataPath: string,
+  environmentId: string
+): Promise<boolean> {
+  const environment = await resolveEnvironmentOrNull(userDataPath, environmentId)
+  return (
+    environment !== null &&
+    (pairingRepairs
+      .get(userDataPath)
+      ?.standingFailure(environmentId, pairingRevisionOf(environment)) ?? null) !== null
+  )
+}
+
+/** Explicit connect clears recent repair failures and re-arms automatic starts. */
+export function forgetManagedMiodAutomaticFailures(
+  userDataPath: string,
+  environmentId: string
+): void {
+  pairingRepairs.get(userDataPath)?.forgetFailures(environmentId)
+  getManagedMiodCrashLoopBrake().forget(environmentId)
+  forgetManagedMiodServingVerdict(environmentId)
 }
 
 async function resolveEnvironmentOrNull(userDataPath: string, id: string) {

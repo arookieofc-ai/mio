@@ -9,6 +9,11 @@ import {
 } from '@/runtime/workspace-layout/intents/layout-owner-pane-intents'
 import { tabActivationPatch } from './tabs-focus-actions'
 import { endsPreviewHere } from './preview-tab-promotion'
+import {
+  withFrameDrawnFollowedTabsSelected,
+  withPendingFrameDrawnFollowSelections,
+  type FrameDrawnFollowedTabSelection
+} from './frame-drawn-follow-selection'
 import { buildActiveSurfacePatch } from './tabs-surface'
 
 type SelectionState = Pick<AppState, 'activeGroupIdByWorktree' | 'groupsByWorktree'>
@@ -83,21 +88,39 @@ export function withMovedTabsSelected(
   )
 }
 
-/** Writes a frame's patch, with the selection of each moved tab it shows; returns those moves. */
+export type FramePatchSelectionsTaken = {
+  moved: MovedTabSelection[]
+  followed: FrameDrawnFollowedTabSelection[]
+}
+
+/** Applies every moved and followed tab selection taken during a frame flush. */
+export function withFramePatchSelections(
+  state: AppState,
+  taken: readonly FramePatchSelectionsTaken[]
+): AppState {
+  return taken.reduce<AppState>(
+    (next, batch) =>
+      withFrameDrawnFollowedTabsSelected(withMovedTabsSelected(next, batch.moved), batch.followed),
+    state
+  )
+}
+
+/** Writes a frame's patch, with the selection of each moved tab it shows and any pending explicit follow; returns those selections. */
 export function showFramePatch(
   store: { getState: () => AppState; setState: (patch: Partial<AppState>) => void },
   patch: Partial<AppState>,
   rebuiltWorkspaces: readonly string[] = []
-): MovedTabSelection[] {
+): FramePatchSelectionsTaken {
   if (Object.keys(patch).length === 0) {
-    return []
+    return { moved: [], followed: [] }
   }
   const before = store.getState()
   const shown = withMovedTabSelections(before, patch)
-  const nextTabsByWorktree = shown.patch.unifiedTabsByWorktree ?? before.unifiedTabsByWorktree
+  const followed = withPendingFrameDrawnFollowSelections(before, shown.patch, rebuiltWorkspaces)
+  const nextTabsByWorktree = followed.patch.unifiedTabsByWorktree ?? before.unifiedTabsByWorktree
   for (const key of rebuiltWorkspaces) {
     retireRemovedNativeChatTabs(before.unifiedTabsByWorktree, nextTabsByWorktree, key)
   }
-  store.setState(shown.patch)
-  return shown.taken
+  store.setState(followed.patch)
+  return { moved: shown.taken, followed: followed.taken }
 }

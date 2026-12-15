@@ -2,7 +2,11 @@ import { createDispatchCreatorEvaluation } from './dispatch-creator-evaluation'
 import { requireOrchestrationAdmission } from '../addressing/orchestration-admission'
 
 import type { OrchestrationDb } from './orchestration-db'
-import type { MioSessionId } from '../../../../shared/agent-session/identity/mio-session-address'
+import { canonicalMioSessionId } from '../addressing/session-lineage/canonical-mio-session-id'
+import {
+  isMioSessionId,
+  type MioSessionId
+} from '../../../../shared/agent-session/identity/mio-session-address'
 import type { DispatchContextRow, RemoteDispatchAttachmentRow } from './orchestration-records'
 import { potentiallyLiveRemoteAttachmentSql } from './federation/remote-attachment-liveness'
 import {
@@ -24,9 +28,15 @@ export type DispatchCreator =
       /** A structured worker's bare Mio session id, recorded beside its handle. */
       mioSessionId?: MioSessionId | null
       turnSource?: DispatchCreatorTurnSource
+      answerDeliveryId?: string
     }
   /** A structured session with no terminal handle, identified by its Mio session id alone. */
-  | { kind: 'session'; mioSessionId: MioSessionId; turnSource?: DispatchCreatorTurnSource }
+  | {
+      kind: 'session'
+      mioSessionId: MioSessionId
+      turnSource?: DispatchCreatorTurnSource
+      answerDeliveryId?: string
+    }
 
 /** Creator identity to persist on a new row, so depth can later tell delegation from bookkeeping. */
 export function recordedCreatorIdentity(creator: DispatchCreator): {
@@ -34,30 +44,80 @@ export function recordedCreatorIdentity(creator: DispatchCreator): {
   creatorPaneKey: string | null
   creatorMioSessionId: MioSessionId | null
   creatorTurnSource: DispatchCreatorTurnSource | null
+  creatorAnswerDeliveryId: string | null
 } {
   if (creator.kind === 'system') {
     return {
       creatorHandle: null,
       creatorPaneKey: null,
       creatorMioSessionId: null,
-      creatorTurnSource: null
+      creatorTurnSource: null,
+      creatorAnswerDeliveryId: null
     }
   }
   const creatorTurnSource = creator.turnSource ?? null
+  const creatorAnswerDeliveryId = creator.answerDeliveryId ?? null
   if (creator.kind === 'session') {
     return {
       creatorHandle: null,
       creatorPaneKey: null,
       creatorMioSessionId: creator.mioSessionId,
-      creatorTurnSource
+      creatorTurnSource,
+      creatorAnswerDeliveryId
     }
   }
   return {
     creatorHandle: creator.handle,
     creatorPaneKey: creator.paneKey ?? null,
     creatorMioSessionId: creator.mioSessionId ?? null,
-    creatorTurnSource
+    creatorTurnSource,
+    creatorAnswerDeliveryId
   }
+}
+
+export type RecordedCreatorIdentity = ReturnType<typeof recordedCreatorIdentity>
+
+export type CreatorTurnSourcePredecessor = {
+  creator_handle: string | null
+  creator_mio_session_id: string | null
+  creator_turn_source: DispatchCreatorTurnSource | null
+  creator_answer_delivery_id?: string | null
+}
+
+function sameCreatorParty(
+  creator: Pick<RecordedCreatorIdentity, 'creatorHandle' | 'creatorMioSessionId'>,
+  predecessor: Pick<CreatorTurnSourcePredecessor, 'creator_handle' | 'creator_mio_session_id'>
+): boolean {
+  if (creator.creatorMioSessionId && predecessor.creator_mio_session_id) {
+    if (!isMioSessionId(predecessor.creator_mio_session_id)) {
+      return false
+    }
+    return (
+      canonicalMioSessionId(creator.creatorMioSessionId) ===
+      canonicalMioSessionId(predecessor.creator_mio_session_id)
+    )
+  }
+  return Boolean(creator.creatorHandle && creator.creatorHandle === predecessor.creator_handle)
+}
+
+/** A same-creator retry or follow-up keeps `'connector'` when the current turn has no source of its own. */
+export function inheritConnectorTurnSource(
+  creator: RecordedCreatorIdentity,
+  predecessors: readonly (CreatorTurnSourcePredecessor | undefined)[]
+): RecordedCreatorIdentity {
+  if (creator.creatorTurnSource !== null) {
+    return creator
+  }
+  const inherited = predecessors.find(
+    (earlier) => earlier?.creator_turn_source === 'connector' && sameCreatorParty(creator, earlier)
+  )
+  return inherited
+    ? {
+        ...creator,
+        creatorTurnSource: 'connector',
+        creatorAnswerDeliveryId: inherited.creator_answer_delivery_id ?? null
+      }
+    : creator
 }
 
 /** The live Dispatch this creator is itself working on, found the way its identity is recorded. */

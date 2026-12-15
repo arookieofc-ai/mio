@@ -46,7 +46,8 @@ export function relayedManagedProcess(
       code: child.exitCode,
       signal: child.signalCode,
       processless: false,
-      ...(child.outcomeLost ? { outcomeLost: true as const } : {})
+      ...(child.outcomeLost ? { outcomeLost: true as const } : {}),
+      ...(child.exited?.ownerLost ? { ownerLost: true as const } : {})
     }
     exited.resolve()
     for (const listener of listeners) {

@@ -1,3 +1,4 @@
+import { hermesDraftInterruptsTurn } from '../../../../../../shared/agent-session/view/queued-message-send-now-action'
 import type { NativeChatFollowUpBehavior } from '../../../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
@@ -21,6 +22,7 @@ export type NativeChatComposerSendState = {
   alternateSend: NativeChatFollowUpBehavior | undefined
   /** Cmd/Ctrl+Enter on an empty composer sends the head queued card now: into the running turn, or with none running (a paused queue after Stop), as its own. */
   chordSteersHead: boolean
+  steerInterrupts: boolean
   /** The agent's guess at the next prompt, shown in place of the placeholder of an empty, idle composer. */
   promptSuggestion: string | undefined
 }
@@ -41,6 +43,7 @@ export function nativeChatComposerSendState(
           | 'sendBlockedReason'
           | 'threadGoal'
           | 'sendFollowUp'
+          | 'steerInterrupts'
           | 'optionSnapshot'
           | 'mcpPanel'
           | 'sessionLoops'
@@ -111,6 +114,11 @@ export function nativeChatComposerSendState(
     hasDraft,
     sendButtonDisabled,
     alternateSend,
+    steerInterrupts:
+      transport?.steerInterrupts === true ||
+      (transport !== undefined &&
+        input.agent === 'hermes' &&
+        hermesDraftInterruptsTurn(input.draft, input.imageAttachments.length)),
     // Never where the chord queues, or a second press would steer the card the first one just queued.
     chordSteersHead:
       input.messageDelivery &&

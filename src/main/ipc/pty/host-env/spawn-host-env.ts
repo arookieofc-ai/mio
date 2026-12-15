@@ -28,10 +28,12 @@ import {
   shouldSkipCodexHomeEnvForWindowsShell,
   shouldStripInheritedMioCodexHome
 } from './codex-home'
-import type {
-  CodexResumeLaunch,
-  PrepareCodexResumeHomeArgs,
-  PreparedCodexResumeHome
+import {
+  bindCodexResumeDispatchValidator,
+  shouldSkipCodexResumePrep,
+  type CodexResumeLaunch,
+  type PrepareCodexResumeHomeArgs,
+  type PreparedCodexResumeHome
 } from './codex-resume'
 import { inheritOmpLaunchEnvironment } from './omp-launch-environment'
 import { promoteAgentTeamsShimPath } from './path'
@@ -65,6 +67,7 @@ export type PtySpawnHostEnv = {
   codexResumeHomeSelected: boolean
   skipCodexHomeEnv: boolean
   stripInheritedMioCodexHome: boolean
+  validateCodexResumeDispatch?: () => void
 }
 
 type PtySpawnHostEnvArgs = {
@@ -79,6 +82,10 @@ type PtySpawnHostEnvArgs = {
   codexSelectionTarget: CodexAccountSelectionTarget
   /** An adopted stable pane launches nothing, so it gets no launch prep. */
   preAdopted: boolean
+  /** Attach-only views never launch a new process. */
+  attachOnlyView?: boolean
+  /** A named-session request that may reattach to a live daemon PTY if it is still running. */
+  reattachCandidate?: boolean
   isDaemonHostSpawn: boolean
   sessionId: string | undefined
   /** Only a launch whose caller named no session waits on a managed Codex login. */
@@ -119,7 +126,9 @@ export async function resolvePtySpawnHostEnv(args: PtySpawnHostEnvArgs): Promise
 
 async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<PtySpawnHostEnv> {
   const { deps, codexSelectionTarget: target } = args
-  const codexResumePreparation = args.preAdopted
+  const skipPrepCheck = shouldSkipCodexResumePrep(args)
+  const skipResumePrep = skipPrepCheck instanceof Promise ? await skipPrepCheck : skipPrepCheck
+  const codexResumePreparation = skipResumePrep
     ? null
     : deps.prepareCodexResumeHome({
         launchAgent: args.launchAgent,
@@ -172,6 +181,9 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
     })
     selectedCodexHomePath = resolution instanceof Promise ? await resolution : resolution
   }
+  const validateCodexResumeDispatch = skipResumePrep
+    ? undefined
+    : bindCodexResumeDispatchValidator(codexResumeHome, selectedCodexHomePath)
   // Its pending check reads the home's state DB, which starts a stopped distro's UNC home (E9).
   if (
     launchesCodex &&
@@ -201,7 +213,8 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
         selectedCodexHomePath,
         skipCodexHomeEnv,
         settings: ptySettings
-      })
+      }),
+    ...(validateCodexResumeDispatch ? { validateCodexResumeDispatch } : {})
   }
   const sessionId = args.sessionId
   if (

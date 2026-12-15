@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useRetryOnReadyResource } from '../preview/use-mobile-file-preview-load'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { MobileFilePreviewRpcSender } from '../preview/mobile-file-preview-operations'
@@ -25,7 +26,12 @@ type State =
   // The host is too old to send media to a phone; retrying can't help.
   | { hostOutdated: true }
   | { bytes: number; total: number }
-type Props = { media: MobileFileMedia; client: MobileFilePreviewRpcSender | null; title: string }
+type Props = {
+  media: MobileFileMedia
+  client: MobileFilePreviewRpcSender | null
+  connected?: boolean
+  title: string
+}
 
 export function MobileFileMediaPreview(props: Props) {
   const { worktreeId, relativePath, mimeType } = props.media
@@ -37,7 +43,7 @@ export function MobileFileMediaPreview(props: Props) {
   )
 }
 
-function MediaDownload({ media, client, title }: Props) {
+function MediaDownload({ media, client, connected = client !== null, title }: Props) {
   const styles = useThemedStyles(filePreviewStylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
@@ -45,16 +51,21 @@ function MediaDownload({ media, client, title }: Props) {
   const { worktreeId, relativePath, mimeType } = media
   const [state, setState] = useState<State>({ bytes: 0, total: 0 })
   const [attempt, setAttempt] = useState(0)
+  const readyClient = connected ? client : null
+  const clientRef = useRetryOnReadyResource(readyClient, 'uri' in state, () =>
+    setAttempt((value) => value + 1)
+  )
   useEffect(() => {
     const controller = new AbortController()
     let sink: MobileMediaSink | null = null
     setState({ bytes: 0, total: 0 })
-    if (client) {
+    const activeClient = clientRef.current
+    if (activeClient) {
       void (async () => {
         try {
           sink = createMobileMediaSink(relativePath, mimeType)
           const uri = await downloadMobileFileMedia(
-            client,
+            activeClient,
             { worktreeId, relativePath },
             sink,
             controller.signal,
@@ -81,8 +92,8 @@ function MediaDownload({ media, client, title }: Props) {
       controller.abort()
       sink?.dispose()
     }
-  }, [client, worktreeId, relativePath, mimeType, attempt])
-  if (!client) {
+  }, [worktreeId, relativePath, mimeType, attempt])
+  if (!('uri' in state) && (!client || (!connected && !('error' in state)))) {
     return (
       <View style={styles.state}>
         <Text style={styles.stateText}>{t('common.waitingForHost', 'Waiting for host…')}</Text>

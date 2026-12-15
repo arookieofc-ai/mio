@@ -1,3 +1,4 @@
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import { RateLimitServiceFetchQueue } from './service-fetch-queue'
 import { startRepeatingTimer } from '../../lib/repeating-timer'
 import {
@@ -14,6 +15,31 @@ import {
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue {
+  setKimiUsageEnabled(enabled: boolean): void {
+    if (this.kimiUsageEnabled === enabled) {
+      return
+    }
+    this.lastActiveFailureRetryAtByProvider.kimi = 0
+    this.activeFailureStreakByProvider.kimi = 0
+    if (!enabled) {
+      this.kimiUsageAbortController.abort()
+      this.missingKimiFetchQueued = false
+      this.updateState({ ...this.state, kimi: providerDisabledUsageSnapshot('kimi') })
+      return
+    }
+    this.kimiUsageAbortController = new AbortController()
+    this.updateState({ ...this.state, kimi: null })
+    if (this.shouldBackgroundPoll()) {
+      void this.fetchKimiOnly().catch((error) =>
+        console.warn('[rate-limits] Failed to refresh Kimi usage after enabling polling:', error)
+      )
+    }
+  }
+
+  private get kimiUsageEnabled(): boolean {
+    return !this.kimiUsageAbortController.signal.aborted
+  }
+
   setPollingInterval(ms: number): void {
     this.pollInterval = normalizePollingInterval(ms)
     if (this.timer) {
@@ -88,6 +114,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     const museEnabled = this.museUsageEnabledResolver?.() ?? true
     return Object.entries(byProvider)
       .filter(([provider]) => provider !== 'muse' || museEnabled)
+      .filter(([provider]) => provider !== 'kimi' || this.kimiUsageEnabled)
       .filter(([provider]) => provider !== 'claude' || this.isClaudeOAuthUsageEnabled())
       .map(([provider, limits]) => ({
         provider: provider as ActiveRateLimitProvider,
@@ -116,8 +143,12 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
   }
 
   protected getActiveWindowRefreshPlan(now: number): ActiveWindowRefreshPlan {
-    const retryableFailures: ActiveRateLimitProvider[] = []
+    const providers: ActiveRateLimitProvider[] = []
     for (const { provider, limits } of this.getActiveProviderState()) {
+      if (provider === 'kimi' && !limits) {
+        providers.push(provider)
+        continue
+      }
       if (!limits || limits.status === 'idle' || limits.status === 'fetching') {
         return { kind: 'full' }
       }
@@ -138,43 +169,43 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
           continue
         }
         if (this.failureRetryDue(provider, now)) {
-          retryableFailures.push(provider)
+          providers.push(provider)
         }
       }
     }
 
-    if (retryableFailures.length === 0) {
+    if (providers.length === 0) {
       return { kind: 'none' }
     }
-    return { kind: 'providers', providers: retryableFailures }
+    return { kind: 'providers', providers }
   }
 
   protected async runActiveWindowRefreshPlan(plan: ActiveWindowRefreshPlan): Promise<void> {
     if (plan.kind === 'none') {
       return
     }
+    if (this.isFetching) {
+      if (this.kimiUsageEnabled && this.state.kimi === null) {
+        await this.fetchKimiOnly()
+      }
+      return
+    }
     if (plan.kind === 'full') {
-      // Full fetches retry failures too; restart clocks only if one can start, never for an in-flight no-op.
-      if (!this.isFetching) {
-        const now = Date.now()
-        for (const { provider, limits } of this.getActiveProviderState()) {
-          if (limits?.status === 'error') {
-            this.lastActiveFailureRetryAtByProvider[provider] = now
-          }
+      const now = Date.now()
+      for (const { provider, limits } of this.getActiveProviderState()) {
+        if (limits?.status === 'error') {
+          this.lastActiveFailureRetryAtByProvider[provider] = now
         }
       }
       await this.fetchAll()
       return
     }
 
-    // In-flight work already refreshes this data; preserve retry allowance for the next activation.
-    if (this.isFetching) {
-      return
-    }
-
     const now = Date.now()
     for (const provider of plan.providers) {
-      this.lastActiveFailureRetryAtByProvider[provider] = now
+      if (provider !== 'kimi' || this.state.kimi?.status === 'error') {
+        this.lastActiveFailureRetryAtByProvider[provider] = now
+      }
     }
 
     const canRefreshIndividually = plan.providers.every((provider) =>
@@ -194,6 +225,9 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     }
     if (plan.providers.includes('grok')) {
       await this.fetchGrokOnly()
+    }
+    if (plan.providers.includes('kimi')) {
+      await this.fetchKimiOnly()
     }
   }
 

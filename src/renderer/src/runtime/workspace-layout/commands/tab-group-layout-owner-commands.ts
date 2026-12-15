@@ -32,8 +32,15 @@ export type TabDropCompletion = {
 type TabReorder = Extract<TabDrop, { kind: 'reorder' }>
 
 /** Reorder within one group via main when it owns layout, else locally with the web-runtime mirror; true means main took it. */
-export function reorderTabInGroup(worktreeId: string, reorder: TabReorder): boolean {
-  if (MIO_LAYOUT_OWNER_IS_MAIN && dropTabThroughLayoutOwner(worktreeId, reorder)) {
+export function reorderTabInGroup(
+  worktreeId: string,
+  reorder: TabReorder,
+  onOwnerSettled?: () => void
+): boolean {
+  if (
+    MIO_LAYOUT_OWNER_IS_MAIN &&
+    dropTabThroughLayoutOwner(worktreeId, reorder, undefined, onOwnerSettled)
+  ) {
     return true
   }
   useAppStore.getState().reorderUnifiedTabs(reorder.groupId, reorder.tabOrder)
@@ -51,11 +58,20 @@ export function reorderTabInGroup(worktreeId: string, reorder: TabReorder): bool
 export function dropTabThroughLayoutOwner(
   worktreeId: string,
   drop: TabDrop,
-  completion?: TabDropCompletion
+  completion?: TabDropCompletion,
+  onOwnerSettled?: () => void
 ): boolean {
   const command = commandFor(worktreeId, drop)
   if (!command) {
     return false
+  }
+  let settled = false
+  const settle = (): void => {
+    if (settled) {
+      return
+    }
+    settled = true
+    onOwnerSettled?.()
   }
   const forget = completion ? () => {} : expectSelectionAfterMove(worktreeId, drop)
   const sent = sendLayoutCommandToOwner(worktreeId, command, {
@@ -64,9 +80,11 @@ export function dropTabThroughLayoutOwner(
       if (layoutFramesFlowing(origin.framesKey)) {
         forget()
       }
+      settle()
     },
     asToday: () => {
       forget()
+      settle()
       if (completion) {
         completion.moveHere(() => moveAsToday(worktreeId, drop))
       } else {
@@ -75,11 +93,13 @@ export function dropTabThroughLayoutOwner(
     },
     refused: () => {
       forget()
+      settle()
       completion?.refused()
     }
   })
   if (!sent) {
     forget()
+    settle()
   }
   return sent
 }

@@ -163,7 +163,12 @@ function NativeChatRuntimeResumeStatusSegment({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const { candidates, failed } = useNativeChatRestartOffer(offerEnabled, store)
-  const run = useNativeChatRestartRun(store)
+  const storedRun = useNativeChatRestartRun(store)
+  // A remote server resuming its own agents stays quiet until it reports what it left.
+  const run =
+    machineName !== undefined && storedRun?.startedBy === 'launch' && storedRun.inFlight
+      ? null
+      : storedRun
   const failureBySession = resumeRunFailures(run, failed)
   const view = run ? resumeRunView(run, candidates, (id) => failureBySession.get(id), 'all') : null
   if (!offerEnabled) {

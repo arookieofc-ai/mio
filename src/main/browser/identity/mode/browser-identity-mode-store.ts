@@ -73,15 +73,9 @@ export function getBrowserIdentityModeSnapshot(): BrowserIdentityModeSnapshot {
   return requireModeStore().snapshot
 }
 
-export function getBrowserIdentityMigrationNotice(): { degraded: boolean } | null {
-  const snapshot = requireModeStore().snapshot
-  return snapshot.migrationNoticePending === true ? { degraded: false } : null
-}
-
 export function getBrowserIdentityModeStatus(): BrowserIdentityModeStatus {
   return {
-    identity: getBrowserIdentityModeSnapshot(),
-    migrationNotice: getBrowserIdentityMigrationNotice()
+    identity: getBrowserIdentityModeSnapshot()
   }
 }
 
@@ -135,6 +129,7 @@ export function setBrowserIdentityMode(
       version: BROWSER_IDENTITY_MODE_VERSION,
       mode,
       explicitSelection: true,
+      // Kept for older builds that parse records without migrationNoticePending as corrupt.
       migrationNoticePending: false
     }
     try {
@@ -155,7 +150,6 @@ export function setBrowserIdentityMode(
       appliedMode: current.appliedMode,
       configuredMode: mode,
       explicitSelection: true,
-      migrationNoticePending: false,
       restartRequired: mode !== current.appliedMode
     }
     store.snapshot = identity

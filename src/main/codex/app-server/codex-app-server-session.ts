@@ -21,6 +21,14 @@ import {
 import { createProviderRecordReader } from '../../provider-process/provider-record-reader'
 import { oversizedLineError } from './codex-app-server-frame-size-error'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+import {
+  isCodexMethodNotFoundError,
+  type CodexAppServerRpc,
+  type JsonRpcResponse
+} from './codex-app-server-rpc'
+
+export type { CodexAppServerRpc }
+export { isCodexMethodNotFoundError }
 
 export type CodexAppServerInvocation = {
   command: string
@@ -44,38 +52,8 @@ export function isCodexAppServerUnsupportedError(error: unknown): boolean {
   return error instanceof Error && error.name === 'CodexAppServerUnsupportedError'
 }
 
-type JsonRpcResponse = {
-  id?: number
-  result?: unknown
-  error?: { code?: number; message?: string }
-}
-
-export type CodexAppServerRpc = {
-  signal?: AbortSignal
-  /** Per-call deadline within the session deadline; absent/null uses only the session deadline. */
-  request: (
-    method: string,
-    params?: Record<string, unknown>,
-    options?: { timeoutMs?: number | null }
-  ) => Promise<unknown>
-  notify: (method: string, params?: Record<string, unknown>) => void
-}
-
-const JSON_RPC_METHOD_NOT_FOUND = -32601
 const STDERR_DETAIL_MAX_CHARS = 400
 const CODEX_APP_SERVER_KILL_SITE = 'codex-app-server-session'
-
-// Only method-not-found responses prove absence rather than a transient failure.
-export function isCodexMethodNotFoundError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) {
-    return false
-  }
-  const { code, message } = error as { code?: unknown; message?: unknown }
-  return (
-    code === JSON_RPC_METHOD_NOT_FOUND ||
-    /method not found/i.test(typeof message === 'string' ? message : '')
-  )
-}
 
 /** Runs a bounded JSONL session; the POSIX supervisor also stops its group if Mio dies. */
 export async function runCodexAppServerSession<T>(
@@ -294,12 +272,12 @@ export async function runCodexAppServerSession<T>(
 
   try {
     const session = async (): Promise<T> => {
-      await requestRpc('initialize', {
+      const initializeResult = await requestRpc('initialize', {
         clientInfo: { name: 'mio_desktop', title: 'Mio', version: '0.0.0' },
         ...(invocation.experimentalApi ? { capabilities: { experimentalApi: true } } : {})
       })
       notify('initialized')
-      return body({ request: requestRpc, notify, signal: lifetime.signal })
+      return body({ request: requestRpc, notify, signal: lifetime.signal, initializeResult })
     }
     // Killing the child cannot settle a callback awaiting unrelated work; race the whole callback.
     return await Promise.race([session(), deadlinePromise])

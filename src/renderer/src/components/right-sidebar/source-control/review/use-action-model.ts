@@ -3,16 +3,17 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { GitBranchCompareSummary } from '../../../../../../shared/git/diff/git-diff-compare-types'
 import { isStageableStatusEntry } from '../../../../../../shared/source-control/listing/source-control-discard-all-sequence'
-import { resolveDropdownItems } from '../panel/source-control-dropdown-items'
-import type { SourceControlRebaseModel } from '../panel/base-rebase-state'
 import { resolveCommitAreaPrimaryAction } from './source-control-primary-action'
 import { resolveCreatePrHeaderAction } from './primary-create-pr-intent-action'
 import { resolveVisibleCreatePrHeaderAction } from './create-pr-intent-state'
 import type { SourceControlEntryGroups } from '../../../../../../shared/source-control/listing/source-control-section-order'
+import { useActionDropdownItems } from './use-action-dropdown-items'
+import type { DropdownActionInputs } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-item-types'
+import type { SourceControlRebaseModel } from '../panel/base-rebase-state'
 
 type PrimaryInput = Parameters<typeof resolveCommitAreaPrimaryAction>[0]
 type HeaderInput = Parameters<typeof resolveCreatePrHeaderAction>[0]
-type DropdownInput = Parameters<typeof resolveDropdownItems>[0]
+type DropdownInput = DropdownActionInputs
 
 export function useSourceControlActionModel({
   grouped,
@@ -42,7 +43,8 @@ export function useSourceControlActionModel({
   conflictOperation,
   effectiveBaseRef,
   rebaseMenu,
-  suppressPullAfterRebase
+  suppressPullAfterRebase,
+  divergedTwinsNextStep
 }: {
   grouped: SourceControlEntryGroups
   commitMessage: string
@@ -75,6 +77,7 @@ export function useSourceControlActionModel({
     'rebaseBehindCount' | 'rebaseBlockedByDirtyTree' | 'rebaseContinueState'
   >
   suppressPullAfterRebase: boolean
+  divergedTwinsNextStep: PrimaryInput['divergedTwinsNextStep']
 }) {
   const t = useTranslate()
   const languageRevision = useUiLanguageRevision()
@@ -119,10 +122,12 @@ export function useSourceControlActionModel({
         hasCurrentBranch: Boolean(branchName),
         canPushLinkedReviewWithoutUpstream: canUseHostedReviewPushTarget,
         isPrIntentInFlight: isCreatePrIntentInFlight,
-        suppressPullAfterRebase
+        suppressPullAfterRebase,
+        divergedTwinsNextStep
       }),
     [
       suppressPullAfterRebase,
+      divergedTwinsNextStep,
       commitMessage,
       grouped.staged.length,
       hasStageableChanges,
@@ -224,68 +229,32 @@ export function useSourceControlActionModel({
       ? createPrHeaderAction
       : null
   const visibleCreatePrHeaderAction = resolveVisibleCreatePrHeaderAction({ createPrHeaderAction })
-  const { rebaseBehindCount, rebaseBlockedByDirtyTree, rebaseContinueState } = rebaseMenu
-  const dropdownItems = useMemo(
-    () =>
-      resolveDropdownItems({
-        stagedCount: grouped.staged.length,
-        hasUnstagedChanges,
-        hasStageableChanges,
-        hasPartiallyStagedChanges,
-        hasMessage: commitMessage.trim().length > 0,
-        hasUnresolvedConflicts: unresolvedConflictCount > 0,
-        isCommitting,
-        isRemoteOperationActive: isRemoteOperationActive || isAbortingOperation,
-        conflictOperation,
-        upstreamStatus: remoteStatusForActions,
-        prState: hostedReviewStateForActions,
-        isPRStateLoading: isHostedReviewStateLoading,
-        inFlightRemoteOpKind,
-        hostedReviewCreation: createReviewEligibility,
-        isPullRequestOperationActive: prGenerating || isCreatingPr || isCreatePrIntentInFlight,
-        branchCommitsAhead:
-          branchSummary?.status === 'ready' ? (branchSummary.commitsAhead ?? 0) : undefined,
-        hasCurrentBranch: Boolean(branchName),
-        canPushLinkedReviewWithoutUpstream: canUseHostedReviewPushTarget,
-        rebaseBaseRef: effectiveBaseRef,
-        rebaseBehindCount,
-        rebaseBlockedByDirtyTree,
-        rebaseContinueReady: rebaseContinueState === 'ready',
-        suppressPullAfterRebase,
-        primaryActionKind: primaryAction.disabled ? undefined : primaryAction.kind
-      }),
-    [
-      rebaseBehindCount,
-      rebaseContinueState,
-      rebaseBlockedByDirtyTree,
-      suppressPullAfterRebase,
-      primaryAction.disabled,
-      primaryAction.kind,
-      commitMessage,
-      grouped.staged.length,
-      hasStageableChanges,
-      hasUnstagedChanges,
-      hasPartiallyStagedChanges,
-      isCommitting,
-      conflictOperation,
-      isAbortingOperation,
-      isRemoteOperationActive,
-      inFlightRemoteOpKind,
-      createReviewEligibility,
-      isCreatingPr,
-      isCreatePrIntentInFlight,
-      isHostedReviewStateLoading,
-      hostedReviewStateForActions,
-      prGenerating,
-      canUseHostedReviewPushTarget,
-      branchSummary?.commitsAhead,
-      branchSummary?.status,
-      branchName,
-      effectiveBaseRef,
-      remoteStatusForActions,
-      unresolvedConflictCount
-    ]
-  )
+  const dropdownItems = useActionDropdownItems({
+    grouped,
+    commitMessage,
+    unresolvedConflictCount,
+    isCommitting,
+    isRemoteOperationActive,
+    isAbortingOperation,
+    conflictOperation,
+    remoteStatusForActions,
+    hostedReviewStateForActions,
+    isHostedReviewStateLoading,
+    inFlightRemoteOpKind,
+    createReviewEligibility,
+    isPullRequestOperationActive: prGenerating || isCreatingPr || isCreatePrIntentInFlight,
+    branchSummary,
+    branchName,
+    canUseHostedReviewPushTarget,
+    effectiveBaseRef,
+    rebaseMenu,
+    suppressPullAfterRebase,
+    divergedTwinsNextStep,
+    hasUnstagedChanges,
+    hasStageableChanges,
+    hasPartiallyStagedChanges,
+    primaryAction
+  })
   return {
     hasPartiallyStagedChanges,
     primaryAction,

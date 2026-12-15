@@ -290,7 +290,8 @@ pub async fn mio_browser_session_import_cookies(
     let Some(partition) = state.profile_partition(&args.profile_id) else {
         return Ok(serde_json::json!({
             "ok": false,
-            "reason": "Session profile not found."
+            "reason": "Session profile not found.",
+            "reasonCode": "profileNotFound"
         }));
     };
     let Some(path) = app
@@ -333,7 +334,8 @@ pub async fn mio_browser_session_import_from_browser(
     let Some(partition) = state.profile_partition(&args.profile_id) else {
         return Ok(serde_json::json!({
             "ok": false,
-            "reason": "Session profile not found."
+            "reason": "Session profile not found.",
+            "reasonCode": "profileNotFound"
         }));
     };
     let browser = detect_installed_browsers()
@@ -342,7 +344,8 @@ pub async fn mio_browser_session_import_from_browser(
     let Some(browser) = browser else {
         return Ok(serde_json::json!({
             "ok": false,
-            "reason": format!("Browser family {} is not available.", args.browser_family)
+            "reason": "Browser not found on this system.",
+            "reasonCode": "browserNotFound"
         }));
     };
     if let Some(profile) = args.browser_profile.as_deref() {
@@ -353,7 +356,9 @@ pub async fn mio_browser_session_import_from_browser(
         {
             return Ok(serde_json::json!({
                 "ok": false,
-                "reason": format!("Browser profile {profile} is not available.")
+                "reason": format!("No cookies database found for profile \"{profile}\"."),
+                "reasonCode": "browserProfileDatabaseMissing",
+                "reasonParams": { "profile": profile }
             }));
         }
     }

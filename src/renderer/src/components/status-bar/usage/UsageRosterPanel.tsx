@@ -13,147 +13,15 @@ import { createPoolGroupLabelIndex } from '../../../../../shared/agent-usage/dis
 import { formatPlanLabel } from './usage-roster-formatting'
 import { getUsageRosterRowState, type UsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import {
-  getTopScopedSection,
-  getUrgentScopedSection,
-  getUsageHeadlineSection,
-  providerPrimaryMaxUsed,
-  shortUsageLabel,
-  usedSections,
-  type UsageSection
-} from './usage-headline-sections'
-import {
-  formatLocalizedResetDuration,
-  formatResetsInCaption,
-  soonestResetLabel,
-  validResetAt
-} from './usage-reset-caption'
-import { formatBareUsagePercentage, formatScopedUsageTitle } from './usage-percentage-label'
-import { getUsageHealthTone } from './usage-health-tone'
-import { UsageBar, UsageDisplayToggle, UsageValue } from './usage-meter'
-import { TextTooltip } from '@/components/ui/tooltip'
+import { providerPrimaryMaxUsed, shortUsageLabel, usedSections } from './usage-headline-sections'
+import { soonestResetLabel } from './usage-reset-caption'
+import { formatScopedUsageTitle } from './usage-percentage-label'
+import { UsageDisplayToggle } from './usage-meter'
+import { formatBlockedUsageReason } from './usage-blocked-reason'
+import { getBlockedUsageWindows } from '../../../../../shared/agent-usage/rate-limits/rate-limit-spent-windows'
+import { DetailMetric, RowUsageSummary } from './UsageRowMetrics'
 
 type ProviderId = ProviderRateLimits['provider']
-
-function DetailMetric({
-  section,
-  label,
-  display,
-  title
-}: {
-  section: UsageSection
-  label: string
-  display: UsagePercentageDisplay
-  title?: string
-}): React.JSX.Element {
-  return (
-    <TextTooltip text={title}>
-      <span data-usage-window={section.label} className="flex shrink-0 items-center gap-1.5">
-        <span className="text-[10px] text-muted-foreground">{label}</span>
-        <UsageBar
-          usedPercent={section.window.usedPercent}
-          display={display}
-          className="h-[5px] w-7"
-        />
-        <UsageValue
-          usedPercent={section.window.usedPercent}
-          display={display}
-          className="text-[11px]"
-        />
-      </span>
-    </TextTooltip>
-  )
-}
-
-function ScopedUsageFlag({
-  p,
-  section,
-  display
-}: {
-  p: ProviderRateLimits
-  section: UsageSection
-  display: UsagePercentageDisplay
-}): React.JSX.Element {
-  const t = useTranslate()
-  return (
-    <TextTooltip text={formatScopedUsageTitle(p, section, display, t)}>
-      <span data-usage-scoped-urgent className="shrink-0 text-[11px] text-muted-foreground">
-        {`${section.label} ${formatBareUsagePercentage(section.window.usedPercent, display, t)}`}
-      </span>
-    </TextTooltip>
-  )
-}
-
-function RowUsageSummary({
-  p,
-  display,
-  now
-}: {
-  p: ProviderRateLimits
-  display: UsagePercentageDisplay
-  now: number
-}): React.JSX.Element {
-  const t = useTranslate()
-  const intlLocale = useIntlLocale()
-  const headline = getUsageHeadlineSection(p, t)
-  if (!headline) {
-    // Why: a Fable/MCP-only reading is still a reading; show it where the value goes, at any level.
-    const only = getTopScopedSection(p, t)
-    return (
-      <span className="ml-auto flex shrink-0 items-center gap-2">
-        {only ? (
-          <TextTooltip text={formatScopedUsageTitle(p, only, display, t)}>
-            <span
-              data-usage-scoped-only
-              className="text-right text-[12px] font-medium tabular-nums"
-            >
-              <span className="text-[11px] font-normal text-muted-foreground">{only.label}</span>{' '}
-              {formatBareUsagePercentage(only.window.usedPercent, display, t)}
-            </span>
-          </TextTooltip>
-        ) : (
-          <span data-usage-not-checked className="text-[11px] text-muted-foreground">
-            {t('auto.components.status.bar.UsageRosterPanel.notChecked', 'Not checked')}
-          </span>
-        )}
-      </span>
-    )
-  }
-  const scoped = getUrgentScopedSection(p, t)
-  // Why: a nearly spent headline needs its own reset more than a scoped flag the Detailed line repeats.
-  const showScoped = scoped !== null && getUsageHealthTone(headline.window.usedPercent) !== 'urgent'
-  const resetsAt = validResetAt(headline.window.resetsAt)
-  const resetLabel =
-    resetsAt === null
-      ? null
-      : (formatLocalizedResetDuration(resetsAt, now, intlLocale) ??
-        t('auto.components.status.bar.InlineUsageBars.now', 'now'))
-  return (
-    <span className="ml-auto flex shrink-0 items-center gap-2">
-      {showScoped && scoped ? (
-        <ScopedUsageFlag p={p} section={scoped} display={display} />
-      ) : resetLabel ? (
-        <span
-          data-usage-reset
-          aria-label={formatResetsInCaption(resetsAt, now, intlLocale, t) ?? undefined}
-          className="text-[11px] text-muted-foreground @max-[340px]:hidden"
-        >
-          {resetLabel}
-        </span>
-      ) : null}
-      <UsageBar
-        usedPercent={headline.window.usedPercent}
-        display={display}
-        className="h-[5px] w-[30px]"
-      />
-      <UsageValue
-        usedPercent={headline.window.usedPercent}
-        display={display}
-        className="w-9 text-right text-[12px] font-medium"
-      />
-    </span>
-  )
-}
 
 export function UsageRow({
   p,
@@ -178,7 +46,8 @@ export function UsageRow({
   const plan = formatPlanLabel(p.planType, p.provider)
   // Why: Detailed lists every window below, so a top-right summary would repeat one of them.
   const showDetails = hasUsage && mode === 'verbose'
-  const soonestReset = showDetails ? soonestResetLabel(sections, now, intlLocale, t) : null
+  const blocked = showDetails ? getBlockedUsageWindows(p) : null
+  const soonestReset = showDetails ? soonestResetLabel(sections, now, intlLocale, t, blocked) : null
   const poolContext = showDetails
     ? {
         poolLabels: createPoolGroupLabelIndex(p.buckets ?? []),
@@ -233,13 +102,17 @@ export function UsageRow({
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-[30px]">
           {sections.map((section) => {
             const label = shortUsageLabel(p, section, false, t, poolContext)
+            const blocker = blocked?.get(section.window)
+            const title = formatScopedUsageTitle(p, { ...section, label }, display, t)
+            const reason = formatBlockedUsageReason(p, blocker, now, t)
             return (
               <DetailMetric
                 key={section.label}
                 section={section}
                 label={label}
                 display={display}
-                title={formatScopedUsageTitle(p, { ...section, label }, display, t)}
+                title={title && reason ? `${title}. ${reason}` : (reason ?? title)}
+                blocked={blocker !== undefined}
               />
             )
           })}

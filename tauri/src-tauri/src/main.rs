@@ -25,6 +25,7 @@ mod browser_client_route_partitions;
 mod browser_client_route_sources;
 mod browser_cookie_import;
 mod browser_cookie_source_import;
+mod browser_http_auth;
 mod browser_identity;
 mod browser_partition_dir;
 mod browser_session;
@@ -1333,6 +1334,7 @@ fn main() {
             browser_webview::mio_browser_get_handled_shortcuts,
             browser_webview::mio_browser_cdp,
             browser_webview::mio_browser_cdp_session,
+            browser_webview::mio_browser_set_http_auth_credentials,
             browser_webview::mio_browser_set_grab_mode,
             browser_webview::mio_browser_await_grab_selection,
             browser_webview::mio_browser_cancel_grab,

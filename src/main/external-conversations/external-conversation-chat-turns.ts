@@ -1,11 +1,10 @@
 import type { AgentStatusState } from '../../shared/agent-status/contracts/agent-status-types'
 import type { ConnectorPrompt } from '../../shared/connectors/connector-cloud-contract'
 import type { ExternalConversationLink } from '../../shared/connectors/external-conversation-link'
-import { chatPaneKey, type ChatNews } from './external-conversation-chat'
+import { chatPaneKey, liveLinkAgent, type ChatNews } from './external-conversation-chat'
 import { PromptTurns } from './external-conversation-prompt-turns'
 import type { LinkedConversation } from './external-conversation-links'
 import { conversationPane } from './external-conversation-types'
-import { isConversationReport } from './external-conversation-turn-opener'
 import { turnLeave } from './external-conversation-thread-leaves'
 import { ToldWorkLinks } from './external-conversation-told-work-links'
 import { ConversationWorkers } from './external-conversation-workers'
@@ -22,9 +21,8 @@ import {
   type ChatTurnEnd
 } from './external-conversation-turn-ends'
 
-import { chatTurnFor, conversationOwnsTurn, leadOf } from './external-conversation-turn-state'
-export { conversationOwnsTurn, leadOf }
-export { conversationWorking } from './external-conversation-turn-state'
+import * as turnState from './external-conversation-turn-state'
+export const { conversationOwnsTurn, leadOf, conversationWorking } = turnState
 
 /**
  * Chats' turn events: starts from the lead's state on the status row; prompts and ends from the host's
@@ -274,9 +272,9 @@ export class ChatTurns {
     const end: ChatTurnEnd = {
       ended,
       news,
-      agent: linked.link.agent,
+      agent: liveLinkAgent(this.deps.agentOf, linked.link),
       emit: this.deps.emit,
-      turnFor: chatTurnFor(origin, this.deps.actsForOf?.(news.sessionId)),
+      turnFor: turnState.chatTurnFor(origin, this.deps.actsForOf?.(news.sessionId)),
       workersChecked: () => this.workers.check(paneKey, 'turn-ended', ended.turnId),
       current: live,
       leave: turnLeave(linked.link, ended.turnId, this.deps.leaveLines, live)
@@ -304,12 +302,8 @@ export class ChatTurns {
         return
       }
       const words = legacyTurnWords(turn, linked.link, replied, reply)
-      // Mail finishing what its conversation asked (its workers' reports, another bot's answer to its
-      // request) woke the chat, so the answer goes back there; other mail is answered in Mio.
-      const opener = turn.opener ?? turn.latestOpener
-      const reported =
-        origin === 'local' && !shared && Boolean(opener && isConversationReport(opener.body))
-      if (!heard && !reported) {
+      const report = turnState.conversationReportEnd(turn, linked.link, origin)
+      if (!heard && !report.reported) {
         // Only a turn adopted for a prompt before a restart or watch gap ends here.
         if (persistedAdopted && turn.opener?.itemId === persistedAdopted.itemId) {
           ended.turnId = persistedAdopted.at
@@ -325,7 +319,8 @@ export class ChatTurns {
       ;(mirrored ? mirrored.release : this.deps.emit)({
         ...ended,
         ...end.turnFor(turn),
-        origin: reported ? 'delivery' : origin,
+        origin: report.reported ? 'delivery' : origin,
+        ...(report.answerDeliveryId ? { answerDeliveryId: report.answerDeliveryId } : {}),
         ...(words ? { lastAssistantMessage: words } : {}),
         ...turnFailure(end, turn),
         ...(workLinks.length > 0 ? { links: workLinks } : {})

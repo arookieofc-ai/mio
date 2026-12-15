@@ -1,4 +1,4 @@
-import { mkdir, readdir, realpath, unlink } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { basename, join, relative } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { renameFileWithWindowsRetryAsync } from '../../../../shared/file-write/windows-retry-file-operations'
@@ -7,8 +7,7 @@ import {
   MERGE_PENDING_SUFFIX,
   isLinkedDirectory,
   lstatIfPresent,
-  mergeDirectoryIntoLink,
-  removeDirectoryLink
+  mergeDirectoryIntoLink
 } from '../../../filesystem/merged-directory-link'
 import {
   LINKED_MANAGED_HOME_MARKER,
@@ -24,11 +23,10 @@ import {
 } from './codex-thread-writer-locks'
 import { writeSharedSqliteHome } from './codex-account-sqlite-home-config'
 import {
-  PRE_SHARE_DATABASES_DIR,
   SET_ASIDE_ROLLOUTS_DIR,
   recordCodexHistoryLeftBehind
 } from './codex-account-history-cleanup-manifest'
-import { setAsideCodexDatabases } from './codex-account-databases-set-aside'
+import { migrateStaleMemoriesLinks } from './codex-account-memories-migration'
 import {
   compressedRolloutsFirst,
   holdsRolloutTwins,
@@ -36,39 +34,15 @@ import {
 } from '../rollouts/codex-rollout-compressed-twin'
 import { parseCodexRolloutThreadId } from '../rollouts/codex-rollout-thread-id'
 import { createEmptyMarkerFile } from './codex-empty-marker-creation'
+import {
+  HISTORY_DIRECTORIES,
+  STORE_DIRECTORIES,
+  isSameDirectory,
+  readDirectoryEntries,
+  sharedDirectoryNames
+} from './codex-account-history-shared-directories'
 
-// Created in the store when missing, so a first account still links its history.
-const STORE_DIRECTORIES = ['sessions', 'archived_sessions', 'rollout-migrations']
-
-// Local logs and scratch; per-home process endpoints (a linked daemon socket would attach an
-// account to the ~/.codex login's daemon); state keyed to the home's own path (encrypted secrets
-// whose keyring passphrase is named from CODEX_HOME, the Windows sandbox setup); resources Mio
-// links or copies itself, including the home's own bundled marketplaces inside `.tmp`.
-const PRIVATE_DIRECTORIES = new Set([
-  'log',
-  'tmp',
-  '.tmp',
-  'app-server-control',
-  'app-server-daemon',
-  'ipc',
-  'secrets',
-  '.sandbox',
-  '.sandbox-bin',
-  '.sandbox-secrets',
-  'skills',
-  'hooks',
-  'plugins',
-  'plugin-state',
-  'profile-v2',
-  'themes',
-  'prompts',
-  'rules'
-])
-
-const HISTORY_DIRECTORIES = new Set(['sessions', 'archived_sessions'])
-// Linked before any history, so a home never writes shared rollouts under private locks.
-// Present from the first unlinked folder until the databases moved aside, so a retry finishes.
-const UNSHARE_PENDING = '.mio-unshare-pending'
+export { unshareCodexAccountHistory } from './codex-account-history-unshare'
 
 /**
  * `shared` once the home's history resolves to the store; `incomplete` when it does but some entry
@@ -85,51 +59,6 @@ export type CodexAccountHistoryShareArgs = {
   indexPendingDir: string
   platform: NodeJS.Platform
   onWarning: (error: unknown) => void
-}
-
-function isSharedDirectoryName(name: string): boolean {
-  return (
-    !PRIVATE_DIRECTORIES.has(name) &&
-    !name.startsWith('.mio') &&
-    !name.endsWith(MERGE_PENDING_SUFFIX)
-  )
-}
-
-async function readDirectoryEntries(path: string) {
-  try {
-    return await readdir(path, { withFileTypes: true })
-  } catch (error) {
-    if (isDefinitiveAbsence(error)) {
-      return []
-    }
-    throw error
-  }
-}
-
-/** Every folder of the store or the home is shared; files (login, config, prompt recall) stay. */
-async function sharedDirectoryNames(storeHome: string, accountHome: string): Promise<string[]> {
-  const names = new Set(STORE_DIRECTORIES)
-  for (const home of [storeHome, accountHome]) {
-    for (const entry of await readDirectoryEntries(home)) {
-      if (entry.isDirectory()) {
-        names.add(entry.name)
-      }
-    }
-  }
-  names.delete(WRITER_LOCKS)
-  return [...names].filter(isSharedDirectoryName)
-}
-
-async function isSameDirectory(left: string, right: string): Promise<boolean> {
-  const resolve = (path: string): Promise<string | null> =>
-    realpath(path).catch((error: unknown) => {
-      if (isDefinitiveAbsence(error)) {
-        return null
-      }
-      throw error
-    })
-  const [a, b] = await Promise.all([resolve(left), resolve(right)])
-  return a !== null && a === b
 }
 
 // Recorded before the move, so a crash mid-move cannot strand a rollout without its marker.
@@ -263,6 +192,16 @@ export async function shareCodexAccountHistory(
   if (await keepsThreadLock(keptLocks)) {
     return 'busy'
   }
+  if (
+    !(await migrateStaleMemoriesLinks({
+      accountHome: args.accountHome,
+      storeHome: args.storeHome,
+      platform: args.platform,
+      onWarning
+    }))
+  ) {
+    failed = true
+  }
   for (const name of await sharedDirectoryNames(args.storeHome, args.accountHome)) {
     try {
       await link(name)
@@ -282,61 +221,6 @@ export async function shareCodexAccountHistory(
     databasesMovedToStore: args.sqliteHome !== null
   }).catch(args.onWarning)
   return result
-}
-
-/**
- * Sharing turned off: later conversations stay private. Links become fresh empty folders, and the
- * home's pre-share databases (they list files that now live in the store) move aside so Codex
- * starts a private index. History already shared stays in the store. False when a link stayed.
- */
-export async function unshareCodexAccountHistory(args: {
-  accountHome: string
-  storeHome: string
-  onWarning: (error: unknown) => void
-}): Promise<boolean> {
-  let unlinked = false
-  let complete = true
-  for (const entry of await readDirectoryEntries(args.accountHome)) {
-    const link = join(args.accountHome, entry.name)
-    if (
-      !isSharedDirectoryName(entry.name) ||
-      // Lock folders stay shared: swapping them could split a live writer's namespace.
-      entry.name.endsWith('-locks') ||
-      !(await isLinkedDirectory(link, join(args.storeHome, entry.name)))
-    ) {
-      continue
-    }
-    try {
-      if (!unlinked) {
-        await createEmptyMarkerFile(join(args.accountHome, UNSHARE_PENDING))
-      }
-      await removeDirectoryLink(link)
-      await mkdir(link)
-      unlinked = true
-    } catch (error) {
-      complete = false
-      args.onWarning(error)
-    }
-  }
-  await writeSharedSqliteHome(args.accountHome, null)
-  const pending = join(args.accountHome, UNSHARE_PENDING)
-  if (!unlinked && !(await lstatIfPresent(pending))) {
-    return complete
-  }
-  const holding = join(args.accountHome, PRE_SHARE_DATABASES_DIR, String(Date.now()))
-  if (!(await setAsideCodexDatabases(args.accountHome, holding, args.onWarning))) {
-    complete = false
-  }
-  if (complete) {
-    await unlink(pending)
-  }
-  await recordCodexHistoryLeftBehind({
-    accountHome: args.accountHome,
-    storeHome: args.storeHome,
-    outcome: 'unshared',
-    databasesMovedToStore: false
-  }).catch(args.onWarning)
-  return complete
 }
 
 /** Rollout file names whose rows the store's index still owes. */

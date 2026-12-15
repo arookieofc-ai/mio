@@ -105,13 +105,9 @@ export class JournalSqlDatabase {
     this.maintenance.stop()
   }
 
-  holdActivity(): () => void {
-    return this.activity.hold()
-  }
-
-  setSessionActive(sessionId: string, active: boolean): void {
-    this.activity.setSessionActive(sessionId, active)
-  }
+  readonly holdActivity = this.activity.hold.bind(this.activity)
+  readonly isSessionActive = this.activity.isSessionActive.bind(this.activity)
+  readonly setSessionActive = this.activity.setSessionActive.bind(this.activity)
 
   requestSweep(): void {
     if (!this.readOnly && !this.closed) {

@@ -1,9 +1,9 @@
 // Verify/start in staging, then publish by rename; commit precedes cleanup so later failures cannot undo installation.
 
 import { randomUUID } from 'node:crypto'
+import { isMissingPathError } from '../../shared/filesystem/missing-path-error'
 import { access, chmod, lstat, mkdir, rename, rm, statfs } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { renameFileWithWindowsRetryAsync } from '../../shared/file-write/windows-retry-file-operations'
 import type { ManagedRuntimeOperation } from '../../shared/agent-launch/installation/managed-runtime-install'
 import { getMainHttpClient, type MainHttpClient } from '../network/http-client'
 import {
@@ -17,6 +17,7 @@ import {
 } from './managed-runtime-release'
 import { verifyFileSha256 } from './pinned-runtime-materializer'
 import { extractPinnedZipMembers } from './pinned-zip-members'
+import { publishRuntimeRelease } from './managed-runtime-release-publication'
 import {
   downloadFailureMessage,
   downloadVerifiedArchive,
@@ -29,10 +30,6 @@ const PROGRESS_INTERVAL_MS = 250
 // Unpacked files aren't listed up front; packages unpack to about three times their download.
 const UNPACKED_RATIO = 3
 const EXTRACT_TIMEOUT_MS = 10 * 60_000
-// Endpoint security can hold a release it just watched run for seconds; back off ~15s on Windows.
-async function publishRename(from: string, to: string, signal: AbortSignal): Promise<void> {
-  await renameFileWithWindowsRetryAsync(from, to, undefined, { attempts: 25, signal })
-}
 
 export type RuntimeReleaseInstall = {
   agent: string
@@ -53,8 +50,11 @@ async function pathExists(path: string): Promise<boolean> {
   try {
     await access(path)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    if (isMissingPathError(error)) {
+      return false
+    }
+    throw error
   }
 }
 
@@ -105,6 +105,8 @@ export async function installRuntimeRelease(input: RuntimeReleaseInstall): Promi
   assertFreeSpace(label, space ? space.bavail * space.bsize : null, needed, input)
   const staging = join(root, `.download-${process.pid}-${randomUUID()}`)
   const release = join(staging, 'release')
+  const previous = join(staging, 'damaged')
+  let published = false
   try {
     await mkdir(release, { recursive: true })
     const archive = join(staging, basename(new URL(pin.url).pathname))
@@ -156,13 +158,15 @@ export async function installRuntimeRelease(input: RuntimeReleaseInstall): Promi
     await verifyMembers(release, pin, label, signal)
     await validate(input, release)
     await writeRuntimeReleaseReceipt(release, pin)
-    if (await pathExists(folder)) {
-      await publishRename(folder, join(staging, 'damaged'), signal)
-    }
-    await publishRename(release, folder, signal)
+    await publishRuntimeRelease(release, folder, previous, signal)
+    published = true
     input.commit()
   } finally {
-    await rm(staging, { recursive: true, force: true })
+    // Preserve the displaced copy if a filesystem failure also prevents restoration.
+    const safeToRemove = published || (await lstat(previous).then(() => false, isMissingPathError))
+    if (safeToRemove) {
+      await rm(staging, { recursive: true, force: true })
+    }
   }
 }
 

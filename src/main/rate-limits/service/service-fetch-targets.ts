@@ -2,6 +2,7 @@ import { RateLimitServiceResultPolicy } from './service-result-policy'
 import { fetchCodexRateLimits } from '../providers/codex/codex-fetcher'
 import { withCodexReadingAccount } from '../providers/codex/codex-reading-account'
 import { fetchKimiRateLimits } from '../providers/kimi/kimi-fetcher'
+import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
 import {
   isSystemDefaultClaudeAuth,
   type MiniMaxResolvedConfig,
@@ -69,11 +70,15 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
   }
 
   // WSL home resolution probes wsl.exe; chain it so other providers start immediately.
-  protected fetchKimiWithResolvedHome(): Promise<ProviderRateLimits> {
-    const pendingHome = this.kimiHomeResolver?.()
-    return pendingHome
-      ? pendingHome.then((home) => fetchKimiRateLimits({ home }))
-      : fetchKimiRateLimits({ home: undefined })
+  protected async fetchKimiWithResolvedHome(signal?: AbortSignal): Promise<ProviderRateLimits> {
+    if (signal?.aborted) {
+      return providerDisabledUsageSnapshot('kimi')
+    }
+    const home = await this.kimiHomeResolver?.()
+    if (signal?.aborted) {
+      return providerDisabledUsageSnapshot('kimi')
+    }
+    return fetchKimiRateLimits({ home, signal })
   }
 
   protected isSameCodexTarget(

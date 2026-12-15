@@ -154,6 +154,8 @@ function MobileNativeChatOverlayContent({
     queued: {
       cards: queued.cards,
       steerOrder: queued.steerOrder,
+      steerInterrupts: queued.steerInterrupts,
+      mailSteerInterrupts: queued.mailSteerInterrupts,
       onSend: queued.send,
       onDelete: queued.delete,
       onClearAll: queued.clear,

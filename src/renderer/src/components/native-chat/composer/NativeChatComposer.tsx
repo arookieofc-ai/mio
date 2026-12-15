@@ -12,6 +12,7 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
       <NativeChatTextAttachmentScope
         key={props.paneKey}
         enabled={Boolean(props.structuredTransport)}
+        draftScopeKey={props.draftScopeKey ?? props.paneKey}
       >
         <NativeChatComposerPane {...props} ref={ref} />
       </NativeChatTextAttachmentScope>

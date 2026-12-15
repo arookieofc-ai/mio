@@ -16,6 +16,7 @@ export type ActionSheetAction = {
   destructive?: boolean
   disabled?: boolean
   hint?: string
+  accessibilityLabel?: string
   /** Short trailing state, e.g. "↑2" or "Up to date". */
   status?: string
   /** Marks the choice that is current, as a trailing check. */
@@ -150,6 +151,7 @@ export function ActionSheetContent({
                 key={action.id ?? action.label}
                 title={action.label}
                 subtitle={action.hint}
+                accessibilityLabel={action.accessibilityLabel}
                 value={action.status}
                 leading={
                   action.renderIcon?.() ?? (

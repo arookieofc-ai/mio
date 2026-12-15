@@ -35,6 +35,7 @@ import type {
 } from './input/pty-preconnect-input-buffer'
 import type { AgentPaneLaunchRequest } from '../../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { TerminalBufferSnapshot } from '../../../../../shared/terminal/replay/terminal-buffer-snapshot'
+import type { SessionOptionValue } from '../../../../../shared/native-chat/input/native-chat-session-options'
 
 export type PtyBufferSnapshot = Omit<TerminalBufferSnapshot, 'cwd' | 'oscLinks'> & {
   /** Start of main’s pending delivery window; once-only ordered delivery makes earlier post-restore chunks new seq domains rather than snapshot duplicates. */
@@ -282,6 +283,8 @@ export type IpcPtyTransportOptions = {
   launchToken?: string
   launchAgent?: TuiAgent
   agentLaunch?: AgentPaneLaunchRequest
+  /** Options `command` applies, shown on paired phones until the agent is typed into. */
+  launchSessionOptions?: Record<string, SessionOptionValue>
   trustWorktreeId?: string
   startupCommandDelivery?: StartupCommandDelivery
   connectionId?: string | null

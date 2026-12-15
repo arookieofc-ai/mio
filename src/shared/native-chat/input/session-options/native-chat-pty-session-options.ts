@@ -27,6 +27,7 @@ import {
 } from './native-chat-session-option-snapshot'
 import { adoptNativeChatValuesWithoutModel } from './native-chat-session-option-values-without-model'
 import type { NativeChatSessionOptionDispatchCommand } from './native-chat-session-option-dispatch'
+import { fillNativeChatLaunchSessionOptionGaps } from './native-chat-session-option-launch-fill'
 
 type PersistSelection = (args: {
   modelId: string
@@ -44,6 +45,7 @@ export type NativeChatPtySessionOptionsSurface = SessionOptionsSurface & {
     values: Record<string, SessionOptionValue>,
     forNewModel?: Record<string, SessionOptionValue>
   ): void
+  fillAppliedSessionOptions(values: Readonly<Record<string, SessionOptionValue>>): void
   replaceModels(models: CatalogModel[]): void
   /** The context window the host's model listing states for `modelId`, or null. */
   contextWindowTokens(modelId: string): number | null
@@ -190,6 +192,14 @@ export function createNativeChatPtySessionOptions(
       const offered = offeredValues(activeModels(), targetModel, reported)
       const changed = applyNativeChatReportedSessionOptions(record, offered)
       if (adoptOfferedValuesWithoutModel(record, activeModels(), offered.model) || changed) {
+        publish()
+      }
+    },
+    fillAppliedSessionOptions: (values) => {
+      const filled = fillNativeChatLaunchSessionOptionGaps(record, catalog, values, () => {
+        adoptOfferedValuesWithoutModel(record, activeModels(), record.model?.value)
+      })
+      if (filled) {
         publish()
       }
     },

@@ -43,13 +43,13 @@ export function ConnectedNativeChatResumeToast({
   const { candidates, failed, listedAt } = useNativeChatRestartOffer(true, store)
   const run = useNativeChatRestartRun(store)
   const failureBySession = useMemo(() => resumeRunFailures(run, failed), [run, failed])
+  const remote = store.target.kind === 'environment'
   const view = useMemo(
-    () => resumeToastView(run, candidates, failureBySession),
-    [run, candidates, failureBySession]
+    () => resumeToastView(run, candidates, failureBySession, remote),
+    [run, candidates, failureBySession, remote]
   )
   const openSettingsPage = useAppStore((state) => state.openSettingsPage)
   const openSettingsTarget = useAppStore((state) => state.openSettingsTarget)
-  const remote = store.target.kind === 'environment'
   // Read here, so a server renamed while its report is open updates in place.
   const environmentId = store.target.kind === 'environment' ? store.target.environmentId : null
   const machineName = useAppStore((state) =>

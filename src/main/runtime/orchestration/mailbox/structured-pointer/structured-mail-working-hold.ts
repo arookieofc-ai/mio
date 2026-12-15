@@ -4,6 +4,7 @@
 import { selectOwnedMail } from '../../structured-mail-owner-narrowing'
 import type { MessageRow } from '../../db/orchestration-records'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
+import { parseBotItemMailOwner } from '../../../../../shared/bots/bot-item-owner'
 import { botItemMailImageBlocks } from '../structured-mail/bot-item-mail-images'
 import type {
   StructuredMailboxPointerHost,
@@ -15,9 +16,25 @@ import type { StructuredMailAdmitResult as AdmitResult } from './structured-mail
 
 type Selection = Parameters<typeof selectOwnedMail>[1]
 
-/** Item mail and mail with images go as their own card, as the chat shows them. */
+/** Mail with images goes as its own card so its image attachments stay on that card. */
 function solo(message: MessageRow): boolean {
-  return message.from_handle === BOT_ITEM_MAIL_SENDER || botItemMailImageBlocks(message).length > 0
+  return botItemMailImageBlocks(message).length > 0
+}
+
+/** Item mail folds only with other non-image item mail of the same owning bot. */
+function sameFoldGroup(a: MessageRow, b: MessageRow): boolean {
+  const aItem = a.from_handle === BOT_ITEM_MAIL_SENDER
+  const bItem = b.from_handle === BOT_ITEM_MAIL_SENDER
+  if (aItem !== bItem) {
+    return false
+  }
+  if (!aItem) {
+    return true
+  }
+  return (
+    (parseBotItemMailOwner(a.payload)?.botId ?? null) ===
+    (parseBotItemMailOwner(b.payload)?.botId ?? null)
+  )
 }
 
 /** A working chat holds this mailbox's later mail behind its one waiting card and folds it: a
@@ -199,7 +216,12 @@ export async function admitStructuredMailBatch(input: {
     let result: AdmitResult
     if (fold) {
       let end = at + 1
-      while (end < batch.length && !solo(batch[end]!) && batch[end]!.type !== 'escalation') {
+      while (
+        end < batch.length &&
+        !solo(batch[end]!) &&
+        sameFoldGroup(batch[end]!, head) &&
+        batch[end]!.type !== 'escalation'
+      ) {
         end++
       }
       const card = batch.slice(at, end)

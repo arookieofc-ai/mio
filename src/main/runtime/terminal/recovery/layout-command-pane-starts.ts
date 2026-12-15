@@ -6,6 +6,7 @@ import type {
 } from '../../../../shared/workspace-layout/workspace-layout-command-types'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import type { RestoredPane, StartedPty } from './restored-pane-start'
+import { clearPaneSleeping, type PaneStartStatuses } from '../surface/pane-start-statuses'
 
 /** Main's restored-pane starter: the pane's terminal, or null once main no longer holds it. */
 export type LayoutPaneStart = (pane: RestoredPane) => Promise<StartedPty | null>
@@ -36,11 +37,17 @@ export function stopReplacedTerminals(
 
 /** Start written panes through the failure-reporting starter; retain wake records in pane-owned form so host crashes can resume again. */
 export function runLayoutPaneStarts(
-  command: Pick<LayoutCommand, 'type' | 'workspace'>,
+  command: Pick<LayoutCommand, 'type' | 'workspace'> & { paneKey?: string },
   effects: LayoutEffects,
-  start: LayoutPaneStart
+  start: LayoutPaneStart,
+  paneStartStatuses?: PaneStartStatuses | null
 ): void {
   if (!startsPanes(command)) {
+    return
+  }
+  if (command.type === 'startPane' && effects.startPaneKeys.length === 0 && command.paneKey) {
+    // startPane judged the pane live or its start consumed: drop stale sleeping so views stop retrying.
+    clearPaneSleeping(paneStartStatuses, command.paneKey)
     return
   }
   for (const paneKey of effects.startPaneKeys) {

@@ -62,14 +62,13 @@ export function useMobileStructuredAgentSession(
     sessionId,
     sourceIdentity = '',
     enabled,
-    onActionResolved,
     onSendError,
     hostSupport,
     onCommandsChanged
   } = args
   // Gate queueing by capability while accepting published cards from every host.
   const queueCapable = hostSupport?.queuedMessages === true
-  const queueFollowUps = useQueueFollowUps(client, connected && enabled, sessionId, paired, enabled)
+  const queueByDefault = useQueueFollowUps(client, connected && enabled, sessionId, paired, enabled)
   const sessionKey = structuredChatTranscriptIdentity(sourceIdentity, agent, sessionId)
   const commandPendingRef = useRef(false)
   const stateArgs = { client, sessionId, sessionKey, enabled, connected, onCommandsChanged }
@@ -105,7 +104,9 @@ export function useMobileStructuredAgentSession(
     unloadedTurnRevisions: state.unloadedTurnRevisions,
     hostSupport
   })
-  const { contextUsageSupport, accountUsageReported, ...optionFields } = options
+  const { contextUsageSupport, accountUsageReported, steering, ...optionFields } = options
+  const steerInterrupts = steering === 'queue'
+  const queueFollowUps = queueByDefault || steerInterrupts
 
   const { status, epoch } = state
   const linked = useMemo(
@@ -234,24 +235,18 @@ export function useMobileStructuredAgentSession(
     queuePause,
     submissions: state.submissions,
     agentWorking: isWorking,
+    chatAgent: agent ?? undefined,
+    steerInterrupts,
     imagesCapable: hostSupport?.queuedMessageImageEdit === true,
     skillsCapable: hostSupport?.queuedMessageSkillsEdit === true,
     reorderCapable: hostSupport?.queuedMessageReorder === true,
     editCapable: hostSupport ? hostSupport.queuedMessageEdit === true : null,
     chatActive: enabled,
     enabled: enabled && connected,
-    mutate,
-    ...(onActionResolved ? { onActionResolved } : {})
+    mutate
   })
   // Stop preserves host-held cards under queue pause; only a later user action resumes them.
-  const requestCancel = useMobileStructuredRequestCancel({
-    client,
-    enabled,
-    hostSupport,
-    onSendError,
-    sessionId,
-    stateRef
-  })
+  const requestCancel = useMobileStructuredRequestCancel({ ...args, stateRef })
 
   return {
     ...optionFields,

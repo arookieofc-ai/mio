@@ -8,6 +8,7 @@ import {
   findLinkForPane,
   linksOf,
   readLinks,
+  removeLink,
   sameConversation,
   writeLink,
   type ExternalConversationLinkStore,
@@ -113,10 +114,12 @@ export function writeChatLink(
   text?: string
 ): LinkedConversation | null {
   const { worktreeId, sessionId } = chat
-  const existing = findLink(store, key)
-  if (existing?.link.sessionId === sessionId && existing.workspace.worktreeId === worktreeId) {
+  const found = findLink(store, key)
+  if (found?.link.sessionId === sessionId && found.workspace.worktreeId === worktreeId) {
     return null
   }
+  const movedBot = Boolean(found?.link.bot && chat.bot && found.link.bot.botId !== chat.bot.botId)
+  const existing = movedBot ? null : found
   const title =
     existing?.link.title ?? (text === undefined ? '' : externalConversationTitle(key.source, text))
   // Sends follow the first link found, and events and replies name a chat's conversation by its pane.
@@ -152,5 +155,8 @@ export function writeChatLink(
     throw new Error('external_conversation_already_linked')
   }
   writeLink(store, workspace, link)
+  if (movedBot && found && found.workspace.worktreeId !== worktreeId) {
+    removeLink(store, key, found)
+  }
   return { workspace, link }
 }

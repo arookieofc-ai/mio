@@ -52,14 +52,19 @@ const create = (path: string, isDirectory?: boolean): FsChangeEvent => ({
 const createDir = (path: string): FsChangeEvent => create(path, true)
 const createFile = (path: string): FsChangeEvent => create(path, false)
 
-const openEditTab = (relativePath: string, base = root): string =>
-  useAppStore.getState().openFile({
+const openEditTab = (relativePath: string, base = root): string => {
+  const id = useAppStore.getState().openFile({
     filePath: joinPath(base, relativePath),
     relativePath,
     worktreeId: 'wt',
     language: 'typescript',
     mode: 'edit'
   })
+  if (typeof id !== 'string') {
+    throw new Error('Expected an unambiguous path')
+  }
+  return id
+}
 
 type Disk = { disk: string[] | 'unverifiable' | 'probe fails' }
 

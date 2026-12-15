@@ -1,12 +1,21 @@
 import type * as React from 'react'
 
-/** Items remain mounted during dismissal animation; cancel Radix focus handling so they cannot steal focus from the opened surface. */
-export function keepFocusWhileMenuCloses(
+/** Non-submenu popup triggers inside a menu; Radix subtriggers manage their own hover intent. */
+export const OPEN_NESTED_POPUP_TRIGGER_SELECTOR =
+  '[aria-haspopup][aria-expanded="true"]:not([data-slot="dropdown-menu-sub-trigger"], [data-slot="context-menu-sub-trigger"])'
+
+export function keepItemFromStealingFocus(
   handler: React.PointerEventHandler<HTMLDivElement> | undefined
 ): React.PointerEventHandler<HTMLDivElement> {
   return (event) => {
     handler?.(event)
-    if (event.currentTarget.closest('[role="menu"]')?.getAttribute('data-state') === 'closed') {
+    const item = event.currentTarget
+    const menu = item.closest('[role="menu"]')
+    if (
+      menu?.getAttribute('data-state') === 'closed' ||
+      item.matches(OPEN_NESTED_POPUP_TRIGGER_SELECTOR) ||
+      (menu !== null && menu.querySelector(OPEN_NESTED_POPUP_TRIGGER_SELECTOR) !== null)
+    ) {
       event.preventDefault()
     }
   }

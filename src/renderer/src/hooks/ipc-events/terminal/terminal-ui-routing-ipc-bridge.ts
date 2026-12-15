@@ -23,12 +23,8 @@ import {
 import { focusTerminalInitiatedTab } from './terminal-command-state'
 import { applyRuntimePaneTitle } from './terminal-pane-title-ipc-bridge'
 import { isStructuredAgentSessionHostTabId } from '../../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
-import { LOCAL_STRUCTURED_SESSION_OWNER } from '@/runtime/native-chat/local-sessions/local-structured-session-owner'
+import { selectLaunchedChatWhenListed } from '../session-tabs/launched-chat-selection'
 import { endSidebarListKeyboardNavigation } from '@/lib/text-input/focus/editable-focus-preservation'
-import {
-  recordWebSessionFocusIntent,
-  resolveWebSessionVisibleTabId
-} from '@/runtime/web-session-tabs-sync/navigation/web-session-focus-intent'
 
 /** A launched chat's listing can trail its focus request; follow it then, unless the user picked a tab meanwhile. */
 function focusChatWhenListed(worktreeId: string, hostTabId: string): void {
@@ -36,17 +32,7 @@ function focusChatWhenListed(worktreeId: string, hostTabId: string): void {
   if (useAppStore.getState().getKnownWorktreeById(worktreeId)) {
     revealWorkspaceSurface(useAppStore.getState(), worktreeId)
   }
-  // Read after the reveal, which can change the workspace's visible tab.
-  const store = useAppStore.getState()
-  const populated = (store.unifiedTabsByWorktree[worktreeId] ?? []).length > 0
-  recordWebSessionFocusIntent(
-    { environmentId: LOCAL_STRUCTURED_SESSION_OWNER },
-    worktreeId,
-    hostTabId,
-    undefined,
-    // An empty workspace is still provisioning; its Setup and first terminal tabs must not cancel this.
-    populated ? resolveWebSessionVisibleTabId(store, worktreeId) : undefined
-  )
+  selectLaunchedChatWhenListed(worktreeId, hostTabId)
 }
 
 type TerminalOwnershipEvidence = {

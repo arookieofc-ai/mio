@@ -6,7 +6,10 @@ import {
   ManagedRuntimeCancelParams
 } from '../../../../../shared/rpc-contract/host-management/managed-runtime-install-params'
 import { ACP_LAUNCH_SPECS, acpLaunchSpecFor } from '../../../../acp/launch/acp-launch-registry'
-import type { ManagedCopySettings } from '../../../../acp/launch/acp-launch-contract'
+import type { AcpLaunchSpec, ManagedCopySettings } from '../../../../acp/launch/acp-launch-contract'
+import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgentEnabled } from '../../../../../shared/agent-launch/catalog/tui-agent-selection'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { findHostProgram, resolveAcpLaunchCommand } from '../../../../acp/launch/acp-launch-command'
 import type { ManagedRuntimeProgram } from '../../../../../shared/agent-launch/installation/managed-runtime-install'
 import { ManagedRuntimeInstallation } from '../../../../node-runtime/managed-runtime-installation'
@@ -101,6 +104,27 @@ function noRuntimeError(agent: string): Error {
   )
 }
 
+function managedRuntimeUpdatePolicy(
+  runtime: MioRuntimeService,
+  agent: TuiAgent,
+  spec?: AcpLaunchSpec
+) {
+  const allows = (
+    settings: ManagedCopySettings & Partial<Pick<GlobalSettings, 'disabledTuiAgents'>>
+  ): boolean =>
+    isTuiAgentEnabled(agent, settings.disabledTuiAgents) &&
+    spec?.managedRuntimeUpdatesAllowed?.(settings) !== false
+  return {
+    updatesEnabled: () => allows(runtime.requireStore().getSettings()),
+    watchUpdatesEnabled: (onDisabled: () => void) =>
+      runtime.requireStore().onSettingsChanged?.((_updates, settings) => {
+        if (!allows(settings)) {
+          onDisabled()
+        }
+      }) ?? (() => undefined)
+  }
+}
+
 function acpInstallation(
   agent: string,
   runtime: MioRuntimeService,
@@ -136,31 +160,17 @@ function acpInstallation(
   // New chats start on a ready host program instead, so it needs no install.
   const findExternal = async (): Promise<boolean> =>
     (await findExternalCommand()) || (await structuredAgentHostAlternativeReady(agent, runtime))
-  const { launchGate } = spec
-  const managedRuntime = spec.managedRuntime
-  // Chats, starts, copies, sign-ins and children not proven gone all hold the gate's fence.
-  const fence = (work: () => Promise<void>): Promise<void> =>
-    launchGate
-      ? launchGate.run(() => stopStructuredAgentChats(agent, managedRuntime.label), work)
-      : Promise.reject(new Error(`${managedRuntime.label} cannot be removed on this host.`))
-  // The chat host's own state root, where its launches look. Its kill switch is this host's own
-  // setting, read when used: the store may not exist yet when this installation is created.
-  const updatesAllowed = (settings: ManagedCopySettings) =>
-    spec.managedRuntimeUpdatesAllowed?.(settings) !== false
+  const { launchGate, managedRuntime } = spec
   return new ManagedRuntimeInstallation(agent, managedRuntime, {
     dataDirectory,
     program: 'server',
     findExternal,
-    updatesEnabled: () => updatesAllowed(runtime.requireStore().getSettings()),
-    // Turned off while an automatic update downloads, it stops instead of finishing. Only changes the
-    // store publishes reach this; a hand edit of the settings file applies at the next check.
-    watchUpdatesEnabled: (onDisabled) =>
-      runtime.requireStore().onSettingsChanged?.((_updates, settings) => {
-        if (!updatesAllowed(settings)) {
-          onDisabled()
-        }
-      }) ?? (() => undefined),
-    fence,
+    ...managedRuntimeUpdatePolicy(runtime, spec.agent, spec),
+    // Chats, starts, copies, sign-ins and children not proven gone all hold the gate's fence.
+    fence: (work) =>
+      launchGate
+        ? launchGate.run(() => stopStructuredAgentChats(agent, managedRuntime.label), work)
+        : Promise.reject(new Error(`${managedRuntime.label} cannot be removed on this host.`)),
     revisions
   })
 }
@@ -191,6 +201,7 @@ function agentCliInstallation(
     findExternal,
     hostHasBuild: () => managedAgentCli(agent).available(),
     onRelease: (folder) => rememberManagedAgentRelease(agent, folder),
+    ...managedRuntimeUpdatePolicy(runtime, agent),
     // No launch gate tracks these processes; stopping the agent's chats first is the closest fence.
     fence: (work) => stopStructuredAgentChats(agent, managedRuntime.label).then(work),
     revisions

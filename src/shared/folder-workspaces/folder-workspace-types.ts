@@ -6,6 +6,7 @@ import type { SmartTier } from '../sidebar-list/sorting/sort-stamps'
 import type { MiodRetainedMarker } from '../remote-runtime/miod-lifecycle/miod-retained-marker'
 import type { ExternalConversationLink } from '../connectors/external-conversation-link'
 import type {
+  OrchestrationWorkspaceProvenance,
   WorkspaceCreatorProvenance,
   WorkspaceLinkedItem,
   WorkspaceAttachment,
@@ -23,6 +24,8 @@ export type FolderWorkspace = {
   executionHostId?: ExecutionHostId | null
   /** Authenticated client that created this workspace. Missing means unknown legacy origin. */
   creatorProvenance?: WorkspaceCreatorProvenance
+  /** System-owned provenance for workspaces created by an orchestration worker dispatch. */
+  orchestrationProvenance?: OrchestrationWorkspaceProvenance
   linkedTask: WorkspaceLinkedItem | null
   linkedItems?: WorkspaceAttachment[]
   linkedTaskSourceContext?: TaskSourceContext | null

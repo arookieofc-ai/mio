@@ -1,7 +1,6 @@
 // Settings → Shared links → Bots: one row per live bot link, with the same actions as its dialog.
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronRight, Clipboard, Link2Off, MoreHorizontal, RefreshCw } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,6 +11,7 @@ import {
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { useBots } from '@/lib/bot-catalog'
+import { copyLinkText } from '@/lib/clipboard/copy-link-text'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botPackageName, type BotOwnedShare } from '../../../../../shared/bots/bot-share-status'
 import { BotAvatar } from '../BotAvatar'
@@ -37,10 +37,6 @@ function BotSharedLinkRow({
   const created = new Date(share.createdAt)
   // A link whose bot isn't here goes by the name it was shared under.
   const name = bot?.name ?? share.displayName ?? share.name
-  const copy = async (): Promise<void> => {
-    await window.api.ui.writeClipboardText(share.url)
-    toast.success(t('bots.share.linkCopied', 'Link copied'))
-  }
   return (
     <li className="flex items-center gap-3 px-3 py-2">
       {bot ? <BotAvatar bot={bot} className="size-6 rounded-md" /> : null}
@@ -58,7 +54,7 @@ function BotSharedLinkRow({
         size="icon-sm"
         variant="ghost"
         aria-label={t('bots.share.copyLink', 'Copy link')}
-        onClick={() => void copy()}
+        onClick={() => void copyLinkText(share.url, t('bots.share.linkCopied', 'Link copied'))}
       >
         <Clipboard />
       </Button>

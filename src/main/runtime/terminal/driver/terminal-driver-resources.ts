@@ -259,6 +259,7 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
 
   protected readonly remoteDesktopFloor = new RemoteDesktopTerminalFloor({
     isMobileDriven: (ptyId) => this.getDriver(ptyId).kind === 'mobile',
+    isPhoneFitHeld: (ptyId) => this.terminalFitOverrides.has(ptyId),
     getTerminalSize: (ptyId) => this.getTerminalSize(ptyId) ?? null,
     resolveHostTarget: (ptyId) => this.resolveDesktopRestoreTarget(ptyId),
     hostShowsTerminals: () => this.authoritativeWindowId !== HEADLESS_RUNTIME_WINDOW_ID,
