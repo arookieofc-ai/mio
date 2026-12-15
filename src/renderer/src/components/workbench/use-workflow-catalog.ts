@@ -5,7 +5,6 @@ import { workflowCatalogKey } from './workflow-selection-store'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import {
-  WORKFLOW_PRESETS,
   resolveNodeLabel,
   resolvePresetDescription,
   resolvePresetLabel,
@@ -17,7 +16,6 @@ import {
 import {
   buildSampleWorkflowYaml,
   loadRepoYamlWorkflows,
-  projectBugfixPreset,
   serializeWorkflowYaml
 } from './workflow-yaml'
 import { getDefaultNodeTemplate } from './workflow-node-templates'
@@ -43,8 +41,8 @@ export function useWorkflowCatalog({
   const [yamlWorkflows, setYamlWorkflows] = useState<WorkflowPreset[]>([])
   const selectedPresetId = useWorkflowSelectionStore((s) => s.selectedWorkflowId)
   const setSelectedPresetId = useWorkflowSelectionStore((s) => s.setSelectedWorkflowId)
-  const hiddenPresetIds = useWorkflowSelectionStore((s) => s.hiddenPresetIds)
   const triggerWorkflowRefresh = useWorkflowSelectionStore((s) => s.triggerWorkflowRefresh)
+  const refreshToken = useWorkflowSelectionStore((s) => s.refreshToken)
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const scope = workflowCatalogKey(host, rootPath)
@@ -63,54 +61,44 @@ export function useWorkflowCatalog({
     await runWithBusyFlag(setRefreshing, async () => {
       const loaded = await loadRepoYamlWorkflows(rootPath, connectionId)
       setYamlWorkflows(loaded)
-      if (
-        loaded.length > 0 &&
-        !loaded.some((w) => w.id === selectedPresetId) &&
-        !WORKFLOW_PRESETS.some((p) => p.id === selectedPresetId)
-      ) {
+      const currentSelected = useWorkflowSelectionStore.getState().selectedWorkflowId
+      if (loaded.length === 0) {
+        if (currentSelected !== null) {
+          setSelectedPresetId(null)
+        }
+      } else if (!loaded.some((w) => w.id === currentSelected)) {
         setSelectedPresetId(loaded[0].id)
       }
     })
-  }, [connectionId, rootPath, selectedPresetId, setSelectedPresetId])
+  }, [connectionId, rootPath, setSelectedPresetId])
 
   useEffect(() => {
     void refreshYamlWorkflows()
-  }, [refreshYamlWorkflows])
+  }, [refreshYamlWorkflows, refreshToken])
 
-  const visiblePresets = useMemo(
-    () => WORKFLOW_PRESETS.filter((p) => !hiddenPresetIds.includes(p.id)),
-    [hiddenPresetIds]
-  )
-
-  const allWorkflows = useMemo(
-    () => (yamlWorkflows.length > 0 ? [...yamlWorkflows, ...visiblePresets] : visiblePresets),
-    [visiblePresets, yamlWorkflows]
-  )
+  const allWorkflows = yamlWorkflows
 
   const baseSelectedPreset = useMemo(
-    () =>
-      (selectedPresetId === 'bugfix'
-        ? projectBugfixPreset(yamlWorkflows, rootPath ?? null)
-        : undefined) ??
-      allWorkflows.find((p) => p.id === selectedPresetId) ??
-      allWorkflows[0] ??
-      WORKFLOW_PRESETS[0],
-    [allWorkflows, selectedPresetId, yamlWorkflows, rootPath]
+    () => allWorkflows.find((p) => p.id === selectedPresetId) ?? allWorkflows[0] ?? null,
+    [allWorkflows, selectedPresetId]
   )
 
-  const selectedPreset = useMemo<WorkflowPreset>(() => {
+  const selectedPreset = useMemo<WorkflowPreset | null>(() => {
+    if (!baseSelectedPreset) {
+      return null
+    }
     const overridden = presetNodesOverride?.[baseSelectedPreset.id]
     return overridden ? { ...baseSelectedPreset, nodes: overridden } : baseSelectedPreset
   }, [baseSelectedPreset, presetNodesOverride])
 
   const editingNode = useMemo(
-    () => selectedPreset.nodes.find((n) => n.id === editingNodeId) ?? null,
-    [editingNodeId, selectedPreset.nodes]
+    () => selectedPreset?.nodes.find((n) => n.id === editingNodeId) ?? null,
+    [editingNodeId, selectedPreset]
   )
 
   const persistNodes = useCallback(
     async (updatedNodes: WorkflowNodeDef[]) => {
-      if (selectedPreset.id === 'bugfix' || selectedPreset.projectVerify) {
+      if (!selectedPreset || selectedPreset.projectVerify || selectedPreset.regression) {
         return
       }
       const normalized = updatedNodes.map((n) => ({
@@ -138,10 +126,10 @@ export function useWorkflowCatalog({
       getPresetDesc,
       getPresetLabel,
       refreshYamlWorkflows,
-      selectedPreset,
-      triggerWorkflowRefresh,
       scope,
-      setOverride
+      selectedPreset,
+      setOverride,
+      triggerWorkflowRefresh
     ]
   )
 
@@ -165,36 +153,16 @@ export function useWorkflowCatalog({
       if (!rootPath) {
         return
       }
-      if (!createNew && selectedPreset.filePath) {
+      if (!createNew && selectedPreset?.filePath) {
         const rel = selectedPreset.filePath.slice(rootPath.length).replace(/^[\\/]+/, '')
         openYamlInEditor(selectedPreset.filePath, rel)
         return
       }
-      const slug = createNew ? `workflow-${Date.now().toString().slice(-4)}` : selectedPreset.id
+      const slug = `workflow-${Date.now().toString().slice(-4)}`
       const fileName = `${slug}.yml`
       const relPath = `.mio/workflows/${fileName}`
       const filePath = `${rootPath.replace(/[\\/]+$/, '')}/${relPath}`
-      const yamlContent = createNew
-        ? buildSampleWorkflowYaml(`Custom Workflow (${slug})`)
-        : selectedPreset.id === 'bugfix'
-          ? serializeWorkflowYaml(
-              getPresetLabel(selectedPreset),
-              getPresetDesc(selectedPreset),
-              [],
-              {
-                criterion: 'Describe the expected behaviour',
-                command: 'node tests/reproduce.cjs',
-                inputs: ['tests/reproduce.cjs'],
-                failure: 'Defect reproduced',
-                success: 'Expected behaviour observed',
-                verify: 'Replace with the project verification command'
-              }
-            )
-          : serializeWorkflowYaml(
-              getPresetLabel(selectedPreset),
-              getPresetDesc(selectedPreset),
-              selectedPreset.nodes.map((n) => ({ ...n, defaultLabel: getNodeLabel(n) }))
-            )
+      const yamlContent = buildSampleWorkflowYaml(`Custom Workflow (${slug})`)
       await window.api.fs.writeFile({ filePath, content: yamlContent, connectionId })
       await refreshYamlWorkflows()
       triggerWorkflowRefresh()
@@ -203,9 +171,6 @@ export function useWorkflowCatalog({
     },
     [
       connectionId,
-      getNodeLabel,
-      getPresetDesc,
-      getPresetLabel,
       openYamlInEditor,
       refreshYamlWorkflows,
       rootPath,
@@ -217,6 +182,9 @@ export function useWorkflowCatalog({
 
   const handleInsertNode = useCallback(
     (insertIndex: number, kind: WorkflowNodeKind) => {
+      if (!selectedPreset) {
+        return
+      }
       const tpl = getDefaultNodeTemplate(kind, t)
       const newNode: WorkflowNodeDef = {
         id: `${kind}-${Date.now().toString().slice(-4)}`,
@@ -231,12 +199,12 @@ export function useWorkflowCatalog({
         .then(() => setEditingNodeId(newNode.id))
         .catch(reportWorkflowEditError)
     },
-    [persistNodes, selectedPreset.nodes, t]
+    [persistNodes, selectedPreset, t]
   )
 
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
-      if (selectedPreset.nodes.length <= 1) {
+      if (!selectedPreset || selectedPreset.nodes.length <= 1) {
         return
       }
       const nextNodes = selectedPreset.nodes.filter((n) => n.id !== nodeId)
@@ -244,11 +212,14 @@ export function useWorkflowCatalog({
         .then(() => setEditingNodeId((prev) => (prev === nodeId ? null : prev)))
         .catch(reportWorkflowEditError)
     },
-    [persistNodes, selectedPreset.nodes]
+    [persistNodes, selectedPreset]
   )
 
   const handleMoveNode = useCallback(
     async (nodeId: string, direction: -1 | 1) => {
+      if (!selectedPreset) {
+        return
+      }
       const idx = selectedPreset.nodes.findIndex((n) => n.id === nodeId)
       const targetIdx = idx + direction
       if (idx === -1 || targetIdx < 0 || targetIdx >= selectedPreset.nodes.length) {
@@ -259,7 +230,7 @@ export function useWorkflowCatalog({
       nextNodes.splice(targetIdx, 0, moved)
       await persistNodes(nextNodes)
     },
-    [persistNodes, selectedPreset.nodes]
+    [persistNodes, selectedPreset]
   )
 
   const handleSaveNodeConfig = useCallback(
@@ -274,6 +245,9 @@ export function useWorkflowCatalog({
         instruction?: string
       }
     ) => {
+      if (!selectedPreset) {
+        return
+      }
       const updatedNodes = selectedPreset.nodes.map((n) =>
         n.id === nodeId
           ? {
@@ -291,7 +265,7 @@ export function useWorkflowCatalog({
       await persistNodes(updatedNodes)
       setEditingNodeId(null)
     },
-    [getNodeLabel, persistNodes, selectedPreset.nodes]
+    [getNodeLabel, persistNodes, selectedPreset]
   )
 
   return {

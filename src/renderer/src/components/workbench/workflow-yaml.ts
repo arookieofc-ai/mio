@@ -3,13 +3,39 @@ import {
   bugfixRegressionSchema,
   type BugfixRegression
 } from '../../../../shared/automations/bugfix-regression'
-import { WORKFLOW_PRESETS } from './workflow-presets'
 import type {
   WorkflowCliShell,
   WorkflowNodeDef,
   WorkflowNodeKind,
   WorkflowPreset
 } from './workflow-presets'
+
+const REGRESSION_WORKFLOW_NODES: readonly WorkflowNodeDef[] = [
+  {
+    id: 'locate',
+    kind: 'analyze',
+    defaultLabel: 'Locate Root Cause',
+    defaultDescription: 'Trace failure path and reproduce issue'
+  },
+  {
+    id: 'fix',
+    kind: 'implement',
+    defaultLabel: 'Apply Fix',
+    defaultDescription: 'Patch root cause with minimal diff'
+  },
+  {
+    id: 'regression',
+    kind: 'verify',
+    defaultLabel: 'Regression Check',
+    defaultDescription: 'Verify fix and ensure no regressions'
+  },
+  {
+    id: 'accept',
+    kind: 'accept',
+    defaultLabel: 'Accept',
+    defaultDescription: 'Final review and acceptance confirmation'
+  }
+]
 
 type RawYamlStep = {
   id?: unknown
@@ -30,30 +56,6 @@ type RawYamlWorkflow = {
   name?: unknown
   description?: unknown
   steps?: unknown
-}
-
-export function projectBugfixPreset(workflows: readonly WorkflowPreset[], rootPath: string | null) {
-  const root = rootPath?.replace(/[\\/]+$/, '').replaceAll('\\', '/')
-  const project =
-    (root &&
-      workflows.find(
-        (workflow) =>
-          (workflow.regression || workflow.projectVerify || workflow.configurationError) &&
-          ['bugfix.yml', 'bugfix.yaml'].some(
-            (name) => workflow.filePath?.replaceAll('\\', '/') === `${root}/.mio/workflows/${name}`
-          )
-      )) ||
-    undefined
-  if (!project) {
-    return undefined
-  }
-  const builtin = WORKFLOW_PRESETS.find((preset) => preset.id === 'bugfix')!
-  return {
-    ...builtin,
-    filePath: project.filePath,
-    projectVerify: project.projectVerify ?? project.regression?.verify,
-    configurationError: project.configurationError
-  }
 }
 
 function normalizeShell(raw: unknown): WorkflowCliShell | undefined {
@@ -107,14 +109,17 @@ export function parseWorkflowYaml(
         ? doc.verify.trim()
         : undefined
     if (doc.regression !== undefined || (projectVerify && projectVerify.length <= 4000)) {
-      const preset = WORKFLOW_PRESETS.find((item) => item.id === 'bugfix')!
+      const baseName = fileName.replace(/\.(ya?ml)$/i, '')
       return {
-        ...preset,
         id: `yaml:${fileName}`,
         filePath,
         custom: true,
-        nameKey: undefined,
-        defaultName: typeof doc.name === 'string' ? doc.name : preset.defaultName,
+        defaultName: typeof doc.name === 'string' && doc.name.trim() ? doc.name.trim() : baseName,
+        defaultDescription:
+          typeof doc.description === 'string' && doc.description.trim()
+            ? doc.description.trim()
+            : 'Reproduce root cause, apply minimal fix, run regression checks, and accept.',
+        nodes: REGRESSION_WORKFLOW_NODES,
         ...(doc.regression !== undefined
           ? { regression: bugfixRegressionSchema.parse(doc.regression) }
           : { projectVerify })

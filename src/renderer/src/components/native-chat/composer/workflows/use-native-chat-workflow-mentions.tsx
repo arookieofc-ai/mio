@@ -2,11 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Workflow } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
-import {
-  WORKFLOW_PRESETS,
-  resolvePresetLabel,
-  type WorkflowPreset
-} from '../../../workbench/workflow-presets'
+import { resolvePresetLabel, type WorkflowPreset } from '../../../workbench/workflow-presets'
 import {
   useWorkflowSelectionStore,
   workflowCatalogKey
@@ -35,7 +31,6 @@ export function useNativeChatWorkflowMentions(
     workspaceId = owner?.workspaceId
   const pairingRevision = owner?.pairingRevision
   const scope = host && path ? workflowCatalogKey(host, path) : ''
-  const hidden = useWorkflowSelectionStore((s) => s.hiddenPresetIds)
   const revision = useWorkflowSelectionStore((s) => s.refreshToken)
   const [loaded, setLoaded] = useState<{ scope: string; presets: WorkflowPreset[] } | null>(null)
   useEffect(() => {
@@ -62,10 +57,7 @@ export function useNativeChatWorkflowMentions(
     if (!host || !workspaceId) {
       return undefined
     }
-    const presets = [
-      ...(loaded?.scope === scope ? loaded.presets : []),
-      ...WORKFLOW_PRESETS.filter((p) => !hidden.includes(p.id))
-    ]
+    const presets = loaded?.scope === scope ? loaded.presets : []
     const rows = presets.map((p) => ({
       key: `\0workflow:${p.id}`,
       name: resolvePresetLabel(p, t),
@@ -88,5 +80,5 @@ export function useNativeChatWorkflowMentions(
         return undefined
       }
     }
-  }, [hidden, loaded, scope, host, workspaceId, t, pairingRevision])
+  }, [loaded, scope, host, workspaceId, t, pairingRevision])
 }
