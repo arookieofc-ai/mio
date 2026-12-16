@@ -11,18 +11,32 @@ export function shallowPatch(
   cached: AiVaultSession,
   session: AiVaultSession
 ): Record<string, unknown> | undefined {
-  const before = new Map<string, unknown>(Object.entries(cached))
-  const changed: [string, unknown][] = Object.entries(session).filter(
-    ([key, value]) => before.get(key) !== value
-  )
-  const after = new Set(Object.keys(session))
-  for (const key of before.keys()) {
-    if (!after.has(key)) {
+  const before: Record<string, unknown> = cached
+  const after: Record<string, unknown> = session
+  const enumerable = Object.prototype.propertyIsEnumerable
+  const changed: [string, unknown][] = []
+  const oldKeys = Object.keys(before)
+  const newKeys = Object.keys(after)
+  for (let index = 0; index < newKeys.length; index++) {
+    const key = newKeys[index]
+    const value = after[key]
+    const known = oldKeys[index] === key || enumerable.call(before, key)
+    if ((known ? before[key] : undefined) !== value) {
+      changed.push([key, value])
+    }
+  }
+  for (let index = 0; index < oldKeys.length; index++) {
+    const key = oldKeys[index]
+    if (newKeys[index] !== key && !enumerable.call(after, key)) {
       changed.push([key, undefined])
     }
   }
   return changed.length > 0 ? Object.fromEntries(changed) : undefined
 }
+
+const GROUP_BITS = 30
+const DIGIT_BITS = 10
+const DIGIT_MASK = (1 << DIGIT_BITS) - 1
 
 // Groups only need to bring alias rows together; a rare collision just dedupes a few unrelated rows by their real keys.
 export function hashGroup(value: string): number {
@@ -34,7 +48,35 @@ export function hashGroup(value: string): number {
     high = Math.imul(high ^ code, 0x5bd1e995)
   }
   // Small-integer range keeps the record free of a boxed number.
-  return (high ^ (low >>> 7)) & 0x3fffffff
+  return (high ^ (low >>> 7)) & ((1 << GROUP_BITS) - 1)
+}
+
+export function stableSessionGroupOrder(records: readonly { group: number }[]): Uint32Array {
+  let order = new Uint32Array(records.length)
+  for (let index = 0; index < order.length; index++) {
+    order[index] = index
+  }
+  if (order.length < 128) {
+    return order.sort((left, right) => records[left].group - records[right].group)
+  }
+  let next = new Uint32Array(order.length)
+  const ends = new Uint32Array(DIGIT_MASK + 1)
+  for (let shift = 0; shift < GROUP_BITS; shift += DIGIT_BITS) {
+    ends.fill(0)
+    for (const record of records) {
+      ends[(record.group >>> shift) & DIGIT_MASK]++
+    }
+    for (let digit = 1; digit < ends.length; digit++) {
+      ends[digit] += ends[digit - 1]
+    }
+    for (let position = order.length - 1; position >= 0; position--) {
+      const index = order[position]
+      const digit = (records[index].group >>> shift) & DIGIT_MASK
+      next[--ends[digit]] = index
+    }
+    ;[order, next] = [next, order]
+  }
+  return order
 }
 
 /** Records an alias group loses: duplicate ids, then the existing alias choice. */

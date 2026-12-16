@@ -1,7 +1,7 @@
 import { basename, dirname, join } from 'node:path'
 import type { SessionSearchDegradedRoot } from './session-search-degraded-roots'
 import type { SessionSearchDirectoryReader } from './session-search-directory-listings'
-import { isUnderScanRoot } from './session-search-scan-roots'
+import { createSessionSearchRootMatcher, isUnderScanRoot } from './session-search-scan-roots'
 import {
   splitSyntheticSessionSource,
   type SessionSearchSyntheticSource
@@ -70,6 +70,7 @@ export async function retireDeletedSessionSearchSources(
     unchecked: [],
     degradedRoots: []
   }
+  const configuredRootFor = createSessionSearchRootMatcher(args.roots)
   const degraded = new Map<string, string>()
   const retire = async (path: string): Promise<void> => {
     store.removeFile(path)
@@ -95,7 +96,7 @@ export async function retireDeletedSessionSearchSources(
       retirement.unchecked = paths.slice(index)
       break
     }
-    const root = configuredRootFor(filePath, args.roots)
+    const root = configuredRootFor(filePath)
     const containerProof = await proveSource(filePath, root ?? dirname(filePath), {
       listings,
       emptiedRoots,
@@ -206,14 +207,4 @@ function proveSyntheticSource(
     }
   }
   return ids.has(synthetic.id) ? { verdict: 'present' } : { verdict: 'gone' }
-}
-
-function configuredRootFor(path: string, roots: readonly string[]): string | null {
-  let owner: string | null = null
-  for (const root of roots) {
-    if (isUnderScanRoot(path, root) && (owner === null || root.length > owner.length)) {
-      owner = root
-    }
-  }
-  return owner
 }

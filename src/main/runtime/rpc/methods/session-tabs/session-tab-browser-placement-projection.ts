@@ -11,6 +11,7 @@ import type {
   RuntimeMobileSessionTabGroup,
   RuntimeMobileSessionTabsResult
 } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { filterRecentTabIds } from '../../../../../shared/workspace-layout/tab-groups/tab-order'
 import { pruneTabGroupLayout } from '../../../../../shared/workspace-layout/tab-groups/tab-group-layout-tree'
 
 export function clientCanObserveClientHostedBrowserPages(
@@ -217,7 +218,7 @@ function projectTabGroups(
             : (tabOrder[0] ?? null),
         tabOrder,
         ...(group.recentTabIds
-          ? { recentTabIds: group.recentTabIds.filter((id) => tabOrder.includes(id)) }
+          ? { recentTabIds: filterRecentTabIds(group.recentTabIds, tabOrder) }
           : {})
       }
     })

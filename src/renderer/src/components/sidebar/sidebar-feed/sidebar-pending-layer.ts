@@ -1,7 +1,8 @@
+import { groupedBy } from '../../../../../shared/collections/grouped-by'
 import { createListenerSubscription } from '../../../../../shared/events/listener-set'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import {
-  parseExecutionHostId,
+  normalizeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
@@ -20,7 +21,10 @@ import {
 import type { WorktreeLineage } from '../../../../../shared/worktree/lineage-types'
 import type { WorktreeMeta } from '../../../../../shared/worktree/meta-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import { getExecutionHostIdFromWorktreeHostIdentity } from '../../../../../shared/worktree/host-qualified-identity'
+import {
+  composeWorktreeHostIdentity,
+  getExecutionHostIdFromWorktreeHostIdentity
+} from '../../../../../shared/worktree/host-qualified-identity'
 import {
   onDesktopSidebarFeedInstalled,
   refreshDesktopSidebarFeed,
@@ -81,79 +85,80 @@ function publish(next: SidebarPendingLayer): void {
   listeners.forEach((listener) => listener())
 }
 
-function targets(entry: PendingRow, id: string, hostId: ExecutionHostId | null): boolean {
-  return entry.worktreeId === id && (entry.hostId === null || entry.hostId === hostId)
-}
-
-function rowHostId(row: WorkspaceRow): ExecutionHostId | null {
-  return parseExecutionHostId(row.hostId)?.id ?? null
+function targetsHost(entry: PendingRow, hostId: ExecutionHostId | null): boolean {
+  return entry.hostId === null || entry.hostId === hostId
 }
 
 function serverRowHostId(row: PairedServerWorkspaceRow): ExecutionHostId | null {
-  return parseExecutionHostId(getExecutionHostIdFromWorktreeHostIdentity(row.key))?.id ?? null
+  return getExecutionHostIdFromWorktreeHostIdentity(row.key) ?? null
 }
 
 function answered(entry: PendingRow, installed: DesktopSidebarFeed): boolean {
   return entry.answeredBy !== null && installed.readId >= entry.answeredBy
 }
 
-/** Local writes answer after main applies them, so post-answer reads show them. Server rows arrive later through change events; retain optimistic writes until their values echo. */
-function writeShown(write: PendingRowWrite, installed: DesktopSidebarFeed): boolean {
-  return (
-    answered(write, installed) &&
-    [...installed.domains.pairedServerRows.values()].every(
-      (row) =>
-        !targets(write, row.worktreeId, serverRowHostId(row)) ||
-        ROW_WRITE_FIELDS.every(
-          (field) => !(field in write.values) || row[field] === write.values[field]
-        )
-    )
-  )
-}
-
-/** Main announces a new workspace after it answers the create, so it holds until main lists it. */
-function createdShown(created: PendingRow, installed: DesktopSidebarFeed): boolean {
-  const { workspaces, pairedServerRows } = installed.domains
-  return (
-    answered(created, installed) &&
-    ([...workspaces.values()].some((row) => targets(created, row.id, rowHostId(row))) ||
-      [...pairedServerRows.values()].some((row) =>
-        targets(created, row.worktreeId, serverRowHostId(row))
-      ))
-  )
+function matchingRows<Row>(
+  rows: ReadonlyMap<string, Row>,
+  count: number,
+  idOf: (row: Row) => string
+) {
+  let index: Map<string, Row[]> | undefined
+  return (id: string) => {
+    if (count === 1) {
+      return [...rows.values()].filter((row) => idOf(row) === id)
+    }
+    index ??= groupedBy([...rows.values()], idOf)
+    return index.get(id) ?? []
+  }
 }
 
 function settle(installed: DesktopSidebarFeed): void {
-  const writes = layer.writes.filter((write) => !writeShown(write, installed))
-  const created = layer.created.filter((entry) => !createdShown(entry, installed))
+  const count = layer.writes.length + layer.created.length
+  if (!count) {
+    return
+  }
+  const { workspaces, pairedServerRows } = installed.domains
+  const servers = matchingRows(pairedServerRows, count, (row) => row.worktreeId)
+  const local = matchingRows(workspaces, layer.created.length, (row) => row.id)
+  /** Local writes answer after main applies them, so post-answer reads show them. Server rows arrive later through change events; retain optimistic writes until their values echo. */
+  const writes = layer.writes.filter(
+    (write) =>
+      !answered(write, installed) ||
+      (pairedServerRows.size > 0 &&
+        servers(write.worktreeId).some(
+          (row) =>
+            targetsHost(write, serverRowHostId(row)) &&
+            ROW_WRITE_FIELDS.some(
+              (field) => field in write.values && row[field] !== write.values[field]
+            )
+        ))
+  )
+  /** Main announces a new workspace after it answers the create, so it holds until main lists it. */
+  const created = layer.created.filter(
+    (entry) =>
+      !answered(entry, installed) ||
+      (!local(entry.worktreeId).some((row) =>
+        targetsHost(entry, normalizeExecutionHostId(row.hostId))
+      ) &&
+        !servers(entry.worktreeId).some((row) => targetsHost(entry, serverRowHostId(row))))
+  )
   if (writes.length !== layer.writes.length || created.length !== layer.created.length) {
     publish({ writes, created })
   }
 }
 
 /** Marks operations answered and reads main again; drops whichever main still has not shown later. */
-function answer<Entry extends PendingRow>(
-  opIds: ReadonlySet<number>,
-  pick: (pending: SidebarPendingLayer) => readonly Entry[],
-  put: (pending: SidebarPendingLayer, next: readonly Entry[]) => SidebarPendingLayer
-): void {
+function answer(opIds: ReadonlySet<number>, key: keyof SidebarPendingLayer): void {
   const answeredBy = refreshDesktopSidebarFeed()
-  const ours = (entry: Entry): boolean => opIds.has(entry.opId)
-  publish(
-    put(
-      layer,
-      pick(layer).map((entry) => (ours(entry) ? { ...entry, answeredBy } : entry))
-    )
-  )
+  const ours = (entry: PendingRow): boolean => opIds.has(entry.opId)
+  publish({
+    ...layer,
+    [key]: layer[key].map((entry) => (ours(entry) ? { ...entry, answeredBy } : entry))
+  })
   setTimeout(() => {
-    if (pick(layer).some(ours)) {
+    if (layer[key].some(ours)) {
       console.warn('[sidebar] main never showed a pending sidebar change; showing main’s value')
-      publish(
-        put(
-          layer,
-          pick(layer).filter((entry) => !ours(entry))
-        )
-      )
+      publish({ ...layer, [key]: layer[key].filter((entry) => !ours(entry)) })
     }
   }, PENDING_LIMIT_MS)
 }
@@ -162,22 +167,20 @@ function startSettling(): void {
   detachSettlement ??= onDesktopSidebarFeedInstalled(settle)
 }
 
-function copyField<Field extends RowWriteField>(
-  to: RowWriteValues,
-  from: RowWriteValues,
-  field: Field
-): void {
-  to[field] = from[field]
-}
-
 function pickRowFields(
   from: RowWriteValues,
   keep: (field: RowWriteField) => boolean
 ): RowWriteValues | null {
   const values: RowWriteValues = {}
   const fields = ROW_WRITE_FIELDS.filter((field) => field in from && keep(field))
-  fields.forEach((field) => copyField(values, from, field))
+  fields.forEach(<Field extends RowWriteField>(field: Field) => {
+    values[field] = from[field]
+  })
   return fields.length > 0 ? values : null
+}
+
+function writeKey(write: PendingRow): string {
+  return composeWorktreeHostIdentity(write.hostId ?? undefined, write.worktreeId)
 }
 
 /** Earlier writes give up the fields a newer write to the same row sets, so the newest shows. */
@@ -185,16 +188,20 @@ function supersede(
   writes: readonly PendingRowWrite[],
   newer: readonly PendingRowWrite[]
 ): PendingRowWrite[] {
+  if (writes.length === 0) {
+    return []
+  }
+  const fieldsByRow = new Map<string, RowWriteValues>()
+  for (const write of newer) {
+    const key = writeKey(write)
+    fieldsByRow.set(key, { ...fieldsByRow.get(key), ...write.values })
+  }
   return writes.flatMap((write) => {
-    const covered = newer.filter(
-      (next) => next.worktreeId === write.worktreeId && next.hostId === write.hostId
-    )
-    if (covered.length === 0) {
+    const covered = fieldsByRow.get(writeKey(write))
+    if (!covered) {
       return [write]
     }
-    const values = pickRowFields(write.values, (field) =>
-      covered.every((next) => !(field in next.values))
-    )
+    const values = pickRowFields(write.values, (field) => !(field in covered))
     return values ? [{ ...write, values }] : []
   })
 }
@@ -209,7 +216,7 @@ export function withPendingSidebarRowWrites<T>(
   }
   const added = readWrites().flatMap((write): PendingRowWrite[] => {
     const values = pickRowFields(write.updates, () => true)
-    const hostId = parseExecutionHostId(write.executionHostId)?.id ?? null
+    const hostId = normalizeExecutionHostId(write.executionHostId)
     return values
       ? [{ opId: ++lastOpId, worktreeId: write.worktreeId, hostId, values, answeredBy: null }]
       : []
@@ -222,12 +229,7 @@ export function withPendingSidebarRowWrites<T>(
   // A write that never answers stays shown, as the store keeps its own optimistic value.
   const running = operation()
   const opIds = new Set(added.map((write) => write.opId))
-  const settleAdded = (): void =>
-    answer(
-      opIds,
-      (pending) => pending.writes,
-      (pending, next) => ({ ...pending, writes: next })
-    )
+  const settleAdded = (): void => answer(opIds, 'writes')
   void running.then(settleAdded, settleAdded)
   return running
 }
@@ -244,32 +246,26 @@ export function holdCreatedSidebarWorkspace(workspace: CreatedWorkspace): void {
           folderWorkspaceKey(workspace.folderWorkspace.id),
           getFolderWorkspaceWorktreeHostId(workspace.folderWorkspace)
         ]
-  const host = parseExecutionHostId(rawHostId)
   const entry = {
     opId: ++lastOpId,
     worktreeId,
-    hostId: host?.id ?? null,
+    hostId: normalizeExecutionHostId(rawHostId),
     workspace,
     answeredBy: null
   }
   startSettling()
   publish({ ...layer, created: [...layer.created, entry] })
-  answer(
-    new Set([entry.opId]),
-    (pending) => pending.created,
-    (pending, next) => ({ ...pending, created: next })
-  )
+  answer(new Set([entry.opId]), 'created')
 }
 
 function patch<Row extends Partial<Pick<WorkspaceRow, RowWriteField>>>(
   row: Row,
-  id: string,
   hostId: ExecutionHostId | null,
   writes: readonly PendingRowWrite[]
 ): Row {
   let patched = row
   for (const write of writes) {
-    if (targets(write, id, hostId)) {
+    if (targetsHost(write, hostId)) {
       patched = { ...patched, ...write.values }
     }
   }
@@ -308,21 +304,24 @@ export function overlaySidebarPendingLayer(
       'folderWorkspace' in workspace ? [workspace.folderWorkspace] : []
     )
   }
-  const workspaces = withMissing(domains.workspaces, buildWorkspaceRows(createdCatalog))
+  const workspaces = created.length
+    ? withMissing(domains.workspaces, buildWorkspaceRows(createdCatalog))
+    : new Map(domains.workspaces)
   // Main lists a paired server's new row only once the server's own list reaches it.
-  const pairedServerRows = withMissing(
-    domains.pairedServerRows,
-    buildPairedServerRows(createdCatalog)
-  )
-  const touched = new Set(writes.map((write) => write.worktreeId))
+  const pairedServerRows = created.length
+    ? withMissing(domains.pairedServerRows, buildPairedServerRows(createdCatalog))
+    : new Map(domains.pairedServerRows)
+  const writesById = groupedBy(writes, (write) => write.worktreeId)
   for (const [identity, row] of workspaces) {
-    if (touched.has(row.id)) {
-      workspaces.set(identity, patch(row, row.id, rowHostId(row), writes))
+    const updates = writesById.get(row.id)
+    if (updates) {
+      workspaces.set(identity, patch(row, normalizeExecutionHostId(row.hostId), updates))
     }
   }
   for (const [key, row] of pairedServerRows) {
-    if (touched.has(row.worktreeId)) {
-      pairedServerRows.set(key, patch(row, row.worktreeId, serverRowHostId(row), writes))
+    const updates = writesById.get(row.worktreeId)
+    if (updates) {
+      pairedServerRows.set(key, patch(row, serverRowHostId(row), updates))
     }
   }
   return { ...domains, workspaces, pairedServerRows }

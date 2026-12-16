@@ -1,14 +1,11 @@
-import type { RgOutputMode } from './quick-open-filter'
+import { isAbsoluteQuickOpenRgLine, type RgOutputMode } from './quick-open-filter'
 
 export function getQuickOpenRgOutputMode(
   rawLine: string,
   translatedLine: string,
   rootPath: string
 ): RgOutputMode {
-  return translatedLine !== rawLine ||
-    rawLine.startsWith('/') ||
-    /^[A-Za-z]:[\\/]/.test(rawLine) ||
-    rawLine.startsWith('\\\\')
+  return isAbsoluteQuickOpenRgLine(rawLine, translatedLine)
     ? { kind: 'absolute', rootPath }
     : { kind: 'cwd-relative' }
 }

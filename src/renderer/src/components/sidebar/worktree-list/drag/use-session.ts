@@ -30,6 +30,7 @@ import {
 } from './groups'
 import type { WorktreeItemRow } from '../listing/renderable-rows'
 import { getNaturalWorktreeKeys } from '../listing/natural-worktree-keys'
+import { getSortedWorktreeRankIndex } from '../listing/visible-worktree-indexes'
 import {
   composeWorktreeHostIdentity,
   getWorktreeHostIdentity,
@@ -130,7 +131,7 @@ export function useWorktreeDragSession(args: {
       if (!group) {
         return reorderDraggedKeys
       }
-      const unitKeys = new Set(group.worktreeIds)
+      const unitKeys = getSortedWorktreeRankIndex(group.worktreeIds)
       const filtered = reorderDraggedKeys.filter((key) => unitKeys.has(key))
       return filtered.length > 0 ? filtered : reorderDraggedKeys
     },

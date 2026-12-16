@@ -1,25 +1,44 @@
 import type { WorktreeOperationOwnerRecord } from './worktree-operation-route'
+import type { WorktreeRuntimeOwnerState } from './worktree-runtime-owner-state'
+import {
+  sameWorkspaceDataExceptActivity,
+  workspaceActivityRevisionOf
+} from '@/store/workspaces/catalog/workspace-activity-revision'
+import {
+  selectDetectedWorktreesByRepo,
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 
 type WorktreeOwnerRows = Record<string, readonly WorktreeOperationOwnerRecord[]>
+type DetectedOwnerRows = NonNullable<WorktreeRuntimeOwnerState['detectedWorktreesByRepo']>
+type OwnerRowCatalog = Readonly<
+  Record<string, WorktreeOwnerRows[string] | DetectedOwnerRows[string]>
+>
 
-const ownerRowTokens = new WeakMap<WorktreeOwnerRows, object>()
+const ownerRowTokens = new WeakMap<OwnerRowCatalog, object>()
 // Weak so a removed catalog isn't pinned when nothing tokenizes a newer map.
 let lastOwnerRows: { rows: WeakRef<WorktreeOwnerRows>; token: object } | null = null
 
-function sameOwner(a: WorktreeOperationOwnerRecord, b: WorktreeOperationOwnerRecord): boolean {
+export function sameWorktreeRowOwner(
+  a: WorktreeOperationOwnerRecord,
+  b: WorktreeOperationOwnerRecord
+): boolean {
   // Every owner field, so a new one cannot be silently left out of the comparison.
   const fields: { [K in keyof Required<WorktreeOperationOwnerRecord>]: boolean } = {
     id: a.id === b.id,
     repoId: a.repoId === b.repoId,
-    hostId: (a.hostId ?? null) === (b.hostId ?? null),
-    runtimeOwnerEnvironmentId:
-      (a.runtimeOwnerEnvironmentId ?? null) === (b.runtimeOwnerEnvironmentId ?? null)
+    hostId: a.hostId === b.hostId,
+    runtimeOwnerEnvironmentId: a.runtimeOwnerEnvironmentId === b.runtimeOwnerEnvironmentId
   }
   return fields.id && fields.repoId && fields.hostId && fields.runtimeOwnerEnvironmentId
 }
 
 /** Identity-first walk: a patch usually reuses every bucket and row but one, so this stays allocation-free on the hot path. */
 function sameOwnerRows(a: WorktreeOwnerRows, b: WorktreeOwnerRows): boolean {
+  if (sameWorkspaceDataExceptActivity(a, b)) {
+    return true
+  }
   const aBuckets = Object.keys(a)
   const bBuckets = Object.keys(b)
   if (aBuckets.length !== bBuckets.length) {
@@ -41,7 +60,7 @@ function sameOwnerRows(a: WorktreeOwnerRows, b: WorktreeOwnerRows): boolean {
     for (let rowIndex = 0; rowIndex < aRows.length; rowIndex++) {
       const aRow = aRows[rowIndex]
       const bRow = bRows[rowIndex]
-      if (aRow !== bRow && !sameOwner(aRow, bRow)) {
+      if (aRow !== bRow && !sameWorktreeRowOwner(aRow, bRow)) {
         return false
       }
     }
@@ -65,4 +84,41 @@ export function worktreeOwnerRowsTokenOf(worktreesByRepo: WorktreeOwnerRows | un
     ownerRowTokens.set(worktreesByRepo, token)
   }
   return token
+}
+
+type OwnerCatalogs = Pick<
+  WorktreeRuntimeOwnerState,
+  'worktreesByRepo' | 'detectedWorktreesByRepo' | 'folderWorkspaces'
+>
+
+function ownerTokenOf(rows: OwnerRowCatalog): object {
+  let token = ownerRowTokens.get(rows)
+  if (!token) {
+    token = {}
+    ownerRowTokens.set(rows, token)
+  }
+  return token
+}
+
+export function hasWorktreeOwnerToken(rows: OwnerRowCatalog): boolean {
+  return ownerRowTokens.has(rows)
+}
+
+export function carryWorktreeOwnerToken(previous: OwnerRowCatalog, next: OwnerRowCatalog): void {
+  ownerRowTokens.set(next, ownerTokenOf(previous))
+}
+
+export function workspaceOwnerInputToken<T extends OwnerCatalogs>(state: T, key: keyof T): unknown {
+  if (key === 'worktreesByRepo') {
+    return worktreeOwnerRowsTokenOf(selectWorktreesByRepo(state))
+  }
+  if (key === 'detectedWorktreesByRepo') {
+    const catalog = selectDetectedWorktreesByRepo(state)
+    return catalog && ownerTokenOf(catalog)
+  }
+  if (key === 'folderWorkspaces') {
+    const catalog = selectFolderWorkspaces(state)
+    return catalog && workspaceActivityRevisionOf(catalog)
+  }
+  return state[key]
 }

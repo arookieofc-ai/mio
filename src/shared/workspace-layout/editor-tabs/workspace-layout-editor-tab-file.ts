@@ -142,15 +142,24 @@ export function editorTabFile<F extends FileOwner>(
   return indices.length > 0 ? files?.[indices[0]!] : undefined
 }
 
+export function editorTabMatchKey<F extends FileOwner>(
+  workspace: EditorWorkspace<F>,
+  entityId: string
+): F | string | undefined {
+  return MIO_LAYOUT_OWNER_IS_MAIN ? editorTabFile(workspace, entityId) : entityId
+}
+
+export function editorFileMatchKey<F extends FileOwner>(file: F): F | string {
+  return MIO_LAYOUT_OWNER_IS_MAIN ? file : file.filePath
+}
+
 /** Whether an editor file id names this record, as `editorTabFile` resolves it. */
 export function editorTabNamesFile<F extends FileOwner>(
   workspace: EditorWorkspace<F>,
   entityId: string,
   file: F
 ): boolean {
-  return MIO_LAYOUT_OWNER_IS_MAIN
-    ? editorTabFile(workspace, entityId) === file
-    : editorTabShowsFile(entityId, file, workspace.worktreeId)
+  return editorTabMatchKey(workspace, entityId) === editorFileMatchKey(file)
 }
 
 /** A bare path belongs to only one owner; among matching records, skip those already claimed by an owned-ID tab. */

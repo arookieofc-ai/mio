@@ -205,10 +205,11 @@ export function buildNativeChatTranscript(
       })
     }
   }
-  for (const [index, message] of messages.entries()) {
+  for (let index = 0; index < messages.length; index++) {
     if (quiet.rows.has(index)) {
       continue
     }
+    const message = messages[index]!
     pushHeadsBefore(message)
     const turnKey = turnKeys[index]
     const receipt = receipts.get(message.id)
@@ -237,7 +238,7 @@ export function buildNativeChatTranscript(
         foldRows[index]!.draws &&
         message.id !== liveReasoningId)
     if (drawsRow || status || openedPullRequests) {
-      slots.push({
+      const slot: NativeChatMessageSlot = {
         kind: 'message',
         message,
         turnKey,
@@ -246,21 +247,28 @@ export function buildNativeChatTranscript(
         receipt,
         status: status ?? undefined,
         statusAbove: bar?.above === true && status !== undefined,
-        ...(leaving.rows.has(index)
-          ? { leaving: 'row' as const }
-          : status !== undefined && leaving.turns.has(turnKey!) && { leaving: 'bar' as const }),
         folded,
         drawsMessage: drawsRow,
         turnFolds: turnKey !== undefined && foldableTurnKeys.has(turnKey),
-        ...(turnKey !== undefined && automationTurns.has(turnKey) && { inAutomationTurn: true }),
-        ...(turnKey !== undefined && actingTurns.has(turnKey) && { inActingTurn: true }),
         openedPullRequests,
         estimatedHeight: nativeChatMessageSlotHeight(
           message,
           { receipt, status: status ?? undefined, openedPullRequests, folded },
           typography
         )
-      })
+      }
+      if (leaving.rows.has(index)) {
+        slot.leaving = 'row'
+      } else if (status !== undefined && leaving.turns.has(turnKey!)) {
+        slot.leaving = 'bar'
+      }
+      if (turnKey !== undefined && automationTurns.has(turnKey)) {
+        slot.inAutomationTurn = true
+      }
+      if (turnKey !== undefined && actingTurns.has(turnKey)) {
+        slot.inActingTurn = true
+      }
+      slots.push(slot)
     }
   }
   pushHeadsBefore(undefined)

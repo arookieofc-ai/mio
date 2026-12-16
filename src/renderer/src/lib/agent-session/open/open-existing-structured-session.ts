@@ -6,7 +6,6 @@ import type {
   StructuredSessionOpenSource,
   StructuredSessionOpenResult,
   StructuredSessionOpenDeps,
-  StructuredSessionOpenInventoryRecheck,
   StructuredSessionOpenTarget,
   StructuredSessionOpenTab
 } from '../../../../../shared/agent-session/view/open-structured-agent-session'
@@ -49,7 +48,7 @@ export type StructuredSessionOpenAdapterDeps = {
     worktreeId: string
     sessionId: string
     target?: RuntimeClientTarget
-  }) => Promise<StructuredSessionRevealOutcome | StructuredSessionOpenInventoryRecheck>
+  }) => Promise<StructuredSessionRevealOutcome>
   current?: () => boolean
   signal?: AbortSignal
 }
@@ -244,7 +243,17 @@ async function executeDesktopStructuredSession(
           { signal: deps.signal }
         )
       } catch (error) {
-        return structuredSessionOpenFailure(error)
+        const failure = structuredSessionOpenFailure(error)
+        if (
+          source.kind === 'history' &&
+          owner.kind === 'local' &&
+          failure.reason === 'unreachable' &&
+          !deps.signal?.aborted
+        ) {
+          const { workspaceId, sessionId } = source.structuredSession
+          return { recheck: { worktreeId: workspaceId, sessionId }, failure }
+        }
+        return failure
       }
     }
   let minimumReceivedFrame: number | undefined

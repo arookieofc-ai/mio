@@ -1,4 +1,5 @@
 import { moveWorktreeIdsWithinGroup } from './worktree-manual-order'
+import { getSortedWorktreeRankIndex } from '../listing/visible-worktree-indexes'
 
 export type WorktreeDragPreviewRect = {
   worktreeId: string
@@ -74,7 +75,7 @@ export type WorktreeDragPreviewLayout = {
   placeholderTop: number | null
 }
 
-export function buildWorktreeDragPreviewOffsets(args: {
+type PreviewArgs = {
   groupIds: readonly string[]
   draggedIds: readonly string[]
   draggingWorktreeId?: string | null
@@ -82,15 +83,58 @@ export function buildWorktreeDragPreviewOffsets(args: {
   fallbackGap?: number
   dropIndex: number
   rects: readonly WorktreeDragPreviewRect[]
-}): WorktreeDragPreviewLayout {
-  const rects = args.rects.map((rect) => ({ ...rect, bottom: rect.layoutBottom ?? rect.bottom }))
+}
+
+function previewSource(args: PreviewArgs, ranks: ReadonlyMap<string, number>, drop: number) {
+  if (args.draggedIds.length === 1) {
+    return ranks.get(args.draggedIds[0])
+  }
+  const selected = new Set<number>()
+  let first = args.groupIds.length
+  let last = -1
+  for (const id of args.draggedIds) {
+    const rank = ranks.get(id)
+    if (rank !== undefined) {
+      selected.add(rank)
+      first = Math.min(first, rank)
+      last = Math.max(last, rank)
+    }
+  }
+  if (!selected.size || (last - first + 1 === selected.size && drop >= first && drop <= last + 1)) {
+    return undefined
+  }
+  const active = args.draggingWorktreeId ? ranks.get(args.draggingWorktreeId) : undefined
+  return active !== undefined && selected.has(active) ? active : first
+}
+
+function previewOrder(args: PreviewArgs, ranks: ReadonlyMap<string, number>) {
+  if (ranks.size === args.groupIds.length && !ranks.has('') && Number.isInteger(args.dropIndex)) {
+    const drop = Math.max(0, Math.min(args.groupIds.length, args.dropIndex))
+    const from = previewSource(args, ranks, drop)
+    if (from === undefined) {
+      return null
+    }
+    const to = drop > from ? drop - 1 : drop
+    if (from === to) {
+      return null
+    }
+    const nextIndex = (key: string) => {
+      const index = ranks.get(key)!
+      if (index === from) {
+        return to
+      }
+      const remaining = index > from ? index - 1 : index
+      return remaining >= to ? remaining + 1 : remaining
+    }
+    return { id: args.groupIds[from], nextIndex, from }
+  }
   const committedNextIds = moveWorktreeIdsWithinGroup(
     args.groupIds,
     args.draggedIds,
     args.dropIndex
   )
   if (arraysEqual(committedNextIds, args.groupIds)) {
-    return { offsets: new Map(), placeholderTop: null }
+    return null
   }
 
   // Advertise large-batch insertion without opening a gap that makes the whole sidebar jump.
@@ -101,17 +145,40 @@ export function buildWorktreeDragPreviewOffsets(args: {
   )
   const nextIds = moveWorktreeIdsWithinGroup(args.groupIds, layoutDraggedIds, args.dropIndex)
   if (arraysEqual(nextIds, args.groupIds)) {
+    return null
+  }
+  return { id: layoutDraggedIds[0] ?? null, nextIds }
+}
+
+function advanceUnmeasured(top: number, stride: number, count: number): number {
+  if (count === 0) {
+    return top
+  }
+  const distance = stride * count
+  if (
+    Number.isSafeInteger(top) &&
+    Number.isSafeInteger(stride) &&
+    Number.isSafeInteger(distance) &&
+    Number.isSafeInteger(top + distance)
+  ) {
+    return top + distance
+  }
+  for (let index = 0; index < count; index++) {
+    top += stride
+  }
+  return top
+}
+
+export function buildWorktreeDragPreviewOffsets(args: PreviewArgs): WorktreeDragPreviewLayout {
+  const ranks = getSortedWorktreeRankIndex(args.groupIds)
+  const order = previewOrder(args, ranks)
+  if (!order) {
     return { offsets: new Map(), placeholderTop: null }
   }
-
-  const draggedSet = new Set(layoutDraggedIds)
-  const newIndexById = new Map<string, number>()
-  nextIds.forEach((id, index) => newIndexById.set(id, index))
-
-  const groupIdSet = new Set(args.groupIds)
+  const rects = args.rects.map((rect) => ({ ...rect, bottom: rect.layoutBottom ?? rect.bottom }))
   const rectById = new Map<string, WorktreeDragPreviewRect>()
   for (const rect of rects) {
-    if (groupIdSet.has(rect.worktreeId)) {
+    if (ranks.has(rect.worktreeId)) {
       rectById.set(rect.worktreeId, rect)
     }
   }
@@ -124,10 +191,14 @@ export function buildWorktreeDragPreviewOffsets(args: {
       : 0
   const fallbackStride = getFallbackStride(rects, defaultGap)
   const fallbackGap = getFallbackGap(rects, defaultGap)
-  const groupRects = args.groupIds.flatMap((id) => {
-    const rect = rectById.get(id)
-    return rect ? [rect] : []
-  })
+  const groupRects = order.nextIndex
+    ? [...rectById.values()].sort(
+        (left, right) => ranks.get(left.worktreeId)! - ranks.get(right.worktreeId)!
+      )
+    : args.groupIds.flatMap((id) => {
+        const rect = rectById.get(id)
+        return rect ? [rect] : []
+      })
   const fallbackHeight = Math.max(0, fallbackStride - fallbackGap)
   const gapAfterById = new Map<string, number>()
   for (let index = 0; index < groupRects.length; index++) {
@@ -141,7 +212,7 @@ export function buildWorktreeDragPreviewOffsets(args: {
     )
   }
 
-  const previewDraggedId = layoutDraggedIds[0] ?? null
+  const previewDraggedId = order.id
   const draggedPreviewHeight =
     previewDraggedId === args.draggingWorktreeId &&
     typeof args.draggedPreviewHeight === 'number' &&
@@ -162,7 +233,21 @@ export function buildWorktreeDragPreviewOffsets(args: {
 
   const firstGroupRect = groupRects[0]
   let baseTop = firstGroupRect?.top ?? 0
-  if (firstGroupRect) {
+  const unmeasuredStride = fallbackHeight + fallbackGap
+  if (
+    firstGroupRect &&
+    order.nextIndex &&
+    firstGroupRect.groupIndex === ranks.get(firstGroupRect.worktreeId)
+  ) {
+    const count = firstGroupRect.groupIndex
+    if (order.from < count) {
+      baseTop = advanceUnmeasured(baseTop, -unmeasuredStride, order.from)
+      baseTop -= getStride(order.id)
+      baseTop = advanceUnmeasured(baseTop, -unmeasuredStride, count - order.from - 1)
+    } else {
+      baseTop = advanceUnmeasured(baseTop, -unmeasuredStride, count)
+    }
+  } else if (firstGroupRect) {
     // Virtualized leading rows are unmounted; recover the full-list origin from the first rendered row.
     for (let index = 0; index < firstGroupRect.groupIndex; index++) {
       const id = args.groupIds[index]
@@ -174,29 +259,44 @@ export function buildWorktreeDragPreviewOffsets(args: {
 
   const targetTopById = new Map<string, number>()
   let nextTop = baseTop
-  // Lineage units vary in height; replay measured strides instead of reusing old slot tops.
-  for (const id of nextIds) {
-    targetTopById.set(id, nextTop)
-    nextTop += getStride(id)
+  if (order.nextIndex) {
+    const { nextIndex, id } = order
+    const measured = [...rectById.keys()]
+    if (!rectById.has(id)) {
+      measured.push(id)
+    }
+    measured.sort((left, right) => nextIndex(left) - nextIndex(right))
+    let cursor = 0
+    for (const key of measured) {
+      const index = nextIndex(key)
+      nextTop = advanceUnmeasured(nextTop, unmeasuredStride, index - cursor)
+      targetTopById.set(key, nextTop)
+      nextTop += getStride(key)
+      cursor = index + 1
+    }
+  } else {
+    for (const id of order.nextIds) {
+      targetTopById.set(id, nextTop)
+      nextTop += getStride(id)
+    }
   }
 
   const offsets = new Map<string, number>()
   for (const rect of rects) {
-    if (draggedSet.has(rect.worktreeId)) {
+    if (rect.worktreeId === previewDraggedId) {
       continue
     }
-    const newIndex = newIndexById.get(rect.worktreeId)
-    if (newIndex === undefined) {
+    const top = targetTopById.get(rect.worktreeId)
+    if (top === undefined) {
       continue
     }
-    const fallbackTop = rect.top + (newIndex - rect.groupIndex) * fallbackStride
-    const offset = (targetTopById.get(rect.worktreeId) ?? fallbackTop) - rect.top
+    const offset = top - rect.top
     if (Math.abs(offset) >= 0.5) {
       offsets.set(rect.worktreeId, offset)
     }
   }
   return {
     offsets,
-    placeholderTop: targetTopById.get(layoutDraggedIds[0] ?? '') ?? null
+    placeholderTop: targetTopById.get(previewDraggedId ?? '') ?? null
   }
 }

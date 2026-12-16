@@ -29,12 +29,24 @@ export function buildMobileDiffLines(
   const originalLines = splitDiffLines(originalContent)
   const modifiedLines = splitDiffLines(modifiedContent)
   // Desktop's diff hides leading/trailing-whitespace-only edits unless whitespace is shown.
-  const originalKeys = options?.ignoreTrimWhitespace
-    ? originalLines.map((line) => line.trim())
-    : originalLines
-  const modifiedKeys = options?.ignoreTrimWhitespace
-    ? modifiedLines.map((line) => line.trim())
-    : modifiedLines
+  let originalKeys = originalLines
+  let modifiedKeys = modifiedLines
+  if (options?.ignoreTrimWhitespace) {
+    if (originalLines.length === modifiedLines.length) {
+      originalKeys = originalLines.slice()
+      modifiedKeys = modifiedLines.slice()
+      for (let index = 0; index < originalLines.length; index++) {
+        const original = originalLines[index]
+        const modified = modifiedLines[index]
+        const key = original.trim()
+        originalKeys[index] = key
+        modifiedKeys[index] = original === modified ? key : modified.trim()
+      }
+    } else {
+      originalKeys = originalLines.map((line) => line.trim())
+      modifiedKeys = modifiedLines.map((line) => line.trim())
+    }
+  }
   const changes =
     (originalKeys.length + 1) * (modifiedKeys.length + 1) <= MAX_DIFF_CELLS
       ? buildExactLineChanges(originalKeys, modifiedKeys)

@@ -2,6 +2,7 @@ import { editFilesFromBeginPatch, unwrapBeginPatch } from './native-chat-begin-p
 import { editLinesFromContents } from './native-chat-edit-lcs'
 import {
   finalizeEditFile,
+  MAX_EDIT_LINES,
   pushEditGap,
   type NativeChatEditFile,
   type NativeChatEditLine
@@ -51,6 +52,9 @@ function linesFromEditPatch(patch: NativeChatEditPatch): NativeChatEditLine[] {
     let oldNo = hunk.oldStart
     let newNo = hunk.newStart
     for (const raw of hunk.lines) {
+      if (lines.length > MAX_EDIT_LINES) {
+        return lines
+      }
       // `\ No newline at end of file` annotates the previous row; it is not a file line.
       if (raw.startsWith('\\')) {
         continue
@@ -105,9 +109,19 @@ function multiEditFiles(input: Record<string, unknown>, path: string): NativeCha
     }
     // Each entry is its own snippet, so it starts a new region.
     pushEditGap(lines)
-    const diffed = editLinesFromContents(oldString ?? '', newString ?? '')
+    if (lines.length > MAX_EDIT_LINES) {
+      break
+    }
+    const diffed = editLinesFromContents(
+      oldString ?? '',
+      newString ?? '',
+      MAX_EDIT_LINES - lines.length
+    )
     lines.push(...diffed.lines)
     truncated ||= diffed.truncated
+    if (truncated && lines.length === MAX_EDIT_LINES) {
+      break
+    }
   }
   if (lines.length === 0) {
     return null
@@ -153,7 +167,7 @@ function claudeEditFiles(
   if (oldString === null && newString === null) {
     return null
   }
-  const diffed = editLinesFromContents(oldString ?? '', newString ?? content ?? '')
+  const diffed = editLinesFromContents(oldString ?? '', newString ?? content ?? '', MAX_EDIT_LINES)
   return [
     finalizeEditFile({
       path,

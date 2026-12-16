@@ -17,14 +17,18 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { getIndexedWorktreesById } from '../listing/worktree-catalog-index'
+import { getIndexedWorktreeById, getIndexedWorktreesById } from '../listing/worktree-catalog-index'
+import {
+  selectDetectedWorktreesByRepo,
+  selectWorktreesByRepo
+} from '../../../workspaces/catalog/workspace-record-fields'
 
 function getKnownOwnerHostIds(
   state: ReturnType<WorktreeSliceGet>,
   worktreeId: string
 ): ExecutionHostId[] {
   const hostIds = new Set<ExecutionHostId>()
-  for (const worktree of getIndexedWorktreesById(state.worktreesByRepo, worktreeId)) {
+  for (const worktree of getIndexedWorktreesById(selectWorktreesByRepo(state), worktreeId)) {
     const hostId = parseExecutionHostId(worktree.hostId)?.id
     if (hostId) {
       hostIds.add(hostId)
@@ -32,6 +36,7 @@ function getKnownOwnerHostIds(
   }
   return [...hostIds]
 }
+
 export function createUpdateWorktreesMeta(
   set: WorktreeSliceSet,
   get: WorktreeSliceGet
@@ -63,19 +68,20 @@ export function createUpdateWorktreesMeta(
 
     set((s) => {
       const changes = gitWorktreeUpdates.map(prepareWorktreeMetaUpdate)
+      const visible = selectWorktreesByRepo(s)
+      const detected = selectDetectedWorktreesByRepo(s)
       const { nextWorktrees, nextDetectedWorktrees } = applyWorktreeCatalogMetaBatch(
-        s.worktreesByRepo,
-        s.detectedWorktreesByRepo,
+        visible,
+        detected,
         changes
       )
-      return nextWorktrees === s.worktreesByRepo &&
-        nextDetectedWorktrees === s.detectedWorktreesByRepo
+      return nextWorktrees === visible && nextDetectedWorktrees === detected
         ? s
         : {
-            ...(nextWorktrees !== s.worktreesByRepo
+            ...(nextWorktrees !== visible
               ? { worktreesByRepo: nextWorktrees, sortEpoch: s.sortEpoch + 1 }
               : {}),
-            ...(nextDetectedWorktrees !== s.detectedWorktreesByRepo
+            ...(nextDetectedWorktrees !== detected
               ? { detectedWorktreesByRepo: nextDetectedWorktrees }
               : {})
           }
@@ -88,29 +94,35 @@ export function createUpdateWorktreesMeta(
       ...gitWorktreeUpdates.map(async ({ worktreeId, updates, executionHostId }) => {
         try {
           const state = get()
-          const ownerHostIds = executionHostId
-            ? [executionHostId]
-            : getKnownOwnerHostIds(state, worktreeId)
+          const catalog = selectWorktreesByRepo(state)
+          const persistForHost = (hostId: ExecutionHostId): Promise<void> => {
+            const first = getIndexedWorktreeById(catalog, worktreeId)
+            const worktree =
+              first?.hostId === hostId
+                ? first
+                : getIndexedWorktreesById(catalog, worktreeId).find(
+                    (candidate) => candidate.hostId === hostId
+                  )
+            return persistWorktreeMeta(
+              runtimeTargetForWorktreeOwner(state, worktreeId, hostId),
+              worktreeId,
+              updates,
+              hostId,
+              worktree?.identity?.key
+            )
+          }
+          if (executionHostId) {
+            await persistForHost(executionHostId)
+            return
+          }
+          const ownerHostIds = getKnownOwnerHostIds(state, worktreeId)
           await (ownerHostIds.length === 0
             ? persistWorktreeMeta(
                 runtimeTargetForWorktreeOwner(state, worktreeId),
                 worktreeId,
                 updates
               )
-            : Promise.all(
-                ownerHostIds.map((hostId) => {
-                  const worktree = getIndexedWorktreesById(state.worktreesByRepo, worktreeId).find(
-                    (candidate) => candidate.hostId === hostId
-                  )
-                  return persistWorktreeMeta(
-                    runtimeTargetForWorktreeOwner(state, worktreeId, hostId),
-                    worktreeId,
-                    updates,
-                    hostId,
-                    worktree?.identity?.key
-                  )
-                })
-              ))
+            : Promise.all(ownerHostIds.map(persistForHost)))
         } catch (err) {
           if (isRuntimeSelectorNotFoundError(err)) {
             void get().fetchWorktrees(getRepoIdFromWorktreeId(worktreeId))

@@ -107,9 +107,8 @@ export function moveWorktreeIdsWithinGroup(
 
   const remaining = groupIds.filter((id) => !draggedSet.has(id))
   const insertAt = Math.max(0, Math.min(remaining.length, boundedDropIndex - removedBeforeDrop))
-  const next = remaining.slice()
-  insertWorktreeIds(next, insertAt, orderedDraggedIds)
-  return next
+  insertWorktreeIds(remaining, insertAt, orderedDraggedIds)
+  return remaining
 }
 
 export function buildManualOrderUpdatesForVisibleGroups(args: {
@@ -169,19 +168,16 @@ export function buildManualOrderUpdatesForGroupDrop(args: {
   orderedIds: string[]
   updates: Map<string, WorktreeManualOrderUpdate>
 } {
-  const draggedSet = new Set<string>()
-  for (const id of args.draggedIds) {
-    draggedSet.add(id)
-  }
-
-  const orderedDraggedIds: string[] = []
+  const draggedSet = new Set(args.draggedIds)
+  const visibleDragged = new Set<string>()
   for (const group of args.groups) {
     for (const id of group.worktreeIds) {
-      if (draggedSet.has(id) && !orderedDraggedIds.includes(id)) {
-        orderedDraggedIds.push(id)
+      if (draggedSet.has(id)) {
+        visibleDragged.add(id)
       }
     }
   }
+  const orderedDraggedIds = [...visibleDragged]
   if (orderedDraggedIds.length === 0) {
     return {
       changed: false,

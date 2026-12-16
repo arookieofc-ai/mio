@@ -11,23 +11,46 @@ export function copyNameCandidate(originalName: string, copy: number): string {
   )
 }
 
+function checkedCopyName(originalName: string, counter: number): string {
+  if (counter >= 10000) {
+    throw new Error(
+      `Could not generate a unique name for '${originalName}' after ${counter} attempts`
+    )
+  }
+  return counter === 0 ? originalName : copyNameCandidate(originalName, counter)
+}
+
 /** Choose the first free sibling: name.ext, name copy.ext, name copy 2.ext. */
 export async function deconflictCopyName(
   originalName: string,
   isTaken: (name: string) => Promise<boolean>
 ): Promise<string> {
-  if (!(await isTaken(originalName))) {
-    return originalName
+  let counter = 0
+  let name = originalName
+  while (await isTaken(name)) {
+    name = checkedCopyName(originalName, ++counter)
   }
-  let counter = 1
-  while (counter < 10000) {
-    const candidate = copyNameCandidate(originalName, counter)
-    if (!(await isTaken(candidate))) {
-      return candidate
+  return name
+}
+
+export function createCopyNameReservations(nameKey: (name: string) => string) {
+  const taken = new Set<string>()
+  const nextCopy = new Map<string, number>()
+  return {
+    add(name: string) {
+      taken.add(nameKey(name))
+    },
+    reserve(originalName: string): string {
+      let counter = nextCopy.get(originalName) ?? 0
+      let name = checkedCopyName(originalName, counter)
+      let key = nameKey(name)
+      while (taken.has(key)) {
+        name = checkedCopyName(originalName, ++counter)
+        key = nameKey(name)
+      }
+      taken.add(key)
+      nextCopy.set(originalName, counter + 1)
+      return name
     }
-    counter += 1
   }
-  throw new Error(
-    `Could not generate a unique name for '${originalName}' after ${counter} attempts`
-  )
 }

@@ -8,7 +8,7 @@ import type { WorktreeSliceGet, WorktreeSliceSet } from './worktree-slice-types'
 import { parseExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { findRepoForHost } from '../../../repos/repo-host-identity'
 import { getIndexedReposById } from '../../../repos/repository-catalog-index'
-import { withCatalogEntry } from '../../../../lib/catalog-reconciliation/catalog-record-reconciliation'
+import { withIndexedWorktreeListing } from '../../../../lib/workspace/ownership/worktree-catalog-locations'
 import { getCurrentDirectSshAuthority } from './direct-ssh-authority'
 import { listDetectedWorktreesForRepoCoalesced } from './detected-worktree-refresh'
 import { worktreeListingRefusal } from './detected-worktree-refresh-admission'
@@ -95,7 +95,7 @@ export function createFetchDetectedWorktrees(
             : { ...s, ...versionPatch }
           : {
               ...versionPatch,
-              detectedWorktreesByRepo: withCatalogEntry(
+              detectedWorktreesByRepo: withIndexedWorktreeListing(
                 s.detectedWorktreesByRepo,
                 repoId,
                 mergedDetected

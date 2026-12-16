@@ -12,6 +12,7 @@ import { invalidateLocalWorktreeMetadataPruneInputs } from '../../workspaces/cat
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { PersistedState } from '../../../shared/mio-profiles/persisted-state-types'
 import { runHasEvent, type AutomationRunEvent } from '../../../shared/automation-event-triggers'
+import { onceRunFinished } from '../../../shared/automation-once'
 import {
   nextAutomationRunNumber,
   pruneAutomationRuns
@@ -49,9 +50,20 @@ function normalizedNewestFirst(runs: readonly AutomationRun[]): AutomationRun[] 
     .sort(compareAutomationRunsNewestFirst)
 }
 
-export function listAutomationRuns(state: PersistedState, automationId?: string): AutomationRun[] {
+function automationRunsForId(
+  state: PersistedState,
+  automationId?: string
+): readonly AutomationRun[] {
   const runs = state.automationRuns ?? []
-  return normalizedNewestFirst(automationId ? runsForAutomation(runs, automationId) : runs)
+  return automationId ? runsForAutomation(runs, automationId) : runs
+}
+
+export function hasFinishedAutomationWait(state: PersistedState, automationId: string): boolean {
+  return onceRunFinished(automationRunsForId(state, automationId))
+}
+
+export function listAutomationRuns(state: PersistedState, automationId?: string): AutomationRun[] {
+  return normalizedNewestFirst(automationRunsForId(state, automationId))
 }
 
 /** Each named automation's runs, newest first, from one pass over the run history. */

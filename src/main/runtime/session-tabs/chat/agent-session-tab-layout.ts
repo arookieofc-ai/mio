@@ -3,7 +3,7 @@
 import type { AgentType } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { applyLayoutCommand } from '../../../../shared/workspace-layout/workspace-layout-commands'
-import { loadWorkspaceLayout } from '../../../../shared/workspace-layout/persistence/workspace-layout-load'
+import { loadWorkspaceLayoutWithoutReport } from '../../../../shared/workspace-layout/persistence/workspace-layout-load'
 import { nameBasedLoadContext } from '../../../../shared/workspace-layout/persistence/workspace-layout-minted-ids'
 import type { CommandOf } from '../../../../shared/workspace-layout/workspace-layout-command-types'
 import type { WorkspaceLayout } from '../../../../shared/workspace-layout/workspace-layout-model'
@@ -14,6 +14,7 @@ import { getStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { structuredAgentSessionTabId } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import { isReopenedChatTabId } from '../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { resolveChatTabActivation } from './agent-session-tab-identity'
+import { savedChatTabFinder } from './structured-conversation-tab-namer'
 
 /** Placement in the creating client's host-owned group/tab ids. */
 export type ChatTabPlacement = { groupId?: string; afterTabId?: string }
@@ -34,10 +35,8 @@ export function resolveChatTabPlacement(
     !groups.some((group) => group.tabOrder.includes(captured)) &&
     !isReopenedChatTabId(captured)
   ) {
-    const ordinary = chats.filter(
-      (tab) =>
-        !isReopenedChatTabId(tab.id) && groups.some((group) => group.tabOrder.includes(tab.id))
-    )
+    const listed = new Set(groups.flatMap((group) => group.tabOrder))
+    const ordinary = chats.filter((tab) => !isReopenedChatTabId(tab.id) && listed.has(tab.id))
     const rowAnchor = resolveChatTabActivation(ordinary, captured)
     after = ordinary.find(
       (tab) =>
@@ -72,22 +71,26 @@ export function chatTabLayoutCommand(
   workspace: WorkspaceLayout | undefined,
   activeGroupId: string | undefined,
   worktreeId: string,
-  change: ChatTabChange
+  change: ChatTabChange,
+  tabIdsBySession?: ReadonlyMap<string, string>
 ): ChatTabLayoutCommand | null {
+  const placement = 'open' in change ? change.open.placement : undefined
   const { groupId, afterTabId } = resolveChatTabPlacement(
     workspace?.groups ?? [],
     activeGroupId,
-    'open' in change ? change.open.placement : undefined,
-    workspace?.tabs.flatMap((tab) =>
-      tab.kind === 'agent-session'
-        ? [{ id: tab.id, sessionId: tab.entityId, type: 'agent-session' as const }]
-        : []
-    )
+    placement,
+    placement?.afterTabId
+      ? workspace?.tabs.flatMap((tab) =>
+          tab.kind === 'agent-session'
+            ? [{ id: tab.id, sessionId: tab.entityId, type: 'agent-session' as const }]
+            : []
+        )
+      : undefined
   )
   const sessionId = 'close' in change ? change.close : change.open.sessionId
-  const tabId =
-    workspace?.tabs.find((tab) => tab.kind === 'agent-session' && tab.entityId === sessionId)?.id ??
-    null
+  const tabId = tabIdsBySession
+    ? tabIdsBySession.get(sessionId)
+    : workspace?.tabs.find((tab) => tab.kind === 'agent-session' && tab.entityId === sessionId)?.id
   if ('close' in change) {
     return tabId && change.tabId === tabId
       ? { type: 'closeTabs', workspace: worktreeId, tabIds: [tabId], force: true }
@@ -116,8 +119,36 @@ export function loadChatTabLayout(
   session: WorkspaceSessionState,
   worktreeId: string
 ) {
-  const loaded = loadWorkspaceLayout(hostId, session, nameBasedLoadContext())
+  const loaded = loadWorkspaceLayoutWithoutReport(hostId, session, nameBasedLoadContext())
   return { loaded, activeGroupId: loaded.desktopView.activeGroupIdByWorktree?.[worktreeId] }
+}
+
+function alreadyOpenChatTabs(
+  session: WorkspaceSessionState,
+  worktreeId: string,
+  changes: readonly ChatTabChange[]
+): boolean {
+  const tabs = session.unifiedTabs?.[worktreeId]
+  if (!tabs?.length || changes.some((change) => 'close' in change || change.open.placement)) {
+    return false
+  }
+  if (session.tabsByWorktree?.[worktreeId]?.length && session.terminalSurfaceTombstonesByPaneKey) {
+    return false
+  }
+  const ids = new Set<string>()
+  for (const tab of tabs) {
+    if (ids.has(tab.id)) {
+      return false
+    }
+    ids.add(tab.id)
+  }
+  const saved = savedChatTabFinder(() => tabs)
+  return changes.every(
+    (change) =>
+      'open' in change &&
+      !!change.open.tabId &&
+      saved(change.open.sessionId)?.id === change.open.tabId
+  )
 }
 
 export function withChatTabChanges(
@@ -126,15 +157,33 @@ export function withChatTabChanges(
   worktreeId: string,
   changes: readonly ChatTabChange[]
 ): WorkspaceSessionState | null {
+  if (!changes.length || alreadyOpenChatTabs(session, worktreeId, changes)) {
+    return null
+  }
   const { loaded, activeGroupId } = loadChatTabLayout(hostId, session, worktreeId)
   let layout = loaded.layout
+  let previousTabs: WorkspaceLayout['tabs'] | undefined
+  let tabIdsBySession: Map<string, string> | undefined
   for (const change of changes) {
     for (let step = 0; step < 2; step++) {
+      const workspace = layout.workspaces[worktreeId]
+      if (workspace?.tabs !== previousTabs) {
+        previousTabs = workspace?.tabs
+        tabIdsBySession = undefined
+      } else if (previousTabs && !tabIdsBySession) {
+        tabIdsBySession = new Map()
+        for (const tab of previousTabs) {
+          if (tab.kind === 'agent-session' && !tabIdsBySession.has(tab.entityId)) {
+            tabIdsBySession.set(tab.entityId, tab.id)
+          }
+        }
+      }
       const command = chatTabLayoutCommand(
-        layout.workspaces[worktreeId],
+        workspace,
         activeGroupId,
         worktreeId,
-        change
+        change,
+        tabIdsBySession
       )
       const applied = command
         ? applyLayoutCommand(layout, command, {

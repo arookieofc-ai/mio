@@ -34,8 +34,16 @@ export function onceClaimed(runs: readonly Pick<AutomationRun, 'status' | 'trigg
 export function onceRunFinished(
   runs: readonly Pick<AutomationRun, 'status' | 'trigger'>[]
 ): boolean {
-  const claimed = runs.filter(claimsTheRun)
-  return claimed.length > 0 && claimed.every((run) => isFinalAutomationRunStatus(run.status))
+  let claimed = false
+  for (const run of runs) {
+    if (claimsTheRun(run)) {
+      if (!isFinalAutomationRunStatus(run.status)) {
+        return false
+      }
+      claimed = true
+    }
+  }
+  return claimed
 }
 
 /** How a wait's run ends it: on its event, or at its deadline. Run now ends nothing. Its Wait over

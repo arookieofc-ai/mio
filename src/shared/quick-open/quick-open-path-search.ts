@@ -1,26 +1,38 @@
 import { isClipboardTextByteLengthOverLimit } from '../clipboard/clipboard-text'
 import { refreshMapEntry, setBoundedMapEntry } from '../collections/bounded-collection'
+import { NON_ASCII } from './composed-search-text'
 import {
-  createQuickOpenTermProgress,
+  createQuickOpenFileCache,
+  getQuickOpenPathMasks,
+  prepareQuickOpenProgress,
+  QUICK_OPEN_LARGE_LISTING_SIZE,
   rankMatchingFilenames,
+  rankQuickOpenListingEdit,
+  type QuickOpenListing as Listing,
+  type QuickOpenListingProgress,
+  type QuickOpenRanking
+} from './quick-open-file-index'
+import {
+  rankQuickOpenLetter,
   scoreQuickOpenTerm,
   selectQuickOpenRanker,
-  type QuickOpenIndexedFile,
-  type QuickOpenQueryTerm
+  type QuickOpenIndexedFile
 } from './quick-open-path-score'
 import {
   composeQuickOpenText,
-  getQuickOpenPathMasks,
+  createQuickOpenStreamQuery,
   lowerQuickOpenPath,
+  lowerUnicodePath,
+  narrowsQuickOpenQuery,
+  NON_LATIN1,
+  normalizeQuickOpenQuery,
   quickOpenCharacterMask,
-  quickOpenFilename,
-  requiredPathPatterns
+  type QuickOpenQueryTerm
 } from './quick-open-path-text'
 import { QuickOpenRankedResults } from './quick-open-ranked-results'
 
-export { composeQuickOpenText }
-export type { QuickOpenIndexedFile }
-export { NON_ASCII } from './composed-search-text'
+export { composeQuickOpenText, NON_ASCII, type QuickOpenIndexedFile }
+export { prepareQuickOpenFiles } from './quick-open-file-index'
 
 export const QUICK_OPEN_RESULT_LIMIT = 50
 export const QUICK_OPEN_RECENT_QUERY_LIMIT = 12
@@ -33,64 +45,19 @@ export type QuickOpenSearchResult = {
   score: number
 }
 
-type Listing = readonly QuickOpenIndexedFile[]
-const LARGE_LISTING_SIZE = 512
 type QueryMatches = {
   terms: readonly QuickOpenQueryTerm[]
   matches: Listing
   filenames?: { prefix: string; matches: Listing }
-  progress?: ReturnType<typeof createQuickOpenTermProgress>
+  progress?: QuickOpenListingProgress
 }
-type Ranking = {
-  results: readonly QuickOpenSearchResult[]
-  totalCount?: number
-  candidates?: QueryMatches
-}
+type Ranking = QuickOpenRanking & { candidates?: QueryMatches }
 const recentRankings = new WeakMap<Listing, Map<string, Ranking>>()
 
-export function prepareQuickOpenFiles(files: readonly string[]): QuickOpenIndexedFile[] {
-  const directory = { prefix: '', lowerPrefix: '' }
-  return files.map((path, inputIndex) => {
-    const lowerPath = lowerQuickOpenPath(path, undefined, directory)
-    return { path, lowerPath, lowerFilename: quickOpenFilename(lowerPath), inputIndex }
-  })
-}
-
-function sameQuickOpenPaths(previous: Listing, paths: readonly string[]): boolean {
-  if (previous.length !== paths.length || previous.at(-1)?.path !== paths.at(-1)) {
-    return false
-  }
-  for (let index = 0; index < paths.length; index++) {
-    if (previous[index]!.path !== paths[index]) {
-      return false
-    }
-  }
-  return true
-}
-
-function createQuickOpenFileCache(retention: 'per-listing' | 'latest') {
-  let prepared = new WeakMap<readonly string[], Listing>()
-  let last: WeakRef<Listing> | undefined
-  return (paths: readonly string[]): Listing => {
-    const cached = prepared.get(paths)
-    if (cached) {
-      return cached
-    }
-    const reusable = paths.length >= LARGE_LISTING_SIZE && typeof WeakRef === 'function'
-    const prior = reusable ? last?.deref() : undefined
-    const listing = prior && sameQuickOpenPaths(prior, paths) ? prior : prepareQuickOpenFiles(paths)
-    if (retention === 'latest') {
-      prepared = new WeakMap()
-    }
-    prepared.set(paths, listing)
-    if (reusable && listing !== prior) {
-      last = new WeakRef(listing)
-    }
-    return listing
-  }
-}
-
-export const getPreparedQuickOpenFiles = createQuickOpenFileCache('per-listing')
+export const getPreparedQuickOpenFiles = createQuickOpenFileCache(
+  'per-listing',
+  QUICK_OPEN_RESULT_LIMIT
+)
 
 export function isQuickOpenQueryTooLarge(
   query: string,
@@ -101,6 +68,16 @@ export function isQuickOpenQueryTooLarge(
 
 export function isQuickOpenRemoteQueryTooLarge(query: string): boolean {
   return query.length > QUICK_OPEN_REMOTE_QUERY_MAX_CODE_UNITS || isQuickOpenQueryTooLarge(query)
+}
+
+export function quickOpenRankingKey(query: string, limit: number): string {
+  const text =
+    /[A-Z\s\\]/.test(query) && !NON_ASCII.test(query)
+      ? normalizeQuickOpenQuery(query)
+          .map((term) => term.text)
+          .join(' ')
+      : query
+  return `${limit}:${text}`
 }
 
 // Typing extends a query, and every term match is a greedy prefix walk, so a longer term can only
@@ -116,7 +93,7 @@ export function rankQuickOpenFiles(
 }
 
 export function createQuickOpenInventoryRanker() {
-  const prepare = createQuickOpenFileCache('latest')
+  const prepare = createQuickOpenFileCache('latest', QUICK_OPEN_RESULT_LIMIT)
   return (query: string, paths: readonly string[], limit: number) => {
     const { results, totalCount } = rankListing(query, prepare(paths), limit, true)
     return { paths: results.map((result) => result.path), totalCount }
@@ -137,7 +114,7 @@ function rankListing(query: string, files: Listing, limit: number, countAll = fa
 
   const key =
     files.length > QUICK_OPEN_RESULT_LIMIT && limit <= QUICK_OPEN_RESULT_LIMIT
-      ? `${limit}:${query}`
+      ? quickOpenRankingKey(query, limit)
       : undefined
   let recent = recentRankings.get(files)
   if (key && recent) {
@@ -151,6 +128,31 @@ function rankListing(query: string, files: Listing, limit: number, countAll = fa
   }
 
   const normalizedQuery = normalizeQuickOpenQuery(query)
+  const updated = key
+    ? rankQuickOpenListingEdit(files, normalizedQuery, limit, (previous) =>
+        recentRankings.get(previous)?.get(key)
+      )
+    : undefined
+  const ranking =
+    updated && (!countAll || updated.totalCount !== undefined)
+      ? updated
+      : rankQuery(normalizedQuery, files, limit, !countAll && key !== undefined)
+  if (key) {
+    if (!recent) {
+      recent = new Map()
+      recentRankings.set(files, recent)
+    }
+    setBoundedMapEntry(recent, key, ranking, QUICK_OPEN_RECENT_QUERY_LIMIT)
+  }
+  return ranking
+}
+
+function rankQuery(
+  normalizedQuery: readonly QuickOpenQueryTerm[],
+  files: Listing,
+  limit: number,
+  allowFilenameOnly: boolean
+): Ranking {
   const previous = lastMatches.get(files)
   const narrowed =
     previous && narrowsQuickOpenQuery(previous.terms, normalizedQuery) ? previous : undefined
@@ -162,7 +164,7 @@ function rankListing(query: string, files: Listing, limit: number, countAll = fa
     }
   }
   const masks = (required & (required - 1)) !== 0 ? getQuickOpenPathMasks(files) : undefined
-  const term = !countAll && key && normalizedQuery.length === 1 ? normalizedQuery[0] : undefined
+  const term = allowFilenameOnly && normalizedQuery.length === 1 ? normalizedQuery[0] : undefined
   const filenames = narrowed?.filenames
   const byName =
     term && (masks || candidates !== files)
@@ -177,17 +179,9 @@ function rankListing(query: string, files: Listing, limit: number, countAll = fa
   if (byName?.filenames && narrowed) {
     lastMatches.set(files, { ...narrowed, filenames: byName.filenames })
   }
-  const ranking: Ranking = byName
+  return byName
     ? { results: byName.results }
     : rankCandidates(normalizedQuery, files, narrowed, limit, masks, required)
-  if (key) {
-    if (!recent) {
-      recent = new Map()
-      recentRankings.set(files, recent)
-    }
-    setBoundedMapEntry(recent, key, ranking, QUICK_OPEN_RECENT_QUERY_LIMIT)
-  }
-  return ranking
 }
 
 function rankCandidates(
@@ -201,15 +195,12 @@ function rankCandidates(
   const results = new QuickOpenRankedResults(limit)
   const candidates = narrowed?.matches ?? files
   const matches: QuickOpenIndexedFile[] | undefined = normalizedQuery.length ? [] : undefined
-  const term = normalizedQuery.length === 1 ? normalizedQuery[0] : undefined
   const rankMatch = selectQuickOpenRanker(normalizedQuery)
   const progress =
-    narrowed?.terms.length &&
-    term &&
-    term.withoutSeparators === undefined &&
-    candidates.length >= LARGE_LISTING_SIZE
-      ? (narrowed.progress ?? createQuickOpenTermProgress(candidates.length))
+    narrowed?.terms.length && candidates.length >= QUICK_OPEN_LARGE_LISTING_SIZE
+      ? prepareQuickOpenProgress(normalizedQuery, narrowed)
       : undefined
+  const fixed = progress?.cursor.prefixLength ? undefined : progress?.fixed
   for (let index = 0; index < candidates.length; index++) {
     if (masks && (masks[index]! & required) !== required) {
       continue
@@ -217,19 +208,30 @@ function rankCandidates(
     const file = candidates[index]!
     if (!matches) {
       results.add(file.path, 0, file.inputIndex)
-    } else if (progress && term) {
-      const score = scoreQuickOpenTerm(term.text, file, progress, index, matches.length)
-      if (score !== null) {
-        matches.push(file)
-        results.add(file.path, score, file.inputIndex)
+    } else if (progress) {
+      const target = matches.length
+      const { text, cursor } = progress
+      let score = scoreQuickOpenTerm(text, file, cursor, index, target)
+      if (score === null) {
+        continue
       }
+      if (fixed !== undefined) {
+        const fixedScore = scoreQuickOpenTerm(fixed, file)
+        if (fixedScore === null) {
+          continue
+        }
+        cursor.scores[target] = cursor.scores[target]! + fixedScore
+        score += fixedScore
+      }
+      matches.push(file)
+      results.add(file.path, score, file.inputIndex)
     } else if (rankMatch(normalizedQuery, file, file.inputIndex, results)) {
       matches.push(file)
     }
   }
   const matched = { terms: normalizedQuery, matches: matches ?? files }
-  if (progress && term && matched.matches.length >= LARGE_LISTING_SIZE) {
-    progress.prefixLength = term.text.length
+  if (progress && matched.matches.length >= QUICK_OPEN_LARGE_LISTING_SIZE) {
+    progress.cursor.prefixLength = progress.text.length
     lastMatches.set(files, { ...matched, progress })
   } else {
     lastMatches.set(files, matched)
@@ -242,21 +244,10 @@ function rankCandidates(
   }
 }
 
-/** True when every earlier term is a prefix of some new term, so new matches are a subset. */
-function narrowsQuickOpenQuery(
-  previous: readonly QuickOpenQueryTerm[],
-  next: readonly QuickOpenQueryTerm[]
-): boolean {
-  return previous.every(({ text }) => next.some((term) => term.text.startsWith(text)))
-}
-
 export class QuickOpenPathRanker {
   private readonly normalizedQuery: readonly QuickOpenQueryTerm[] | null
   private readonly rankMatch: ReturnType<typeof selectQuickOpenRanker>
-  private readonly requiredLetters: string
-  private readonly firstPattern: RegExp | undefined
-  private readonly secondPattern: RegExp | undefined
-  private readonly directory = { prefix: '', lowerPrefix: '' }
+  private readonly stream
   private readonly retained: QuickOpenRankedResults
   private inputIndex = 0
   private matchCount = 0
@@ -265,35 +256,61 @@ export class QuickOpenPathRanker {
     this.retained = new QuickOpenRankedResults(limit)
     this.normalizedQuery =
       limit <= 0 || isQuickOpenQueryTooLarge(query) ? null : normalizeQuickOpenQuery(query)
-    this.rankMatch = selectQuickOpenRanker(this.normalizedQuery)
-    const first = this.normalizedQuery?.[0]
-    this.requiredLetters = (first?.withoutSeparators ?? first?.text ?? '').replaceAll('/', '')
-    ;[this.firstPattern, this.secondPattern] = requiredPathPatterns(this.requiredLetters)
+    this.rankMatch = selectQuickOpenRanker(this.normalizedQuery, 'stream')
+    this.stream = createQuickOpenStreamQuery(this.normalizedQuery)
   }
 
-  consider(path: string): void {
-    if (this.normalizedQuery === null) {
-      return
+  narrows(previous: string): boolean {
+    return (
+      this.normalizedQuery !== null &&
+      narrowsQuickOpenQuery(normalizeQuickOpenQuery(previous), this.normalizedQuery)
+    )
+  }
+
+  consider(path: string): boolean {
+    if (!this.normalizedQuery?.length) {
+      return this.considerPrepared(path, path)
+    }
+    const { letter, requiredLetters, patterns, directory } = this.stream
+    if (letter && !NON_LATIN1.test(path)) {
+      if (!rankQuickOpenLetter(letter, path, this.inputIndex++, this.retained)) {
+        return false
+      }
+      this.matchCount++
+      return true
+    }
+    if (
+      patterns[0] &&
+      this.matchCount * 3 <= this.inputIndex &&
+      (!patterns[0].test(path) ||
+        (patterns[1] && !patterns[1].test(path)) ||
+        (patterns[2] && !patterns[2].test(path)))
+    ) {
+      this.inputIndex++
+      return false
+    }
+    const lowerPath = letter
+      ? lowerUnicodePath(path, directory)
+      : lowerQuickOpenPath(path, requiredLetters, directory)
+    return this.considerPrepared(path, lowerPath)
+  }
+
+  considerPrepared(path: string, lowerPath: string | null): boolean {
+    const terms = this.normalizedQuery
+    if (!terms) {
+      return false
     }
     const inputIndex = this.inputIndex++
-    if (this.normalizedQuery.length) {
-      if (
-        (this.firstPattern && !this.firstPattern.test(path)) ||
-        (this.secondPattern && !this.secondPattern.test(path))
-      ) {
-        return
-      }
-      const lowerPath = lowerQuickOpenPath(path, this.requiredLetters, this.directory)
-      if (
-        lowerPath === null ||
-        !this.rankMatch(this.normalizedQuery, { path, lowerPath }, inputIndex, this.retained)
-      ) {
-        return
-      }
-    } else {
+    if (!terms.length) {
       this.retained.add(path, 0, inputIndex)
+    } else if (
+      lowerPath === null ||
+      !this.rankMatch(terms, { path, lowerPath }, inputIndex, this.retained)
+    ) {
+      return false
     }
     this.matchCount++
+    return true
   }
 
   result(): { paths: string[]; totalCount: number } {
@@ -302,14 +319,4 @@ export class QuickOpenPathRanker {
       totalCount: this.matchCount
     }
   }
-}
-
-function normalizeQuickOpenQuery(query: string): readonly QuickOpenQueryTerm[] {
-  const lowerQuery = composeQuickOpenText(query.trim().replace(/\\/g, '/').toLowerCase())
-  const terms = [...new Set(lowerQuery.split(/\s+/))].filter(Boolean).sort()
-  return terms.map((text) => ({
-    text,
-    withoutSeparators:
-      text.includes('-') || text.includes('_') ? text.replace(/[-_]/g, '') : undefined
-  }))
 }

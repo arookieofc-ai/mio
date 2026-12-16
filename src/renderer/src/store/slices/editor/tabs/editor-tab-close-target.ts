@@ -1,15 +1,50 @@
 import type { OpenFile } from '../types/open-file'
 import type { AppState } from '../../../types'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
-import { editorBufferIdOfView, editorBufferSiblingViewIds } from '../buffers/editor-buffer-views'
+import {
+  editorBufferIdOfView,
+  editorBufferSiblingViewIds,
+  isLastEditorBufferView
+} from '../buffers/editor-buffer-views'
 import { needsSavePromptOnClose } from '../buffers/editor-buffer-close-rule'
 import {
   editorContentIsReferenced,
   editorPlacementIndex,
-  openFileIndex
+  openFileIndex,
+  sharedEditorFilePaths
 } from './workspace-editor-files'
 import { isEditorTabContentType } from './editor-tab-content-type'
-import { hasPendingEntityTab } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
+import {
+  hasPendingEntityTab,
+  isPendingTab
+} from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
+import { hasEditorFlushHandler } from '@/components/editor/save/flush/editor-pending-flush'
+
+export function canReleaseEditorFileInBatch(state: AppState, file: OpenFile): boolean {
+  return (
+    !file.isUntitled &&
+    !file.isDirty &&
+    !(file.id in state.editorDrafts) &&
+    !file.mirroredFromRuntimeSession &&
+    !sharedEditorFilePaths(state.openFiles).has(file.filePath)
+  )
+}
+
+export function canBatchCloseEditorTab(state: AppState, tab: Tab): boolean {
+  if (tab.contentType !== 'editor' || tab.isPinned || isPendingTab(tab.id)) {
+    return false
+  }
+  const file = openFileIndex(state.openFiles).get(tab.entityId)
+  return (
+    file?.mode === 'edit' &&
+    !file.isPreview &&
+    !file.readOnly &&
+    canReleaseEditorFileInBatch(state, file) &&
+    !editorContentIsReferenced(state, file.id, tab.id) &&
+    isLastEditorBufferView(state, file.id) &&
+    !hasEditorFlushHandler(state, file.id)
+  )
+}
 
 export function editorCloseTarget(state: AppState, id: string) {
   const candidate = editorPlacementIndex(state.unifiedTabsByWorktree).tabById.get(id)

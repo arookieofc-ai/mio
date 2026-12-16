@@ -1,8 +1,9 @@
+import { siftDownMax } from '../../../shared/collections/max-heap'
 import type { FileWithMtime } from '../session-scanner-types'
 
 /** Retain only the requested newest files, preserving traversal order on ties. */
-export class SessionNewestFiles {
-  private readonly files: FileWithMtime[] = []
+export class SessionNewestFiles<Entry extends Pick<FileWithMtime, 'mtimeMs'> = FileWithMtime> {
+  private readonly files: Entry[] = []
 
   private readonly limit: number
 
@@ -11,7 +12,7 @@ export class SessionNewestFiles {
   }
 
   /** Return the new or displaced file that was not retained. */
-  add(file: FileWithMtime): FileWithMtime | null {
+  add(file: Entry): Entry | null {
     if (!Number.isFinite(this.limit)) {
       this.files.push(file)
       return null
@@ -46,7 +47,52 @@ export class SessionNewestFiles {
   }
 
   /** The unbounded path appends in traversal order, so the sort is not redundant. */
-  newest(): FileWithMtime[] {
+  newest(): Entry[] {
     return [...this.files].sort((a, b) => b.mtimeMs - a.mtimeMs)
+  }
+}
+
+type BucketEntry = { file: FileWithMtime; order: number }
+
+function oldestFirst(left: BucketEntry, right: BucketEntry): number {
+  return right.file.mtimeMs - left.file.mtimeMs || right.order - left.order
+}
+
+export class ScopeBucketFiles {
+  private readonly files = new Map<string, FileWithMtime>()
+  private oldest?: BucketEntry[]
+  private order = 0
+
+  constructor(private readonly limit: number) {}
+
+  has(path: string): boolean {
+    return this.files.has(path)
+  }
+
+  values(): IterableIterator<FileWithMtime> {
+    return this.files.values()
+  }
+
+  add(file: FileWithMtime): void {
+    if (this.files.size < this.limit) {
+      this.files.set(file.path, file)
+      return
+    }
+    if (!this.oldest) {
+      this.oldest = Array.from(this.files.values(), (entry) => ({
+        file: entry,
+        order: this.order++
+      }))
+      for (let index = (this.oldest.length >> 1) - 1; index >= 0; index--) {
+        siftDownMax(this.oldest, index, oldestFirst)
+      }
+    }
+    const first = this.oldest[0]
+    if (first && file.mtimeMs > first.file.mtimeMs) {
+      this.files.delete(first.file.path)
+      this.files.set(file.path, file)
+      this.oldest[0] = { file, order: this.order++ }
+      siftDownMax(this.oldest, 0, oldestFirst)
+    }
   }
 }

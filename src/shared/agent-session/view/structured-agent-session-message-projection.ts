@@ -207,14 +207,18 @@ export function projectStructuredAgentSessionMessageRows(
       return !rejected.has(item.itemId) && !replacedFailures.has(item.itemId)
     })
   }
+  const marks = automationResultMarks(visibleItems)
+  const hasMarks = marks.carried.size > 0 || marks.cleared.size > 0
+  if (!submissions.length && !optimistic.length && !hasMarks) {
+    const output = collapseProviderRetryRuns(projectItems(visibleItems)).slice()
+    return { output, conversationEnd: output.length, hasStoppedSends: false }
+  }
   const submissionsByItemId = new Map(
     submissions.map((submission) => [
       agentJournalSubmissionKey(submission.clientMessageId),
       submission
     ])
   )
-  const marks = automationResultMarks(visibleItems)
-  const hasMarks = marks.carried.size > 0 || marks.cleared.size > 0
   const delivered: NativeChatMessage[] = []
   const held: NativeChatMessage[] = []
   const shownStopped = new Set<string>()

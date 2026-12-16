@@ -1,7 +1,6 @@
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { forgetDetachedOwner } from '../metadata/detached-hosted-review-owners'
-import { worktreeCopyOwnerKey } from '../metadata/worktree-copy-review-clear'
 
 function indexUnambiguousWorktrees(
   worktrees: readonly Worktree[],
@@ -71,14 +70,16 @@ export function routeListingBranchSwitchesThroughGitIdentity(args: {
     return incoming
   }
 
-  const allLatestById = indexUnambiguousWorktrees(current)
+  let allLatestById: Map<string, Worktree | null> | undefined
   const startedById = indexUnambiguousWorktrees(requestStarted, matchesRefreshHost)
-  const latestById = indexUnambiguousWorktrees(current, matchesRefreshHost)
+  const latestById =
+    requestStarted === current
+      ? startedById
+      : indexUnambiguousWorktrees(current, matchesRefreshHost)
   let reconciled: Worktree[] | null = null
   for (const [index, worktree] of incoming.entries()) {
     const requestStartedWorktree = startedById.get(worktree.id)
     const existing = latestById.get(worktree.id)
-    const isAmbiguousAcrossHosts = allLatestById.get(worktree.id) === null
     if (
       requestStartedWorktree &&
       existing &&
@@ -101,10 +102,11 @@ export function routeListingBranchSwitchesThroughGitIdentity(args: {
     ) {
       if (worktree.branch !== '') {
         // Unrouted, an applied attached row still proves a reattach; the old proof must not judge it.
-        forgetDetachedOwner(worktree.id, worktreeCopyOwnerKey(worktree))
+        forgetDetachedOwner(worktree)
       }
       continue
     }
+    allLatestById ??= indexUnambiguousWorktrees(current)
     updateWorktreeGitIdentity(
       worktree.id,
       {
@@ -114,7 +116,7 @@ export function routeListingBranchSwitchesThroughGitIdentity(args: {
         branch: worktree.branch === '' ? null : worktree.branch
       },
       // Same-ID twins need the listing's host to reconcile only the observed copy.
-      isAmbiguousAcrossHosts ? refreshHostId : null
+      allLatestById.get(worktree.id) === null ? refreshHostId : null
     )
   }
   return reconciled ?? incoming

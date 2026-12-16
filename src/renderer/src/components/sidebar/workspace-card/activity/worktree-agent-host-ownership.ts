@@ -2,6 +2,10 @@ import { resolveQualifiedWorktreeExecutionOwner } from '@/lib/workspace/ownershi
 import { isExecutionHostAliasForWorktree } from '@/lib/workspace/ownership/worktree-execution-host-alias'
 import { structuredAgentSessionOwnerInputs } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import {
+  sameWorkspaceDataExceptActivity,
+  sameWorkspaceOwnerInputs
+} from '@/store/workspaces/catalog/workspace-activity-revision'
 import { getStructuredAgentSessionTabsByPaneKey } from '@/components/native-chat/session/status/structured-agent-session-tabs'
 import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
 import type { AppState } from '@/store/types'
@@ -12,18 +16,6 @@ import { parsePaneKey } from '../../../../../../shared/workspace-layout/stable-p
 
 const EMPTY_STAMPED_HOSTS: ReadonlyMap<string, ExecutionHostId | undefined> = new Map()
 const EMPTY_TAB_IDS: ReadonlySet<string> = new Set()
-
-function sameInputs(left: readonly unknown[], right: readonly unknown[]): boolean {
-  if (left.length !== right.length) {
-    return false
-  }
-  for (let i = 0; i < left.length; i += 1) {
-    if (!Object.is(left[i], right[i])) {
-      return false
-    }
-  }
-  return true
-}
 
 function rowBelongsToHost(
   state: AppState,
@@ -64,7 +56,7 @@ function rowBelongsToHost(
 export function createWorktreeAgentHostOwnership(worktreeId: string, hostId: ExecutionHostId) {
   let ownerTabs: ReturnType<typeof getStructuredAgentSessionTabsByPaneKey> | undefined
   let needsWorkspaceOwner = false
-  let prevWorktrees: ReturnType<typeof selectWorktreesByRepo>
+  let prevWorktrees: AppState['worktreesByRepo'] | undefined
   let prevRepos: AppState['repos'] | undefined
   let workspaceOwner: ReturnType<typeof resolveQualifiedWorktreeExecutionOwner> = null
   let recorded = false
@@ -74,14 +66,14 @@ export function createWorktreeAgentHostOwnership(worktreeId: string, hostId: Exe
   let prevOwnerEnvId: string | undefined
   let prevOwnerWorktreeHostId: ExecutionHostId | undefined
   let prevSessionOwnerInputs: readonly unknown[] | null = null
+  let ownerTabsByWorktree: WeakRef<AppState['unifiedTabsByWorktree']> | undefined
   let layouts: AppState['terminalLayoutsByTabId'] | undefined
   let ptys: AppState['ptyIdsByTabId'] | undefined
   let tabIds: ReadonlySet<string> = EMPTY_TAB_IDS
   const readTab = (key: string): boolean => tabIds.has(key)
   const syncWorkspaceState = (state: AppState) => {
     const worktrees = selectWorktreesByRepo(state)
-    if (prevWorktrees !== worktrees || prevRepos !== state.repos) {
-      prevWorktrees = worktrees
+    if (!sameWorkspaceDataExceptActivity(prevWorktrees, worktrees) || prevRepos !== state.repos) {
       prevRepos = state.repos
       workspaceOwner = resolveQualifiedWorktreeExecutionOwner(
         worktrees,
@@ -90,6 +82,7 @@ export function createWorktreeAgentHostOwnership(worktreeId: string, hostId: Exe
         hostId
       )
     }
+    prevWorktrees = worktrees
     const unifiedTabs = state.unifiedTabsByWorktree[worktreeId]
     const representedTabs = getStructuredAgentSessionTabsByPaneKey(unifiedTabs)
     if (ownerTabs !== representedTabs) {
@@ -127,7 +120,11 @@ export function createWorktreeAgentHostOwnership(worktreeId: string, hostId: Exe
         (nextSessionOwnerInputs === null) !== (prevSessionOwnerInputs === null) ||
         (nextSessionOwnerInputs !== null &&
           prevSessionOwnerInputs !== null &&
-          !sameInputs(nextSessionOwnerInputs, prevSessionOwnerInputs))
+          !sameWorkspaceOwnerInputs(
+            nextSessionOwnerInputs,
+            prevSessionOwnerInputs,
+            ownerTabsByWorktree?.deref() === state.unifiedTabsByWorktree
+          ))
       ) {
         return true
       }
@@ -138,6 +135,7 @@ export function createWorktreeAgentHostOwnership(worktreeId: string, hostId: Exe
         return true
       }
       // Writes that missed these tabs are settled, so later reads walk only newer changes.
+      prevSessionOwnerInputs = nextSessionOwnerInputs
       layouts = state.terminalLayoutsByTabId
       ptys = state.ptyIdsByTabId
       return false
@@ -152,6 +150,9 @@ export function createWorktreeAgentHostOwnership(worktreeId: string, hostId: Exe
       prevOwnerEnvId = workspaceOwner?.worktree.runtimeOwnerEnvironmentId
       prevOwnerWorktreeHostId = workspaceOwner?.worktree.hostId
       prevSessionOwnerInputs = needsWorkspaceOwner ? structuredAgentSessionOwnerInputs(state) : null
+      if (needsWorkspaceOwner && ownerTabsByWorktree?.deref() !== state.unifiedTabsByWorktree) {
+        ownerTabsByWorktree = new WeakRef(state.unifiedTabsByWorktree)
+      }
       layouts = state.terminalLayoutsByTabId
       ptys = state.ptyIdsByTabId
       let nextTabIds: Set<string> | undefined

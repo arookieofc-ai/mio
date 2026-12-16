@@ -112,6 +112,31 @@ export function projectStructuredItemToNativeChat(
   }
   const body = item.body.kind === 'message' ? item.body : undefined
   const sentAs = body?.sentAs
+  if (
+    body &&
+    body.origin === undefined &&
+    body.state === undefined &&
+    sentAs === undefined &&
+    body.command === undefined &&
+    body.from === undefined &&
+    body.typedBy === undefined &&
+    !item.shortened &&
+    projected.drawnMarkdown === undefined &&
+    !namesAgentJournalProducer(item)
+  ) {
+    const { id, timestamp, source, journalPosition } = agentJournalItemRowOrigin(item)
+    const message: NativeChatMessage = {
+      id,
+      timestamp,
+      source,
+      journalPosition,
+      role: projected.role,
+      blocks: projected.blocks,
+      journalRevision: item.revision
+    }
+    projectedItems.set(item, message)
+    return message
+  }
   const message: NativeChatMessage = {
     ...agentJournalItemRowOrigin(item),
     ...(namesAgentJournalProducer(item) && agentJournalLinkageFields(item)),

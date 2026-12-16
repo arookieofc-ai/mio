@@ -27,38 +27,47 @@ type DragUnitRowRanges = {
   byGroup: Map<string, Map<string, DragUnitRowRange>>
 }
 
-const dragUnitGroupsCache = new WeakMap<
-  readonly RenderRow[],
-  Map<string | null, WorktreeDragUnitGroup[]>
->()
-const dragRangesCache = new WeakMap<
-  readonly RenderRow[],
-  WeakMap<LineageRowProjection, Map<string | null, DragUnitRowRanges>>
->()
-
-function getOrCreate<K, V>(
-  cache: { get(key: K): V | undefined; set(key: K, value: V): unknown },
-  key: K,
-  create: () => V
-): V {
-  let value = cache.get(key)
-  if (value === undefined) {
-    value = create()
-    cache.set(key, value)
-  }
-  return value
+type DragUnitCache = {
+  base?: WorktreeDragUnitGroup[]
+  nested?: { identity: string; groups: WorktreeDragUnitGroup[] }
 }
+
+const dragUnitGroupsCache = new WeakMap<readonly RenderRow[], DragUnitCache>()
+const dragRangesCache = new WeakMap<
+  WorktreeDragUnitGroup[],
+  WeakMap<LineageRowProjection, DragUnitRowRanges>
+>()
 
 /** Units depend on the dragged card: a nested one reorders among its siblings. */
 function getCachedWorktreeDragUnitGroups(
   rows: readonly RenderRow[],
+  projection: LineageRowProjection,
   draggingWorktreeId: string | null
 ): WorktreeDragUnitGroup[] {
-  return getOrCreate(
-    getOrCreate(dragUnitGroupsCache, rows, () => new Map()),
-    draggingWorktreeId,
-    () => getWorktreeDragUnitGroups(rows, draggingWorktreeId)
-  )
+  let cache = dragUnitGroupsCache.get(rows)
+  if (!cache) {
+    cache = {}
+    dragUnitGroupsCache.set(rows, cache)
+  }
+  if (cache.nested?.identity === draggingWorktreeId) {
+    return cache.nested.groups
+  }
+  if (
+    !draggingWorktreeId ||
+    !projection.hasAnyLineageFamily ||
+    !projection
+      .getFamilyCandidates()
+      .get(draggingWorktreeId)
+      ?.some((index) => {
+        const parent = projection.frames[index].parent
+        return parent !== null && rows[parent].type === 'item'
+      })
+  ) {
+    return (cache.base ??= getWorktreeDragUnitGroups(rows))
+  }
+  const groups = getWorktreeDragUnitGroups(rows, draggingWorktreeId)
+  cache.nested = { identity: draggingWorktreeId, groups }
+  return groups
 }
 
 function computeDragRanges(
@@ -129,18 +138,18 @@ function getCachedDragRanges(
   indexes: ReturnType<typeof getWorktreeDragIndexes>,
   draggingWorktreeId: string | null
 ): DragUnitRowRanges {
-  const byProjection = getOrCreate(dragRangesCache, rows, () => new WeakMap())
-  return getOrCreate(
-    getOrCreate(byProjection, projection, () => new Map()),
-    draggingWorktreeId,
-    () =>
-      computeDragRanges(
-        rows,
-        projection,
-        indexes,
-        getCachedWorktreeDragUnitGroups(rows, draggingWorktreeId)
-      )
-  )
+  const units = getCachedWorktreeDragUnitGroups(rows, projection, draggingWorktreeId)
+  let byProjection = dragRangesCache.get(units)
+  if (!byProjection) {
+    byProjection = new WeakMap()
+    dragRangesCache.set(units, byProjection)
+  }
+  let ranges = byProjection.get(projection)
+  if (!ranges) {
+    ranges = computeDragRanges(rows, projection, indexes, units)
+    byProjection.set(projection, ranges)
+  }
+  return ranges
 }
 
 export type WorktreeRowGeometry = ReturnType<typeof useWorktreeRowGeometry>
@@ -156,8 +165,8 @@ export function useWorktreeRowGeometry(args: {
   const indexes = useMemo(() => getWorktreeDragIndexes(rows), [rows])
   const getUnits = useCallback(
     (draggingWorktreeId: string | null) =>
-      getCachedWorktreeDragUnitGroups(rows, draggingWorktreeId),
-    [rows]
+      getCachedWorktreeDragUnitGroups(rows, projection, draggingWorktreeId),
+    [projection, rows]
   )
   const getRanges = useCallback(
     (draggingWorktreeId: string | null) =>

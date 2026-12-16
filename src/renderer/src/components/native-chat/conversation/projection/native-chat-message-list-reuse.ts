@@ -1,6 +1,6 @@
 import {
   noteRevisedInPlace,
-  positionsRevisedFrom
+  positionsToCheckBeforeAppend
 } from '../../../../../../shared/agent-session/view/revised-in-place-lists'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import {
@@ -50,8 +50,7 @@ export function reuseUnits(
     return null
   }
   const changed: number[] = []
-  // A revision in place names its rows; anything else is compared row by row.
-  for (const index of positionsRevisedFrom(messages, before) ?? before.keys()) {
+  for (const index of positionsToCheckBeforeAppend(messages, before)) {
     const prior = before[index]!
     const message = messages[index]!
     if (prior === message) {

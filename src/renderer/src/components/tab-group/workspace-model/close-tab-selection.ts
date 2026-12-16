@@ -1,6 +1,6 @@
 import { buildByIdIndex } from '../../../../../shared/collections/first-row-by-id-index'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
-import { openFileIndex } from '@/store/slices/editor/tabs/workspace-editor-files'
+import { canBatchCloseEditorTab } from '@/store/slices/editor/tabs/editor-tab-close-target'
 import type { AppState } from '@/store/types'
 
 export function closeTabSelection(
@@ -17,7 +17,6 @@ export function closeTabSelection(
     return
   }
   const tabs = buildByIdIndex(state.unifiedTabsByWorktree[worktreeId] ?? [])
-  const files = openFileIndex(state.openFiles)
   const candidates: string[] = []
   function tryBatch(): boolean {
     if (candidates.length < 3 || !state.tryCloseCleanEditorTabs(worktreeId, candidates)) {
@@ -42,13 +41,7 @@ export function closeTabSelection(
   }
   for (const id of tabIds) {
     const tab = tabs.get(id)
-    const file = tab?.contentType === 'editor' ? files.get(tab.entityId) : undefined
-    if (
-      file?.mode === 'edit' &&
-      !file.isDirty &&
-      !tab?.isPinned &&
-      !(file.id in state.editorDrafts)
-    ) {
+    if (tab && canBatchCloseEditorTab(state, tab)) {
       candidates.push(id)
     } else {
       closeEditors()

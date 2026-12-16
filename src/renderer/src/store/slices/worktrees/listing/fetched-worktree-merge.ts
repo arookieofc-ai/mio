@@ -10,7 +10,11 @@ import {
   worktreesDifferOnlyInSortOrder
 } from './worktree-catalog-visibility'
 import { catalogRowsEqual } from '../../../../lib/catalog-reconciliation/catalog-row-reconciliation'
-import { withCatalogEntry } from '../../../../lib/catalog-reconciliation/catalog-record-reconciliation'
+import {
+  shareWorktreeLocations,
+  withIndexedWorktreeListing
+} from '../../../../lib/workspace/ownership/worktree-catalog-locations'
+import { carryWorktreeSnapshot } from './worktree-catalog-index'
 import { mergeDetectedWorktreesForHost } from './detected-worktree-host-merge'
 import {
   getRemovedWorktreeIdsAfterAuthoritativeScan,
@@ -30,16 +34,36 @@ import {
 import { buildWorktreePurgeState } from '../teardown/worktree-purge-state'
 import { flushPurgedWorkspaceEdits } from '../teardown/removed-workspace-unsaved-files'
 import { hostWorktreeTarget } from '../../../../../../shared/worktree/host-qualified-identity'
-import {
-  preserveConcurrentDisplayName,
-  preserveConcurrentManualOrder
-} from './worktree-concurrent-field-preservation'
+import { preserveConcurrentWorktreeFields } from './worktree-concurrent-field-preservation'
 import {
   forgetAuthoritativelyRemovedWorktrees,
   forgetPersistedWorktreeMetaForRemovals,
   rememberAuthoritativelyRemovedWorktrees
 } from './authoritative-worktree-removal-memory'
 import type { FencedWorktreeMergeArgs } from './worktree-slice-types'
+
+function withFetchedWorktrees(
+  catalog: AppState['worktreesByRepo'],
+  repoId: string,
+  rows: AppState['worktreesByRepo'][string]
+): AppState['worktreesByRepo'] {
+  const next = withIndexedWorktreeListing(catalog, repoId, rows)
+  if (shareWorktreeLocations(catalog, next)) {
+    const previous = catalog[repoId]
+    const changed = new Set<string>()
+    for (let position = 0; position < rows.length; position++) {
+      if (previous[position] !== rows[position]) {
+        changed.add(rows[position].id)
+      }
+    }
+    carryWorktreeSnapshot(
+      catalog,
+      next,
+      Array.from(changed, (worktreeId) => ({ worktreeId }))
+    )
+  }
+  return next
+}
 
 export function mergeFetchedWorktrees(
   _set: Parameters<StateCreator<AppState, [], [], WorktreeSlice>>[0],
@@ -87,13 +111,8 @@ export function mergeFetchedWorktrees(
     const currentWorktrees = s.worktreesByRepo[args.repoId]
     const refreshResult = {
       ...args.refresh.result,
-      worktrees: preserveConcurrentDisplayName(
-        preserveConcurrentManualOrder(
-          args.refresh.result.worktrees,
-          args.requestStartedWorktrees,
-          currentWorktrees,
-          (worktree) => worktreeMatchesHost(worktree, args.hostId, matchOptions)
-        ),
+      worktrees: preserveConcurrentWorktreeFields(
+        args.refresh.result.worktrees,
         args.requestStartedWorktrees,
         currentWorktrees,
         (worktree) => worktreeMatchesHost(worktree, args.hostId, matchOptions)
@@ -123,7 +142,9 @@ export function mergeFetchedWorktrees(
     )
     const detectedChanged = !areDetectedWorktreeResultsEqual(detected[args.repoId], mergedDetected)
     const detectedPatch = detectedChanged
-      ? { detectedWorktreesByRepo: withCatalogEntry(detected, args.repoId, mergedDetected) }
+      ? {
+          detectedWorktreesByRepo: withIndexedWorktreeListing(detected, args.repoId, mergedDetected)
+        }
       : null
     const authorityPatch = appliedWorktreeCatalogAuthorityPatch(s, args.repoId, args.refresh)
     // Stored rows from a stopped WSL distro lack branch state the scanned rows already have.
@@ -175,7 +196,7 @@ export function mergeFetchedWorktrees(
       ...authorityPatch,
       ...(worktreesChanged
         ? {
-            worktreesByRepo: withCatalogEntry(s.worktreesByRepo, args.repoId, mergedWorktrees),
+            worktreesByRepo: withFetchedWorktrees(s.worktreesByRepo, args.repoId, mergedWorktrees),
             // Why: an order save re-reads as a sortOrder-only change; re-sorting on it would schedule the next save (#27268).
             ...(worktreesDifferOnlyInSortOrder(s.worktreesByRepo[args.repoId], mergedWorktrees)
               ? { sortOrderEpoch: s.sortOrderEpoch + 1 }

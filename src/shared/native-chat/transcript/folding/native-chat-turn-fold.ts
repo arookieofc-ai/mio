@@ -216,7 +216,8 @@ export function nativeChatTurnAnswerRows(
   const lastThought = new Map<string, number>()
   // Later piece -> earlier piece of one reply split by thinking; the pieces show or fold together.
   const splitFrom = new Map<number, number>()
-  for (const [index, row] of rows.entries()) {
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]!
     if (row.goalCheckAnswer) {
       answers.add(index)
     }
@@ -267,6 +268,17 @@ export function nativeChatTurnAnswerRows(
   return answers
 }
 
+function lastWorkAfterHook(rows: readonly NativeChatTurnFoldRow[], hookIndex: number) {
+  const lastWork = new Map<string, number>()
+  for (let index = hookIndex + 1; index < rows.length; index++) {
+    const row = rows[index]!
+    if (row.turnKey !== undefined && row.draws && !row.failedHook) {
+      lastWork.set(row.turnKey, index)
+    }
+  }
+  return lastWork
+}
+
 /** Fold settled, unexpanded turns when they gain a duration/status row. Running turns stay open; newly settled turns start collapsed without separate disclosure cleanup. */
 export function nativeChatTurnFold({
   rows,
@@ -281,23 +293,25 @@ export function nativeChatTurnFold({
     return NATIVE_CHAT_EMPTY_TURN_FOLD
   }
   const answers = nativeChatTurnAnswerRows(rows)
-  const lastWorkByTurn = new Map<string, number>()
-  for (const [index, row] of rows.entries()) {
-    if (row.turnKey !== undefined && row.draws && !row.failedHook) {
-      lastWorkByTurn.set(row.turnKey, index)
-    }
-  }
+  let lastWorkByTurn: Map<string, number> | undefined
   const foldedRows = new Set<number>()
   const foldableTurnKeys = new Set<string>()
-  for (const [index, row] of rows.entries()) {
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]!
     const { turnKey } = row
     // User anchors, durable task/roster reports and turn explanations remain outside the fold.
     if (turnKey === undefined || !canFoldRow(row) || !settledTurnKeys.has(turnKey)) {
       continue
     }
     // No-prose turns fold wholly behind the status anchor instead of leaving every command expanded.
-    if (answers.has(index) || (row.failedHook && index > (lastWorkByTurn.get(turnKey) ?? -1))) {
+    if (answers.has(index)) {
       continue
+    }
+    if (row.failedHook) {
+      lastWorkByTurn ??= lastWorkAfterHook(rows, index)
+      if (index > (lastWorkByTurn.get(turnKey) ?? -1)) {
+        continue
+      }
     }
     foldableTurnKeys.add(turnKey)
     if (!expandedTurnKeys.has(turnKey)) {

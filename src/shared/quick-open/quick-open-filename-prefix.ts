@@ -1,6 +1,6 @@
 import { separatorEquivalentPrefixEnd } from './quick-open-separator-match'
 
-const FILENAME_BONUS = 100
+export const FILENAME_BONUS = 100
 const MAX_FILENAME_PREFIX_BONUS = 100
 export const MAX_FILENAME_MATCH_BONUS = FILENAME_BONUS + MAX_FILENAME_PREFIX_BONUS
 

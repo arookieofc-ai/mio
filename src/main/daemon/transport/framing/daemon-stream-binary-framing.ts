@@ -135,22 +135,23 @@ export function encodeBinaryRelayLineFrame(
   return frame
 }
 
-function decodeDataFrame(body: Buffer): DaemonEvent | null {
-  if (body.length < DATA_META_LENGTH_BYTES) {
+function decodeDataFrame(buffer: Buffer, start: number, end: number): DaemonEvent | null {
+  const metaStart = start + DATA_META_LENGTH_BYTES
+  if (metaStart > end) {
     return null
   }
-  const metaEnd = DATA_META_LENGTH_BYTES + body.readUInt16BE(0)
-  if (metaEnd > body.length) {
+  const metaEnd = metaStart + buffer.readUInt16BE(start)
+  if (metaEnd > end) {
     return null
   }
-  const meta: unknown = JSON.parse(body.toString('utf8', DATA_META_LENGTH_BYTES, metaEnd))
+  const meta: unknown = JSON.parse(buffer.toString('utf8', metaStart, metaEnd))
   if (!isRecord(meta) || !isRecord(meta.payload)) {
     return null
   }
   if (meta.event === 'data') {
-    meta.payload.data = body.toString('utf8', metaEnd)
+    meta.payload.data = buffer.toString('utf8', metaEnd, end)
   } else if (typeof meta.event === 'string' && RELAY_LINE_EVENTS.has(meta.event)) {
-    meta.payload.line = body.toString('utf8', metaEnd)
+    meta.payload.line = buffer.toString('utf8', metaEnd, end)
   } else {
     return null
   }
@@ -169,24 +170,20 @@ export function createBinaryStreamFrameReader(
   maxFrameBytes = BINARY_STREAM_MAX_FRAME_BYTES
 ): BinaryStreamFrameReader {
   let chunks: Buffer[] = []
+  let offset = 0
   let bufferedBytes = 0
   let failed = false
 
   const contiguousHead = (bytes: number): Buffer => {
-    if (chunks[0].length < bytes) {
+    if (chunks[0].length - offset < bytes) {
       // Concatenating once per socket chunk would be quadratic for large frames.
+      if (offset) {
+        chunks[0] = chunks[0].subarray(offset)
+        offset = 0
+      }
       chunks = [Buffer.concat(chunks, bufferedBytes)]
     }
     return chunks[0]
-  }
-
-  const consume = (head: Buffer, bytes: number): void => {
-    if (head.length === bytes) {
-      chunks.shift()
-    } else {
-      chunks[0] = head.subarray(bytes)
-    }
-    bufferedBytes -= bytes
   }
 
   const ownPendingHead = (): void => {
@@ -195,16 +192,20 @@ export function createBinaryStreamFrameReader(
     if (
       head &&
       head.buffer.byteLength > Buffer.poolSize &&
-      head.length * 2 < head.buffer.byteLength
+      (head.length - offset) * 2 < head.buffer.byteLength
     ) {
-      chunks[0] = Buffer.from(head)
+      chunks[0] = Buffer.from(head.subarray(offset))
+      offset = 0
     }
   }
 
-  const deliver = (kind: number, body: Buffer): void => {
+  const deliver = (kind: number, buffer: Buffer, start: number, end: number): void => {
     let event: unknown
     try {
-      event = kind === DATA_FRAME ? decodeDataFrame(body) : JSON.parse(body.toString('utf8'))
+      event =
+        kind === DATA_FRAME
+          ? decodeDataFrame(buffer, start, end)
+          : JSON.parse(buffer.toString('utf8', start, end))
     } catch {
       return
     }
@@ -223,8 +224,8 @@ export function createBinaryStreamFrameReader(
       bufferedBytes += chunk.length
       while (bufferedBytes >= FRAME_HEADER_BYTES) {
         const header = contiguousHead(FRAME_HEADER_BYTES)
-        const kind = header[0]
-        const bodyBytes = header.readUInt32BE(1)
+        const kind = header[offset]
+        const bodyBytes = header.readUInt32BE(offset + 1)
         if ((kind !== EVENT_FRAME && kind !== DATA_FRAME) || bodyBytes > maxFrameBytes) {
           failed = true
           chunks = []
@@ -237,9 +238,14 @@ export function createBinaryStreamFrameReader(
           break
         }
         const head = contiguousHead(frameBytes)
-        const body = head.subarray(FRAME_HEADER_BYTES, frameBytes)
-        consume(head, frameBytes)
-        deliver(kind, body)
+        const end = offset + frameBytes
+        bufferedBytes -= frameBytes
+        offset = end
+        if (end === head.length) {
+          chunks.shift()
+          offset = 0
+        }
+        deliver(kind, head, end - bodyBytes, end)
       }
       ownPendingHead()
     }

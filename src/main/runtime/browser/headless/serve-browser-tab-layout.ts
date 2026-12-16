@@ -4,7 +4,7 @@ import type { BrowserPage } from '../../../../shared/browser/workspaces/browser-
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { applyLayoutCommand } from '../../../../shared/workspace-layout/workspace-layout-commands'
 import { BLANK_BROWSER_TAB_STATE } from '../../../../shared/workspace-layout/persistence/workspace-layout-beside'
-import { loadWorkspaceLayout } from '../../../../shared/workspace-layout/persistence/workspace-layout-load'
+import { loadWorkspaceLayoutWithoutReport } from '../../../../shared/workspace-layout/persistence/workspace-layout-load'
 import { nameBasedLoadContext } from '../../../../shared/workspace-layout/persistence/workspace-layout-minted-ids'
 import { saveWorkspaceLayout } from '../../../../shared/workspace-layout/persistence/workspace-layout-save'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
@@ -41,7 +41,7 @@ export function withOpenedServeBrowserTab(
   if (findSavedBrowserPage(session, page.worktreeId, page.pageId)) {
     return null
   }
-  const loaded = loadWorkspaceLayout(hostId, session, nameBasedLoadContext())
+  const loaded = loadWorkspaceLayoutWithoutReport(hostId, session, nameBasedLoadContext())
   const now = Date.now()
   const applied = applyLayoutCommand(
     loaded.layout,
@@ -178,7 +178,7 @@ export function withClosedServeBrowserTab(
   if (!saved) {
     return null
   }
-  const loaded = loadWorkspaceLayout(hostId, session, nameBasedLoadContext())
+  const loaded = loadWorkspaceLayoutWithoutReport(hostId, session, nameBasedLoadContext())
   const applied = applyLayoutCommand(
     loaded.layout,
     {

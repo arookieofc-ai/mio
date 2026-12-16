@@ -10,7 +10,10 @@ import {
 } from '../../../shared/execution-host/execution-host'
 import type { ResolvedWorktree } from './catalog/runtime-worktree-path-identity'
 import { resolveWorktreeHostRouting } from './catalog/worktree-launch-host-repo'
-import { findRuntimeWorkspaceFileOwner } from '../../../shared/file-access/runtime-workspace-file-owner'
+import {
+  findRuntimeWorkspaceFileOwner,
+  type RuntimeWorkspaceFileRoot
+} from '../../../shared/file-access/runtime-workspace-file-owner'
 import { RuntimePreallocatedTerminalHandles } from '../terminal/identity/preallocated-terminal-handles'
 export abstract class MioRuntimeWithResolveKnownWorkspaceFileTarget extends RuntimePreallocatedTerminalHandles {
   protected abstract listResolvedWorktrees(
@@ -43,10 +46,17 @@ export abstract class MioRuntimeWithResolveKnownWorkspaceFileTarget extends Runt
     executionHostId: ExecutionHostId
     relativePath: string
   } | null> {
-    const targets = new Map<
-      string,
-      { worktree: ResolvedWorktree; executionHostId: ExecutionHostId }
-    >()
+    const targets = new Map<string, RuntimeWorkspaceFileRoot & { worktree: ResolvedWorktree }>()
+    const recordTarget = (worktree: ResolvedWorktree, hostId: ExecutionHostId) => {
+      if (hostId === executionHostId) {
+        targets.set(worktree.id, {
+          worktree,
+          workspaceId: worktree.id,
+          rootPath: worktree.path,
+          executionHostId
+        })
+      }
+    }
     const repos = this.store?.getRepos() ?? []
     const repoOwners = createRepoRowExecutionHostLookup(repos)
     const resolvedWorktrees = await this.listResolvedWorktrees()
@@ -73,39 +83,25 @@ export abstract class MioRuntimeWithResolveKnownWorkspaceFileTarget extends Runt
       ) {
         continue
       }
-      const target = {
-        worktree,
-        executionHostId: routing.kind === 'resolved' ? routing.hostId : LOCAL_EXECUTION_HOST_ID
-      }
-      targets.set(`${target.executionHostId}\0${worktree.id}`, target)
+      recordTarget(worktree, routing.kind === 'resolved' ? routing.hostId : LOCAL_EXECUTION_HOST_ID)
     }
     for (const folderWorkspace of this.store?.getFolderWorkspaces?.() ?? []) {
       try {
         const candidateConnectionId = this.resolveFolderWorkspaceConnectionId(folderWorkspace)
         const worktree = this.folderWorkspaceToResolvedWorktree(folderWorkspace)
-        const target = {
-          worktree,
-          executionHostId: getConnectionExecutionHostId(candidateConnectionId)
-        }
-        targets.set(`${target.executionHostId}\0${worktree.id}`, target)
+        recordTarget(worktree, getConnectionExecutionHostId(candidateConnectionId))
       } catch {
         // An ambiguous folder workspace has no single filesystem authority.
       }
     }
 
-    const owner = findRuntimeWorkspaceFileOwner(
-      [...targets.values()].map((target) => ({
-        workspaceId: target.worktree.id,
-        rootPath: target.worktree.path,
-        executionHostId: target.executionHostId
-      })),
-      absolutePath,
-      executionHostId
-    )
+    const owner = findRuntimeWorkspaceFileOwner(targets.values(), absolutePath, executionHostId)
     if (!owner) {
       return null
     }
-    const target = targets.get(`${owner.executionHostId}\0${owner.workspaceId}`)
-    return target ? { ...target, relativePath: owner.relativePath } : null
+    const target = targets.get(owner.workspaceId)
+    return target
+      ? { worktree: target.worktree, executionHostId, relativePath: owner.relativePath }
+      : null
   }
 }

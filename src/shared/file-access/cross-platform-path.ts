@@ -62,10 +62,17 @@ export function normalizeRuntimePathForComparison(rawValue: string): string {
   // Normalize before any folding so the WSL alias branch below is covered too.
   const value = rawValue.normalize('NFC')
   const isWindowsPath = isWindowsAbsolutePathLike(value)
+  return runtimePathComparisonKey(normalizeRuntimePathShape(value, isWindowsPath), isWindowsPath)
+}
+
+function normalizeRuntimePathShape(value: string, isWindowsPath: boolean): string {
   // Backslash is legal in POSIX names; fold only paths proving Windows drive/UNC semantics.
-  const normalized = trimRuntimePathTrailingSlash(
+  return trimRuntimePathTrailingSlash(
     isWindowsPath ? normalizeRuntimePathSeparators(value) : collapseRuntimePathSlashes(value)
   )
+}
+
+function runtimePathComparisonKey(normalized: string, isWindowsPath: boolean): string {
   if (!isWindowsPath) {
     return normalized
   }
@@ -129,44 +136,80 @@ export function createNormalizedPathInsideOrEqualMatcher(
   rootPath: string
 ): (normalizedCandidate: string) => boolean {
   const root = normalizeRuntimePathForComparison(rootPath)
-  const rootWithBoundary =
-    root === '/' || /^[a-z]:\/$/i.test(root) ? root : `${root.replace(/\/+$/, '')}/`
+  const rootWithBoundary = isSlashTerminatedRoot(root) ? root : `${root}/`
   return (normalizedCandidate) =>
     normalizedCandidate === root || normalizedCandidate.startsWith(rootWithBoundary)
 }
 
+function isSlashTerminatedRoot(path: string): boolean {
+  return path === '/' || /^[a-z]:\/$/i.test(path)
+}
+
+export function hasNormalizedPathAncestor(
+  candidate: string,
+  roots: ReadonlyMap<string, unknown> | ReadonlySet<string>
+): boolean {
+  const first = candidate.indexOf('/')
+  const root = candidate.slice(0, first + 1)
+  if (root !== candidate && isSlashTerminatedRoot(root) && roots.has(root)) {
+    return true
+  }
+  let remaining = roots.size
+  for (let end = first; end !== -1; end = candidate.indexOf('/', end + 1)) {
+    if (remaining-- === 0) {
+      for (const key of roots.keys()) {
+        if (key !== candidate && isNormalizedPathInsideOrEqual(key, candidate)) {
+          return true
+        }
+      }
+      return false
+    }
+    if (roots.has(candidate.slice(0, end))) {
+      return true
+    }
+  }
+  return false
+}
+
 export function isPathInsideOrEqual(rootPath: string, candidatePath: string): boolean {
-  const root = normalizeRuntimePathForComparison(rootPath)
-  const candidate = normalizeRuntimePathForComparison(candidatePath)
+  return isNormalizedPathInsideOrEqual(
+    normalizeRuntimePathForComparison(rootPath),
+    normalizeRuntimePathForComparison(candidatePath)
+  )
+}
+
+function isNormalizedPathInsideOrEqual(root: string, candidate: string): boolean {
   if (candidate === root) {
     return true
   }
-  if (root === '/' || /^[a-z]:\/$/i.test(root)) {
-    return candidate.startsWith(root)
-  }
-  return candidate.startsWith(root) && candidate.charCodeAt(root.length) === SLASH_CHAR_CODE
+  return (
+    candidate.startsWith(root) &&
+    (candidate.charCodeAt(root.length) === SLASH_CHAR_CODE || isSlashTerminatedRoot(root))
+  )
 }
 
 export function relativePathInsideRoot(rootPath: string, candidatePath: string): string | null {
-  const comparisonRoot = normalizeRuntimePathForComparison(rootPath)
-  const comparisonCandidate = normalizeRuntimePathForComparison(candidatePath)
-  if (comparisonCandidate === comparisonRoot) {
-    return ''
-  }
-  const isRoot = comparisonRoot === '/' || /^[a-z]:\/$/i.test(comparisonRoot)
-  if (
-    !comparisonCandidate.startsWith(comparisonRoot) ||
-    (!isRoot && comparisonCandidate.charCodeAt(comparisonRoot.length) !== SLASH_CHAR_CODE)
-  ) {
-    return null
-  }
+  return createRuntimePathRootMatcher(candidatePath)(rootPath)?.relativePath ?? null
+}
+
+export function createRuntimePathRootMatcher(candidatePath: string) {
   // Classify Windows syntax on NFC too (Kelvin folds to K), preserving raw bytes for returned suffixes; otherwise comparison and slicing count different segments.
-  const normalizedCandidate = trimRuntimePathTrailingSlash(
-    isWindowsAbsolutePathLike(candidatePath.normalize('NFC'))
-      ? normalizeRuntimePathSeparators(candidatePath)
-      : collapseRuntimePathSlashes(candidatePath)
-  )
-  return sliceCandidatePastRootSegments(comparisonRoot, normalizedCandidate)
+  const value = candidatePath.normalize('NFC')
+  const isWindowsPath = isWindowsAbsolutePathLike(value)
+  const normalized = normalizeRuntimePathShape(value, isWindowsPath)
+  const candidate = runtimePathComparisonKey(normalized, isWindowsPath)
+  const original =
+    value === candidatePath ? normalized : normalizeRuntimePathShape(candidatePath, isWindowsPath)
+  return (rootPath: string) => {
+    const root = normalizeRuntimePathForComparison(rootPath)
+    if (!isNormalizedPathInsideOrEqual(root, candidate)) {
+      return null
+    }
+    return {
+      rootLength: root.length,
+      relativePath: candidate === root ? '' : sliceCandidatePastRootSegments(root, original)
+    }
+  }
 }
 
 /** Skip whole root segments: NFC/case/UNC folding changes prefix lengths, so character slicing corrupts real suffixes. Scan without allocations during watcher storms. */
@@ -203,7 +246,7 @@ export function trimRuntimePathTrailingSlash(value: string): string {
   if (!value.endsWith('/')) {
     return value
   }
-  if (value === '/' || /^[A-Za-z]:\/$/.test(value)) {
+  if (isSlashTerminatedRoot(value)) {
     return value
   }
   return value.replace(/\/+$/, '')

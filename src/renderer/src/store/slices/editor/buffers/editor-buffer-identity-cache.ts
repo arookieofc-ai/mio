@@ -1,7 +1,6 @@
 import type { OpenFile } from '../types/open-file'
 import type { WorktreeOperationRouteState } from '@/lib/workspace/ownership/worktree-operation-route'
-import { worktreeOwnerRowsTokenOf } from '@/lib/workspace/ownership/worktree-owner-rows-token'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { workspaceOwnerInputToken } from '@/lib/workspace/ownership/worktree-owner-rows-token'
 import { editorBufferIdentityOf } from './editor-buffer-identity'
 
 /** Route state plus the counter bumped when the runtime revision registry changes. */
@@ -25,21 +24,13 @@ export const EDITOR_BUFFER_ROUTE_INPUT_KEYS = [
 ] as const satisfies readonly (keyof EditorBufferRouteState)[]
 
 type RouteInputs = readonly unknown[]
+type IdentityCache = WeakMap<OpenFile, string | null>
 
 let epochInputs: RouteInputs = []
-let epochToken: object = {}
-
-function routeInputOf(
-  state: Partial<EditorBufferRouteState>,
-  key: (typeof EDITOR_BUFFER_ROUTE_INPUT_KEYS)[number]
-): unknown {
-  return key === 'worktreesByRepo'
-    ? worktreeOwnerRowsTokenOf(selectWorktreesByRepo(state))
-    : state[key]
-}
+let identities: IdentityCache = new WeakMap()
 
 function routeInputsOf(state: EditorBufferRouteState): RouteInputs {
-  return EDITOR_BUFFER_ROUTE_INPUT_KEYS.map((key) => routeInputOf(state, key))
+  return EDITOR_BUFFER_ROUTE_INPUT_KEYS.map((key) => workspaceOwnerInputToken(state, key))
 }
 
 /** Whether two states resolve every editor route identically. */
@@ -48,43 +39,61 @@ export function editorBufferRouteInputsEqual(
   b: EditorBufferRouteState
 ): boolean {
   return EDITOR_BUFFER_ROUTE_INPUT_KEYS.every(
-    (key) => a[key] === b[key] || routeInputOf(a, key) === routeInputOf(b, key)
+    (key) =>
+      a[key] === b[key] || workspaceOwnerInputToken(a, key) === workspaceOwnerInputToken(b, key)
   )
 }
 
 /** One token per distinct set of route inputs, so a keystroke resolves no routes. */
 export function editorBufferRouteEpochOf(state: EditorBufferRouteState): object {
+  return identityCacheFor(state)
+}
+
+function identityCacheFor(state: EditorBufferRouteState): IdentityCache {
   const inputs = routeInputsOf(state)
   if (
     inputs.length !== epochInputs.length ||
     inputs.some((input, index) => input !== epochInputs[index])
   ) {
     epochInputs = inputs
-    epochToken = {}
+    identities = new WeakMap()
   }
-  return epochToken
+  return identities
 }
-
-const identityCache = new WeakMap<OpenFile, { epoch: object; key: string | null }>()
 
 /** The file's identity key, cached per tab object and route inputs. */
 export function editorBufferIdentityKeyOf(
   file: OpenFile,
   state: EditorBufferRouteState
 ): string | null {
-  const epoch = editorBufferRouteEpochOf(state)
-  const cached = identityCache.get(file)
-  if (cached?.epoch === epoch) {
-    return cached.key
+  return cachedIdentityKey(file, state, identityCacheFor(state))
+}
+
+function cachedIdentityKey(
+  file: OpenFile,
+  state: EditorBufferRouteState,
+  cache: IdentityCache
+): string | null {
+  const cached = cache.get(file)
+  if (cached !== undefined) {
+    return cached
   }
   const key = editorBufferIdentityOf(file, state)?.key ?? null
-  identityCache.set(file, { epoch, key })
+  cache.set(file, key)
   return key
 }
 
 /** Edit views use identity keys; nonedit views own records. Host mirrors share only with mirrors because host owns their buffer state. */
 export function editorBufferIdForFile(file: OpenFile, state: EditorBufferRouteState): string {
-  const key = editorBufferIdentityKeyOf(file, state)
+  return bufferId(file, editorBufferIdentityKeyOf(file, state))
+}
+
+export function editorBufferIdResolver(state: EditorBufferRouteState): (file: OpenFile) => string {
+  const cache = identityCacheFor(state)
+  return (file) => bufferId(file, cachedIdentityKey(file, state, cache))
+}
+
+function bufferId(file: OpenFile, key: string | null): string {
   if (key === null) {
     return file.id
   }
@@ -101,7 +110,7 @@ export function editorBufferRouteInputsChanged(
     if (
       Object.hasOwn(write, key) &&
       write[key] !== state[key] &&
-      routeInputOf(write, key) !== routeInputOf(state, key)
+      workspaceOwnerInputToken(write, key) !== workspaceOwnerInputToken(state, key)
     ) {
       return true
     }

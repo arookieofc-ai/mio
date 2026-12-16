@@ -123,24 +123,39 @@ function indexRecordsById(list: Json[], idOf: (record: Json) => unknown): Map<un
   return records
 }
 
+function firstRecordPositions(list: Json[], idOf: (record: Json) => unknown): Map<unknown, number> {
+  const positions = new Map<unknown, number>()
+  for (const [index, record] of list.entries()) {
+    const id = idOf(record)
+    if (!positions.has(id) && !Number.isNaN(id)) {
+      positions.set(id, index)
+    }
+  }
+  return positions
+}
+
 function patchList(stored: Json[], before: Json[], after: Json[], idOf: (record: Json) => unknown) {
   const beforeById = indexRecordsById(before, idOf)
   const afterById = indexRecordsById(after, idOf)
-  const result = [...stored]
-  const ids = new Set([...before.map(idOf), ...after.map(idOf)])
-  const kept = (list: Json[], other: Json[]) => {
-    const otherIds = new Set(other.map(idOf))
-    return list.map(idOf).filter((id) => otherIds.has(id))
-  }
+  const positions = firstRecordPositions(stored, idOf)
+  const beforeIds = before.map(idOf)
+  const afterIds = after.map(idOf)
+  const ids = new Set([...beforeIds, ...afterIds])
+  const updates = [...stored]
+  const removed = new Set<number>()
+  const inserted: Json[] = []
   // Unchanged relative order means renumbering only closed a removed record’s gap.
-  const renumberedOnly = sameJson(kept(before, after), kept(after, before))
+  const renumberedOnly = sameJson(
+    beforeIds.filter((id) => afterById.has(id)),
+    afterIds.filter((id) => beforeById.has(id))
+  )
   for (const id of ids) {
     const old = beforeById.get(id)
     const next = afterById.get(id)
     if (sameJson(old, next)) {
       continue
     }
-    const index = result.findIndex((record) => idOf(record) === id)
+    const index = positions.get(id) ?? -1
     // Do not materialize load-supplied siblings that the command merely renumbered.
     if (
       index === -1 &&
@@ -153,27 +168,29 @@ function patchList(stored: Json[], before: Json[], after: Json[], idOf: (record:
     }
     if (!next) {
       if (index !== -1) {
-        result.splice(index, 1)
+        removed.add(index)
       }
     } else if (index !== -1) {
-      result[index] = asJson(patchValue(result[index], old, next, 1))
+      updates[index] = asJson(patchValue(updates[index], old, next, 1))
     } else {
-      result.splice(insertionIndex(result, after, after.indexOf(next), idOf), 0, next)
+      inserted.push(next)
     }
   }
-  const order = (list: Json[]) => list.map(idOf).filter((id) => ids.has(id))
-  if (sameJson(order(before), order(after))) {
+  const result = removed.size ? updates.filter((_, index) => !removed.has(index)) : updates
+  for (const next of inserted) {
+    result.splice(insertionIndex(result, after, after.indexOf(next), idOf), 0, next)
+  }
+  if (sameJson(beforeIds, afterIds)) {
     return result
   }
   // The command reordered its own records: they take `after`'s order in the slots they hold.
-  const placed = new Set(after.map(idOf))
   const resultById = indexRecordsById(result, idOf)
-  const queue = after
-    .map((record) => resultById.get(idOf(record)))
+  const queue = afterIds
+    .map((id) => resultById.get(id))
     .filter((record): record is Json => record !== undefined)
   let nextIndex = 0
   return result.map((record) =>
-    placed.has(idOf(record)) ? (queue[nextIndex++] ?? record) : record
+    afterById.has(idOf(record)) ? (queue[nextIndex++] ?? record) : record
   )
 }
 
@@ -183,8 +200,9 @@ function insertionIndex(
   position: number,
   idOf: (record: Json) => unknown
 ): number {
-  for (const preceding of after.slice(0, position).toReversed()) {
-    const index = result.findIndex((record) => idOf(record) === idOf(preceding))
+  for (let at = position - 1; at >= 0; at--) {
+    const precedingId = idOf(after[at])
+    const index = result.findIndex((record) => idOf(record) === precedingId)
     if (index !== -1) {
       return index + 1
     }
@@ -222,9 +240,18 @@ function patchValue(
 }
 
 function changedKeys(before: Json, after: Json): string[] {
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
-    (key) => !sameJson(before[key], after[key])
-  )
+  const changed: string[] = []
+  for (const key of Object.keys(before)) {
+    if (!sameJson(before[key], after[key])) {
+      changed.push(key)
+    }
+  }
+  for (const key of Object.keys(after)) {
+    if (!Object.hasOwn(before, key) && !sameJson(before[key], after[key])) {
+      changed.push(key)
+    }
+  }
+  return changed
 }
 
 /** Deep equality where key order and undefined-valued keys do not count, as stableJson. */
@@ -243,8 +270,17 @@ function sameJson(left: unknown, right: unknown): boolean {
   if (!isRecord(left) || !isRecord(right)) {
     return false
   }
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
-  return [...keys].every((key) => sameJson(left[key], right[key]))
+  for (const key of Object.keys(left)) {
+    if (!sameJson(left[key], right[key])) {
+      return false
+    }
+  }
+  for (const key of Object.keys(right)) {
+    if (!Object.hasOwn(left, key) && !sameJson(left[key], right[key])) {
+      return false
+    }
+  }
+  return true
 }
 
 function isRecord(value: unknown): value is Json {

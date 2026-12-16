@@ -36,6 +36,10 @@ const foldKinds = new WeakMap<NativeChatMessage, NativeChatToolFoldKind>()
 export function mobileNativeChatFoldKinds(rows: readonly NativeChatMessage[]) {
   const kinds = new Map<NativeChatMessage, NativeChatToolFoldKind>()
   for (const row of rows) {
+    if (row.blocks.length === 1 && row.blocks[0]?.type === 'text') {
+      kinds.set(row, nativeChatToolFoldKind(row))
+      continue
+    }
     let kind = foldKinds.get(row)
     if (!kind) {
       kind = nativeChatToolFoldKind(row)

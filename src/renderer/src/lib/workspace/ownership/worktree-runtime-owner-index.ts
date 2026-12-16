@@ -184,6 +184,10 @@ function getStableHostMatches(
     if (executionHostId && parseExecutionHostId(row.hostId)?.id !== executionHostId) {
       return NO_DETECTED_WORKTREES
     }
+    const first = (index.firstSingleMatch ??= { ordinal: locations.ordinal, rows: [row] })
+    if (first.ordinal === locations.ordinal) {
+      return first.rows
+    }
     const singleMatches = (index.singleMatches ??= [])
     return (singleMatches[locations.ordinal] ??= [row])
   }

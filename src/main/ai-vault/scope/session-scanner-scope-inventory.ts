@@ -8,6 +8,8 @@ import { SCAN_ISSUE_LIMIT, recordSessionScanIssue } from '../parsing/session-sca
 import { createAiVaultScopeCwdMatcher } from '../../../shared/ai-vault/scanning/ai-vault-scope-cwd-match'
 import type { CwdBucketLayout } from './session-cwd-bucket-layouts'
 import type { FileWithMtime, SessionFileCandidate } from '../session-scanner-types'
+import { ScopeBucketFiles } from '../discovery/session-newest-files'
+import { yieldScanInventory } from '../discovery/session-file-observation'
 import { lookupSessionScopeCwds } from '../parse-cache/session-parse-cache-store'
 import {
   cachedProjectDirCwd,
@@ -29,12 +31,7 @@ export type CwdBucketInventory = {
   issues: { before: number; issue: AiVaultScanIssue }[]
 }
 
-export async function yieldScanInventory(index: number, signal?: AbortSignal): Promise<void> {
-  if (index % 256 === 0) {
-    await yieldToEventLoop()
-  }
-  throwIfAiVaultScanCancelled(signal)
-}
+export { yieldScanInventory }
 
 export async function lookupScopeCwds(
   candidates: readonly SessionFileCandidate[],
@@ -142,9 +139,9 @@ export async function selectCwdBucketFiles(
   >
 ): Promise<FileWithMtime[]> {
   const { layout } = inventory
-  const collected = new Map<string, FileWithMtime>()
+  const collected = new ScopeBucketFiles(args.limit)
   // Bounded apart so files the parse may reject never push out ones already known to be in scope.
-  const unverified = new Map<string, FileWithMtime>()
+  const unverified = new ScopeBucketFiles(args.limit)
   const record: IssueSink = (issue) => recordSessionScanIssue(args.issues, issue)
   const inScope = createAiVaultScopeCwdMatcher(args.scopePaths)
   let issueIndex = 0
@@ -164,7 +161,6 @@ export async function selectCwdBucketFiles(
       issues: record,
       collected: directory.unverified ? unverified : collected,
       ...(inventory.scopeOnly ? { unknown: unverified } : {}),
-      limit: args.limit,
       excludedFilePaths: args.excludedFilePaths,
       signal: args.signal
     })

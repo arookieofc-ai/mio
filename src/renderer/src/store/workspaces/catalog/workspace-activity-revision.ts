@@ -1,4 +1,5 @@
 import { shallow } from 'zustand/shallow'
+import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import type { AppState } from '../../types'
 import {
   selectDetectedWorktreesByRepo,
@@ -9,32 +10,59 @@ import {
 type WorkspaceInputs = Pick<AppState, 'worktreesByRepo' | 'detectedWorktreesByRepo'> &
   Partial<Pick<AppState, 'folderWorkspaces'>>
 type WorkspaceCatalog = NonNullable<WorkspaceInputs[keyof WorkspaceInputs]>
-const revisions = new WeakMap<WorkspaceCatalog, symbol>()
+type OwnerCatalog = NonNullable<WorktreeRuntimeOwnerState[keyof WorkspaceInputs]>
+const revisions = new WeakMap<object, symbol>()
+
+export function workspaceActivityRevisionOf(catalog: OwnerCatalog): symbol {
+  let revision = revisions.get(catalog)
+  if (!revision) {
+    revision = Symbol()
+    revisions.set(catalog, revision)
+  }
+  return revision
+}
 
 export function recordWorkspaceActivityBump<T extends WorkspaceCatalog>(
   previous: T,
   next: T
 ): void {
-  if (previous === next) {
-    return
+  if (previous !== next) {
+    revisions.set(next, workspaceActivityRevisionOf(previous))
   }
-  let revision = revisions.get(previous)
-  if (!revision) {
-    revision = Symbol()
-    revisions.set(previous, revision)
+}
+
+function sameActivityRevision(previous: unknown, current: unknown): boolean {
+  if (!previous || typeof previous !== 'object' || !current || typeof current !== 'object') {
+    return false
   }
-  revisions.set(next, revision)
+  const revision = revisions.get(previous)
+  return revision !== undefined && revisions.get(current) === revision
 }
 
 export function sameWorkspaceDataExceptActivity(
-  previous: WorkspaceCatalog | undefined,
-  current: WorkspaceCatalog | undefined
+  previous: OwnerCatalog | undefined,
+  current: OwnerCatalog | undefined
 ): boolean {
-  if (previous === current) {
-    return true
+  return previous === current || sameActivityRevision(previous, current)
+}
+
+export function sameWorkspaceOwnerInputs(
+  previous: readonly unknown[],
+  current: readonly unknown[],
+  allowActivityChanges: boolean
+): boolean {
+  if (previous.length !== current.length) {
+    return false
   }
-  const revision = previous && revisions.get(previous)
-  return revision !== undefined && current !== undefined && revisions.get(current) === revision
+  for (let index = 0; index < current.length; index++) {
+    if (
+      !Object.is(previous[index], current[index]) &&
+      !(allowActivityChanges && sameActivityRevision(previous[index], current[index]))
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 export function shallowExceptWorkspaceActivity<T extends WorkspaceInputs>(before: T, after: T) {

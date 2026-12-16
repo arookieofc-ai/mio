@@ -7,7 +7,7 @@ import {
   type EditorBufferViewIndex
 } from './editor-buffer-views'
 import {
-  editorBufferIdForFile,
+  editorBufferIdResolver,
   editorBufferRouteInputsChanged,
   type EditorBufferRouteState
 } from './editor-buffer-identity-cache'
@@ -126,14 +126,15 @@ function reconcileEditorBuffers<TState extends EditorBufferStoreState>(
   const rejoin = Object.hasOwn(write, 'editorBufferIdentityRevision')
   const aliases: EditorFileAliasIndex | undefined =
     openFiles !== state.openFiles && usesLocalMacFileIdentity() ? new Map() : undefined
+  const resolveBufferId = editorBufferIdResolver(routeState)
   const result = reconcileEditorBufferRecords(
     input,
-    (file) => {
-      if (aliases) {
-        indexEditorFileAlias(aliases, file)
-      }
-      return editorBufferIdForFile(file, routeState)
-    },
+    aliases
+      ? (file) => {
+          indexEditorFileAlias(aliases, file)
+          return resolveBufferId(file)
+        }
+      : resolveBufferId,
     keepRequest && {
       ...keepRequest,
       drafts: state.editorDrafts ?? NO_DRAFTS,

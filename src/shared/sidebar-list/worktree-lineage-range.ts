@@ -1,4 +1,4 @@
-import type { WorktreeOccurrencePlan } from './lineage/worktree-occurrence-plan'
+import type { WorktreeOccurrence, WorktreeOccurrencePlan } from './lineage/worktree-occurrence-plan'
 import type { Worktree } from '../worktree/types'
 import {
   getWorktreeHostIdentity,
@@ -54,11 +54,22 @@ let previousPlan: WorktreeOccurrencePlan<Worktree> | undefined
 
 export function refreshRenderedLineageRanges(
   previous: WorktreeOccurrencePlan<Worktree>,
-  current: WorktreeOccurrencePlan<Worktree>
+  current: WorktreeOccurrencePlan<Worktree>,
+  replacements?: ReadonlyMap<WorktreeOccurrence<Worktree>, WorktreeOccurrence<Worktree>>
 ): boolean {
   const rendered = rangesByPlan.get(previous)
   if (!rendered || previous === current) {
     return true
+  }
+  if (previousPlan === previous && replacements?.size === 1 && !rangesByPlan.has(current)) {
+    const [before, after] = replacements.entries().next().value!
+    const trees = sectionTreesByPlan.get(previous)!
+    if (refreshSingleLineageRow(trees, before, after, current)) {
+      rangesByPlan.set(current, new Map(rendered))
+      sectionTreesByPlan.set(current, trees)
+      previousPlan = current
+      return true
+    }
   }
   const refreshed = buildWorktreeLineageRanges(current)
   for (const [key, range] of rendered) {
@@ -66,6 +77,33 @@ export function refreshRenderedLineageRanges(
       return false
     }
   }
+  return true
+}
+
+function refreshSingleLineageRow(
+  trees: ReadonlyMap<string, WorktreeLineageTree>,
+  before: WorktreeOccurrence<Worktree>,
+  after: WorktreeOccurrence<Worktree>,
+  current: WorktreeOccurrencePlan<Worktree>
+): boolean {
+  for (const tree of trees.values()) {
+    if ((tree.replacedRows?.length ?? 0) >= MAX_ROW_REPLACEMENTS) {
+      return false
+    }
+  }
+  const tree = trees.get(before.sectionKey)
+  if (!tree) {
+    return true
+  }
+  const index = tree.worktrees.indexOf(before.row)
+  if (
+    current.bySection.get(before.sectionKey)?.[index] !== after ||
+    tree.identities[index] !== getWorktreeHostIdentity(after.row)
+  ) {
+    return false
+  }
+  tree.worktrees[index] = after.row
+  ;(tree.replacedRows ??= []).push([index])
   return true
 }
 

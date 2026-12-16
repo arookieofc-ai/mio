@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { extname, join } from 'node:path'
 import {
@@ -17,8 +18,8 @@ import {
   toWindowsWslUncPathSpellings
 } from '../../../shared/file-access/wsl-paths'
 import { throwIfAiVaultScanCancelled } from '../scan-lifecycle/ai-vault-scan-cancellation'
-import { yieldToEventLoop } from '../../../shared/concurrency/event-loop-yield'
-import type { FileWithMtime } from '../session-scanner-types'
+import { createScopeStatReader, yieldScanInventory } from '../discovery/session-file-observation'
+import type { ScopeBucketFiles } from '../discovery/session-newest-files'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../parsing/session-json-object'
 import { scanIssueTextFromError } from '../parsing/session-scan-issues'
@@ -149,7 +150,7 @@ async function newestTranscriptsInDir(
   agent: AiVaultAgent,
   signal?: AbortSignal
 ): Promise<string[]> {
-  let entries
+  let entries: Dirent[]
   try {
     entries = await wslGatedReaddir(projectDir, 'scan', signal)
     throwIfAiVaultScanCancelled(signal)
@@ -159,19 +160,23 @@ async function newestTranscriptsInDir(
     return []
   }
   const newest: { path: string; mtimeMs: number }[] = []
-  for (const [index, entry] of entries.entries()) {
-    if (index % 256 === 0) {
-      await yieldToEventLoop()
-    }
-    throwIfAiVaultScanCancelled(signal)
-    if (!entry.isFile() || !TRANSCRIPT_EXTENSIONS.has(extname(entry.name).toLowerCase())) {
+  const pathAt = (index: number): string | undefined => {
+    const entry = entries[index]
+    return entry?.isFile() && TRANSCRIPT_EXTENSIONS.has(extname(entry.name).toLowerCase())
+      ? join(projectDir, entry.name)
+      : undefined
+  }
+  const readStat = createScopeStatReader(pathAt, signal)
+  for (let index = 0; index < entries.length; index++) {
+    await yieldScanInventory(index, signal)
+    const path = pathAt(index)
+    if (path === undefined) {
       continue
     }
-    const path = join(projectDir, entry.name)
     try {
       addBoundedPath(newest, REPRESENTATIVE_FILE_LIMIT, {
         path,
-        mtimeMs: (await wslGatedStat(path, 'scan', signal)).mtimeMs
+        mtimeMs: (await readStat(index, path)).mtimeMs
       })
     } catch (err) {
       throwIfAiVaultScanCancelled(signal)
@@ -219,19 +224,26 @@ export async function collectBucketFiles(args: {
   agent: AiVaultAgent
   inScope?: ReturnType<typeof createAiVaultScopeCwdMatcher>
   issues: IssueSink
-  collected: Map<string, FileWithMtime>
+  collected: ScopeBucketFiles
   // Files whose first lines name no cwd go here, bounded on their own, instead of being dropped.
-  unknown?: Map<string, FileWithMtime>
-  limit: number
+  unknown?: ScopeBucketFiles
   excludedFilePaths: ReadonlySet<string>
   signal?: AbortSignal
 }): Promise<void> {
-  for (const [index, path] of args.paths.entries()) {
-    if (index % 256 === 0) {
-      await yieldToEventLoop()
-    }
-    throwIfAiVaultScanCancelled(args.signal)
-    if (args.collected.has(path) || args.unknown?.has(path) || args.excludedFilePaths.has(path)) {
+  const pathAt = (index: number): string | undefined => {
+    const path = args.paths[index]
+    return path === undefined ||
+      args.collected.has(path) ||
+      args.unknown?.has(path) ||
+      args.excludedFilePaths.has(path)
+      ? undefined
+      : path
+  }
+  const readStat = args.inScope ? undefined : createScopeStatReader(pathAt, args.signal)
+  for (let index = 0; index < args.paths.length; index++) {
+    await yieldScanInventory(index, args.signal)
+    const path = pathAt(index)
+    if (path === undefined) {
       continue
     }
     try {
@@ -244,7 +256,9 @@ export async function collectBucketFiles(args: {
           continue
         }
       }
-      const fileStat = await wslGatedStat(path, 'scan', args.signal)
+      const fileStat = readStat
+        ? await readStat(index, path)
+        : await wslGatedStat(path, 'scan', args.signal)
       throwIfAiVaultScanCancelled(args.signal)
       // Scope-only scans don't list cwd-bucket agents recursively, so their file count comes from here.
       noteAiVaultScanFileFound(args.signal, args.agent, {
@@ -252,7 +266,7 @@ export async function collectBucketFiles(args: {
         dev: fileStat.dev,
         ino: fileStat.ino
       })
-      addBoundedFile(collected, args.limit, {
+      collected.add({
         path,
         mtimeMs: fileStat.mtimeMs,
         modifiedAt: fileStat.mtime.toISOString(),
@@ -262,28 +276,6 @@ export async function collectBucketFiles(args: {
       throwIfAiVaultScanCancelled(args.signal)
       args.issues({ agent: args.agent, path, ...scanIssueTextFromError(err) })
     }
-  }
-}
-
-function addBoundedFile(
-  collected: Map<string, FileWithMtime>,
-  limit: number,
-  file: FileWithMtime
-): void {
-  if (collected.size < limit) {
-    collected.set(file.path, file)
-    return
-  }
-
-  let oldest: FileWithMtime | null = null
-  for (const candidate of collected.values()) {
-    if (!oldest || candidate.mtimeMs < oldest.mtimeMs) {
-      oldest = candidate
-    }
-  }
-  if (oldest && file.mtimeMs > oldest.mtimeMs) {
-    collected.delete(oldest.path)
-    collected.set(file.path, file)
   }
 }
 

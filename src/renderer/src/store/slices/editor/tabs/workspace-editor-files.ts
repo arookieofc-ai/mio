@@ -16,6 +16,27 @@ export function openFileIndex(files: readonly OpenFile[]): ReadonlyMap<string, O
   }
   return index
 }
+
+const sharedPaths = new WeakMap<readonly OpenFile[], ReadonlySet<string>>()
+
+export function sharedEditorFilePaths(files: readonly OpenFile[]): ReadonlySet<string> {
+  const cached = sharedPaths.get(files)
+  if (cached) {
+    return cached
+  }
+  const seen = new Set<string>()
+  const shared = new Set<string>()
+  for (const file of files) {
+    if (seen.has(file.filePath)) {
+      shared.add(file.filePath)
+    } else {
+      seen.add(file.filePath)
+    }
+  }
+  sharedPaths.set(files, shared)
+  return shared
+}
+
 /** Placement belongs to tabs; an unreferenced content record is never another visible tab. */
 export function workspaceEditorFiles(
   files: readonly OpenFile[],
@@ -44,23 +65,34 @@ export function editorContentIsReferenced(
 }
 
 type PlacementIndex = {
+  tabCount: number
   tabById: Map<string, Tab>
   workspaceByTabId: Map<string, string>
   workspacesByEntityId: ReadonlyMap<string, ReadonlySet<string>>
   tabIdsByEntityId: Map<string, Set<string>>
 }
 const placementIndexes = new WeakMap<AppState['unifiedTabsByWorktree'], PlacementIndex>()
+
+export function cachedUniqueEditorPlacementIndex(
+  tabs: AppState['unifiedTabsByWorktree']
+): PlacementIndex | undefined {
+  const index = placementIndexes.get(tabs)
+  return index && index.tabCount === index.tabById.size ? index : undefined
+}
+
 export function editorPlacementIndex(tabs: AppState['unifiedTabsByWorktree']): PlacementIndex {
   let index = placementIndexes.get(tabs)
   if (!index) {
     const workspacesByEntityId = new Map<string, Set<string>>()
     index = {
+      tabCount: 0,
       tabById: new Map(),
       workspaceByTabId: new Map(),
       workspacesByEntityId,
       tabIdsByEntityId: new Map()
     }
     for (const [workspaceId, rows] of Object.entries(tabs)) {
+      index.tabCount += rows.length
       let onlyWorkspace: Set<string> | undefined
       for (const tab of rows) {
         index.tabById.set(tab.id, tab)

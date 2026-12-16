@@ -1,18 +1,25 @@
-import { selectWorktreesByRepo } from '../../../../store/workspaces/catalog/workspace-record-fields'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '../../../../store/workspaces/catalog/workspace-record-fields'
+import { groupedBy } from '../../../../../../shared/collections/grouped-by'
 import type {
   WorkspaceStatus,
   WorkspaceStatusDefinition,
   Worktree
 } from '../../../../../../shared/worktree/types'
 import type { WorktreeMeta } from '../../../../../../shared/worktree/meta-types'
-import { folderWorkspaceToWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
+import { getFolderWorkspaceWorktree } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
+import {
+  getWorktreeHostIdentity,
+  getWorktreeIdFromHostIdentity
+} from '../../../../../../shared/worktree/host-qualified-identity'
 import type { AppState } from '../../../../store/types'
 import type { WorktreeMetaBatchUpdate } from '../../../../store/slices/worktrees/metadata/worktree-meta-update-options'
-import { getIndexedAllWorktrees } from '../../../../store/slices/worktrees/listing/worktree-catalog-index'
+import { getIndexedWorktreesById } from '../../../../store/slices/worktrees/listing/worktree-catalog-index'
+import type { WorktreeDragSession } from './use-session'
 import '../../workspace-status/presentation/workspace-status'
 import { getWorkspaceStatus } from '../../../../../../shared/workspace/status/workspace-statuses'
-import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 
 /** The cards a drag picked up, by host: a twin on another host shares each card's id. */
 export type DraggedWorktreeCopies = readonly Pick<Worktree, 'id' | 'hostId'>[]
@@ -34,6 +41,26 @@ export function uniqueDraggedKeys(copies: DraggedWorktreeCopies): string[] {
   return [...new Set(copies.map(getWorktreeHostIdentity))]
 }
 
+export function getWorktreeDragSelection(
+  session: WorktreeDragSession,
+  pickedCopies: DraggedWorktreeCopies,
+  sourceGroupKey: string,
+  worktreeKey: string
+) {
+  const draggedCopies = session.getReorderDraggedCopies(pickedCopies)
+  const reorderDraggedKeys = uniqueDraggedKeys(draggedCopies)
+  return {
+    draggedCopies,
+    reorderDraggedIds: uniqueDraggedIds(draggedCopies),
+    reorderDraggedKeys,
+    reorderUnitDraggedKeys: session.getReorderUnitDraggedKeys(
+      sourceGroupKey,
+      reorderDraggedKeys,
+      worktreeKey
+    )
+  }
+}
+
 /** Which rows a drop may write for an id; empty means refuse, never guess a host. */
 export type DropWriteRows = {
   /** Status is each card's own: the dragged copies (read fresh), else the id's only row. */
@@ -42,43 +69,44 @@ export type DropWriteRows = {
   orderByKey: (key: string) => readonly Worktree[]
 }
 
+const foldersByCatalog = new WeakMap<AppState['folderWorkspaces'], Map<string, Worktree[]>>()
+
 export function dropWriteRows(
   state: Pick<AppState, 'worktreesByRepo' | 'folderWorkspaces'>,
   copies: DraggedWorktreeCopies | undefined
 ): DropWriteRows {
-  const rowsById = new Map<string, Worktree[]>()
-  // Folder workspaces share the manual-order catalog, so a drop ranks them too.
-  for (const row of [
-    ...getIndexedAllWorktrees(selectWorktreesByRepo(state)),
-    ...selectFolderWorkspaces(state).map(folderWorkspaceToWorktree)
-  ]) {
-    rowsById.set(row.id, [...(rowsById.get(row.id) ?? []), row])
-  }
-  // Why lazy: board hover previews build these rows every pointer frame but never write by key.
-  let rowsByKey: Map<string, Worktree[]> | null = null
-  const getRowsByKey = (): Map<string, Worktree[]> => {
-    if (!rowsByKey) {
-      rowsByKey = new Map()
-      for (const rows of rowsById.values()) {
-        for (const row of rows) {
-          const key = getWorktreeHostIdentity(row)
-          rowsByKey.set(key, [...(rowsByKey.get(key) ?? []), row])
-        }
-      }
+  const catalog = selectWorktreesByRepo(state)
+  const folders = selectFolderWorkspaces(state)
+  function rowsForId(id: string): readonly Worktree[] {
+    const rows = getIndexedWorktreesById(catalog, id)
+    if (folders.length === 0) {
+      return rows
     }
-    return rowsByKey
+    let byId = foldersByCatalog.get(folders)
+    if (!byId) {
+      byId = groupedBy(
+        folders.map((folder) => getFolderWorkspaceWorktree(folder)),
+        (row) => row.id
+      )
+      foldersByCatalog.set(folders, byId)
+    }
+    const matches = byId.get(id)
+    return matches ? rows.concat(matches) : rows
   }
   const dragged = new Set((copies ?? []).map(getWorktreeHostIdentity))
   const draggedIds = new Set((copies ?? []).map((copy) => copy.id))
   return {
     status: (worktreeId) => {
-      const rows = rowsById.get(worktreeId) ?? []
+      const rows = rowsForId(worktreeId)
       if (draggedIds.has(worktreeId)) {
         return rows.filter((row) => dragged.has(getWorktreeHostIdentity(row)))
       }
       return rows.length === 1 ? rows : []
     },
-    orderByKey: (key) => getRowsByKey().get(key) ?? []
+    orderByKey: (key) =>
+      rowsForId(getWorktreeIdFromHostIdentity(key)).filter(
+        (row) => getWorktreeHostIdentity(row) === key
+      )
   }
 }
 

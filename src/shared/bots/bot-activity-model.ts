@@ -15,15 +15,17 @@ import type { ExternalConversationLink } from '../connectors/external-conversati
 import { externalConversationTitle } from '../external-conversation-title'
 import { botAutomationRows, type BotAutomationRow } from './bot-automation-rows'
 import {
-  botWorkerTool,
+  sessionOrigin,
+  activityWorkerRow,
   clipActivityTitle,
+  createWorkerOriginResolver,
   recordedWorkerRow,
   recordedWorkersByDispatch,
   workerRowIsRunning
 } from './bot-activity-recorded-workers'
 import { handedAgentRows, type BotHandedAgentObservation } from './bot-activity-handed-agents'
 import type { BotUpNext } from './bot-look-around'
-import { pendingWaits, waitDueAt } from '../automation-once'
+import { pendingWaits } from '../automation-once'
 import { chatPaneKey } from '../agent-session/view/structured-agent-session-projection'
 
 /** Completed work kept on screen; older rows live in the Automations page and Session History. */
@@ -138,58 +140,58 @@ export type BotActivityInput = {
   sessionStatus: (sessionId: string) => BotActivityStatus | null
 }
 
-function sessionOrigin(
-  input: BotActivityInput,
-  session: BotSessionTab,
-  automationBySessionId: ReadonlyMap<string, Automation>
-): BotActivityOrigin {
-  if (session.sessionId === input.bot.chatSessionId) {
-    return { kind: 'chat' }
-  }
-  const automation = automationBySessionId.get(session.sessionId)
-  return automation
-    ? { kind: 'automation', name: automation.name }
-    : { kind: 'session', label: session.label }
-}
-
-function workerRow(
-  worker: BotWorkerObservation,
-  origin: BotActivityOrigin,
-  recorded: OrchestrationSessionWorker | null
-): BotWorkerRow {
-  const { orchestration, entry } = worker
-  if (recorded) {
-    const row = recordedWorkerRow(recorded, origin, worker.paneKey)
-    // The record has no tool; the pane's own status does.
-    return { ...row, ...botWorkerTool(entry, row.dot) }
-  }
-  const dot: AgentDotState =
-    orchestration.dispatchStatus === 'completed'
-      ? 'done'
-      : orchestration.dispatchStatus === 'failed' ||
-          orchestration.dispatchStatus === 'circuit_broken'
-        ? 'failed'
-        : entry
-          ? agentRowDotState(entry.state, entry.workingMode)
-          : 'working'
-  return {
-    kind: 'worker',
-    key: `worker:${orchestration.dispatchId}`,
-    dispatchId: orchestration.dispatchId,
-    title: clipActivityTitle(
-      orchestration.taskTitle || orchestration.displayName || entry?.prompt || ''
-    ),
-    dot,
-    origin,
-    paneKey: worker.paneKey,
-    workspaceId: worker.worktreeId,
-    at: entry?.stateStartedAt ?? 0,
-    worker: null,
-    ...botWorkerTool(entry, dot)
-  }
-}
-
 const byNewest = (a: { at: number }, b: { at: number }): number => b.at - a.at
+
+type CompletedItem =
+  | BotWorkerRow
+  | BotThreadRow
+  | { kind: 'run'; run: AutomationRun; automation: Automation; at: number }
+
+function newestCompleted(rows: CompletedItem[]): CompletedItem[] {
+  const limit = BOT_ACTIVITY_COMPLETED_LIMIT
+  if (rows.length <= limit) {
+    return rows.sort(byNewest)
+  }
+  const newest = rows.slice(0, limit).sort(byNewest)
+  if (!newest.every((row) => Number.isFinite(row.at))) {
+    return rows.sort(byNewest).slice(0, limit)
+  }
+  for (let index = limit; index < rows.length; index++) {
+    const row = rows[index]!
+    if (!Number.isFinite(row.at)) {
+      return rows.sort(byNewest).slice(0, limit)
+    }
+    if (row.at <= newest[limit - 1]!.at) {
+      continue
+    }
+    let slot = limit - 1
+    while (slot > 0 && row.at > newest[slot - 1]!.at) {
+      newest[slot] = newest[slot - 1]!
+      slot--
+    }
+    newest[slot] = row
+  }
+  return newest
+}
+
+function activityRunRow(
+  run: AutomationRun,
+  automation: Automation,
+  at: number,
+  dot: AgentDotState | null
+): BotRunRow {
+  return {
+    kind: 'run',
+    key: `run:${run.id}`,
+    automationId: automation.id,
+    automationName: clipActivityTitle(automation.name),
+    runId: run.id,
+    status: run.status,
+    sessionId: run.chatSessionId ?? null,
+    dot,
+    at
+  }
+}
 
 function sessionDot(entry: BotActivityStatus | null): AgentDotState | null {
   return entry ? agentRowDotState(entry.state, entry.workingMode) : null
@@ -216,12 +218,22 @@ function isLive(dot: AgentDotState): boolean {
   return dot === 'working' || dot === 'monitoring' || dot === 'blocked' || dot === 'waiting'
 }
 
-export function buildBotActivity(input: BotActivityInput): BotActivity {
-  const automationById = new Map(input.automations.map((automation) => [automation.id, automation]))
+function collectActivityWorkers(
+  input: BotActivityInput,
+  automationById: ReadonlyMap<string, Automation>,
+  workers: BotWorkerRow[],
+  completed: CompletedItem[]
+): void {
+  if (!input.workers.length && !input.recordedWorkers?.length) {
+    return
+  }
   // Where work starts: the bot's sessions, its threads, and each automation run's own agent.
   const originByPaneKey = new Map<string, BotActivityOrigin>()
   const automationBySessionId = new Map<string, Automation>()
   for (const run of input.runs) {
+    if (!run.chatSessionId && !run.terminalPaneKey) {
+      continue
+    }
     const automation = automationById.get(run.automationId)
     if (!automation) {
       continue
@@ -248,28 +260,9 @@ export function buildBotActivity(input: BotActivityInput): BotActivity {
       originByPaneKey.set(session.paneKey, sessionOrigin(input, session, automationBySessionId))
     }
   }
-  const parentByPaneKey = new Map(
-    input.workers.map((worker) => [worker.paneKey, worker.orchestration.parentPaneKey])
-  )
-  /** A worker a worker started belongs to whatever started the first one. */
-  const originOf = (worker: BotWorkerObservation): BotActivityOrigin | null => {
-    const seen = new Set<string>()
-    let paneKey = worker.orchestration.parentPaneKey
-    while (paneKey && !seen.has(paneKey)) {
-      const origin = originByPaneKey.get(paneKey)
-      if (origin) {
-        return origin
-      }
-      seen.add(paneKey)
-      paneKey = parentByPaneKey.get(paneKey)
-    }
-    return null
-  }
-
-  const workers: BotWorkerRow[] = []
-  const inProgress: BotSessionActivityRow[] = []
-  const completed: BotSessionActivityRow[] = []
   const recordedByDispatch = recordedWorkersByDispatch(input, originByPaneKey)
+  const originOf = createWorkerOriginResolver(input.workers, originByPaneKey)
+
   const placeWorker = (row: BotWorkerRow): void => {
     ;(workerRowIsRunning(row) ? workers : completed).push(row)
   }
@@ -281,49 +274,49 @@ export function buildBotActivity(input: BotActivityInput): BotActivity {
     }
     const recorded = recordedByDispatch.get(worker.orchestration.dispatchId)
     recordedByDispatch.delete(worker.orchestration.dispatchId)
-    placeWorker(workerRow(worker, origin, recorded?.worker ?? null))
+    placeWorker(activityWorkerRow(worker, origin, recorded?.worker ?? null))
   }
   // A chat worker has no terminal pane for the runtime's projection to see; its host record stands alone.
   for (const { worker, origin } of recordedByDispatch.values()) {
     placeWorker(recordedWorkerRow(worker, origin, null))
   }
+}
+
+export function buildBotActivity(input: BotActivityInput): BotActivity {
+  const automationById = new Map<string, Automation>()
+  for (const automation of input.automations) {
+    automationById.set(automation.id, automation)
+  }
+  const workers: BotWorkerRow[] = []
+  const inProgress: BotSessionActivityRow[] = []
+  const completed: CompletedItem[] = []
+  collectActivityWorkers(input, automationById, workers, completed)
   // An agent in the bot's workspaces that is one of its own workers already has its row, here or on a
   // paired computer: pane keys carry a leaf UUID, so one set serves every host.
-  const placed = new Set(
-    [...workers, ...completed].flatMap((row) =>
-      row.kind === 'worker' && row.paneKey ? [row.paneKey] : []
+  if (input.handedAgents?.length) {
+    const placed = new Set(
+      [...workers, ...completed].flatMap((row) =>
+        row.kind === 'worker' && row.paneKey ? [row.paneKey] : []
+      )
     )
-  )
-  workers.push(
-    ...handedAgentRows((input.handedAgents ?? []).filter((agent) => !placed.has(agent.paneKey)))
-  )
+    workers.push(
+      ...handedAgentRows(input.handedAgents.filter((agent) => !placed.has(agent.paneKey)))
+    )
+  }
 
   for (const run of input.runs) {
     const automation = automationById.get(run.automationId)
     if (!automation) {
       continue
     }
-    const sessionId = run.chatSessionId ?? null
+    const at = getAutomationRunLastRunAt(run)
     // The run's own status owns whether it is in progress: its chat may be shared and busy with later work.
-    const running = getToneForAutomationRunStatus(run.status) === 'running'
-    const chatDot = running && sessionId ? sessionDot(input.sessionStatus(sessionId)) : null
-    const dot = running
-      ? chatDot && isLive(chatDot)
-        ? chatDot
-        : null
-      : automationRunDot(run.status)
-    const row: BotRunRow = {
-      kind: 'run',
-      key: `run:${run.id}`,
-      automationId: automation.id,
-      automationName: clipActivityTitle(automation.name),
-      runId: run.id,
-      status: run.status,
-      sessionId,
-      dot,
-      at: getAutomationRunLastRunAt(run)
+    if (getToneForAutomationRunStatus(run.status) !== 'running') {
+      completed.push({ kind: 'run', run, automation, at })
+      continue
     }
-    ;(running ? inProgress : completed).push(row)
+    const dot = run.chatSessionId ? sessionDot(input.sessionStatus(run.chatSessionId)) : null
+    inProgress.push(activityRunRow(run, automation, at, dot && isLive(dot) ? dot : null))
   }
 
   for (const link of input.links) {
@@ -347,16 +340,22 @@ export function buildBotActivity(input: BotActivityInput): BotActivity {
     ;(isLive(row.dot) ? inProgress : completed).push(row)
   }
 
+  const { automations, runs } = input
+  const uniqueById = automationById.size === automations.length ? automationById : undefined
   return {
     workers: workers.sort(byNewest),
     inProgress: inProgress.sort(byNewest),
-    completed: completed.sort(byNewest).slice(0, BOT_ACTIVITY_COMPLETED_LIMIT),
-    automations: botAutomationRows(
-      input.automations.filter((automation) => !automation.once),
-      input.runs
+    completed: newestCompleted(completed).map((item) =>
+      item.kind === 'run'
+        ? activityRunRow(item.run, item.automation, item.at, automationRunDot(item.run.status))
+        : item
     ),
-    waits: botAutomationRows(pendingWaits(input.automations, input.runs), []).sort(
-      (a, b) => waitDueAt(a.automation) - waitDueAt(b.automation)
-    )
+    automations: botAutomationRows(
+      automations.filter((automation) => !automation.once),
+      runs,
+      'status',
+      uniqueById
+    ),
+    waits: botAutomationRows(pendingWaits(automations, runs), [], 'deadline', uniqueById)
   }
 }

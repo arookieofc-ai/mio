@@ -1,3 +1,4 @@
+import { getRuntimePathBasename } from '../../../../../shared/file-access/cross-platform-path'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import '../../../../../shared/mio-profiles/constants'
@@ -7,16 +8,14 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
-import { repoRowOwnerStamp } from './workspace-terminal-ssh-placeholders'
+import { repoRowOwnerStamp, type PlaceholderOwner } from './workspace-terminal-ssh-placeholders'
 import { createWorktreePlaceholderBuckets } from './workspace-terminal-placeholder-buckets'
 import { getIndexedReposById } from '../../repos/repository-catalog-index'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { splitWorktreeIdForFilesystem } from '../../../../../shared/worktree/id'
 
 export function getPathDisplayName(path: string, fallback: string): string {
-  const normalized = path.trim().replace(/[\\/]+$/g, '')
-  const basename = normalized.split(/[\\/]/).findLast(Boolean)?.trim()
-  return basename || fallback
+  return getRuntimePathBasename(path.trim()).trim() || fallback
 }
 
 export function buildRuntimeSessionPlaceholders({
@@ -31,6 +30,9 @@ export function buildRuntimeSessionPlaceholders({
   repos: readonly Repo[]
   worktreesByRepo: Record<string, Worktree[]>
 } {
+  let lastRepoId: string | undefined
+  let lastHostId: ExecutionHostId | undefined
+  let owner: PlaceholderOwner = {}
   const addedRepos = new Map<string, Repo>()
   const worktreeBuckets = createWorktreePlaceholderBuckets(worktreesByRepo)
   for (const workspaceSessionKey of Object.keys(runtimeHostIdByWorkspaceSessionKey)) {
@@ -65,30 +67,18 @@ export function buildRuntimeSessionPlaceholders({
     if (worktreeBuckets.has(parsed.repoId, worktreeId)) {
       continue
     }
-    const ownerRow = rows.find((repo) => getRepoExecutionHostId(repo) === hostId)
-    const placeholder: Worktree = {
-      id: worktreeId,
-      repoId: parsed.repoId,
-      ...(ownerRow ? repoRowOwnerStamp(ownerRow) : { hostId }),
-      displayName: getPathDisplayName(parsed.worktreePath, parsed.repoId),
-      comment: '',
-      linkedIssue: null,
-      linkedPR: null,
-      linkedLinearIssue: null,
-      linkedGitLabMR: null,
-      linkedGitLabIssue: null,
-      isArchived: false,
-      isUnread: false,
-      isPinned: false,
-      sortOrder: 0,
-      lastActivityAt: 0,
-      path: parsed.worktreePath,
-      head: '',
-      branch: '',
-      isBare: false,
-      isMainWorktree: false
+    if (lastRepoId !== parsed.repoId || lastHostId !== hostId) {
+      const ownerRow = rows.find((repo) => getRepoExecutionHostId(repo) === hostId)
+      owner = ownerRow ? repoRowOwnerStamp(ownerRow) : { hostId }
+      lastRepoId = parsed.repoId
+      lastHostId = hostId
     }
-    worktreeBuckets.append(parsed.repoId, placeholder)
+    const displayName = getPathDisplayName(parsed.worktreePath, parsed.repoId)
+    worktreeBuckets.append(
+      { id: worktreeId, repoId: parsed.repoId, ...owner },
+      parsed.worktreePath,
+      displayName
+    )
   }
   return {
     repos: addedRepos.size ? [...repos, ...addedRepos.values()] : repos,

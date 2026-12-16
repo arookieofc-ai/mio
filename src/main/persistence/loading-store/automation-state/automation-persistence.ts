@@ -45,6 +45,7 @@ import {
 } from '../../scheduling-automations/automation-definition-update'
 import {
   createAutomationRun as createAutomationRunOperation,
+  hasFinishedAutomationWait,
   listAutomationRuns as listAutomationRunsOperation,
   listAutomationRunsByAutomation as listRunsByAutomationOperation,
   listAutomationRunsPage as listAutomationRunsOperationPage,
@@ -114,6 +115,10 @@ export class AutomationPersistence {
 
   listAutomationTickEntries(now: number) {
     return listAutomationTickEntries(this[automationPersistenceContext].runtime.state, now)
+  }
+
+  hasFinishedAutomationWait(automationId: string): boolean {
+    return hasFinishedAutomationWait(this[automationPersistenceContext].runtime.state, automationId)
   }
 
   findListedAutomation(id: string) {

@@ -20,11 +20,29 @@ function railTickOf(
   ticks: readonly NativeChatRailTick[],
   index: number
 ): string | null {
-  return (
-    ticks.findLast((tick) => tick.slotIndex !== null && tick.slotIndex <= index)?.id ??
-    slots[index]?.turnKey ??
-    null
-  )
+  const last = ticks.at(-1)
+  if (last && last.slotIndex !== null && last.slotIndex <= index) {
+    return last.id
+  }
+  let start = 0
+  let end = ticks.length
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2)
+    const slot = ticks[middle].slotIndex
+    if (slot === null) {
+      return (
+        ticks.findLast((tick) => tick.slotIndex !== null && tick.slotIndex <= index)?.id ??
+        slots[index]?.turnKey ??
+        null
+      )
+    }
+    if (slot <= index) {
+      start = middle + 1
+    } else {
+      end = middle
+    }
+  }
+  return ticks[start - 1]?.id ?? slots[index]?.turnKey ?? null
 }
 
 export function findActiveNativeChatRailItem({

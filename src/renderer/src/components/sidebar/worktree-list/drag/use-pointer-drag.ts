@@ -23,9 +23,63 @@ import { flushWorktreePointerDragFrame } from './pointer-flush'
 import { EMPTY_WORKTREE_DRAG_PREVIEW_OFFSETS, type WorktreePointerDrag } from './row-state'
 import {
   draggedWorktreeCopiesOf,
-  uniqueDraggedIds,
-  uniqueDraggedKeys
+  getWorktreeDragSelection,
+  type DraggedWorktreeCopies
 } from './dragged-worktree-copies'
+
+function createPointerDrag(
+  event: React.PointerEvent<HTMLDivElement>,
+  session: WorktreeDragSession,
+  worktreeId: string,
+  worktreeKey: string,
+  sourceGroupKey: string,
+  pickedCopies: DraggedWorktreeCopies
+): WorktreePointerDrag {
+  let selection: ReturnType<typeof getWorktreeDragSelection> | undefined
+  function getSelection() {
+    if (!selection) {
+      selection = getWorktreeDragSelection(session, pickedCopies, sourceGroupKey, worktreeKey)
+    }
+    return selection
+  }
+  return {
+    pointerId: event.pointerId,
+    sourceRow: event.currentTarget,
+    startX: event.clientX,
+    startY: event.clientY,
+    currentX: event.clientX,
+    currentY: event.clientY,
+    worktreeId,
+    worktreeKey,
+    draggedIds: pickedCopies.map((copy) => copy.id),
+    pickedCopies,
+    get draggedCopies() {
+      return getSelection().draggedCopies
+    },
+    get reorderDraggedIds() {
+      return getSelection().reorderDraggedIds
+    },
+    get reorderDraggedKeys() {
+      return getSelection().reorderDraggedKeys
+    },
+    get reorderUnitDraggedKeys() {
+      return getSelection().reorderUnitDraggedKeys
+    },
+    sourceGroupKey,
+    get rects() {
+      return session.getRects(sourceGroupKey, [], worktreeKey)
+    },
+    active: false,
+    preview: null,
+    previewOffsetX: 0,
+    previewOffsetY: 0,
+    workspaceBoardDragPreviewRequested: false,
+    frameId: null,
+    reorderIntent: null,
+    latestBoardDropTarget: null,
+    latestStatusDropTarget: null
+  }
+}
 
 export function useWorktreePointerDrag(args: {
   ctx: WorktreeDropCommitContext
@@ -174,58 +228,29 @@ export function useWorktreePointerDrag(args: {
         return
       }
       const worktreeKey = getWorktreeHostIdentity(worktree)
-      const rects = session.getRects(sourceGroupKey, [], worktreeKey)
       const canPreviewWorkspaceBoardOnDrag =
         !workspaceBoardOpen &&
         onWorkspaceBoardDragPreviewStart !== NOOP_WORKSPACE_BOARD_DRAG_PREVIEW_CALLBACK
       if (
+        !canPreviewWorkspaceBoardOnDrag &&
         !session.hasSidebarDropTarget(sourceGroupKey) &&
-        !hasWorkspaceKanbanSidebarDropBoard() &&
-        !canPreviewWorkspaceBoardOnDrag
+        !hasWorkspaceKanbanSidebarDropBoard()
       ) {
         return
       }
       const draggedCopies = draggedWorktreeCopiesOf(
         worktree,
         selectedWorktrees,
-        selectedWorktreeIds.has(getWorktreeHostIdentity(worktree)) && selectedWorktrees.length > 1
+        selectedWorktreeIds.has(worktreeKey) && selectedWorktrees.length > 1
       )
-      const draggedIds = draggedCopies.map((copy) => copy.id)
-      const reorderDraggedCopies = session.getReorderDraggedCopies(draggedCopies)
-      const reorderDraggedIds = uniqueDraggedIds(reorderDraggedCopies)
-      const reorderDraggedKeys = uniqueDraggedKeys(reorderDraggedCopies)
-      const reorderUnitDraggedKeys = session.getReorderUnitDraggedKeys(
-        sourceGroupKey,
-        reorderDraggedKeys,
-        worktreeKey
-      )
-      worktreePointerDragRef.current = {
-        pointerId: event.pointerId,
-        sourceRow,
-        startX: event.clientX,
-        startY: event.clientY,
-        currentX: event.clientX,
-        currentY: event.clientY,
+      worktreePointerDragRef.current = createPointerDrag(
+        event,
+        session,
         worktreeId,
         worktreeKey,
-        draggedIds,
-        pickedCopies: draggedCopies,
-        draggedCopies: reorderDraggedCopies,
-        reorderDraggedIds,
-        reorderDraggedKeys,
-        reorderUnitDraggedKeys,
         sourceGroupKey,
-        rects,
-        active: false,
-        preview: null,
-        previewOffsetX: 0,
-        previewOffsetY: 0,
-        workspaceBoardDragPreviewRequested: false,
-        frameId: null,
-        reorderIntent: null,
-        latestBoardDropTarget: null,
-        latestStatusDropTarget: null
-      }
+        draggedCopies
+      )
     },
     [
       onWorkspaceBoardDragPreviewStart,

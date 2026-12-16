@@ -91,21 +91,28 @@ export function nativeChatToolFoldKind(message: NativeChatMessage): NativeChatTo
   if (message.unpairedToolResults) {
     return 'orphan'
   }
-  if (isHarnessSidecarToolMessage(message)) {
-    return 'sidecar'
-  }
-  if (isToolOnlyMessage(message)) {
-    return 'tool'
+  const only = message.blocks.length === 1 ? message.blocks[0] : undefined
+  const plainText = only?.type === 'text' && only.providerFrame === undefined
+  if (!plainText) {
+    if (isHarnessSidecarToolMessage(message)) {
+      return 'sidecar'
+    }
+    if (isToolOnlyMessage(message)) {
+      return 'tool'
+    }
   }
   if (message.role === 'assistant') {
     return 'assistant'
   }
-  return isSubagentRosterMessage(message) ||
-    isBackgroundTaskMessage(message) ||
-    isUndrawnProviderFrameMessage(message) ||
-    (isNoiseMessage(message) && !isInterruptionBoundary(message))
-    ? 'pass'
-    : 'boundary'
+  if (
+    !plainText &&
+    (isSubagentRosterMessage(message) ||
+      isBackgroundTaskMessage(message) ||
+      isUndrawnProviderFrameMessage(message))
+  ) {
+    return 'pass'
+  }
+  return isNoiseMessage(message) && !isInterruptionBoundary(message) ? 'pass' : 'boundary'
 }
 
 /** Fold consecutive tool-only messages into their preceding assistant turn. */

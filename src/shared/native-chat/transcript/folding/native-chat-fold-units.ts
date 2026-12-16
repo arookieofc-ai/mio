@@ -68,10 +68,16 @@ export function buildNativeChatFoldUnits(
   previous: ReadonlyMap<string, NativeChatFoldUnit>,
   finish: NativeChatFoldUnitFinish
 ): NativeChatFoldUnit[] {
-  const units = groupNativeChatFoldUnitMembers(grouped, kinds).map((sources) =>
-    buildNativeChatFoldUnit(sources, kinds, previous.get(sources[0]!.id), finish)
-  )
-  const firstOrphan = units.findIndex((unit) => unit.orphans.length > 0)
+  const units: NativeChatFoldUnit[] = []
+  let firstOrphan = -1
+  for (const sources of groupNativeChatFoldUnitMembers(grouped, kinds)) {
+    const before = previous.size > 0 ? previous.get(sources[0]!.id) : undefined
+    const unit = buildNativeChatFoldUnit(sources, kinds, before, finish)
+    if (firstOrphan === -1 && unit.orphans.length > 0) {
+      firstOrphan = units.length
+    }
+    units.push(unit)
+  }
   if (firstOrphan === -1) {
     return units
   }

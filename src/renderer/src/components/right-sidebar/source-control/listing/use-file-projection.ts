@@ -160,7 +160,9 @@ export function useSourceControlFileProjection({
       {}
     for (const section of displaySections) {
       const sectionRoots = compactSourceControlTree(
-        buildGitStatusSourceControlTree(section.area, section.items)
+        section.id === 'conflicts'
+          ? buildGitStatusSourceControlTree(section.area, section.items)
+          : buildSourceControlTree(section.area, section.items, 'presorted')
       )
       // Conflict folders need section-local collapse keys even when their paths match Changes.
       roots[section.id] = applyGitStatusEntryAreasToSourceControlTree(
@@ -229,7 +231,9 @@ export function useSourceControlFileProjection({
   const branchTreeRoots = useMemo(
     () =>
       sourceControlViewMode === 'tree'
-        ? compactSourceControlTree(buildSourceControlTree('branch', filteredBranchEntries))
+        ? compactSourceControlTree(
+            buildSourceControlTree('branch', filteredBranchEntries, 'presorted')
+          )
         : EMPTY_BRANCH_TREE_NODES,
     [filteredBranchEntries, sourceControlViewMode]
   )

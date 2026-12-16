@@ -1,4 +1,7 @@
-import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
+import {
+  hasNormalizedPathAncestor,
+  normalizeRuntimePathForComparison
+} from '../../../../../shared/file-access/cross-platform-path'
 import {
   NATIVE_FILE_DROP_MAX_PATH_BYTES,
   NATIVE_FILE_DROP_MAX_PATHS,
@@ -172,15 +175,6 @@ function collectDecodedWorkspaceFilePaths(
   return { pathCount, paths, status: 'accepted' }
 }
 
-function isNormalizedRuntimePathInsideOrEqual(rootPath: string, candidatePath: string): boolean {
-  if (candidatePath === rootPath) {
-    return true
-  }
-  const rootWithBoundary =
-    rootPath === '/' || /^[a-z]:\/$/i.test(rootPath) ? rootPath : `${rootPath.replace(/\/+$/, '')}/`
-  return candidatePath.startsWith(rootWithBoundary)
-}
-
 function getUniqueWorkspaceFilePathEntries(
   paths: readonly string[]
 ): NormalizedWorkspaceFilePath[] {
@@ -201,21 +195,15 @@ function getUniqueWorkspaceFilePathEntries(
 
 function getTopLevelWorkspaceFilePaths(paths: readonly string[]): string[] {
   const uniquePaths = getUniqueWorkspaceFilePathEntries(paths)
+  if (uniquePaths.length < 2) {
+    return uniquePaths.map((entry) => entry.path)
+  }
+  const keys = new Set(uniquePaths.map((entry) => entry.normalizedPath))
 
   // Moving a selected folder includes descendants; extra child moves race paths already removed.
   return uniquePaths
-    .filter(
-      (pathEntry) =>
-        !uniquePaths.some(
-          (candidateRoot) =>
-            candidateRoot.normalizedPath !== pathEntry.normalizedPath &&
-            isNormalizedRuntimePathInsideOrEqual(
-              candidateRoot.normalizedPath,
-              pathEntry.normalizedPath
-            )
-        )
-    )
-    .map((pathEntry) => pathEntry.path)
+    .filter((entry) => !hasNormalizedPathAncestor(entry.normalizedPath, keys))
+    .map((entry) => entry.path)
 }
 
 export function readWorkspaceFileDragPaths(

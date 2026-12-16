@@ -3,7 +3,6 @@ import {
   FileInventoryCapacityError
 } from '../../../../shared/file-listing/file-inventory-budget'
 import { quickOpenListingPathFilter } from '../../../../shared/quick-open/quick-open-listing-path-filter'
-import { getQuickOpenRgOutputMode } from '../../../../shared/quick-open/quick-open-ripgrep-output-mode'
 import {
   RipgrepFilenameDecoder,
   RipgrepFilenameError
@@ -17,7 +16,7 @@ import { getLocalGitOptionsForRegisteredWorktree } from '../../worktrees/local-w
 import {
   buildExcludePathPrefixes,
   buildRgArgsForQuickOpen,
-  normalizeQuickOpenRgLine
+  createQuickOpenRgNormalizer
 } from '../../../../shared/quick-open/quick-open-filter'
 import { serializedQuickOpenPathBytes } from '../../../../shared/quick-open/quick-open-transport-budget'
 import { bundledRipgrepUnavailableError } from '../../../ripgrep/bundled-ripgrep-path'
@@ -90,6 +89,7 @@ export async function listQuickOpenFiles(
         killSpawnedRipgrepProcess(child)
         finish(error)
       }, Boolean(wslDistroForOutput))
+      const normalizePath = createQuickOpenRgNormalizer(authorizedRootPath)
       let done = false
       let parseablePathCount = 0
       let processErrorObserved = false
@@ -100,10 +100,7 @@ export async function listQuickOpenFiles(
           wslDistroForOutput && rawLine.startsWith('/')
             ? toWindowsWslPath(rawLine, wslDistroForOutput)
             : rawLine
-        const relPath = normalizeQuickOpenRgLine(
-          translated,
-          getQuickOpenRgOutputMode(rawLine, translated, authorizedRootPath)
-        )
+        const relPath = normalizePath(rawLine, translated)
         if (relPath === null) {
           return false
         }

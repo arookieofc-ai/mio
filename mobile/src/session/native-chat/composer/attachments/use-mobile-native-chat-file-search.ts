@@ -17,6 +17,7 @@ import {
 import { withFolderPaths } from '../../../../../../src/shared/quick-open/quick-open-folder-paths'
 
 const FILE_SEARCH_DEBOUNCE_MS = 120
+const IMMEDIATE_INVENTORY_LIMIT = 2000
 const FILE_SEARCH_RESULT_LIMIT = 16
 const FILE_SEARCH_QUERY_CACHE_LIMIT = 20
 
@@ -126,6 +127,15 @@ export function useMobileNativeChatFileSearch(args: {
         clearTimeout(timerRef.current)
       }
       const sequence = ++sequenceRef.current
+      const inventoryScope: RequestScope = [client, worktreeId, generation]
+      const cachedInventory =
+        searchSupportedRef.current === false
+          ? inventory.read(inventoryScope, WHOLE_WORKSPACE)
+          : undefined
+      const delay =
+        cachedInventory && cachedInventory.length <= IMMEDIATE_INVENTORY_LIMIT
+          ? 0
+          : FILE_SEARCH_DEBOUNCE_MS
       setNativeChatFilePaths([])
       timerRef.current = setTimeout(() => {
         timerRef.current = null
@@ -155,9 +165,7 @@ export function useMobileNativeChatFileSearch(args: {
           if (!mountedRef.current) {
             return
           }
-          // Scope inventory to host/workspace/logical authority, not physical reconnect; capture once so cutover cannot split an attempt’s identity.
-          const inventoryScope: RequestScope = [client, worktreeId, generation]
-          const held = inventory.read(inventoryScope, WHOLE_WORKSPACE)
+          const held = cachedInventory ?? inventory.read(inventoryScope, WHOLE_WORKSPACE)
           if (held) {
             applyPaths(rankWithFolders(held, normalizedQuery, limit))
             return
@@ -221,7 +229,7 @@ export function useMobileNativeChatFileSearch(args: {
               loadRef.current(query)
             }
           })
-      }, FILE_SEARCH_DEBOUNCE_MS)
+      }, delay)
     },
     [client, inventory, limit, maxAgeMs, setNativeChatFilePaths, worktreeId]
   )

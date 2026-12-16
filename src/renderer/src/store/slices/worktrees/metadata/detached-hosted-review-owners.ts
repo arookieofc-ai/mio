@@ -6,7 +6,8 @@ import {
 import {
   deleteCopyTombstones,
   moveCopyTombstones,
-  reviewClearTombstoneKey
+  reviewClearTombstoneKey,
+  worktreeCopyOwnerKey
 } from './worktree-copy-review-clear'
 
 // Why its own map: what a copy proved before it detached must outlive the detached row, keyed
@@ -40,8 +41,12 @@ export function observeDetachedHostedReviewOwner(
 }
 
 /** An attached listing row proves the copy reattached; its old proof must not judge a later detach. */
-export function forgetDetachedOwner(worktreeId: string, copyOwner: string): void {
-  detachedOwnersByCopy.delete(reviewClearTombstoneKey(worktreeId, copyOwner))
+export function forgetDetachedOwner(worktree: Worktree): void {
+  if (detachedOwnersByCopy.size > 0) {
+    detachedOwnersByCopy.delete(
+      reviewClearTombstoneKey(worktree.id, worktreeCopyOwnerKey(worktree))
+    )
+  }
 }
 
 /** Every copy's proof for `worktreeId`, or all of them. */

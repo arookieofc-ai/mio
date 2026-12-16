@@ -10,7 +10,12 @@ import type {
 import { sessionSortTime } from '../parsing/session-scanner-accumulator'
 import { sessionAliasKey } from '../parsing/session-root-dedup'
 import { parsedSessionCacheRows } from '../parsing/session-scanner-candidate-parse'
-import { hashGroup, losingMembers, shallowPatch } from './unlimited-session-record'
+import {
+  hashGroup,
+  losingMembers,
+  shallowPatch,
+  stableSessionGroupOrder
+} from './unlimited-session-record'
 import { CodexCompactListing } from './codex-compact-listing'
 import {
   peekSessionParseCacheEntry,
@@ -204,8 +209,7 @@ export class UnlimitedSessionIndex {
 
   /** Settle alias groups across batches, then order the list as one sorted array. */
   async finish(signal?: AbortSignal): Promise<void> {
-    const byGroup = this.records.map((_, index) => index)
-    byGroup.sort((left, right) => this.records[left].group - this.records[right].group)
+    const byGroup = stableSessionGroupOrder(this.records)
     const dropped = new Set<number>()
     let loads = 0
     for (let start = 0; start < byGroup.length;) {
@@ -218,10 +222,12 @@ export class UnlimitedSessionIndex {
       }
       if (end - start > 1) {
         throwIfAiVaultScanCancelled(signal)
-        const members = byGroup.slice(start, end).sort((left, right) => left - right)
-        for (const index of losingMembers(
-          members.map((index) => [index, this.load(this.records[index])])
-        )) {
+        const members: [number, AiVaultSession | null][] = []
+        for (let position = start; position < end; position++) {
+          const index = byGroup[position]
+          members.push([index, this.load(this.records[index])])
+        }
+        for (const index of losingMembers(members)) {
           dropped.add(index)
         }
         loads += members.length
@@ -232,7 +238,9 @@ export class UnlimitedSessionIndex {
       }
       start = end
     }
-    this.records = this.records.filter((_, index) => !dropped.has(index))
+    if (dropped.size > 0) {
+      this.records = this.records.filter((_, index) => !dropped.has(index))
+    }
     this.records.sort(
       (left, right) =>
         right.sortMs - left.sortMs || (left.key < right.key ? -1 : left.key > right.key ? 1 : 0)

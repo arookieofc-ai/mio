@@ -81,7 +81,7 @@ function refreshOccurrences(
     return { occurrencePlan: previous, changed }
   }
   const replace = createActivityRowReplacer(updates)
-  const changedSections: string[] = []
+  const changedSections: SidebarOccurrenceSection[] = []
   const sections = replaceChanged(previous.sections, (section) => {
     const { group } = section
     const items = replace(group.items)
@@ -94,7 +94,7 @@ function refreshOccurrences(
       return section
     }
     if (ordered !== section.items) {
-      changedSections.push(section.key)
+      changedSections.push(section)
     }
     const updated = { ...group, items }
     if (activity) {
@@ -126,8 +126,20 @@ function refreshOccurrences(
       bySection.set(key, previous.bySection.get(key)!)
     }
   }
-  for (const key of changedSections) {
-    bySection.set(key, replaceChanged(previous.bySection.get(key)!, replaceOccurrence))
+  const single = updates.size === 1 ? updates.keys().next().value : undefined
+  for (const { key, items } of changedSections) {
+    const entries = previous.bySection.get(key)!
+    if (single && entries.length === items.length) {
+      const index = items.indexOf(single)
+      const entry = entries[index]
+      if (entry?.row === single && !entry.childCount) {
+        const next = entries.slice()
+        next[index] = replaceOccurrence(entry)
+        bySection.set(key, next)
+        continue
+      }
+    }
+    bySection.set(key, replaceChanged(entries, replaceOccurrence))
   }
   return { occurrencePlan: indexOccurrences(ordered, bySection), changed, reordered }
 }
@@ -195,7 +207,11 @@ function bindLayout(
         prior?.collapsed === collapsed &&
         activity &&
         (!activity.reordered || snapshot.allowReorder) &&
-        refreshRenderedLineageRanges(prior.occurrencePlan, occurrencePlan)
+        refreshRenderedLineageRanges(
+          prior.occurrencePlan,
+          occurrencePlan,
+          activity.reordered ? undefined : activity.changed
+        )
       ) {
         const ordered = activity.reordered
           ? reorderProjectRows(prior.rows, prior.occurrencePlan.sections, occurrencePlan.sections)

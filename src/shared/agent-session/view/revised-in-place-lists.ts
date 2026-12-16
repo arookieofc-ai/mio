@@ -39,6 +39,43 @@ export function positionsRevisedFrom<T extends object>(
   return revision && revision.from.deref() === from ? revision.at : undefined
 }
 
+const appendedFrom = new WeakMap<readonly object[], WeakRef<readonly object[]>>()
+const noChanges: readonly number[] = []
+
+export function appendRows<T extends object>(from: readonly T[], rows: readonly T[]): T[] {
+  const next = from.concat(rows)
+  appendedFrom.set(next, new WeakRef(from))
+  return next
+}
+
+export function hasUnchangedPrefix<T extends object>(
+  next: readonly T[],
+  from: readonly T[]
+): boolean {
+  if (next.length < from.length) {
+    return false
+  }
+  if (next === from || appendedFrom.get(next)?.deref() === from) {
+    return true
+  }
+  for (let index = 0; index < from.length; index++) {
+    if (next[index] !== from[index]) {
+      return false
+    }
+  }
+  return true
+}
+
+export function positionsToCheckBeforeAppend<T extends object>(
+  next: readonly T[],
+  from: readonly T[]
+): Iterable<number> {
+  if (next.length === from.length) {
+    return positionsRevisedFrom(next, from) ?? from.keys()
+  }
+  return hasUnchangedPrefix(next, from) ? noChanges : from.keys()
+}
+
 export function createRevisionBase<T extends object>(
   accepts: (previous: T, next: T) => boolean
 ): (rows: readonly T[]) => readonly T[] {

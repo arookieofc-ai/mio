@@ -6,6 +6,7 @@ import { composeWorktreeHostIdentity } from '../../../../../../shared/worktree/h
 import { structuredAgentSessionOwnerInputs } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { resolveQualifiedWorktreeExecutionOwner } from '@/lib/workspace/ownership/qualified-worktree-execution-owner'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { sameWorkspaceOwnerInputs } from '@/store/workspaces/catalog/workspace-activity-revision'
 import {
   completionPaneKeysByTabId,
   markerTabAddressId,
@@ -57,6 +58,7 @@ function statusRowsReach(
 function collectWorkspaceUnreadInputs(
   state: AppState,
   worktree: Worktree,
+  tracksSessionOwners: boolean,
   keys?: WorkspaceUnreadKeys
 ): unknown[] {
   const identity = composeWorktreeHostIdentity(worktree.hostId ?? 'local', worktree.id)
@@ -101,7 +103,7 @@ function collectWorkspaceUnreadInputs(
       ...statuses
     )
   }
-  if (hasStructuredTab) {
+  if (hasStructuredTab && !tracksSessionOwners) {
     // Chat ownership can fall back to workspace and runtime state when a tab has no stamped host.
     inputs.push(...structuredAgentSessionOwnerInputs(state))
   }
@@ -164,11 +166,15 @@ export function createWorkspaceUnreadSelector(
     worktree.hostId ?? 'local'
   )
   const identity = composeWorktreeHostIdentity(worktree.hostId ?? 'local', worktree.id)
-  let sources: readonly unknown[] = []
+  let owners: readonly unknown[] = []
+  let marked: boolean | undefined
+  let tabs: AppState['tabsByWorktree'][string] | undefined
   let shared: SharedKeyedSources | null = null
   let keys = emptyUnreadKeys()
   let unifiedTabs: AppState['unifiedTabsByWorktree'][string] | undefined
   let hasStructuredTab = false
+  let hasRoom = false
+  let ownerTabsByWorktree: WeakRef<AppState['unifiedTabsByWorktree']> | undefined
   let inputs: readonly unknown[] | null = null
   let unread = false
   return (state: AppState) => {
@@ -176,40 +182,49 @@ export function createWorkspaceUnreadSelector(
       return false
     }
     const nextUnifiedTabs = state.unifiedTabsByWorktree[worktree.id]
-    if (nextUnifiedTabs !== unifiedTabs) {
+    const sameTabs = nextUnifiedTabs === unifiedTabs
+    if (!sameTabs) {
       unifiedTabs = nextUnifiedTabs
       hasStructuredTab = unifiedTabs?.some((tab) => tab.contentType === 'agent-session') ?? false
+      hasRoom = unifiedTabs?.some((tab) => tab.contentType === 'room') ?? false
     }
     // Read whole; the shared tab- and pane-keyed maps are gated by changed key below.
-    const nextSources = [
-      state.workspacesMarkedUnreadByUser[identity],
-      state.tabsByWorktree[worktree.id],
-      unifiedTabs,
-      selectWorktreesByRepo(state),
-      state.repos,
-      ...(hasStructuredTab ? structuredAgentSessionOwnerInputs(state) : [])
-    ]
+    const nextMarked = state.workspacesMarkedUnreadByUser[identity]
+    const nextTabs = state.tabsByWorktree[worktree.id]
+    const nextOwners = hasStructuredTab
+      ? structuredAgentSessionOwnerInputs(state)
+      : [state.repos, selectWorktreesByRepo(state)]
+    const sameOwners = sameWorkspaceOwnerInputs(
+      owners,
+      nextOwners,
+      !hasRoom &&
+        (!hasStructuredTab || ownerTabsByWorktree?.deref() === state.unifiedTabsByWorktree)
+    )
     const nextShared = sharedKeyedSources(state)
-    const ownSourcesSame =
-      sources.length === nextSources.length &&
-      nextSources.every((value, index) => value === sources[index])
+    const ownSourcesSame = sameTabs && marked === nextMarked && tabs === nextTabs && sameOwners
+    marked = nextMarked
+    tabs = nextTabs
+    owners = nextOwners
     // Why: every agent update replaces the status map. Only a write to this workspace's tabs or
     // panes can change its answer, so other writes skip the walk over its marker tabs.
     if (ownSourcesSame && shared && !sharedChangeReaches(nextShared, shared, worktree.id, keys)) {
       shared = nextShared
       return unread
     }
-    sources = nextSources
     shared = nextShared
     const nextKeys = emptyUnreadKeys()
-    const next = collectWorkspaceUnreadInputs(state, worktree, nextKeys)
+    const next = collectWorkspaceUnreadInputs(state, worktree, hasStructuredTab, nextKeys)
     keys = nextKeys
     if (
       inputs === null ||
+      (hasStructuredTab && !sameOwners) ||
       next.length !== inputs.length ||
       !next.every((value, index) => value === inputs![index])
     ) {
       inputs = next
+      if (hasStructuredTab && ownerTabsByWorktree?.deref() !== state.unifiedTabsByWorktree) {
+        ownerTabsByWorktree = new WeakRef(state.unifiedTabsByWorktree)
+      }
       unread = workspaceUnreadTargetsOutsideAgentRows(state, target, visibleAgents).length > 0
     }
     return unread

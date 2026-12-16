@@ -7,6 +7,7 @@ export type DaemonStreamDataBatcherOptions = {
     onStallTimeout?: (reason: 'input' | 'timeout' | 'released' | 'terminating' | 'exited') => void
   ) => boolean | 'terminating' | 'exited' | 'detached' | void
   isSessionAttachedToClient?: (clientId: string, sessionId: string) => boolean
+  attachmentChange?: () => Readonly<{ revision: number; sessionId: string }> | undefined
   isSessionDroppable?: (sessionId: string) => boolean
   /** Preserve terminal queries in dropped output: the hidden program may be waiting for their replies. */
   salvageDroppedData?: (dropped: string) => string
