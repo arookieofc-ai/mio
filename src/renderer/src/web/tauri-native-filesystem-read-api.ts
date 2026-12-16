@@ -9,6 +9,7 @@ import {
   type LocalFileAccess
 } from '../../../shared/file-access/local-file-access'
 import { extractUncShareHost, isDeviceNamespaceUncPath } from '../../../shared/file-access/unc-host'
+import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { mayAccessLocalPathWithoutUncPrompt } from '@/lib/files/access/unc-host-local-path-gate'
 import { invokeNative, listenNative } from './tauri-native-host'
 
@@ -23,6 +24,11 @@ function assertLocalReadAllowed(filePath: string, access?: LocalFileAccess): voi
       ? formatUncHostNotAllowedMessage(host)
       : PATH_OUTSIDE_ALLOWED_DIRECTORIES
   )
+}
+
+// The runtime fallback needs an owning worktree, which a user-opened local file may not have.
+function isNativeUserFile(args: { filePath: string; access?: LocalFileAccess }): boolean {
+  return args.access?.kind === 'user-file' && !isWslUncPath(args.filePath)
 }
 
 export type NativeFilesystemFallback = Pick<
@@ -48,7 +54,11 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.readFile(args)
       }
       assertLocalReadAllowed(args.filePath, args.access)
-      if ((args.wakeWslDistro || args.rangePreview || args.includeLocalLogMetadata) && fallback) {
+      if (
+        fallback &&
+        (args.includeLocalLogMetadata ||
+          ((args.wakeWslDistro || args.rangePreview) && !isNativeUserFile(args)))
+      ) {
         return fallback.readFile(args)
       }
       return invokeNative('mio_read_file', {
@@ -60,7 +70,7 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.readFileChunk(args)
       }
       assertLocalReadAllowed(args.filePath, args.access)
-      if (args.wakeWslDistro && fallback) {
+      if (args.wakeWslDistro && fallback && !isNativeUserFile(args)) {
         return fallback.readFileChunk(args)
       }
       return invokeNative<RuntimeFileReadChunkResult>('mio_read_file_chunk', {
@@ -76,7 +86,7 @@ export function createTauriNativeFilesystemReadApi(
         return fallback.stat(args)
       }
       assertLocalReadAllowed(args.filePath, args.access)
-      if (args.wakeWslDistro && fallback) {
+      if (args.wakeWslDistro && fallback && !isNativeUserFile(args)) {
         return fallback.stat(args)
       }
       return invokeNative('mio_stat', {
