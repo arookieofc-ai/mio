@@ -28,7 +28,8 @@ import {
   windowsProcessTreeAddonHasBreakawayLauncher,
   windowsProcessTreeAddonHasWalkCompletion,
   KILL_ON_CLOSE_JOB_EXPORT,
-  WINDOWS_PROCESS_TREE_PACKAGE_DIR as INSTALLED_PACKAGE_DIR
+  WINDOWS_PROCESS_TREE_PACKAGE_DIR as INSTALLED_PACKAGE_DIR,
+  WINDOWS_PROCESS_TREE_PATCH_PATH
 } from './windows-process-tree-gyp-rebuild.mjs'
 
 const { PE_MACHINE, describePeMachine, readPeMachine } = createRequire(import.meta.url)(
@@ -104,6 +105,7 @@ function assertPatchApplied() {
     ['src/process.h', 'ULONGLONG creationTimeMs'],
     ['src/process.cc', 'GetProcessCreationTime(pinfo)'],
     ['src/process.cc', 'GetProcessTimes(hProcess, &creationTime'],
+    ['src/process.cc', 'NtQuerySystemInformation'],
     ['src/process_worker.cc', 'object.Set("creationTimeMs"'],
     ['src/addon.cc', 'exports.Set("supportedProcessDataFlags"'],
     ['src/addon.cc', 'exports.Set("getProcessCreationTime"'],
@@ -377,6 +379,29 @@ function applyWindowsProcessTreeBuildFixes() {
   let processCc = readFileSync(processPath, 'utf8')
   const originalBinding = bindingGyp
   const originalProcess = processCc
+
+  if (!processCc.includes('NtQuerySystemInformation')) {
+    try {
+      execFileSync(
+        'git',
+        [
+          '-c',
+          'core.autocrlf=input',
+          'apply',
+          '--include=src/process.cc',
+          WINDOWS_PROCESS_TREE_PATCH_PATH
+        ],
+        {
+          cwd: realpathSync(PACKAGE_DIR),
+          stdio: 'pipe',
+          env: { ...process.env, GIT_DIR: join(PACKAGE_DIR, '.mio-no-such-git-dir') }
+        }
+      )
+      processCc = readFileSync(processPath, 'utf8')
+    } catch {
+      // Fall through to targeted text repairs and assertPatchApplied().
+    }
+  }
 
   for (const dynamicDependency of [
     String.raw`<!(node -p \"require('node-addon-api').targets\"):node_addon_api_except`,

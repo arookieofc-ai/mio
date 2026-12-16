@@ -179,7 +179,7 @@ patchedDependencies:
   '@radix-ui/react-menu@2.1.24': 3eb89272bef1849473fffc1770ca84b5c7238bdf3f62dda67ccc4962a65c85b1
   '@tiptap/extension-list@3.31.3': a2f9d558e35cca9bda04e16f737e54fd917a2e84d1cfa8d7fffeb8ad1ee09776
   '@tiptap/markdown@3.31.3': 4fe6aebb0d868ea9e8977f371bd088e96d5018ea8cf83a7ae3f3f924b87ee7cf
-  '@vscode/windows-process-tree@0.8.0': 0342c0accba38902f78553d6f7fd5c2f49aa6121171145d7d0f4fac0793e2ccd
+  '@vscode/windows-process-tree@0.8.0': 8084d6cfba333a009247d3c210d05ad36c21649617f1cff8510adcd8977354b1
   '@xterm/addon-image@0.10.0-beta.331': f088c9207dac42844a542b9da8078be52351cee60585725ef189b9fd30f33f34
   '@xterm/addon-ligatures@0.11.0-beta.330': 47405b9994b5acf1b4e90b49250358c1ca03649854d59560e7732b72fe336920
   '@xterm/addon-search@0.17.0-beta.330': eee5338dd2621ece46e79c61ec06766cd7fadaf79ffdb24e2a8ab68e97ef31f0
@@ -771,7 +771,7 @@ importers:
         version: 0.4.1
       '@vscode/windows-process-tree':
         specifier: 0.8.0
-        version: 0.8.0(patch_hash=0342c0accba38902f78553d6f7fd5c2f49aa6121171145d7d0f4fac0793e2ccd)
+        version: 0.8.0(patch_hash=8084d6cfba333a009247d3c210d05ad36c21649617f1cff8510adcd8977354b1)
       transcribe-cpp:
         specifier: 0.4.1
         version: 0.4.1
@@ -10928,7 +10928,7 @@ snapshots:
 
   '@vscode/ripgrep-universal@1.18.0': {}
 
-  '@vscode/windows-process-tree@0.8.0(patch_hash=0342c0accba38902f78553d6f7fd5c2f49aa6121171145d7d0f4fac0793e2ccd)':
+  '@vscode/windows-process-tree@0.8.0(patch_hash=8084d6cfba333a009247d3c210d05ad36c21649617f1cff8510adcd8977354b1)':
     dependencies:
       node-addon-api: 7.1.0
     optional: true

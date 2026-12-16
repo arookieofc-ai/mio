@@ -90,8 +90,11 @@ function miodRecord(dir) {
 
 // A PID alone is no identity on Windows: it must run AND carry the recorded creation time.
 function miodState(dir, record) {
-  // ESRCH is the only proof of absence; EPERM means some process holds the PID.
-  try { process.kill(record.pid, 0) } catch (error) { return error.code === 'ESRCH' ? 'dead' : 'unknown' }
+  // ESRCH is the only proof of absence; EPERM means some process holds the PID (e.g. a recycled system PID).
+  try { process.kill(record.pid, 0) } catch (error) {
+    if (error.code === 'ESRCH') return 'dead'
+    if (error.code !== 'EPERM') return 'unknown'
+  }
   if (typeof record.creationTimeMs !== 'number') return 'unknown'
   let created
   try { created = require(path.join(dir, ${text(MIOD_WINDOWS_PROCESS_TREE_FILENAME)})).getProcessCreationTime(record.pid) } catch { return 'unknown' }
