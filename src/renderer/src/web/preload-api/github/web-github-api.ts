@@ -3,6 +3,8 @@ import { addWebPRReviewComment } from '@/runtime/repository-github/github-pr-rev
 import { requireActiveEnvironment } from '../../runtime/client/web-runtime-session'
 import { requireGitHubWorkItemTargetDetails } from '../../../../../shared/github/work-items/work-item-target'
 import { shouldAcceptMergedFallbackPR } from '../../../../../shared/github/pull-requests/refresh/pr-branch-fallback-rule'
+import { normalizeGitHubPRForBranchOutcome } from '../../../../../shared/github/pull-requests/refresh/pull-request-for-branch-outcome'
+import { isPRRevalidationOnly } from '../../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import {
   GITHUB_MARK_PR_DRAFT_RUNTIME_CAPABILITY,
@@ -27,17 +29,26 @@ export type WebGitHubResult<K extends keyof WebGitHubApi> = Awaited<ReturnType<W
 export function createGitHubApi(): WebGitHubApi {
   const route = <Result>(method: WebGitHubRuntimeMethod, args?: unknown): Promise<Result> =>
     callRuntimeResult<Result>(method, mapRepoPathArg(args))
+  const readBranch = async (args: unknown) => {
+    const reply = await route<WebGitHubResult<'refreshPRNow'> | WebGitHubResult<'prForBranch'>>(
+      GITHUB_WEB_RPC_METHODS.prForBranch,
+      args
+    )
+    return isPRRevalidationOnly(reply) ? reply : normalizeGitHubPRForBranchOutcome(reply)
+  }
   const githubApi = {
     ...createGitHubNotificationsApi(),
     viewer: () => Promise.resolve(null),
     repoSlug: (args) => route<WebGitHubResult<'repoSlug'>>(GITHUB_WEB_RPC_METHODS.repoSlug, args),
     repoUpstream: (args) =>
       route<WebGitHubResult<'repoUpstream'>>(GITHUB_WEB_RPC_METHODS.repoUpstream, args),
-    prForBranch: ({ wakeWslDistro: _wake, ...args }) =>
-      route<WebGitHubResult<'prForBranch'>>(GITHUB_WEB_RPC_METHODS.prForBranch, args),
-    refreshPRNow: async ({ candidate, reason, userRefresh }) => {
+    prForBranch: async ({ wakeWslDistro: _wake, ...args }) => {
+      const result = await readBranch(args)
+      return 'kind' in result && result.kind === 'found' ? result.pr : null
+    },
+    refreshPRNow: ({ candidate, reason, userRefresh }) => {
       const acceptMergedFallbackPR = shouldAcceptMergedFallbackPR(candidate)
-      const pr = await route<WebGitHubResult<'prForBranch'>>(GITHUB_WEB_RPC_METHODS.prForBranch, {
+      return readBranch({
         repoPath: candidate.repoPath,
         repoId: candidate.repoId,
         branch: candidate.branch,
@@ -49,9 +60,6 @@ export function createGitHubApi(): WebGitHubApi {
         ...(userRefresh === true ? { userRefresh: true } : {}),
         ...(acceptMergedFallbackPR ? { acceptMergedFallbackPR: true } : {})
       })
-      return pr
-        ? { kind: 'found', pr, fetchedAt: Date.now() }
-        : { kind: 'no-pr', fetchedAt: Date.now() }
     },
     enqueuePRRefresh: () => Promise.resolve(false),
     reportVisiblePRRefreshCandidates: () => Promise.resolve(false),

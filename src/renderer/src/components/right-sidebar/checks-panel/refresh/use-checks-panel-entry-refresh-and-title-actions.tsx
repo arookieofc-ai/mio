@@ -28,6 +28,7 @@ type ChecksPanelEntryRefreshAndTitleActionsInput = Pick<
   | 'linkedGiteaPR'
   | 'linkedGitLabMR'
   | 'linkedPR'
+  | 'linkedReviewNumber'
   | 'pr'
   | 'prCacheKey'
   | 'prNumber'
@@ -54,7 +55,10 @@ type ChecksPanelEntryRefreshAndTitleActionsInput = Pick<
     | 'titleInputFocusTimerRef'
     | 'titleInputRef'
   > &
-  Pick<ChecksPanelReviewState, 'checksFetchedAt' | 'commentsFetchedAt' | 'prFetchedAt'> &
+  Pick<
+    ChecksPanelReviewState,
+    'checksFetchedAt' | 'commentsFetchedAt' | 'prFetchedAt' | 'hostedReviewCreateProvider'
+  > &
   Pick<ChecksPanelPollingState, 'fetchChecks' | 'fetchGitLabDetails'> &
   Pick<ChecksPanelReviewDataState, 'fetchComments'>
 
@@ -78,6 +82,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
     fetchHostedReviewForBranch,
     fetchPRForBranch,
     hostedReviewCacheKey,
+    hostedReviewCreateProvider,
     isFolder,
     isGitLabReviewContext,
     isPanelVisible,
@@ -86,6 +91,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
     linkedGiteaPR,
     linkedGitLabMR,
     linkedPR,
+    linkedReviewNumber,
     mountedRef,
     panelContextKey,
     panelContextKeyRef,
@@ -103,13 +109,16 @@ export function useChecksPanelEntryRefreshAndTitleActions(
     titleInputFocusTimerRef,
     titleInputRef
   } = model
+  const refreshGitLab =
+    isGitLabReviewContext ||
+    (hostedReviewCreateProvider === 'gitlab' && !activeReview && linkedReviewNumber === null)
   const handleEntryRefresh = useCallback(
     (options: { refreshChecks: boolean; refreshComments: boolean }) => {
       if (!repo || !branch || !activeWorktreeId) {
         return
       }
       // Tab entry is automatic: preserve rate-limit guards and force only panes already known stale.
-      if (isGitLabReviewContext) {
+      if (refreshGitLab) {
         void fetchHostedReviewForBranch(repo.path, branch, {
           force: true,
           repoId: repo.id,
@@ -147,7 +156,7 @@ export function useChecksPanelEntryRefreshAndTitleActions(
       fetchComments,
       fetchGitLabDetails,
       fetchHostedReviewForBranch,
-      isGitLabReviewContext,
+      refreshGitLab,
       linkedAzureDevOpsPR,
       linkedBitbucketPR,
       linkedGiteaPR,
@@ -158,10 +167,9 @@ export function useChecksPanelEntryRefreshAndTitleActions(
   )
 
   // Check freshness on tab entry to catch external changes before TTL expiry; see docs/refresh-on-checks-tab.md.
+  const reviewKey = refreshGitLab ? `gitlab:${hostedReviewCacheKey}` : `github:${prCacheKey}`
   const entryKey =
-    isPanelVisible && repo && !isFolder && branch
-      ? `${activeWorktreeId ?? ''}::${activeGitLabReview ? hostedReviewCacheKey : prCacheKey}`
-      : ''
+    isPanelVisible && repo && !isFolder && branch ? `${activeWorktreeId ?? ''}::${reviewKey}` : ''
   const lastEntryKeyRef = useRef<string>('')
   useEffect(() => {
     if (!entryKey) {
@@ -176,7 +184,8 @@ export function useChecksPanelEntryRefreshAndTitleActions(
 
     const now = Date.now()
     const stale = shouldEntryRefresh({
-      prFetchedAt,
+      // A recent GitHub miss says nothing about an unlinked GitLab MR.
+      prFetchedAt: refreshGitLab && !activeGitLabReview ? undefined : prFetchedAt,
       checksFetchedAt,
       commentsFetchedAt,
       prNumber,
@@ -198,6 +207,8 @@ export function useChecksPanelEntryRefreshAndTitleActions(
     handleEntryRefresh({ refreshChecks, refreshComments })
   }, [
     entryKey,
+    refreshGitLab,
+    activeGitLabReview,
     prFetchedAt,
     checksFetchedAt,
     commentsFetchedAt,
