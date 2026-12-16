@@ -8,7 +8,7 @@ import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/wor
 import { useAppStore } from '../../store/index'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { selectActiveTerminalChromeState } from './active-terminal-chrome-selector'
-import { selectToolsPanelSide } from '../workspace-docking'
+import { selectToolsPanelSide, selectWorkspaceSidebarSide } from '../workspace-docking'
 import {
   selectAppRailVisible,
   selectRailPageHidesWorkspaceList
@@ -36,6 +36,7 @@ export function useAppChromeLayout() {
   const isFullScreen = useAppStore((s) => s.isFullScreen)
   const settings = useAppStore((s) => s.settings)
   const toolsPanelSide = useAppStore(selectToolsPanelSide)
+  const workspaceSidebarSide = useAppStore(selectWorkspaceSidebarSide)
   const leftToolsPanelOpen = rightSidebarOpen && toolsPanelSide === 'left'
   const showRightSidebarControls = canShowRightSidebarForView(activeView)
   const headerOverTools = showRightSidebarControls
@@ -82,6 +83,7 @@ export function useAppChromeLayout() {
   // Activity/Space own full pages and hide the workspace sidebar.
   const showSidebar =
     activeView !== 'settings' && activeView !== 'activity' && activeView !== 'space'
+  const leftWorkspaceSidebarOpen = showSidebar && sidebarOpen && workspaceSidebarSide === 'left'
   // Tasks/Landing keep sidebar-width chrome when open; creation suppresses stacked chrome.
   const stackedSidebarOpen =
     !workspaceChromeActive &&
@@ -94,13 +96,20 @@ export function useAppChromeLayout() {
     workspaceChromeActive,
     stackedSidebarOpen,
     creationLayoutActive,
-    sidebarOpen: headerOverTools ? leftToolsPanelOpen : sidebarOpen
+    sidebarOpen: headerOverTools ? leftToolsPanelOpen || leftWorkspaceSidebarOpen : sidebarOpen
   })
 
   // Fit terminals before paint in the width-change frame to avoid transient wrong sizes.
   useLayoutEffect(() => {
     window.dispatchEvent(new CustomEvent(SYNC_FIT_PANES_EVENT))
-  }, [sidebarOpen, chatRailPanelActive, rightSidebarOpen, toolsPanelSide, toolsBarOnTop])
+  }, [
+    sidebarOpen,
+    workspaceSidebarSide,
+    chatRailPanelActive,
+    rightSidebarOpen,
+    toolsPanelSide,
+    toolsBarOnTop
+  ])
 
   const titlebarLeftControlsRef = useRef<HTMLDivElement | null>(null)
   const [collapsedSidebarHeaderWidth, setCollapsedSidebarHeaderWidth] = useState(0)
@@ -111,8 +120,13 @@ export function useAppChromeLayout() {
     }
 
     const headerDock = controls.closest('[data-left-tool-column]')
+    const leftSidebarColumn = leftWorkspaceSidebarOpen
+      ? controls.closest('[data-tool-workspace]')?.querySelector('[data-app-left-column]')
+      : null
     const updateWidth = (): void => {
-      const occupied = headerDock?.getBoundingClientRect().width ?? 0
+      const occupied =
+        (headerDock?.getBoundingClientRect().width ?? 0) +
+        (leftSidebarColumn?.getBoundingClientRect().width ?? 0)
       setCollapsedSidebarHeaderWidth(Math.max(0, controls.getBoundingClientRect().width - occupied))
     }
 
@@ -124,6 +138,9 @@ export function useAppChromeLayout() {
     if (headerDock) {
       observer.observe(headerDock)
     }
+    if (leftSidebarColumn) {
+      observer.observe(leftSidebarColumn)
+    }
     return () => observer.disconnect()
   }, [
     appRailVisible,
@@ -134,6 +151,7 @@ export function useAppChromeLayout() {
     settings?.showTitlebarAppName,
     showSidebar,
     leftTitlebarChromeLayout.isFloating,
+    leftWorkspaceSidebarOpen,
     sidebarOpen
   ])
 
@@ -154,6 +172,8 @@ export function useAppChromeLayout() {
     rightSidebarTab,
     toolsPanelSide,
     leftToolsPanelOpen,
+    workspaceSidebarSide,
+    leftWorkspaceSidebarOpen,
     shouldMountTerminalWorkbench,
     showSidebar,
     // Keep the pending composer in the same viewport as the workspace it hands off to.

@@ -264,7 +264,9 @@ export function AppWorkspaceShell(props: {
             <div
               className={`titlebar-left absolute top-0 left-0 z-10${
                 !layout.leftToolsPanelOpen
-                  ? ' titlebar-left-floating w-max border-r border-border'
+                  ? layout.leftWorkspaceSidebarOpen
+                    ? ' titlebar-left-floating w-max'
+                    : ' titlebar-left-floating w-max border-r border-border'
                   : ' right-0 min-w-max border-r border-border'
               }`}
             >
@@ -291,7 +293,7 @@ export function AppWorkspaceShell(props: {
           ) : null}
           <div
             ref={setChatOverlayHost}
-            className="relative flex flex-row-reverse flex-1 min-h-0 overflow-hidden"
+            className={`relative flex ${layout.workspaceSidebarSide === 'left' ? 'flex-row' : 'flex-row-reverse'} flex-1 min-h-0 overflow-hidden`}
           >
             <ChatOverlayHostContext.Provider value={chatOverlayHost}>
               <SharedWorkspaceTabDragProvider

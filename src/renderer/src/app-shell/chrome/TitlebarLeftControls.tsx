@@ -22,7 +22,6 @@ import { showWorkspaceListThen } from '../../components/app-rail/app-rail-naviga
 import { selectAppRailVisible } from '../../components/app-rail/app-rail-layout'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
-import { WORKSPACE_SIDEBAR_SIDE } from '../workspace-docking'
 import { RightSidebarToggle } from './RightSidebarToggle'
 import {
   registerTitlebarSidebarToggle,
@@ -208,7 +207,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
                 {...keepPaneFocusPressProps}
                 aria-label={t('auto.App.e4b9e7dff7', 'Toggle sidebar')}
               >
-                <SidebarToggleIcon side={WORKSPACE_SIDEBAR_SIDE} size={16} />
+                <SidebarToggleIcon side={layout.workspaceSidebarSide} size={16} />
               </button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
