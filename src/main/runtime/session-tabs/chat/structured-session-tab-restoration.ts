@@ -7,6 +7,8 @@ import {
 import type { MioRuntimeWithScheduleMobileSessionTabsChanged as ScheduleMobileSessionTabsChangedMethods } from '../publication/session-tabs-change-publication'
 import { MioRuntimeWithGetStructuredAgentSessionCreateSupport } from './structured-session-create-support'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { projectRestoredChatTabs } from './structured-session-tab-rows'
+import { botHomeSessionId } from './bot-home-snapshot'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { restoredChatTabChanges } from './restored-chat-tab-changes'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
@@ -80,25 +82,17 @@ export abstract class MioRuntimeWithRestoreStructuredAgentSessionTabsOnce extend
         this.passiveStructuredSessionTabChangeEligible(change)
       )
     }
-    const savedOrders = new Map<string, MainSessionTabRows | undefined>()
-    for (const session of restored) {
-      if (host?.isSessionTabVisible(session.sessionId)) {
-        if (!savedOrders.has(session.workspaceId)) {
-          savedOrders.set(
-            session.workspaceId,
-            MIO_LAYOUT_OWNER_IS_MAIN || !this.getAvailableAuthoritativeWindow()
-              ? this.savedStructuredSessionTabOrder(session.workspaceId)
-              : undefined
-          )
-        }
-        this.projectStructuredAgentSessionTab({
-          ...session,
-          activate: false,
-          notify: false,
-          savedOrder: savedOrders.get(session.workspaceId)
-        })
-      }
-    }
+    projectRestoredChatTabs(
+      this,
+      restored.filter((session) => host?.isSessionTabVisible(session.sessionId)),
+      (workspaceId) =>
+        MIO_LAYOUT_OWNER_IS_MAIN || !this.getAvailableAuthoritativeWindow()
+          ? this.savedStructuredSessionTabOrder(workspaceId)
+          : undefined,
+      (workspaceId) =>
+        !MIO_LAYOUT_OWNER_IS_MAIN &&
+        (this.hasAuthoritativeWindow() || !botHomeSessionId(this.store, workspaceId))
+    )
     const wasUnverifiable = this.structuredAgentSessionInventoryUnverifiable
     // No host means no one can say which chats exist; with none on disk, empty is the answer.
     this.structuredAgentSessionInventoryUnverifiable =

@@ -33,6 +33,7 @@ export function createDaemonSessionStreams(parts: SessionStreamParts): {
         paused
           ? parts.host.pauseProducer(sessionId, 'stream', onStallTimeout)
           : parts.host.resumeProducer(sessionId, 'stream'),
+      attachmentChange: () => attachments.ownershipChange,
       isSessionAttachedToClient: (clientId, sessionId) => {
         const owner = attachments.clientIdForSession(sessionId)
         return owner === undefined || owner === clientId

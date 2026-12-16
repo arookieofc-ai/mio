@@ -30,6 +30,7 @@ export type AutomationTriggerRunContext = {
     | 'listAutomations'
     | 'findListedAutomation'
     | 'listAutomationTickEntries'
+    | 'hasFinishedAutomationWait'
     | 'listAutomationRuns'
     | 'getLatestAutomationOccurrence'
   >

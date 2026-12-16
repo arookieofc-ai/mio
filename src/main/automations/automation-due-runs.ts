@@ -1,6 +1,6 @@
 // One scheduler tick: each automation whose time came, a wait at its deadline or expiry included.
 import type { Automation } from '../../shared/automations/automation-definition'
-import { onceClaimed, onceDueAt, onceRunFinished } from '../../shared/automation-once'
+import { onceClaimed, onceDueAt } from '../../shared/automation-once'
 import { AutomationDispatchCancelledError } from './dispatch/automation-dispatch-cancelled-error'
 import { recordUnevaluableAutomation } from './dispatch/dispatch-refusal'
 import { runScheduledOccurrence, type AutomationTriggerRunContext } from './automation-trigger-runs'
@@ -45,7 +45,7 @@ async function removeFinishedWait(
   ctx: AutomationTriggerRunContext,
   automationId: string
 ): Promise<boolean> {
-  if (!ctx.once || !onceRunFinished(ctx.store.listAutomationRuns(automationId))) {
+  if (!ctx.once || !ctx.store.hasFinishedAutomationWait(automationId)) {
     return false
   }
   try {

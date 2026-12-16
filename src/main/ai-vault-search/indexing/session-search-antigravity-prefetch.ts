@@ -1,3 +1,4 @@
+import { siftDownMax, siftUpMax } from '../../../shared/collections/max-heap'
 import { antigravitySummariesDbPath } from '../../ai-vault/scanners/antigravity/session-scanner-antigravity-metadata'
 import { antigravityConversationIdFromTranscriptPath } from '../../ai-vault/scanners/antigravity/session-scanner-antigravity-paths'
 import {
@@ -244,38 +245,4 @@ export function selectSmallestChunk<T>(
   }
   heap.sort(compare)
   return heap
-}
-
-function siftUpMax<T>(heap: T[], startIndex: number, compare: (left: T, right: T) => number): void {
-  let index = startIndex
-  while (index > 0) {
-    const parent = (index - 1) >> 1
-    if (compare(heap[parent]!, heap[index]!) >= 0) {
-      break
-    }
-    ;[heap[parent], heap[index]] = [heap[index]!, heap[parent]!]
-    index = parent
-  }
-}
-
-function siftDownMax<T>(
-  heap: T[],
-  startIndex: number,
-  compare: (left: T, right: T) => number
-): void {
-  let index = startIndex
-  const length = heap.length
-  while (true) {
-    const left = index * 2 + 1
-    if (left >= length) {
-      break
-    }
-    const right = left + 1
-    const larger = right < length && compare(heap[right]!, heap[left]!) > 0 ? right : left
-    if (compare(heap[index]!, heap[larger]!) >= 0) {
-      break
-    }
-    ;[heap[index], heap[larger]] = [heap[larger]!, heap[index]!]
-    index = larger
-  }
 }

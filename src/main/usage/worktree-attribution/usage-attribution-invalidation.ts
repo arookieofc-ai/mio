@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import { z } from 'zod'
+import { hasNormalizedPathAncestor } from '../../../shared/file-access/cross-platform-path'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { UsageScanWorktreeRef } from '../provider-lifecycle/usage-provider-contract'
 import { normalizeComparablePath, normalizeFsPath } from './usage-path-comparison'
@@ -44,8 +45,30 @@ function comparable(pathValue: string): string {
   return normalizeComparablePath(pathValue).replace(/\/+$/, '')
 }
 
-function contains(parent: string, child: string): boolean {
-  return child === parent || child.startsWith(`${parent}/`)
+function indexChangedPaths(paths: readonly string[]) {
+  const roots = new Set(paths)
+  const sorted = [...roots].sort()
+  function containsChange(parent: string): boolean {
+    if (roots.has(parent)) {
+      return true
+    }
+    const prefix = `${parent}/`
+    let low = 0
+    let high = sorted.length
+    while (low < high) {
+      const middle = (low + high) >>> 1
+      if (sorted[middle]! < prefix) {
+        low = middle + 1
+      } else {
+        high = middle
+      }
+    }
+    return sorted[low]?.startsWith(prefix) ?? false
+  }
+  return {
+    containsChange,
+    insideChange: (child: string) => roots.has(child) || hasNormalizedPathAncestor(child, roots)
+  }
 }
 
 // Same equivalences as attribution (macOS /private/tmp, Windows and WSL case), without touching disk.
@@ -159,10 +182,20 @@ export async function reattributeUsageSourcesForWorktrees<T>(
   if (!before || !after) {
     return []
   }
-  const changed = [
-    ...[...before].filter(([row]) => !after.has(row)),
-    ...[...after].filter(([row]) => !before.has(row))
-  ].map(([, worktree]) => worktree)
+  const changed: UsageScanWorktreeRef[] = []
+  const unchanged: UsageScanWorktreeRef[] = []
+  for (const [row, worktree] of before) {
+    if (!after.has(row)) {
+      changed.push(worktree)
+    }
+  }
+  for (const [row, worktree] of after) {
+    if (before.has(row)) {
+      unchanged.push(worktree)
+    } else {
+      changed.push(worktree)
+    }
+  }
   if (changed.length === 0) {
     return [...sources]
   }
@@ -178,7 +211,6 @@ export async function reattributeUsageSourcesForWorktrees<T>(
   }
   // A symlinked worktree's target may have moved since the cache was written; re-check it on every
   // catalog change, as the full rescan this replaces did. Attribution already resolves these paths per scan.
-  const unchanged = [...after.values()].filter((w) => !changed.includes(w))
   const unchangedProbes = await Promise.all(unchanged.map((w) => probe(w.path)))
   if (unchangedProbes.some((probed) => probed === null)) {
     return sources.map(markForReread)
@@ -190,10 +222,11 @@ export async function reattributeUsageSourcesForWorktrees<T>(
     return sources.map(markForReread)
   }
   const changedIds = new Set([...changed, ...moved].map((worktree) => worktree.worktreeId))
-  const changedPaths = [
-    ...changedProbes,
-    ...unchangedProbes.filter((p) => p?.resolvesElsewhere)
-  ].flatMap((probed) => probed?.forms ?? [])
+  const { containsChange, insideChange } = indexChangedPaths(
+    [...changedProbes, ...unchangedProbes.filter((probed) => probed?.resolvesElsewhere)].flatMap(
+      (probed) => probed?.forms ?? []
+    )
+  )
   const rowsById = new Map<string, UsageScanWorktreeRef[]>()
   for (const worktree of [...before.values(), ...after.values()]) {
     rowsById.set(worktree.worktreeId, [...(rowsById.get(worktree.worktreeId) ?? []), worktree])
@@ -206,11 +239,7 @@ export async function reattributeUsageSourcesForWorktrees<T>(
       const parents = await Promise.all((rowsById.get(worktreeId) ?? []).map((w) => probe(w.path)))
       verdict =
         changedIds.has(worktreeId) ||
-        parents.some(
-          (probed) =>
-            probed === null ||
-            probed.forms.some((parent) => changedPaths.some((child) => contains(parent, child)))
-        )
+        parents.some((probed) => probed === null || probed.forms.some(containsChange))
       worktreeVerdicts.set(worktreeId, verdict)
     }
     return verdict
@@ -220,13 +249,13 @@ export async function reattributeUsageSourcesForWorktrees<T>(
   const cwdAffected = (cwd: string): Promise<boolean> => {
     let verdict = cwdVerdicts.get(cwd)
     if (verdict === undefined) {
-      const inside = (forms: readonly string[]) =>
-        changedPaths.some((parent) => forms.some((child) => contains(parent, child)))
-      const literal = inside(spelledForms([cwd]))
+      const literal = spelledForms([cwd]).some(insideChange)
       verdict =
         literal || !options.attributionResolvesCwd
           ? Promise.resolve(literal)
-          : probePath(cwd, deadline).then((probed) => probed === null || inside(probed.forms))
+          : probePath(cwd, deadline).then(
+              (probed) => probed === null || probed.forms.some(insideChange)
+            )
       cwdVerdicts.set(cwd, verdict)
     }
     return verdict

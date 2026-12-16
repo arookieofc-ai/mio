@@ -39,17 +39,17 @@ export function appendDaemonStreamData(
     last.sequenceChars = combinedRawLength === last.data.length ? undefined : combinedRawLength
     last.seq = options.seq
   } else {
-    batch.queue.push(
-      accountDaemonStreamEntry(batch, {
-        sessionId,
-        data,
-        ...(options.rawLength === undefined || options.rawLength === data.length
-          ? {}
-          : { sequenceChars: options.rawLength }),
-        ...(options.transformed ? { transformed: true } : {}),
-        ...(options.seq === undefined ? {} : { seq: options.seq })
-      })
-    )
+    const entry: StreamQueueEntry = { sessionId, data }
+    if (options.rawLength !== undefined && options.rawLength !== data.length) {
+      entry.sequenceChars = options.rawLength
+    }
+    if (options.transformed) {
+      entry.transformed = true
+    }
+    if (options.seq !== undefined) {
+      entry.seq = options.seq
+    }
+    batch.queue.push(accountDaemonStreamEntry(batch, entry))
   }
   batch.queuedChars += data.length
   const queuedAfter = (batch.queuedCharsBySession.get(sessionId) ?? 0) + data.length

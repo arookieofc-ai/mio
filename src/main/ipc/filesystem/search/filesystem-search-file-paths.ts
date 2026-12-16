@@ -1,4 +1,3 @@
-import { getQuickOpenRgOutputMode } from '../../../../shared/quick-open/quick-open-ripgrep-output-mode'
 import { RipgrepFilenameDecoder } from '../../../../shared/ripgrep/ripgrep-filename-decoder'
 import { sep } from 'node:path'
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
@@ -6,7 +5,7 @@ import { fileListingCancellationError } from '../../../../shared/file-listing/fi
 import {
   buildExcludePathPrefixes,
   buildRgArgsForQuickOpen,
-  normalizeQuickOpenRgLine
+  createQuickOpenRgNormalizer
 } from '../../../../shared/quick-open/quick-open-filter'
 import { quickOpenListingPathFilter } from '../../../../shared/quick-open/quick-open-listing-path-filter'
 import {
@@ -132,6 +131,7 @@ function scanRipgrepPaths(args: {
       killSpawnedRipgrepProcess(child)
       finish(error)
     }, Boolean(args.wslDistroForOutput))
+    const normalizePath = createQuickOpenRgNormalizer(args.authorizedRootPath)
     const includePath = quickOpenListingPathFilter(args.excludePathPrefixes)
     let done = false
     let parseablePathCount = 0
@@ -160,10 +160,7 @@ function scanRipgrepPaths(args: {
         args.wslDistroForOutput && rawLine.startsWith('/')
           ? toWindowsWslPath(rawLine, args.wslDistroForOutput)
           : rawLine
-      const relPath = normalizeQuickOpenRgLine(
-        translated,
-        getQuickOpenRgOutputMode(rawLine, translated, args.authorizedRootPath)
-      )
+      const relPath = normalizePath(rawLine, translated)
       if (relPath === null) {
         return
       }

@@ -12,6 +12,8 @@ import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-typ
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { editorRowHost } from '../../../../shared/workspace-session/session-tab-file-host'
 import {
+  editorFileMatchKey,
+  editorTabMatchKey,
   editorTabNamesFile,
   sameEditorFile
 } from '../../../../shared/workspace-layout/editor-tabs/workspace-layout-editor-tab-file'
@@ -48,9 +50,9 @@ function listedTabId(unifiedTab: Tab | undefined, file: PersistedOpenFile): stri
 function editorTab(
   session: WorkspaceSessionState,
   worktreeId: string,
-  file: PersistedOpenFile
+  file: PersistedOpenFile,
+  unifiedTab: Tab | undefined
 ): HeadlessEditorTab {
-  const unifiedTab = editorUnifiedTab(session, worktreeId, file)
   const activeFileId = session.activeFileIdByWorktree?.[worktreeId]
   const common = {
     id: listedTabId(unifiedTab, file),
@@ -89,9 +91,27 @@ export function buildHeadlessMobileSessionEditorTabs(
   session: WorkspaceSessionState
 ): HeadlessEditorTab[] {
   // A row mirrored from a paired host is that host's to publish, as in the window's publication.
-  return (session.openFilesByWorktree?.[worktreeId] ?? [])
-    .filter((file) => file.mirroredFromRuntimeSession !== true)
-    .map((file) => editorTab(session, worktreeId, file))
+  const workspace = editorWorkspace(session, worktreeId)
+  const files = workspace.editorFiles?.filter((file) => file.mirroredFromRuntimeSession !== true)
+  if (!files?.length) {
+    return []
+  }
+  if (files.length === 1) {
+    const file = files[0]!
+    return [editorTab(session, worktreeId, file, editorUnifiedTab(session, worktreeId, file))]
+  }
+  const firstTab = new Map<string | PersistedOpenFile, Tab>()
+  for (const tab of workspace.tabs) {
+    if (tab.contentType === 'editor') {
+      const target = editorTabMatchKey(workspace, tab.entityId)
+      if (target !== undefined && !firstTab.has(target)) {
+        firstTab.set(target, tab)
+      }
+    }
+  }
+  return files.map((file) =>
+    editorTab(session, worktreeId, file, firstTab.get(editorFileMatchKey(file)))
+  )
 }
 
 /** Resolve by listed id: multiple owners can hold the same path. */

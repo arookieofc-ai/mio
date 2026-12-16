@@ -1,7 +1,6 @@
 import type { Dirent } from 'node:fs'
 import { extname, join } from 'node:path'
 import { mapWithConcurrency } from '../../../shared/concurrency/map-with-concurrency'
-import { PrioritySemaphore } from '../../../shared/concurrency/priority-semaphore'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { SessionNewestFiles } from './session-newest-files'
 import type {
@@ -29,22 +28,13 @@ import { isMissingTranscriptPathError } from './session-path-absence'
 import type { SessionDiscoveryStatCache } from './session-discovery-stat-cache'
 import {
   directoryMtime,
+  NATIVE_DISCOVERY_CONCURRENCY,
   observeSessionFile,
-  type SessionFileObservation
+  type SessionFileObservation,
+  withNativeDiscoverySlot
 } from './session-file-observation'
 
-const NATIVE_DISCOVERY_CONCURRENCY = 4
 const NATIVE_DISCOVERY_BATCH_SIZE = 16
-const nativeDiscoverySlots = new PrioritySemaphore(8)
-
-async function withNativeDiscoverySlot<T>(read: () => Promise<T>): Promise<T> {
-  const release = await nativeDiscoverySlots.acquire(0)
-  try {
-    return await read()
-  } finally {
-    release()
-  }
-}
 
 export async function discoverFiles(args: {
   rootDir: string

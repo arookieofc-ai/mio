@@ -1,3 +1,4 @@
+import type { DaemonStreamDataBatcherOptions } from './daemon-stream-data-batcher-options'
 import { STREAM_ENTRY_OVERHEAD_BYTES } from './daemon-stream-entry-accounting'
 
 function syncSessionCount(
@@ -85,7 +86,22 @@ class DaemonStreamClientBacklog {
   }
 }
 
+type UnownedSessions = Map<string, Map<string, number>>
+
 export class DaemonStreamClientBacklogs extends Map<string, DaemonStreamClientBacklog> {
+  bytesBySession = new Map<string, number>()
+  total = 0
+  private unowned?: UnownedSessions
+  private revision?: number
+
+  constructor(
+    private readonly ownsSession: (clientId: string, sessionId: string) => boolean,
+    private readonly isDroppable: (sessionId: string) => boolean,
+    private readonly attachmentChange?: DaemonStreamDataBatcherOptions['attachmentChange']
+  ) {
+    super()
+  }
+
   getOrCreate(clientId: string): DaemonStreamClientBacklog {
     let client = this.get(clientId)
     if (!client) {
@@ -109,86 +125,130 @@ export class DaemonStreamClientBacklogs extends Map<string, DaemonStreamClientBa
     }
     return false
   }
-}
 
-export function measureOwnedSessionBytes(
-  clients: ReadonlyMap<string, DaemonStreamClientBacklog>,
-  sessionId: string,
-  ownsSession: (clientId: string, sessionId: string) => boolean,
-  isDroppable: (sessionId: string) => boolean,
-  unowned: ReadonlyMap<string, ReadonlySet<string>> | undefined
-): number | undefined | null {
-  if (unowned) {
-    for (const [clientId, sessions] of unowned) {
-      for (const prior of sessions) {
-        if (prior === sessionId || ownsSession(clientId, prior)) {
-          return null
-        }
-      }
-    }
-  }
-  let bytes: number | undefined
-  for (const [clientId, client] of clients) {
-    const amount = client.countedBytes(sessionId, isDroppable)
-    if (amount === undefined) {
-      continue
-    }
-    if (!ownsSession(clientId, sessionId)) {
+  measureSession(sessionId: string, canTransfer: boolean): number | undefined | null {
+    const change = this.unowned && this.attachmentChange?.()
+    const current =
+      change !== undefined &&
+      this.revision !== undefined &&
+      (change.revision === this.revision ||
+        (change.revision === this.revision + 1 && change.sessionId === sessionId))
+    let delta = 0
+    if (this.unowned && !current && this.needsRecount(sessionId, this.unowned)) {
       return null
     }
-    bytes = (bytes ?? 0) + amount
-  }
-  return bytes
-}
-
-export function measureDaemonStreamBacklog(
-  clients: ReadonlyMap<string, DaemonStreamClientBacklog>,
-  ownsSession: (clientId: string, sessionId: string) => boolean,
-  isDroppable: (sessionId: string) => boolean,
-  minimumPauseBytes: number
-): {
-  accountedSessions: Set<string>
-  bytesBySession: Map<string, number>
-  pauseCandidates: string[]
-  unowned: Map<string, Set<string>> | undefined
-  total: number
-} {
-  const bytesBySession = new Map<string, number>()
-  const pauseCandidates: string[] = []
-  const accountedSessions = new Set<string>()
-  let unowned: Map<string, Set<string>> | undefined
-  let total = 0
-  for (const [clientId, client] of clients) {
-    let unownedSessions: Set<string> | undefined
-    const account = (sessionId: string, bytes: number, droppable: boolean): void => {
-      accountedSessions.add(sessionId)
-      if (droppable) {
-        return
-      }
-      total += bytes
-      if (!ownsSession(clientId, sessionId)) {
-        if (!unownedSessions) {
-          unownedSessions = new Set()
-          unowned ??= new Map()
-          unowned.set(clientId, unownedSessions)
+    if (this.unowned && current) {
+      for (const [clientId, sessions] of this.unowned) {
+        const prior = sessions.get(sessionId)
+        if (prior === undefined) {
+          continue
         }
-        unownedSessions.add(sessionId)
-        return
+        if (!canTransfer) {
+          return null
+        }
+        delta -= prior
+        sessions.delete(sessionId)
+        if (sessions.size === 0) {
+          this.unowned.delete(clientId)
+        }
       }
-      const before = bytesBySession.get(sessionId) ?? 0
-      bytesBySession.set(sessionId, before + bytes)
-      if (before < minimumPauseBytes && before + bytes >= minimumPauseBytes) {
-        pauseCandidates.push(sessionId)
+      this.revision = change.revision
+    }
+    let bytes: number | undefined
+    for (const [clientId, client] of this) {
+      const amount = client.countedBytes(sessionId, this.isDroppable)
+      if (amount === undefined) {
+        continue
       }
-    }
-    for (const [sessionId, chars] of client.queuedChars) {
-      account(sessionId, 2 * chars, isDroppable(sessionId))
-    }
-    for (const counts of [client.queuedMetadataBytes, client.pendingWriteBytes]) {
-      for (const [sessionId, bytes] of counts) {
-        account(sessionId, bytes, false)
+      if (this.ownsSession(clientId, sessionId)) {
+        bytes = (bytes ?? 0) + amount
+        continue
       }
+      if (!current || !canTransfer || !this.unowned) {
+        return null
+      }
+      let sessions = this.unowned.get(clientId)
+      if (!sessions) {
+        sessions = new Map()
+        this.unowned.set(clientId, sessions)
+      }
+      sessions.set(sessionId, amount)
+      delta += amount
     }
+    if (this.unowned?.size === 0) {
+      this.unowned = undefined
+    }
+    this.total += delta + (bytes ?? 0) - (this.bytesBySession.get(sessionId) ?? 0)
+    if (bytes === undefined) {
+      this.bytesBySession.delete(sessionId)
+    } else {
+      this.bytesBySession.set(sessionId, bytes)
+    }
+    return bytes
   }
-  return { accountedSessions, bytesBySession, pauseCandidates, unowned, total }
+
+  private needsRecount(sessionId: string, unowned: UnownedSessions): boolean {
+    for (const [clientId, sessions] of unowned) {
+      for (const prior of sessions.keys()) {
+        if (prior === sessionId || this.ownsSession(clientId, prior)) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+  measureAll(
+    minimumPauseBytes: number,
+    trackSessions: boolean
+  ): {
+    accountedSessions: Set<string> | undefined
+    bytesBySession: Map<string, number>
+    pauseCandidates: string[]
+    total: number
+  } {
+    const revision = this.attachmentChange?.()?.revision
+    const bytesBySession = new Map<string, number>()
+    const pauseCandidates: string[] = []
+    const accountedSessions = trackSessions ? new Set<string>() : undefined
+    let unowned: UnownedSessions | undefined
+    let total = 0
+    for (const [clientId, client] of this) {
+      let unownedSessions: Map<string, number> | undefined
+      const account = (sessionId: string, bytes: number, droppable: boolean): void => {
+        accountedSessions?.add(sessionId)
+        if (droppable) {
+          return
+        }
+        total += bytes
+        if (!this.ownsSession(clientId, sessionId)) {
+          if (!unownedSessions) {
+            unownedSessions = new Map()
+            unowned ??= new Map()
+            unowned.set(clientId, unownedSessions)
+          }
+          unownedSessions.set(sessionId, (unownedSessions.get(sessionId) ?? 0) + bytes)
+          return
+        }
+        const before = bytesBySession.get(sessionId) ?? 0
+        bytesBySession.set(sessionId, before + bytes)
+        if (before < minimumPauseBytes && before + bytes >= minimumPauseBytes) {
+          pauseCandidates.push(sessionId)
+        }
+      }
+      for (const [sessionId, chars] of client.queuedChars) {
+        account(sessionId, 2 * chars, this.isDroppable(sessionId))
+      }
+      for (const counts of [client.queuedMetadataBytes, client.pendingWriteBytes]) {
+        for (const [sessionId, bytes] of counts) {
+          account(sessionId, bytes, false)
+        }
+      }
+    }
+    this.bytesBySession = bytesBySession
+    this.total = total
+    this.unowned = unowned
+    this.revision = revision
+    return { accountedSessions, bytesBySession, pauseCandidates, total }
+  }
 }

@@ -56,7 +56,12 @@ export async function discoverSessionSearchCandidates(
 
 /** Accept either path separator and require a segment boundary to exclude sibling prefixes. */
 export function isUnderScanRoot(path: string, root: string): boolean {
-  return root.length > 0 && (path.startsWith(`${root}/`) || path.startsWith(`${root}\\`))
+  return root.length > 0 && hasScanRootBoundary(path, root.length) && path.startsWith(root)
+}
+
+function hasScanRootBoundary(path: string, length: number): boolean {
+  const boundary = path.charCodeAt(length)
+  return boundary === 47 || boundary === 92
 }
 
 /** Resolve merged roots from the source table; path delimiters may occur inside directory names. */
@@ -72,8 +77,9 @@ export function sessionSearchRootListings(
     for (const root of constituents) {
       counts.set(root, counts.get(root) ?? 0)
     }
+    const owningRoot = createSessionSearchRootMatcher(constituents)
     for (const file of discovery.files) {
-      const owner = owningRoot(constituents, file.path)
+      const owner = owningRoot(file.path)
       if (owner !== null) {
         counts.set(owner, (counts.get(owner) ?? 0) + 1)
       }
@@ -98,14 +104,26 @@ function constituentRoots(
   return declared.length > 0 ? declared : [discovery.rootDir]
 }
 
-function owningRoot(constituents: readonly string[], path: string): string | null {
-  let owner: string | null = null
-  for (const root of constituents) {
-    if (isUnderScanRoot(path, root) && (owner === null || root.length > owner.length)) {
-      owner = root
-    }
+export function createSessionSearchRootMatcher(roots: readonly string[]) {
+  if (roots.length === 1) {
+    const root = roots[0]!
+    return (path: string) => (isUnderScanRoot(path, root) ? root : null)
   }
-  return owner
+  const configured = new Set(roots)
+  const lengths = [...new Set(roots.map((root) => root.length).filter(Boolean))].sort(
+    (left, right) => right - left
+  )
+  return (path: string): string | null => {
+    for (const length of lengths) {
+      if (hasScanRootBoundary(path, length)) {
+        const prefix = path.slice(0, length)
+        if (configured.has(prefix)) {
+          return prefix
+        }
+      }
+    }
+    return null
+  }
 }
 
 /** Newly empty roots receive one pass of grace; this observation does not survive a restart. */

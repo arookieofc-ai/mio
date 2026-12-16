@@ -16,6 +16,7 @@ import { listEngineBrowserTabs } from '../../session-lifecycle/projection/headle
 import { getMobileSessionTabOrderIds } from '../../session-lifecycle/projection/mobile-session-tab-merge'
 import { readCreatedWorkspaceLaunch } from '../../../agent-launch/agent-launch-created-workspace'
 import type { AgentSenderRevision } from '../../../../shared/orchestration/mailbox/agent-sender-associations'
+import { filterRecentTabIds } from '../../../../shared/workspace-layout/tab-groups/tab-order'
 import { worktreeIdsEqual } from '../../../../shared/worktree/id'
 
 export abstract class MioRuntimeWithScheduleMobileSessionTabsChanged extends MioRuntimeWithStoredMobileSnapshotHasStalePreservedTab {
@@ -305,7 +306,7 @@ export abstract class MioRuntimeWithScheduleMobileSessionTabsChanged extends Mio
         if (tabOrder.length === 0) {
           return null
         }
-        const recentTabIds = group.recentTabIds?.filter((tabId) => tabOrder.includes(tabId))
+        const recentTabIds = group.recentTabIds && filterRecentTabIds(group.recentTabIds, tabOrder)
         return {
           id: group.id,
           activeTabId:

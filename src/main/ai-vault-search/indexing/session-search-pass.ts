@@ -1,3 +1,4 @@
+import { SessionNewestFiles } from '../../ai-vault/discovery/session-newest-files'
 import { physicalSessionCandidates } from '../../ai-vault/session-scanner-types'
 import type { AiVaultScanIssue } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import {
@@ -30,7 +31,7 @@ import {
 import { runSessionSearchIndexPass } from './session-search-index-pass'
 import {
   discoverSessionSearchCandidates,
-  isUnderScanRoot,
+  createSessionSearchRootMatcher,
   sessionSearchEmptiedRoots,
   sessionSearchRootListings,
   type SessionSearchScanRoots
@@ -243,13 +244,32 @@ function retirementCandidates(
   roots: readonly string[],
   full: boolean
 ): string[] {
-  const undiscovered = [...rows.values()].filter((row) => !discovered.has(row.path))
   if (full) {
-    return undiscovered.map((row) => row.path)
+    const paths: string[] = []
+    for (const row of rows.values()) {
+      if (!discovered.has(row.path)) {
+        paths.push(row.path)
+      }
+    }
+    return paths
   }
-  return undiscovered
-    .filter((row) => roots.some((root) => isUnderScanRoot(row.path, root)))
-    .sort((left, right) => right.mtimeMs - left.mtimeMs)
-    .slice(0, RETIREMENT_ROWS_PER_CYCLE)
-    .map((row) => row.path)
+  const owningRoot = createSessionSearchRootMatcher(roots)
+  const newest = new SessionNewestFiles<SessionSearchFileRow>(RETIREMENT_ROWS_PER_CYCLE)
+  for (const row of rows.values()) {
+    if (Number.isNaN(row.mtimeMs)) {
+      return [...rows.values()]
+        .filter((entry) => !discovered.has(entry.path) && owningRoot(entry.path) !== null)
+        .sort((left, right) => right.mtimeMs - left.mtimeMs)
+        .slice(0, RETIREMENT_ROWS_PER_CYCLE)
+        .map((entry) => entry.path)
+    }
+    if (
+      newest.wouldRetain(row.mtimeMs) &&
+      !discovered.has(row.path) &&
+      owningRoot(row.path) !== null
+    ) {
+      newest.add(row)
+    }
+  }
+  return newest.newest().map((row) => row.path)
 }

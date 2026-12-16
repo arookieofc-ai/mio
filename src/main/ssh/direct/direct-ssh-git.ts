@@ -1,24 +1,52 @@
 import { assertValidBranchName } from '../../git/worktrees/checkout/checkout'
+import { stableInFlightKey } from '../../../shared/concurrency/in-flight-promise-dedupe'
 import { StatusPorcelainParser } from '../../../shared/git/status/git-status-porcelain-parser'
 import { parseUnmergedEntry } from '../../../shared/git/status/git-status-conflict-entries'
 import { parseWorktreeList } from '../../../shared/git/worktrees/git-worktree-porcelain-parser'
 import type { LocalGitProvider } from '../../providers/git/local-provider'
 import { isSshCommandExitError } from '../remote-exec/remote-exec-command'
-import { directGit, remotePaths } from './direct-ssh-workspace'
+import { directConnection, directGit, remotePaths } from './direct-ssh-workspace'
 import { readDirectFile } from './direct-ssh-files'
 
 function unsupported(): never {
   throw new Error('Run this Git operation in the SSH terminal or use Mio Server.')
 }
 
+const pendingDirectGitReads = new WeakMap<
+  ReturnType<typeof directConnection>,
+  Map<string, Promise<string>>
+>()
+
+function directReadGit(id: string, root: string, args: readonly string[]): Promise<string> {
+  const connection = directConnection(id)
+  const key = stableInFlightKey([id, connection.getConnectGeneration(), root, args])
+  let reads = pendingDirectGitReads.get(connection)
+  const pending = reads?.get(key)
+  if (pending) {
+    return pending
+  }
+  if (!reads) {
+    reads = new Map()
+    pendingDirectGitReads.set(connection, reads)
+    queueMicrotask(() => pendingDirectGitReads.delete(connection))
+  }
+  const read = directGit(id, root, args)
+  reads.set(key, read)
+  return read
+}
+
 export function directGitProvider(id: string, root: string): LocalGitProvider {
-  const git = (...args: string[]) => directGit(id, root, ['--literal-pathspecs', ...args])
+  const read = (...args: string[]) => directReadGit(id, root, ['--literal-pathspecs', ...args])
+  const git = (...args: string[]) => {
+    pendingDirectGitReads.delete(directConnection(id))
+    return directGit(id, root, ['--literal-pathspecs', ...args])
+  }
   const mutate = async (...args: string[]) => {
     await git(...args)
   }
   const status = async () => {
     const parser = new StatusPorcelainParser()
-    parser.update(await git('status', '--porcelain=v2', '--branch', '--untracked-files=all'), 0)
+    parser.update(await read('status', '--porcelain=v2', '--branch', '--untracked-files=all'), 0)
     parser.finish()
     const { head, branch, upstreamName, upstreamAheadBehind } = parser.branch
     const entries = parser.entries
@@ -46,7 +74,7 @@ export function directGitProvider(id: string, root: string): LocalGitProvider {
   }
   const show = async (spec: string) => {
     try {
-      return await git('show', spec)
+      return await read('show', spec)
     } catch (error) {
       if (
         isSshCommandExitError(error) &&
@@ -73,10 +101,10 @@ export function directGitProvider(id: string, root: string): LocalGitProvider {
   return {
     getStatus: status,
     getUpstreamStatus: async () => (await status()).upstreamStatus,
-    listWorktrees: async () => parseWorktreeList(await git('worktree', 'list', '--porcelain')),
+    listWorktrees: async () => parseWorktreeList(await read('worktree', 'list', '--porcelain')),
     listLocalBranches: async () => ({
-      current: (await git('branch', '--show-current')).trim() || null,
-      branches: (await git('branch', '--format=%(refname:short)')).split(/\r?\n/).filter(Boolean)
+      current: (await read('branch', '--show-current')).trim() || null,
+      branches: (await read('branch', '--format=%(refname:short)')).split(/\r?\n/).filter(Boolean)
     }),
     getDiff: async (_, file, staged, head, oldPath) => {
       const originalContent = await show(`${staged || head ? 'HEAD' : ''}:${oldPath ?? file}`)
@@ -127,7 +155,7 @@ export function directGitProvider(id: string, root: string): LocalGitProvider {
         return []
       }
       try {
-        return (await directGit(id, root, ['check-ignore', '-z', '--', ...files]))
+        return (await directReadGit(id, root, ['check-ignore', '-z', '--', ...files]))
           .split('\0')
           .filter(Boolean)
       } catch (error) {

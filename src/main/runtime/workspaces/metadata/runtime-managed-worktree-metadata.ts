@@ -1,3 +1,4 @@
+import { appendToGroup } from '../../../../shared/collections/grouped-by'
 import { createRepoRowExecutionHostLookup } from '../../../../shared/execution-host/worktree-execution-host-resolution'
 import type { GitPushTarget, Worktree } from '../../../../shared/worktree/types'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
@@ -219,7 +220,7 @@ export function persistRuntimeManagedWorktreeSortOrder(args: {
   for (const update of updates) {
     const repoId = splitWorktreeId(update.worktreeId)?.repoId
     if (repoId) {
-      updatesByRepo.set(repoId, [...(updatesByRepo.get(repoId) ?? []), update])
+      appendToGroup(updatesByRepo, repoId, update)
     }
   }
   for (const [repoId, sortOrders] of updatesByRepo) {

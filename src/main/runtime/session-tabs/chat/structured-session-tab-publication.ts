@@ -3,9 +3,8 @@ import {
   selectMobileSessionTab
 } from '../layout/mobile-session-tab-selection'
 import type { MioRuntimeService } from '../../mio-runtime'
-import type { RuntimeMobileSessionAgentTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { defaultAgentChatLabel } from '../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
+import { structuredSessionTabRow } from './structured-session-tab-rows'
 import { getHeadlessMobileSessionGroupId } from '../../terminal/surface/mobile-session-layout-projection'
 import type { StructuredSessionSurface } from '../../agent-session/lifecycle/structured-agent-session-close'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
@@ -200,14 +199,7 @@ export function projectStructuredSessionTab(
     }
     return
   }
-  const tab: RuntimeMobileSessionAgentTab = {
-    type: 'agent-session',
-    id,
-    title: defaultAgentChatLabel(input.agent),
-    sessionId: input.sessionId,
-    agent: input.agent,
-    isActive: input.activate
-  }
+  const tab = structuredSessionTabRow(id, input, input.activate)
   const tabs = [...(existing?.tabs ?? [])].map((candidate) => ({
     ...candidate,
     isActive: input.activate ? false : candidate.isActive
