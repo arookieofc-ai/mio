@@ -108,6 +108,7 @@ export function highlightMobileDiffLines<TLine extends { text: string }>(
   let attemptedLines = 0
   let highlightedSegments = 0
   let exhaustedHighlightBudget = false
+  const highlights = new Map<string, ReturnType<typeof highlightMobileCode>>()
 
   return lines.map((line) => {
     const canHighlight =
@@ -124,12 +125,15 @@ export function highlightMobileDiffLines<TLine extends { text: string }>(
     if (line.text.trim().length === 0) {
       return plainHighlightedLine(line)
     }
-    const result = highlightMobileCode(
-      line.text,
-      language,
-      Math.min(MAX_FILE_HIGHLIGHT_CHARS, 8_000),
-      MAX_DIFF_LINE_HIGHLIGHT_SEGMENTS
-    )
+    const cached = highlights.get(line.text)
+    const result =
+      cached ??
+      highlightMobileCode(
+        line.text,
+        language,
+        Math.min(MAX_FILE_HIGHLIGHT_CHARS, 8_000),
+        MAX_DIFF_LINE_HIGHLIGHT_SEGMENTS
+      )
     if (
       !result.highlighted ||
       highlightedSegments + result.segments.length > MAX_DIFF_HIGHLIGHT_SEGMENTS
@@ -139,6 +143,14 @@ export function highlightMobileDiffLines<TLine extends { text: string }>(
     }
 
     highlightedSegments += result.segments.length
+    if (cached) {
+      return {
+        ...line,
+        segments: cached.segments.map((segment) => ({ ...segment })),
+        highlighted: true
+      }
+    }
+    highlights.set(line.text, result)
     return { ...line, ...result }
   })
 }

@@ -75,7 +75,7 @@ export function useMobileStructuredTranscript(
     () => createStructuredAgentSessionMessageProjection(mobileStructuredTranscript.messages),
     []
   )
-  const questionTranscript = useMemo(() => mobileStructuredTranscript.stream(), [])
+  const receipts = useMemo(() => mobileStructuredTranscript.receiptStream(), [])
   const projectGoals = useMemo(() => createNativeChatGoalProjection(), [])
   const messages = useMemo(
     () =>
@@ -88,6 +88,6 @@ export function useMobileStructuredTranscript(
     onClearSent,
     transcriptItems,
     messages,
-    receipts: questionTranscript(transcriptItems).receipts
+    receipts: receipts(transcriptItems)
   }
 }

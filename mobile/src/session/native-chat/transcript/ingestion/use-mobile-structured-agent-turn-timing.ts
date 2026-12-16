@@ -10,6 +10,7 @@ import type { StructuredAgentHostClock } from '../../../../../../src/shared/agen
 import { createTurnBarSelector } from '../../../../../../src/shared/agent-session/view/structured-agent-session-turn-timing'
 import { rowsBesideStreamedTextAndToolOutput } from '../../../../../../src/shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import {
+  latchStructuredAgentTurnClock,
   stepStructuredAgentTurnClock,
   type StructuredAgentTurnClockLatch
 } from '../../../../../../src/shared/native-chat/transcript/turns/structured-agent-turn-clock-anchor'
@@ -42,7 +43,9 @@ export function useMobileStructuredAgentTurnTiming(
     () => ({ items, submissions, latestTurn, ...(working !== undefined ? { working } : {}) }),
     [items, submissions, latestTurn, working]
   )
-  const [latch, setLatch] = useState<StructuredAgentTurnClockLatch | null>(null)
+  const [latch, setLatch] = useState<StructuredAgentTurnClockLatch | null>(() =>
+    turnId === null ? null : latchStructuredAgentTurnClock(turnId, Date.now(), hostClock)
+  )
   // Derive during render so a new turn’s first paint counts from its correct start.
   const step = stepStructuredAgentTurnClock({
     timing: runningTiming,

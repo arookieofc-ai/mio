@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { positionsRevisedFrom } from '../../../../../../src/shared/agent-session/view/revised-in-place-lists'
 import {
   buildMobileNativeChatTransientData,
   type MobileNativeChatPendingItem
@@ -30,46 +31,67 @@ function sameUrls(
   )
 }
 
+const repeatedPreviewSources = new WeakSet<MobileNativeChatTransientProjection['previews']>()
+
+function reusePreviewRows(
+  input: Input,
+  before: MobileNativeChatTransientProjection,
+  ordered: NativeChatMessage[]
+): NativeChatMessage[] | undefined {
+  const { folded, imagePreviewsByMessageId } = input
+  if (
+    imagePreviewsByMessageId !== before.input.imagePreviewsByMessageId ||
+    repeatedPreviewSources.has(before.previews)
+  ) {
+    return undefined
+  }
+  const revised =
+    folded === before.input.folded ? [] : positionsRevisedFrom(folded, before.input.folded)
+  if (!revised) {
+    return undefined
+  }
+  for (const index of revised) {
+    const message = folded[index]!
+    if (
+      before.previews.has(before.input.folded[index]!) ||
+      (message.role === 'user' && imagePreviewsByMessageId?.[message.id]?.length)
+    ) {
+      return undefined
+    }
+  }
+  if (
+    before.data.length === folded.length + ordered.length &&
+    revised.every((index) => folded[index] === before.data[index]) &&
+    ordered.every((row, index) => row === before.data[folded.length + index])
+  ) {
+    return before.data
+  }
+  const data = before.data.slice(0, folded.length + ordered.length)
+  for (const index of revised) {
+    data[index] = folded[index]!
+  }
+  for (let index = 0; index < ordered.length; index += 1) {
+    data[folded.length + index] = ordered[index]!
+  }
+  return data
+}
+
 export function projectMobileNativeChatTransientData(
   input: Input,
   before?: MobileNativeChatTransientProjection
 ): MobileNativeChatTransientProjection {
-  const previews = new Map<NativeChatMessage, Preview>()
   const pending = new Map<string, Pending>()
-  if (
-    !input.streaming &&
-    !input.pending.length &&
-    (!input.imagePreviewsByMessageId || !Object.keys(input.imagePreviewsByMessageId).length)
-  ) {
+  const previewTable = input.imagePreviewsByMessageId
+  const hasPreviews = previewTable && Object.keys(previewTable).length > 0
+  if (!input.streaming && !input.pending.length && !hasPreviews) {
     return {
       input,
-      previews,
+      previews: new Map(),
       pending,
       stream: undefined,
       data: reuseData(input.folded, before)
     }
   }
-  const folded = input.folded.map((source) => {
-    const urls = input.imagePreviewsByMessageId?.[source.id]
-    if (source.role !== 'user' || !urls?.length) {
-      return source
-    }
-    const held = before?.previews.get(source)
-    const preview =
-      held && sameUrls(held.urls, urls)
-        ? held
-        : {
-            urls,
-            row: buildMobileNativeChatTransientData({
-              ...input,
-              folded: [source],
-              streaming: null,
-              pending: []
-            }).folded[0]!
-          }
-    previews.set(source, preview)
-    return preview.row
-  })
   const transient = input.pending.map((item) => {
     const held = before?.pending.get(item.id)
     const old = held?.input
@@ -98,10 +120,49 @@ export function projectMobileNativeChatTransientData(
       : buildMobileNativeChatTransientData({ folded: [], streaming: input.streaming, pending: [] })
           .data[0]
     : undefined
-  const data = [
-    ...folded,
-    ...orderNativeChatDisplayMessages([...(stream ? [stream] : []), ...transient])
-  ]
+  const ordered = orderNativeChatDisplayMessages([...(stream ? [stream] : []), ...transient])
+  if (before && (hasPreviews || input.folded === before.input.folded)) {
+    const data = reusePreviewRows(input, before, ordered)
+    if (data) {
+      return { input, previews: before.previews, pending, stream, data }
+    }
+  }
+  const previews = new Map<NativeChatMessage, Preview>()
+  let folded = input.folded
+  if (hasPreviews) {
+    for (let index = 0; index < input.folded.length; index += 1) {
+      const source = input.folded[index]!
+      if (source.role !== 'user') {
+        continue
+      }
+      const urls = previewTable[source.id]
+      if (!urls?.length) {
+        continue
+      }
+      if (folded === input.folded) {
+        folded = input.folded.slice()
+      }
+      const held = before?.previews.get(source)
+      const preview =
+        held && sameUrls(held.urls, urls)
+          ? held
+          : {
+              urls,
+              row: buildMobileNativeChatTransientData({
+                ...input,
+                folded: [source],
+                streaming: null,
+                pending: []
+              }).folded[0]!
+            }
+      if (previews.has(source)) {
+        repeatedPreviewSources.add(previews)
+      }
+      previews.set(source, preview)
+      folded[index] = preview.row
+    }
+  }
+  const data = folded.concat(ordered)
   return { input, previews, pending, stream, data: reuseData(data, before) }
 }
 
@@ -115,24 +176,20 @@ function reuseData(data: NativeChatMessage[], before?: MobileNativeChatTransient
 }
 
 export function useMobileNativeChatTransientData(input: Input, scope: string): NativeChatMessage[] {
-  const [state, setState] = useState(() => ({
-    scope,
-    projection: projectMobileNativeChatTransientData(input)
-  }))
-  const previous = state.projection.input
-  if (
-    state.scope === scope &&
-    input.folded === previous.folded &&
-    input.streaming === previous.streaming &&
-    input.pending === previous.pending &&
-    input.imagePreviewsByMessageId === previous.imagePreviewsByMessageId
-  ) {
-    return state.projection.data
-  }
-  const projection = projectMobileNativeChatTransientData(
-    input,
-    state.scope === scope ? state.projection : undefined
-  )
-  setState({ scope, projection })
+  const committed = useRef<{
+    scope: string
+    projection: MobileNativeChatTransientProjection
+  } | null>(null)
+  const { folded, streaming, pending, imagePreviewsByMessageId } = input
+  const projection = useMemo(() => {
+    const previous = committed.current
+    return projectMobileNativeChatTransientData(
+      { folded, streaming, pending, imagePreviewsByMessageId },
+      previous?.scope === scope ? previous.projection : undefined
+    )
+  }, [folded, streaming, pending, imagePreviewsByMessageId, scope])
+  useLayoutEffect(() => {
+    committed.current = { scope, projection }
+  }, [scope, projection])
   return projection.data
 }
