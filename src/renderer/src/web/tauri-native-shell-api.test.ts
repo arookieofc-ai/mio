@@ -90,7 +90,7 @@ describe('tauri native shell open ownership', () => {
       ok: true
     })
     expect(native.plugin).toHaveBeenCalledWith('opener', 'reveal_item_in_dir', {
-      path: 'C:\\dl\\a.txt'
+      paths: ['C:\\dl\\a.txt']
     })
   })
 
@@ -146,7 +146,7 @@ describe('tauri native shell open ownership', () => {
       ok: true
     })
     expect(native.plugin).toHaveBeenCalledWith('opener', 'reveal_item_in_dir', {
-      path: target
+      paths: [target]
     })
   })
 
@@ -165,7 +165,7 @@ describe('tauri native shell open ownership', () => {
     const shell = requireShell()
     await shell.openPath('C:\\dl\\a.txt', 'local')
     expect(native.plugin).toHaveBeenCalledWith('opener', 'reveal_item_in_dir', {
-      path: 'C:\\dl\\a.txt'
+      paths: ['C:\\dl\\a.txt']
     })
     native.plugin.mockClear()
     await shell.openPath('C:\\dl\\a.txt', 'ssh:target')
