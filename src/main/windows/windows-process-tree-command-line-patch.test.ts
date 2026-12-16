@@ -5,8 +5,11 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 type Addon = {
+  getProcessCreationTime?: (pid: number) => number | undefined
   getProcessList: (
-    callback: (rows: { pid: number; commandLine?: string }[] | undefined) => void,
+    callback: (
+      rows: { pid: number; commandLine?: string; creationTimeMs?: number }[] | undefined
+    ) => void,
     flags: number
   ) => void
 }
@@ -87,5 +90,29 @@ describe.runIf(process.platform === 'win32')('windows-process-tree command line 
     // Protected and cross-session processes legitimately deny a handle; a
     // wholesale regression would show up as almost nothing recovered.
     expect(recovered.length).toBeGreaterThan(rows.size * 0.25)
+  })
+
+  it('reads creation times for access-denied processes without opening a process handle', async () => {
+    const rows = await new Promise<{ pid: number; creationTimeMs?: number }[]>((resolveScan) => {
+      addon.getProcessList((list) => resolveScan(list ?? []), 4 /* ProcessDataFlag.CreationTime */)
+    })
+    const accessDenied = rows.filter((row) => {
+      try {
+        process.kill(row.pid, 0)
+        return false
+      } catch (error) {
+        return (
+          typeof error === 'object' && error !== null && 'code' in error && error.code === 'EPERM'
+        )
+      }
+    })
+    const protectedRow =
+      accessDenied.find((row) => row.pid !== 4) ??
+      accessDenied[0] ??
+      rows.find((row) => row.pid === 4)
+    expect(protectedRow).toBeDefined()
+    expect(typeof protectedRow?.creationTimeMs).toBe('number')
+    expect(protectedRow?.creationTimeMs).toBeGreaterThan(Date.parse('2020-01-01T00:00:00Z'))
+    expect(addon.getProcessCreationTime?.(protectedRow!.pid)).toBe(protectedRow?.creationTimeMs)
   })
 })

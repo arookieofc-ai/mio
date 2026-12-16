@@ -170,20 +170,163 @@ index 5253960..da7acb8 100644
  }
  
 diff --git a/src/process.cc b/src/process.cc
-index ad63727..95bd465 100644
+index ad63727..d5101d6 100644
 --- a/src/process.cc
 +++ b/src/process.cc
-@@ -11,7 +11,8 @@
+@@ -8,10 +8,151 @@
+ 
+ #include <tlhelp32.h>
+ #include <psapi.h>
++#include <winternl.h>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
  #include <limits>
++#include <unordered_map>
++
++namespace {
++
++constexpr ULONGLONG kWindowsEpochOffset100ns = 116444736000000000ULL;
++constexpr ULONGLONG kHundredNsPerMillisecond = 10000ULL;
++constexpr ULONG kSystemProcessInformation = 5;
++constexpr NTSTATUS kStatusInfoLengthMismatch = static_cast<NTSTATUS>(0xC0000004L);
++constexpr ULONG kInitialSystemProcessBufferBytes = 512 * 1024;
++constexpr ULONG kMaxSystemProcessBufferBytes = 64 * 1024 * 1024;
++// Windows SDK <winternl.h> packs CreateTime (LARGE_INTEGER) at offset 24 of Reserved1[48].
++constexpr size_t kCreateTimeReserved1Offset = 24;
++static_assert(offsetof(SYSTEM_PROCESS_INFORMATION, Reserved1) == 8,
++              "unexpected SYSTEM_PROCESS_INFORMATION layout");
++static_assert(sizeof(SYSTEM_PROCESS_INFORMATION::Reserved1) >=
++                  kCreateTimeReserved1Offset + sizeof(LARGE_INTEGER),
++              "SYSTEM_PROCESS_INFORMATION::Reserved1 too small for CreateTime");
++
++typedef NTSTATUS(NTAPI* NtQuerySystemInformationFn)(ULONG, PVOID, ULONG, PULONG);
++
++NtQuerySystemInformationFn ResolveNtQuerySystemInformation() {
++  HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
++  if (!ntdll) {
++    return nullptr;
++  }
++  return reinterpret_cast<NtQuerySystemInformationFn>(
++      GetProcAddress(ntdll, "NtQuerySystemInformation"));
++}
++
++NtQuerySystemInformationFn NtQuerySystemInformationEntry() {
++  static NtQuerySystemInformationFn entry = ResolveNtQuerySystemInformation();
++  return entry;
++}
++
++ULONGLONG FileTime100nsToUnixMs(ULONGLONG ticks) {
++  if (ticks < kWindowsEpochOffset100ns) {
++    return 0;
++  }
++  return (ticks - kWindowsEpochOffset100ns) / kHundredNsPerMillisecond;
++}
++
++bool ReadSystemProcessBuffer(std::vector<unsigned char>& buffer) {
++  NtQuerySystemInformationFn query = NtQuerySystemInformationEntry();
++  if (!query) {
++    return false;
++  }
++  ULONG size = kInitialSystemProcessBufferBytes;
++  for (int attempt = 0; attempt < 8; ++attempt) {
++    buffer.resize(size);
++    ULONG returned = 0;
++    const NTSTATUS status =
++        query(kSystemProcessInformation, buffer.data(), size, &returned);
++    if (NT_SUCCESS(status)) {
++      if (returned > 0 && returned <= buffer.size()) {
++        buffer.resize(returned);
++      }
++      return true;
++    }
++    if (status != kStatusInfoLengthMismatch) {
++      return false;
++    }
++    if (returned > size && returned <= kMaxSystemProcessBufferBytes - 65536) {
++      size = returned + 65536;
++    } else if (size <= kMaxSystemProcessBufferBytes / 2) {
++      size = size * 2;
++    } else if (size < kMaxSystemProcessBufferBytes) {
++      size = kMaxSystemProcessBufferBytes;
++    } else {
++      return false;
++    }
++  }
++  return false;
++}
++
++template <typename Visitor>
++bool VisitSystemProcessCreationTimes(Visitor&& visit) {
++  std::vector<unsigned char> buffer;
++  if (!ReadSystemProcessBuffer(buffer)) {
++    return false;
++  }
++  size_t offset = 0;
++  while (offset + sizeof(SYSTEM_PROCESS_INFORMATION) <= buffer.size()) {
++    const auto* entry =
++        reinterpret_cast<const SYSTEM_PROCESS_INFORMATION*>(buffer.data() + offset);
++    const uintptr_t raw_pid = reinterpret_cast<uintptr_t>(entry->UniqueProcessId);
++    if (raw_pid > 0 && raw_pid <= MAXDWORD) {
++      LARGE_INTEGER create_time{};
++      std::memcpy(&create_time, entry->Reserved1 + kCreateTimeReserved1Offset,
++                  sizeof(create_time));
++      if (create_time.QuadPart > 0) {
++        const ULONGLONG ms =
++            FileTime100nsToUnixMs(static_cast<ULONGLONG>(create_time.QuadPart));
++        if (ms > 0 && !visit(static_cast<DWORD>(raw_pid), ms)) {
++          return true;
++        }
++      }
++    }
++    if (entry->NextEntryOffset == 0 ||
++        entry->NextEntryOffset > buffer.size() - offset) {
++      break;
++    }
++    offset += entry->NextEntryOffset;
++  }
++  return true;
++}
++
++bool GetProcessCreationTimeFromHandle(ProcessInfo& process_info, DWORD* open_error) {
++  HANDLE hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_info.pid);
++  if (hProcess == NULL) {
++    if (open_error != nullptr) {
++      *open_error = GetLastError();
++    }
++    return false;
++  }
++
++  FILETIME creationTime, exitTime, kernelTime, userTime;
++  if (GetProcessTimes(hProcess, &creationTime, &exitTime, &kernelTime, &userTime)) {
++    ULARGE_INTEGER timestamp;
++    timestamp.LowPart = creationTime.dwLowDateTime;
++    timestamp.HighPart = creationTime.dwHighDateTime;
++    process_info.creationTimeMs = FileTime100nsToUnixMs(timestamp.QuadPart);
++  }
++
++  CloseHandle(hProcess);
++  return true;
++}
++
++}  // namespace
  
  uint32_t GetRawProcessList(std::vector<ProcessInfo>& process_info,
 -                           DWORD process_data_flags) {
 +                           DWORD process_data_flags,
 +                           bool& walk_complete) {
++  std::unordered_map<DWORD, ULONGLONG> system_creation_times;
++  const bool have_system_creation_times =
++      (CREATIONTIME & process_data_flags) != 0 &&
++      VisitSystemProcessCreationTimes([&system_creation_times](DWORD pid, ULONGLONG ms) {
++        system_creation_times.emplace(pid, ms);
++        return true;
++      });
++
    // Fetch the PID and PPIDs
    PROCESSENTRY32 process_entry = { 0 };
    DWORD parent_pid = 0;
-@@ -21,7 +22,8 @@
+@@ -21,7 +162,8 @@ uint32_t GetRawProcessList(std::vector<ProcessInfo>& process_info,
    if (Process32First(snapshot_handle, &process_entry)) {
      do {
        if (process_entry.th32ProcessID != 0) {
@@ -193,12 +336,18 @@ index ad63727..95bd465 100644
          pinfo.pid = process_entry.th32ProcessID;
          pinfo.ppid = process_entry.th32ParentProcessID;
  
-@@ -33,23 +35,53 @@
+@@ -33,23 +175,54 @@ uint32_t GetRawProcessList(std::vector<ProcessInfo>& process_info,
            GetProcessCommandLine(pinfo);
          }
  
 +        if (CREATIONTIME & process_data_flags) {
-+          GetProcessCreationTime(pinfo);
++          const auto it = have_system_creation_times ? system_creation_times.find(pinfo.pid)
++                                                     : system_creation_times.end();
++          if (it != system_creation_times.end()) {
++            pinfo.creationTimeMs = it->second;
++          } else {
++            GetProcessCreationTime(pinfo);
++          }
 +        }
 +
          strcpy(pinfo.name, process_entry.szExeFile);
@@ -216,25 +365,20 @@ index ad63727..95bd465 100644
  }
  
 +void GetProcessCreationTime(ProcessInfo& process_info) {
-+  HANDLE hProcess = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_info.pid);
-+  if (hProcess == NULL) {
++  DWORD open_error = ERROR_SUCCESS;
++  if (GetProcessCreationTimeFromHandle(process_info, &open_error) ||
++      open_error != ERROR_ACCESS_DENIED) {
 +    return;
 +  }
-+
-+  FILETIME creationTime, exitTime, kernelTime, userTime;
-+  if (GetProcessTimes(hProcess, &creationTime, &exitTime, &kernelTime, &userTime)) {
-+    ULARGE_INTEGER timestamp;
-+    timestamp.LowPart = creationTime.dwLowDateTime;
-+    timestamp.HighPart = creationTime.dwHighDateTime;
-+    constexpr ULONGLONG WINDOWS_EPOCH_OFFSET_100NS = 116444736000000000ULL;
-+    constexpr ULONGLONG HUNDRED_NS_PER_MILLISECOND = 10000ULL;
-+    if (timestamp.QuadPart >= WINDOWS_EPOCH_OFFSET_100NS) {
-+      process_info.creationTimeMs =
-+          (timestamp.QuadPart - WINDOWS_EPOCH_OFFSET_100NS) / HUNDRED_NS_PER_MILLISECOND;
++  // Privileged/service/PPL processes deny even PROCESS_QUERY_LIMITED_INFORMATION;
++  // SystemProcessInformation exposes CreateTime without opening a process handle.
++  VisitSystemProcessCreationTimes([&process_info](DWORD pid, ULONGLONG creation_time_ms) {
++    if (pid == process_info.pid) {
++      process_info.creationTimeMs = creation_time_ms;
++      return false;
 +    }
-+  }
-+
-+  CloseHandle(hProcess);
++    return true;
++  });
 +}
 +
  void GetProcessMemoryUsage(ProcessInfo& process_info) {
@@ -249,7 +393,7 @@ index ad63727..95bd465 100644
  
    if (hProcess == NULL) {
      return;
-@@ -81,7 +113,8 @@
+@@ -81,7 +254,8 @@ void GetCpuUsage(Cpu& cpu_info, bool first_pass) {
    DWORD pid = cpu_info.pid;
    HANDLE hProcess;
  

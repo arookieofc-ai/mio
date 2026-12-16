@@ -29,6 +29,7 @@ const CREATION_TIME_PATCH_MARKERS = [
   ['src/process.h', 'ULONGLONG creationTimeMs'],
   ['src/process.cc', 'GetProcessCreationTime(pinfo)'],
   ['src/process.cc', 'GetProcessTimes(hProcess, &creationTime'],
+  ['src/process.cc', 'NtQuerySystemInformation'],
   ['src/process_worker.cc', 'object.Set("creationTimeMs"'],
   // A walk that stops early must fail, not return a partial list read as proof of absence.
   ['src/process.cc', 'GetLastError() == ERROR_NO_MORE_FILES'],
