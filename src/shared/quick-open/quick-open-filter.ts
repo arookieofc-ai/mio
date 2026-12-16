@@ -222,34 +222,48 @@ export type RgOutputMode =
 
 /** Normalize NUL-delimited records inside the root; callers translate WSL paths before entering this platform-neutral policy. */
 export function normalizeQuickOpenRgLine(rawLine: string, outputMode: RgOutputMode): string | null {
-  const line = rawLine
-  if (!line) {
+  return outputMode.kind === 'cwd-relative'
+    ? normalizeRelativeLine(rawLine)
+    : normalizeAbsoluteLine(rawLine, prepareQuickOpenRgRoot(outputMode.rootPath))
+}
+
+function normalizeRelativeLine(rawLine: string): string | null {
+  if (rawLine === '.') {
     return null
   }
-  const windowsPath =
-    outputMode.kind === 'absolute' && isWindowsAbsolutePathLike(outputMode.rootPath)
-  const normalized = windowsPath ? line.replace(/\\/g, '/') : line
-  if (outputMode.kind === 'cwd-relative') {
-    let rel = normalized
-    if (rel.startsWith('./')) {
-      rel = rel.slice(2)
-    } else if (rel === '.') {
-      return null
+  return checkedRelativePath(rawLine.startsWith('./') ? rawLine.slice(2) : rawLine)
+}
+
+function checkedRelativePath(path: string): string | null {
+  return !path || path.startsWith('/') || isParentRelativePath(path) ? null : path
+}
+
+function prepareQuickOpenRgRoot(rootPath: string) {
+  const windows = isWindowsAbsolutePathLike(rootPath)
+  const root = windows ? rootPath.replace(/\\/g, '/') : rootPath
+  return { windows, prefix: `${root.replace(/\/+$/, '')}/` }
+}
+
+function normalizeAbsoluteLine(
+  line: string,
+  root: ReturnType<typeof prepareQuickOpenRgRoot>
+): string | null {
+  const path = root.windows && line.includes('\\') ? line.replace(/\\/g, '/') : line
+  return path.startsWith(root.prefix) ? checkedRelativePath(path.slice(root.prefix.length)) : null
+}
+
+export function isAbsoluteQuickOpenRgLine(rawLine: string, translated: string): boolean {
+  return rawLine !== translated || rawLine.startsWith('/') || isWindowsAbsolutePathLike(rawLine)
+}
+
+export function createQuickOpenRgNormalizer(rootPath: string) {
+  const root = prepareQuickOpenRgRoot(rootPath)
+  return (rawLine: string, translated: string): string | null => {
+    if (rawLine === translated && rawLine.startsWith('./')) {
+      return checkedRelativePath(rawLine.slice(2))
     }
-    if (!rel || rel.startsWith('/') || isParentRelativePath(rel)) {
-      return null
-    }
-    return rel
+    return isAbsoluteQuickOpenRgLine(rawLine, translated)
+      ? normalizeAbsoluteLine(translated, root)
+      : normalizeRelativeLine(rawLine)
   }
-  // Only replace backslashes; collapsing repeated slashes would corrupt Windows UNC roots.
-  const root = windowsPath ? outputMode.rootPath.replace(/\\/g, '/') : outputMode.rootPath
-  const normalizedRoot = `${root.replace(/\/+$/, '')}/`
-  if (normalized.startsWith(normalizedRoot)) {
-    const rel = normalized.substring(normalizedRoot.length)
-    if (!rel || isParentRelativePath(rel) || rel.startsWith('/')) {
-      return null
-    }
-    return rel
-  }
-  return null
 }

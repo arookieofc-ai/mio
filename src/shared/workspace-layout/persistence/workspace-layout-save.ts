@@ -3,6 +3,7 @@
 import type { SleepingAgentSessionRecord } from '../../agent-session/lifecycle/agent-session-resume'
 import type { BrowserWorkspace } from '../../browser/workspaces/browser-workspace-types'
 import type { ClosedTerminalTabTombstonesByTabId } from '../terminal-surfaces/closed-terminal-tab-tombstones'
+import { filterRecentTabIds } from '../tab-groups/tab-order'
 import type { Tab, TabGroup, TabGroupLayoutNode } from '../tab-groups/tab-types'
 import type { TerminalTab } from '../terminal-tab-types'
 import type {
@@ -17,8 +18,11 @@ import {
   FACT_SESSION_FIELDS,
   VIEW_SESSION_FIELDS
 } from './workspace-layout-beside'
-import { editorFileKey, editorTabFile } from '../editor-tabs/workspace-layout-editor-tab-file'
-import { MIO_LAYOUT_OWNER_IS_MAIN } from '../layout-owner-switch'
+import {
+  editorFileKey,
+  editorFileMatchKey,
+  editorTabMatchKey
+} from '../editor-tabs/workspace-layout-editor-tab-file'
 import type { LoadedWorkspaceLayout } from './workspace-layout-load-types'
 import { collectLayoutLeafIdsInOrder } from '../terminal-topology/terminal-pane-tree'
 import {
@@ -56,11 +60,14 @@ function saveWorkspace(
     facts,
     view
   }
-  const ordered = tabsInOrder(workspace)
-  const tabs = [...ordered, ...workspace.tabs.filter((tab) => !ordered.includes(tab))]
-  const rows = tabs
-    .flatMap((tab) => (tab.kind === 'terminal' ? [tab] : []))
-    .map((tab, index) => saveTerminalRow(tab, index, scope))
+  const tabs = tabsInOrder(workspace)
+  const placed = new Set(tabs)
+  for (const tab of workspace.tabs) {
+    if (!placed.has(tab)) {
+      tabs.push(tab)
+    }
+  }
+  const rows: TerminalTab[] = []
   const placement = new Map<string, { groupId: string; index: number }>()
   for (const group of workspace.groups) {
     group.tabOrder.forEach((tabId, index) => placement.set(tabId, { groupId: group.id, index }))
@@ -69,6 +76,7 @@ function saveWorkspace(
   for (const tab of tabs) {
     const place = placement.get(tab.id)
     if (tab.kind === 'terminal') {
+      rows.push(saveTerminalRow(tab, rows.length, scope))
       session.terminalLayoutsByTabId[tab.entityId] = saveTerminalLayout(tab, scope)
     }
     if (place) {
@@ -91,7 +99,7 @@ function saveWorkspace(
         tabOrder: group.tabOrder,
         ...(selection?.recentTabIds
           ? {
-              recentTabIds: selection.recentTabIds.filter((tabId) => group.tabOrder.includes(tabId))
+              recentTabIds: filterRecentTabIds(selection.recentTabIds, group.tabOrder)
             }
           : {})
       }
@@ -111,9 +119,7 @@ function saveWorkspace(
     const previewFiles = new Set<string | LayoutEditorFile>()
     for (const tab of workspace.tabs) {
       if (tab.kind === 'editor' && tab.isPreview) {
-        const file = MIO_LAYOUT_OWNER_IS_MAIN
-          ? editorTabFile(workspace, tab.entityId)
-          : tab.entityId
+        const file = editorTabMatchKey(workspace, tab.entityId)
         if (file !== undefined) {
           previewFiles.add(file)
         }
@@ -122,9 +128,7 @@ function saveWorkspace(
     session.openFilesByWorktree[key] = workspace.editorFiles.map((file): PersistedOpenFile => ({
       ...file,
       worktreeId,
-      ...(previewFiles.has(MIO_LAYOUT_OWNER_IS_MAIN ? file : file.filePath)
-        ? { isPreview: true }
-        : {}),
+      ...(previewFiles.has(editorFileMatchKey(file)) ? { isPreview: true } : {}),
       ...view.editorDrafts[key]?.[editorFileKey(file)]
     }))
   }

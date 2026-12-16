@@ -10,7 +10,7 @@ function isPathSeparatorCharCode(charCode: number): boolean {
   return charCode === SLASH_CHAR_CODE || charCode === BACKSLASH_CHAR_CODE
 }
 
-function startsWithTwoPathSeparators(path: string): boolean {
+export function startsWithTwoPathSeparators(path: string): boolean {
   return isPathSeparatorCharCode(path.charCodeAt(0)) && isPathSeparatorCharCode(path.charCodeAt(1))
 }
 

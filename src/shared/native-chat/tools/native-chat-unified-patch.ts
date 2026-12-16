@@ -7,7 +7,6 @@ export type UnifiedPatchLines = {
   lines: NativeChatEditLine[]
   /** True only when every hunk carried real `@@` ranges. */
   lineNumbersKnown: boolean
-  /** The patch text was clipped before it became rows. */
   truncated: boolean
 }
 
@@ -36,17 +35,11 @@ export function summarizeUnifiedPatch(text: string): {
 } | null {
   let added = 0
   let removed = 0
-  let rowCount = 0
   const metadata = visitUnifiedPatch(text, (kind) => {
-    rowCount += 1
-    if (rowCount <= MAX_EDIT_LINES) {
-      added += Number(kind === 'add')
-      removed += Number(kind === 'del')
-    }
+    added += Number(kind === 'add')
+    removed += Number(kind === 'del')
   })
-  return metadata
-    ? { added, removed, truncated: metadata.truncated || rowCount > MAX_EDIT_LINES }
-    : null
+  return metadata ? { added, removed, truncated: metadata.truncated } : null
 }
 
 function visitUnifiedPatch(
@@ -76,7 +69,9 @@ function visitUnifiedPatch(
       oldNo = match ? Number(match[1]) : null
       newNo = match ? Number(match[3]) : null
       if (rowCount > 0 && !lastWasGap) {
-        visit('gap', '', null, null)
+        if (rowCount < MAX_EDIT_LINES) {
+          visit('gap', '', null, null)
+        }
         rowCount += 1
         lastWasGap = true
       }
@@ -101,6 +96,12 @@ function visitUnifiedPatch(
     ranged &&= oldNo !== null || newNo !== null
     rowCount += 1
     lastWasGap = false
+    if (rowCount > MAX_EDIT_LINES) {
+      if (!ranged) {
+        break
+      }
+      continue
+    }
     if (raw.startsWith('+')) {
       visit('add', raw.slice(1), null, newNo)
       newNo = newNo === null ? null : newNo + 1
@@ -113,7 +114,9 @@ function visitUnifiedPatch(
       newNo = newNo === null ? null : newNo + 1
     }
   }
-  return sawHunk && rowCount > 0 ? { lineNumbersKnown: ranged, truncated: source.truncated } : null
+  return sawHunk && rowCount > 0
+    ? { lineNumbersKnown: ranged, truncated: source.truncated || rowCount > MAX_EDIT_LINES }
+    : null
 }
 
 const GIT_DIFF_HEADER = 'diff --git '
@@ -256,6 +259,10 @@ export function editLinesFromWholeFile(
   kind: 'add' | 'del'
 ): { lines: NativeChatEditLine[]; truncated: boolean } {
   const body = splitEditContent(content)
+  if (body.lines.length > MAX_EDIT_LINES) {
+    body.lines.length = MAX_EDIT_LINES
+    body.truncated = true
+  }
   return {
     lines: body.lines.map((text, index) => ({
       kind,

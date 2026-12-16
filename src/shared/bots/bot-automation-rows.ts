@@ -11,7 +11,7 @@ import {
   type AutomationRunStatus
 } from '../automations/history/automation-run'
 import { compareNumericLocaleText } from '../i18n/locale-text-collators'
-import type { AutomationOnce } from '../automation-once'
+import { waitDueAt, type AutomationOnce } from '../automation-once'
 
 /** The fields the rows sort and flag by; the phone reads only these. */
 export type BotAutomationRowFacts = Pick<Automation, 'id' | 'name' | 'enabled' | 'nextRunAt'>
@@ -146,10 +146,24 @@ export type BotAutomationRunFacts = Pick<
   | 'lastOccurrenceAt'
 >
 
+function compareAutomationRows(
+  left: BotAutomationRow<BotAutomationRowFacts>,
+  right: BotAutomationRow<BotAutomationRowFacts>
+): number {
+  return (
+    Number(right.automation.enabled) - Number(left.automation.enabled) ||
+    Number(right.failing) - Number(left.failing) ||
+    (left.automation.enabled
+      ? left.automation.nextRunAt - right.automation.nextRunAt
+      : compareNumericLocaleText(left.automation.name, right.automation.name))
+  )
+}
+
 /** Failing first, then by next run; paused ones last, by name. */
 export function buildBotAutomationRows<A extends BotAutomationRowFacts>(
   automations: readonly A[],
-  runs: readonly BotAutomationRunFacts[]
+  runs: readonly BotAutomationRunFacts[],
+  compare: (left: BotAutomationRow<A>, right: BotAutomationRow<A>) => number = compareAutomationRows
 ): BotAutomationRow<A>[] {
   const latestRuns = indexLatestAutomationRuns(runs)
   return automations
@@ -169,24 +183,55 @@ export function buildBotAutomationRows<A extends BotAutomationRowFacts>(
           : {})
       }
     })
-    .sort(
-      (a, b) =>
-        Number(b.automation.enabled) - Number(a.automation.enabled) ||
-        Number(b.failing) - Number(a.failing) ||
-        (a.automation.enabled
-          ? a.automation.nextRunAt - b.automation.nextRunAt
-          : compareNumericLocaleText(a.automation.name, b.automation.name))
-    )
+    .sort(compare)
+}
+
+function compareDeadlines(left: BotAutomationRow, right: BotAutomationRow): number {
+  return waitDueAt(left.automation) - waitDueAt(right.automation)
+}
+
+function compareWaits(left: BotAutomationRow, right: BotAutomationRow): number {
+  return compareDeadlines(left, right) || compareAutomationRows(left, right)
 }
 
 /** The rows a host sends with Activity. */
 export function botAutomationRows(
   automations: readonly Automation[],
-  runs: readonly BotAutomationRunFacts[]
+  runs: readonly BotAutomationRunFacts[],
+  order: 'status' | 'deadline' = 'status',
+  uniqueById?: ReadonlyMap<string, Automation>
 ): BotAutomationRow[] {
-  const createdAt = new Map(automations.map((automation) => [automation.id, automation.createdAt]))
-  return buildBotAutomationRows(automations.map(botAutomationFacts), runs).map((row) => ({
-    ...row,
-    createdAt: createdAt.get(row.automation.id)
-  }))
+  if (!automations.length) {
+    return []
+  }
+  const byId = uniqueById ?? new Map(automations.map((item) => [item.id, item]))
+  const firstDue = waitDueAt(automations[0]!)
+  const differentDeadlines =
+    order === 'deadline' && automations.some((item) => waitDueAt(item) !== firstDue)
+  const byDeadline =
+    differentDeadlines &&
+    automations.every(
+      (item) =>
+        Number.isFinite(waitDueAt(item)) && (!item.enabled || Number.isFinite(item.nextRunAt))
+    )
+  const compare = byDeadline ? compareWaits : compareAutomationRows
+  const rows = runs.length
+    ? buildBotAutomationRows(automations.map(botAutomationFacts), runs, compare)
+    : automations
+        .map((item) => ({
+          key: item.id,
+          automation: botAutomationFacts(item),
+          failing: false,
+          createdAt: (uniqueById ? item : byId.get(item.id)!).createdAt
+        }))
+        .sort(compare)
+  if (differentDeadlines && !byDeadline) {
+    rows.sort(compareDeadlines)
+  }
+  if (runs.length) {
+    for (const row of rows) {
+      row.createdAt = byId.get(row.automation.id)!.createdAt
+    }
+  }
+  return rows
 }

@@ -1,3 +1,4 @@
+type Lines = readonly string[]
 type LineChange = { count: number; added: boolean; removed: boolean }
 
 type PreferRemoval = (originalIndex: number, modifiedIndex: number) => boolean
@@ -33,8 +34,8 @@ function lineBucket(line: string): number {
 }
 
 export function exceedsLineEditBudget(
-  original: readonly string[],
-  modified: readonly string[],
+  original: Lines,
+  modified: Lines,
   budget: number,
   start = 0
 ): boolean {
@@ -60,7 +61,7 @@ export function exceedsLineEditBudget(
   return edits > budget
 }
 
-function hasNearbyShift(original: readonly string[], modified: readonly string[], start: number) {
+function hasNearbyShift(original: Lines, modified: Lines, start: number) {
   const end = Math.min(original.length, start + MAX_TRACE_EDITS / 2 + 1)
   for (let index = start + 1; index < end; index++) {
     if (original[index] === modified[start] || modified[index] === original[start]) {
@@ -71,11 +72,13 @@ function hasNearbyShift(original: readonly string[], modified: readonly string[]
 }
 
 function chooseRemovalOrder(
-  original: readonly string[],
-  modified: readonly string[],
+  original: Lines,
+  modified: Lines,
   start: number
 ): PreferRemoval | undefined {
   const difference = original.length - modified.length
+  const maxRemovals = Math.floor((MAX_TRACE_EDITS + difference) / 2)
+  const maxAdditions = Math.floor((MAX_TRACE_EDITS - difference) / 2)
   let traceLimit = Math.abs(difference) <= MAX_TRACE_EDITS ? MAX_TRACE_EDITS : -1
   let checkOrder = Math.min(original.length, modified.length) - start >= MAX_TRACE_EDITS
   const probeAfter = difference === 0 ? MAX_TRACE_EDITS / 4 : MAX_TRACE_EDITS / 2
@@ -102,11 +105,15 @@ function chooseRemovalOrder(
     }
     const previous = trace[distance - 1]
     const earliest: number[] = []
-    for (let removals = 0; removals <= distance; removals++) {
+    const previousStart = Math.max(0, distance - 1 - maxAdditions)
+    const firstRemoval = Math.max(0, distance - maxAdditions)
+    const lastRemoval = Math.min(distance, maxRemovals)
+    for (let removals = firstRemoval; removals <= lastRemoval; removals++) {
       const additions = distance - removals
+      const previousIndex = removals - previousStart
       let oldIndex = Math.min(
-        removals > 0 ? previous![removals - 1]! - 1 : original.length,
-        additions > 0 ? previous![removals]! : original.length
+        removals > 0 ? previous![previousIndex - 1]! - 1 : original.length,
+        additions > 0 ? previous![previousIndex]! : original.length
       )
       let newIndex = oldIndex - difference + removals - additions
       while (
@@ -121,7 +128,8 @@ function chooseRemovalOrder(
         let remainingRemovals = removals
         return (index) => {
           const reachable = trace.pop()!
-          if (remainingRemovals > 0 && reachable[remainingRemovals - 1]! <= index + 1) {
+          const offset = Math.max(0, trace.length - maxAdditions)
+          if (remainingRemovals > 0 && reachable[remainingRemovals - 1 - offset]! <= index + 1) {
             remainingRemovals--
             return true
           }
@@ -130,9 +138,9 @@ function chooseRemovalOrder(
       }
       earliest.push(oldIndex)
     }
-    if (distance === MAX_TRACE_EDITS / 2) {
+    if (distance === MAX_TRACE_EDITS / 2 && Math.abs(difference) <= distance) {
       const removals = distance / 2
-      const matched = original.length - earliest[removals]! - removals
+      const matched = original.length - earliest[removals - firstRemoval]! - removals
       if (matched < distance && exceedsLineEditBudget(original, modified, MAX_TRACE_EDITS, start)) {
         traceLimit = distance
       }
@@ -141,11 +149,7 @@ function chooseRemovalOrder(
   }
 }
 
-function latestOrderedMatches(
-  original: readonly string[],
-  modified: readonly string[],
-  start: number
-): Uint32Array | undefined {
+function latestOrderedMatches(original: Lines, modified: Lines, start: number) {
   const present = new Uint8Array(LINE_BUCKETS)
   for (let index = start; index < original.length; index++) {
     present[lineBucket(original[index]!)] = 1
@@ -168,8 +172,8 @@ function latestOrderedMatches(
 }
 
 function preferRemovalFromLcs(
-  original: readonly string[],
-  modified: readonly string[],
+  original: Lines,
+  modified: Lines,
   start: number
 ): PreferRemoval | undefined {
   const words = Math.ceil((original.length - start) / 32)
@@ -218,10 +222,7 @@ function preferRemovalFromLcs(
   }
 }
 
-export function buildExactLineChanges(
-  original: readonly string[],
-  modified: readonly string[]
-): LineChange[] {
+export function buildExactLineChanges(original: Lines, modified: Lines): LineChange[] {
   const changes: LineChange[] = []
   let preferRemoval: PreferRemoval | undefined
   let oldIndex = 0
@@ -267,8 +268,8 @@ export function buildExactLineChanges(
 }
 
 export function buildPrefixSuffixChanges(
-  original: readonly string[],
-  modified: readonly string[],
+  original: Lines,
+  modified: Lines,
   exactMiddleCellLimit = 0
 ): LineChange[] {
   const shorter = Math.min(original.length, modified.length)

@@ -3,6 +3,7 @@ import type {
   AgentJournalSubmission
 } from '../journal/agent-session-journal-types'
 import { dispatchWasWithdrawn } from '../requests/structured-agent-session-dispatch-rejection'
+import { hasUnchangedPrefix } from './revised-in-place-lists'
 
 export function appendedOutsideTurnAnchors(
   previous: readonly AgentJournalRenderItem[],
@@ -23,10 +24,5 @@ export function appendedOutsideTurnAnchors(
   ) {
     return false
   }
-  for (let index = 0; index < previous.length; index++) {
-    if (items[index] !== previous[index]) {
-      return false
-    }
-  }
-  return true
+  return hasUnchangedPrefix(items, previous)
 }

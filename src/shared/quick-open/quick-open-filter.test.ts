@@ -7,6 +7,7 @@ import { bundledRipgrepCommand } from '../../main/ripgrep/bundled-ripgrep-path'
 import {
   buildExcludePathPrefixes,
   buildRgArgsForQuickOpen,
+  createQuickOpenRgNormalizer,
   normalizeQuickOpenRgLine,
   shouldExcludeQuickOpenRelPath
 } from './quick-open-filter'
@@ -67,6 +68,18 @@ describe('shouldExcludeQuickOpenRelPath', () => {
   it('does not match sibling paths with a shared prefix', () => {
     expect(shouldExcludeQuickOpenRelPath('packages/app2/x.ts', ['packages/app'])).toBe(false)
     expect(shouldExcludeQuickOpenRelPath('packages/application', ['packages/app'])).toBe(false)
+  })
+})
+
+describe('createQuickOpenRgNormalizer', () => {
+  it('keeps the WSL root boundary when absolute and relative records alternate', () => {
+    const root = '\\\\wsl$\\Ubuntu\\home\\user\\repo'
+    const normalize = createQuickOpenRgNormalizer(`${root}\\`)
+    expect(normalize('/home/user/repo/src/a.ts', `${root}\\src\\a.ts`)).toBe('src/a.ts')
+    expect(normalize('./..env', './..env')).toBe('..env')
+    expect(normalize('/home/user/repo2/b.ts', `${root}2\\b.ts`)).toBeNull()
+    expect(normalize('./../b.ts', './../b.ts')).toBeNull()
+    expect(normalize(`${root}\\..\\b.ts`, `${root}\\..\\b.ts`)).toBeNull()
   })
 })
 

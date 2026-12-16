@@ -8,6 +8,9 @@ const HEARTBEAT_HEADER =
   /^(?:<heartbeat>\s*)?<automation_id>[ \t]*[\w.:-]{1,128}(?:<\/automation_id>\s*|\s+)(?:<decision>\s*(NOTIFY|DONT_NOTIFY)\s*<\/decision>|(NOTIFY|DONT_NOTIFY)(?=\s|<message>|$))/
 
 export function codexHeartbeatDisplayText(text: string, running: boolean): string | null {
+  if (!/^[< \t\r\n]/.test(text)) {
+    return text
+  }
   const trimmed = text.replace(/^(?:[ \t]*\r?\n)* {0,3}/, '')
   const envelope = trimmed.startsWith(HEARTBEAT) || trimmed.startsWith(AUTOMATION_ID)
   if (

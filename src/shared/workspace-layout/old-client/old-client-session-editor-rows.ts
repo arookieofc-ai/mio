@@ -14,6 +14,7 @@ import type { LayoutContentTab, LayoutEditorFile, WorkspaceLayout } from '../wor
 export type EditorRowScope = {
   key: string
   workspace: WorkspaceLayout
+  editorEntityIds: ReadonlySet<string> | undefined
   view: Pick<DesktopLayoutView, 'editorDrafts'>
   activeTabId: string | null
 }
@@ -89,9 +90,7 @@ function markdownPreviewRow(
   sourceFileId: string | undefined,
   scope: EditorRowScope
 ): RuntimeMobileSessionMarkdownTab {
-  const sourceShown =
-    sourceFileId !== undefined &&
-    scope.workspace.tabs.some((other) => other.kind === 'editor' && other.entityId === sourceFileId)
+  const sourceShown = sourceFileId !== undefined && scope.editorEntityIds?.has(sourceFileId)
   const source = sourceShown ? editorTabFile(scope.workspace, sourceFileId) : undefined
   const sourceId = source && sourceFileId ? sourceFileId : tab.entityId
   const sourceFile = source ?? preview

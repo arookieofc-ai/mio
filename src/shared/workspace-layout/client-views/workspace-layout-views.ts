@@ -3,6 +3,7 @@
 import { collectLayoutLeafIdsInOrder } from '../terminal-topology/terminal-pane-tree'
 import type { DesktopLayoutView } from '../persistence/workspace-layout-beside'
 import { holdsEditorFileId } from '../editor-tabs/workspace-layout-editor-tab-file'
+import { filterRecentTabIds } from '../tab-groups/tab-order'
 import type { WorkspaceLayout } from '../workspace-layout-model'
 
 /** Shared view shape; persist desktop selection in legacy fields so downgraded builds restore it. */
@@ -25,7 +26,7 @@ function resolveGroupTab(
   tabOrder: readonly string[],
   selection: { activeTabId: string | null; recentTabIds?: string[] } | undefined
 ): { activeTabId: string | null; recentTabIds: string[] } {
-  const recentTabIds = (selection?.recentTabIds ?? []).filter((id) => tabOrder.includes(id))
+  const recentTabIds = filterRecentTabIds(selection?.recentTabIds ?? [], tabOrder)
   const recorded = selection?.activeTabId
   const activeTabId =
     recorded && tabOrder.includes(recorded)

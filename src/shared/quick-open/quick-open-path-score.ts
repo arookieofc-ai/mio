@@ -1,7 +1,21 @@
-import { filenameMatchBonus, MAX_FILENAME_MATCH_BONUS } from './quick-open-filename-prefix'
+import {
+  FILENAME_BONUS,
+  filenameMatchBonus,
+  MAX_FILENAME_MATCH_BONUS
+} from './quick-open-filename-prefix'
 import { getIdentifierBoundaries } from './quick-open-identifier-boundaries'
-import { isSubsequence, quickOpenFilename, quickOpenFilenameIncludes } from './quick-open-path-text'
-import { QuickOpenRankedResults } from './quick-open-ranked-results'
+import {
+  type createQuickOpenTermProgress,
+  type QuickOpenQueryTerm,
+  isSubsequence,
+  matchQuickOpenTerm,
+  quickOpenFilename,
+  quickOpenFilenameIncludes,
+  quickOpenStreamFilename,
+  WORD_START_BONUS,
+  wordStartBonus
+} from './quick-open-path-text'
+import type { QuickOpenRankedResults } from './quick-open-ranked-results'
 import {
   filenameContainsSeparatorVariant,
   limitSeparatorRuns,
@@ -18,18 +32,12 @@ export type QuickOpenSearchPath = {
 
 export type QuickOpenIndexedFile = Readonly<Required<QuickOpenSearchPath> & { inputIndex: number }>
 
-export type QuickOpenQueryTerm = { text: string; withoutSeparators: string | undefined }
-
-const WORD_START_BONUS = 5
-
-function wordStartBonus(path: string, position: number): number {
-  const before = path.charCodeAt(position - 1)
-  return before === 47 || before === 46 || before === 45 ? WORD_START_BONUS : 0
-}
-
-export function selectQuickOpenRanker(terms: readonly QuickOpenQueryTerm[] | null) {
+export function selectQuickOpenRanker(
+  terms: readonly QuickOpenQueryTerm[] | null,
+  mode: 'listing' | 'stream' = 'listing'
+) {
   if (terms?.length === 1 && terms[0]!.withoutSeparators === undefined) {
-    return rankSingleTerm
+    return mode === 'stream' && terms[0]!.text.includes('/') ? rankPathTerm : rankSingleTerm
   }
   return terms &&
     terms.length > 1 &&
@@ -38,6 +46,45 @@ export function selectQuickOpenRanker(terms: readonly QuickOpenQueryTerm[] | nul
     )
     ? rankSingleCharacterTerms
     : rankQuickOpenMatch
+}
+
+export function rankQuickOpenLetter(
+  letter: { lower: string; upper: string },
+  path: string,
+  inputIndex: number,
+  results: QuickOpenRankedResults
+): boolean {
+  const lower = path.indexOf(letter.lower)
+  const upper = path.indexOf(letter.upper)
+  const position = lower === -1 ? upper : upper === -1 ? lower : Math.min(lower, upper)
+  if (position === -1) {
+    return false
+  }
+  const score = 0 - wordStartBonus(path, position)
+  if (!results.filledBelow(score - MAX_FILENAME_MATCH_BONUS)) {
+    const filename = quickOpenStreamFilename(path)
+    let bonus = 0
+    if (filename.includes(letter.lower) || filename.includes(letter.upper)) {
+      const first = filename[filename.charCodeAt(0) === 46 ? 1 : 0]
+      bonus = filenameMatchBonus(filename, first === letter.upper ? letter.upper : letter.lower)
+    }
+    results.add(path, score - bonus, inputIndex)
+  }
+  return true
+}
+
+function rankPathTerm(
+  terms: readonly QuickOpenQueryTerm[],
+  file: QuickOpenSearchPath,
+  inputIndex: number,
+  results: QuickOpenRankedResults
+): boolean {
+  const match = matchQuickOpenTerm(terms[0]!.text, file.lowerPath)
+  if (!match) {
+    return false
+  }
+  results.add(file.path, match.score, inputIndex)
+  return true
 }
 
 function rankSingleTerm(
@@ -89,7 +136,14 @@ function rankSingleCharacterTerms(
   if (results.filledBelow(score - MAX_FILENAME_MATCH_BONUS * terms.length)) {
     return true
   }
-  const filename = file.lowerFilename ?? quickOpenFilename(lowerPath)
+  const filename = file.lowerFilename ?? quickOpenStreamFilename(lowerPath)
+  if (
+    results.filledBelow(score - FILENAME_BONUS * terms.length) &&
+    filename.charCodeAt(0) !== 46 &&
+    !terms.some(({ text }) => text === filename[0])
+  ) {
+    return true
+  }
   for (const { text } of terms) {
     if (filename.includes(text)) {
       score -= filenameMatchBonus(filename, text)
@@ -99,45 +153,13 @@ function rankSingleCharacterTerms(
   return true
 }
 
-export function createQuickOpenTermProgress(size: number) {
-  return {
-    prefixLength: 0,
-    positions: new Int32Array(size),
-    scores: new Int32Array(size),
-    inFilename: new Uint8Array(size)
-  }
-}
-
-function matchQuickOpenTerm(
-  query: string,
-  lowerPath: string,
-  progress?: ReturnType<typeof createQuickOpenTermProgress>,
-  sourceIndex = 0
-) {
-  const prefixLength = progress?.prefixLength ?? 0
-  let last = progress && prefixLength ? progress.positions[sourceIndex]! : -1
-  let score = progress && prefixLength ? progress.scores[sourceIndex]! : 0
-  for (let index = prefixLength; index < query.length; index++) {
-    const position = lowerPath.indexOf(query[index], last + 1)
-    if (position === -1) {
-      return null
-    }
-    if (last >= 0) {
-      score += position - last - 1
-    }
-    score -= wordStartBonus(lowerPath, position)
-    last = position
-  }
-  return { score, last }
-}
-
 function filenameBonus(file: QuickOpenSearchPath, query: string, last: number): number {
   const matched =
     file.lowerFilename?.includes(query) ?? quickOpenFilenameIncludes(file.lowerPath, query, last)
   if (!matched) {
     return 0
   }
-  const filename = file.lowerFilename ?? quickOpenFilename(file.lowerPath)
+  const filename = file.lowerFilename ?? quickOpenStreamFilename(file.lowerPath)
   return filenameMatchBonus(filename, query)
 }
 
@@ -161,46 +183,6 @@ export function scoreQuickOpenTerm(
     progress.inFilename[matchIndex] = Number(bonus > 0)
   }
   return score - bonus
-}
-
-export function rankMatchingFilenames(
-  { text, withoutSeparators }: QuickOpenQueryTerm,
-  files: readonly QuickOpenIndexedFile[],
-  limit: number,
-  masks: Int32Array | undefined,
-  required: number
-) {
-  if (
-    withoutSeparators !== undefined ||
-    text.length < (masks ? 3 : 2) ||
-    text.includes('/') ||
-    files.length <= limit * 8
-  ) {
-    return undefined
-  }
-  const matches: QuickOpenIndexedFile[] | undefined = masks ? undefined : []
-  const winners = new QuickOpenRankedResults(limit)
-  for (let index = 0; index < files.length; index++) {
-    if (masks && (masks[index]! & required) !== required) {
-      continue
-    }
-    const file = files[index]!
-    if (file.lowerFilename.includes(text)) {
-      matches?.push(file)
-      const score = scoreQuickOpenTerm(text, file)
-      if (score !== null) {
-        winners.add(file.path, score, file.inputIndex)
-      }
-    }
-  }
-  const bestScoreOutsideFilename = -WORD_START_BONUS * text.length
-  if (!winners.filledBelow(bestScoreOutsideFilename)) {
-    return undefined
-  }
-  return {
-    results: winners.sorted(),
-    filenames: matches && { prefix: text, matches }
-  }
 }
 
 export function scoreQuickOpenTerms(

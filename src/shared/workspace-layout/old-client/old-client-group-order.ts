@@ -1,3 +1,4 @@
+import { groupedBy } from '../../collections/grouped-by'
 import type { WorkspaceLayout } from '../workspace-layout-model'
 import type { TabGroupLayoutNode } from '../tab-groups/tab-types'
 
@@ -13,6 +14,8 @@ export function groupsInLayoutOrder(workspace: WorkspaceLayout): WorkspaceLayout
     }
   }
   visit(workspace.groupLayout)
-  const placed = ids.flatMap((id) => workspace.groups.filter((group) => group.id === id))
-  return [...placed, ...workspace.groups.filter((group) => !placed.includes(group))]
+  const byId = groupedBy(workspace.groups, (group) => group.id)
+  const placed = ids.flatMap((id) => byId.get(id) ?? [])
+  const placedIds = new Set(ids)
+  return [...placed, ...workspace.groups.filter((group) => !placedIds.has(group.id))]
 }

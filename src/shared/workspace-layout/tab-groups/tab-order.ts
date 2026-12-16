@@ -3,6 +3,14 @@ import type { Tab } from './tab-types'
 
 type PinnedTab = Pick<Tab, 'id' | 'isPinned'>
 
+export function filterRecentTabIds(recent: readonly string[], order: readonly string[]): string[] {
+  if (recent.length <= 4 || order.length <= 8) {
+    return recent.filter((id) => order.includes(id))
+  }
+  const members = new Set(order)
+  return recent.filter((id) => members.has(id))
+}
+
 export function dedupeTabOrder(tabIds: string[]): string[] {
   const seen = new Set<string>()
   const deduped: string[] = []

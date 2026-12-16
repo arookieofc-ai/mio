@@ -1,5 +1,6 @@
 // Preserve session.tabs row/ID/group shapes for older phones/desktops. Runtime adds live handles/status/theme/drafts/certificate errors/document versions and publication fences.
 
+import { buildByIdIndex } from '../../collections/first-row-by-id-index'
 import { defaultAgentChatLabel } from '../../agent-session/conversation-naming/agent-session-chat-label'
 import { resolveTerminalTabTitle } from '../tab-groups/tab-title-resolution'
 import type {
@@ -24,6 +25,7 @@ import {
   type LayoutContentFacts
 } from '../persistence/workspace-layout-beside'
 import type {
+  LayoutBrowserTab,
   LayoutContentTab,
   LayoutTab,
   LayoutTerminalTab,
@@ -50,6 +52,8 @@ export type ProjectedSessionTabs = Omit<
 type Scope = {
   key: string
   workspace: WorkspaceLayout
+  browserTabsById?: Map<string, LayoutBrowserTab>
+  editorEntityIds: ReadonlySet<string> | undefined
   view: SessionTabsView
   facts: SessionTabsFacts
   /** The tab shown in the view's active group; its rows are the active ones. */
@@ -65,20 +69,29 @@ export function projectSessionTabs(
   facts: SessionTabsFacts,
   generatedTitlesEnabled: boolean
 ): ProjectedSessionTabs {
-  const activeGroupId = resolveActiveGroupId(workspace, view.activeGroupIdByWorktree?.[key])
+  const groups = groupsInLayoutOrder(workspace)
+  const activeGroupId = resolveActiveGroupId(groups, view.activeGroupIdByWorktree?.[key])
+  const byId = new Map<string, LayoutTab>()
+  const editorEntityIds = workspace.editorViews ? new Set<string>() : undefined
+  for (const tab of workspace.tabs) {
+    byId.set(tab.id, tab)
+    if (tab.kind === 'editor') {
+      editorEntityIds?.add(tab.entityId)
+    }
+  }
   const groupViews = view.groups[key] ?? {}
   const scope: Scope = {
     key,
     workspace,
+    editorEntityIds,
     view,
     facts,
     generatedTitlesEnabled,
     activeTabId: activeGroupId ? (groupViews[activeGroupId]?.activeTabId ?? null) : null
   }
-  const byId = new Map(workspace.tabs.map((tab) => [tab.id, tab]))
   const tabs: RuntimeMobileSessionSnapshotTab[] = []
   const tabGroups: RuntimeMobileSessionTabGroup[] = []
-  for (const group of groupsInLayoutOrder(workspace)) {
+  for (const group of groups) {
     const tabOrder: string[] = []
     for (const tabId of group.tabOrder) {
       const tab = byId.get(tabId)
@@ -124,13 +137,13 @@ export function projectSessionTabs(
 
 /** As a window restores it: the saved group while the workspace has it, else the first group. */
 function resolveActiveGroupId(
-  workspace: WorkspaceLayout,
+  groups: WorkspaceLayout['groups'],
   saved: string | undefined
 ): string | null {
-  if (saved && workspace.groups.some((group) => group.id === saved)) {
+  if (saved && groups.some((group) => group.id === saved)) {
     return saved
   }
-  return groupsInLayoutOrder(workspace)[0]?.id ?? null
+  return groups[0]?.id ?? null
 }
 
 function projectTab(tab: LayoutTab, scope: Scope): RuntimeMobileSessionSnapshotTab[] {
@@ -242,18 +255,22 @@ function recordOf(
 }
 
 function browserRow(tab: LayoutContentTab, scope: Scope): RuntimeMobileSessionBrowserTab | null {
-  const record = scope.workspace.browserTabs?.find((entry) => entry.id === tab.entityId)
   const live = scope.facts.browserTabs[scope.key]?.[tab.entityId] ?? BLANK_BROWSER_TAB_STATE
   // Document grants are desktop-specific; older clients would incorrectly treat them as ordinary web pages.
   if (live.docLocation) {
     return null
+  }
+  let browserPageId = live.activePageId
+  if (browserPageId == null && scope.workspace.browserTabs) {
+    scope.browserTabsById ??= buildByIdIndex(scope.workspace.browserTabs)
+    browserPageId = scope.browserTabsById.get(tab.entityId)?.pageIds?.[0]
   }
   return {
     type: 'browser',
     id: tab.id,
     title: live.title || live.url || 'Browser',
     browserWorkspaceId: tab.entityId,
-    browserPageId: live.activePageId ?? record?.pageIds?.[0] ?? null,
+    browserPageId: browserPageId ?? null,
     url: live.url || 'about:blank',
     loading: live.loading,
     canGoBack: live.canGoBack,

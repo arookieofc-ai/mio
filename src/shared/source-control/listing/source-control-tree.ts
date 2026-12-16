@@ -48,6 +48,8 @@ type MutableDirectoryNode<Entry extends SourceControlTreeEntry, Area extends str
   directoryChildren: Map<string, MutableDirectoryNode<Entry, Area>>
 }
 
+type FileOrder<Entry> = 'presorted' | ((a: Entry, b: Entry) => number)
+
 function compareTreeEntriesByPath(a: SourceControlTreeEntry, b: SourceControlTreeEntry): number {
   return compareFileNames(a.path, b.path)
 }
@@ -73,16 +75,14 @@ function makeDirectoryNode<Entry extends SourceControlTreeEntry, Area extends st
 
 function finalizeDirectoryNode<Entry extends SourceControlTreeEntry, Area extends string>(
   node: MutableDirectoryNode<Entry, Area>,
-  compareEntries: (a: Entry, b: Entry) => number
+  fileOrder: FileOrder<Entry>
 ): SourceControlTreeDirectoryNode<Entry, Area> {
   const directories: SourceControlTreeDirectoryNode<Entry, Area>[] = []
   const files: SourceControlTreeFileNode<Entry, Area>[] = []
 
   for (const child of node.children) {
     if (child.type === 'directory') {
-      directories.push(
-        finalizeDirectoryNode(child as MutableDirectoryNode<Entry, Area>, compareEntries)
-      )
+      directories.push(finalizeDirectoryNode(child as MutableDirectoryNode<Entry, Area>, fileOrder))
     } else {
       files.push(child)
     }
@@ -90,7 +90,9 @@ function finalizeDirectoryNode<Entry extends SourceControlTreeEntry, Area extend
 
   // Use the same numeric ordering for directories and file rows.
   directories.sort((a, b) => compareFileNames(a.name, b.name))
-  files.sort((a, b) => compareEntries(a.entry, b.entry))
+  if (fileOrder !== 'presorted') {
+    files.sort((a, b) => fileOrder(a.entry, b.entry))
+  }
   const fileCount =
     files.length + directories.reduce((count, directory) => count + directory.fileCount, 0)
 
@@ -112,45 +114,53 @@ export function buildSourceControlTree<
 >(
   area: Area,
   entries: Entry[],
-  compareEntries: (a: Entry, b: Entry) => number = compareTreeEntriesByPath
+  fileOrder: FileOrder<Entry> = compareTreeEntriesByPath
 ): SourceControlTreeNode<Entry, Area>[] {
   const root = makeDirectoryNode<Entry, Area>(area, '', '', -1)
 
+  let previousParent = root
   for (const entry of entries) {
     // Git separates paths with '/' on every OS; a backslash is part of a POSIX file name.
-    const segments = entry.path.split('/').filter(Boolean)
-    if (segments.length === 0) {
+    let path = entry.path
+    if (path.startsWith('/') || path.endsWith('/') || path.includes('//')) {
+      path = path.split('/').filter(Boolean).join('/')
+    }
+    if (!path) {
       continue
     }
 
+    const lastSlash = path.lastIndexOf('/')
     let parent = root
-    // Build ancestor strings only on misses; slice/join per segment was quadratic in depth during every filter keystroke.
-    let ancestorPath = ''
-    for (let index = 0; index < segments.length - 1; index += 1) {
-      const name = segments[index]
-      ancestorPath = ancestorPath ? `${ancestorPath}/${name}` : name
-      let dir = parent.directoryChildren.get(name)
-      if (!dir) {
-        dir = makeDirectoryNode<Entry, Area>(area, ancestorPath, name, index)
-        parent.directoryChildren.set(name, dir)
-        parent.children.push(dir)
+    if (lastSlash === previousParent.path.length && path.startsWith(previousParent.path)) {
+      parent = previousParent
+    } else {
+      let start = 0
+      while (start < lastSlash) {
+        const end = path.indexOf('/', start)
+        const name = path.slice(start, end)
+        let dir = parent.directoryChildren.get(name)
+        if (!dir) {
+          dir = makeDirectoryNode<Entry, Area>(area, path.slice(0, end), name, parent.depth + 1)
+          parent.directoryChildren.set(name, dir)
+          parent.children.push(dir)
+        }
+        parent = dir
+        start = end + 1
       }
-      parent = dir
+      previousParent = parent
     }
-
-    const fileName = segments.at(-1)!
     parent.children.push({
       type: 'file',
       key: `${area}::${entry.path}`,
-      name: fileName,
-      path: segments.join('/'),
+      name: path.slice(lastSlash + 1),
+      path,
       entry,
       area,
-      depth: segments.length - 1
+      depth: parent.depth + 1
     })
   }
 
-  return finalizeDirectoryNode(root, compareEntries).children
+  return finalizeDirectoryNode(root, fileOrder).children
 }
 
 export function buildGitStatusSourceControlTree(

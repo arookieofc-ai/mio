@@ -19,7 +19,7 @@ import {
   onlyStreamedTextChanged,
   rowsBesideStreamedText
 } from './structured-agent-session-streamed-text-rows'
-import { noteRevisedInPlace } from './revised-in-place-lists'
+import { appendRows, noteRevisedInPlace } from './revised-in-place-lists'
 import { admitAgentSessionBackgroundTaskState } from '../background-tasks/agent-session-background-task-state-admission'
 import { agentSessionHasOlderTranscript } from '../conversation-context/agent-session-context-clear'
 
@@ -165,7 +165,7 @@ function upsertItems(
       (!tail || compareAgentJournalItems(tail, item) < 0) &&
       !current.some((row) => row.itemId === item.itemId)
     ) {
-      return current.concat(item)
+      return appendRows(current, incoming)
     }
   }
   // One pass copies the rows and finds every incoming id's row.

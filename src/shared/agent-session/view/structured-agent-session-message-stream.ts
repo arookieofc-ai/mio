@@ -1,4 +1,8 @@
-import { noteRevisedInPlace, positionsRevisedFrom } from './revised-in-place-lists'
+import {
+  appendRows,
+  noteRevisedInPlace,
+  positionsToCheckBeforeAppend
+} from './revised-in-place-lists'
 import { onlyStreamedTextChanged } from './structured-agent-session-streamed-text-rows'
 import type {
   AgentJournalRenderItem,
@@ -95,8 +99,7 @@ function reuseMessages(
   }
   let output: NativeChatMessage[] | null = null
   const revisedAt: number[] = []
-  // A revision in place names its rows; anything else is compared row by row.
-  for (const index of positionsRevisedFrom(items, previous.items) ?? previous.items.keys()) {
+  for (const index of positionsToCheckBeforeAppend(items, previous.items)) {
     const before = previous.items[index]!
     const item = items[index]!
     if (before === item) {
@@ -181,7 +184,7 @@ function reuseMessages(
     items,
     output:
       previous.conversationEnd === base.length
-        ? base.concat(rows)
+        ? appendRows(base, rows)
         : base
             .slice(0, previous.conversationEnd)
             .concat(rows, base.slice(previous.conversationEnd)),
