@@ -8,10 +8,12 @@ const WORKSPACE_LIST_MAX_WIDTH = 500
 
 export function useSidebarPanelResize({
   sidebarOpen,
-  chatPanelSelected
+  chatPanelSelected,
+  side
 }: {
   sidebarOpen: boolean
   chatPanelSelected: boolean
+  side: 'left' | 'right'
 }) {
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
@@ -29,7 +31,7 @@ export function useSidebarPanelResize({
             Math.min(SIDEBAR_CHAT_MAX_WIDTH, Math.floor(window.innerWidth * 0.55))
           )
       : undefined,
-    deltaSign: -1,
+    deltaSign: side === 'left' ? 1 : -1,
     setWidth: chatPanelSelected ? setSidebarChatWidth : setSidebarWidth,
     onDraftWidthChange: setSidebarLiveWidth
   })

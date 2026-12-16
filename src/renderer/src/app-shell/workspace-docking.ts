@@ -5,8 +5,9 @@ import type {
   ActivityBarSideById
 } from '../../../shared/ui-chrome/ui-chrome-types'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { selectAppRailVisible } from '@/components/app-rail/app-rail-layout'
+import { selectAppRailVisible, selectBotsRailPanel } from '@/components/app-rail/app-rail-layout'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { selectChatRailPanel } from './sidebar-chat-dock'
 import type { AppState } from '@/store/types'
 
 export const WORKSPACE_SIDEBAR_SIDE = 'right'
@@ -99,11 +100,28 @@ export function selectToolsPanelSide(state: {
     : DEFAULT_TOOLS_PANEL_SIDE
 }
 
+export function selectWorkspaceSidebarSide(
+  state: Parameters<typeof selectBotsDockedLeft>[0] &
+    Parameters<typeof selectChatRailPanel>[0] &
+    Pick<AppState, 'sidebarBotsSelected'>
+): ActivityBarSide {
+  return selectBotsDockedLeft(state) &&
+    selectBotsRailPanel(state) &&
+    !selectChatRailPanel(state) &&
+    state.activeView !== 'workbench'
+    ? 'left'
+    : WORKSPACE_SIDEBAR_SIDE
+}
+
 export function selectRightWorkspaceColumnOpen(
-  state: Parameters<typeof selectToolsPanelSide>[0] & {
-    sidebarOpen: boolean
-    rightSidebarOpen: boolean
-  }
+  state: Parameters<typeof selectToolsPanelSide>[0] &
+    Parameters<typeof selectWorkspaceSidebarSide>[0] & {
+      sidebarOpen: boolean
+      rightSidebarOpen: boolean
+    }
 ): boolean {
-  return state.sidebarOpen || (state.rightSidebarOpen && selectToolsPanelSide(state) === 'right')
+  return (
+    (state.sidebarOpen && selectWorkspaceSidebarSide(state) === 'right') ||
+    (state.rightSidebarOpen && selectToolsPanelSide(state) === 'right')
+  )
 }
