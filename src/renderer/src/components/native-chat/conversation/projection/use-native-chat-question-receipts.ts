@@ -7,11 +7,8 @@ import { desktopStructuredTranscript } from './structured-agent-session-message-
 export function useNativeChatQuestionReceipts(
   journalItems: readonly AgentJournalRenderItem[] | undefined
 ) {
-  const questionTranscript = useMemo(() => desktopStructuredTranscript.stream(), [])
+  const receipts = useMemo(() => desktopStructuredTranscript.receiptStream(), [])
   // Receipts read questions and answers, never reply text, so a streaming reply leaves them be.
   const savedItems = journalItems && rowsBesideStreamedTextAndToolOutput(journalItems)
-  return useMemo(
-    () => (savedItems ? questionTranscript(savedItems).receipts : new Map()),
-    [savedItems, questionTranscript]
-  )
+  return useMemo(() => (savedItems ? receipts(savedItems) : new Map()), [savedItems, receipts])
 }

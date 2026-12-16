@@ -106,6 +106,9 @@ export function pruneHostedReviewLinkMutationGenerations(worktreeIds: Iterable<s
 }
 
 export function resolveHostedReviewLinkWorktreeId(worktreeId: string): string {
+  if (hostedReviewLinkWorktreeIdAliases.size === 0) {
+    return worktreeId
+  }
   let current = worktreeId
   const seen = new Set<string>()
   while (!seen.has(current)) {
@@ -219,6 +222,9 @@ export function sanitizeHostedReviewLinksForBranchClear<
       >
     >
 >(worktree: T, currentWorktrees?: readonly T[]): T {
+  if (hostedReviewLinkClearTombstonesByCopy.size === 0) {
+    return worktree
+  }
   const hostedReviewWorktreeId = resolveHostedReviewLinkWorktreeId(worktree.id)
   // Why the copy key only: a bare-id guard would also rewrite a same-path twin that arrives later.
   const tombstone = hostedReviewLinkClearTombstonesByCopy.get(
@@ -253,15 +259,12 @@ export function sanitizeHostedReviewLinksForBranchClears<
   T extends Pick<Worktree, 'id' | 'branch'> &
     Partial<Pick<Worktree, HostedReviewLinkKey | 'pushTarget' | 'head' | 'linkedItems'>>
 >(worktrees: readonly T[], currentWorktrees?: readonly T[]): T[] {
-  let changed = false
-  const sanitized = worktrees.map((worktree) => {
-    const next = sanitizeHostedReviewLinksForBranchClear(worktree, currentWorktrees)
-    if (next !== worktree) {
-      changed = true
-    }
-    return next
-  })
-  return changed ? sanitized : [...worktrees]
+  if (hostedReviewLinkClearTombstonesByCopy.size === 0) {
+    return [...worktrees]
+  }
+  return worktrees.map((worktree) =>
+    sanitizeHostedReviewLinksForBranchClear(worktree, currentWorktrees)
+  )
 }
 
 export function applyHostedReviewLinkClear(

@@ -177,13 +177,28 @@ export function mergeNativeChatRailOutline(
   return unloaded.length === 0 ? loaded : [...unloaded, ...loaded]
 }
 
+export function nativeChatRailItemIndex(
+  items: readonly NativeChatRailItem[],
+  positions: ReadonlyMap<string, number> | undefined,
+  id: string | null | undefined
+): number {
+  if (id == null) {
+    return -1
+  }
+  return positions?.size === items.length
+    ? (positions.get(id) ?? -1)
+    : items.findIndex((item) => item.id === id)
+}
+
 /** Sample evenly while keeping both ends, the active tick and every focused/previewed tick. */
 export function selectNativeChatRailTicks({
   items,
+  positions,
   keepIds = [],
   maxTicks = NATIVE_CHAT_RAIL_MAX_TICKS
 }: {
   items: readonly NativeChatRailItem[]
+  positions?: ReadonlyMap<string, number>
   keepIds?: readonly (string | null)[]
   maxTicks?: number
 }): readonly NativeChatRailItem[] {
@@ -199,7 +214,7 @@ export function selectNativeChatRailTicks({
 
   const kept = new Set<number>([0, maxIndex])
   for (const id of keepIds) {
-    const index = id === null ? -1 : items.findIndex((item) => item.id === id)
+    const index = nativeChatRailItemIndex(items, positions, id)
     if (index >= 0) {
       kept.add(index)
     }

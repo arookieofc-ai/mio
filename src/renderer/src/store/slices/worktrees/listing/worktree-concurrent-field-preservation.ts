@@ -20,7 +20,32 @@ function indexHostWorktreesById(
   return byId
 }
 
-export function preserveConcurrentManualOrder<T extends Worktree>(
+function keepDisplayName(incoming: Worktree, started: Worktree, latest: Worktree): boolean {
+  if (isDisplayNamePersistencePending(incoming.id, latest.hostId)) {
+    return true
+  }
+  if (
+    incoming.displayName === started.displayName &&
+    (latest.displayName !== started.displayName ||
+      latest.displayNameMode !== started.displayNameMode)
+  ) {
+    return true
+  }
+  const pinned =
+    latest.displayNameMode === 'fixed' ||
+    (latest.displayNameMode === undefined && latest.cliProvenance?.kind === 'created-by-cli')
+  if (incoming.displayNameMode !== undefined || !pinned) {
+    return false
+  }
+  // Older hosts omit provenance; never let their re-derived label replace a pinned one.
+  const branch = branchName(incoming.branch)
+  return (
+    incoming.displayName === branch ||
+    (branch === '' && incoming.displayName === (incoming.path.split(/[\\/]/).pop() ?? ''))
+  )
+}
+
+export function preserveConcurrentWorktreeFields<T extends Worktree>(
   incoming: readonly T[],
   requestStarted: readonly Worktree[] | undefined,
   current: readonly Worktree[] | undefined,
@@ -30,96 +55,34 @@ export function preserveConcurrentManualOrder<T extends Worktree>(
     return [...incoming]
   }
   const sameSnapshot = requestStarted === current
-  if (sameSnapshot && !hasPendingManualOrderPersistence()) {
-    return [...incoming]
-  }
+  const checkOrder = !sameSnapshot || hasPendingManualOrderPersistence()
   const startedById = indexHostWorktreesById(requestStarted, matchesRefreshHost)
   const currentById = sameSnapshot
     ? startedById
     : indexHostWorktreesById(current, matchesRefreshHost)
   return incoming.map((worktree) => {
     const started = startedById.get(worktree.id)
-    const latest = currentById.get(worktree.id)
-    if (!started || !latest || worktree.manualOrder === latest.manualOrder) {
-      return worktree
-    }
-    if (
-      started.manualOrder === latest.manualOrder &&
-      !isManualOrderPersistencePending(worktree.id, latest.hostId ?? LOCAL_EXECUTION_HOST_ID)
-    ) {
-      return worktree
-    }
-    // Why: a refresh response may predate a completed drag or an in-flight batch rank write; the renderer's optimistic rank is newer.
-    return { ...worktree, manualOrder: latest.manualOrder }
-  })
-}
-
-export function preserveConcurrentDisplayName<T extends Worktree>(
-  incoming: readonly T[],
-  requestStarted: readonly Worktree[] | undefined,
-  current: readonly Worktree[] | undefined,
-  matchesRefreshHost: (worktree: Worktree) => boolean
-): T[] {
-  if (!requestStarted || !current) {
-    return [...incoming]
-  }
-  const startedById = indexHostWorktreesById(requestStarted, matchesRefreshHost)
-  const currentById =
-    requestStarted === current ? startedById : indexHostWorktreesById(current, matchesRefreshHost)
-  return incoming.map((worktree) => {
-    const started = startedById.get(worktree.id)
-    const latest = currentById.get(worktree.id)
+    const latest = sameSnapshot ? started : currentById.get(worktree.id)
     if (!started || !latest) {
       return worktree
     }
-    if (isDisplayNamePersistencePending(worktree.id, latest.hostId)) {
-      return {
-        ...worktree,
-        displayName: latest.displayName,
-        ...(latest.displayNameMode !== undefined
-          ? { displayNameMode: latest.displayNameMode }
-          : { displayNameMode: undefined })
-      }
-    }
-    const latestChanged =
-      latest.displayName !== started.displayName ||
-      latest.displayNameMode !== started.displayNameMode
-    // The label is the stable stale-response marker; mode may be absent on an
-    // older host or newly projected by a newer one.
-    const incomingIsStale = worktree.displayName === started.displayName
-    const latestDisplayNameIsPinned =
-      latest.displayNameMode === 'fixed' ||
-      (latest.displayNameMode === undefined && latest.cliProvenance?.kind === 'created-by-cli')
-    const incomingBranchShort = branchName(worktree.branch)
-    // Old hosts re-derive automatic labels from branch (or path basename when detached);
-    // any other label in their response is explicit meta a peer wrote there.
-    const incomingLooksAutomatic =
-      worktree.displayName === incomingBranchShort ||
-      (incomingBranchShort === '' &&
-        worktree.displayName === (worktree.path.split(/[\\/]/).pop() ?? ''))
-    if (
-      worktree.displayNameMode === undefined &&
-      latestDisplayNameIsPinned &&
-      incomingLooksAutomatic
-    ) {
-      // Older hosts omit provenance; never let their re-derived label replace a pinned one.
-      return {
-        ...worktree,
-        displayName: latest.displayName,
-        ...(latest.displayNameMode !== undefined
-          ? { displayNameMode: latest.displayNameMode }
-          : { displayNameMode: undefined })
-      }
-    }
-    if (!latestChanged || !incomingIsStale) {
+    const keepOrder =
+      checkOrder &&
+      worktree.manualOrder !== latest.manualOrder &&
+      (started.manualOrder !== latest.manualOrder ||
+        isManualOrderPersistencePending(worktree.id, latest.hostId ?? LOCAL_EXECUTION_HOST_ID))
+    const keepName = keepDisplayName(worktree, started, latest)
+    if (!keepOrder && !keepName) {
       return worktree
     }
-    return {
-      ...worktree,
-      displayName: latest.displayName,
-      ...(latest.displayNameMode !== undefined
-        ? { displayNameMode: latest.displayNameMode }
-        : { displayNameMode: undefined })
+    const preserved = { ...worktree }
+    if (keepOrder) {
+      preserved.manualOrder = latest.manualOrder
     }
+    if (keepName) {
+      preserved.displayName = latest.displayName
+      preserved.displayNameMode = latest.displayNameMode
+    }
+    return preserved
   })
 }

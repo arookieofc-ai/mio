@@ -1,6 +1,6 @@
 import { translate as t } from '@/i18n/i18n'
 import { joinPath } from '@/lib/path'
-import { deconflictCopyName } from '../../../../../../shared/file-import/import-copy-name'
+import { createCopyNameReservations } from '../../../../../../shared/file-import/import-copy-name'
 import { copyRuntimeWorkspaceEntry } from '@/runtime/files/mutations/runtime-workspace-entry-copy'
 import { readRuntimeDirectoryPage } from '@/runtime/files/reads/runtime-directory-page-client'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
@@ -181,12 +181,12 @@ export function prepareExplorerTransfer(
   ) {
     const { folder, items } = plan(target)
     await verifyExistingFolder(target)
-    const names = new Set(items.map(({ node }) => nameKey(node.name)))
-    const takenNames = new Set<string>()
+    const copies = kind === 'copy' ? createCopyNameReservations(nameKey) : undefined
+    const names = new Set(copies ? [] : items.map(({ node }) => nameKey(node.name)))
     for await (const entries of pages(folder)) {
-      if (kind === 'copy') {
+      if (copies) {
         for (const entry of entries) {
-          takenNames.add(nameKey(entry.name))
+          copies.add(entry.name)
         }
         continue
       }
@@ -202,11 +202,8 @@ export function prepareExplorerTransfer(
     const completed: string[] = []
     for (const entry of items) {
       try {
-        if (kind === 'copy') {
-          const name = await deconflictCopyName(entry.node.name, async (value) =>
-            takenNames.has(nameKey(value))
-          )
-          takenNames.add(nameKey(name))
+        if (copies) {
+          const name = copies.reserve(entry.node.name)
           const destination = joinPath(folder, name)
           const route = entry.guard.assertCurrent()
           await copyRuntimeWorkspaceEntry(

@@ -9,32 +9,45 @@ import {
 } from '../../../../../shared/file-listing/file-inventory-budget'
 import { isUtf8ByteLengthWithinLimit } from '../../../../../shared/text/utf8-byte-limits'
 import { QUICK_OPEN_LISTING_MAX_RESULTS } from '../../../../../shared/quick-open/quick-open-listing-limits'
+import {
+  QUICK_OPEN_RECENT_QUERY_LIMIT,
+  QUICK_OPEN_REMOTE_QUERY_MAX_CODE_UNITS,
+  QUICK_OPEN_RESULT_LIMIT
+} from '../../../../../shared/quick-open/quick-open-path-search'
 
 export type LegacyInventory = { result: RuntimeFileListResult; retainedBytes: number }
 export const LEGACY_INVENTORY_CACHE_LIMIT = 8
 const INDEX_BUDGET_BYTES = FILE_INVENTORY_MAX_BYTES / LEGACY_INVENTORY_CACHE_LIMIT
+const RECENT_RESULTS_BYTES =
+  QUICK_OPEN_RECENT_QUERY_LIMIT *
+  (128 + 2 * QUICK_OPEN_REMOTE_QUERY_MAX_CODE_UNITS + 8 * QUICK_OPEN_RESULT_LIMIT)
 export const MAX_INVENTORY_BYTES_WITH_INDEX = FILE_INVENTORY_MAX_BYTES - INDEX_BUDGET_BYTES
 
-export function canIndexLegacyInventory(
+export function legacyInventoryCacheMode(
   inventory: LegacyInventory,
   prefixes: readonly string[],
   entries: Iterable<{ retainedBytes: number }>
-): boolean {
-  if (inventory.result.files.length > QUICK_OPEN_LISTING_MAX_RESULTS) {
-    return false
-  }
-  let indexBytes = inventory.retainedBytes
+): 'index' | 'none' | { pathBudget: number } {
+  let prefixBytes = 0
   for (const prefix of prefixes) {
-    indexBytes += 64 + prefix.length * 2
-  }
-  if (indexBytes > INDEX_BUDGET_BYTES) {
-    return false
+    prefixBytes += 64 + prefix.length * 2
   }
   let bytes = 0
   for (const entry of entries) {
     bytes += entry.retainedBytes
   }
-  return bytes <= MAX_INVENTORY_BYTES_WITH_INDEX
+  if (bytes > MAX_INVENTORY_BYTES_WITH_INDEX) {
+    return 'none'
+  }
+  if (
+    inventory.result.files.length <= QUICK_OPEN_LISTING_MAX_RESULTS &&
+    inventory.retainedBytes + prefixBytes <= INDEX_BUDGET_BYTES
+  ) {
+    return 'index'
+  }
+  const positionBytes = inventory.result.files.length * Uint32Array.BYTES_PER_ELEMENT
+  const pathBudget = INDEX_BUDGET_BYTES - prefixBytes - positionBytes - RECENT_RESULTS_BYTES
+  return pathBudget >= 0 ? { pathBudget } : 'none'
 }
 
 export function decodeLegacyQuickOpenInventory(

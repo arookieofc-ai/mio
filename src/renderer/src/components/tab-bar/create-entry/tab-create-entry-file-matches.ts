@@ -5,10 +5,8 @@ import {
   rankQuickOpenFiles,
   type QuickOpenIndexedFile
 } from '../../../../../shared/quick-open/quick-open-path-search'
-import {
-  getQuickOpenPathMasks,
-  quickOpenCharacterMask
-} from '../../../../../shared/quick-open/quick-open-path-text'
+import { getQuickOpenPathMasks } from '../../../../../shared/quick-open/quick-open-file-index'
+import { quickOpenCharacterMask } from '../../../../../shared/quick-open/quick-open-path-text'
 import { QuickOpenRankedResults } from '../../../../../shared/quick-open/quick-open-ranked-results'
 import {
   refreshMapEntry,

@@ -5,6 +5,7 @@ import type { Tab, TabGroup } from '../../../../../shared/workspace-layout/tab-g
 import { createReconciliationDrafts, finishReconciliationDrafts } from './tabs-reconciliation-batch'
 import { ownsGlobalSelection } from '../../workspaces/selection/global-selection-owner'
 import { isEditorTabContentType } from '../editor/tabs/editor-tab-content-type'
+import { cachedUniqueEditorPlacementIndex } from '../editor/tabs/workspace-editor-files'
 import { findGroupForTab, updateGroup } from './tab-group-state'
 import { pickNextActiveTab, sanitizeRecentTabIds } from './tab-selection-history'
 import type { TabsSliceGet, TabsSliceSet } from './tabs-slice-contract'
@@ -85,8 +86,16 @@ export function closeEditorBatch(
   }
   const removed = new Map<string, Tab>()
   const order = new Set(group.tabOrder)
+  const placements = cachedUniqueEditorPlacementIndex(state.unifiedTabsByWorktree)
   for (const tab of tabs) {
     if (!order.has(tab.id)) {
+      return 0
+    }
+    if (
+      placements &&
+      (placements.tabById.get(tab.id) !== tab ||
+        placements.workspaceByTabId.get(tab.id) !== worktreeId)
+    ) {
       return 0
     }
     removed.set(tab.id, tab)
@@ -94,20 +103,23 @@ export function closeEditorBatch(
   if (removed.size !== tabs.length) {
     return 0
   }
-  let matches = 0
-  for (const [workspaceId, rows] of Object.entries(state.unifiedTabsByWorktree)) {
-    for (const row of rows) {
-      const target = removed.get(row.id)
-      if (target) {
+  if (!placements) {
+    let matches = 0
+    for (const [workspaceId, rows] of Object.entries(state.unifiedTabsByWorktree)) {
+      for (const row of rows) {
+        const target = removed.get(row.id)
+        if (!target) {
+          continue
+        }
         if (workspaceId !== worktreeId || target !== row) {
           return 0
         }
         matches++
       }
     }
-  }
-  if (matches !== tabs.length) {
-    return 0
+    if (matches !== tabs.length) {
+      return 0
+    }
   }
   const currentTabs = state.unifiedTabsByWorktree[worktreeId]
   if (scope === 'prefix') {

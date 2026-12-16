@@ -1,4 +1,5 @@
 import type { DraggedWorktreeCopies } from './dragged-worktree-copies'
+import { getSortedWorktreeRankIndex } from '../listing/visible-worktree-indexes'
 import type { WorktreeDragGroup } from './worktree-manual-order'
 import type { WorktreeDragUnitGroup } from './worktree-drag-units'
 import type {
@@ -140,7 +141,11 @@ export function refreshWorktreeSidebarDragSession(args: {
   rects: readonly WorktreeSidebarDragRect[]
 }): WorktreeSidebarDragSession | null {
   const sourceGroup = args.groups.find((group) => group.key === args.session.sourceGroupKey)
-  if (!sourceGroup || !sourceGroup.worktreeIds.includes(args.session.draggingWorktreeId)) {
+  if (!sourceGroup) {
+    return null
+  }
+  const sourceGroupIds = getSortedWorktreeRankIndex(sourceGroup.worktreeIds)
+  if (!sourceGroupIds.has(args.session.draggingWorktreeId)) {
     return null
   }
 
@@ -149,8 +154,7 @@ export function refreshWorktreeSidebarDragSession(args: {
     return null
   }
 
-  const sourceGroupIds = new Set(sourceGroup.worktreeIds)
-  const sourceUnitIds = new Set(sourceUnitGroup.worktreeIds)
+  const sourceUnitIds = getSortedWorktreeRankIndex(sourceUnitGroup.worktreeIds)
   if (
     args.session.reorderUnitDraggedKeys.some(
       (key) => !sourceUnitIds.has(key) && !sourceGroupIds.has(key)

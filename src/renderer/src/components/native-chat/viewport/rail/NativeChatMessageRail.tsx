@@ -4,6 +4,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
+  nativeChatRailItemIndex,
   selectNativeChatRailTicks,
   type NativeChatRailItem
 } from './native-chat-message-rail-items'
@@ -74,16 +75,21 @@ export const NativeChatMessageRail = memo(function NativeChatMessageRail({
     panelRef
   })
   const { openerId } = list
+  const positions = useMemo(() => {
+    const index = new Map<string, number>()
+    items.forEach((item, position) => index.set(item.id, position))
+    return index
+  }, [items])
   const ticks = useMemo(
     () =>
       selectNativeChatRailTicks({
         items,
+        positions,
         keepIds: [rail.activeId, openerId, focusId, pendingId, rail.previewId],
         maxTicks: rail.maxTicks
       }),
-    [items, rail.activeId, openerId, focusId, pendingId, rail.previewId, rail.maxTicks]
+    [items, positions, rail.activeId, openerId, focusId, pendingId, rail.previewId, rail.maxTicks]
   )
-  const positions = useMemo(() => new Map(items.map((item, index) => [item.id, index])), [items])
   // Picks resolve against committed rows, so a stale row cannot start a jump.
   const itemsRef = useRef(items)
   useLayoutEffect(() => {
@@ -203,7 +209,7 @@ export const NativeChatMessageRail = memo(function NativeChatMessageRail({
               // Through every message, not only the drawn ticks: a long thread samples them.
               const next = railKeyStep(
                 event.key,
-                items.findIndex((item) => item.id === tabId),
+                nativeChatRailItemIndex(items, positions, tabId),
                 items.length
               )
               if (next === null) {

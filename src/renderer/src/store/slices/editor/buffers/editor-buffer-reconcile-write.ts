@@ -62,6 +62,9 @@ export class ReconcileWrite {
 
   /** The views whose mirror fields now differ from their record, keyed by view id. */
   viewMirrors(): ReadonlyMap<string, EditorBufferRecord> {
+    if (this.mirrors.size === 0) {
+      return this.mirrors
+    }
     const changed = new Map<string, EditorBufferRecord>()
     for (const file of this.input.openFiles) {
       const record = this.mirrors.get(file.id)
@@ -110,11 +113,6 @@ export class IndexBuilder {
   }
 
   build(): EditorBufferViewIndex {
-    for (const [recordId, viewIds] of Object.entries(this.views)) {
-      if (viewIds.length === 0) {
-        delete this.views[recordId]
-      }
-    }
     return { editorBufferIdOf: this.idOf, editorBufferViews: this.views }
   }
 }

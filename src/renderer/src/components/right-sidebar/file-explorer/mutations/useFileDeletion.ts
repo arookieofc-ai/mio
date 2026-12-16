@@ -6,7 +6,10 @@ import { dirname } from '@/lib/path'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { isPathEqualOrDescendant } from '../navigation/file-explorer-paths'
 import { runBatchDeletion } from './file-explorer-batch-deletion'
-import { selectFileExplorerMutationRoots } from './file-explorer-mutation-roots'
+import {
+  remainingFileExplorerSelection,
+  selectFileExplorerMutationRoots
+} from './file-explorer-mutation-roots'
 import type { TreeNode } from '../tree/file-explorer-types'
 import { captureFileExplorerOperationGuard } from '../navigation/file-explorer-operation-owner'
 import {
@@ -292,16 +295,7 @@ export function useFileDeletion({
         if (deletedRoots === null || deletedRoots.length === 0) {
           return
         }
-        setSelectedPaths(
-          new Set(
-            nodes
-              .filter(
-                (node) =>
-                  !deletedRoots.some((deleted) => isPathEqualOrDescendant(node.path, deleted.path))
-              )
-              .map((node) => node.path)
-          )
-        )
+        setSelectedPaths(remainingFileExplorerSelection(nodes, deletedRoots))
       })()
     },
     [confirm, isWindows, runDelete, requestSingleDelete, setSelectedPaths]

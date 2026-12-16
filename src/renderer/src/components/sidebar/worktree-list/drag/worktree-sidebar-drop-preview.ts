@@ -7,6 +7,7 @@ import {
   getWorktreeSidebarDragReferenceY,
   getWorktreeSidebarDropAnchorId,
   resolveWorktreeSidebarDropAnchorIndex,
+  worktreeDragGroupIndex,
   type WorktreeSidebarDragGrab,
   type WorktreeSidebarDropAnchor
 } from './worktree-sidebar-drag-geometry'
@@ -139,7 +140,7 @@ export function computeWorktreeSidebarDropPreview(args: {
 
   const localY = args.pointerY - args.containerTop + args.scrollTop
   const activeGroupIndex = args.draggingWorktreeId
-    ? args.groupIds.indexOf(args.draggingWorktreeId)
+    ? worktreeDragGroupIndex(args.groupIds, args.draggingWorktreeId)
     : -1
   const activeRect =
     activeGroupIndex >= 0

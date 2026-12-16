@@ -8,9 +8,12 @@ import {
   type WorktreeLocation
 } from '@/lib/workspace/ownership/worktree-catalog-locations'
 
+export type WorktreePathKey = { readonly kind: 'worktree-paths' }
+
 type WorktreeSnapshot = {
   allWorktrees: Worktree[]
   worktreeMap: ReadonlyMap<string, Worktree> | undefined
+  pathKey?: WorktreePathKey
   slots?: Uint32Array
   liveCount?: number
   consumed: boolean
@@ -149,6 +152,7 @@ export function carryWorktreeSnapshot(
     allWorktrees,
     worktreeMap: undefined,
     slots,
+    pathKey: snapshot.pathKey,
     liveCount,
     consumed: shared
   })
@@ -160,6 +164,12 @@ export function getIndexedLiveWorktreeCount(worktreesByRepo: AppState['worktrees
     (count, row) => count + Number(!row.isArchived),
     0
   ))
+}
+
+export function getIndexedWorktreePaths(worktreesByRepo: AppState['worktreesByRepo']) {
+  const snapshot = getWorktreeSnapshot(worktreesByRepo)
+  snapshot.pathKey ??= { kind: 'worktree-paths' }
+  return { rows: snapshot.allWorktrees, pathKey: snapshot.pathKey }
 }
 
 export function getIndexedAllWorktrees(worktreesByRepo: AppState['worktreesByRepo']): Worktree[] {

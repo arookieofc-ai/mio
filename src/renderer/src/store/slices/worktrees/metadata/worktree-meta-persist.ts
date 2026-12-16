@@ -20,50 +20,47 @@ import type { WorktreeMeta } from '../../../../../../shared/worktree/meta-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { encodePushTargetClearForRuntimeRpc } from './hosted-review-link-update-encoding'
 
-type PendingWorktreeMetaWrite = {
-  worktreeId: string
-  executionHostId?: ExecutionHostId
-}
+type PendingWorktreeMetaWrites = Map<string, Map<ExecutionHostId | undefined, number>>
 
-const pendingDisplayNameWrites = new Set<PendingWorktreeMetaWrite>()
-const pendingManualOrderWrites = new Set<PendingWorktreeMetaWrite>()
-
-function pendingWorktreeMetaWriteMatches(
-  write: PendingWorktreeMetaWrite,
-  worktreeId: string,
-  executionHostId?: ExecutionHostId
-): boolean {
-  return (
-    write.worktreeId === worktreeId &&
-    (write.executionHostId === undefined ||
-      executionHostId === undefined ||
-      write.executionHostId === executionHostId)
-  )
-}
+const pendingDisplayNameWrites: PendingWorktreeMetaWrites = new Map()
+const pendingManualOrderWrites: PendingWorktreeMetaWrites = new Map()
 
 function hasPendingWorktreeMetaWrite(
-  writes: ReadonlySet<PendingWorktreeMetaWrite>,
+  writes: PendingWorktreeMetaWrites,
   worktreeId: string,
   executionHostId?: ExecutionHostId
 ): boolean {
-  for (const write of writes) {
-    if (pendingWorktreeMetaWriteMatches(write, worktreeId, executionHostId)) {
-      return true
-    }
-  }
-  return false
+  const hosts = writes.get(worktreeId)
+  return (
+    hosts !== undefined &&
+    (executionHostId === undefined || hosts.has(executionHostId) || hosts.has(undefined))
+  )
 }
 
 function trackPendingWorktreeMetaWrite(
-  writes: Set<PendingWorktreeMetaWrite>,
+  writes: PendingWorktreeMetaWrites,
   operation: Promise<void>,
-  write: PendingWorktreeMetaWrite
+  worktreeId: string,
+  executionHostId?: ExecutionHostId
 ): void {
-  writes.add(write)
-  void operation.then(
-    () => writes.delete(write),
-    () => writes.delete(write)
-  )
+  let hosts = writes.get(worktreeId)
+  if (!hosts) {
+    hosts = new Map()
+    writes.set(worktreeId, hosts)
+  }
+  hosts.set(executionHostId, (hosts.get(executionHostId) ?? 0) + 1)
+  const settle = (): void => {
+    const count = hosts.get(executionHostId)!
+    if (count > 1) {
+      hosts.set(executionHostId, count - 1)
+    } else {
+      hosts.delete(executionHostId)
+      if (hosts.size === 0) {
+        writes.delete(worktreeId)
+      }
+    }
+  }
+  void operation.then(settle, settle)
 }
 
 export function isDisplayNamePersistencePending(
@@ -99,16 +96,10 @@ export function persistWorktreeMeta(
     identityKey
   )
   if ('displayName' in updates) {
-    trackPendingWorktreeMetaWrite(pendingDisplayNameWrites, operation, {
-      worktreeId,
-      executionHostId
-    })
+    trackPendingWorktreeMetaWrite(pendingDisplayNameWrites, operation, worktreeId, executionHostId)
   }
   if ('manualOrder' in updates) {
-    trackPendingWorktreeMetaWrite(pendingManualOrderWrites, operation, {
-      worktreeId,
-      executionHostId
-    })
+    trackPendingWorktreeMetaWrite(pendingManualOrderWrites, operation, worktreeId, executionHostId)
   }
   return operation
 }

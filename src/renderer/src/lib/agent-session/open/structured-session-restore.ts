@@ -1,6 +1,7 @@
 import {
   structuredSessionOpenFailure,
   type StructuredSessionOpenFailure,
+  type StructuredSessionOpenInventoryRecheck,
   type StructuredSessionOpenTarget
 } from '../../../../../shared/agent-session/view/open-structured-agent-session'
 import { unreachableOpenFailure } from '../../../../../shared/agent-session/view/structured-session-open-failure-detail'
@@ -20,10 +21,13 @@ import { refreshLocalStructuredSessionWorktreeTabs } from '@/runtime/local-struc
 import { isRuntimeCompatBlockError } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
 
 export const STRUCTURED_SESSION_RESTORE_TIMEOUT_MS = 5_000
+// Workspace validation can run three 5s scans before publishing the tab.
+const LOCAL_REVEAL_TIMEOUT_MS = 20_000
 
 /** Keep distinct remedies: retry unreachable hosts, stop on a confirmed missing record, or update incompatible hosts/adapters. Failure to answer never proves a chat is gone. */
 export type StructuredSessionRevealOutcome =
   | StructuredSessionOpenTarget
+  | StructuredSessionOpenInventoryRecheck
   | StructuredSessionOpenFailure
   | 'gone'
   | 'host-cannot-open'
@@ -82,13 +86,15 @@ export async function revealStructuredSession(target: {
     }
   }
   let result: AgentSessionRevealReply | undefined
+  const timeoutMs =
+    host.kind === 'local' ? LOCAL_REVEAL_TIMEOUT_MS : STRUCTURED_SESSION_RESTORE_TIMEOUT_MS
   try {
     const request = callRuntimeRpc<AgentSessionRevealReply>(
       host,
       'agentSession.reveal',
       { sessionId: target.sessionId },
       {
-        timeoutMs: STRUCTURED_SESSION_RESTORE_TIMEOUT_MS,
+        timeoutMs,
         admissionSignal: target.admissionSignal,
         beforeSend:
           target.beforeSend ??
@@ -97,9 +103,14 @@ export async function revealStructuredSession(target: {
     )
     result = await (target.beforeSend
       ? request
-      : withStructuredSessionRestoreTimeout(request, { signal: target.signal }))
+      : withStructuredSessionRestoreTimeout(request, { signal: target.signal, timeoutMs }))
   } catch (error) {
-    return unreachableOpenFailure(error)
+    const failure = unreachableOpenFailure(error)
+    // Publication may have succeeded even if the reply was lost.
+    if (host.kind === 'local' && !target.signal?.aborted && !target.admissionSignal?.aborted) {
+      return { recheck: { worktreeId: target.worktreeId, sessionId: target.sessionId }, failure }
+    }
+    return failure
   }
   if (result?.ok === true) {
     return { sessionId: result.sessionId, worktreeId: result.workspaceId, agent: result.agent }
@@ -176,7 +187,7 @@ export async function refreshStructuredSessionTabs(
 
 export async function withStructuredSessionRestoreTimeout<T>(
   promise: Promise<T>,
-  options?: { signal?: AbortSignal; onTimeout?: () => void }
+  options?: { signal?: AbortSignal; onTimeout?: () => void; timeoutMs?: number }
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -186,7 +197,7 @@ export async function withStructuredSessionRestoreTimeout<T>(
         timer = setTimeout(() => {
           options?.onTimeout?.()
           reject(new Error('structured_session_restore_timeout'))
-        }, STRUCTURED_SESSION_RESTORE_TIMEOUT_MS)
+        }, options?.timeoutMs ?? STRUCTURED_SESSION_RESTORE_TIMEOUT_MS)
       })
     ])
   } finally {

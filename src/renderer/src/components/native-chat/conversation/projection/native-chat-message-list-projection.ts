@@ -1,5 +1,6 @@
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import {
+  joinsAutomationRunFold,
   projectNativeChatTranscript,
   type NativeChatSubagentRow,
   type NativeChatTranscriptProjection
@@ -110,7 +111,9 @@ function projectFully(
         continue
       }
       for (const source of unit.sources) {
-        place.set(source, { scope, unit: index })
+        if (!joinsAutomationRunFold(source)) {
+          place.set(source, { scope, unit: index })
+        }
       }
     }
     const { starts, rows: projected } = projectUnitRows(units)

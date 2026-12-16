@@ -1,3 +1,4 @@
+import { getRuntimePathBasename } from '../../../../../shared/file-access/cross-platform-path'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
@@ -13,7 +14,7 @@ import {
 import { createWorktreePlaceholderBuckets } from './workspace-terminal-placeholder-buckets'
 import { getIndexedReposById } from '../../repos/repository-catalog-index'
 
-type PlaceholderOwner = Pick<Worktree, 'hostId' | 'runtimeOwnerEnvironmentId'>
+export type PlaceholderOwner = Pick<Worktree, 'hostId' | 'runtimeOwnerEnvironmentId'>
 
 /** Match listing stamps: server-proxied nested SSH repos need ssh:<target>, not runtime:, to remain visible under SSH selection. */
 export function repoRowOwnerStamp(row: Repo): PlaceholderOwner {
@@ -37,11 +38,13 @@ export function addHydratedSshWorktreePlaceholders(
   sourceWorktreesByRepo: Record<string, Worktree[]>,
   tabsByWorktree: Record<string, TerminalTab[]>
 ): Record<string, Worktree[]> {
+  let lastRows: readonly Repo[] | undefined
+  let owner: PlaceholderOwner = {}
   const worktreeBuckets = createWorktreePlaceholderBuckets(sourceWorktreesByRepo)
   for (const worktreeId of Object.keys(tabsByWorktree)) {
     const repoId = getRepoIdFromWorktreeId(worktreeId)
     const rows = getIndexedReposById(repos, repoId)
-    if (!rows.some((repo) => repo.connectionId)) {
+    if (rows !== lastRows && !rows.some((repo) => repo.connectionId)) {
       continue
     }
     if (worktreeBuckets.has(repoId, worktreeId)) {
@@ -49,30 +52,13 @@ export function addHydratedSshWorktreePlaceholders(
     }
     // Strip synthetic folder suffixes so the placeholder path remains a valid cwd.
     const path = splitWorktreeIdForFilesystem(worktreeId)?.worktreePath ?? ''
-    const displayName = path.split(/[/\\]/).pop() || path
-    const placeholder: Worktree = {
-      id: worktreeId,
-      repoId,
-      ...(rows.length === 1 && rows[0].connectionId?.trim() ? repoRowOwnerStamp(rows[0]) : {}),
-      displayName,
-      comment: '',
-      linkedIssue: null,
-      linkedPR: null,
-      linkedLinearIssue: null,
-      linkedGitLabMR: null,
-      linkedGitLabIssue: null,
-      isArchived: false,
-      isUnread: false,
-      isPinned: false,
-      sortOrder: 0,
-      lastActivityAt: 0,
-      path,
-      head: '',
-      branch: '',
-      isBare: false,
-      isMainWorktree: false
+    const displayName =
+      path.endsWith('/') || path.endsWith('\\') ? path : getRuntimePathBasename(path)
+    if (rows !== lastRows) {
+      owner = rows.length === 1 && rows[0].connectionId?.trim() ? repoRowOwnerStamp(rows[0]) : {}
+      lastRows = rows
     }
-    worktreeBuckets.append(repoId, placeholder)
+    worktreeBuckets.append({ id: worktreeId, repoId, ...owner }, path, displayName)
   }
   return worktreeBuckets.finish()
 }

@@ -13,6 +13,7 @@ import {
 import { pushRecentlyClosedTabKind } from '../../tabs/recently-closed-tabs'
 import { MAX_RECENT_CLOSED_EDITOR_TABS } from '../types/open-file'
 import { isEditorTabContentType } from './editor-tab-content-type'
+import { canReleaseEditorFileInBatch } from './editor-tab-close-target'
 import { mirroredEditorCloseNotifier } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
 import {
   editorContentIsReferenced,
@@ -115,29 +116,6 @@ export function editorTabsRetirement(
   }
 }
 
-export function canReleaseEditorFilesTogether(state: AppState, ids: ReadonlySet<string>): boolean {
-  const files = openFileIndex(state.openFiles)
-  if (ids.size < 2 || files.size !== state.openFiles.length) {
-    return false
-  }
-  const paths = new Set<string>()
-  for (const id of ids) {
-    const file = files.get(id)
-    if (
-      !file ||
-      file.isUntitled ||
-      file.isDirty ||
-      id in state.editorDrafts ||
-      file.mirroredFromRuntimeSession ||
-      paths.has(file.filePath)
-    ) {
-      return false
-    }
-    paths.add(file.filePath)
-  }
-  return !state.openFiles.some((file) => !ids.has(file.id) && paths.has(file.filePath))
-}
-
 function releaseIndependentFiles(
   set: EditorSet,
   get: EditorGet,
@@ -149,7 +127,7 @@ function releaseIndependentFiles(
   const state = get()
   const files = openFileIndex(state.openFiles)
   const workspaceId = released.values().next().value
-  if (!workspaceId) {
+  if (!workspaceId || files.size !== state.openFiles.length) {
     return false
   }
   const ids = new Set<string>()
@@ -158,12 +136,12 @@ function releaseIndependentFiles(
     if (!file || editorContentIsReferenced(state, id)) {
       continue
     }
-    if (workspaceId !== placement) {
+    if (workspaceId !== placement || !canReleaseEditorFileInBatch(state, file)) {
       return false
     }
     ids.add(id)
   }
-  if (!canReleaseEditorFilesTogether(state, ids)) {
+  if (ids.size < 2) {
     return false
   }
   if (

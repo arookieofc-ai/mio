@@ -1,8 +1,7 @@
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { AppState } from '@/store/types'
 import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
-import { worktreeOwnerRowsTokenOf } from '@/lib/workspace/ownership/worktree-owner-rows-token'
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import { workspaceOwnerInputToken } from '@/lib/workspace/ownership/worktree-owner-rows-token'
 import { structuredAgentSessionOwnerForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { StructuredTab } from './structured-agent-session-tabs'
 
@@ -29,16 +28,8 @@ export function ownerInputChanged(
 ): boolean {
   return (
     state[key] !== previous[key] &&
-    (key !== 'worktreesByRepo' ||
-      worktreeOwnerRowsTokenOf(selectWorktreesByRepo(state)) !==
-        worktreeOwnerRowsTokenOf(selectWorktreesByRepo(previous)))
+    workspaceOwnerInputToken(state, key) !== workspaceOwnerInputToken(previous, key)
   )
-}
-
-function ownerInputToken(state: AppState, key: keyof WorktreeRuntimeOwnerState): unknown {
-  return key === 'worktreesByRepo'
-    ? worktreeOwnerRowsTokenOf(selectWorktreesByRepo(state))
-    : state[key]
 }
 
 /** Owners only change with owner inputs, so feed ticks and tab-map edits reuse each tab's resolution. */
@@ -49,7 +40,7 @@ export function createTabOwnerCache(): (
   let inputs: unknown[] | null = null
   let owners = new WeakMap<StructuredTab, ExecutionHostId | null>()
   return (state, tab) => {
-    const next = ownerInputs.map((key) => ownerInputToken(state, key))
+    const next = ownerInputs.map((key) => workspaceOwnerInputToken(state, key))
     if (!inputs || next.some((input, index) => input !== inputs?.[index])) {
       inputs = next
       owners = new WeakMap()

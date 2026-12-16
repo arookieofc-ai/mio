@@ -10,12 +10,7 @@ import { keyedListsMatch } from '@/store/record-transitions/keyed-list-match'
 import { collectAiVaultTitleRequests } from './ai-vault-tab-title-requests'
 import { placedPanesEqual, titleRelevant } from './ai-vault-tab-title-placement-inputs'
 import type { AiVaultTitleRequestInputs } from './ai-vault-tab-title-request-inputs'
-import { worktreeOwnerRowsTokenOf } from '../../../workspace/ownership/worktree-owner-rows-token'
-import {
-  selectDetectedWorktreesByRepo,
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspaces/catalog/workspace-record-fields'
+import { workspaceOwnerInputToken } from '../../../workspace/ownership/worktree-owner-rows-token'
 
 function providerSessionEqual(
   left: AgentProviderSessionMetadata | undefined,
@@ -249,10 +244,12 @@ export function ownerInputsChanged(
 ): boolean {
   return (
     current.repos !== previous.repos ||
-    worktreeOwnerRowsTokenOf(selectWorktreesByRepo(current)) !==
-      worktreeOwnerRowsTokenOf(selectWorktreesByRepo(previous)) ||
-    selectDetectedWorktreesByRepo(current) !== selectDetectedWorktreesByRepo(previous) ||
-    selectFolderWorkspaces(current) !== selectFolderWorkspaces(previous) ||
+    workspaceOwnerInputToken(current, 'worktreesByRepo') !==
+      workspaceOwnerInputToken(previous, 'worktreesByRepo') ||
+    workspaceOwnerInputToken(current, 'detectedWorktreesByRepo') !==
+      workspaceOwnerInputToken(previous, 'detectedWorktreesByRepo') ||
+    workspaceOwnerInputToken(current, 'folderWorkspaces') !==
+      workspaceOwnerInputToken(previous, 'folderWorkspaces') ||
     current.projectGroups !== previous.projectGroups ||
     current.settings !== previous.settings ||
     current.activeWorktreeId !== previous.activeWorktreeId ||

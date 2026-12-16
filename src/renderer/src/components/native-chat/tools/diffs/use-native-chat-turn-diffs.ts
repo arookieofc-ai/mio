@@ -47,10 +47,9 @@ function extractPromptPreview(message: NativeChatMessage): string | undefined {
     if (block.type !== 'text') {
       continue
     }
-    const line = block.text
-      .split(/\r?\n/)
-      .map((part) => part.trim())
-      .find((part) => part.length > 0)
+    const text = block.text.trimStart()
+    const end = text.indexOf('\n')
+    const line = (end === -1 ? text : text.slice(0, end)).trimEnd()
     if (!line) {
       continue
     }

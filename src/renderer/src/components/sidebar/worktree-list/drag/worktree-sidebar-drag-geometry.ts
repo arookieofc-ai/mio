@@ -1,4 +1,5 @@
 import type { WorktreeSidebarDragRect } from './worktree-sidebar-drag-autoscroll'
+import { getSortedWorktreeRankIndex } from '../listing/visible-worktree-indexes'
 
 export type WorktreeSidebarDragGrab = {
   // Distance from the dragged unit's top to the grab point, captured at drag start.
@@ -49,6 +50,11 @@ export function shouldReevaluateWorktreeSidebarDropAnchor(args: {
   )
 }
 
+export function worktreeDragGroupIndex(groupIds: readonly string[], id: string): number {
+  const ranks = getSortedWorktreeRankIndex(groupIds)
+  return ranks.size === groupIds.length ? (ranks.get(id) ?? -1) : groupIds.indexOf(id)
+}
+
 /** Resolve the held target in the current layout; a removed target returns null for fresh hit-testing. */
 export function resolveWorktreeSidebarDropAnchorIndex(args: {
   anchor: WorktreeSidebarDropAnchor
@@ -57,7 +63,7 @@ export function resolveWorktreeSidebarDropAnchorIndex(args: {
   if (args.anchor.beforeWorktreeId === null) {
     return args.groupIds.length
   }
-  const targetIndex = args.groupIds.indexOf(args.anchor.beforeWorktreeId)
+  const targetIndex = worktreeDragGroupIndex(args.groupIds, args.anchor.beforeWorktreeId)
   return targetIndex !== -1 ? targetIndex : null
 }
 

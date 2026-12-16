@@ -7,7 +7,11 @@ import {
 } from './editor-buffer-join'
 import { staysDetached } from './editor-buffer-rejoin'
 import type { EditorBufferKeepRequest } from './editor-buffer-kept'
-import { detachedEditorBufferId, type EditorBufferDetachments } from './editor-buffer-views'
+import {
+  detachedEditorBufferId,
+  type EditorBufferDetachment,
+  type EditorBufferDetachments
+} from './editor-buffer-views'
 import {
   IndexBuilder,
   ReconcileWrite,
@@ -16,6 +20,18 @@ import {
   type EditorBufferReconcileResult,
   type EditorBufferReconcileState
 } from './editor-buffer-reconcile-write'
+
+type SetDetachment = (viewId: string, entry: EditorBufferDetachment) => void
+
+function firstDetachmentsByRecord(detached: EditorBufferDetachments) {
+  const first = new Map<string, EditorBufferDetachment>()
+  for (const entry of Object.values(detached)) {
+    if (!first.has(entry.recordId)) {
+      first.set(entry.recordId, entry)
+    }
+  }
+  return first
+}
 
 /** Join moved/opened/hydrated/reowned views by identity (rekey/attach/adopt/merge/detach), preserving unchanged references. Rename carries new disk content: clean targets attach, dirty targets detach. rejoin admits clean partners; keep preserves dirty closed-view records. Return required view mirrors atomically. */
 export function reconcileEditorBufferRecords(
@@ -29,14 +45,14 @@ export function reconcileEditorBufferRecords(
 ): EditorBufferReconcileResult {
   const detached: EditorBufferDetachments = {}
   const desired = new Map<string, string>()
-  const open = new Set(state.openFiles.map((file) => file.id))
+  const open = rejoin ? new Set(state.openFiles.map((file) => file.id)) : null
   for (const file of state.openFiles) {
     const identity = identityOf(file)
     const entry = state.editorBufferDetached[file.id]
     // Why: a detachment holds only while the view still names the identity it was kept off.
     if (
       entry &&
-      (entry.retired || (entry.key === identity && (!rejoin || staysDetached(state, entry, open))))
+      (entry.retired || (entry.key === identity && (!open || staysDetached(state, entry, open))))
     ) {
       detached[file.id] = entry
       desired.set(file.id, entry.recordId)
@@ -67,7 +83,7 @@ export function reconcileEditorBufferRecords(
     }
   }
   // Why the previous order: views list in the order they joined.
-  for (const [recordId, viewIds] of Object.entries(state.editorBufferViews)) {
+  for (const [recordId, viewIds] of kept.size ? Object.entries(state.editorBufferViews) : []) {
     for (const viewId of viewIds) {
       if (
         kept.has(viewId) &&
@@ -85,6 +101,19 @@ export function reconcileEditorBufferRecords(
   }
 
   // Route later views to their source record’s first destination without joining again.
+  let firstByRecord: Map<string, EditorBufferDetachment> | undefined
+  const setDetachment: SetDetachment = (viewId, entry) => {
+    if (firstByRecord) {
+      const previous = detached[viewId]
+      const first = firstByRecord.get(entry.recordId)
+      if ((previous && previous.recordId !== entry.recordId) || (first && first !== entry)) {
+        firstByRecord = undefined
+      } else if (!first) {
+        firstByRecord.set(entry.recordId, entry)
+      }
+    }
+    detached[viewId] = entry
+  }
   const landedFrom = new Map<string, { want: string; landed: string }>()
   for (const file of moving) {
     const want = desired.get(file.id) ?? file.id
@@ -92,9 +121,10 @@ export function reconcileEditorBufferRecords(
     const followed = source === undefined ? undefined : landedFrom.get(source)
     if (followed && followed.want === want) {
       index.place(file.id, followed.landed)
-      const firstDetachment = Object.values(detached).find((d) => d.recordId === followed.landed)
+      firstByRecord ??= firstDetachmentsByRecord(detached)
+      const firstDetachment = firstByRecord.get(followed.landed)
       if (firstDetachment) {
-        detached[file.id] = firstDetachment
+        setDetachment(file.id, firstDetachment)
       }
       continue
     }
@@ -103,30 +133,39 @@ export function reconcileEditorBufferRecords(
       record: sourceRecord ?? editorBufferRecordFromFile(file),
       draft: state.editorDrafts[file.id]
     }
-    const landed = joinView(file.id, want, joining, source, write, index, detached)
+    const landed = joinView(file.id, want, joining, source, write, index, setDetachment)
     if (source !== undefined) {
       landedFrom.set(source, { want, landed })
     }
   }
 
   // Drop unviewed records unless no-prompt close requested retention.
-  for (const recordId of Object.keys(write.records)) {
-    if (!index.views[recordId]?.length) {
-      const viewIds = state.editorBufferViews[recordId] ?? []
-      const record = state.editorBuffers[recordId]
-      // Why the drafts before this write: the closing write drops the closed views' drafts.
-      const side = {
-        record,
-        draft: viewIds[0] === undefined ? undefined : keep?.drafts[viewIds[0]]
+  const recordIds = Object.keys(write.records)
+  if (!keep && recordIds.length > state.openFiles.length * 2) {
+    write.records = Object.fromEntries(
+      recordIds.filter((id) => index.views[id]?.length).map((id) => [id, write.records[id]])
+    )
+  } else {
+    for (const recordId of recordIds) {
+      if (index.views[recordId]?.length) {
+        continue
       }
-      if (
-        keep &&
-        viewIds.length > 0 &&
-        viewIds.every((id) => keep.viewIds.has(id)) &&
-        isDirtyEditorBufferSide(side)
-      ) {
-        const resourceKey = keep.resourceKeys?.get(viewIds[0]) ?? undefined
-        write.setKept(recordId, { ...side, viewIds, notice: keep.notice, resourceKey })
+      if (keep) {
+        const viewIds = state.editorBufferViews[recordId] ?? []
+        const record = state.editorBuffers[recordId]
+        // Why the drafts before this write: the closing write drops the closed views' drafts.
+        const side = {
+          record,
+          draft: viewIds[0] === undefined ? undefined : keep.drafts[viewIds[0]]
+        }
+        if (
+          viewIds.length > 0 &&
+          viewIds.every((id) => keep.viewIds.has(id)) &&
+          isDirtyEditorBufferSide(side)
+        ) {
+          const resourceKey = keep.resourceKeys?.get(viewIds[0]) ?? undefined
+          write.setKept(recordId, { ...side, viewIds, notice: keep.notice, resourceKey })
+        }
       }
       write.records = write.records === state.editorBuffers ? { ...write.records } : write.records
       delete write.records[recordId]
@@ -155,9 +194,9 @@ function joinView(
   source: string | undefined,
   write: ReconcileWrite,
   index: IndexBuilder,
-  detached: EditorBufferDetachments
+  setDetachment: SetDetachment
 ): string {
-  const targetViews = [...(index.views[want] ?? [])]
+  const targetViews = index.views[want] ?? []
   if (targetViews.length === 0) {
     const kept = write.kept[want]
     const join = kept ? decideEditorBufferJoin(kept, joining) : 'rekey'
@@ -172,7 +211,7 @@ function joinView(
       return want
     } else if (kept) {
       // Why detached: divergent text leaves the kept record, and the model at its address, alone.
-      return detachView(viewId, want, joining, write, index, detached)
+      return detachView(viewId, want, joining, write, index, setDetachment)
     }
     write.setRecord(want, joining.record)
     index.place(viewId, want)
@@ -199,7 +238,7 @@ function joinView(
     write.setRecord(keptOff, target.record)
     index.move(want, keptOff)
     for (const targetView of targetViews) {
-      detached[targetView] = { recordId: keptOff, key: want }
+      setDetachment(targetView, { recordId: keptOff, key: want })
     }
     write.setRecord(want, joining.record)
     index.place(viewId, want)
@@ -234,7 +273,7 @@ function joinView(
       index.place(viewId, want)
       return want
     case 'detach':
-      return detachView(viewId, want, joining, write, index, detached)
+      return detachView(viewId, want, joining, write, index, setDetachment)
   }
 }
 
@@ -244,11 +283,11 @@ function detachView(
   joining: EditorBufferJoinSide,
   write: ReconcileWrite,
   index: IndexBuilder,
-  detached: EditorBufferDetachments
+  setDetachment: SetDetachment
 ): string {
   const keptOff = detachedEditorBufferId(viewId)
   write.setRecord(keptOff, joining.record)
-  detached[viewId] = { recordId: keptOff, key: want }
+  setDetachment(viewId, { recordId: keptOff, key: want })
   index.place(viewId, keptOff)
   return keptOff
 }

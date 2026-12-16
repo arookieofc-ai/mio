@@ -1,5 +1,13 @@
 import type { Worktree } from '../../../../../shared/worktree/types'
-import { copyCatalogForReplacement } from '../../catalog-reconciliation/catalog-record-reconciliation'
+import {
+  copyCatalogForReplacement,
+  withCatalogEntry
+} from '../../catalog-reconciliation/catalog-record-reconciliation'
+import {
+  carryWorktreeOwnerToken,
+  hasWorktreeOwnerToken,
+  sameWorktreeRowOwner
+} from './worktree-owner-rows-token'
 
 export type WorktreeOwnerRecord = Pick<
   Worktree,
@@ -26,6 +34,7 @@ export type CatalogIndex<Row extends WorktreeOwnerRecord = WorktreeOwnerRecord> 
   locations: ReadonlyMap<string, Locations>
   readonly rowsByOrdinal?: readonly Row[]
   owners?: ResolvedWorktreeOwnerEntry<Row>[]
+  firstSingleMatch?: { ordinal: number; rows: readonly WorktreeOwnerRecord[] }
   singleMatches?: (readonly WorktreeOwnerRecord[])[]
   matches?: Map<string, readonly WorktreeOwnerRecord[]>
 }
@@ -36,6 +45,10 @@ export function hasWorktreeCatalogIndex(catalog: Catalog): boolean {
   return indexesByCatalog.has(catalog)
 }
 
+function listingRows(listing: Listing): readonly ListedRow[] {
+  return 'worktrees' in listing ? listing.worktrees : listing
+}
+
 function indexWorktreeLocations(
   catalog: Catalog,
   rowsByOrdinal?: WorktreeOwnerRecord[],
@@ -44,8 +57,7 @@ function indexWorktreeLocations(
   const index = new Map<string, Locations>()
   let ordinal = 0
   for (const bucket of buckets) {
-    const listing = catalog[bucket]
-    const rows = 'worktrees' in listing ? listing.worktrees : listing
+    const rows = listingRows(catalog[bucket])
     for (let position = 0; position < rows.length; position++) {
       const row = rows[position]
       rowsByOrdinal?.push(row)
@@ -146,6 +158,40 @@ export function worktreeLocations(catalog: Catalog, id: string): Locations | und
   return getWorktreeLocationIndex(catalog).get(id)
 }
 
+function sameWorktreeLocation(row: ListedRow, next: ListedRow): boolean {
+  return row.path === next.path && sameWorktreeRowOwner(row, next)
+}
+
+export function withIndexedWorktreeListing<Bucket extends Listing>(
+  catalog: Record<string, Bucket>,
+  repoId: string,
+  listing: Bucket
+): Record<string, Bucket> {
+  const next = withCatalogEntry(catalog, repoId, listing)
+  const index = indexesByCatalog.get(catalog)
+  if (
+    (!index && !hasWorktreeOwnerToken(catalog)) ||
+    !Object.prototype.propertyIsEnumerable.call(catalog, repoId)
+  ) {
+    return next
+  }
+  const before = listingRows(catalog[repoId])
+  const after = listingRows(listing)
+  if (
+    before.length === after.length &&
+    before.every((row, position) => {
+      const updated = after[position]
+      return row === updated || sameWorktreeLocation(row, updated)
+    })
+  ) {
+    if (index) {
+      indexesByCatalog.set(next, { locations: index.locations })
+    }
+    carryWorktreeOwnerToken(catalog, next)
+  }
+  return next
+}
+
 export function updateIndexedWorktreeRows<
   Bucket extends Listing,
   Row extends ListedRow,
@@ -182,11 +228,7 @@ export function updateIndexedWorktreeRows<
       } else {
         rows[position] = replacement
       }
-      if (
-        replacement.id !== row.id ||
-        replacement.path !== row.path ||
-        replacement.hostId !== row.hostId
-      ) {
+      if (!sameWorktreeLocation(row, replacement)) {
         indexed = next
         indexesByCatalog.delete(next)
       }
@@ -196,6 +238,7 @@ export function updateIndexedWorktreeRows<
     indexesByCatalog.set(next, {
       locations: getWorktreeLocationIndex(catalog)
     })
+    carryWorktreeOwnerToken(catalog, next)
   }
   return next
 }

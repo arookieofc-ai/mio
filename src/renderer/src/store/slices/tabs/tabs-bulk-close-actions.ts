@@ -6,14 +6,9 @@ import {
 import { buildByIdIndex } from '../../../../../shared/collections/first-row-by-id-index'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
-import { hasEditorFlushHandler } from '@/components/editor/save/flush/editor-pending-flush'
-import { isLastEditorBufferView } from '../editor/buffers/editor-buffer-views'
+import { canBatchCloseEditorTab } from '../editor/tabs/editor-tab-close-target'
+import { editorTabsRetirement } from '../editor/tabs/editor-tab-retirement'
 import {
-  canReleaseEditorFilesTogether,
-  editorTabsRetirement
-} from '../editor/tabs/editor-tab-retirement'
-import {
-  editorContentIsReferenced,
   editorPlacementIndex,
   editorTabWorkspace,
   openFileIndex
@@ -62,7 +57,9 @@ export function createTabsBulkCloseActions(
       }
       const before = get()
       const { tabById } = editorPlacementIndex(before.unifiedTabsByWorktree)
-      const files = openFileIndex(before.openFiles)
+      if (openFileIndex(before.openFiles).size !== before.openFiles.length) {
+        return false
+      }
       const tabs: Tab[] = []
       const ids = new Set<string>()
       for (const id of tabIds) {
@@ -70,28 +67,15 @@ export function createTabsBulkCloseActions(
         if (
           !tab ||
           tab.worktreeId !== worktreeId ||
-          tab.contentType !== 'editor' ||
-          tab.isPinned ||
-          isPendingTab(id) ||
-          (tabs.length > 0 && tabs[0].groupId !== tab.groupId)
-        ) {
-          return false
-        }
-        const file = files.get(tab.entityId)
-        if (
-          file?.mode !== 'edit' ||
-          file.isPreview ||
-          file.readOnly ||
-          editorContentIsReferenced(before, file.id, id) ||
-          !isLastEditorBufferView(before, file.id) ||
-          hasEditorFlushHandler(before, file.id)
+          (tabs.length > 0 && tabs[0].groupId !== tab.groupId) ||
+          !canBatchCloseEditorTab(before, tab)
         ) {
           return false
         }
         tabs.push(tab)
-        ids.add(file.id)
+        ids.add(tab.entityId)
       }
-      if (ids.size !== tabs.length || !canReleaseEditorFilesTogether(before, ids)) {
+      if (ids.size !== tabs.length) {
         return false
       }
       if (!closeEditorBatch(set, get, tabs, 'selection')) {

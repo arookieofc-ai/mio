@@ -12,7 +12,7 @@ import {
   getNativeChatMessageDay,
   getNativeChatMessageTimeFormatter
 } from '../../../../../../shared/native-chat/transcript/messages/native-chat-message-time'
-import type { NativeChatRailItem } from './native-chat-message-rail-items'
+import { nativeChatRailItemIndex, type NativeChatRailItem } from './native-chat-message-rail-items'
 import { filterNativeChatRailItems, nativeChatRailRowDisplay } from './native-chat-rail-filter'
 import { nativeChatRailItemLabel } from './native-chat-rail-item-label'
 import type { NativeChatRailListMode } from './use-native-chat-rail-list-open'
@@ -97,15 +97,20 @@ export function NativeChatRailMessagePanel({
     return () => observer.disconnect()
   }, [])
 
-  let highlightIndex = results.findIndex((result) => result.item.id === highlightId)
+  const resultIds = useMemo(() => results.map(({ item }) => item.id), [results])
+  let highlightIndex =
+    results.length === items.length
+      ? nativeChatRailItemIndex(items, positions, highlightId)
+      : highlightId === null
+        ? -1
+        : resultIds.indexOf(highlightId)
   if (highlightIndex === -1 && results.length > 0) {
-    const active = query.trim() ? -1 : results.findIndex((result) => result.item.id === activeId)
+    const active = query.trim() ? -1 : nativeChatRailItemIndex(items, positions, activeId)
     highlightIndex = active !== -1 ? active : query.trim() ? 0 : results.length - 1
   }
 
   const optionId = (id: string): string => `${panelId}-opt-${encodeURIComponent(id)}`
 
-  const resultIds = useMemo(() => results.map(({ item }) => item.id), [results])
   const { virtualItems, viewportHeight, totalSize, scrollToIndex } = useWindowedCommandVirtualizer({
     itemKeys: resultIds,
     scrollElement: () => listRef.current,

@@ -19,15 +19,21 @@ function mergeVisibleOrderIntoKnownOrder(
   knownIds: readonly string[],
   visibleOrder: readonly string[]
 ): string[] {
-  const uniqueKnownIds = [...new Set(knownIds)]
-  const knownSet = new Set(uniqueKnownIds)
-  const uniqueVisibleOrder = [...new Set(visibleOrder)]
-  const knownVisibleOrder = uniqueVisibleOrder.filter((id) => knownSet.has(id))
-  const visibleSet = new Set(knownVisibleOrder)
+  const knownSet = new Set(knownIds)
+  const visibleSet = new Set(visibleOrder)
+  const knownVisibleOrder: string[] = []
+  const added: string[] = []
+  for (const id of visibleSet) {
+    if (knownSet.has(id)) {
+      knownVisibleOrder.push(id)
+    } else {
+      added.push(id)
+    }
+  }
 
   const merged: string[] = []
   let visibleIndex = 0
-  for (const id of uniqueKnownIds) {
+  for (const id of knownSet) {
     if (visibleSet.has(id)) {
       merged.push(knownVisibleOrder[visibleIndex] ?? id)
       visibleIndex++
@@ -35,8 +41,7 @@ function mergeVisibleOrderIntoKnownOrder(
     }
     merged.push(id)
   }
-  merged.push(...uniqueVisibleOrder.filter((id) => !knownSet.has(id)))
-  return merged
+  return merged.concat(added)
 }
 
 function getManualOrderRank(

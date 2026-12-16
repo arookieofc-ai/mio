@@ -1,6 +1,6 @@
 import { commitSidebarNativeDrop } from './sidebar-drop-commit'
 import {
-  uniqueDraggedIds,
+  getWorktreeDragSelection,
   uniqueDraggedKeys,
   type DraggedWorktreeCopies
 } from './dragged-worktree-copies'
@@ -62,12 +62,10 @@ export function useWorktreeNativeDrag(args: {
       if (!worktreeKey || !sourceGroupKey) {
         return
       }
-      const reorderDraggedCopies = session.getReorderDraggedCopies(draggedCopies)
-      const reorderDraggedIds = uniqueDraggedIds(reorderDraggedCopies)
-      const reorderDraggedKeys = uniqueDraggedKeys(reorderDraggedCopies)
-      const reorderUnitDraggedKeys = session.getReorderUnitDraggedKeys(
+      const selection = getWorktreeDragSelection(
+        session,
+        draggedCopies,
         sourceGroupKey,
-        reorderDraggedKeys,
         worktreeKey
       )
       const rects = scrollRef.current ? session.getRects(sourceGroupKey, [], worktreeKey) : []
@@ -77,10 +75,7 @@ export function useWorktreeNativeDrag(args: {
         sourceGroupKey,
         draggedIds,
         pickedCopies: draggedCopies,
-        draggedCopies: reorderDraggedCopies,
-        reorderDraggedIds,
-        reorderDraggedKeys,
-        reorderUnitDraggedKeys,
+        ...selection,
         rects,
         grab: getWorktreeSidebarDragGrab({
           offsetY: event.clientY - sourceRect.top,

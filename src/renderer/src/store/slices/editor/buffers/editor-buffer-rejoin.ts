@@ -29,8 +29,12 @@ export function staysDetached(
 
 /** Whether a detached view could rejoin its partner now (one side clean, or the partner closed). */
 export function isEditorBufferRejoinDue(state: EditorBufferReconcileState): boolean {
+  const entries = Object.entries(state.editorBufferDetached)
+  if (entries.length === 0) {
+    return false
+  }
   const open = new Set(state.openFiles.map((file) => file.id))
-  return Object.entries(state.editorBufferDetached).some(
+  return entries.some(
     ([viewId, entry]) => open.has(viewId) && !entry.retired && !staysDetached(state, entry, open)
   )
 }

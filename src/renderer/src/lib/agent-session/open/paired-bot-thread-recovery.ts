@@ -1,7 +1,6 @@
 import {
   structuredSessionOpenFailure,
   type StructuredSessionOpenDeps,
-  type StructuredSessionOpenInventoryRecheck,
   type StructuredSessionOpenTarget
 } from '../../../../../shared/agent-session/view/open-structured-agent-session'
 import { getRuntimeEnvironmentConnectionGeneration } from '@/store/slices/runtime-status/runtime-status-connection-generation'
@@ -189,7 +188,7 @@ export function pairedBotThreadRecovery(
     }: {
       worktreeId: string
       sessionId: string
-    }): Promise<StructuredSessionRevealOutcome | StructuredSessionOpenInventoryRecheck> => {
+    }): Promise<StructuredSessionRevealOutcome> => {
       const target = { worktreeId, sessionId }
       try {
         checkConnection()
