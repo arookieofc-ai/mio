@@ -115,7 +115,8 @@ export function createTauriNativeShellApi(): NonNullable<Partial<PreloadApi>['sh
       : Promise.resolve(false)
   const revealNativePath = async (path: string): Promise<ShellOpenLocalPathResult> => {
     try {
-      await invokePlugin('opener', 'reveal_item_in_dir', { path })
+      // tauri-plugin-opener 2.x expects `paths: Vec<PathBuf>` on `reveal_item_in_dir`.
+      await invokePlugin('opener', 'reveal_item_in_dir', { paths: [path] })
       return { ok: true }
     } catch {
       return { ok: false, reason: 'launch-failed' }
