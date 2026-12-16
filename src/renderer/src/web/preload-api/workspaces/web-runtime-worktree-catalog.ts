@@ -2,7 +2,11 @@ import type {
   HostQualifiedKnownWorktreeResult,
   ListKnownWorktreesForExecutionHostArgs
 } from '../../../../../shared/worktree/catalog/detected-worktree-provider-contract'
-import { relativePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
+import {
+  isRuntimePathAbsolute,
+  normalizeRelativePath,
+  relativePathInsideRoot
+} from '../../../../../shared/file-access/cross-platform-path'
 import { runtimeExecutionOwner } from '../../../../../shared/execution-host/local-proxy-runtime-environment'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { DetectedWorktreeListResult, Worktree } from '../../../../../shared/worktree/types'
@@ -163,24 +167,30 @@ export async function resolveRuntimeFilePath(
   useDetectedWorktreeCache = true,
   expectedEnvironmentId = requireActiveEnvironment().id
 ): Promise<{ worktree: Worktree; relativePath: string }> {
-  const worktree = preferredWorktreePath
-    ? await resolveRuntimeWorktreeByPath(
-        preferredWorktreePath,
-        callResult,
-        callEnvelope,
-        useDetectedWorktreeCache,
-        expectedEnvironmentId
-      )
-    : await resolveRuntimeWorktreeByPath(
-        filePath,
-        callResult,
-        callEnvelope,
-        useDetectedWorktreeCache,
-        expectedEnvironmentId
-      )
-  const relativePath = relativePathInsideRoot(worktree.path, filePath)
-  if (relativePath === null) {
+  const worktree = await resolveRuntimeWorktreeByPath(
+    preferredWorktreePath || filePath,
+    callResult,
+    callEnvelope,
+    useDetectedWorktreeCache,
+    expectedEnvironmentId
+  )
+  // Git supplies repo-relative paths only when the caller names the worktree root.
+  const relativePath =
+    preferredWorktreePath &&
+    !isRuntimePathAbsolute(filePath) &&
+    relativePathInsideRoot(worktree.path, preferredWorktreePath) === ''
+      ? normalizeRelativePath(filePath, worktree.path)
+      : relativePathInsideRoot(worktree.path, filePath)
+  if (relativePath === null || (preferredWorktreePath && !isWorktreeFilePath(relativePath))) {
     throw new Error(`File is outside runtime worktree: ${filePath}`)
   }
   return { worktree, relativePath }
+}
+
+function isWorktreeFilePath(path: string): boolean {
+  return (
+    path !== '' &&
+    !/^[a-z]:/i.test(path) &&
+    path.split(/[\\/]/).every((part) => part !== '.' && part !== '..')
+  )
 }
