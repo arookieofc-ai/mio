@@ -6,6 +6,7 @@ import {
   relativePathInsideRoot,
   resolveRuntimePath
 } from '../../../../shared/file-access/cross-platform-path'
+import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
 import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
 import {
@@ -18,7 +19,11 @@ import { findChatDiffTabTitle } from '@/store/native-chat/chat-turn-diffs-focus'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import { buildConcurrentFileOverlap } from '../right-sidebar/source-control/chat-changes/concurrent-file-overlap-model'
-import type { ArchitectureWorkspace } from './architecture-snapshot'
+import { architectureScanRoot, type ArchitectureWorkspace } from './architecture-snapshot'
+import {
+  resolveEffectiveArchitectureWorkspace,
+  type ArchitectureSessionContext
+} from './architecture-session-target'
 
 type Selection = { key: string; turn: string | null }
 type ChangeSet = {
@@ -27,7 +32,12 @@ type ChangeSet = {
   unavailable?: boolean
   turnStarts?: { first: number; last: number }
 }
-type GitChanges = ChangeSet & { head?: string; revision: number; commit: boolean }
+type GitChanges = ChangeSet & {
+  head?: string
+  revision: number
+  commit: boolean
+  workspaceKey: string
+}
 
 function chatId(record: Pick<ChatTurnDiffSessionRecord, 'tabId' | 'sessionId'>) {
   return JSON.stringify([record.tabId, record.sessionId])
@@ -37,12 +47,15 @@ function matchesWorkspace(record: ChatTurnDiffSessionRecord, workspace: Architec
   const context = record.fileLinkContext
   const { target, worktreePath, worktreeId } = workspace
   const host = target.kind === 'environment' ? target.environmentId : null
+  if (!context || context.worktreeId !== worktreeId || context.runtimeEnvironmentId !== host) {
+    return false
+  }
+  if (isFloatingWorkspaceId(worktreeId)) {
+    return true
+  }
   return (
-    context &&
-    context.worktreeId === worktreeId &&
-    context.runtimeEnvironmentId === host &&
     normalizeRuntimePathForComparison(context.worktreePath) ===
-      normalizeRuntimePathForComparison(worktreePath)
+    normalizeRuntimePathForComparison(worktreePath)
   )
 }
 
@@ -128,8 +141,12 @@ async function loadGitChanges(
   }
 }
 
-export function useArchitectureChanges(workspace: ArchitectureWorkspace, reportOpen: boolean) {
-  const { worktreeId, worktreePath, isFolder } = workspace
+export function useArchitectureChanges(
+  workspace: ArchitectureWorkspace,
+  reportOpen: boolean,
+  sessionContext?: ArchitectureSessionContext
+) {
+  const { worktreeId, isFolder } = workspace
   const t = useTranslate()
   const allRecords = useWorktreeChatTurnDiffRecords(worktreeId)
   const records = useMemo(
@@ -140,27 +157,45 @@ export function useArchitectureChanges(workspace: ArchitectureWorkspace, reportO
     [allRecords, workspace]
   )
   const tabs = useAppStore((state) => state.unifiedTabsByWorktree[worktreeId])
+  const launchDirectories = useAppStore((state) => state.structuredSessionLaunchDirectoryByTabId)
   const [selection, setSelection] = useState<Selection>(() => {
     const focus = useAppStore.getState().architectureFocus
     if (focus?.worktreeId === worktreeId) {
       return { key: chatId(focus), turn: focus.turnKey }
     }
-    const record =
-      records.find((item) => item.tabId === getLastFocusedChatTabId(worktreeId)) ?? records[0]
+    const preferredTabId = sessionContext?.focusedChatTabId ?? getLastFocusedChatTabId(worktreeId)
+    const record = records.find((item) => item.tabId === preferredTabId) ?? records[0]
     return { key: record ? chatId(record) : isFolder ? 'overview' : 'working', turn: null }
   })
   const { key, turn } = selection
   const commit = key === 'commit'
   const isGit = commit || key === 'working'
+  const record = records.find((item) => chatId(item) === key)
+  const effectiveWorkspace = useMemo(
+    () =>
+      resolveEffectiveArchitectureWorkspace({
+        workspace,
+        sessionContext,
+        isGit,
+        scopeKey: key,
+        turn,
+        record,
+        tabs,
+        launchDirectories
+      }),
+    [isGit, key, launchDirectories, record, sessionContext, tabs, turn, workspace]
+  )
+  const effectiveScanRoot = architectureScanRoot(effectiveWorkspace)
   const [revision, refresh] = useState(0)
   const [git, setGit] = useState<GitChanges>()
   const request = useRef(0)
   const readGit = useCallback(
     async (signal: AbortSignal): Promise<GitChanges> => {
       const token = ++request.current
-      const result: GitChanges = await loadGitChanges(workspace, commit, signal).then(
-        (value) => ({ ...value, commit, revision }),
-        () => ({ files: [], truncated: false, unavailable: true, commit, revision })
+      const workspaceKey = effectiveWorkspace.key
+      const result: GitChanges = await loadGitChanges(effectiveWorkspace, commit, signal).then(
+        (value) => ({ ...value, commit, revision, workspaceKey }),
+        () => ({ files: [], truncated: false, unavailable: true, commit, revision, workspaceKey })
       )
       signal.throwIfAborted()
       if (request.current === token) {
@@ -168,26 +203,29 @@ export function useArchitectureChanges(workspace: ArchitectureWorkspace, reportO
       }
       return result
     },
-    [workspace, commit, revision]
+    [effectiveWorkspace, commit, revision]
   )
   useEffect(() => {
-    if (isFolder) {
+    if (effectiveWorkspace.isFolder) {
       return
     }
     const controller = new AbortController()
     void readGit(controller.signal).catch(() => undefined)
     return () => controller.abort()
-  }, [isFolder, readGit])
-  const record = records.find((item) => chatId(item) === key)
+  }, [effectiveWorkspace.isFolder, readGit])
+  const gitCurrent =
+    git?.workspaceKey === effectiveWorkspace.key &&
+    git.commit === commit &&
+    git.revision === revision
   const data = useMemo<ChangeSet | null>(() => {
     if (key === 'overview') {
       return { files: [], truncated: false }
     }
     if (isGit) {
-      return git?.commit === commit && git.revision === revision ? git : null
+      return gitCurrent ? git : null
     }
-    return sessionChanges(record, turn, worktreePath)
-  }, [key, isGit, git, commit, revision, record, turn, worktreePath])
+    return sessionChanges(record, turn, effectiveScanRoot)
+  }, [key, isGit, git, gitCurrent, record, turn, effectiveScanRoot])
   const overlaps = useMemo(() => {
     if (!reportOpen || !record || records.length < 2) {
       return undefined
@@ -196,14 +234,14 @@ export function useArchitectureChanges(workspace: ArchitectureWorkspace, reportO
       currentTabId: record.tabId,
       currentSessionId: record.sessionId,
       records,
-      rootPath: worktreePath
+      rootPath: effectiveScanRoot
     })
     return new Map(
       overlap.files
         .filter((file) => file.currentTabFile)
         .map((file) => [file.canonicalPath, file.peerTouches.length])
     )
-  }, [reportOpen, record, records, worktreePath])
+  }, [reportOpen, record, records, effectiveScanRoot])
   const scopes = records.map((item, index) => ({
     key: chatId(item),
     label: t('architecture.chat', 'Agent · {{name}}', {
@@ -235,6 +273,7 @@ export function useArchitectureChanges(workspace: ArchitectureWorkspace, reportO
       })
       .toReversed() ?? []
   return {
+    workspace: effectiveWorkspace,
     data,
     overlaps,
     turnNumber:
@@ -243,18 +282,18 @@ export function useArchitectureChanges(workspace: ArchitectureWorkspace, reportO
         : undefined,
     sessionNumber: record ? records.indexOf(record) + 1 : undefined,
     async prepareSnapshot(signal: AbortSignal) {
-      if (isFolder) {
+      if (effectiveWorkspace.isFolder) {
         return { data, head: undefined }
       }
       const result = await readGit(signal)
       return { data: isGit ? result : data, head: result.head }
     },
-    ready: isFolder || (git?.revision === revision && git.commit === commit),
+    ready: effectiveWorkspace.isFolder || gitCurrent,
     selection,
     scopes,
     turns,
     setSelection,
-    head: git?.head,
+    head: gitCurrent ? git?.head : undefined,
     isGit,
     refresh: () => refresh((value) => value + 1)
   }

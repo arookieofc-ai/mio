@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
+import { getFolderWorkspaceWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import {
   getRuntimePathBasename,
   relativePathInsideRoot,
@@ -14,6 +15,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
+import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { useFocusedChatTurnDiffs } from '@/store/native-chat/chat-turn-diffs-focus'
 import { useWorktreeRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
 import {
   getRuntimeEnvironmentRevision,
@@ -29,8 +32,17 @@ import { ArchitectureView } from './ArchitectureView'
 import { SnapshotComparison } from './SnapshotComparison'
 import { ImpactReportView } from './ImpactReportView'
 import type { ArchitectureSection } from './ArchitectureSections'
-import type { ArchitectureWorkspace } from './architecture-snapshot'
-import { useArchitectureChanges } from './use-architecture-changes'
+import {
+  architectureScanRoot,
+  buildArchitectureWorkspaceKey,
+  type ArchitectureWorkspace
+} from './architecture-snapshot'
+import {
+  nestedExcludePathsForScan,
+  type ArchitectureCandidateWorktree,
+  type ArchitectureSessionContext
+} from './architecture-session-target'
+import { useArchitectureChanges, type ArchitectureChanges } from './use-architecture-changes'
 import { useArchitectureSnapshot } from './use-architecture-snapshot'
 
 export default function ArchitecturePage() {
@@ -39,41 +51,139 @@ export default function ArchitecturePage() {
   const worktree = useActiveWorktree()
   const repo = useActiveRepo()
   const target = useWorktreeRuntimeTarget(worktree?.id)
+  const allWorktrees = useAllWorktrees()
+  const detectedWorktreesByRepo = useAppStore((state) => state.detectedWorktreesByRepo)
+  const folderWorkspaces = useAppStore((state) => state.folderWorkspaces)
+  const repos = useAppStore((state) => state.repos)
+  const launchDirectories = useAppStore((state) => state.structuredSessionLaunchDirectoryByTabId)
+  const focus = useAppStore((state) => state.architectureFocus)
+  const activeWorktreeId = worktree?.id ?? null
+  const tabs = useAppStore((state) =>
+    activeWorktreeId ? state.unifiedTabsByWorktree[activeWorktreeId] : undefined
+  )
+  const focusedChat = useFocusedChatTurnDiffs(activeWorktreeId, Boolean(activeWorktreeId))
   const pairingRevision = useSyncExternalStore(onRuntimeEnvironmentRevisionsPublished, () =>
     target?.kind === 'environment' ? getRuntimeEnvironmentRevision(target.environmentId) : undefined
   )
+  const knownWorktrees = useMemo((): ArchitectureCandidateWorktree[] => {
+    const folderRepoIds = new Set(repos.filter(isFolderRepo).map((item) => item.id))
+    const seen = new Set<string>()
+    const candidates: ArchitectureCandidateWorktree[] = []
+    const add = (candidate: ArchitectureCandidateWorktree) => {
+      if (!candidate.path) {
+        return
+      }
+      const dedupeKey = `${candidate.hostId ?? 'local'}::${candidate.id}`
+      if (seen.has(dedupeKey)) {
+        return
+      }
+      seen.add(dedupeKey)
+      candidates.push(candidate)
+    }
+    for (const item of allWorktrees) {
+      add({
+        id: item.id,
+        path: item.path,
+        hostId: item.hostId,
+        instanceId: item.instanceId,
+        displayName: item.displayName,
+        isFolder: parseWorkspaceKey(item.id)?.type === 'folder' || folderRepoIds.has(item.repoId)
+      })
+    }
+    for (const listing of Object.values(detectedWorktreesByRepo)) {
+      for (const item of listing.worktrees) {
+        add({
+          id: item.id,
+          path: item.path,
+          hostId: item.hostId,
+          instanceId: item.instanceId,
+          displayName: item.displayName,
+          isFolder: parseWorkspaceKey(item.id)?.type === 'folder' || folderRepoIds.has(item.repoId)
+        })
+      }
+    }
+    for (const folder of folderWorkspaces) {
+      const folderWorktree = getFolderWorkspaceWorktree(folder)
+      add({
+        id: folderWorktree.id,
+        path: folderWorktree.path,
+        hostId: folderWorktree.hostId,
+        instanceId: folderWorktree.instanceId,
+        displayName: folderWorktree.displayName,
+        isFolder: true
+      })
+    }
+    return candidates
+  }, [allWorktrees, detectedWorktreesByRepo, folderWorkspaces, repos])
   const isFolder =
     parseWorkspaceKey(worktree?.id ?? '')?.type === 'folder' ||
     Boolean(repo && repo.id === worktree?.repoId && isFolderRepo(repo))
   const { id, path, hostId, instanceId, displayName } = worktree ?? {}
-  const workspace = useMemo((): ArchitectureWorkspace | null => {
-    if (
-      !id ||
-      !path ||
-      isFloatingWorkspaceId(id) ||
-      !target ||
-      (target.kind === 'environment' && pairingRevision === undefined)
-    ) {
+  const floatingLaunchDir = useMemo(() => {
+    if (!id || !isFloatingWorkspaceId(id) || target?.kind !== 'local') {
       return null
     }
-    const key = `mio.architecture.v1.${JSON.stringify([
+    const tabId = focus?.worktreeId === id ? focus.tabId : focusedChat.tabId
+    if (!tabId) {
+      return null
+    }
+    const pinned = launchDirectories[tabId]
+    if (!pinned?.launchDirectory) {
+      return null
+    }
+    const tab = tabs?.find((item) => item.id === tabId)
+    return !tab?.entityId || pinned.sessionId === tab.entityId ? pinned.launchDirectory : null
+  }, [focus, focusedChat.tabId, id, launchDirectories, tabs, target?.kind])
+  const workspace = useMemo((): ArchitectureWorkspace | null => {
+    if (!id || !target || (target.kind === 'environment' && pairingRevision === undefined)) {
+      return null
+    }
+    const isFloating = isFloatingWorkspaceId(id)
+    const effectivePath = isFloating ? floatingLaunchDir : path
+    if (!effectivePath) {
+      return null
+    }
+    const key = buildArchitectureWorkspaceKey({
       hostId,
       target,
-      id,
+      worktreeId: id,
       instanceId,
-      path,
+      worktreePath: effectivePath,
+      scanPath: effectivePath,
       pairingRevision
-    ])}`
+    })
     return {
       worktreeId: id,
-      worktreePath: path,
-      name: displayName || getRuntimePathBasename(path),
+      worktreePath: effectivePath,
+      scanPath: effectivePath,
+      excludePaths: nestedExcludePathsForScan(effectivePath, knownWorktrees, hostId),
+      name: (isFloating ? null : displayName) || getRuntimePathBasename(effectivePath),
       target,
-      isFolder,
+      isFolder: isFolder || isFloating,
       key,
       pairingRevision
     }
-  }, [id, path, displayName, hostId, instanceId, target, isFolder, pairingRevision])
+  }, [
+    displayName,
+    floatingLaunchDir,
+    hostId,
+    id,
+    instanceId,
+    isFolder,
+    knownWorktrees,
+    pairingRevision,
+    path,
+    target
+  ])
+  const sessionContext = useMemo(
+    (): ArchitectureSessionContext => ({
+      hostId,
+      instanceId,
+      knownWorktrees,
+      focusedChatTabId: focusedChat.tabId
+    }),
+    [focusedChat.tabId, hostId, instanceId, knownWorktrees]
+  )
   if (!workspace) {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-3 text-sm">
@@ -94,33 +204,77 @@ export default function ArchitecturePage() {
       </div>
     )
   }
-  return <WorkspaceArchitecture key={workspace.key} workspace={workspace} onClose={close} />
+  return (
+    <WorkspaceArchitecture
+      key={workspace.key}
+      workspace={workspace}
+      sessionContext={sessionContext}
+      onClose={close}
+    />
+  )
 }
 
 function WorkspaceArchitecture({
   workspace,
+  sessionContext,
   onClose
 }: {
   workspace: ArchitectureWorkspace
+  sessionContext: ArchitectureSessionContext
   onClose: () => void
 }) {
-  const t = useTranslate()
   const [section, setSection] = useState<ArchitectureSection>(() =>
     useAppStore.getState().architectureFocus?.worktreeId === workspace.worktreeId ? 'report' : 'map'
   )
   const [moduleId, selectModule] = useState<string>()
-  const changes = useArchitectureChanges(workspace, section === 'report')
-  const { worktreeId, worktreePath: root, target, pairingRevision } = workspace
+  const changes = useArchitectureChanges(workspace, section === 'report', sessionContext)
+  return (
+    <ArchitectureWorkspacePanel
+      key={changes.workspace.key}
+      workspace={changes.workspace}
+      changes={changes}
+      section={section}
+      moduleId={moduleId}
+      onSelectModule={selectModule}
+      onSelectSection={(next) => {
+        selectModule(undefined)
+        setSection(next)
+      }}
+      onClose={onClose}
+    />
+  )
+}
+
+function ArchitectureWorkspacePanel({
+  workspace,
+  changes,
+  section,
+  moduleId,
+  onSelectModule,
+  onSelectSection,
+  onClose
+}: {
+  workspace: ArchitectureWorkspace
+  changes: ArchitectureChanges
+  section: ArchitectureSection
+  moduleId: string | undefined
+  onSelectModule: (id: string | undefined) => void
+  onSelectSection: (section: ArchitectureSection) => void
+  onClose: () => void
+}) {
+  const t = useTranslate()
+  const { worktreeId, worktreePath, target, pairingRevision } = workspace
+  const scanRoot = architectureScanRoot(workspace)
   const generation = useArchitectureSnapshot(workspace, changes)
   const { snapshot, history, error } = generation
   const viewKey = `${snapshot?.created}-${changes.selection.key}-${changes.selection.turn}`
   function open(source: ArchitectureSource) {
-    const file = resolveRuntimePath(root, source.path)
-    const context = { worktreeId, root, target }
-    if (
-      !relativePathInsideRoot(root, file) ||
-      !isCurrentEditorSourceWorkspace(context, pairingRevision)
-    ) {
+    const file = resolveRuntimePath(scanRoot, source.path)
+    const context = { worktreeId, root: worktreePath, target }
+    const authorized = isFloatingWorkspaceId(worktreeId)
+      ? target.kind === 'local'
+      : isCurrentEditorSourceWorkspace(context, pairingRevision)
+    if (!relativePathInsideRoot(scanRoot, file) || !authorized) {
       toast.error(
         t('architecture.outside', 'The file is outside this workspace or the host has changed.')
       )
@@ -137,15 +291,12 @@ function WorkspaceArchitecture({
         changes={changes}
         generation={generation}
         section={section}
-        onSelect={(next) => {
-          selectModule(undefined)
-          setSection(next)
-        }}
+        onSelect={onSelectSection}
       />
       {snapshot && section === 'compare' ? (
         <SnapshotComparison
           key={snapshot.created}
-          root={root}
+          root={scanRoot}
           history={history}
           onOpen={open}
           pin={generation.pin}
@@ -154,14 +305,14 @@ function WorkspaceArchitecture({
       ) : snapshot && section === 'report' ? (
         <ImpactReportView
           key={viewKey}
-          root={root}
+          root={scanRoot}
           history={history}
           changes={changes}
           onOpen={open}
-          onCompare={() => setSection('compare')}
+          onCompare={() => onSelectSection('compare')}
           onModule={(id) => {
-            selectModule(id)
-            setSection('map')
+            onSelectModule(id)
+            onSelectSection('map')
           }}
           copyText={(text) => window.api.ui.writeClipboardText(text)}
         />
@@ -170,7 +321,7 @@ function WorkspaceArchitecture({
           key={viewKey}
           initialModule={moduleId}
           snapshot={snapshot}
-          root={root}
+          root={scanRoot}
           data={changes.data}
           head={changes.head}
           overview={changes.selection.key === 'overview'}
