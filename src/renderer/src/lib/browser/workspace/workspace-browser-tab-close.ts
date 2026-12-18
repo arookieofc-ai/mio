@@ -11,7 +11,12 @@ const REFUSED_CLOSE_PLAN: BrowserWorkspaceTabClosePlan = {
   removesVisibleTab: false
 }
 
-export function closeWorkspaceBrowserTab(worktreeId: string, workspaceId: string, tabId?: string) {
+export function closeWorkspaceBrowserTab(
+  worktreeId: string,
+  workspaceId: string,
+  tabId?: string,
+  options?: { force?: boolean }
+) {
   const state = useAppStore.getState()
   const { closeBrowserTab, closeUnifiedTab } = state
   const owner = runtimeEnvironmentIdForWorkspaceOwner(state, { workspaceId: worktreeId })
@@ -28,7 +33,8 @@ export function closeWorkspaceBrowserTab(worktreeId: string, workspaceId: string
     worktreeId,
     workspaceId,
     visibleTabId: tabId ?? workspaceId,
-    focusedEnvironmentId: owner.kind === 'resolved' ? owner.environmentId : null
+    focusedEnvironmentId: owner.kind === 'resolved' ? owner.environmentId : null,
+    force: options?.force === true
   })
   // Cleanup closes must preserve workspace selection at both teardown sites.
   const cleanupOptions =

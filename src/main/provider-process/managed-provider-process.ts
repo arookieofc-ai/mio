@@ -17,6 +17,7 @@ import {
 } from './provider-process-teardown'
 import type { DescendantTreeVerdict } from '../pty/process-retirement/pty-descendant-exit-verification'
 import { providerSpawnAbsence, type ProviderSpawnAbsence } from './provider-executable-missing'
+import type { ProviderProcessExit } from './managed-provider-process-exit'
 import {
   acceptProviderWriterClose,
   closeProviderProcess,
@@ -29,15 +30,7 @@ import {
 
 export const STDERR_TAIL_MAX_CHARS = 8192
 
-export type ProviderProcessExit = {
-  code: number | null
-  signal: NodeJS.Signals | null
-  processless: boolean
-  /** Root absence is known independently of the missing CLI wait status. */
-  outcomeLost?: true
-  /** The CLI's native owner ended without reporting it, as when both are killed from outside Mio. */
-  ownerLost?: true
-}
+export type { ProviderProcessExit, ProviderRelayStopReason } from './managed-provider-process-exit'
 
 type ManagedProviderProcessOptions = {
   site: string
