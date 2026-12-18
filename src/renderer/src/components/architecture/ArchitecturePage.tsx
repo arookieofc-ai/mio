@@ -15,6 +15,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
 import { useActiveWorktree } from '@/store/workspaces/selection/use-selected-worktree'
+import {
+  selectDetectedWorktreesByRepo,
+  selectFolderWorkspaces
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useFocusedChatTurnDiffs } from '@/store/native-chat/chat-turn-diffs-focus'
 import { useWorktreeRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
@@ -52,8 +56,8 @@ export default function ArchitecturePage() {
   const repo = useActiveRepo()
   const target = useWorktreeRuntimeTarget(worktree?.id)
   const allWorktrees = useAllWorktrees()
-  const detectedWorktreesByRepo = useAppStore((state) => state.detectedWorktreesByRepo)
-  const folderWorkspaces = useAppStore((state) => state.folderWorkspaces)
+  const detectedWorktreesByRepo = useAppStore(selectDetectedWorktreesByRepo)
+  const folderWorkspaces = useAppStore(selectFolderWorkspaces)
   const repos = useAppStore((state) => state.repos)
   const launchDirectories = useAppStore((state) => state.structuredSessionLaunchDirectoryByTabId)
   const focus = useAppStore((state) => state.architectureFocus)
