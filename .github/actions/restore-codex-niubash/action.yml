@@ -1,5 +1,10 @@
 name: Prepare Codex Niubash runtime
 description: Restore or build the Windows Codex runtime from the pinned source and patch.
+inputs:
+  gh-token:
+    description: Optional GitHub token used to reuse a verified Codex Niubash artifact from a previous release when the Actions cache misses.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -9,7 +14,23 @@ runs:
       with:
         path: .cache/codex-niubash/bundles
         key: codex-niubash-windows-x64-v1-${{ hashFiles('config/scripts/miod-distribution/prebuilds/codex-niubash/**') }}
-    - name: Prepare the pinned runtime
+    - name: Verify cached runtime
+      id: verify-cache
+      shell: bash
+      continue-on-error: true
+      run: node config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs verify
+    - name: Reuse verified runtime from previous release
+      id: reuse-release
+      if: steps.verify-cache.outcome != 'success' && inputs.gh-token != ''
+      shell: bash
+      continue-on-error: true
+      env:
+        GH_TOKEN: ${{ inputs.gh-token }}
+      run: |
+        bash config/scripts/miod-distribution/prebuilds/reuse-codex-niubash-release.sh
+        node config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs unpack out/codex-niubash-release
+    - name: Build the pinned runtime
+      if: steps.verify-cache.outcome != 'success' && steps.reuse-release.outcome != 'success'
       shell: pwsh
       run: node config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs
     - name: Save the pinned runtime

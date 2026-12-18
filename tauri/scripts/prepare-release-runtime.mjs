@@ -1,3 +1,4 @@
+import { stageCodexNiubashBundle } from '../../config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs'
 import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/prebuilds/stage-openidea-server.mjs'
 import { stageMiodTemplate } from '../../config/scripts/miod-distribution/template/build-miod-template.mjs'
 import { verifyPackagedMiodTemplate } from '../../config/scripts/miod-distribution/template/verify-packaged-miod-template.cjs'
@@ -52,6 +53,9 @@ if (process.env.MIO_MIOD_TEMPLATE_PATH) {
   stageMiodTemplate(templateParent, { [target]: join(root, 'out', 'miod') })
 }
 await stageOpenIdeaServer(miodSlot, target)
+if (target === 'win32-x64') {
+  await stageCodexNiubashBundle(miodSlot)
+}
 
 // Why fail loudly here: the packaged admin probe and miod CLI slot both run
 // `miod/bin/mio.exe` from the resources bundle, and a bundle without it would

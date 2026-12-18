@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: main-installers-${{ github.ref }}
@@ -46,6 +47,9 @@ jobs:
         with:
           path: .cache/openidea-build/*/x86_64-pc-windows-msvc/bin/openidea-server.exe
           key: ${{ steps.openidea-cache.outputs.cache-primary-key }}
+      - uses: ./.github/actions/restore-codex-niubash
+        with:
+          gh-token: ${{ github.token }}
       - name: Build Windows installer
         run: pnpm run build:tauri --bundles nsis
       - name: Verify and stage installer

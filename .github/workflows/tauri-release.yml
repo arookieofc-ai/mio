@@ -154,6 +154,64 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  reuse-codex-niubash:
+    needs: release-version
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      hit: ${{ steps.upload.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check previous releases for a matching Codex Niubash runtime
+        id: restore
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash config/scripts/miod-distribution/prebuilds/reuse-codex-niubash-release.sh
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: steps.restore.outcome == 'success'
+        with:
+          name: codex-niubash-verified
+          path: out/codex-niubash-release/codex-niubash-*
+          if-no-files-found: error
+          compression-level: 0
+
+  codex-niubash:
+    needs: [release-version, reuse-codex-niubash]
+    if: needs.reuse-codex-niubash.outputs.hit != 'true' && (github.event_name == 'push' || inputs.publish)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.99.1
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          node-version: '24'
+      - uses: ./.github/actions/restore-codex-niubash
+      - name: Package pinned Windows Codex Niubash runtime
+        shell: pwsh
+        run: node config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs pack out/codex-niubash-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codex-niubash-windows-x86_64
+          path: out/codex-niubash-release/codex-niubash-*
+          if-no-files-found: error
+          compression-level: 0
+
   server-template:
     needs: release-version
     if: github.event_name == 'push' || inputs.publish
@@ -165,11 +223,13 @@ jobs:
       ref: ${{ github.sha }}
 
   build:
-    needs: [release-version, reuse-ide, ide-service, server-template]
+    needs:
+      [release-version, reuse-ide, ide-service, reuse-codex-niubash, codex-niubash, server-template]
     if: >-
       !cancelled() && needs.release-version.result == 'success' &&
       needs.server-template.result == 'success' &&
-      (needs.reuse-ide.outputs.hit == 'true' || needs.ide-service.result == 'success')
+      (needs.reuse-ide.outputs.hit == 'true' || needs.ide-service.result == 'success') &&
+      (needs.reuse-codex-niubash.outputs.hit == 'true' || needs.codex-niubash.result == 'success')
     env:
       MIO_MIOD_TEMPLATE_PATH: out/miod-template
     strategy:
@@ -218,6 +278,16 @@ jobs:
         uses: ./.github/actions/prepare-windows-cli-launcher
         with:
           arches: x64
+      - if: runner.os == 'Windows'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: codex-niubash-*
+          path: out/codex-niubash-release
+          merge-multiple: true
+      - if: runner.os == 'Windows'
+        name: Prepare the verified Codex Niubash runtime
+        shell: pwsh
+        run: node config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs unpack out/codex-niubash-release
       - if: runner.os == 'Linux'
         name: Keep bundled runtime binaries intact
         run: echo 'NO_STRIP=1' >> "$GITHUB_ENV"
