@@ -1,52 +1,30 @@
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
-import { mayHoldAgentReferences } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
-import { useCallback, useMemo, type RefObject } from 'react'
-import { useNativeChatViewState } from '../../pane/ownership/native-chat-view-memory'
-import { translate } from '@/i18n/i18n'
-import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
+import { useCallback, type RefObject } from 'react'
+import { useNativeChatViewGuard } from '../../pane/ownership/native-chat-view-memory'
 import type { NativeChatComposerSendIntent } from './native-chat-composer-send-intent'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { NativeChatStructuredComposerSend } from './use-native-chat-structured-composer-send'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import { nativeChatImagesHoldSend } from '../../attachments/chips/native-chat-image-reattach'
-import {
-  clearNativeChatComposerDraftIfUnchanged,
-  readNativeChatComposerDraft
-} from '../../drafts/native-chat-composer-draft-store'
+import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 import {
   isBareStructuredAgentSessionGoalCommand,
   isStructuredAgentSessionHostCommand
 } from '../../../../../../shared/agent-session/view/structured-agent-session-composer'
-import {
-  structuredAgentSessionGoalObjective,
-  structuredAgentSessionModePickDraft,
-  structuredAgentSessionPickEntersGoalMode
-} from '../../../../../../shared/agent-session/view/structured-agent-session-goal-mode'
-import { agentSessionInteractionCommand } from '../../../../../../shared/agent-session/options/permissions/agent-session-interaction-mode'
 import { hasWorkflowMention } from '../editor/native-chat-workflow-reference'
 import { promptHasInteractionModeSkill } from '../editor/native-chat-prompt-document'
 import type { NativeChatResumeCommand } from '../pickers/use-native-chat-resume-command'
-import { runSessionOptionSurfaceCall } from '../../session/options/controls/native-chat-session-option-surface-call'
-import {
-  writeNativeChatComposerText,
-  type NativeChatComposerInput
-} from '../editor/native-chat-composer-input'
-
+import type { NativeChatComposerInput } from '../editor/native-chat-composer-input'
 import {
   admitNativeChatPastedText,
   resolveNativeChatPastedText
 } from '../../paste/native-chat-composer-pasted-text-references'
+import {
+  useNativeChatComposerGoalMode,
+  type NativeChatComposerGoalMode
+} from './use-native-chat-composer-goal-mode'
 
-export type NativeChatComposerGoalMode = {
-  /** True while the draft is an objective rather than a message. */
-  active: boolean
-  exit: () => void
-  /** Mode commands apply immediately instead of becoming draft text. */
-  interceptPick: <TItem extends NativeChatPickerItem>(
-    pick: (item: TItem) => void
-  ) => (item: TItem) => void
-}
+export type { NativeChatComposerGoalMode } from './use-native-chat-composer-goal-mode'
 
 /** Reuse goal entry for host controls and native commands, preserving each submission path. */
 export function useNativeChatComposerSubmit(args: {
@@ -63,7 +41,7 @@ export function useNativeChatComposerSubmit(args: {
   /** The draft names a bot chat that can't take it (or isn't checked yet): Enter keeps it. */
   held?: boolean
   /** An optional-prompt action still passes the shared paste and attachment admission. */
-  submitEmpty?: () => void
+  submitEmpty?: () => void | Promise<unknown>
   sendPty: () => void
   sendStructured: NativeChatStructuredComposerSend
   /** Commands Mio owns, like `/resume`; `consume` true means the draft never reaches the agent. */
@@ -74,6 +52,7 @@ export function useNativeChatComposerSubmit(args: {
   send: (intent?: NativeChatComposerSendIntent) => void
   goalMode: NativeChatComposerGoalMode
   messageDelivery: boolean
+  submitting: boolean
 } {
   const { caret, disabled, draft, draftScopeKey, imageAttachments, sendPty, sendStructured } = args
   const { consumeWorkflow, workflowDisabled } = args
@@ -81,137 +60,51 @@ export function useNativeChatComposerSubmit(args: {
   const { agent, mioCommands, setCaret, setDraft, structuredTransport, submitEmpty, textareaRef } =
     args
   const threadGoal = structuredTransport?.threadGoal
-  // Goal entry is part of the draft: it survives the chat view being released.
-  const [entered, setEntered] = useNativeChatViewState(`goal-entry:${draftScopeKey}`, false)
-  const active = entered && structuredTransport !== undefined
-
-  const interceptPick = useCallback(
-    <TItem extends NativeChatPickerItem>(pick: (item: TItem) => void) =>
-      (item: TItem) => {
-        const mode =
-          item.kind === 'command' && item.mioOwned
-            ? agentSessionInteractionCommand(agent ?? '', item.token)
-            : null
-        const modePick =
-          mode !== null &&
-          structuredTransport?.optionSnapshot.some((entry) => entry.id === 'interactionMode')
-        if (
-          !structuredTransport ||
-          (!modePick && !structuredAgentSessionPickEntersGoalMode(item, threadGoal !== undefined))
-        ) {
-          pick(item)
-          return
-        }
-        const input = textareaRef.current
-        const next = structuredAgentSessionModePickDraft(
-          input?.value ?? draft,
-          input?.selectionStart ?? caret,
-          item
-        )
-        if (!next) {
-          return
-        }
-        if (modePick && mode !== null) {
-          if (!structuredTransport.optionsSurface.admits?.('interactionMode', mode)) {
-            input?.focus()
-            return
-          }
-          runSessionOptionSurfaceCall(
-            mode,
-            () => undefined,
-            () => structuredTransport.optionsSurface.setOption('interactionMode', mode)
-          )
-        }
-        setDraft(next.draft)
-        if (input) {
-          writeNativeChatComposerText(input, next.draft, next.caret)
-        }
-        setCaret(next.caret)
-        if (!modePick) {
-          setEntered(true)
-        }
-      },
-    [
-      agent,
-      caret,
-      draft,
-      setCaret,
-      setDraft,
-      setEntered,
-      structuredTransport,
-      textareaRef,
-      threadGoal
-    ]
+  // One composer submission at a time: synchronous read blocks rapid Enter bursts before re-render.
+  const [submitting, setSubmitting, readSubmitting] = useNativeChatViewGuard(
+    `composer-submitting:${draftScopeKey}`,
+    false
   )
-
-  // Native goals keep the ordinary sender's paste admission and clearing; host goals clear only an unchanged draft.
-  const setGoal = useCallback(
-    (intent?: NativeChatComposerSendIntent) => {
-      const submitted = readNativeChatComposerDraft(draftScopeKey)
-      // A host goal is one line; a provider /goal is sent as a message, so its notes keep their own lines.
-      const objective = structuredAgentSessionGoalObjective(
-        threadGoal || mayHoldAgentReferences(draft)
-          ? serializeNativeChatAgentReferences(
-              draft,
-              submitted.document,
-              submitted.pastedTextFiles,
-              threadGoal ? 'goal' : 'message'
-            )
-          : draft
-      )
-      if (!structuredTransport || objective === '') {
-        return
-      }
-      if (imageAttachments.length > 0) {
-        structuredTransport.onError(
-          translate(
-            'components.native-chat.goal.attachmentsUnsupported',
-            'Remove attachments before setting a goal.'
-          )
-        )
-        return
-      }
-      if (!threadGoal) {
-        void sendStructured(`/goal ${objective}`, [], intent).then((accepted) => {
-          // Goal entry belongs to the draft, not the view: clear it even if the view was released meanwhile.
-          if (accepted && readNativeChatComposerDraft(draftScopeKey).text === '') {
-            setEntered(false)
-          }
-        })
-        return
-      }
-      structuredTransport.onSubmitted?.()
-      const isCurrent = structuredTransport.capturePresentation()
-      void threadGoal.setObjective(objective).then((accepted) => {
-        if (!accepted) {
-          return
-        }
-        if (!clearNativeChatComposerDraftIfUnchanged(draftScopeKey, submitted)) {
-          return
-        }
-        setEntered(false)
-        if (isCurrent()) {
-          structuredTransport.onError(null)
-          setCaret(0)
-        }
+  const trackSubmit = useCallback(
+    (promise: Promise<unknown>) => {
+      setSubmitting(true)
+      void promise.finally(() => {
+        setSubmitting(false)
       })
     },
-    [
-      draft,
-      draftScopeKey,
-      imageAttachments.length,
-      sendStructured,
-      setCaret,
-      setEntered,
-      structuredTransport,
-      threadGoal
-    ]
+    [setSubmitting]
   )
+  const { goalMode, enterGoalMode, setGoal } = useNativeChatComposerGoalMode({
+    agent,
+    caret,
+    draft,
+    draftScopeKey,
+    imageAttachments,
+    readSubmitting,
+    sendStructured,
+    setCaret,
+    setDraft,
+    structuredTransport,
+    textareaRef,
+    trackSubmit
+  })
 
   const workflowSelected =
     draft.includes('@') && hasWorkflowMention(readNativeChatComposerDraft(draftScopeKey).document)
   const send = useCallback(
     (intent?: NativeChatComposerSendIntent) => {
+      if (readSubmitting()) {
+        return
+      }
+      const currentDraft = readNativeChatComposerDraft(draftScopeKey)
+      // A burst of Enters before React commits a clear must not resend the stale closure draft.
+      if (
+        (draft !== '' || imageAttachments.length > 0) &&
+        currentDraft.text === '' &&
+        currentDraft.images.length === 0
+      ) {
+        return
+      }
       if (!workflowSelected && mioCommands?.consume(draft)) {
         return
       }
@@ -231,7 +124,7 @@ export function useNativeChatComposerSubmit(args: {
         workflowSelected &&
         consumeWorkflow?.(
           draft,
-          Boolean(active || disabled || workflowDisabled),
+          Boolean(goalMode.active || disabled || workflowDisabled),
           imageAttachments.length > 0
         )
       ) {
@@ -241,25 +134,28 @@ export function useNativeChatComposerSubmit(args: {
         // Bare /goal always enters goal mode; even there it must not become an objective.
         setDraft('')
         setCaret(0)
-        setEntered(true)
-      } else if (active) {
+        enterGoalMode()
+      } else if (goalMode.active) {
         if (!disabled) {
           setGoal(intent)
         }
       } else if (!structuredTransport) {
         sendPty()
       } else if (!disabled && draft.trim() === '' && imageAttachments.length === 0) {
-        submitEmpty?.()
-      } else if (!disabled) {
-        if (intent) {
-          sendStructured(draft, imageAttachments, intent)
-        } else {
-          sendStructured(draft, imageAttachments)
+        const result = submitEmpty?.()
+        if (result instanceof Promise) {
+          trackSubmit(result)
         }
+      } else if (!disabled) {
+        trackSubmit(
+          intent
+            ? sendStructured(draft, imageAttachments, intent)
+            : sendStructured(draft, imageAttachments)
+        )
       }
     },
     [
-      active,
+      goalMode.active,
       workflowSelected,
       consumeWorkflow,
       workflowDisabled,
@@ -268,27 +164,27 @@ export function useNativeChatComposerSubmit(args: {
       disabled,
       draft,
       draftScopeKey,
+      enterGoalMode,
       held,
       imageAttachments,
+      readSubmitting,
       sendPty,
       sendStructured,
       setCaret,
       setDraft,
-      setEntered,
       setGoal,
       structuredTransport,
-      threadGoal
+      threadGoal,
+      trackSubmit
     ]
   )
 
-  const exit = useCallback(() => setEntered(false), [setEntered])
-  const goalMode = useMemo(() => ({ active, exit, interceptPick }), [active, exit, interceptPick])
   const commandText = structuredTransport
     ? resolveNativeChatPastedText(draftScopeKey, draft)
     : draft
   const messageDelivery =
     !workflowSelected &&
-    !(active && threadGoal !== undefined) &&
+    !(goalMode.active && threadGoal !== undefined) &&
     !mioCommands?.matchesDraft(draft) &&
     !(
       structuredTransport &&
@@ -307,5 +203,5 @@ export function useNativeChatComposerSubmit(args: {
         structuredTransport
       )
     )
-  return { send, goalMode, messageDelivery }
+  return { send, goalMode, messageDelivery, submitting }
 }

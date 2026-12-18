@@ -84,6 +84,10 @@ export function useNativeChatPtyComposerSend(
         return false
       }
       const submitted = readNativeChatComposerDraft(args.draftScopeKey)
+      // Rapid Enters before React commits a clear must not resend the stale closure draft.
+      if (!retry && submitted.text.trim() === '' && submitted.images.length === 0) {
+        return false
+      }
       text = retry
         ? resolveNativeChatPastedText(args.draftScopeKey, text)
         : serializeNativeChatAgentReferences(text, submitted.document, submitted.pastedTextFiles)

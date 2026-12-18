@@ -1,7 +1,7 @@
 // The group composer's structured transport: routes sends and attachment uploads to the room's host
 // using a stable member session id, and falls back to text-only on older paired servers.
 import { botErrorText } from './bot-presentation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
@@ -77,6 +77,11 @@ export function useBotGroupComposerTransport({
 }): NativeChatStructuredComposerTransport {
   const t = useTranslate()
   const [sending, setSending] = useState(false)
+  const sendingRef = useRef(false)
+  const setSendingState = (next: boolean): void => {
+    sendingRef.current = next
+    setSending(next)
+  }
   const target = group ? botTarget(group) : null
   const runtimeEnvironmentId = target ? runtimeTargetEnvironmentId(target) : null
   const hostLabel = useBotHostLabel(group?.hostId ?? 'local')
@@ -129,7 +134,7 @@ export function useBotGroupComposerTransport({
     sendOut: sending,
     ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
     send: async (text, attachments) => {
-      if (!group || sending) {
+      if (!group || sendingRef.current) {
         return false
       }
       if (attachments.length > 0 && !hostTakesAttachments) {
@@ -141,7 +146,7 @@ export function useBotGroupComposerTransport({
         threadId,
         text,
         images: attachments.map(({ path }) => path),
-        setSending,
+        setSending: setSendingState,
         onSent,
         onError
       })

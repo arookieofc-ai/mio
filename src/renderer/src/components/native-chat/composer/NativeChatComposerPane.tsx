@@ -285,7 +285,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
       agent,
       draft,
-      messageDelivery: submission.messageDelivery,
+      ...submission,
       imageAttachments,
       pastedTextSaving: attachments.pastedTextSaving,
       disabled,

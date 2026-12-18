@@ -15,6 +15,7 @@ import {
 } from '../editor/native-chat-prompt-document'
 import type { StructuredAgentSessionAttachmentPreparation } from '../../session/structured/delivery/structured-agent-session-send-slot'
 import { useCallback } from 'react'
+import { useNativeChatViewGuard } from '../../pane/ownership/native-chat-view-memory'
 import { completeNativeChatStructuredUserAction } from './native-chat-structured-user-action'
 import {
   isStructuredAgentSessionHostCommand,
@@ -73,8 +74,15 @@ export function useNativeChatStructuredComposerSend({
   setDraft,
   setCaret
 }: UseNativeChatStructuredComposerSendArgs): NativeChatStructuredComposerSend {
+  const [, setSubmitting, readSubmitting] = useNativeChatViewGuard(
+    `structured-composer-send:${draftScopeKey}`,
+    false
+  )
   return useCallback<NativeChatStructuredComposerSend>(
     async (text, attachments = imageAttachments, intent): Promise<boolean> => {
+      if (readSubmitting()) {
+        return false
+      }
       // Picked commands must also wait for pending attachments to acquire paths.
       if (!structuredTransport || attachments.some((attachment) => attachment.pending)) {
         return false
@@ -138,6 +146,7 @@ export function useNativeChatStructuredComposerSend({
           hostCommand ? 'goal' : 'message'
         )
       }
+      setSubmitting(true)
       const submission = captureNativeChatComposerSubmission(draftScopeKey)
       let consumed = false
       let completeAddition = false
@@ -260,6 +269,7 @@ export function useNativeChatStructuredComposerSend({
             stagedInput?.release()
           }
           finishNativeChatComposerSubmission(draftScopeKey, submission)
+          setSubmitting(false)
         })
     },
     [
@@ -268,8 +278,10 @@ export function useNativeChatStructuredComposerSend({
       draftScopeKey,
       imageAttachments,
       isComposing,
+      readSubmitting,
       setCaret,
       setDraft,
+      setSubmitting,
       structuredTransport
     ]
   )

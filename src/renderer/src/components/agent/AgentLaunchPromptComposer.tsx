@@ -98,9 +98,18 @@ export function AgentLaunchPromptComposer({
     () => ({
       onEmptySubmit: () => {
         const submitted = readNativeChatComposerDraft(scopeKey)
-        if (onLaunch('') !== false) {
+        const result = onLaunch('')
+        if (result instanceof Promise) {
+          return result.then((accepted) => {
+            if (accepted !== false) {
+              clearNativeChatComposerDraftIfUnchanged(scopeKey, submitted)
+            }
+          })
+        }
+        if (result !== false) {
           clearNativeChatComposerDraftIfUnchanged(scopeKey, submitted)
         }
+        return undefined
       },
       placeholder: getNativeChatAgentProfile(entry.agent)
         ? t('agentPicker.promptPlaceholder', 'Add a prompt (optional): / for skills, @ for files')

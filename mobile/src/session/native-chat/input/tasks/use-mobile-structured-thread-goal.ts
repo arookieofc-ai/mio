@@ -79,6 +79,7 @@ export function useMobileStructuredThreadGoal<TCommands extends object>(
   const sendRef = useRef<ChatSend>(async () => 'rejected')
   // One hook serves every chat tab, so each conversation counts only its own changes.
   const [pending, setPending] = useState<Readonly<Record<string, number>>>({})
+  const pendingRef = useRef<Set<string>>(new Set())
   const report = useMemo(
     () => agentSessionThreadGoalReport({ journalItems, support, reported, journalEpoch }),
     [journalItems, support, reported, journalEpoch]
@@ -97,6 +98,12 @@ export function useMobileStructuredThreadGoal<TCommands extends object>(
       const command = changes === 'agent' ? agentOwnedThreadGoalCommand(next, agentResumes) : null
       if (changes === null || (changes === 'agent' && command === null)) {
         return false
+      }
+      if (command === null && pendingRef.current.has(sessionKey)) {
+        return false
+      }
+      if (command === null) {
+        pendingRef.current.add(sessionKey)
       }
       const count = (by: number) =>
         setPending(({ [sessionKey]: mine = 0, ...others }) =>
@@ -123,6 +130,9 @@ export function useMobileStructuredThreadGoal<TCommands extends object>(
         }
         return result.status === 'accepted'
       } finally {
+        if (command === null) {
+          pendingRef.current.delete(sessionKey)
+        }
         count(-1)
       }
     },
