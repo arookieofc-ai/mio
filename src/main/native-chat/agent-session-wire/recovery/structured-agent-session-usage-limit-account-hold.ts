@@ -1,3 +1,4 @@
+import { isUnnamedAgyLogin } from '../../../antigravity/agy-login-key'
 import type { NativeChatUsageLimitCut } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
 import type { StructuredAgentSessionHostDeps } from '../host/structured-agent-session-host-types'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
@@ -96,7 +97,7 @@ export class UsageLimitAccountHolds {
     let movedTo: AgentSessionAccountHome | null = null
     let savedMove: UsageLimitSavedAccountMove | null = null
     let relaunchedOn: AgentSessionAccountHome | null = null
-    if (record) {
+    if (record && !isUnnamedAgyLogin(record.provider, hit.accountId)) {
       this.savedAccounts.note(record.provider, hit.accountId, limited.resetsAt)
     }
     try {
