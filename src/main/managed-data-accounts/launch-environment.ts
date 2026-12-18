@@ -1,6 +1,10 @@
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
-import { getManagedDataAccountService, type ManagedDataAccountService } from './service'
+import {
+  getManagedDataAccountService,
+  ManagedAccountNotFoundError,
+  type ManagedDataAccountService
+} from './service'
 import { MANAGED_DATA_ACCOUNT_BASELINE_ENV_KEYS } from '../../shared/agent-launch/environment/managed-data-account-environment'
 import { getAgentLaunchExecutableName } from '../../shared/agent-launch/startup/agent-command-line-intent'
 import {
@@ -8,10 +12,10 @@ import {
   SYSTEM_DATA_ACCOUNT_RESUME_ID
 } from '../../shared/agent-launch/environment/managed-data-account-resume'
 
-export function applyManagedDataAccountEnvironment(
+export async function applyManagedDataAccountEnvironment(
   environment: Record<string, string>,
   options: { launchAgent?: TuiAgent; launchCommand?: string; isWsl?: boolean }
-): void {
+): Promise<void> {
   const requestedAccountId = environment[MANAGED_DATA_ACCOUNT_RESUME_ENV]
   delete environment[MANAGED_DATA_ACCOUNT_RESUME_ENV]
   const service = getManagedDataAccountService()
@@ -33,7 +37,7 @@ export function applyManagedDataAccountEnvironment(
   if (!provider) {
     return
   }
-  const selected = managedAccountLaunchEnvironment(service, provider, requestedAccountId)
+  const selected = await managedAccountLaunchEnvironment(service, provider, requestedAccountId)
   if (!selected.XDG_DATA_HOME) {
     if (provider === 'opencode' && requestedAccountId === SYSTEM_DATA_ACCOUNT_RESUME_ID) {
       // Later launch checks can't see the consumed request; a bare marker means the System store.
@@ -50,23 +54,28 @@ export function applyManagedDataAccountEnvironment(
     // Clear overrides that could bypass the selected profile's credentials.
     environment.OPENCODE_AUTH_CONTENT = ''
     environment.OPENCODE_DB = 'opencode.db'
+    if (selected.OPENCODE_CONFIG) {
+      environment.MIO_DATA_ACCOUNT_CONFIG = selected.OPENCODE_CONFIG
+    }
   }
 }
 
 /** A resumed session's owning store wins; a removed owner falls back to the active account. */
-export function managedAccountLaunchEnvironment(
+export async function managedAccountLaunchEnvironment(
   service: Pick<ManagedDataAccountService, 'environmentForAccount' | 'launchEnvironment'>,
   provider: ManagedDataAccountProvider,
   requestedAccountId: string | undefined
-): Record<string, string> {
+): Promise<Record<string, string>> {
   if (requestedAccountId === SYSTEM_DATA_ACCOUNT_RESUME_ID) {
     return {}
   }
   if (requestedAccountId) {
     try {
-      return service.environmentForAccount(provider, requestedAccountId)
-    } catch {
-      // Removed owner.
+      return await service.environmentForAccount(provider, requestedAccountId)
+    } catch (error) {
+      if (!(error instanceof ManagedAccountNotFoundError)) {
+        throw error
+      }
     }
   }
   return service.launchEnvironment(provider)

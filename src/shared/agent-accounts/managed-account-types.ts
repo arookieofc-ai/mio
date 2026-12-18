@@ -7,6 +7,7 @@ export type ManagedDataAccountSummary = {
   id: string
   label: string
   integrations: string[]
+  openCodeProvider?: true
   createdAt: number
 }
 

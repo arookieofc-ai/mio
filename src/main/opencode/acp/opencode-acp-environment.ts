@@ -3,7 +3,13 @@ import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import { isOpenCodeLegacySharedConfigDir } from '../status-hooks/legacy-shared-config-dir'
 
 const MIO_ENV_PREFIXES = ['MIO_OPENCODE_', 'MIO_DATA_ACCOUNT_']
-const ACCOUNT_ENV_KEYS = ['XDG_DATA_HOME', 'XDG_STATE_HOME', 'OPENCODE_DB', 'OPENCODE_AUTH_CONTENT']
+const ACCOUNT_ENV_KEYS = [
+  'XDG_DATA_HOME',
+  'XDG_STATE_HOME',
+  'OPENCODE_DB',
+  'OPENCODE_AUTH_CONTENT',
+  'OPENCODE_CONFIG'
+]
 
 /** Run after account setup: restore user config and remove terminal-hook/account inheritance.
  * Return keys the child must not inherit; structured chats report status through chat. */

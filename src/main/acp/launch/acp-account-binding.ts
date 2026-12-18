@@ -19,7 +19,10 @@ export type AcpAccountBinding = {
     stateDirectory: string
   }): Promise<AgentSessionAccountHome>
   /** Throws if the pinned account belongs to another kind. */
-  environment(home: AgentSessionAccountHome, env: Record<string, string>): Record<string, string>
+  environment(
+    home: AgentSessionAccountHome,
+    env: Record<string, string>
+  ): Record<string, string> | Promise<Record<string, string>>
   /** Runs before every spawn, never on reads; `listing` for a model listing, not a chat. */
   prepare?(
     env: Readonly<Record<string, string>>,
@@ -29,10 +32,17 @@ export type AcpAccountBinding = {
   ): Promise<AcpPreparedAccount | void>
 }
 
+type DirectoryAccountBinding = Omit<AcpAccountBinding, 'environment'> & {
+  environment: (
+    home: AgentSessionAccountHome,
+    env: Record<string, string>
+  ) => Record<string, string>
+}
+
 export function directoryAccountBinding(
   variable: string,
   defaultHome: (homePath: string, launchEnv: NodeJS.ProcessEnv) => string
-): AcpAccountBinding {
+): DirectoryAccountBinding {
   return {
     pin: { accountHomeVariable: variable },
     resolve: async ({ launchEnv }) => ({
@@ -57,7 +67,7 @@ export function hostFolderAccountBinding(
   variable: string,
   folderName: string,
   privateSubfolders: readonly string[]
-): AcpAccountBinding {
+): DirectoryAccountBinding {
   const { pin, environment } = directoryAccountBinding(variable, () => folderName)
   return {
     pin,

@@ -9,7 +9,7 @@ import {
   type StructuredAgentTranscriptImport
 } from '../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import { resolveOpenCodeDatabasePath } from '../accounts/opencode-data-directory'
-import { environmentForStructuredOpenCodeAccountHome } from '../accounts/opencode-structured-account-home'
+import { restoredOpenCodeEnvironment } from '../accounts/opencode-structured-account-home'
 
 function accountDatabase(
   accountHome: Parameters<StructuredAgentTranscriptImport['conversationStore']>[0]['accountHome'],
@@ -18,10 +18,14 @@ function accountDatabase(
   if (isLegacyAgentSessionAccountHome(accountHome)) {
     return null
   }
-  const env = environmentForStructuredOpenCodeAccountHome(accountHome, {
-    managedAccounts: getManagedDataAccountService(),
-    baseEnvironment: launchEnv
-  })
+  const accounts = getManagedDataAccountService()
+  const env = restoredOpenCodeEnvironment(launchEnv, accounts)
+  if (accountHome.locator.kind === 'managed') {
+    Object.assign(
+      env,
+      accounts.transcriptEnvironment('opencode', accountHome.locator.managedProfileId)
+    )
+  }
   return absoluteConversationStore(
     resolveOpenCodeDatabasePath(
       env,

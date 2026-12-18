@@ -266,6 +266,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.minimaxCredentialsStatus': null,
   'accounts.minimaxSaveApiKey': Schema4.UsageCredentialApiKeyParams,
   'accounts.minimaxSaveSessionCookie': Schema4.UsageCredentialSessionCookieParams,
+  'accounts.openCodeProviderGet': Schema1.OpenCodeProviderReadParams,
+  'accounts.openCodeProviderSave': Schema1.OpenCodeProviderSaveParams,
   'accounts.opencodeGoClearApiKey': null,
   'accounts.opencodeGoCredentialsStatus': null,
   'accounts.opencodeGoSaveApiKey': Schema4.UsageCredentialApiKeyParams,
