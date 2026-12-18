@@ -5,8 +5,10 @@ import { AnalyzeArchitecture } from '../../../../shared/rpc-contract/projects/pr
 import { requireLocalRuntimeFileRoute } from '../../files/file-target'
 import {
   architectureEvidencePaths,
+  isArchitecturePath,
   parseArchitectureReply
 } from '../../../../shared/architecture/project-graph'
+import { resolveRuntimePath } from '../../../../shared/file-access/cross-platform-path'
 import { mapWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
 import { createModuleIndex } from '../../../../shared/architecture/change-impact'
 import { runGenerationRequest } from '../../../text-generation/agent-generation-request'
@@ -36,7 +38,17 @@ export const PROJECT_ARCHITECTURE_METHODS = [
     handler: async (params, { runtime, signal }) => {
       const target = await runtime.resolveRuntimeFileTarget(params.worktree)
       requireLocalRuntimeFileRoute(target)
-      const cwd = target.worktree.path
+      const subpath = params.subpath?.trim() || ''
+      if (subpath) {
+        if (!isArchitecturePath(subpath)) {
+          throw new Error('Invalid architecture subpath')
+        }
+        const stat = await runtime.statRuntimeFile(params.worktree, subpath)
+        if (!stat.isDirectory) {
+          throw new Error('Expected a directory')
+        }
+      }
+      const cwd = subpath ? resolveRuntimePath(target.worktree.path, subpath) : target.worktree.path
       const spec = getCommitMessageAgentSpec(params.agent)
       if (!spec) {
         throw new Error('Unsupported analysis agent')
@@ -63,7 +75,8 @@ export const PROJECT_ARCHITECTURE_METHODS = [
           createModuleIndex(graph, cwd)
           await mapWithConcurrency([...architectureEvidencePaths(graph)], 4, async (path) => {
             signal?.throwIfAborted()
-            const stat = await runtime.statRuntimeFile(params.worktree, path)
+            const targetPath = subpath ? `${subpath}/${path}` : path
+            const stat = await runtime.statRuntimeFile(params.worktree, targetPath)
             if (stat.isDirectory) {
               throw new Error('Expected a source file')
             }
