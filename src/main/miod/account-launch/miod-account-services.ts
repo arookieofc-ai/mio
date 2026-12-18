@@ -91,7 +91,7 @@ export function createMiodAccountServices(args: {
         : resumeLaunch.prepareCodexSessionResumeForLaunch(resumeArgs),
     runtimeDeps: {
       prepareCodexStructuredLaunch: async ({ launchEnv }) =>
-        (await clientCodexHomes.selectLaunchHome(undefined, launchEnv)) ??
+        (await clientCodexHomes.selectLaunchHome(undefined, launchEnv, { launchesCodex: true })) ??
         prepareCodexHome(undefined, launchEnv),
       resolveCodexStructuredLaunchHome: ({ launchEnv }) =>
         clientCodexHomes.readLaunchHome(launchEnv) ??

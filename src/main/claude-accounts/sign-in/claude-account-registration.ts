@@ -1,5 +1,5 @@
 import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
-import { writeApiProvider } from '../../providers/accounts/native-api-provider'
+import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
 import { randomUUID } from 'node:crypto'
 import type {
   ClaudeAccountSignIn,
@@ -37,13 +37,17 @@ export class ClaudeAccountRegistration {
     }
   ) {}
 
-  async saveApiProvider(input: OpenCodeProviderSave): Promise<ClaudeRateLimitAccountsState> {
+  async saveApiProvider(
+    input: OpenCodeProviderSave,
+    requested: ClaudeAccountSelectionTarget = { runtime: 'host' }
+  ): Promise<ClaudeRateLimitAccountsState> {
     const { store, selection, runtimeAuth } = this.deps
-    const target = { runtime: 'host' } as const
     if ('accountId' in input) {
-      selection.apiHome(input.accountId)
-      const folder = await runtimeAuth.prepareAccountFolder(input.accountId, target)
-      await writeApiProvider('claude', folder.readPath, input)
+      const home = selection.apiHome(input.accountId)
+      if (selection.requireAccount(input.accountId).managedAuthRuntime === 'host') {
+        await runtimeAuth.prepareAccountFolder(input.accountId, { runtime: 'host' })
+      }
+      await managedApiProvider('claude', home, input.accountId).save(input)
       selection.saveSettings({
         claudeManagedAccounts: store
           .getSettings()
@@ -54,11 +58,12 @@ export class ClaudeAccountRegistration {
       return selection.list()
     }
 
+    const target = signInTarget(requested)
     const id = randomUUID()
     const previous = store.getSettings().claudeManagedAccounts
     try {
-      const folder = await runtimeAuth.prepareAccountFolder(id, target)
-      await writeApiProvider('claude', folder.readPath, input)
+      const folder = await runtimeAuth.prepareAccountFolder(id, target, 'api-key')
+      await managedApiProvider('claude', folder.readPath, id).save(input)
       const now = Date.now()
       selection.saveSettings({
         claudeManagedAccounts: [
@@ -69,7 +74,9 @@ export class ClaudeAccountRegistration {
             apiAccount: true,
             authMethod: 'api-key',
             managedAuthPath: folder.readPath,
-            managedAuthRuntime: 'host',
+            managedAuthRuntime: target.runtime,
+            wslDistro: target.wslDistro ?? null,
+            wslLinuxAuthPath: target.runtime === 'wsl' ? folder.configDir : null,
             createdAt: now,
             updatedAt: now,
             lastAuthenticatedAt: now

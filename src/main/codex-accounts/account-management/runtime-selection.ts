@@ -1,13 +1,18 @@
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type {
   CodexManagedAccount,
   CodexManagedAccountRuntimeSelection
 } from '../../../shared/agent-accounts/managed-account-types'
-// Share lane keys so renderer switch guards agree with launch routing.
 import {
-  getWslSelectionKey,
+  accountDistroKey,
+  resolveAccountRuntimeSelection,
+  setAccountRuntimeSelection
+} from '../../../shared/agent-accounts/runtime-selection'
+import {
   normalizeCodexAccountSelectionTarget,
-  type CodexAccountSelectionTarget
+  type CodexAccountSelectionTarget,
+  type NormalizedCodexAccountSelectionTarget
 } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 
 export function normalizeCodexRuntimeSelection(
@@ -31,18 +36,11 @@ export function getSelectedCodexAccountIdForTarget(
   >,
   target?: CodexAccountSelectionTarget | null
 ): string | null {
-  const selection = normalizeCodexRuntimeSelection(settings)
-  const normalizedTarget = normalizeCodexAccountSelectionTarget(target)
-  if (normalizedTarget.runtime === 'host') {
-    return selection.host
-  }
-  if (normalizedTarget.wslDistro) {
-    return selection.wsl[getWslSelectionKey(normalizedTarget.wslDistro)] ?? null
-  }
-  const selectedIds = Array.from(new Set(Object.values(selection.wsl).filter(Boolean)))
-  return (
-    selection.wsl[getWslSelectionKey(null)] ?? (selectedIds.length === 1 ? selectedIds[0] : null)
+  const result = resolveAccountRuntimeSelection(
+    normalizeCodexRuntimeSelection(settings),
+    normalizeCodexAccountSelectionTarget(target)
   )
+  return result.kind === 'selected' ? result.accountId : null
 }
 
 export function setSelectedCodexAccountIdForTarget(
@@ -50,23 +48,11 @@ export function setSelectedCodexAccountIdForTarget(
   accountId: string | null,
   target?: CodexAccountSelectionTarget | null
 ): CodexManagedAccountRuntimeSelection {
-  const normalizedTarget = normalizeCodexAccountSelectionTarget(target)
-  if (normalizedTarget.runtime === 'host') {
-    return { host: accountId, wsl: { ...selection.wsl } }
-  }
-  if (accountId === null && normalizedTarget.wslDistro === null) {
-    return {
-      host: selection.host,
-      wsl: Object.fromEntries(Object.keys(selection.wsl).map((key) => [key, null]))
-    }
-  }
-  return {
-    host: selection.host,
-    wsl: {
-      ...selection.wsl,
-      [getWslSelectionKey(normalizedTarget.wslDistro)]: accountId
-    }
-  }
+  return setAccountRuntimeSelection(
+    selection,
+    accountId,
+    normalizeCodexAccountSelectionTarget(target)
+  )
 }
 
 export function removeCodexAccountIdFromSelection(
@@ -97,24 +83,29 @@ export function pruneInvalidCodexRuntimeSelection(
       continue
     }
     const account = accounts.find((entry) => entry.id === accountId)
+    const target = account && getCodexSelectionTargetForAccount(account)
     nextWsl[distroKey] =
-      account &&
-      account.managedHomeRuntime === 'wsl' &&
-      getWslSelectionKey(account.wslDistro) === distroKey
+      target &&
+      target.runtime === 'wsl' &&
+      accountDistroKey(target.wslDistro) === accountDistroKey(distroKey)
         ? accountId
         : null
   }
   return {
-    host: hostAccount && hostAccount.managedHomeRuntime !== 'wsl' ? selection.host : null,
+    host:
+      hostAccount && getCodexSelectionTargetForAccount(hostAccount).runtime === 'host'
+        ? selection.host
+        : null,
     wsl: nextWsl
   }
 }
 
 export function getCodexSelectionTargetForAccount(
   account: CodexManagedAccount
-): CodexAccountSelectionTarget {
-  if (account.managedHomeRuntime === 'wsl') {
-    return { runtime: 'wsl', wslDistro: account.wslDistro ?? null }
+): NormalizedCodexAccountSelectionTarget {
+  const unc = parseWslUncPath(account.managedHomePath)
+  if (account.managedHomeRuntime === 'wsl' || unc) {
+    return { runtime: 'wsl', wslDistro: account.wslDistro?.trim() || unc?.distro || null }
   }
-  return { runtime: 'host' }
+  return { runtime: 'host', wslDistro: null }
 }

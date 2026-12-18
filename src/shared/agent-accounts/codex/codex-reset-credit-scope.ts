@@ -4,6 +4,7 @@ import type {
   RateLimitWindow
 } from '../../agent-usage/rate-limits/rate-limit-types'
 import type { CodexManagedAccountSummary } from '../managed-account-types'
+import { resolveAccountRuntimeSelection } from '../runtime-selection'
 
 export type CodexResetCreditExpectedScope = {
   target: RateLimitRuntimeTarget
@@ -88,7 +89,7 @@ export function buildCodexResetCreditExpectedScope({
       !targetDistro ||
       targetDistro.length > 255 ||
       accountRuntime !== 'wsl' ||
-      accountDistro !== targetDistro
+      accountDistro?.toLowerCase() !== targetDistro.toLowerCase()
     ) {
       return null
     }
@@ -132,8 +133,11 @@ export function getActiveCodexAccountIdForRateLimitTarget(
   if (target.runtime === 'host') {
     return target.wslDistro === null ? selection.host : null
   }
-  const distro = target.wslDistro?.trim()
-  return distro ? (selection.wsl[distro] ?? null) : null
+  if (!target.wslDistro?.trim()) {
+    return null
+  }
+  const resolved = resolveAccountRuntimeSelection(selection, target)
+  return resolved.kind === 'selected' ? resolved.accountId : null
 }
 
 /** Scope a reset to the account a host's accounts snapshot shows usage for. */

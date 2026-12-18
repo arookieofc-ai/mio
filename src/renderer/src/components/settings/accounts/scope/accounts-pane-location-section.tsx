@@ -9,6 +9,7 @@ import { WSL_DEFAULT_DISTRO_KEY } from '../../../provider-accounts/provider-acco
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
+import { accountDistroKey } from '../../../../../../shared/agent-accounts/runtime-selection'
 
 export function renderAccountsLocationSection(
   model: AccountsPaneSectionModel,
@@ -83,7 +84,11 @@ export function renderAccountsLocationSection(
             />
             {wslSupportedPlatform && accountRuntime.runtime === 'wsl' ? (
               <Select
-                value={accountRuntime.wslDistro ?? WSL_DEFAULT_DISTRO_KEY}
+                value={
+                  accountRuntime.wslDefault
+                    ? WSL_DEFAULT_DISTRO_KEY
+                    : (accountRuntime.wslDistro ?? WSL_DEFAULT_DISTRO_KEY)
+                }
                 onValueChange={(value) =>
                   void updateAccountLocation({
                     localAccountRuntime: 'wsl',
@@ -105,6 +110,15 @@ export function renderAccountsLocationSection(
                   <SelectItem value={WSL_DEFAULT_DISTRO_KEY}>
                     {t('auto.components.settings.AccountsPane.2358ac71d2', 'WSL default')}
                   </SelectItem>
+                  {accountRuntime.wslDistro &&
+                  !wslDistros.some(
+                    (distro) =>
+                      accountDistroKey(distro) === accountDistroKey(accountRuntime.wslDistro)
+                  ) ? (
+                    <SelectItem value={accountRuntime.wslDistro} disabled>
+                      {accountRuntime.wslDistro}
+                    </SelectItem>
+                  ) : null}
                   {wslDistros.map((distro) => (
                     <SelectItem key={distro} value={distro}>
                       {distro}

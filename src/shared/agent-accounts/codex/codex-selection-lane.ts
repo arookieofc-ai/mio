@@ -1,3 +1,5 @@
+import { accountDistroKey } from '../runtime-selection'
+
 export type CodexAccountSelectionTarget = {
   runtime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -27,7 +29,7 @@ export function getCodexSelectionLaneKey(target?: CodexAccountSelectionTarget | 
 }
 
 export function getWslSelectionKey(wslDistro: string | null | undefined): string {
-  return normalizeWslDistro(wslDistro) ?? '__default__'
+  return accountDistroKey(wslDistro)
 }
 
 function normalizeWslDistro(wslDistro: string | null | undefined): string | null {

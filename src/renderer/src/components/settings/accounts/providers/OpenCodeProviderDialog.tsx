@@ -9,12 +9,14 @@ export function OpenCodeProviderDialog({
   target,
   account,
   onClose,
-  onSaved
+  onSaved,
+  saveDisabled
 }: {
   target: RuntimeClientTarget
   account: OpenCodeProviderEdit | null
   onClose: () => void
   onSaved: (state: ManagedDataAccountsState) => void
+  saveDisabled?: boolean
 }): React.JSX.Element {
   return (
     <ApiProviderDialog
@@ -22,6 +24,7 @@ export function OpenCodeProviderDialog({
       account={account}
       onClose={onClose}
       onSaved={onSaved}
+      saveDisabled={saveDisabled}
       save={(settings) =>
         callRuntimeRpc<ManagedDataAccountsState>(target, 'accounts.openCodeProviderSave', settings)
       }

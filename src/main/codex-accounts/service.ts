@@ -3,7 +3,7 @@ import type {
   OpenCodeProviderSettings
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
 import { execFileSync, spawn } from 'node:child_process'
-import { getApiProvider } from '../providers/accounts/native-api-provider'
+import { managedApiProvider } from '../providers/accounts/managed-api-provider'
 import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
 import { assertWslDistroAllowed } from '@mio/process-host/wsl-distro-allowlist'
 import type { WindowsHostInteractiveLoginSpawn } from '../providers/shell-launch/windows/windows-interactive-login-spawn'
@@ -119,7 +119,7 @@ export class CodexAccountService {
         this.identity.readFromTrustedHome(
           this.managedHomePaths.assertHostOwnership(path, accountId)
         ),
-      removeManagedHome: (path, accountId) => this.managedHomes.safeRemove(path, accountId),
+      removeManagedHome: (path, accountId) => this.managedHomes.remove(path, accountId),
       discardResetAttempts: (accountId) => this.resetCredits.discardForRemovedAccount(accountId)
     })
     this.registration = new CodexAccountRegistration({
@@ -153,12 +153,15 @@ export class CodexAccountService {
   }
 
   async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {
-    return getApiProvider('codex', this.selection.apiHome(accountId))
+    return managedApiProvider('codex', this.selection.apiHome(accountId), accountId).read()
   }
 
-  saveApiProvider(input: OpenCodeProviderSave): Promise<CodexRateLimitAccountsState> {
+  saveApiProvider(
+    input: OpenCodeProviderSave,
+    target?: CodexAccountAddTarget
+  ): Promise<CodexRateLimitAccountsState> {
     this.supersedePendingLogin()
-    return this.serializeMutation(() => this.registration.saveApiProvider(input))
+    return this.serializeMutation(() => this.registration.saveApiProvider(input, target))
   }
 
   async addAccount(target?: CodexAccountAddTarget): Promise<CodexRateLimitAccountsState> {

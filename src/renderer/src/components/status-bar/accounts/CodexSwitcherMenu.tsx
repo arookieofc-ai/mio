@@ -68,8 +68,8 @@ function CodexSwitcherForOwner({
     handleSignInAccount,
     hasActiveRuntimeEnvironment,
     inactiveCodexAccounts,
+    isBusy,
     isRedeemingReset,
-    isSwitching,
     open,
     openSettingsPage,
     openSettingsTarget,
@@ -87,7 +87,6 @@ function CodexSwitcherForOwner({
     switchGroups
   } = useCodexSwitcherController(receivedUsage, ownerUsage, owner)
 
-  const isBusy = isSwitching || reauthenticatingAccountId !== null
   const signInRequired = codex.status === 'error' && isCodexUsageSignInRequired(codex)
   const authFailureAccount = codex.usageMetadata?.authFailureAccount
   const authFailureMatchesActive =
@@ -136,17 +135,17 @@ function CodexSwitcherForOwner({
       onSelect={(event) => {
         // Why: keep the menu open so the follow-up "restart live Codex tabs" prompt stays in this interaction.
         event.preventDefault()
-        if (!target.active) {
+        if (!isBusy && !target.disabled && !target.active) {
           void handleSelectAccount(target.id, target.runtimeTarget)
         }
       }}
-      disabled={isBusy || target.active}
+      disabled={isBusy || target.disabled || target.active}
       action={
         showSignInAction ? (
           <InlineUsageSignInAction
             accountLabel={target.label}
             isSigningIn={reauthenticatingAccountId === target.id}
-            disabled={isBusy}
+            disabled={isBusy || target.disabled === true}
             onSignIn={() => {
               if (target.id !== null) {
                 void handleSignInAccount(target.id, target.runtimeTarget)
@@ -200,11 +199,12 @@ function CodexSwitcherForOwner({
             resetCreditExpiry={resetCreditExpiry}
             canRedeemReset={canRedeemReset}
             isRedeemingReset={isRedeemingReset}
+            disabled={isBusy}
             onReset={handleResetMenuSelect}
             renderAction={(action) => (
               <DropdownMenuItem
                 asChild
-                disabled={isRedeemingReset}
+                disabled={isBusy || isRedeemingReset}
                 onSelect={(event) => {
                   event.preventDefault()
                 }}
@@ -234,6 +234,7 @@ function CodexSwitcherForOwner({
         skipFutureResetConfirm={skipFutureResetConfirm}
         onSkipChange={setSkipFutureResetConfirm}
         isRedeemingReset={isRedeemingReset}
+        disabled={isBusy}
         onConfirm={handleConfirmReset}
         {...(providerAccountHostLabel
           ? {

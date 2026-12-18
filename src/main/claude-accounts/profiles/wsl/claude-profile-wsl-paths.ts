@@ -1,4 +1,7 @@
 import { basename, posix } from 'node:path'
+import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
+import { accountDistroKey } from '../../../../shared/agent-accounts/runtime-selection'
+import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import { describeClaudeProfile, type ClaudeProfileDescriptor } from '../claude-profile-paths'
 
 export function wslClaudeProfile(
@@ -28,4 +31,18 @@ export function savedWslClaudeAccountHome(account: {
 }): string | null {
   const home = account.wslLinuxAuthPath
   return home?.endsWith(`/claude-profiles/${account.id}/home`) ? home : null
+}
+
+export function wslClaudeApiHome(account: ClaudeManagedAccount): string {
+  const guest = parseWslUncPath(account.managedAuthPath)
+  if (
+    process.platform !== 'win32' ||
+    !guest ||
+    !account.wslDistro?.trim() ||
+    accountDistroKey(guest.distro) !== accountDistroKey(account.wslDistro) ||
+    guest.linuxPath !== savedWslClaudeAccountHome(account)
+  ) {
+    throw new Error('Invalid WSL Claude API account location.')
+  }
+  return account.managedAuthPath
 }

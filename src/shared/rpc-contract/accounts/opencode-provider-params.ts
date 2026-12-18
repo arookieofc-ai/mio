@@ -74,16 +74,6 @@ export const OpenCodeProviderSaveParams = lazyZodSchema(() =>
   ])
 )
 
-export const ApiProviderSaveParams = lazyZodSchema(() =>
-  z.strictObject({
-    provider: ApiProvider,
-    settings: OpenCodeProviderSaveParams,
-    movesRunningSessions: z.literal(true).optional(),
-    runningSessions: z.enum(['ask', 'restart', 'keep']).optional()
-  })
-)
-
-export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
 export type ApiProvider = z.infer<typeof ApiProvider>
 export type OpenCodeProviderSettings = z.infer<typeof OpenCodeProviderSettings>
 export type OpenCodeProviderSave = z.infer<typeof OpenCodeProviderSaveParams>

@@ -63,6 +63,8 @@ export function useCodexSwitcherController(
   const { target: runtimeTarget, wslHostDistro } = owner
   const activeRuntimeEnvironmentId = runtimeTargetEnvironmentId(runtimeTarget)
   const hasActiveRuntimeEnvironment = activeRuntimeEnvironmentId !== null
+  const remoteWriteBlocked = ownerUsage.remoteUnreachable === true
+  const pendingAction = isSwitching || reauthenticatingAccountId !== null
   const providerAccountHostLabel = hasActiveRuntimeEnvironment
     ? (runtimeEnvironments.find((environment) => environment.id === activeRuntimeEnvironmentId)
         ?.name ?? t('auto.components.status.bar.StatusBar.remoteServerLabel', 'Remote server'))
@@ -111,7 +113,7 @@ export function useCodexSwitcherController(
     accountId: string | null,
     target: CodexStatusRuntimeTarget
   ): Promise<void> => {
-    if (isSwitching || reauthenticatingAccountId !== null) {
+    if (isBusy) {
       return
     }
     const previousActiveAccountId = getCodexStatusActiveId(accountState, target)
@@ -144,9 +146,7 @@ export function useCodexSwitcherController(
           nextAccountId: nextActiveAccountId ?? null,
           // Only this owner/runtime slot changed; other lanes keep their current launch accounts.
           owner: runtimeTarget,
-          target,
-          // Why: clearing a distro-less WSL row nulls every distro slot at once.
-          clearsEveryWslDistro: accountId === null
+          target
         })
       }
     } catch (error) {
@@ -161,22 +161,30 @@ export function useCodexSwitcherController(
     accountId: string,
     target: CodexStatusRuntimeTarget
   ): Promise<void> =>
-    signInCodexAccount(accountId, target, {
-      accountState,
-      menuOpenRef,
-      fetchInactiveCodexAccountUsage,
-      fetchSettings,
-      isSwitching,
-      mountedRef,
-      ownerMountedRef,
-      reauthenticatingAccountId,
-      recordFeatureInteraction,
-      setAccounts,
-      setReauthenticatingAccountId
-    })
+    isBusy
+      ? Promise.resolve()
+      : signInCodexAccount(accountId, target, {
+          accountState,
+          menuOpenRef,
+          fetchInactiveCodexAccountUsage,
+          fetchSettings,
+          isSwitching,
+          mountedRef,
+          ownerMountedRef,
+          reauthenticatingAccountId,
+          recordFeatureInteraction,
+          setAccounts,
+          setReauthenticatingAccountId
+        })
 
   const handleSelectRuntime = async (group: CodexStatusSwitchGroup): Promise<void> => {
-    if (hasActiveRuntimeEnvironment || wslHostDistro !== null || group.key === selectedRuntimeKey) {
+    if (
+      pendingAction ||
+      group.readOnly ||
+      hasActiveRuntimeEnvironment ||
+      wslHostDistro !== null ||
+      group.key === selectedRuntimeKey
+    ) {
       return
     }
     try {
@@ -211,7 +219,9 @@ export function useCodexSwitcherController(
     includeFallbackWsl:
       wslHostDistro !== null ||
       (!hasActiveRuntimeEnvironment && shouldIncludeSettingsWslRuntime(settings)),
-    hostLabel: providerAccountHostLabel
+    hostLabel: providerAccountHostLabel,
+    remoteUnreachable: remoteWriteBlocked || !rosterKnown,
+    wslCapabilities: windowsTerminalCapabilities
   })
   const authFailureAccount = codex.usageMetadata?.authFailureAccount
   // A default WSL reading can identify a concrete recovery account without pinning the runtime.
@@ -225,13 +235,15 @@ export function useCodexSwitcherController(
   const selectedGroup =
     switchGroups.find((group) => group.key === accountRuntimeKey) ?? switchGroups[0]
   const activeTarget = selectedGroup?.targets.find((target) => target.active)
+  const isBusy = pendingAction || selectedGroup?.readOnly !== false
   const accountUsage = activeTarget?.apiAccount ? apiAccountUsage('codex') : codex
   const reset = useCodexResetAction(
     accountUsage,
     activeRuntimeEnvironmentId,
     hasActiveRuntimeEnvironment ? ownerUsage.accounts : null,
     open,
-    !activeTarget?.apiAccount && wslHostDistro === null && codexTarget.runtime !== 'wsl'
+    !activeTarget?.apiAccount && wslHostDistro === null && codexTarget.runtime !== 'wsl',
+    isBusy
   )
 
   return {
@@ -243,6 +255,7 @@ export function useCodexSwitcherController(
     handleSignInAccount,
     hasActiveRuntimeEnvironment,
     inactiveCodexAccounts,
+    isBusy,
     isSwitching,
     open,
     openSettingsPage,

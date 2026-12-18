@@ -10,7 +10,11 @@ import {
   getProviderAccountRuntime,
   providerAccountIsActiveInView
 } from '../../../provider-accounts/provider-account-visibility'
-import { formatAccountTimestamp, getCodexAccountRuntimeLabel } from '../scope/accounts-pane-runtime'
+import {
+  canSignInFromPane,
+  formatAccountTimestamp,
+  getCodexAccountRuntimeLabel
+} from '../scope/accounts-pane-runtime'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 import { getManagedAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
 import { AccountNameInlineEdit } from '../account-name-inline-edit'
@@ -48,6 +52,7 @@ export function renderCodexAccountRow(
     accountVisibilityOptions
   )
   const isApiAccount = account.apiAccount === true
+  const canReauthenticate = !isApiAccount && canSignInFromPane(accountVisibilityOptions)
   const canEditApiAccount = isApiAccount && apiAccountsAvailable
   // Desktop rate-limit polls cannot describe remote-owned account auth.
   const accountAuthWarning =
@@ -194,7 +199,7 @@ export function renderCodexAccountRow(
             renameDisabled={rename.editing || isRemoving}
             renaming={rename.pending}
             signInAgainLabel={
-              isApiAccount
+              !canReauthenticate
                 ? undefined
                 : t('auto.components.settings.AccountsPane.8a0f870153', 'Re-authenticate')
             }
@@ -208,7 +213,7 @@ export function renderCodexAccountRow(
             signingIn={isReauthing}
             actionsDisabled={isBusy}
             onSignInAgain={
-              isApiAccount
+              !canReauthenticate
                 ? undefined
                 : () => {
                     void runCodexAccountAction(

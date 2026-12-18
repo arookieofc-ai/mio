@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { requireWslAccountDistro } from '@/lib/provider-accounts/account-runtime-label'
 import { installWindowVisibilityInterval } from '@/lib/window-activity/window-visibility-interval'
 import type { PreloadApi } from '../../../../../shared/desktop-api/api-types'
 import type {
@@ -142,16 +143,16 @@ export function createClaudeAccountsApi(): PreloadApi['claudeAccounts'] {
       ).catch((error: unknown) => {
         throw renameUnsupportedOnOldHost(error, null)
       }),
-    select: ({ accountId, runtime }) => {
-      // No targeted Claude select RPC; null would clear host lane, while concrete account IDs identify their lane.
+    select: ({ accountId, runtime, wslDistro }) => {
       if (runtime === 'wsl' && accountId === null) {
-        return Promise.reject(
-          new Error(
-            translate(
-              'auto.components.web.preloadApi.accounts.claudeWslDefaultUnavailable',
-              'Switching a WSL lane back to the system default is only available in the desktop app.'
-            )
-          )
+        return callRuntimeResult<ClaudeRateLimitAccountsState>(
+          'accounts.selectClaudeForTarget',
+          {
+            accountId,
+            target: { runtime, wslDistro: requireWslAccountDistro(wslDistro) },
+            movesRunningSessions: true
+          },
+          ACCOUNT_MUTATION_TIMEOUT_MS
         )
       }
       return callRuntimeResult<ClaudeRateLimitAccountsState>(
@@ -206,10 +207,10 @@ export function createCodexAccountsApi(): PreloadApi['codexAccounts'] {
       }),
     // Why: a WSL lane needs the targeted RPC, or a null selection would clear the host lane.
     select: ({ accountId, runtime, wslDistro }) =>
-      runtime === 'wsl'
+      runtime === 'wsl' && accountId === null
         ? callRuntimeResult<CodexRateLimitAccountsState>(
             'accounts.selectCodexForTarget',
-            { accountId, target: { runtime: 'wsl', wslDistro: wslDistro ?? null } },
+            { accountId, target: { runtime, wslDistro: requireWslAccountDistro(wslDistro) } },
             ACCOUNT_MUTATION_TIMEOUT_MS
           )
         : callRuntimeResult<CodexRateLimitAccountsState>(

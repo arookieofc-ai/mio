@@ -22,6 +22,7 @@ import {
   RemoveAccountParams,
   SelectAccountParams,
   SelectClaudeAccountParams,
+  SelectClaudeAccountForTargetParams,
   SelectCodexAccountForTargetParams,
   HostAccountSignInStartParams,
   HostAccountSignInWaitParams,
@@ -159,6 +160,14 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     name: 'accounts.selectClaude',
     permission: 'accounts-admin',
     params: SelectClaudeAccountParams,
+    handler: async ({ accountId, ...options }, { runtime }) =>
+      runtime.selectClaudeAccount(accountId, options)
+  }),
+  defineMethod({
+    // Older hosts strip unknown fields on selectClaude, which would reset the host instead of WSL.
+    name: 'accounts.selectClaudeForTarget',
+    permission: 'accounts-admin',
+    params: SelectClaudeAccountForTargetParams,
     handler: async ({ accountId, ...options }, { runtime }) =>
       runtime.selectClaudeAccount(accountId, options)
   }),

@@ -1,11 +1,11 @@
-import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
 import { parse, stringify } from 'smol-toml'
 import { OpenCodeProviderSettings } from '../../shared/rpc-contract/accounts/opencode-provider-params'
 import { isRecord } from '../../shared/validation/is-record'
-import { readAgentStateJsonFileSync } from '../codex/configuration/agent-state-file-reader'
+import { readPrivateProviderFile } from '../credentials/private-provider-file'
+import { parseAgentStateJson } from '../codex/configuration/agent-state-file-reader'
 import { API_DIRECTORY } from '../providers/accounts/native-api-home'
 
 const PROVIDER = 'mio-api'
@@ -18,7 +18,7 @@ function credentialCommand(home: string, revision: string) {
     : { command: '/bin/cat', args: [key], cwd }
 }
 
-export function readCodexApiConfig(home: string, contents: string) {
+export async function readCodexApiConfig(home: string, contents: string) {
   const config = parse(contents)
   const path = config.model_catalog_json
   const revision = typeof path === 'string' && /([a-f0-9-]{36})\.json$/.exec(path)?.[1]
@@ -33,11 +33,7 @@ export function readCodexApiConfig(home: string, contents: string) {
   ) {
     throw new Error('Invalid Codex API account.')
   }
-  const file = lstatSync(path)
-  if (!file.isFile() || file.nlink !== 1) {
-    throw new Error('Invalid Codex model catalog location.')
-  }
-  const catalog = readAgentStateJsonFileSync(path)
+  const catalog = parseAgentStateJson(await readPrivateProviderFile(path))
   if (!isRecord(catalog) || !Array.isArray(catalog.models)) {
     throw new Error('Invalid Codex model catalog.')
   }

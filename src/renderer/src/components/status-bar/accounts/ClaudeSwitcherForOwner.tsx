@@ -11,10 +11,7 @@ import { useAppStore } from '../../../store/index'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { emptyClaudeAccountsState } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import {
-  claudeRemoteWslDefaultUnavailableMessage,
-  selectClaudeProviderAccount
-} from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
+import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
 import { toast } from 'sonner'
 import { getClaudeAccountErrorDescription } from '../../../lib/provider-accounts/provider-account-action-errors'
 import { useTranslate } from '@/i18n/use-translate'
@@ -106,7 +103,11 @@ export function ClaudeSwitcherForOwner({
       EMPTY_CLAUDE_ACCOUNTS,
       !ownerUsage.remoteOwner || wslHostDistro !== null
     )
-  const { signingInId, handleSignIn } = useClaudeAccountSignIn(loadAccounts, mountedRef)
+  const remoteWriteBlocked = ownerUsage.remoteUnreachable === true
+  const { signingInId, handleSignIn: signIn } = useClaudeAccountSignIn(loadAccounts, mountedRef)
+  const pendingAction = isSwitching || signingInId !== null
+  const handleSignIn = (accountId: string): Promise<void> =>
+    isBusy ? Promise.resolve() : signIn(accountId)
   const {
     roster,
     rosterKnown,
@@ -145,7 +146,7 @@ export function ClaudeSwitcherForOwner({
     accountId: string | null,
     target: CodexStatusRuntimeTarget
   ): Promise<void> => {
-    if (isSwitching) {
+    if (isBusy) {
       return
     }
     const previousActiveAccountId = getClaudeStatusActiveId(accountState, target)
@@ -205,7 +206,13 @@ export function ClaudeSwitcherForOwner({
     const currentKey = getClaudeStatusRuntimeKey(
       normalizeClaudeStatusRuntimeTarget(accountState, toCodexStatusRuntimeTarget(claudeTarget))
     )
-    if (hasActiveRuntimeEnvironment || wslHostDistro !== null || group.key === currentKey) {
+    if (
+      pendingAction ||
+      group.readOnly ||
+      hasActiveRuntimeEnvironment ||
+      wslHostDistro !== null ||
+      group.key === currentKey
+    ) {
       return
     }
     try {
@@ -230,13 +237,16 @@ export function ClaudeSwitcherForOwner({
       includeFallbackWsl:
         wslHostDistro !== null ||
         (!hasActiveRuntimeEnvironment && shouldIncludeSettingsWslRuntime(settings)),
-      hostLabel: providerAccountHostLabel
+      hostLabel: providerAccountHostLabel,
+      remoteUnreachable: remoteWriteBlocked || !rosterKnown,
+      wslCapabilities: windowsTerminalCapabilities
     }
   )
   const selectedGroup = chatOnHost
     ? switchGroups.find((group) => group.runtimeTarget.runtime === 'host')
     : (switchGroups.find((group) => group.key === selectedRuntimeKey) ?? switchGroups[0])
   const activeTarget = selectedGroup?.targets.find((target) => target.active)
+  const isBusy = pendingAction || selectedGroup?.readOnly !== false
   const panelShowsActiveAccount = !chatAction || !hasActiveRuntimeEnvironment
   const displayedClaude =
     panelShowsActiveAccount && activeTarget?.apiAccount ? apiAccountUsage('claude') : claude
@@ -246,10 +256,10 @@ export function ClaudeSwitcherForOwner({
     chatAction,
     rosterLoaded,
     signedInClaudeAccountCount(roster),
-    isSwitching
+    isBusy
   )
   const notCheckedDescription = useNotCheckedDescription()
-  if (chatAction && ownerUsage.remoteUnreachable) {
+  if (chatAction && remoteWriteBlocked) {
     return null
   }
   if (accountControl?.add) {
@@ -257,11 +267,7 @@ export function ClaudeSwitcherForOwner({
   }
 
   const rows = (selectedGroup?.targets ?? []).map((target) => ({
-    // Why: accounts.selectClaude takes no runtime, so clearing a remote WSL slot would clear the host's.
-    target:
-      hasActiveRuntimeEnvironment && target.id === null && target.runtimeTarget.runtime === 'wsl'
-        ? { ...target, disabled: true, detail: claudeRemoteWslDefaultUnavailableMessage() }
-        : target,
+    target,
     inactiveUsage: inactiveClaudeAccounts.find((a) => a.accountId === claudeRowUsageId(target)),
     // Why local only: the hidden sign-in runs on this device, not a remote server.
     signInId: target.needsSignIn && !hasActiveRuntimeEnvironment ? target.id : null
@@ -290,15 +296,10 @@ export function ClaudeSwitcherForOwner({
           ? notCheckedDescription
           : undefined
       }
-      disabled={
-        isSwitching ||
-        signingInId !== null ||
-        target.active ||
-        (signInId === null && target.disabled)
-      }
+      disabled={isBusy || target.active || (signInId === null && target.disabled)}
       onSelect={(event) => {
         event.preventDefault()
-        if (target.active) {
+        if (isBusy || target.active || (!signInId && target.disabled)) {
           return
         }
         if (signInId) {
@@ -312,7 +313,7 @@ export function ClaudeSwitcherForOwner({
           <InlineUsageSignInAction
             accountLabel={target.label}
             isSigningIn={signingInId === signInId}
-            disabled={isSwitching || signingInId !== null}
+            disabled={isBusy}
             onSignIn={() => void handleSignIn(signInId)}
           />
         ) : undefined
@@ -345,8 +346,11 @@ export function ClaudeSwitcherForOwner({
           claude: displayedClaude,
           target: panelShowsActiveAccount ? activeTarget : undefined,
           signingInId,
-          disabled: isSwitching,
+          disabled: isBusy,
           onSignIn: (accountId) => {
+            if (isBusy) {
+              return
+            }
             // Why: the hidden sign-in runs on this device; a server's login runs from its Settings section.
             if (hasActiveRuntimeEnvironment) {
               setOpen(false)

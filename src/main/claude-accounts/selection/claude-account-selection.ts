@@ -3,7 +3,7 @@ import type {
   ClaudeManagedAccountSummary,
   ClaudeRateLimitAccountsState
 } from '../../../shared/agent-accounts/managed-account-types'
-import { assertApiProviderReady } from '../../providers/accounts/native-api-provider'
+import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { sortProviderAccountSummaries } from '../../../shared/agent-accounts/provider-account-order'
 import { toClaudeManagedAccountSummary } from '../../../shared/agent-accounts/claude/claude-managed-account-summary'
@@ -15,13 +15,14 @@ import type { RateLimitService } from '../../rate-limits/service/rate-limit-serv
 import { claudeStateFile, readClaudeFolderLogin } from '../sign-in/claude-account-folder'
 import { readClaudeOAuthCredentials } from '../../rate-limits/providers/claude/claude-oauth-credentials'
 import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
-import { savedWslClaudeAccountHome } from '../profiles/wsl/claude-profile-wsl-paths'
+import {
+  savedWslClaudeAccountHome,
+  wslClaudeApiHome
+} from '../profiles/wsl/claude-profile-wsl-paths'
 import type { ClaudeRuntimeAuthService } from '../runtime-auth-service'
 import {
   getClaudeSelectionTargetForAccount,
-  getClaudeWslSelectionKey,
   getSelectedClaudeAccountIdForTarget,
-  normalizeClaudeAccountSelectionTarget,
   normalizeClaudeRuntimeSelection,
   pruneInvalidClaudeRuntimeSelection,
   removeClaudeAccountIdFromSelection,
@@ -160,10 +161,12 @@ export class ClaudeAccountSelection {
 
   apiHome(accountId: string): string {
     const account = this.requireAccount(accountId)
-    if (!account.apiAccount || account.managedAuthRuntime !== 'host') {
+    if (!account.apiAccount || !account.managedAuthRuntime) {
       throw new Error('Expected a Claude API account.')
     }
-    return this.runtimeAuth.router.accountHome(accountId)
+    return account.managedAuthRuntime === 'wsl'
+      ? wslClaudeApiHome(account)
+      : this.runtimeAuth.router.accountHome(accountId)
   }
 
   async remove(accountId: string): Promise<ClaudeRateLimitAccountsState> {
@@ -229,32 +232,21 @@ export class ClaudeAccountSelection {
     accountId: string | null,
     target?: ClaudeAccountSelectionTarget
   ): Promise<ClaudeRateLimitAccountsState> {
-    let effectiveTarget = target
+    let effectiveTarget: ClaudeAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
       const account = this.requireAccount(accountId)
-      const accountTarget = getClaudeSelectionTargetForAccount(account)
-      const requested = normalizeClaudeAccountSelectionTarget(target ?? accountTarget)
-      const owned = normalizeClaudeAccountSelectionTarget(accountTarget)
-      if (
-        requested.runtime !== owned.runtime ||
-        (requested.wslDistro !== null &&
-          getClaudeWslSelectionKey(requested.wslDistro) !==
-            getClaudeWslSelectionKey(owned.wslDistro))
-      ) {
-        throw new Error('That Claude account belongs to a different runtime.')
-      }
+      effectiveTarget = getClaudeSelectionTargetForAccount(account, target)
       // CLI and paired clients bypass the renderer's sign-in check. An identity file alone can't
       // start Claude, and chats follow the selection on their next start.
       const summary = this.summarize(account)
       if (account.apiAccount) {
-        assertApiProviderReady('claude', this.apiHome(accountId))
+        await managedApiProvider('claude', this.apiHome(accountId), accountId).assertReady()
       } else if (
         summary.needsSignIn ||
         (summary.home && !summary.runsOnSystemDefault && (await accountHoldsNoLogin(summary.home)))
       ) {
         throw new Error(CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE)
       }
-      effectiveTarget = accountTarget
     }
     const previous = this.store.getSettings()
     const outgoingAccountId = getSelectedClaudeAccountIdForTarget(previous, effectiveTarget)
@@ -264,8 +256,7 @@ export class ClaudeAccountSelection {
       effectiveTarget
     )
     await this.applySelection(previous, effectiveTarget, {
-      activeClaudeManagedAccountId:
-        effectiveTarget?.runtime === 'wsl' ? nextSelection.host : accountId,
+      activeClaudeManagedAccountId: nextSelection.host,
       activeClaudeManagedAccountIdsByRuntime: nextSelection
     })
     this.selectionApplied('moved')

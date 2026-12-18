@@ -37,8 +37,10 @@ export function renderAccountsRemovalDialogs(
     setRemoveCodexTarget,
     accountOwner,
     accountRuntimeSentenceLabel,
+    accountRuntimeUnavailable,
     claudeAccounts,
-    codexAccounts
+    codexAccounts,
+    isRemoteAccountScope
   } = model
   const removeCodexAccount = removeCodexTarget
     ? codexAccounts.accounts.find((account) => account.id === removeCodexTarget.id)
@@ -74,12 +76,22 @@ export function renderAccountsRemovalDialogs(
                   )}
             </DialogDescription>
           </DialogHeader>
+          {isRemoteAccountScope && accountRuntimeUnavailable ? (
+            <p role="alert" className="text-xs text-destructive">
+              {t(
+                'auto.store.slices.runtime.status.runtimeHostUnreachableNamed',
+                "Can't reach {{hostName}}",
+                { hostName: accountRuntimeSentenceLabel }
+              )}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoveCodexTarget(null)}>
               {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
             </Button>
             <Button
               variant="destructive"
+              disabled={accountRuntimeUnavailable}
               onClick={() => {
                 const target = removeCodexTarget
                 if (!target) {
@@ -124,12 +136,22 @@ export function renderAccountsRemovalDialogs(
                   )}
             </DialogDescription>
           </DialogHeader>
+          {isRemoteAccountScope && accountRuntimeUnavailable ? (
+            <p role="alert" className="text-xs text-destructive">
+              {t(
+                'auto.store.slices.runtime.status.runtimeHostUnreachableNamed',
+                "Can't reach {{hostName}}",
+                { hostName: accountRuntimeSentenceLabel }
+              )}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoveClaudeTarget(null)}>
               {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
             </Button>
             <Button
               variant="destructive"
+              disabled={accountRuntimeUnavailable}
               onClick={() => {
                 const target = removeClaudeTarget
                 if (!target) {

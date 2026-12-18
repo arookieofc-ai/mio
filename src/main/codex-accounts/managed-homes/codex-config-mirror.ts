@@ -18,6 +18,7 @@ import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed
 import { wasWslDistroLastSeenRunningSettled } from '../../wsl/discovery/wsl-background-distro-gate'
 import { WSL_UNC_RUNNING_LEASE_MS } from '../../wsl/filesystem/wsl-unc-access-gate'
 import { syncWslCodexConfigInDistro } from '../../codex/configuration/settings/wsl-codex-config-sync'
+import { managedWslCodexHomePath } from './codex-managed-home-path'
 
 const WSL_MANAGED_ROOT_MARKER = '/.local/share/mio/codex-accounts/'
 
@@ -128,12 +129,16 @@ export class CodexConfigMirror {
       if (account.apiAccount) {
         continue
       }
-      const distro = parseWslUncPath(account.managedHomePath)?.distro
-      if (distro) {
+      if (account.managedHomeRuntime === 'wsl' || parseWslUncPath(account.managedHomePath)) {
+        const managedHomePath = managedWslCodexHomePath(account)
+        const distro = managedHomePath && parseWslUncPath(managedHomePath)?.distro
+        if (!managedHomePath || !distro) {
+          continue
+        }
         // A stopped distro waits for launch preparation, which syncs that home before use (E9).
         if (wasWslDistroLastSeenRunningSettled(distro, { maxAgeMs: WSL_UNC_RUNNING_LEASE_MS })) {
           const group = wslHomes.get(distro.toLowerCase()) ?? { distro, accounts: [] }
-          group.accounts.push(account)
+          group.accounts.push({ ...account, managedHomePath })
           wslHomes.set(distro.toLowerCase(), group)
         }
         continue

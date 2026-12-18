@@ -5,8 +5,10 @@ import type {
 } from '../../../../../shared/agent-accounts/managed-account-types'
 import {
   buildClaudeStatusSwitchGroups,
+  normalizeClaudeStatusRuntimeTarget,
   signedInClaudeAccountCount
 } from './status-bar-claude-accounts'
+import type { StatusSwitchGroupOptions } from './status-bar-runtime-targets'
 
 const ORG = 'org-eng'
 const HOST = { runtime: 'host', wslDistro: null } as const
@@ -189,5 +191,135 @@ describe('Claude status switcher identities', () => {
     expect(
       buildClaudeStatusSwitchGroups(state, target)[1].targets.find((row) => row.id === null)?.active
     ).toBe(true)
+  })
+
+  it('keeps an unresolved WSL default lane visible but read-only', () => {
+    const state: ClaudeRateLimitAccountsState = {
+      accounts: [
+        account('ubuntu', 'ubuntu@example.com', {
+          managedAuthRuntime: 'wsl',
+          wslDistro: 'Ubuntu'
+        }),
+        account('debian', 'debian@example.com', {
+          managedAuthRuntime: 'wsl',
+          wslDistro: 'Debian'
+        }),
+        account('legacy', 'legacy@example.com', {
+          managedAuthRuntime: 'wsl',
+          wslDistro: null
+        })
+      ],
+      activeAccountId: null,
+      activeAccountIdsByRuntime: {
+        host: null,
+        wsl: { Ubuntu: 'ubuntu', Debian: 'debian' }
+      }
+    }
+    expect(normalizeClaudeStatusRuntimeTarget(state, { runtime: 'wsl', wslDistro: '  ' })).toEqual({
+      runtime: 'wsl',
+      wslDistro: null
+    })
+    const groups = buildClaudeStatusSwitchGroups(state, { runtime: 'wsl', wslDistro: null })
+    const defaultGroup = groups.find((group) => group.key === 'wsl:__default__')
+
+    expect(defaultGroup).toMatchObject({
+      readOnly: true,
+      runtimeTarget: { runtime: 'wsl', wslDistro: null }
+    })
+    expect(defaultGroup?.targets.map((target) => target.id)).toEqual([null, 'legacy'])
+    expect(defaultGroup?.targets.every((target) => target.disabled)).toBe(true)
+    expect(groups.find((group) => group.key === 'wsl:ubuntu')).toMatchObject({ readOnly: false })
+  })
+
+  it('resolves a single concrete WSL distro instead of emitting a default lane', () => {
+    const state: ClaudeRateLimitAccountsState = {
+      accounts: [
+        account('ubuntu', 'ubuntu@example.com', {
+          managedAuthRuntime: 'wsl',
+          wslDistro: 'Ubuntu'
+        })
+      ],
+      activeAccountId: null,
+      activeAccountIdsByRuntime: { host: null, wsl: { Ubuntu: 'ubuntu' } }
+    }
+    const target = { runtime: 'wsl' as const, wslDistro: '  ' }
+
+    expect(normalizeClaudeStatusRuntimeTarget(state, target)).toEqual({
+      runtime: 'wsl',
+      wslDistro: 'Ubuntu'
+    })
+    const groups = buildClaudeStatusSwitchGroups(state, target)
+    expect(groups.some((group) => group.key === 'wsl:__default__')).toBe(false)
+    expect(groups.find((group) => group.key === 'wsl:ubuntu')).toMatchObject({
+      readOnly: false,
+      runtimeTarget: { runtime: 'wsl', wslDistro: 'Ubuntu' }
+    })
+  })
+
+  it.each([
+    ['remote unreachable', { remoteUnreachable: true }],
+    [
+      'capabilities loading',
+      { wslCapabilities: { wslAvailable: true, wslDistros: ['Ubuntu'], isLoading: true } }
+    ],
+    [
+      'distro vanished',
+      { wslCapabilities: { wslAvailable: true, wslDistros: ['Debian'], isLoading: false } }
+    ],
+    [
+      'WSL unavailable',
+      { wslCapabilities: { wslAvailable: false, wslDistros: [], isLoading: false } }
+    ],
+    ['capabilities unavailable', { wslCapabilities: null }]
+  ] satisfies [string, StatusSwitchGroupOptions][])(
+    'keeps an existing WSL lane read-only when %s',
+    (_reason, options) => {
+      const state: ClaudeRateLimitAccountsState = {
+        accounts: [
+          account('ubuntu', 'ubuntu@example.com', {
+            managedAuthRuntime: 'wsl',
+            wslDistro: 'Ubuntu'
+          })
+        ],
+        activeAccountId: null,
+        activeAccountIdsByRuntime: { host: null, wsl: { Ubuntu: 'ubuntu' } }
+      }
+      const group = buildClaudeStatusSwitchGroups(
+        state,
+        { runtime: 'wsl', wslDistro: 'Ubuntu' },
+        options
+      ).find((candidate) => candidate.key === 'wsl:ubuntu')
+
+      expect(group).toMatchObject({ readOnly: true })
+      expect(group?.targets.map((target) => target.id)).toEqual([null, 'ubuntu'])
+      expect(group?.targets.every((target) => target.disabled)).toBe(true)
+    }
+  )
+
+  it('keeps a concrete WSL lane writable when capabilities confirm the distro', () => {
+    const state: ClaudeRateLimitAccountsState = {
+      accounts: [
+        account('ubuntu', 'ubuntu@example.com', {
+          managedAuthRuntime: 'wsl',
+          wslDistro: 'Ubuntu'
+        })
+      ],
+      activeAccountId: null,
+      activeAccountIdsByRuntime: { host: null, wsl: { Ubuntu: 'ubuntu' } }
+    }
+    const group = buildClaudeStatusSwitchGroups(
+      state,
+      { runtime: 'wsl', wslDistro: 'Ubuntu' },
+      {
+        wslCapabilities: {
+          wslAvailable: true,
+          wslDistros: ['ubuntu'],
+          isLoading: false
+        }
+      }
+    ).find((candidate) => candidate.key === 'wsl:ubuntu')
+
+    expect(group).toMatchObject({ readOnly: false })
+    expect(group?.targets.every((target) => !target.disabled)).toBe(true)
   })
 })

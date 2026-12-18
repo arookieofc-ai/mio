@@ -77,10 +77,10 @@ async function replaceBackup(source: string, backup: string): Promise<void> {
  * Refuses a drive with no hard links (FAT/exFAT, \\wsl$): nothing there publishes without
  * possibly replacing a newer save, so the config is never taken aside on it.
  */
-async function assertHardLinks(target: string): Promise<void> {
+async function assertHardLinks(source: string, target: string): Promise<void> {
   const probe = `${target}.${randomUUID()}.link-probe`
   try {
-    await link(target, probe)
+    await link(source, probe)
   } catch (error) {
     if (isHardLinkUnsupported(error)) {
       throw Object.assign(new Error(`Mio can't edit ${target} safely on this drive`), {
@@ -95,17 +95,24 @@ async function assertHardLinks(target: string): Promise<void> {
 
 // One read or publish of a config at a time in this process, so none sees it while it's held.
 const configQueues = new Map<string, Promise<void>>()
+function configQueueKey(target: string): string {
+  const absolute = resolve(target)
+  return process.platform === 'win32' ? absolute.toLowerCase() : absolute
+}
 const oneAtATime = <T>(target: string, run: () => Promise<T>): Promise<T> =>
-  runKeyedSerializedOperation(configQueues, target, run)
+  runKeyedSerializedOperation(configQueues, configQueueKey(target), run)
+
+async function restoreHeldIfPresent(target: string): Promise<void> {
+  const held = heldPathOf(target)
+  if (await lstatIfPresent(held)) {
+    await restoreHeldAgentConfig(held, target)
+  }
+}
 
 /** The file's text (BOM kept), or null when it is definitely absent. */
 export async function readAgentConfigText(path: string): Promise<string | null> {
   const target = await publishedPath(path)
-  return oneAtATime(target, async () => {
-    // Mio quit while publishing an edit: the config goes back before anyone reads it.
-    if (await lstatIfPresent(heldPathOf(target))) {
-      await restoreHeldAgentConfig(heldPathOf(target), target)
-    }
+  return readRestoredAgentConfig(target, async () => {
     try {
       return await readFile(path, 'utf8')
     } catch (error) {
@@ -117,19 +124,66 @@ export async function readAgentConfigText(path: string): Promise<string | null> 
   })
 }
 
+export function readRestoredAgentConfig<T>(target: string, read: () => Promise<T>): Promise<T> {
+  return oneAtATime(target, async () => {
+    // Mio quit while publishing an edit: the config goes back before anyone reads it.
+    await restoreHeldIfPresent(target)
+    return read()
+  })
+}
+
 /**
- * Runs `publish` with the config at `target` held aside, once its bytes are still `computedFrom`;
+ * Publishes and consumes an already staged private config without following dotfile links or
+ * keeping a backup.
+ */
+export function publishManagedAgentConfig(
+  target: string,
+  staged: string,
+  expected: string | null
+): Promise<boolean> {
+  return expected === null
+    ? oneAtATime(target, async () => {
+        await restoreHeldIfPresent(target)
+        return publishStaged(staged, target)
+      })
+    : withConfigHeld(target, expected, staged)
+}
+
+/** Links `staged` into place, then drops its name before the config lock is released. */
+async function publishStaged(staged: string, target: string): Promise<boolean> {
+  if (!(await linkWithoutReplacing(staged, target))) {
+    return false
+  }
+  try {
+    await rm(staged, { force: true })
+    return true
+  } catch (error) {
+    const [stagedEntry, targetEntry] = await Promise.all([
+      lstatIfPresent(staged),
+      lstatIfPresent(target)
+    ])
+    if (
+      stagedEntry &&
+      targetEntry &&
+      stagedEntry.dev === targetEntry.dev &&
+      stagedEntry.ino === targetEntry.ino
+    ) {
+      await rm(target, { force: true }).catch(() => {})
+    }
+    throw error
+  }
+}
+
+/**
+ * Links `staged` at `target` while the config is held aside, once its bytes are still `computedFrom`;
  * false when they aren't (put back) or when a newer file took the name meanwhile (it stays).
  */
-function withConfigHeld(
-  target: string,
-  computedFrom: string,
-  publish: () => Promise<boolean>
-): Promise<boolean> {
+function withConfigHeld(target: string, computedFrom: string, staged: string): Promise<boolean> {
   const held = heldPathOf(target)
   return oneAtATime(target, async () => {
+    await restoreHeldIfPresent(target)
     try {
-      await assertHardLinks(target)
+      await assertHardLinks(staged, target)
       await renameFileWithWindowsRetryAsync(target, held)
     } catch (error) {
       if (isDefinitiveAbsence(error)) {
@@ -140,11 +194,11 @@ function withConfigHeld(
     let published = false
     try {
       if ((await readFile(held)).equals(Buffer.from(computedFrom))) {
-        published = await publish()
+        published = await publishStaged(staged, target)
       }
       return published
     } finally {
-      // Published (or deleted on purpose): the held bytes are the `.bak` already. Else they go back.
+      // On a failed publication, put the previous bytes back without replacing a newer edit.
       await (published
         ? rm(held, { force: true }).catch(() => {})
         : restoreHeldAgentConfig(held, target))
@@ -177,7 +231,7 @@ export async function writeAgentConfigIfUnchanged(
       return false
     }
     await replaceBackup(backupTemp, `${target}.bak`)
-    return await withConfigHeld(target, computedFrom, () => linkWithoutReplacing(temp, target))
+    return await withConfigHeld(target, computedFrom, temp)
   } finally {
     // Best effort: a Windows scanner holding the published file's second name must not fail it.
     await Promise.all([temp, backupTemp].map((file) => rm(file, { force: true }).catch(() => {})))

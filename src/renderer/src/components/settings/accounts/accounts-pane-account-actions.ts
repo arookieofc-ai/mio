@@ -39,6 +39,7 @@ type CodexActionContext = {
   /** Host whose roster the action writes. */
   accountOwner: RuntimeClientTarget
   accountRuntime: LocalAccountRuntime
+  accountRuntimeUnavailable?: boolean
   isRemoteAccountScope: boolean
   codexAccounts: CodexRateLimitAccountsState
   setCodexAccounts: Dispatch<SetStateAction<CodexRateLimitAccountsState>>
@@ -56,6 +57,7 @@ export function createCodexAccountActionRunner(
   const {
     accountOwner,
     accountRuntime,
+    accountRuntimeUnavailable = false,
     codexAccounts,
     fetchSettings,
     isCurrentAccountOwner,
@@ -134,6 +136,9 @@ export function createCodexAccountActionRunner(
 
   // Remote Windows combines host/WSL rows; compare the selected row’s runtime slot, not the forced host view.
   return async (action, operation, actionRuntime = accountRuntime): Promise<void> => {
+    if (accountRuntimeUnavailable) {
+      return
+    }
     setCodexAction(action)
     try {
       await applyCodexResult(action, await operation(), toRuntimeList(actionRuntime))
@@ -169,6 +174,7 @@ type ClaudeActionContext = {
   /** Host whose roster the action writes. */
   accountOwner: RuntimeClientTarget
   accountRuntime: LocalAccountRuntime
+  accountRuntimeUnavailable?: boolean
   isRemoteAccountScope: boolean
   claudeAccounts: ClaudeRateLimitAccountsState
   setClaudeAccounts: Dispatch<SetStateAction<ClaudeRateLimitAccountsState>>
@@ -185,6 +191,7 @@ export function createClaudeAccountActionRunner(
   const {
     accountOwner,
     accountRuntime,
+    accountRuntimeUnavailable = false,
     claudeAccounts,
     fetchSettings,
     isCurrentAccountOwner,
@@ -203,6 +210,9 @@ export function createClaudeAccountActionRunner(
   }
 
   return async (action, operation, actionRuntime = accountRuntime): Promise<void> => {
+    if (accountRuntimeUnavailable) {
+      return
+    }
     const previousActiveAccountId = getProviderAccountActiveIdForView(claudeAccounts, actionRuntime)
     setClaudeAction(action)
     try {

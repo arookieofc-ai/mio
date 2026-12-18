@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import { toWindowsWslPath } from '../../shared/file-access/wsl-paths'
+import { toWindowsWslUncPath } from '../../shared/file-access/wsl-paths'
 import { resolveLocalAccountRuntimeTarget } from '../../shared/agent-accounts/local-account-runtime'
 import type { Store } from '../persistence/loading-store/store'
 import { isWslDistroRunning } from '../wsl/discovery/wsl-background-distro-gate'
+import { confirmUnregisteredWslDistro } from '../wsl/discovery/wsl-distro-registration-check'
 import { getDefaultWslDistro, getWslHome } from '../wsl/discovery/distro-catalog'
 import { ClaudeProfileRouter } from './profiles/routing/claude-profile-router'
 import { ClaudeWslProfileRouter } from './profiles/wsl/claude-profile-wsl-router'
@@ -13,7 +14,10 @@ import {
   installClaudeWslProfileRouter
 } from './profiles/routing/claude-profile-installed-router'
 import { ClaudeObservedConfigDirs } from './profiles/routing/claude-observed-config-dirs'
-import type { ClaudeAccountSelectionTarget } from './selection/runtime-selection'
+import {
+  getSelectedClaudeAccountIdForTarget,
+  type ClaudeAccountSelectionTarget
+} from './selection/runtime-selection'
 import type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
 
 /** `readPath` exposes a guest configDir to the host through UNC on WSL. */
@@ -44,7 +48,7 @@ export class ClaudeRuntimeAuthService {
     })
   }
 
-  prepareForClaudeLaunch(
+  async prepareForClaudeLaunch(
     target?: ClaudeAccountSelectionTarget
   ): Promise<ClaudeRuntimeAuthPreparation> {
     const wsl = this.wslRouteFor(target)
@@ -54,17 +58,12 @@ export class ClaudeRuntimeAuthService {
   async prepareForRateLimitFetch(
     target?: ClaudeAccountSelectionTarget
   ): Promise<ClaudeRuntimeAuthPreparation> {
-    const wsl = this.wslRouteFor(target)
-    // Background quota polls must not boot stopped distros.
-    if (wsl && !(await this.isDistroRunning(wsl.distro))) {
-      return {
-        configDir: '',
-        envPatch: {},
-        provenance: 'profile:unavailable',
-        usageError: `WSL distro ${wsl.distro} is not running.`
-      }
-    }
     try {
+      const wsl = this.wslRouteFor(target)
+      // Background quota polls must not boot stopped distros.
+      if (wsl && !(await this.isDistroRunning(wsl.distro))) {
+        throw new Error(`WSL distro ${wsl.distro} is not running.`)
+      }
       return await (wsl ? wsl.router.preparation(wsl.distro) : this.router.preparation())
     } catch (error) {
       // An unavailable account must not interrupt polling other providers.
@@ -79,9 +78,23 @@ export class ClaudeRuntimeAuthService {
 
   async syncForCurrentSelection(target?: ClaudeAccountSelectionTarget): Promise<void> {
     await this.serializeMutation(async () => {
+      // Clearing an unnamed WSL selection clears every distro, including their live launch pointers.
+      if (target?.runtime === 'wsl' && !target.wslDistro?.trim()) {
+        await this.publishRunningWsl()
+        return
+      }
       const wsl = this.wslRouteFor(target)
       if (wsl) {
-        await this.publishWsl(wsl.router, wsl.distro)
+        try {
+          await wsl.router.publish(wsl.distro)
+        } catch (error) {
+          if (
+            getSelectedClaudeAccountIdForTarget(this.store.getSettings(), target) ||
+            !(await confirmUnregisteredWslDistro(wsl.distro))
+          ) {
+            throw error
+          }
+        }
       } else {
         this.router.publish()
       }
@@ -92,25 +105,34 @@ export class ClaudeRuntimeAuthService {
   async publishAll(): Promise<void> {
     await this.serializeMutation(async () => {
       this.router.publish()
-      const router = this.wslRouter
-      if (router) {
-        const distros = await router.runningDistros()
-        await Promise.all(distros.map((distro) => this.publishWsl(router, distro)))
-      }
+      await this.publishRunningWsl()
     })
+  }
+
+  private async publishRunningWsl(): Promise<void> {
+    const router = this.wslRouter
+    if (router) {
+      const distros = await router.runningDistros()
+      const results = await Promise.allSettled(distros.map((distro) => router.publish(distro)))
+      const failure = results.find((result) => result.status === 'rejected')
+      if (failure) {
+        throw failure.reason
+      }
+    }
   }
 
   async prepareAccountFolder(
     accountId: string,
-    target: ClaudeAccountSelectionTarget
+    target: ClaudeAccountSelectionTarget,
+    authMethod?: 'api-key'
   ): Promise<ClaudeAccountFolder> {
     const wsl = this.wslRouteFor(target)
     if (!wsl) {
       const home = await this.router.prepareAccount(accountId)
       return { configDir: home, readPath: home }
     }
-    const home = await wsl.router.prepareAccount(wsl.distro, accountId)
-    return { configDir: home, readPath: toWindowsWslPath(home, wsl.distro) }
+    const home = await wsl.router.prepareAccount(wsl.distro, accountId, authMethod)
+    return { configDir: home, readPath: toWindowsWslUncPath(home, wsl.distro) }
   }
 
   async removeAccountFolder(
@@ -122,36 +144,40 @@ export class ClaudeRuntimeAuthService {
       await this.router.removeAccount(accountId)
       return
     }
-    // Deleted distros must not block account removal.
-    await wsl.router.removeAccount(wsl.distro, accountId).catch((error: unknown) => {
-      console.warn(
-        `[claude-profile] Could not delete the Claude account folder in WSL ${wsl.distro}:`,
-        error
-      )
-    })
+    try {
+      await wsl.router.removeAccount(wsl.distro, accountId)
+    } catch (error) {
+      if (!(await confirmUnregisteredWslDistro(wsl.distro))) {
+        throw error
+      }
+    }
   }
 
   /** Install skills and plugins in System default so accounts can share them. */
   getRuntimeConfigDir(target?: ClaudeAccountSelectionTarget): string {
-    const effective = this.resolveTarget(target)
-    const home =
-      effective.runtime === 'wsl' && effective.wslDistro ? getWslHome(effective.wslDistro) : null
-    return home ? join(home, '.claude') : this.router.systemDefaultHome()
-  }
-
-  // Guest failures must not block account removal; a later selection or startup retries publication.
-  private async publishWsl(router: ClaudeWslProfileRouter, distro: string): Promise<void> {
-    await router.publish(distro).catch((error: unknown) => {
-      console.warn(`[claude-profile] Could not update the Claude account in WSL ${distro}:`, error)
-    })
+    const wsl = this.wslRouteFor(target)
+    if (!wsl) {
+      return this.router.systemDefaultHome()
+    }
+    const home = getWslHome(wsl.distro)
+    if (!home) {
+      throw new Error(`Could not read the home folder of WSL distro ${wsl.distro}.`)
+    }
+    return join(home, '.claude')
   }
 
   private wslRouteFor(
     target?: ClaudeAccountSelectionTarget
   ): { router: ClaudeWslProfileRouter; distro: string } | null {
     const effective = this.resolveTarget(target)
-    const distro = effective.runtime === 'wsl' ? effective.wslDistro?.trim() : null
-    return this.wslRouter && distro ? { router: this.wslRouter, distro } : null
+    if (effective.runtime !== 'wsl') {
+      return null
+    }
+    const distro = effective.wslDistro?.trim()
+    if (!this.wslRouter || !distro) {
+      throw new Error('Could not resolve the WSL distro for this Claude account.')
+    }
+    return { router: this.wslRouter, distro }
   }
 
   /** An unspecified WSL distro uses the default, matching Claude launches. */

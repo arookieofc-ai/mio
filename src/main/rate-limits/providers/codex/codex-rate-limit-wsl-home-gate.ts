@@ -1,6 +1,7 @@
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import type { CodexRateLimitHomeResolution } from '../../../codex-accounts/runtime-home/runtime-home-service-types'
+import { CodexManagedHomePath } from '../../../codex-accounts/managed-homes/codex-managed-home-path'
 import { isWslDistroRunning } from '../../../wsl/discovery/wsl-background-distro-gate'
 import { resolveWslDefaultDistro } from '../../../wsl/discovery/wsl-default-distro'
 
@@ -45,10 +46,23 @@ export async function resolveCodexRateLimitHomeUnlessStopped(
     return { kind: 'skip' }
   }
   const resolution = source.prepareForRateLimitFetch(target, distro)
-  const home = resolution.kind === 'ready' && resolution.codexHomePath
-  const homeDistro = home ? parseWslUncPath(home)?.distro : undefined
-  // A home in another distro would boot that one: it was never read.
-  return homeDistro && homeDistro.toLowerCase() !== distro.toLowerCase()
-    ? { kind: 'skip' }
-    : resolution
+  // A missing path falls back to host credentials. Only the gated distro is safe to read.
+  if (
+    resolution.kind !== 'ready' ||
+    !resolution.codexHomePath ||
+    parseWslUncPath(resolution.codexHomePath)?.distro.toLowerCase() !== distro.toLowerCase()
+  ) {
+    return { kind: 'skip' }
+  }
+  if (resolution.readingAccount) {
+    try {
+      await new CodexManagedHomePath().assert(
+        resolution.codexHomePath,
+        resolution.readingAccount.accountId
+      )
+    } catch {
+      return { kind: 'skip' }
+    }
+  }
+  return resolution
 }

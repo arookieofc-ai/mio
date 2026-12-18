@@ -44,6 +44,25 @@ afterEach(() => {
   hooks.onWrite = undefined
 })
 
+it('keeps a guest API home isolated while its provider declaration is missing', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'mio-api-mirror-')))
+  try {
+    const runtimeHomePath = join(root, 'managed')
+    const systemHomePath = join(root, 'system')
+    mkdirSync(join(runtimeHomePath, '.mio-api'), { recursive: true })
+    mkdirSync(systemHomePath)
+    const runtimeConfig = join(runtimeHomePath, 'config.toml')
+    const systemConfig = join(systemHomePath, 'config.toml')
+    realFs.writeFileSync(runtimeConfig, 'model = "private"\n')
+    realFs.writeFileSync(systemConfig, 'model = "personal"\n')
+    syncSystemConfigIntoManagedCodexHome({ runtimeHomePath, systemHomePath, guestHome: true })
+    expect(readFileSync(runtimeConfig, 'utf8')).toBe('model = "private"\n')
+    expect(readFileSync(systemConfig, 'utf8')).toBe('model = "personal"\n')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 it('refuses to mirror over an existing runtime config edited between promotion and mirror reads', () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'mio-mirror-fence-')))
   try {

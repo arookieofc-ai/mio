@@ -5,6 +5,9 @@ import type {
   CodexSystemDefaultIdentity
 } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { resolveLocalAccountRuntimeTarget } from '../../../../../../shared/agent-accounts/local-account-runtime'
+import { accountDistroKey } from '../../../../../../shared/agent-accounts/runtime-selection'
+import { hostAccountSignInRunsOn } from '../../../../../../shared/agent-accounts/host-account-sign-in-types'
+import type { ProviderAccountVisibilityOptions } from '../accounts-pane-types'
 import { getRendererAppPlatform } from '../../../../app-shell/platform/renderer-app-platform'
 import { getIntlLocale, translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -14,6 +17,31 @@ import {
 } from '../../../../lib/provider-accounts/account-runtime-label'
 
 export const EMPTY_WSL_DISTROS: string[] = []
+
+export function canSignInFromPane(options: ProviderAccountVisibilityOptions): boolean {
+  return !options.remoteOwner || hostAccountSignInRunsOn(options.ownerPlatform)
+}
+
+export function accountLocationDescription(
+  options: ProviderAccountVisibilityOptions,
+  label: string,
+  t: Translate
+): string {
+  if (!canSignInFromPane(options)) {
+    return t('bots.host.signIn.start', 'Sign in on {{host}}', { host: label })
+  }
+  return options.remoteOwner
+    ? t(
+        'accounts.remoteScopeAccountsAddHere',
+        'Showing accounts managed by {{value0}}. New accounts sign in there; you finish in this device’s browser.',
+        { value0: label }
+      )
+    : t(
+        'auto.components.settings.AccountsPane.c0a52abfc5',
+        'Showing accounts for {{value0}}. New accounts are added there.',
+        { value0: label }
+      )
+}
 
 // System default has no saved identity; show live host login or custom-provider detail, falling back when signed out.
 export function getCodexSystemDefaultSubtitle(
@@ -83,27 +111,31 @@ export function getSelectedAccountRuntime(
   /** A WSL host's distro: its accounts are this desktop's for that distro, with no location to pick. */
   wslHostDistro: string | null = null,
   t: Translate = translate
-): LocalAccountRuntime {
+): LocalAccountRuntime & { unavailable?: boolean } {
   // Display the concrete target behind persisted auto policy.
   const resolvedRuntime = wslHostDistro
     ? { runtime: 'wsl' as const, wslDistro: wslHostDistro }
     : resolveLocalAccountRuntimeTarget(settings, getRendererAppPlatform())
   if ((wslSupportedPlatform || wslHostDistro) && resolvedRuntime.runtime === 'wsl') {
-    if (!wslHostDistro && !wslAvailable && !wslCapabilitiesLoading) {
-      return {
-        runtime: 'wsl',
-        label: t('auto.components.settings.AccountsPane.8619f9afa9', 'WSL')
-      }
-    }
     const configuredDistro = resolvedRuntime.wslDistro?.trim() || null
-    const selectedDistro =
-      wslHostDistro ??
-      (configuredDistro && (wslCapabilitiesLoading || wslDistros.includes(configuredDistro))
-        ? configuredDistro
-        : null)
+    const matchingDistro = configuredDistro
+      ? wslDistros.find((distro) => accountDistroKey(distro) === accountDistroKey(configuredDistro))
+      : undefined
+    // Keep a pinned distro concrete even when WSL no longer lists it.
+    const selectedDistro = configuredDistro
+      ? matchingDistro?.trim() || configuredDistro
+      : wslAvailable && !wslCapabilitiesLoading
+        ? (wslDistros.find((distro) => distro.trim().length > 0)?.trim() ?? null)
+        : null
     return {
       runtime: 'wsl',
       wslDistro: selectedDistro,
+      wslDefault: !configuredDistro,
+      unavailable:
+        wslCapabilitiesLoading ||
+        !wslAvailable ||
+        !selectedDistro ||
+        Boolean(configuredDistro && !matchingDistro),
       label: selectedDistro
         ? `WSL ${selectedDistro}`
         : t('auto.components.settings.AccountsPane.2358ac71d2', 'WSL default')

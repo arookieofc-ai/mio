@@ -69,10 +69,12 @@ export type CodexRateLimitAccountsState = {
   systemDefault?: CodexSystemDefaultIdentity
 }
 
-export type CodexManagedAccountRuntimeSelection = {
+export type ManagedAccountRuntimeSelection = {
   host: string | null
   wsl: Record<string, string | null>
 }
+
+export type CodexManagedAccountRuntimeSelection = ManagedAccountRuntimeSelection
 
 export type ClaudeManagedAccount = {
   id: string
@@ -177,7 +179,4 @@ export type ClaudeAccountSelectedHandler = (
   change: ClaudeAccountSelectionChange
 ) => Promise<ClaudeHostRunningSessionsMove | undefined>
 
-export type ClaudeManagedAccountRuntimeSelection = {
-  host: string | null
-  wsl: Record<string, string | null>
-}
+export type ClaudeManagedAccountRuntimeSelection = ManagedAccountRuntimeSelection

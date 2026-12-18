@@ -195,7 +195,7 @@ export class ClaudeProfileRouter {
       return this.preparation()
     }
     if (this.savedAccount(profile.accountId)?.apiAccount) {
-      assertApiProviderReady('claude', profile.home)
+      await assertApiProviderReady('claude', profile.home)
     }
     await prepareClaudeProfileForLaunch(
       profile,

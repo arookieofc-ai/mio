@@ -281,6 +281,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.renameClaude': Schema1.RenameAccountParams,
   'accounts.renameCodex': Schema1.RenameAccountParams,
   'accounts.selectClaude': Schema1.SelectClaudeAccountParams,
+  'accounts.selectClaudeForTarget': Schema1.SelectClaudeAccountForTargetParams,
   'accounts.selectCodex': Schema1.SelectAccountParams,
   'accounts.selectCodexForTarget': Schema1.SelectCodexAccountForTargetParams,
   'accounts.selectData': Schema1.SelectDataAccountParams,

@@ -18,6 +18,7 @@ export function CodexResetCredits({
   resetCreditExpiry,
   canRedeemReset,
   isRedeemingReset,
+  disabled = false,
   onReset,
   renderAction,
   unsupportedRuntime
@@ -26,13 +27,14 @@ export function CodexResetCredits({
   resetCreditExpiry: string | null
   canRedeemReset: boolean
   isRedeemingReset: boolean
+  disabled?: boolean
   onReset: () => void
   renderAction?: (action: React.ReactNode) => React.ReactNode
   unsupportedRuntime?: 'wsl'
 }): React.JSX.Element {
   const t = useTranslate()
   const action = (
-    <Button variant="outline" size="xs" disabled={isRedeemingReset} onClick={onReset}>
+    <Button variant="outline" size="xs" disabled={disabled || isRedeemingReset} onClick={onReset}>
       {isRedeemingReset ? <Loader2 className="size-3.5 animate-spin" /> : null}
       {isRedeemingReset
         ? t('auto.components.status.bar.StatusBar.25d8bbde69', 'Using reset…')
@@ -61,7 +63,7 @@ export function CodexResetCredits({
             )}
         {resetCreditExpiry ? <div>{resetCreditExpiry}</div> : null}
       </div>
-      {canRedeemReset ? (renderAction ? renderAction(action) : action) : null}
+      {canRedeemReset || disabled ? (renderAction ? renderAction(action) : action) : null}
     </div>
   )
 }
@@ -72,6 +74,7 @@ export function CodexResetConfirmation({
   skipFutureResetConfirm,
   onSkipChange,
   isRedeemingReset,
+  disabled = false,
   onConfirm,
   accountLabel,
   hostLabel
@@ -81,6 +84,7 @@ export function CodexResetConfirmation({
   skipFutureResetConfirm: boolean
   onSkipChange: (skip: boolean) => void
   isRedeemingReset: boolean
+  disabled?: boolean
   onConfirm: () => void | Promise<void>
   accountLabel?: string
   /** The remote host that owns the account, named so a reset can't be mistaken for this device's. */
@@ -129,7 +133,7 @@ export function CodexResetConfirmation({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('auto.components.status.bar.StatusBar.c0e972d726', 'Cancel')}
           </Button>
-          <Button onClick={() => void onConfirm()} disabled={isRedeemingReset}>
+          <Button onClick={() => void onConfirm()} disabled={disabled || isRedeemingReset}>
             {isRedeemingReset ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (

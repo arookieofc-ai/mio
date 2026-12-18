@@ -25,10 +25,12 @@ type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccoun
 
 export function ManagedDataAccountsSection({
   provider,
-  target
+  target,
+  unavailable = false
 }: {
   provider: ManagedDataAccountProvider
   target: RuntimeClientTarget
+  unavailable?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const [state, setState] = useState<ManagedDataAccountsState | null>(null)
@@ -74,6 +76,9 @@ export function ManagedDataAccountsSection({
   }
 
   async function mutate(action: 'select' | 'remove', accountId: string | null): Promise<void> {
+    if (unavailable) {
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -91,6 +96,9 @@ export function ManagedDataAccountsSection({
   }
 
   async function editProvider(account: ManagedDataAccountSummary): Promise<void> {
+    if (unavailable) {
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -107,6 +115,7 @@ export function ManagedDataAccountsSection({
   }
 
   const command = `mio account add --agent ${provider}`
+  const writeDisabled = busy || unavailable
   return (
     <SettingsGroup
       title={
@@ -130,7 +139,12 @@ export function ManagedDataAccountsSection({
         <code className="text-xs">{command}</code>
         <div className="flex flex-wrap gap-2">
           {provider === 'opencode' && state && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => setEditor('new')}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={writeDisabled}
+              onClick={() => setEditor('new')}
+            >
               {t('accounts.openCodeApi.add', 'Add API account')}
             </Button>
           )}
@@ -180,7 +194,7 @@ export function ManagedDataAccountsSection({
             <Button
               variant="ghost"
               size="xs"
-              disabled={busy || state.activeAccountId === null}
+              disabled={writeDisabled || state.activeAccountId === null}
               onClick={() => {
                 void mutate('select', null)
               }}
@@ -209,7 +223,7 @@ export function ManagedDataAccountsSection({
                   <Button
                     variant="ghost"
                     size="xs"
-                    disabled={busy}
+                    disabled={writeDisabled}
                     onClick={() => void editProvider(account)}
                   >
                     {t('accounts.openCodeApi.edit', 'Edit')}
@@ -221,7 +235,7 @@ export function ManagedDataAccountsSection({
                   <Button
                     variant="ghost"
                     size="xs"
-                    disabled={busy}
+                    disabled={writeDisabled}
                     onClick={() => {
                       void mutate('select', account.id)
                     }}
@@ -232,7 +246,7 @@ export function ManagedDataAccountsSection({
                 <Button
                   variant="ghost"
                   size="xs"
-                  disabled={busy}
+                  disabled={writeDisabled}
                   onClick={() => setRemoveId(account.id)}
                 >
                   {t('accounts.managedData.remove', 'Remove')}
@@ -246,6 +260,7 @@ export function ManagedDataAccountsSection({
         <OpenCodeProviderDialog
           target={target}
           account={editor === 'new' ? null : editor}
+          saveDisabled={unavailable}
           onClose={() => setEditor(null)}
           onSaved={(next) => {
             setState(next)
@@ -280,6 +295,7 @@ export function ManagedDataAccountsSection({
             </Button>
             <Button
               variant="destructive"
+              disabled={writeDisabled}
               onClick={() => {
                 const id = removeId
                 setRemoveId(null)

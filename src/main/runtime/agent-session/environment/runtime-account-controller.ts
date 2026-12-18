@@ -138,7 +138,7 @@ export class RuntimeAccountController {
   saveApiProvider(params: ApiProviderSaveParams) {
     const { claudeAccounts, codexAccounts } = this.requireServices()
     return params.provider === 'codex'
-      ? codexAccounts.saveApiProvider(params.settings)
+      ? codexAccounts.saveApiProvider(params.settings, params.target)
       : selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, params)
   }
 

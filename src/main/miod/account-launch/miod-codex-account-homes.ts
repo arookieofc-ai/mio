@@ -9,6 +9,8 @@ import { stopCodexStateDbBackfillRecoveries } from '../../codex/history/index/co
 import type { GetSelectedCodexHomePath } from '../../ipc/pty/host-env/types'
 import { isWslHostMiodProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
+import { isNativeApiHome } from '../../providers/accounts/native-api-home'
+import { assertApiProviderReady } from '../../providers/accounts/native-api-provider'
 
 /** Keep host status hooks and session discovery in client-selected managed CODEX_HOME paths. */
 export function miodCodexAccountHomes(
@@ -21,6 +23,9 @@ export function miodCodexAccountHomes(
     const home = resolveGuestCodexAccountHome(launchEnv?.CODEX_HOME)
     if (!home) {
       return null
+    }
+    if (context?.launchesCodex && (await isNativeApiHome(home))) {
+      await assertApiProviderReady('codex', home)
     }
     const isEnabled = () => isAgentStatusHooksEnabledForAgent(getSettings(), 'codex')
     // R42, COMPAT(wsl-bridge): the bridge's panes share these homes; off skips until D4 drops it.

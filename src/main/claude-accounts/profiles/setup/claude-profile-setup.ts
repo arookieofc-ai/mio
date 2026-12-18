@@ -23,6 +23,7 @@ export async function provisionClaudeAccountProfile(args: {
   dataRoot: string
   profile: ClaudeProfileDescriptor
   userHome: string
+  authMethod?: 'api-key'
   /** The user's own CLAUDE_CONFIG_DIR; defaults to `~/.claude`. */
   userConfigDir?: string
   /** Runs after settings are copied so hook entries survive; null disables installation. */
@@ -46,6 +47,10 @@ export async function provisionClaudeAccountProfile(args: {
     report.surfaces.profile = 'failed'
     warnClaudeProfile(report, 'profile', error)
     return { outcome: 'refused', ...report }
+  }
+  if (args.authMethod === 'api-key') {
+    markSetUp()
+    return { outcome: 'prepared', ...report }
   }
   const firstSetup = !(await access(claudeProfileMarkerPath(args.profile)).then(
     () => true,

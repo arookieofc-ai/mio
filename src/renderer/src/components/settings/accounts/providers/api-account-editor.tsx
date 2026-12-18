@@ -9,7 +9,15 @@ import {
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  requireWslAccountDistro,
+  type LocalAccountRuntime
+} from '@/lib/provider-accounts/account-runtime-label'
 import { readClaudeRunningSessionsPolicy } from '@/lib/provider-accounts/claude-account-switch-sessions'
+import {
+  getProviderAccountsOwnerKey,
+  REMOTE_ACCOUNT_MUTATION_TIMEOUT_MS
+} from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import type {
   ClaudeAccountSelectResult,
   ClaudeRateLimitAccountsState,
@@ -26,6 +34,9 @@ import type {
   ProviderAccountAction
 } from '../accounts-pane-types'
 import { ApiProviderDialog } from './ApiProviderDialog'
+
+// The first WSL operation may need to provision the guest Node runtime.
+const WSL_ACCOUNT_TIMEOUT_MS = 300_000
 
 export type ApiAccountEditor =
   | { provider: 'claude' | 'codex' }
@@ -44,6 +55,7 @@ type EditAction = {
 
 type EditorState = {
   requestId: number
+  targetKey: string
   editor: ApiAccountEditor
 }
 
@@ -53,24 +65,60 @@ function isExistingApiAccountEditor(
   return 'accountId' in editor
 }
 
+async function loadApiAccountSettings({
+  target,
+  provider,
+  accountId,
+  timeoutMs,
+  onLoaded,
+  onError,
+  onSettled
+}: {
+  target: RuntimeClientTarget
+  provider: 'claude' | 'codex'
+  accountId: string
+  timeoutMs: number
+  onLoaded: (settings: OpenCodeProviderSettings) => void
+  onError: () => void
+  onSettled: () => void
+}): Promise<void> {
+  try {
+    const settings = await callRuntimeRpc<OpenCodeProviderSettings>(
+      target,
+      'accounts.apiProviderGet',
+      { provider, accountId },
+      { timeoutMs }
+    )
+    onLoaded(settings)
+  } catch {
+    onError()
+  } finally {
+    onSettled()
+  }
+}
+
 export function useApiAccountEditor({
   target,
+  accountRuntime,
   isCurrentTarget,
   claudeAccounts,
   codexAccounts,
   setClaudeAction,
   setCodexAction,
   apiAccountsAvailable,
+  accountRuntimeUnavailable,
   runClaudeAccountAction,
   runCodexAccountAction
 }: {
   target: RuntimeClientTarget
+  accountRuntime: LocalAccountRuntime
   isCurrentTarget: () => boolean
   claudeAccounts: ClaudeRateLimitAccountsState
   codexAccounts: CodexRateLimitAccountsState
   setClaudeAction: Dispatch<SetStateAction<ProviderAccountAction>>
   setCodexAction: Dispatch<SetStateAction<ProviderAccountAction>>
   apiAccountsAvailable: boolean
+  accountRuntimeUnavailable: boolean
   runClaudeAccountAction: ClaudeAccountActionRunner
   runCodexAccountAction: CodexAccountActionRunner
 }): {
@@ -82,6 +130,11 @@ export function useApiAccountEditor({
   }
 } {
   const t = useTranslate()
+  const activeTargetKey = JSON.stringify([
+    getProviderAccountsOwnerKey(target),
+    accountRuntime.runtime,
+    accountRuntime.wslDistro
+  ])
   const requestSequence = useRef(0)
   const editAction = useRef<EditAction | null>(null)
   const [editorState, setEditorState] = useState<EditorState | null>(null)
@@ -93,63 +146,97 @@ export function useApiAccountEditor({
     }
   }, [])
   useLayoutEffect(() => {
-    if (!apiAccountsAvailable) {
-      return
-    }
     return () => {
       requestSequence.current += 1
       clearEditAction()
+      setEditorState(null)
     }
-  }, [apiAccountsAvailable, clearEditAction])
+  }, [accountRuntimeUnavailable, apiAccountsAvailable, activeTargetKey, clearEditAction])
   const isCurrentRequest = (requestId: number): boolean =>
-    apiAccountsAvailable && requestId === requestSequence.current && isCurrentTarget()
-  const editor = editorState && isCurrentRequest(editorState.requestId) ? editorState.editor : null
+    apiAccountsAvailable &&
+    !accountRuntimeUnavailable &&
+    requestId === requestSequence.current &&
+    isCurrentTarget()
+  const editor =
+    apiAccountsAvailable && !accountRuntimeUnavailable && editorState?.targetKey === activeTargetKey
+      ? editorState.editor
+      : null
   const editorSaveIsCurrent = (): boolean =>
     editorState !== null && isCurrentRequest(editorState.requestId)
+
+  const timeoutMs =
+    accountRuntime.runtime === 'wsl' ? WSL_ACCOUNT_TIMEOUT_MS : REMOTE_ACCOUNT_MUTATION_TIMEOUT_MS
+  function checkSaveTarget(): void {
+    if (!editorSaveIsCurrent()) {
+      throw new Error('API account editor changed before save')
+    }
+  }
+  function saveTarget(settings: OpenCodeProviderSave) {
+    checkSaveTarget()
+    if ('accountId' in settings || accountRuntime.runtime === 'host') {
+      return {}
+    }
+    return {
+      target: {
+        runtime: 'wsl' as const,
+        wslDistro: requireWslAccountDistro(accountRuntime.wslDistro)
+      }
+    }
+  }
 
   const editAccount = async (provider: 'claude' | 'codex', accountId: string): Promise<void> => {
     const source = provider === 'claude' ? claudeAccounts.accounts : codexAccounts.accounts
     const account = source.find((entry) => entry.id === accountId)
-    if (!account || !apiAccountsAvailable || !isCurrentTarget()) {
+    if (
+      !account?.apiAccount ||
+      !apiAccountsAvailable ||
+      accountRuntimeUnavailable ||
+      !isCurrentTarget()
+    ) {
       return
     }
     const setAction = provider === 'claude' ? setClaudeAction : setCodexAction
     clearEditAction()
+    setEditorState(null)
     const requestId = ++requestSequence.current
     const action = `edit:${accountId}` as const
     setAction(action)
     editAction.current = { requestId, action, setAction }
-    try {
-      const settings = await callRuntimeRpc<OpenCodeProviderSettings>(
-        target,
-        'accounts.apiProviderGet',
-        { provider, accountId }
-      )
-      if (isCurrentRequest(requestId)) {
-        setEditorState({
-          requestId,
-          editor: {
-            provider,
-            accountId,
-            label: account.displayName?.trim() || account.email,
-            settings
-          }
-        })
-      }
-    } catch {
-      if (isCurrentRequest(requestId)) {
-        toast.error(
-          t(
-            'accounts.apiProvider.loadError',
-            'Could not load this API account. Check the Mio host version and try again.'
+    await loadApiAccountSettings({
+      target,
+      provider,
+      accountId,
+      timeoutMs: account.wslDistro ? WSL_ACCOUNT_TIMEOUT_MS : timeoutMs,
+      onLoaded: (settings) => {
+        if (isCurrentRequest(requestId)) {
+          setEditorState({
+            requestId,
+            targetKey: activeTargetKey,
+            editor: {
+              provider,
+              accountId,
+              label: account.displayName?.trim() || account.email,
+              settings
+            }
+          })
+        }
+      },
+      onError: () => {
+        if (isCurrentRequest(requestId)) {
+          toast.error(
+            t(
+              'accounts.apiProvider.loadError',
+              'Could not load this API account. Check the Mio host version and try again.'
+            )
           )
-        )
+        }
+      },
+      onSettled: () => {
+        if (editAction.current?.requestId === requestId) {
+          clearEditAction()
+        }
       }
-    } finally {
-      if (editAction.current?.requestId === requestId) {
-        clearEditAction()
-      }
-    }
+    })
   }
 
   const account =
@@ -165,21 +252,25 @@ export function useApiAccountEditor({
       <ApiProviderDialog<ClaudeAccountSelectResult>
         provider="claude"
         account={account}
+        saveDisabled={accountRuntimeUnavailable}
         onClose={() => {
           requestSequence.current += 1
           setEditorState(null)
         }}
         save={async (settings: OpenCodeProviderSave) => {
-          if (!editorSaveIsCurrent()) {
-            throw new Error('API account editor changed before save')
-          }
-          return callRuntimeRpc<ClaudeAccountSelectResult>(target, 'accounts.apiProviderSave', {
-            provider: 'claude',
-            settings,
-            ...(target.kind === 'local'
-              ? { movesRunningSessions: true as const }
-              : { runningSessions: readClaudeRunningSessionsPolicy() })
-          })
+          return callRuntimeRpc<ClaudeAccountSelectResult>(
+            target,
+            'accounts.apiProviderSave',
+            {
+              provider: 'claude',
+              settings,
+              ...saveTarget(settings),
+              ...(target.kind === 'local'
+                ? { movesRunningSessions: true as const }
+                : { runningSessions: readClaudeRunningSessionsPolicy() })
+            },
+            { timeoutMs, beforeSend: checkSaveTarget }
+          )
         }}
         onSaved={(next) => {
           if (!editorSaveIsCurrent()) {
@@ -197,18 +288,22 @@ export function useApiAccountEditor({
       <ApiProviderDialog<CodexRateLimitAccountsState>
         provider="codex"
         account={account}
+        saveDisabled={accountRuntimeUnavailable}
         onClose={() => {
           requestSequence.current += 1
           setEditorState(null)
         }}
         save={async (settings: OpenCodeProviderSave) => {
-          if (!editorSaveIsCurrent()) {
-            throw new Error('API account editor changed before save')
-          }
-          return callRuntimeRpc<CodexRateLimitAccountsState>(target, 'accounts.apiProviderSave', {
-            provider: 'codex',
-            settings
-          })
+          return callRuntimeRpc<CodexRateLimitAccountsState>(
+            target,
+            'accounts.apiProviderSave',
+            {
+              provider: 'codex',
+              settings,
+              ...saveTarget(settings)
+            },
+            { timeoutMs, beforeSend: checkSaveTarget }
+          )
         }}
         onSaved={(next) => {
           if (!editorSaveIsCurrent()) {
@@ -230,13 +325,14 @@ export function useApiAccountEditor({
     sectionModel: {
       apiAccountsAvailable,
       openApiAccountEditor: (provider) => {
-        if (!apiAccountsAvailable || !isCurrentTarget()) {
+        if (!apiAccountsAvailable || accountRuntimeUnavailable || !isCurrentTarget()) {
           return
         }
         clearEditAction()
-        requestSequence.current += 1
+        const requestId = ++requestSequence.current
         setEditorState({
-          requestId: requestSequence.current,
+          requestId,
+          targetKey: activeTargetKey,
           editor: { provider }
         })
       },

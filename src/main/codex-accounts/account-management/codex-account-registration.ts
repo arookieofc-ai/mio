@@ -1,13 +1,10 @@
 import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
-import { writeApiProvider } from '../../providers/accounts/native-api-provider'
+import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import {
-  WINDOWS_RM_MAX_RETRIES,
-  WINDOWS_RM_RETRY_DELAY_MS
-} from '../../../shared/file-write/windows-transient-lock-removal'
+import { removeTree } from '../../../shared/file-write/windows-transient-lock-removal'
 import type {
   CodexManagedAccount,
   CodexRateLimitAccountsState
@@ -51,22 +48,18 @@ type CodexAccountRegistrationDependencies = {
 
 const REAUTH_STAGING_DIR_NAME = '.mio-reauth-login'
 
-async function removeStagingHome(stagingHomePath: string): Promise<void> {
-  await rm(stagingHomePath, {
-    recursive: true,
-    force: true,
-    maxRetries: WINDOWS_RM_MAX_RETRIES,
-    retryDelay: WINDOWS_RM_RETRY_DELAY_MS
-  })
-}
-
 export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}
 
-  async saveApiProvider(input: OpenCodeProviderSave): Promise<CodexRateLimitAccountsState> {
+  async saveApiProvider(
+    input: OpenCodeProviderSave,
+    target?: CodexAccountAddTarget
+  ): Promise<CodexRateLimitAccountsState> {
     const { store, managedHomes, selection } = this.dependencies
     if ('accountId' in input) {
-      await writeApiProvider('codex', selection.apiHome(input.accountId), input)
+      await managedApiProvider('codex', selection.apiHome(input.accountId), input.accountId).save(
+        input
+      )
       selection.saveSettings({
         codexManagedAccounts: store
           .getSettings()
@@ -77,9 +70,12 @@ export class CodexAccountRegistration {
       return selection.snapshot()
     }
     const id = randomUUID()
-    const home = await managedHomes.create(id, { runtime: 'host' })
+    if (target?.runtime === 'wsl' && !target.wslDistro?.trim()) {
+      throw new Error('Choose a WSL distro before adding an API account.')
+    }
+    const home = await managedHomes.create(id, target ?? { runtime: 'host' })
     try {
-      await writeApiProvider('codex', home.managedHomePath, input)
+      await managedApiProvider('codex', home.managedHomePath, id).save(input)
       const now = Date.now()
       return await this.publishAccount({
         ...home,
@@ -181,7 +177,9 @@ export class CodexAccountRegistration {
       activeCodexManagedAccountIdsByRuntime: activeSelection
     })
     try {
-      await this.dependencies.configMirror.safeSyncToManagedHomes()
+      if (accountTarget.runtime !== 'wsl') {
+        await this.dependencies.configMirror.safeSyncToManagedHomes()
+      }
       this.dependencies.runtimeHome.clearLastWrittenAuthJson(accountId)
       this.dependencies.runtimeHome.syncForCurrentSelection(accountTarget)
     } finally {
@@ -198,7 +196,7 @@ export class CodexAccountRegistration {
     login: (managedHomePath: string) => Promise<void>
   ): Promise<void> {
     const stagingHomePath = join(managedHomePath, REAUTH_STAGING_DIR_NAME)
-    await removeStagingHome(stagingHomePath)
+    await removeTree(stagingHomePath)
     await mkdir(stagingHomePath, { recursive: true })
     try {
       // Carry forced-workspace and credential-store settings into the login.
@@ -217,7 +215,7 @@ export class CodexAccountRegistration {
       )
     } finally {
       try {
-        await removeStagingHome(stagingHomePath)
+        await removeTree(stagingHomePath)
       } catch (error) {
         console.warn('[codex-accounts] Failed to remove reauthentication staging home:', error)
       }
@@ -278,7 +276,9 @@ export class CodexAccountRegistration {
       )
     })
     try {
-      await this.dependencies.configMirror.safeSyncToManagedHomes()
+      if (targetSelection.runtime !== 'wsl') {
+        await this.dependencies.configMirror.safeSyncToManagedHomes()
+      }
       this.dependencies.runtimeHome.clearLastWrittenAuthJson(account.id)
       this.dependencies.runtimeHome.syncForCurrentSelection(targetSelection)
     } catch (error) {

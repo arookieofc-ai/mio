@@ -2,6 +2,7 @@ import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/preb
 import { stageMiodTemplate } from '../../config/scripts/miod-distribution/template/build-miod-template.mjs'
 import { verifyPackagedMiodTemplate } from '../../config/scripts/miod-distribution/template/verify-packaged-miod-template.cjs'
 import { readFile } from 'node:fs/promises'
+import { runProcessSync } from '@mio/process-host'
 import { build } from 'esbuild'
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -52,6 +53,23 @@ if (process.env.MIO_MIOD_TEMPLATE_PATH) {
   stageMiodTemplate(templateParent, { [target]: join(root, 'out', 'miod') })
 }
 await stageOpenIdeaServer(miodSlot, target)
+
+// miod resolves the WSL account helpers relative to its own entry script.
+if (target.startsWith('win32-')) {
+  const guest = runProcessSync({
+    program: process.execPath,
+    args: [
+      '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+      join(root, 'config/scripts/remote-host-build/wsl-guest/build-wsl-guest.mjs')
+    ],
+    env: { ...process.env, MIO_WSL_GUEST_OUT_ROOT: join(serverResources, 'relay') },
+    stdio: 'inherit',
+    timeoutMs: null
+  })
+  if (guest.code !== 0) {
+    throw new Error(`Building the WSL guest programs failed with exit ${guest.code}.`)
+  }
+}
 
 // Why fail loudly here: the packaged admin probe and miod CLI slot both run
 // `miod/bin/mio.exe` from the resources bundle, and a bundle without it would

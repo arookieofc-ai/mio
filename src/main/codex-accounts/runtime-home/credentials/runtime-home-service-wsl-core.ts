@@ -7,6 +7,7 @@ import {
   codexAuthMatchesSystemDefaultIdentity
 } from '../../credentials/codex-auth-identity'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
+import { managedWslCodexHomePath } from '../../managed-homes/codex-managed-home-path'
 import type { CodexManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import type { CodexReadBackMatch } from '../runtime-home-service-types'
 import type { WslCodexAuthRead } from '../wsl/wsl-codex-auth-batch-reader'
@@ -24,22 +25,15 @@ export abstract class CodexRuntimeHomeWslCore extends CodexRuntimeHomeAuthProven
   }
 
   protected getWslManagedHomePath(account: CodexManagedAccount | null): string | null {
-    return this.getWslManagedHomeIdentity(account) ? (account?.managedHomePath ?? null) : null
+    return account ? managedWslCodexHomePath(account) : null
   }
 
   protected getWslManagedHomeIdentity(
     account: CodexManagedAccount | null
   ): { distro: string; linuxHomePath: string } | null {
-    if (!account) {
-      return null
-    }
-    const distro = account.wslDistro?.trim()
-    const linuxHomePath = account.wslLinuxHomePath?.trim()
-    if (account.managedHomeRuntime === 'wsl' && distro && linuxHomePath?.startsWith('/')) {
-      return { distro, linuxHomePath }
-    }
-    const legacyHome = parseWslUncPath(account.managedHomePath)
-    return legacyHome ? { distro: legacyHome.distro, linuxHomePath: legacyHome.linuxPath } : null
+    const path = this.getWslManagedHomePath(account)
+    const home = path && parseWslUncPath(path)
+    return home ? { distro: home.distro, linuxHomePath: home.linuxPath } : null
   }
 
   protected findManagedAccountForRuntimeAuth(
@@ -57,7 +51,7 @@ export abstract class CodexRuntimeHomeWslCore extends CodexRuntimeHomeAuthProven
     }[] = []
     let unreadableHomeCouldOwnRuntimeAuth = false
     for (const account of options?.accounts ?? this.store.getSettings().codexManagedAccounts) {
-      if (expectedAccountId && account.id !== expectedAccountId) {
+      if (account.apiAccount || (expectedAccountId && account.id !== expectedAccountId)) {
         continue
       }
       const managedAuthPath = join(account.managedHomePath, 'auth.json')

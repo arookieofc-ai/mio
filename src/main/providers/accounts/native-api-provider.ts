@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { lstatSync } from 'node:fs'
-import { readdir, rm } from 'node:fs/promises'
-import { join } from 'node:path'
-import { readNodeFileSyncWithinLimit } from '../../../shared/file-content/node-bounded-file-reader'
+import { lstat, readdir, rm, writeFile } from 'node:fs/promises'
+import { join, parse, resolve } from 'node:path'
+import { readNodeFileWithinLimit } from '../../../shared/file-content/node-bounded-file-reader'
+import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
+import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import {
   OpenCodeProviderSaveParams,
   ProviderApiKey,
@@ -15,36 +16,68 @@ import {
   codexApiModelCatalog,
   readCodexApiConfig
 } from '../../codex-accounts/codex-api-config'
-import { observeAgentStateFile } from '../../codex/configuration/codex-path-observation'
+import { MAX_AGENT_STATE_FILE_BYTES } from '../../codex/configuration/agent-state-file-reader'
+import { withFileTransactionLock } from '../../filesystem/file-transaction-lock'
 import {
   readPrivateProviderFile,
   writePrivateProviderFile
 } from '../../credentials/private-provider-file'
-import { writeFileAtomicallyIfUnchanged } from '../../filesystem/atomic-file-publication'
+import {
+  publishManagedAgentConfig,
+  readRestoredAgentConfig
+} from '../../mcp-servers/agent-configs/agent-config-file-write'
 import { API_DIRECTORY, ensureApiDirectory, isNativeApiHome } from './native-api-home'
 
 type Provider = 'claude' | 'codex'
 
-function readConfig(provider: Provider, home: string) {
-  const path = join(home, provider === 'claude' ? 'settings.json' : 'config.toml')
-  const entry = lstatSync(path, { throwIfNoEntry: false })
-  if (!lstatSync(home).isDirectory() || (entry && (!entry.isFile() || entry.nlink !== 1))) {
-    throw new Error('Invalid API account location.')
-  }
-  const file = observeAgentStateFile(path)
-  if (file.kind === 'indeterminate') {
-    throw new Error('Cannot read the account configuration.')
-  }
-  return { path, contents: file.kind === 'present' ? file.value : null }
+const accountOperations = new Map<string, Promise<void>>()
+
+function withApiHome<T>(home: string, run: () => Promise<T>): Promise<T> {
+  const absolute = resolve(home)
+  const key = process.platform === 'win32' ? absolute.toLowerCase() : absolute
+  return runKeyedSerializedOperation(accountOperations, key, async () => {
+    if (!(await lstat(home)).isDirectory()) {
+      throw new Error('Invalid API account location.')
+    }
+    // Readers also recover interrupted publications, so they share the writers' lock.
+    return withFileTransactionLock(join(home, API_DIRECTORY), run, { existingDirectory: true })
+  })
 }
 
-function savedProvider(provider: Provider, home: string, contents: string | null) {
+async function readConfig(provider: Provider, home: string) {
+  const path = join(home, provider === 'claude' ? 'settings.json' : 'config.toml')
+  return readRestoredAgentConfig(path, async () => {
+    const entry = await lstat(path).catch((error: unknown) => {
+      if (isDefinitiveAbsence(error)) {
+        return null
+      }
+      throw error
+    })
+    if (!entry) {
+      return { path, contents: null }
+    }
+    if (!entry.isFile() || entry.nlink !== 1) {
+      throw new Error('Invalid API account location.')
+    }
+    const { buffer, stats } = await readNodeFileWithinLimit(path, MAX_AGENT_STATE_FILE_BYTES, {
+      regularFileOnly: true
+    })
+    if (stats.dev !== entry.dev || stats.ino !== entry.ino || stats.nlink !== 1) {
+      throw new Error('The account settings changed. Try again.')
+    }
+    return { path, contents: buffer.toString('utf8') }
+  })
+}
+
+async function savedProvider(provider: Provider, home: string, contents: string | null) {
   try {
-    if (!contents || !isNativeApiHome(home)) {
+    if (!contents || !(await isNativeApiHome(home))) {
       throw new Error('Invalid API account files.')
     }
     const saved =
-      provider === 'claude' ? readClaudeApiConfig(contents) : readCodexApiConfig(home, contents)
+      provider === 'claude'
+        ? readClaudeApiConfig(contents)
+        : await readCodexApiConfig(home, contents)
     const keyPath = join(home, API_DIRECTORY, `${saved.revision}.key`)
     return { ...saved, keyPath }
   } catch {
@@ -53,8 +86,16 @@ function savedProvider(provider: Provider, home: string, contents: string | null
   }
 }
 
-export function getApiProvider(provider: Provider, home: string): OpenCodeProviderSettings {
-  return savedProvider(provider, home, readConfig(provider, home).contents).settings
+async function readSavedProvider(provider: Provider, home: string) {
+  const { contents } = await readConfig(provider, home)
+  return savedProvider(provider, home, contents)
+}
+
+export async function getApiProvider(
+  provider: Provider,
+  home: string
+): Promise<OpenCodeProviderSettings> {
+  return withApiHome(home, async () => (await readSavedProvider(provider, home)).settings)
 }
 
 function validateStoredKey(value: string): void {
@@ -65,22 +106,15 @@ function validateStoredKey(value: string): void {
 }
 
 // Editing must remain possible when a missing or damaged key prevents launch.
-export function assertApiProviderReady(provider: Provider, home: string): void {
-  const { keyPath } = savedProvider(provider, home, readConfig(provider, home).contents)
-  try {
-    const file = lstatSync(keyPath)
-    if (
-      !file.isFile() ||
-      file.nlink !== 1 ||
-      (process.getuid && (file.uid !== process.getuid() || (file.mode & 0o077) !== 0))
-    ) {
-      throw new Error('Invalid private key file.')
+export async function assertApiProviderReady(provider: Provider, home: string): Promise<void> {
+  return withApiHome(home, async () => {
+    const { keyPath } = await readSavedProvider(provider, home)
+    try {
+      validateStoredKey(await readPrivateProviderFile(keyPath))
+    } catch {
+      throw new Error('Edit this API account to replace its missing or invalid key.')
     }
-    const { buffer } = readNodeFileSyncWithinLimit(keyPath, 4096, { regularFileOnly: true })
-    validateStoredKey(buffer.toString('utf8'))
-  } catch {
-    throw new Error('Edit this API account to replace its missing or invalid key.')
-  }
+  })
 }
 
 const revisionFile =
@@ -103,9 +137,26 @@ export async function writeApiProvider(
   if (!parsed.success) {
     throw new Error('Invalid API account settings.')
   }
-  const settings = parsed.data
-  const { path, contents } = readConfig(provider, home)
-  const previous = 'accountId' in settings ? savedProvider(provider, home, contents) : null
+  return withApiHome(home, () => saveProvider(provider, home, parsed.data))
+}
+
+async function referencedConfigText(home: string): Promise<string | null> {
+  try {
+    const claude = await readConfig('claude', home)
+    const codex = await readConfig('codex', home)
+    return [claude.contents, codex.contents].join('\n')
+  } catch {
+    return null
+  }
+}
+
+async function saveProvider(
+  provider: Provider,
+  home: string,
+  settings: OpenCodeProviderSave
+): Promise<void> {
+  const { path, contents } = await readConfig(provider, home)
+  const previous = 'accountId' in settings ? await savedProvider(provider, home, contents) : null
   let key = settings.apiKey
   if (!key) {
     if (!previous || previous.settings.baseUrl !== settings.baseUrl) {
@@ -129,28 +180,41 @@ export async function writeApiProvider(
   const retired = (await readdir(directory, { withFileTypes: true }))
     .filter((entry) => entry.isFile() && revisionFile.test(entry.name))
     .map((entry) => entry.name)
+  const keyFile = `${revision}.key`
+  const catalogFile = `${revision}.json`
+  const owned = provider === 'codex' ? [keyFile, catalogFile] : [keyFile]
+  const staged = join(directory, `.${randomUUID()}.tmp`)
+  let published = false
   // Publish the key and catalog together by switching one native config file last.
   try {
-    await writePrivateProviderFile(join(directory, `${revision}.key`), key)
+    await writePrivateProviderFile(join(directory, keyFile), key)
     if (provider === 'codex') {
       await writePrivateProviderFile(
-        join(directory, `${revision}.json`),
+        join(directory, catalogFile),
         codexApiModelCatalog(settings.models)
       )
     }
-    if (!writeFileAtomicallyIfUnchanged(path, contents, config, { mode: 0o600 })) {
+    await writeFile(staged, config, { flag: 'wx', mode: 0o600 })
+    published = await publishManagedAgentConfig(path, staged, contents)
+    if (!published) {
       throw new Error('The account settings changed. Try again.')
     }
   } catch (error) {
-    // Guarded writes can fail during cleanup after the new config has already landed.
-    const current = observeAgentStateFile(path)
-    if (current.kind === 'indeterminate') {
-      throw error
+    if (!published) {
+      // Another save may have kept this revision while changing other config fields.
+      if ((await referencedConfigText(home))?.includes(revision) === false) {
+        await discardApiFiles(directory, owned)
+      }
     }
-    if (current.kind === 'absent' || current.value !== config) {
-      await discardApiFiles(directory, [`${revision}.key`, `${revision}.json`])
-      throw error
-    }
+    throw error
+  } finally {
+    await rm(staged, { force: true }).catch(() => {})
   }
-  await discardApiFiles(directory, retired)
+  const referenced = await referencedConfigText(home)
+  if (referenced?.includes(revision)) {
+    await discardApiFiles(
+      directory,
+      retired.filter((name) => !referenced.includes(parse(name).name))
+    )
+  }
 }

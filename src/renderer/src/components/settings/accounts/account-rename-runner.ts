@@ -45,6 +45,7 @@ export function withRenamedAccount<
 
 export type AccountRenameContext = {
   accountOwner: RuntimeClientTarget
+  accountRuntimeUnavailable?: boolean
   hostLabel: string | null
   isCurrentAccountOwner: () => boolean
   isRemoteAccountScope: boolean
@@ -58,7 +59,13 @@ export type AccountRenameContext = {
 export function createAccountRenameRunner(
   context: AccountRenameContext
 ): (target: RenameAccountTarget, displayName: string) => Promise<void> {
-  const { accountOwner, hostLabel, isCurrentAccountOwner, setRenamingAccountKeys } = context
+  const {
+    accountOwner,
+    accountRuntimeUnavailable = false,
+    hostLabel,
+    isCurrentAccountOwner,
+    setRenamingAccountKeys
+  } = context
   const setPending = (key: string, pending: boolean): void =>
     setRenamingAccountKeys((previous) => {
       const next = new Set(previous)
@@ -70,6 +77,9 @@ export function createAccountRenameRunner(
       return next
     })
   return async (target, displayName) => {
+    if (accountRuntimeUnavailable) {
+      return
+    }
     const key = renamingAccountKey(target)
     const rename = { accountId: target.id, displayName }
     setPending(key, true)

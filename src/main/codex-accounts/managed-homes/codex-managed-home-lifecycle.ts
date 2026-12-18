@@ -1,14 +1,14 @@
 import type { Dirent } from 'node:fs'
-import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import {
   WINDOWS_RM_MAX_RETRIES,
   WINDOWS_RM_RETRY_DELAY_MS
 } from '../../../shared/file-write/windows-transient-lock-removal'
-import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { parseWslUncPath, toWindowsWslPath } from '../../../shared/file-access/wsl-paths'
+import { parseWslUncPath, toWindowsWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { runWslProcess } from '../../wsl/execution/wsl-runner'
+import { confirmUnregisteredWslDistro } from '../../wsl/discovery/wsl-distro-registration-check'
 import type {
   CodexAccountAddTarget,
   ManagedCodexHomeLocation
@@ -21,8 +21,13 @@ import {
   PRE_SHARE_DATABASES_DIR,
   SET_ASIDE_ROLLOUTS_DIR
 } from '../../codex/history/shared-store/codex-account-history-cleanup-manifest'
-import { ManagedCodexHomeTemporarilyUnavailableError } from './host-codex-managed-home-ownership'
-import type { CodexManagedHomePath } from './codex-managed-home-path'
+import {
+  LINKED_MANAGED_HOME_MARKER,
+  MANAGED_HOME_MARKER,
+  MISSING_MANAGED_HOME_MESSAGE,
+  ManagedCodexHomeTemporarilyUnavailableError
+} from './host-codex-managed-home-ownership'
+import { prepareWslCodexHome, type CodexManagedHomePath } from './codex-managed-home-path'
 
 const WSL_MANAGED_HOME_TIMEOUT_MS = 5_000
 
@@ -41,8 +46,15 @@ const KEPT_HISTORY = [
   PRE_SHARE_DATABASES_DIR
 ]
 const KEEP_ON_REMOVAL_SCRIPT = [
-  'set -u',
+  'set -eu',
   'home=$1',
+  'root=$(readlink -f -- "${HOME%/}/.local/share/mio/codex-accounts")',
+  'test "$home" = "$root/$2/home"',
+  'test "$(readlink -f -- "$home")" = "$home"',
+  'test -d "$home" && test -r "$home" && test -x "$home" || exit 41',
+  'test ! -L "$home/.mio-managed-home" && test -f "$home/.mio-managed-home" || exit 41',
+  'test "$(stat -c %h -- "$home/.mio-managed-home")" = 1',
+  'test "$(cat -- "$home/.mio-managed-home")" = "$2"',
   'kept() {',
   '  case "${1##*/}" in',
   '    *.mio-profile-merge) return 0 ;;',
@@ -51,19 +63,14 @@ const KEEP_ON_REMOVAL_SCRIPT = [
   '    *) return 1 ;;',
   '  esac',
   '}',
-  'any_kept=0',
-  'for entry in "$home"/* "$home"/.[!.]* "$home"/..?*; do',
-  '  if kept "$entry"; then any_kept=1; fi',
-  'done',
-  'if [ "$any_kept" = 0 ]; then',
-  '  rm -rf -- "$home"',
-  '  rmdir -- "${home%/*}" 2>/dev/null || true',
-  '  exit 0',
-  'fi',
   // GNU rm removes a link itself, never what it points to.
-  'for entry in "$home"/* "$home"/.[!.]* "$home"/..?*; do',
-  '  if [ -e "$entry" ] || [ -L "$entry" ]; then kept "$entry" || rm -rf -- "$entry"; fi',
-  'done'
+  'shopt -s nullglob dotglob',
+  'for entry in "$home"/*; do',
+  '  if [ "$entry" = "$home/.mio-managed-home" ]; then continue; fi',
+  '  kept "$entry" || rm -rf -- "$entry"',
+  'done',
+  'rm -f -- "$home/.mio-managed-home"',
+  'rmdir -- "$home" "${home%/*}" 2>/dev/null || true'
 ].join('\n')
 
 /**
@@ -77,7 +84,11 @@ async function removeManagedHomeKeepingSharedHistory(home: string): Promise<bool
     KEPT_HISTORY.includes(entry.name) ||
     entry.name.endsWith(MERGE_PENDING_SUFFIX) ||
     (sharedOnce && entry.isFile() && CODEX_DATABASE_FILE.test(entry.name))
-  for (const entry of entries.filter((candidate) => !kept(candidate))) {
+  const marker = (entry: Dirent): boolean =>
+    entry.name === MANAGED_HOME_MARKER || entry.name === LINKED_MANAGED_HOME_MARKER
+  // Keep ownership provable until a retry can finish removing locked credentials.
+  const removing = entries.filter((entry) => !kept(entry))
+  for (const entry of removing.sort((a, b) => Number(marker(a)) - Number(marker(b)))) {
     const path = join(home, entry.name)
     if (entry.isSymbolicLink()) {
       // Never recurse through a link (a Windows junction included).
@@ -164,69 +175,61 @@ export class CodexManagedHomeLifecycle {
     if (error instanceof ManagedCodexHomeTemporarilyUnavailableError) {
       return
     }
-    await this.safeRemove(managedHomePath, accountId)
+    await this.remove(managedHomePath, accountId).catch((cleanupError: unknown) => {
+      console.warn('[codex-accounts] Failed to clean up an incomplete login:', cleanupError)
+    })
   }
 
-  async safeRemove(candidatePath: string, expectedAccountId: string): Promise<void> {
+  async remove(candidatePath: string, expectedAccountId: string): Promise<void> {
     let managedHomePath: string
     try {
       managedHomePath = await this.paths.assert(candidatePath, expectedAccountId)
     } catch (error) {
-      console.warn('[codex-accounts] Refusing to remove untrusted managed home:', error)
-      return
+      const wsl = parseWslUncPath(candidatePath)
+      if (
+        (error instanceof Error && error.message === MISSING_MANAGED_HOME_MESSAGE) ||
+        (wsl && process.platform === 'win32' && (await confirmUnregisteredWslDistro(wsl.distro)))
+      ) {
+        return
+      }
+      throw error
     }
 
     const wslHome = parseWslUncPath(managedHomePath)
     if (wslHome) {
       // Never walk a guest tree from Windows: a Linux link must not be followed over 9P.
-      try {
-        const result = await runWslProcess({
-          distro: wslHome.distro,
-          loginPath: 'none',
-          script: KEEP_ON_REMOVAL_SCRIPT,
-          args: [wslHome.linuxPath],
-          shell: 'bash',
-          timeoutMs: WSL_MANAGED_HOME_TIMEOUT_MS
-        })
-        if (result.code !== 0 || result.timedOut) {
-          throw new Error(`WSL cleanup exited with ${result.timedOut ? 'a timeout' : result.code}`)
-        }
-      } catch (error) {
-        console.warn('[codex-accounts] Failed to remove managed home:', error)
+      const result = await runWslProcess({
+        distro: wslHome.distro,
+        loginPath: 'none',
+        script: KEEP_ON_REMOVAL_SCRIPT,
+        args: [wslHome.linuxPath, expectedAccountId],
+        shell: 'bash',
+        timeoutMs: WSL_MANAGED_HOME_TIMEOUT_MS
+      })
+      if (result.code !== 0 || result.timedOut) {
+        throw new Error(`WSL cleanup exited with ${result.timedOut ? 'a timeout' : result.code}`)
       }
       return
     }
 
-    try {
-      if (await removeManagedHomeKeepingSharedHistory(managedHomePath)) {
-        return
-      }
-      await removeManagedHomeTree(managedHomePath)
-    } catch (error) {
-      // Cleanup failures must not mask the original error.
-      console.warn('[codex-accounts] Failed to remove managed home:', error)
+    if (await removeManagedHomeKeepingSharedHistory(managedHomePath)) {
       return
     }
+    await removeManagedHomeTree(managedHomePath)
 
-    // Remove the account directory left after deleting its home leaf.
-    try {
-      const parentDir = resolve(managedHomePath, '..')
-      // Canonicalize both sides for macOS userData paths that resolve through /private/var.
-      const root = await realpath(this.paths.getRoot())
-      if (parentDir.startsWith(root + sep) && parentDir !== root) {
-        await removeManagedHomeTree(parentDir)
-      }
-    } catch {
-      // Best-effort cleanup
-    }
+    // Remove only an empty account directory; a sibling may hold history.
+    await rmdir(dirname(managedHomePath)).catch(() => {})
   }
 
   private async tryCreateWslHome(
     accountId: string,
     target?: CodexAccountAddTarget
   ): Promise<ManagedCodexHomeLocation | null> {
-    if (process.platform !== 'win32' || target?.runtime !== 'wsl') {
+    if (target?.runtime !== 'wsl') {
       return null
+    }
+    if (process.platform !== 'win32') {
+      throw new Error('WSL accounts require a Windows host.')
     }
     const requestedDistro = target.wslDistro?.trim() || undefined
     const info = await runWslProcess({
@@ -250,19 +253,8 @@ export class CodexManagedHomeLifecycle {
     }
 
     const linuxPath = `${home.replace(/\/$/, '')}/.local/share/mio/codex-accounts/${accountId}/home`
-    const markerPath = `${linuxPath}/.mio-managed-home`
-    const created = await runWslProcess({
-      distro,
-      loginPath: 'none',
-      script: `mkdir -p ${quotePosixShell(linuxPath)} && printf '%s\\n' ${quotePosixShell(accountId)} > ${quotePosixShell(markerPath)}`,
-      shell: 'bash',
-      timeoutMs: WSL_MANAGED_HOME_TIMEOUT_MS
-    })
-    if (created.code !== 0 || created.timedOut) {
-      throw new Error('Could not create the managed Codex home inside WSL.')
-    }
-
-    const managedHomePath = toWindowsWslPath(linuxPath, distro)
+    await prepareWslCodexHome(distro, linuxPath, accountId, 'create')
+    const managedHomePath = toWindowsWslUncPath(linuxPath, distro)
     try {
       return {
         managedHomePath: await this.paths.assert(managedHomePath, accountId),
@@ -271,45 +263,8 @@ export class CodexManagedHomeLifecycle {
         wslLinuxHomePath: linuxPath
       }
     } catch (error) {
-      await this.safeRemoveWslCandidate(distro, linuxPath, accountId)
+      await this.removeUnlessUnproven(error, managedHomePath, accountId)
       throw error
-    }
-  }
-
-  private async safeRemoveWslCandidate(
-    distro: string,
-    linuxHomePath: string,
-    expectedAccountId: string
-  ): Promise<void> {
-    // Verify WSL ownership even when creation failed before the host validated the home.
-    try {
-      const result = await runWslProcess({
-        distro,
-        loginPath: 'none',
-        script: [
-          'set -euo pipefail',
-          `candidate=${quotePosixShell(linuxHomePath)}`,
-          `expected_marker=${quotePosixShell(expectedAccountId)}`,
-          'managed_root="${HOME%/}/.local/share/mio/codex-accounts"',
-          'candidate_real=$(readlink -f -- "$candidate" 2>/dev/null || true)',
-          'managed_root_real=$(readlink -f -- "$managed_root" 2>/dev/null || true)',
-          'test -n "$candidate_real"',
-          'test -n "$managed_root_real"',
-          'case "$candidate_real" in "$managed_root_real"/*/home) ;; *) exit 0 ;; esac',
-          'test -f "$candidate_real/.mio-managed-home"',
-          'test "$(cat "$candidate_real/.mio-managed-home")" = "$expected_marker"',
-          'rm -rf -- "$candidate_real"',
-          'parent_dir=$(dirname -- "$candidate_real")',
-          'case "$parent_dir" in "$managed_root_real"/*) rmdir -- "$parent_dir" 2>/dev/null || true ;; esac'
-        ].join('\n'),
-        shell: 'bash',
-        timeoutMs: WSL_MANAGED_HOME_TIMEOUT_MS
-      })
-      if (result.code !== 0 || result.timedOut) {
-        throw new Error(`WSL cleanup exited with ${result.timedOut ? 'a timeout' : result.code}`)
-      }
-    } catch (error) {
-      console.warn('[codex-accounts] Failed to clean up WSL managed home candidate:', error)
     }
   }
 }

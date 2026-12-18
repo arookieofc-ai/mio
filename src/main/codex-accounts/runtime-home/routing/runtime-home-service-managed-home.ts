@@ -1,4 +1,3 @@
-import { assertApiProviderReady } from '../../../providers/accounts/native-api-provider'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
@@ -12,7 +11,10 @@ import { isCodexHistorySharedAcrossAccounts } from './codex-history-sharing'
 import { resolveHostCodexSessionSourceHome } from '../../../codex/history/rollouts/codex-session-source-home'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
-import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
+import {
+  getCodexSelectionTargetForAccount,
+  normalizeCodexRuntimeSelection
+} from '../../account-management/runtime-selection'
 import {
   resolveHostCodexManagedHomeVerdict,
   ManagedCodexHomeTemporarilyUnavailableError
@@ -48,7 +50,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
       settings.codexManagedAccounts,
       normalizeCodexRuntimeSelection(settings).host
     )
-    if (!account || this.getWslManagedHomePath(account)) {
+    if (!account || getCodexSelectionTargetForAccount(account).runtime === 'wsl') {
       return null
     }
     return account
@@ -59,9 +61,9 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     const homes: string[] = []
     let hostAccountsRootMissing: boolean | undefined
     for (const account of settings.codexManagedAccounts) {
-      const wslHome = this.getWslManagedHomePath(account)
-      if (wslHome) {
-        if (includeWsl) {
+      if (getCodexSelectionTargetForAccount(account).runtime === 'wsl') {
+        const wslHome = this.getWslManagedHomePath(account)
+        if (includeWsl && wslHome) {
           homes.push(wslHome)
         }
         continue
@@ -108,9 +110,8 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
       return null
     }
     const perAccountHome = resolved.homePath
-    if (account.apiAccount) {
-      assertApiProviderReady('codex', perAccountHome)
-    } else if (
+    if (
+      !account.apiAccount &&
       unavailableManagedHomePath &&
       normalizeRuntimePathForComparison(unavailableManagedHomePath) ===
         normalizeRuntimePathForComparison(perAccountHome)
@@ -130,7 +131,8 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     syncSystemCodexResourcesIntoManagedHome(perAccountHome)
     const mirrorHomes = {
       runtimeHomePath: perAccountHome,
-      systemHomePath: getSystemCodexHomePath()
+      systemHomePath: getSystemCodexHomePath(),
+      apiAccount: account.apiAccount
     }
     if (deferConfigSync) {
       deferConfigSync(mirrorHomes)

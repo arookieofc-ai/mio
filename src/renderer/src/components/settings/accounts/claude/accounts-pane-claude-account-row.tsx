@@ -5,11 +5,13 @@ import type { Translate } from '@/i18n/use-translate'
 import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
 import { signInClaudeAccountOnHost } from '@/runtime/provider-accounts/sign-in/runtime-host-account-sign-in-client'
 import { Badge } from '../../../ui/badge'
+import { Button } from '../../../ui/button'
 import {
   getProviderAccountRuntime,
   providerAccountIsActiveInView
 } from '../../../provider-accounts/provider-account-visibility'
 import {
+  canSignInFromPane,
   formatAccountTimestamp,
   getClaudeAccountRuntimeLabel,
   joinAccountDetails
@@ -48,6 +50,7 @@ export function renderClaudeAccountRow(
     accountVisibilityOptions
   )
   const isApiAccount = account.apiAccount === true
+  const canReauthenticate = !isApiAccount && canSignInFromPane(accountVisibilityOptions)
   const canEditApiAccount = isApiAccount && apiAccountsAvailable
   const isReauthing = claudeAction === `reauth:${account.id}`
   const isEditing = claudeAction === `edit:${account.id}`
@@ -160,15 +163,40 @@ export function renderClaudeAccountRow(
           </span>
         </AccountIdentity>
         <div className="flex shrink-0 justify-end max-md:w-full">
+          {isRemoteAccountScope &&
+          isActive &&
+          accountRuntimeView.runtime === 'wsl' &&
+          accountRuntimeView.wslDistro ? (
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={isBusy}
+              onClick={() =>
+                void runClaudeAccountAction(
+                  'select:system',
+                  () =>
+                    selectClaudeProviderAccount(accountOwner, {
+                      accountId: null,
+                      ...accountRuntimeView
+                    }),
+                  accountRuntimeView
+                )
+              }
+            >
+              {t('accounts.claude.systemDefaultNamed', 'System default: {{value0}}', {
+                value0: getClaudeAccountRuntimeLabel(account)
+              })}
+            </Button>
+          ) : null}
           <AccountRowMoreMenu
             accountLabel={accountLabel}
             onRename={rename.start}
             renameDisabled={rename.editing || claudeAction === `remove:${account.id}`}
             renaming={rename.pending}
             signInAgainLabel={
-              isApiAccount ? undefined : t('accounts.claude.signInAgain', 'Sign in again')
+              canReauthenticate ? t('accounts.claude.signInAgain', 'Sign in again') : undefined
             }
-            onSignInAgain={isApiAccount ? undefined : () => void reauthenticate(false)}
+            onSignInAgain={canReauthenticate ? () => void reauthenticate(false) : undefined}
             onEdit={canEditApiAccount ? () => void editApiAccount('claude', account.id) : undefined}
             editLabel={
               canEditApiAccount

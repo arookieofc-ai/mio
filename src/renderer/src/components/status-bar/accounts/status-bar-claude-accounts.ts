@@ -1,16 +1,19 @@
 import { getManagedAccountInlineLabel } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import { toClaudeManagedAccountSummary } from '../../../../../shared/agent-accounts/claude/claude-managed-account-summary'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
-  claudeAccountIdentityKey,
-  claudeAccountDistroKey
-} from '../../../../../shared/claude-account-identity'
+  accountDistroKey as claudeAccountDistroKey,
+  resolveAccountRuntimeSelection
+} from '../../../../../shared/agent-accounts/runtime-selection'
+import { claudeAccountIdentityKey } from '../../../../../shared/claude-account-identity'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import { translate } from '@/i18n/i18n'
 import {
   getCodexStatusRuntimeKey,
   getCodexStatusRuntimeLabel,
+  getSingleConcreteWslDistro,
+  isStatusSwitchTargetWritable,
+  resolveStatusWslDistroName,
   type ClaudeStatusSwitchGroup,
   type CodexStatusRuntimeTarget,
   type StatusSwitchGroupOptions
@@ -18,11 +21,7 @@ import {
 
 type ClaudeStatusAccount = ClaudeRateLimitAccountsState['accounts'][number]
 
-export function getClaudeStatusRuntimeKey(target: CodexStatusRuntimeTarget): string {
-  return target.runtime === 'host'
-    ? getCodexStatusRuntimeKey(target)
-    : `wsl:${claudeAccountDistroKey(target.wslDistro)}`
-}
+export { getCodexStatusRuntimeKey as getClaudeStatusRuntimeKey }
 
 function accountIdentities(accounts: ClaudeStatusAccount[], activeId: string | null | undefined) {
   const identities = new Map<
@@ -58,37 +57,41 @@ function accountIdentities(accounts: ClaudeStatusAccount[], activeId: string | n
 }
 
 function getSingleConcreteClaudeWslDistro(state: ClaudeRateLimitAccountsState): string | null {
-  const keys = new Set<string>()
-  for (const [key, accountId] of Object.entries(state.activeAccountIdsByRuntime?.wsl ?? {})) {
-    if (accountId && key !== '__default__') {
-      keys.add(claudeAccountDistroKey(key))
-    }
-  }
-  for (const account of state.accounts) {
-    const key = claudeAccountDistroKey(account.wslDistro)
-    if (account.managedAuthRuntime === 'wsl' && key !== '__default__') {
-      keys.add(claudeAccountDistroKey(key))
-    }
-  }
-  return keys.size === 1 ? Array.from(keys)[0] : null
+  return getSingleConcreteWslDistro([
+    ...Object.entries(state.activeAccountIdsByRuntime?.wsl ?? {}).flatMap(([key, accountId]) =>
+      accountId ? [key] : []
+    ),
+    ...state.accounts
+      .filter((account) => account.managedAuthRuntime === 'wsl')
+      .map((account) => account.wslDistro)
+  ])
 }
 
 export function normalizeClaudeStatusRuntimeTarget(
   state: ClaudeRateLimitAccountsState,
   target: CodexStatusRuntimeTarget
 ): CodexStatusRuntimeTarget {
-  if (target.runtime !== 'wsl' || target.wslDistro) {
+  if (target.runtime !== 'wsl') {
     return target
   }
+  const trimmedDistro = target.wslDistro?.trim() ?? null
+  if (trimmedDistro) {
+    return trimmedDistro === target.wslDistro
+      ? target
+      : { runtime: 'wsl', wslDistro: trimmedDistro }
+  }
   const concreteDistro = getSingleConcreteClaudeWslDistro(state)
-  return concreteDistro ? { runtime: 'wsl', wslDistro: concreteDistro } : target
+  if (concreteDistro) {
+    return { runtime: 'wsl', wslDistro: concreteDistro }
+  }
+  return target.wslDistro === null ? target : { runtime: 'wsl', wslDistro: null }
 }
 
 export function getClaudeStatusActiveId(
   state: ClaudeRateLimitAccountsState,
   target: CodexStatusRuntimeTarget
 ): string | null | undefined {
-  const result = resolveClaudeRuntimeSelection(
+  const result = resolveAccountRuntimeSelection(
     {
       host: state.activeAccountIdsByRuntime?.host ?? state.activeAccountId ?? null,
       wsl: state.activeAccountIdsByRuntime?.wsl ?? {}
@@ -123,16 +126,19 @@ export function buildClaudeStatusSwitchGroups(
     const activeId = getClaudeStatusActiveId(state, target)
     const accountsForTarget = getClaudeStatusAccountsForTarget(state, target)
     const identities = accountIdentities(accountsForTarget, activeId)
+    const readOnly = !isStatusSwitchTargetWritable(target, options)
     return {
-      key: getClaudeStatusRuntimeKey(target),
+      key: getCodexStatusRuntimeKey(target),
       label: getCodexStatusRuntimeLabel(target, options.hostLabel),
       runtimeTarget: target,
+      readOnly,
       targets: [
         {
           id: null,
           label: translate('auto.components.status.bar.StatusBar.c676918adc', 'System default'),
           active: activeId === null,
-          runtimeTarget: target
+          runtimeTarget: target,
+          ...(readOnly ? { disabled: true } : {})
         },
         ...identities.map(({ selected, representative, usable }) => {
           const account = selected ?? usable ?? representative
@@ -163,16 +169,18 @@ export function buildClaudeStatusSwitchGroups(
             ]
               .filter(Boolean)
               .join(' · '),
-            ...(signedOut
-              ? {
-                  disabled: true,
-                  needsSignIn: true,
-                  hint: translate(
-                    'accounts.claude.signInRequired',
-                    'Sign in again to use this account'
-                  )
-                }
-              : {})
+            ...(readOnly
+              ? { disabled: true }
+              : signedOut
+                ? {
+                    disabled: true,
+                    needsSignIn: true,
+                    hint: translate(
+                      'accounts.claude.signInRequired',
+                      'Sign in again to use this account'
+                    )
+                  }
+                : {})
           }
         })
       ]
@@ -195,7 +203,7 @@ export function buildClaudeStatusSwitchGroups(
   if (options.includeFallbackWsl) {
     wslKeys.add(claudeAccountDistroKey(options.fallbackWslDistro))
   }
-  if (currentTarget.runtime === 'wsl' && currentTarget.wslDistro === null) {
+  if (currentTarget.runtime === 'wsl' && !currentTarget.wslDistro?.trim()) {
     const concreteDistro = getSingleConcreteClaudeWslDistro(state)
     if (concreteDistro) {
       wslKeys.delete('__default__')
@@ -211,16 +219,12 @@ export function buildClaudeStatusSwitchGroups(
     }
     return a.localeCompare(b)
   })) {
-    const distro =
-      currentTarget.wslDistro && claudeAccountDistroKey(currentTarget.wslDistro) === key
-        ? currentTarget.wslDistro
-        : key === '__default__'
-          ? null
-          : (state.accounts.find(
-              (account) =>
-                account.managedAuthRuntime === 'wsl' &&
-                claudeAccountDistroKey(account.wslDistro) === key
-            )?.wslDistro ?? key)
+    const distro = resolveStatusWslDistroName(key, [
+      currentTarget.wslDistro,
+      ...state.accounts.map((account) => account.wslDistro),
+      options.fallbackWslDistro,
+      ...Object.keys(state.activeAccountIdsByRuntime?.wsl ?? {})
+    ])
     groups.push(makeGroup({ runtime: 'wsl', wslDistro: distro }))
   }
 

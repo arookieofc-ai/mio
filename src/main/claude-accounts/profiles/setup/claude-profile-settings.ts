@@ -154,7 +154,10 @@ export async function syncClaudeProfileSettings(
   target: string,
   record: string
 ): Promise<ClaudeProfileSurfaceOutcome> {
-  if (isNativeApiHome(dirname(target)) || (await lstatIfPresent(target))?.isSymbolicLink()) {
+  if (
+    (await isNativeApiHome(dirname(target))) ||
+    (await lstatIfPresent(target))?.isSymbolicLink()
+  ) {
     return 'user-owned'
   }
   const input = readClaudeProfileObject(source)

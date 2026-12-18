@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { accountDistroKey } from '../../../shared/agent-accounts/runtime-selection'
 import type {
   CodexManagedAccount,
   CodexRateLimitAccountsState,
@@ -10,11 +11,13 @@ import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import type { CodexRuntimeHomeService } from '../runtime-home-service'
-import type { CodexManagedHomePath } from '../managed-homes/codex-managed-home-path'
-import { assertApiProviderReady } from '../../providers/accounts/native-api-provider'
+import {
+  managedWslCodexHomePath,
+  type CodexManagedHomePath
+} from '../managed-homes/codex-managed-home-path'
+import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
 import type { CodexConfigMirror } from '../managed-homes/codex-config-mirror'
 import type { CodexAuthIdentity as ResolvedCodexIdentity } from '../credentials/codex-auth-identity'
-import { codexAuthIdentityContradictsAccount } from '../credentials/codex-auth-identity'
 import type { CodexAccountServiceLifecycle } from './codex-account-service-types'
 import { toCodexManagedAccountSummary } from './codex-account-service-types'
 import {
@@ -34,6 +37,7 @@ import {
   type CodexAccountSelectionTarget
 } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
+import { adoptCodexManagedHomeIdentities } from './codex-managed-home-identity-adoption'
 
 type CodexAccountSelectionDependencies = {
   store: Store
@@ -86,8 +90,14 @@ export class CodexAccountSelection {
 
   apiHome(accountId: string): string {
     const account = this.requireAccount(accountId)
-    if (!account.apiAccount || account.managedHomeRuntime !== 'host') {
+    if (!account.apiAccount) {
       throw new Error('Expected a Codex API account.')
+    }
+    if (account.managedHomeRuntime === 'wsl') {
+      return this.accountHome(account)
+    }
+    if (account.managedHomeRuntime !== 'host') {
+      throw new Error('Invalid Codex API account location.')
     }
     return this.dependencies.managedHomePaths.assertHostOwnership(
       account.managedHomePath,
@@ -97,36 +107,57 @@ export class CodexAccountSelection {
 
   async remove(accountId: string): Promise<CodexRateLimitAccountsState> {
     const account = this.requireAccount(accountId)
+    const home = this.accountHome(account)
     const settings = this.dependencies.store.getSettings()
-    const nextAccounts = settings.codexManagedAccounts.filter((entry) => entry.id !== accountId)
     const previousSelection = normalizeCodexRuntimeSelection(settings)
     const nextSelection = removeCodexAccountIdFromSelection(previousSelection, accountId)
-    const nextActiveId =
-      settings.activeCodexManagedAccountId === accountId ? null : nextSelection.host
+    const accountTarget = getCodexSelectionTargetForAccount(account)
+    const selectionChanged = !isDeepStrictEqual(previousSelection, nextSelection)
+    // Stop new launches first. Keep the row until the private files are gone so cleanup can be retried.
+    if (selectionChanged) {
+      this.saveSettings({
+        activeCodexManagedAccountId: nextSelection.host,
+        activeCodexManagedAccountIdsByRuntime: nextSelection
+      })
+      try {
+        this.dependencies.runtimeHome.syncForCurrentSelection(accountTarget)
+      } catch (error) {
+        this.saveSettings({
+          activeCodexManagedAccountId: previousSelection.host,
+          activeCodexManagedAccountIdsByRuntime: previousSelection
+        })
+        throw error
+      }
+      if (accountTarget.runtime === 'host' && nextSelection.host === null) {
+        this.dependencies.lifecycle.onHostSystemDefaultSelected?.()
+      }
+    }
+    try {
+      await this.dependencies.removeManagedHome(home, account.id)
+    } finally {
+      if (selectionChanged) {
+        this.startQuotaRefresh(
+          getSelectedCodexAccountIdForTarget(settings, accountTarget) === accountId
+            ? accountId
+            : undefined,
+          accountTarget
+        )
+      }
+    }
+    const remaining = this.dependencies.store.getSettings()
     const names = withManagedAccountDisplayName(
-      settings.managedAccountDisplayNames,
+      remaining.managedAccountDisplayNames,
       'codex',
       accountId,
       null
     )
 
     this.saveSettings({
-      codexManagedAccounts: nextAccounts,
-      activeCodexManagedAccountId: nextActiveId,
-      activeCodexManagedAccountIdsByRuntime: nextSelection,
+      codexManagedAccounts: remaining.codexManagedAccounts.filter(
+        (entry) => entry.id !== accountId
+      ),
       ...(names ? { managedAccountDisplayNames: names } : {})
     })
-    this.dependencies.runtimeHome.syncForCurrentSelection()
-    // Why: refresh blanks active usage bars, so run it only if a lane's selection changed (#24942).
-    const selectionChanged = !isDeepStrictEqual(
-      previousSelection,
-      normalizeCodexRuntimeSelection(this.dependencies.store.getSettings())
-    )
-    if (account.managedHomeRuntime === 'host' && nextSelection.host === null) {
-      this.dependencies.lifecycle.onHostSystemDefaultSelected?.()
-    }
-
-    await this.dependencies.removeManagedHome(account.managedHomePath, account.id)
     this.dependencies.rateLimits.evictInactiveCodexCache(accountId)
     try {
       await this.dependencies.discardResetAttempts(accountId)
@@ -134,16 +165,18 @@ export class CodexAccountSelection {
       // Removal already succeeded; retain the ledger's safety guards if cleanup fails.
       console.warn('[codex-accounts] Removed account, but credit ledger cleanup failed:', error)
     }
-    if (selectionChanged) {
-      const accountTarget = getCodexSelectionTargetForAccount(account)
-      this.startQuotaRefresh(
-        getSelectedCodexAccountIdForTarget(settings, accountTarget) === accountId
-          ? accountId
-          : undefined,
-        accountTarget
-      )
-    }
     return this.snapshot()
+  }
+
+  private accountHome(account: CodexManagedAccount): string {
+    if (account.managedHomeRuntime !== 'wsl' && !parseWslUncPath(account.managedHomePath)) {
+      return account.managedHomePath
+    }
+    const home = managedWslCodexHomePath(account)
+    if (!home || process.platform !== 'win32') {
+      throw new Error('The Codex home does not belong to this WSL account.')
+    }
+    return home
   }
 
   /** Names only; the account's record, home and selection stay untouched. */
@@ -168,21 +201,24 @@ export class CodexAccountSelection {
     accountId: string | null,
     target?: CodexAccountSelectionTarget
   ): Promise<CodexRateLimitAccountsState> {
-    let effectiveTarget = target
+    let effectiveTarget: CodexAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
       const account = this.requireAccount(accountId)
       const accountTarget = getCodexSelectionTargetForAccount(account)
-      if (account.apiAccount) {
-        assertApiProviderReady('codex', this.apiHome(accountId))
-      }
       const requestedTarget = normalizeCodexAccountSelectionTarget(target ?? accountTarget)
       const normalizedAccountTarget = normalizeCodexAccountSelectionTarget(accountTarget)
       if (
         requestedTarget.runtime !== normalizedAccountTarget.runtime ||
         (requestedTarget.wslDistro !== null &&
-          requestedTarget.wslDistro !== normalizedAccountTarget.wslDistro)
+          accountDistroKey(requestedTarget.wslDistro) !==
+            accountDistroKey(normalizedAccountTarget.wslDistro))
       ) {
         throw new Error('That Codex account belongs to a different runtime.')
+      }
+      if (account.apiAccount) {
+        await managedApiProvider('codex', this.apiHome(accountId), accountId).assertReady()
+      } else if (accountTarget.runtime === 'wsl') {
+        await this.dependencies.managedHomePaths.assert(this.accountHome(account), account.id)
       }
       effectiveTarget = accountTarget
     }
@@ -195,12 +231,13 @@ export class CodexAccountSelection {
       effectiveTarget
     )
     this.saveSettings({
-      activeCodexManagedAccountId:
-        effectiveTarget?.runtime === 'wsl' ? nextSelection.host : accountId,
+      activeCodexManagedAccountId: nextSelection.host,
       activeCodexManagedAccountIdsByRuntime: nextSelection
     })
     try {
-      await this.dependencies.configMirror.safeSyncToManagedHomes()
+      if (effectiveTarget.runtime !== 'wsl') {
+        await this.dependencies.configMirror.safeSyncToManagedHomes()
+      }
       this.dependencies.runtimeHome.syncForCurrentSelection(effectiveTarget)
       if (
         accountId === null &&
@@ -227,58 +264,11 @@ export class CodexAccountSelection {
   // A `codex login` run inside a managed home swaps its account; label the row with what actually runs (#22284).
   private async adoptManagedHomeIdentities(): Promise<void> {
     const settings = this.dependencies.store.getSettings()
-    const updates = new Map<string, ResolvedCodexIdentity>()
-    await Promise.all(
-      settings.codexManagedAccounts.map(async (account) => {
-        // WSL homes are read over UNC, which can block when the distro is stopped.
-        if (
-          account.apiAccount ||
-          account.managedHomeRuntime === 'wsl' ||
-          parseWslUncPath(account.managedHomePath)
-        ) {
-          return
-        }
-        let identity: ResolvedCodexIdentity
-        try {
-          identity = await this.dependencies.readIdentityFromHostHome(
-            account.managedHomePath,
-            account.id
-          )
-        } catch {
-          return
-        }
-        if (!identity.email || !codexAuthIdentityContradictsAccount(identity, account)) {
-          return
-        }
-        console.warn(
-          '[codex-accounts] Managed home holds a different Codex login; updating its label'
-        )
-        updates.set(account.id, identity)
-      })
-    )
-    if (updates.size === 0) {
-      return
-    }
-    const latestAccounts = this.dependencies.store.getSettings().codexManagedAccounts
-    let changed = false
-    const accounts = latestAccounts.map((account) => {
-      const identity = updates.get(account.id)
-      if (!identity?.email || !codexAuthIdentityContradictsAccount(identity, account)) {
-        return account
-      }
-      changed = true
-      return {
-        ...account,
-        email: identity.email,
-        providerAccountId: identity.providerAccountId,
-        workspaceLabel: identity.workspaceLabel,
-        workspaceAccountId: identity.workspaceAccountId,
-        updatedAt: Date.now()
-      }
+    await adoptCodexManagedHomeIdentities({
+      accounts: settings.codexManagedAccounts,
+      readIdentityFromHostHome: this.dependencies.readIdentityFromHostHome,
+      saveSettings: (patch) => this.saveSettings(patch)
     })
-    if (changed) {
-      this.saveSettings({ codexManagedAccounts: accounts })
-    }
   }
 
   private normalizeActiveSelection(): void {

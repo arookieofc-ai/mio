@@ -18,7 +18,11 @@ import { isBrowserIdentityModeStoreInitialized } from '../../browser/identity/mo
 import { servesLocalWslMigrationSource } from '../../miod/migration/miod-migration-wsl-destination'
 import { MIOD_MIGRATION_LOCAL_WSL_SOURCE_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/miod-runtime-capabilities'
 import { advertisedMiodMigrationDestinationCapabilities } from '../../miod/migration/miod-migration-destination-capabilities'
-import { USAGE_CREDENTIALS_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/account-runtime-capabilities'
+import {
+  HOST_SIGN_IN_CAPABILITIES,
+  USAGE_CREDENTIALS_RUNTIME_CAPABILITY
+} from '../../../shared/remote-runtime/protocol/account-runtime-capabilities'
+import { hostAccountSignInRunsOn } from '../../../shared/agent-accounts/host-account-sign-in-types'
 import {
   MIN_COMPATIBLE_RUNTIME_CLIENT_VERSION,
   RUNTIME_CAPABILITIES,
@@ -94,6 +98,8 @@ export abstract class MioRuntimeWithGetStatus extends RuntimeWorkspaceChangeEven
           capability !== SESSION_TABS_AUTHORITATIVE_INVENTORY_RUNTIME_CAPABILITY) &&
         (capability !== TERMINAL_PROMPT_DELIVERY_RUNTIME_CAPABILITY ||
           supportsDurableTerminalPromptDelivery()) &&
+        (hostAccountSignInRunsOn(process.platform) ||
+          !HOST_SIGN_IN_CAPABILITIES.some((name) => name === capability)) &&
         // Only hosts running their own usage poller can consume saved keys.
         (capability !== USAGE_CREDENTIALS_RUNTIME_CAPABILITY || this.getUsageRateLimits() !== null)
     )

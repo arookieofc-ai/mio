@@ -8,6 +8,7 @@ import { CodexLoginLinkNotice } from './CodexLoginLinkNotice'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { ACCOUNTS_SECTION_IDS, getAccountsCodexSearchEntries } from '../accounts-search'
 import { renderCodexSystemDefaultButton } from './accounts-pane-codex-system-default'
+import { accountLocationDescription, canSignInFromPane } from '../scope/accounts-pane-runtime'
 import type { AccountsPaneSectionModel } from '../accounts-pane-types'
 import { renderCodexAccountRow } from './accounts-pane-codex-account-row'
 import { signInCodexAccountOnHost } from '@/runtime/provider-accounts/sign-in/runtime-host-account-sign-in-client'
@@ -29,6 +30,7 @@ export function renderCodexAccountsSection(
     accountRuntime,
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
+    accountVisibilityOptions,
     activeCodexAccountId,
     activeCodexAuthWarning,
     apiAccountsAvailable,
@@ -148,17 +150,11 @@ export function renderCodexAccountsSection(
             <div className="space-y-0.5">
               <Label>{t('auto.components.settings.AccountsPane.94d351af4a', 'Accounts')}</Label>
               <p className="text-xs text-muted-foreground">
-                {isRemoteAccountScope
-                  ? t(
-                      'accounts.remoteScopeAccountsAddHere',
-                      'Showing accounts managed by {{value0}}. New accounts sign in there; you finish in this device’s browser.',
-                      { value0: accountRuntimeSentenceLabel }
-                    )
-                  : t(
-                      'auto.components.settings.AccountsPane.c0a52abfc5',
-                      'Showing accounts for {{value0}}. New accounts are added there.',
-                      { value0: accountRuntimeSentenceLabel }
-                    )}
+                {accountLocationDescription(
+                  accountVisibilityOptions,
+                  accountRuntimeSentenceLabel,
+                  t
+                )}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -178,7 +174,7 @@ export function renderCodexAccountsSection(
                     )
                   )
                 }
-                disabled={addDisabled}
+                disabled={addDisabled || !canSignInFromPane(accountVisibilityOptions)}
                 className="gap-1.5"
               >
                 {codexAction === 'adding' ? (

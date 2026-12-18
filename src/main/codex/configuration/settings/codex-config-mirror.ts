@@ -1,6 +1,5 @@
 import { readMcpServerTomlOwnership } from '../toml/config-toml-mcp-servers'
 import { join } from 'node:path'
-import { isNativeApiHome } from '../../../providers/accounts/native-api-home'
 import { observeAgentStateFile } from '../codex-path-observation'
 import { writeFileAtomicallyIfUnchanged } from '../../../filesystem/atomic-file-publication'
 import { getMioManagedCodexHomePath, getSystemCodexHomePath } from '../homes/codex-home-paths'
@@ -49,11 +48,14 @@ function mirrorSystemConfigIntoManagedCodexHome(homes: CodexSettingsPromotionHom
   complete: boolean
 } {
   // Neither direction of sync may copy a custom provider across account boundaries.
-  if (!homes.guestHome && isNativeApiHome(homes.runtimeHomePath)) {
+  if (homes.apiAccount) {
     return { ran: false, complete: true }
   }
   // Promote in-chat changes before mirroring ~/.codex or this pass would revert them.
   const promotionPlan = promoteCodexRuntimeSettingsToSystem(homes)
+  if (promotionPlan?.apiAccount) {
+    return { ran: false, complete: true }
+  }
   if (!promotionPlan) {
     // Preserve runtime/baseline for retry; promotion failures must report stalls without clearing the latch.
     const stalledStatus = getCodexConfigSyncStatus(homes)

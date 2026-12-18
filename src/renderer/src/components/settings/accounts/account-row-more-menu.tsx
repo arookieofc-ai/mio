@@ -92,7 +92,7 @@ export function AccountRowMoreMenu({
         }}
       >
         <DropdownMenuItem
-          disabled={renameDisabled || renaming}
+          disabled={renameDisabled || renaming || actionsDisabled}
           onSelect={() => {
             openingRename.current = true
             onRename()

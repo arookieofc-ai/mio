@@ -33,13 +33,15 @@ export function ApiProviderDialog<Result>({
   account,
   onClose,
   onSaved,
-  save
+  save,
+  saveDisabled = false
 }: {
   provider: ApiProvider
   account: ApiProviderAccountEdit | null
   onClose: () => void
   onSaved: (result: Result) => void
   save: (settings: OpenCodeProviderSave) => Promise<Result>
+  saveDisabled?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const id = useId()
@@ -53,7 +55,7 @@ export function ApiProviderDialog<Result>({
   const isOpenCode = provider === 'opencode'
 
   async function submit(form: HTMLFormElement): Promise<void> {
-    if (busy) {
+    if (busy || saveDisabled) {
       return
     }
     const apiKey = String(new FormData(form).get('apiKey') ?? '').trim()
@@ -264,7 +266,7 @@ export function ApiProviderDialog<Result>({
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onClose}>
               {t('accounts.managedData.cancel', 'Cancel')}
             </Button>
-            <Button type="submit" size="sm" disabled={busy}>
+            <Button type="submit" size="sm" disabled={busy || saveDisabled}>
               {account
                 ? t('accounts.openCodeApi.save', 'Save changes')
                 : t('accounts.openCodeApi.use', 'Add and select')}

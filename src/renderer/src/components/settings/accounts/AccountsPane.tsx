@@ -55,6 +55,7 @@ import { useUsageHostSettings } from './usage/use-usage-host-settings'
 import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSection'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useApiAccountEditor } from './providers/api-account-editor'
+import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
 
 export function AccountsPane({
   settings,
@@ -94,6 +95,7 @@ export function AccountsPane({
   // Route all account actions to the Settings-selected owner, independent of focused host (#7973).
   const accountOwner = hostScope.target
   const isRemoteAccountScope = accountOwner.kind === 'environment'
+  const webClient = isWebClientLocation()
   const scopeEnvironmentId = runtimeTargetEnvironmentId(hostScope.target)
   // The settings page keys this pane by owner, even when returning to the same host.
   const accountOwnerKey = getProviderAccountsOwnerKey(accountOwner)
@@ -111,15 +113,13 @@ export function AccountsPane({
   const accountRuntime = isRemoteAccountScope
     ? { runtime: 'host' as const, label: remoteServerLabel ?? '' }
     : localAccountRuntime
-  const apiAccountsAvailable =
-    accountRuntime.runtime === 'host' && (isRemoteAccountScope || !wslHostDistro)
   const accountRuntimeSentenceLabel = isRemoteAccountScope
     ? accountRuntime.label
     : getRuntimeSentenceLabel(accountRuntime)
   const localAccountRuntimeSentenceLabel = getRuntimeSentenceLabel(localAccountRuntime)
   // Reassure desktop users that remote scope did not delete local accounts (#8186); web clients cannot switch back to local accounts.
   const remoteAccountScopeNotice =
-    isRemoteAccountScope && !isWebClientLocation() ? (
+    isRemoteAccountScope && !webClient ? (
       <ProviderHostScopeControl
         labelPrefix={t('auto.components.settings.AccountsPane.accountScopePrefix', 'Account scope')}
         scope={getRemoteAccountsPaneScope(remoteServerName, t)}
@@ -136,8 +136,12 @@ export function AccountsPane({
     setClaudeAccounts,
     ownerUsage,
     rosterOwner,
+    accountRosterStatus,
     reload: reloadAccountRoster
   } = useAccountsPaneRoster(scopeEnvironmentId)
+  const accountRuntimeUnavailable =
+    accountRosterStatus !== 'ready' ||
+    (!isRemoteAccountScope && localAccountRuntime.unavailable === true)
   const [codexAction, setCodexAction] = useState<ProviderAccountAction>('idle')
   const [claudeAction, setClaudeAction] = useState<ProviderAccountAction>('idle')
   const claudeSectionShown = matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
@@ -164,7 +168,11 @@ export function AccountsPane({
   // Capture runtime slots at dialog opening; roster updates could remove the slot needed for restart diffs.
   const [removeCodexTarget, setRemoveCodexTarget] = useState<RemoveAccountTarget | null>(null)
   const [removeClaudeTarget, setRemoveClaudeTarget] = useState<RemoveAccountTarget | null>(null)
-  const renameSelection = useAccountRowRenameSelection(accountOwnerKey, accountRuntime)
+  const renameSelection = useAccountRowRenameSelection(
+    accountOwnerKey,
+    accountRuntime,
+    accountRuntimeUnavailable
+  )
   const [renamingAccountKeys, setRenamingAccountKeys] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -189,12 +197,8 @@ export function AccountsPane({
     accountRuntime,
     accountVisibilityOptions
   )
-  const systemClaudeActive = isSystemDefaultActive(
-    claudeAccounts,
-    visibleClaudeAccounts,
-    accountRuntime,
-    accountVisibilityOptions
-  )
+  const systemClaudeActive =
+    getProviderAccountActiveIdForView(claudeAccounts, accountRuntime) === null
   // System identity reflects the host’s ~/.codex; per-distro WSL uses generic copy.
   const systemCodexIdentity =
     accountRuntime.runtime === 'host' ? codexAccounts.systemDefault : undefined
@@ -228,9 +232,6 @@ export function AccountsPane({
     : getCodexConfigSyncWarning(codexConfigSync)
   const systemCodexMissingSignIn = activeCodexAuthWarning === 'missing-sign-in'
   const systemCodexNeedsSignIn = activeCodexAccountId === null && Boolean(activeCodexAuthWarning)
-  const accountRuntimeUnavailable =
-    accountRuntime.runtime === 'wsl' && !wslAvailable && !wslCapabilitiesLoading
-
   const recordOpenCodeSettingEdit = (field: 'cookie' | 'workspaceId' | 'apiKey'): void => {
     if (recordedOpenCodeSettingEditsRef.current.has(field)) {
       return
@@ -256,6 +257,7 @@ export function AccountsPane({
       hostLabel: usageCredentialHostNamed ? remoteServerLabel : null,
       isCurrentAccountOwner,
       accountRuntime,
+      accountRuntimeUnavailable,
       isRemoteAccountScope,
       codexAccounts,
       setCodexAccounts,
@@ -270,12 +272,14 @@ export function AccountsPane({
     })
   const { dialog: apiAccountDialog, sectionModel: apiAccountModel } = useApiAccountEditor({
     target: accountOwner,
+    accountRuntime,
     isCurrentTarget: isCurrentAccountOwner,
     claudeAccounts,
     codexAccounts,
     setClaudeAction,
     setCodexAction,
-    apiAccountsAvailable,
+    apiAccountsAvailable: !accountRuntimeUnavailable,
+    accountRuntimeUnavailable,
     runClaudeAccountAction,
     runCodexAccountAction
   })
@@ -333,7 +337,7 @@ export function AccountsPane({
     recordOpenCodeSettingEdit
   }
   // A desktop reads Grok/Cursor from its own files; the web client gets its server's meter.
-  const readsOwnerGrokCursor = !isRemoteAccountScope || isWebClientLocation()
+  const readsOwnerGrokCursor = !isRemoteAccountScope || webClient
   const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
   const visibleSections = [
     wslSupportedPlatform &&
@@ -357,7 +361,12 @@ export function AccountsPane({
       <GrokAccountsSection key="grok" />
     ) : null,
     managedDataShown ? (
-      <ManagedDataAccountsSection key={accountOwnerKey} provider="opencode" target={accountOwner} />
+      <ManagedDataAccountsSection
+        key={accountOwnerKey}
+        provider="opencode"
+        target={accountOwner}
+        unavailable={accountRosterStatus !== 'ready'}
+      />
     ) : null,
     matchesSettingsSearch(searchQuery, getAccountsOpencodeSearchEntries())
       ? renderOpenCodeAccountsSection(model, t)
@@ -367,6 +376,7 @@ export function AccountsPane({
         key={`devin:${accountOwnerKey}`}
         provider="devin"
         target={accountOwner}
+        unavailable={accountRosterStatus !== 'ready'}
       />
     ) : null,
     matchesSettingsSearch(searchQuery, getAccountsMiniMaxSearchEntries()) ? (
@@ -393,6 +403,13 @@ export function AccountsPane({
     <div className="space-y-8">
       {apiAccountDialog}
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
+      {accountRosterStatus !== 'ready' ? (
+        <AccountsPaneRemoteRosterNotice
+          status={accountRosterStatus}
+          serverLabel={remoteServerLabel}
+          onRetry={reloadAccountRoster}
+        />
+      ) : null}
       <SettingsSectionStack sections={visibleSections} />
     </div>
   )

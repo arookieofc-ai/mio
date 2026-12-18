@@ -12,6 +12,15 @@ type FsStep = { op: 'realpath' | 'lstat' | 'readlink'; path: string }
 type FsStepResult = string | { isSymbolicLink(): boolean }
 type ResolutionSteps = Generator<FsStep, { path: string }, FsStepResult>
 
+/** Stalls the pass: only a pass inside the distro may write a distro's file (never over \\wsl$). */
+export class CodexConfigLinkedIntoWslError extends Error {
+  constructor(systemTomlPath: string) {
+    super(
+      `Codex settings sync paused: ${systemTomlPath} links into a WSL distro. Tab edits stay pending; edit that file in the distro or point ~/.codex at a Windows folder.`
+    )
+  }
+}
+
 /** Follow dotfile-manager symlinks, including dangling links realpath cannot resolve. */
 export function resolvePromotionWriteTarget(systemTomlPath: string): { path: string } {
   const steps = resolveWriteTargetSteps(systemTomlPath)

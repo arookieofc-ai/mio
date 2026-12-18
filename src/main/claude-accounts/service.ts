@@ -7,7 +7,7 @@ import type {
   OpenCodeProviderSave,
   OpenCodeProviderSettings
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
-import { getApiProvider } from '../providers/accounts/native-api-provider'
+import { managedApiProvider } from '../providers/accounts/managed-api-provider'
 import { ClaudeAccountRegistration } from './sign-in/claude-account-registration'
 import {
   ClaudeAccountSelection,
@@ -85,13 +85,16 @@ export class ClaudeAccountService {
   }
 
   async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {
-    return getApiProvider('claude', this.selection.apiHome(accountId))
+    return managedApiProvider('claude', this.selection.apiHome(accountId), accountId).read()
   }
 
-  saveApiProvider(input: OpenCodeProviderSave): Promise<ClaudeRateLimitAccountsState> {
+  saveApiProvider(
+    input: OpenCodeProviderSave,
+    target?: ClaudeAccountSelectionTarget
+  ): Promise<ClaudeRateLimitAccountsState> {
     this.supersedePendingLogin()
     return this.serializeMutation(() =>
-      this.trackSelection(() => this.registration.saveApiProvider(input))
+      this.trackSelection(() => this.registration.saveApiProvider(input, target))
     )
   }
 

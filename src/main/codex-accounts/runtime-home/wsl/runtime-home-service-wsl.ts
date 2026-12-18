@@ -1,10 +1,9 @@
 import { join, win32 as pathWin32 } from 'node:path'
-import {
-  parseWslUncPath,
-  toLinuxPath,
-  toWindowsWslUncPath
-} from '../../../../shared/file-access/wsl-paths'
-import { getSelectedCodexAccountIdForTarget } from '../../account-management/runtime-selection'
+import { parseWslUncPath, toLinuxPath } from '../../../../shared/file-access/wsl-paths'
+import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
+import { CodexManagedHomePath } from '../../managed-homes/codex-managed-home-path'
+import { managedApiProvider } from '../../../providers/accounts/managed-api-provider'
+import { resolveAccountRuntimeSelection } from '../../../../shared/agent-accounts/runtime-selection'
 import {
   getCodexSelectionLaneKey,
   type CodexAccountSelectionTarget
@@ -27,14 +26,27 @@ export abstract class CodexRuntimeHomeWsl extends CodexRuntimeHomeWslCore {
   ): CodexRateLimitHomeResolution {
     // Unpinned polls pin the resolved default, as they always read that distro's lane.
     const distro = pinnedWslDistro ?? this.resolveWslDefaultTarget(target).wslDistro?.trim()
+    if (!distro || process.platform !== 'win32') {
+      return { kind: 'skip' }
+    }
     const home = this.resolveWslCodexHomeForSelection(target, {
-      pinnedWslDistro: distro || undefined
+      pinnedWslDistro: distro
     })
+    if (!home?.path) {
+      return { kind: 'skip' }
+    }
     return {
       kind: 'ready',
       codexHomePath: home.path,
-      ...(home.account && distro
-        ? { readingAccount: { accountId: home.account.id, runtime: 'wsl', wslDistro: distro } }
+      ...(home.account
+        ? {
+            readingAccount: {
+              accountId: home.account.id,
+              runtime: 'wsl',
+              wslDistro: distro,
+              apiAccount: home.account.apiAccount
+            }
+          }
         : {})
     }
   }
@@ -47,31 +59,54 @@ export abstract class CodexRuntimeHomeWsl extends CodexRuntimeHomeWslCore {
     target: CodexAccountSelectionTarget,
     options: { probeHome?: boolean; pinnedWslDistro?: string } = {}
   ): string | null {
-    return this.resolveWslCodexHomeForSelection(target, options).path
+    const resolved = this.resolveWslCodexHomeForSelection(target, options)
+    if (!resolved) {
+      throw new Error('The selected Codex account is unavailable in this WSL distro.')
+    }
+    return resolved.path
   }
 
-  /** `account` is set only when the path is that account's own home, not a System default fallback. */
+  protected async prepareWslLaunchHome(
+    target: CodexAccountSelectionTarget
+  ): Promise<{ path: string | null; account: CodexManagedAccount | null }> {
+    const resolved = this.resolveWslCodexHomeForSelection(target, {})
+    if (!resolved) {
+      throw new Error('The selected Codex account is unavailable in this WSL distro.')
+    }
+    if (resolved.account && resolved.path) {
+      await (resolved.account.apiAccount
+        ? managedApiProvider('codex', resolved.path, resolved.account.id).assertReady()
+        : new CodexManagedHomePath().assert(resolved.path, resolved.account.id))
+    }
+    return resolved
+  }
+
+  /** An invalid selection must never launch or fetch quota using System default. */
   private resolveWslCodexHomeForSelection(
     target: CodexAccountSelectionTarget,
     options: { probeHome?: boolean; pinnedWslDistro?: string }
-  ): { path: string | null; account: CodexManagedAccount | null } {
+  ): { path: string | null; account: CodexManagedAccount | null } | null {
     const settings = this.store.getSettings()
     const pathTarget: CodexAccountSelectionTarget = options.pinnedWslDistro
       ? { runtime: 'wsl', wslDistro: options.pinnedWslDistro }
       : this.resolveWslDefaultTarget(target)
-    // A pin names the distro, so the account is that distro's lane, exactly as launch reads it.
-    const account = this.getActiveAccount(
-      settings.codexManagedAccounts,
-      getSelectedCodexAccountIdForTarget(settings, options.pinnedWslDistro ? pathTarget : target)
-    )
-    if (account) {
-      const accountHome = this.getWslLaunchCodexHomePath(account, pathTarget.wslDistro?.trim())
-      if (accountHome) {
-        return { path: accountHome, account }
-      }
+    if (process.platform !== 'win32' || !pathTarget.wslDistro?.trim()) {
+      return null
+    }
+    const selection = resolveAccountRuntimeSelection(normalizeCodexRuntimeSelection(settings), {
+      runtime: 'wsl',
+      wslDistro: pathTarget.wslDistro ?? null
+    })
+    if (selection.kind === 'conflict') {
+      return null
+    }
+    if (selection.accountId) {
+      const account = this.getActiveAccount(settings.codexManagedAccounts, selection.accountId)
+      const path = account && this.getWslLaunchCodexHomePath(account, pathTarget.wslDistro?.trim())
+      return path ? { path, account } : null
     }
     return {
-      path: this.getWslSystemCodexHomePath(options.pinnedWslDistro ? pathTarget : target, options),
+      path: this.getWslSystemCodexHomePath(pathTarget, options),
       account: null
     }
   }
@@ -80,18 +115,15 @@ export abstract class CodexRuntimeHomeWsl extends CodexRuntimeHomeWslCore {
     account: CodexManagedAccount,
     targetDistro: string | undefined
   ): string | null {
-    const wslHome = this.getWslManagedHomeIdentity(account)
-    if (!wslHome) {
+    const path = this.getWslManagedHomePath(account)
+    if (
+      targetDistro &&
+      path &&
+      parseWslUncPath(path)?.distro.toLowerCase() !== targetDistro.toLowerCase()
+    ) {
       return null
     }
-    const accountDistro = wslHome.distro
-    if (targetDistro && accountDistro.toLowerCase() !== targetDistro.toLowerCase()) {
-      return null
-    }
-    if (/^[A-Za-z]:[\\/]/.test(account.managedHomePath)) {
-      return toWindowsWslUncPath(wslHome.linuxHomePath, accountDistro)
-    }
-    return account.managedHomePath || toWindowsWslUncPath(wslHome.linuxHomePath, accountDistro)
+    return path
   }
 
   protected startLegacyWslAuthDrain(
@@ -134,7 +166,7 @@ export abstract class CodexRuntimeHomeWsl extends CodexRuntimeHomeWslCore {
     runtimeAuthContents: string
   ): Promise<LegacyWslRuntimeAuthDestination | null> {
     const accountHomes = this.store.getSettings().codexManagedAccounts.flatMap((account) => {
-      const wslHome = this.getWslManagedHomeIdentity(account)
+      const wslHome = account.apiAccount ? null : this.getWslManagedHomeIdentity(account)
       return wslHome?.distro.toLowerCase() === distro.toLowerCase()
         ? [{ account, linuxPath: wslHome.linuxHomePath }]
         : []
