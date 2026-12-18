@@ -4,6 +4,7 @@ import {
   copyFile,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rename,
   rm,
@@ -30,6 +31,7 @@ const PATCH = join(import.meta.dirname, 'shell.patch')
 const root = resolve(import.meta.dirname, '../../../../..')
 const cache = join(root, '.cache', CODEX_NIUBASH_BUNDLE)
 const bundleManifest = 'mio-build.json'
+export const CODEX_NIUBASH_ARCHIVE_NAME = 'codex-niubash-win32-x64.tar.gz'
 const patchedExecutables = ['codex.exe', 'codex-exec-server.exe']
 const requiredFiles = [
   ...patchedExecutables.map((name) => `bin/${name}`),
@@ -201,14 +203,24 @@ async function cachedBundle(directory, fingerprint) {
   ).every(Boolean)
 }
 
+export async function codexNiubashFingerprint() {
+  return createHash('sha256')
+    .update(await readFile(import.meta.filename))
+    .update(await readFile(PATCH))
+    .digest('hex')
+}
+
+export async function verifyCodexNiubashBundle() {
+  const fingerprint = await codexNiubashFingerprint()
+  const directory = join(cache, 'bundles', fingerprint)
+  return (await cachedBundle(directory, fingerprint)) ? directory : null
+}
+
 export async function prepareCodexNiubashBundle() {
   if (process.platform !== 'win32' || process.arch !== 'x64') {
     return null
   }
-  const fingerprint = createHash('sha256')
-    .update(await readFile(import.meta.filename))
-    .update(await readFile(PATCH))
-    .digest('hex')
+  const fingerprint = await codexNiubashFingerprint()
   const directory = join(cache, 'bundles', fingerprint)
   if (await cachedBundle(directory, fingerprint)) {
     return directory
@@ -256,6 +268,52 @@ export async function prepareCodexNiubashBundle() {
   }
 }
 
+export async function packCodexNiubashBundle(outputDirectory) {
+  const bundle = await prepareCodexNiubashBundle()
+  if (!bundle) {
+    throw new Error(
+      `Codex Niubash bundle is only supported on win32-x64 (got ${process.platform}-${process.arch})`
+    )
+  }
+  await mkdir(outputDirectory, { recursive: true })
+  const entries = (await readdir(bundle)).sort()
+  const archive = join(outputDirectory, CODEX_NIUBASH_ARCHIVE_NAME)
+  await tar.c({ cwd: bundle, file: archive, gzip: true, portable: true, noMtime: true }, entries)
+  if ((await stat(archive)).size === 0) {
+    throw new Error(`Packing ${CODEX_NIUBASH_ARCHIVE_NAME} produced an empty archive`)
+  }
+  await writeFile(`${archive}.sha256`, `${await sha256File(archive)}\n`)
+  return archive
+}
+
+export async function unpackCodexNiubashBundle(inputDirectory) {
+  const fingerprint = await codexNiubashFingerprint()
+  const archive = join(inputDirectory, CODEX_NIUBASH_ARCHIVE_NAME)
+  const expected = (await readFile(`${archive}.sha256`, 'utf8')).trim()
+  if (!/^[a-f0-9]{64}$/.test(expected)) {
+    throw new Error(`Invalid Codex Niubash checksum file: ${archive}.sha256`)
+  }
+  const actual = await sha256File(archive)
+  if (actual !== expected) {
+    throw new Error(`Codex Niubash archive checksum mismatch for ${CODEX_NIUBASH_ARCHIVE_NAME}`)
+  }
+  const bundlesRoot = join(cache, 'bundles')
+  await mkdir(bundlesRoot, { recursive: true })
+  const staging = await mkdtemp(join(bundlesRoot, '.unpack-'))
+  const directory = join(bundlesRoot, fingerprint)
+  try {
+    await tar.x({ file: archive, cwd: staging, strict: true })
+    if (!(await cachedBundle(staging, fingerprint))) {
+      throw new Error(`Unpacked Codex Niubash bundle did not match fingerprint ${fingerprint}`)
+    }
+    await rm(directory, { force: true, recursive: true })
+    await rename(staging, directory)
+    return directory
+  } finally {
+    await rm(staging, { force: true, recursive: true, maxRetries: 5 })
+  }
+}
+
 export async function stageCodexNiubashBundle(miodSlot) {
   const bundle = await prepareCodexNiubashBundle()
   if (bundle) {
@@ -264,8 +322,29 @@ export async function stageCodexNiubashBundle(miodSlot) {
 }
 
 if (isDirectInvocation(import.meta.url, process.argv[1])) {
-  const bundle = await prepareCodexNiubashBundle()
-  if (bundle) {
-    console.log(`Prepared Codex Niubash runtime at ${bundle}`)
+  const mode = process.argv[2]
+  if (mode === 'fingerprint') {
+    console.log(await codexNiubashFingerprint())
+  } else if (mode === 'verify') {
+    const bundle = await verifyCodexNiubashBundle()
+    if (!bundle) {
+      process.exit(1)
+    }
+    console.log(`Verified Codex Niubash runtime at ${bundle}`)
+  } else if (mode === 'pack') {
+    const outputDirectory = resolve(process.argv[3] ?? join(root, 'out/codex-niubash-release'))
+    console.log(await packCodexNiubashBundle(outputDirectory))
+  } else if (mode === 'unpack') {
+    const inputDirectory = resolve(process.argv[3] ?? join(root, 'out/codex-niubash-release'))
+    console.log(
+      `Unpacked Codex Niubash runtime to ${await unpackCodexNiubashBundle(inputDirectory)}`
+    )
+  } else if (!mode) {
+    const bundle = await prepareCodexNiubashBundle()
+    if (bundle) {
+      console.log(`Prepared Codex Niubash runtime at ${bundle}`)
+    }
+  } else {
+    throw new Error(`Unknown command: ${mode}. Use fingerprint, verify, pack, or unpack.`)
   }
 }
