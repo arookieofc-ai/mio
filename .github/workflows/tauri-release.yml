@@ -223,7 +223,8 @@ jobs:
       ref: ${{ github.sha }}
 
   build:
-    needs: [release-version, reuse-ide, ide-service, reuse-codex-niubash, codex-niubash, server-template]
+    needs:
+      [release-version, reuse-ide, ide-service, reuse-codex-niubash, codex-niubash, server-template]
     if: >-
       !cancelled() && needs.release-version.result == 'success' &&
       needs.server-template.result == 'success' &&
