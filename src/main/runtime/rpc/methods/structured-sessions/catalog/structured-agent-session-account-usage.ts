@@ -23,6 +23,21 @@ import '../../../../../../shared/rpc-contract/structured-agent-session/structure
 import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-rename-params'
 import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-queued-edit-params'
 
+function sessionCodexAccount(
+  record: AgentSessionRecord,
+  settings: Partial<Pick<GlobalSettings, 'codexManagedAccounts'>>
+) {
+  const home = normalizeRuntimePathForComparison(
+    requireLegacyAgentSessionAccountHome(record.accountHome).path
+  )
+  const account = (settings.codexManagedAccounts ?? []).find(
+    (candidate) =>
+      (candidate.managedHomeRuntime ?? 'host') === 'host' &&
+      normalizeRuntimePathForComparison(candidate.managedHomePath) === home
+  )
+  return { account, home }
+}
+
 export function sessionAccountUsageOffer(
   record: AgentSessionRecord,
   settings: Partial<
@@ -36,16 +51,9 @@ export function sessionAccountUsageOffer(
   >,
   state: RateLimitState | undefined
 ) {
-  const home = normalizeRuntimePathForComparison(
-    requireLegacyAgentSessionAccountHome(record.accountHome).path
-  )
+  const { account, home } = sessionCodexAccount(record, settings)
   // Usage is offered only for native-local chats, so the chat always runs on the host runtime.
   const target = { runtime: 'host' as const, wslDistro: null }
-  const account = (settings.codexManagedAccounts ?? []).find(
-    (candidate) =>
-      (candidate.managedHomeRuntime ?? 'host') === 'host' &&
-      normalizeRuntimePathForComparison(candidate.managedHomePath) === home
-  )
   const matches =
     account &&
     state &&
@@ -97,6 +105,11 @@ export const STRUCTURED_AGENT_SESSION_ACCOUNT_USAGE_METHODS = [
       const abort = new AbortController()
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
+        if (
+          sessionCodexAccount(record, ctx.runtime.requireStore().getSettings()).account?.apiAccount
+        ) {
+          return { status: 'unsupported', reason: 'apiKeyAuth' }
+        }
         // Capture the adapter read now; usage never enters the conversation's mutation queue.
         const read = host.deps.agents
           .registration(record.provider)

@@ -122,6 +122,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
   protected async fetchCodexResetResultState(
     target: NormalizedCodexAccountSelectionTarget,
     codexHomePath: string | null,
+    readingAccount: UsageReadingAccount | undefined,
     stateBeforeReset: RateLimitState,
     outcome: CodexRateLimitResetOutcome
   ): Promise<RateLimitState> {
@@ -145,6 +146,7 @@ export abstract class RateLimitServiceFetchTargets extends RateLimitServiceResul
       try {
         fresh = await fetchCodexRateLimits({
           codexHomePath,
+          readingAccount,
           networkProxySettings: this.networkProxySettingsResolver?.(),
           signal: controller.signal
         })

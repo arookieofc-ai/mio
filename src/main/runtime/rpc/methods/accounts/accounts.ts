@@ -1,6 +1,7 @@
 import { defineMethod, type RpcContext } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
+import { API_PROVIDER_METHODS } from './api-provider-methods'
 import { OPENCODE_PROVIDER_METHODS } from './opencode-provider-methods'
 import { ACCOUNT_LOGIN_METHODS } from './account-login-methods'
 import type { MiodFeature } from '../../startup/miod-readiness'
@@ -109,6 +110,7 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     handler: async (_, { runtime }) => runtime.getDataAccountsSnapshot()
   }),
   ...OPENCODE_PROVIDER_METHODS,
+  ...API_PROVIDER_METHODS,
   defineMethod({
     name: 'accounts.addDataFromHome',
     permission: 'accounts-admin',

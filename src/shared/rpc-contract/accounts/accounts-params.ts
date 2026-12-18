@@ -1,7 +1,15 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
-export { OpenCodeProviderReadParams, OpenCodeProviderSaveParams } from './opencode-provider-params'
+export {
+  ApiProvider,
+  ApiProviderGetParams,
+  ApiProviderSaveParams,
+  OpenCodeProviderReadParams,
+  OpenCodeProviderSaveParams,
+  type OpenCodeProviderSave,
+  type OpenCodeProviderSettings
+} from './opencode-provider-params'
 
 export const ManagedDataAccountProviderParams = lazyZodSchema(() =>
   z.object({

@@ -1,4 +1,4 @@
-import { Loader2, Plus, X } from 'lucide-react'
+import { KeyRound, Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
@@ -43,9 +43,11 @@ export function renderClaudeAccountsSection(
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
+    apiAccountsAvailable,
     claudeAccounts,
     claudeAction,
     isRemoteAccountScope,
+    openApiAccountEditor,
     recordFeatureInteraction,
     remoteAccountScopeNotice,
     runClaudeAccountAction,
@@ -80,7 +82,9 @@ export function renderClaudeAccountsSection(
     claudeAccounts.systemDefaultMayBeCopied === true &&
     !settings.claudeCopiedSystemDefaultNoticeDismissed &&
     claudeAccounts.accounts.some(
-      (account) => account.email.toLowerCase() === systemDefaultEmail.toLowerCase()
+      (account) =>
+        account.apiAccount !== true &&
+        account.email.toLowerCase() === systemDefaultEmail.toLowerCase()
     )
   const addDisabled = claudeAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
   // Remote additions must run login on the account owner rather than this device.
@@ -119,7 +123,7 @@ export function renderClaudeAccountsSection(
             'accounts.claude.profileSwitching',
             'Switching applies to the next Claude you start in any tab.'
           )}
-          keywords={['claude', 'account', 'rate limit', 'status bar', 'quota']}
+          keywords={['claude', 'account', 'api', 'rate limit', 'status bar', 'quota']}
           className="space-y-3 py-3"
         >
           <div className="flex items-center justify-between gap-3">
@@ -155,6 +159,18 @@ export function renderClaudeAccountsSection(
                   )}
                   {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
                 </Button>
+                {apiAccountsAvailable ? (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => openApiAccountEditor('claude')}
+                    disabled={addDisabled}
+                    className="gap-1.5"
+                  >
+                    <KeyRound className="size-3" />
+                    {t('accounts.openCodeApi.add', 'Add API account')}
+                  </Button>
+                ) : null}
                 {!isRemoteAccountScope && canOfferClaudeSignInLink(accountRuntime.runtime) ? (
                   <ClaudeSignInLinkMenu
                     variant="outline"

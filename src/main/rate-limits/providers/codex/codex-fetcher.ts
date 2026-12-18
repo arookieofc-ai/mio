@@ -1,3 +1,4 @@
+import { apiAccountUsage } from '../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type {
   CodexRateLimitResetOutcome,
   ProviderRateLimits
@@ -168,6 +169,9 @@ async function fetchBackendUsage(
 export async function fetchCodexRateLimits(
   options?: CodexRateLimitFetchOptions
 ): Promise<ProviderRateLimits> {
+  if (options?.readingAccount?.apiAccount) {
+    return apiAccountUsage('codex')
+  }
   return withCodexReadingAccount(await readCodexRateLimits(options), options?.readingAccount)
 }
 

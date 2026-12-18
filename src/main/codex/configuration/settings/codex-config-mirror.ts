@@ -1,5 +1,6 @@
 import { readMcpServerTomlOwnership } from '../toml/config-toml-mcp-servers'
 import { join } from 'node:path'
+import { isNativeApiHome } from '../../../providers/accounts/native-api-home'
 import { observeAgentStateFile } from '../codex-path-observation'
 import { writeFileAtomicallyIfUnchanged } from '../../../filesystem/atomic-file-publication'
 import { getMioManagedCodexHomePath, getSystemCodexHomePath } from '../homes/codex-home-paths'
@@ -36,7 +37,7 @@ export function syncSystemConfigIntoManagedCodexHome(
 ): boolean {
   const result = mirrorSystemConfigIntoManagedCodexHome(homes)
   if (!result.ran) {
-    // Apply the daemon guard even on mirror stalls so long home paths can still launch Codex.
+    // Long home paths still need the daemon guard when mirroring is skipped or stalled.
     ensureCodexDaemonSocketGuard(homes.runtimeHomePath)
   }
   return result.complete
@@ -47,6 +48,10 @@ function mirrorSystemConfigIntoManagedCodexHome(homes: CodexSettingsPromotionHom
   ran: boolean
   complete: boolean
 } {
+  // Neither direction of sync may copy a custom provider across account boundaries.
+  if (!homes.guestHome && isNativeApiHome(homes.runtimeHomePath)) {
+    return { ran: false, complete: true }
+  }
   // Promote in-chat changes before mirroring ~/.codex or this pass would revert them.
   const promotionPlan = promoteCodexRuntimeSettingsToSystem(homes)
   if (!promotionPlan) {

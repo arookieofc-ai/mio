@@ -1,3 +1,4 @@
+import { assertApiProviderReady } from '../../../providers/accounts/native-api-provider'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
@@ -53,14 +54,16 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     return account
   }
 
-  protected getManagedAccountHomesForSessionDiscovery(): string[] {
+  protected getManagedAccountHomesForSessionDiscovery(includeWsl = true): string[] {
     const settings = this.store.getSettings()
     const homes: string[] = []
     let hostAccountsRootMissing: boolean | undefined
     for (const account of settings.codexManagedAccounts) {
       const wslHome = this.getWslManagedHomePath(account)
       if (wslHome) {
-        homes.push(wslHome)
+        if (includeWsl) {
+          homes.push(wslHome)
+        }
         continue
       }
       // A missing accounts root makes per-account ownership reads and warnings unnecessary.
@@ -87,18 +90,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
   }
 
   protected getManagedHostAccountHomesForSessionDiscovery(): string[] {
-    const settings = this.store.getSettings()
-    const homes: string[] = []
-    for (const account of settings.codexManagedAccounts) {
-      if (this.getWslManagedHomePath(account)) {
-        continue
-      }
-      const trustedHome = this.getTrustedSelfContainedManagedHomePath(account)
-      if (trustedHome) {
-        homes.push(trustedHome)
-      }
-    }
-    return homes
+    return this.getManagedAccountHomesForSessionDiscovery(false)
   }
 
   protected prepareSelfContainedManagedHomeForLaunch(
@@ -116,7 +108,9 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
       return null
     }
     const perAccountHome = resolved.homePath
-    if (
+    if (account.apiAccount) {
+      assertApiProviderReady('codex', perAccountHome)
+    } else if (
       unavailableManagedHomePath &&
       normalizeRuntimePathForComparison(unavailableManagedHomePath) ===
         normalizeRuntimePathForComparison(perAccountHome)
@@ -227,6 +221,9 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     if (verdict.kind === 'owned') {
       // Keep persisted spelling (such as /var on macOS) so injected CODEX_HOME remains stable.
       return { kind: 'owned', homePath: account.managedHomePath }
+    }
+    if (account.apiAccount) {
+      return { kind: 'indeterminate' }
     }
     if (verdict.kind === 'untrusted') {
       console.warn('[codex-runtime-home] Refusing untrusted managed account home:', verdict.reason)

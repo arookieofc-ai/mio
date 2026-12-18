@@ -158,7 +158,9 @@ export function createCodexAccountActionRunner(
         }
       )
     } finally {
-      setCodexAction('idle')
+      if (isCurrentAccountOwner()) {
+        setCodexAction((current) => (current === action ? 'idle' : current))
+      }
     }
   }
 }
@@ -259,7 +261,9 @@ export function createClaudeAccountActionRunner(
         }
       )
     } finally {
-      setClaudeAction('idle')
+      if (isCurrentAccountOwner()) {
+        setClaudeAction((current) => (current === action ? 'idle' : current))
+      }
     }
   }
 }

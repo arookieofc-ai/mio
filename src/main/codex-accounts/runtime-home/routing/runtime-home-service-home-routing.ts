@@ -256,7 +256,12 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
         return {
           kind: 'ready',
           codexHomePath: resolved.homePath,
-          readingAccount: { accountId: selfContainedAccount.id, runtime: 'host', wslDistro: null }
+          readingAccount: {
+            accountId: selfContainedAccount.id,
+            runtime: 'host',
+            wslDistro: null,
+            apiAccount: selfContainedAccount.apiAccount
+          }
         }
       }
       if (resolved.kind === 'indeterminate') {

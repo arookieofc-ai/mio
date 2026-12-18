@@ -7,12 +7,8 @@ import {
   AccountRuntimeToggle,
   CodexRestartStatusPrompt
 } from '../composition/StatusBarAccountControls'
-import { AccountUsageGauge } from './AccountUsageGauge'
-import {
-  InlineUsageSignInAction,
-  InlineUsageSkeleton,
-  isUnavailableInactiveUsage
-} from '../usage/InlineProviderUsage'
+import { AccountRowUsage } from './AccountUsageGauge'
+import { InlineUsageSignInAction, isUnavailableInactiveUsage } from '../usage/InlineProviderUsage'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import { AccountSwitchSection } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
@@ -52,7 +48,7 @@ export function CodexSwitcherMenu(props: CodexSwitcherProps): React.JSX.Element 
 }
 
 function CodexSwitcherForOwner({
-  codex,
+  codex: receivedUsage,
   ownerUsage,
   asSubmenu = false,
   triggerContent,
@@ -60,6 +56,7 @@ function CodexSwitcherForOwner({
 }: CodexSwitcherProps & { owner: AccountOwner }): React.JSX.Element {
   const t = useTranslate()
   const {
+    accountUsage: codex,
     activeTarget,
     canRedeemReset,
     confirmedResetAccountId,
@@ -88,7 +85,7 @@ function CodexSwitcherForOwner({
     setSkipFutureResetConfirm,
     skipFutureResetConfirm,
     switchGroups
-  } = useCodexSwitcherController(codex, ownerUsage, owner)
+  } = useCodexSwitcherController(receivedUsage, ownerUsage, owner)
 
   const isBusy = isSwitching || reauthenticatingAccountId !== null
   const signInRequired = codex.status === 'error' && isCodexUsageSignInRequired(codex)
@@ -113,6 +110,7 @@ function CodexSwitcherForOwner({
     const limits = inactiveUsage?.rateLimits
     // Why: sign-in spawns a local `codex login`, so a remote-owned account can't be re-authed from this desktop.
     const showSignInAction =
+      !target.apiAccount &&
       !hasActiveRuntimeEnvironment &&
       target.id !== null &&
       (target.active
@@ -158,28 +156,14 @@ function CodexSwitcherForOwner({
         ) : undefined
       }
     >
-      {showSignInAction ? null : renderUsage(target.active, inactiveUsage)}
+      {target.apiAccount || showSignInAction ? null : (
+        <AccountRowUsage
+          activeUsage={target.active ? displayedCodex : null}
+          inactiveUsage={inactiveUsage}
+        />
+      )}
     </AccountSwitchRowItem>
   )
-  function renderUsage(
-    active: boolean,
-    inactiveUsage: (typeof rows)[number]['inactiveUsage']
-  ): React.ReactNode {
-    if (active) {
-      return (
-        <AccountUsageGauge
-          limits={displayedCodex}
-          isFetching={displayedCodex.status === 'fetching'}
-        />
-      )
-    }
-    if (inactiveUsage?.isFetching && !inactiveUsage.rateLimits) {
-      return <InlineUsageSkeleton />
-    }
-    return inactiveUsage?.rateLimits ? (
-      <AccountUsageGauge limits={inactiveUsage.rateLimits} isFetching={inactiveUsage.isFetching} />
-    ) : null
-  }
 
   return (
     <ProviderDetailsMenu

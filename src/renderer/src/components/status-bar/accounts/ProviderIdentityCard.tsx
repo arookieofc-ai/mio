@@ -27,6 +27,9 @@ export function ProviderIdentityCard({
   inMenu?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const apiAccount =
+    p.usageMetadata?.credentialSource === 'api-key' &&
+    (p.provider === 'claude' || p.provider === 'codex')
   return (
     <div className="w-full space-y-2 text-xs">
       <div className="flex items-center justify-between gap-2">
@@ -35,11 +38,13 @@ export function ProviderIdentityCard({
           {getProviderDisplayName(p.provider)}
         </div>
         <span className="shrink-0 text-muted-foreground">
-          {p.updatedAt
-            ? t('auto.components.status.bar.tooltip.updatedAgo', 'Updated {{time}}', {
-                time: formatTimeAgo(p.updatedAt, t)
-              })
-            : t('auto.components.status.bar.tooltip.notYetUpdated', 'Not yet updated')}
+          {apiAccount
+            ? t('accounts.apiProvider.badge', 'API account')
+            : p.updatedAt
+              ? t('auto.components.status.bar.tooltip.updatedAgo', 'Updated {{time}}', {
+                  time: formatTimeAgo(p.updatedAt, t)
+                })
+              : t('auto.components.status.bar.tooltip.notYetUpdated', 'Not yet updated')}
         </span>
       </div>
       <Card size="sm">
@@ -49,17 +54,19 @@ export function ProviderIdentityCard({
             <TextTooltip text={accountLabel}>
               <div className="min-h-5 min-w-0 truncate text-sm font-medium">{accountLabel}</div>
             </TextTooltip>
-            {usageSignInHint ? null : <UsageDisplayToggle asMenuItem={inMenu} />}
+            {apiAccount || usageSignInHint ? null : <UsageDisplayToggle asMenuItem={inMenu} />}
           </div>
-          {statusContent ?? (
-            <ProviderPanel
-              p={p}
-              embedded
-              showResetCredits={false}
-              usageSignInHint={usageSignInHint}
-              usagePercentageDisplay={usagePercentageDisplay}
-            />
-          )}
+          {apiAccount
+            ? null
+            : (statusContent ?? (
+                <ProviderPanel
+                  p={p}
+                  embedded
+                  showResetCredits={false}
+                  usageSignInHint={usageSignInHint}
+                  usagePercentageDisplay={usagePercentageDisplay}
+                />
+              ))}
           {footer}
         </div>
       </Card>

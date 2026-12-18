@@ -38,7 +38,7 @@ export abstract class CodexRuntimeHomeLegacyMigration extends CodexRuntimeHomePa
       migrateLegacySharedAuthToPerAccountHome({
         activeHostAccountId: normalizeCodexRuntimeSelection(settings).host,
         hostAccounts: settings.codexManagedAccounts.filter(
-          (account) => !this.getWslManagedHomePath(account)
+          (account) => !account.apiAccount && !this.getWslManagedHomePath(account)
         ),
         managedAccountsRoot: this.getManagedAccountsRoot(),
         metadataDir: this.getRuntimeMetadataDir(),

@@ -29,7 +29,7 @@ export function resolveInactiveCodexAccounts(
   const selection = normalizeCodexRuntimeSelection(settings)
   const activeIds = new Set([selection.host, ...Object.values(selection.wsl)].filter(Boolean))
   const inactive = settings.codexManagedAccounts
-    .filter((account) => !activeIds.has(account.id))
+    .filter((account) => !account.apiAccount && !activeIds.has(account.id))
     .map((account) => ({
       id: account.id,
       ...(account.managedHomeRuntime === 'wsl'

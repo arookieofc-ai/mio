@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useMountedEffect } from '@/hooks/useMountedRef'
 import type { CodexRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { apiAccountUsage } from '../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import { useAppStore } from '../../../store/index'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
@@ -224,15 +225,17 @@ export function useCodexSwitcherController(
   const selectedGroup =
     switchGroups.find((group) => group.key === accountRuntimeKey) ?? switchGroups[0]
   const activeTarget = selectedGroup?.targets.find((target) => target.active)
+  const accountUsage = activeTarget?.apiAccount ? apiAccountUsage('codex') : codex
   const reset = useCodexResetAction(
-    codex,
+    accountUsage,
     activeRuntimeEnvironmentId,
     hasActiveRuntimeEnvironment ? ownerUsage.accounts : null,
     open,
-    wslHostDistro === null && codexTarget.runtime !== 'wsl'
+    !activeTarget?.apiAccount && wslHostDistro === null && codexTarget.runtime !== 'wsl'
   )
 
   return {
+    accountUsage,
     activeTarget,
     handleOpenChange,
     handleSelectAccount,

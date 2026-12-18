@@ -44,7 +44,13 @@ export const OpenCodeProviderReadParams = lazyZodSchema(() =>
   z.strictObject({ accountId: z.uuid() })
 )
 
-const apiKey = lazyZodSchema(() =>
+export const ApiProvider = lazyZodSchema(() => z.enum(['claude', 'codex']))
+
+export const ApiProviderGetParams = lazyZodSchema(() =>
+  OpenCodeProviderReadParams.extend({ provider: ApiProvider })
+)
+
+export const ProviderApiKey = lazyZodSchema(() =>
   z
     .string()
     .trim()
@@ -55,7 +61,7 @@ const apiKey = lazyZodSchema(() =>
 )
 
 export const NewOpenCodeProvider = lazyZodSchema(() =>
-  OpenCodeProviderSettings.extend({ label: OpenCodeProviderLabel, apiKey })
+  OpenCodeProviderSettings.extend({ label: OpenCodeProviderLabel, apiKey: ProviderApiKey })
 )
 
 export const OpenCodeProviderSaveParams = lazyZodSchema(() =>
@@ -63,10 +69,21 @@ export const OpenCodeProviderSaveParams = lazyZodSchema(() =>
     NewOpenCodeProvider,
     OpenCodeProviderSettings.extend({
       accountId: z.uuid(),
-      apiKey: apiKey.optional()
+      apiKey: ProviderApiKey.optional()
     })
   ])
 )
 
+export const ApiProviderSaveParams = lazyZodSchema(() =>
+  z.strictObject({
+    provider: ApiProvider,
+    settings: OpenCodeProviderSaveParams,
+    movesRunningSessions: z.literal(true).optional(),
+    runningSessions: z.enum(['ask', 'restart', 'keep']).optional()
+  })
+)
+
+export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
+export type ApiProvider = z.infer<typeof ApiProvider>
 export type OpenCodeProviderSettings = z.infer<typeof OpenCodeProviderSettings>
 export type OpenCodeProviderSave = z.infer<typeof OpenCodeProviderSaveParams>

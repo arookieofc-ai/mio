@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLatestRef } from '@/hooks/useLatestRef'
+import { useMountedRef } from '@/hooks/useMountedRef'
 import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import type { CodexConfigSyncStatus } from '../../../../../shared/agent-accounts/codex/codex-config-sync-types'
 import { useObservedAccountPlans } from './use-observed-account-plans'
@@ -54,6 +54,7 @@ import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { useUsageHostSettings } from './usage/use-usage-host-settings'
 import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSection'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
+import { useApiAccountEditor } from './providers/api-account-editor'
 
 export function AccountsPane({
   settings,
@@ -94,10 +95,10 @@ export function AccountsPane({
   const accountOwner = hostScope.target
   const isRemoteAccountScope = accountOwner.kind === 'environment'
   const scopeEnvironmentId = runtimeTargetEnvironmentId(hostScope.target)
-  // Late select/remove results belong to their original owner, not the newly shown host.
+  // The settings page keys this pane by owner, even when returning to the same host.
   const accountOwnerKey = getProviderAccountsOwnerKey(accountOwner)
-  const currentAccountOwnerKeyRef = useLatestRef(accountOwnerKey)
-  const isCurrentAccountOwner = (): boolean => currentAccountOwnerKeyRef.current === accountOwnerKey
+  const mounted = useMountedRef()
+  const isCurrentAccountOwner = (): boolean => mounted.current
   // Keep real names separate so scope labels cannot interpolate prose fallbacks.
   const remoteServerName = isRemoteAccountScope
     ? (runtimeEnvironments.find((environment) => environment.id === scopeEnvironmentId)?.name ??
@@ -110,6 +111,8 @@ export function AccountsPane({
   const accountRuntime = isRemoteAccountScope
     ? { runtime: 'host' as const, label: remoteServerLabel ?? '' }
     : localAccountRuntime
+  const apiAccountsAvailable =
+    accountRuntime.runtime === 'host' && (isRemoteAccountScope || !wslHostDistro)
   const accountRuntimeSentenceLabel = isRemoteAccountScope
     ? accountRuntime.label
     : getRuntimeSentenceLabel(accountRuntime)
@@ -176,6 +179,10 @@ export function AccountsPane({
     providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
   const activeCodexAccountId = getProviderAccountActiveIdForView(codexAccounts, accountRuntime)
+  const activeCodexAccount = codexAccounts.accounts.find(
+    (account) => account.id === activeCodexAccountId
+  )
+  const activeCodexIsApiAccount = activeCodexAccount?.apiAccount === true
   const systemCodexActive = isSystemDefaultActive(
     codexAccounts,
     visibleCodexAccounts,
@@ -193,14 +200,16 @@ export function AccountsPane({
     accountRuntime.runtime === 'host' ? codexAccounts.systemDefault : undefined
   // Desktop rate-limit polls cannot describe remote-owned auth warnings.
   const activeCodexAuthWarning = codexAccountsLoaded
-    ? getCodexAccountAuthWarning({
-        limits: isRemoteAccountScope ? null : codexRateLimits,
-        target: codexRateLimitTarget,
-        runtime: accountRuntime,
-        activeAccountId: activeCodexAccountId,
-        accountId: activeCodexAccountId,
-        authKind: activeCodexAccountId === null ? systemCodexIdentity?.authKind : undefined
-      })
+    ? activeCodexIsApiAccount
+      ? null
+      : getCodexAccountAuthWarning({
+          limits: isRemoteAccountScope ? null : codexRateLimits,
+          target: codexRateLimitTarget,
+          runtime: accountRuntime,
+          activeAccountId: activeCodexAccountId,
+          accountId: activeCodexAccountId,
+          authKind: activeCodexAccountId === null ? systemCodexIdentity?.authKind : undefined
+        })
     : null
   // An unusable ~/.codex leaves the mirror serving stale settings; surface why edits are ignored.
   const [codexConfigSync, setCodexConfigSync] = useState<CodexConfigSyncStatus | null>(null)
@@ -214,7 +223,9 @@ export function AccountsPane({
     return watchCodexConfigSyncStatus(setCodexConfigSync)
     // Selection changes choose a different mirrored home; refetch rather than describe the previous account.
   }, [isRemoteAccountScope, accountRuntime.runtime, activeCodexAccountId, codexAccountsLoaded])
-  const codexConfigSyncWarning = getCodexConfigSyncWarning(codexConfigSync)
+  const codexConfigSyncWarning = activeCodexIsApiAccount
+    ? null
+    : getCodexConfigSyncWarning(codexConfigSync)
   const systemCodexMissingSignIn = activeCodexAuthWarning === 'missing-sign-in'
   const systemCodexNeedsSignIn = activeCodexAccountId === null && Boolean(activeCodexAuthWarning)
   const accountRuntimeUnavailable =
@@ -257,6 +268,17 @@ export function AccountsPane({
       fetchSettings,
       recordFeatureInteraction
     })
+  const { dialog: apiAccountDialog, sectionModel: apiAccountModel } = useApiAccountEditor({
+    target: accountOwner,
+    isCurrentTarget: isCurrentAccountOwner,
+    claudeAccounts,
+    codexAccounts,
+    setClaudeAction,
+    setCodexAction,
+    apiAccountsAvailable,
+    runClaudeAccountAction,
+    runCodexAccountAction
+  })
   const model: AccountsPaneSectionModel = {
     settings,
     accountOwner,
@@ -280,6 +302,7 @@ export function AccountsPane({
     accountRuntime,
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
+    ...apiAccountModel,
     accountVisibilityOptions,
     claudeAccounts,
     claudeAction,
@@ -366,9 +389,9 @@ export function AccountsPane({
       />
     ) : null
   ]
-
   return (
     <div className="space-y-8">
+      {apiAccountDialog}
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
       <SettingsSectionStack sections={visibleSections} />
     </div>

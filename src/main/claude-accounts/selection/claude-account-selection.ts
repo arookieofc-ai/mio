@@ -3,10 +3,11 @@ import type {
   ClaudeManagedAccountSummary,
   ClaudeRateLimitAccountsState
 } from '../../../shared/agent-accounts/managed-account-types'
+import { assertApiProviderReady } from '../../providers/accounts/native-api-provider'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { sortProviderAccountSummaries } from '../../../shared/agent-accounts/provider-account-order'
+import { toClaudeManagedAccountSummary } from '../../../shared/agent-accounts/claude/claude-managed-account-summary'
 import {
-  getManagedAccountDisplayName,
   normalizeManagedAccountDisplayName,
   withManagedAccountDisplayName
 } from '../../../shared/agent-accounts/managed-account-display-names'
@@ -131,6 +132,9 @@ export class ClaudeAccountSelection {
       return savedWslClaudeAccountHome(account) ? summary : { ...summary, needsSignIn: true }
     }
     const home = this.runtimeAuth.router.accountHome(account.id)
+    if (account.apiAccount) {
+      return { ...summary, home }
+    }
     const login = readClaudeFolderLogin(claudeStateFile(home))
     if (login) {
       return {
@@ -148,24 +152,18 @@ export class ClaudeAccountSelection {
   }
 
   private savedSummary(account: ClaudeManagedAccount): ClaudeManagedAccountSummary {
-    const displayName = getManagedAccountDisplayName(
-      this.store.getSettings().managedAccountDisplayNames,
-      'claude',
-      account.id
+    return toClaudeManagedAccountSummary(
+      account,
+      this.store.getSettings().managedAccountDisplayNames
     )
-    return {
-      id: account.id,
-      email: account.email,
-      ...(displayName ? { displayName } : {}),
-      managedAuthRuntime: account.managedAuthRuntime ?? 'host',
-      wslDistro: account.wslDistro ?? null,
-      authMethod: account.authMethod ?? 'unknown',
-      organizationUuid: account.organizationUuid ?? null,
-      organizationName: account.organizationName ?? null,
-      createdAt: account.createdAt,
-      updatedAt: account.updatedAt,
-      lastAuthenticatedAt: account.lastAuthenticatedAt
+  }
+
+  apiHome(accountId: string): string {
+    const account = this.requireAccount(accountId)
+    if (!account.apiAccount || account.managedAuthRuntime !== 'host') {
+      throw new Error('Expected a Claude API account.')
     }
+    return this.runtimeAuth.router.accountHome(accountId)
   }
 
   async remove(accountId: string): Promise<ClaudeRateLimitAccountsState> {
@@ -248,7 +246,9 @@ export class ClaudeAccountSelection {
       // CLI and paired clients bypass the renderer's sign-in check. An identity file alone can't
       // start Claude, and chats follow the selection on their next start.
       const summary = this.summarize(account)
-      if (
+      if (account.apiAccount) {
+        assertApiProviderReady('claude', this.apiHome(accountId))
+      } else if (
         summary.needsSignIn ||
         (summary.home && !summary.runsOnSystemDefault && (await accountHoldsNoLogin(summary.home)))
       ) {

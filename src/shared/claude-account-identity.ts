@@ -1,4 +1,5 @@
 export type ClaudeAccountIdentity = {
+  apiAccount?: true
   email?: string | null
   organizationUuid?: string | null
   managedAuthRuntime?: 'host' | 'wsl'
@@ -11,7 +12,7 @@ export function claudeAccountDistroKey(distro: string | null | undefined): strin
 
 export function claudeAccountIdentityKey(account: ClaudeAccountIdentity): string | null {
   const email = account.email?.trim().toLowerCase()
-  if (!email) {
+  if (account.apiAccount || !email) {
     return null
   }
   return JSON.stringify([

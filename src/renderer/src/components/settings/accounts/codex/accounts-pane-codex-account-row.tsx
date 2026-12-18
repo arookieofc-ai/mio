@@ -28,12 +28,14 @@ export function renderCodexAccountRow(
     accountRuntime,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
+    apiAccountsAvailable,
     activeCodexAccountId,
     codexAccountPlans,
     codexAccounts,
     codexAction,
     codexRateLimits,
     codexRateLimitTarget,
+    editApiAccount,
     isRemoteAccountScope,
     runCodexAccountAction,
     setRemoveCodexTarget,
@@ -45,24 +47,28 @@ export function renderCodexAccountRow(
     accountRuntime,
     accountVisibilityOptions
   )
+  const isApiAccount = account.apiAccount === true
+  const canEditApiAccount = isApiAccount && apiAccountsAvailable
   // Desktop rate-limit polls cannot describe remote-owned account auth.
-  const accountAuthWarning = isRemoteAccountScope
-    ? null
-    : getCodexAccountAuthWarning({
-        limits: codexRateLimits,
-        target: codexRateLimitTarget,
-        runtime: accountRuntime,
-        activeAccountId: activeCodexAccountId,
-        accountId: account.id
-      })
+  const accountAuthWarning =
+    isRemoteAccountScope || isApiAccount
+      ? null
+      : getCodexAccountAuthWarning({
+          limits: codexRateLimits,
+          target: codexRateLimitTarget,
+          runtime: accountRuntime,
+          activeAccountId: activeCodexAccountId,
+          accountId: account.id
+        })
   const needsReauthentication = Boolean(accountAuthWarning)
-  const accountDetail = getCodexAccountDisplayDetail(account, codexAccounts.accounts)
-  const plan = getObservedCodexAccountPlan(
-    codexAccountPlans,
-    account,
-    getProviderAccountRuntime(account)
-  )
+  const accountDetail = isApiAccount
+    ? null
+    : getCodexAccountDisplayDetail(account, codexAccounts.accounts)
+  const plan = isApiAccount
+    ? null
+    : getObservedCodexAccountPlan(codexAccountPlans, account, getProviderAccountRuntime(account))
   const isReauthing = codexAction === `reauth:${account.id}`
+  const isEditing = codexAction === `edit:${account.id}`
   const isRemoving = codexAction === `remove:${account.id}`
   const isBusy = codexAction !== 'idle' || accountRuntimeUnavailable
   const accountLabel = getManagedAccountPrimaryLabel(account)
@@ -121,6 +127,11 @@ export function renderCodexAccountRow(
             >
               {getCodexAccountRuntimeLabel(account, accountRuntime.label)}
             </Badge>
+            {isApiAccount ? (
+              <Badge variant="referenceLabel">
+                {t('accounts.apiProvider.badge', 'API account')}
+              </Badge>
+            ) : null}
             {isActive ? (
               <Badge
                 variant="outline"
@@ -182,24 +193,36 @@ export function renderCodexAccountRow(
             onRename={rename.start}
             renameDisabled={rename.editing || isRemoving}
             renaming={rename.pending}
-            signInAgainLabel={t(
-              'auto.components.settings.AccountsPane.8a0f870153',
-              'Re-authenticate'
-            )}
+            signInAgainLabel={
+              isApiAccount
+                ? undefined
+                : t('auto.components.settings.AccountsPane.8a0f870153', 'Re-authenticate')
+            }
+            onEdit={canEditApiAccount ? () => void editApiAccount('codex', account.id) : undefined}
+            editLabel={
+              canEditApiAccount
+                ? t('accounts.apiProvider.editAction', 'Edit API account')
+                : undefined
+            }
+            editing={isEditing}
             signingIn={isReauthing}
             actionsDisabled={isBusy}
-            onSignInAgain={() => {
-              void runCodexAccountAction(
-                `reauth:${account.id}`,
-                () =>
-                  accountOwner.kind === 'environment'
-                    ? signInCodexAccountOnHost(accountOwner, account.id)
-                    : window.api.codexAccounts.reauthenticate({
-                        accountId: account.id
-                      }),
-                accountRuntimeView
-              )
-            }}
+            onSignInAgain={
+              isApiAccount
+                ? undefined
+                : () => {
+                    void runCodexAccountAction(
+                      `reauth:${account.id}`,
+                      () =>
+                        accountOwner.kind === 'environment'
+                          ? signInCodexAccountOnHost(accountOwner, account.id)
+                          : window.api.codexAccounts.reauthenticate({
+                              accountId: account.id
+                            }),
+                      accountRuntimeView
+                    )
+                  }
+            }
             onRemove={() => {
               setRemoveCodexTarget({
                 id: account.id,

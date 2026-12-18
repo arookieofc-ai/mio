@@ -1,7 +1,5 @@
-import {
-  getManagedAccountDisplayName,
-  getManagedAccountInlineLabel
-} from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { getManagedAccountInlineLabel } from '../../../../../shared/agent-accounts/managed-account-display-names'
+import { toClaudeManagedAccountSummary } from '../../../../../shared/agent-accounts/claude/claude-managed-account-summary'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { resolveClaudeRuntimeSelection } from '../../../../../shared/claude-runtime-selection'
 import {
@@ -45,7 +43,10 @@ function accountIdentities(accounts: ClaudeStatusAccount[], activeId: string | n
     if (account.id === activeId) {
       current.selected = account
     }
-    if (!account.needsSignIn && (!current.usable || prefer(account, current.usable) < 0)) {
+    if (
+      (account.apiAccount || !account.needsSignIn) &&
+      (!current.usable || prefer(account, current.usable) < 0)
+    ) {
       current.usable = account
     }
     if (prefer(account, current.representative) < 0) {
@@ -135,7 +136,7 @@ export function buildClaudeStatusSwitchGroups(
         },
         ...identities.map(({ selected, representative, usable }) => {
           const account = selected ?? usable ?? representative
-          const signedOut = !!account.needsSignIn
+          const signedOut = !account.apiAccount && !!account.needsSignIn
           const organization =
             account.organizationName?.trim() ||
             (account.organizationUuid?.trim()
@@ -145,6 +146,7 @@ export function buildClaudeStatusSwitchGroups(
               : translate('accounts.claude.personalOrganization', 'Personal'))
           return {
             id: account.id,
+            apiAccount: account.apiAccount,
             usageAccountId: usable?.id ?? account.id,
             usableAccountId: usable?.id ?? null,
             label: getManagedAccountInlineLabel(account),
@@ -154,7 +156,9 @@ export function buildClaudeStatusSwitchGroups(
               signedOut
                 ? translate('auto.components.status.bar.StatusBar.signedOutAccounts', 'Signed out')
                 : null,
-              organization,
+              account.apiAccount
+                ? translate('accounts.apiProvider.badge', 'API account')
+                : organization,
               target.runtime === 'wsl' ? getCodexStatusRuntimeLabel(target) : null
             ]
               .filter(Boolean)
@@ -245,29 +249,13 @@ function getClaudeStatusAccountsFromSettings(
     accounts: settings.claudeManagedAccounts
       .map((account): ClaudeStatusAccount => {
         // Settings carry the fresh name too; a retained host row may predate a rename.
-        const displayName = getManagedAccountDisplayName(
-          settings.managedAccountDisplayNames,
-          'claude',
-          account.id
-        )
+        const summary = toClaudeManagedAccountSummary(account, settings.managedAccountDisplayNames)
         const hostRow = hostRows.get(account.id)
-        if (hostRow) {
+        if (hostRow && !account.apiAccount) {
           const { displayName: _hostName, ...rest } = hostRow
-          return displayName ? { ...rest, displayName } : rest
+          return summary.displayName ? { ...rest, displayName: summary.displayName } : rest
         }
-        return {
-          id: account.id,
-          email: account.email,
-          ...(displayName ? { displayName } : {}),
-          managedAuthRuntime: account.managedAuthRuntime ?? 'host',
-          wslDistro: account.wslDistro ?? null,
-          authMethod: account.authMethod ?? 'unknown',
-          organizationUuid: account.organizationUuid ?? null,
-          organizationName: account.organizationName ?? null,
-          createdAt: account.createdAt,
-          updatedAt: account.updatedAt,
-          lastAuthenticatedAt: account.lastAuthenticatedAt
-        }
+        return summary
       })
       .sort((a, b) => b.updatedAt - a.updatedAt),
     activeAccountId:

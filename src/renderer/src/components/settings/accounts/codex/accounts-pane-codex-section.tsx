@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, Plus, X } from 'lucide-react'
+import { AlertTriangle, KeyRound, Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
@@ -31,10 +31,12 @@ export function renderCodexAccountsSection(
     accountRuntimeUnavailable,
     activeCodexAccountId,
     activeCodexAuthWarning,
+    apiAccountsAvailable,
     codexAction,
     codexConfigSync,
     codexConfigSyncWarning,
     isRemoteAccountScope,
+    openApiAccountEditor,
     remoteAccountScopeNotice,
     runCodexAccountAction,
     accountOwner,
@@ -42,6 +44,7 @@ export function renderCodexAccountsSection(
     visibleCodexAccounts,
     wslCapabilitiesLoading
   } = model
+  const addDisabled = codexAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
   return (
     <div key="codex-accounts" id={ACCOUNTS_SECTION_IDS.codex} className="scroll-mt-6">
       <SettingsGroup
@@ -175,9 +178,7 @@ export function renderCodexAccountsSection(
                     )
                   )
                 }
-                disabled={
-                  codexAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
-                }
+                disabled={addDisabled}
                 className="gap-1.5"
               >
                 {codexAction === 'adding' ? (
@@ -187,6 +188,18 @@ export function renderCodexAccountsSection(
                 )}
                 {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
               </Button>
+              {apiAccountsAvailable ? (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => openApiAccountEditor('codex')}
+                  disabled={addDisabled}
+                  className="gap-1.5"
+                >
+                  <KeyRound className="size-3" />
+                  {t('accounts.openCodeApi.add', 'Add API account')}
+                </Button>
+              ) : null}
               {/* Follow the running addition; hide Cancel only when its server prompt already offers it. */}
               {codexAction === 'adding' && !accountAdditionShownInPrompt('codex', accountOwner) ? (
                 <Button

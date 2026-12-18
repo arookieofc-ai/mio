@@ -10,6 +10,8 @@ import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import type { CodexRuntimeHomeService } from '../runtime-home-service'
+import type { CodexManagedHomePath } from '../managed-homes/codex-managed-home-path'
+import { assertApiProviderReady } from '../../providers/accounts/native-api-provider'
 import type { CodexConfigMirror } from '../managed-homes/codex-config-mirror'
 import type { CodexAuthIdentity as ResolvedCodexIdentity } from '../credentials/codex-auth-identity'
 import { codexAuthIdentityContradictsAccount } from '../credentials/codex-auth-identity'
@@ -38,6 +40,7 @@ type CodexAccountSelectionDependencies = {
   rateLimits: RateLimitService
   runtimeHome: CodexRuntimeHomeService
   configMirror: CodexConfigMirror
+  managedHomePaths: CodexManagedHomePath
   lifecycle: CodexAccountServiceLifecycle
   resolveSystemDefault: () => Promise<CodexSystemDefaultIdentity>
   /** Host homes only: `list` reads them without touching stopped WSL homes. */
@@ -79,6 +82,17 @@ export class CodexAccountSelection {
       throw new Error('That Codex rate limit account no longer exists.')
     }
     return account
+  }
+
+  apiHome(accountId: string): string {
+    const account = this.requireAccount(accountId)
+    if (!account.apiAccount || account.managedHomeRuntime !== 'host') {
+      throw new Error('Expected a Codex API account.')
+    }
+    return this.dependencies.managedHomePaths.assertHostOwnership(
+      account.managedHomePath,
+      accountId
+    )
   }
 
   async remove(accountId: string): Promise<CodexRateLimitAccountsState> {
@@ -156,7 +170,11 @@ export class CodexAccountSelection {
   ): Promise<CodexRateLimitAccountsState> {
     let effectiveTarget = target
     if (accountId !== null) {
-      const accountTarget = getCodexSelectionTargetForAccount(this.requireAccount(accountId))
+      const account = this.requireAccount(accountId)
+      const accountTarget = getCodexSelectionTargetForAccount(account)
+      if (account.apiAccount) {
+        assertApiProviderReady('codex', this.apiHome(accountId))
+      }
       const requestedTarget = normalizeCodexAccountSelectionTarget(target ?? accountTarget)
       const normalizedAccountTarget = normalizeCodexAccountSelectionTarget(accountTarget)
       if (
@@ -213,7 +231,11 @@ export class CodexAccountSelection {
     await Promise.all(
       settings.codexManagedAccounts.map(async (account) => {
         // WSL homes are read over UNC, which can block when the distro is stopped.
-        if (account.managedHomeRuntime === 'wsl' || parseWslUncPath(account.managedHomePath)) {
+        if (
+          account.apiAccount ||
+          account.managedHomeRuntime === 'wsl' ||
+          parseWslUncPath(account.managedHomePath)
+        ) {
           return
         }
         let identity: ResolvedCodexIdentity

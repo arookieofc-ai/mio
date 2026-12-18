@@ -32,9 +32,11 @@ export function renderClaudeAccountRow(
     accountRuntime,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
+    apiAccountsAvailable,
     claudeAccountPlans,
     claudeAccounts,
     claudeAction,
+    editApiAccount,
     isRemoteAccountScope,
     runClaudeAccountAction,
     setRemoveClaudeTarget
@@ -45,13 +47,18 @@ export function renderClaudeAccountRow(
     accountRuntime,
     accountVisibilityOptions
   )
+  const isApiAccount = account.apiAccount === true
+  const canEditApiAccount = isApiAccount && apiAccountsAvailable
   const isReauthing = claudeAction === `reauth:${account.id}`
+  const isEditing = claudeAction === `edit:${account.id}`
   const isBusy = claudeAction !== 'idle' || accountRuntimeUnavailable
   const accountRuntimeView = getProviderAccountRuntime(account)
   const accountLabel = getManagedAccountPrimaryLabel(account)
   const rename = accountRowRename(model, { provider: 'claude', id: account.id })
   const AccountIdentity = rename.editing ? 'div' : 'button'
-  const plan = getObservedAccountPlan(claudeAccountPlans, account.id, accountRuntimeView)
+  const plan = isApiAccount
+    ? null
+    : getObservedAccountPlan(claudeAccountPlans, account.id, accountRuntimeView)
   // A named row keeps its sign-in email visible, most of all when it needs signing in.
   const namedEmail = account.displayName ? account.email : null
   const reauthenticate = (copyLink: boolean): Promise<void> =>
@@ -96,7 +103,7 @@ export function renderClaudeAccountRow(
                 accountRuntimeView
               )
             },
-            disabled: isBusy || account.needsSignIn
+            disabled: isBusy || (!isApiAccount && account.needsSignIn)
           })}
           className="flex min-w-0 flex-1 flex-col gap-0.5 text-left disabled:cursor-default"
         >
@@ -120,6 +127,11 @@ export function renderClaudeAccountRow(
             >
               {getClaudeAccountRuntimeLabel(account, accountRuntime.label)}
             </Badge>
+            {isApiAccount ? (
+              <Badge variant="referenceLabel">
+                {t('accounts.apiProvider.badge', 'API account')}
+              </Badge>
+            ) : null}
             {isActive ? (
               <Badge
                 variant="outline"
@@ -131,17 +143,19 @@ export function renderClaudeAccountRow(
           </div>
           <span className="truncate text-[11px] text-muted-foreground">
             {joinAccountDetails(
-              account.needsSignIn
-                ? [
-                    namedEmail,
-                    t('accounts.claude.signInRequired', 'Sign in again to use this account')
-                  ]
-                : [
-                    account.organizationName,
-                    plan,
-                    namedEmail,
-                    formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)
-                  ]
+              isApiAccount
+                ? [namedEmail, formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)]
+                : account.needsSignIn
+                  ? [
+                      namedEmail,
+                      t('accounts.claude.signInRequired', 'Sign in again to use this account')
+                    ]
+                  : [
+                      account.organizationName,
+                      plan,
+                      namedEmail,
+                      formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)
+                    ]
             )}
           </span>
         </AccountIdentity>
@@ -151,10 +165,21 @@ export function renderClaudeAccountRow(
             onRename={rename.start}
             renameDisabled={rename.editing || claudeAction === `remove:${account.id}`}
             renaming={rename.pending}
-            signInAgainLabel={t('accounts.claude.signInAgain', 'Sign in again')}
-            onSignInAgain={() => void reauthenticate(false)}
+            signInAgainLabel={
+              isApiAccount ? undefined : t('accounts.claude.signInAgain', 'Sign in again')
+            }
+            onSignInAgain={isApiAccount ? undefined : () => void reauthenticate(false)}
+            onEdit={canEditApiAccount ? () => void editApiAccount('claude', account.id) : undefined}
+            editLabel={
+              canEditApiAccount
+                ? t('accounts.apiProvider.editAction', 'Edit API account')
+                : undefined
+            }
+            editing={isEditing}
             onCopySignInLink={
-              !isRemoteAccountScope && canOfferClaudeSignInLink(accountRuntimeView.runtime)
+              !isApiAccount &&
+              !isRemoteAccountScope &&
+              canOfferClaudeSignInLink(accountRuntimeView.runtime)
                 ? () => void reauthenticate(true)
                 : undefined
             }

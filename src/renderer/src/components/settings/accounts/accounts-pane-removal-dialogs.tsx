@@ -40,6 +40,12 @@ export function renderAccountsRemovalDialogs(
     claudeAccounts,
     codexAccounts
   } = model
+  const removeCodexAccount = removeCodexTarget
+    ? codexAccounts.accounts.find((account) => account.id === removeCodexTarget.id)
+    : undefined
+  const removeClaudeAccount = removeClaudeTarget
+    ? claudeAccounts.accounts.find((account) => account.id === removeClaudeTarget.id)
+    : undefined
   return (
     <>
       <Dialog
@@ -55,11 +61,17 @@ export function renderAccountsRemovalDialogs(
               <span className="block font-medium text-foreground">
                 {removalAccountLabel(codexAccounts.accounts, removeCodexTarget)}
               </span>
-              {t(
-                'settings.accounts.codexRemoveHome',
-                "Mio deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
-                { host: accountRuntimeSentenceLabel }
-              )}
+              {removeCodexAccount?.apiAccount
+                ? t(
+                    'accounts.apiProvider.removeDescription',
+                    'Mio deletes this account’s saved API key and provider model settings on {{host}}. This cannot be undone. If it is selected, the next launch uses System default.',
+                    { host: accountRuntimeSentenceLabel }
+                  )
+                : t(
+                    'settings.accounts.codexRemoveHome',
+                    "Mio deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -99,11 +111,17 @@ export function renderAccountsRemovalDialogs(
               <span className="block font-medium text-foreground">
                 {removalAccountLabel(claudeAccounts.accounts, removeClaudeTarget)}
               </span>
-              {t(
-                'settings.accounts.claudeRemoveProfile',
-                "Mio deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
-                { host: accountRuntimeSentenceLabel }
-              )}
+              {removeClaudeAccount?.apiAccount
+                ? t(
+                    'accounts.apiProvider.removeDescription',
+                    'Mio deletes this account’s saved API key and provider model settings on {{host}}. This cannot be undone. If it is selected, the next launch uses System default.',
+                    { host: accountRuntimeSentenceLabel }
+                  )
+                : t(
+                    'settings.accounts.claudeRemoveProfile',
+                    "Mio deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

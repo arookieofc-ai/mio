@@ -125,6 +125,9 @@ export class CodexConfigMirror {
     const warn = (error: unknown): void =>
       console.warn('[codex-accounts] Failed to sync managed config:', error)
     for (const account of this.store.getSettings().codexManagedAccounts) {
+      if (account.apiAccount) {
+        continue
+      }
       const distro = parseWslUncPath(account.managedHomePath)?.distro
       if (distro) {
         // A stopped distro waits for launch preparation, which syncs that home before use (E9).

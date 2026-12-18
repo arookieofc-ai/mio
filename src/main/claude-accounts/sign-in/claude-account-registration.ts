@@ -1,3 +1,5 @@
+import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
+import { writeApiProvider } from '../../providers/accounts/native-api-provider'
 import { randomUUID } from 'node:crypto'
 import type {
   ClaudeAccountSignIn,
@@ -35,6 +37,55 @@ export class ClaudeAccountRegistration {
     }
   ) {}
 
+  async saveApiProvider(input: OpenCodeProviderSave): Promise<ClaudeRateLimitAccountsState> {
+    const { store, selection, runtimeAuth } = this.deps
+    const target = { runtime: 'host' } as const
+    if ('accountId' in input) {
+      selection.apiHome(input.accountId)
+      const folder = await runtimeAuth.prepareAccountFolder(input.accountId, target)
+      await writeApiProvider('claude', folder.readPath, input)
+      selection.saveSettings({
+        claudeManagedAccounts: store
+          .getSettings()
+          .claudeManagedAccounts.map((account) =>
+            account.id === input.accountId ? { ...account, updatedAt: Date.now() } : account
+          )
+      })
+      return selection.list()
+    }
+
+    const id = randomUUID()
+    const previous = store.getSettings().claudeManagedAccounts
+    try {
+      const folder = await runtimeAuth.prepareAccountFolder(id, target)
+      await writeApiProvider('claude', folder.readPath, input)
+      const now = Date.now()
+      selection.saveSettings({
+        claudeManagedAccounts: [
+          ...previous,
+          {
+            id,
+            email: input.label,
+            apiAccount: true,
+            authMethod: 'api-key',
+            managedAuthPath: folder.readPath,
+            managedAuthRuntime: 'host',
+            createdAt: now,
+            updatedAt: now,
+            lastAuthenticatedAt: now
+          }
+        ]
+      })
+      return await selection.select(id, target)
+    } catch (error) {
+      if (selection.findAccount(id)) {
+        selection.saveSettings({ claudeManagedAccounts: previous })
+      }
+      await runtimeAuth.removeAccountFolder(id, target)
+      throw error
+    }
+  }
+
   async begin(request: ClaudeSignInRequest): Promise<ClaudeAccountSignIn> {
     const { accountId, target, folder } = await this.prepare(request)
     return { accountId, configDir: folder.configDir, ...target }
@@ -67,6 +118,9 @@ export class ClaudeAccountRegistration {
 
   private async prepare(request: ClaudeSignInRequest) {
     const saved = request.accountId ? this.deps.selection.requireAccount(request.accountId) : null
+    if (saved?.apiAccount) {
+      throw new Error('Edit this Claude API account to update its key.')
+    }
     const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(request)
     const accountId = saved?.id ?? randomUUID()
     const folder = await this.deps.runtimeAuth.prepareAccountFolder(accountId, target)
@@ -85,6 +139,9 @@ export class ClaudeAccountRegistration {
   ): Promise<ClaudeRateLimitAccountsState> {
     const { store, rateLimits, runtimeAuth, selection } = this.deps
     const saved = selection.findAccount(signIn.accountId)
+    if (saved?.apiAccount) {
+      throw new Error('Edit this Claude API account to update its key.')
+    }
     const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(signIn)
     // Merge onboarding into the state file created by login.
     const folder = await runtimeAuth.prepareAccountFolder(signIn.accountId, target)
@@ -102,7 +159,9 @@ export class ClaudeAccountRegistration {
       !(saved && isSameClaudeLogin(saved, login)) &&
       // Host rows list their folder login; WSL rows list their saved identity.
       findDuplicateClaudeAccount(
-        selection.list().accounts.filter((entry) => entry.id !== signIn.accountId),
+        selection
+          .list()
+          .accounts.filter((entry) => !entry.apiAccount && entry.id !== signIn.accountId),
         { email: login.email, organizationUuid: login.organizationUuid, ...scope }
       )
     ) {

@@ -132,10 +132,12 @@ export function buildCodexStatusSwitchGroups(
         },
         ...accountsForTarget.map((account) => ({
           id: account.id,
+          apiAccount: account.apiAccount,
           label: getCodexAccountDisplayLabel(account, accountsForTarget),
           name: getManagedAccountPrimaryLabel(account),
           detail:
             [
+              account.apiAccount ? translate('accounts.apiProvider.badge', 'API account') : null,
               account.displayName ? account.email : null,
               getCodexAccountDisplayDetail(account, accountsForTarget)
             ]
@@ -206,6 +208,7 @@ function getCodexStatusAccountsFromSettings(
     accounts: settings.codexManagedAccounts
       .map((account) => ({
         id: account.id,
+        apiAccount: account.apiAccount,
         email: account.email,
         ...withCodexDisplayName(settings, account.id),
         managedHomeRuntime: account.managedHomeRuntime ?? 'host',

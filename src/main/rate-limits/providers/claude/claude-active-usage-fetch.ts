@@ -1,3 +1,4 @@
+import { apiAccountUsage } from '../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   readClaudeOAuthCredentials,
@@ -15,6 +16,9 @@ import { CLAUDE_PROFILE_MISSING_MESSAGE } from '../../../../shared/agent-account
 export async function fetchActiveClaudeRateLimits(
   options?: ClaudeRateLimitFetchOptions
 ): Promise<ProviderRateLimits> {
+  if (options?.authPreparation?.readingAccount?.apiAccount) {
+    return apiAccountUsage('claude')
+  }
   const usageError = options?.authPreparation?.usageError
   if (usageError) {
     return makeClaudeUsageResult('error', usageError, {

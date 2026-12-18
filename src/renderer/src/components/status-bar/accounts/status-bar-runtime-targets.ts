@@ -13,6 +13,7 @@ export type CodexStatusRuntimeTarget = {
 
 export type CodexStatusSwitchTarget = {
   id: string | null
+  apiAccount?: true
   /** Full one-line label, e.g. for the details header. */
   label: string
   /** Row title and its secondary line; `detail` holds the workspace or disambiguating ID. */
@@ -30,6 +31,7 @@ export type CodexStatusSwitchGroup = {
 }
 
 export type ClaudeStatusSwitchTarget = {
+  apiAccount?: true
   usageAccountId?: string
   usableAccountId?: string | null
   detail?: string

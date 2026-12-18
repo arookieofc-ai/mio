@@ -1,4 +1,20 @@
-import type { RateLimitState } from './rate-limit-types'
+import type { ProviderRateLimits, RateLimitState } from './rate-limit-types'
+
+export function apiAccountUsage(provider: 'claude' | 'codex'): ProviderRateLimits {
+  return {
+    provider,
+    session: null,
+    weekly: null,
+    updatedAt: 0,
+    error: null,
+    status: 'unavailable',
+    usageMetadata: {
+      credentialSource: 'api-key',
+      failureKind: 'usage-unavailable',
+      attemptedSources: []
+    }
+  }
+}
 
 // Why: single source of the empty shape so a new provider field never forces edits at unrelated call sites.
 export function createEmptyRateLimitState(overrides: Partial<RateLimitState> = {}): RateLimitState {

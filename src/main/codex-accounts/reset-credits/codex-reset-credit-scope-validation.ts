@@ -73,7 +73,7 @@ export async function validateCodexResetCreditScope(
   const account = settings.codexManagedAccounts.find(
     (candidate) => candidate.id === expectedScope.accountId
   )
-  if (!account || account.updatedAt !== expectedScope.accountRevision) {
+  if (!account || account.apiAccount || account.updatedAt !== expectedScope.accountRevision) {
     throw new CodexResetCreditScopeRejection(
       'accountRevisionChanged',
       rateLimitState,

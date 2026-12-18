@@ -248,6 +248,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.antigravityReadCurrent': Schema2.AntigravityAccountTargetParams,
   'accounts.antigravityRemove': Schema2.AntigravityAccountMutationParams,
   'accounts.antigravitySelect': Schema2.AntigravityAccountSelectParams,
+  'accounts.apiProviderGet': Schema1.ApiProviderGetParams,
+  'accounts.apiProviderSave': Schema1.ApiProviderSaveParams,
   'accounts.beginClaudeSignIn': Schema1.BeginClaudeSignInParams,
   'accounts.cancelClaudePendingLogin': null,
   'accounts.cancelClaudeSignIn': Schema1.FinishClaudeSignInParams,

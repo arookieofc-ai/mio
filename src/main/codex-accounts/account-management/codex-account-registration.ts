@@ -1,3 +1,5 @@
+import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
+import { writeApiProvider } from '../../providers/accounts/native-api-provider'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -61,16 +63,49 @@ async function removeStagingHome(stagingHomePath: string): Promise<void> {
 export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}
 
+  async saveApiProvider(input: OpenCodeProviderSave): Promise<CodexRateLimitAccountsState> {
+    const { store, managedHomes, selection } = this.dependencies
+    if ('accountId' in input) {
+      await writeApiProvider('codex', selection.apiHome(input.accountId), input)
+      selection.saveSettings({
+        codexManagedAccounts: store
+          .getSettings()
+          .codexManagedAccounts.map((account) =>
+            account.id === input.accountId ? { ...account, updatedAt: Date.now() } : account
+          )
+      })
+      return selection.snapshot()
+    }
+    const id = randomUUID()
+    const home = await managedHomes.create(id, { runtime: 'host' })
+    try {
+      await writeApiProvider('codex', home.managedHomePath, input)
+      const now = Date.now()
+      return await this.publishAccount({
+        ...home,
+        id,
+        email: input.label,
+        apiAccount: true,
+        createdAt: now,
+        updatedAt: now,
+        lastAuthenticatedAt: now
+      })
+    } catch (error) {
+      await managedHomes.removeUnlessUnproven(error, home.managedHomePath, id)
+      throw error
+    }
+  }
+
   async add(
     target?: CodexAccountAddTarget,
-    login: (managedHomePath: string) => Promise<void> = this.dependencies.login
+    login: (managedHomePath: string, accountId: string) => Promise<void> = this.dependencies.login
   ): Promise<CodexRateLimitAccountsState> {
     const accountId = randomUUID()
     const managedHome = await this.dependencies.managedHomes.create(accountId, target)
     const { managedHomePath } = managedHome
     try {
       await this.prepareManagedHomeForLogin(managedHomePath, accountId)
-      await login(managedHomePath)
+      await login(managedHomePath, accountId)
       return await this.persistCapturedAccount(accountId, managedHome)
     } catch (error) {
       await this.dependencies.managedHomes.removeUnlessUnproven(error, managedHomePath, accountId)
@@ -82,21 +117,9 @@ export class CodexAccountRegistration {
     sourceHome: string,
     target?: CodexAccountAddTarget
   ): Promise<CodexRateLimitAccountsState> {
-    const accountId = randomUUID()
-    const managedHome = await this.dependencies.managedHomes.create(accountId, target)
-    const { managedHomePath } = managedHome
-    try {
-      await this.prepareManagedHomeForLogin(managedHomePath, accountId)
-      await this.dependencies.managedHomes.importAuthFromHome(
-        sourceHome,
-        managedHomePath,
-        accountId
-      )
-      return await this.persistCapturedAccount(accountId, managedHome)
-    } catch (error) {
-      await this.dependencies.managedHomes.removeUnlessUnproven(error, managedHomePath, accountId)
-      throw error
-    }
+    return this.add(target, (home, id) =>
+      this.dependencies.managedHomes.importAuthFromHome(sourceHome, home, id)
+    )
   }
 
   async reauthenticate(
@@ -105,6 +128,9 @@ export class CodexAccountRegistration {
     login: (managedHomePath: string) => Promise<void> = this.dependencies.login
   ): Promise<CodexRateLimitAccountsState> {
     const account = this.dependencies.selection.requireAccount(accountId)
+    if (account.apiAccount) {
+      throw new Error('Edit this Codex API account to update its key.')
+    }
     const managedHomePath =
       await this.dependencies.managedHomePaths.ensureForReauthentication(account)
     const accountTarget = getCodexSelectionTargetForAccount(account)
@@ -226,10 +252,7 @@ export class CodexAccountRegistration {
     const account: CodexManagedAccount = {
       id: accountId,
       email: identity.email,
-      managedHomePath: managedHome.managedHomePath,
-      managedHomeRuntime: managedHome.managedHomeRuntime,
-      wslDistro: managedHome.wslDistro,
-      wslLinuxHomePath: managedHome.wslLinuxHomePath,
+      ...managedHome,
       providerAccountId: identity.providerAccountId,
       workspaceLabel: identity.workspaceLabel,
       workspaceAccountId: identity.workspaceAccountId,
@@ -238,6 +261,10 @@ export class CodexAccountRegistration {
       lastAuthenticatedAt: now
     }
 
+    return this.publishAccount(account)
+  }
+
+  private async publishAccount(account: CodexManagedAccount): Promise<CodexRateLimitAccountsState> {
     const settings = this.dependencies.store.getSettings()
     const selection = normalizeCodexRuntimeSelection(settings)
     const targetSelection = getCodexSelectionTargetForAccount(account)

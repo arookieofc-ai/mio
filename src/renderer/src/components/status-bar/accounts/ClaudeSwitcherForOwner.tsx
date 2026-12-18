@@ -1,4 +1,5 @@
 import { runWithFinally } from '@/lib/run-with-finally'
+import { apiAccountUsage } from '../../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import { useClaudeSwitcherState } from './use-claude-switcher-state'
 import type { ClaudeSwitcherMenuProps } from './ClaudeSwitcherMenu'
 import type { ChatAccountAction } from './ProviderAccountChatButton'
@@ -39,11 +40,11 @@ import {
 } from './status-bar-claude-accounts'
 import { handleRunningClaudeSessionsAfterSwitch } from '@/lib/provider-accounts/claude-account-switch-sessions'
 import { AccountRuntimeToggle } from '../composition/StatusBarAccountControls'
-import { InlineUsageSignInAction, InlineUsageSkeleton } from '../usage/InlineProviderUsage'
+import { InlineUsageSignInAction } from '../usage/InlineProviderUsage'
 import {
-  AccountUsageGauge,
-  AccountUsageNotChecked,
-  isClaudeAccountNotChecked
+  AccountRowUsage,
+  isClaudeAccountNotChecked,
+  useNotCheckedDescription
 } from './AccountUsageGauge'
 import { AccountSwitchSection, AccountSwitchSignedOutHeading } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
@@ -237,6 +238,8 @@ export function ClaudeSwitcherForOwner({
     : (switchGroups.find((group) => group.key === selectedRuntimeKey) ?? switchGroups[0])
   const activeTarget = selectedGroup?.targets.find((target) => target.active)
   const panelShowsActiveAccount = !chatAction || !hasActiveRuntimeEnvironment
+  const displayedClaude =
+    panelShowsActiveAccount && activeTarget?.apiAccount ? apiAccountUsage('claude') : claude
 
   const accountControl = providerChatAccountControl(
     'claude',
@@ -245,6 +248,7 @@ export function ClaudeSwitcherForOwner({
     signedInClaudeAccountCount(roster),
     isSwitching
   )
+  const notCheckedDescription = useNotCheckedDescription()
   if (chatAction && ownerUsage.remoteUnreachable) {
     return null
   }
@@ -264,41 +268,8 @@ export function ClaudeSwitcherForOwner({
   }))
   const signedOutRows = rows.filter((row) => row.target.needsSignIn && !row.target.usableAccountId)
   const signedOutRowSet = new Set(signedOutRows)
-  // Why not the hook: this runs after an early return, so it must stay a plain call.
-  const notCheckedDescription = t(
-    'auto.components.status.bar.tooltip.claude.waiting.label',
-    'Updates when Claude runs'
-  )
   // Why: `claude` and the rows come from the same owner snapshot, so its active row is the reading's account.
   const liveActiveUsage = chatAction ? null : claude
-  const rowUsage = (
-    target: (typeof rows)[number]['target'],
-    inactiveUsage: (typeof rows)[number]['inactiveUsage']
-  ): React.ReactNode => {
-    if (target.active && !target.needsSignIn && liveActiveUsage) {
-      return (
-        <AccountUsageGauge
-          limits={liveActiveUsage}
-          isFetching={liveActiveUsage.status === 'fetching'}
-        />
-      )
-    }
-    if (inactiveUsage?.isFetching && !inactiveUsage.rateLimits) {
-      return <InlineUsageSkeleton />
-    }
-    if (inactiveUsage?.rateLimits) {
-      return (
-        <AccountUsageGauge
-          limits={inactiveUsage.rateLimits}
-          isFetching={inactiveUsage.isFetching}
-        />
-      )
-    }
-    // Why local only: an older host publishes no per-account readings, so "not checked" could be false.
-    return claudeInactiveUsageId(target) && !hasActiveRuntimeEnvironment ? (
-      <AccountUsageNotChecked />
-    ) : null
-  }
   const renderRow = ({
     target,
     inactiveUsage,
@@ -310,6 +281,7 @@ export function ClaudeSwitcherForOwner({
       active={target.active}
       key={`${selectedGroup?.key}:${target.id ?? 'system'}`}
       aria-description={
+        !target.apiAccount &&
         !signInId &&
         claudeInactiveUsageId(target) &&
         !hasActiveRuntimeEnvironment &&
@@ -346,13 +318,19 @@ export function ClaudeSwitcherForOwner({
         ) : undefined
       }
     >
-      {target.needsSignIn && !target.usableAccountId ? null : rowUsage(target, inactiveUsage)}
+      {target.apiAccount || (target.needsSignIn && !target.usableAccountId) ? null : (
+        <AccountRowUsage
+          activeUsage={target.active && !target.needsSignIn ? liveActiveUsage : null}
+          inactiveUsage={inactiveUsage}
+          showUnchecked={!!claudeInactiveUsageId(target) && !hasActiveRuntimeEnvironment}
+        />
+      )}
     </AccountSwitchRowItem>
   )
 
   return (
     <ProviderDetailsMenu
-      provider={claude}
+      provider={displayedClaude}
       iconOnly={iconOnly}
       asSubmenu={asSubmenu}
       triggerContent={triggerContent}
@@ -364,7 +342,7 @@ export function ClaudeSwitcherForOwner({
       variant="account"
       accountStatus={
         claudeAccountCardSignIn({
-          claude,
+          claude: displayedClaude,
           target: panelShowsActiveAccount ? activeTarget : undefined,
           signingInId,
           disabled: isSwitching,

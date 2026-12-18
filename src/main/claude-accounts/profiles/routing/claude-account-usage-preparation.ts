@@ -2,9 +2,28 @@ import type { ClaudeProfileRouter } from './claude-profile-router'
 import type { ClaudeRuntimeAuthPreparation } from '../../runtime-auth/runtime-auth-types'
 import { HOST_SYSTEM_DEFAULT_USAGE_IDS } from '../../../../shared/agent-accounts/host-system-default-usage'
 
+export function claudeProfileUsage(
+  router: Pick<ClaudeProfileRouter, 'savedAccount'>,
+  accountId: string
+): Pick<ClaudeRuntimeAuthPreparation, 'readingAccount' | 'provenance'> {
+  const account = router.savedAccount(accountId)
+  return {
+    provenance: `profile:${accountId}`,
+    readingAccount: {
+      accountId,
+      runtime: 'host',
+      wslDistro: null,
+      ...(account?.apiAccount ? { apiAccount: true } : {})
+    }
+  }
+}
+
 /** Usage reads use the same login route as account launches. */
 export function claudeAccountUsagePreparation(
-  router: Pick<ClaudeProfileRouter, 'coveredBySystemDefault' | 'systemDefaultHome' | 'accountHome'>,
+  router: Pick<
+    ClaudeProfileRouter,
+    'coveredBySystemDefault' | 'systemDefaultHome' | 'accountHome' | 'savedAccount'
+  >,
   accountId: string
 ): ClaudeRuntimeAuthPreparation {
   if (
@@ -22,7 +41,6 @@ export function claudeAccountUsagePreparation(
   return {
     configDir: home,
     envPatch: { CLAUDE_CONFIG_DIR: home },
-    provenance: `profile:${accountId}`,
-    readingAccount: { accountId, runtime: 'host', wslDistro: null }
+    ...claudeProfileUsage(router, accountId)
   }
 }

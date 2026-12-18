@@ -19,6 +19,7 @@ export type ManagedDataAccountsState = {
 export type CodexManagedAccount = {
   id: string
   email: string
+  apiAccount?: true
   managedHomePath: string
   managedHomeRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -34,6 +35,7 @@ export type CodexManagedAccount = {
 export type CodexManagedAccountSummary = {
   id: string
   email: string
+  apiAccount?: true
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedHomeRuntime?: 'host' | 'wsl'
@@ -75,11 +77,12 @@ export type CodexManagedAccountRuntimeSelection = {
 export type ClaudeManagedAccount = {
   id: string
   email: string
+  apiAccount?: true
   managedAuthPath: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
   wslLinuxAuthPath?: string | null
-  authMethod: 'subscription-oauth' | 'unknown'
+  authMethod: 'subscription-oauth' | 'api-key' | 'unknown'
   organizationUuid?: string | null
   organizationName?: string | null
   createdAt: number
@@ -90,11 +93,12 @@ export type ClaudeManagedAccount = {
 export type ClaudeManagedAccountSummary = {
   id: string
   email: string
+  apiAccount?: true
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
-  authMethod: 'subscription-oauth' | 'unknown'
+  authMethod: 'subscription-oauth' | 'api-key' | 'unknown'
   organizationUuid?: string | null
   organizationName?: string | null
   createdAt: number

@@ -1,4 +1,8 @@
-import { claudeAccountUsagePreparation } from './claude-account-usage-preparation'
+import { assertApiProviderReady } from '../../../providers/accounts/native-api-provider'
+import {
+  claudeAccountUsagePreparation,
+  claudeProfileUsage
+} from './claude-account-usage-preparation'
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
@@ -113,12 +117,12 @@ export class ClaudeProfileRouter {
 
   /** Reuse a matching System default login until a legacy account signs in separately. */
   coveredBySystemDefault(accountId: string): boolean {
-    if (this.accountLogin(accountId)) {
+    const saved = this.savedAccount(accountId)
+    if (!saved || saved.apiAccount || this.accountLogin(accountId)) {
       return false
     }
-    const saved = this.savedAccount(accountId)
     const systemDefault = this.systemDefaultLogin()
-    return Boolean(saved && systemDefault && isSameClaudeLogin(saved, systemDefault))
+    return Boolean(systemDefault && isSameClaudeLogin(saved, systemDefault))
   }
 
   savedAccount(accountId: string): ClaudeManagedAccount | undefined {
@@ -189,6 +193,9 @@ export class ClaudeProfileRouter {
     const profile = this.routedProfile()
     if (!profile) {
       return this.preparation()
+    }
+    if (this.savedAccount(profile.accountId)?.apiAccount) {
+      assertApiProviderReady('claude', profile.home)
     }
     await prepareClaudeProfileForLaunch(
       profile,
@@ -312,10 +319,7 @@ export class ClaudeProfileRouter {
       wslDistro: null,
       wslLinuxConfigDir: null,
       envPatch: this.launchEnv(),
-      provenance: home ? `profile:${profile?.accountId}` : 'system',
-      ...(home && profile
-        ? { readingAccount: { accountId: profile.accountId, runtime: 'host', wslDistro: null } }
-        : {})
+      ...(home && profile ? claudeProfileUsage(this, profile.accountId) : { provenance: 'system' })
     }
   }
 
@@ -325,9 +329,8 @@ export class ClaudeProfileRouter {
     if (!profile) {
       return null
     }
-    const selected =
-      this.accountLogin(profile.accountId) ??
-      findClaudeAccount(this.args.getSettings(), profile.accountId)
+    const { accountId } = profile
+    const selected = this.accountLogin(accountId) ?? this.savedAccount(accountId)
     const systemDefault = this.systemDefaultLogin(5_000)
     return !selected || !systemDefault || !isSameClaudeLogin(selected, systemDefault)
   }

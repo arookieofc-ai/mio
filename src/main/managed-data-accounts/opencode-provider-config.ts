@@ -1,18 +1,16 @@
-import { constants } from 'node:fs'
-import { lstat, open } from 'node:fs/promises'
+import {
+  readPrivateProviderFile,
+  writePrivateProviderFile
+} from '../credentials/private-provider-file'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/windows-credential-file-io'
-import { readLocalFileBounded } from '../filesystem/local-file-io/local-regular-file-read'
-import { stageCredentialFile } from '../credentials/credential-file-io'
 import {
   NewOpenCodeProvider,
   type OpenCodeProviderSave
 } from '../../shared/rpc-contract/accounts/opencode-provider-params'
 
 const OPENCODE_SCHEMA = 'https://opencode.ai/config.json'
-const MAX_CONFIG_BYTES = 128 * 1024
 
 const nativeConfig = lazyZodSchema(() =>
   z.strictObject({
@@ -38,43 +36,9 @@ export function openCodeProviderPath(directory: string): string {
   return join(directory, 'opencode.json')
 }
 
-async function readPrivateConfig(path: string): Promise<string> {
-  const before = await lstat(path)
-  if (!before.isFile() || before.nlink !== 1 || before.size > MAX_CONFIG_BYTES) {
-    throw new Error('Invalid OpenCode provider file.')
-  }
-  if (process.platform === 'win32') {
-    const bytes = await readPrivateWindowsCredentialFile(path, MAX_CONFIG_BYTES)
-    if (!bytes) {
-      throw new Error('Missing OpenCode provider file.')
-    }
-    return bytes.toString('utf8')
-  }
-  const handle = await open(
-    path,
-    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
-  )
-  try {
-    const file = await handle.stat()
-    if (
-      !file.isFile() ||
-      file.ino !== before.ino ||
-      file.dev !== before.dev ||
-      file.nlink !== 1 ||
-      file.uid !== process.getuid?.() ||
-      (file.mode & 0o077) !== 0
-    ) {
-      throw new Error('Invalid OpenCode provider file permissions.')
-    }
-    return (await readLocalFileBounded(handle, MAX_CONFIG_BYTES, file.size)).toString('utf8')
-  } finally {
-    await handle.close()
-  }
-}
-
 export async function readOpenCodeProvider(directory: string, id: string) {
   try {
-    const contents = await readPrivateConfig(openCodeProviderPath(directory))
+    const contents = await readPrivateProviderFile(openCodeProviderPath(directory))
     const config = nativeConfig.parse(JSON.parse(contents))
     const providerId = openCodeProviderId(id)
     const provider = config.provider[providerId]
@@ -117,12 +81,5 @@ export async function writeOpenCodeProvider(
       }
     }
   }
-  if (
-    !(await stageCredentialFile(openCodeProviderPath(directory), JSON.stringify(config, null, 2), {
-      durable: true,
-      requirePrivateWindowsFile: true
-    }))
-  ) {
-    throw new Error('Could not restrict OpenCode configuration permissions.')
-  }
+  await writePrivateProviderFile(openCodeProviderPath(directory), JSON.stringify(config, null, 2))
 }

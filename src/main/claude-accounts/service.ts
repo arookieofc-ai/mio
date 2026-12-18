@@ -3,6 +3,11 @@ import type {
   ClaudeRateLimitAccountsState,
   ClaudeSignInRequest
 } from '../../shared/agent-accounts/managed-account-types'
+import type {
+  OpenCodeProviderSave,
+  OpenCodeProviderSettings
+} from '../../shared/rpc-contract/accounts/opencode-provider-params'
+import { getApiProvider } from '../providers/accounts/native-api-provider'
 import { ClaudeAccountRegistration } from './sign-in/claude-account-registration'
 import {
   ClaudeAccountSelection,
@@ -77,6 +82,17 @@ export class ClaudeAccountService {
 
   listAccounts(): ClaudeRateLimitAccountsState {
     return this.selection.list()
+  }
+
+  async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {
+    return getApiProvider('claude', this.selection.apiHome(accountId))
+  }
+
+  saveApiProvider(input: OpenCodeProviderSave): Promise<ClaudeRateLimitAccountsState> {
+    this.supersedePendingLogin()
+    return this.serializeMutation(() =>
+      this.trackSelection(() => this.registration.saveApiProvider(input))
+    )
   }
 
   addAccount(
