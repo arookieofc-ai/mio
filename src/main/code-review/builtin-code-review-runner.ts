@@ -1,6 +1,7 @@
 import { classifyChangedPathsRisk } from '../../shared/automations/change-risk-classification'
 import { classifyIrreversibleDiff } from '../../shared/harness/irreversible-action-guard'
 import {
+  capReviewNits,
   evaluateCodeReviewVerdict,
   formatBuiltinReviewReport,
   parseBatchReviewOutput,
@@ -15,6 +16,7 @@ import { errorMessage } from '../../shared/errors/error-message'
 import { readWorkspaceIntentLedger } from '../intent-ledger/intent-ledger-store'
 import { chunkReviewFiles, collectGitReviewScope } from './diff-review-scope'
 import { resolveBuiltinReviewBackend, type ReviewBackend } from './magpie-review-client'
+import { formatReviewPolicyPromptSection, loadReviewPolicy } from './review-policy'
 import { BUILTIN_REVIEW_SYSTEM_PROMPT, buildBatchReviewUserPrompt } from './review-rubric'
 
 export type BuiltinCodeReviewRequest = {
@@ -118,6 +120,9 @@ export async function runBuiltinCodeReview(
         targetPaths: scope.selected.map((file) => file.path)
       })
     )
+    const policySection = formatReviewPolicyPromptSection(
+      await loadReviewPolicy(request.workdir, request.base)
+    )
     const batches = chunkReviewFiles(scope.selected)
     const allFindings: CodeReviewFinding[] = []
 
@@ -144,6 +149,7 @@ export async function runBuiltinCodeReview(
         files: batch,
         risk,
         intentSection,
+        policySection,
         batchIndex: index,
         batchCount: batches.length
       })
@@ -173,7 +179,8 @@ export async function runBuiltinCodeReview(
       allFindings.push(...parsed.findings)
     }
 
-    const verdict = evaluateCodeReviewVerdict(allFindings)
+    const capped = capReviewNits(allFindings)
+    const verdict = evaluateCodeReviewVerdict(capped.findings)
     const summary: CodeReviewSummary = {
       engine: backend.kind,
       model: backend.kind === 'mio-magpie' ? backend.modelId : backend.agentId,
@@ -181,7 +188,8 @@ export async function runBuiltinCodeReview(
       riskLevel: risk.level,
       reviewedFiles: scope.selected.length,
       excludedFiles: scope.excluded.length,
-      findings: allFindings,
+      findings: capped.findings,
+      omittedNits: capped.omittedNits,
       verdict
     }
     return {

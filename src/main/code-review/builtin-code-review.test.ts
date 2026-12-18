@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MagpieModelSummary } from '../../shared/magpie/magpie-types'
 import {
+  capReviewNits,
   evaluateCodeReviewVerdict,
   parseBatchReviewOutput
 } from '../../shared/code-review/builtin-review-types'
@@ -124,6 +125,23 @@ describe('parseBatchReviewOutput', () => {
         }
       ])
     ).toBe('pass')
+  })
+})
+
+describe('capReviewNits', () => {
+  it('keeps every blocking finding but at most five nits so reviews cannot loop forever', () => {
+    const nit = (line: number) => ({
+      path: 'src/a.ts',
+      line,
+      severity: 'low' as const,
+      category: 'style',
+      message: `nit ${line}`
+    })
+    const blocking = { ...nit(99), severity: 'high' as const, message: 'real bug' }
+    const capped = capReviewNits([nit(1), nit(2), blocking, nit(3), nit(4), nit(5), nit(6), nit(7)])
+    expect(capped.findings.filter((item) => item.severity === 'low')).toHaveLength(5)
+    expect(capped.findings).toContain(blocking)
+    expect(capped.omittedNits).toBe(2)
   })
 })
 

@@ -23,6 +23,7 @@ export function buildBatchReviewUserPrompt(input: {
   files: readonly DiffReviewFile[]
   risk?: BugfixRisk
   intentSection?: string
+  policySection?: string
   batchIndex: number
   batchCount: number
 }): string {
@@ -40,6 +41,9 @@ export function buildBatchReviewUserPrompt(input: {
   }
   if (input.intentSection) {
     parts.push(input.intentSection)
+  }
+  if (input.policySection) {
+    parts.push(input.policySection)
   }
   parts.push(
     'Files to review (every path below MUST appear in `reviewedFiles`):',
