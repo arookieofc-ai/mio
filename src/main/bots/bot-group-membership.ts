@@ -3,15 +3,16 @@ import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import {
   botGroupRoomMembers,
-  indexBotGroupJournal,
   type BotGroup,
   type BotGroupCreate,
   type BotGroupMember,
   type BotGroupUpdate
 } from '../../shared/bots/bot-group'
+import type { AgentJournalRenderItem } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { botChatReads } from './bot-chat-reads'
 import type { Bot } from '../../shared/bot-types'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { requireStructuredHost, startBotSession } from './bot-chat-session'
+import { startBotSession } from './bot-chat-session'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import * as remote from './bot-group-remote'
 import { closeMemberChat } from './bot-mail-chat'
@@ -220,23 +221,23 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
     groups.changed()
     return group
   }
-  const host = await requireStructuredHost(groups.runtime)
-  const frozen = new Map<string, ReturnType<typeof indexBotGroupJournal>>()
-  const messages = groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)
-  for (const { sessionId } of leaving) {
-    // Only the turns the member ran in this room, and the rows that place them.
-    const operationIds = messages.flatMap((message) =>
-      message.turns.flatMap((turn) => (turn.sessionId === sessionId ? [turn.operationId] : []))
-    )
-    const { snapshot } = await (
-      await host.journalReads(sessionId)
-    ).operationWindow({ operationIds })
-    frozen.set(sessionId, indexBotGroupJournal(snapshot))
+  const leavingSessionIds = new Set(leaving.map((member) => member.sessionId))
+  const reads = botChatReads(groups.runtime)
+  const frozen = new Map<string, AgentJournalRenderItem[]>()
+  const leavingTurns = groups.store
+    .messages(group.id, Number.MAX_SAFE_INTEGER)
+    .flatMap((message) => message.turns.filter((turn) => leavingSessionIds.has(turn.sessionId)))
+  for (const turn of leavingTurns) {
+    // One turn per read, as the room reads it, so a long chat never has to fit one reply.
+    const read = await reads.turnItems(turn.sessionId, [turn])
+    for (const [operationId, items] of read) {
+      frozen.set(operationId, items)
+    }
   }
   groups.store.transaction(() => {
     groups.store.put(group)
     for (const message of groups.store.messages(group.id, Number.MAX_SAFE_INTEGER)) {
-      const retired = message.turns.filter((turn) => frozen.has(turn.sessionId))
+      const retired = message.turns.filter((turn) => leavingSessionIds.has(turn.sessionId))
       if (retired.length === 0) {
         continue
       }
@@ -245,14 +246,15 @@ async function retireMembers(groups: BotGroupRuntime, next: BotGroup): Promise<B
       groups.store.update({
         ...message,
         turns: message.turns.map((turn) => {
-          const read = frozen.get(turn.sessionId)
-          return read
-            ? {
-                ...turn,
-                revoked: true,
-                frozenItems: read(turn.operationId, turn.workerDispatchIds)
-              }
-            : turn
+          if (!leavingSessionIds.has(turn.sessionId)) {
+            return turn
+          }
+          // A turn posted after the reads was never read, so it freezes empty.
+          return {
+            ...turn,
+            revoked: true,
+            frozenItems: frozen.get(turn.operationId) ?? []
+          }
         })
       })
     }

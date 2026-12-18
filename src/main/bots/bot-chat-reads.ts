@@ -46,8 +46,16 @@ export function botChatReads(runtime: MioRuntimeService): BotChatReads {
     messagesSince: async (sessionId, since) =>
       (await window(sessionId, { observedSince: since })).items,
     turnItems: async (sessionId, turns) => {
+      if (turns.length === 0) {
+        return new Map()
+      }
       const read = indexBotGroupJournal(
-        await window(sessionId, { operationIds: turns.map((turn) => turn.operationId) })
+        await window(sessionId, {
+          operationIds: turns.map((turn) => turn.operationId),
+          throughAnchoredTurns: true,
+          anchorsOnly: true,
+          withoutToolOutput: true
+        })
       )
       return new Map(
         turns.map((turn) => [turn.operationId, read(turn.operationId, turn.workerDispatchIds)])

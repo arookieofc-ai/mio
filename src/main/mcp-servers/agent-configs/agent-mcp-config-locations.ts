@@ -6,6 +6,7 @@ import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude
 import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-profile-paths'
 import { hasCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
 import { copyRecord as record } from '../../../shared/records/as-record'
+import { openCodeLaunchConfigLocations } from './opencode-mcp-config-locations'
 
 /** The agents whose own MCP config Mio reads, in the order merged rows name them. */
 export const MCP_CONFIG_AGENTS = [
@@ -28,6 +29,8 @@ export type AgentMcpConfigLocation = {
   format: 'json' | 'toml'
   /** A repo's own file is shared with the team, so Mio never moves servers out of it. */
   scope: 'user' | 'project'
+  /** In-memory config text read from env (e.g. `OPENCODE_CONFIG_CONTENT`) instead of disk. */
+  inlineText?: string
 }
 
 export type AgentMcpConfigContext = {
@@ -112,10 +115,12 @@ function projectFiles(agent: McpConfigAgent, projectPath: string): string[] {
     case 'codex':
       return [join(projectPath, '.codex', 'config.toml')]
     case 'opencode':
-      return ['opencode.json', 'opencode.jsonc'].flatMap((name) => [
-        join(projectPath, name),
-        join(projectPath, '.opencode', name)
-      ])
+      return [
+        join(projectPath, 'opencode.json'),
+        join(projectPath, 'opencode.jsonc'),
+        join(projectPath, '.opencode', 'opencode.json'),
+        join(projectPath, '.opencode', 'opencode.jsonc')
+      ]
     case 'gemini':
       return [join(projectPath, '.gemini', 'settings.json')]
     case 'pi':
@@ -149,12 +154,22 @@ export function agentMcpProjectConfigLocations(
   }))
 }
 
-/** The agent's user files, plus its files in `projectPath`'s repo when one is given. */
+/** How one launch reads the agent's files, where its release decides. */
+export type AgentMcpLaunchRead = { openCodeRelease: 1 | 2 }
+
+/**
+ * The agent's user files, plus its files in `projectPath`'s repo when one is given. OpenCode 2 reads
+ * `OPENCODE_CONFIG_DIR` instead of its global folder; a `launch` of OpenCode 1 reads both, in order.
+ */
 export async function agentMcpConfigLocations(
   agent: McpConfigAgent,
   context: AgentMcpConfigContext,
-  projectPath?: string
+  projectPath?: string,
+  launch?: AgentMcpLaunchRead
 ): Promise<AgentMcpConfigLocation[]> {
+  if (agent === 'opencode' && launch) {
+    return openCodeLaunchConfigLocations(context, launch, projectPath)
+  }
   const format = formatOf(agent)
   return [
     ...(await userFiles(agent, context)).map((path) => ({
