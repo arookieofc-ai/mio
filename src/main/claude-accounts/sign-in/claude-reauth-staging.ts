@@ -9,7 +9,7 @@ import {
 } from '../../../shared/file-write/windows-transient-lock-removal'
 import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { withClaudeGlobalConfigLock } from '../../claude/configuration/claude-global-config-lock'
-import { runWslClaudeStagingScript } from '../profiles/wsl/claude-profile-wsl-router'
+import { runWslClaudeStagingScript } from '../profiles/wsl/claude-profile-wsl-guest-operations'
 import type { ClaudeAccountFolder } from '../runtime-auth-service'
 import type { ClaudeAccountSelectionTarget } from '../selection/runtime-selection'
 import { deleteClaudeKeychainCredentials } from '../runtime-auth/keychain'

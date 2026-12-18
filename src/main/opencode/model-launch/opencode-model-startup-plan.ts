@@ -56,7 +56,7 @@ export async function resolveOpenCodeModelLaunchRoute(
       env[key] = value
     }
   }
-  applyManagedDataAccountEnvironment(env, { launchAgent: 'opencode' })
+  await applyManagedDataAccountEnvironment(env, { launchAgent: 'opencode' })
   const capabilities = await probeOpenCodeLaunchCapabilities({
     command,
     agent: 'opencode',

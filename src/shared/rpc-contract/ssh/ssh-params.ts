@@ -52,7 +52,7 @@ export const SshEditableTargetInput = lazyZodSchema(() =>
       systemSshProxyConnectionReuse: z.boolean().optional(),
       reconnectOnLaunch: z.boolean().optional(),
       remoteRuntime: z.enum(SSH_REMOTE_RUNTIMES).optional(),
-      agentMode: z.enum(['local', 'remote', 'magpie']).optional(),
+      agentMode: z.enum(['local', 'remote']).optional(),
       allowLocalShell: z.boolean().optional(),
       allowRemoteCliControl: z.boolean().optional()
     })

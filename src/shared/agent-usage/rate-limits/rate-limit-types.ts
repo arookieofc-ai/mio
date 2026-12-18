@@ -73,6 +73,7 @@ export type OwnerNotSetUpPlaceholder =
 /** The saved account and runtime slot whose credentials a successful reading used. */
 export type UsageReadingAccount = {
   accountId: string
+  apiAccount?: true
   runtime: 'host' | 'wsl'
   wslDistro: string | null
 }

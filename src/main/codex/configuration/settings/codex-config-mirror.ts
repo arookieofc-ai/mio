@@ -36,7 +36,7 @@ export function syncSystemConfigIntoManagedCodexHome(
 ): boolean {
   const result = mirrorSystemConfigIntoManagedCodexHome(homes)
   if (!result.ran) {
-    // Apply the daemon guard even on mirror stalls so long home paths can still launch Codex.
+    // Long home paths still need the daemon guard when mirroring is skipped or stalled.
     ensureCodexDaemonSocketGuard(homes.runtimeHomePath)
   }
   return result.complete
@@ -47,8 +47,15 @@ function mirrorSystemConfigIntoManagedCodexHome(homes: CodexSettingsPromotionHom
   ran: boolean
   complete: boolean
 } {
+  // Neither direction of sync may copy a custom provider across account boundaries.
+  if (homes.apiAccount) {
+    return { ran: false, complete: true }
+  }
   // Promote in-chat changes before mirroring ~/.codex or this pass would revert them.
   const promotionPlan = promoteCodexRuntimeSettingsToSystem(homes)
+  if (promotionPlan?.apiAccount) {
+    return { ran: false, complete: true }
+  }
   if (!promotionPlan) {
     // Preserve runtime/baseline for retry; promotion failures must report stalls without clearing the latch.
     const stalledStatus = getCodexConfigSyncStatus(homes)

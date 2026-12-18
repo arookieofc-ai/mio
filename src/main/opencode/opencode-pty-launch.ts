@@ -151,7 +151,7 @@ export async function prepareOpenCodePtyLaunch(options: {
     })
     // Only launches that would start the shared service may claim its port.
     const standalone = withOpenCodeStandaloneServer(command, options.shell)
-    if (standalone !== command && needsOpenCodePrivateServer(probeEnv)) {
+    if (standalone !== command && (await needsOpenCodePrivateServer(probeEnv))) {
       command = standalone
     }
   }

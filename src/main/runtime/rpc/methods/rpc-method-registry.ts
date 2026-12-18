@@ -15,7 +15,6 @@ import { HOSTED_REVIEW_METHODS } from './source-control/reviews/hosted-review'
 import { LINEAR_METHODS } from './integrations/linear/linear'
 import { LINEAR_AGENT_ACCESS_METHODS } from './integrations/linear/linear-agent-access'
 import { JIRA_METHODS } from './integrations/jira/jira'
-import { MAGPIE_METHODS } from './integrations/magpie/magpie'
 import { COMPUTER_METHODS } from './computer/computer'
 import { AUTOMATION_METHODS } from './automations/automations'
 import { AUTOMATIC_WORK_METHODS } from './automations/automatic-work'
@@ -192,8 +191,7 @@ const SERVICE_RPC_METHODS = [
   ...MOBILE_PROJECT_SECTIONS_METHODS,
   ...UPDATER_METHODS,
   ...AUTOMATIC_WORK_METHODS,
-  ...CLI_METHODS,
-  ...MAGPIE_METHODS
+  ...CLI_METHODS
 ] as const
 
 type ConcatMethods<A extends readonly unknown[], B extends readonly unknown[]> = readonly [

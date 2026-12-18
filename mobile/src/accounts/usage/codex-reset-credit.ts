@@ -173,8 +173,6 @@ export function getCodexResetCreditOutcomeCopy(outcome: CodexResetCreditOutcome)
   }
 }
 
-export { getActiveCodexAccountIdForRateLimitTarget }
-
 export function getCodexResetCreditScope(
   snapshot: AccountsSnapshot
 ): CodexResetCreditExpectedScope | null {

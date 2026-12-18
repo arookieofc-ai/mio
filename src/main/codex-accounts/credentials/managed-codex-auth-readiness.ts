@@ -53,7 +53,7 @@ export function isCodexHomeAuthReadyForLaunch(args: {
   return (
     args.target.runtime !== 'host' ||
     !args.codexHomePath ||
-    !isManagedHostCodexHome(args.codexHomePath, args.settings) ||
+    !requiresStoredCodexAuth(args.codexHomePath, args.settings) ||
     hasStoredCodexCredential(join(args.codexHomePath, 'auth.json'))
   )
 }
@@ -73,7 +73,7 @@ async function waitForStoredCodexCredential(authPath: string): Promise<boolean> 
   return false
 }
 
-function isManagedHostCodexHome(
+function requiresStoredCodexAuth(
   codexHomePath: string,
   settings: GlobalSettings | undefined
 ): boolean {
@@ -81,6 +81,7 @@ function isManagedHostCodexHome(
   return (
     settings?.codexManagedAccounts?.some(
       (account) =>
+        !account.apiAccount &&
         account.managedHomeRuntime !== 'wsl' &&
         normalizeRuntimePathForComparison(account.managedHomePath) === expected
     ) === true

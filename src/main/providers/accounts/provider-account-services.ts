@@ -185,7 +185,7 @@ export function createProviderAccountServices(
     const selection = normalizeClaudeRuntimeSelection(settings)
     const activeIds = new Set([selection.host, ...Object.values(selection.wsl)].filter(Boolean))
     const inactive = settings.claudeManagedAccounts
-      .filter((account) => !activeIds.has(account.id))
+      .filter((account) => !account.apiAccount && !activeIds.has(account.id))
       .map((account) => ({
         id: account.id,
         managedAuthRuntime: account.managedAuthRuntime,

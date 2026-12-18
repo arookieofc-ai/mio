@@ -37,9 +37,17 @@ export function renderAccountsRemovalDialogs(
     setRemoveCodexTarget,
     accountOwner,
     accountRuntimeSentenceLabel,
+    accountRuntimeUnavailable,
     claudeAccounts,
-    codexAccounts
+    codexAccounts,
+    isRemoteAccountScope
   } = model
+  const removeCodexAccount = removeCodexTarget
+    ? codexAccounts.accounts.find((account) => account.id === removeCodexTarget.id)
+    : undefined
+  const removeClaudeAccount = removeClaudeTarget
+    ? claudeAccounts.accounts.find((account) => account.id === removeClaudeTarget.id)
+    : undefined
   return (
     <>
       <Dialog
@@ -55,19 +63,35 @@ export function renderAccountsRemovalDialogs(
               <span className="block font-medium text-foreground">
                 {removalAccountLabel(codexAccounts.accounts, removeCodexTarget)}
               </span>
-              {t(
-                'settings.accounts.codexRemoveHome',
-                "Mio deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
-                { host: accountRuntimeSentenceLabel }
-              )}
+              {removeCodexAccount?.apiAccount
+                ? t(
+                    'accounts.apiProvider.removeDescription',
+                    'Mio deletes this account’s saved API key and provider model settings on {{host}}. This cannot be undone. If it is selected, the next launch uses System default.',
+                    { host: accountRuntimeSentenceLabel }
+                  )
+                : t(
+                    'settings.accounts.codexRemoveHome',
+                    "Mio deletes this account's Codex folder on {{host}}, including its sign-in and MCP logins. This cannot be undone. If it is selected, the next Codex you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )}
             </DialogDescription>
           </DialogHeader>
+          {isRemoteAccountScope && accountRuntimeUnavailable ? (
+            <p role="alert" className="text-xs text-destructive">
+              {t(
+                'auto.store.slices.runtime.status.runtimeHostUnreachableNamed',
+                "Can't reach {{hostName}}",
+                { hostName: accountRuntimeSentenceLabel }
+              )}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoveCodexTarget(null)}>
               {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
             </Button>
             <Button
               variant="destructive"
+              disabled={accountRuntimeUnavailable}
               onClick={() => {
                 const target = removeCodexTarget
                 if (!target) {
@@ -99,19 +123,35 @@ export function renderAccountsRemovalDialogs(
               <span className="block font-medium text-foreground">
                 {removalAccountLabel(claudeAccounts.accounts, removeClaudeTarget)}
               </span>
-              {t(
-                'settings.accounts.claudeRemoveProfile',
-                "Mio deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
-                { host: accountRuntimeSentenceLabel }
-              )}
+              {removeClaudeAccount?.apiAccount
+                ? t(
+                    'accounts.apiProvider.removeDescription',
+                    'Mio deletes this account’s saved API key and provider model settings on {{host}}. This cannot be undone. If it is selected, the next launch uses System default.',
+                    { host: accountRuntimeSentenceLabel }
+                  )
+                : t(
+                    'settings.accounts.claudeRemoveProfile',
+                    "Mio deletes this account's own Claude folder and the sign-in saved in it on {{host}}. Your System default login and chat history shared with it stay. If it is selected, the next Claude you start uses System default.",
+                    { host: accountRuntimeSentenceLabel }
+                  )}
             </DialogDescription>
           </DialogHeader>
+          {isRemoteAccountScope && accountRuntimeUnavailable ? (
+            <p role="alert" className="text-xs text-destructive">
+              {t(
+                'auto.store.slices.runtime.status.runtimeHostUnreachableNamed',
+                "Can't reach {{hostName}}",
+                { hostName: accountRuntimeSentenceLabel }
+              )}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setRemoveClaudeTarget(null)}>
               {t('auto.components.settings.AccountsPane.dbb9626ed1', 'Cancel')}
             </Button>
             <Button
               variant="destructive"
+              disabled={accountRuntimeUnavailable}
               onClick={() => {
                 const target = removeClaudeTarget
                 if (!target) {

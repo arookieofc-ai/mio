@@ -52,13 +52,15 @@ type ClaudeCodexSnapshot = {
   codex: CodexRateLimitAccountsState
 }
 
-function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
+function claudeAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts {
+  const target = getWslAccountTarget(cwd)
   const read = () => client.call<ClaudeCodexSnapshot>('accounts.list', { refreshUsage: false })
-  const print = async (method: string, accountId: string | null) =>
-    printResult(
-      await client.call<ClaudeRateLimitAccountsState>(method, { accountId }),
-      json,
-      (state) => formatAccountsBlock('Claude', state)
+  const print = async (
+    method: string,
+    params: { accountId: string | null; target?: typeof target }
+  ) =>
+    printResult(await client.call<ClaudeRateLimitAccountsState>(method, params), json, (state) =>
+      formatAccountsBlock('Claude', state)
     )
   return {
     label: 'Claude',
@@ -70,8 +72,11 @@ function claudeAccounts({ client, json }: HandlerContext): ProviderAccounts {
         formatAccountsBlock('Claude', state)
       )
     },
-    select: (accountId) => print('accounts.selectClaude', accountId),
-    remove: (accountId) => print('accounts.removeClaude', accountId)
+    select: (accountId) =>
+      accountId === null && target
+        ? print('accounts.selectClaudeForTarget', { accountId, target })
+        : print('accounts.selectClaude', { accountId }),
+    remove: (accountId) => print('accounts.removeClaude', { accountId })
   }
 }
 
@@ -87,10 +92,10 @@ function codexAccounts({ client, cwd, json }: HandlerContext): ProviderAccounts 
       const response = await read()
       printResult({ ...response, result: response.result.codex }, json, format)
     },
-    // Why ForTarget from WSL: plain selectCodex always writes the Windows host slot.
+    // A concrete ID carries its own runtime, even when the CLI runs in another distro.
     select: async (accountId) =>
       printResult(
-        wslTarget
+        accountId === null && wslTarget
           ? await client.call<CodexRateLimitAccountsState>('accounts.selectCodexForTarget', {
               accountId,
               target: wslTarget
@@ -290,14 +295,6 @@ function resolveSavedAccountId(
 export async function selectAgentAccount(ctx: HandlerContext): Promise<void> {
   const agent = readAgentFlag(ctx)
   const query = readAccountFlag(ctx)
-  // Why: accounts.selectClaude carries no target, so `system` from the WSL bridge
-  // would reset the Windows host's selection instead of the distro's.
-  if (agent === 'claude' && query === 'system' && getWslAccountTarget(ctx.cwd)) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      'Select the Claude system default for a WSL distro in Mio Settings > AI Provider Accounts.'
-    )
-  }
   const provider = providerAccounts(ctx, agent)
   const accountId = resolveAccountId(provider.label, await provider.choices(), query, {
     allowSystem: provider.hasSystemDefault

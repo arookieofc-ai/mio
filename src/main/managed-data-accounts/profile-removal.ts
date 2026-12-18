@@ -174,7 +174,28 @@ export class ManagedDataAccountProfileRemoval {
     }
   }
 
-  async retry(provider: ManagedDataAccountProvider, registered: Set<string>): Promise<void> {
+  async recover(
+    list: (provider: ManagedDataAccountProvider) => ManagedDataAccountsState
+  ): Promise<void> {
+    if (!(await pathExists(this.root))) {
+      return
+    }
+    for (const provider of ['opencode', 'devin'] as const) {
+      try {
+        const registered = new Set(list(provider).accounts.map((account) => account.id))
+        await this.retry(provider, registered)
+      } catch {
+        console.warn(
+          '[managed-data-accounts] Could not read accounts for private directory cleanup.'
+        )
+      }
+    }
+  }
+
+  private async retry(
+    provider: ManagedDataAccountProvider,
+    registered: Set<string>
+  ): Promise<void> {
     const providerRoot = join(this.root, provider)
     if (!(await pathExists(providerRoot))) {
       return

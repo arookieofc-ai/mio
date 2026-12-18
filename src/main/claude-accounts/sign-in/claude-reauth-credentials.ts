@@ -10,7 +10,7 @@ import {
 import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { isRecord } from '../../../shared/validation/is-record'
 import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
-import { runWslClaudeStagingScript } from '../profiles/wsl/claude-profile-wsl-router'
+import { runWslClaudeStagingScript } from '../profiles/wsl/claude-profile-wsl-guest-operations'
 import type { ClaudeAccountFolder } from '../runtime-auth-service'
 import {
   decodeKeychainPasswordText,

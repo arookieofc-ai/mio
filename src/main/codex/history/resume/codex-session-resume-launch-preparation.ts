@@ -21,6 +21,7 @@ import {
   resolveMioManagedCodexHomePath
 } from '../../configuration/homes/codex-home-paths'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { assertApiProviderReady } from '../../../providers/accounts/native-api-provider'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { isCodexHistorySharedAcrossAccounts } from '../../../codex-accounts/runtime-home/routing/codex-history-sharing'
@@ -41,8 +42,20 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     home: string,
     systemHomePath: string = getSystemCodexHomePath()
   ): Promise<void> {
-    const isSystemHome =
-      normalizeRuntimePathForComparison(home) === normalizeRuntimePathForComparison(systemHomePath)
+    const homeKey = normalizeRuntimePathForComparison(home)
+    const isSystemHome = homeKey === normalizeRuntimePathForComparison(systemHomePath)
+    if (
+      !isSystemHome &&
+      deps
+        .getSettings()
+        ?.codexManagedAccounts.some(
+          (account) =>
+            account.apiAccount &&
+            normalizeRuntimePathForComparison(account.managedHomePath) === homeKey
+        )
+    ) {
+      await assertApiProviderReady('codex', home)
+    }
     const isHooksEnabled = (): boolean =>
       isAgentStatusHooksEnabledForAgent(deps.getSettings(), 'codex')
     try {

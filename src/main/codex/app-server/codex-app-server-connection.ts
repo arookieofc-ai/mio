@@ -163,7 +163,7 @@ async function connectCodexAppServer(
       options.timeoutMs === undefined ? DEFAULT_CODEX_REQUEST_TIMEOUT_MS : options.timeoutMs
     return new Promise<unknown>((resolve, reject) => {
       if (method === 'turn/start' || method === 'turn/steer') {
-        external?.beforeTurn?.(typeof params?.model === 'string' ? params.model : undefined)
+        external?.beforeTurn?.()
       }
       // Null requests are bounded by their caller; timed requests belong to this call.
       const timer =

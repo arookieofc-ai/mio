@@ -7,31 +7,6 @@ import { ROOT_ONLY_GRACEFUL_EXIT_MS } from '../../provider-process/provider-proc
 import type { DirectSshAgent } from './direct-ssh-agent'
 import { sshCodexCommand, sshCodexReady } from './direct-ssh-codex-command'
 
-async function openGateway(agent: DirectSshAgent, signal: AbortSignal, model?: string) {
-  const { openMagpieSshInference } = await import('../../magpie/magpie-ssh-inference')
-  const { openSshReverseForward } = await import('../port-forwarding/ssh-reverse-forward')
-  signal.throwIfAborted()
-  const inference = await openMagpieSshInference(model)
-  try {
-    signal.throwIfAborted()
-    const forward = await openSshReverseForward(agent.currentConnection(), inference.port, signal)
-    return {
-      model: inference.model,
-      selectModel: inference.selectModel,
-      token: inference.token,
-      remotePort: forward.remotePort,
-      closed: forward.closed,
-      close() {
-        forward.close()
-        inference.close()
-      }
-    }
-  } catch (error) {
-    inference.close()
-    throw error
-  }
-}
-
 function readRemotePid(channel: ClientChannel, signal: AbortSignal, stderr: () => string) {
   return new Promise<number>((resolve, reject) => {
     let banner = ''
@@ -90,21 +65,19 @@ function readRemotePid(channel: ClientChannel, signal: AbortSignal, stderr: () =
 /** The SSH channel owns this writer. Its PID is informational and never a local signal target. */
 export async function openSshCodexChannel(
   agent: DirectSshAgent,
-  model?: string,
   signal?: AbortSignal
 ): Promise<CodexChannelProcess> {
   const deadline = AbortSignal.timeout(45_000)
   const startup = signal ? AbortSignal.any([signal, deadline]) : deadline
-  const gateway = agent.mode === 'magpie' ? await openGateway(agent, startup, model) : null
   let stream: ClientChannel | undefined
   try {
     startup.throwIfAborted()
-    const command = sshCodexCommand(agent.root, gateway ?? undefined)
+    const command = sshCodexCommand(agent.root)
     // System SSH keeps this signal for the channel's lifetime.
     const channel = await agent.currentConnection().exec(command, { signal })
     stream = channel
     let stderr = ''
-    const stderrTail = () => (gateway ? stderr.replaceAll(gateway.token, '[redacted]') : stderr)
+    const stderrTail = () => stderr
     channel.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(-STDERR_TAIL_MAX_CHARS)
     })
@@ -129,7 +102,6 @@ export async function openSshCodexChannel(
         ...(typeof code !== 'number' ? { outcomeLost: true } : {})
       }
       signal?.removeEventListener('abort', stop)
-      gateway?.close()
       exited()
       child.emit('exit', exit)
       child.emit('close')
@@ -147,15 +119,11 @@ export async function openSshCodexChannel(
     })
     channel.once('error', stop)
     signal?.addEventListener('abort', stop, { once: true })
-    void gateway?.closed.then(stop)
-    channel.write(`${gateway?.token ?? 'start'}\n`)
+    channel.write('start\n')
     return {
       child,
-      beforeTurn(nextModel) {
+      beforeTurn() {
         agent.currentConnection()
-        if (nextModel) {
-          gateway?.selectModel(nextModel)
-        }
       },
       spawnAbsence: null,
       get rootVerdict() {
@@ -184,7 +152,6 @@ export async function openSshCodexChannel(
     }
   } catch (error) {
     stream?.close()
-    gateway?.close()
     throw error
   }
 }

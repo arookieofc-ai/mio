@@ -9,11 +9,12 @@ import { renamingAccountKey } from './account-rename-runner'
 
 export function useAccountRowRenameSelection(
   ownerKey: string,
-  { runtime, wslDistro }: ProviderAccountRuntimeView
+  { runtime, wslDistro }: ProviderAccountRuntimeView,
+  unavailable = false
 ) {
   const renameScopeKey = JSON.stringify([ownerKey, runtime, wslDistro])
   const [renameSelection, setRenameSelection] = useState<AccountRenameSelection | null>(null)
-  if (renameSelection && renameSelection.scopeKey !== renameScopeKey) {
+  if (renameSelection && (unavailable || renameSelection.scopeKey !== renameScopeKey)) {
     setRenameSelection(null)
   }
   return { renameScopeKey, renameSelection, setRenameSelection }
@@ -28,6 +29,7 @@ export function accountRowRename(model: AccountsPaneSectionModel, target: Rename
     renamingAccountKeys
   } = model
   const editing =
+    !model.accountRuntimeUnavailable &&
     renameSelection?.scopeKey === renameScopeKey &&
     renameSelection.provider === target.provider &&
     renameSelection.id === target.id
@@ -37,11 +39,17 @@ export function accountRowRename(model: AccountsPaneSectionModel, target: Rename
   return {
     editing,
     pending: renamingAccountKeys.has(renamingAccountKey(target)),
-    start: () => setRenameSelection({ ...target, scopeKey: renameScopeKey }),
+    start: () => {
+      if (!model.accountRuntimeUnavailable) {
+        setRenameSelection({ ...target, scopeKey: renameScopeKey })
+      }
+    },
     cancel,
     save: (displayName: string) => {
       cancel()
-      void renameAccount(target, displayName)
+      if (!model.accountRuntimeUnavailable) {
+        void renameAccount(target, displayName)
+      }
     }
   }
 }

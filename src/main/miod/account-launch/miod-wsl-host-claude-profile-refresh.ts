@@ -3,14 +3,15 @@
  * ~/.claude first, as the desktop's launches into the distro do. Without it the folder stays as it
  * was when the account was added: Claude replays its first-run screens and misses settings changes.
  */
-import { access } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { posix } from 'node:path'
 import type { HostAccountLaunchEnv } from '../../../shared/agent-launch/startup/host-account-launch-env'
-import { claudeProfileMarkerPath } from '../../claude-accounts/profiles/claude-profile-paths'
+import { ownsWslClaudeProfile } from '../../claude-accounts/profiles/wsl/claude-profile-wsl-ownership'
 import type { ClaudeProfileSetupReport } from '../../claude-accounts/profiles/setup/claude-profile-setup'
 import { wslClaudeProfile } from '../../claude-accounts/profiles/wsl/claude-profile-wsl-paths'
 import { provisionWslClaudeAccountProfile } from '../../claude-accounts/profiles/wsl/claude-profile-wsl-provision'
+import { isNativeApiHome } from '../../providers/accounts/native-api-home'
+import { assertApiProviderReady } from '../../providers/accounts/native-api-provider'
 
 /** The desktop router's cap: a slow refresh delays a launch this long, then runs alongside it. */
 const REFRESH_WAIT_MS = 5_000
@@ -21,24 +22,15 @@ type Provision = (
   accountId: string
 ) => Promise<ClaudeProfileSetupReport>
 
-async function defaultHasMarker(markerPath: string): Promise<boolean> {
-  return await access(markerPath).then(
-    () => true,
-    () => false
-  )
-}
-
 export function createWslHostClaudeProfileRefresh(
   args: {
     userHome?: string
     provision?: Provision
-    hasMarker?: (markerPath: string) => boolean | Promise<boolean>
     waitMs?: number
   } = {}
 ): (launchEnv: HostAccountLaunchEnv) => Promise<void> {
   const userHome = args.userHome ?? homedir()
   const provision = args.provision ?? provisionWslClaudeAccountProfile
-  const hasMarker = args.hasMarker ?? defaultHasMarker
   const running = new Map<string, Promise<void>>()
 
   return async (launchEnv) => {
@@ -47,17 +39,17 @@ export function createWslHostClaudeProfileRefresh(
       return
     }
     const accountId = posix.basename(posix.dirname(configDir))
-    let profile: ReturnType<typeof wslClaudeProfile>['profile']
-    try {
-      profile = wslClaudeProfile(userHome, launchEnv.wslDistro, accountId).profile
-    } catch {
-      // Not an Mio account folder (its id does not parse): nothing of ours to refresh.
-      return
+    const { profile } = wslClaudeProfile(userHome, launchEnv.wslDistro, accountId)
+    const distro = process.env.WSL_DISTRO_NAME
+    if (
+      (distro && distro.toLowerCase() !== launchEnv.wslDistro.toLowerCase()) ||
+      profile.home !== configDir ||
+      !(await ownsWslClaudeProfile(profile, true))
+    ) {
+      throw new Error('The selected Claude account folder is unavailable in this WSL distro.')
     }
-    // Why both: only Mio's own folder for this account is rewritten, and only one the desktop
-    // already set up; a missing folder is the desktop's to create when the account is added.
-    if (profile.home !== configDir || !(await hasMarker(claudeProfileMarkerPath(profile)))) {
-      return
+    if (await isNativeApiHome(configDir)) {
+      return assertApiProviderReady('claude', configDir)
     }
     let refresh = running.get(accountId)
     if (!refresh) {

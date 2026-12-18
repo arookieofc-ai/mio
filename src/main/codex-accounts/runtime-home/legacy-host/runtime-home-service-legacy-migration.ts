@@ -16,7 +16,10 @@ import { writeFileAtomically } from '../../../filesystem/atomic-file-publication
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { errnoCodeOrUnknown } from '../../../../shared/errors/errno-code'
 import { migrateLegacySharedAuthToPerAccountHome } from './legacy-shared-auth-migration'
-import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
+import {
+  getCodexSelectionTargetForAccount,
+  normalizeCodexRuntimeSelection
+} from '../../account-management/runtime-selection'
 import { getSystemCodexHomePath } from '../../../codex/configuration/homes/codex-home-paths'
 import { CodexRuntimeHomePaths } from '../runtime-home-service-paths'
 import {
@@ -38,7 +41,8 @@ export abstract class CodexRuntimeHomeLegacyMigration extends CodexRuntimeHomePa
       migrateLegacySharedAuthToPerAccountHome({
         activeHostAccountId: normalizeCodexRuntimeSelection(settings).host,
         hostAccounts: settings.codexManagedAccounts.filter(
-          (account) => !this.getWslManagedHomePath(account)
+          (account) =>
+            !account.apiAccount && getCodexSelectionTargetForAccount(account).runtime === 'host'
         ),
         managedAccountsRoot: this.getManagedAccountsRoot(),
         metadataDir: this.getRuntimeMetadataDir(),

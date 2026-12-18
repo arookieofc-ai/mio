@@ -42,7 +42,7 @@ function hasLiveService(home: string): boolean {
 }
 
 /** OpenCode 2's background service binds one fixed port; another data dir's live service means ours cannot start. */
-export function needsOpenCodePrivateServer(env: Record<string, string>): boolean {
+export async function needsOpenCodePrivateServer(env: Record<string, string>): Promise<boolean> {
   const service = getManagedDataAccountService()
   const accounts = service.transcriptEnvironments('opencode')
   if (accounts.length === 0) {
@@ -52,11 +52,22 @@ export function needsOpenCodePrivateServer(env: Record<string, string>): boolean
   service.restoreOriginalEnvironment(original)
   const userState = stateHome(original)
   // Daemon spawns already resolved (and consumed) the resume request into the env.
-  const own =
-    (env.MIO_DATA_ACCOUNT_PROVIDER === 'opencode'
-      ? env.MIO_DATA_ACCOUNT_STATE_HOME
-      : managedAccountLaunchEnvironment(service, 'opencode', env[MANAGED_DATA_ACCOUNT_RESUME_ENV])
-          .XDG_STATE_HOME) || userState
+  const selected =
+    env.MIO_DATA_ACCOUNT_PROVIDER === 'opencode'
+      ? {
+          XDG_STATE_HOME: env.MIO_DATA_ACCOUNT_STATE_HOME,
+          OPENCODE_CONFIG: env.MIO_DATA_ACCOUNT_CONFIG
+        }
+      : await managedAccountLaunchEnvironment(
+          service,
+          'opencode',
+          env[MANAGED_DATA_ACCOUNT_RESUME_ENV]
+        )
+  // An existing server can retain the previous key and models after a profile edit.
+  if (selected.OPENCODE_CONFIG) {
+    return true
+  }
+  const own = selected.XDG_STATE_HOME || userState
   if (hasLiveService(own)) {
     return false
   }

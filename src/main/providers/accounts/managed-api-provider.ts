@@ -1,0 +1,39 @@
+import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
+import { WSL_API_PROVIDER_HELPER_FILENAME } from '../../../shared/remote-runtime/miod-distribution/remote-bundle-artifacts'
+import {
+  OpenCodeProviderSettings,
+  type ApiProvider,
+  type OpenCodeProviderSave
+} from '../../../shared/rpc-contract/accounts/opencode-provider-params'
+import { runWslGuestNodeHelper } from '../../wsl/execution/wsl-guest-node-helper'
+import { assertApiProviderReady, getApiProvider, writeApiProvider } from './native-api-provider'
+
+/** Generate credentials, commands and absolute model paths on the OS that runs the agent. */
+export function managedApiProvider(provider: ApiProvider, home: string, accountId: string) {
+  const guest = parseWslUncPath(home)
+  if (!guest) {
+    return {
+      read: () => getApiProvider(provider, home),
+      save: (settings: OpenCodeProviderSave) => writeApiProvider(provider, home, settings),
+      assertReady: () => assertApiProviderReady(provider, home)
+    }
+  }
+  const run = (operation: 'read' | 'save' | 'check', settings?: OpenCodeProviderSave) =>
+    runWslGuestNodeHelper({
+      distro: guest.distro,
+      helperFilename: WSL_API_PROVIDER_HELPER_FILENAME,
+      helperLabel: 'API account',
+      helperArgs: [operation, provider, guest.distro, accountId, guest.linuxPath],
+      input: settings && JSON.stringify(settings),
+      timeoutMs: 30_000
+    })
+  return {
+    read: async () => OpenCodeProviderSettings.parse(JSON.parse(await run('read'))),
+    save: async (settings: OpenCodeProviderSave) => {
+      await run('save', settings)
+    },
+    assertReady: async () => {
+      await run('check')
+    }
+  }
+}

@@ -4,13 +4,81 @@ import { join, resolve } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { buildPosixStdoutFence } from '../../../shared/shell/launch/posix-stdout-fence'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { parseWslUncPath, toWindowsWslPath } from '../../../shared/file-access/wsl-paths'
+import {
+  parseWslUncPath,
+  toWindowsWslUncPath,
+  windowsDrivePathToLinux
+} from '../../../shared/file-access/wsl-paths'
 import type { CodexManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-home-paths'
 import { runWslProcess } from '../../wsl/execution/wsl-runner'
 import { assertOwnedHostCodexManagedHomePath } from './host-codex-managed-home-ownership'
 
 const WSL_MANAGED_HOME_TIMEOUT_MS = 5_000
+
+/** Create only the current guest user's account home. Never take over an existing directory. */
+export async function prepareWslCodexHome(
+  distro: string,
+  linuxPath: string,
+  accountId: string,
+  operation: 'create' | 'reauthenticate'
+): Promise<void> {
+  if (!/^[a-zA-Z0-9_-]+$/.test(accountId) || !distro || /[\\/]/.test(distro)) {
+    throw new Error('Invalid WSL Codex account location.')
+  }
+  const result = await runWslProcess({
+    distro,
+    loginPath: 'none',
+    shell: 'bash',
+    args: [linuxPath, accountId, operation, distro],
+    script: [
+      'set -euo pipefail',
+      'umask 077',
+      'test "${WSL_DISTRO_NAME,,}" = "${4,,}"',
+      'root="${HOME%/}/.local/share/mio/codex-accounts"',
+      'test "$1" = "$root/$2/home"',
+      'test ! -L "$root" && test ! -L "$root/$2" && test ! -L "$1" || exit 41',
+      'mkdir -p -- "$root"',
+      'if [ "$3" = create ]; then mkdir -- "$root/$2"; else mkdir -p -- "$root/$2"; fi',
+      'if [ "$3" = reauthenticate ] && [ -e "$1" ]; then exit 0; fi',
+      'mkdir -- "$1"',
+      'set -C',
+      'printf "%s\\n" "$2" > "$1/.mio-managed-home"'
+    ].join('\n'),
+    timeoutMs: WSL_MANAGED_HOME_TIMEOUT_MS
+  })
+  if (result.code !== 0 || result.timedOut) {
+    throw new Error(`Could not prepare the managed Codex home in WSL ${distro}.`)
+  }
+}
+
+/** Keep drvfs homes on the distro share and reject conflicting saved paths before any I/O. */
+export function managedWslCodexHomePath(account: CodexManagedAccount): string | null {
+  if (account.managedHomeRuntime === 'host') {
+    return null
+  }
+  const unc = parseWslUncPath(account.managedHomePath)
+  const distro = account.wslDistro?.trim() || unc?.distro
+  const linuxPath =
+    account.managedHomeRuntime === 'wsl' && account.managedHomePath.startsWith('/')
+      ? account.managedHomePath
+      : null
+  const path = unc?.linuxPath ?? windowsDrivePathToLinux(account.managedHomePath) ?? linuxPath
+  if (
+    !distro ||
+    /[\\/]/.test(distro) ||
+    !path ||
+    path.startsWith('//') ||
+    (unc && unc.distro.toLowerCase() !== distro.toLowerCase()) ||
+    (account.wslLinuxHomePath && account.wslLinuxHomePath !== path) ||
+    !/^[a-zA-Z0-9_-]+$/.test(account.id) ||
+    path.split('/').some((part) => part === '..' || part === '.') ||
+    !path.endsWith(`/.local/share/mio/codex-accounts/${account.id}/home`)
+  ) {
+    return null
+  }
+  return toWindowsWslUncPath(path, distro)
+}
 
 /** Runs a bash check in the distro, off the main thread and without the user's rc files; returns its fenced stdout. */
 export type ValidateWslPath = (distro: string, script: string) => Promise<string>
@@ -51,10 +119,14 @@ export class CodexManagedHomePath {
   }
 
   async ensureForReauthentication(account: CodexManagedAccount): Promise<string> {
-    const wslInfo = parseWslUncPath(account.managedHomePath)
-    if (wslInfo && process.platform === 'win32') {
+    if (account.managedHomeRuntime === 'wsl' || parseWslUncPath(account.managedHomePath)) {
+      const path = managedWslCodexHomePath(account)
+      const wslInfo = path && parseWslUncPath(path)
+      if (process.platform !== 'win32' || !path || !wslInfo) {
+        throw new Error('The Codex home does not belong to this WSL account.')
+      }
       await this.ensureExpectedWslHome(account, wslInfo)
-      return this.assert(account.managedHomePath, account.id)
+      return this.assert(path, account.id)
     }
 
     try {
@@ -79,6 +151,7 @@ export class CodexManagedHomePath {
       })
     }
     if (
+      (expectedAccountId !== undefined && !/^[a-zA-Z0-9_-]+$/.test(expectedAccountId)) ||
       !wslInfo.linuxPath.includes('/.local/share/mio/codex-accounts/') ||
       !wslInfo.linuxPath.endsWith('/home')
     ) {
@@ -116,34 +189,13 @@ export class CodexManagedHomePath {
   ): Promise<void> {
     if (
       account.managedHomeRuntime !== 'wsl' ||
-      account.wslDistro !== wslInfo.distro ||
+      account.wslDistro?.trim().toLowerCase() !== wslInfo.distro.toLowerCase() ||
       account.wslLinuxHomePath !== wslInfo.linuxPath ||
       !wslInfo.linuxPath.endsWith(`/.local/share/mio/codex-accounts/${account.id}/home`)
     ) {
       return
     }
-    const result = await runWslProcess({
-      distro: wslInfo.distro,
-      loginPath: 'none',
-      script: [
-        'set -euo pipefail',
-        `candidate=${quotePosixShell(wslInfo.linuxPath)}`,
-        `expected_marker=${quotePosixShell(account.id)}`,
-        'marker="$candidate/.mio-managed-home"',
-        'if [ -e "$candidate" ] && [ ! -f "$marker" ]; then exit 41; fi',
-        'if [ -f "$marker" ] && [ "$(cat "$marker")" != "$expected_marker" ]; then exit 42; fi',
-        'mkdir -p -- "$candidate"',
-        'printf "%s\\n" "$expected_marker" > "$marker"'
-      ].join('\n'),
-      shell: 'bash',
-      timeoutMs: WSL_MANAGED_HOME_TIMEOUT_MS
-    })
-    // Exit 41/42 refuses writing credentials into an unmarked or differently owned home.
-    if (result.code !== 0 || result.timedOut) {
-      throw new Error(
-        `Could not prepare the managed Codex home in WSL ${wslInfo.distro} for re-authentication.`
-      )
-    }
+    await prepareWslCodexHome(wslInfo.distro, wslInfo.linuxPath, account.id, 'reauthenticate')
   }
 
   private async assertWindowsWslPath(
@@ -157,16 +209,22 @@ export class CodexManagedHomePath {
           [
             'set -euo pipefail',
             `candidate=${quotePosixShell(wslInfo.linuxPath)}`,
+            `distro=${quotePosixShell(wslInfo.distro)}`,
+            'test "${WSL_DISTRO_NAME,,}" = "${distro,,}"',
             'managed_root="${HOME%/}/.local/share/mio/codex-accounts"',
-            'candidate_real=$(readlink -f -- "$candidate")',
+            'test ! -L "$managed_root" && test ! -L "${candidate%/*}" && test ! -L "$candidate" || exit 41',
+            'candidate_real=$(readlink -m -- "$candidate")',
+            'test ! -L "$candidate_real/.mio-managed-home"',
             'managed_root_real=$(readlink -f -- "$managed_root")',
             'test -f "$candidate_real/.mio-managed-home"',
+            'test "$(stat -c %h -- "$candidate_real/.mio-managed-home")" = 1',
             ...(expectedAccountId === undefined
               ? [
                   'case "$candidate_real" in "$managed_root_real"/*/home) printf "%s\\n" "$candidate_real" ;; *) exit 35 ;; esac'
                 ]
               : [
                   `expected_marker=${quotePosixShell(expectedAccountId)}`,
+                  'test "$candidate" = "$managed_root/$expected_marker/home"',
                   'test "$candidate_real" = "$managed_root_real/$expected_marker/home"',
                   'test "$(cat "$candidate_real/.mio-managed-home")" = "$expected_marker"',
                   'printf "%s\\n" "$candidate_real"'
@@ -177,7 +235,7 @@ export class CodexManagedHomePath {
       if (!canonicalLinuxPath) {
         throw new Error('Managed Codex home directory does not exist on disk.')
       }
-      return toWindowsWslPath(canonicalLinuxPath, wslInfo.distro)
+      return toWindowsWslUncPath(canonicalLinuxPath, wslInfo.distro)
     } catch (error) {
       throw new Error('Managed WSL Codex home is outside Mio account storage.', {
         cause: error

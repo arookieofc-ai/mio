@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { View, ScrollView, ActivityIndicator } from 'react-native'
+import { ScrollView, ActivityIndicator } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { ChevronLeft, RefreshCw } from 'lucide-react-native'
@@ -14,51 +14,27 @@ import {
 import { useRefreshHint } from '../query/refresh-hint'
 import { MobileAccountsLoadState } from './MobileAccountsLoadState'
 import { spacing } from '../theme/mobile-theme'
-import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { stylesSheet } from './mobile-accounts-screen-styles'
 import { useNow } from '../hooks/use-now'
-import { ClaudeIcon, OpenAIIcon } from '../components/icons/AgentIcons'
-import {
-  type ProviderKey,
-  getActiveProviderRateLimits,
-  getInactiveProviderUsage,
-  getSystemDefaultProviderUsage,
-  hasActiveProviderUsage
-} from './usage/usage-selectors'
-import { getProviderDisplayName } from '../../../src/shared/agent-usage/display/usage-provider-windows'
-import { ProviderUsageWindows } from './ProviderUsageWindows'
-import {
-  getActiveCodexAccountIdForRateLimitTarget,
-  getCodexResetCreditSummary
-} from './usage/codex-reset-credit'
-import { CodexResetCreditAction } from './usage/CodexResetCreditAction'
-import { UsageStatusNote } from './usage/UsageStatusNote'
+import type { ProviderKey } from './usage/usage-selectors'
 import { useCodexResetCreditAction } from './usage/use-codex-reset-credit-action'
 import { ConfirmModal } from '../components/sheets/ConfirmModal'
 import { TransientToast, useTransientToast } from '../components/feedback/TransientToast'
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton, NavBarButtonOnSheetContext } from '../components/nav-bar/NavBarButton'
-import { ListGroup, SectionHeader, ListRow } from '../components/list/ListGroup'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useMobileAccountsSnapshot } from './use-mobile-accounts-snapshot'
 import { ProviderAccountSections } from './provider-account-sections'
-import {
-  getManagedAccountInlineLabel,
-  getManagedAccountPrimaryLabel
-} from '../../../src/shared/agent-accounts/managed-account-display-names'
-import {
-  getCodexAccountDisplayDetail,
-  getCodexAccountDisplayLabel
-} from '../../../src/shared/agent-accounts/codex-account-display-label'
 import { useThemedStyles } from '../theme/themed-styles'
 import { ManageOnDesktopHint, useAccountsScreenSignIn } from './sign-in/use-accounts-screen-sign-in'
+import { ManagedProviderAccountSection } from './managed-provider-account-section'
+import { resolveProviderAccountSwitchRequest } from './provider-account-selection'
 
 type AccountsNotice = { title: string; message: string }
 
 // Use page ConfirmModal because RN Web Alert.alert is a no-op; Back must hand off to shell’s native stack.
 export function MobileAccountsScreen() {
-  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const router = useRouteHandoff()
@@ -166,26 +142,17 @@ export function MobileAccountsScreen() {
 
   const selectAccount = useCallback(
     async (provider: ProviderKey, accountId: string | null) => {
-      if (!client) {
+      if (!client || !snapshot) {
         return
       }
-      const codexTarget = provider === 'codex' ? snapshot?.rateLimits.codexTarget : null
-      if (provider === 'codex' && !codexTarget) {
+      const request = resolveProviderAccountSwitchRequest({ snapshot, provider, accountId, live })
+      if (!request) {
         return
       }
       setBusyAccountId(accountId ?? `${provider}:default`)
-      const method =
-        provider === 'claude'
-          ? 'accounts.selectClaude'
-          : codexTarget?.runtime === 'wsl'
-            ? 'accounts.selectCodexForTarget'
-            : 'accounts.selectCodex'
       const title = t('accounts.screen.switchFailed', 'Could not switch account')
       try {
-        // Use distinct WSL-targeted RPC: older hosts silently strip unknown fields, so version skew must fail before mutation.
-        const params =
-          codexTarget?.runtime === 'wsl' ? { accountId, target: codexTarget } : { accountId }
-        const res = await client.sendRequest(method, params)
+        const res = await client.sendRequest(request.method, request.params)
         if (!res.ok) {
           setNotice({ title, message: res.error.message })
         } else {
@@ -198,124 +165,8 @@ export function MobileAccountsScreen() {
         setBusyAccountId(null)
       }
     },
-    [client, refresh, snapshot, t]
+    [client, live, refresh, snapshot, t]
   )
-
-  const renderProviderSection = (provider: ProviderKey) => {
-    if (!snapshot) {
-      return null
-    }
-    const state = provider === 'claude' ? snapshot.claude : snapshot.codex
-    const activeAccountId =
-      provider === 'codex' && snapshot.codex.activeAccountIdsByRuntime
-        ? getActiveCodexAccountIdForRateLimitTarget(snapshot)
-        : state.activeAccountId
-    const activeUsage = getActiveProviderRateLimits(snapshot, provider)
-    const systemDefaultUsage = getSystemDefaultProviderUsage(snapshot, provider, activeAccountId)
-    const resetCredit =
-      provider === 'codex' ? getCodexResetCreditSummary(activeUsage, now, t) : null
-    const Icon = provider === 'claude' ? ClaudeIcon : OpenAIIcon
-    // Stored rows may name a selection or Codex target the desktop has since changed.
-    const switchBlocked = busyAccountId !== null || resettingCodex || !live
-    const spinner = <ActivityIndicator size="small" color={colors.textSecondary} />
-    return (
-      <View>
-        <SectionHeader
-          title={getProviderDisplayName(provider)}
-          icon={<Icon size={14} />}
-          first={provider === 'claude'}
-        />
-        <ListGroup>
-          {/* A blocked row drops its press instead of dimming, so the picked one keeps full contrast. */}
-          <ListRow
-            key="default"
-            title={t('accounts.screen.default', 'System default')}
-            subtitle={t('accounts.screen.agentLogin', "Use the agent's own login")}
-            detail={
-              hasActiveProviderUsage(systemDefaultUsage.limits) ? (
-                <ProviderUsageWindows
-                  limits={systemDefaultUsage.limits}
-                  now={now}
-                  isFetching={systemDefaultUsage.isFetching}
-                  showEmptyWindows
-                />
-              ) : undefined
-            }
-            accessory={busyAccountId === `${provider}:default` ? spinner : undefined}
-            selected={activeAccountId === null}
-            onPress={switchBlocked ? undefined : () => void selectAccount(provider, null)}
-          />
-          {state.accounts.map((account) => {
-            const isActive = activeAccountId === account.id
-            const inactiveEntry = !isActive
-              ? getInactiveProviderUsage(snapshot, provider, account.id)
-              : null
-            const usage = isActive ? activeUsage : (inactiveEntry?.rateLimits ?? null)
-            const isFetching =
-              (isActive && usage?.status === 'fetching') ||
-              (!isActive && inactiveEntry?.isFetching === true)
-            const title = getManagedAccountPrimaryLabel(account)
-            // Codex logins can share an email across workspaces; desktop tells them apart the same way.
-            const detail =
-              provider === 'codex' ? getCodexAccountDisplayDetail(account, state.accounts) : null
-            const signedOutRow = signIn.rowFor(provider, account, activeAccountId, snapshot)
-            const { signedOut, offerSignIn } = signedOutRow
-            return (
-              <ListRow
-                key={account.id}
-                title={title}
-                subtitle={
-                  [title === account.email ? null : account.email, detail, signedOutRow.note]
-                    .filter(Boolean)
-                    .join(' · ') || undefined
-                }
-                {...signedOutRow.props}
-                accessibilityLabel={signedOutRow.label(
-                  provider === 'codex'
-                    ? getCodexAccountDisplayLabel(account, state.accounts)
-                    : getManagedAccountInlineLabel(account)
-                )}
-                // A signed-out account has no usage to show until it signs in again.
-                detail={
-                  signedOut ? undefined : (
-                    <>
-                      <ProviderUsageWindows
-                        limits={usage}
-                        now={now}
-                        isFetching={isFetching}
-                        showEmptyWindows
-                      />
-                      {usage ? <UsageStatusNote limits={usage} /> : null}
-                    </>
-                  )
-                }
-                accessory={busyAccountId === account.id ? spinner : undefined}
-                selected={isActive}
-                onPress={
-                  offerSignIn
-                    ? () => signIn.start({ provider, accountId: account.id })
-                    : switchBlocked || isActive || signedOut
-                      ? undefined
-                      : () => void selectAccount(provider, account.id)
-                }
-              />
-            )
-          })}
-          {signIn.addRow(provider, state.accounts)}
-          {resetCredit && codexResetSupported && resetScope && connState === 'connected' ? (
-            <CodexResetCreditAction
-              key="codex-reset"
-              summary={resetCredit}
-              scopeLabel={resetScopeLabel}
-              busy={resettingCodex}
-              disabled={resettingCodex || busyAccountId !== null || connState !== 'connected'}
-              onPress={confirmCodexReset}
-            />
-          ) : null}
-        </ListGroup>
-      </View>
-    )
-  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -370,8 +221,29 @@ export function MobileAccountsScreen() {
                 onRetry={offlineBanner.retry}
               />
             ) : null}
-            {renderProviderSection('claude')}
-            {renderProviderSection('codex')}
+            {snapshot ? (
+              <>
+                {(['claude', 'codex'] as const).map((provider) => (
+                  <ManagedProviderAccountSection
+                    key={provider}
+                    provider={provider}
+                    snapshot={snapshot}
+                    now={now}
+                    live={live}
+                    busyAccountId={busyAccountId}
+                    codexResetSupported={codexResetSupported}
+                    codexResetting={resettingCodex}
+                    codexResetScopeLabel={resetScopeLabel}
+                    codexResetReady={resetScope !== null && connState === 'connected' && live}
+                    signIn={signIn}
+                    onSelect={(nextProvider, accountId) =>
+                      void selectAccount(nextProvider, accountId)
+                    }
+                    onConfirmCodexReset={confirmCodexReset}
+                  />
+                ))}
+              </>
+            ) : null}
             <ProviderAccountSections
               client={client}
               live={live}

@@ -76,7 +76,9 @@ export function CodexRestartStatusPrompt(): React.JSX.Element | null {
   )
 }
 
-export function AccountRuntimeToggle<TGroup extends { key: string; label: string }>({
+export function AccountRuntimeToggle<
+  TGroup extends { key: string; label: string; readOnly?: boolean }
+>({
   groups,
   value,
   onChange,
@@ -106,8 +108,9 @@ export function AccountRuntimeToggle<TGroup extends { key: string; label: string
               type="button"
               role="radio"
               aria-checked={active}
+              disabled={group.readOnly}
               onClick={() => onChange(group)}
-              className={`min-w-0 flex-1 rounded-sm px-2 py-1 text-center text-xs outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 ${
+              className={`min-w-0 flex-1 rounded-sm px-2 py-1 text-center text-xs outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 ${
                 active
                   ? 'bg-accent font-medium text-accent-foreground'
                   : 'text-muted-foreground hover:text-foreground'

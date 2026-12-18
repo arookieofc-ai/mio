@@ -10,7 +10,6 @@ import { PLUGIN_HANDLER_GROUPS } from '../plugins/plugin-handler-groups'
 import { HOST_HANDLER_GROUPS } from '../hosts/host-handler-groups'
 import { WORKTREE_HANDLER_GROUPS } from '../workspaces/worktree-handler-groups'
 import { MCP_HANDLER_GROUPS } from '../mcp/mcp-handler-groups'
-import { MAGPIE_HANDLER_GROUP } from '../magpie/magpie-handler-group'
 
 export type HandlerGroup = {
   name: string
@@ -284,6 +283,5 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     name: 'ports',
     keys: ['ports'],
     load: async () => (await import('../workspace-ports/ports.js')).PORTS_HANDLERS
-  },
-  MAGPIE_HANDLER_GROUP
+  }
 ]

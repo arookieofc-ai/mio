@@ -25,7 +25,7 @@ export type CodeReviewExcludedFile = {
   reason: CodeReviewExcludeReason
 }
 
-export type CodeReviewEngineKind = 'mio-magpie' | 'mio-agent' | 'external-ocr'
+export type CodeReviewEngineKind = 'mio-agent' | 'external-ocr'
 
 export type CodeReviewSummary = {
   engine: CodeReviewEngineKind

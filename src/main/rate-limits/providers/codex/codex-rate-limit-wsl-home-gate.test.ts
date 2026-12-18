@@ -62,4 +62,18 @@ describe('Codex quota poll home for a WSL account (E9)', () => {
     ).resolves.toEqual({ kind: 'skip' })
     expect(h.prepareForRateLimitFetch).not.toHaveBeenCalled()
   })
+
+  it.each([null, 'C:/Users/me/.codex'])(
+    'rejects a WSL reading that would use host auth (%s)',
+    async (path) => {
+      const h = harness(['Ubuntu'], () => path)
+      await expect(
+        resolveCodexRateLimitHomeUnlessStopped(
+          h.source,
+          { runtime: 'wsl', wslDistro: 'Ubuntu' },
+          h.deps
+        )
+      ).resolves.toEqual({ kind: 'skip' })
+    }
+  )
 })

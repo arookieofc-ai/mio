@@ -13,7 +13,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { agentMcpServerMergeKey } from '../../../shared/mcp/agent-mcp-config-entry'
-import { readAgentConfigText, writeAgentConfigIfUnchanged } from './agent-config-file-write'
+import {
+  publishManagedAgentConfig,
+  readAgentConfigText,
+  writeAgentConfigIfUnchanged
+} from './agent-config-file-write'
 import { discoverAgentMcpServers } from './agent-mcp-config-read'
 import { removeAgentMcpServerEntries } from './agent-mcp-config-removal'
 
@@ -106,6 +110,33 @@ it('puts back a config Mio held aside when it quit mid-publish', async () => {
 
   expect(await readAgentConfigText(config)).toBe('{ "mcpServers": { "mine": { "command": "m" } } }')
   expect(readdirSync(home)).toEqual(['mcp.json'])
+})
+
+it('publishes a staged config without exposing a second link', async () => {
+  const config = join(home, 'settings.json')
+  const staged = join(home, '.stage.tmp')
+  writeFileSync(config, 'before')
+  writeFileSync(staged, 'after')
+
+  expect(await publishManagedAgentConfig(config, staged, 'before')).toBe(true)
+  expect(readFileSync(config, 'utf8')).toBe('after')
+  expect(lstatSync(config).nlink).toBe(1)
+  expect(readdirSync(home)).toEqual(['settings.json'])
+})
+
+it('restores an interrupted hold before publishing another edit', async () => {
+  const config = join(home, 'settings.json')
+  const held = `${config}.mio-publishing`
+  const staged = join(home, '.stage.tmp')
+  writeFileSync(config, 'current')
+  writeFileSync(held, 'interrupted')
+  writeFileSync(staged, 'after')
+
+  expect(await publishManagedAgentConfig(config, staged, 'current')).toBe(true)
+  expect(readFileSync(config, 'utf8')).toBe('after')
+  const kept = readdirSync(home).find((name) => name.startsWith('settings.json.mio-kept-'))
+  expect(kept).toBeDefined()
+  expect(readFileSync(join(home, kept!), 'utf8')).toBe('interrupted')
 })
 
 it.skipIf(process.platform === 'win32')(

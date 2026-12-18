@@ -17,10 +17,6 @@ import {
   getSettingsTargetHostSelection,
   resolveSettingsTargetRepoId
 } from '../navigation/settings-project-list'
-import {
-  resolveMagpieAccountsNavigationTarget,
-  useMagpieAccountsActiveSectionRedirect
-} from '../magpie/use-magpie-accounts-redirect'
 import type { SettingsStoreModel } from './use-settings-store-model'
 import type { SettingsInteractionController } from './use-settings-interaction-controller'
 import {
@@ -74,8 +70,6 @@ export function useSettingsPageEffects(
     searchInputRef,
     shortcutsEscapeConfirmUntilRef
   } = interactions
-
-  useMagpieAccountsActiveSectionRedirect(model, interactions)
 
   useEffect(() => {
     if (activeSectionId !== 'general') {
@@ -206,17 +200,13 @@ export function useSettingsPageEffects(
       return
     }
 
-    const resolvedTarget = resolveMagpieAccountsNavigationTarget(
-      settingsNavigationTarget,
-      settingsHostScope.target
-    )
     const paneSectionId = getSettingsSectionId(
-      resolvedTarget.pane,
-      resolvedTarget.repoId,
+      settingsNavigationTarget.pane,
+      settingsNavigationTarget.repoId,
       repoIdToRepresentative,
-      resolvedTarget.sectionId
+      settingsNavigationTarget.sectionId
     )
-    if (resolvedTarget.intent === 'toggle' && activeSectionId === paneSectionId) {
+    if (settingsNavigationTarget.intent === 'toggle' && activeSectionId === paneSectionId) {
       clearSettingsTarget()
       void closeSettingsPageWithPromptGuard()
       return
@@ -251,16 +241,18 @@ export function useSettingsPageEffects(
       )
     }
     cancelSettingsListReveal()
-    consumeSettingsNavigation(resolvedTarget)
+    consumeSettingsNavigation(settingsNavigationTarget)
     // A newer navigation supersedes any focus an earlier deep link is still waiting to give.
     cancelPendingSettingsTargetFocus({ pendingFocusTargetRef, pendingFocusWatchRef })
     pendingNavSectionRef.current = paneSectionId
     pendingScrollTargetRef.current =
-      resolvedTarget.pane === 'bots' ? paneSectionId : (resolvedTarget.sectionId ?? paneSectionId)
-    if (resolvedTarget.focusFirstControl && resolvedTarget.sectionId) {
+      settingsNavigationTarget.pane === 'bots'
+        ? paneSectionId
+        : (settingsNavigationTarget.sectionId ?? paneSectionId)
+    if (settingsNavigationTarget.focusFirstControl && settingsNavigationTarget.sectionId) {
       holdSettingsTargetFocusRequest(
         { pendingFocusTargetRef, pendingFocusWatchRef },
-        resolvedTarget.sectionId
+        settingsNavigationTarget.sectionId
       )
     }
     setHighlightedSettingsTarget(

@@ -52,7 +52,7 @@ jobs:
           gh-token: ${{ github.token }}
       - name: Build Windows installer
         run: pnpm run build:tauri --bundles nsis
-      - name: Verify and stage installer
+      - name: Verify Windows NSIS payload and stage installer
         shell: bash
         run: |
           shopt -s nullglob
@@ -60,6 +60,10 @@ jobs:
           test "${#installers[@]}" -eq 1
           test -s "${installers[0]}"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+            tauri/scripts/verify-windows-nsis-installer.mjs \
+            --installer "${installers[0]}" \
+            --build-sha "$GITHUB_SHA"
           mkdir -p out/main-installers
           cp "${installers[0]}" out/main-installers/
           cd out/main-installers

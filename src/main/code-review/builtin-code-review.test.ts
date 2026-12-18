@@ -1,27 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { MagpieModelSummary } from '../../shared/magpie/magpie-types'
 import {
   capReviewNits,
   evaluateCodeReviewVerdict,
   parseBatchReviewOutput
 } from '../../shared/code-review/builtin-review-types'
 import { chunkReviewFiles, parseUnifiedDiffScope } from './diff-review-scope'
-import { selectHeterogeneousReviewModel } from './magpie-review-client'
-
-function model(id: string, ownedBy: string, reasoning = true): MagpieModelSummary {
-  return {
-    id,
-    displayName: id,
-    ownedBy,
-    magpieLabel: null,
-    reasoning,
-    reasoningLevels: [],
-    contextWindow: 200_000,
-    maxOutputTokens: 16_000,
-    toolCall: true,
-    modalities: ['text']
-  }
-}
 
 describe('parseUnifiedDiffScope', () => {
   it('excludes lockfiles/secrets/binary diffs and annotates new-file line numbers', () => {
@@ -142,28 +125,5 @@ describe('capReviewNits', () => {
     expect(capped.findings.filter((item) => item.severity === 'low')).toHaveLength(5)
     expect(capped.findings).toContain(blocking)
     expect(capped.omittedNits).toBe(2)
-  })
-})
-
-describe('selectHeterogeneousReviewModel', () => {
-  it('picks a strong model from a different family than the implementing agent', () => {
-    const models = [
-      model('claude-opus-4-6', 'anthropic'),
-      model('gpt-5-codex', 'openai'),
-      model('gemini-2.5-flash', 'google')
-    ]
-    const forClaude = selectHeterogeneousReviewModel(models, 'claude', 'claude-sonnet-4-6')
-    expect(forClaude).toEqual({
-      modelId: 'gpt-5-codex',
-      family: 'openai',
-      heterogeneous: true
-    })
-
-    const forCodex = selectHeterogeneousReviewModel(models, 'codex', 'gpt-5-codex')
-    expect(forCodex).toEqual({
-      modelId: 'claude-opus-4-6',
-      family: 'anthropic',
-      heterogeneous: true
-    })
   })
 })

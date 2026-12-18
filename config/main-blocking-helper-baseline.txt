@@ -20,7 +20,7 @@
 1 src/main/agent-hooks/installation/scripts/managed-hook-script-refresh.ts
 6 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts
 1 src/main/agent-hooks/wsl-relay/wsl-hook-relay-deps.ts
-3 src/main/agent-hooks/wsl-relay/wsl-hook-relay-launch.ts
+2 src/main/agent-hooks/wsl-relay/wsl-hook-relay-launch.ts
 2 src/main/agent-launch/trust/agent-trust-ownership-ledger.ts
 10 src/main/agent-launch/trust/agent-trust-presets.ts
 2 src/main/agent-launch/trust/agent-workspace-trust-spawn.ts
@@ -39,11 +39,9 @@
 2 src/main/ai-vault/scanners/devin/session-scanner-devin-db.ts
 1 src/main/ai-vault/scanners/hermes/session-scanner-hermes-sources.ts
 1 src/main/ai-vault/scanners/omp/omp-session-root.ts
-1 src/main/ai-vault/scanners/opencode/reader-transport/opencode-wsl-runtime-preparation.ts
 1 src/main/ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open.ts
 1 src/main/ai-vault/session-titles/session-title-resolver.ts
 6 src/main/antigravity/hook-service.ts
-1 src/main/antigravity/native-wsl-credentials.ts
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -94,7 +92,6 @@
 2 src/main/claude-accounts/profiles/setup/claude-profile-setup.ts
 1 src/main/claude-accounts/profiles/setup/claude-profile-sharing.ts
 1 src/main/claude-accounts/profiles/wsl/claude-profile-wsl-provision.ts
-1 src/main/claude-accounts/profiles/wsl/claude-profile-wsl-router.ts
 4 src/main/claude-accounts/selection/claude-account-selection.ts
 1 src/main/claude-accounts/service.ts
 1 src/main/claude-accounts/sign-in/claude-account-folder.ts
@@ -104,7 +101,7 @@
 2 src/main/claude/agent-view/agent-view-plugin.ts
 1 src/main/claude/agent-view/agent-view-service.ts
 1 src/main/claude/child-process/claude-agent-sdk-process-spawn.ts
-12 src/main/claude/configuration/claude-folder-trust-file.ts
+11 src/main/claude/configuration/claude-folder-trust-file.ts
 1 src/main/claude/conversation-naming/claude-naming-invocation.ts
 15 src/main/claude/hook-service.ts
 2 src/main/claude/hooks/claude-profile-hook-target.ts
@@ -122,16 +119,14 @@
 14 src/main/cli/launchers/linux-terminal-mio-cli-shim.ts
 1 src/main/cli/launchers/mio-cli-child-path.ts
 1 src/main/cli/launchers/this-app-mio-cli-launcher.ts # resolves this app's CLI launcher once per data folder per run (the Linux packaged shim check), for the MCP agent-file and terminal entries
-1 src/main/cli/wsl/wsl-cli-installer.ts
 1 src/main/cli/wsl/wsl-managed-cli.ts
 1 src/main/codex-accounts/credentials/codex-credential-absence-grace.ts
 3 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
-4 src/main/codex-accounts/legacy-wsl-auth-drain/legacy-wsl-runtime-auth-drain.ts
 3 src/main/codex-accounts/login/codex-login-session.ts # split: codex-login-spawn-environment carries 4 more; combined 7 does not exceed the pre-split upstream allowance of 10 (login-time only)
-4 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; spawn-env helpers were inside its upstream allowance of 10
+3 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; spawn-env helpers were inside its upstream allowance of 10
 2 src/main/codex-accounts/managed-homes/codex-config-mirror.ts
-5 src/main/codex-accounts/managed-homes/codex-managed-home-lifecycle.ts
-4 src/main/codex-accounts/managed-homes/codex-managed-home-path.ts
+1 src/main/codex-accounts/managed-homes/codex-managed-home-lifecycle.ts
+2 src/main/codex-accounts/managed-homes/codex-managed-home-path.ts
 2 src/main/codex-accounts/managed-homes/guest-codex-account-homes.ts
 5 src/main/codex-accounts/managed-homes/host-codex-managed-home-ownership.ts
 3 src/main/codex-accounts/runtime-home/credentials/runtime-home-service-auth-core.ts
@@ -147,7 +142,6 @@
 1 src/main/codex-accounts/runtime-home/runtime-home-service-paths.ts
 1 src/main/codex-accounts/runtime-home/runtime-home-service-sync.ts
 1 src/main/codex-accounts/runtime-home/wsl/runtime-home-service-wsl.ts
-1 src/main/codex-accounts/runtime-home/wsl/wsl-codex-auth-batch-reader.ts
 2 src/main/codex-accounts/service.ts
 10 src/main/codex-cli/command.ts
 1 src/main/codex/app-server/codex-app-server-connection.ts
@@ -186,7 +180,7 @@
 1 src/main/codex/history/journal-views/codex-cli-conversations.ts
 2 src/main/codex/history/resume/codex-legacy-session-resume.ts
 3 src/main/codex/history/resume/codex-session-resume-launch-preparation.ts
-2 src/main/codex/history/shared-store/wsl-codex-account-history.ts
+1 src/main/codex/history/shared-store/wsl-codex-account-history.ts
 3 src/main/codex/hooks/definitions/codex-hook-definition.ts
 8 src/main/codex/hooks/installation/codex-hook-launch-preparation.ts # unchanged from main: Off now routes its strip through the worker (strip runs on main only when the worker is down)
 1 src/main/codex/hooks/installation/codex-hook-local-install.ts # was 14 on main; the pass now runs on the trust worker, main keeps legacy cleanup and status
@@ -330,7 +324,7 @@
 4 src/main/git/command-runner/host-routing/wsl-command-resolution.ts
 2 src/main/git/command-runner/host-routing/wsl-drive-checkout-git-routing.ts
 2 src/main/git/command-runner/host-routing/wsl-git-read-environment.ts
-9 src/main/git/command-runner/host-routing/wsl-windows-checkout-git-probe.ts
+8 src/main/git/command-runner/host-routing/wsl-windows-checkout-git-probe.ts
 1 src/main/git/command-runner/hosted-cli/default-wsl-cli-fallback.ts
 2 src/main/git/command-runner/hosted-cli/gh-exec-file.ts
 2 src/main/git/command-runner/hosted-cli/gh-executable-absence-batch.ts
@@ -340,7 +334,6 @@
 2 src/main/git/command-runner/process-capture/exec-file-capture.ts
 2 src/main/git/command-runner/process-capture/windows-abandoned-root-retirement.ts # Both identity checks share the cached Windows addon load. The fresh process snapshot runs asynchronously after exit or PID reuse.
 3 src/main/git/command-runner/process-capture/windows-pid-signal-admission.ts # one-shot: both Windows helpers reach the addon file read once on first load (cached); the per-PID check then opens one process (microseconds)
-1 src/main/git/command-runner/process-capture/wsl-process-group-termination.ts
 18 src/main/git/repositories/discovery/repo-detection.ts # main-checkout root lookup moved here from local-repo-registration.ts, which dropped to 1
 16 src/main/git/repositories/discovery/repo-git-marker-scan.ts
 3 src/main/git/worktrees/content-paths/worktree-shared-directories.ts
@@ -364,8 +357,6 @@
 1 src/main/ipc/filesystem/watcher-process/supervision/parcel-watcher-supervisor-subscribe.ts
 2 src/main/ipc/preflight/preflight-command-exec.ts
 1 src/main/ipc/preflight/preflight-local-env.ts
-1 src/main/ipc/preflight/preflight-wsl-agent-detection.ts
-1 src/main/ipc/preflight/preflight-wsl-command.ts
 8 src/main/ipc/pty/host-env/assembly.ts
 6 src/main/ipc/pty/host-env/codex-home.ts
 2 src/main/ipc/pty/host-env/opencode-config.ts
@@ -414,7 +405,6 @@
 1 src/main/mcp-servers/mcp-shared-process-servers.ts # a shared server's relay request reads the host list as a launch does; only its one-time inline-header migration is synchronous
 1 src/main/mcp-servers/session-mcp-at-rest.ts # /mcp tray reads for a chat its agent can't list: one credential store read for the host list's sign-ins, as mcpServers.list does
 2 src/main/mcp-servers/session-mcp-launch.ts # per chat launch and turn: the bot launch read of its tools file and its revision check (moved from bot-structured-session-wiring.ts)
-1 src/main/mcp-servers/terminal/terminal-mcp-cli-support.ts # runWslProcess for a WSL CLI's --help/--version probe, once per CLI and distro per 10 minutes
 1 src/main/mcp-servers/terminal/terminal-mcp-launch.ts # the stale-terminal count reads the host list once per count (after an MCP edit or a host start), in place of one read per terminal
 1 src/main/mcp-servers/terminal/terminal-mcp-servers.ts # wslGuestMioLauncher: the managed WSL CLI launcher, resolved once per data folder per run
 3 src/main/mcp-servers/terminal/terminal-mcp-wsl-servers.ts # resolves the managed WSL CLI launcher (getManagedWslCliDir) once per data folder per run; settleWslAutomountRoot reads a distro mount root once per distro start (cached after)
@@ -513,7 +503,6 @@
 2 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
 2 src/main/omp/omp-transcript-import.ts
-1 src/main/opencode/model-launch/opencode-launch-capabilities.ts
 1 src/main/opencode/model-launch/opencode-launch-model-context.ts
 2 src/main/opencode/opencode-private-server.ts
 2 src/main/opencode/opencode-pty-launch.ts
@@ -525,7 +514,6 @@
 1 src/main/opencode/status-hooks/overlay-dir-gc-lifecycle.ts
 3 src/main/opencode/status-hooks/overlay-dir-gc.ts
 1 src/main/opencode/text-tasks/wsl/opencode-wsl-text-task-entry.ts
-1 src/main/opencode/text-tasks/wsl/opencode-wsl-text-task.ts
 7 src/main/persistence/loading-store/profile-loading/loaded-state-parsing.ts
 2 src/main/persistence/loading-store/profile-loading/prepare-loaded-terminal-settings.ts
 1 src/main/persistence/loading-store/project-catalog/repo-lifecycle-operations.ts
@@ -654,7 +642,6 @@
 3 src/main/pty/shell-startup/zsh-wrapper-dir-ownership.ts
 2 src/main/qoder/workspace-trust.ts
 3 src/main/qwen-code/workspace-trust.ts # Qwen fresh-launch trust (#43989): sync read-modify-write like qoder/workspace-trust.ts so concurrent launches and the sync Qwen hook install cannot lose entries
-1 src/main/rate-limits/providers/antigravity/antigravity-usage-fetcher.ts
 7 src/main/rate-limits/providers/codex/codex-fetcher.ts
 4 src/main/rate-limits/providers/codex/codex-rpc-rate-limit-probe.ts
 1 src/main/rate-limits/providers/grok/grok-fetcher.ts
@@ -831,12 +818,8 @@
 1 src/main/runtime/workspaces/workspace-removal-target.ts
 2 src/main/skills/cloud/skill-cloud-auth.ts
 1 src/main/skills/cloud/skill-cloud-package-service.ts
-1 src/main/skills/discovery/claude-plugin-skill-sources-wsl.ts
 1 src/main/skills/discovery/skill-discovery-sources.ts
-1 src/main/skills/discovery/skill-discovery-wsl.ts
-1 src/main/skills/filesystem/skill-wsl-install-filesystem.ts
-2 src/main/skills/providers/skill-provider-runtime-roots.ts
-1 src/main/skills/providers/skill-wsl-provider-detection.ts
+1 src/main/skills/providers/skill-provider-runtime-roots.ts
 1 src/main/speech/dictation-cleanup-service.ts
 4 src/main/speech/stt-gpu-failure-marker.ts
 1 src/main/speech/stt-session-prewarm.ts
@@ -885,7 +868,6 @@
 4 src/main/text-generation/failures/source-control-agent-failure.ts
 1 src/main/text-generation/models/commit-message-model-discovery-policy.ts
 4 src/main/text-generation/models/commit-message-model-discovery.ts
-1 src/main/text-generation/policies/source-control-read-only-policy.ts
 1 src/main/text-generation/requests/jira-issue-summary-requests.ts
 14 src/main/updater/linux-package/appimage-descriptor.ts # AppImage startup binds identity and extraction to one O_NOFOLLOW descriptor.
 10 src/main/updater/linux-package/appimage-runtime-identity.ts
@@ -899,7 +881,7 @@
 3 src/main/worker-threads/forked-child-entry-path.ts
 2 src/main/worker-threads/worker-send-ledger.ts
 2 src/main/workspace-hooks/hook-mio-cli-env.ts
-4 src/main/workspace-hooks/hooks.ts
+3 src/main/workspace-hooks/hooks.ts
 3 src/main/workspace-hooks/issue-command-file.ts
 1 src/main/workspace-hooks/worktree-runner-script.ts
 6 src/main/workspaces/catalog/folder-repo-git-conversion.ts
@@ -922,19 +904,12 @@
 2 src/main/wsl/discovery/wsl-distro-holder.ts
 1 src/main/wsl/discovery/wsl-registered-distro-fallback.ts
 2 src/main/wsl/execution/wsl-exe-process.ts
-3 src/main/wsl/execution/wsl-guest-environment.ts
-1 src/main/wsl/execution/wsl-guest-node-helper.ts
-1 src/main/wsl/execution/wsl-guest-pane-processes.ts
-1 src/main/wsl/execution/wsl-interop-health.ts
 2 src/main/wsl/execution/wsl-interop-spawn-directory.ts
-4 src/main/wsl/execution/wsl-runner.ts
 2 src/main/wsl/filesystem/unc-path-access.ts
 3 src/main/wsl/filesystem/wsl-automount-root.ts
 1 src/main/wsl/filesystem/wsl-drive-project-new-default.ts
-1 src/main/wsl/filesystem/wsl-guest-drive-path.ts
 8 src/main/wsl/filesystem/wsl-guest-windows-drive-path.ts
 1 src/main/wsl/filesystem/wsl-unc-delete.ts
-1 src/main/wsl/history/wsl-fish-history-cleanup.ts
 1 src/main/wsl/host-lifecycle/wsl-host-account-migration.ts # per user Connect of an unpinned host after a mismatch: one root wsl.exe transport; its only sync step is the cached wsl.exe existsSync
 5 src/main/wsl/host-lifecycle/wsl-host-kept-for-peers.ts
 2 src/main/wsl/host-lifecycle/wsl-host-removal.ts

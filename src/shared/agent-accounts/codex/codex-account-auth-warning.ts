@@ -4,6 +4,7 @@ import type {
 } from '../../agent-usage/rate-limits/rate-limit-types'
 import type { CodexSystemDefaultIdentity } from '../managed-account-types'
 import { isCodexAuthError } from './codex-auth-errors'
+import { accountDistroKey } from '../runtime-selection'
 
 type AccountRuntime = {
   runtime: 'host' | 'wsl'
@@ -22,7 +23,9 @@ export function codexRateLimitTargetMatchesAccountRuntime(
   if (runtime.runtime === 'host') {
     return true
   }
-  return !runtime.wslDistro || target.wslDistro === runtime.wslDistro
+  return (
+    !runtime.wslDistro || accountDistroKey(target.wslDistro) === accountDistroKey(runtime.wslDistro)
+  )
 }
 
 /** The parts of a usage read this verdict looks at, so a client's own decoded copy fits too. */

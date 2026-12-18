@@ -21,8 +21,6 @@ import {
 } from '../usage/use-owner-usage-rate-limits'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
 import { useTranslate } from '@/i18n/use-translate'
-import { getCachedMagpieAvailability } from '@/runtime/magpie/magpie-availability'
-import { MAGPIE_ACCOUNTS_SECTION_ID } from '@/components/settings/magpie/magpie-search'
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
   const t = useTranslate()
@@ -233,16 +231,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
       return
     }
     setUsageMenuOpen(false)
-    if (getCachedMagpieAvailability(hostScope)) {
-      openSettingsTarget({
-        pane: 'magpie',
-        repoId: null,
-        sectionId: MAGPIE_ACCOUNTS_SECTION_ID,
-        hostScope
-      })
-      openSettingsPage()
-      return
-    }
     openSettingsTarget({
       pane: 'accounts',
       repoId: null,

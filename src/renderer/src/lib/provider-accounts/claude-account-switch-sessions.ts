@@ -16,6 +16,7 @@ import {
   warnUncheckedSessions
 } from './claude-account-switch-toasts'
 import { getClaudeAccountLabel } from './claude-account-label'
+import { requireWslAccountDistro } from './account-runtime-label'
 import {
   createAccountSwitchPromptStore,
   currentPtyIds,
@@ -120,11 +121,20 @@ export async function handleRunningClaudeSessionsAfterSwitch(args: {
           return undefined
         }
         // Answers the Ask the server left open; it does nothing once a later switch has replaced it.
+        const wslDefault = args.target.runtime === 'wsl' && after.accountId === null
         const reply = await callRuntimeRpc<ClaudeAccountSelectResult>(
           owner,
-          'accounts.selectClaude',
+          wslDefault ? 'accounts.selectClaudeForTarget' : 'accounts.selectClaude',
           {
             accountId: after.accountId,
+            ...(wslDefault
+              ? {
+                  target: {
+                    runtime: 'wsl',
+                    wslDistro: requireWslAccountDistro(args.target.wslDistro)
+                  }
+                }
+              : {}),
             runningSessions: 'restart',
             answersAsk: true,
             ...(hostMove?.askId ? { answersAskId: hostMove.askId } : {})

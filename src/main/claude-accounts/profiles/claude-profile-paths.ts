@@ -75,7 +75,7 @@ function ownershipRecord(
   return JSON.stringify({ version, accountId, runtime, distro })
 }
 
-function comparableOwnershipRecord(
+export function comparableOwnershipRecord(
   version: unknown,
   accountId: unknown,
   runtime: unknown,

@@ -192,6 +192,12 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       }
       throw new Error(missingWslCodexHome.error ?? 'Codex home unavailable')
     }
+    const home = await this.resolveCodexHome(codexTarget)
+    const readingAccount =
+      !home.skip && home.homePath === codexHomePath ? home.readingAccount : undefined
+    if (readingAccount?.apiAccount) {
+      throw new Error('Codex API accounts do not have reset credits.')
+    }
     try {
       const outcome = await consumeCodexRateLimitResetCredit({
         codexHomePath,
@@ -200,6 +206,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
       const state = await this.fetchCodexResetResultState(
         codexTarget,
         codexHomePath,
+        readingAccount,
         scopedStateBeforeReset,
         outcome
       )

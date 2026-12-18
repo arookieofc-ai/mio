@@ -36,6 +36,7 @@ export type AccountsPaneProps = {
 export type ProviderAccountAction =
   | 'idle'
   | 'adding'
+  | `edit:${string}`
   | `reauth:${string}`
   | `remove:${string}`
   | `select:${string}`
@@ -95,6 +96,9 @@ export type AccountsPaneSectionModel = {
   accountRuntime: LocalAccountRuntime
   accountRuntimeSentenceLabel: string
   accountRuntimeUnavailable: boolean
+  apiAccountsAvailable: boolean
+  openApiAccountEditor: (provider: 'claude' | 'codex') => void
+  editApiAccount: (provider: 'claude' | 'codex', accountId: string) => Promise<void>
   accountVisibilityOptions: ProviderAccountVisibilityOptions
   claudeAccounts: ClaudeRateLimitAccountsState
   claudeAction: ProviderAccountAction

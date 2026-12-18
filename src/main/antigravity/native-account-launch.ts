@@ -11,7 +11,6 @@ import {
   assertHostCredentialAuthority
 } from './agy-launch-credential-authority'
 import { noteAgyTerminalAuthority } from './agy-terminal-authority'
-import { isMagpieAccountAuthorityActive } from '../magpie/magpie-account-precedence'
 
 function deleteEnvKeys(
   env: NodeJS.ProcessEnv,
@@ -88,9 +87,6 @@ export async function prepareAntigravityAccountForLaunch(args: {
   // agy with AGY_ADC_AUTH uses gcloud credentials and ignores the host Google login.
   if (agent !== 'antigravity' || envSelectsAgyAdcAuth(env)) {
     return undefined
-  }
-  if (isMagpieAccountAuthorityActive()) {
-    return AGY_HOST_SELECTION.current() ?? ''
   }
   const path = getAntigravityAccountVaultPath()
   if (!(await credentialFileExists(path))) {

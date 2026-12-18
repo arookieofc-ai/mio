@@ -41,6 +41,7 @@ export function ProviderAccountOrderList<
   const [saving, startTransition] = useTransition()
   const [visibleIds, showOrder] = useOptimistic(savedIds, (_previous, next: string[]) => next)
   const canReorder =
+    !model.accountRuntimeUnavailable &&
     model.accountOrderScopeKey !== undefined &&
     model.accountOrderRosterOwner?.[provider] === model.accountOrderScopeKey &&
     (!environmentId || remote.setting.state === 'ready')

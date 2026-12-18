@@ -4,6 +4,7 @@ import type {
   RateLimitWindow
 } from '../../agent-usage/rate-limits/rate-limit-types'
 import type { CodexManagedAccountSummary } from '../managed-account-types'
+import { resolveAccountRuntimeSelection } from '../runtime-selection'
 
 export type CodexResetCreditExpectedScope = {
   target: RateLimitRuntimeTarget
@@ -16,7 +17,7 @@ type BuildCodexResetCreditExpectedScopeOptions = {
   target: RateLimitRuntimeTarget
   account: Pick<
     CodexManagedAccountSummary,
-    'id' | 'managedHomeRuntime' | 'wslDistro' | 'updatedAt'
+    'id' | 'managedHomeRuntime' | 'wslDistro' | 'updatedAt' | 'apiAccount'
   > | null
   limits: ProviderRateLimits | null
 }
@@ -55,7 +56,11 @@ export function buildCodexResetCreditExpectedScope({
   account,
   limits
 }: BuildCodexResetCreditExpectedScopeOptions): CodexResetCreditExpectedScope | null {
-  if (!account || limits?.provider !== 'codex') {
+  if (!account || account.apiAccount || limits?.provider !== 'codex') {
+    return null
+  }
+  const reading = limits.usageMetadata?.readingAccount
+  if (reading && (reading.apiAccount || reading.accountId !== account.id)) {
     return null
   }
   if ((limits.rateLimitResetCredits?.availableCount ?? 0) <= 0) {
@@ -84,7 +89,7 @@ export function buildCodexResetCreditExpectedScope({
       !targetDistro ||
       targetDistro.length > 255 ||
       accountRuntime !== 'wsl' ||
-      accountDistro !== targetDistro
+      accountDistro?.toLowerCase() !== targetDistro.toLowerCase()
     ) {
       return null
     }
@@ -128,8 +133,11 @@ export function getActiveCodexAccountIdForRateLimitTarget(
   if (target.runtime === 'host') {
     return target.wslDistro === null ? selection.host : null
   }
-  const distro = target.wslDistro?.trim()
-  return distro ? (selection.wsl[distro] ?? null) : null
+  if (!target.wslDistro?.trim()) {
+    return null
+  }
+  const resolved = resolveAccountRuntimeSelection(selection, target)
+  return resolved.kind === 'selected' ? resolved.accountId : null
 }
 
 /** Scope a reset to the account a host's accounts snapshot shows usage for. */

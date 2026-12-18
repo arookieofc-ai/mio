@@ -10,10 +10,10 @@ import type { AcpAccountBinding } from '../../acp/launch/acp-account-binding'
 
 type AccountReader = Pick<
   ManagedDataAccountService,
-  'list' | 'restoreOriginalEnvironment' | 'environmentForAccount'
+  'list' | 'restoreOriginalEnvironment' | 'environmentForAccount' | 'transcriptEnvironment'
 >
 
-function restoredEnvironment(
+export function restoredOpenCodeEnvironment(
   environment: NodeJS.ProcessEnv,
   managedAccounts: Pick<AccountReader, 'restoreOriginalEnvironment'>
 ): Record<string, string | undefined> {
@@ -43,21 +43,21 @@ export function resolveStructuredOpenCodeAccountHome(input: {
 }): OpenCodeAgentSessionAccountHome {
   const selected = input.managedAccounts.list('opencode').activeAccountId
   if (selected) {
-    input.managedAccounts.environmentForAccount('opencode', selected)
+    input.managedAccounts.transcriptEnvironment('opencode', selected)
     return { kind: 'opencode', locator: { kind: 'managed', managedProfileId: selected } }
   }
   return { kind: 'opencode', locator: { kind: 'unmanaged' } }
 }
 
 /** Resolve on the current host and apply after inherited overlays. */
-export function environmentForStructuredOpenCodeAccountHome(
+export async function environmentForStructuredOpenCodeAccountHome(
   binding: OpenCodeAgentSessionAccountHome,
   input: {
     managedAccounts: Pick<AccountReader, 'environmentForAccount' | 'restoreOriginalEnvironment'>
     baseEnvironment: NodeJS.ProcessEnv
   }
-): Record<string, string> {
-  const environment = restoredEnvironment(input.baseEnvironment, input.managedAccounts)
+): Promise<Record<string, string>> {
+  const environment = restoredOpenCodeEnvironment(input.baseEnvironment, input.managedAccounts)
   const locator = binding.locator
   if (locator.kind === 'unmanaged') {
     return definedEnvironment(environment)
@@ -68,7 +68,7 @@ export function environmentForStructuredOpenCodeAccountHome(
   delete environment.OPENCODE_AUTH_CONTENT
   return {
     ...definedEnvironment(environment),
-    ...input.managedAccounts.environmentForAccount('opencode', locator.managedProfileId)
+    ...(await input.managedAccounts.environmentForAccount('opencode', locator.managedProfileId))
   }
 }
 

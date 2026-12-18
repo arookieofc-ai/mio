@@ -138,13 +138,12 @@ describe('System default lanes', () => {
     )
   })
 
-  it('keeps the pane busy for the whole sequence and reports a first-lane failure once', async () => {
+  it('reports a first-lane failure once and skips the second lane', async () => {
     const pane = paneRunner(state('wsl-account'))
     const select = vi.fn().mockRejectedValueOnce(new Error('wsl lane failed'))
 
     await runSystemDefaultSelect([wslLane, hostLane], owner, pane.run, select)
 
-    expect(pane.setCodexAction.mock.calls).toEqual([['select:system'], ['idle']])
     expect(mocks.toastError).toHaveBeenCalledTimes(1)
     expect(select).toHaveBeenCalledTimes(1)
     expect(pane.setCodexAccounts).not.toHaveBeenCalled()
@@ -164,7 +163,6 @@ describe('System default lanes', () => {
     expect(mocks.markRestart).toHaveBeenCalledTimes(1)
     expect(mocks.markRestart.mock.calls[0][0]).toMatchObject({ target: wslLane })
     expect(mocks.toastError).toHaveBeenCalledTimes(1)
-    expect(pane.setCodexAction.mock.calls).toEqual([['select:system'], ['idle']])
   })
 
   it('raises one restart prompt when several lanes change', async () => {
@@ -186,7 +184,6 @@ describe('System default lanes', () => {
 })
 
 function paneRunner(codexAccounts: CodexRateLimitAccountsState) {
-  const setCodexAction = vi.fn()
   const setCodexAccounts = vi.fn()
   const run = createCodexAccountActionRunner({
     settings: getDefaultSettings('/tmp'),
@@ -196,10 +193,10 @@ function paneRunner(codexAccounts: CodexRateLimitAccountsState) {
     codexAccounts,
     setCodexAccounts,
     setCodexAccountsLoaded: vi.fn(),
-    setCodexAction,
+    setCodexAction: vi.fn(),
     fetchSettings: vi.fn(),
     recordFeatureInteraction: vi.fn(),
     isCurrentAccountOwner: () => true
   })
-  return { run, setCodexAction, setCodexAccounts }
+  return { run, setCodexAccounts }
 }

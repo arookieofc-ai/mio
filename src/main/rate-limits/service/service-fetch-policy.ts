@@ -93,6 +93,9 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
     fresh: ProviderRateLimits,
     previous: ProviderRateLimits | null
   ): ProviderRateLimits {
+    if (fresh.status === 'unavailable' && fresh.usageMetadata?.credentialSource === 'api-key') {
+      return fresh
+    }
     if (!this.isClaudeOAuthUsageEnabled()) {
       return this.claudeUsageWithoutOAuth()
     }
@@ -118,6 +121,11 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
       claudeGeneration !== this.claudeFetchGeneration ||
       !this.isSameClaudeTarget(claudeTarget, this.claudeFetchTarget)
     ) {
+      return
+    }
+    if (authPreparation?.readingAccount?.apiAccount) {
+      this.liveClaudeUsage = null
+      this.lastClaudeAuthSnapshot = null
       return
     }
     const snapshot = {
@@ -156,7 +164,9 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
       })
       return
     }
-    const previous = this.state.claude
+    const current = this.state.claude
+    const provenance = current?.usageMetadata?.authProvenance ?? 'system'
+    const previous = provenance === snapshot.provenance ? current : null
     const now = Date.now()
     // An idle session's older snapshot must not roll back newer account usage.
     const keepIfNewer = (
@@ -177,8 +187,6 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
     }
     // Kept snapshots can outlive a reset; never relabel a past-reset window as live.
     const inherited = previous ? withoutResetWindows(previous, now) : null
-    // Statusline posts carry no plan; keep the one read for this same login, with its account.
-    const sameLogin = inherited?.usageMetadata?.authProvenance === snapshot.provenance
     // Partial statusline payloads leave unreported windows unchanged.
     const session = freshSession ?? inherited?.session ?? null
     const weekly = freshWeekly ?? inherited?.weekly ?? null
@@ -230,7 +238,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
         // Statusline lacks Fable scope and credits; retain the latest OAuth values.
         fableWeekly: inherited?.fableWeekly ?? null,
         extraUsage: inherited?.extraUsage ?? null,
-        ...(sameLogin && inherited.planType ? { planType: inherited.planType } : {}),
+        ...(inherited?.planType ? { planType: inherited.planType } : {}),
         updatedAt: Date.now(),
         error: null,
         status: 'ok',
@@ -240,7 +248,7 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
           credentialSource: previous?.usageMetadata?.credentialSource,
           retryAtMs: previous?.usageMetadata?.retryAtMs,
           authProvenance: snapshot.provenance,
-          ...(sameLogin && inherited.usageMetadata?.readingAccount
+          ...(inherited?.usageMetadata?.readingAccount
             ? { readingAccount: inherited.usageMetadata.readingAccount }
             : {})
         }

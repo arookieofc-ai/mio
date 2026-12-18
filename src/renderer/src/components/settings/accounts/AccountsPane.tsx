@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLatestRef } from '@/hooks/useLatestRef'
+import { useMountedRef } from '@/hooks/useMountedRef'
 import { withManagedAccountDisplayNames } from '../../../../../shared/agent-accounts/managed-account-display-names'
 import type { CodexConfigSyncStatus } from '../../../../../shared/agent-accounts/codex/codex-config-sync-types'
 import { useObservedAccountPlans } from './use-observed-account-plans'
@@ -54,6 +54,8 @@ import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { useUsageHostSettings } from './usage/use-usage-host-settings'
 import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSection'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
+import { useApiAccountEditor } from './providers/api-account-editor'
+import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
 
 export function AccountsPane({
   settings,
@@ -93,11 +95,12 @@ export function AccountsPane({
   // Route all account actions to the Settings-selected owner, independent of focused host (#7973).
   const accountOwner = hostScope.target
   const isRemoteAccountScope = accountOwner.kind === 'environment'
+  const webClient = isWebClientLocation()
   const scopeEnvironmentId = runtimeTargetEnvironmentId(hostScope.target)
-  // Late select/remove results belong to their original owner, not the newly shown host.
+  // The settings page keys this pane by owner, even when returning to the same host.
   const accountOwnerKey = getProviderAccountsOwnerKey(accountOwner)
-  const currentAccountOwnerKeyRef = useLatestRef(accountOwnerKey)
-  const isCurrentAccountOwner = (): boolean => currentAccountOwnerKeyRef.current === accountOwnerKey
+  const mounted = useMountedRef()
+  const isCurrentAccountOwner = (): boolean => mounted.current
   // Keep real names separate so scope labels cannot interpolate prose fallbacks.
   const remoteServerName = isRemoteAccountScope
     ? (runtimeEnvironments.find((environment) => environment.id === scopeEnvironmentId)?.name ??
@@ -116,7 +119,7 @@ export function AccountsPane({
   const localAccountRuntimeSentenceLabel = getRuntimeSentenceLabel(localAccountRuntime)
   // Reassure desktop users that remote scope did not delete local accounts (#8186); web clients cannot switch back to local accounts.
   const remoteAccountScopeNotice =
-    isRemoteAccountScope && !isWebClientLocation() ? (
+    isRemoteAccountScope && !webClient ? (
       <ProviderHostScopeControl
         labelPrefix={t('auto.components.settings.AccountsPane.accountScopePrefix', 'Account scope')}
         scope={getRemoteAccountsPaneScope(remoteServerName, t)}
@@ -133,8 +136,12 @@ export function AccountsPane({
     setClaudeAccounts,
     ownerUsage,
     rosterOwner,
+    accountRosterStatus,
     reload: reloadAccountRoster
   } = useAccountsPaneRoster(scopeEnvironmentId)
+  const accountRuntimeUnavailable =
+    accountRosterStatus !== 'ready' ||
+    (!isRemoteAccountScope && localAccountRuntime.unavailable === true)
   const [codexAction, setCodexAction] = useState<ProviderAccountAction>('idle')
   const [claudeAction, setClaudeAction] = useState<ProviderAccountAction>('idle')
   const claudeSectionShown = matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
@@ -161,7 +168,11 @@ export function AccountsPane({
   // Capture runtime slots at dialog opening; roster updates could remove the slot needed for restart diffs.
   const [removeCodexTarget, setRemoveCodexTarget] = useState<RemoveAccountTarget | null>(null)
   const [removeClaudeTarget, setRemoveClaudeTarget] = useState<RemoveAccountTarget | null>(null)
-  const renameSelection = useAccountRowRenameSelection(accountOwnerKey, accountRuntime)
+  const renameSelection = useAccountRowRenameSelection(
+    accountOwnerKey,
+    accountRuntime,
+    accountRuntimeUnavailable
+  )
   const [renamingAccountKeys, setRenamingAccountKeys] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -176,31 +187,33 @@ export function AccountsPane({
     providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
   const activeCodexAccountId = getProviderAccountActiveIdForView(codexAccounts, accountRuntime)
+  const activeCodexAccount = codexAccounts.accounts.find(
+    (account) => account.id === activeCodexAccountId
+  )
+  const activeCodexIsApiAccount = activeCodexAccount?.apiAccount === true
   const systemCodexActive = isSystemDefaultActive(
     codexAccounts,
     visibleCodexAccounts,
     accountRuntime,
     accountVisibilityOptions
   )
-  const systemClaudeActive = isSystemDefaultActive(
-    claudeAccounts,
-    visibleClaudeAccounts,
-    accountRuntime,
-    accountVisibilityOptions
-  )
+  const systemClaudeActive =
+    getProviderAccountActiveIdForView(claudeAccounts, accountRuntime) === null
   // System identity reflects the host’s ~/.codex; per-distro WSL uses generic copy.
   const systemCodexIdentity =
     accountRuntime.runtime === 'host' ? codexAccounts.systemDefault : undefined
   // Desktop rate-limit polls cannot describe remote-owned auth warnings.
   const activeCodexAuthWarning = codexAccountsLoaded
-    ? getCodexAccountAuthWarning({
-        limits: isRemoteAccountScope ? null : codexRateLimits,
-        target: codexRateLimitTarget,
-        runtime: accountRuntime,
-        activeAccountId: activeCodexAccountId,
-        accountId: activeCodexAccountId,
-        authKind: activeCodexAccountId === null ? systemCodexIdentity?.authKind : undefined
-      })
+    ? activeCodexIsApiAccount
+      ? null
+      : getCodexAccountAuthWarning({
+          limits: isRemoteAccountScope ? null : codexRateLimits,
+          target: codexRateLimitTarget,
+          runtime: accountRuntime,
+          activeAccountId: activeCodexAccountId,
+          accountId: activeCodexAccountId,
+          authKind: activeCodexAccountId === null ? systemCodexIdentity?.authKind : undefined
+        })
     : null
   // An unusable ~/.codex leaves the mirror serving stale settings; surface why edits are ignored.
   const [codexConfigSync, setCodexConfigSync] = useState<CodexConfigSyncStatus | null>(null)
@@ -214,12 +227,11 @@ export function AccountsPane({
     return watchCodexConfigSyncStatus(setCodexConfigSync)
     // Selection changes choose a different mirrored home; refetch rather than describe the previous account.
   }, [isRemoteAccountScope, accountRuntime.runtime, activeCodexAccountId, codexAccountsLoaded])
-  const codexConfigSyncWarning = getCodexConfigSyncWarning(codexConfigSync)
+  const codexConfigSyncWarning = activeCodexIsApiAccount
+    ? null
+    : getCodexConfigSyncWarning(codexConfigSync)
   const systemCodexMissingSignIn = activeCodexAuthWarning === 'missing-sign-in'
   const systemCodexNeedsSignIn = activeCodexAccountId === null && Boolean(activeCodexAuthWarning)
-  const accountRuntimeUnavailable =
-    accountRuntime.runtime === 'wsl' && !wslAvailable && !wslCapabilitiesLoading
-
   const recordOpenCodeSettingEdit = (field: 'cookie' | 'workspaceId' | 'apiKey'): void => {
     if (recordedOpenCodeSettingEditsRef.current.has(field)) {
       return
@@ -245,6 +257,7 @@ export function AccountsPane({
       hostLabel: usageCredentialHostNamed ? remoteServerLabel : null,
       isCurrentAccountOwner,
       accountRuntime,
+      accountRuntimeUnavailable,
       isRemoteAccountScope,
       codexAccounts,
       setCodexAccounts,
@@ -257,6 +270,19 @@ export function AccountsPane({
       fetchSettings,
       recordFeatureInteraction
     })
+  const { dialog: apiAccountDialog, sectionModel: apiAccountModel } = useApiAccountEditor({
+    target: accountOwner,
+    accountRuntime,
+    isCurrentTarget: isCurrentAccountOwner,
+    claudeAccounts,
+    codexAccounts,
+    setClaudeAction,
+    setCodexAction,
+    apiAccountsAvailable: !accountRuntimeUnavailable,
+    accountRuntimeUnavailable,
+    runClaudeAccountAction,
+    runCodexAccountAction
+  })
   const model: AccountsPaneSectionModel = {
     settings,
     accountOwner,
@@ -280,6 +306,7 @@ export function AccountsPane({
     accountRuntime,
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
+    ...apiAccountModel,
     accountVisibilityOptions,
     claudeAccounts,
     claudeAction,
@@ -310,7 +337,7 @@ export function AccountsPane({
     recordOpenCodeSettingEdit
   }
   // A desktop reads Grok/Cursor from its own files; the web client gets its server's meter.
-  const readsOwnerGrokCursor = !isRemoteAccountScope || isWebClientLocation()
+  const readsOwnerGrokCursor = !isRemoteAccountScope || webClient
   const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
   const visibleSections = [
     wslSupportedPlatform &&
@@ -334,7 +361,12 @@ export function AccountsPane({
       <GrokAccountsSection key="grok" />
     ) : null,
     managedDataShown ? (
-      <ManagedDataAccountsSection key={accountOwnerKey} provider="opencode" target={accountOwner} />
+      <ManagedDataAccountsSection
+        key={accountOwnerKey}
+        provider="opencode"
+        target={accountOwner}
+        unavailable={accountRosterStatus !== 'ready'}
+      />
     ) : null,
     matchesSettingsSearch(searchQuery, getAccountsOpencodeSearchEntries())
       ? renderOpenCodeAccountsSection(model, t)
@@ -344,6 +376,7 @@ export function AccountsPane({
         key={`devin:${accountOwnerKey}`}
         provider="devin"
         target={accountOwner}
+        unavailable={accountRosterStatus !== 'ready'}
       />
     ) : null,
     matchesSettingsSearch(searchQuery, getAccountsMiniMaxSearchEntries()) ? (
@@ -366,10 +399,17 @@ export function AccountsPane({
       />
     ) : null
   ]
-
   return (
     <div className="space-y-8">
+      {apiAccountDialog}
       {renderAccountsRemovalDialogs(model, removeCodexTarget, removeClaudeTarget, t)}
+      {accountRosterStatus !== 'ready' ? (
+        <AccountsPaneRemoteRosterNotice
+          status={accountRosterStatus}
+          serverLabel={remoteServerLabel}
+          onRetry={reloadAccountRoster}
+        />
+      ) : null}
       <SettingsSectionStack sections={visibleSections} />
     </div>
   )

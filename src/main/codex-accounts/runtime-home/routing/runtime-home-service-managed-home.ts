@@ -11,7 +11,10 @@ import { isCodexHistorySharedAcrossAccounts } from './codex-history-sharing'
 import { resolveHostCodexSessionSourceHome } from '../../../codex/history/rollouts/codex-session-source-home'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
-import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
+import {
+  getCodexSelectionTargetForAccount,
+  normalizeCodexRuntimeSelection
+} from '../../account-management/runtime-selection'
 import {
   resolveHostCodexManagedHomeVerdict,
   ManagedCodexHomeTemporarilyUnavailableError
@@ -47,20 +50,22 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
       settings.codexManagedAccounts,
       normalizeCodexRuntimeSelection(settings).host
     )
-    if (!account || this.getWslManagedHomePath(account)) {
+    if (!account || getCodexSelectionTargetForAccount(account).runtime === 'wsl') {
       return null
     }
     return account
   }
 
-  protected getManagedAccountHomesForSessionDiscovery(): string[] {
+  protected getManagedAccountHomesForSessionDiscovery(includeWsl = true): string[] {
     const settings = this.store.getSettings()
     const homes: string[] = []
     let hostAccountsRootMissing: boolean | undefined
     for (const account of settings.codexManagedAccounts) {
-      const wslHome = this.getWslManagedHomePath(account)
-      if (wslHome) {
-        homes.push(wslHome)
+      if (getCodexSelectionTargetForAccount(account).runtime === 'wsl') {
+        const wslHome = this.getWslManagedHomePath(account)
+        if (includeWsl && wslHome) {
+          homes.push(wslHome)
+        }
         continue
       }
       // A missing accounts root makes per-account ownership reads and warnings unnecessary.
@@ -87,18 +92,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
   }
 
   protected getManagedHostAccountHomesForSessionDiscovery(): string[] {
-    const settings = this.store.getSettings()
-    const homes: string[] = []
-    for (const account of settings.codexManagedAccounts) {
-      if (this.getWslManagedHomePath(account)) {
-        continue
-      }
-      const trustedHome = this.getTrustedSelfContainedManagedHomePath(account)
-      if (trustedHome) {
-        homes.push(trustedHome)
-      }
-    }
-    return homes
+    return this.getManagedAccountHomesForSessionDiscovery(false)
   }
 
   protected prepareSelfContainedManagedHomeForLaunch(
@@ -117,6 +111,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     }
     const perAccountHome = resolved.homePath
     if (
+      !account.apiAccount &&
       unavailableManagedHomePath &&
       normalizeRuntimePathForComparison(unavailableManagedHomePath) ===
         normalizeRuntimePathForComparison(perAccountHome)
@@ -136,7 +131,8 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     syncSystemCodexResourcesIntoManagedHome(perAccountHome)
     const mirrorHomes = {
       runtimeHomePath: perAccountHome,
-      systemHomePath: getSystemCodexHomePath()
+      systemHomePath: getSystemCodexHomePath(),
+      apiAccount: account.apiAccount
     }
     if (deferConfigSync) {
       deferConfigSync(mirrorHomes)
@@ -227,6 +223,9 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     if (verdict.kind === 'owned') {
       // Keep persisted spelling (such as /var on macOS) so injected CODEX_HOME remains stable.
       return { kind: 'owned', homePath: account.managedHomePath }
+    }
+    if (account.apiAccount) {
+      return { kind: 'indeterminate' }
     }
     if (verdict.kind === 'untrusted') {
       console.warn('[codex-runtime-home] Refusing untrusted managed account home:', verdict.reason)

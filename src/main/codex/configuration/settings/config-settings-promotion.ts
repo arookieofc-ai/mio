@@ -1,7 +1,11 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { observeAgentStateFile } from '../codex-path-observation'
-import { resolvePromotionWriteTarget } from './config-settings-promotion-write-target'
+import { observeAgentStateFile, observeResolvedPathEntry } from '../codex-path-observation'
+import { API_DIRECTORY } from '../../../providers/accounts/native-api-home'
+import {
+  CodexConfigLinkedIntoWslError,
+  resolvePromotionWriteTarget
+} from './config-settings-promotion-write-target'
 import { ConcurrentFileEditError } from '../../../filesystem/concurrent-file-edit-guard'
 import { writeTomlConfigAtomically } from '../toml/config-toml-atomic-write'
 import { resolvesIntoWslShare } from '../../../wsl/filesystem/wsl-share-path-resolution'
@@ -32,6 +36,7 @@ import {
   startCodexNativeSourceCheck
 } from './codex-native-source-check'
 import { migrateGuestCarryForward } from './codex-config-guest-carry-forward'
+import { readCodexTopLevelModelProvider } from '../../structured/launch/codex-model-provider-config'
 
 export type CodexSettingsBaselineSnapshotOptions = {
   conflicts?: ReadonlyMap<string, CodexSettingsConflict>
@@ -91,11 +96,13 @@ export function snapshotCodexRuntimeSettingsBaseline(
 export type CodexSettingsPromotionHomes = {
   runtimeHomePath: string
   systemHomePath: string
+  apiAccount?: boolean
   /** A WSL distro's managed home, synced inside the distro; it receives no host resource links. */
   guestHome?: boolean
 }
 
 export type CodexSettingsPromotionPlan = {
+  apiAccount?: boolean
   conflicts: ReadonlyMap<string, CodexSettingsConflict>
   runtimeValuesToPreserve: ReadonlyMap<string, string | null>
   /** MCP names the previous mirror copied from the canonical source. */
@@ -108,18 +115,13 @@ export type CodexSettingsPromotionPlan = {
   observedRuntimeConfig?: string | null
 }
 
-function getHostPromotionHomes(): CodexSettingsPromotionHomes {
-  return {
+/** Promote runtime edits before the mirror overwrites them; the WSL helper supplies distro homes. */
+export function promoteCodexRuntimeSettingsToSystem(
+  promotionHomes: CodexSettingsPromotionHomes = {
     runtimeHomePath: getMioManagedCodexHomePath(),
     systemHomePath: getSystemCodexHomePath()
   }
-}
-
-/** Promote runtime edits before the mirror overwrites them; the WSL helper supplies distro homes. */
-export function promoteCodexRuntimeSettingsToSystem(
-  homes?: CodexSettingsPromotionHomes
 ): CodexSettingsPromotionPlan | null {
-  const promotionHomes = homes ?? getHostPromotionHomes()
   try {
     for (let attempt = 0; attempt < PUBLISH_ATTEMPTS; attempt++) {
       const plan = promoteCodexRuntimeSettingsToSystemUnsafe(promotionHomes)
@@ -147,10 +149,25 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
   if (resolve(runtimeTomlPath) === resolve(systemTomlPath)) {
     return emptyPromotionPlan()
   }
+  // Workers can see an API home while its config is missing or being repaired.
+  const apiDirectory = observeResolvedPathEntry(join(runtimeHomePath, API_DIRECTORY))
+  if (apiDirectory.kind === 'indeterminate') {
+    throw apiDirectory.error
+  }
+  if (apiDirectory.kind === 'present') {
+    return { ...emptyPromotionPlan(), apiAccount: true }
+  }
   const runtimeTomlObservation = observeAgentStateFile(runtimeTomlPath)
   if (runtimeTomlObservation.kind === 'indeterminate') {
     // Throw to stall the mirror rather than overwrite unreadable runtime changes.
     throw runtimeTomlObservation.error
+  }
+  // Hook workers can refresh a retained home without access to the account store.
+  if (
+    runtimeTomlObservation.kind === 'present' &&
+    readCodexTopLevelModelProvider(runtimeTomlObservation.value) === 'mio-api'
+  ) {
+    return { ...emptyPromotionPlan(), apiAccount: true }
   }
   // Scalars need a baseline to distinguish stale copies from new Codex edits.
   let baselineObservation = observeCodexSettingsBaseline(runtimeHomePath)
@@ -313,15 +330,6 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
 }
 
 type HostSource = { writeTarget: { path: string } | { error: unknown }; guest: boolean }
-
-/** Stalls the pass: only a pass inside the distro may write a distro's file (never over \\wsl$). */
-class CodexConfigLinkedIntoWslError extends Error {
-  constructor(systemTomlPath: string) {
-    super(
-      `Codex settings sync paused: ${systemTomlPath} links into a WSL distro. Tab edits stay pending; edit that file in the distro or point ~/.codex at a Windows folder.`
-    )
-  }
-}
 
 function emptyPromotionPlan(): CodexSettingsPromotionPlan {
   return {

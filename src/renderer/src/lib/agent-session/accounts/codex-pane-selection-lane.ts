@@ -76,7 +76,7 @@ export function getCodexAccountSwitchLaneMatcher(args: {
     return (laneKey) => laneKey.startsWith(WSL_LANE_PREFIX)
   }
   const switchLaneKey = getCodexSelectionLaneKey(normalized)
-  return (laneKey) => laneKey === switchLaneKey
+  return (laneKey) => laneKey.toLowerCase() === switchLaneKey
 }
 
 export type CodexPaneSelectionLane = {
@@ -95,7 +95,7 @@ export function resolveCodexPaneSelectionLane(args: {
   /** The pane's `selectionKey` from the on-disk registry, when it has one. */
   recordedLaneKey?: string | null
 }): CodexPaneSelectionLane {
-  const recorded = args.recordedLaneKey?.trim()
+  const recorded = args.recordedLaneKey?.trim().toLowerCase()
   // Validate persisted local lanes; foreign IDs derive directly because registry hits there imply recycled IDs.
   const trustsRecord =
     Boolean(recorded) &&

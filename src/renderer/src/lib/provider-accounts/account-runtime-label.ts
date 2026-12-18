@@ -1,9 +1,23 @@
 import { translate } from '../../i18n/i18n'
 import type { Translate } from '../../i18n/use-translate'
+import { isConcreteAccountTarget } from '../../../../shared/agent-accounts/runtime-selection'
+
+export function requireWslAccountDistro(distro: string | null | undefined): string {
+  if (!distro || !isConcreteAccountTarget({ runtime: 'wsl', wslDistro: distro })) {
+    throw new Error(
+      translate(
+        'auto.components.settings.AccountsPane.0c67a2a1aa',
+        'WSL is not available on this machine.'
+      )
+    )
+  }
+  return distro.trim()
+}
 
 export type LocalAccountRuntime = {
   runtime: 'host' | 'wsl'
   wslDistro?: string | null
+  wslDefault?: boolean
   label: string
 }
 

@@ -34,7 +34,7 @@ export const EMPTY_FORM: EditingTarget = {
   jumpHost: '',
   systemSshConnectionReuse: true,
   systemSshProxyConnectionReuse: false,
-  agentMode: 'magpie',
+  agentMode: 'remote',
   allowLocalShell: false,
   allowRemoteCliControl: true,
   reconnectOnLaunch: true

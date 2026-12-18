@@ -19,10 +19,10 @@ import {
 import { resolveCodexSessionBackfillPaths } from '../../../codex/history/backfill/codex-session-backfill'
 import { ManagedCodexHomeTemporarilyUnavailableError } from '../../managed-homes/host-codex-managed-home-ownership'
 import { CodexRuntimeHomeRouting } from './runtime-home-service-home-routing'
+import { assertApiProviderReady } from '../../../providers/accounts/native-api-provider'
 import { blockedWslDistroForExec } from '../../../wsl/discovery/wsl-background-exec-gate'
 import { getWslHomeAsync } from '../../../wsl/discovery/distro-catalog'
 import type { CodexHomeLaunchOptions } from '../runtime-home-service-types'
-import { isMagpieAccountAuthorityActive } from '../../../magpie/magpie-account-precedence'
 
 export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
   protected initializeLastSyncedState(): void {
@@ -37,26 +37,23 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
       : normalizeCodexRuntimeSelection(settings).host
   }
 
-  /** Prepare the launch home without waiting for background history bridging. */
-  prepareForCodexLaunch(
-    target?: CodexAccountSelectionTarget,
+  private async prepareHostLaunch(
     launchEnv?: NodeJS.ProcessEnv,
     options?: CodexHomeLaunchOptions
-  ): string | null {
-    if (target?.runtime === 'wsl') {
-      const wslTarget = this.resolveWslDefaultTarget(target)
-      const homePath = this.getWslCodexHomePathForSelection(wslTarget)
-      this.startLegacyWslAuthDrain(wslTarget)
-      // No caller prepares a WSL launch synchronously; the async path awaits this sync.
-      void this.syncWslConfigAndGlobalInstructionsForLaunch(wslTarget, homePath)
-      void this.prepareWslAccountHistory(wslTarget, homePath)
-      return homePath
-    }
-    if (isMagpieAccountAuthorityActive()) {
-      return null
-    }
+  ): Promise<string | null> {
     const selfContainedAccount = this.getSelfContainedManagedHostAccount()
     if (selfContainedAccount) {
+      if (selfContainedAccount.apiAccount) {
+        const home = this.getTrustedSelfContainedManagedHomePath(selfContainedAccount)
+        if (!home) {
+          throw new ManagedCodexHomeTemporarilyUnavailableError()
+        }
+        await assertApiProviderReady('codex', home)
+        const current = this.getSelfContainedManagedHostAccount()
+        if (current?.id !== selfContainedAccount.id || current.managedHomePath !== home) {
+          throw new Error('The selected Codex account changed during launch. Try again.')
+        }
+      }
       const perAccountHome = this.prepareSelfContainedManagedHomeForLaunch(
         selfContainedAccount,
         options?.unavailableManagedHomePath,
@@ -73,7 +70,7 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
       return null
     }
     this.invalidateBackfillAfterManagedSystemDefaultLaunch(launchEnv)
-    this.syncForCurrentSelection(target, launchEnv)
+    this.syncForCurrentSelection({ runtime: 'host' }, launchEnv)
     syncSystemCodexResourcesIntoManagedHome()
     if (options?.deferConfigSync) {
       options.deferConfigSync({
@@ -98,9 +95,6 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
 
   /** Resolve the launch home without side effects for catalog reads; null means real ~/.codex. */
   resolveHostCodexHomePathForLaunchReadOnly(launchEnv?: NodeJS.ProcessEnv): string | null {
-    if (isMagpieAccountAuthorityActive()) {
-      return null
-    }
     const selfContainedAccount = this.getSelfContainedManagedHostAccount()
     if (selfContainedAccount) {
       const resolved = this.resolveSelfContainedManagedHome(selfContainedAccount)
@@ -143,7 +137,7 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
       }
       this.prepareAllAccountHistoryInBackground()
       this.importCodexHistoryInBackground()
-      return this.prepareForCodexLaunch(target, launchEnv, options)
+      return this.prepareHostLaunch(launchEnv, options)
     }
     const wslTarget = this.resolveWslDefaultTarget(target)
     // A passive restore reaches this before its hold (#35813); the probe, drain, sync and bridge
@@ -156,14 +150,21 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
       // Warm the guest-home cache off the main thread, so the sync reads below skip a 5 s wsl.exe.
       await getWslHomeAsync(distro)
     }
-    const homePath = this.getWslCodexHomePathForSelection(wslTarget)
+    const { path: homePath, account } = await this.prepareWslLaunchHome(wslTarget)
     // Drain potentially fresher retired-home credentials before the first direct-home spawn.
-    await this.startLegacyWslAuthDrain(wslTarget, { throwOnFailure: true })
+    if (!account?.apiAccount) {
+      await this.startLegacyWslAuthDrain(wslTarget, { throwOnFailure: true })
+    }
     // Codex must start on linked history (and the guest's sqlite_home line) in this home.
     await this.prepareWslAccountHistory(wslTarget, homePath)
     // WSL moves aren't counted, but an install with only WSL homes still reports how many.
     this.accountHistoryPasses.reportMoves()
-    await this.syncWslConfigAndGlobalInstructionsForLaunch(wslTarget, homePath)
+    if (!account?.apiAccount) {
+      await this.syncWslConfigAndGlobalInstructionsForLaunch(wslTarget, homePath)
+    }
+    if (this.getWslCodexHomePathForSelection(wslTarget) !== homePath) {
+      throw new Error('The selected WSL Codex account changed during launch. Try again.')
+    }
     return homePath
   }
 

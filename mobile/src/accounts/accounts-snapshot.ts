@@ -1,5 +1,38 @@
 import * as z from 'zod'
+import { isConcreteAccountTarget } from '../../../src/shared/agent-accounts/runtime-selection'
 import { translate } from '../i18n/mobile-i18n'
+
+type IssuePath = (string | number)[]
+
+function invalidSnapshotMessage(): string {
+  return translate(
+    'components.accountsSnapshot.invalidSnapshot',
+    'Invalid accounts snapshot from host'
+  )
+}
+
+function addInvalidSnapshotIssue(context: z.core.$RefinementCtx, path: IssuePath): void {
+  context.addIssue({ code: 'custom', message: invalidSnapshotMessage(), path })
+}
+
+function addInvalidRuntimeIssue(
+  context: z.core.$RefinementCtx,
+  runtime: 'host' | 'wsl',
+  wslDistro: string | null | undefined,
+  apiAccount?: true
+): void {
+  if (runtime === 'host' && wslDistro != null) {
+    addInvalidSnapshotIssue(context, ['wslDistro'])
+    return
+  }
+  if (
+    runtime === 'wsl' &&
+    ((wslDistro != null && wslDistro.trim() !== wslDistro) ||
+      (apiAccount && !isConcreteAccountTarget({ runtime, wslDistro })))
+  ) {
+    addInvalidSnapshotIssue(context, ['wslDistro'])
+  }
+}
 
 const TimestampSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const AccountIdSchema = z.string().min(1)
@@ -77,24 +110,7 @@ export const RateLimitRuntimeTargetSchema = z
   })
   .passthrough()
   .superRefine((target, context) => {
-    if (target.runtime === 'host' && target.wslDistro !== null) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Host rate-limit targets cannot name a WSL distro',
-        path: ['wslDistro']
-      })
-    }
-    if (
-      target.runtime === 'wsl' &&
-      target.wslDistro !== null &&
-      target.wslDistro.trim() !== target.wslDistro
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'WSL rate-limit targets require an exact distro',
-        path: ['wslDistro']
-      })
-    }
+    addInvalidRuntimeIssue(context, target.runtime, target.wslDistro)
   })
 
 const HostRateLimitRuntimeTarget = {
@@ -109,7 +125,8 @@ const ClaudeAccountSummarySchema = z
     displayName: z.string().optional(),
     managedAuthRuntime: z.enum(['host', 'wsl']).optional(),
     wslDistro: z.string().nullable().optional(),
-    authMethod: z.enum(['subscription-oauth', 'unknown']).optional(),
+    apiAccount: z.literal(true).optional(),
+    authMethod: z.enum(['subscription-oauth', 'api-key', 'unknown']).optional(),
     organizationUuid: z.string().nullable().optional(),
     organizationName: z.string().nullable().optional(),
     createdAt: TimestampSchema.optional(),
@@ -119,6 +136,10 @@ const ClaudeAccountSummarySchema = z
     needsSignIn: z.literal(true).optional()
   })
   .passthrough()
+  .superRefine((account, context) => {
+    const runtime = account.managedAuthRuntime ?? 'host'
+    addInvalidRuntimeIssue(context, runtime, account.wslDistro, account.apiAccount)
+  })
 
 const CodexAccountSummarySchema = z
   .object({
@@ -126,6 +147,7 @@ const CodexAccountSummarySchema = z
     email: z.string().min(1),
     displayName: z.string().optional(),
     managedHomeRuntime: z.enum(['host', 'wsl']).optional(),
+    apiAccount: z.literal(true).optional(),
     wslDistro: z.string().nullable().optional(),
     providerAccountId: z.string().nullable().optional(),
     workspaceLabel: z.string().nullable().optional(),
@@ -137,24 +159,7 @@ const CodexAccountSummarySchema = z
   .passthrough()
   .superRefine((account, context) => {
     const runtime = account.managedHomeRuntime ?? 'host'
-    if (runtime === 'host' && account.wslDistro != null) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Host Codex accounts cannot name a WSL distro',
-        path: ['wslDistro']
-      })
-    }
-    if (
-      runtime === 'wsl' &&
-      account.wslDistro != null &&
-      account.wslDistro.trim() !== account.wslDistro
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'WSL Codex accounts require an exact distro',
-        path: ['wslDistro']
-      })
-    }
+    addInvalidRuntimeIssue(context, runtime, account.wslDistro, account.apiAccount)
   })
 
 const ManagedDataAccountsStateSchema = z
@@ -207,35 +212,31 @@ export const AccountsSnapshotSchema = z
   .passthrough()
   .superRefine((snapshot, context) => {
     if (snapshot.rateLimits.claude && snapshot.rateLimits.claude.provider !== 'claude') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Claude limits use the wrong provider identity',
-        path: ['rateLimits', 'claude', 'provider']
-      })
+      addInvalidSnapshotIssue(context, ['rateLimits', 'claude', 'provider'])
     }
     if (snapshot.rateLimits.codex && snapshot.rateLimits.codex.provider !== 'codex') {
-      context.addIssue({
-        code: 'custom',
-        message: 'Codex limits use the wrong provider identity',
-        path: ['rateLimits', 'codex', 'provider']
-      })
+      addInvalidSnapshotIssue(context, ['rateLimits', 'codex', 'provider'])
     }
     for (const [index, entry] of snapshot.rateLimits.inactiveClaudeAccounts.entries()) {
       if (entry.rateLimits && entry.rateLimits.provider !== 'claude') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Claude limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveClaudeAccounts', index, 'rateLimits', 'provider']
-        })
+        addInvalidSnapshotIssue(context, [
+          'rateLimits',
+          'inactiveClaudeAccounts',
+          index,
+          'rateLimits',
+          'provider'
+        ])
       }
     }
     for (const [index, entry] of snapshot.rateLimits.inactiveCodexAccounts.entries()) {
       if (entry.rateLimits && entry.rateLimits.provider !== 'codex') {
-        context.addIssue({
-          code: 'custom',
-          message: 'Inactive Codex limits use the wrong provider identity',
-          path: ['rateLimits', 'inactiveCodexAccounts', index, 'rateLimits', 'provider']
-        })
+        addInvalidSnapshotIssue(context, [
+          'rateLimits',
+          'inactiveCodexAccounts',
+          index,
+          'rateLimits',
+          'provider'
+        ])
       }
     }
   })
@@ -252,12 +253,7 @@ export type AccountsSnapshot = z.infer<typeof AccountsSnapshotSchema>
 
 export class AccountsSnapshotError extends Error {
   constructor() {
-    super(
-      translate(
-        'components.accountsSnapshot.invalidSnapshot',
-        'Invalid accounts snapshot from host'
-      )
-    )
+    super(invalidSnapshotMessage())
     this.name = 'AccountsSnapshotError'
   }
 }

@@ -12,6 +12,7 @@ export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.e14049e1a8', 'claude'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.06662af91e', 'account'),
+      ...translateSearchKeyword('accounts.apiProvider.keyword.api', 'api'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.5b3f18ef4a', 'switch'),
       ...translateSearchKeyword('auto.components.settings.accounts.search.8b06729e0f', 'active'),
       ...translateSearchKeyword(

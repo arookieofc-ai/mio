@@ -19,15 +19,7 @@ import type { ProviderKey } from '../usage/usage-selectors'
 import { MobileHostAccountSignInSheet } from './MobileHostAccountSignInSheet'
 import { useHostAccountSignIn, type HostAccountSignInTarget } from './use-host-account-sign-in'
 
-export function useAccountsScreenSignIn(input: {
-  client: RpcClient | null
-  connected: boolean
-  hostName: string
-  bottomInset: number
-  /** The accounts on screen are current, so a row may act on them. */
-  live: boolean
-  onSignedIn: () => void
-}): {
+export type AccountsScreenSignIn = {
   /** The computer can add and sign accounts in from here. */
   supported: boolean
   start: (target: HostAccountSignInTarget) => void
@@ -42,7 +34,17 @@ export function useAccountsScreenSignIn(input: {
   addRow: (provider: ProviderKey, accounts: readonly { id: string }[]) => ReactNode
   /** The sheet and its toast, for the end of the screen. */
   overlay: ReactNode
-} {
+}
+
+export function useAccountsScreenSignIn(input: {
+  client: RpcClient | null
+  connected: boolean
+  hostName: string
+  bottomInset: number
+  /** The accounts on screen are current, so a row may act on them. */
+  live: boolean
+  onSignedIn: () => void
+}): AccountsScreenSignIn {
   const t = useMobileTranslation()
   const supported = useRuntimeCapability(
     input.client,
@@ -161,6 +163,7 @@ function accountSignedOut(
   provider: ProviderKey,
   account: {
     id: string
+    apiAccount?: true
     needsSignIn?: true
     managedHomeRuntime?: 'host' | 'wsl'
     wslDistro?: string | null
@@ -168,6 +171,9 @@ function accountSignedOut(
   activeAccountId: string | null,
   snapshot: AccountsSnapshot
 ): boolean {
+  if (account.apiAccount) {
+    return false
+  }
   if (provider === 'claude') {
     return account.needsSignIn === true
   }

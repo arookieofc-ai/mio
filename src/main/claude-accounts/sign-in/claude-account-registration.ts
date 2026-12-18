@@ -1,3 +1,5 @@
+import type { OpenCodeProviderSave } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
+import { managedApiProvider } from '../../providers/accounts/managed-api-provider'
 import { randomUUID } from 'node:crypto'
 import type {
   ClaudeAccountSignIn,
@@ -22,8 +24,7 @@ import {
   removeClaudeReauthStagingFolder
 } from './claude-reauth-staging'
 import {
-  getClaudeSelectionTargetForAccount,
-  normalizeClaudeAccountSelectionTarget,
+  getClaudeSignInTarget,
   type ClaudeAccountSelectionTarget
 } from '../selection/runtime-selection'
 
@@ -50,6 +51,62 @@ export class ClaudeAccountRegistration {
       selection: ClaudeAccountSelection
     }
   ) {}
+
+  async saveApiProvider(
+    input: OpenCodeProviderSave,
+    requested: ClaudeAccountSelectionTarget = { runtime: 'host' }
+  ): Promise<ClaudeRateLimitAccountsState> {
+    const { store, selection, runtimeAuth } = this.deps
+    if ('accountId' in input) {
+      const home = selection.apiHome(input.accountId)
+      if (selection.requireAccount(input.accountId).managedAuthRuntime === 'host') {
+        await runtimeAuth.prepareAccountFolder(input.accountId, { runtime: 'host' })
+      }
+      await managedApiProvider('claude', home, input.accountId).save(input)
+      selection.saveSettings({
+        claudeManagedAccounts: store
+          .getSettings()
+          .claudeManagedAccounts.map((account) =>
+            account.id === input.accountId ? { ...account, updatedAt: Date.now() } : account
+          )
+      })
+      return selection.list()
+    }
+
+    const target = getClaudeSignInTarget(requested)
+    const id = randomUUID()
+    const previous = store.getSettings().claudeManagedAccounts
+    try {
+      const folder = await runtimeAuth.prepareAccountFolder(id, target, 'api-key')
+      await managedApiProvider('claude', folder.readPath, id).save(input)
+      const now = Date.now()
+      selection.saveSettings({
+        claudeManagedAccounts: [
+          ...previous,
+          {
+            id,
+            email: input.label,
+            apiAccount: true,
+            authMethod: 'api-key',
+            managedAuthPath: folder.readPath,
+            managedAuthRuntime: target.runtime,
+            wslDistro: target.wslDistro ?? null,
+            wslLinuxAuthPath: target.runtime === 'wsl' ? folder.configDir : null,
+            createdAt: now,
+            updatedAt: now,
+            lastAuthenticatedAt: now
+          }
+        ]
+      })
+      return await selection.select(id, target)
+    } catch (error) {
+      if (selection.findAccount(id)) {
+        selection.saveSettings({ claudeManagedAccounts: previous })
+      }
+      await runtimeAuth.removeAccountFolder(id, target)
+      throw error
+    }
+  }
 
   async begin(request: ClaudeSignInRequest): Promise<ClaudeAccountSignIn> {
     const { accountId, target, folder } = await this.prepare(request)
@@ -87,7 +144,7 @@ export class ClaudeAccountRegistration {
 
   private async prepare(request: ClaudeSignInRequest) {
     const saved = request.accountId ? this.deps.selection.requireAccount(request.accountId) : null
-    const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(request)
+    const target = getClaudeSignInTarget(request, saved)
     const accountId = saved?.id ?? randomUUID()
     const real = await this.deps.runtimeAuth.prepareAccountFolder(accountId, target)
     if (!saved) {
@@ -106,7 +163,10 @@ export class ClaudeAccountRegistration {
       return
     }
     if (!this.deps.selection.findAccount(signIn.accountId)) {
-      await this.deps.runtimeAuth.removeAccountFolder(signIn.accountId, signInTarget(signIn))
+      await this.deps.runtimeAuth.removeAccountFolder(
+        signIn.accountId,
+        getClaudeSignInTarget(signIn)
+      )
     }
   }
 
@@ -116,7 +176,7 @@ export class ClaudeAccountRegistration {
   ): Promise<ClaudeRateLimitAccountsState> {
     const { store, rateLimits, runtimeAuth, selection } = this.deps
     const saved = selection.findAccount(signIn.accountId)
-    const target = saved ? getClaudeSelectionTargetForAccount(saved) : signInTarget(signIn)
+    const target = getClaudeSignInTarget(signIn, saved)
     const staged = this.stagedReauths.get(signIn.accountId)
     // A saved account never signs in directly to its real folder; missing staging means no active login.
     if (saved && !staged) {
@@ -139,7 +199,9 @@ export class ClaudeAccountRegistration {
     } as const
     const findDuplicate = () =>
       findDuplicateClaudeAccount(
-        selection.list().accounts.filter((entry) => entry.id !== signIn.accountId),
+        selection
+          .list()
+          .accounts.filter((entry) => !entry.apiAccount && entry.id !== signIn.accountId),
         { email: login.email, organizationUuid: login.organizationUuid, ...scope }
       )
     if (saved) {
@@ -242,16 +304,6 @@ export class ClaudeAccountRegistration {
     }
     return true
   }
-}
-
-function signInTarget(request: ClaudeAccountSelectionTarget): ClaudeAccountSelectionTarget {
-  const target = normalizeClaudeAccountSelectionTarget(request)
-  if (target.runtime === 'wsl' && !target.wslDistro) {
-    throw new Error('Choose a WSL distro before signing in.')
-  }
-  return target.runtime === 'wsl'
-    ? { runtime: 'wsl', wslDistro: target.wslDistro }
-    : { runtime: 'host' }
 }
 
 // Same-email rows differ only by organization, so name it when known.

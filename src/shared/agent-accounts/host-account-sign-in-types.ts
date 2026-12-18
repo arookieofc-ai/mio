@@ -5,6 +5,11 @@ import type {
 
 export type HostAccountSignInProvider = 'claude' | 'codex'
 
+/** Whether a client elsewhere can sign accounts in on this host. */
+export function hostAccountSignInRunsOn(platform: NodeJS.Platform | null): boolean {
+  return platform !== 'win32'
+}
+
 export type HostAccountSignInPhase =
   | 'starting'
   | 'waiting'

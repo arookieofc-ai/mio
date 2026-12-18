@@ -94,11 +94,6 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
     async () => (await import('./host-management/managed-server')).MANAGED_SERVER_METHODS
   ),
   prefixRpcMethodGroup(
-    ['magpie.'],
-    async () => (await import('./integrations/magpie/magpie')).MAGPIE_METHODS,
-    { streamingNames: ['magpie.logsStream', 'magpie.accountAddStream'] }
-  ),
-  prefixRpcMethodGroup(
     ['agentAwake.'],
     async () => (await import('./agent-hooks/agent-awake')).AGENT_AWAKE_METHODS,
     { streamingNames: ['agentAwake.subscribeStatus'] }

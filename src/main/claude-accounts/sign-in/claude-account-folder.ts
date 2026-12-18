@@ -90,10 +90,12 @@ export function invalidateClaudeFolderLoginCache(stateFile: string): void {
 
 /** Missing organization IDs permit an email-only match. */
 export function isSameClaudeLogin(
-  left: { email: string; organizationUuid?: string | null },
-  right: { email: string; organizationUuid?: string | null }
+  left: { email: string; organizationUuid?: string | null; apiAccount?: true },
+  right: { email: string; organizationUuid?: string | null; apiAccount?: true }
 ): boolean {
   return (
+    !left.apiAccount &&
+    !right.apiAccount &&
     left.email.trim().toLowerCase() === right.email.trim().toLowerCase() &&
     (!left.organizationUuid ||
       !right.organizationUuid ||

@@ -1,6 +1,10 @@
 import React from 'react'
 import { useAppStore } from '../../../store'
-import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type {
+  InactiveAccountUsage,
+  ProviderRateLimits
+} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { InlineUsageSkeleton } from '../usage/InlineProviderUsage'
 import { normalizeUsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
 import { useTranslate } from '@/i18n/use-translate'
 import { getTightestUsageSection, usedSections } from '../usage/usage-headline-sections'
@@ -34,6 +38,29 @@ export function isClaudeAccountNotChecked(limits: ProviderRateLimits | null | un
     return true
   }
   return usedSections(limits).length === 0 && isClaudeUsageWaitingForClaude(limits)
+}
+
+export function AccountRowUsage({
+  activeUsage,
+  inactiveUsage,
+  showUnchecked = false
+}: {
+  activeUsage?: ProviderRateLimits | null
+  inactiveUsage?: InactiveAccountUsage | null
+  showUnchecked?: boolean
+}): React.JSX.Element | null {
+  if (activeUsage) {
+    return <AccountUsageGauge limits={activeUsage} isFetching={activeUsage.status === 'fetching'} />
+  }
+  if (inactiveUsage?.rateLimits) {
+    return (
+      <AccountUsageGauge limits={inactiveUsage.rateLimits} isFetching={inactiveUsage.isFetching} />
+    )
+  }
+  if (inactiveUsage?.isFetching) {
+    return <InlineUsageSkeleton />
+  }
+  return showUnchecked ? <AccountUsageNotChecked /> : null
 }
 
 /** One mini bar and value per account, for its tightest primary window (5h or weekly). */

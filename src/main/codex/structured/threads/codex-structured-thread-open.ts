@@ -95,7 +95,6 @@ export async function openCodexThread(
   const config = { ...launch.threadConfig, ...shellEnvironmentSetConfig(launch.commandEnv) }
   const threadSettings = {
     cwd: launch.cwd,
-    ...(launch.remoteAgent?.mode === 'magpie' ? { modelProvider: 'mio_ssh' } : {}),
     ...launch.permissionPolicy,
     ...(Object.keys(config).length > 0 ? { config } : {})
   }

@@ -11,7 +11,7 @@ export type CodexChannelProcess = Pick<
   ManagedProviderProcess,
   'rootVerdict' | 'close' | 'onExit' | 'lastCloseResult' | 'stderrTail' | 'spawnAbsence'
 > & {
-  beforeTurn?: (model: string | undefined) => void
+  beforeTurn?: () => void
   child: EventEmitter &
     Pick<ManagedProviderProcess['child'], 'pid' | 'stdin' | 'stdout' | 'watcherPid' | 'outcomeLost'>
 }

@@ -1,12 +1,8 @@
-import { Loader2, Plus, X } from 'lucide-react'
+import { KeyRound, Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
-import {
-  getSystemDefaultLanes,
-  clearsHiddenWslLanes,
-  systemDefaultCandidates
-} from '../scope/system-default-lanes'
+import { accountLocationDescription, canSignInFromPane } from '../scope/accounts-pane-runtime'
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import { ButtonGroup } from '../../../ui/button-group'
@@ -43,9 +39,11 @@ export function renderClaudeAccountsSection(
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     accountVisibilityOptions,
+    apiAccountsAvailable,
     claudeAccounts,
     claudeAction,
     isRemoteAccountScope,
+    openApiAccountEditor,
     recordFeatureInteraction,
     remoteAccountScopeNotice,
     runClaudeAccountAction,
@@ -56,21 +54,6 @@ export function renderClaudeAccountsSection(
     visibleClaudeAccounts,
     wslCapabilitiesLoading
   } = model
-  // Remote Claude has no targeted select, so System default resets only the shown lane and says so.
-  const skipsWslLanes = clearsHiddenWslLanes(
-    getSystemDefaultLanes(
-      accountRuntime,
-      systemDefaultCandidates(
-        claudeAccounts.accounts,
-        visibleClaudeAccounts,
-        accountVisibilityOptions
-      ),
-      claudeAccounts,
-      isRemoteAccountScope
-    )
-  )
-  // The shown lane itself is a remote WSL lane, which the host cannot reset at all.
-  const shownLaneBlocked = isRemoteAccountScope && accountRuntime.runtime === 'wsl'
   // System default belongs to the host home, never a WSL distro.
   const systemDefaultEmail =
     accountRuntime.runtime === 'host' ? claudeAccounts.systemDefaultEmail : undefined
@@ -80,7 +63,9 @@ export function renderClaudeAccountsSection(
     claudeAccounts.systemDefaultMayBeCopied === true &&
     !settings.claudeCopiedSystemDefaultNoticeDismissed &&
     claudeAccounts.accounts.some(
-      (account) => account.email.toLowerCase() === systemDefaultEmail.toLowerCase()
+      (account) =>
+        account.apiAccount !== true &&
+        account.email.toLowerCase() === systemDefaultEmail.toLowerCase()
     )
   const addDisabled = claudeAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
   // Remote additions must run login on the account owner rather than this device.
@@ -119,24 +104,18 @@ export function renderClaudeAccountsSection(
             'accounts.claude.profileSwitching',
             'Switching applies to the next Claude you start in any tab.'
           )}
-          keywords={['claude', 'account', 'rate limit', 'status bar', 'quota']}
+          keywords={['claude', 'account', 'api', 'rate limit', 'status bar', 'quota']}
           className="space-y-3 py-3"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <Label>{t('auto.components.settings.AccountsPane.94d351af4a', 'Accounts')}</Label>
               <p className="text-xs text-muted-foreground">
-                {isRemoteAccountScope
-                  ? t(
-                      'accounts.remoteScopeAccountsAddHere',
-                      'Showing accounts managed by {{value0}}. New accounts sign in there; you finish in this device’s browser.',
-                      { value0: accountRuntimeSentenceLabel }
-                    )
-                  : t(
-                      'auto.components.settings.AccountsPane.c0a52abfc5',
-                      'Showing accounts for {{value0}}. New accounts are added there.',
-                      { value0: accountRuntimeSentenceLabel }
-                    )}
+                {accountLocationDescription(
+                  accountVisibilityOptions,
+                  accountRuntimeSentenceLabel,
+                  t
+                )}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -145,7 +124,7 @@ export function renderClaudeAccountsSection(
                   variant="outline"
                   size="xs"
                   onClick={() => void addClaudeAccount(false)}
-                  disabled={addDisabled}
+                  disabled={addDisabled || !canSignInFromPane(accountVisibilityOptions)}
                   className="gap-1.5"
                 >
                   {claudeAction === 'adding' ? (
@@ -155,6 +134,18 @@ export function renderClaudeAccountsSection(
                   )}
                   {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
                 </Button>
+                {apiAccountsAvailable ? (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => openApiAccountEditor('claude')}
+                    disabled={addDisabled}
+                    className="gap-1.5"
+                  >
+                    <KeyRound className="size-3" />
+                    {t('accounts.openCodeApi.add', 'Add API account')}
+                  </Button>
+                ) : null}
                 {!isRemoteAccountScope && canOfferClaudeSignInLink(accountRuntime.runtime) ? (
                   <ClaudeSignInLinkMenu
                     variant="outline"
@@ -203,7 +194,7 @@ export function renderClaudeAccountsSection(
                   })
                 )
               }
-              disabled={claudeAction !== 'idle' || accountRuntimeUnavailable || shownLaneBlocked}
+              disabled={claudeAction !== 'idle' || accountRuntimeUnavailable}
               className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
                 systemClaudeActive
                   ? 'border-foreground/20 bg-accent/15'
@@ -229,16 +220,11 @@ export function renderClaudeAccountsSection(
                   ) : null}
                 </div>
                 <span className="truncate text-[11px] text-muted-foreground">
-                  {skipsWslLanes || shownLaneBlocked
-                    ? t(
-                        'accounts.selection.claudeWslLanesNotReset',
-                        "WSL Claude accounts can't be reset from here yet."
-                      )
-                    : t(
-                        'auto.components.settings.AccountsPane.e05d0ff737',
-                        'Use your current {{value0}} Claude login.',
-                        { value0: accountRuntimeSentenceLabel }
-                      )}
+                  {t(
+                    'auto.components.settings.AccountsPane.e05d0ff737',
+                    'Use your current {{value0}} Claude login.',
+                    { value0: accountRuntimeSentenceLabel }
+                  )}
                 </span>
               </div>
             </button>

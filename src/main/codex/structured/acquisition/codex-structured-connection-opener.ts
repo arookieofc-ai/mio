@@ -47,7 +47,7 @@ export function codexConnectionOpener(
   if (remoteAgent) {
     return async (spec, handlers) => {
       const { openSshCodexChannel } = await import('../../../ssh/direct/direct-ssh-codex-channel')
-      const channel = await openSshCodexChannel(remoteAgent, launch.model, startup.signal)
+      const channel = await openSshCodexChannel(remoteAgent, startup.signal)
       return connectCodexChannel(spec, handlers ?? {}, channel)
     }
   }

@@ -27,8 +27,6 @@ export type SettingsNavigationBuildOptions = {
   isLinearConnected: boolean
   /** This computer or the default host serves `mcpServers.*`. */
   mcpServersAvailable?: boolean
-  /** True when the target host has Magpie installed (`binary.found`). */
-  magpieAvailable?: boolean
   projectGroups?: readonly ProjectGroupSettingsEntry[]
   repos: readonly Repo[]
   bots: readonly Bot[]

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 import type * as CodexHomePathsModule from '../../configuration/homes/codex-home-paths'
 import { codexHookService } from '../../hooks/installation/hook-service'
 import { CODEX_RESUME_AUTH_UNAVAILABLE_MESSAGE } from '../../../ipc/pty/host-env/codex-home'
+import { writeApiProvider } from '../../../providers/accounts/native-api-provider'
 import { createCodexSessionResumeLaunchPreparation } from './codex-session-resume-launch-preparation'
 import type { CodexSessionResumePreparation } from './codex-session-resume-home'
 
@@ -138,6 +139,32 @@ function sessionOf(env: SeededHomes) {
 }
 
 describe('Codex real terminal resume routing', () => {
+  it('validates the pinned API key even when another account is selected', async () => {
+    const env = await setupSeededHomes()
+    env.setSettings({
+      codexManagedAccounts: env
+        .getSettings()
+        .codexManagedAccounts.map((account) =>
+          account.id === 'acc-a' ? { ...account, apiAccount: true } : account
+        )
+    })
+    await writeApiProvider('codex', env.homeA, {
+      label: 'Origin',
+      baseUrl: 'https://example.test/v1',
+      models: ['model-a'],
+      apiKey: 'test-key'
+    })
+    const directory = join(env.homeA, '.mio-api')
+    const key = (await readdir(directory)).find((name) => name.endsWith('.key'))!
+    await rm(join(directory, key))
+    await expect(
+      createPreparation(env).prepareCodexSessionResumeForLaunch({
+        providerSession: sessionOf(env),
+        target: { runtime: 'host' }
+      })
+    ).rejects.toThrow('missing or invalid key')
+  })
+
   it('keeps manual and provenance resumes in the origin and copies explicit selected resumes', async () => {
     const env = await setupSeededHomes()
     const { prepareCodexSessionResumeForLaunch } = createPreparation(env)

@@ -1,5 +1,15 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { ApiProvider, OpenCodeProviderSaveParams } from './opencode-provider-params'
+
+export {
+  ApiProvider,
+  ApiProviderGetParams,
+  OpenCodeProviderReadParams,
+  OpenCodeProviderSaveParams,
+  type OpenCodeProviderSave,
+  type OpenCodeProviderSettings
+} from './opencode-provider-params'
 
 export const ManagedDataAccountProviderParams = lazyZodSchema(() =>
   z.object({
@@ -23,15 +33,41 @@ export const RemoveDataAccountParams = lazyZodSchema(() =>
   })
 )
 
-export const CodexResetTarget = lazyZodSchema(() =>
+const ConcreteAccountTarget = lazyZodSchema(() =>
   z.discriminatedUnion('runtime', [
     z.object({ runtime: z.literal('host'), wslDistro: z.null() }).strict(),
-    // Why: reset scope must identify one exact WSL distro; null means all slots only for selection.
-    z.object({ runtime: z.literal('wsl'), wslDistro: z.string().trim().min(1).max(255) }).strict()
+    z.strictObject({
+      runtime: z.literal('wsl'),
+      wslDistro: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .refine(
+          (name) =>
+            !/[\\/\p{Cc}]/u.test(name) && !['.', '..', '__default__'].includes(name.toLowerCase())
+        )
+    })
   ])
 )
 
-export const CodexSelectionTarget = lazyZodSchema(() =>
+export const CodexResetTarget = ConcreteAccountTarget
+
+export const ApiProviderSaveParams = lazyZodSchema(() =>
+  z
+    .strictObject({
+      provider: ApiProvider,
+      settings: OpenCodeProviderSaveParams,
+      target: ConcreteAccountTarget.optional(),
+      movesRunningSessions: z.literal(true).optional(),
+      runningSessions: z.enum(['ask', 'restart', 'keep']).optional()
+    })
+    .refine((input) => !input.target || !('accountId' in input.settings))
+)
+
+export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
+
+export const AccountSelectionTarget = lazyZodSchema(() =>
   z.discriminatedUnion('runtime', [
     z.object({ runtime: z.literal('host'), wslDistro: z.null() }).strict(),
     z
@@ -65,10 +101,12 @@ export const SelectClaudeAccountParams = lazyZodSchema(() =>
   })
 )
 
+export const SelectClaudeAccountForTargetParams = lazyZodSchema(() =>
+  SelectClaudeAccountParams.extend({ target: AccountSelectionTarget })
+)
+
 export const SelectCodexAccountForTargetParams = lazyZodSchema(() =>
-  SelectAccountParams.extend({
-    target: CodexSelectionTarget
-  })
+  SelectAccountParams.extend({ target: AccountSelectionTarget })
 )
 
 export const RemoveAccountParams = lazyZodSchema(() =>

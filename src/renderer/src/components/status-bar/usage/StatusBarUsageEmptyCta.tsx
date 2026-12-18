@@ -7,8 +7,6 @@ import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { useAppStore } from '../../../store/index'
 import { ClaudeIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { useTranslate } from '@/i18n/use-translate'
-import { getCachedMagpieAvailability } from '@/runtime/magpie/magpie-availability'
-import { MAGPIE_ACCOUNTS_SECTION_ID } from '@/components/settings/magpie/magpie-search'
 import { getUsageOwnerHostScope, type RemoteUsageOwner } from './use-owner-usage-rate-limits'
 import { TextTooltip } from '@/components/ui/tooltip'
 
@@ -29,16 +27,6 @@ export function StatusBarUsageEmptyCta({
     recordFeatureInteraction('usage-tracking')
     const hostScope = getUsageOwnerHostScope(remoteOwner)
     if (!hostScope) {
-      return
-    }
-    if (getCachedMagpieAvailability(hostScope)) {
-      openSettingsTarget({
-        pane: 'magpie',
-        repoId: null,
-        sectionId: MAGPIE_ACCOUNTS_SECTION_ID,
-        hostScope
-      })
-      openSettingsPage()
       return
     }
     openSettingsTarget({

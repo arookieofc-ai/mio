@@ -30,7 +30,8 @@ export function useCodexResetAction(
   hostEnvironmentId: string | null,
   hostSnapshot: ProviderAccountsSnapshot | null,
   menuOpen: boolean,
-  enabled = true
+  enabled = true,
+  writeBlocked = false
 ) {
   const t = useTranslate()
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
@@ -47,7 +48,9 @@ export function useCodexResetAction(
   const updateSettings = useAppStore((s) => s.updateSettings)
   const consumeLocalResetCredit = useAppStore((s) => s.consumeCodexRateLimitResetCredit)
   const resetBlocked =
-    codex.status === 'fetching' || (codex.status === 'error' && isCodexUsageSignInRequired(codex))
+    writeBlocked ||
+    codex.status === 'fetching' ||
+    (codex.status === 'error' && isCodexUsageSignInRequired(codex))
   const offerCount = codex.rateLimitResetCredits?.availableCount ?? 0
   // Why: a confirmation names the offer it was opened for; a refresh that changes it must not spend.
   const offerKey = `${offerCount}:${codex.rateLimitResetCredits?.nextExpiresAt ?? ''}`
@@ -89,7 +92,7 @@ export function useCodexResetAction(
   }, [offerKey])
 
   useEffect(() => {
-    if (!enabled || !menuOpen || !hostEnvironmentId) {
+    if (!enabled || writeBlocked || !menuOpen || !hostEnvironmentId) {
       return
     }
     let live = true
@@ -103,7 +106,7 @@ export function useCodexResetAction(
     return () => {
       live = false
     }
-  }, [enabled, menuOpen, hostEnvironmentId])
+  }, [enabled, menuOpen, hostEnvironmentId, writeBlocked])
 
   const canRedeemCurrentReset = (): boolean =>
     enabled &&
@@ -173,7 +176,7 @@ export function useCodexResetAction(
       hostSupport.supported
     : true
   return {
-    ...getCodexResetProjection(codex, enabled && redeemable, t),
+    ...getCodexResetProjection(codex, enabled && redeemable && !writeBlocked, t),
     /** The host account the open confirmation will spend for, so its label can't drift. */
     confirmedResetAccountId: confirmedScope?.accountId ?? null,
     handleConfirmReset,

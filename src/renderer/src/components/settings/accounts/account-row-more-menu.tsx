@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Link, Loader2, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { KeyRound, Link, Loader2, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import {
@@ -18,6 +18,9 @@ export function AccountRowMoreMenu({
   renaming,
   signInAgainLabel,
   onSignInAgain,
+  onEdit,
+  editLabel,
+  editing = false,
   onCopySignInLink,
   signingIn,
   actionsDisabled,
@@ -28,8 +31,11 @@ export function AccountRowMoreMenu({
   onRename: () => void
   renameDisabled: boolean
   renaming: boolean
-  signInAgainLabel: string
-  onSignInAgain: () => void
+  signInAgainLabel?: string
+  onSignInAgain?: () => void
+  onEdit?: () => void
+  editLabel?: string
+  editing?: boolean
   onCopySignInLink?: () => void
   signingIn: boolean
   actionsDisabled: boolean
@@ -59,11 +65,15 @@ export function AccountRowMoreMenu({
               aria-label={t('accounts.rowMenu.moreActionsFor', 'More actions for {{label}}', {
                 label: accountLabel
               })}
-              aria-busy={renaming || signingIn}
+              aria-busy={renaming || signingIn || editing}
               data-saved-account-actions
               onClick={(event) => event.stopPropagation()}
             >
-              {renaming || signingIn ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
+              {renaming || signingIn || editing ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <MoreHorizontal />
+              )}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -82,7 +92,7 @@ export function AccountRowMoreMenu({
         }}
       >
         <DropdownMenuItem
-          disabled={renameDisabled || renaming}
+          disabled={renameDisabled || renaming || actionsDisabled}
           onSelect={() => {
             openingRename.current = true
             onRename()
@@ -91,10 +101,18 @@ export function AccountRowMoreMenu({
           <Pencil />
           {t('accounts.rename.action', 'Rename')}
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={actionsDisabled} onSelect={onSignInAgain}>
-          <RefreshCw />
-          {signInAgainLabel}
-        </DropdownMenuItem>
+        {onEdit ? (
+          <DropdownMenuItem disabled={actionsDisabled} onSelect={onEdit}>
+            <KeyRound />
+            {editLabel ?? t('accounts.openCodeApi.edit', 'Edit')}
+          </DropdownMenuItem>
+        ) : null}
+        {onSignInAgain ? (
+          <DropdownMenuItem disabled={actionsDisabled} onSelect={onSignInAgain}>
+            <RefreshCw />
+            {signInAgainLabel ?? t('accounts.claude.signInAgain', 'Sign in again')}
+          </DropdownMenuItem>
+        ) : null}
         {onCopySignInLink ? (
           <DropdownMenuItem disabled={actionsDisabled} onSelect={onCopySignInLink}>
             <Link />

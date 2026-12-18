@@ -1,12 +1,13 @@
+import type {
+  OpenCodeProviderSave,
+  OpenCodeProviderSettings
+} from '../../shared/rpc-contract/accounts/opencode-provider-params'
 import { execFileSync, spawn } from 'node:child_process'
+import { managedApiProvider } from '../providers/accounts/managed-api-provider'
 import { windowsSystem32Binary } from '@mio/process-host/windows-system-binary'
 import { assertWslDistroAllowed } from '@mio/process-host/wsl-distro-allowlist'
 import type { WindowsHostInteractiveLoginSpawn } from '../providers/shell-launch/windows/windows-interactive-login-spawn'
-import type {
-  CodexManagedAccount,
-  CodexManagedAccountSummary,
-  CodexRateLimitAccountsState
-} from '../../shared/agent-accounts/managed-account-types'
+import type { CodexRateLimitAccountsState } from '../../shared/agent-accounts/managed-account-types'
 import type { CodexRateLimitResetResult } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CodexRuntimeHomeService } from './runtime-home-service'
@@ -15,7 +16,6 @@ import type { RateLimitService } from '../rate-limits/service/rate-limit-service
 import { admitSelfInitiatedTreeKill } from '../pty/process-retirement/own-chromium-tree-kill-guard'
 import type { CodexAccountSelectionTarget } from '../../shared/agent-accounts/codex/codex-selection-lane'
 import { CodexAccountIdentity } from './credentials/codex-account-identity'
-import type { CodexAuthIdentity as ResolvedCodexIdentity } from './credentials/codex-auth-identity'
 import { CodexConfigMirror } from './managed-homes/codex-config-mirror'
 import { runCodexLoginSession, type CodexLoginChild } from './login/codex-login-session'
 import { CodexManagedHomePath } from './managed-homes/codex-managed-home-path'
@@ -102,8 +102,9 @@ export class CodexAccountService {
       runtimeHome,
       managedHomePaths: this.managedHomePaths,
       serializeMutation: (operation) => this.serializeMutation(operation),
-      getSnapshot: () => this.getSnapshot(),
-      toSummary: (account) => this.toSummary(account)
+      getSnapshot: () => this.selection.snapshot(),
+      toSummary: (account) =>
+        toCodexManagedAccountSummary(account, store.getSettings().managedAccountDisplayNames)
     })
     this.selection = new CodexAccountSelection({
       store,
@@ -111,20 +112,21 @@ export class CodexAccountService {
       runtimeHome,
       configMirror: this.configMirror,
       lifecycle,
+      managedHomePaths: this.managedHomePaths,
       resolveSystemDefault: async () =>
         this.identity.resolveSystemDefault(await this.configMirror.readHostModelProvider()),
       readIdentityFromHostHome: (path, accountId) =>
         this.identity.readFromTrustedHome(
           this.managedHomePaths.assertHostOwnership(path, accountId)
         ),
-      removeManagedHome: (path, accountId) => this.safeRemoveManagedHome(path, accountId),
+      removeManagedHome: (path, accountId) => this.managedHomes.remove(path, accountId),
       discardResetAttempts: (accountId) => this.resetCredits.discardForRemovedAccount(accountId)
     })
     this.registration = new CodexAccountRegistration({
       store,
       rateLimits,
       runtimeHome,
-      readIdentityFromHome: (path, accountId) => this.readIdentityFromHome(path, accountId),
+      readIdentityFromHome: (path, accountId) => this.identity.readFromHome(path, accountId),
       selection: this.selection,
       configMirror: this.configMirror,
       managedHomePaths: this.managedHomePaths,
@@ -148,6 +150,18 @@ export class CodexAccountService {
 
   listAccounts(): Promise<CodexRateLimitAccountsState> {
     return this.selection.list()
+  }
+
+  async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {
+    return managedApiProvider('codex', this.selection.apiHome(accountId), accountId).read()
+  }
+
+  saveApiProvider(
+    input: OpenCodeProviderSave,
+    target?: CodexAccountAddTarget
+  ): Promise<CodexRateLimitAccountsState> {
+    this.supersedePendingLogin()
+    return this.serializeMutation(() => this.registration.saveApiProvider(input, target))
   }
 
   async addAccount(target?: CodexAccountAddTarget): Promise<CodexRateLimitAccountsState> {
@@ -275,28 +289,6 @@ export class CodexAccountService {
 
   async consumeCurrentRateLimitResetCredit(): Promise<CodexRateLimitResetResult> {
     return this.resetCredits.consumeCurrent()
-  }
-
-  private getSnapshot(): Promise<CodexRateLimitAccountsState> {
-    return this.selection.snapshot()
-  }
-
-  private readIdentityFromHome(
-    managedHomePath: string,
-    expectedAccountId: string
-  ): Promise<ResolvedCodexIdentity> {
-    return this.identity.readFromHome(managedHomePath, expectedAccountId)
-  }
-
-  private toSummary(account: CodexManagedAccount): CodexManagedAccountSummary {
-    return toCodexManagedAccountSummary(
-      account,
-      this.store.getSettings().managedAccountDisplayNames
-    )
-  }
-
-  private safeRemoveManagedHome(candidatePath: string, expectedAccountId: string): Promise<void> {
-    return this.managedHomes.safeRemove(candidatePath, expectedAccountId)
   }
 
   private async runCodexLogin(

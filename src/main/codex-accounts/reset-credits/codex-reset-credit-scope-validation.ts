@@ -13,13 +13,17 @@ import type {
 import type { Store } from '../../persistence/loading-store/store'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import type { CodexResetCreditRejectedBeforeProviderReason } from '../account-management/codex-account-service-types'
-import type { CodexManagedHomePath } from '../managed-homes/codex-managed-home-path'
+import {
+  managedWslCodexHomePath,
+  type CodexManagedHomePath
+} from '../managed-homes/codex-managed-home-path'
 import { resetScopeKey } from './codex-reset-credit-ledger'
 import {
   getCodexSelectionTargetForAccount,
   getSelectedCodexAccountIdForTarget
 } from '../account-management/runtime-selection'
 import { normalizeCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
+import { localAccountRuntimeTargetKey } from '../../../shared/agent-accounts/local-account-runtime'
 
 export type CodexResetCreditScopeValidation =
   | { kind: 'settledReplay' }
@@ -73,7 +77,7 @@ export async function validateCodexResetCreditScope(
   const account = settings.codexManagedAccounts.find(
     (candidate) => candidate.id === expectedScope.accountId
   )
-  if (!account || account.updatedAt !== expectedScope.accountRevision) {
+  if (!account || account.apiAccount || account.updatedAt !== expectedScope.accountRevision) {
     throw new CodexResetCreditScopeRejection(
       'accountRevisionChanged',
       rateLimitState,
@@ -83,7 +87,10 @@ export async function validateCodexResetCreditScope(
   const accountTarget = normalizeCodexAccountSelectionTarget(
     getCodexSelectionTargetForAccount(account)
   )
-  if (!sameTarget(accountTarget, expectedScope.target)) {
+  if (
+    localAccountRuntimeTargetKey(accountTarget) !==
+    localAccountRuntimeTargetKey(expectedScope.target)
+  ) {
     throw new CodexResetCreditScopeRejection(
       'accountRuntimeChanged',
       rateLimitState,
@@ -111,7 +118,19 @@ export async function validateCodexResetCreditScope(
       )
     }
   }
-  if (validation.kind === 'providerMutation' && expectedScope.target.runtime === 'host') {
+  if (validation.kind === 'providerMutation') {
+    if (expectedScope.target.runtime === 'wsl') {
+      const home = managedWslCodexHomePath(account)
+      if (!home || process.platform !== 'win32') {
+        throw new CodexResetCreditScopeRejection(
+          'accountRuntimeChanged',
+          rateLimitState,
+          'The Codex home does not belong to this WSL account.'
+        )
+      }
+      const managedHomePath = await dependencies.managedHomePaths.assert(home, account.id)
+      return { managedHomePath, rateLimits: rateLimitState }
+    }
     dependencies.managedHomePaths.assertHostOwnership(account.managedHomePath, account.id)
   }
   return { managedHomePath: account.managedHomePath, rateLimits: rateLimitState }

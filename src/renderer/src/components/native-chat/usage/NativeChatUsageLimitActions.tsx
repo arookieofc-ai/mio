@@ -17,7 +17,6 @@ import type { AgentSessionContinuationRequest } from '../../../../../shared/agen
 import { ClaudeSwitcherMenu } from '@/components/status-bar/accounts/ClaudeSwitcherMenu'
 import { AntigravityChatSwitcherMenu } from '@/components/status-bar/accounts/AntigravityChatSwitcherMenu'
 import { ProviderAccountChatButton } from '@/components/status-bar/accounts/ProviderAccountChatButton'
-import { useMagpieChatAutoFailover } from '@/runtime/magpie/use-magpie-chat-auto-failover'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
@@ -244,17 +243,6 @@ export function NativeChatUsageLimitActionsProvider({
     }),
     [intentKey, view]
   )
-  useMagpieChatAutoFailover({
-    target: pane.target,
-    sessionId: pane.sessionId,
-    agent: pane.agent,
-    usageLimitTurnItemId: view.usageLimitTurnItemId,
-    usageLimitContinueDisabled: Boolean(view.usageLimitContinueDisabled),
-    recoveryReadCurrent: recovery.readCurrent,
-    canSwitchAccount: recovery.canSwitchAccount,
-    canSwitchAntigravityAccount: recovery.canSwitchAntigravityAccount,
-    continueUsageLimit: stopView.continueUsageLimit
-  })
   return (
     <UsageLimitActionsContext.Provider value={actions}>
       <NativeChatMioStopContext.Provider value={stopView}>

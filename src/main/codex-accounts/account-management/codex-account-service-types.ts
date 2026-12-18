@@ -8,6 +8,7 @@ import type {
   CodexManagedAccountSummary
 } from '../../../shared/agent-accounts/managed-account-types'
 import type { CodexResetCreditExpectedScope } from '../../../shared/agent-accounts/codex/codex-reset-credit-scope'
+import { getCodexSelectionTargetForAccount } from './runtime-selection'
 import type {
   CodexRateLimitResetOutcome,
   RateLimitState
@@ -67,12 +68,14 @@ export function toCodexManagedAccountSummary(
   names?: ManagedAccountDisplayNames
 ): CodexManagedAccountSummary {
   const displayName = getManagedAccountDisplayName(names, 'codex', account.id)
+  const target = getCodexSelectionTargetForAccount(account)
   return {
     id: account.id,
     email: account.email,
+    ...(account.apiAccount ? { apiAccount: true } : {}),
     ...(displayName ? { displayName } : {}),
-    managedHomeRuntime: account.managedHomeRuntime ?? 'host',
-    wslDistro: account.wslDistro ?? null,
+    managedHomeRuntime: target.runtime,
+    wslDistro: target.wslDistro ?? null,
     providerAccountId: account.providerAccountId ?? null,
     workspaceLabel: account.workspaceLabel ?? null,
     workspaceAccountId: account.workspaceAccountId ?? null,

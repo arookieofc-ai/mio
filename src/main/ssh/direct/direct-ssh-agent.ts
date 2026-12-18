@@ -9,7 +9,6 @@ export type DirectSshAgent = {
   id: string
   root: string
   project: string
-  mode: 'remote' | 'magpie'
   localShell: boolean
   currentConnection: () => ReturnType<typeof directConnection>
   authorizeLocalShell: () => void
@@ -19,8 +18,7 @@ export function runsCodexOverSsh(id: string | null, agent: string): boolean {
   if (!id || agent !== 'codex') {
     return false
   }
-  const mode = getSshTargetRegistryStore()?.getTarget(id)?.agentMode
-  return mode === 'remote' || mode === 'magpie'
+  return getSshTargetRegistryStore()?.getTarget(id)?.agentMode === 'remote'
 }
 
 export function resolveDirectSshAgent(
@@ -30,13 +28,7 @@ export function resolveDirectSshAgent(
 ): DirectSshAgent | undefined {
   const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
   const target = workspace && getSshTargetRegistryStore()?.getTarget(workspace.id)
-  const mode = target?.agentMode
-  if (
-    !workspace ||
-    !target ||
-    record.provider !== 'codex' ||
-    (mode !== 'remote' && mode !== 'magpie')
-  ) {
+  if (!workspace || record.provider !== 'codex' || target?.agentMode !== 'remote') {
     if (head?.sshProject) {
       throw new Error(
         'This Codex chat belongs to an SSH server. Re-enable remote Codex on that server to resume.'
@@ -66,7 +58,7 @@ export function resolveDirectSshAgent(
     if (
       !registered ||
       registered.generation !== target.generation ||
-      registered.agentMode !== mode ||
+      registered.agentMode !== 'remote' ||
       signInEndpoint(registered) !== endpoint ||
       current !== connection ||
       connected.generation !== target.generation ||
@@ -81,7 +73,6 @@ export function resolveDirectSshAgent(
   return {
     id,
     root,
-    mode,
     project,
     localShell,
     currentConnection,

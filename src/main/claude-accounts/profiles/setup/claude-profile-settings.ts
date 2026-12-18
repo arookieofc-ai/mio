@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { isNativeApiHome } from '../../../providers/accounts/native-api-home'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
 import { readClaudeProfileObject, type ClaudeProfileRead } from '../claude-profile-paths'
 import { lstatIfPresent } from './claude-profile-prompt-history'
@@ -152,7 +154,10 @@ export async function syncClaudeProfileSettings(
   target: string,
   record: string
 ): Promise<ClaudeProfileSurfaceOutcome> {
-  if ((await lstatIfPresent(target))?.isSymbolicLink()) {
+  if (
+    (await isNativeApiHome(dirname(target))) ||
+    (await lstatIfPresent(target))?.isSymbolicLink()
+  ) {
     return 'user-owned'
   }
   const input = readClaudeProfileObject(source)

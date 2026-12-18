@@ -7,6 +7,7 @@ export type ManagedDataAccountSummary = {
   id: string
   label: string
   integrations: string[]
+  openCodeProvider?: true
   createdAt: number
 }
 
@@ -18,6 +19,7 @@ export type ManagedDataAccountsState = {
 export type CodexManagedAccount = {
   id: string
   email: string
+  apiAccount?: true
   managedHomePath: string
   managedHomeRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -33,6 +35,7 @@ export type CodexManagedAccount = {
 export type CodexManagedAccountSummary = {
   id: string
   email: string
+  apiAccount?: true
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedHomeRuntime?: 'host' | 'wsl'
@@ -66,19 +69,22 @@ export type CodexRateLimitAccountsState = {
   systemDefault?: CodexSystemDefaultIdentity
 }
 
-export type CodexManagedAccountRuntimeSelection = {
+export type ManagedAccountRuntimeSelection = {
   host: string | null
   wsl: Record<string, string | null>
 }
 
+export type CodexManagedAccountRuntimeSelection = ManagedAccountRuntimeSelection
+
 export type ClaudeManagedAccount = {
   id: string
   email: string
+  apiAccount?: true
   managedAuthPath: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
   wslLinuxAuthPath?: string | null
-  authMethod: 'subscription-oauth' | 'unknown'
+  authMethod: 'subscription-oauth' | 'api-key' | 'unknown'
   organizationUuid?: string | null
   organizationName?: string | null
   createdAt: number
@@ -89,11 +95,12 @@ export type ClaudeManagedAccount = {
 export type ClaudeManagedAccountSummary = {
   id: string
   email: string
+  apiAccount?: true
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
-  authMethod: 'subscription-oauth' | 'unknown'
+  authMethod: 'subscription-oauth' | 'api-key' | 'unknown'
   organizationUuid?: string | null
   organizationName?: string | null
   createdAt: number
@@ -172,7 +179,4 @@ export type ClaudeAccountSelectedHandler = (
   change: ClaudeAccountSelectionChange
 ) => Promise<ClaudeHostRunningSessionsMove | undefined>
 
-export type ClaudeManagedAccountRuntimeSelection = {
-  host: string | null
-  wsl: Record<string, string | null>
-}
+export type ClaudeManagedAccountRuntimeSelection = ManagedAccountRuntimeSelection

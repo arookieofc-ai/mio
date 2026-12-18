@@ -122,6 +122,19 @@ export function watchProviderAccounts(
     }
   }, REMOTE_ACCOUNTS_FIRST_SNAPSHOT_TIMEOUT_MS)
 
+  function onClose(): void {
+    if (closed) {
+      return
+    }
+    closed = true
+    window.clearTimeout(firstSnapshotTimer)
+    if (!receivedSnapshot) {
+      handlers.onError(new Error('Remote provider account subscription closed.'))
+    } else {
+      handlers.onClosedAfterSnapshot?.()
+    }
+  }
+
   void window.api.runtimeEnvironments
     .subscribe(
       {
@@ -140,8 +153,13 @@ export function watchProviderAccounts(
             return
           }
           const message = typed.result
+          if (message.type === 'end') {
+            onClose()
+            return
+          }
           if ((message.type === 'ready' || message.type === 'snapshot') && message.snapshot) {
             receivedSnapshot = true
+            window.clearTimeout(firstSnapshotTimer)
             handlers.onSnapshot(message.snapshot)
           }
         },
@@ -150,16 +168,7 @@ export function watchProviderAccounts(
             handlers.onError(new Error(error.message))
           }
         },
-        onClose: () => {
-          if (closed) {
-            return
-          }
-          if (!receivedSnapshot) {
-            handlers.onError(new Error('Remote provider account subscription closed.'))
-          } else {
-            handlers.onClosedAfterSnapshot?.()
-          }
-        }
+        onClose
       }
     )
     .then((handle) => {

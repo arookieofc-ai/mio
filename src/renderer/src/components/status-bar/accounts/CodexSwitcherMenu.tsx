@@ -7,12 +7,8 @@ import {
   AccountRuntimeToggle,
   CodexRestartStatusPrompt
 } from '../composition/StatusBarAccountControls'
-import { AccountUsageGauge } from './AccountUsageGauge'
-import {
-  InlineUsageSignInAction,
-  InlineUsageSkeleton,
-  isUnavailableInactiveUsage
-} from '../usage/InlineProviderUsage'
+import { AccountRowUsage } from './AccountUsageGauge'
+import { InlineUsageSignInAction, isUnavailableInactiveUsage } from '../usage/InlineProviderUsage'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import { AccountSwitchSection } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
@@ -22,10 +18,7 @@ import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts
 import { hostSystemDefaultUsageId } from '../../../../../shared/agent-accounts/host-system-default-usage'
 import { getCodexStatusRuntimeKey } from './status-bar-runtime-targets'
 import { scopeCodexAuthFailure } from './status-bar-codex-accounts'
-import { useIsMagpieAvailable } from '@/runtime/magpie/magpie-availability'
-import { useAppStore } from '../../../store/index'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import { MagpieProviderAccountMenu } from './MagpieProviderAccountMenu'
 import { getAccountOwnerKey } from './owner-account-rows'
 
 type CodexSwitcherProps = {
@@ -38,22 +31,6 @@ type CodexSwitcherProps = {
 export function CodexSwitcherMenu(props: CodexSwitcherProps): React.JSX.Element {
   const t = useTranslate()
   const owner = props.ownerUsage.owner
-  const magpieTarget = owner && owner.wslHostDistro === null ? owner.target : null
-  const magpieAvailable = useIsMagpieAvailable(magpieTarget)
-  if (magpieAvailable && magpieTarget) {
-    return (
-      <MagpieProviderAccountMenu
-        agent="codex"
-        target={magpieTarget}
-        provider={props.codex}
-        asSubmenu={props.asSubmenu}
-        triggerContent={props.triggerContent}
-        onSwitched={() =>
-          void (props.ownerUsage.refreshRemote ?? useAppStore.getState().refreshRateLimits)()
-        }
-      />
-    )
-  }
   if (!owner) {
     return (
       <ProviderDetailsMenu
@@ -71,7 +48,7 @@ export function CodexSwitcherMenu(props: CodexSwitcherProps): React.JSX.Element 
 }
 
 function CodexSwitcherForOwner({
-  codex,
+  codex: receivedUsage,
   ownerUsage,
   asSubmenu = false,
   triggerContent,
@@ -79,6 +56,7 @@ function CodexSwitcherForOwner({
 }: CodexSwitcherProps & { owner: AccountOwner }): React.JSX.Element {
   const t = useTranslate()
   const {
+    accountUsage: codex,
     activeTarget,
     canRedeemReset,
     confirmedResetAccountId,
@@ -90,8 +68,8 @@ function CodexSwitcherForOwner({
     handleSignInAccount,
     hasActiveRuntimeEnvironment,
     inactiveCodexAccounts,
+    isBusy,
     isRedeemingReset,
-    isSwitching,
     open,
     openSettingsPage,
     openSettingsTarget,
@@ -107,9 +85,8 @@ function CodexSwitcherForOwner({
     setSkipFutureResetConfirm,
     skipFutureResetConfirm,
     switchGroups
-  } = useCodexSwitcherController(codex, ownerUsage, owner)
+  } = useCodexSwitcherController(receivedUsage, ownerUsage, owner)
 
-  const isBusy = isSwitching || reauthenticatingAccountId !== null
   const signInRequired = codex.status === 'error' && isCodexUsageSignInRequired(codex)
   const authFailureAccount = codex.usageMetadata?.authFailureAccount
   const authFailureMatchesActive =
@@ -132,6 +109,7 @@ function CodexSwitcherForOwner({
     const limits = inactiveUsage?.rateLimits
     // Why: sign-in spawns a local `codex login`, so a remote-owned account can't be re-authed from this desktop.
     const showSignInAction =
+      !target.apiAccount &&
       !hasActiveRuntimeEnvironment &&
       target.id !== null &&
       (target.active
@@ -157,17 +135,17 @@ function CodexSwitcherForOwner({
       onSelect={(event) => {
         // Why: keep the menu open so the follow-up "restart live Codex tabs" prompt stays in this interaction.
         event.preventDefault()
-        if (!target.active) {
+        if (!isBusy && !target.disabled && !target.active) {
           void handleSelectAccount(target.id, target.runtimeTarget)
         }
       }}
-      disabled={isBusy || target.active}
+      disabled={isBusy || target.disabled || target.active}
       action={
         showSignInAction ? (
           <InlineUsageSignInAction
             accountLabel={target.label}
             isSigningIn={reauthenticatingAccountId === target.id}
-            disabled={isBusy}
+            disabled={isBusy || target.disabled === true}
             onSignIn={() => {
               if (target.id !== null) {
                 void handleSignInAccount(target.id, target.runtimeTarget)
@@ -177,28 +155,14 @@ function CodexSwitcherForOwner({
         ) : undefined
       }
     >
-      {showSignInAction ? null : renderUsage(target.active, inactiveUsage)}
+      {target.apiAccount || showSignInAction ? null : (
+        <AccountRowUsage
+          activeUsage={target.active ? displayedCodex : null}
+          inactiveUsage={inactiveUsage}
+        />
+      )}
     </AccountSwitchRowItem>
   )
-  function renderUsage(
-    active: boolean,
-    inactiveUsage: (typeof rows)[number]['inactiveUsage']
-  ): React.ReactNode {
-    if (active) {
-      return (
-        <AccountUsageGauge
-          limits={displayedCodex}
-          isFetching={displayedCodex.status === 'fetching'}
-        />
-      )
-    }
-    if (inactiveUsage?.isFetching && !inactiveUsage.rateLimits) {
-      return <InlineUsageSkeleton />
-    }
-    return inactiveUsage?.rateLimits ? (
-      <AccountUsageGauge limits={inactiveUsage.rateLimits} isFetching={inactiveUsage.isFetching} />
-    ) : null
-  }
 
   return (
     <ProviderDetailsMenu
@@ -235,11 +199,12 @@ function CodexSwitcherForOwner({
             resetCreditExpiry={resetCreditExpiry}
             canRedeemReset={canRedeemReset}
             isRedeemingReset={isRedeemingReset}
+            disabled={isBusy}
             onReset={handleResetMenuSelect}
             renderAction={(action) => (
               <DropdownMenuItem
                 asChild
-                disabled={isRedeemingReset}
+                disabled={isBusy || isRedeemingReset}
                 onSelect={(event) => {
                   event.preventDefault()
                 }}
@@ -269,6 +234,7 @@ function CodexSwitcherForOwner({
         skipFutureResetConfirm={skipFutureResetConfirm}
         onSkipChange={setSkipFutureResetConfirm}
         isRedeemingReset={isRedeemingReset}
+        disabled={isBusy}
         onConfirm={handleConfirmReset}
         {...(providerAccountHostLabel
           ? {

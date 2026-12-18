@@ -9,7 +9,6 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useIsMagpieAvailable } from '@/runtime/magpie/magpie-availability'
 import { callAntigravityAccounts } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import {
   announceAntigravityAccountSwitch,
@@ -22,7 +21,6 @@ import type {
 } from '../../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { useStatusBarMenuFocusHandoff } from '../usage/ProviderDetailsMenu'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
-import { MagpieChatAccountMenu } from './MagpieChatAccountMenu'
 import { providerChatAccountControl, type ChatAccountAction } from './ProviderAccountChatButton'
 
 // Chats run on the host itself, never in a WSL distro.
@@ -64,18 +62,6 @@ async function selectChatAccount(
 /** A usage-limited Antigravity chat's switcher: the chat host's saved accounts; a pick moves the
  *  chat at its next message. Remount it (key) when the chat's host changes. */
 export function AntigravityChatSwitcherMenu({
-  chatAction
-}: {
-  chatAction: ChatAccountAction
-}): React.JSX.Element | null {
-  const magpieAvailable = useIsMagpieAvailable(chatAction.target)
-  if (magpieAvailable) {
-    return <MagpieChatAccountMenu target={chatAction.target} chatAction={chatAction} />
-  }
-  return <LegacyAntigravityChatSwitcherMenu chatAction={chatAction} />
-}
-
-function LegacyAntigravityChatSwitcherMenu({
   chatAction
 }: {
   chatAction: ChatAccountAction

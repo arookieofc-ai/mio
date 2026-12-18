@@ -53,6 +53,8 @@ export type RuntimeServiceCommandSurface = {
   coveredMobilePushTokenDigests: RuntimeMobileNotificationController['coveredPushTokenDigests']
   setAccountServices: RuntimeAccountController['setServices']
   getDataAccountsSnapshot: RuntimeAccountController['dataAccountsSnapshot']
+  getApiProvider: RuntimeAccountController['getApiProvider']
+  saveApiProvider: RuntimeAccountController['saveApiProvider']
   setCommitMessageAgentEnvironmentResolvers: RuntimeAccountController['setCommitMessageAgentEnvironment']
   getCommitMessageAgentEnvironmentResolvers: RuntimeAccountController['getCommitMessageAgentEnvironment']
   getAccountsSnapshot: RuntimeAccountController['getSnapshot']
@@ -179,6 +181,8 @@ export function installRuntimeServiceCommandSurface(
     coveredMobilePushTokenDigests: notifications.coveredPushTokenDigests.bind(notifications),
     setAccountServices: accounts.setServices.bind(accounts),
     getDataAccountsSnapshot: accounts.dataAccountsSnapshot.bind(accounts),
+    getApiProvider: accounts.getApiProvider.bind(accounts),
+    saveApiProvider: accounts.saveApiProvider.bind(accounts),
     setCommitMessageAgentEnvironmentResolvers:
       accounts.setCommitMessageAgentEnvironment.bind(accounts),
     getCommitMessageAgentEnvironmentResolvers:

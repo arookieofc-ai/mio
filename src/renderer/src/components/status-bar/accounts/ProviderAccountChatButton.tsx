@@ -4,8 +4,6 @@ import { ArrowLeftRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { getCachedMagpieAvailability } from '@/runtime/magpie/magpie-availability'
-import { MAGPIE_ACCOUNTS_SECTION_ID } from '@/components/settings/magpie/magpie-search'
 import { useAppStore } from '@/store/index'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
@@ -45,16 +43,6 @@ export function ProviderAccountChatButton({
         onKeyDown,
         onClick: add
           ? () => {
-              if (getCachedMagpieAvailability(target)) {
-                openSettingsTarget({
-                  pane: 'magpie',
-                  repoId: null,
-                  sectionId: MAGPIE_ACCOUNTS_SECTION_ID,
-                  hostScope: target
-                })
-                openSettingsPage()
-                return
-              }
               openSettingsTarget({
                 pane: 'accounts',
                 repoId: null,

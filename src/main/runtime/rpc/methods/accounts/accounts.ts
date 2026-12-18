@@ -1,6 +1,8 @@
 import { defineMethod, type RpcContext } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
 import { ACCOUNT_RENAME_METHODS } from './account-rename-methods'
+import { API_PROVIDER_METHODS } from './api-provider-methods'
+import { OPENCODE_PROVIDER_METHODS } from './opencode-provider-methods'
 import { ACCOUNT_LOGIN_METHODS } from './account-login-methods'
 import type { MiodFeature } from '../../startup/miod-readiness'
 import { rpcCallerOperationKey } from '../../callers/rpc-caller-identity'
@@ -20,6 +22,7 @@ import {
   RemoveAccountParams,
   SelectAccountParams,
   SelectClaudeAccountParams,
+  SelectClaudeAccountForTargetParams,
   SelectCodexAccountForTargetParams,
   HostAccountSignInStartParams,
   HostAccountSignInWaitParams,
@@ -107,6 +110,8 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     params: null,
     handler: async (_, { runtime }) => runtime.getDataAccountsSnapshot()
   }),
+  ...OPENCODE_PROVIDER_METHODS,
+  ...API_PROVIDER_METHODS,
   defineMethod({
     name: 'accounts.addDataFromHome',
     permission: 'accounts-admin',
@@ -155,6 +160,14 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     name: 'accounts.selectClaude',
     permission: 'accounts-admin',
     params: SelectClaudeAccountParams,
+    handler: async ({ accountId, ...options }, { runtime }) =>
+      runtime.selectClaudeAccount(accountId, options)
+  }),
+  defineMethod({
+    // Older hosts strip unknown fields on selectClaude, which would reset the host instead of WSL.
+    name: 'accounts.selectClaudeForTarget',
+    permission: 'accounts-admin',
+    params: SelectClaudeAccountForTargetParams,
     handler: async ({ accountId, ...options }, { runtime }) =>
       runtime.selectClaudeAccount(accountId, options)
   }),

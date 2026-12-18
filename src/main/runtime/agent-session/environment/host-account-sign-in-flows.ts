@@ -3,6 +3,7 @@ import { CODEX_LOGIN_CANCELLED_MESSAGE } from '../../../../shared/agent-accounts
 import {
   HOST_ACCOUNT_SIGN_IN_FAILURE_COPY,
   HOST_ACCOUNT_SIGN_IN_OWNER_SILENCE_MS,
+  hostAccountSignInRunsOn,
   isHostAccountSignInPage,
   type HostAccountSignInChannel,
   type HostAccountSignInPrompt,
@@ -28,11 +29,6 @@ export type HostAccountSignInRunner = (
   channel: HostAccountSignInChannel,
   accountId: string | undefined
 ) => Promise<HostAccountSignInResult>
-
-/** Whether a client elsewhere can sign accounts in on a host running `platform`. */
-export function hostAccountSignInRunsOn(platform: NodeJS.Platform): boolean {
-  return platform !== 'win32'
-}
 
 /** Claude/Codex logins run on this host for a client elsewhere (#20009); an account id signs that
  *  saved account in again instead of adding one. */

@@ -103,7 +103,18 @@ export function createAcpModelCatalogProbe(
           [
             ...new Set([cwd, ...(discovery.kind === 'command' && workspace ? [workspace] : [])])
           ].map((directory) =>
-            agentModelCatalogInputStamp({ command, prefixArgs, cwd: directory, env })
+            agentModelCatalogInputStamp({
+              command,
+              prefixArgs,
+              cwd: directory,
+              env,
+              configFiles:
+                'locator' in accountHome &&
+                accountHome.locator.kind === 'managed' &&
+                env.OPENCODE_CONFIG
+                  ? [env.OPENCODE_CONFIG]
+                  : []
+            })
           )
         )
       ),

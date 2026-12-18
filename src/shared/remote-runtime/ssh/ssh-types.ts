@@ -67,7 +67,7 @@ export type SshTarget = {
    *  0 disables expiry. Default: 0 (until reset). Max: 604800 (7 days). */
   relayGracePeriodSeconds?: number
   /** Existing chats without an explicit choice run Codex on the desktop. */
-  agentMode?: 'local' | 'remote' | 'magpie'
+  agentMode?: 'local' | 'remote'
   /** Offer remote Codex a desktop Bash tool with per-command approval. */
   allowLocalShell?: boolean
   /** Allow this host’s CLI to drive desktop browser tabs in its workspaces and relay-era terminal orchestration.

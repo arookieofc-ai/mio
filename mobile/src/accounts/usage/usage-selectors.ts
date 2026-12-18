@@ -3,6 +3,10 @@ import { formatResetCountdown } from '../../../../src/shared/agent-usage/rate-li
 import { hasUsageData } from '../../../../src/shared/agent-usage/display/usage-provider-windows'
 import { hostSystemDefaultUsageId } from '../../../../src/shared/agent-accounts/host-system-default-usage'
 import {
+  isConcreteAccountTarget,
+  resolveAccountRuntimeSelection
+} from '../../../../src/shared/agent-accounts/runtime-selection'
+import {
   ProviderRateLimitsSchema,
   type AccountsSnapshot,
   type InactiveAccountUsage,
@@ -11,6 +15,28 @@ import {
 } from '../accounts-snapshot'
 
 export type ProviderKey = 'claude' | 'codex'
+
+export type UsageAccountSelection =
+  | { kind: 'selected'; accountId: string | null }
+  | { kind: 'unresolved' }
+
+export function resolveUsageAccountSelection(
+  snapshot: AccountsSnapshot,
+  provider: ProviderKey
+): UsageAccountSelection {
+  const state = snapshot[provider]
+  const target = snapshot.rateLimits[`${provider}Target`]
+  if (!isConcreteAccountTarget(target)) {
+    return { kind: 'unresolved' }
+  }
+  if (!state.activeAccountIdsByRuntime) {
+    return target.runtime === 'host'
+      ? { kind: 'selected', accountId: state.activeAccountId }
+      : { kind: 'unresolved' }
+  }
+  const selection = resolveAccountRuntimeSelection(state.activeAccountIdsByRuntime, target)
+  return selection.kind === 'selected' ? selection : { kind: 'unresolved' }
+}
 
 export type UsageBarState = {
   usedPercent: number | null
@@ -41,17 +67,17 @@ export function getInactiveProviderUsage(
 export function getSystemDefaultProviderUsage(
   snapshot: AccountsSnapshot,
   provider: ProviderKey,
-  activeAccountId: string | null
+  selection: UsageAccountSelection
 ): { limits: ProviderRateLimits | null; isFetching: boolean } {
+  if (selection.kind === 'unresolved') {
+    return { limits: null, isFetching: false }
+  }
+  const activeAccountId = selection.accountId
   if (activeAccountId === null) {
     const limits = getActiveProviderRateLimits(snapshot, provider)
     return { limits, isFetching: limits?.status === 'fetching' }
   }
-  // A Codex target in WSL selects that distro's own login, which the host keeps no reading for.
-  const usageId = hostSystemDefaultUsageId(
-    provider,
-    provider === 'codex' ? snapshot.rateLimits.codexTarget : undefined
-  )
+  const usageId = hostSystemDefaultUsageId(provider, snapshot.rateLimits[`${provider}Target`])
   // A host re-reading an unselected login flags the entry, not the reading's status.
   const entry = usageId ? getInactiveProviderUsage(snapshot, provider, usageId) : null
   return { limits: entry?.rateLimits ?? null, isFetching: entry?.isFetching === true }

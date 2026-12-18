@@ -16,7 +16,10 @@ import {
 import { syncSystemConfigIntoManagedCodexHome } from '../../../codex/configuration/settings/codex-config-mirror'
 import { syncWslCodexConfigInDistro } from '../../../codex/configuration/settings/wsl-codex-config-sync'
 import { codexHookService } from '../../../codex/hooks/installation/hook-service'
-import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
+import {
+  getCodexSelectionTargetForAccount,
+  normalizeCodexRuntimeSelection
+} from '../../account-management/runtime-selection'
 import {
   getWslSelectionKey,
   type CodexAccountSelectionTarget
@@ -75,8 +78,11 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
   resolveCodexManagedAccountHomeForInactiveFetch(
     account: CodexManagedAccount
   ): { kind: 'ready'; homePath: string } | { kind: 'skip' } {
-    if (account.managedHomeRuntime === 'wsl' || this.getWslManagedHomePath(account)) {
-      return { kind: 'ready', homePath: account.managedHomePath }
+    if (getCodexSelectionTargetForAccount(account).runtime === 'wsl') {
+      const homePath = this.getWslManagedHomePath(account)
+      return homePath && process.platform === 'win32'
+        ? { kind: 'ready', homePath }
+        : { kind: 'skip' }
     }
     const resolved = this.resolveSelfContainedManagedHome(account)
     return resolved.kind === 'owned'
@@ -103,7 +109,7 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
       const account = settings.codexManagedAccounts.find(
         (candidate) => candidate.id === record.accountId
       )
-      if (!account || this.getWslManagedHomePath(account)) {
+      if (!account || getCodexSelectionTargetForAccount(account).runtime === 'wsl') {
         continue
       }
       const homePath = this.getTrustedSelfContainedManagedHomePath(account)
@@ -171,7 +177,7 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
         continue
       }
       const account = this.getActiveAccount(settings.codexManagedAccounts, accountId)
-      if (!account || account.managedHomeRuntime !== 'wsl') {
+      if (!account || account.apiAccount || account.managedHomeRuntime !== 'wsl') {
         continue
       }
       const distro =
@@ -256,7 +262,12 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
         return {
           kind: 'ready',
           codexHomePath: resolved.homePath,
-          readingAccount: { accountId: selfContainedAccount.id, runtime: 'host', wslDistro: null }
+          readingAccount: {
+            accountId: selfContainedAccount.id,
+            runtime: 'host',
+            wslDistro: null,
+            apiAccount: selfContainedAccount.apiAccount
+          }
         }
       }
       if (resolved.kind === 'indeterminate') {

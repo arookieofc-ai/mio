@@ -43,11 +43,11 @@ export function normalizeSshTarget(t: SshTarget): SshTarget {
   delete target.remoteRuntimeResolution
   delete target.experimentalPtySourceCreditV1
   delete target.allowRemoteCliControlReset
-  if (
-    target.agentMode !== 'remote' &&
-    target.agentMode !== 'magpie' &&
-    target.agentMode !== 'local'
-  ) {
+  const storedAgentMode: unknown = target.agentMode
+  if (storedAgentMode === 'magpie') {
+    // Older gateway-backed chats also ran Codex on the SSH host.
+    target.agentMode = 'remote'
+  } else if (storedAgentMode !== 'remote' && storedAgentMode !== 'local') {
     delete target.agentMode
   }
   if (typeof target.allowLocalShell !== 'boolean') {
