@@ -7,7 +7,7 @@ const TRAILING_TRIM_CHARS = new Set([')', ']', '}', '"', "'", ',', ';', '.', ':'
 
 export const ROOTED_PATH_START_PATTERN = /^(?:~[\\/]|[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/])/
 
-export const LOCAL_PATH_CHAR = String.raw`[\p{L}\p{N}\p{M}._~\-/%+@\\()[\]・･〜～]`
+export const LOCAL_PATH_CHAR = String.raw`[\p{L}\p{N}\p{M}._~\-/%+@\\()[\]\u30FB\uFF65\u301C\uFF5E]`
 export const LOCAL_PATH_LOCATION = String.raw`(?::\d+)?(?::\d+)?`
 
 export type DetectedTerminalFileLinkRange = {

@@ -7,7 +7,7 @@ import {
 
 // Why: `$` is shell text more often than a name, so a path through one (`src/routes/$postId.tsx`) is only a guess.
 // Scan runs without wrapper brackets so unbalanced `)`/`]` stops immediately in O(N) time.
-const DOLLAR_NON_WRAPPER_RUN = /[\p{L}\p{N}\p{M}._~\-/%+@\\$・･〜～]+/uy
+const DOLLAR_NON_WRAPPER_RUN = /[\p{L}\p{N}\p{M}._~\-/%+@\\$\u30FB\uFF65\u301C\uFF5E]+/uy
 const DOLLAR_LOCATION_SUFFIX = new RegExp(LOCAL_PATH_LOCATION, 'uy')
 const FIRST_NAME_CHAR = /^[$\p{L}\p{N}\p{M}._-]$/u
 

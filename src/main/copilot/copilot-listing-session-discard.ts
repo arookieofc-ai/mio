@@ -1,8 +1,6 @@
 import { lstat, open, realpath, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parse as parseYaml } from 'yaml'
-import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   isWindowsAbsolutePathLike,
   normalizeRuntimePathForComparison
@@ -13,12 +11,24 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // Real Copilot workspace.yaml metadata is ~300 bytes; refuse oversized files before buffering/parsing.
 const MAX_WORKSPACE_YAML_BYTES = 16 * 1024
 
-const workspaceYamlSchema = lazyZodSchema(() =>
-  z.looseObject({
-    id: z.string().optional(),
-    cwd: z.string().min(1)
-  })
-)
+type WorkspaceYamlRecord = { id?: unknown; cwd?: unknown }
+
+function isRecord(value: unknown): value is WorkspaceYamlRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseWorkspaceYaml(value: unknown): { id?: string; cwd: string } | null {
+  if (!isRecord(value)) {
+    return null
+  }
+  if (typeof value.cwd !== 'string' || value.cwd.length === 0) {
+    return null
+  }
+  if (value.id !== undefined && typeof value.id !== 'string') {
+    return null
+  }
+  return { ...(value.id === undefined ? {} : { id: value.id }), cwd: value.cwd }
+}
 
 function stripWindowsExtendedPrefix(targetPath: string): string {
   if (/^\\\\\?\\UNC\\/i.test(targetPath)) {
@@ -97,18 +107,15 @@ export async function discardCopilotListingSession({
   } catch {
     return
   }
-  const workspace = workspaceYamlSchema.safeParse(parsed)
-  if (!workspace.success) {
+  const workspace = parseWorkspaceYaml(parsed)
+  if (!workspace) {
     return
   }
-  if (
-    workspace.data.id !== undefined &&
-    workspace.data.id.toLowerCase() !== sessionId.toLowerCase()
-  ) {
+  if (workspace.id !== undefined && workspace.id.toLowerCase() !== sessionId.toLowerCase()) {
     return
   }
   const [recordedCwd, listingCwd] = await Promise.all([
-    canonicalComparisonPath(workspace.data.cwd),
+    canonicalComparisonPath(workspace.cwd),
     canonicalComparisonPath(cwd)
   ])
   if (recordedCwd !== listingCwd) {
