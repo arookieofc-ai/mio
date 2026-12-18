@@ -1,27 +1,38 @@
 import { isRecord } from '../../validation/is-record'
+import { DEFAULT_PROTECTED_PATHS } from './protected-paths'
+
+export const DEFAULT_MAX_REWORK_ROUNDS = 3
 
 export type PipelineStageStatus = 'idle' | 'active' | 'pass' | 'attention'
 
 export type PipelineTransition = {
   goto: string | null
   markCurrent?: PipelineStageStatus
+  /** Each take of this transition spends one of the run's rework rounds. */
+  countsAsRework?: boolean
 }
 
 export type PipelineStageConfig = {
   id: string
   label?: string
+  /** Only a human may leave this stage; an agent trying to is blocked. */
+  requiresHumanApproval?: boolean
   on: Record<string, PipelineTransition>
 }
 
 export type PipelineConfig = {
   version: 1
   initial: string
+  maxReworkRounds?: number
+  protectedPaths?: readonly string[]
   stages: readonly PipelineStageConfig[]
 }
 
 export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   version: 1,
   initial: 'triage',
+  maxReworkRounds: DEFAULT_MAX_REWORK_ROUNDS,
+  protectedPaths: DEFAULT_PROTECTED_PATHS,
   stages: [
     {
       id: 'triage',
@@ -30,23 +41,30 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
         'triaged:manual': { goto: 'approval' }
       }
     },
-    { id: 'approval', on: { approved: { goto: 'fix' } } },
-    { id: 'fix', on: { 'fix:completed': { goto: 'review' } } },
+    { id: 'approval', requiresHumanApproval: true, on: { approved: { goto: 'fix' } } },
+    { id: 'fix', on: { 'fix:completed': { goto: 'verify' } } },
+    {
+      id: 'verify',
+      on: {
+        'verify:passed': { goto: 'review' },
+        'verify:failed': { goto: 'fix', markCurrent: 'attention', countsAsRework: true }
+      }
+    },
     {
       id: 'review',
       on: {
         'review:passed': { goto: 'ci' },
-        'review:changes-requested': { goto: 'fix', markCurrent: 'attention' }
+        'review:changes-requested': { goto: 'fix', markCurrent: 'attention', countsAsRework: true }
       }
     },
     {
       id: 'ci',
       on: {
         'ci:passed': { goto: 'merge' },
-        'ci:failed': { goto: 'fix', markCurrent: 'attention' }
+        'ci:failed': { goto: 'fix', markCurrent: 'attention', countsAsRework: true }
       }
     },
-    { id: 'merge', on: { merged: { goto: null } } }
+    { id: 'merge', requiresHumanApproval: true, on: { merged: { goto: null } } }
   ]
 }
 
@@ -60,6 +78,19 @@ export function validatePipelineConfig(value: unknown): string[] {
   }
   if (typeof value.initial !== 'string' || value.initial.length === 0) {
     errors.push('pipeline config needs a non-empty initial stage id')
+  }
+  if (
+    value.maxReworkRounds !== undefined &&
+    (!Number.isInteger(value.maxReworkRounds) || (value.maxReworkRounds as number) < 1)
+  ) {
+    errors.push('pipeline config maxReworkRounds must be a positive integer')
+  }
+  if (
+    value.protectedPaths !== undefined &&
+    (!Array.isArray(value.protectedPaths) ||
+      value.protectedPaths.some((item) => typeof item !== 'string' || item.trim().length === 0))
+  ) {
+    errors.push('pipeline config protectedPaths must be an array of non-empty strings')
   }
   if (!Array.isArray(value.stages) || value.stages.length === 0) {
     errors.push('pipeline config needs at least one stage')

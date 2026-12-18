@@ -11,7 +11,8 @@ import {
   validatePipelineConfig,
   type PipelineConfig
 } from './pipeline-config'
-import { advancePipelineRun, createPipelineRun } from './pipeline-run'
+import { advancePipelineRun, createPipelineRun, resumeBlockedPipelineRun } from './pipeline-run'
+import { findProtectedPathViolations } from './protected-paths'
 
 const CUSTOM: PipelineConfig = {
   version: 1,
@@ -39,7 +40,9 @@ describe('pipeline-run', () => {
     expect(run).toEqual({
       taskId: 'task-1',
       stages: { triage: 'pass', merge: 'pass' },
-      completed: true
+      completed: true,
+      reworkRounds: 0,
+      blockedReason: null
     })
   })
 
@@ -51,25 +54,84 @@ describe('pipeline-run', () => {
     expect(advancePipelineRun(CUSTOM, run, { type: 'triaged:auto' })).toBe(run)
   })
 
-  it('runs the default six stages with approval and rework loops', () => {
-    const config = DEFAULT_PIPELINE_CONFIG
+  it('runs the default seven stages through verify, review and CI rework loops', () => {
+    const config = { ...DEFAULT_PIPELINE_CONFIG, maxReworkRounds: 5 }
     let run = createPipelineRun(config, 'issue-9')
     run = advancePipelineRun(config, run, { type: 'triaged:manual' })
     expect(run.stages).toMatchObject({ triage: 'pass', approval: 'active' })
-    run = advancePipelineRun(config, run, { type: 'approved' })
+    run = advancePipelineRun(config, run, { type: 'approved', actor: 'human' })
     run = advancePipelineRun(config, run, { type: 'fix:completed' })
+    run = advancePipelineRun(config, run, { type: 'verify:failed' })
+    expect(run.stages).toMatchObject({ verify: 'attention', fix: 'active' })
+    run = advancePipelineRun(config, run, { type: 'fix:completed' })
+    run = advancePipelineRun(config, run, { type: 'verify:passed' })
     run = advancePipelineRun(config, run, { type: 'review:changes-requested' })
     expect(run.stages).toMatchObject({ review: 'attention', fix: 'active' })
     run = advancePipelineRun(config, run, { type: 'fix:completed' })
+    run = advancePipelineRun(config, run, { type: 'verify:passed' })
     run = advancePipelineRun(config, run, { type: 'review:passed' })
     run = advancePipelineRun(config, run, { type: 'ci:failed' })
     expect(run.stages).toMatchObject({ ci: 'attention', fix: 'active' })
+    expect(run.reworkRounds).toBe(3)
     run = advancePipelineRun(config, run, { type: 'fix:completed' })
+    run = advancePipelineRun(config, run, { type: 'verify:passed' })
     run = advancePipelineRun(config, run, { type: 'review:passed' })
     run = advancePipelineRun(config, run, { type: 'ci:passed' })
-    run = advancePipelineRun(config, run, { type: 'merged' })
+    run = advancePipelineRun(config, run, { type: 'merged', actor: 'human' })
     expect(run.completed).toBe(true)
     expect(run.stages.merge).toBe('pass')
+  })
+
+  it('stops a runaway rework loop at maxReworkRounds until a human resumes it', () => {
+    const config = { ...DEFAULT_PIPELINE_CONFIG, maxReworkRounds: 2 }
+    let run = advancePipelineRun(config, createPipelineRun(config, 'issue-3'), {
+      type: 'triaged:auto'
+    })
+    for (let round = 0; round < 2; round += 1) {
+      run = advancePipelineRun(config, run, { type: 'fix:completed' })
+      run = advancePipelineRun(config, run, { type: 'verify:failed' })
+    }
+    run = advancePipelineRun(config, run, { type: 'fix:completed' })
+    run = advancePipelineRun(config, run, { type: 'verify:failed' })
+    expect(run.stages).toMatchObject({ verify: 'attention', fix: 'pass' })
+    expect(run.blockedReason).toBe('rework_limit_reached')
+
+    const resumed = resumeBlockedPipelineRun(config, run, 'fix')
+    expect(resumed).toMatchObject({ reworkRounds: 0, blockedReason: null })
+    expect(resumed.stages.fix).toBe('active')
+  })
+
+  it('never lets an agent pass the approval or merge stages', () => {
+    const config = DEFAULT_PIPELINE_CONFIG
+    const waiting = advancePipelineRun(config, createPipelineRun(config, 'issue-4'), {
+      type: 'triaged:manual'
+    })
+    const blocked = advancePipelineRun(config, waiting, { type: 'approved', actor: 'agent' })
+    expect(blocked.stages).toMatchObject({ approval: 'attention', fix: 'idle' })
+    expect(blocked.blockedReason).toBe('human_approval_required')
+    const approved = advancePipelineRun(
+      config,
+      resumeBlockedPipelineRun(config, blocked, 'approval'),
+      { type: 'approved', actor: 'human' }
+    )
+    expect(approved.stages.fix).toBe('active')
+  })
+
+  it('flags protected files across path separators', () => {
+    expect(
+      findProtectedPathViolations([
+        'src/app.ts',
+        '.orca\\pipeline.json',
+        './.claude/hooks/on-stop.sh',
+        '.claude/settings.local.json',
+        'REVIEW.md'
+      ])
+    ).toEqual([
+      '.orca/pipeline.json',
+      '.claude/hooks/on-stop.sh',
+      '.claude/settings.local.json',
+      'REVIEW.md'
+    ])
   })
 
   it('rejects configs with unknown targets and bad versions', () => {

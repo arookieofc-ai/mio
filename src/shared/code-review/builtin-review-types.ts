@@ -35,7 +35,31 @@ export type CodeReviewSummary = {
   reviewedFiles: number
   excludedFiles: number
   findings: CodeReviewFinding[]
+  /** Low-severity findings dropped past MAX_REVIEW_NITS so nits cannot fuel endless fix rounds. */
+  omittedNits?: number
   verdict: 'pass' | 'needs_changes' | 'inconclusive'
+}
+
+export const MAX_REVIEW_NITS = 5
+
+export function capReviewNits(
+  findings: readonly CodeReviewFinding[],
+  maxNits: number = MAX_REVIEW_NITS
+): { findings: CodeReviewFinding[]; omittedNits: number } {
+  let nits = 0
+  let omittedNits = 0
+  const kept = findings.filter((finding) => {
+    if (finding.severity !== 'low') {
+      return true
+    }
+    nits += 1
+    if (nits <= maxNits) {
+      return true
+    }
+    omittedNits += 1
+    return false
+  })
+  return { findings: kept, omittedNits }
 }
 
 const rawBatchResponseSchema = lazyZodSchema(() =>
@@ -175,6 +199,7 @@ export function formatBuiltinReviewReport(
   const header = `Mio Review [${summary.engine}]${modelLabel}${heteroLabel}: reviewed ${summary.reviewedFiles} file(s), ${summary.excludedFiles} excluded, ${summary.findings.length} finding(s).`
   const lines = [
     header,
+    ...(summary.omittedNits ? [`${summary.omittedNits} further nit(s) omitted.`] : []),
     ...excluded.slice(0, 12).map((item) => `Excluded: ${item.path} (${item.reason})`),
     ...summary.findings.map(
       (finding) =>
