@@ -81,7 +81,9 @@ export function validatePipelineConfig(value: unknown): string[] {
   }
   if (
     value.maxReworkRounds !== undefined &&
-    (!Number.isInteger(value.maxReworkRounds) || (value.maxReworkRounds as number) < 1)
+    (typeof value.maxReworkRounds !== 'number' ||
+      !Number.isInteger(value.maxReworkRounds) ||
+      value.maxReworkRounds < 1)
   ) {
     errors.push('pipeline config maxReworkRounds must be a positive integer')
   }

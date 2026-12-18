@@ -1,6 +1,8 @@
+import { REVIEW_POLICY_PATH } from '../../code-review/review-policy-path'
+
 export const DEFAULT_PROTECTED_PATHS: readonly string[] = [
   '.orca/pipeline.json',
-  'REVIEW.md',
+  REVIEW_POLICY_PATH,
   '.claude/hooks/**',
   '.claude/settings*.json',
   'scripts/check.sh'

@@ -124,13 +124,13 @@ describe('pipeline-run', () => {
         '.orca\\pipeline.json',
         './.claude/hooks/on-stop.sh',
         '.claude/settings.local.json',
-        'REVIEW.md'
+        'docs\\REVIEW.md'
       ])
     ).toEqual([
       '.orca/pipeline.json',
       '.claude/hooks/on-stop.sh',
       '.claude/settings.local.json',
-      'REVIEW.md'
+      'docs/REVIEW.md'
     ])
   })
 

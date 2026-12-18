@@ -6,6 +6,6 @@ Failure in this repo means breaking cross-platform behavior (macOS, Linux, Windo
 - If a bug is part of a pattern across files, say so once so every case gets fixed together.
 - When process, shell, git, or path code changes, check it goes through `@mio/process-host` and `gitExecFileAsync` and builds paths with path utilities, not hardcoded separators.
 - When source-control or review code changes, check GitLab and remote hosts are handled alongside GitHub.
-- When pipeline, hook, CI, or review policy files change (`.orca/pipeline.json`, `REVIEW.md`, `.claude/**`, `.github/**`), any loosening of a guardrail is Important.
+- When pipeline, hook, CI, or review policy files change (`.orca/pipeline.json`, `docs/REVIEW.md`, `.claude/**`, `.github/**`), any loosening of a guardrail is Important.
 - Skip lockfiles, generated files, and anything CI already checks.
 - Style and naming are a Nit. Report five of those at most.
