@@ -1,5 +1,4 @@
 import { COMPUTER_WAIT_DEFAULT_TIMEOUT_MS } from '../../shared/computer/computer-wait-timeout'
-import { MAGPIE_COMMAND_SCOPED_FLAG_HELP } from '../magpie/magpie-flag-help'
 
 // File focus differs from terminal create's shared --focus help.
 const FILE_OPEN_FOCUS_HELP =
@@ -157,52 +156,6 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   ports: {
     all: '--all                  List every listener on the workspace host, not just this workspace'
   },
-  'magpie models': {
-    search: '--search <text>        Filter models by ID, display name, owner, or Magpie label'
-  },
-  'magpie quotas': {
-    provider: '--provider <name>      Keep only quotas for this provider'
-  },
-  'magpie usage': {
-    period: '--period <period>      today (default), week, month, or all'
-  },
-  'magpie accounts': {
-    agent: '--agent <name>         Keep only accounts for this agent'
-  },
-  'magpie account switch': {
-    agent: '--agent <agent>        Agent whose account switches; also accepted positionally',
-    target: '--target <target>      Account to activate for the agent; also accepted positionally'
-  },
-  'magpie sessions': {
-    days: '--days <n>             Days of session usage to summarize (1-90, default 7)'
-  },
-  'magpie logs': {
-    lines: '--lines <n>            Newest log lines to print (1-200, default 50)'
-  },
-  'magpie agents': {
-    connected: '--connected            Only agents currently connected to the gateway'
-  },
-  'magpie agent set': {
-    agent: '--agent <agent>        Agent to configure; also accepted positionally',
-    model: '--model <model>        Model id to route the agent to; also accepted positionally',
-    effort: '--effort <level>       default, minimal, low, medium, high, xhigh, max, or ultra'
-  },
-  'magpie agent disconnect': {
-    agent: '--agent <agent>        Agent to disconnect; also accepted positionally'
-  },
-  'magpie profile save': {
-    name: '--name <name>          Profile name; also accepted positionally'
-  },
-  'magpie profile use': {
-    name: '--name <name>          Profile name; also accepted positionally'
-  },
-  'magpie profile rm': {
-    name: '--name <name>          Profile name; also accepted positionally'
-  },
-  'account add': {
-    host: '--host <host>          GitHub Enterprise hostname when adding a Copilot account in Magpie'
-  },
-  ...MAGPIE_COMMAND_SCOPED_FLAG_HELP,
   snapshot: {
     interactive:
       '--interactive          Only interactive elements (buttons, inputs, links); no page text',

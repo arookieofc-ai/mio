@@ -1,5 +1,3 @@
-import { ROOT_HELP_TEXT_MAGPIE_LINES } from './root-help-text-magpie'
-
 export const ROOT_HELP_TEXT_PRIMARY = [
   'Mio CLI',
   '',
@@ -15,8 +13,6 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  trace show                Show an Issue/PR observability trace (sessions, decisions, tests, reviews)',
   '  trace logs                List detailed vertical events for an Issue or PR trace',
   '  trace list                List recently active Issue/PR observability traces',
-  '',
-  ...ROOT_HELP_TEXT_MAGPIE_LINES,
   '',
   'Agent Discovery:',
   '  agent-context             Print the machine-readable command schema for agents',

@@ -1,5 +1,4 @@
 import { announceAgentCliUpdatesFinished } from '../agent-cli-update/agent-cli-update-events'
-import { refreshMagpieAccountAuthority } from '../magpie/magpie-account-precedence'
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import { chatMailPlace } from '../external-conversations/external-conversation-links'
 import * as botGroups from '../bots/bot-group-runtime'
@@ -208,9 +207,6 @@ class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
     this.botChatTreeIndex = runtimeBotChatTreeIndex(this)
     this.automation.botChat = botGroups.withGroupRoomChats(this, this.automation.botChat)
     syncPRAutoRefreshCadence(this.store)
-    if (!process.env.VITEST) {
-      void refreshMagpieAccountAuthority()
-    }
   }
 
   private readonly structuredAgentAvailability = new LazyStructuredAgentAvailability(

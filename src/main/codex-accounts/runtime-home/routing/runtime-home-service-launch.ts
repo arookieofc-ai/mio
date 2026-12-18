@@ -22,7 +22,6 @@ import { CodexRuntimeHomeRouting } from './runtime-home-service-home-routing'
 import { blockedWslDistroForExec } from '../../../wsl/discovery/wsl-background-exec-gate'
 import { getWslHomeAsync } from '../../../wsl/discovery/distro-catalog'
 import type { CodexHomeLaunchOptions } from '../runtime-home-service-types'
-import { isMagpieAccountAuthorityActive } from '../../../magpie/magpie-account-precedence'
 
 export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
   protected initializeLastSyncedState(): void {
@@ -51,9 +50,6 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
       void this.syncWslConfigAndGlobalInstructionsForLaunch(wslTarget, homePath)
       void this.prepareWslAccountHistory(wslTarget, homePath)
       return homePath
-    }
-    if (isMagpieAccountAuthorityActive()) {
-      return null
     }
     const selfContainedAccount = this.getSelfContainedManagedHostAccount()
     if (selfContainedAccount) {
@@ -98,9 +94,6 @@ export abstract class CodexRuntimeHomeLaunch extends CodexRuntimeHomeRouting {
 
   /** Resolve the launch home without side effects for catalog reads; null means real ~/.codex. */
   resolveHostCodexHomePathForLaunchReadOnly(launchEnv?: NodeJS.ProcessEnv): string | null {
-    if (isMagpieAccountAuthorityActive()) {
-      return null
-    }
     const selfContainedAccount = this.getSelfContainedManagedHostAccount()
     if (selfContainedAccount) {
       const resolved = this.resolveSelfContainedManagedHome(selfContainedAccount)

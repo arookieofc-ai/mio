@@ -22,10 +22,7 @@ import { isCodexUsageSignInRequired } from '../../../../../shared/agent-accounts
 import { hostSystemDefaultUsageId } from '../../../../../shared/agent-accounts/host-system-default-usage'
 import { getCodexStatusRuntimeKey } from './status-bar-runtime-targets'
 import { scopeCodexAuthFailure } from './status-bar-codex-accounts'
-import { useIsMagpieAvailable } from '@/runtime/magpie/magpie-availability'
-import { useAppStore } from '../../../store/index'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import { MagpieProviderAccountMenu } from './MagpieProviderAccountMenu'
 import { getAccountOwnerKey } from './owner-account-rows'
 
 type CodexSwitcherProps = {
@@ -38,22 +35,6 @@ type CodexSwitcherProps = {
 export function CodexSwitcherMenu(props: CodexSwitcherProps): React.JSX.Element {
   const t = useTranslate()
   const owner = props.ownerUsage.owner
-  const magpieTarget = owner && owner.wslHostDistro === null ? owner.target : null
-  const magpieAvailable = useIsMagpieAvailable(magpieTarget)
-  if (magpieAvailable && magpieTarget) {
-    return (
-      <MagpieProviderAccountMenu
-        agent="codex"
-        target={magpieTarget}
-        provider={props.codex}
-        asSubmenu={props.asSubmenu}
-        triggerContent={props.triggerContent}
-        onSwitched={() =>
-          void (props.ownerUsage.refreshRemote ?? useAppStore.getState().refreshRateLimits)()
-        }
-      />
-    )
-  }
   if (!owner) {
     return (
       <ProviderDetailsMenu

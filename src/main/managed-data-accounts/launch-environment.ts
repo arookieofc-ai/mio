@@ -1,7 +1,6 @@
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
 import { getManagedDataAccountService, type ManagedDataAccountService } from './service'
-import { isMagpieAccountAuthorityActive } from '../magpie/magpie-account-precedence'
 import { MANAGED_DATA_ACCOUNT_BASELINE_ENV_KEYS } from '../../shared/agent-launch/environment/managed-data-account-environment'
 import { getAgentLaunchExecutableName } from '../../shared/agent-launch/startup/agent-command-line-intent'
 import {
@@ -26,9 +25,6 @@ export function applyManagedDataAccountEnvironment(
     }
   }
   if (options.isWsl) {
-    return
-  }
-  if (!requestedAccountId && isMagpieAccountAuthorityActive()) {
     return
   }
   const agent = options.launchAgent ?? getAgentLaunchExecutableName(options.launchCommand)

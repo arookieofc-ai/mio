@@ -7,11 +7,9 @@ import {
   accountOwnerFor,
   wslHostDistroForTarget
 } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
-import { useIsMagpieAvailable } from '@/runtime/magpie/magpie-availability'
 import { useAppStore } from '../../../store/index'
 import type { ChatAccountAction } from './ProviderAccountChatButton'
 import { ClaudeSwitcherForOwner } from './ClaudeSwitcherForOwner'
-import { MagpieProviderAccountMenu } from './MagpieProviderAccountMenu'
 import { getAccountOwnerKey } from './owner-account-rows'
 import {
   useAccountOwnerUsage,
@@ -31,31 +29,6 @@ export type ClaudeSwitcherMenuProps = {
 
 export function ClaudeSwitcherMenu(props: ClaudeSwitcherMenuProps): React.JSX.Element | null {
   const t = useTranslate()
-  const magpieTarget = props.chatAction
-    ? props.chatAction.target
-    : props.ownerUsage.owner && props.ownerUsage.owner.wslHostDistro === null
-      ? props.ownerUsage.owner.target
-      : null
-  const magpieAvailable = useIsMagpieAvailable(magpieTarget)
-  if (magpieAvailable && magpieTarget) {
-    return (
-      <MagpieProviderAccountMenu
-        agent="claude"
-        target={magpieTarget}
-        provider={props.claude}
-        iconOnly={props.iconOnly}
-        asSubmenu={props.asSubmenu}
-        triggerContent={props.triggerContent}
-        chatAction={props.chatAction}
-        onSwitched={
-          props.chatAction
-            ? undefined
-            : () =>
-                void (props.ownerUsage.refreshRemote ?? useAppStore.getState().refreshRateLimits)()
-        }
-      />
-    )
-  }
   if (props.chatAction) {
     return <ChatClaudeSwitcherMenu {...props} chatAction={props.chatAction} />
   }

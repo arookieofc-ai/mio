@@ -14,7 +14,7 @@ import {
 import { errorMessage } from '../../shared/errors/error-message'
 import { readWorkspaceIntentLedger } from '../intent-ledger/intent-ledger-store'
 import { chunkReviewFiles, collectGitReviewScope } from './diff-review-scope'
-import { resolveBuiltinReviewBackend, type ReviewBackend } from './magpie-review-client'
+import { createAgentReviewBackend, type ReviewBackend } from './agent-review-client'
 import { BUILTIN_REVIEW_SYSTEM_PROMPT, buildBatchReviewUserPrompt } from './review-rubric'
 
 export type BuiltinCodeReviewRequest = {
@@ -49,12 +49,12 @@ export async function runBuiltinCodeReview(
     // No reviewable files (all excluded or docs-only L0 with nothing risky): fast-pass deterministically.
     if (scope.selected.length === 0) {
       const summary: CodeReviewSummary = {
-        engine: 'mio-magpie',
+        engine: 'mio-agent',
         riskLevel: risk.level,
         reviewedFiles: 0,
         excludedFiles: scope.excluded.length,
         findings: [],
-        verdict: scope.allChangedPaths.length === 0 ? 'pass' : 'pass'
+        verdict: 'pass'
       }
       return {
         verdict: 'pass',
@@ -69,7 +69,7 @@ export async function runBuiltinCodeReview(
 
     if (risk.level === 'L0') {
       const summary: CodeReviewSummary = {
-        engine: 'mio-magpie',
+        engine: 'mio-agent',
         riskLevel: 'L0',
         reviewedFiles: scope.selected.length,
         excludedFiles: scope.excluded.length,
@@ -87,17 +87,11 @@ export async function runBuiltinCodeReview(
     const backend =
       request.backendOverride !== undefined
         ? request.backendOverride
-        : await resolveBuiltinReviewBackend({
-            workdir: request.workdir,
-            authorAgent: request.authorAgent,
-            authorModel: request.authorModel,
-            timeoutMs: request.timeoutMs,
-            signal: request.signal
-          })
+        : createAgentReviewBackend(request)
 
     if (!backend) {
       const summary: CodeReviewSummary = {
-        engine: 'mio-magpie',
+        engine: 'mio-agent',
         riskLevel: risk.level,
         reviewedFiles: 0,
         excludedFiles: scope.excluded.length,
@@ -106,7 +100,7 @@ export async function runBuiltinCodeReview(
       }
       return {
         verdict: 'inconclusive',
-        report: 'Mio Review could not reach Magpie or a local CLI agent to perform code review.',
+        report: 'Mio Review could not launch a local CLI agent to perform code review.',
         summary,
         args
       }
@@ -137,6 +131,8 @@ export async function runBuiltinCodeReview(
       }
     }
 
+    const reviewers = new Set<string>()
+    let heterogeneous = true
     for (let index = 0; index < batches.length; index++) {
       request.signal?.throwIfAborted()
       const batch = batches[index]
@@ -148,6 +144,8 @@ export async function runBuiltinCodeReview(
         batchCount: batches.length
       })
       const rawOutput = await backend.call(BUILTIN_REVIEW_SYSTEM_PROMPT, userPrompt, request.signal)
+      reviewers.add(backend.agentId)
+      heterogeneous &&= backend.heterogeneous
       const expected = new Map<string, ReadonlySet<number>>(
         batch.map((file) => [file.path, file.changedLines])
       )
@@ -155,8 +153,8 @@ export async function runBuiltinCodeReview(
       if (!parsed.ok) {
         const summary: CodeReviewSummary = {
           engine: backend.kind,
-          model: backend.kind === 'mio-magpie' ? backend.modelId : backend.agentId,
-          heterogeneous: backend.heterogeneous,
+          model: [...reviewers].join(', '),
+          heterogeneous,
           riskLevel: risk.level,
           reviewedFiles: 0,
           excludedFiles: scope.excluded.length,
@@ -176,8 +174,8 @@ export async function runBuiltinCodeReview(
     const verdict = evaluateCodeReviewVerdict(allFindings)
     const summary: CodeReviewSummary = {
       engine: backend.kind,
-      model: backend.kind === 'mio-magpie' ? backend.modelId : backend.agentId,
-      heterogeneous: backend.heterogeneous,
+      model: [...reviewers].join(', '),
+      heterogeneous,
       riskLevel: risk.level,
       reviewedFiles: scope.selected.length,
       excludedFiles: scope.excluded.length,
@@ -193,7 +191,7 @@ export async function runBuiltinCodeReview(
   } catch (error) {
     request.signal?.throwIfAborted()
     const summary: CodeReviewSummary = {
-      engine: 'mio-magpie',
+      engine: 'mio-agent',
       reviewedFiles: 0,
       excludedFiles: 0,
       findings: [],

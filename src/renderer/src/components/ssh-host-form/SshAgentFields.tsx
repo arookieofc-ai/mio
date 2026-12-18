@@ -1,15 +1,8 @@
-import { useId, useState } from 'react'
-import { Check, CircleUserRound, Monitor, Server, SquareTerminal } from 'lucide-react'
+import { useId } from 'react'
+import { Check, Monitor, Server, SquareTerminal } from 'lucide-react'
 import { SettingsRow } from '@/components/settings/form-controls/SettingsFormControls'
 import { SettingsGroup } from '@/components/settings/section-layout/SettingsGroup'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { SshFieldHelp } from './SshFieldHelp'
@@ -26,12 +19,11 @@ export function SshAgentFields({
 }) {
   const t = useTranslate()
   const id = useId()
-  const remote = form.agentMode !== 'local'
-  const [lastRemoteMode, setLastRemoteMode] = useState<'magpie' | 'remote'>('magpie')
+  const remote = form.agentMode === 'remote'
   const heading = t('auto.components.settings.SshTargetForm.agentMode', 'Run Codex on')
   const locations = [
     {
-      value: 'ssh',
+      value: 'remote',
       title: t('auto.components.settings.SshTargetForm.agentHost', 'SSH host'),
       icon: Server
     },
@@ -61,13 +53,11 @@ export function SshAgentFields({
           aria-describedby={`${id}-hint`}
           className="grid-cols-1 @sm:grid-cols-2"
           disabled={disabled}
-          value={remote ? 'ssh' : 'local'}
-          onValueChange={(location) => {
-            if (form.agentMode !== 'local') {
-              setLastRemoteMode(form.agentMode)
+          value={form.agentMode}
+          onValueChange={(agentMode) => {
+            if (agentMode === 'local' || agentMode === 'remote') {
+              onFormChange((current) => ({ ...current, agentMode }))
             }
-            const agentMode = location === 'local' ? 'local' : lastRemoteMode
-            onFormChange((current) => ({ ...current, agentMode }))
           }}
         >
           {locations.map(({ value, title, icon: Icon }) => (
@@ -92,7 +82,7 @@ export function SshAgentFields({
           {remote
             ? t(
                 'auto.components.settings.SshTargetForm.agentRequirements',
-                'The host needs Linux or macOS and Codex CLI 0.136.0+.'
+                'Codex uses the account on the SSH host. The host needs Linux or macOS and Codex CLI 0.136.0+.'
               )
             : t(
                 'auto.components.settings.SshTargetForm.agentLocalHelp',
@@ -102,43 +92,6 @@ export function SshAgentFields({
       </div>
       {remote && (
         <SettingsGroup>
-          <SettingsRow
-            htmlFor={`${id}-account`}
-            label={
-              <>
-                <CircleUserRound
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="leading-5">
-                  {t('auto.components.settings.SshTargetForm.agentAccount', 'Model account')}
-                </span>
-              </>
-            }
-            control={
-              <Select
-                disabled={disabled}
-                value={form.agentMode}
-                onValueChange={(agentMode) => {
-                  if (agentMode === 'remote' || agentMode === 'magpie') {
-                    onFormChange((current) => ({ ...current, agentMode }))
-                  }
-                }}
-              >
-                <SelectTrigger id={`${id}-account`} size="sm" className="w-full min-w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="magpie">
-                    {t('auto.components.settings.SshTargetForm.agentMagpie', 'Local Magpie')}
-                  </SelectItem>
-                  <SelectItem value="remote">
-                    {t('auto.components.settings.SshTargetForm.agentRemote', 'SSH host account')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            }
-          />
           <SettingsRow
             htmlFor={`${id}-bash`}
             label={

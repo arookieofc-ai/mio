@@ -155,13 +155,4 @@ export function registerMiodRuntimeShutdownSteps(
   registerCleanup(() => runtime.releaseUsageLimitStalls())
   // Stop recovery retries before final profile flush.
   registerCleanup(() => runtime.stopLegacyWorkerTerminalRecovery())
-  registerCleanup(async () => {
-    const { stopManagedMagpieWeb } = await import('../../magpie/magpie-web-supervisor')
-    await stopManagedMagpieWeb()
-  })
-  // Only Mio's own `magpie serve` child is stopped; external Magpie instances are never touched.
-  registerCleanup(async () => {
-    const { stopManagedMagpieGateway } = await import('../../magpie/magpie-gateway-supervisor')
-    await stopManagedMagpieGateway()
-  })
 }
