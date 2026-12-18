@@ -1,4 +1,5 @@
 import type { Options as ClaudeAgentSdkOptions } from '@anthropic-ai/claude-agent-sdk'
+import { forgetClaudeNeedsAuth } from '../../configuration/claude-needs-auth-cache'
 import { claudeLaunchServers } from '../../../bots/bot-tools-claude'
 import { botToolsOffInstruction } from '../../../bots/bot-launch-tools'
 import type { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
@@ -22,7 +23,8 @@ export async function claudeBotSessionOptions(
   },
   linked: readonly LinkedSkillProject[],
   tools: SessionMcpTools,
-  refused: { mcpConfig: boolean }
+  refused: { mcpConfig: boolean },
+  launchHome: string
 ): Promise<
   Pick<ClaudeAgentSdkOptions, 'systemPrompt' | 'mcpServers' | 'mcpServersDelivery'> &
     ClaudeReadOnlyOptions
@@ -34,6 +36,10 @@ export async function claudeBotSessionOptions(
   // Only a bot's own tools are announced off; the host list's go quietly (its settings page says why).
   if (tools.directSsh && toolsOff) {
     throw new Error('Claude managed settings block SSH workspace tools.')
+  }
+  const mcpServers = tools.servers.length > 0 && !toolsOff ? claudeLaunchServers(tools) : null
+  if (mcpServers) {
+    void forgetClaudeNeedsAuth(launchHome, Object.keys(mcpServers))
   }
   const ownOff = toolsOff && tools.servers.length > tools.hostNames.size
   const instructions = ownOff
@@ -47,8 +53,6 @@ export async function claudeBotSessionOptions(
       : {}),
     ...(basis.readOnly ? claudeReadOnlyOptions(basis.readOnly) : {}),
     // The user's own CLI may predate reading MCP servers from initialize, the SDK's planned default.
-    ...(tools.servers.length > 0 && !toolsOff
-      ? { mcpServers: claudeLaunchServers(tools), mcpServersDelivery: 'argv' as const }
-      : {})
+    ...(mcpServers ? { mcpServers, mcpServersDelivery: 'argv' as const } : {})
   }
 }

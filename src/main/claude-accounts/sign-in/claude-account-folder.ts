@@ -7,9 +7,8 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { stripByteOrderMark } from '../../../shared/text/byte-order-mark'
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
-import { execSecurityCommand } from '../../macos-keychain/generic-password'
 import { describeClaudeProfile, readClaudeProfileObject } from '../profiles/claude-profile-paths'
-import { claudeConfigDirSpellings, claudeKeychainService } from '../runtime-auth/keychain'
+import { deleteClaudeKeychainCredentials } from '../runtime-auth/keychain'
 
 export type ClaudeFolderLogin = {
   email: string
@@ -37,6 +36,14 @@ export function claudeStateFile(
   userHome = homedir(),
   exists: (path: string) => boolean = existsSync
 ): string {
+  return resolveAccountStateFile(configDir, userHome, exists)
+}
+
+function resolveAccountStateFile(
+  configDir: string | undefined,
+  userHome: string,
+  exists: (path: string) => boolean
+): string {
   return resolveClaudeGlobalConfigFile({
     env: { CLAUDE_CONFIG_DIR: configDir },
     homeDir: userHome,
@@ -50,10 +57,10 @@ export async function claudeStateFileAsync(
   configDir: string | undefined,
   userHome = homedir()
 ): Promise<string> {
-  const legacy = claudeStateFile(configDir, userHome, () => true)
+  const legacy = resolveAccountStateFile(configDir, userHome, () => true)
   return (await stat(legacy).catch(() => null))
     ? legacy
-    : claudeStateFile(configDir, userHome, () => false)
+    : resolveAccountStateFile(configDir, userHome, () => false)
 }
 
 // Cache large, frequently rewritten state files across account-list refreshes.
@@ -71,6 +78,15 @@ function isStableSignature(mtimeMs: number): boolean {
 }
 const loginObservations = new Map<string, { generation: number; readers: number }>()
 let loginObservationSequence = 0
+
+export function invalidateClaudeFolderLoginCache(stateFile: string): void {
+  const observation = loginObservations.get(stateFile)
+  if (observation) {
+    observation.generation = ++loginObservationSequence
+  }
+  logins.delete(stateFile)
+  pendingLogins.delete(stateFile)
+}
 
 /** Missing organization IDs permit an email-only match. */
 export function isSameClaudeLogin(
@@ -209,25 +225,21 @@ export async function removeClaudeAccountFolder(
     executionHostId: 'local',
     runtime: 'host'
   })
+  await deleteClaudeKeychainCredentials(home, homedir()).catch((error: unknown) => {
+    console.warn('[claude-accounts] Could not remove Keychain credentials:', error)
+  })
+  const folder = dirname(home)
   if (process.platform === 'darwin') {
-    for (const spelling of await claudeConfigDirSpellings(home, homedir())) {
-      // Each delete removes only one Keychain item for this service.
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        const deleted = await execSecurityCommand([
-          'delete-generic-password',
-          '-s',
-          claudeKeychainService(spelling)
-        ]).then(
-          () => true,
-          () => false
+    for (const name of await readdir(folder).catch(() => [])) {
+      if (name.startsWith('.reauth-')) {
+        await deleteClaudeKeychainCredentials(join(folder, name), homedir()).catch(
+          (error: unknown) => {
+            console.warn('[claude-accounts] Could not remove staged Keychain credentials:', error)
+          }
         )
-        if (!deleted) {
-          break
-        }
       }
     }
   }
-  const folder = dirname(home)
   await unlinkLinks(folder)
   await rm(folder, { recursive: true, force: true })
 }

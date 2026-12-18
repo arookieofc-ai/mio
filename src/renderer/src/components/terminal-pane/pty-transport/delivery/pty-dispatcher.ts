@@ -24,6 +24,7 @@ import {
   ptyReplayHandlers
 } from '../shutdown/pty-shutdown-data-suspension'
 import { markCommittedPtyShutdowns } from '../shutdown/pty-shutdown-exit-deferral'
+import { resyncRendererPtyVisibilityClaims } from './pty-renderer-delivery-claims'
 
 // One IPC listener per channel routes by PTY ID, avoiding MaxListenersExceededWarning across many panes.
 
@@ -60,6 +61,7 @@ export function reattachPtyDispatcherPushListeners(): void {
     unsubscribe()
   }
   attachPtyPushListeners()
+  resyncRendererPtyVisibilityClaims()
 }
 
 export function ensurePtyDispatcher(): void {

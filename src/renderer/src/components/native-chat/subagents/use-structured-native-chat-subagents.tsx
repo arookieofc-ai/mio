@@ -5,7 +5,7 @@ import type { StructuredSessionBackgroundTasksView } from '../../../../../shared
 import type { StructuredPromptItem } from '../../../../../shared/agent-session/view/structured-agent-session-message-projection'
 import { NativeChatStructuredSessionStatus } from '../tools/tasks/NativeChatStructuredSessionStatus'
 import { useStructuredSessionTaskStop } from '../tools/tasks/use-structured-session-task-stop'
-import { useWorkerDockColdSeed } from '../tools/tasks/dock/worker-dock-feed'
+import { useWorkerDockColdSeed } from '../tools/tasks/dock/warm-worker-dock-feed'
 import { NativeChatStructuredDock } from './NativeChatStructuredDock'
 import { useNativeChatOpenSubagent } from './native-chat-open-subagent'
 import { NativeChatStructuredSubagentStop } from './NativeChatStructuredSubagentStop'

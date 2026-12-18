@@ -2,7 +2,10 @@ import {
   isAiVaultAgent,
   type AiVaultAgent
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
-import type { SleepingAgentLaunchConfig } from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
+import {
+  normalizeProviderSessionId,
+  type SleepingAgentLaunchConfig
+} from '../../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { measureUtf8ByteLength } from '../../../../../../shared/text/utf8-byte-limits'
 import {
   normalizeExecutionHostId,
@@ -83,6 +86,8 @@ function isLaunchConfig(value: unknown): value is SleepingAgentLaunchConfig {
     (config.agentCommand === undefined || typeof config.agentCommand === 'string') &&
     typeof config.agentArgs === 'string' &&
     isStringRecord(config.agentEnv) &&
+    (config.forkParentSessionId === undefined ||
+      normalizeProviderSessionId(config.forkParentSessionId) !== null) &&
     (config.ompResumeFilePath === undefined || isNonEmptyString(config.ompResumeFilePath))
   )
 }

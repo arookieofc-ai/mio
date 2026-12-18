@@ -16,6 +16,7 @@ import { mainDeliveryBreadcrumbs, resetRendererDeliveryAccountingForLifecycleRes
 import {
   activeRendererPtys,
   invalidatePendingPtyDrainPriority,
+  visibleRendererPtySince,
   visibleRendererPtys
 } from './visibility-state'
 
@@ -32,6 +33,7 @@ export function markRendererPtysHiddenForRendererLifecycleReset(): void {
   const activePriorityChanged = activeRendererPtys.size > 0
   activeRendererPtys.clear()
   visibleRendererPtys.clear()
+  visibleRendererPtySince.clear()
   // The dead page cannot ACK; retire its accounting so surviving PTYs do not remain gated.
   resetRendererDeliveryAccountingForLifecycleReset()
   if (activePriorityChanged) {

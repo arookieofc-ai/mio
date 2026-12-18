@@ -14,7 +14,10 @@ import type { LocalProjectWorktreeGitOptions } from '../../../workspaces/executi
 import { assertWorktreeCleanForRemoval } from '../../../git/worktrees/removal/worktree-removal-preflight'
 import { listWorktreesStrict } from '../../../git/worktrees/catalog/worktree-listing'
 import { localBranchExists } from '../../../git/worktrees/removal/worktree-removal'
-import { isCheckoutMarkerAbsentForArchiveHook } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
+import {
+  captureAcceptedCheckoutGuard,
+  isCheckoutMarkerAbsentForArchiveHook
+} from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
 import { getWorktreeSharedLinkPaths } from '../../../git/worktrees/content-paths/worktree-shared-directories'
 import { runHook, getEffectiveHooks } from '../../../workspace-hooks/hooks'
@@ -27,6 +30,7 @@ import {
   isOrphanCompatiblePreflightError
 } from '../../../ipc/worktrees/paths/worktree-logic'
 import {
+  assertRegisteredCheckoutUnchanged,
   findRegisteredDeletableWorktree,
   isWorktreePathMissing
 } from '../../../workspaces/removal/worktree-removal-safety'
@@ -190,6 +194,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     args.publish()
     return { ...result, ...acceptedFields }
   }
+  const checkoutGuard = await captureAcceptedCheckoutGuard(canonicalPath, localOptions)
   try {
     assertWorktreeUnlockedForRemoval(refreshed)
   } catch (error) {
@@ -209,6 +214,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
         args.force,
         {
           ...localOptions,
+          ...checkoutGuard.markerOptions,
           knownRemovedWorktree: refreshed,
           ignoredUntrackedPaths: ignoredLinkedPaths
         },
@@ -238,6 +244,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     let accepted = false
     try {
       await args.stopPtys()
+      await checkoutGuard.verify()
       await args.beforeCheckoutDelete?.(refreshed)
       if (!markerMissing && linkedPaths.length > 0) {
         await removeWorktreeLinkedPaths(canonicalPath, linkedPaths)
@@ -248,8 +255,23 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
         await gate.finish(false)
       }
     }
+    const runFinish = (stopSignal?: AbortSignal) =>
+      finishRuntimeLocalWorktreeRemoval(
+        args,
+        refreshed,
+        gate,
+        stopSignal,
+        async () => {
+          await assertRegisteredCheckoutUnchanged(repo.path, refreshed, {
+            ...localOptions,
+            ...(stopSignal ? { signal: stopSignal } : {})
+          })
+          await checkoutGuard.verify()
+        },
+        checkoutGuard.markerOptions
+      )
     if (!background) {
-      const result = await finishRuntimeLocalWorktreeRemoval(args, refreshed, gate)
+      const result = await runFinish()
       args.publish()
       return withArchiveFields(result, acceptedFields)
     }
@@ -260,11 +282,12 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
         repoId: repo.id,
         repoPath: repo.path,
         worktree: refreshed,
+        ...(checkoutGuard.gitdir !== undefined ? { gitdir: checkoutGuard.gitdir } : {}),
         deleteBranch: args.deleteBranch,
         force: args.force
       },
       run: async (stopSignal) => {
-        const result = await finishRuntimeLocalWorktreeRemoval(args, refreshed, gate, stopSignal)
+        const result = await runFinish(stopSignal)
         args.onRemoved()
         return result
       },

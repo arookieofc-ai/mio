@@ -114,7 +114,7 @@ export function hasUnsafeProviderSessionIdChars(value: string): boolean {
   return false
 }
 
-function normalizeSessionId(value: unknown): string | null {
+export function normalizeProviderSessionId(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null
   }
@@ -132,7 +132,7 @@ function normalizeSessionId(value: unknown): string | null {
 
 function readSessionId(record: Record<string, unknown>, keys: readonly string[]): string | null {
   for (const key of keys) {
-    const normalized = normalizeSessionId(record[key])
+    const normalized = normalizeProviderSessionId(record[key])
     if (normalized) {
       return normalized
     }
@@ -176,7 +176,7 @@ export function normalizeAgentProviderSession(raw: unknown): AgentProviderSessio
     return null
   }
   const record = raw as Record<string, unknown>
-  const id = normalizeSessionId(record.id)
+  const id = normalizeProviderSessionId(record.id)
   if ((record.key !== 'session_id' && record.key !== 'conversation_id') || !id) {
     return null
   }

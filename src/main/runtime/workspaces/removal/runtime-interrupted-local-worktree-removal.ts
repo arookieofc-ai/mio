@@ -27,6 +27,7 @@ import {
 import { areWorktreePathsEqual } from '../../../git/worktrees/catalog/worktree-path-comparison'
 import { getLocalProjectWorktreeGitOptions } from '../../../workspaces/execution-host/project-runtime-git-options'
 import {
+  assertCheckoutNotReplaced,
   assertUnregisteredCheckoutGone,
   isLeftoverStillRemovable,
   isRecordedCheckout,
@@ -40,6 +41,7 @@ import {
 } from '../../../workspaces/removal/worktree-markerless-leftover'
 import {
   ORPHANED_WORKTREE_DIRECTORY_MESSAGE,
+  assertRegisteredCheckoutUnchanged,
   findRegisteredDeletableWorktree
 } from '../../../workspaces/removal/worktree-removal-safety'
 import { CLIENT_REMOVAL_HOME } from '../../../workspaces/removal/worktree-removal-home-guard'
@@ -147,10 +149,10 @@ async function finishInterruptedLocalWorktreeRemoval(
     deleteBranch: record.deleteBranch,
     target: { id: record.worktreeId }
   }
+  const optionsWithSignal = { ...localOptions, signal: args.stopSignal }
   const worktrees = await listWorktreesStrict(repo.path, {
-    ...localOptions,
-    includeCreatePreparations: true,
-    signal: args.stopSignal
+    ...optionsWithSignal,
+    includeCreatePreparations: true
   })
   throwIfSignalAborted(args.stopSignal)
   const registered = worktrees.some((worktree) =>
@@ -173,8 +175,16 @@ async function finishInterruptedLocalWorktreeRemoval(
     throw differentCheckoutAtPathError(record.worktreePath)
   }
   const native = usesNativeWindowsRemoval(record.worktreePath, localOptions)
+  const checkNotReplaced = () => assertCheckoutNotReplaced(record, localOptions)
+  const markerOptions =
+    record.gitdir !== undefined ? { expectedMarker: record.gitdir } : { forbidAnyMarker: true }
+  // Branch and head match a checkout moved and recreated at this path; only its marker tells them apart.
+  if (deletable) {
+    await checkNotReplaced()
+  }
   const removalOptions = {
     ...localOptions,
+    ...markerOptions,
     deleteBranch: false,
     knownRemovedWorktree: {
       branch: record.branch ? `refs/heads/${record.branch}` : '',
@@ -207,10 +217,7 @@ async function finishInterruptedLocalWorktreeRemoval(
       ? await assertUnregisteredLeftoverRemovable(repo.path, record.worktreePath, worktrees)
       : false
   if (!native && !deletable && !leftover) {
-    await assertUnregisteredCheckoutMarkerAbsent(record, {
-      ...localOptions,
-      signal: args.stopSignal
-    })
+    await assertUnregisteredCheckoutMarkerAbsent(record, optionsWithSignal)
   }
   if (leftover) {
     if (!record.force) {
@@ -233,12 +240,27 @@ async function finishInterruptedLocalWorktreeRemoval(
     throwIfSignalAborted(args.stopSignal)
     await args.stopPtys?.()
     throwIfSignalAborted(args.stopSignal)
+    // Teardown awaited: the folder may have been swapped for another checkout since the first check.
+    if (deletable) {
+      await checkNotReplaced()
+    }
   } catch (error) {
     await gate.finish(false)
     throw error
   }
   if (deletable) {
-    return finishRuntimeLocalWorktreeRemoval(finishArgs, deletable, gate, args.stopSignal)
+    const accepted = deletable
+    return finishRuntimeLocalWorktreeRemoval(
+      finishArgs,
+      accepted,
+      gate,
+      args.stopSignal,
+      async () => {
+        await assertRegisteredCheckoutUnchanged(repo.path, accepted, optionsWithSignal)
+        await checkNotReplaced()
+      },
+      markerOptions
+    )
   }
   let result: RemoveWorktreeResult
   let removed = false
@@ -260,7 +282,7 @@ async function finishInterruptedLocalWorktreeRemoval(
       const removable = await isLeftoverStillRemovable(
         repo.path,
         record,
-        { ...localOptions, signal: args.stopSignal },
+        optionsWithSignal,
         leftover
       )
       if (removable) {
@@ -276,11 +298,7 @@ async function finishInterruptedLocalWorktreeRemoval(
         branch,
         // Recheck after teardown awaits in case a checkout with `.git` appeared meanwhile;
         // a non-empty partial-removal folder keeps the branch so a retry can finish it.
-        () =>
-          assertUnregisteredCheckoutMarkerAbsent(record, {
-            ...localOptions,
-            signal: args.stopSignal
-          }),
+        () => assertUnregisteredCheckoutMarkerAbsent(record, optionsWithSignal),
         branchCleanupOptions
       )
     }

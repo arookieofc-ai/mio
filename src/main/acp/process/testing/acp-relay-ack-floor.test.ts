@@ -17,14 +17,19 @@ const chunk = (text: string, messageId?: string): string =>
     ...(messageId ? { messageId } : {})
   })
 
-function rig(durable: (force: boolean) => Promise<boolean> = async () => true) {
+function rig(
+  durable: (force: boolean) => Promise<boolean> = async () => true,
+  carried?: ProviderRelayCarriedWork
+) {
   const acks: number[] = []
   const cuts: number[] = []
   const cutKeys: unknown[] = []
   const turns = new AcpRelayTurns()
+  const floor = turns.ackFloor()
+  let onTurnAck: ((through: number) => void) | undefined
   const output = new RelayedProviderOutput({
     stdout: new Readable({ read() {} }),
-    ackFloor: turns.ackFloor(),
+    ackFloor: carried ? carried.withFloor(floor) : floor,
     durable,
     // Where a reattach would replay from, less one: the daemon keeps lines from `keepFrom` on, and
     // never gets back lines it already dropped.
@@ -34,6 +39,7 @@ function rig(durable: (force: boolean) => Promise<boolean> = async () => true) {
         cutKeys.push(flags.cutKeys)
       }
       const replayedFrom = (keepFrom ?? seq + 1) - 1
+      onTurnAck?.(replayedFrom)
       if (replayedFrom > (acks.at(-1) ?? 0)) {
         acks.push(replayedFrom)
       }
@@ -60,7 +66,13 @@ function rig(durable: (force: boolean) => Promise<boolean> = async () => true) {
   }
   /** The connection's parse of a line it was handed. */
   const parsed = (line: string) => turns.observeSessionUpdate(JSON.parse(line).params)
-  return { output, acks, cuts, cutKeys, send, prompt, parsed, turns }
+  const endAgentTurn = () => {
+    const { promise, resolve } = Promise.withResolvers<number>()
+    onTurnAck = resolve
+    turns.agentTurnEnded()
+    return promise
+  }
+  return { output, acks, cuts, cutKeys, send, prompt, parsed, endAgentTurn }
 }
 
 describe('ACP relay ack floor', () => {
@@ -202,41 +214,29 @@ describe('ACP relay ack floor', () => {
   })
 
   it("lets acks past an agent-started turn's messages once that turn ends, and drops a late chunk", async () => {
-    const { acks, send, turns } = rig()
+    const { acks, send, endAgentTurn } = rig()
     // A finished background task's report turn, with no prompt: held while it streams.
     await send(chunk('report', 'rep'), chunk(' done', 'rep'))
     expect(acks).toEqual([])
     // Its end asks for an ack itself, with no line after it.
-    turns.agentTurnEnded()
-    await vi.waitFor(() => expect(acks.at(-1)).toBe(2), { timeout: 3_000 })
+    expect(await endAgentTurn()).toBe(2)
     // The app drops a late chunk of the ended turn's message, so the floor holds nothing for it.
     await send(chunk(' late', 'rep'))
     expect(acks.at(-1)).toBe(3)
   })
 
   it('asks for the ack through the floor every relay is given, and forgets an ended turn at a prompt', async () => {
-    const turns = new AcpRelayTurns()
-    const acks: number[] = []
-    const output = new RelayedProviderOutput({
-      stdout: new Readable({ read() {} }),
-      ackFloor: new ProviderRelayCarriedWork([]).withFloor(turns.ackFloor()),
-      durable: async () => true,
-      ack: async (seq, keepFrom) => void acks.push((keepFrom ?? seq + 1) - 1)
-    })
-    output.restartAt(0)
-    output.line('relayData', 1, chunk('report', 'rep'))
-    await output.settle()
-    turns.agentTurnEnded()
-    await vi.waitFor(() => expect(acks.at(-1)).toBe(1), { timeout: 3_000 })
+    const { send, prompt, endAgentTurn } = rig(undefined, new ProviderRelayCarriedWork([]))
+    expect(await send(chunk('report', 'rep'))).toEqual([])
+    expect(await endAgentTurn()).toBe(1)
     // A prompt's end closes a later turn: a chunk of the old message is held again, as the app shows it.
-    let answer!: () => void
-    void turns.track(() => new Promise<void>((resolve) => (answer = resolve)))
-    answer()
+    prompt().resolve()
     await Promise.resolve()
-    output.line('relayData', 2, chunk(' again', 'rep'))
-    output.line('relayData', 3, update('available_commands_update', { availableCommands: [] }))
-    await output.settle()
-    expect(acks.at(-1)).toBe(1)
+    const acks = await send(
+      chunk(' again', 'rep'),
+      update('available_commands_update', { availableCommands: [] })
+    )
+    expect(acks).toEqual([1])
   })
 
   it('marks a cut that splits more messages than it can name', async () => {

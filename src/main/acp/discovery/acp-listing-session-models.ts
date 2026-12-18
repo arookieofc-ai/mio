@@ -152,10 +152,13 @@ export async function readSessionModels(
         )
       }
       progress()
-    } else if (spec.dialect.effortChangesModel) {
+    } else if (spec.dialect.effortChangesModel || spec.dialect.probesModelEfforts) {
       progress()
       const indices = new Map(models.map((model, index) => [model.id, index]))
-      const remaining = new Set(selectedModels ?? models.map((model) => model.id))
+      const requested = new Set(selectedModels)
+      const remaining = new Set(
+        selectedModels ?? (spec.dialect.probesModelEfforts === 'on-demand' ? [] : indices.keys())
+      )
       const visited = new Set<string>()
       const known = (id: string) => {
         const index = indices.get(id)
@@ -163,7 +166,7 @@ export async function readSessionModels(
       }
       const snapshot = () => ({ models: [...models], attemptedModels: [...attemptedModels] })
       while (!stopped) {
-        const demanded = deferred?.demanded() ?? new Set(selectedModels)
+        const demanded = deferred?.demanded() ?? requested
         for (const id of demanded) {
           if (!visited.has(id) && indices.has(id)) {
             remaining.add(id)
@@ -252,7 +255,9 @@ export function readAcpProbeSessionModels(input: {
     input.operation,
     input.selectedModels,
     input.launchedModel,
-    input.spec.dialect.effortChangesModel ? input.ready : undefined,
+    input.spec.dialect.effortChangesModel || input.spec.dialect.probesModelEfforts
+      ? input.ready
+      : undefined,
     publish
       ? (result) =>
           publish(
