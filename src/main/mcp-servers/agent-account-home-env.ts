@@ -8,11 +8,11 @@ import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
 import { claudeConfigDirEnvPatch } from '../claude/structured/launch/claude-config-dir-pin'
 
 /** `base` with `accountHome` applied as the agent's launch applies it; `base` when that fails. */
-export function agentAccountHomeEnv(
+export async function agentAccountHomeEnv(
   agent: string,
   accountHome: AgentSessionAccountHome | null,
   base: NodeJS.ProcessEnv = process.env
-): NodeJS.ProcessEnv {
+): Promise<NodeJS.ProcessEnv> {
   if (!accountHome) {
     return base
   }
@@ -32,7 +32,7 @@ export function agentAccountHomeEnv(
         defined[key] = value
       }
     }
-    const env = spec.account.environment(accountHome, defined)
+    const env = await spec.account.environment(accountHome, defined)
     for (const key of spec.scrubEnvironment?.(env, base) ?? []) {
       delete env[key]
     }

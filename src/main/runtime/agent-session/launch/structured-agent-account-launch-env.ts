@@ -35,7 +35,7 @@ export async function structuredAgentAccountLaunchContext(
   const release = new AbortController()
   try {
     const sources = await structuredAgentHostLaunchSources(agent, runtime, release.signal)
-    const env = agentAccountHomeEnv(agent, sources.accountHome, sources.env)
+    const env = await agentAccountHomeEnv(agent, sources.accountHome, sources.env)
     const openCodeRelease =
       agent === 'opencode2'
         ? 2
