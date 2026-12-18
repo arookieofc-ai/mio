@@ -1,3 +1,9 @@
+import { trailingInlineMarkerCut } from './bot-quiet-inline-marker'
+import {
+  createMarkdownFenceTracker,
+  findMarkdownLineEnd,
+  skipMarkdownLineBreak
+} from './markdown/markdown-fence-scanner'
 import { isTextBlock, type NativeChatBlock } from './native-chat/native-chat-types'
 
 /** A bot's final message ending with this has nothing worth reporting, so nobody is told. */
@@ -18,6 +24,9 @@ const ONLY_MARKER_LINES = new RegExp(
 const MARKER_ONLY_LINE = new RegExp(`^[ \\t]*${MARKER_LINE}[ \\t]*$`, 'u')
 const MARKER_TAIL_LENGTH = 64
 
+const MARKER_DRESSING = /^[`*_]*/
+const MARKER_TRAILING_DRESSING = /^[`*_.!]*$/
+
 function markerTail(trimmed: string): string {
   if (trimmed.length <= MARKER_TAIL_LENGTH) {
     return trimmed
@@ -26,13 +35,105 @@ function markerTail(trimmed: string): string {
   return MARKER_CHARACTERS_ONLY.test(tail) ? trimmed : tail
 }
 
+function matchesQuietMarkerToken(text: string): boolean {
+  return ONLY_MARKER_LINES.test(text) || QUIET_ENDING.test(text)
+}
+
+function matchesGrowingQuietMarkerToken(text: string): boolean {
+  const bare = text.replace(MARKER_DRESSING, '')
+  return (
+    bare.length > 0 &&
+    (BOT_QUIET_MARKER.startsWith(bare) ||
+      matchesQuietMarkerToken(bare) ||
+      (bare.startsWith(BOT_QUIET_MARKER) &&
+        MARKER_TRAILING_DRESSING.test(bare.slice(BOT_QUIET_MARKER.length))))
+  )
+}
+
+function isIndentedCodeLine(line: string): boolean {
+  let col = 0
+  for (let i = 0; i < line.length; i += 1) {
+    const code = line.charCodeAt(i)
+    if (code === 32) {
+      col += 1
+    } else if (code === 9) {
+      col += 4 - (col % 4)
+    } else {
+      return false
+    }
+    if (col >= 4) {
+      return true
+    }
+  }
+  return false
+}
+
+// Indented code cannot interrupt a paragraph: require start of message or a blank line above the run.
+function isIndentedCodeBlock(message: string, start: number, line: string): boolean {
+  if (!isIndentedCodeLine(line)) {
+    return false
+  }
+  let pos = start
+  while (pos > 0) {
+    const prevEnd = pos - 1
+    const prevStart = message.lastIndexOf('\n', prevEnd - 1) + 1
+    const prev = message.slice(prevStart, prevEnd).trimEnd()
+    if (!prev) {
+      return true
+    }
+    if (!isIndentedCodeLine(prev)) {
+      return false
+    }
+    pos = prevStart
+  }
+  return true
+}
+
+function isLineInCodeBlock(message: string, start: number, line: string): boolean {
+  if (isIndentedCodeBlock(message, start, line)) {
+    return true
+  }
+  if (!message.includes('```') && !message.includes('~~~')) {
+    return false
+  }
+  const fences = createMarkdownFenceTracker()
+  for (let pos = 0; pos < start;) {
+    const end = findMarkdownLineEnd(message, pos)
+    fences.consumeRange(message, pos, Math.min(end, start))
+    const next = skipMarkdownLineBreak(message, end)
+    if (next <= pos) {
+      break
+    }
+    pos = next
+  }
+  return fences.insideFence || fences.consume(line)
+}
+
+function inlineQuietMarkerCut(
+  message: string,
+  lineStart: number,
+  line: string,
+  streamingLine: boolean
+): number {
+  return trailingInlineMarkerCut(line, {
+    marker: BOT_QUIET_MARKER,
+    streamingLine,
+    matchesMarker: streamingLine ? matchesGrowingQuietMarkerToken : matchesQuietMarkerToken,
+    isCodeLine: () => isLineInCodeBlock(message, lineStart, line)
+  })
+}
+
 export function isQuietBotResult(message: string): boolean {
   if (ONLY_MARKER_LINES.test(message)) {
     return true
   }
   const trimmed = message.trimEnd()
   const lineStart = trimmed.lastIndexOf('\n') + 1
-  if (lineStart > 0 && MARKER_ONLY_LINE.test(trimmed.slice(lineStart))) {
+  const line = trimmed.slice(lineStart)
+  if (lineStart > 0 && MARKER_ONLY_LINE.test(line)) {
+    return true
+  }
+  if (inlineQuietMarkerCut(trimmed, lineStart, line, false) !== -1) {
     return true
   }
   if (message.length <= MARKER_TAIL_LENGTH) {
@@ -63,7 +164,12 @@ function stripTrailingQuietMarkers(message: string): string {
     }
     const tail = markerTail(words)
     if (!QUIET_ENDING.test(tail)) {
-      return words
+      const cut = inlineQuietMarkerCut(words, lineStart, words.slice(lineStart), false)
+      if (cut === -1) {
+        return words
+      }
+      words = words.slice(0, lineStart + cut).trimEnd()
+      continue
     }
     const match = TRAILING_MARKER.exec(tail)
     if (!match) {
@@ -112,38 +218,34 @@ export type QuietBotAnswerRow = {
   inActingTurn: boolean
 }
 
-const MARKER_DRESSING = /^[`*_]*/
-const MARKER_TRAILING_DRESSING = /^[`*_.!]*$/
-
 /** Words without a last word that is, or may still grow into, the marker: `NO_R`, **NO_REPLY*. */
 function withoutGrowingMarker(words: string): string {
   let trimmed = words.trimEnd()
+  const end = trimmed.length
+  let streamingLine = !words.includes('\n', end)
   for (;;) {
     const lineStart = trimmed.lastIndexOf('\n') + 1
     const line = trimmed.slice(lineStart)
     if (lineStart > 0 && line.trim() && MARKER_ONLY_LINE.test(line)) {
       trimmed = trimmed.slice(0, lineStart).trimEnd()
+      streamingLine = false
       continue
     }
     const tail = markerTail(trimmed)
     const wordStart =
       Math.max(tail.lastIndexOf(' '), tail.lastIndexOf('\n'), tail.lastIndexOf('\t')) + 1
     const word = tail.slice(wordStart)
-    const bare = word.replace(MARKER_DRESSING, '')
-    const growing =
-      bare.length > 0 &&
-      (BOT_QUIET_MARKER.startsWith(bare) ||
-        ONLY_MARKER_LINES.test(bare) ||
-        (bare.startsWith(BOT_QUIET_MARKER) &&
-          MARKER_TRAILING_DRESSING.test(bare.slice(BOT_QUIET_MARKER.length))))
-    if (!growing) {
-      return trimmed
+    const matches = streamingLine ? matchesGrowingQuietMarkerToken : matchesQuietMarkerToken
+    if (!matches(word)) {
+      const cut = inlineQuietMarkerCut(trimmed, lineStart, line, streamingLine)
+      if (cut === -1) {
+        return trimmed.length === end ? words : trimmed
+      }
+      trimmed = trimmed.slice(0, lineStart + cut).trimEnd()
+    } else {
+      trimmed = trimmed.slice(0, trimmed.length - tail.length + wordStart).trimEnd()
     }
-    const next = trimmed.slice(0, trimmed.length - tail.length + wordStart).trimEnd()
-    if (next === trimmed) {
-      return trimmed
-    }
-    trimmed = next
+    streamingLine = false
   }
 }
 

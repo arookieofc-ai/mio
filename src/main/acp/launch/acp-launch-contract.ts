@@ -56,6 +56,8 @@ export type AcpLaunchSpec = {
   command: string
   /** The terminal agent's Command setting may name a different program than this chat server. */
   ignoreAgentCommandSetting?: true
+  /** Drops Command setting arguments only the terminal agent takes. */
+  commandSettingArgs?(prefixArgs: readonly string[]): string[]
   /** `model` is the chat's saved model, passed only to specs that launch with it. */
   args(input: { fullAccess: boolean; pluginDirs: readonly string[]; model?: string }): string[]
   /** The ACP model option cannot name every selection the CLI resolves, so the launch line carries it. */

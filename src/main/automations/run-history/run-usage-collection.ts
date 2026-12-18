@@ -11,19 +11,30 @@ import type { Store } from '../../persistence/loading-store/store'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import type { AutomationRunWriter } from './run-writer'
 
-/** The run's chat record names the provider's session id, which the usage index keys exactly. */
-function resolveRunProviderSessionId(
+/**
+ * A chat run's record names the agent it ran on, which its automation (or bot) may have switched
+ * since, and the provider's session id, which the usage index keys exactly (#55925).
+ */
+function resolveRunUsageSource(
   run: AutomationRun,
-  provider: 'claude' | 'codex'
-): string | null {
-  if (run.sessionKind !== 'chat' || !run.chatSessionId) {
-    return null
+  automation: Automation
+): { agent: string; providerSessionId: string | null } {
+  const record =
+    run.sessionKind === 'chat' && run.chatSessionId
+      ? readAgentSessionRecordStore()?.getRecord(run.chatSessionId)
+      : null
+  if (!record) {
+    return { agent: automation.agentId, providerSessionId: null }
   }
-  const record = readAgentSessionRecordStore()?.getRecord(run.chatSessionId)
-  if (record?.provider !== provider) {
-    return null
+  return {
+    agent: record.provider,
+    providerSessionId:
+      agentSessionProviderHandleChainHead(record.providerHandleChain)?.handle.nativeId ?? null
   }
-  return agentSessionProviderHandleChainHead(record.providerHandleChain)?.handle.nativeId ?? null
+}
+
+function getAutomationUsageProvider(agent: string | undefined): AutomationRunUsage['provider'] {
+  return agent === 'codex' || agent === 'claude' ? agent : null
 }
 
 export async function collectAutomationRunUsage({
@@ -38,40 +49,50 @@ export async function collectAutomationRunUsage({
   codexUsage: AutomationUsageClient | null
 }): Promise<AutomationRunUsage> {
   const collectedAt = Date.now()
-  const agent = automation?.agentId
-  const provider = agent === 'claude' || agent === 'codex' ? agent : null
   const unavailable = (
+    provider: AutomationRunUsage['provider'],
     reason: AutomationRunUsageUnavailableReason,
     message: string
   ): AutomationRunUsage => unavailableAutomationRunUsage(collectedAt, provider, reason, message)
 
   if (!automation || run.status !== 'completed') {
-    return unavailable('run_not_finished', 'Usage is only collected for completed automation runs.')
+    return unavailable(
+      getAutomationUsageProvider(automation?.agentId),
+      'run_not_finished',
+      'Usage is only collected for completed automation runs.'
+    )
   }
+  const { agent, providerSessionId } = resolveRunUsageSource(run, automation)
+  const provider = getAutomationUsageProvider(agent)
   if (automation.executionTargetType === 'ssh') {
     return unavailable(
+      provider,
       'remote_usage_unavailable',
       'Remote automation usage is not available from local usage logs.'
     )
   }
   if (provider === null) {
-    return unavailable('provider_unsupported', 'This agent does not report usage to Mio yet.')
+    return unavailable(null, 'provider_unsupported', 'This agent does not report usage to Mio yet.')
   }
   const usage = provider === 'claude' ? claudeUsage : codexUsage
   const providerLabel = provider === 'claude' ? 'Claude' : 'Codex'
   if (!usage) {
-    return unavailable('scan_failed', `${providerLabel} usage store is unavailable.`)
+    return unavailable(provider, 'scan_failed', `${providerLabel} usage store is unavailable.`)
   }
   return usage
     .getAutomationRunUsage({
       worktreeId: run.workspaceId,
       terminalSessionId: run.terminalSessionId,
-      providerSessionId: resolveRunProviderSessionId(run, provider),
+      providerSessionId,
       startedAt: run.startedAt,
       completedAt: collectedAt
     })
     .catch(() =>
-      unavailable('scan_failed', `${providerLabel} usage was unavailable when this run finished.`)
+      unavailable(
+        provider,
+        'scan_failed',
+        `${providerLabel} usage was unavailable when this run finished.`
+      )
     )
 }
 

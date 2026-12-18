@@ -33,6 +33,7 @@ import {
   posixMiodFenceGuard
 } from '../activation/miod-activation-fence-scope'
 import { miodWindowsHomeOpCommand } from './miod-remote-windows-node'
+import { WslDistroNotRunningError } from '../../wsl/miod/wsl-miod-connection-errors'
 import { MIOD_WINDOWS_FENCE_ARG } from '../host-state/miod-windows-host-fence-ops'
 import {
   isWindowsRemoteHost,
@@ -156,7 +157,8 @@ export async function launchMiodAndAwaitReadiness(
       if (
         (error instanceof Error && error.name === 'AbortError') ||
         isUnconfirmedSshCommandTermination(error) ||
-        error instanceof MiodFenceLostError
+        error instanceof MiodFenceLostError ||
+        error instanceof WslDistroNotRunningError
       ) {
         throw error
       }

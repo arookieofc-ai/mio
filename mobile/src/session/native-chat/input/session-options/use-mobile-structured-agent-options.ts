@@ -1,4 +1,3 @@
-import type { AgentSessionConversationCommand } from '../../../../../../src/shared/agent-session/conversation-context/agent-session-conversation-command'
 import { useMobileStructuredOptionState } from './use-mobile-structured-option-state'
 import { useCallback, useLayoutEffect, useMemo } from 'react'
 import { useLatestLayoutRefAlways } from '../../../../hooks/use-latest-ref'
@@ -27,8 +26,6 @@ import {
 } from '../../../../../../src/shared/agent-session/options/reconciliation/structured-agent-session-options-write-owner'
 import { useMobileStructuredOptionSurface } from './use-mobile-structured-option-surface'
 import { lockedStructuredAgentSessionOptionSnapshot } from '../../../../../../src/shared/agent-session/options/view/structured-agent-session-option-snapshot'
-
-const NO_COMMANDS: readonly AgentSessionConversationCommand[] = []
 
 export function useMobileStructuredAgentOptions(args: {
   agent: string | null
@@ -264,7 +261,7 @@ export function useMobileStructuredAgentOptions(args: {
   return {
     optionPickerRequest,
     conversationCommands:
-      conversationSupport?.sessionId === sessionId ? conversationSupport.commands : NO_COMMANDS,
+      conversationSupport?.sessionId === sessionId ? conversationSupport.commands : undefined,
     compactInstructions:
       conversationSupport?.sessionId === sessionId && conversationSupport.compactInstructions,
     /** The options read's word on whether the installed agent forks; absent until it answers. */

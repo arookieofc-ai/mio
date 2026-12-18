@@ -15,7 +15,8 @@ export type BrowserClientPageCloseHost = Pick<
   | 'retireRuntimeOwnedBrowserSessionTab'
   | 'notifyHeadlessBrowserSessionTabsChanged'
   | 'resolveBrowserWorkspace'
->
+> &
+  Partial<Pick<RuntimeBrowserCommandHost, 'serveBrowserTabs'>>
 
 type PageCloseParams = { page?: string; worktree?: string }
 
@@ -133,15 +134,16 @@ export async function closeBrowserPageWithoutEngine(
   if (closed) {
     return closed
   }
-  if (
-    params.page &&
-    params.worktree &&
-    host.retireRuntimeOwnedBrowserSessionTab?.(
-      (await host.resolveBrowserWorkspace(params.worktree)).id,
-      params.page
-    ) === true
-  ) {
-    return { closed: true }
+  if (params.page) {
+    const worktreeId = params.worktree
+      ? (await host.resolveBrowserWorkspace(params.worktree)).id
+      : host.serveBrowserTabs?.savedWorktreeOf(params.page)
+    if (
+      worktreeId &&
+      host.retireRuntimeOwnedBrowserSessionTab?.(worktreeId, params.page) === true
+    ) {
+      return { closed: true }
+    }
   }
   throw unavailable()
 }

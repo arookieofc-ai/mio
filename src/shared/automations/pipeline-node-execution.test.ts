@@ -96,7 +96,8 @@ describe('pipeline node agent/model/effort schema validation', () => {
     expect(parseNode({ agent: 'claude', model: 'haiku', effort: 'high' }).success).toBe(false)
     expect(parseNode({ agent: 'codex', model: 'gpt-5.5', effort: 'ultra' }).success).toBe(false)
     expect(
-      parseNode({ agent: 'opencode', model: 'anthropic/claude', effort: 'high' }).success
+      parseNode({ agent: 'opencode', model: 'anthropic/claude', effort: 'not-a-valid-effort' })
+        .success
     ).toBe(false)
     expect(parseNode({ agent: 'aider', model: 'gpt-4o' }).success).toBe(false)
     expect(parseNode({ agent: 'pi', model: 'claude-sonnet-4-5' }).success).toBe(false)

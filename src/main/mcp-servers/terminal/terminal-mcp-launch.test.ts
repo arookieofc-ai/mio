@@ -177,38 +177,44 @@ describe('the host list in an agent terminal', () => {
       [
         'posix',
         "claude '--dangerously-skip-permissions' '--resume' 'session-1' -- 'fix it'",
-        /^claude '--dangerously-skip-permissions' '--resume' 'session-1' '--mcp-config=[^']+' -- 'fix it'$/
+        /^claude '--dangerously-skip-permissions' '--resume' 'session-1' ('--mcp-config=.+') -- 'fix it'$/
       ],
       [
         'posix',
         'claude --append-system-prompt -- --resume session-1',
-        /^claude --append-system-prompt -- --resume session-1 '--mcp-config=[^']+'$/
+        /^claude --append-system-prompt -- --resume session-1 ('--mcp-config=.+')$/
       ],
       [
         'posix',
         "claude --add-dir $HOME -- 'hi'",
-        /^claude '--mcp-config=[^']+' --add-dir \$HOME -- 'hi'$/
+        /^claude ('--mcp-config=.+') --add-dir \$HOME -- 'hi'$/
       ],
       [
         'cmd',
         'claude --prefill "Fix the bug!"',
-        /^claude --prefill "Fix the bug!" "--mcp-config=[^"]+"$/
+        /^claude --prefill "Fix the bug!" ("--mcp-config=.+")$/
       ],
       [
         'cmd',
         'claude --add-dir %VAR% -- "hi"',
-        /^claude "--mcp-config=[^"]+" --add-dir %VAR% -- "hi"$/
+        /^claude ("--mcp-config=.+") --add-dir %VAR% -- "hi"$/
       ],
       [
         'powershell',
         "& claude --add-dir $var '--' 'hi'",
-        /^& claude '--mcp-config=[^']+' --add-dir \$var '--' 'hi'$/
+        /^& claude ('--mcp-config=.+') --add-dir \$var '--' 'hi'$/
       ],
-      ['posix', 'claude --model', /^claude '--mcp-config=[^']+' --model$/]
+      ['posix', 'claude --model', /^claude ('--mcp-config=.+') --model$/]
     ]
     for (const [shell, command, expected] of cases) {
       const input = { ...launch('claude', command), shell }
-      expect((await withTerminalMcpServers(input, { relay, hostFolder })).command).toMatch(expected)
+      const result = await withTerminalMcpServers(input, { relay, hostFolder })
+      const configArg = expected.exec(result.command ?? '')?.[1]
+      expect(configArg).toBeDefined()
+      const parsed = tokenizeStartupCommand(configArg ?? '', shell)
+      const args = parsed.ok ? parsed.tokens : []
+      expect(args).toEqual([expect.stringMatching(/^--mcp-config=.+/)])
+      expect(statSync(args[0]!.slice('--mcp-config='.length)).isFile()).toBe(true)
     }
   })
 

@@ -91,7 +91,12 @@ export function MobileNativeChatComposerSendSlot({
         structured.threadGoal?.changes === 'host',
         agent ?? undefined,
         snapshot ?? [],
-        structured.mcpPanel != null
+        structured.mcpPanel != null,
+        false,
+        {
+          conversationCommands: structured.catalog.conversationCommands,
+          sessionCommands: structured.catalog.reported
+        }
       ),
     steerHead,
     pickerOpen,

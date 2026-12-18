@@ -11,6 +11,7 @@ import { startStructuredAgentSessionReadTransport } from './structured-agent-ses
 import { withDocumentSavesOnly } from './document-viewer-visibility'
 import { createStructuredAgentSessionPRLinkObserver } from './structured-agent-session-pr-link-observer'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { observeWorkerDockFeed } from '../../../tools/tasks/dock/warm-worker-dock-feed'
 
 import { createStructuredAgentSessionReadActivity } from './structured-agent-session-read-activity'
 import { createStructuredAgentSessionReadHistoryRetention } from './structured-agent-session-read-history-retention'
@@ -119,6 +120,12 @@ export function createReadOwner(
     if (snapshot.state.epoch === null) {
       apply({ type: 'loading' })
     }
+    const dock = observeWorkerDockFeed(
+      target,
+      sessionId,
+      () => snapshot.state.backgroundTasks?.workerDock,
+      replyText
+    )
     const transport = startStructuredAgentSessionReadTransport({
       showsPromptSuggestions: nativeChatShowsPromptSuggestions(effects.getState().settings),
       replyText,
@@ -135,6 +142,7 @@ export function createReadOwner(
           commandListeners.forEach((listener) => listener())
         }
         observePRLinks(event, effects.getState)
+        dock.update()
       },
       applyError: (message, refusal) => {
         // After loading, transport failures retain history while retrying; host refusals are explicit answers to show.
@@ -153,6 +161,7 @@ export function createReadOwner(
     captureActiveHistoryReadGuard = transport.captureHistoryReadGuard
     stopActiveRun = () => {
       captureActiveHistoryReadGuard = () => retiredHistoryRead
+      dock.dispose()
       transport.dispose()
       stopActiveRun = null
       markStale()

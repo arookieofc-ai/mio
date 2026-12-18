@@ -25,7 +25,7 @@ import { readTerminalSpawnDeferral } from '../../../../../../shared/terminal/pty
 import { remoteRestoreSpawnIntentParams } from '../../../../runtime/hosted-terminals/restoration/remote-restore-spawn-intent'
 import { createAgentSessionTerminalOptions } from '@/runtime/hosted-terminals/creation/agent-launch/agent-session-terminal-options'
 import {
-  agentProviderSessionForHostEnsure,
+  agentSessionEnsureResumeOptions,
   restoreSourcePaneOptions
 } from '@/runtime/hosted-terminals/creation/agent-launch/agent-session-ensure-provider-session'
 import { createRemoteRuntimeDisconnectedInputGrace } from './input/remote-runtime-disconnected-input-grace'
@@ -507,7 +507,7 @@ export function createRemoteRuntimePtyTransport(
   let pendingViewportClaim = false
   // Why: recovery holds viewport sends, so the intent must survive to the stream that releases typing.
   let recoveryDeferredViewport: 'claim' | 'resize' | null = null
-  let pendingClaimInput: { text: string; queryReply: boolean }[] = []
+  let pendingClaimInput: RemoteRuntimeInputSegment[] = []
   let pendingClaimQueryReplyCount = 0
   let terminalCreateRetryWait: {
     timer: ReturnType<typeof setTimeout>
@@ -607,7 +607,11 @@ export function createRemoteRuntimePtyTransport(
     }
     viewportClaimReadyWaiters.clear()
   }
-  const queuePendingClaimInput = (text: string, queryReply: boolean): void => {
+  const queuePendingClaimInput = (
+    text: string,
+    queryReply: boolean,
+    flagQueryReply = queryReply
+  ): void => {
     if (queryReply && pendingClaimQueryReplyCount >= REMOTE_RUNTIME_MAX_PENDING_QUERY_REPLIES) {
       const oldestReply = pendingClaimInput.findIndex((segment) => segment.queryReply)
       if (oldestReply !== -1) {
@@ -626,7 +630,11 @@ export function createRemoteRuntimePtyTransport(
       tail.text += text
       return
     }
-    pendingClaimInput.push({ text, queryReply })
+    pendingClaimInput.push({
+      text,
+      queryReply,
+      ...(flagQueryReply !== queryReply ? { flagQueryReply } : {})
+    })
     if (queryReply) {
       pendingClaimQueryReplyCount += 1
     }
@@ -642,7 +650,7 @@ export function createRemoteRuntimePtyTransport(
       inputJournal.send(stream, heldInputEndpoint(boundHandle), queued)
     } else {
       for (const segment of queued) {
-        stream.sendInput(segment.text)
+        stream.sendInput(segment.text, undefined, segment.flagQueryReply ?? segment.queryReply)
       }
     }
     for (const resolve of viewportClaimReadyWaiters) {
@@ -2228,7 +2236,11 @@ export function createRemoteRuntimePtyTransport(
   // One-shot sends bypass the ACK journal; report their pending/refused input so remount can disclose possible loss.
   let fallbackSendsInFlight = 0
   let fallbackInputRefused = false
-  const sendUnacknowledgedInput = (text: string, queryReply = false): boolean => {
+  const sendUnacknowledgedInput = (
+    text: string,
+    queryReply = false,
+    flagQueryReply = queryReply
+  ): boolean => {
     const targetHandle = handle
     const targetLifecycleEpoch = lifecycleEpoch
     if (!connected || !targetHandle || inputBlocked()) {
@@ -2243,15 +2255,17 @@ export function createRemoteRuntimePtyTransport(
     }
     if (stream?.acknowledgesInput()) {
       // Why true even if unsent: a failed write closes this stream, and the reattach replays the journal.
-      inputJournal.send(stream, heldInputEndpoint(targetHandle), [{ text, queryReply }])
+      inputJournal.send(stream, heldInputEndpoint(targetHandle), [
+        { text, queryReply, ...(flagQueryReply !== queryReply ? { flagQueryReply } : {}) }
+      ])
       return true
     }
-    if (stream?.sendInput(text)) {
+    if (stream?.sendInput(text, undefined, flagQueryReply)) {
       return true
     }
     if (pendingViewportClaim) {
       // Why: a claim during subscribe/reconnect has no stream record yet; hold its input so the stream emits claim+input in one order.
-      queuePendingClaimInput(text, queryReply)
+      queuePendingClaimInput(text, queryReply, flagQueryReply)
       return true
     }
     fallbackSendsInFlight += 1
@@ -3580,7 +3594,7 @@ export function createRemoteRuntimePtyTransport(
     return inputBatcher.push(data)
   }
 
-  function sendInputImmediateNow(data: string): boolean {
+  function sendInputImmediateNow(data: string, flagQueryReply = true): boolean {
     const targetHandle = handle
     const targetLifecycleEpoch = lifecycleEpoch
     if (!connected || !targetHandle || inputBlocked()) {
@@ -3604,7 +3618,7 @@ export function createRemoteRuntimePtyTransport(
         if (pending) {
           sendUnacknowledgedInput(pending)
         }
-        sendUnacknowledgedInput(data, true)
+        sendUnacknowledgedInput(data, true, flagQueryReply)
       })
       return true
     }
@@ -3612,7 +3626,7 @@ export function createRemoteRuntimePtyTransport(
     if (pending && !sendUnacknowledgedInput(pending)) {
       return false
     }
-    return sendUnacknowledgedInput(data, true)
+    return sendUnacknowledgedInput(data, true, flagQueryReply)
   }
 
   // Why: typing on a restored screen reaches its original terminal only, never a fresh create.
@@ -3852,20 +3866,21 @@ export function createRemoteRuntimePtyTransport(
                 ...(agentPromptDelivery ? { promptDelivery: agentPromptDelivery } : {})
               }
 
-        const ensureProviderSession = resumeProviderSessionToSend
-          ? await agentProviderSessionForHostEnsure(
+        const resumeOptions = resumeProviderSessionToSend
+          ? await agentSessionEnsureResumeOptions(
               createEnvironmentId,
-              resumeProviderSessionToSend
+              resumeProviderSessionToSend,
+              launchConfigToSend
             )
           : undefined
         const sourcePaneOptions =
-          ensureProviderSession && originOptions.resumeOrigin && resumeSourcePaneKey
+          resumeOptions && originOptions.resumeOrigin && resumeSourcePaneKey
             ? await restoreSourcePaneOptions(createEnvironmentId, resumeSourcePaneKey)
             : {}
         const result = await createWithUnknownOutcomeRecovery(
           'agent-session',
           (timeoutMs) =>
-            ensureProviderSession
+            resumeOptions
               ? callRuntimeForEnvironment<RuntimeEnsureAgentSessionResult>(
                   createEnvironmentId,
                   'terminal.ensureAgentSession',
@@ -3876,10 +3891,7 @@ export function createRemoteRuntimePtyTransport(
                     ...sourcePaneOptions,
                     worktree: toRuntimeTerminalWorktreeSelector(worktreeId),
                     agent: launchAgentToSend!,
-                    providerSession: ensureProviderSession,
-                    ...(launchConfigToSend?.ompResumeFilePath
-                      ? { ompResumeFilePath: launchConfigToSend.ompResumeFilePath }
-                      : {}),
+                    ...resumeOptions,
                     ...(agentArgsOverride !== undefined ? { agentArgs: agentArgsOverride } : {}),
                     ...(agentLaunchPreferences
                       ? { launchPreferences: agentLaunchPreferences }
@@ -4207,7 +4219,8 @@ export function createRemoteRuntimePtyTransport(
     },
 
     // Why: query replies (CPR/DSR/DA/OSC) are read in raw mode with a short timeout; the 8ms coalescing window would miss it and echo the reply onto the prompt (#7329).
-    sendInputImmediate: (data: string): boolean => sendInputImmediateNow(data),
+    sendInputImmediate: (data, options): boolean =>
+      sendInputImmediateNow(data, options?.suppressWhenHostOwnsQueries ?? true),
 
     sendInputAccepted(data, inputKind, options) {
       if (releaseThenShouldHold(inputKind) && data) {

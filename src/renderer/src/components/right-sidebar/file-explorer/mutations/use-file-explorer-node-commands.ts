@@ -114,11 +114,13 @@ export function useFileExplorerNodeCommands({
     clipboard
   })
 
-  // Delete the multi-selection only when the context-menu target belongs to it.
   const handleContextMenuDelete = useCallback(
     (node: TreeNode) => {
+      if (node.outsideProject) {
+        return
+      }
       if (selectedPaths.has(node.path) && selectedNodes.length > 1) {
-        requestDeleteAll(selectedNodes)
+        requestDeleteAll(selectedNodes.filter((selected) => !selected.outsideProject))
       } else {
         requestDelete(node)
       }

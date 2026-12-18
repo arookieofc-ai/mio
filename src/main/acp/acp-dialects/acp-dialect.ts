@@ -168,6 +168,8 @@ export type AcpDialect = {
   steerCommand?: { receipt: (text: string) => string }
   /** Effort replaces part of the native composite model selection. */
   effortChangesModel?: true
+  /** The effort menu follows the selected model. Probe only models requested by the picker. */
+  probesModelEfforts?: 'on-demand'
   /** An open that lists no models cannot run a prompt. */
   needsModelList?: true
   /** User-facing detail when `needsModelList` rejects an open with no models. */

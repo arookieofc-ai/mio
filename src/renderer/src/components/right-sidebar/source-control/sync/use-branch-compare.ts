@@ -18,6 +18,22 @@ const BRANCH_REFRESH_IDLE_MULTIPLIER = 1
 const BRANCH_REFRESH_MAX_INTERVAL_MS = 5 * 60_000
 
 type BranchCompareRefreshKind = 'immediate' | 'interval'
+type BranchComparePacing = { lastRunEndedAt: number; lastRunDurationMs: number }
+
+function branchCompareAllowedAt(pacing: BranchComparePacing | undefined): number {
+  if (!pacing) {
+    return -Infinity
+  }
+  return (
+    pacing.lastRunEndedAt +
+    slowTaskRequiredIdleMs(
+      pacing.lastRunDurationMs,
+      BRANCH_REFRESH_IDLE_MULTIPLIER,
+      BRANCH_REFRESH_INTERVAL_MS,
+      BRANCH_REFRESH_MAX_INTERVAL_MS
+    )
+  )
+}
 
 export function useSourceControlBranchCompare({
   activeRepoTarget,
@@ -52,8 +68,9 @@ export function useSourceControlBranchCompare({
   )
   const branchComparePollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const branchComparePollEnabledRef = useRef(false)
-  const branchCompareLastRunEndedAtRef = useRef(-Infinity)
-  const branchCompareLastRunDurationRef = useRef(0)
+  // The panel is not remounted per worktree, so each worktree keeps its own pacing.
+  const branchComparePacingByWorktreeRef = useRef(new Map<string, BranchComparePacing>())
+  const scheduleBranchComparePollRef = useRef<() => void>(() => {})
 
   const runBranchCompare = useCallback(
     async (kind: BranchCompareRefreshKind) => {
@@ -103,17 +120,17 @@ export function useSourceControlBranchCompare({
   }, [])
 
   const scheduleBranchComparePoll = useCallback((): void => {
-    if (!branchComparePollEnabledRef.current || branchComparePollTimerRef.current !== null) {
+    if (
+      !activeWorktreeId ||
+      !branchComparePollEnabledRef.current ||
+      branchComparePollTimerRef.current !== null
+    ) {
       return
     }
     const now = Date.now()
-    const requiredIdleMs = slowTaskRequiredIdleMs(
-      branchCompareLastRunDurationRef.current,
-      BRANCH_REFRESH_IDLE_MULTIPLIER,
-      BRANCH_REFRESH_INTERVAL_MS,
-      BRANCH_REFRESH_MAX_INTERVAL_MS
+    const allowedAt = branchCompareAllowedAt(
+      branchComparePacingByWorktreeRef.current.get(activeWorktreeId)
     )
-    const allowedAt = branchCompareLastRunEndedAtRef.current + requiredIdleMs
     if (now >= allowedAt) {
       void startBranchCompareRef.current('interval')
       return
@@ -124,7 +141,7 @@ export function useSourceControlBranchCompare({
         void startBranchCompareRef.current('interval')
       }
     }, allowedAt - now)
-  }, [])
+  }, [activeWorktreeId])
 
   const startBranchCompare = useCallback(
     async (kind: BranchCompareRefreshKind) => {
@@ -140,14 +157,9 @@ export function useSourceControlBranchCompare({
         }
         return branchCompareRunPromiseRef.current ?? undefined
       }
-      if (kind === 'interval') {
-        const requiredIdleMs = slowTaskRequiredIdleMs(
-          branchCompareLastRunDurationRef.current,
-          BRANCH_REFRESH_IDLE_MULTIPLIER,
-          BRANCH_REFRESH_INTERVAL_MS,
-          BRANCH_REFRESH_MAX_INTERVAL_MS
-        )
-        if (Date.now() < branchCompareLastRunEndedAtRef.current + requiredIdleMs) {
+      if (kind === 'interval' && activeWorktreeId) {
+        const pacing = branchComparePacingByWorktreeRef.current.get(activeWorktreeId)
+        if (Date.now() < branchCompareAllowedAt(pacing)) {
           scheduleBranchComparePoll()
           return
         }
@@ -160,8 +172,13 @@ export function useSourceControlBranchCompare({
         () => runBranchCompare(kind),
         async () => {
           const endedAt = Date.now()
-          branchCompareLastRunEndedAtRef.current = endedAt
-          branchCompareLastRunDurationRef.current = endedAt - startedAt
+          if (activeWorktreeId) {
+            // Pace the worktree this run compared, even if the panel has moved on since.
+            branchComparePacingByWorktreeRef.current.set(activeWorktreeId, {
+              lastRunEndedAt: endedAt,
+              lastRunDurationMs: endedAt - startedAt
+            })
+          }
           branchCompareInFlightRef.current = false
           const rerunKind = branchCompareRerunRef.current
           branchCompareRerunRef.current = null
@@ -172,7 +189,7 @@ export function useSourceControlBranchCompare({
           } else if (recoveryPending) {
             await recoverBranchCompareRef.current()
           } else if (rerunKind === 'interval') {
-            scheduleBranchComparePoll()
+            scheduleBranchComparePollRef.current()
           }
         }
       )
@@ -183,7 +200,7 @@ export function useSourceControlBranchCompare({
         }
       })
     },
-    [clearBranchComparePollTimer, runBranchCompare, scheduleBranchComparePoll]
+    [activeWorktreeId, clearBranchComparePollTimer, runBranchCompare, scheduleBranchComparePoll]
   )
   const refreshBranchCompare = useCallback(
     () => startBranchCompare('immediate'),
@@ -212,7 +229,8 @@ export function useSourceControlBranchCompare({
     refreshBranchCompareRef.current = refreshBranchCompare
     recoverBranchCompareRef.current = recoverBranchCompare
     startBranchCompareRef.current = startBranchCompare
-  }, [recoverBranchCompare, refreshBranchCompare, startBranchCompare])
+    scheduleBranchComparePollRef.current = scheduleBranchComparePoll
+  }, [recoverBranchCompare, refreshBranchCompare, scheduleBranchComparePoll, startBranchCompare])
 
   useBranchCompareRefreshTriggers({
     activeWorktreeId,

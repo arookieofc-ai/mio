@@ -58,6 +58,11 @@ async function readCodexOwnerServers(
   }
 }
 
+/** Every server name in config.toml from the line scanner (fallback if strict TOML parsing fails). */
+export async function readCodexOwnedToolNames(codexHome: string): Promise<ReadonlySet<string>> {
+  return (await readCodexOwnerServers(codexHome)).names
+}
+
 /** The owner's own servers in their account's config.toml, which every Codex thread loads. */
 export async function readCodexInheritedToolNames(codexHome: string): Promise<string[]> {
   return [...(await readCodexOwnerServers(codexHome)).names]

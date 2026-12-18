@@ -19,10 +19,8 @@ import type { NetworkProxySettings } from '../../../../shared/network/network-pr
 import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   ANTIGRAVITY_MIN_USAGE_VERSION,
-  ANTIGRAVITY_PROBE_ENV,
   ANTIGRAVITY_SIGN_IN_HOLD_RETRY_AT_MS,
   ANTIGRAVITY_USAGE_ARGS,
-  ANTIGRAVITY_USAGE_MAX_OUTPUT_BYTES,
   ANTIGRAVITY_USAGE_TIMEOUT_MS,
   ANTIGRAVITY_VERSION_ARGS,
   ANTIGRAVITY_VERSION_TIMEOUT_MS,
@@ -40,6 +38,7 @@ import {
   type WslAntigravityRunner
 } from './antigravity-usage-credential-gate'
 import { prepareHostAntigravityRunner } from './antigravity-usage-host-program'
+import { prepareWslAntigravityRunner } from './antigravity-usage-wsl-program'
 import { parseAntigravityUsageStdout, stdoutShowsModelTurn } from './antigravity-usage-response'
 import {
   ANTIGRAVITY_UNSUPPORTED_USAGE_COMMAND_REASON,
@@ -66,6 +65,8 @@ export type AntigravityUsageDependencies = {
 
 export type FetchAntigravityRateLimitsOptions = AntigravityUsageDependencies & {
   signal?: AbortSignal
+  /** Re-probe guest proxy env and refresh NAT gateway route for an explicit user refresh. */
+  refreshProxy?: boolean
   /** A WSL target reads the agy installed and signed in inside that distro. */
   target?: LocalAccountRuntimeTarget
 }
@@ -132,16 +133,18 @@ async function readAntigravityUsage(
     )
 
   let run: AgyRun
+  let runWslVersion: AgyRun | null = null
   let verifyVersion:
     | (() => Promise<
         { supported: true; version: string } | { supported: false; version: string | null }
       >)
     | null = null
+  const wslDistro = wsl?.wslDistro
   if (wsl) {
     const checkWslDistroRunning = options.isWslDistroRunning ?? isWslDistroRunningForBackgroundWork
     const runWsl: WslAntigravityRunner = (spec) => (options.runWslCommand ?? runWslProcess)(spec)
-    // Background quota polling must not start stopped distros.
-    if (!(await checkWslDistroRunning(wsl.wslDistro))) {
+    // Background quota polling must not start stopped distros; run only in the distro gated here.
+    if (!wslDistro || !(await checkWslDistroRunning(wslDistro))) {
       return unavailable(
         `Antigravity usage is not available while ${wslLabel} is not running.`,
         'cli-unavailable',
@@ -149,7 +152,7 @@ async function readAntigravityUsage(
       )
     }
     const wslBlocked = await checkWslAntigravityUsageCredentials({
-      distro: wsl.wslDistro ?? '',
+      distro: wslDistro,
       wslLabel,
       runWsl,
       signal: options.signal,
@@ -158,17 +161,20 @@ async function readAntigravityUsage(
     if (wslBlocked) {
       return wslBlocked
     }
-    run = (args, timeoutMs) =>
-      runWsl({
-        distro: wsl.wslDistro ?? undefined,
-        loginPath: 'preferred',
-        program: command,
-        args,
-        env: ANTIGRAVITY_PROBE_ENV,
-        timeoutMs,
-        maxOutputBytes: ANTIGRAVITY_USAGE_MAX_OUTPUT_BYTES,
-        signal: options.signal
-      })
+    const wslRunner = prepareWslAntigravityRunner({
+      command,
+      distro: wslDistro,
+      runWsl,
+      cacheKeyRunner: options.runWslCommand,
+      resolveEnvironment: options.resolveEnvironment,
+      networkProxySettings: options.networkProxySettings,
+      refreshProxy: options.refreshProxy,
+      platform: options.platform,
+      signal: options.signal,
+      now
+    })
+    run = wslRunner.runUsage
+    runWslVersion = wslRunner.runVersion
   } else {
     const hostRunner = await prepareHostAntigravityRunner(command, options)
     if (options.signal?.aborted) {
@@ -203,7 +209,10 @@ async function readAntigravityUsage(
     detectedVersion = check.version
   } else {
     // WSL runs cannot cheaply stat the guest binary; recheck before spending quota on /usage.
-    const versionRun = await run(ANTIGRAVITY_VERSION_ARGS, ANTIGRAVITY_VERSION_TIMEOUT_MS)
+    const versionRun = await (runWslVersion ?? run)(
+      ANTIGRAVITY_VERSION_ARGS,
+      ANTIGRAVITY_VERSION_TIMEOUT_MS
+    )
     if (options.signal?.aborted) {
       return cancelled(now())
     }

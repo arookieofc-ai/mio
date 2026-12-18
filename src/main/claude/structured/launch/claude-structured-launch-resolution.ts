@@ -213,7 +213,7 @@ export function claudeStructuredLaunchPart(
     noteClaudeMcpConfigRefused(refused.mcpConfig)
     // Refused, Mio's servers go nowhere this launch, so no list edit is this chat's.
     noteSessionIgnoresHostMcp(basis.record.sessionId, refused.mcpConfig)
-    const linked = await basis.linkedSkills()
+    const { root: linkedRoot, projects } = await basis.linkedSkills()
     const discovery = claudeDiscoveryOptions({
       configuredArgs: launchArgs,
       ...(deps.attachmentDirectory ? { attachmentDirectory: deps.attachmentDirectory } : {}),
@@ -221,7 +221,7 @@ export function claudeStructuredLaunchPart(
         pluginDir: visuals.pluginDir,
         scratchDirectory: visuals.visuals.folder
       },
-      linkedRoot: linked.root
+      linkedRoot
     })
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.
@@ -294,7 +294,7 @@ export function claudeStructuredLaunchPart(
           ...CLAUDE_STRUCTURED_BASE_OPTIONS,
           ...permission,
           ...discovery,
-          ...(await claudeBotSessionOptions(basis, linked.projects, delivered, refused)),
+          ...(await claudeBotSessionOptions(basis, projects, delivered, refused, launchHome)),
           ...(promptSuggestions ? { promptSuggestions } : {}),
           extraArgs: {
             ...discovery.extraArgs,

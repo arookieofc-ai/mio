@@ -31,8 +31,7 @@ export function useWorktreeCardActivationActions({
   isDeleting,
   isSshDisconnected,
   updateWorktreeMeta,
-  setWorkspaceUnreadByUser,
-  openModal
+  setWorkspaceUnreadByUser
 }: Pick<
   WorktreeCardProps,
   | 'worktree'
@@ -45,10 +44,7 @@ export function useWorktreeCardActivationActions({
   | 'onWorktreeCardClick'
   | 'onImmediateActivate'
 > &
-  Pick<
-    Foundation,
-    'isSshDisconnected' | 'updateWorktreeMeta' | 'setWorkspaceUnreadByUser' | 'openModal'
-  > &
+  Pick<Foundation, 'isSshDisconnected' | 'updateWorktreeMeta' | 'setWorkspaceUnreadByUser'> &
   Pick<LinkedDetails, 'isDeleting'>) {
   const worktreeRef = useRef(worktree)
   useLatestLayoutRefEffect(worktreeRef, worktree)
@@ -166,37 +162,6 @@ export function useWorktreeCardActivationActions({
     [updateWorktreeMeta, worktree.hostId, worktree.id]
   )
 
-  const handleDoubleClick = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      if (affiliateListMode) {
-        return
-      }
-      if (!isEventTargetInsideCurrentTarget(event.currentTarget, event.target)) {
-        return
-      }
-      openModal('edit-meta', {
-        worktreeId: worktree.id,
-        repoId: worktree.repoId,
-        executionHostId: worktree.hostId,
-        currentDisplayName: worktree.displayName,
-        currentIssue: worktree.linkedIssue,
-        currentPR: worktree.linkedPR,
-        currentComment: worktree.comment
-      })
-    },
-    [
-      openModal,
-      affiliateListMode,
-      worktree.comment,
-      worktree.displayName,
-      worktree.hostId,
-      worktree.id,
-      worktree.linkedIssue,
-      worktree.linkedPR,
-      worktree.repoId
-    ]
-  )
-
   const handleToggleUnreadQuick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
       event.preventDefault()
@@ -212,7 +177,6 @@ export function useWorktreeCardActivationActions({
     handlePointerEnter,
     handlePointerLeave,
     handleRenameTitle,
-    handleDoubleClick,
     handleToggleUnreadQuick
   }
 }

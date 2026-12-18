@@ -118,12 +118,26 @@ export function getDeleteWorktreeDialogCopy(
 export function getDeleteWorktreeLineageDialogDescription(
   args: {
     childWorkspaceCount: number
+    keepChildren: boolean
+    isFolderWorkspaceDelete: boolean
     deleteTargetCount: number
     folderWorkspaceDeleteCount: number
   },
   t: Translate = translate
-): string {
+): string | null {
   const count = args.childWorkspaceCount
+  if (args.keepChildren) {
+    return args.isFolderWorkspaceDelete
+      ? null
+      : t(
+          'auto.components.sidebar.DeleteWorktreeDialog.keepsChildren',
+          'Keeps {{count}} child workspaces.',
+          {
+            count,
+            defaultValue_one: 'Keeps {{count}} child workspace.'
+          }
+        )
+  }
   const scope = getDeleteRemovalScope(args.deleteTargetCount, args.folderWorkspaceDeleteCount)
   if (scope === 'folder') {
     return t(
@@ -148,23 +162,17 @@ export function getDeleteWorktreeLineageDialogDescription(
     )
   }
   return t(
-    'auto.components.sidebar.DeleteWorktreeDialog.removeWithChildrenGit',
-    'Remove <target/> and <descendants>{{count}} child workspaces</descendants> from git and delete their workspace folders.',
-    {
-      count,
-      defaultValue_one:
-        'Remove <target/> and <descendants>{{count}} child workspace</descendants> from git and delete their workspace folders.'
-    }
+    'auto.components.sidebar.DeleteWorktreeDialog.alsoDeletesChildren',
+    'Also deletes {{count}} child workspaces.',
+    { count, defaultValue_one: 'Also deletes {{count}} child workspace.' }
   )
 }
 
 export function getDeleteWorktreeDialogTitle(
   args: {
     isBatchDelete: boolean
-    deleteAllLineage: boolean
     name: string
     worktreeCount: number
-    childWorkspaceCount: number
   },
   t: Translate = translate
 ): string {
@@ -173,17 +181,6 @@ export function getDeleteWorktreeDialogTitle(
     return t('worktree.delete.batchTitle', 'Delete {{count}} workspaces?', {
       count: args.worktreeCount
     })
-  }
-  if (args.deleteAllLineage) {
-    return t(
-      'worktree.delete.withChildrenTitle',
-      'Delete {{name}} and {{count}} child workspaces?',
-      {
-        name,
-        count: args.childWorkspaceCount,
-        defaultValue_one: 'Delete {{name}} and {{count}} child workspace?'
-      }
-    )
   }
   return t('worktree.delete.singleTitle', 'Delete {{name}}?', { name })
 }

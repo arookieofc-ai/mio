@@ -47,6 +47,8 @@ export function nativeChatComposerSendState(
           | 'optionSnapshot'
           | 'mcpPanel'
           | 'sessionLoops'
+          | 'conversationCommands'
+          | 'sessionCommands'
           | 'promptSuggestion'
         >
       | undefined
@@ -85,7 +87,8 @@ export function nativeChatComposerSendState(
         input.agent,
         transport.optionSnapshot,
         transport.mcpPanel !== undefined,
-        transport.sessionLoops !== undefined
+        transport.sessionLoops !== undefined,
+        transport
       ) &&
       !structuredAgentSessionCommandChangesConversation(input.draft, input.agent))
   const draftHeld = localHold || (hostHold && !runsWhileHostHolds)

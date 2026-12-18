@@ -61,6 +61,33 @@ it('continues an unknown-reset cut once the chat moved to an account with room',
   expect(holds.ready('chat', { ...cut, resetsAt: SWITCHED }, SWITCHED + 20_000)).toBe(true)
 })
 
+it('does not attribute quota resets to an unnamed agy login', async () => {
+  const hostHome: LegacyAgentSessionAccountHome = { variable: 'GEMINI_HOME', path: '/homes/agy' }
+  const unnamedRecord = {
+    provider: 'antigravity',
+    location: { wslDistro: null },
+    launchedAccount: { fence: 4, accountHome: hostHome, accountId: '?' },
+    lease: { runtimeFence: 4 }
+  }
+  const namedRecord = {
+    ...unnamedRecord,
+    launchedAccount: { fence: 4, accountHome: hostHome, accountId: 'a' }
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: attribution reads only these fields
+  const host = {
+    store: { getRecord: (id: string) => (id === 'unnamed' ? unnamedRecord : namedRecord) },
+    launchAccountHome: async () => hostHome,
+    usageLimitAutoContinue: { launchAccountId: () => '?' }
+  } as unknown as Parameters<UsageLimitAccountHolds['attribute']>[1]
+  const holds = new UsageLimitAccountHolds()
+  const futureReset = SWITCHED + 3_600_000
+  const timedCut = { ...CUT, fence: 4, resetsAt: futureReset }
+  holds.beginPass(SWITCHED)
+  await holds.attribute('unnamed', host, timedCut, SWITCHED)
+  await holds.attribute('named', host, timedCut, SWITCHED)
+  expect(holds.verdict('named', timedCut, SWITCHED + 1).resetsAt).toBe(SWITCHED)
+})
+
 it('holds it while the account it moved to is spent too', async () => {
   const spentUntil = SWITCHED + 3_600_000
   const holds = await attributed(NEXT, reading({ usedPercent: 100, resetsAt: spentUntil }))

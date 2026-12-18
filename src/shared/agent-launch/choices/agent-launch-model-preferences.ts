@@ -69,16 +69,23 @@ export function checkAgentLaunchModelPreferences(args: {
   }
 
   if (args.effort) {
+    if (args.agent === 'opencode' && args.model.includes('#')) {
+      return refuse(
+        'invalid_argument',
+        'Cannot combine --effort with an OpenCode model that already includes a #variant.'
+      )
+    }
     const model = findCatalogModel(catalog, args.model)
     const option =
       findCatalogOption(model, 'effort') ??
       (!model
         ? catalog.unknownModelOptions?.find((candidate) => candidate.id === 'effort')
         : undefined)
-    if (
-      option?.kind.type !== 'select' ||
-      !option.kind.choices.some((choice) => choice.value === args.effort)
-    ) {
+    const accepted = option
+      ? option.kind.type === 'select' &&
+        option.kind.choices.some((choice) => choice.value === args.effort)
+      : !model && catalog.unknownModelLaunchOnlyEfforts?.includes(args.effort) === true
+    if (!accepted) {
       return refuse(
         'invalid_argument',
         `Agent ${args.agent} model ${args.model} does not support effort ${args.effort}.`
@@ -91,9 +98,10 @@ export function checkAgentLaunchModelPreferences(args: {
     ...(args.effort ? { effort: args.effort } : {})
   }
   const resolved = resolveAgentSessionOptionLaunch(args.agent, requested, [], false)
+  // OpenCode applies effort in the execution-host config overlay (2.x terminal) or ACP (chat), not CLI argv.
   if (
     resolved.appliedValues.model !== args.model ||
-    resolved.appliedValues.effort !== args.effort
+    (args.agent !== 'opencode' && resolved.appliedValues.effort !== args.effort)
   ) {
     return refuse(
       'invalid_argument',

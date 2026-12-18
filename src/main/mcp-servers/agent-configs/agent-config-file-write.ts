@@ -99,11 +99,14 @@ const oneAtATime = <T>(target: string, run: () => Promise<T>): Promise<T> =>
   runKeyedSerializedOperation(configQueues, target, run)
 
 /** The file's text (BOM kept), or null when it is definitely absent. */
-export async function readAgentConfigText(path: string): Promise<string | null> {
+export async function readAgentConfigText(
+  path: string,
+  { recoverHeld = true }: { recoverHeld?: boolean } = {}
+): Promise<string | null> {
   const target = await publishedPath(path)
   return oneAtATime(target, async () => {
     // Mio quit while publishing an edit: the config goes back before anyone reads it.
-    if (await lstatIfPresent(heldPathOf(target))) {
+    if (recoverHeld && (await lstatIfPresent(heldPathOf(target)))) {
       await restoreHeldAgentConfig(heldPathOf(target), target)
     }
     try {

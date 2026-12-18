@@ -1,8 +1,18 @@
 import { lstat, stat, readFile, realpath } from 'node:fs/promises'
+import { throwIfSignalAborted } from '../../../shared/concurrency/abort-signal-reason'
+import { errorMessage } from '../../../shared/errors/error-message'
 import type { WorktreeMeta } from '../../../shared/worktree/meta-types'
 import type { GitWorktreeInfo } from '../../../shared/worktree/types'
 import { NESTED_WORKTREE_REMOVAL_PREFIX } from '../../../shared/worktree/removal/nested-removal'
+import {
+  assertWorktreeUnlockedForRemoval,
+  CheckoutIdentityRefusal,
+  differentCheckoutAtPathError,
+  unconfirmedCheckoutAtPathError
+} from '../../../shared/worktree/removal/removal'
+import { listWorktreesStrict } from '../../git/worktrees/catalog/worktree-listing'
 import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path-comparison'
+import type { GitWorktreeExecOptions } from '../../git/worktrees/worktree-operation-options'
 import {
   containsPath,
   getPathOps,
@@ -108,6 +118,35 @@ export function findRegisteredDeletableWorktree(
   }
   assertWorktreeDoesNotContainRegisteredWorktree(worktree.path, worktrees)
   return worktree
+}
+
+// A commit or switch during teardown or queueing leaves the same checkout marker.
+export async function assertRegisteredCheckoutUnchanged(
+  repoPath: string,
+  accepted: GitWorktreeInfo,
+  options: GitWorktreeExecOptions
+): Promise<void> {
+  const rows = await listWorktreesStrict(repoPath, {
+    ...options,
+    includeCreatePreparations: true
+  }).catch(() => {
+    throwIfSignalAborted(options.signal)
+    throw unconfirmedCheckoutAtPathError(accepted.path)
+  })
+  const current = rows.find((row) => areWorktreePathsEqual(row.path, accepted.path))
+  if (
+    current &&
+    (current.isMainWorktree || current.branch !== accepted.branch || current.head !== accepted.head)
+  ) {
+    throw differentCheckoutAtPathError(accepted.path)
+  }
+  try {
+    assertWorktreeDoesNotContainRegisteredWorktree(accepted.path, rows)
+    assertWorktreeUnlockedForRemoval(current)
+  } catch (error) {
+    // Identity refusals must never fall through to orphan recovery.
+    throw new CheckoutIdentityRefusal(errorMessage(error))
+  }
 }
 
 export function assertWorktreeDoesNotContainRegisteredWorktree(

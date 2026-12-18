@@ -2,7 +2,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { WorkerDockSnapshot } from '../../../../../../../shared/orchestration/dock/worker-dock'
-import { useWorkerDockColdSeed, useWorkerDockFeed } from './worker-dock-feed'
+import { useWorkerDockFeed } from './worker-dock-feed'
+import { useWorkerDockColdSeed } from './warm-worker-dock-feed'
 
 const rpc = vi.hoisted(() => ({
   event: (_value: unknown) => {},
