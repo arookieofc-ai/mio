@@ -11,7 +11,7 @@ import type { ParsedTerminalFileLink, TerminalFileLinkReadings } from './termina
 // Match VS Code separators except colon, which belongs to the existing line/column suffix parser.
 const WORD_TOKEN_REGEX = /[^\s()[\]{}'",;<>|`]+/g
 
-const BARE_FILENAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._+-]*$/
+const BARE_FILENAME_PATTERN = /^[A-Za-z0-9_$][A-Za-z0-9._+$-]*$/
 const BARE_LOCATION_BEFORE_CONTENT = /^([^:]+:\d+(?::\d+)?):/
 const MAX_BARE_FILENAME_TOKEN_LENGTH = 120
 
@@ -22,11 +22,11 @@ function looksLikeFilename(token: string): boolean {
   if (!BARE_FILENAME_PATTERN.test(token)) {
     return false
   }
-  if (/^\d+$/.test(token)) {
+  if (/^\d+$/.test(token) || /^\$+[\d.]+$/.test(token)) {
     return false
   }
   if (token.includes('.')) {
-    return !/^\.+$/.test(token)
+    return !/^[.$]+$/.test(token)
   }
   return isKnownExtensionlessFilename(token)
 }
@@ -52,7 +52,7 @@ function readBareLocationPrefix(
 export function detectBareFilenameLinks(
   lineText: string,
   claimedRanges: readonly [number, number][]
-): TerminalFileLinkReadings {
+): Pick<TerminalFileLinkReadings, 'links' | 'guesses'> {
   const links: ParsedTerminalFileLink[] = []
   const guesses: ParsedTerminalFileLink[] = []
   for (const range of detectTerminalFileLinkRanges(lineText, WORD_TOKEN_REGEX)) {
@@ -69,8 +69,8 @@ export function detectBareFilenameLinks(
       const unglued = trimGluedNonAsciiProse(range)
       const link = readBareFilenameLink(unglued ?? range)
       if (link) {
-        // `console.log를` is usually prose; only the host's existence check may make it a link.
-        const readings = unglued ? guesses : links
+        // `console.log를` and `$` names are ambiguous; only the host's existence check may make them links.
+        const readings = unglued || link.pathText.includes('$') ? guesses : links
         readings.push(link)
         continue
       }
@@ -82,7 +82,8 @@ export function detectBareFilenameLinks(
     }
     const link = readBareFilenameLink(prefix)
     if (link && link.line !== null) {
-      links.push(link)
+      const readings = link.pathText.includes('$') ? guesses : links
+      readings.push(link)
     }
   }
   return { links, guesses }

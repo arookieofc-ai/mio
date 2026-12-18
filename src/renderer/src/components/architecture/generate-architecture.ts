@@ -23,7 +23,15 @@ import { statRuntimePath } from '@/runtime/files/metadata/runtime-file-metadata-
 import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { getRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
-import type { ArchitectureWorkspace, GraphProvider } from './architecture-snapshot'
+import {
+  architectureScanRoot,
+  type ArchitectureWorkspace,
+  type GraphProvider
+} from './architecture-snapshot'
+import type {
+  SearchFileResult,
+  SearchOptions
+} from '../../../../shared/file-search/code-search-types'
 
 const FILE_LIMIT = 50_000
 const PROJECT_FILE = '.mio/architecture.json'
@@ -42,25 +50,65 @@ function ensureCurrent(workspace: ArchitectureWorkspace, signal: AbortSignal) {
   }
 }
 
+function scopeRemoteSearchOptions(options: SearchOptions, subpath: string): SearchOptions {
+  if (!subpath) {
+    return options
+  }
+  const extensions = '**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,astro,vue,svelte,py}'
+  const includePattern = options.includePattern
+    ? `${subpath}/${options.includePattern}`
+    : `${subpath}/${extensions}`
+  const excludePattern = options.excludePattern
+    ? options.excludePattern
+        .split(',')
+        .map((part) => {
+          const trimmed = part.trim()
+          if (!trimmed || trimmed.startsWith('**/')) {
+            return trimmed
+          }
+          return `${subpath}/${trimmed}`
+        })
+        .filter(Boolean)
+        .join(',')
+    : undefined
+  return { ...options, includePattern, ...(excludePattern ? { excludePattern } : {}) }
+}
+
+function remapRemoteSearchFiles(
+  files: readonly SearchFileResult[],
+  worktreePath: string,
+  scanRoot: string
+): SearchFileResult[] {
+  return files.flatMap((file) => {
+    const relativePath = relativePathInsideRoot(
+      scanRoot,
+      resolveRuntimePath(worktreePath, file.relativePath)
+    )
+    return relativePath ? [{ ...file, relativePath }] : []
+  })
+}
+
 async function readProjectGraph(workspace: ArchitectureWorkspace, signal: AbortSignal) {
+  const scanRoot = architectureScanRoot(workspace)
   const context = { ...workspace, expectedEnvironmentPairingRevision: workspace.pairingRevision }
-  const filePath = resolveRuntimePath(workspace.worktreePath, PROJECT_FILE)
+  const filePath = resolveRuntimePath(scanRoot, PROJECT_FILE)
+  const relativePath = relativePathInsideRoot(workspace.worktreePath, filePath) || PROJECT_FILE
   try {
     const metadata = await statRuntimePath(context, filePath)
     if (metadata.isDirectory || metadata.size > PROJECT_FILE_LIMIT) {
       throw new Error('Invalid project file size')
     }
     ensureCurrent(workspace, signal)
-    const file = await readRuntimeFileContent({ ...context, filePath, relativePath: PROJECT_FILE })
+    const file = await readRuntimeFileContent({ ...context, filePath, relativePath })
     if (file.isBinary || file.content.length > PROJECT_FILE_LIMIT) {
       throw new Error('Invalid project file')
     }
     const graph = projectGraphSchema.parse(JSON.parse(file.content))
-    createModuleIndex(graph, workspace.worktreePath)
+    createModuleIndex(graph, scanRoot)
     const paths = architectureEvidencePaths(graph)
     await mapWithConcurrency([...paths], 4, async (path) => {
       ensureCurrent(workspace, signal)
-      const stat = await statRuntimePath(context, resolveRuntimePath(workspace.worktreePath, path))
+      const stat = await statRuntimePath(context, resolveRuntimePath(scanRoot, path))
       if (stat.isDirectory) {
         throw new Error('Expected source file')
       }
@@ -78,17 +126,21 @@ async function scanWorkspace(
   preferProject: boolean,
   changes: readonly ChangedFile[]
 ) {
-  const rootPath = workspace.worktreePath
+  const scanRoot = architectureScanRoot(workspace)
+  const isRemoteEnvironment = workspace.target.kind === 'environment'
+  const subpath = relativePathInsideRoot(workspace.worktreePath, scanRoot) || ''
   const context = { ...workspace, expectedEnvironmentPairingRevision: workspace.pairingRevision }
+  const listingBase = isRemoteEnvironment ? workspace.worktreePath : scanRoot
   const listing = await listRuntimeFiles(context, {
-    rootPath,
+    rootPath: listingBase,
     includeIgnored: false,
+    ...(workspace.excludePaths?.length ? { excludePaths: [...workspace.excludePaths] } : {}),
     maxResults: FILE_LIMIT,
     signal
   })
   ensureCurrent(workspace, signal)
   const paths = listing.flatMap(
-    (file) => relativePathInsideRoot(rootPath, resolveRuntimePath(rootPath, file)) || []
+    (file) => relativePathInsideRoot(scanRoot, resolveRuntimePath(listingBase, file)) || []
   )
   if (preferProject && paths.includes(PROJECT_FILE)) {
     return readProjectGraph(workspace, signal)
@@ -97,33 +149,34 @@ async function scanWorkspace(
   if (!modules.length) {
     return null
   }
-  const targets = changedImportTargets(rootPath, paths, changes)
+  const targets = changedImportTargets(scanRoot, paths, changes)
   const results = await mapWithConcurrency(
-    importSearches(rootPath, modules, paths, targets),
+    importSearches(scanRoot, modules, paths, targets),
     2,
     (options) => {
       ensureCurrent(workspace, signal)
-      return searchRuntimeFiles(context, options, signal).catch(() => {
+      const scoped =
+        isRemoteEnvironment && subpath ? scopeRemoteSearchOptions(options, subpath) : options
+      return searchRuntimeFiles(context, scoped, signal).catch(() => {
         ensureCurrent(workspace, signal)
         return { truncated: true, files: [] }
       })
     }
   )
   ensureCurrent(workspace, signal)
-  const imports = findImportDependencies(
-    rootPath,
-    paths,
-    modules,
-    results.flatMap((result) => result.files),
-    targets
-  )
+  const rawSearchFiles = results.flatMap((result) => result.files)
+  const searchFiles =
+    isRemoteEnvironment && subpath
+      ? remapRemoteSearchFiles(rawSearchFiles, workspace.worktreePath, scanRoot)
+      : rawSearchFiles
+  const imports = findImportDependencies(scanRoot, paths, modules, searchFiles, targets)
   const graph = projectGraphSchema.parse({
     version: 1,
     modules,
     dependencies: imports.dependencies,
     references: imports.references
   })
-  createModuleIndex(graph, rootPath)
+  createModuleIndex(graph, scanRoot)
   return {
     graph,
     provider: 'scan' as const,
@@ -150,18 +203,21 @@ export async function generateArchitecture(
   if (provider === 'scan') {
     return scanWorkspace(workspace, signal, preferProject, changes)
   }
+  const scanRoot = architectureScanRoot(workspace)
+  const subpath = relativePathInsideRoot(workspace.worktreePath, scanRoot) || ''
   const response = await callRuntimeRpc<unknown>(
     workspace.target,
     'project.architecture.analyze',
     {
       worktree: toRuntimeWorktreeSelector(workspace.worktreeId),
       agent: provider,
-      language
+      language,
+      ...(subpath ? { subpath } : {})
     },
     { timeoutMs: 320_000, expectedEnvironmentPairingRevision: workspace.pairingRevision, signal }
   )
   ensureCurrent(workspace, signal)
   const graph = projectGraphSchema.parse(response)
-  createModuleIndex(graph, workspace.worktreePath)
+  createModuleIndex(graph, scanRoot)
   return { graph, truncated: false, provider }
 }

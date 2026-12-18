@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { createModuleIndex } from '../../../../shared/architecture/change-impact'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import {
   snapshotSchema,
   type ArchitectureSnapshot
@@ -11,10 +12,35 @@ export type ArchitectureWorkspace = {
   target: RuntimeClientTarget
   worktreeId: string
   worktreePath: string
+  scanPath?: string
+  excludePaths?: readonly string[]
   pairingRevision?: number
   key: string
   isFolder: boolean
   name: string
+}
+
+export function architectureScanRoot(
+  workspace: Pick<ArchitectureWorkspace, 'worktreePath' | 'scanPath'>
+) {
+  return workspace.scanPath || workspace.worktreePath
+}
+
+export function buildArchitectureWorkspaceKey(input: {
+  hostId?: string | null
+  target: RuntimeClientTarget
+  worktreeId: string
+  instanceId?: string | null
+  worktreePath: string
+  scanPath: string
+  pairingRevision?: number
+}) {
+  const { hostId, target, worktreeId, instanceId, worktreePath, scanPath, pairingRevision } = input
+  const fields =
+    normalizeRuntimePathForComparison(scanPath) === normalizeRuntimePathForComparison(worktreePath)
+      ? [hostId, target, worktreeId, instanceId, worktreePath, pairingRevision]
+      : [hostId, target, worktreeId, instanceId, worktreePath, pairingRevision, scanPath]
+  return `mio.architecture.v1.${JSON.stringify(fields)}`
 }
 
 export type { ArchitectureSnapshot }
@@ -66,7 +92,7 @@ export function readSnapshotHistory(workspace: ArchitectureWorkspace): SnapshotH
         if (snapshot.created >= (snapshots.at(-1)?.created ?? Infinity)) {
           continue
         }
-        createModuleIndex(snapshot.graph, workspace.worktreePath)
+        createModuleIndex(snapshot.graph, architectureScanRoot(workspace))
         snapshots.push(snapshot)
       } catch {
         continue

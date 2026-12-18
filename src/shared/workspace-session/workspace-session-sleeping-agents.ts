@@ -70,6 +70,15 @@ const sleepingAgentLaunchEnvSchema = lazyZodSchema(() =>
   )
 )
 
+export const forkParentSessionIdSchema = lazyZodSchema(() =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .refine((value) => !value.startsWith('-') && !hasUnsafeLaunchEnvChars(value))
+)
+
 export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
   z.object({
     agentCommand: z.string().optional(),
@@ -82,7 +91,8 @@ export const sleepingAgentLaunchConfigBaseSchema = lazyZodSchema(() =>
       .min(1)
       .max(32 * 1024)
       .refine((value) => !hasUnsafeLaunchEnvChars(value))
-      .optional()
+      .optional(),
+    forkParentSessionId: forkParentSessionIdSchema.optional()
   })
 )
 

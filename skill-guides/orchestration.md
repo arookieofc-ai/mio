@@ -77,13 +77,34 @@ that the CLI is installed; a missing one fails as an `agent_readiness` timeout.
 - If `worker-start` fails, do not rerun it; read `failedStage` and load
   `references/recovery-and-cleanup.md`.
 - To talk to a worker, use
-  `MIO orchestration send --to dispatch:<dispatch_id> --subject "<topic>" --body "<message>"`
-  in any state: a working worker gets it when its current turn ends; a finished
-  or closed one gets it as a follow-up Task and reports with `worker_done` (do
-  not pass `--on` for a Dispatch follow-up). The receipt says which.
-  If a legacy paired-server attachment refuses `send` with `dispatch_inactive`,
-  start new work there with `worker-start --on <server>` (load
-  `references/placement-and-remote.md` first).
+  `MIO orchestration send --to dispatch:<dispatch_id> --subject "<clear task title>" --body "<message>"`
+  in any state: a working worker gets it when its current turn ends.
+  A finished or closed worker you started in this Run can take direct follow-up
+  work too instead of starting a second worker with `worker-start`: Mio
+  continues it in place or reopens its saved conversation/thread as a follow-up
+  Task that reports with `worker_done` (do not pass `--on` for a Dispatch
+  follow-up). Use the default `--type status` (or `dispatch`/`handoff`), not
+  `--type question` (which refuses finished workers); the `--subject` becomes
+  the follow-up task title, and the receipt reports `follow_up`, `reopened`, or
+  `started_fresh`. Find a finished worker's `dispatch:<dispatch_id>` from
+  `MIO orchestration worker-list`, its Item link, or a bot's
+  `MIO bot work list`; if its Item is closed or no longer listed, check
+  `MIO bot item list --all` then `MIO bot item show <n>` (do not scan unrelated
+  Items). Only the chat coordinating that Run can send follow-ups to its
+  finished worker; if `send` refuses with `consumer_fenced` (started from
+  another chat) or if a legacy paired-server attachment refuses with
+  `dispatch_inactive`, start a new worker in its workspace with
+  `worker-start --worktree <selector>` (adding `--on <server>` on a paired
+  server; load `references/placement-and-remote.md` first). In the same chat,
+  `send` without `--item` continues a finished worker even when it belonged to
+  an earlier Item; pass `--item <n>` only for a local finished worker that has
+  no Item or already belongs to open Item `<n>` (never pass `--item` to a
+  paired-server worker, and do not rebind a worker to a different Item—omit
+  `--item`, or reopen its completed Item with
+  `MIO bot item set <n> --status in-progress`, asking first if your owner
+  canceled it). Only a worker you started counts; unrelated work, an
+  independent/blind review, an explicit fresh start, and parallel work each get
+  a new worker (the same folder alone is not a continuation).
 
 Never:
 

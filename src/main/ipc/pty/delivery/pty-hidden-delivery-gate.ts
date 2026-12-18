@@ -2,6 +2,7 @@
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { HIDDEN_OUTPUT_ACTIVITY_NOTICE_INTERVAL_MS } from '../../../../shared/terminal/replay/pty-model-restore-marker'
 import { _resetPtyEscapeBoundaryForTest, clearPtyEscapeBoundary } from './pty-escape-boundary'
+import { visibleRendererPtys, visibleRendererPtySince } from './visibility-state'
 
 export type HiddenPtyDeliveryGateSettings = Pick<
   GlobalSettings,
@@ -51,7 +52,10 @@ export function unmarkHiddenRendererPty(id: string): {
   droppedWhileHidden: boolean
   hiddenDropEpisode?: number
 } {
-  hiddenRendererPtys.delete(id)
+  // A revealed pane replays what it missed without answering it, like a layout reveal.
+  if (hiddenRendererPtys.delete(id) && visibleRendererPtys.has(id)) {
+    visibleRendererPtySince.set(id, performance.now())
+  }
   lastHiddenOutputActivityNoticeAt.delete(id)
   runtimeOwnedHiddenRendererPtys.delete(id)
   const latch = droppedSinceHiddenPtys.get(id)

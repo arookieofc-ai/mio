@@ -282,3 +282,36 @@ export function isMioOwnedAgentMcpServer(server: BotToolServer): boolean {
       (words[index + 2] === 'connect' || words[index + 2] === 'exec')
   )
 }
+
+/** Whether a raw config entry (even with extra fields or disabled) is one of Mio's own bridges. */
+export function isRawMioBridgeEntry(raw: unknown, dialect: AgentMcpConfigDialect): boolean {
+  const entry = record(raw)
+  if (!entry) {
+    return false
+  }
+  const envMap = record(
+    dialect === 'opencode-v1' || dialect === 'opencode-v2' ? entry.environment : entry.env
+  )
+  if (envMap?.MIO_USER_DATA_PATH !== undefined) {
+    return true
+  }
+  const words =
+    dialect === 'opencode-v1' || dialect === 'opencode-v2'
+      ? Array.isArray(entry.command)
+        ? entry.command.filter((item): item is string => typeof item === 'string')
+        : []
+      : typeof entry.command === 'string'
+        ? [
+            entry.command,
+            ...(Array.isArray(entry.args)
+              ? entry.args.filter((item): item is string => typeof item === 'string')
+              : [])
+          ]
+        : []
+  return words.some(
+    (word, index) =>
+      MIO_LAUNCHER.test(word) &&
+      words[index + 1] === 'mcp' &&
+      (words[index + 2] === 'connect' || words[index + 2] === 'exec')
+  )
+}

@@ -1,5 +1,6 @@
 // What the terminal adapters share: the launch they shape servers for, how a CLI's config names the
 // relay token, the per-launch config file, and the checks a CLI must pass before its route is used.
+import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 import { homedir } from 'node:os'
 import type { BotToolServer } from '../../../shared/bot-tools'
 import type { AgentType } from '../../../shared/agent-status/contracts/agent-status-types'
@@ -173,14 +174,29 @@ export function withArgs(
 export const NOT_PLAIN = 'its launch command isn’t a plain call of the CLI'
 
 /** The env the CLI will run with: the provider adds this process's own under the spawn's. */
-function cliEnv(launch: TerminalMcpLaunch): Record<string, string> {
-  const env: Record<string, string> = {}
+export function effectiveLaunchEnv(launch: TerminalMcpLaunch): Record<string, string> {
+  const base: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) {
-      env[key] = value
+      base[key] = value
     }
   }
-  return { ...env, ...launch.env }
+  const merged = overlayEnvironmentVariables(base, launch.env, process.platform)
+  if (launch.envToDelete?.length) {
+    if (process.platform === 'win32') {
+      const deleted = new Set(launch.envToDelete.map((key) => key.toUpperCase()))
+      for (const key of Object.keys(merged)) {
+        if (deleted.has(key.toUpperCase())) {
+          delete merged[key]
+        }
+      }
+    } else {
+      for (const key of launch.envToDelete) {
+        delete merged[key]
+      }
+    }
+  }
+  return merged
 }
 
 /** A skip unless the CLI meets `requirement`; agent-wide only when it's proven too old. */
@@ -193,7 +209,7 @@ export async function cliRefusal(
   // A WSL distro's CLI is asked in the distro, as its login PATH finds it.
   const fact = launch.wsl
     ? await terminalMcpCliSupportsInWsl(executable, requirement, launch.wsl.distro, launch.cwd)
-    : await terminalMcpCliSupports(executable, requirement, cliEnv(launch), launch.cwd)
+    : await terminalMcpCliSupports(executable, requirement, effectiveLaunchEnv(launch), launch.cwd)
   return fact === 'supported'
     ? null
     : fact === 'unsupported'
@@ -209,7 +225,7 @@ export async function claudeRefusesMcpConfig(
   if (launch.wsl) {
     return false
   }
-  const env = cliEnv(launch)
+  const env = effectiveLaunchEnv(launch)
   const command = await resolveCommandOnLocalPath(executable, {
     env,
     ...(launch.cwd ? { cwd: launch.cwd } : {})

@@ -11,7 +11,8 @@ import {
 export const AnalyzeArchitecture = lazyZodSchema(() =>
   WorktreeSelector.extend({
     agent: z.enum(['codex', 'claude']),
-    language: z.enum(['zh', 'en'])
+    language: z.enum(['zh', 'en']),
+    subpath: OptionalString
   })
 )
 

@@ -65,3 +65,35 @@ export function growSpacedPathRanges(
   }
   return { ranges, wordEndIndex }
 }
+
+export type SpacedPathGrowthStart = {
+  range: DetectedTerminalFileLinkRange
+  rawEndIndex: number
+}
+
+/** Grows each start without repeating growth for a `$` reading that shares the same start and word end. */
+export function growSpacedPathStartRanges(
+  lineText: string,
+  starts: readonly SpacedPathGrowthStart[]
+): { ranges: DetectedTerminalFileLinkRange[]; wordEndIndex: number } {
+  const ranges: DetectedTerminalFileLinkRange[] = []
+  let wordEndIndex = 0
+  const grownByStart: { startIndex: number; wordEndIndex: number }[] = []
+  for (const start of starts) {
+    if (
+      grownByStart.some(
+        (seen) =>
+          seen.startIndex === start.range.startIndex && seen.wordEndIndex >= start.rawEndIndex
+      )
+    ) {
+      continue
+    }
+    const grown = growSpacedPathRanges(lineText, start.range, start.rawEndIndex)
+    wordEndIndex = Math.max(wordEndIndex, grown.wordEndIndex)
+    if (grown.ranges.length > 0) {
+      grownByStart.push({ startIndex: start.range.startIndex, wordEndIndex: grown.wordEndIndex })
+    }
+    ranges.push(...grown.ranges)
+  }
+  return { ranges, wordEndIndex }
+}

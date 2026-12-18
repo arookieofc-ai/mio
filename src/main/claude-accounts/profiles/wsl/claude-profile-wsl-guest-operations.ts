@@ -79,6 +79,15 @@ async function runGuest(distro: string, spec: WslSpec): Promise<void> {
   }
 }
 
+export async function runWslClaudeStagingScript(
+  distro: string,
+  script: string,
+  args: readonly string[],
+  input?: string
+): Promise<void> {
+  await runGuest(distro, { script, args, input, loginPath: 'none' })
+}
+
 export async function runGuestProfile(
   distro: string,
   home: string,

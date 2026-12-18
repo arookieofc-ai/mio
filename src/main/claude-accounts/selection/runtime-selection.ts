@@ -34,6 +34,25 @@ export function normalizeClaudeAccountSelectionTarget(
   return { runtime: 'host', wslDistro: null }
 }
 
+export function getClaudeSignInTarget(
+  request: ClaudeAccountSelectionTarget,
+  saved?: ClaudeManagedAccount | null
+): ClaudeAccountSelectionTarget {
+  if (saved?.apiAccount) {
+    throw new Error('Edit this Claude API account to update its key.')
+  }
+  if (saved) {
+    return getClaudeSelectionTargetForAccount(saved)
+  }
+  const target = normalizeClaudeAccountSelectionTarget(request)
+  if (target.runtime === 'wsl' && !target.wslDistro) {
+    throw new Error('Choose a WSL distro before signing in.')
+  }
+  return target.runtime === 'wsl'
+    ? { runtime: 'wsl', wslDistro: target.wslDistro }
+    : { runtime: 'host' }
+}
+
 export function normalizeClaudeRuntimeSelection(
   settings: Partial<
     Pick<GlobalSettings, 'activeClaudeManagedAccountId' | 'activeClaudeManagedAccountIdsByRuntime'>

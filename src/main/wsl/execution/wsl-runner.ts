@@ -86,10 +86,36 @@ function assertNotShellString(program: string): void {
 
 /** Always request UTF-8 for wsl.exe's own error messages; default UTF-16 would corrupt stderr even when guest output is ASCII (#9010). */
 function buildHostEnv(env: WslSpec['env']): NodeJS.ProcessEnv {
-  const merged: NodeJS.ProcessEnv = { ...process.env, ...env, WSL_UTF8: '1' }
+  const merged: NodeJS.ProcessEnv = { ...process.env }
+  if (process.platform === 'win32') {
+    // Windows env names are case-insensitive; drop inherited aliases so explicit proxy casing survives.
+    const overridden = new Set(
+      [...Object.keys(env ?? {}), 'WSL_UTF8'].map((key) => key.toUpperCase())
+    )
+    for (const key of Object.keys(merged)) {
+      const upper = key.toUpperCase()
+      if (overridden.has(upper)) {
+        delete merged[key]
+      } else if (key !== 'WSLENV' && upper === 'WSLENV') {
+        merged.WSLENV ??= merged[key]
+        delete merged[key]
+      }
+    }
+    const seenUpper = new Set<string>(['WSL_UTF8'])
+    for (const [key, value] of Object.entries(env ?? {})) {
+      const upper = key.toUpperCase()
+      if (!seenUpper.has(upper)) {
+        merged[key] = value
+        seenUpper.add(upper)
+      }
+    }
+    merged.WSL_UTF8 = '1'
+  } else {
+    Object.assign(merged, env, { WSL_UTF8: '1' })
+  }
   // Exclude path-shaped variables from WSLENV translation or Windows values replace the guest's own paths.
   const crossable = Object.keys(env ?? {}).filter(
-    (key) => !['PATH', 'HOME', 'TMP', 'TEMP'].includes(key)
+    (key) => !['PATH', 'HOME', 'TMP', 'TEMP', 'WSLENV', 'WSL_UTF8'].includes(key.toUpperCase())
   )
   if (crossable.length > 0) {
     addWslEnvKeys(merged, crossable)

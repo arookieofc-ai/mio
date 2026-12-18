@@ -4,7 +4,7 @@ import { createAgentSessionTerminalOptions } from './agent-launch/agent-session-
 import { publishedTerminalColorQueryReplyColors } from '../../../components/terminal-pane/appearance/terminal-view-attributes-publisher'
 import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { agentProviderSessionForHostEnsure } from './agent-launch/agent-session-ensure-provider-session'
+import { agentSessionEnsureResumeOptions } from './agent-launch/agent-session-ensure-provider-session'
 import { translate } from '../../../i18n/i18n'
 import { agentResumeHostAuthorityCapability } from './agent-launch/agent-resume-host-authority-capability'
 import {
@@ -116,13 +116,11 @@ export async function createWebRuntimeSessionTerminalResult(
                         kind: 'explicit',
                         worktree: toRuntimeWorktreeSelector(args.worktreeId),
                         agent,
-                        providerSession: await agentProviderSessionForHostEnsure(
+                        ...(await agentSessionEnsureResumeOptions(
                           environmentId,
-                          args.providerSession!
-                        ),
-                        ...(args.launchConfig?.ompResumeFilePath
-                          ? { ompResumeFilePath: args.launchConfig.ompResumeFilePath }
-                          : {}),
+                          args.providerSession!,
+                          args.launchConfig
+                        )),
                         ...(agentArgsOverride !== undefined
                           ? { agentArgs: agentArgsOverride }
                           : {}),

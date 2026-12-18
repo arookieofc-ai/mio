@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { forkParentSessionIdSchema } from '../../workspace-session/workspace-session-sleeping-agents'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isValidTerminalTabId } from '../../workspace-layout/terminal-surfaces/terminal-tab-id'
 import {
@@ -157,6 +158,7 @@ export const ExplicitEnsure = lazyZodSchema(() =>
       agent: z.enum(RESUMABLE_TUI_AGENTS),
       providerSession: ProviderSession,
       ompResumeFilePath: OmpResumeFilePath.optional(),
+      forkParentSessionId: forkParentSessionIdSchema.optional(),
       terminalKittyKeyboardProtocol: z.boolean().optional(),
       agentArgs: AgentArgs.optional(),
       launchPreferences: LaunchPreferences.optional(),
@@ -171,6 +173,13 @@ export const ExplicitEnsure = lazyZodSchema(() =>
     })
     .strict()
     .superRefine((value, context) => {
+      if (value.forkParentSessionId !== undefined && value.agent !== 'claude') {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['forkParentSessionId'],
+          message: 'Fork parent requires the Claude agent'
+        })
+      }
       if (value.ompResumeFilePath !== undefined && value.agent !== 'omp') {
         context.addIssue({
           code: z.ZodIssueCode.custom,

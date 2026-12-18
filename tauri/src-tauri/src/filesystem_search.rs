@@ -82,27 +82,136 @@ pub struct SearchResultDto {
     pub truncated: bool,
 }
 
+const PRUNED_DIRECTORIES: &[&str] = &[
+    "node_modules",
+    ".git",
+    ".next",
+    ".nuxt",
+    ".cache",
+    ".stably",
+    ".vscode",
+    ".idea",
+    ".yarn",
+    ".pnpm-store",
+    ".terraform",
+    ".docker",
+    ".husky",
+    ".npm",
+    ".npm-global",
+    ".gvfs",
+];
+
 fn normalize_rel_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
-fn normalize_excludes(exclude_paths: Option<Vec<String>>) -> Vec<String> {
+fn is_windows_drive_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'/' || bytes[2] == b'\\')
+}
+
+fn is_windows_case_insensitive_root(root: &str) -> bool {
+    if is_windows_drive_path(root) {
+        return true;
+    }
+    if root.starts_with("//") {
+        let lower = root.to_ascii_lowercase();
+        return !lower.starts_with("//wsl.localhost/") && !lower.starts_with("//wsl$/");
+    }
+    false
+}
+
+fn is_absolute_exclude_path(path: &str) -> bool {
+    path.starts_with('/') || is_windows_drive_path(path)
+}
+
+fn strip_root_prefix(root_norm: &str, candidate: &str, case_insensitive: bool) -> Option<String> {
+    let trimmed_root = root_norm.trim_end_matches('/');
+    let trimmed_candidate = candidate.trim_end_matches('/');
+    let prefix = if trimmed_root.is_empty() {
+        "/".to_string()
+    } else {
+        format!("{trimmed_root}/")
+    };
+    let matches = if case_insensitive {
+        trimmed_candidate
+            .to_ascii_lowercase()
+            .starts_with(&prefix.to_ascii_lowercase())
+    } else {
+        trimmed_candidate.starts_with(&prefix)
+    };
+    if !matches {
+        return None;
+    }
+    let rel = trimmed_candidate[prefix.len()..].trim_matches('/');
+    if rel.is_empty() || rel == ".." || rel.starts_with("../") {
+        return None;
+    }
+    Some(rel.to_string())
+}
+
+fn normalize_excludes(root: &Path, exclude_paths: Option<Vec<String>>) -> Vec<String> {
+    let root_norm = normalize_rel_path(root);
+    let case_insensitive = is_windows_case_insensitive_root(&root_norm);
     exclude_paths
         .unwrap_or_default()
         .into_iter()
-        .map(|p| p.replace('\\', "/").trim_matches('/').to_string())
-        .filter(|p| !p.is_empty())
+        .filter_map(|raw| {
+            let normalized = raw.replace('\\', "/");
+            let rel = if is_absolute_exclude_path(&normalized) {
+                strip_root_prefix(&root_norm, &normalized, case_insensitive)?
+            } else {
+                let trimmed = normalized.trim_matches('/').to_string();
+                if trimmed.is_empty() || trimmed == ".." || trimmed.starts_with("../") {
+                    return None;
+                }
+                trimmed
+            };
+            Some(if case_insensitive {
+                rel.to_ascii_lowercase()
+            } else {
+                rel
+            })
+        })
         .collect()
 }
 
-fn is_excluded_rel(rel: &str, excludes: &[String]) -> bool {
-    let trimmed = rel.trim_matches('/');
-    if trimmed == ".git" || trimmed.starts_with(".git/") {
+fn is_pruned_rel(trimmed: &str, case_insensitive: bool) -> bool {
+    let owned;
+    let path = if case_insensitive {
+        owned = trimmed.to_ascii_lowercase();
+        owned.as_str()
+    } else {
+        trimmed
+    };
+    if path.split('/').any(|seg| PRUNED_DIRECTORIES.contains(&seg)) {
         return true;
     }
+    path == ".local/share"
+        || path.starts_with(".local/share/")
+        || path.ends_with("/.local/share")
+        || path.contains("/.local/share/")
+}
+
+fn is_excluded_rel(rel: &str, excludes: &[String], case_insensitive: bool) -> bool {
+    let trimmed = rel.trim_matches('/');
+    if is_pruned_rel(trimmed, case_insensitive) {
+        return true;
+    }
+    if excludes.is_empty() {
+        return false;
+    }
+    let comparable = if case_insensitive {
+        trimmed.to_ascii_lowercase()
+    } else {
+        trimmed.to_string()
+    };
     excludes
         .iter()
-        .any(|ex| trimmed == ex || trimmed.starts_with(&format!("{ex}/")))
+        .any(|ex| comparable == *ex || comparable.starts_with(&format!("{ex}/")))
 }
 
 fn compile_glob_set(pattern: Option<&str>) -> Result<Option<GlobSet>, String> {
@@ -199,7 +308,9 @@ fn list_files_sync(args: ListFilesArgs) -> Result<Vec<String>, String> {
         return Err(format!("Root path does not exist: {}", args.root_path));
     }
 
-    let excludes = normalize_excludes(args.exclude_paths);
+    let root_norm = normalize_rel_path(&root);
+    let case_insensitive = is_windows_case_insensitive_root(&root_norm);
+    let excludes = normalize_excludes(&root, args.exclude_paths);
     let max_results = args.max_results.unwrap_or(usize::MAX);
     let query_lower = args
         .search_query
@@ -221,7 +332,7 @@ fn list_files_sync(args: ListFilesArgs) -> Result<Vec<String>, String> {
             .map(|p| p.replace('\\', "/").trim_start_matches('/').to_string())
             .filter(|rel| {
                 !rel.is_empty()
-                    && !is_excluded_rel(rel, &excludes)
+                    && !is_excluded_rel(rel, &excludes, case_insensitive)
                     && matches_file_filters(rel, query_lower.as_deref(), name_lower.as_deref())
                     && seen.insert(rel.clone())
             })
@@ -251,7 +362,7 @@ fn list_files_sync(args: ListFilesArgs) -> Result<Vec<String>, String> {
             return false;
         };
         let rel_str = normalize_rel_path(rel);
-        !is_excluded_rel(&rel_str, &excludes_for_filter)
+        !is_excluded_rel(&rel_str, &excludes_for_filter, case_insensitive)
     });
 
     let mut files = Vec::new();
@@ -509,6 +620,38 @@ mod tests {
         assert_eq!(searched.files[0].matches[0].line, 1);
         assert_eq!(searched.files[0].matches[0].column, 14);
         assert_eq!(searched.files[0].matches[0].match_length, 5);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn list_files_prunes_cache_and_nested_absolute_excludes_before_max_results() {
+        let dir = make_temp_dir("prune");
+        fs::create_dir_all(dir.join(".cache/nested-wt/src")).unwrap();
+        fs::create_dir_all(dir.join("node_modules/pkg")).unwrap();
+        fs::create_dir_all(dir.join(".local/share/state")).unwrap();
+        fs::create_dir_all(dir.join("worktrees/other/src")).unwrap();
+        fs::create_dir_all(dir.join("src")).unwrap();
+
+        fs::write(dir.join(".cache/nested-wt/src/a.ts"), "export const a = 1\n").unwrap();
+        fs::write(dir.join(".cache/nested-wt/src/b.ts"), "export const b = 2\n").unwrap();
+        fs::write(dir.join("node_modules/pkg/index.js"), "module.exports = {}\n").unwrap();
+        fs::write(dir.join(".local/share/state/db.json"), "{}\n").unwrap();
+        fs::write(dir.join("worktrees/other/src/c.ts"), "export const c = 3\n").unwrap();
+        fs::write(dir.join("src/app.ts"), "export const app = true\n").unwrap();
+
+        let nested_abs = dir.join("worktrees/other").to_string_lossy().into_owned();
+        let listed = list_files_sync(ListFilesArgs {
+            root_path: dir.to_string_lossy().into_owned(),
+            exclude_paths: Some(vec![nested_abs]),
+            max_results: Some(1),
+            search_query: None,
+            candidate_paths: None,
+            include_ignored: Some(false),
+            follow_symlinks: None,
+            name_filter: None,
+        })
+        .unwrap();
+        assert_eq!(listed, vec!["src/app.ts"]);
         let _ = fs::remove_dir_all(&dir);
     }
 }

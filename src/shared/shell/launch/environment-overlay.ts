@@ -20,3 +20,20 @@ export function overlayEnvironmentVariables<T extends string | undefined>(
   }
   return { ...merged, ...normalized }
 }
+
+export function readEnvironmentVariable(
+  env: Readonly<Record<string, string | undefined>>,
+  name: string,
+  platform: NodeJS.Platform
+): string | undefined {
+  if (platform !== 'win32') {
+    return env[name]
+  }
+  const upper = name.toUpperCase()
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toUpperCase() === upper) {
+      return value
+    }
+  }
+  return undefined
+}

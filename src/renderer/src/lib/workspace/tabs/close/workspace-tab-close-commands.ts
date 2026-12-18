@@ -42,7 +42,7 @@ export function createWorkspaceTabCloseCommands({
   /** `whenEmptied` is captured by the caller when the close is requested, before any prompt. */
   const closeItem = (
     itemId: string,
-    opts?: { whenEmptied?: () => void; skipRunningProcessConfirm?: boolean }
+    opts?: { whenEmptied?: () => void; skipRunningProcessConfirm?: boolean; force?: boolean }
   ) => {
     const item = groupTabs.find((candidate) => candidate.id === itemId)
     if (!item) {
@@ -101,7 +101,12 @@ export function createWorkspaceTabCloseCommands({
       return
     }
     if (item.contentType === 'browser') {
-      const plan = closeWorkspaceBrowserTab(worktreeId, item.entityId, item.id)
+      const plan = closeWorkspaceBrowserTab(
+        worktreeId,
+        item.entityId,
+        item.id,
+        opts?.force ? { force: true } : undefined
+      )
       // Unwinding an unfinished create must preserve selection rather than count as emptying the workspace.
       if (!plan.closesLocally || plan.localCloseReason === 'cleanup') {
         return

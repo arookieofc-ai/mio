@@ -66,7 +66,9 @@ export function buildManagedCodexExitError(
     cause,
     protocolFailure,
     // Only the status nothing else explains: an exit Codex reported keeps its own words.
-    managed.exitStatus?.ownerLost ? providerExitStatusText(managed.exitStatus) : ''
+    managed.exitStatus?.ownerLost || managed.exitStatus?.relayStop
+      ? providerExitStatusText(managed.exitStatus)
+      : ''
   )
   return withLostProviderOutcome(
     withProviderSpawnAbsence(error, managed.spawnAbsence),

@@ -13,7 +13,7 @@ git diff --exit-code --stat "$commit" HEAD -- \
   resources/licenses/openidea
 
 toolchains() {
-  git show "$1:.github/workflows/tauri-release.yml" | grep 'uses: dtolnay/rust-toolchain@'
+  git show "$1:.github/workflows/tauri-release.yml" | grep 'uses: dtolnay/rust-toolchain@' | sort -u
 }
 previous="$(toolchains "$commit")"
 current="$(toolchains HEAD)"

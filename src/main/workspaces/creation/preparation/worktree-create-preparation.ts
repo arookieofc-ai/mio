@@ -37,9 +37,11 @@ import {
   type ReservedPreparation
 } from './worktree-create-preparation-reservation'
 import {
+  PreparedCheckoutBranchConfigError,
   PreparedWorktreeFinalizationPendingError,
   finalizePreparedWorktree
 } from '../../../git/worktrees/creation/worktree-create-preparation'
+import { hasBranchConditionalConfigInclude } from '../../../git/worktrees/creation/worktree-branch-config-include'
 import {
   getLocalProjectWorktreeGitOptions,
   getWorktreeMirrorDistro
@@ -112,11 +114,17 @@ async function prepareWorktreeCreateInBackground(
   }
   const options = getLocalProjectWorktreeGitOptions(store, repo)
   // Resolve WSL homes asynchronously with createLocalWorktree's mirror distro and root key.
-  const workspaceRoot = await computeWorkspaceRootAsync(
-    repo.path,
-    getWorktreePathSettings(repo, store.getSettings(), getWorktreeMirrorDistro(store, repo))
-  )
-  const canonicalBase = await canonicalBaseRef(repo.path, baseBranch, options)
+  const [workspaceRoot, canonicalBase, hasBranchInclude] = await Promise.all([
+    computeWorkspaceRootAsync(
+      repo.path,
+      getWorktreePathSettings(repo, store.getSettings(), getWorktreeMirrorDistro(store, repo))
+    ),
+    canonicalBaseRef(repo.path, baseBranch, options),
+    hasBranchConditionalConfigInclude(repo.path, options)
+  ])
+  if (hasBranchInclude) {
+    return
+  }
   // Project removal already released this repo's checkouts; arming one now would orphan it.
   if (store.getRepo && !store.getRepo(repo.id)) {
     return
@@ -290,15 +298,15 @@ async function attemptPreparedWorktreeCreate(
       releaseClaimAfterCreate(reservation)()
       throw error.originalError
     }
+    const rearm = releaseClaimAfterCreate(reservation)
+    if (error instanceof PreparedCheckoutBranchConfigError) {
+      return { status: 'miss', reason: 'branch_config', rearm }
+    }
     console.warn(
       '[worktree-create] prepared checkout could not be finalized; using normal add',
       error
     )
-    return {
-      status: 'miss',
-      reason: 'finalize_failed',
-      rearm: releaseClaimAfterCreate(reservation)
-    }
+    return { status: 'miss', reason: 'finalize_failed', rearm }
   }
 }
 

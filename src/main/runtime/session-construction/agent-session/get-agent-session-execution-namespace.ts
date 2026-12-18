@@ -183,6 +183,7 @@ export abstract class MioRuntimeWithGetAgentSessionExecutionNamespace extends Mi
           agentEnv: resolveTuiAgentLaunchEnv(request.agent, settings)
         }),
         ompResumeFilePath: restored?.ompResumeFilePath ?? request.ompResumeFilePath,
+        forkParentSessionId: restored?.forkParentSessionId ?? request.forkParentSessionId,
         sessionOptions: this.toAgentSessionOptions(request.launchPreferences),
         sessionOptionsOverrideAgentArgs: Boolean(request.launchPreferences),
         platform,

@@ -1,5 +1,6 @@
 import {
   TerminalStreamOpcode,
+  TERMINAL_STREAM_INPUT_FLAG_QUERY_REPLY,
   encodeTerminalStreamJson,
   encodeTerminalStreamText
 } from '../../../../../../shared/terminal/stream/terminal-stream-protocol'
@@ -44,13 +45,15 @@ export abstract class RemoteRuntimeTerminalFlowController extends RemoteRuntimeT
   protected sendInput(
     stream: RemoteRuntimeMultiplexedTerminalState,
     text: string,
-    inputSeq?: number
+    inputSeq?: number,
+    queryReply = false
   ): boolean {
     const sent = this.sendFrame(
       stream.streamId,
       TerminalStreamOpcode.Input,
       encodeTerminalStreamText(text),
-      stream.supportsInputAck ? inputSeq : undefined
+      stream.supportsInputAck ? inputSeq : undefined,
+      queryReply ? TERMINAL_STREAM_INPUT_FLAG_QUERY_REPLY : 0
     )
     if (sent && !stream.outputPaused) {
       stream.watchdog.recordCommandInput(text)

@@ -69,6 +69,10 @@ describe('markdown line edits', () => {
     expect(enter('    ```\n    foo\n    ```\n\nSend me|')).toBeNull()
   })
 
+  it('sends a Python traceback whose diagnostic underline looks like a tilde fence', () => {
+    expect(enter('Traceback:\n    ~~~~^^\nsend me|')).toBeNull()
+  })
+
   it('leaves an unclosed block on two blank lines, closing its fence', () => {
     expect(enter('```py\nx = 1\n\n|')).toBe('```py\nx = 1\n```\n|')
     expect(enter('  ````\nx\n\n  |')).toBe('  ````\nx\n  ````\n|')

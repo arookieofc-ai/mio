@@ -15,12 +15,16 @@ export function enterAcpListingGate(
     // Neither a refusal nor a stop says anything about the account, so the catalog must not cache them.
     throw new AgentModelCatalogListingStoppedError(String(error))
   }
+  const exited = new WeakSet<ProviderAcquisitionConnection>()
   return {
     signal: entered?.signal ?? signal,
     retain: <C extends ProviderAcquisitionConnection>(connection: C): C => {
       gate?.retain(connection)
+      connection.onExit(() => exited.add(connection))
       return connection
     },
+    hasExited: (connection: ProviderAcquisitionConnection) =>
+      exited.has(connection) || connection.lastCloseResult?.root === 'exited',
     stopped: (error: unknown): unknown =>
       entered?.signal.aborted && !signal?.aborted
         ? new AgentModelCatalogListingStoppedError(String(error))

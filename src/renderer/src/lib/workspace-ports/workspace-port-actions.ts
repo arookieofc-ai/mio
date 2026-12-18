@@ -10,6 +10,7 @@ import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../shared/browse
 import { canOpenWorkspaceBrowserTabOnRuntime } from '@/lib/browser/workspace/workspace-browser-route-eligibility'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
 import { useAppStore } from '@/store/index'
+import type { AppState } from '@/store/types'
 import { openWorkspacePortInStreamedBrowser } from './workspace-port-remote-browser-open'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
@@ -32,19 +33,8 @@ export function canStopWorkspacePort(
   return port.kind === 'workspace' && Boolean(port.pid) && port.processName !== 'Electron'
 }
 
-type BrowserTabCreator = ReturnType<typeof useAppStore.getState>['createBrowserTab']
-type RemoteBrowserPageHandleSetter = ReturnType<
-  typeof useAppStore.getState
->['setRemoteBrowserPageHandle']
-type WorkspacePortScanRefreshingSetter = ReturnType<
-  typeof useAppStore.getState
->['setWorkspacePortScanRefreshing']
-type ReplaceWorkspacePortScansSetter = ReturnType<
-  typeof useAppStore.getState
->['replaceWorkspacePortScans']
-
 export type WorkspacePortScanPublisher = {
-  replaceWorkspacePortScans: ReplaceWorkspacePortScansSetter
+  replaceWorkspacePortScans: AppState['replaceWorkspacePortScans']
   getWorkspacePortScansByKey: () => Record<string, WorkspacePortScanResult>
 }
 
@@ -92,8 +82,8 @@ export async function openWorkspacePortInBrowser(args: {
   port: WorkspacePort
   activeWorktreeId?: string | null
   runtimeTarget: RuntimeClientTarget | null
-  createBrowserTab: BrowserTabCreator
-  setRemoteBrowserPageHandle: RemoteBrowserPageHandleSetter
+  createBrowserTab: AppState['createBrowserTab']
+  setRemoteBrowserPageHandle: AppState['setRemoteBrowserPageHandle']
   openInMioBrowser?: boolean
   localhostLabelRoute?: LocalhostWorktreeLabelRoute | null
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
@@ -179,7 +169,7 @@ export function publishWorkspacePortScanForHost(
 export async function refreshWorkspacePortScanAfterStop(
   args: WorkspacePortScanPublisher & {
     runtimeTarget: RuntimeClientTarget | null
-    setWorkspacePortScanRefreshing: WorkspacePortScanRefreshingSetter
+    setWorkspacePortScanRefreshing: AppState['setWorkspacePortScanRefreshing']
   }
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (!args.runtimeTarget) {

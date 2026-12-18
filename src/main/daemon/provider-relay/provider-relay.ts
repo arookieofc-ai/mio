@@ -39,6 +39,9 @@ export class ProviderRelay {
   private spoolPaused = false
   private readingPaused = false
   private failure: ProviderRelayFailure | null = null
+  /** Mio stopped this agent (a chat's close, idle stop, lost output, shutdown), not its own exit. */
+  private closeRequested = false
+  private closeInFlight: Promise<unknown> | null = null
   private readonly input: ProviderRelayInput
   /** The relay is kept until a client was actually sent its exit, so no outcome goes unseen. */
   private exitDelivered = false
@@ -90,7 +93,7 @@ export class ProviderRelay {
     })
     options.managed.child.stdin.on('error', () => {})
     options.managed.onExit((exit) => {
-      this.exitStatus = providerRelayExit(exit, this.failure, this.stoppedBy)
+      this.exitStatus = providerRelayExit(exit, this.failure, this.stoppedBy, this.closeRequested)
       this.pending.clear()
       this.idleStop.disarm()
       // Held requests no longer hold output back; the tail and stdout end must still drain.
@@ -140,6 +143,12 @@ export class ProviderRelay {
     stream: ProviderRelayStream,
     fromSeq: number
   ): Promise<ProviderRelayAttachResult> {
+    if (this.closeRequested) {
+      await this.closeInFlight?.catch(() => {})
+    }
+    if (stream.socket.destroyed) {
+      throw new Error('Relay attach stream closed')
+    }
     // Clamped before any wait: output arriving during the attach must stay above the cursor.
     const cursor = Math.min(fromSeq, this.spool.nextSeq - 1)
     this.idleStop.disarm()
@@ -228,8 +237,13 @@ export class ProviderRelay {
   }
 
   close(grace?: 'brief'): Promise<unknown> {
+    this.closeRequested ||= this.live
     this.input.flush()
-    return this.options.managed.close(this.options.tree, grace === 'brief' ? { grace } : undefined)
+    this.closeInFlight = this.options.managed.close(
+      this.options.tree,
+      grace === 'brief' ? { grace } : undefined
+    )
+    return this.closeInFlight
   }
 
   info(): ProviderRelayInfo {

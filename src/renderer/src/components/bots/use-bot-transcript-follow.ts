@@ -98,7 +98,7 @@ export function useBotTranscriptFollow({
   const recordAnchor = useBotTranscriptReaderAnchor({
     scrollRef,
     contentRef,
-    readerAtEnd: scroll.readerAtEnd,
+    followingEnd: scroll.isFollowingEnd,
     scrollTo
   })
   const followScroll = scroll.onScroll

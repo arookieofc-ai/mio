@@ -1,5 +1,9 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { findHostProgram } from './acp-launch-command'
+import { findHostProgram, resolveAcpLaunchCommand } from './acp-launch-command'
+import { acpLaunchSpecFor } from './acp-launch-registry'
 
 describe('findHostProgram', () => {
   it('keeps /mnt/<drive> paths on native Linux', async () => {
@@ -46,5 +50,31 @@ describe('findHostProgram', () => {
       }
     )
     expect(found).toBeNull()
+  })
+})
+
+describe('OpenCode Command override resolution', () => {
+  // OpenCode 2's `acp` refuses `--standalone`, which its terminal Command carries.
+  it.each(['opencode', 'opencode2'])('drops --standalone before %s acp', (agent) => {
+    const dir = mkdtempSync(join(tmpdir(), 'acp-opencode-override-'))
+    try {
+      const program = join(dir, process.platform === 'win32' ? `${agent}.cmd` : agent)
+      writeFileSync(program, process.platform === 'win32' ? '@echo off\r\n' : '#!/bin/sh\n')
+      chmodSync(program, 0o755)
+      const spec = acpLaunchSpecFor(agent)
+      if (!spec) {
+        throw new Error(`no ACP launch spec for ${agent}`)
+      }
+      const env = { HOME: dir, USERPROFILE: dir, PATH: join(dir, 'empty-bin') }
+      const settings = { agentCmdOverrides: { [agent]: `"${program}" --print-logs --standalone` } }
+      const options = { commandSettings: settings, dataDirectory: null }
+      const args = spec.args({ fullAccess: false, pluginDirs: [] })
+
+      const resolved = resolveAcpLaunchCommand(spec, env, options)
+      expect(resolved.command).toBe(program)
+      expect([...resolved.prefixArgs, ...args]).toEqual(['--print-logs', 'acp'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

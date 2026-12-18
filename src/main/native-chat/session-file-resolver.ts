@@ -79,6 +79,8 @@ export type ResolveSessionFileOptions = {
   transcriptPath?: string
   /** Restrict exact-path resolution to this attested guest. */
   wslDistro?: string
+  /** Search only this machine's stores, never running WSL distros. */
+  hostOnly?: boolean
 }
 
 /** Prefer hook paths, then provider-specific ID lookup; null means no matching transcript. */
@@ -133,7 +135,7 @@ export async function resolveSessionFilePath(
   }
 
   // Host hook paths prove a host-launched agent, so its transcript cannot be in a guest.
-  const wslTier = !jsonlHookPath
+  const wslTier = !jsonlHookPath && !options.hostOnly
   const resolved = await resolveSessionFileById(
     transcriptAgent,
     sessionId,

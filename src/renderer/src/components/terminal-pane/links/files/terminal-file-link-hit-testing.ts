@@ -12,6 +12,7 @@ import { beginLinkOpenRequest as reserveDetectedFilePathOpenTurn } from '@/lib/l
 import {
   fileLinkTargetExists,
   mayCheckFileLinkTargetUnprompted,
+  repoRootFileLinkHost,
   resolveFileLinkTarget
 } from './terminal-file-link-target'
 import type { FileLinkHost, FileLinkTarget } from './terminal-file-link-target'
@@ -74,12 +75,16 @@ export function openFilePathLinkAtBufferPosition(
   ) {
     return false
   }
+  const repoRootHost = readings.repoRootGuesses.length > 0 ? repoRootFileLinkHost(host) : null
   const links: ClickedFileLink[] = []
-  for (const [parsed, guess] of [
-    ...readings.links.map((link) => [link, false] as const),
-    ...readings.guesses.map((link) => [link, true] as const)
+  for (const [parsed, guess, resolveHost] of [
+    ...readings.links.map((link) => [link, false, host] as const),
+    ...readings.guesses.map((link) => [link, true, host] as const),
+    ...(repoRootHost
+      ? readings.repoRootGuesses.map((link) => [link, true, repoRootHost] as const)
+      : [])
   ]) {
-    const target = resolveFileLinkTarget(parsed, host)
+    const target = resolveFileLinkTarget(parsed, resolveHost)
     const cachedExists =
       target && deps.pathExistsCache
         ? readTerminalPathExistence(deps.pathExistsCache, target.cacheKey)
@@ -105,8 +110,18 @@ export function openFilePathLinkAtBufferPosition(
     })
   }
 
-  // Why: only a written path or a confirmed guess takes the click; prose beside a path stays ordinary text.
-  if (!links.some((link) => !link.guess || link.cachedExists === true)) {
+  // Why: only a written path, a confirmed guess, or an unspaced `$` guess without an OSC 8 link takes the click; prose beside a path stays ordinary text.
+  if (
+    !links.some(
+      (link) =>
+        !link.guess ||
+        link.cachedExists === true ||
+        (link.cachedExists !== false &&
+          !link.hasOscLink &&
+          link.pathText.includes('$') &&
+          !/\s/.test(link.pathText))
+    )
+  ) {
     return false
   }
   // Why: a failure names the path the user sees, never a guess.

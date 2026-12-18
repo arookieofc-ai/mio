@@ -110,9 +110,12 @@ async function restoreHeldIfPresent(target: string): Promise<void> {
 }
 
 /** The file's text (BOM kept), or null when it is definitely absent. */
-export async function readAgentConfigText(path: string): Promise<string | null> {
+export async function readAgentConfigText(
+  path: string,
+  { recoverHeld = true }: { recoverHeld?: boolean } = {}
+): Promise<string | null> {
   const target = await publishedPath(path)
-  return readRestoredAgentConfig(target, async () => {
+  const read = async () => {
     try {
       return await readFile(path, 'utf8')
     } catch (error) {
@@ -121,7 +124,8 @@ export async function readAgentConfigText(path: string): Promise<string | null> 
       }
       throw error
     }
-  })
+  }
+  return recoverHeld ? readRestoredAgentConfig(target, read) : oneAtATime(target, read)
 }
 
 export function readRestoredAgentConfig<T>(target: string, read: () => Promise<T>): Promise<T> {

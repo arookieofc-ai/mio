@@ -133,6 +133,8 @@ export async function unlockPreparedWorktree(
   }
 }
 
+export { PreparedCheckoutBranchConfigError } from './worktree-preparation-finalization-work'
+
 export type FinalizedPreparedWorktree = AddWorktreeResult & {
   preparedHeadReset: boolean
 }

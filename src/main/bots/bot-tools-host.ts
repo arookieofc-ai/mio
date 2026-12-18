@@ -4,22 +4,22 @@ import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { setTimeout as delay } from 'node:timers/promises'
 import { runProcess } from '@mio/process-host'
 import { z } from 'zod'
-import type {
-  BotInheritedTool,
-  BotToolProblem,
-  BotTools,
-  BotToolServer,
-  BotToolInput
-} from '../../shared/bot-tools'
+import type { BotToolProblem, BotTools, BotToolServer, BotToolInput } from '../../shared/bot-tools'
+import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
 import { runCodexAppServerSession } from '../codex/app-server/codex-app-server-session'
-import { readClaudeInheritedTools } from './bot-tools-claude'
 import {
   codexBotToolsThreadConfig,
   codexTakenToolProblems,
   codexToolProblems,
-  readCodexInheritedToolNames,
   readCodexStdioToolNames
 } from './bot-tools-codex'
+import {
+  hasBotToolsCli,
+  type BotToolsCli,
+  type BotToolsFolder,
+  type BotToolsHome
+} from './bot-tools-home'
+import { inheritedTools, ownerServers, takenAgentToolNames } from './bot-tools-inherited'
 import {
   botOwnTools,
   readBotToolServers,
@@ -32,40 +32,17 @@ import { acpLaunchSpecFor } from '../acp/launch/acp-launch-registry'
 import { redactBotToolProblems } from './bot-tool-redaction'
 import { cliWithLaunchTools, withRelayProblems } from './bot-launch-tools'
 import type { SessionMcpTools } from '../mcp-servers/session-mcp-tools'
-import type { BotAgent } from '../../shared/bot-types'
 import { botToolCredentialsReader } from './bot-tool-credentials'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
-export type BotToolsFolder = {
-  /** The relay grant's owner: the bot, or the host list's reserved owner. */
-  botId: string
-  folder: string
-  /** Claude: a folder of Mio's own where the CLI keeps the bot's servers to sign them in. */
-  signInFolder: string
-  /** The home folders of this host's other bots on the same agent, which may share a sign-in. */
-  otherBotFolders: readonly string[]
-  /** The bot takes the host's MCP list too, so its token keeps reaching it; absent for the list's own. */
-  hostMcpServers?: boolean
+export {
+  hasBotToolsCli,
+  inheritedTools,
+  takenAgentToolNames,
+  type BotToolsCli,
+  type BotToolsFolder,
+  type BotToolsHome
 }
-
-/** The agent CLI a Claude Code or Codex bot's turns run, as the host would launch it now. */
-export type BotToolsCli = BotToolsFolder & {
-  agent: 'claude' | 'codex'
-  command: string
-  prefixArgs: string[]
-  env: Record<string, string>
-  /** Claude: its config dir when not the default; Codex: its CODEX_HOME. */
-  accountHome: string | null
-}
-
-/** A bot's tools on this host. Only Claude Code and Codex have a CLI Mio checks and signs them in
- *  through; another agent's tools are its folder's file, delivered at launch. */
-export type BotToolsHome =
-  | BotToolsCli
-  | (BotToolsFolder & { agent: Exclude<BotAgent, BotToolsCli['agent']> })
-
-export const hasBotToolsCli = (home: BotToolsHome): home is BotToolsCli =>
-  home.agent === 'claude' || home.agent === 'codex'
 
 const StartedThread = lazyZodSchema(() => z.object({ thread: z.object({ id: z.string() }) }))
 
@@ -124,18 +101,6 @@ export async function codexThread(
     throw new BotFailureError('toolCodexNoThread')
   }
   return id
-}
-
-/** The tools the bot gets from its owner's own Claude Code or Codex config; none read for another agent. */
-export async function inheritedTools(cli: BotToolsHome): Promise<BotInheritedTool[]> {
-  if (cli.agent === 'claude') {
-    return await readClaudeInheritedTools(cli.accountHome)
-  }
-  if (cli.agent !== 'codex') {
-    return []
-  }
-  const names = cli.accountHome ? await readCodexInheritedToolNames(cli.accountHome) : []
-  return names.map((name) => ({ name }))
 }
 
 /** The owner's Codex stdio servers, read from the same config.toml as its inherited tools. */
@@ -232,17 +197,12 @@ export async function botToolNameTaken(
   name: string,
   editingName?: string
 ): Promise<BotFailureError | null> {
-  const [servers, inherited] = await Promise.all([
-    readBotToolServers(cli.folder),
-    inheritedTools(cli)
-  ])
+  const [servers, owner] = await Promise.all([readBotToolServers(cli.folder), ownerServers(cli)])
   if (servers.some((server) => server.name === name && server.name !== editingName)) {
     return new BotFailureError('toolNameTaken', { name })
   }
-  const agent = cli.agent === 'claude' ? 'Claude Code' : 'Codex'
-  return inherited.some((tool) => !tool.plugin && tool.name === name)
-    ? new BotFailureError('toolNameTakenByAgent', { agent, name })
-    : null
+  const agent = cli.agent === 'claude' ? 'Claude Code' : formatAgentTypeLabel(cli.agent)
+  return owner.taken.has(name) ? new BotFailureError('toolNameTakenByAgent', { agent, name }) : null
 }
 
 export async function addBotTool(

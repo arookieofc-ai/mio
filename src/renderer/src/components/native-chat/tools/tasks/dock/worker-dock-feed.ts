@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { subscribeRuntimeRpc } from '@/runtime/rpc/subscriptions/runtime-rpc-subscribe'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -226,18 +226,11 @@ class WorkerDockFeed {
 }
 const feeds = new Map<string, WorkerDockFeed>()
 const noopSubscribe = () => () => {}
-export function useWorkerDockFeed(
+export function getOrCreateWorkerDockFeed(
   target: RuntimeClientTarget,
   sessionId: string,
-  visible: boolean,
-  presence?: WorkerDockPresence,
-  detailed = true
-) {
-  const windowVisible = useSyncExternalStore(
-    subscribeWindowParkVisibility,
-    getWindowParkVisible,
-    getWindowParkVisible
-  )
+  presence?: WorkerDockPresence
+): WorkerDockFeed | undefined {
   const key = `${target.kind === 'local' ? 'local' : target.environmentId}\0${sessionId}\0${presence?.revision.split(':')[0] ?? ''}`
   let feed = feeds.get(key)
   if (!feed && presence && isMioSessionId(sessionId)) {
@@ -254,6 +247,22 @@ export function useWorkerDockFeed(
       }
     }
   }
+  return feed
+}
+
+export function useWorkerDockFeed(
+  target: RuntimeClientTarget,
+  sessionId: string,
+  visible: boolean,
+  presence?: WorkerDockPresence,
+  detailed = true
+) {
+  const windowVisible = useSyncExternalStore(
+    subscribeWindowParkVisibility,
+    getWindowParkVisible,
+    getWindowParkVisible
+  )
+  const feed = getOrCreateWorkerDockFeed(target, sessionId, presence)
   const subscribe = useCallback(
     (listener: () => void) =>
       visible && windowVisible && presence && feed
@@ -266,48 +275,4 @@ export function useWorkerDockFeed(
   // The live loss count, not the rendered one: a press compares it from start to activation.
   const readLosses = useCallback(() => feed?.read().losses ?? 0, [feed])
   return { ...value, party: feed?.party ?? null, loadWindow: feed?.window, readLosses }
-}
-
-const seededSources = new Set<string>()
-const seedingSources = new Set<string>()
-/** One visible cold read per source that succeeded; a failed one runs again when the window or pane
- *  shows again. Steady empty sources allocate no feed or watcher. */
-export function useWorkerDockColdSeed(
-  target: RuntimeClientTarget,
-  sessionId: string,
-  visible: boolean,
-  presence?: WorkerDockPresence
-) {
-  const key = `${target.kind === 'local' ? 'local' : target.environmentId}\0${sessionId}`
-  useEffect(() => {
-    if (!visible || presence || !isMioSessionId(sessionId) || seededSources.has(key)) {
-      return
-    }
-    let stop: (() => void) | undefined
-    const unsubscribe = () => {
-      stop?.()
-      stop = undefined
-    }
-    const seed = () => {
-      if (!getWindowParkVisible() || seededSources.has(key) || seedingSources.has(key)) {
-        return
-      }
-      seedingSources.add(key)
-      void callRuntimeRpc(target, 'orchestration.workerDockRead', {
-        party: formatMioSessionAddress(sessionId),
-        seed: true,
-        includeRows: false,
-        currentOnly: true
-      })
-        .then(() => {
-          seededSources.add(key)
-          unsubscribe()
-        })
-        .catch(() => {})
-        .finally(() => seedingSources.delete(key))
-    }
-    stop = subscribeWindowParkVisibility(seed)
-    seed()
-    return unsubscribe
-  }, [target, sessionId, visible, presence, key])
 }

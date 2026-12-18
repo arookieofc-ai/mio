@@ -45,7 +45,7 @@ import {
 } from './acp-listing-session-models'
 import { AcpAgentExitedError } from '../transport/acp-errors'
 import { signedOutAsUnavailable } from './acp-listing-signed-out'
-import { acpListingSessionDiscard } from './acp-listing-session-discard'
+import { cleanupAcpListingSession } from './acp-listing-session-discard'
 import { sealSharedToolProcessChild } from '../../runtime/agent-session/environment/structured-session-child-env'
 import { usesModelSpecificAcpEfforts } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 
@@ -226,15 +226,19 @@ export function createAcpModelCatalogProbe(
                   run
                 )
               } finally {
-                await acpListingSessionDiscard(
-                  spec.agent,
+                await cleanupAcpListingSession({
+                  agent: spec.agent,
                   listing,
                   accountHome,
                   sessionCwd,
-                  { ...launch, prefixArgs },
-                  deps.runListing
-                )?.(started, listingProcess)
-                await folder?.remove()
+                  launch: { ...launch, prefixArgs },
+                  runListing: deps.runListing,
+                  sessionIds: started,
+                  listingProcess,
+                  folder,
+                  hasExited: gate.hasExited,
+                  shouldRunDeferred: () => !gate.signal?.aborted
+                })
               }
             }
             let result: Awaited<ReturnType<typeof listInSession>>
