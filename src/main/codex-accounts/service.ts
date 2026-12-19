@@ -139,7 +139,9 @@ export class CodexAccountService {
   }
 
   /** Expose runtime-home status without preparing a launch home. */
-  runtimeHomeService = this.runtimeHome
+  get runtimeHomeService(): CodexRuntimeHomeService {
+    return this.runtimeHome
+  }
 
   private serializeMutation<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(fn, fn)
@@ -160,9 +162,8 @@ export class CodexAccountService {
     })
   }
 
-  async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {
-    return managedApiProvider('codex', this.selection.apiHome(accountId), accountId).read()
-  }
+  getApiProvider = (accountId: string): Promise<OpenCodeProviderSettings> =>
+    managedApiProvider('codex', this.selection.apiHome(accountId), accountId).read()
 
   saveApiProvider(
     input: OpenCodeProviderSave,
@@ -191,9 +192,7 @@ export class CodexAccountService {
     )
   }
 
-  cancelPendingLogin(): boolean {
-    return this.cancelPendingCodexLogin?.() ?? false
-  }
+  cancelPendingLogin = (): boolean => this.cancelPendingCodexLogin?.() ?? false
 
   /** Pending sign-in link for late-joining renderers. */
   getPendingLoginUrl(): string | null {
