@@ -13,10 +13,16 @@ export const MIOD_WINDOWS_CLI_LAUNCHER_FILENAME = 'bin/mio.exe'
 export const MIOD_PROVIDER_EXEC_FILENAME = 'bin/mio-provider-exec'
 /** Its path in a POSIX prebuild slot, compiled by the slot's own toolchain at its libc floor. */
 export const MIOD_PROVIDER_EXEC_SLOT_FILE = 'provider-exec/mio-provider-exec'
+/** native/worktree-cow-clone: APFS/FICLONE worktree copies; absence only selects the ordinary checkout path. */
+export const MIOD_WORKTREE_COW_CLONE_FILENAME = 'bin/mio-worktree-cow-clone'
+/** Its path in a POSIX prebuild slot, compiled by the slot's own toolchain at its libc floor. */
+export const MIOD_WORKTREE_COW_CLONE_SLOT_FILE = 'worktree-cow-clone/mio-worktree-cow-clone'
 
 /** Files every install path must mark executable; SFTP and plain copies drop the mode. */
 export function isMiodExecutableArtifact(filename: string): boolean {
-  return /(?:^|\/)(?:rg|spawn-helper|mio-provider-exec|journal-file-lock)$/.test(filename)
+  return /(?:^|\/)(?:rg|spawn-helper|mio-provider-exec|mio-worktree-cow-clone|journal-file-lock)$/.test(
+    filename
+  )
 }
 
 export function miodBunRuntimeFilename(target: string): string {
@@ -323,7 +329,7 @@ export function miodArtifactFilenames(
       MIOD_WINDOWS_CLI_LAUNCHER_FILENAME
     )
   } else {
-    filenames.push(MIOD_PROVIDER_EXEC_FILENAME)
+    filenames.push(MIOD_PROVIDER_EXEC_FILENAME, MIOD_WORKTREE_COW_CLONE_FILENAME)
   }
   filenames.push(...mobileWebAssets)
   return filenames

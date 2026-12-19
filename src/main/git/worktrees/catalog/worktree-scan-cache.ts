@@ -38,15 +38,24 @@ export function onWorktreeScanGenerationBump(listener: (repoPath: string) => voi
   scanGenerationBumpListeners.add(listener)
 }
 
-export function bumpWorktreeScanGeneration(repoPath: string): void {
-  for (const listener of scanGenerationBumpListeners) {
-    listener(repoPath)
-  }
+function advanceInFlightWorktreeScanGeneration(repoPath: string): void {
   // Retain generations only while a pre-mutation scan can still be joined.
   if (!hasInFlightWorktreeScanForRepo(repoPath)) {
     return
   }
   worktreeScanGenerations.set(repoPath, (worktreeScanGenerations.get(repoPath) ?? 0) + 1)
+}
+
+export function bumpWorktreeScanGeneration(repoPath: string): void {
+  for (const listener of scanGenerationBumpListeners) {
+    listener(repoPath)
+  }
+  advanceInFlightWorktreeScanGeneration(repoPath)
+}
+
+/** Fence in-flight preparation-aware scans without invalidating visible catalogs. */
+export function bumpPreparationWorktreeScanGeneration(repoPath: string): void {
+  advanceInFlightWorktreeScanGeneration(repoPath)
 }
 
 function pruneWorktreeScanGeneration(repoPath: string): void {
