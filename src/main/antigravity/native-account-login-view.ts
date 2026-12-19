@@ -117,7 +117,9 @@ export class AntigravityLoginReader {
     private readonly matches: (
       account: StoredAntigravityAccount,
       current: AntigravityNativeCredential
-    ) => boolean
+    ) => boolean,
+    private readonly withVaultWrite: <T>(operation: () => Promise<T>) => Promise<T> = (operation) =>
+      operation()
   ) {}
 
   /** `quiet`: what the caller already read without a prompt. `fingerprint`: the keychain item's,
@@ -193,6 +195,38 @@ export class AntigravityLoginReader {
     if (fingerprint && current) {
       this.lastRead = { fingerprint, current }
     }
+  }
+
+  /** Keeps the latest verified read in the vault, under the account queue. */
+  async persistLastRead(): Promise<void> {
+    const read = this.lastRead
+    if (!read) {
+      return
+    }
+    await this.withVaultWrite(async () => {
+      if (this.lastRead !== read) {
+        return
+      }
+      const latest = await this.store.read()
+      const next = this.view(latest, read.current)
+      const cached = latest.verifiedLogin
+      if (
+        cached?.fingerprint !== read.fingerprint ||
+        cached.email !== next.email ||
+        cached.subject !== next.subject ||
+        cached.authMethod !== next.authMethod ||
+        cached.accountId !== next.accountId ||
+        cached.expiresAt !== next.expiresAt ||
+        cached.cannotRefresh !== next.cannotRefresh ||
+        cached.expiryRead !== next.expiryRead
+      ) {
+        latest.verifiedLogin = { fingerprint: read.fingerprint, ...next }
+        await this.store.write(latest)
+      }
+      if (this.lastRead === read) {
+        this.lastRead = null
+      }
+    }).catch(() => undefined)
   }
 
   /** For a launch, where reading agy's login may raise a keychain dialog: the selected account

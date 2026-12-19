@@ -17,12 +17,9 @@ import {
   refreshSavedAntigravityLogin,
   type AntigravityQuietRead
 } from './native-account-login-view'
-import {
-  prepareAntigravityLoginForLaunch,
-  type AntigravityLaunchRestore
-} from './native-account-launch-restore'
+import * as launch from './native-account-launch-restore'
 
-export type { AntigravityLaunchRestore }
+export type { AntigravityLaunchRestore } from './native-account-launch-restore'
 
 /** Per-service mutex for vault read-modify-writes (never held across keychain prompts). */
 function createVaultMutationLock(): <T>(operation: () => Promise<T>) => Promise<T> {
@@ -72,10 +69,13 @@ export class AntigravityAccountService {
     private readonly now: () => number = Date.now,
     private readonly lookupIdentity = fetchGoogleIdentity,
     // Only the host's service restores at launch; absent, launches still refuse a moved login.
-    private readonly launchRestore?: AntigravityLaunchRestore
+    private readonly launchRestore?: launch.AntigravityLaunchRestore
   ) {
-    this.logins = new AntigravityLoginReader(backend, store, (account, login) =>
-      this.matches(account, login)
+    this.logins = new AntigravityLoginReader(
+      backend,
+      store,
+      (account, login) => this.matches(account, login),
+      this.withVaultWrite
     )
   }
 
@@ -102,7 +102,12 @@ export class AntigravityAccountService {
   private async listKeychainLogin(fingerprint: string, persist: boolean) {
     const vault = await this.store.read()
     const login = await this.logins.listed(vault, fingerprint, persist)
-    return antigravityAccountState(vault, login, Boolean(this.launchRestore), this.now())
+    return antigravityAccountState(
+      vault,
+      login,
+      launch.restoresAtLaunch(this.launchRestore, vault, login),
+      this.now()
+    )
   }
 
   /** Reads only Mio's saved accounts, never agy's login, and waits on no other account work. */
@@ -120,12 +125,15 @@ export class AntigravityAccountService {
   }
 
   addCurrentAccount(options?: saved.AntigravityLoginSaveOptions): Promise<AntigravityAccountState> {
-    return this.serialize(async () => {
-      const { vault, current } = await this.reconcile()
-      if (!current) {
-        throw new Error('Sign in with agy on this execution host, then save the current account.')
+    return this.serialize(() => {
+      const add = async () => {
+        const { vault, current } = await this.reconcile()
+        if (!current) {
+          throw new Error('Sign in with agy on this execution host, then save the current account.')
+        }
+        return this.state(await this.saveCurrentLogin(vault, current, options))
       }
-      return this.state(await this.saveCurrentLogin(vault, current, options))
+      return launch.withSwitchWindow(this.launchRestore, null, add)
     })
   }
 
@@ -172,17 +180,35 @@ export class AntigravityAccountService {
           wroteNative: true
         })
       }
-      const { readback } = await this.switchNative(selected, current, wrote)
-      const latest = await this.store.read()
-      if (
-        !latest.accounts.some((account) => account.id === id && this.matches(account, readback))
-      ) {
-        throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
-      }
-      const latestPrevious = latest.selectedAccountId ?? null
-      latest.selectedAccountId = id
-      this.updateSnapshot(latest, readback)
-      await this.store.write(latest)
+      const sw = launch.openSwitchTracker(this.launchRestore, id)
+      const readback = await this.switchNative(selected, current, wrote, undefined, sw.onReadback)
+        .then((result) => result.readback)
+        .catch((error: unknown) => {
+          try {
+            sw.rethrow(reported && previousSelected === id, error)
+          } finally {
+            sw.end()
+          }
+        })
+      let latestPrevious: string | null = null
+      const latest = await this.withVaultWrite(async () => {
+        const next = await this.store.read()
+        if (
+          !next.accounts.some((account) => account.id === id && this.matches(account, readback))
+        ) {
+          throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
+        }
+        latestPrevious = next.selectedAccountId ?? null
+        next.selectedAccountId = id
+        this.updateSnapshot(next, readback)
+        if (latestPrevious === id) {
+          this.launchRestore?.onLoginObserved?.(id, sw.observedAt(), { sync: false })
+        }
+        await this.store.write(next)
+        return next
+      })
+        .catch((error: unknown) => sw.rethrow(previousSelected === id, error))
+        .finally(sw.end)
       if (!reported && latestPrevious !== id) {
         switched?.(latestPrevious)
       }
@@ -200,37 +226,45 @@ export class AntigravityAccountService {
       if (current && this.matches(account, current)) {
         throw new Error('Switch agy to another account before removing the one it is signed in to.')
       }
-      vault.accounts = vault.accounts.filter((entry) => entry.id !== id)
-      // Only Mio's snapshot goes; agy keeps its own login, so a removed selection must stop gating launches.
-      if (vault.selectedAccountId === id) {
-        vault.selectedAccountId = null
-      }
-      await this.store.write(vault)
+      const vault = await this.withVaultWrite(async () => {
+        const latest = await this.store.read()
+        latest.accounts = latest.accounts.filter((entry) => entry.id !== id)
+        // Only Mio's snapshot goes; agy keeps its own login, so a removed selection must stop gating launches.
+        if (latest.selectedAccountId === id) {
+          latest.selectedAccountId = null
+        }
+        await this.store.write(latest)
+        return latest
+      })
       return this.state({ vault, current })
     })
   }
 
-  /** `mayPrompt: false` (a chat start) never waits on a keychain dialog: it skips the restore while
-   *  other account work runs, reads agy's login only briefly, and not again once that failed. */
+  /** Persists the host's drifting-account set without prompting or blocking account operations. */
+  readonly syncDriftingAccounts = () =>
+    launch.syncAntigravityDriftingAccounts(this.store, this.withVaultWrite, this.launchRestore)
+
   /** The selected account ('' when none) agy's login was found or put on; null when `quiet` left
-   *  it unread. */
+   *  it unread or skipped an external saved account. */
   async prepareForLaunch(
     options: { mayPrompt?: boolean; quiet?: boolean } = {}
   ): Promise<string | null> {
-    return prepareAntigravityLoginForLaunch(
+    return launch.prepareAntigravityLoginForLaunch(
       {
         store: this.store,
-        backend: this.backend,
+        readWithoutPrompt: this.backend.readWithoutPrompt?.bind(this.backend),
         logins: this.logins,
-        rewrittenLogins: this.rewrittenLogins,
         launchRestore: this.launchRestore,
         isPrompting: () => this.prompting > 0,
-        withVaultWrite: this.withVaultWrite,
         matches: (account, current) => this.matches(account, current),
         reconcile: (id, quiet) => this.reconcile(id, quiet),
+        identifyForLaunch: (current) => this.rewrittenLogins.identifyForLaunch(current),
+        readNative: () => this.backend.read(),
+        persistVerifiedLogin: () => this.logins.persistLastRead(),
         saveCurrentLogin: (vault, current, replacing) =>
           this.saveCurrentLogin(vault, current, { replacing }),
-        switchNative: (selected, current) => this.switchNative(selected, current),
+        switchNative: (selected, current, wrote, beforeWrite, onReadback) =>
+          this.switchNative(selected, current, wrote, beforeWrite, onReadback),
         serialize: (operation, mayPrompt) => this.serialize(operation, mayPrompt)
       },
       options
@@ -240,11 +274,14 @@ export class AntigravityAccountService {
   private async switchNative(
     selected: StoredAntigravityAccount,
     current: AntigravityNativeCredential | null,
-    wrote?: () => void
+    wrote?: () => void,
+    beforeWrite?: () => void,
+    onReadback?: () => () => void
   ) {
     const switching = !current || !this.matches(selected, current)
     if (switching) {
       try {
+        beforeWrite?.()
         await this.backend.write(selected.credentials, current?.contents ?? null)
       } catch (error) {
         if (error instanceof Error && 'published' in error && error.published === true) {
@@ -254,6 +291,7 @@ export class AntigravityAccountService {
       }
       wrote?.()
     }
+    const confirm = onReadback?.()
     const { current: readback, fingerprint } = await this.logins.read()
     this.logins.note(fingerprint, readback)
     if (!readback || !this.matches(selected, readback)) {
@@ -261,6 +299,7 @@ export class AntigravityAccountService {
         'Antigravity account switching could not be verified; refresh before retrying.'
       )
     }
+    confirm?.()
     return { readback, switching }
   }
 
@@ -300,7 +339,7 @@ export class AntigravityAccountService {
       parseCredential(selected.credentials)
     }
     if (current && this.updateSnapshot(vault, current)) {
-      await this.store.write(vault)
+      await this.withVaultWrite(() => this.store.write(vault))
     }
     return { vault, current, fingerprint: native.fingerprint, identifiedByLookup }
   }
@@ -317,7 +356,12 @@ export class AntigravityAccountService {
     current: AntigravityNativeCredential | null
   }): AntigravityAccountState {
     const login = current ? this.logins.view(vault, current) : null
-    return antigravityAccountState(vault, login, Boolean(this.launchRestore), this.now())
+    return antigravityAccountState(
+      vault,
+      login,
+      launch.restoresAtLaunch(this.launchRestore, vault, login),
+      this.now()
+    )
   }
 
   private serialize<T>(operation: () => Promise<T>, mayPrompt = true): Promise<T> {
