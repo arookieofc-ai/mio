@@ -72,7 +72,6 @@ export type QueuedMessageCard = {
   from?: AgentMessageSource
   /** Typed by someone other than the host's owner, on their paired computer. */
   typedByOther?: OtherPersonTypist
-  targetsOtherAgent?: true
   interruptsTurn?: true
 }
 
@@ -160,9 +159,6 @@ export function projectQueuedMessageCards(
         )
       },
       state: message.state,
-      ...(message.targetAgent && message.targetAgent !== session.chatAgent
-        ? { targetsOtherAgent: true as const }
-        : {}),
       hold,
       ...(resumeEligible ? { resumeEligible: true as const } : {}),
       ...(queuedMessageEditableText(message.body) === null ? { notEditable: true as const } : {}),
@@ -185,16 +181,13 @@ export function projectQueuedMessageCards(
 }
 
 export function queuedMessageShowsAsCard(
-  message: Pick<
-    AgentSessionQueuedMessage,
-    'state' | 'paused' | 'body' | 'unattended' | 'queuePaused'
-  >,
+  message: Pick<AgentSessionQueuedMessage, 'state' | 'paused' | 'body'>,
   queuePaused: boolean
 ): boolean {
   return (
     message.state === 'returned' ||
     !!message.paused ||
-    (queuePaused && (!message.unattended || message.queuePaused === true)) ||
+    queuePaused ||
     !isMioNoticeSend(message.body)
   )
 }

@@ -1,9 +1,12 @@
 import { structuralValuesEqual } from '../../collections/structural-value-equality'
+import type { AgentJournalCursor } from '../journal/agent-session-journal-identity'
 import type { AgentJournalMessageItem } from '../journal/agent-session-journal-types'
 import {
   readAgentSessionExecutionOptions,
   type AgentSessionExecutionOptions
 } from '../options/protocol/agent-session-execution-options'
+import { queuedCardTurnOptions } from '../lifecycle/provider-switch/agent-session-provider-switch'
+import type { StructuredAgentSessionTargetSelection } from '../requests/structured-agent-session-send-mutation'
 import {
   QUEUE_BATCH_BLOCK_COPY,
   type AgentSessionQueuedMessage,
@@ -174,15 +177,12 @@ export function queueBatchAttempt(
 type QueueBatchRow = {
   body: AgentJournalMessageItem
   holdReason: string | null
+  queuedAt: AgentJournalCursor | null
   options?: AgentSessionExecutionOptions
   optionsAgent?: string
   unattended?: boolean
   recovers?: string
-  targetSelection?: {
-    agent: string
-    options?: AgentSessionExecutionOptions
-    permissionMode?: string
-  }
+  targetSelection?: StructuredAgentSessionTargetSelection
 }
 
 const ordinaryBatchFields = {
@@ -196,35 +196,49 @@ const ordinaryBatchFields = {
   completedAt: true
 }
 
-/** A card for a different harness must stay queued until its agent can own the chat. */
-export function queuedCardMatchesAgent(
-  card: Pick<QueueBatchRow, 'optionsAgent' | 'targetSelection'>,
-  currentAgent: string | undefined
-): boolean {
-  return (
-    (card.optionsAgent === undefined || card.optionsAgent === currentAgent) &&
-    (!card.targetSelection || card.targetSelection.agent === currentAgent) &&
-    card.targetSelection?.permissionMode === undefined
+export type QueueBatchRun<TCard extends QueueBatchRow = QueueBatchRow> = {
+  cards: TCard[]
+  options: ReturnType<typeof readAgentSessionExecutionOptions>
+  targetSelection?: StructuredAgentSessionTargetSelection
+}
+
+function batchCardOptions(
+  card: QueueBatchRow,
+  picksApply: boolean,
+  currentAgent: string | undefined,
+  cardAgent: string | undefined,
+  switchedAtFence: number | undefined
+) {
+  if (picksApply && cardAgent !== currentAgent) {
+    // Once a run moves away from the chat's current agent, pre-switch card.options are stale.
+    return card.targetSelection
+      ? readAgentSessionExecutionOptions(card.targetSelection.options)
+      : null
+  }
+  return readAgentSessionExecutionOptions(
+    queuedCardTurnOptions(card, picksApply, {
+      ...(cardAgent ? { provider: cardAgent } : {}),
+      ...(switchedAtFence !== undefined ? { providerSwitchedAtFence: switchedAtFence } : {})
+    })
   )
 }
 
-export function queuedCardTurnOptions(card: Pick<QueueBatchRow, 'options' | 'targetSelection'>) {
-  return card.targetSelection?.options ?? card.options
-}
-
-export function queueBatchCompatibility(
-  cards: readonly QueueBatchRow[],
-  currentAgent: string | undefined
+export function queueBatchCompatibility<TCard extends QueueBatchRow>(
+  cards: readonly TCard[],
+  currentAgent: string | undefined,
+  /** True while switching is released: cards split into contiguous same-agent runs. */
+  picksApply = false,
+  switchedAtFence?: number
 ):
-  | { options: AgentSessionExecutionOptions | null; block?: never }
-  | { block: AgentSessionQueueBatchBlock } {
-  const options = cards[0]
-    ? readAgentSessionExecutionOptions(queuedCardTurnOptions(cards[0]))
-    : null
-  for (const card of cards) {
-    if (!queuedCardMatchesAgent(card, currentAgent)) {
-      return { block: 'settings' }
+  | {
+      options: ReturnType<typeof readAgentSessionExecutionOptions>
+      runs: QueueBatchRun<TCard>[]
+      block?: never
     }
+  | { block: AgentSessionQueueBatchBlock } {
+  const runs: QueueBatchRun<TCard>[] = []
+  let activeAgent = currentAgent
+  for (const card of cards) {
     if (card.holdReason !== null) {
       return { block: 'held' }
     }
@@ -241,11 +255,30 @@ export function queueBatchCompatibility(
     ) {
       return { block: 'separate' }
     }
-    const saved = queuedCardTurnOptions(card)
-    const normalized = readAgentSessionExecutionOptions(saved)
-    if ((saved && !normalized) || !structuralValuesEqual(options, normalized)) {
+    const target = picksApply ? card.targetSelection : undefined
+    const cardAgent = target?.agent ?? activeAgent
+    const cardOptions = batchCardOptions(card, picksApply, currentAgent, cardAgent, switchedAtFence)
+    const last = runs.at(-1)
+    const sameRunAgent = last !== undefined && (!picksApply || cardAgent === activeAgent)
+    if (!sameRunAgent) {
+      activeAgent = cardAgent
+      runs.push({
+        cards: [card],
+        options: cardOptions,
+        ...(target ? { targetSelection: target } : {})
+      })
+      continue
+    }
+    const inheritsSwitchedRun = picksApply && !target && cardAgent !== currentAgent
+    if (
+      (!inheritsSwitchedRun && !structuralValuesEqual(last.options, cardOptions)) ||
+      (picksApply &&
+        target?.permissionMode !== undefined &&
+        last.targetSelection?.permissionMode !== target.permissionMode)
+    ) {
       return { block: 'settings' }
     }
+    last.cards.push(card)
   }
-  return { options }
+  return { options: runs[0]?.options ?? null, runs }
 }

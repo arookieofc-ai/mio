@@ -3,13 +3,10 @@ import {
   AGENT_JOURNAL_THREAD_SCOPE,
   type AgentJournalMessageItem
 } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
-import {
-  agentJournalItemKey,
-  agentJournalSubmissionKey
-} from '../../../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalSubmissionKey } from '../../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { agentSessionFailureFact } from '../../../../../shared/agent-session/failures/agent-session-failure'
 import { agentSessionFailureWords } from '../../../../../shared/agent-session/failures/agent-session-failure-words'
-import { typedOnAnotherDevice } from '../../../../bots/bot-typed-in-mio'
+import { typedOnAnotherDevice } from '../../../../bots/bot-typed-in-orca'
 import type { AgentSessionQueueBatch } from '../../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import {
   HOST_TEST_NOW,
@@ -24,8 +21,7 @@ import {
   type QueuedMessageTestRig
 } from './structured-agent-session-queued-message-rig.test-fixture'
 import { eventually } from './structured-agent-session-queued-message-rig-provider.test-fixture'
-import { withTestAgentSessionDatabase } from '../../../../runtime/agent-session/records/agent-session-record-store-persistence.test-fixture'
-import { QueuedMessagesSendAllParams } from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-core-params'
+import { leaveUnfinishedWork } from './structured-agent-session-leftover-settlement.test-fixture'
 
 let rig: QueuedMessageTestRig | undefined
 afterEach(async () => {
@@ -49,7 +45,7 @@ async function seedQueue(
   const identity = {
     provider: 'codex' as const,
     threadId: THREAD,
-    turnId: 'running-turn',
+    turnId: `turn-of-${opening}`,
     ordinal: 0
   }
   const turn = {
@@ -69,12 +65,13 @@ async function seedQueue(
       ...configure?.(index)
     })
   }
-  return async (outcome: 'success' | 'failure' = 'failure') => {
+  return async () => {
     await journal().appendItem(
       identity,
-      { ...turn, state: 'completed', completedAt: HOST_TEST_NOW + 1, outcome },
+      { ...turn, state: 'completed', completedAt: HOST_TEST_NOW + 1, outcome: 'failure' },
       placement
     )
+    expect(await current.queuePause()).toEqual({ reason: 'failed' })
   }
 }
 
@@ -89,14 +86,13 @@ async function snapshot(): Promise<AgentSessionQueueBatch> {
 
 function sendAll(batch: AgentSessionQueueBatch, clientMessageId = hostTestOperationId()) {
   const method = 'agentSession.queuedMessagesSendAll'
-  const params = QueuedMessagesSendAllParams.parse({
+  return rig!.host.queuedMessagesSendAll(QUEUED_RIG_CALLER, {
     envelope: {
       ...rig!.envelope({ batch }, method, clientMessageId),
       expectedRuntimeFence: rig!.store.getConversation(SESSION)!.currentFence
     },
     batch
   })
-  return rig!.host.queuedMessagesSendAll(QUEUED_RIG_CALLER, params)
 }
 
 it('admits all 51 published cards once and preserves byte-for-byte text order', async () => {
@@ -200,110 +196,37 @@ it('keeps provider-ambiguous batches out of the queue and never dispatches the r
   expect(rig!.dispatch).toHaveBeenCalledTimes(2)
 })
 
-it('commits one live send with its ordered sources and replays the receipt after restart', async () => {
-  const finish = await seedQueue(['one', 'two'].map(hostTestMessage))
-  const batch = { ...(await snapshot()), liveTurnId: 'running-turn' }
-  const id = hostTestOperationId()
-  const results = await Promise.all([sendAll(batch, id), sendAll(batch, id)])
-  expect(results).toMatchObject([
-    { ok: true, replayed: false, value: { clientMessageId: id } },
-    { ok: true, replayed: true, value: { clientMessageId: id } }
-  ])
-  await eventually(async () => expect((await rig!.submission(id))?.handedOverAt).toBeDefined())
-  expect(rig!.dispatch.mock.calls[1]![0].liveTurnId).toBe('running-turn')
-  await rig!.settleAccepted(id, 'batch')
-  await finish('success')
-  await rig!.restartHostProcess()
-  expect(await sendAll(batch, id)).toMatchObject({
-    ok: true,
-    replayed: true,
-    value: { clientMessageId: id }
-  })
-  expect(await sendAll({ ...batch, liveTurnId: 'other' }, id)).toMatchObject({
-    ok: false,
-    refusal: { code: 'agent_session_operation_conflict' }
-  })
-  await withTestAgentSessionDatabase(rig!.root, (db) => {
-    const sql = `SELECT json_extract(facts_json, '$.admission.batchMessageIds') AS sources,
-      (SELECT count(*) FROM agent_session_operations WHERE operation_id=?) AS receipts
-      FROM journal_submission_attempts WHERE message_id=?`
-    expect(db.prepare(sql).all(id, id)).toEqual([
-      { sources: JSON.stringify(batch.messageIds), receipts: 1 }
-    ])
-  })
-  expect(await rig!.drafts()).toEqual([])
-})
-
-it('restores every source if the target finishes before the provider can enqueue', async () => {
-  const finish = await seedQueue(['one', 'two'].map(hostTestMessage))
-  const batch = { ...(await snapshot()), liveTurnId: 'running-turn' }
-  const id = hostTestOperationId()
-  let writes = 0
-  rig!.dispatch.mockImplementationOnce(async (input) => {
-    await finish('success')
-    await input.admitFreshInput!(
-      () => {
-        writes++
-        return { kind: 'sent', response: Promise.resolve() }
-      },
-      undefined,
-      'steer'
-    )
-    return { state: 'admitted' }
-  })
-  expect(await sendAll(batch, id)).toMatchObject({ ok: true })
-  await eventually(async () =>
-    expect(await rig!.submission(id)).toMatchObject({
-      dispatchState: 'rejected',
-      rejection: { neverReachedAgent: true }
-    })
-  )
-  expect(writes).toBe(0)
-  expect(await rig!.drafts()).toEqual(
-    batch.messageIds.map((messageId) => ({ messageId, state: 'returned' }))
-  )
-})
-
-it('leaves the original cards and settings when the turn or order changes', async () => {
-  const finish = await seedQueue(['one', 'two'].map(hostTestMessage), () => ({
-    optionsAgent: 'codex',
-    options: { model: 'different-model', effort: 'high' }
+it('sends returned cards without options superseded by a provider switch', async () => {
+  const finish = await seedQueue(['one', 'two'].map(hostTestMessage), (index) => ({
+    options: { model: index === 0 ? 'old-model-a' : 'old-model-b' }
   }))
-  const batch = await snapshot()
-  const id = hostTestOperationId()
-  for (const stale of [
-    { ...batch, liveTurnId: 'stale' },
-    { ...batch, liveTurnId: 'running-turn', messageIds: batch.messageIds.toReversed() },
-    { ...batch, liveTurnId: 'running-turn' }
-  ]) {
-    expect(await sendAll(stale, id)).toMatchObject({ ok: false })
-    expect(await snapshot()).toEqual(batch)
-  }
   await finish()
-  expect(await sendAll(await snapshot(), id)).toMatchObject({ ok: true })
-  await eventually(async () =>
-    expect((await rig!.submission(id))?.options).toEqual({
-      model: 'different-model',
-      effort: 'high'
+  const current = rig!
+  const { messageIds } = await snapshot()
+  for (const id of messageIds) {
+    current.dispatch.mockResolvedValueOnce({
+      state: 'rejected',
+      ...agentSessionFailureWords(agentSessionFailureFact('providerRejected'), {
+        surface: 'rejection'
+      })
     })
-  )
-  expect(rig!.dispatch.mock.calls.some(([input]) => input.liveTurnId !== undefined)).toBe(false)
-})
-
-it('preserves foreign agent cards through explicit, batch and automatic delivery', async () => {
-  const finish = await seedQueue(['one', 'two'].map(hostTestMessage), (index) =>
-    index === 0 ? { targetSelection: { agent: 'claude', options: { model: 'foreign' } } } : {}
-  )
-  const batch = await snapshot()
-  expect(await sendAll({ ...batch, liveTurnId: 'running-turn' })).toMatchObject({ ok: false })
-  expect(await rig!.sendNow(batch.messageIds[0]!)).toMatchObject({ ok: false })
-  await finish('success')
-  expect(await sendAll(await snapshot())).toMatchObject({ ok: false })
-  expect((await snapshot()).messageIds).toEqual(batch.messageIds)
-  expect((await journal().queuedMessages.get(batch.messageIds[0]!))?.targetSelection).toEqual({
-    agent: 'claude',
-    options: { model: 'foreign' }
-  })
+    expect(await current.sendNow(id)).toMatchObject({ ok: true })
+    await eventually(async () =>
+      expect((await journal().queuedMessages.get(id))?.state).toBe('returned')
+    )
+  }
+  const fields = { agent: 'claude' as const }
+  expect(
+    await current.host.mutations.switchProvider(QUEUED_RIG_CALLER, {
+      ...fields,
+      envelope: current.envelope(fields, 'agentSession.switchProvider', hostTestOperationId()),
+      accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/fixture/claude' }
+    })
+  ).toMatchObject({ ok: true })
+  await eventually(() => expect(current.store.getRecord(SESSION)?.provider).toBe('claude'))
+  expect(await sendAll(await snapshot())).toMatchObject({ ok: true })
+  await eventually(() => expect(current.dispatch).toHaveBeenCalledTimes(4))
+  expect(current.dispatch.mock.calls[3]![0].executionOptions?.model).toBeUndefined()
 })
 
 it.each(['delete', 'edit', 'resume'] as const)(
@@ -389,18 +312,7 @@ it('refuses the whole queue while the agent is active', async () => {
 
 it('preserves the queue while an approval owns the input', async () => {
   await seedQueue(['one', 'two'].map(hostTestMessage))
-  const turn = { provider: 'codex' as const, threadId: THREAD, turnId: 'running-turn', ordinal: 0 }
-  await journal().appendItem(
-    { ...turn, ordinal: 1 },
-    {
-      kind: 'approval',
-      title: 'Run command?',
-      detail: null,
-      options: [{ id: 'yes', label: 'Allow' }],
-      resolution: { state: 'pending', selectedOptionId: null, resolvedBy: null, resolvedAt: null }
-    },
-    { fence: 1, turnScope: { kind: 'turn', turnItemId: agentJournalItemKey(turn) } }
-  )
+  await leaveUnfinishedWork(rig!, { prompt: true })
   const batch = await snapshot()
   expect(await sendAll(batch)).toMatchObject({
     ok: false,
