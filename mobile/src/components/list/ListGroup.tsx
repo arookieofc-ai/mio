@@ -62,10 +62,18 @@ const stylesSheet = themedStyleSheet((colors) => ({
 // Kept beside ListGroup: as its own module it costs the page bundle a shared chunk under the asset ceiling.
 type SectionHeaderProps = {
   title: string
+  /** How many rows the section holds, drawn right after the title. */
+  count?: number
+  /** Inline after the title and count, e.g. an unread dot. */
+  titleAccessory?: ReactNode
+  /** What a screen reader says for the header; the title by default. */
+  accessibilityLabel?: string
   /** A small mark before the title, e.g. the agent a section belongs to. */
   icon?: ReactNode
   /** Right-aligned, e.g. "Optional" or a compact action. */
   trailing?: ReactNode
+  /** Enlarged primary heading, e.g. a computer's name above its folders. */
+  variant?: 'default' | 'prominent'
   /** Makes the header a disclosure button whose chevron turns with the state. */
   expanded?: boolean
   onToggle?: () => void
@@ -76,20 +84,30 @@ type SectionHeaderProps = {
 /** A section's label above a ListGroup: 13 pt in sentence case, lined up with the row text. */
 export function SectionHeader({
   title,
+  count,
+  titleAccessory,
+  accessibilityLabel,
   icon,
   trailing,
+  variant = 'default',
   expanded,
   onToggle,
   first = false
 }: SectionHeaderProps) {
   const colors = useMobileColors()
   const sectionHeaderStyles = useThemedStyles(sectionHeaderStylesSheet)
+  const prominent = variant === 'prominent'
   const label = (
     <>
       {icon}
-      <Text style={sectionHeaderStyles.title} numberOfLines={1}>
+      <Text
+        style={[sectionHeaderStyles.title, prominent && sectionHeaderStyles.prominent]}
+        numberOfLines={1}
+      >
         {title}
       </Text>
+      {count !== undefined ? <Text style={sectionHeaderStyles.count}>{count}</Text> : null}
+      {titleAccessory}
       <View style={sectionHeaderStyles.spacer} />
       {typeof trailing === 'string' ? (
         <Text style={sectionHeaderStyles.title}>{trailing}</Text>
@@ -100,14 +118,21 @@ export function SectionHeader({
   )
   if (onToggle === undefined) {
     return (
-      <View style={[sectionHeaderStyles.header, first && sectionHeaderStyles.first]}>{label}</View>
+      <View
+        style={[sectionHeaderStyles.header, first && sectionHeaderStyles.first]}
+        accessible={accessibilityLabel !== undefined}
+        accessibilityRole={accessibilityLabel !== undefined ? 'header' : undefined}
+        accessibilityLabel={accessibilityLabel}
+      >
+        {label}
+      </View>
     )
   }
   return (
     <Pressable
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ expanded: expanded === true }}
       style={({ pressed }) => [
         sectionHeaderStyles.header,
@@ -137,6 +162,8 @@ const sectionHeaderStylesSheet = themedStyleSheet((colors) => ({
   first: { paddingTop: spacing.xs },
   pressed: { opacity: 0.6 },
   title: { ...groupedListTitleStyle(colors.textSecondary), flexShrink: 1 },
+  prominent: { color: colors.textPrimary },
+  count: { fontSize: typography.metaSize, color: colors.textMuted },
   spacer: { flex: 1 }
 }))
 
