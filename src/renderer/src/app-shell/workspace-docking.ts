@@ -11,7 +11,7 @@ import { selectChatRailPanel } from './sidebar-chat-dock'
 import type { AppState } from '@/store/types'
 
 export const WORKSPACE_SIDEBAR_SIDE = 'right'
-export const DEFAULT_TOOLS_PANEL_SIDE = 'left'
+export const DEFAULT_TOOLS_PANEL_SIDE = 'right'
 export const APP_RAIL_BOTS_DOCK_ID = 'app-rail:bots'
 export const DEFAULT_APP_RAIL_BOTS_SIDE: ActivityBarSide = 'right'
 
