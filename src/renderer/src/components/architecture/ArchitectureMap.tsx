@@ -30,14 +30,22 @@ import { useArchitectureRoutes } from './architecture-routes'
 import { ModuleNode, type ArchitectureNode } from './ArchitectureModuleNode'
 import type { DiagramMarkers } from './snapshot-difference-model'
 type RouteEdge = Edge<{ path: string }>
-function ArchitectureEdge({ id, data, markerEnd, style }: EdgeProps<RouteEdge>) {
-  return <BaseEdge id={id} path={data!.path} markerEnd={markerEnd} style={style} />
+function ArchitectureEdge({ id, data, markerStart, markerEnd, style }: EdgeProps<RouteEdge>) {
+  return (
+    <BaseEdge
+      id={id}
+      path={data!.path}
+      markerStart={markerStart}
+      markerEnd={markerEnd}
+      style={style}
+    />
+  )
 }
 
 const nodeTypes = { module: ModuleNode }
-const edgeTypes = { archify: ArchitectureEdge }
+export const architectureEdgeTypes = { archify: ArchitectureEdge }
 
-function MapZoom({ options }: { options: FitViewOptions }) {
+export function MapZoom({ options }: { options: FitViewOptions }) {
   const t = useTranslate()
   const flow = useReactFlow()
   const zoom = useStore((state) => Math.round(state.transform[2] * 100))
@@ -83,12 +91,15 @@ type Props = {
   onChoose: (id: string) => void
 }
 
-function ModuleFinder({
-  graph,
+export function MapFinder({
+  items,
+  label,
   selected,
   onChoose
-}: Pick<Props, 'graph' | 'selected' | 'onChoose'>) {
-  const t = useTranslate()
+}: Pick<Props, 'selected' | 'onChoose'> & {
+  items: { id: string; label: string }[]
+  label: string
+}) {
   const flow = useReactFlow()
   return (
     <Panel position="top-left" className="rounded-md bg-card">
@@ -99,16 +110,12 @@ function ModuleFinder({
           void flow.fitView({ nodes: [{ id }], maxZoom: 1 })
         }}
       >
-        <SelectTrigger
-          size="xs"
-          className="max-w-52"
-          aria-label={t('architecture.find', 'Find module')}
-        >
+        <SelectTrigger size="xs" className="max-w-52" aria-label={label}>
           <Box className="size-3" />
-          <SelectValue placeholder={t('architecture.find', 'Find module')} />
+          <SelectValue placeholder={label} />
         </SelectTrigger>
         <SelectContent>
-          {graph.modules.map((mod) => (
+          {items.map((mod) => (
             <SelectItem key={mod.id} value={mod.id}>
               {mod.label}
             </SelectItem>
@@ -198,7 +205,7 @@ export function ArchitectureMap({ graph, impact, markers, selected, onChoose }: 
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
+        edgeTypes={architectureEdgeTypes}
         minZoom={0.05}
         maxZoom={2}
         fitView
@@ -212,7 +219,12 @@ export function ArchitectureMap({ graph, impact, markers, selected, onChoose }: 
         onEdgeClick={(_, edge) => onChoose(edge.source)}
       >
         <Background color="var(--muted-foreground)" gap={20} size={1} style={{ opacity: 0.28 }} />
-        <ModuleFinder graph={graph} selected={selected} onChoose={onChoose} />
+        <MapFinder
+          items={graph.modules}
+          label={t('architecture.find', 'Find module')}
+          selected={selected}
+          onChoose={onChoose}
+        />
         <MapZoom options={options} />
       </ReactFlow>
     </div>

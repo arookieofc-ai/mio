@@ -1,6 +1,10 @@
 import { stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import {
+  knowledgeGraphCanvas,
+  type CanvasQuery
+} from '../../../shared/architecture/knowledge-graph-canvas'
+import {
   KNOWLEDGE_GRAPH_PATH,
   knowledgeGraphDetail,
   parseKnowledgeGraph,
@@ -36,6 +40,7 @@ type GraphRequest = {
   limit?: number
   nodeId?: string
   offset?: number
+  canvas?: CanvasQuery
 }
 
 function decodeGraph(bytes: Buffer): KnowledgeGraph | null {
@@ -174,11 +179,17 @@ export async function queryKnowledgeGraph(
   if (!graph) {
     return { ...state(), status: 'invalid' }
   }
+  const canvas = params.canvas && knowledgeGraphCanvas(graph, scanRoot, params.canvas)
+  const nodeId =
+    canvas && !canvas.nodes.some((node) => node.id === params.nodeId)
+      ? canvas.nodes[0]?.id
+      : params.nodeId
   return {
     ...state(),
     status: 'ready',
     info: graph.info,
     ...searchKnowledgeGraph(graph, params.query ?? '', params.limit),
-    ...(params.nodeId ? { detail: knowledgeGraphDetail(graph, params.nodeId, params.offset) } : {})
+    ...(canvas ? { canvas } : {}),
+    ...(nodeId ? { detail: knowledgeGraphDetail(graph, nodeId, params.offset) } : {})
   }
 }

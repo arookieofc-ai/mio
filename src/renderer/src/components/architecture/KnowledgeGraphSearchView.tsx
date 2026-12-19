@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { ArrowLeft, RefreshCw, Search, Sparkles, Square } from 'lucide-react'
+import { RefreshCw, Sparkles, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import {
   Select,
@@ -14,15 +13,13 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import {
   KNOWLEDGE_GRAPH_PATH,
-  MAX_GRAPH_QUERY_LENGTH,
-  MAX_GRAPH_RESULTS,
   type KnowledgeGraphGenerationProgress,
   type KnowledgeGraphResponse
 } from '../../../../shared/architecture/understand-anything-graph'
 import type { ArchitectureWorkspace } from './architecture-snapshot'
 import type { ArchitectureChanges } from './use-architecture-changes'
 import { useKnowledgeGraph } from './use-knowledge-graph'
-import { GraphNodeDetail, GraphResult } from './KnowledgeGraphNode'
+import { KnowledgeGraphExplorer } from './KnowledgeGraphExplorer'
 import type { OpenSource } from './SourceEvidence'
 
 type GitState = Pick<ArchitectureChanges, 'head' | 'dirty' | 'refresh'>
@@ -123,32 +120,16 @@ export function KnowledgeGraphSearchView({
   onOpen
 }: {
   workspace: ArchitectureWorkspace
-  changes: GitState
+  changes: ArchitectureChanges
   onOpen: OpenSource
 }) {
   const t = useTranslate()
   const [agent, setAgent] = useState<'claude' | 'codex'>('claude')
-  const {
-    request,
-    setRequest,
-    response,
-    pending,
-    running,
-    result,
-    canceling,
-    cancel,
-    reload,
-    generate
-  } = useKnowledgeGraph(workspace, changes.refresh)
+  const state = useKnowledgeGraph(workspace, changes)
+  const { response, pending, running, result, canceling, cancel, reload, generate } = state
   const graph = response?.status === 'ready' ? response : undefined
   const progress = response?.generation
   const refresh = t('architecture.knowledgeRefresh', 'Reload knowledge graph')
-  const search = t('architecture.knowledgeSearch', 'Search names, paths, tags and summaries')
-  const trail = request.trail ?? []
-  const location = trail.at(-1)
-  function select(id: string) {
-    setRequest({ ...request, trail: [...trail, { nodeId: id, offset: 0 }] })
-  }
   const messages = {
     missing: t(
       'architecture.knowledgeMissing',
@@ -197,7 +178,7 @@ export function KnowledgeGraphSearchView({
     canceled: null
   }
   return (
-    <section className="mx-auto w-full max-w-4xl px-4 py-4 text-xs">
+    <section className="flex min-h-0 w-full flex-1 flex-col px-4 py-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-sm font-semibold">
@@ -217,7 +198,7 @@ export function KnowledgeGraphSearchView({
               >
                 <SelectTrigger
                   size="xs"
-                  className="w-28"
+                  className="w-24"
                   aria-label={t('architecture.knowledgeAgent', 'Analysis agent')}
                 >
                   <SelectValue />
@@ -255,7 +236,7 @@ export function KnowledgeGraphSearchView({
             </>
           )}
           <Button
-            size="icon-sm"
+            size="icon-xs"
             variant="ghost-muted"
             disabled={pending}
             aria-label={refresh}
@@ -276,93 +257,21 @@ export function KnowledgeGraphSearchView({
           {outcomes[result]}
         </div>
       )}
-      <div className="relative my-3">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          type="search"
-          density="compact"
-          inset="leadingIcon"
-          aria-label={search}
-          placeholder={search}
-          maxLength={MAX_GRAPH_QUERY_LENGTH}
-          disabled={!graph && !request.text}
-          value={request.text}
-          onChange={(event) => setRequest({ text: event.target.value })}
-        />
-      </div>
-      {location && (
-        <Button
-          size="xs"
-          variant="ghost-muted"
-          onClick={() => setRequest({ ...request, trail: trail.slice(0, -1) })}
-        >
-          <ArrowLeft />
-          {trail.length === 1
-            ? t('architecture.knowledgeBackResults', 'Back to results')
-            : t('architecture.knowledgeBackNode', 'Previous node')}
-        </Button>
-      )}
-      <div role="status" className="flex items-center gap-2 text-muted-foreground">
-        {pending ? (
-          <>
-            <LoadingSpinner className="size-3.5" />
-            {t('architecture.knowledgeLoading', 'Reading knowledge graph…')}
-          </>
-        ) : response && response.status !== 'ready' ? (
-          running && response.status === 'missing' ? null : (
+      {graph ? (
+        <KnowledgeGraphExplorer state={state} graph={graph} changes={changes} onOpen={onOpen} />
+      ) : (
+        <div role="status" className="mt-3 flex items-center gap-2 text-muted-foreground">
+          {pending ? (
+            <>
+              <LoadingSpinner className="size-3.5" />
+              {t('architecture.knowledgeLoading', 'Reading knowledge graph…')}
+            </>
+          ) : response &&
+            response.status !== 'ready' &&
+            !(running && response.status === 'missing') ? (
             messages[response.status]
-          )
-        ) : location ? (
-          graph &&
-          !graph.detail &&
-          t('architecture.knowledgeNodeMissing', 'This node is no longer in the graph.')
-        ) : graph && request.text.trim() ? (
-          graph.total === 0 ? (
-            t(
-              'architecture.knowledgeEmpty',
-              'No matching nodes. Try a different name, path or tag.'
-            )
-          ) : (
-            t('architecture.knowledgeCount', 'Showing {{shown}} of {{total}} matches', {
-              shown: graph.results.length,
-              total: graph.total
-            })
-          )
-        ) : null}
-      </div>
-      {!pending && location && graph?.detail && (
-        <GraphNodeDetail
-          node={graph.detail}
-          onOpen={onOpen}
-          onSelect={select}
-          offset={location.offset}
-          onPage={(offset) =>
-            setRequest({ ...request, trail: [...trail.slice(0, -1), { ...location, offset }] })
-          }
-        />
-      )}
-      {!pending && graph && graph.results.length > 0 && (
-        <>
-          <ul className="mt-2 divide-y border-t">
-            {graph.results.map((node) => (
-              <GraphResult key={node.id} node={node} onOpen={onOpen} onSelect={select} />
-            ))}
-          </ul>
-          {graph.results.length < graph.total && graph.results.length < MAX_GRAPH_RESULTS && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setRequest({ ...request, limit: MAX_GRAPH_RESULTS })}
-            >
-              {t('architecture.knowledgeMore', 'Show first {{count}} matches', {
-                count: Math.min(graph.total, MAX_GRAPH_RESULTS)
-              })}
-            </Button>
-          )}
-        </>
+          ) : null}
+        </div>
       )}
     </section>
   )

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { MAX_EXPANSIONS, MAX_IMPACT_FILES } from '../../architecture/knowledge-graph-canvas'
+import { isArchitecturePath } from '../../architecture/project-graph'
 import {
   MAX_GRAPH_QUERY_LENGTH,
   MAX_GRAPH_RESULTS
@@ -20,12 +22,26 @@ export const AnalyzeArchitecture = lazyZodSchema(() =>
   })
 )
 
-export const KnowledgeGraphStatus = lazyZodSchema(() =>
+const GraphTarget = lazyZodSchema(() =>
   WorktreeSelector.extend({ scanRoot: z.string().min(1).max(4096).optional() })
 )
 
+export const KnowledgeGraphStatus = lazyZodSchema(() => {
+  const id = z.string().min(1).max(1024)
+  const file = z.array(z.string().refine(isArchitecturePath)).min(1).max(2)
+  return GraphTarget.extend({
+    canvas: z
+      .object({
+        rootId: id.optional(),
+        expanded: z.array(id).max(MAX_EXPANSIONS).optional(),
+        files: z.array(file).max(MAX_IMPACT_FILES).optional()
+      })
+      .optional()
+  })
+})
+
 export const KnowledgeGraphSearch = lazyZodSchema(() =>
-  KnowledgeGraphStatus.extend({
+  GraphTarget.extend({
     query: z.string().max(MAX_GRAPH_QUERY_LENGTH).trim().min(1),
     limit: z.number().int().min(1).max(MAX_GRAPH_RESULTS).optional()
   })
@@ -39,7 +55,7 @@ export const KnowledgeGraphNode = lazyZodSchema(() =>
 )
 
 export const KnowledgeGraphGenerate = lazyZodSchema(() =>
-  KnowledgeGraphStatus.extend({
+  GraphTarget.extend({
     agent: AnalyzeArchitecture.shape.agent,
     language: AnalyzeArchitecture.shape.language,
     full: z.boolean().optional()
@@ -47,9 +63,7 @@ export const KnowledgeGraphGenerate = lazyZodSchema(() =>
 )
 export type UnderstandAnythingAgent = z.infer<typeof KnowledgeGraphGenerate>['agent']
 
-export const KnowledgeGraphCancel = lazyZodSchema(() =>
-  KnowledgeGraphStatus.extend({ runId: z.uuid() })
-)
+export const KnowledgeGraphCancel = lazyZodSchema(() => GraphTarget.extend({ runId: z.uuid() }))
 
 export const ProjectProviderIdentity = lazyZodSchema(() =>
   z.object({

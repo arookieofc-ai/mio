@@ -67,9 +67,16 @@ function Choice({
   )
 }
 
-function ChangeScopes({ changes }: { changes: ArchitectureChanges }) {
+export function ChangeScopes({
+  changes,
+  onSelect
+}: {
+  changes: ArchitectureChanges
+  onSelect?: (selection: ArchitectureChanges['selection']) => void
+}) {
   const t = useTranslate()
-  const { selection, scopes, turns, setSelection, refresh, isGit, head } = changes
+  const { selection, scopes, turns, refresh, isGit, head } = changes
+  const select = onSelect ?? changes.setSelection
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">{t('architecture.range', 'Changes')}</span>
@@ -77,14 +84,14 @@ function ChangeScopes({ changes }: { changes: ArchitectureChanges }) {
         label={t('architecture.range', 'Changes')}
         value={selection.key}
         options={scopes}
-        onSelect={(key) => setSelection({ key, turn: null })}
+        onSelect={(key) => select({ key, turn: null })}
       />
       {turns.length > 0 && (
         <Choice
           label={t('architecture.turnScope', 'Conversation turns')}
           value={selection.turn ?? 'all'}
           options={[{ key: 'all', label: t('architecture.session', 'Entire session') }, ...turns]}
-          onSelect={(key) => setSelection({ ...selection, turn: key === 'all' ? null : key })}
+          onSelect={(key) => select({ ...selection, turn: key === 'all' ? null : key })}
         />
       )}
       {selection.key === 'commit' && head && (

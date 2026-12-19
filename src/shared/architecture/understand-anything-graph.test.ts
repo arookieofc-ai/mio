@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { knowledgeGraphCanvas } from './knowledge-graph-canvas'
 import {
   knowledgeGraphDetail,
   parseKnowledgeGraph,
@@ -86,6 +87,27 @@ it('preserves source positions and resolves forward, backward and bidirectional 
 it('rejects ambiguous node identities and dangling endpoints', () => {
   expect(() => parse([engine, engine])).toThrow()
   expect(() => parse([file], [{ source: file.id, target: engine.id, type: 'contains' }])).toThrow()
+})
+
+it('matches the pre-rename path using host casing and traces callers once across a dependency cycle', () => {
+  const graph = parse(
+    [engine, file, concept, { id: 'other', type: 'class', name: 'Other' }],
+    [
+      { source: engine.id, target: file.id, type: 'calls', direction: 'backward' },
+      { source: file.id, target: concept.id, type: 'depends_on', direction: 'bidirectional' },
+      { source: engine.id, target: concept.id, type: 'imports' },
+      { source: 'other', target: engine.id, type: 'related' }
+    ]
+  )
+  const query = { files: [['src/new.ts', 'SRC/search.ts'], ['missing.ts']] }
+  const canvas = knowledgeGraphCanvas(graph, 'D:/repo', query)
+  expect(canvas.impact).toEqual({ unmatched: [1], direct: 1, indirect: 1 })
+  expect(canvas.nodes.map(({ id, distance, via }) => [id, distance, via])).toEqual([
+    [engine.id, 0, undefined],
+    [file.id, 1, engine.id],
+    [concept.id, 2, file.id]
+  ])
+  expect(knowledgeGraphCanvas(graph, '/repo', query).nodes).toEqual([])
 })
 
 it('rejects unsafe source locations before returning any graph results', () => {

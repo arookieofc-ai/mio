@@ -12,7 +12,7 @@ const arrows = { in: '←', out: '→', both: '↔' }
 
 type NodeProps = {
   node: KnowledgeGraphMatch
-  onOpen: OpenSource
+  onOpen?: OpenSource
   onSelect: (id: string) => void
 }
 

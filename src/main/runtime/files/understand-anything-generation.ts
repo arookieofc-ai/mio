@@ -16,10 +16,10 @@ import {
   withCodexHomeProcessLock
 } from '../../codex-cli/codex-home-process-lock'
 import { runLocalSourceControlPlan } from '../../text-generation/execution/source-control-local-process'
-import { resolveStructuredAgentCommand } from '../../native-chat/agent-launch/structured-agent-command-resolution'
+import { resolveStructuredAgentCommandAsync } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import { spawnSourceControlAgent } from '../../text-generation/execution/source-control-agent-launch'
 import {
-  prepareLocalCommitMessageAgentEnv,
+  prepareTextGenerationAccountEnv,
   type CommitMessageAgentEnvironmentResolvers
 } from '../../text-generation/execution/commit-message-agent-environment'
 import { structuredAgentSettingsEnv } from '../agent-session/environment/structured-agent-launch-env'
@@ -73,7 +73,7 @@ async function executeGeneration(
   }
   const wslDistro = wslDistroForCommand(cwd) ?? undefined
   const account = await waitForPromiseWithSignal(
-    prepareLocalCommitMessageAgentEnv(
+    prepareTextGenerationAccountEnv(
       agent,
       host.getCommitMessageAgentEnvironmentResolvers(),
       wslDistro ? { runtime: 'wsl', wslDistro } : { runtime: 'host' }
@@ -93,10 +93,13 @@ async function executeGeneration(
   const override = settings.agentCmdOverrides?.[agent]?.trim()
   const invocation = wslDistro
     ? structuredAgentCommandPlan(override || agent, 'linux')
-    : resolveStructuredAgentCommand(agent, settings, {
-        pathEnv: env?.PATH ?? env?.Path,
-        homePath: env?.HOME ?? env?.USERPROFILE
-      })
+    : await waitForPromiseWithSignal(
+        resolveStructuredAgentCommandAsync(agent, settings, {
+          pathEnv: env?.PATH ?? env?.Path,
+          homePath: env?.HOME ?? env?.USERPROFILE
+        }),
+        signal
+      )
   if (!invocation) {
     return 'failed'
   }

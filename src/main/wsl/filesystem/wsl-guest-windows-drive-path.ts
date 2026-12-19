@@ -122,7 +122,7 @@ export async function readGuestWindowsDriveMountsAsync(): Promise<readonly strin
 /** Keep CLI launches consistent with detection by removing Windows drive PATH entries only in WSL-host miod. */
 export function guestNativePathEnv(
   pathEnv: string | null | undefined,
-  mounts: readonly string[] = readGuestWindowsDriveMounts()
+  mounts: readonly string[]
 ): string | null | undefined {
   if (mounts.length === 0) {
     return pathEnv

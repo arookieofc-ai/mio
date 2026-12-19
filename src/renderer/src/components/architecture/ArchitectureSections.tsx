@@ -1,4 +1,4 @@
-import { FileText, GitCompareArrows, Network, Search } from 'lucide-react'
+import { FileText, GitCompareArrows, Network, Workflow } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -38,8 +38,8 @@ export function ArchitectureSections({
         },
         {
           value: 'knowledge',
-          label: t('architecture.knowledgeTab', 'Graph search'),
-          icon: <Search className="size-3.5" />
+          label: t('architecture.knowledgeTab', 'Knowledge graph'),
+          icon: <Workflow className="size-3.5" />
         }
       ]}
     />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSourceControlWatchConsumer } from '@/components/editor/external-changes/watching/source-control-watch-consumers'
 import { MIO_WORKTREE_FILE_CHANGE_EVENT } from '@/runtime/files/watching/worktree-file-change-event'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -16,9 +16,17 @@ import {
   type KnowledgeGraphResponse
 } from '../../../../shared/architecture/understand-anything-graph'
 import { architectureScanRoot, type ArchitectureWorkspace } from './architecture-snapshot'
+import type { ArchitectureChanges } from './use-architecture-changes'
+import { knowledgeGraphChanges } from './knowledge-graph-changes'
 
-type NodeLocation = { nodeId: string; offset: number }
-type SearchRequest = { text: string; limit?: number; trail?: NodeLocation[] }
+type NodeLocation = { nodeId: string; offset: number; rootId?: string; expanded?: string[] }
+type SearchRequest = {
+  text: string
+  limit?: number
+  trail?: NodeLocation[]
+  impact?: boolean
+  path?: string
+}
 type SearchResponse =
   | KnowledgeGraphResponse
   | { status: 'unsupported' | 'failed'; canGenerate: false; generation?: undefined }
@@ -110,13 +118,24 @@ function useGraphWatch(
   }, [worktreePath, scanRoot, runtimeEnvironmentId, workspace.isFolder, reload, refreshGit])
 }
 
-export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: () => void) {
+export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: ArchitectureChanges) {
   const { target, worktreeId, pairingRevision, key } = workspace
+  const { refresh: refreshGit, data } = changes
   const language = useIntlLocale().startsWith('zh') ? 'zh' : 'en'
   const scanRoot = architectureScanRoot(workspace)
   const worktree = toRuntimeWorktreeSelector(worktreeId)
   const [request, setRequest] = useState<SearchRequest>({ text: '' })
-  const [completed, setCompleted] = useState<{ request: SearchRequest; response: SearchResponse }>()
+  const location = request.trail?.at(-1)
+  const impact = request.impact && !location?.rootId
+  const scope = useMemo(
+    () => (impact ? knowledgeGraphChanges(scanRoot, data, request.path) : undefined),
+    [impact, scanRoot, data, request.path]
+  )
+  const [completed, setCompleted] = useState<{
+    request: SearchRequest
+    scope: typeof scope
+    response: SearchResponse
+  }>()
   const [revision, setRevision] = useState(0)
   const [job, setJob] = useState(() => jobs.get(key))
   const [result, setResult] = useState<GenerationResult>()
@@ -131,7 +150,6 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: 
     const controller = new AbortController()
     const { signal } = controller
     const query = request.text.trim()
-    const location = request.trail?.at(-1)
     const method = location
       ? 'project.architecture.knowledgeGraphNode'
       : query
@@ -140,7 +158,12 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: 
     const params = {
       worktree,
       scanRoot,
-      ...(location ?? (query ? { query, limit: request.limit } : {}))
+      ...(location ? { nodeId: location.nodeId, offset: location.offset } : {}),
+      ...(query && !location
+        ? { query, limit: request.limit }
+        : {
+            canvas: { rootId: location?.rootId, expanded: location?.expanded, files: scope?.paths }
+          })
     }
     let timer: ReturnType<typeof setTimeout>
     async function read(poll = false) {
@@ -160,7 +183,7 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: 
       if (signal.aborted) {
         return
       }
-      setCompleted({ request, response })
+      setCompleted({ request, scope, response })
       if (job || response.generation) {
         timer = setTimeout(() => void read(true), 1500)
       }
@@ -170,7 +193,7 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: 
       clearTimeout(timer)
       controller.abort()
     }
-  }, [request, target, worktree, pairingRevision, scanRoot, job, revision])
+  }, [request, location, scope, target, worktree, pairingRevision, scanRoot, job, revision])
 
   useEffect(() => {
     if (!job) {
@@ -217,17 +240,19 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: 
       )
     } catch {
       setResult('cancel-failed')
-    } finally {
-      setCanceling(false)
-      reload()
     }
+    setCanceling(false)
+    reload()
   }
 
   return {
     request,
     setRequest,
     response: completed?.response,
-    pending: completed?.request !== request,
+    scope,
+    pending: completed?.request !== request || completed.scope !== scope,
+    sameCanvas:
+      completed?.scope === scope && completed?.request.trail?.at(-1)?.rootId === location?.rootId,
     reload,
     generate,
     cancel,

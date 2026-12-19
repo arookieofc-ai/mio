@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { isArchitecturePath } from './project-graph'
+import type { KnowledgeCanvas } from './knowledge-graph-canvas'
 
 export const KNOWLEDGE_GRAPH_PATH = '.ua/knowledge-graph.json'
 export const MAX_GRAPH_QUERY_LENGTH = 256
@@ -75,7 +76,7 @@ const tourSchema = lazyZodSchema(() =>
 )
 
 type GraphNode = z.infer<typeof graphNode>
-type GraphEdge = z.infer<typeof graphEdge>
+export type GraphEdge = z.infer<typeof graphEdge>
 type GraphInfo = {
   version: string
   project: z.infer<typeof graphHeader>['project']
@@ -147,6 +148,7 @@ export type KnowledgeGraphResponse = {
       results: KnowledgeGraphMatch[]
       total: number
       detail?: KnowledgeGraphDetail | null
+      canvas?: KnowledgeCanvas
     }
 )
 
@@ -219,13 +221,19 @@ function matchScore(node: GraphNode, query: string, terms: string[]): number {
   return score / terms.length
 }
 
+export function graphEndpoints(edge: GraphEdge) {
+  return edge.direction === 'backward'
+    ? { from: edge.target, to: edge.source }
+    : { from: edge.source, to: edge.target }
+}
+
 function nodeRelations(graph: KnowledgeGraph, id: string, edges: GraphEdge[], limit?: number) {
   const relations: GraphRelation[] = []
   const seen = new Set<string>()
   for (const edge of edges.sort((a, b) => b.weight - a.weight)) {
     const source = edge.source === id
     const neighbor = graph.nodes.get(source ? edge.target : edge.source)!
-    const outgoing = source === (edge.direction === 'forward')
+    const outgoing = graphEndpoints(edge).from === id
     const direction = edge.direction === 'bidirectional' ? 'both' : outgoing ? 'out' : 'in'
     const key = JSON.stringify([neighbor.id, edge.type, direction])
     if (seen.has(key)) {

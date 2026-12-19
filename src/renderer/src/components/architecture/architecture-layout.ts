@@ -4,7 +4,6 @@ import {
   COLUMN_SPACING,
   pipelineMapLayout
 } from '../automations/map/pipeline-map-layout'
-import type { ProjectGraph } from '../../../../shared/architecture/project-graph'
 
 export type RoutingScene = {
   boxes: Map<
@@ -90,7 +89,10 @@ function gridRoutes(boxes: RoutingScene['boxes'], edges: RoutingScene['edges']) 
   })
 }
 
-export function layoutArchitecture(graph: ProjectGraph): RoutingScene {
+export function layoutArchitecture(graph: {
+  modules: { id: string }[]
+  dependencies: { from: string; to: string }[]
+}): RoutingScene {
   const edges = graph.dependencies.map(({ from, to }) => ({ from, to }))
   const linked = new Set(edges.flatMap(({ from, to }) => [from, to]))
   const incoming = new Set(edges.map((edge) => edge.to))
