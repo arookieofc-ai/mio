@@ -13,6 +13,7 @@ import type { PtyHistorySeed } from '../../../providers/pty/provider-contract'
 import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { isResumableTuiAgent } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { dropAgentResumeArgvFromCommand } from '../../../../shared/agent-launch/startup/agent-resume-argv-drop'
+import { forgetStoppedPaneTerminal } from './restart-agent-pane-in-place-state'
 
 export type AgentPaneRestartRefusal =
   /** Not a live terminal of this host's own (an SSH relay or another server's pane). */
@@ -313,27 +314,9 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
     ptyId: string
   ): void {
     const snapshot = this.mobileSessionTabsByWorktree.get(worktreeId)
-    let changed = false
-    const tabs = snapshot?.tabs.map((tab) => {
-      if (tab.type !== 'terminal' || tab.parentTabId !== tabId) {
-        return tab
-      }
-      const own = tab.leafId === leafId && tab.ptyId === ptyId
-      const layout = tab.parentLayout
-      const inLayout = layout?.ptyIdsByLeafId?.[leafId] === ptyId
-      if (!own && !inLayout) {
-        return tab
-      }
-      changed = true
-      const { [leafId]: _stopped, ...ptyIdsByLeafId } = layout?.ptyIdsByLeafId ?? {}
-      return {
-        ...tab,
-        ...(own ? { ptyId: null, incarnationId: null } : {}),
-        ...(layout && inLayout ? { parentLayout: { ...layout, ptyIdsByLeafId } } : {})
-      }
-    })
-    if (snapshot && tabs && changed) {
-      this.storeMobileSessionSnapshot(worktreeId, { ...snapshot, tabs })
+    const updated = forgetStoppedPaneTerminal(snapshot, tabId, leafId, ptyId)
+    if (updated) {
+      this.storeMobileSessionSnapshot(worktreeId, updated)
       this.scheduleMobileSessionTabsChanged(worktreeId)
     }
   }
