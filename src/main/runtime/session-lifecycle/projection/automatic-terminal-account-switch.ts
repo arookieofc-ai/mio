@@ -5,7 +5,7 @@ import {
 } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { resolveClaudePaneFolder } from '../../../../shared/agent-accounts/claude/claude-pane-account-folder'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_MESSAGE } from '../../../../shared/native-chat/transcript/continuation/native-chat-usage-limit-cut'
-import { getCodexPaneAccount } from '../../../codex/configuration/homes/codex-pane-account-registry'
+import { getCodexPaneAccountAsync } from '../../../codex/configuration/homes/codex-pane-account-registry'
 import { getSystemCodexHomePath } from '../../../codex/configuration/homes/codex-home-paths'
 import { resolveTrustedCodexSessionResumeHome } from '../../../codex/history/resume/codex-session-resume-home'
 import {
@@ -49,13 +49,13 @@ export type TerminalHost = {
   forgetAgyLogin: () => void
 }
 
-function terminalAccount(
+async function terminalAccount(
   host: TerminalHost,
   provider: TerminalProvider,
   paneKey: string,
   ptyId: string,
   session: AgentProviderSessionMetadata
-): string | null | undefined {
+): Promise<string | null | undefined> {
   if (provider === 'antigravity') {
     return agyTerminalAccount(paneKey, ptyId, session.id)
   }
@@ -64,7 +64,7 @@ function terminalAccount(
     return undefined
   }
   if (provider === 'codex') {
-    const record = getCodexPaneAccount(ptyId)
+    const record = await getCodexPaneAccountAsync(ptyId)
     const expected = record?.accountId === null ? 'real-home' : 'account-home'
     return settings.codexShareHistoryAcrossAccounts !== false &&
       record?.selectionKey === 'host' &&
@@ -147,7 +147,7 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
     enabled,
     phase: (key) => transitions.phaseOf(key),
     read: (key) => transitions.latestRow(key),
-    capture: (agent, row, metadata, worktreeId) => {
+    capture: async (agent, row, metadata, worktreeId) => {
       const session = normalizeAgentProviderSession(metadata)
       const { paneKey } = row
       const pty = host.pane(paneKey)
@@ -166,7 +166,7 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
       if (row.terminalHandle && row.terminalHandle !== handle) {
         return null
       }
-      const account = terminalAccount(host, agent, paneKey, ptyId, session)
+      const account = await terminalAccount(host, agent, paneKey, ptyId, session)
       if (account === undefined) {
         return null
       }
@@ -185,7 +185,7 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
       }
       const verify = async () =>
         stillOwnsPane() &&
-        terminalAccount(host, agent, paneKey, ptyId, session) === account &&
+        (await terminalAccount(host, agent, paneKey, ptyId, session)) === account &&
         (await verifyOrigin(host, agent, paneKey, account, session)) &&
         !(await host.otherHolder(agent, session, paneKey)) &&
         (await readAgentPaneForeground(host.controller(), ptyId, agent)) === true
@@ -245,8 +245,9 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
                     latest.structuredHost ||
                     latest.executionHost === 'shared' ||
                     (latest.providerSession && latest.providerSession.id !== session.id))) ||
-                (agent !== 'claude' &&
-                  terminalAccount(host, agent, paneKey, id, session) !== guards.target)
+                (agent === 'codex' && account !== guards.target) ||
+                (agent === 'antigravity' &&
+                  agyTerminalAccount(paneKey, id, session.id) !== guards.target)
               ) {
                 throw new Error('terminal_switch_superseded')
               }

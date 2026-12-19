@@ -75,7 +75,7 @@ type LimitDeps = TerminalAccountDeps & {
     row: AgentStatusIpcPayload,
     session: AgentProviderSessionMetadata,
     worktreeId: string
-  ) => LimitedTerminal | null
+  ) => LimitedTerminal | null | Promise<LimitedTerminal | null>
 }
 
 const ATTEMPT_MS = 90_000
@@ -89,7 +89,7 @@ export class TerminalUsageLimit {
     this.switches = new TerminalAccountSwitch(deps)
   }
 
-  observe(change: AgentPaneChange): Promise<void> | undefined {
+  async observe(change: AgentPaneChange): Promise<void> {
     const { paneKey, workspace } = change
     const phase = change.kind === 'moved' ? change.to : change.phase
     if (phase === 'working' || phase === 'needs-you') {
@@ -123,7 +123,7 @@ export class TerminalUsageLimit {
     if (this.handled.has(key) || ended > now || now - ended >= ATTEMPT_MS) {
       return
     }
-    const pane = this.deps.capture(limit.provider, row, session, workspace.worktreeId)
+    const pane = await this.deps.capture(limit.provider, row, session, workspace.worktreeId)
     if (!pane) {
       return
     }
