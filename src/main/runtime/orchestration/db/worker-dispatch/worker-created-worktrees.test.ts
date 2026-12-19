@@ -25,6 +25,7 @@ it('releases a reopened worker workspace only when its external owner has settle
     db.db
       .exec(`INSERT INTO worker_dispatches (dispatch_id, state, stage, worktree_id, agent_terminal_handle, effects)
                 VALUES ('follow', 'ready', 'input_accepted', 'wt', 'term', '[]')`)
+    db.db.exec("UPDATE worker_terminal_resources SET worktree_id = NULL WHERE id = 'reopened'")
     db.db.exec("UPDATE dispatch_contexts SET status = 'completed' WHERE id = 'follow'")
     expect(released()).toBe(false)
     db.db.exec("UPDATE worker_dispatches SET state = 'succeeded' WHERE dispatch_id = 'follow'")
@@ -32,6 +33,11 @@ it('releases a reopened worker workspace only when its external owner has settle
     db.db.exec("UPDATE dispatch_contexts SET status = 'dispatched' WHERE id = 'follow'")
     expect(released()).toBe(false)
     db.db.exec("UPDATE dispatch_contexts SET status = 'completed' WHERE id = 'follow'")
+    db.db.exec(`INSERT INTO worker_dispatches (dispatch_id, state, start_options)
+                VALUES ('starting', 'starting', '{"resolvedWorktreeId":"wt"}')`)
+    expect(released()).toBe(false)
+    db.db.exec("UPDATE worker_dispatches SET state = 'failed' WHERE dispatch_id = 'starting'")
+    expect(released()).toBe(true)
     db.db.exec(`UPDATE worker_terminal_resources
                 SET ownership_state = 'owned', release_state = 'retained', retained_reason = 'user_kept'
                 WHERE id = 'reopened'`)
