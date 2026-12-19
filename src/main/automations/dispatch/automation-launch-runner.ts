@@ -144,7 +144,8 @@ export async function runAutomationLaunch<Target extends RunTarget>(
             outputSnapshot: completion.outputSnapshot ?? null,
             error: completion.error ?? null,
             errorCode: completion.errorCode ?? null,
-            errorParams: completion.errorParams ?? null
+            errorParams: completion.errorParams ?? null,
+            providerDetail: completion.providerDetail ?? null
           }),
         (error) =>
           ctx.markDispatchResult({

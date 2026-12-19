@@ -35,6 +35,7 @@ import { botSessionAgent } from './bot-preamble'
 import { runtimeBotRunNotStarted, showBotRunNotStarted } from './bot-run-not-started'
 import { isOnlyQuietMarkerLines, quietBotResultText } from '../../shared/bot-quiet-result'
 import { structuredAgentSessionRefusalLine } from '../../shared/agent-session/requests/structured-agent-session-turn-failure'
+import { automationRunProviderDetail } from '../../shared/automations/history/automation-run-failure-copy'
 import { tuiAgentDisplayName } from '../../shared/agent-launch/catalog/tui-agent-display-names'
 import { ANSWERED_TOGETHER_NOTICE } from '../../shared/automations/history/automation-run-answered-together'
 import * as resultNote from './bot-run-result-note'
@@ -150,7 +151,11 @@ export async function deliverBotRunResult(
     const why =
       ended.error ??
       structuredAgentSessionRefusalLine(ended.refusal, tuiAgentDisplayName(agent) ?? undefined)
-    return { status: 'dispatch_failed', error: why ?? error }
+    return {
+      status: 'dispatch_failed',
+      error: why ?? error,
+      ...automationRunProviderDetail(ended.providerDetail, [why ?? error])
+    }
   }
   const raw = ended.message.trim()
   const quiet = isOnlyQuietMarkerLines(raw)

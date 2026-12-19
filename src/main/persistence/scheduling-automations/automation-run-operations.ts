@@ -194,23 +194,22 @@ export function recordRepeatedAutomationSkip(
   return foldOccurrence(operations, latest, scheduledFor, event)
 }
 
-/** Rewrites of the same error (e.g. usage writes) keep its code; a different error drops a stale one. */
+/** Rewrites of the same error keep its code and provider detail. */
 function resultErrorCodeFields(
   result: AutomationDispatchResult,
   previous: AutomationRun
-): Pick<AutomationRun, 'errorCode' | 'errorParams'> {
-  const source = result.errorCode
-    ? result
-    : result.error && result.error === previous.error
-      ? previous
-      : null
-  if (!result.error || !source?.errorCode) {
+): Pick<AutomationRun, 'errorCode' | 'errorParams' | 'providerDetail'> {
+  if (!result.error) {
     return {}
   }
-  return {
-    errorCode: source.errorCode,
-    ...(source.errorParams ? { errorParams: source.errorParams } : {})
-  }
+  const rewrite = !result.errorCode && result.error === previous.error
+  const source = result.errorCode ? result : rewrite ? previous : null
+  const providerDetail = result.providerDetail ?? (rewrite ? previous.providerDetail : undefined)
+  return Object.assign(
+    source?.errorCode ? { errorCode: source.errorCode } : {},
+    source?.errorParams ? { errorParams: source.errorParams } : {},
+    providerDetail ? { providerDetail } : {}
+  )
 }
 
 export function updateAutomationRun(
@@ -225,7 +224,7 @@ export function updateAutomationRun(
   }
   const now = Date.now()
   const previous = operations.state.automationRuns[index]
-  const { errorCode: _code, errorParams: _params, ...current } = previous
+  const { errorCode: _code, errorParams: _params, providerDetail: _detail, ...current } = previous
   const workspaceId = result.workspaceId ?? current.workspaceId
   const workspaceDisplayName = Object.hasOwn(result, 'workspaceDisplayName')
     ? normalizeAutomationRunWorkspaceDisplayName(result.workspaceDisplayName ?? null)
