@@ -51,8 +51,10 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   private readonly textTasks: AcpTextTasks
   /** Mail still preparing holds the steering slot, so the host keeps the next one unprepared. */
   private readonly preparingMail = new WeakMap<AcpStructuredSession, number>()
+  private readonly compaction?: () => boolean
   constructor(private readonly deps: AcpStructuredSessionAdapterDeps) {
     this.atRestCommands = deps.atRestCommands
+    this.compaction = deps.backgroundCompaction
     const { reconcileAtRestHistory, forgetAtRestHistory } = deps.spec
     Object.assign(this, reconcileAtRestHistory && { reconcileAtRestHistory, forgetAtRestHistory })
     this.children = new AcpStructuredChildren(deps)
@@ -290,8 +292,8 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   }
 
   relayOpenWork = (id: string) => acpChildRelayOpenWork(this.children.sessions.get(id))
-  keptLaunchOutgrown = (id: string, toolsOutdated: boolean, owesWork: () => Promise<boolean>) =>
-    acpChildKeptLaunchOutgrown(this.children.sessions.get(id), toolsOutdated, owesWork)
+  keptLaunchOutgrown = (id: string, tools: boolean, owesWork: () => Promise<boolean>) =>
+    acpChildKeptLaunchOutgrown(this.children.sessions.get(id), tools, owesWork, this.compaction)
 
   endedBeforeAcquire = (sessionId: string, generation: string): boolean =>
     this.children.endedBeforeAcquire.get(sessionId) === generation

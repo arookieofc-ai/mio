@@ -50,6 +50,7 @@ import { approveCodexAutoReviewDenial } from './codex-auto-review-approval'
 import * as codexRewind from '../threads/codex-structured-rewind'
 import * as turnEnd from '../turns/codex-structured-turn-end-settlement'
 import { codexAcquireFailure } from '../../app-server/codex-startup-outcome'
+import { codexKeptLaunchOutgrown } from '../launch/codex-background-compaction'
 import { openCodexStart, recoverCodexRewindAtStart } from './codex-structured-start-verdict'
 import { CodexComposerPredictions } from '../turns/codex-composer-predictions'
 import { codexHoldsLiveProviderProcess } from './codex-live-provider-process'
@@ -208,6 +209,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
     this.sessions.get(sessionId)?.backgroundTasks.state
 
   relayOpenWork = backgroundStops.codexRelayOpenWork(this.sessions)
+  keptLaunchOutgrown = codexKeptLaunchOutgrown(this.sessions, this.deps.backgroundCompaction)
   heldSends = (id: string) => this.sessions.get(id)?.dispatchEchoes.heldSends()
 
   holdsLiveProviderProcess = codexHoldsLiveProviderProcess(this.sessions, this.acquisitions)

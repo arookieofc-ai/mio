@@ -105,4 +105,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   FloatingWorkspaceRolloutSettings & {
     providerAccountOrder?: ProviderAccountOrder
     automaticAccountSwitching?: boolean
+    /** Off by default: prepare context summaries while an agent works where supported. */
+    nativeChatBackgroundCompaction?: boolean
   }

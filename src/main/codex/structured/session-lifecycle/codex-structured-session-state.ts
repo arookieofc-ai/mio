@@ -60,6 +60,8 @@ export type CodexStructuredLaunch = CodexBotLaunchOptions & {
   customCommand?: boolean
   /** Carries grants that end with this app (a bot's tool-relay token), so it can't outlive it. */
   appBoundGrants?: true
+  /** Thread should open with Codex async compaction enabled. */
+  backgroundCompaction?: true
 }
 
 /** Boundaries retain host receipt time through buffering and retries. */
@@ -143,6 +145,8 @@ export type CodexStructuredSessionAdapterDeps = {
   demandModelCatalog?: (sessionId: string, legacy?: boolean) => Promise<unknown>
   /** The host's Suggested prompts setting; off means no `thread/sample` requests. */
   promptSuggestions?: () => boolean
+  /** The host's Background compaction setting; changes retire an idle thread before the next turn. */
+  backgroundCompaction?: () => boolean
 }
 
 export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly' | 'ephemeral'> & {
@@ -153,6 +157,8 @@ export type CodexSession = Pick<CodexBotLaunchOptions, 'readOnly' | 'ephemeral'>
   codexHome?: string | null
   /** CLI binary/version identity captured at launch for upgrade detection. */
   launchedCli?: CodexLaunchedCli
+  /** Whether this thread was opened with async compaction; absent on reattached kept threads. */
+  backgroundCompactionApplied?: boolean
   connection: CodexAppServerConnection
   ended: boolean
   /** First observed child exit survives rejected settlement admission. */

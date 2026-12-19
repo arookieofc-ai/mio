@@ -18,8 +18,7 @@ import type { ClaudeLiveFullAccess } from './permissions/claude-structured-inbou
 import type { StructuredLaunchRequest } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { ClaudeJournalTranslator } from './journal/claude-journal-translator-contract'
 import type { ClaudePromptRegistry } from './permissions/claude-prompt-registry'
-import { ClaudeJournalBoundDelivery } from './journal/claude-journal-bound-delivery'
-import { cancelProcessAcquisition } from '@mio/process-host/cancel-process-acquisition'
+import type { ClaudeJournalBoundDelivery } from './journal/claude-journal-bound-delivery'
 import type { AgentSessionFastModeState } from '../../../shared/agent-session/agent-session-wire'
 import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
 import type { ClaudeBackgroundTaskTracker } from '../background-tasks/claude-background-task-tracker'
@@ -89,6 +88,8 @@ export type ClaudeStructuredSessionAdapterDeps = {
     fence: number
   }) => Promise<void>
   logger?: StructuredAgentSessionLogger
+  /** Host opt-in for Claude native precompute compaction; read at startup and before fresh turns. */
+  backgroundCompaction?: () => boolean
   /** Advance the durable resume point in place at a turn end; bookkeeping, never a turn failure. */
   persistResumePoint?: (input: {
     sessionId: string
@@ -197,6 +198,16 @@ export type ClaudeSession = {
   liveFullAccess?: ClaudeLiveFullAccess
   /** Fast was omitted from launch settings and must be applied before message input. */
   fastModeAtStart: boolean
+  /** Read-only look-around sessions never toggle background compaction. */
+  readOnly?: boolean
+  /** Last `precomputeCompactionEnabled` value applied to this process, when known. */
+  backgroundCompactionApplied?: boolean
+  /** True when user/project/policy Claude settings explicitly disabled precompute compaction. */
+  backgroundCompactionOptedOut?: boolean
+  /** Serializes startup and turn-boundary `applyFlagSettings` writes for background compaction. */
+  backgroundCompactionSync?: Promise<void>
+  /** Value for which `applyFlagSettings` last failed, preventing per-turn retry stalls until toggled. */
+  backgroundCompactionFailedFor?: boolean
   /** Rechecks this child's CLI support; absent where the launch had no flag support to ask. */
   cliFlag?: ClaudeCliFlagCheck
   /** Whether the CLI answers live effort and Fast changes; `unknown` ones are rechecked, then tried. */
@@ -258,114 +269,12 @@ export type ClaudeSessionExit = {
   publication?: Promise<void>
 }
 
-export type ClaudeAcquisitionAttempt = {
-  connection: ClaudeStreamJsonConnection | null
-  prompts: ClaudePromptRegistry
-  delivery: ClaudeJournalBoundDelivery
-  published: boolean
-  cancelled: boolean
-  exitProven: boolean
-  finished: Promise<void>
-  finish: () => void
-  /** The resolved launch: its account words a sign-in failure, its Command a start that exited. */
-  launch?: Pick<
-    ClaudeStructuredLaunch,
-    'account' | 'pathToClaudeCodeExecutable' | 'configuredProgram' | 'prefixArgs'
-  >
-}
-
-export function createClaudeAcquisitionAttempt(
-  prompts: ClaudePromptRegistry
-): ClaudeAcquisitionAttempt {
-  const { promise: finished, resolve } = Promise.withResolvers<void>()
-  const attempt: ClaudeAcquisitionAttempt = {
-    connection: null,
-    prompts,
-    delivery: new ClaudeJournalBoundDelivery(undefined, () => attempt.published),
-    published: false,
-    cancelled: false,
-    exitProven: false,
-    finished,
-    finish: resolve
-  }
-  return attempt
-}
-
-export class ClaudeAcquisitionRegistry {
-  private readonly attempts = new Map<string, ClaudeAcquisitionAttempt>()
-  private closing = false
-
-  get size(): number {
-    return this.attempts.size
-  }
-
-  start(
-    sessionId: string,
-    prompts: ClaudePromptRegistry
-  ): {
-    previous: ClaudeAcquisitionAttempt | undefined
-    attempt: ClaudeAcquisitionAttempt
-  } {
-    if (this.closing) {
-      throw new Error('claude structured session adapter is closing')
-    }
-    const previous = this.attempts.get(sessionId)
-    const attempt = createClaudeAcquisitionAttempt(prompts)
-    this.attempts.set(sessionId, attempt)
-    return { previous, attempt }
-  }
-
-  assertCurrent(sessionId: string, attempt: ClaudeAcquisitionAttempt): void {
-    if (this.closing || attempt.cancelled || this.attempts.get(sessionId) !== attempt) {
-      throw new Error(`claude session ${sessionId} was superseded while being acquired`)
-    }
-  }
-
-  get(sessionId: string): ClaudeAcquisitionAttempt | undefined {
-    return this.attempts.get(sessionId)
-  }
-
-  deleteIfCurrent(sessionId: string, attempt: ClaudeAcquisitionAttempt): void {
-    if (this.attempts.get(sessionId) === attempt) {
-      this.attempts.delete(sessionId)
-    }
-  }
-
-  restoreIfCurrent(
-    sessionId: string,
-    replacement: ClaudeAcquisitionAttempt,
-    previous: ClaudeAcquisitionAttempt
-  ): void {
-    if (this.attempts.get(sessionId) === replacement) {
-      this.attempts.set(sessionId, previous)
-    }
-  }
-
-  sessionIds(): IterableIterator<string> {
-    return this.attempts.keys()
-  }
-
-  close(): void {
-    this.closing = true
-  }
-}
-
-export async function cancelClaudeAcquisitionAttempt(
-  attempt: ClaudeAcquisitionAttempt | undefined
-): Promise<boolean> {
-  if (!attempt) {
-    return true
-  }
-  return cancelProcessAcquisition({
-    cancel: () => {
-      attempt.cancelled = true
-      attempt.delivery.dispose()
-    },
-    connection: () => attempt.connection,
-    exitProven: () => attempt.exitProven,
-    finished: attempt.finished
-  })
-}
+export {
+  cancelClaudeAcquisitionAttempt,
+  ClaudeAcquisitionRegistry,
+  createClaudeAcquisitionAttempt
+} from './claude-structured-acquisition-registry'
+export type { ClaudeAcquisitionAttempt } from './claude-structured-acquisition-registry'
 
 export type ClaudeAcquireCallbacks = {
   /** Publishes the session, its start ending admitted first so its exit is never missed. */

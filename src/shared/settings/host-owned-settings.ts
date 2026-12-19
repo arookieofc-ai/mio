@@ -27,6 +27,7 @@ const HostOwnedSettingsSchema = lazyZodSchema(() =>
     deleteChatHistoryWithWorkspace: z.boolean(),
     nativeChatAutoContinueAfterUsageLimit: z.boolean(),
     nativeChatIdleStopMinutes: z.number().min(0),
+    nativeChatBackgroundCompaction: z.boolean(),
     nativeChatInheritShellEnvironment: z.boolean(),
     // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
     nativeChatShellEnvironmentVariables: z.array(z.string()),
@@ -58,6 +59,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   deleteChatHistoryWithWorkspace: false,
   nativeChatAutoContinueAfterUsageLimit: false,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
+  nativeChatBackgroundCompaction: false,
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',
@@ -80,6 +82,7 @@ export const HOST_OWNED_SETTING_KEYS: readonly HostOwnedSettingKey[] = [
   'deleteChatHistoryWithWorkspace',
   'nativeChatAutoContinueAfterUsageLimit',
   'nativeChatIdleStopMinutes',
+  'nativeChatBackgroundCompaction',
   'nativeChatInheritShellEnvironment',
   'nativeChatShellEnvironmentVariables',
   'agentDefaultSurface',

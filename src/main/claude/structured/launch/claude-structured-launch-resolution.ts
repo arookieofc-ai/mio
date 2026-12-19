@@ -44,6 +44,7 @@ import type { ClaudeCliFlagCheck } from '../../cli-capabilities/claude-cli-flag-
 import { resolveClaudeLaunchFlags } from './claude-structured-launch-flags'
 import { withNativeChatVisualsEnv } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { claudeLaunchResumesTranscript, claudeResumeCheck } from './claude-structured-launch-home'
+import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { StructuredAgentLaunchPartResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { claudeSessionIdForMioSession } from '../lifecycle/claude-structured-session-id'
 import {
@@ -110,6 +111,11 @@ export type ClaudeStructuredLaunch = {
   configuredProgram?: string
   /** Chain head replaced by this rewind fork. */
   forkedFromKey?: string
+  /** The session may only read; its permission requests are refused, never prompted. */
+  readOnly?: ReadOnlySessionMode | null
+  /** Host opt-in for Claude's native `precomputeCompactionEnabled` flag; false disables it at spawn,
+   *  true enables it after startup settings unless a non-flag Claude settings source opted out. */
+  backgroundCompaction?: boolean
 }
 
 export function claudeStructuredLaunchPart(
@@ -283,6 +289,10 @@ export function claudeStructuredLaunchPart(
         cliFlag: async (flag, ...budget) =>
           deps.cliFlags ? deps.cliFlags.check(flag, probeLaunch, ...budget) : 'unknown',
         continuesChain,
+        readOnly: basis.readOnly,
+        ...(deps.backgroundCompaction !== undefined
+          ? { backgroundCompaction: deps.backgroundCompaction() }
+          : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(sources.configuredProgram ? { configuredProgram: sources.configuredProgram } : {}),

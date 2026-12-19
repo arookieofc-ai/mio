@@ -11,6 +11,7 @@ export function structuredAgentSettingGates(
 ): Pick<
   StructuredAgentSessionRuntimeDeps,
   | 'resolveAgentFullAccess'
+  | 'nativeChatBackgroundCompaction'
   | 'piManagedExtensionsEnabled'
   | 'nativeChatPromptSuggestions'
   | 'sharedCodexServers'
@@ -18,6 +19,7 @@ export function structuredAgentSettingGates(
   return {
     resolveAgentFullAccess: (agent) =>
       isTuiAgent(agent) && preModeChatGetsFullAccess(agent, getSettings(), process.platform),
+    nativeChatBackgroundCompaction: () => getSettings().nativeChatBackgroundCompaction === true,
     piManagedExtensionsEnabled: () => isAgentStatusHooksEnabledForAgent(getSettings(), 'pi'),
     nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
     // Offered for this computer's chats only: a remote or WSL server runs plain Node, not Electron.

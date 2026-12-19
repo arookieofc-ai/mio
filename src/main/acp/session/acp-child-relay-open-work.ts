@@ -35,7 +35,8 @@ export function acpChildRelayOpenWork(
 export async function acpChildKeptLaunchOutgrown(
   session: AcpStructuredChild | undefined,
   toolsOutdated: boolean,
-  owesWork: () => Promise<boolean>
+  owesWork: () => Promise<boolean>,
+  backgroundCompaction?: () => boolean
 ): Promise<boolean | 'pending' | undefined> {
   const kept = isAcpReadySession(session) ? session.connection.kept : null
   // OMP's background work is invisible here (above), so no tools refresh, this one or Mio's
@@ -51,5 +52,17 @@ export async function acpChildKeptLaunchOutgrown(
     }
     await kept.replaySettled()
   }
-  return kept?.launchOutgrown
+  if (kept?.launchOutgrown !== undefined) {
+    return kept.launchOutgrown
+  }
+  if (
+    isAcpReadySession(session) &&
+    !session.ended &&
+    session.backgroundCompactionApplied !== undefined &&
+    backgroundCompaction !== undefined &&
+    session.backgroundCompactionApplied !== backgroundCompaction()
+  ) {
+    return !(await owesWork())
+  }
+  return undefined
 }

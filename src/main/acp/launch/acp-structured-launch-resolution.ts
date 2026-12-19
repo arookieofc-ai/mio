@@ -1,27 +1,18 @@
-import {
-  antigravityChatAuthEnvironment,
-  launchAntigravityChatAuth
-} from '../../antigravity/antigravity-chat-auth-environment'
 import { checkAcpLaunchVersion } from './acp-launch-version'
 import type { McpServer } from '../generated/acp-protocol.generated'
 import { botToolsOffInstruction } from '../../bots/bot-launch-tools'
 import { withSessionMcpToolsEnv } from '../../mcp-servers/session-mcp-tools'
 import { deliverHostMcpServersBesideConfig } from '../../mcp-servers/session-host-mcp-delivery'
 import { acpLaunchServers } from '../../bots/bot-tools-acp'
-import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
-
-import {
-  assertStructuredAgentResolutionCurrent,
-  resolveAgainAfterRefreshOnMissingProgram,
-  type StructuredAgentCommand,
-  type StructuredAgentCommandSettings,
-  type StructuredAgentResolutionOperation
-} from '../../native-chat/agent-launch/structured-agent-command-resolution'
+import type { StructuredAgentCommand } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 // Launch from durable record values for the working directory, pinned account and resume session.
 
 import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
-import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { acpLaunchResume } from './acp-launch-resume'
+import {
+  resolveAcpLaunchInvocation,
+  withOpenCodeBackgroundCompactionEnv
+} from './acp-launch-invocation'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import type { AgentCliVersionReader } from '../../agent-launch/preflight/agent-cli-version-probe'
@@ -33,7 +24,6 @@ import {
   withNativeChatVisualsEnv
 } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import type { AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
-import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
 import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
 import {
@@ -88,6 +78,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
   preparedAccount?: AcpPreparedAccount
   /** The launched program's version, when its check or managed release names it. */
   version?: string
+  /** OpenCode 2.3.1+ background compaction state applied at launch, when controllable. */
+  backgroundCompactionApplied?: boolean
   /** The home this launch moved the chat to, which the chat keeps from now on. */
   launchedAccountHome?: AgentSessionAccountHome
   resume: {
@@ -108,83 +100,19 @@ export type AcpStructuredLaunchPartDeps = {
   inheritedEnv?: NodeJS.ProcessEnv
   probeVersion?: AgentCliVersionReader
   dataDirectory: string
+  /** This host's opt-in to background compaction; when provided and false, disables OpenCode 2.x's default. */
+  backgroundCompaction?: () => boolean
 } & Pick<AcpLaunchVisualsDeps, 'logger'>
 
-export type AcpLaunchSettings = StructuredAgentCommandSettings &
-  Partial<Pick<GlobalSettings, 'antigravityChatAuth'>>
-
-export type AcpLaunchInvocationDeps = {
-  operation?: StructuredAgentResolutionOperation
-  /** Reread per acquisition. */
-  resolveEnvironment: () => Promise<Record<string, string>>
-  resolveLaunchEnv?: (agent: string) => Record<string, string>
-  /** Reread per acquisition; absent uses the stock command. */
-  resolveCommandSettings?: () => AcpLaunchSettings
-  /** Optional environment refresh after a missing-program lookup. */
-  refreshEnvironmentAfterMiss?: (askedAt: number) => Promise<void>
-  /** Resolves relative PATH entries against the launch directory. */
-  resolveWorkingDirectory?: () => Promise<string> | string
-} & Pick<
-  AcpStructuredLaunchPartDeps,
-  'resolveCommand' | 'homePath' | 'inheritedEnv' | 'dataDirectory'
->
-
-/** What a launch runs, and the spec of the backend the account home pins. */
-export type AcpLaunchInvocation = StructuredAgentCommand & {
-  /** The managed release's version, when the launch runs one. */
-  version?: string
-  env: Record<string, string>
-  envToDelete: string[]
-  spec: AcpLaunchSpec
-  antigravityChatAuth?: AntigravityChatAuthConfig
-}
-
-/** Resolve chats and probes consistently; optionally refresh once after a missing-program lookup. */
-export function resolveAcpLaunchInvocation(
-  spec: AcpLaunchSpec,
-  accountHome: AgentSessionAccountHome,
-  deps: AcpLaunchInvocationDeps
-): Promise<AcpLaunchInvocation> {
-  return resolveAgainAfterRefreshOnMissingProgram(
-    () => readAcpLaunchInvocation(spec, accountHome, deps),
-    deps.refreshEnvironmentAfterMiss,
-    { env: ({ env }) => env, cwd: deps.resolveWorkingDirectory },
-    deps.operation
-  )
-}
-
-async function readAcpLaunchInvocation(
-  agentSpec: AcpLaunchSpec,
-  accountHome: AgentSessionAccountHome,
-  deps: AcpLaunchInvocationDeps
-): Promise<AcpLaunchInvocation> {
-  const spec = acpLaunchSpecForAccount(agentSpec, accountHome)
-  assertStructuredAgentResolutionCurrent(deps.operation)
-  const base = await deps.resolveEnvironment()
-  assertStructuredAgentResolutionCurrent(deps.operation)
-  const env: Record<string, string> = await spec.account.environment(
-    accountHome,
-    overlayEnvironmentVariables(base, deps.resolveLaunchEnv?.(spec.agent), process.platform)
-  )
-  const commandSettings = deps.resolveCommandSettings?.()
-  // Mio's account-type setting reaches only agy run on a home Mio owns.
-  const antigravityChatAuth = launchAntigravityChatAuth(spec, commandSettings?.antigravityChatAuth)
-  const envToDelete =
-    spec.scrubEnvironment?.(env, deps.inheritedEnv ?? process.env, antigravityChatAuth) ?? []
-  if (antigravityChatAuth) {
-    Object.assign(env, await antigravityChatAuthEnvironment(antigravityChatAuth, env))
-    assertStructuredAgentResolutionCurrent(deps.operation)
-  }
-  Object.assign(env, spec.env)
-  const invocation = await resolveAcpLaunchCommand(spec, env, { ...deps, commandSettings })
-  return {
-    ...invocation,
-    env,
-    envToDelete,
-    spec,
-    ...(antigravityChatAuth ? { antigravityChatAuth } : {})
-  }
-}
+export {
+  resolveAcpLaunchInvocation,
+  withOpenCodeBackgroundCompactionEnv
+} from './acp-launch-invocation'
+export type {
+  AcpLaunchInvocation,
+  AcpLaunchInvocationDeps,
+  AcpLaunchSettings
+} from './acp-launch-invocation'
 
 export function acpStructuredLaunchPart(
   agentSpec: AcpLaunchSpec,
@@ -281,6 +209,15 @@ export function acpStructuredLaunchPart(
       deps.savedSession,
       identity.sessionId
     )
+    const compactionLaunched = withOpenCodeBackgroundCompactionEnv(
+      { env: { ...env, ...skill?.env, ...instructions?.env }, envToDelete: [...envToDelete] },
+      {
+        agent: spec.agent,
+        version: launchedVersion ?? null,
+        ...(deps.backgroundCompaction ? { backgroundCompaction: deps.backgroundCompaction } : {}),
+        inherited
+      }
+    )
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
     const model = spec.launchesWithModel && !resume ? record.options?.model : undefined
@@ -318,15 +255,18 @@ export function acpStructuredLaunchPart(
           ? { intendedOptions: record.options }
           : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
+        ...(compactionLaunched.backgroundCompactionApplied !== undefined
+          ? { backgroundCompactionApplied: compactionLaunched.backgroundCompactionApplied }
+          : {}),
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),
         resume
       },
       env: withNativeChatVisualsEnv(
-        withSessionMcpToolsEnv({ ...env, ...skill?.env, ...instructions?.env }, tools),
+        withSessionMcpToolsEnv(compactionLaunched.env, tools),
         visualsLoaded
       ),
       inheritedEnvToDelete: [
-        ...envToDelete,
+        ...compactionLaunched.envToDelete,
         // An inherited scratch directory belongs to a different chat.
         ...(visualsLoaded ? [] : [NATIVE_CHAT_SCRATCH_DIR_ENV]),
         LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV

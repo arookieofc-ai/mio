@@ -17,18 +17,23 @@ import type { PiRpcSession } from './rpc-session'
 /** Pi compacting its context: what the chat shows, and the wait a send needs meanwhile. */
 export class PiRpcCompaction {
   private current?: PromiseWithResolvers<void>
-  constructor(private readonly context: PiRpcContextUsage) {}
+  constructor(
+    private readonly context: PiRpcContextUsage,
+    private readonly hooks?: { onCompactionStart?: () => void; onCompactionEnd?: () => void }
+  ) {}
 
   get running(): boolean {
     return this.current !== undefined
   }
 
   start(): ProviderTimelineEvent[] {
+    this.hooks?.onCompactionStart?.()
     this.current ??= Promise.withResolvers()
     return [...this.context.compacting(), { type: 'activity', text: PROVIDER_COMPACTING_ACTIVITY }]
   }
 
   end(result?: unknown): ProviderTimelineEvent[] {
+    this.hooks?.onCompactionEnd?.()
     this.release()
     this.context.compacted(result)
     return [{ type: 'activity', text: null }]
@@ -52,6 +57,7 @@ export async function compactPiRpcSession(
   session: PiRpcSession,
   command: StructuredAgentSessionCommandRun
 ): Promise<AgentSessionCommandAdmission> {
+  await session.backgroundCompaction.beforeTurnOrCompact()
   session.turns.beginCommand(command)
   try {
     await session.connection.request(
