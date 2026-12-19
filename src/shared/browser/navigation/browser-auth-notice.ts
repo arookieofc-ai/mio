@@ -1,53 +1,21 @@
-/* oxlint-disable max-lines -- Browser auth notices keep probe, parsing, and profile presentation rules together. */
-
 import type { BrowserAuthNotice, BrowserAuthNoticeKind } from '../runtime/runtime-browser-contracts'
 import type { BrowserSessionProfile } from '../workspaces/browser-workspace-types'
+import {
+  SIGN_IN_FIELD_PROBE,
+  SIGN_IN_PROMPT_PROBE,
+  matchSignInPageUrl
+} from './browser-auth-notice-probes'
 
-export const SIGN_IN_PATH_SEGMENTS = new Set([
-  'login',
-  'log-in',
-  'log_in',
-  'logon',
-  'signin',
-  'sign-in',
-  'sign_in',
-  'signon',
-  'servicelogin',
-  'authenticate'
-])
-const SIGN_IN_HOST_LABELS = new Set([
-  'login',
-  'signin',
-  'auth',
-  'sso',
-  'accounts',
-  'id',
-  'identity'
-])
-export const SIGNED_IN_FLOW_SEGMENTS = new Set([
-  'oauth',
-  'oauth2',
-  'authorize',
-  'consent',
-  'device',
-  'callback',
-  'logout',
-  'signout',
-  'sign-out'
-])
-export const NON_SIGN_IN_PREFIXES = new Set([
-  'docs',
-  'doc',
-  'guide',
-  'guides',
-  'help',
-  'blog',
-  'wiki',
-  'articles',
-  'reference'
-])
-export const AUTH_PROBE_TIMEOUT_MS = 1_500
-const MAX_PATH_SEGMENTS = 2
+export {
+  AUTH_PROBE_TIMEOUT_MS,
+  NON_SIGN_IN_PREFIXES,
+  SIGNED_IN_FLOW_SEGMENTS,
+  SIGN_IN_FIELD_PROBE,
+  SIGN_IN_PATH_SEGMENTS,
+  SIGN_IN_PROMPT_PROBE,
+  matchSignInPageUrl
+} from './browser-auth-notice-probes'
+export type { SignInUrlMatch } from './browser-auth-notice-probes'
 
 const BROWSER_FAMILY_LABELS: Readonly<Record<string, string>> = {
   chrome: 'Chrome',
@@ -86,62 +54,6 @@ export function toBrowserAuthNoticeProfile(
   }
 }
 
-function isIpLiteral(host: string): boolean {
-  return host.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
-}
-
-function stripExtension(segment: string): string {
-  return segment.replace(/\.(php|html?|aspx?|jsp|do)$/, '')
-}
-
-function pathSegments(url: URL): string[] {
-  return url.pathname.toLowerCase().split('/').filter(Boolean).map(stripExtension)
-}
-
-function hasSignInPath(segments: readonly string[]): boolean {
-  if (segments.length > 0 && NON_SIGN_IN_PREFIXES.has(segments[0] ?? '')) {
-    return false
-  }
-  const head = segments.slice(0, MAX_PATH_SEGMENTS)
-  if (head.some((segment) => SIGN_IN_PATH_SEGMENTS.has(segment))) {
-    return true
-  }
-  const last = head.at(-1)
-  return (
-    (head.length === 1 && last === 'session') ||
-    (last === 'new' && (head.at(-2) === 'session' || head.at(-2) === 'sessions'))
-  )
-}
-
-export type SignInUrlMatch = { needsField: boolean }
-
-/** Whether an http(s) URL looks like a sign-in page (including localhost and internal hosts). */
-export function matchSignInPageUrl(rawUrl: string): SignInUrlMatch | null {
-  let url: URL
-  try {
-    url = new URL(rawUrl)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    return null
-  }
-  const host = url.hostname.toLowerCase()
-  const segments = pathSegments(url)
-  if (segments.some((segment) => SIGNED_IN_FLOW_SEGMENTS.has(segment))) {
-    return null
-  }
-  const byPath = hasSignInPath(segments)
-  const byHost =
-    !isIpLiteral(host.replace(/^\[|\]$/g, '')) &&
-    host.includes('.') &&
-    SIGN_IN_HOST_LABELS.has(host.split('.')[0] ?? '')
-  if (!byPath && !byHost) {
-    return null
-  }
-  return { needsField: !byPath }
-}
-
 /** Origin and path only: query and hash may carry tokens. */
 export function httpStatusPathKey(rawUrl: string): string | null {
   let url: URL
@@ -161,103 +73,6 @@ export function normalizeHttpStatus(value: unknown): number | undefined {
     ? value
     : undefined
 }
-
-export const SIGN_IN_FIELD_PROBE = `(() => {
-  const visible = (el) => {
-    if (el.disabled || el.readOnly) return false
-    if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
-    const rect = el.getBoundingClientRect()
-    if (rect.width < 2 || rect.height < 2) return false
-    const style = getComputedStyle(el)
-    return style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0.05
-  }
-  const accountName = /user|email|login|account|identifier/i
-  for (const input of document.querySelectorAll('input')) {
-    const type = (input.getAttribute('type') || 'text').toLowerCase()
-    const autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase()
-    if (autocomplete.includes('new-password')) continue
-    const credential =
-      type === 'password' ||
-      type === 'email' ||
-      autocomplete.includes('username') ||
-      autocomplete.includes('webauthn') ||
-      autocomplete.includes('current-password') ||
-      (type === 'text' && accountName.test((input.name || '') + ' ' + (input.id || '')))
-    if (credential && visible(input)) return true
-  }
-  return false
-})()`
-
-export const SIGN_IN_PROMPT_PROBE = `(() => {
-  const MAX_SCAN = 250
-  const SIGN_IN_SEGMENTS = new Set(${JSON.stringify([...SIGN_IN_PATH_SEGMENTS])})
-  const NON_SIGN_IN_PREFIXES = new Set(${JSON.stringify([...NON_SIGN_IN_PREFIXES])})
-  const SIGNED_IN_FLOW_SEGMENTS = new Set(${JSON.stringify([...SIGNED_IN_FLOW_SEGMENTS])})
-  const SIGN_IN_TEXT = /^(sign[\\s-]?in|log[\\s-]?in)(\\s+(with\\s+\\S+|to\\s+\\S+|here|now|again))?$/i
-
-  const visible = (el) => {
-    if (el.disabled || el.getAttribute('aria-hidden') === 'true') return false
-    if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
-    const rect = el.getBoundingClientRect()
-    if (rect.width < 2 || rect.height < 2) return false
-    const s = getComputedStyle(el)
-    return s.visibility !== 'hidden' && s.display !== 'none' && (s.opacity === '' || Number(s.opacity) > 0.05)
-  }
-
-  const parseHttpUrl = (raw) => {
-    if (!raw) return null
-    try {
-      const url = new URL(raw, location.href)
-      return url.protocol === 'http:' || url.protocol === 'https:' ? url : null
-    } catch {
-      return null
-    }
-  }
-
-  const classifyHref = (url) => {
-    const segs = url.pathname.toLowerCase().split('/').filter(Boolean).map((s) => s.replace(/\\.(php|html?|aspx?|jsp|do)$/, ''))
-    if (segs.length === 0) return 'other'
-    if (NON_SIGN_IN_PREFIXES.has(segs[0]) || segs.some((s) => SIGNED_IN_FLOW_SEGMENTS.has(s))) return 'excluded'
-    const head = segs.slice(0, 2)
-    if (head.some((s) => SIGN_IN_SEGMENTS.has(s))) return 'sign-in'
-    const last = head[head.length - 1]
-    return (head.length === 1 && last === 'session') || (last === 'new' && (head[head.length - 2] === 'session' || head[head.length - 2] === 'sessions')) ? 'sign-in' : 'other'
-  }
-
-  let scanned = 0
-  for (const input of document.querySelectorAll('input')) {
-    if (++scanned > MAX_SCAN) break
-    if (input.readOnly) continue
-    const type = (input.getAttribute('type') || 'text').toLowerCase()
-    const ac = (input.getAttribute('autocomplete') || '').toLowerCase()
-    if (ac.includes('new-password')) continue
-    if ((type === 'password' || ac.includes('current-password') || ac.includes('username') || ac.includes('webauthn')) && visible(input)) return true
-  }
-
-  scanned = 0
-  for (const form of document.querySelectorAll('form[action]')) {
-    if (++scanned > MAX_SCAN) break
-    const actionUrl = parseHttpUrl(form.getAttribute('action'))
-    if (actionUrl && classifyHref(actionUrl) === 'sign-in' && visible(form)) return true
-  }
-
-  scanned = 0
-  for (const el of document.querySelectorAll('a[href], button, input[type="submit"], input[type="button"], [role="button"], [role="link"]')) {
-    if (++scanned > MAX_SCAN) break
-    const hrefUrl = el.tagName === 'A' ? parseHttpUrl(el.getAttribute('href')) : null
-    const hrefKind = hrefUrl ? classifyHref(hrefUrl) : 'other'
-    if (hrefKind === 'sign-in') {
-      if (visible(el)) return true
-      continue
-    }
-    if (hrefKind === 'excluded') continue
-    const primary = ((el.tagName === 'INPUT' ? el.value : el.textContent) || '').trim()
-    const label = (primary || el.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim()
-    if (label.length > 0 && label.length <= 40 && SIGN_IN_TEXT.test(label) && visible(el)) return true
-  }
-
-  return false
-})()`
 
 export function isBrowserAuthNoticeKind(value: unknown): value is BrowserAuthNoticeKind {
   return (

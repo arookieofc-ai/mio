@@ -1,8 +1,5 @@
-/* oxlint-disable max-lines -- Agent transition construction keeps the runtime's related observers together. */
-
 import { crewStatusRowChange } from '../orchestration/crew/crew-changes'
 import type { PairedDeviceAccountLookup } from '../rpc/server/pairing/device-entry'
-import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
 import { forgetPairedReads } from '../../bots/bot-paired-handed-agents'
 import type { SlackMirror } from '../../external-conversations/slack-mirror'
 import type { AdmittedMessage } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
@@ -22,13 +19,8 @@ import { cloudTriggerPeopleSearch } from '../../automations/bot-trigger-people'
 import type { ExternalConversationSeam } from '../../external-conversations/external-conversation-seam'
 import { installExternalConversations } from '../../external-conversations/external-conversations-install'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { parsePaneKey } from '../../../shared/workspace-layout/stable-pane-id'
-import {
-  folderWorkspaceKey,
-  parseWorkspaceKey
-} from '../../../shared/workspace/identity/workspace-scope'
-import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import { unrefTimer } from './mio-runtime-terminal-worker-restart-resume'
+import { botOfWorkspace } from './runtime-bot-workspace-owner'
 import { getRuntimeDesktopSurface } from './runtime-desktop-surface'
 import type { AgentStatusStoreView } from '../sidebar-inputs/workspace-facts/workspace-activity-facts-producer'
 import { subscribeHookStatusTitles } from '../terminal/layout/hook-status-title-subscription'
@@ -47,11 +39,9 @@ import {
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { MIO_SIDEBAR_INPUTS_IS_MAIN } from '../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import { WorktreeRowsChanges } from '../client/events/worktree-rows-change-events'
-import {
-  TerminalAgentPhonePush,
-  type TerminalAgentWorkspaceLabels
-} from '../push/notifications/terminal-agent-phone-push'
+import { TerminalAgentPhonePush } from '../push/notifications/terminal-agent-phone-push'
 import { MioRuntimeWithAgentAwake } from './mio-runtime-agent-awake'
+import { readRuntimeTerminalAgentWorkspaceLabels } from './runtime-terminal-agent-workspace-labels'
 
 /** All hosts/builds own transition detection and windowless phone pushes. */
 export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgentAwake {
@@ -68,7 +58,16 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
         : this.authoritativeWindowId !== HEADLESS_RUNTIME_WINDOW_ID,
     readNotificationSettings: () => this.store?.getSettings().notifications,
     readWorkspaceLabels: (worktreeId, paneKey) =>
-      this.readTerminalAgentWorkspaceLabels(worktreeId, paneKey),
+      readRuntimeTerminalAgentWorkspaceLabels(
+        {
+          store: this.store,
+          tabs: this.tabs,
+          agentTransitions: this.agentTransitions,
+          resolvedWorktrees: this.resolvedWorktrees
+        },
+        worktreeId,
+        paneKey
+      ),
     isWorkspaceMuted: (worktreeId) => this.isWorkspaceNotificationMuted(worktreeId),
     readOrchestration: (paneKey) => this.getAgentStatusOrchestrationContextForPaneKey(paneKey),
     readTerminalTitle: (paneKey) => this.getPtyRecordForPaneKey(paneKey)?.lastOscTitle ?? null,
@@ -142,26 +141,6 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
     this.externalConversations.threadSeen(sessionId)
   }
 
-  /** The bot whose home a worktree is, or whose home it sits under (its agents work for that bot). */
-  private botOfWorkspace(worktreeId: string): string | null {
-    const homes = new Map<string, string>(
-      this.bots.list().map((bot) => [folderWorkspaceKey(bot.folderWorkspaceId), bot.id])
-    )
-    const home = homes.get(worktreeId)
-    if (home) {
-      return home
-    }
-    const handed = worktreesUnderHomes(this.store?.getAllWorkspaceLineage?.() ?? {}, [
-      ...homes.keys()
-    ])
-    for (const [homeKey, ids] of handed) {
-      if (ids.has(worktreeId)) {
-        return homes.get(homeKey) ?? null
-      }
-    }
-    return null
-  }
-
   onChatMessageAdmitted(message: AdmittedMessage): void {
     this.externalConversations.current()?.messageAdmitted(message)
     this.externalConversations.slackMirror()?.admitted(message)
@@ -233,7 +212,14 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
     this.agentTransitions.subscribe((change) => this.terminalAgentPhonePush.observe(change))
     followAgentPhasesForBots(this.agentTransitions, this.botChangeNotices, {
       hasBots: () => this.bots.list().length > 0,
-      botOfWorkspace: (worktreeId) => this.botOfWorkspace(worktreeId),
+      botOfWorkspace: (worktreeId) =>
+        botOfWorkspace(
+          {
+            listBots: () => this.bots.list(),
+            getWorkspaceLineage: () => this.store?.getAllWorkspaceLineage?.() ?? {}
+          },
+          worktreeId
+        ),
       botOfPane: (paneKey) => {
         const index = this.botChatTreeIndex
         const byPane = index?.botOfPane(paneKey)
@@ -258,7 +244,14 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
       this.botChangeNotices,
       (worktreeId) => {
         const index = this.botChatTreeIndex
-        const find = () => this.botOfWorkspace(worktreeId) ?? index?.botOfWorktree(worktreeId)
+        const find = () =>
+          botOfWorkspace(
+            {
+              listBots: () => this.bots.list(),
+              getWorkspaceLineage: () => this.store?.getAllWorkspaceLineage?.() ?? {}
+            },
+            worktreeId
+          ) ?? index?.botOfWorktree(worktreeId)
         // A bot the index has not read yet may own it: read those once; every bot re-reads if one can't be.
         let botId = find()
         if (!botId && index) {
@@ -325,36 +318,6 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
       this.crewChanges.notify(new Set(['status', 'names']))
       detachTitles()
       detachTransitions()
-    }
-  }
-
-  private readTerminalAgentWorkspaceLabels(
-    worktreeId: string,
-    paneKey: string
-  ): TerminalAgentWorkspaceLabels {
-    const store = this.store
-    const tabId = parsePaneKey(paneKey)?.tabId
-    const fallback =
-      (tabId ? this.tabs.get(tabId)?.title?.trim() : undefined) ||
-      this.agentTransitions.latestRow(paneKey)?.agentType ||
-      'workspace'
-    const scope = parseWorkspaceKey(worktreeId)
-    if (scope?.type === 'folder') {
-      const folder = store?.getFolderWorkspaces?.().find((f) => f.id === scope.folderWorkspaceId)
-      const group = folder
-        ? store?.getProjectGroups?.().find((item) => item.id === folder.projectGroupId)
-        : undefined
-      return { repoLabel: group?.name, worktreeLabel: folder?.name || fallback }
-    }
-    const id = scope?.type === 'worktree' ? scope.worktreeId : worktreeId
-    // Catalog changes empty the listing cache; persisted metadata remains available.
-    const listed = this.resolvedWorktrees.peek()?.worktrees.find((item) => item.id === id)
-    const meta = listed ? undefined : store?.getWorktreeMeta(id)
-    const repoId = listed?.repoId ?? (meta ? getRepoIdFromWorktreeId(id) : undefined)
-    const repo = repoId ? store?.getRepo(repoId) : undefined
-    return {
-      repoLabel: repo?.displayName,
-      worktreeLabel: listed?.displayName || listed?.branch || meta?.displayName || fallback
     }
   }
 }
