@@ -1,4 +1,4 @@
-import { AlertTriangle, KeyRound, Loader2, Plus, X } from 'lucide-react'
+import { AlertTriangle, Download, KeyRound, Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
@@ -38,6 +38,7 @@ export function renderCodexAccountsSection(
     codexConfigSync,
     codexConfigSyncWarning,
     isRemoteAccountScope,
+    importMagpieApiAccounts,
     openApiAccountEditor,
     remoteAccountScopeNotice,
     runCodexAccountAction,
@@ -194,6 +195,18 @@ export function renderCodexAccountsSection(
                 >
                   <KeyRound className="size-3" />
                   {t('accounts.openCodeApi.add', 'Add API account')}
+                </Button>
+              ) : null}
+              {apiAccountsAvailable ? (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  onClick={() => void importMagpieApiAccounts('codex')}
+                  disabled={addDisabled}
+                  className="gap-1.5"
+                >
+                  <Download className="size-3" />
+                  {t('accounts.magpieImport.action', 'Import Magpie')}
                 </Button>
               ) : null}
               {/* Follow the running addition; hide Cancel only when its server prompt already offers it. */}
