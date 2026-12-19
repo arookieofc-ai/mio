@@ -54,6 +54,7 @@ import {
   refreshRuntimeAccountsForMobile,
   refreshRuntimeAccountsForMobileSubscriber
 } from './runtime-account-controller-mobile-refresh'
+import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 
 export type {
   AccountsSnapshot,
@@ -359,6 +360,4 @@ export class RuntimeAccountController {
     }
     return this.services
   }
-
-  getRateLimits = () => this.requireServices().rateLimits
 }

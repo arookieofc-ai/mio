@@ -3,6 +3,7 @@
 
 import { contextStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-current-work'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import type {
   AgentSessionMutationEnvelope,
   AgentSessionMutationResult,
@@ -16,6 +17,7 @@ import {
 } from '../../agent-session-journal/queued-messages/queued-message-consume-error'
 import { refusingNewerMioJournal } from '../../agent-session-journal/replay/journal-open-failure'
 import type { MutationPlan } from '../operations/structured-agent-session-mutation-plans'
+import { journalRowReceiptResult } from '../operations/structured-agent-session-mutation-plans'
 import type { CommandReceiptResult } from '../../agent-session-journal/writing/command-receipt-schema'
 import {
   canSteerStructuredQueuedMessage,

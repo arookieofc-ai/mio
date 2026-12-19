@@ -51,7 +51,9 @@ export type BrowserSnapshotResult = {
   url: string
   title: string
   httpStatus?: number
-  authNotice?: BrowserAuthNotice
+  authNotice?:
+    | BrowserAuthNotice
+    | Omit<BrowserAuthNotice, 'profileId' | 'profileLabel' | 'importedFrom'>
   passkeyRequest?: BrowserPasskeyRequest
 }
 

@@ -50,21 +50,23 @@ export type ElectronSidecarPage = {
   certificateFailure?: RuntimeMobileSessionBrowserTab['certificateFailure']
 }
 
-export type ElectronSidecarPageMetaPatch = Partial<
-  Pick<
-    ElectronSidecarPage,
-    | 'url'
-    | 'title'
-    | 'httpStatus'
-    | 'profileId'
-    | 'loading'
-    | 'canGoBack'
-    | 'canGoForward'
-    | 'faviconUrl'
-    | 'loadError'
-    | 'certificateFailure'
-  >
->
+export type ElectronSidecarPageMetaPatch = Omit<
+  Partial<
+    Pick<
+      ElectronSidecarPage,
+      | 'url'
+      | 'title'
+      | 'profileId'
+      | 'loading'
+      | 'canGoBack'
+      | 'canGoForward'
+      | 'faviconUrl'
+      | 'loadError'
+      | 'certificateFailure'
+    >
+  >,
+  'httpStatus'
+> & { httpStatus?: number | null }
 
 export class ElectronSidecarTabRegistry {
   private readonly pagesByPublicId = new Map<string, ElectronSidecarPage>()
@@ -108,7 +110,9 @@ export class ElectronSidecarTabRegistry {
       openerPublicPageId,
       url: initial?.url || 'about:blank',
       title: initial?.title || initial?.url || 'Browser',
-      ...(initial?.httpStatus !== undefined ? { httpStatus: initial.httpStatus } : {}),
+      ...(initial?.httpStatus !== undefined && initial.httpStatus !== null
+        ? { httpStatus: initial.httpStatus }
+        : {}),
       ...(initial?.profileId ? { profileId: initial.profileId } : {}),
       loading: initial?.loading ?? false,
       canGoBack: initial?.canGoBack ?? false,
