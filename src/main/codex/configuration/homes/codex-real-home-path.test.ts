@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { codexSourceHome } from '../../../mcp-servers/agent-configs/agent-mcp-config-locations'
 import {
   hasCustomCodexHomeOverride,
   hasCustomCodexHomeOverrideForLaunch
@@ -37,6 +38,11 @@ describe('Codex custom home override Windows env case sensitivity', () => {
         'win32'
       )
     ).toBe(true)
+  })
+
+  it('uses the exact Windows home for MCP even when a conflicting alias comes first', () => {
+    const env = { codex_home: join(tmpdir(), 'alias'), CODEX_HOME: customHome }
+    expect(codexSourceHome({ env, platform: 'win32', homeDir: tmpdir() })).toBe(customHome)
   })
 
   it('reads case-varied launch env overrides and explicit clears on win32', () => {

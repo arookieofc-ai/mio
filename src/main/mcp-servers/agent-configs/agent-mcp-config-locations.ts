@@ -4,9 +4,8 @@ import { join } from 'node:path'
 import type { AgentMcpConfigDialect } from '../../../shared/mcp/agent-mcp-config-entry'
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
 import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-profile-paths'
-import { hasCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
+import { resolveCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
 import { copyRecord as record } from '../../../shared/records/as-record'
-import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { openCodeLaunchConfigLocations } from './opencode-mcp-config-locations'
 
 /** The agents whose own MCP config Mio reads, in the order merged rows name them. */
@@ -45,10 +44,9 @@ const envDir = (env: NodeJS.ProcessEnv, name: string): string | undefined =>
 
 /** Codex's own home: a CODEX_HOME the user set, never one Mio launched this process with. */
 export function codexSourceHome(context: AgentMcpConfigContext): string {
-  const codexHome = readEnvironmentVariable(context.env, 'CODEX_HOME', context.platform)?.trim()
-  return codexHome && hasCustomCodexHomeOverride(context.env, context.platform)
-    ? codexHome
-    : join(context.homeDir, '.codex')
+  return (
+    resolveCustomCodexHomeOverride(context.env, context.platform) ?? join(context.homeDir, '.codex')
+  )
 }
 
 const xdgConfigHome = (context: AgentMcpConfigContext): string =>

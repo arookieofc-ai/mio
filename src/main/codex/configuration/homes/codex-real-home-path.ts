@@ -6,24 +6,31 @@ import {
 } from '../../../pty/shell-startup/shell-startup-env'
 import { readPowerShellProfileEnvValues } from '../../../pty/shell-startup/powershell-profile-env'
 
-export function hasCustomCodexHomeOverride(
-  env: NodeJS.ProcessEnv = process.env,
-  platform: NodeJS.Platform = process.platform
-): boolean {
+export function resolveCustomCodexHomeOverride(
+  env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform
+): string | undefined {
   const codexHome = readOwnEnvValue(env, 'CODEX_HOME', platform)?.trim()
+  if (!codexHome) {
+    return undefined
+  }
   const mioCodexHome = readOwnEnvValue(env, 'MIO_CODEX_HOME', platform)?.trim()
-  const normalizedCodexHome = codexHome
-    ? normalizePathForComparison(codexHome, platform)
-    : undefined
+  const normalizedCodexHome = normalizePathForComparison(codexHome, platform)
   const normalizedMioCodexHome = mioCodexHome
     ? normalizePathForComparison(mioCodexHome, platform)
     : undefined
   // Custom native homes need ownership tracking before Mio can safely mutate and clean them.
-  return Boolean(
-    normalizedCodexHome &&
-    normalizedCodexHome !== normalizedMioCodexHome &&
+  return normalizedCodexHome !== normalizedMioCodexHome &&
     normalizedCodexHome !== normalizePathForComparison(getSystemCodexHomePath(), platform)
-  )
+    ? codexHome
+    : undefined
+}
+
+export function hasCustomCodexHomeOverride(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform
+): boolean {
+  return resolveCustomCodexHomeOverride(env, platform) !== undefined
 }
 
 export function hasCustomCodexHomeOverrideForLaunch(
