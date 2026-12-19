@@ -67,6 +67,15 @@ export const ApiProviderSaveParams = lazyZodSchema(() =>
 
 export type ApiProviderSaveParams = z.infer<typeof ApiProviderSaveParams>
 
+export const MagpieApiProviderImportParams = lazyZodSchema(() =>
+  z.strictObject({
+    provider: ApiProvider,
+    target: ConcreteAccountTarget.optional()
+  })
+)
+
+export type MagpieApiProviderImportParams = z.infer<typeof MagpieApiProviderImportParams>
+
 export const AccountSelectionTarget = lazyZodSchema(() =>
   z.discriminatedUnion('runtime', [
     z.object({ runtime: z.literal('host'), wslDistro: z.null() }).strict(),

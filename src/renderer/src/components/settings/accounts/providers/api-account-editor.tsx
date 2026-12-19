@@ -28,6 +28,7 @@ import type {
   OpenCodeProviderSave,
   OpenCodeProviderSettings
 } from '../../../../../../shared/rpc-contract/accounts/opencode-provider-params'
+import type { MagpieApiProviderImportResult } from '../../../../../../shared/rpc-contract/accounts/magpie-api-import'
 import type {
   ClaudeAccountActionRunner,
   CodexAccountActionRunner,
@@ -126,6 +127,7 @@ export function useApiAccountEditor({
   sectionModel: {
     apiAccountsAvailable: boolean
     openApiAccountEditor: (provider: 'claude' | 'codex') => void
+    importMagpieApiAccounts: (provider: 'claude' | 'codex') => Promise<void>
     editApiAccount: (provider: 'claude' | 'codex', accountId: string) => Promise<void>
   }
 } {
@@ -166,6 +168,15 @@ export function useApiAccountEditor({
 
   const timeoutMs =
     accountRuntime.runtime === 'wsl' ? WSL_ACCOUNT_TIMEOUT_MS : REMOTE_ACCOUNT_MUTATION_TIMEOUT_MS
+  const importTarget =
+    accountRuntime.runtime === 'wsl'
+      ? {
+          target: {
+            runtime: 'wsl' as const,
+            wslDistro: requireWslAccountDistro(accountRuntime.wslDistro)
+          }
+        }
+      : {}
   function checkSaveTarget(): void {
     if (!editorSaveIsCurrent()) {
       throw new Error('API account editor changed before save')
@@ -237,6 +248,58 @@ export function useApiAccountEditor({
         }
       }
     })
+  }
+
+  const importMagpieApiAccounts = async (provider: 'claude' | 'codex'): Promise<void> => {
+    if (!apiAccountsAvailable || accountRuntimeUnavailable || !isCurrentTarget()) {
+      return
+    }
+    const importAccounts = async (): Promise<MagpieApiProviderImportResult> => {
+      const result = await callRuntimeRpc<MagpieApiProviderImportResult>(
+        target,
+        'accounts.magpieApiProviderImport',
+        { provider, ...importTarget },
+        { timeoutMs }
+      )
+      if (!isCurrentTarget()) {
+        throw new Error('API account import changed before completion')
+      }
+      if (result.imported > 0) {
+        toast.success(
+          t('accounts.magpieImport.success', 'Imported {{count}} Magpie API accounts.', {
+            count: result.imported
+          })
+        )
+      } else if (result.failed > 0) {
+        toast.error(t('accounts.magpieImport.failed', 'Magpie API account import failed.'))
+      } else {
+        toast.info(
+          t('accounts.magpieImport.none', 'No new compatible Magpie API accounts were found.')
+        )
+      }
+      return result
+    }
+    try {
+      const importClaudeAccounts = async (): Promise<ClaudeRateLimitAccountsState> => {
+        const imported = await importAccounts()
+        if (imported.provider !== 'claude') {
+          throw new Error('Magpie import returned the wrong provider state')
+        }
+        return imported.state
+      }
+      const importCodexAccounts = async (): Promise<CodexRateLimitAccountsState> => {
+        const imported = await importAccounts()
+        if (imported.provider !== 'codex') {
+          throw new Error('Magpie import returned the wrong provider state')
+        }
+        return imported.state
+      }
+      await (provider === 'claude'
+        ? runClaudeAccountAction('adding', importClaudeAccounts)
+        : runCodexAccountAction('adding', importCodexAccounts))
+    } catch {
+      toast.error(t('accounts.magpieImport.failed', 'Magpie API account import failed.'))
+    }
   }
 
   const account =
@@ -336,6 +399,7 @@ export function useApiAccountEditor({
           editor: { provider }
         })
       },
+      importMagpieApiAccounts,
       editApiAccount: editAccount
     }
   }
