@@ -8,15 +8,8 @@ export type AntigravityLaunchRestore = {
   mayHaveDrifted: (accountId: string) => boolean
   driftGeneration?: () => number
   beginSwitch?: (target: string | null) => SwitchHandle
-  driftingAccountIds?: (
-    selected: string | null,
-    accounts: readonly { id: string }[]
-  ) => string[]
-  onLoginObserved?: (
-    id: string | null,
-    at?: number | null,
-    opts?: { sync?: boolean }
-  ) => void
+  driftingAccountIds?: (selected: string | null, accounts: readonly { id: string }[]) => string[]
+  onLoginObserved?: (id: string | null, at?: number | null, opts?: { sync?: boolean }) => void
 }
 
 export const sanitizeDriftingAccountIds = (

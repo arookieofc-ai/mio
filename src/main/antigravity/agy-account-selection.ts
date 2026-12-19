@@ -2,10 +2,7 @@
 // inside one home, so the home can't tell; the selected saved account names it. A chat that
 // launched on another account moves to the selected one at its next send.
 
-import {
-  AgyAccountProcessTracker,
-  type TrackedAgyProcess
-} from './agy-account-process-tracker'
+import { AgyAccountProcessTracker, type TrackedAgyProcess } from './agy-account-process-tracker'
 
 type SelectionChangedListener = (committed: () => boolean) => void
 type Vault = {
@@ -149,10 +146,7 @@ export class AgyAccountSelection {
   readonly started = (process: Process): void => {
     this.tracked.setProcess(process, this.current() ?? NONE, this.selected, { tentative: true })
     process.onExit(() => {
-      const { previous: key, driftingAdded } = this.tracked.deleteProcess(
-        process,
-        this.selected
-      )
+      const { previous: key, driftingAdded } = this.tracked.deleteProcess(process, this.selected)
       const removed = key !== undefined ? this.tracked.releaseRemovedIfUnused(key) : false
       if (driftingAdded || removed) {
         this.emitDriftingChanged()

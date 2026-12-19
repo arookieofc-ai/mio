@@ -1,5 +1,6 @@
 import { useMemo, type JSX } from 'react'
 import {
+  CHAT_DEMO_FILE,
   CHAT_DEMO_MODEL,
   getChatDemoCopy
 } from '@/components/feature-tips/chat-ui-here-feature-tip-demo'
@@ -9,7 +10,6 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { buildFontFamily } from '../../../../../shared/styles/monospace-font-family'
 import { resolveEffectiveTerminalAppearance } from '@/lib/terminal/appearance/terminal-theme'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { CHAT_DEMO_FILE } from '@/components/feature-tips/chat-ui-here-feature-tip-demo'
 import { MiniWindow } from './ChatSurfacePreview'
 
 export { ChatSurfacePreview } from './ChatSurfacePreview'

@@ -48,10 +48,7 @@ function createService(
 }
 
 function withDriftingAccounts(vault: AntigravityAccountVault): AntigravityAccountVault {
-  const drifting = AGY_HOST_SELECTION.driftingAccountIdsFor(
-    vault.selectedAccountId,
-    vault.accounts
-  )
+  const drifting = AGY_HOST_SELECTION.driftingAccountIdsFor(vault.selectedAccountId, vault.accounts)
   if (drifting.length > 0) {
     return { ...vault, driftingAccountIds: drifting }
   }
