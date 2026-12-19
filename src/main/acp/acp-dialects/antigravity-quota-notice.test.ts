@@ -38,6 +38,7 @@ it("reads agy's quota notices as usage limits, resetting when they say, and noth
   expect(limitOf(`\n${individual} 4 hours, 5 minutes.\n`)).toEqual({
     resetsAt: AT + 4 * HOUR + 5 * 60_000
   })
+  expect(limitOf('\n⚠ Your AI credits balance is too low to continue.\n')).toEqual({})
   expect(limitOf('\n⚠ You have exhausted your quota on this model.\n')).toEqual({})
   expect(
     limitOf(

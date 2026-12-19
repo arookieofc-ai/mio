@@ -223,7 +223,11 @@ async function installPackageStamps(
   return stamps
 }
 
-async function fileStamp(path: string, byContent = false): Promise<unknown> {
+async function fileStamp(
+  path: string,
+  byContent = false,
+  digestFor?: (bytes: Buffer) => string | undefined
+): Promise<unknown> {
   try {
     const target = await realpath(path)
     const info = await stat(target)
@@ -234,9 +238,8 @@ async function fileStamp(path: string, byContent = false): Promise<unknown> {
     // A launch may atomically rewrite settings with identical bytes; a new inode or time with the
     // same bytes must not look like a change, or every probe would expire its own listing.
     try {
-      const digest = createHash('sha256')
-        .update(await readFile(target))
-        .digest('hex')
+      const bytes = await readFile(target)
+      const digest = digestFor?.(bytes) ?? createHash('sha256').update(bytes).digest('hex')
       return [target, 'sha256', digest]
     } catch {
       // A config that stats but cannot be read (e.g. Windows EBUSY) keeps the identity stamp.
@@ -273,6 +276,7 @@ export async function agentModelCatalogInputStamp(input: {
   cwd: string
   env: NodeJS.ProcessEnv
   configFiles?: readonly string[]
+  configDigest?: (bytes: Buffer) => string
 }): Promise<string> {
   const { executable, script } = await resolveCommandPaths(input)
   const executableIdentity = await fileIdentity(executable)
@@ -283,6 +287,8 @@ export async function agentModelCatalogInputStamp(input: {
     executableIdentity?.stamp ?? [executable, 'unknown'],
     script ? (scriptIdentity?.stamp ?? [script, 'unknown']) : null,
     entryIdentity ? ((await installPackageStamps(entryIdentity)) ?? []) : [],
-    await Promise.all((input.configFiles ?? []).map((file) => fileStamp(file, true)))
+    await Promise.all(
+      (input.configFiles ?? []).map((file) => fileStamp(file, true, input.configDigest))
+    )
   ])
 }

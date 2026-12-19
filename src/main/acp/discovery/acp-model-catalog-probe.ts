@@ -95,6 +95,16 @@ export function createAcpModelCatalogProbe(
         resolveWorkingDirectory: () => cwd
       })
     assertStructuredAgentResolutionCurrent(operation)
+    const configFiles = [
+      ...(spec.modelConfigFiles?.({
+        env,
+        homePath: cwd,
+        directory: workspace || cwd
+      }) ?? []),
+      ...('locator' in accountHome && accountHome.locator.kind === 'managed' && env.OPENCODE_CONFIG
+        ? [env.OPENCODE_CONFIG]
+        : [])
+    ]
     return {
       answerSignIn: spec.signIn?.answered,
       identity: { command, prefixArgs, cwd, workspace },
@@ -108,12 +118,7 @@ export function createAcpModelCatalogProbe(
               prefixArgs,
               cwd: directory,
               env,
-              configFiles:
-                'locator' in accountHome &&
-                accountHome.locator.kind === 'managed' &&
-                env.OPENCODE_CONFIG
-                  ? [env.OPENCODE_CONFIG]
-                  : []
+              configFiles
             })
           )
         )
