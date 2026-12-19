@@ -2,8 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import type { RuntimeBrowserCommandHost } from '../../../runtime/browser/commands/browser-command-contracts'
 import type { RuntimeBrowserCommands } from '../../../runtime/browser/commands/browser-commands'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import { isRecord } from '../../../../shared/validation/is-record'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
 import { sendMiodSidecarRequest } from '../miod-sidecar-runtime-client'
+import { RuntimeBrowserPageRegistry } from '../../../runtime/browser/client-pages/runtime-browser-page-registry'
 import { ServeBrowserTabs } from '../../../runtime/browser/headless/serve-browser-tabs'
 import { ElectronServeBrowserProcess } from './electron-serve-browser-process'
 
@@ -32,16 +34,33 @@ function layoutHostFixture() {
       layout = session
     }
   })
-  const host = {
-    resolveBrowserWorkspace: async (selector: string) => ({ id: selector }),
+  const pages = new RuntimeBrowserPageRegistry()
+  const host: RuntimeBrowserCommandHost = {
+    getRuntimeId: () => 'fixture-runtime',
     getAgentBrowserBridge: () => null,
-    getRuntimeBrowserPageRegistry: () => ({ yieldSelection: () => {} }),
+    resolveWorkspaceSelector: async (selector) => ({ id: selector }),
+    resolveBrowserWorkspace: async (selector) => ({ id: selector }),
+    resolveBrowserNetworkExecutionHost: () => {
+      throw new Error('Network execution host is unused in the layout fixture')
+    },
+    getBrowserHostLeaseRegistry: () => {
+      throw new Error('Lease registry is unused in the layout fixture')
+    },
+    getBrowserHostRequestRegistry: () => {
+      throw new Error('Request registry is unused in the layout fixture')
+    },
+    getRuntimeBrowserPageRegistry: () => pages,
+    getAuthoritativeWindow: () => {
+      throw new Error('The layout fixture has no authoritative window')
+    },
+    getAvailableAuthoritativeWindow: () => null,
+    getOffscreenBrowserBackend: () => null,
     markHeadlessBrowserSessionTabActive: vi.fn(async () => {}),
     notifyHeadlessBrowserSessionTabsChanged: vi.fn(),
-    retireRuntimeOwnedBrowserSessionTab: (worktreeId: string, browserPageId: string) =>
+    retireRuntimeOwnedBrowserSessionTab: (worktreeId, browserPageId) =>
       serveBrowserTabs.closed(worktreeId, browserPageId),
     serveBrowserTabs
-  } as unknown as RuntimeBrowserCommandHost
+  }
   const savedPageIds = () =>
     (layout.browserTabsByWorktree?.[WORKTREE_ID] ?? []).map((tab) => tab.id)
   return { host, savedPageIds }
@@ -54,7 +73,7 @@ function runningSidecar(): ElectronServeBrowserProcess {
     pid: process.pid,
     transports: [{ kind: 'unix', endpoint: '/fixture/socket' }],
     authToken: null,
-    startedAt: Date.now()
+    startedAt: 1
   }
   return sidecar
 }
@@ -111,7 +130,10 @@ it('keeps a tab closed when the pending sidecar page starts late', async () => {
   const livePages = new Set<string>()
   vi.mocked(sendMiodSidecarRequest).mockImplementation(async (_metadata, method, params) => {
     if (method === 'browser.tabClose') {
-      return { closed: livePages.delete((params as { page: string }).page) }
+      if (!isRecord(params) || typeof params.page !== 'string') {
+        throw new Error('Expected page in browser.tabClose params')
+      }
+      return { closed: livePages.delete(params.page) }
     }
     await commands.browserTabClose({ page: 'closing' })
     livePages.add('late')

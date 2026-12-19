@@ -197,7 +197,11 @@ describe('profile index store', () => {
       )
     ).rejects.toBe(failure)
 
-    const index = readJson(join(testState.dir, 'mio-profile-index.json')) as MioProfileIndex
+    const { readProfileIndex } = await loadProfileIndexStore()
+    const index = readProfileIndex(join(testState.dir, 'mio-profile-index.json'))
+    if (!index) {
+      throw new Error('Expected the published profile index to be readable')
+    }
     const published = index.profiles.find((profile) => profile.id === savedProfileId)
     expect(savedProfileId).not.toBe('')
     expect(published?.kind).toBe('cloud-linked')
