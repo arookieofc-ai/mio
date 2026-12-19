@@ -8,6 +8,7 @@ export function isSpacelessScriptChar(char: string): boolean {
 }
 
 export const NATIVE_CHAT_TEXT_REVEAL_DELAY_MS = 350
+const FIRST_STREAMING_VISIBLE_CHARS = 96
 
 type TextArrival = { from: number; to: number; at: number }
 
@@ -38,6 +39,19 @@ export type NativeChatTextRevealFrames = {
 
 function endsWord(char: string): boolean {
   return /\s/.test(char) || isSpacelessScriptChar(char)
+}
+
+function firstStreamingVisibleLength(text: string): number {
+  if (text.length <= FIRST_STREAMING_VISIBLE_CHARS) {
+    return text.length
+  }
+  let boundary = 0
+  for (let index = 0; index < FIRST_STREAMING_VISIBLE_CHARS; index += 1) {
+    if (endsWord(text[index]!)) {
+      boundary = index + 1
+    }
+  }
+  return boundary
 }
 
 export function pacedTextEnd(text: string, position: number, holdPartialWord: boolean): number {
@@ -129,7 +143,7 @@ export function startNativeChatTextReveal(
   if (remembered?.source === text && streaming) {
     return advanceNativeChatText(remembered, now, revealMs)
   }
-  const shown = streaming && !remembered && begun ? 0 : text.length
+  const shown = streaming && !remembered && begun ? firstStreamingVisibleLength(text) : text.length
   return arriveNativeChatText(
     {
       ...(remembered ? keptMode(remembered) : {}),
@@ -164,9 +178,21 @@ export function receiveNativeChatText(
     (!streaming &&
       !nativeChatTextAppended(previous, text) &&
       previous.shown === previous.source.length)
-  return immediate
-    ? { ...keptMode(previous), source: text, shown: text.length, arrivals: [] }
-    : advanceNativeChatText(arriveNativeChatText(previous, text, now), now, revealMs)
+  if (immediate) {
+    return { ...keptMode(previous), source: text, shown: text.length, arrivals: [] }
+  }
+  const next = arriveNativeChatText(previous, text, now)
+  if (streaming && previous.source.length === 0 && text.length > 0) {
+    const shown = firstStreamingVisibleLength(text)
+    if (shown > 0) {
+      return {
+        ...next,
+        shown,
+        arrivals: shown < text.length ? [{ from: shown, to: text.length, at: now }] : []
+      }
+    }
+  }
+  return advanceNativeChatText(next, now, revealMs)
 }
 
 /** Step each frame until complete and return cancellation. Deadline timers keep hidden windows on time when animation frames stop. */

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { projectionBesideStreamedText } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { nativeChatDockedTaskList } from '../../../../../../shared/native-chat/input/task-lists/native-chat-task-list-state'
+import { messagesBesideStreamedTextAndCommands } from '../../conversation/projection/native-chat-streamed-command-output'
 import { NativeChatTaskList } from './NativeChatTaskList'
 
 export function NativeChatDockedTaskList({
@@ -9,8 +9,7 @@ export function NativeChatDockedTaskList({
 }: {
   messages: readonly NativeChatMessage[]
 }): React.JSX.Element | null {
-  // Task lists come from tool calls, never reply text, so the list holds while a reply streams.
-  const structure = projectionBesideStreamedText(messages)
+  const structure = messagesBesideStreamedTextAndCommands(messages)
   const list = useMemo(() => nativeChatDockedTaskList(structure), [structure])
   if (!list) {
     return null

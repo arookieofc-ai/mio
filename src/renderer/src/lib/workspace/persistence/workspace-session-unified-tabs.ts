@@ -4,8 +4,8 @@ import { editorPlacementIndex } from '@/store/slices/editor/tabs/workspace-edito
 import { getOpenFileExecutionHostId } from '@/lib/workspace/ownership/unified-tab-host-ownership'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import {
-  structuredLaunchSlotIds,
-  structuredLaunchSlotSignatures
+  indexStructuredLaunchSlots,
+  type StructuredLaunchSlots
 } from '../../agent-session/launch/structured-agent-session-launch-persistence'
 import type {
   Tab,
@@ -44,7 +44,7 @@ function prunePersistedLayoutForGroups(
 function buildPersistedGroupsForWorktree(
   tabs: Tab[],
   groups: TabGroup[],
-  worktreeId: string
+  launchSlots: StructuredLaunchSlots | undefined
 ): TabGroup[] {
   const validTabIds = new Set(tabs.map((tab) => tab.id))
   const tabIdsByGroup = new Map<string, string[]>()
@@ -56,9 +56,9 @@ function buildPersistedGroupsForWorktree(
 
   return groups
     .map((group) => {
-      const slots = structuredLaunchSlotIds(worktreeId, group.id)
+      const slots = group.id ? launchSlots?.byGroup.get(group.id) : launchSlots?.all
       const orderedTabIds = new Set([
-        ...group.tabOrder.filter((tabId) => validTabIds.has(tabId) || slots.has(tabId)),
+        ...group.tabOrder.filter((tabId) => validTabIds.has(tabId) || slots?.has(tabId)),
         ...(tabIdsByGroup.get(group.id) ?? [])
       ])
       const tabOrder = Array.from(orderedTabIds)
@@ -100,23 +100,22 @@ export function createUnifiedTabSessionCache(): UnifiedTabSessionCache {
 }
 
 function buildWorktreeTabSession(
-  worktreeId: string,
   tabs: Tab[],
   sourceGroups: TabGroup[],
   layout: TabGroupLayoutNode | undefined,
   activeGroupId: string | undefined,
-  hasSlots: boolean
+  launchSlots: StructuredLaunchSlots | undefined
 ): WorktreeTabSession | null {
-  if (tabs.length === 0 && !hasSlots) {
+  if (tabs.length === 0 && !launchSlots) {
     return null
   }
-  const groups = buildPersistedGroupsForWorktree(tabs, sourceGroups, worktreeId)
+  const groups = buildPersistedGroupsForWorktree(tabs, sourceGroups, launchSlots)
   if (groups.length === 0) {
     return null
   }
   const groupIds = new Set(groups.map((group) => group.id))
   const keptTabs = tabs.filter((tab) => groupIds.has(tab.groupId))
-  if (keptTabs.length === 0 && !hasSlots) {
+  if (keptTabs.length === 0 && !launchSlots) {
     return null
   }
   const prunedLayout = layout ? prunePersistedLayoutForGroups(layout, groupIds) : null
@@ -176,14 +175,15 @@ export function buildUnifiedTabSessionData(
     ...Object.keys(sourceLayouts)
   ])
 
-  const slotsByWorktree = structuredLaunchSlotSignatures()
+  const slotsByWorktree = indexStructuredLaunchSlots()
 
   for (const worktreeId of worktreeIds) {
     const liveTabs = sourceTabs[worktreeId]
     const groups = sourceGroups[worktreeId]
     const layout = sourceLayouts[worktreeId]
     const activeGroupId = sourceActiveGroups[worktreeId]
-    const slots = slotsByWorktree.get(worktreeId) ?? ''
+    const launchSlots = slotsByWorktree.get(worktreeId)
+    const slots = launchSlots?.signature.sort().join('\u0001') ?? ''
     const cached = liveTabs ? cache?.get(liveTabs) : undefined
     let session: WorktreeTabSession | null
     if (
@@ -197,12 +197,11 @@ export function buildUnifiedTabSessionData(
       session = cached.session
     } else {
       session = buildWorktreeTabSession(
-        worktreeId,
         liveTabs ?? [],
         groups ?? [],
         layout,
         activeGroupId,
-        slots !== ''
+        launchSlots
       )
       if (liveTabs) {
         cache?.set(liveTabs, { worktreeId, groups, layout, activeGroupId, slots, session })

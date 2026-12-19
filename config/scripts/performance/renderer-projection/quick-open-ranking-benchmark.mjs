@@ -53,10 +53,12 @@ async function load(ref) {
           scan
             ? `
           export { RipgrepFilenameDecoder } from './src/shared/ripgrep/ripgrep-filename-decoder'
-          export { QuickOpenSubprocessPathAccumulator } from './src/shared/quick-open/quick-open-subprocess-path-accumulator'
-          export { normalizeQuickOpenRgLine } from './src/shared/quick-open/quick-open-filter'
-          export { getQuickOpenRgOutputMode } from './src/shared/quick-open/quick-open-ripgrep-output-mode'
           export { quickOpenListingPathFilter } from './src/shared/quick-open/quick-open-listing-path-filter'
+          export * as filter from './src/shared/quick-open/quick-open-filter'
+          export { getQuickOpenRgOutputMode } from './src/shared/quick-open/quick-open-ripgrep-output-mode'
+          export { FILE_INVENTORY_MAX_PATH_BYTES } from './src/shared/file-listing/file-inventory-budget'
+          export { isUtf8ByteLengthWithinLimit } from './src/shared/text/utf8-byte-limits'
+          export { readListingFilenameChunk } from './src/main/ipc/filesystem/search/filesystem-listing-filenames'
         `
             : ''
         }
@@ -112,28 +114,33 @@ function stream(api, files, query, limit = 50) {
 function scanPaths(api, chunks, query) {
   const ranker = new api.QuickOpenPathRanker(query, 50)
   const decoder = new api.RipgrepFilenameDecoder()
-  const accumulator = new api.QuickOpenSubprocessPathAccumulator(0)
   const include = api.quickOpenListingPathFilter([])
-  const processPath = (line) => {
-    const path = api.normalizeQuickOpenRgLine(line, api.getQuickOpenRgOutputMode(line, line, root))
+  const normalize =
+    api.filter.createQuickOpenRgNormalizer?.(root) ??
+    ((line) =>
+      api.filter.normalizeQuickOpenRgLine(line, api.getQuickOpenRgOutputMode(line, line, root)))
+  const visit = (line) => {
+    if (!api.isUtf8ByteLengthWithinLimit(line, api.FILE_INVENTORY_MAX_PATH_BYTES)) {
+      return true
+    }
+    const path = normalize(line, line)
     if (path !== null && include(path)) {
       ranker.consider(path)
     }
-    return true
+    return false
   }
   for (const chunk of chunks) {
-    assert.equal(accumulator.push(decoder.decode(chunk), processPath), 'continue')
+    assert.equal(api.readListingFilenameChunk(decoder.decode(chunk), false, visit), false)
   }
-  assert.ok(decoder.finish())
-  const finalPath = accumulator.finish()
+  const finalPath = decoder.finish()
   if (finalPath) {
-    processPath(finalPath)
+    assert.equal(visit(finalPath), false)
   }
   return ranker.result()
 }
 
 function createMobileHost(api) {
-  if (api === implementations.before) {
+  if (typeof api.createQuickOpenInventoryRanker !== 'function') {
     return (query, files, limit = 16) => stream(api, files, query, limit)
   }
   const rankInventory = api.createQuickOpenInventoryRanker()

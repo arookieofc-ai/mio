@@ -1,6 +1,6 @@
 import {
   getRuntimePathBasename,
-  isPathInsideOrEqual,
+  hasNormalizedPathAncestor,
   isRuntimePathAbsolute,
   normalizeRuntimePathForComparison,
   resolveRuntimePath
@@ -13,8 +13,7 @@ import type { SessionSearchScopeCatalog } from './session-search-scope-catalog'
 type ScopeRepo = SessionSearchScopeCatalog['repos'][number]
 
 export class ScopePathSet {
-  private readonly seen = new Set<string>()
-  private readonly entries: string[] = []
+  private readonly entries = new Map<string, string>()
 
   add(value: string | null | undefined): void {
     const trimmed = value?.trim()
@@ -22,19 +21,20 @@ export class ScopePathSet {
       return
     }
     const key = normalizeRuntimePathForComparison(trimmed)
-    if (this.seen.has(key)) {
-      return
+    if (!this.entries.has(key)) {
+      this.entries.set(key, trimmed)
     }
-    this.seen.add(key)
-    this.entries.push(trimmed)
   }
 
   // Prefix matching makes contained paths redundant SQL ranges.
   folded(): string[] {
-    return this.entries.filter(
-      (candidate) =>
-        !this.entries.some((other) => other !== candidate && isPathInsideOrEqual(other, candidate))
-    )
+    const paths: string[] = []
+    for (const [key, path] of this.entries) {
+      if (!hasNormalizedPathAncestor(key, this.entries)) {
+        paths.push(path)
+      }
+    }
+    return paths
   }
 }
 

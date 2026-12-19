@@ -116,7 +116,7 @@ function refreshOccurrences(
     return { occurrencePlan: previous, changed }
   }
   const ordered =
-    inputs.projectOrderBy === 'recent'
+    inputs.groupBy === 'repo' && inputs.projectOrderBy === 'recent'
       ? orderRecentSections(sections, previous.sections, inputs.repoOrder)
       : sections
   const reordered = ordered !== sections
@@ -239,19 +239,17 @@ function bindLayout(
 }
 
 export function createWindowSidebarRowPlanner(inputs: Inputs) {
+  const byRepo = inputs.groupBy === 'repo'
   let previous: Snapshot | undefined
   return (
     worktrees: Worktree[],
     worktreeMap: ReadonlyMap<string, Worktree>,
     allWorktrees: readonly Worktree[]
   ) => {
-    if (inputs.groupBy !== 'repo') {
-      return planSidebarRows({ ...inputs, worktrees, worktreeMap })
-    }
     const changes = previous && getActivityReplacements(previous.worktrees, worktrees)
     if (previous && changes && getActivityReplacements(previous.allWorktrees, allWorktrees)) {
       const prior =
-        inputs.projectOrderBy === 'manual' || !inputs.projectGroups.length
+        !byRepo || inputs.projectOrderBy === 'manual' || !inputs.projectGroups.length
           ? previous.rendered
           : undefined
       const { occurrencePlan, changed, reordered } = refreshOccurrences(
@@ -268,7 +266,7 @@ export function createWindowSidebarRowPlanner(inputs: Inputs) {
       }
       return bindLayout(previous, prior, { changed, reordered })
     }
-    const prior = previous?.allWorktrees === allWorktrees ? previous.rendered : undefined
+    const prior = byRepo && previous?.allWorktrees === allWorktrees ? previous.rendered : undefined
     if (
       prior &&
       previous &&
@@ -291,6 +289,7 @@ export function createWindowSidebarRowPlanner(inputs: Inputs) {
     }
     const { occurrencePlan, render } = planSidebarRows({ ...inputs, worktrees, worktreeMap })
     const allowReorder =
+      byRepo &&
       inputs.projectOrderBy === 'recent' &&
       !inputs.projectGroups.length &&
       hasUniqueLabelKeys(occurrencePlan.sections)

@@ -7,7 +7,6 @@ import {
   splitAiVaultSearchQuery,
   type AiVaultSearchQuerySplit
 } from '../../../shared/ai-vault/search/ai-vault-search-query-operators'
-import { matchesAiVaultQueryOperators } from '../../../shared/ai-vault/session-display/ai-vault-session-filters'
 import {
   SESSION_SEARCH_QUERY_MAX_LENGTH,
   type SessionSearchHit,
@@ -49,6 +48,7 @@ import { sessionRowFilter } from './session-search-row-filter'
 import { ensureSessionSearchQuerySchema } from '../storage/session-search-query-schema'
 import { EMPTY_SNIPPET, sessionSearchSnippet } from './session-search-snippet'
 import { sessionSourcePresence } from './session-search-source-presence'
+import { createSessionSearchOperatorPredicate } from './session-search-operator-predicate'
 
 /** Candidate-limit tuning and measurements: docs/reference/agent-session-search-query-tuning.md. */
 export const SESSION_SEARCH_CANDIDATE_LIMIT_DEFAULT = 600
@@ -115,7 +115,10 @@ export class SessionSearchEngine {
       scope,
       sort,
       filter: sessionRowFilter(request.filters ?? {}, this.options.retentionCutoffMs ?? null),
-      matchesOperators: operatorPredicate(split),
+      matchesOperators: createSessionSearchOperatorPredicate(
+        split,
+        SESSION_SEARCH_CANDIDATE_LIMIT_DEFAULT
+      ),
       candidateLimit: this.candidateLimit
     }
     // Reject invalid cursors before paying for retrieval.
@@ -275,7 +278,14 @@ export class SessionSearchEngine {
     const { session, message } = entry
     const snippet =
       message && retrieved
-        ? sessionSearchSnippet(this.db, scope, message.rowid, retrieved.plan, retrieved.route)
+        ? sessionSearchSnippet(
+            this.db,
+            scope,
+            message.rowid,
+            retrieved.plan,
+            retrieved.route,
+            message.role
+          )
         : EMPTY_SNIPPET
     return {
       ...sessionFields(session),
@@ -292,18 +302,6 @@ export class SessionSearchEngine {
         : null
     }
   }
-}
-
-/** Reuse panel operator matching; repo labels fall back to folder labels without a project map. */
-function operatorPredicate(split: AiVaultSearchQuerySplit): (session: SessionRow) => boolean {
-  if (!hasAiVaultSearchQueryOperators(split)) {
-    return () => true
-  }
-  return (session) =>
-    matchesAiVaultQueryOperators(
-      { cwd: session.cwd, filePath: session.file_path },
-      { repoTerms: split.repoTerms, pathTerms: split.pathTerms }
-    )
 }
 
 function sessionFields(

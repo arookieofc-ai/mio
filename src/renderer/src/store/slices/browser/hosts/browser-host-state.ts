@@ -189,11 +189,14 @@ export function browserImportStateForHostUpdate(
 
 export function getFallbackTabTypeForWorktree(
   worktreeId: string,
-  openFiles: AppState['openFiles'],
+  openFiles: AppState['openFiles'] | ReadonlySet<string>,
   terminalTabsByWorktree: AppState['tabsByWorktree'],
   browserTabsByWorktree?: AppState['browserTabsByWorktree']
 ): AppState['activeTabType'] {
-  if (openFiles.some((file) => file.worktreeId === worktreeId)) {
+  const hasEditor = Array.isArray(openFiles)
+    ? openFiles.some((file) => file.worktreeId === worktreeId)
+    : openFiles.has(worktreeId)
+  if (hasEditor) {
     return 'editor'
   }
   if ((browserTabsByWorktree?.[worktreeId] ?? []).length > 0) {

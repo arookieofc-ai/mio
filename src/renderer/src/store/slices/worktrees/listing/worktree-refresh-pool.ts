@@ -1,4 +1,18 @@
+import { yieldToEventLoop } from '../../../../../../shared/concurrency/event-loop-yield'
 import { WORKTREE_REFRESH_CONCURRENCY } from './worktree-slice-constants'
+
+export function createStartupWorktreeBatch(repoCount: number): (() => Promise<void>) | undefined {
+  if (repoCount < 2) {
+    return undefined
+  }
+  let pending: Promise<void> | undefined
+  return () => {
+    pending ??= yieldToEventLoop().then(() => {
+      pending = undefined
+    })
+    return pending
+  }
+}
 
 export async function mapReposForWorktreeRefresh<TRepo extends { id: string }, TResult>(
   repos: readonly TRepo[],
