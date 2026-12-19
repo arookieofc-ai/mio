@@ -2,6 +2,7 @@ import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import type { GitHubSlice } from '../github-slice-contract'
 import type { GitHubProjectRow } from '../../../../../shared/github/projects/project-types'
+import { getGitHubLabelColor } from '../../../../../shared/github/work-items/label-colors'
 import type { GitHubProjectMutationResult } from '../../../../../shared/github/projects/project-result-types'
 import type { ProjectRowContentPatch } from './project-row-content'
 import { translate } from '@/i18n/i18n'
@@ -65,7 +66,10 @@ export const createProjectRowActions = (
       const next = new Map(nextContent.labels.map((l) => [l.name, l]))
       for (const name of updates.addLabels ?? []) {
         if (!next.has(name)) {
-          next.set(name, { name, color: '808080' })
+          next.set(name, {
+            name,
+            color: getGitHubLabelColor(updates.labelColors, name) ?? '808080'
+          })
         }
       }
       for (const name of updates.removeLabels ?? []) {
@@ -287,9 +291,14 @@ export function patchGitHubProjectRowContent(
   }
   if (patch.labels !== undefined) {
     const existingByName = new Map(previousRow.content.labels.map((l) => [l.name, l]))
-    nextContent.labels = patch.labels.map(
-      (name) => existingByName.get(name) ?? { name, color: '808080' }
-    )
+    nextContent.labels = patch.labels.map((name) => {
+      const color = getGitHubLabelColor(patch.labelColors, name)
+      const existing = existingByName.get(name)
+      if (!existing) {
+        return { name, color: color ?? '808080' }
+      }
+      return color && existing.color !== color ? { ...existing, color } : existing
+    })
   }
   if (patch.assignees !== undefined) {
     const existingByLogin = new Map(previousRow.content.assignees.map((u) => [u.login, u]))

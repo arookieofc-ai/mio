@@ -81,7 +81,12 @@ type Props = {
     value: GitHubProjectFieldMutationValue | null
   ) => void
   onEditAssignees?: (row: GitHubProjectRow, add: string[], remove: string[]) => void
-  onEditLabels?: (row: GitHubProjectRow, add: string[], remove: string[]) => void
+  onEditLabels?: (
+    row: GitHubProjectRow,
+    add: string[],
+    remove: string[],
+    labelColors?: Record<string, string>
+  ) => void
   onEditIssueType?: (row: GitHubProjectRow, issueType: GitHubIssueType | null) => void
   onStartWork?: (row: GitHubProjectRow) => void
   onOpenInBrowser?: (row: GitHubProjectRow) => void
@@ -399,7 +404,7 @@ export default function ProjectViewList({
                   }
                   onEditField={(fieldId, value) => onEditField?.(row, fieldId, value)}
                   onEditAssignees={(add, remove) => onEditAssignees?.(row, add, remove)}
-                  onEditLabels={(add, remove) => onEditLabels?.(row, add, remove)}
+                  onEditLabels={(add, remove, colors) => onEditLabels?.(row, add, remove, colors)}
                   onEditIssueType={(issueType) => onEditIssueType?.(row, issueType)}
                   onStartWork={onStartWork ? () => onStartWork(row) : undefined}
                   onOpenInBrowser={onOpenInBrowser ? () => onOpenInBrowser(row) : undefined}

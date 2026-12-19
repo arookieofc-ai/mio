@@ -1,5 +1,6 @@
 import React from 'react'
 import { FolderKanban } from 'lucide-react'
+import type { RepoLabelsMetadataView } from '@/lib/work-items/github/useGitHubRepoMetadata'
 import type { GitHubAssignableUser } from '../../../../../shared/github/pull-requests/pull-request-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { GHEditSectionAssigneesColumn } from './gh-edit-section-assignees'
@@ -10,6 +11,7 @@ export function GHEditSectionMetadata({
   layout,
   status,
   localLabels,
+  labelColors,
   localAssignees,
   repoLabels,
   repoAssignees,
@@ -27,8 +29,9 @@ export function GHEditSectionMetadata({
   layout: 'top-columns' | 'sidebar'
   status: React.ReactNode
   localLabels: string[]
+  labelColors?: Readonly<Record<string, string>>
   localAssignees: string[]
-  repoLabels: { data: string[]; loading: boolean; error: string | null }
+  repoLabels: RepoLabelsMetadataView
   repoAssignees: { data: GitHubAssignableUser[]; loading: boolean; error: string | null }
   repositoryLabelsUrl: string | null
   attachedWorkspaceLabel?: string | null
@@ -73,6 +76,7 @@ export function GHEditSectionMetadata({
       <GHEditSectionLabelsColumn
         sidebar={sidebar}
         localLabels={localLabels}
+        labelColors={labelColors}
         repoLabels={repoLabels}
         repositoryLabelsUrl={repositoryLabelsUrl}
         isPending={isLabelsPending}

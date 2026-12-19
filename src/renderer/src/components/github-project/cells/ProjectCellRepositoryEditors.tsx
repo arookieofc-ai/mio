@@ -1,5 +1,7 @@
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import React, { useMemo, useState } from 'react'
+import { Check } from 'lucide-react'
+import { GitHubLabelColorDot } from '@/components/github/github-label-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   useRepoAssigneesBySlug,
@@ -8,6 +10,7 @@ import {
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { GitHubProjectRow } from '../../../../../shared/github/projects/project-types'
+import { getGitHubLabelColor } from '../../../../../shared/github/work-items/label-colors'
 import { EmptyProjectCell, ProjectLabelChip, ProjectUserChip } from './ProjectCellValueEditors'
 
 type RepositoryEditorProps = {
@@ -110,7 +113,7 @@ export function ProjectLabelsCell({
   sourceTarget,
   onEditLabels
 }: RepositoryEditorProps & {
-  onEditLabels?: (add: string[], remove: string[]) => void
+  onEditLabels?: (add: string[], remove: string[], labelColors?: Record<string, string>) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const labels = row.content.labels
@@ -158,17 +161,23 @@ export function ProjectLabelsCell({
           {owner && repo && !metadata.loading
             ? metadata.data.map((name) => {
                 const selected = labels.some((label) => label.name === name)
+                const color = getGitHubLabelColor(metadata.labelColors, name)
                 return (
                   <button
                     key={name}
                     type="button"
                     className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted/50"
                     onClick={() =>
-                      selected ? onEditLabels?.([], [name]) : onEditLabels?.([name], [])
+                      selected
+                        ? onEditLabels?.([], [name])
+                        : onEditLabels?.([name], [], color ? { [name]: color } : undefined)
                     }
                   >
-                    <SelectionDot selected={selected} />
-                    {name}
+                    <Check
+                      className={cn('size-3 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
+                    />
+                    <GitHubLabelColorDot color={color} />
+                    <span className="min-w-0 truncate">{name}</span>
                   </button>
                 )
               })

@@ -243,6 +243,7 @@ export function TaskPageGitHubIssueDialog({
             />
             <GitHubIssueLabelSelector
               labels={newIssueRepoLabels.data}
+              labelColors={newIssueRepoLabels.labelColors}
               selectedLabels={newIssueLabels}
               loading={newIssueRepoLabels.loading}
               error={newIssueRepoLabels.error}

@@ -1,5 +1,6 @@
 import { defineMethod } from '../../../core'
 import {
+  RepoLabelsParams,
   RepoSelector,
   RepoWithGitHubAccountExpectation
 } from '../../../../../../shared/rpc-contract/github/github-repo-target-params'
@@ -60,14 +61,14 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
   defineMethod({
     name: 'github.listLabels',
     permission: 'workspace',
-    params: RepoWithGitHubAccountExpectation,
+    params: RepoLabelsParams,
     handler: async (params, { runtime }) =>
-      params.expectedGhAccount !== undefined
-        ? runtime.listRepoLabels(params.repo, params.ownerRepo, params.expectedGhAccount)
-        : runtime.listRepoLabels(
-            params.repo,
-            ...(params.ownerRepo ? ([params.ownerRepo] as const) : ([] as const))
-          )
+      runtime.listRepoLabels(
+        params.repo,
+        params.ownerRepo,
+        params.expectedGhAccount,
+        params.includeColors
+      )
   }),
   defineMethod({
     name: 'github.listAssignableUsers',

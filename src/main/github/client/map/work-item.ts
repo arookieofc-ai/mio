@@ -26,7 +26,7 @@ function openBlockerCountFromUnknown(item: Record<string, unknown>): number | un
       : 'blockedBy' in summary
         ? summary.blockedBy
         : undefined
-  return typeof count === 'number' && count > 0 ? count : undefined
+  return typeof count === 'number' && Number.isSafeInteger(count) && count > 0 ? count : undefined
 }
 
 function commonWorkItemFields(item: Record<string, unknown>) {
@@ -49,7 +49,7 @@ export function mapIssueWorkItem(
     type: 'issue',
     number: Number(item.number),
     title: String(item.title ?? ''),
-    state: String(item.state ?? 'open') === 'closed' ? 'closed' : 'open',
+    state: String(item.state ?? 'open').toLowerCase() === 'closed' ? 'closed' : 'open',
     ...commonWorkItemFields(item),
     ...(typeof item.comments === 'number' ? { commentCount: item.comments } : {}),
     ...(item.assignees !== undefined ? { assignees: usersFromUnknown(item.assignees) } : {}),

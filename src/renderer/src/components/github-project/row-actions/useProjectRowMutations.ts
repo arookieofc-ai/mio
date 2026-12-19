@@ -29,12 +29,17 @@ export function useProjectRowMutations(currentCacheKey: string | null) {
     [currentCacheKey, patchProjectIssueOrPr]
   )
   const editLabels = useCallback(
-    async (row: GitHubProjectRow, add: string[], remove: string[]) => {
+    async (
+      row: GitHubProjectRow,
+      add: string[],
+      remove: string[],
+      labelColors?: Record<string, string>
+    ) => {
       if (!currentCacheKey) {
         return
       }
       const result = await patchProjectIssueOrPr(currentCacheKey, row.id, {
-        ...(add.length ? { addLabels: add } : {}),
+        ...(add.length ? { addLabels: add, labelColors } : {}),
         ...(remove.length ? { removeLabels: remove } : {})
       })
       if (!result.ok) {

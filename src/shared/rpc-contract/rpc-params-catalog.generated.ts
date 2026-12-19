@@ -842,7 +842,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'github.listAssignableUsers': Schema100.RepoWithGitHubAccountExpectation,
   'github.listBindableAccounts': Schema101.BindableAccounts,
   'github.listIssues': Schema98.IssuesList,
-  'github.listLabels': Schema100.RepoWithGitHubAccountExpectation,
+  'github.listLabels': Schema100.RepoLabelsParams,
   'github.listWorkItems': Schema98.WorkItemsList,
   'github.markAllNotificationsRead': Schema99.MarkAllNotificationsRead,
   'github.markNotificationDone': Schema99.NotificationThread,

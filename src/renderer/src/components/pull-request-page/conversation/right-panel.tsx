@@ -1,10 +1,11 @@
 import React from 'react'
 import type { GitHubAssignableUser } from '../../../../../shared/github/pull-requests/pull-request-types'
+import { getGitHubLabelColor } from '../../../../../shared/github/work-items/label-colors'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
 import type { PullRequestPageProjectOrigin } from '../page-types'
 import { PRAssigneesPanel } from '@/components/github/PRAssigneesPanel'
-import { Badge } from '@/components/ui/badge'
+import { GitHubLabelChip } from '@/components/github/github-label-chip'
 import { useTranslate } from '@/i18n/use-translate'
 import { PRReviewersPanel } from '../reviewers/panel'
 
@@ -52,9 +53,11 @@ export function ConversationRightPanel({
           <ul className="flex flex-wrap gap-1.5">
             {item.labels.map((label) => (
               <li key={label} className="min-w-0">
-                <Badge variant="outline" className="max-w-full wrap-anywhere whitespace-normal">
-                  {label}
-                </Badge>
+                <GitHubLabelChip
+                  name={label}
+                  color={getGitHubLabelColor(item.labelColors, label)}
+                  className="max-w-full wrap-anywhere whitespace-normal px-2 text-xs"
+                />
               </li>
             ))}
           </ul>
