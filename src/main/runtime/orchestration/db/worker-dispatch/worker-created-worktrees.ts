@@ -1,8 +1,13 @@
 import {
   WORKER_SETTLED_STATES,
-  type WorkerTerminalReleaseState
+  type WorkerTerminalResourceRow
 } from '../../terminal-authority/release/worker-terminal-ownership'
-import type { WorkerDispatchState } from '../orchestration-records'
+import type { DispatchStatus, WorkerDispatchState } from '../orchestration-records'
+import {
+  beginLifecycleWriteTransaction,
+  commitLifecycleWriteTransaction,
+  rollbackLifecycleWriteTransaction
+} from '../lifecycle-transition'
 import { dispatchCompletionEpoch } from '../dispatch-context/dispatch-completion-epoch'
 import type { OrchestrationDb } from '../orchestration-db'
 import { parseWorkerTerminalPriorOwnerIds } from '../pane-key-match'
@@ -23,20 +28,55 @@ type WorkerWorktreeUseRow = {
   terminal_handle: string | null
 }
 
-type WorkerTerminalRow = {
-  origin_dispatch_id: string
-  owner_dispatch_id: string
-  prior_owner_dispatch_ids: string
-  created_at: string
-  host_scope: string | null
-  worktree_id: string | null
-  release_state: WorkerTerminalReleaseState
+type WorkerTerminalRow = Pick<
+  WorkerTerminalResourceRow,
+  | 'origin_dispatch_id'
+  | 'owner_dispatch_id'
+  | 'prior_owner_dispatch_ids'
+  | 'created_at'
+  | 'host_scope'
+  | 'worktree_id'
+  | 'release_state'
+  | 'ownership_state'
+  | 'retained_reason'
+> & {
+  worker_state: WorkerDispatchState | null
+  remote_state: WorkerDispatchState | null
+  context_status: DispatchStatus | null
+}
+
+// Mio never closes external terminals. Their owners must settle before cleanup can proceed.
+function isSettledExternalTerminal(row: WorkerTerminalRow): boolean {
+  return (
+    row.ownership_state === 'external' &&
+    row.release_state === 'not_requested' &&
+    row.retained_reason === 'external_terminal' &&
+    (row.worker_state !== null || row.remote_state !== null) &&
+    (row.worker_state === null || WORKER_SETTLED_STATES.includes(row.worker_state)) &&
+    (row.remote_state === null || WORKER_SETTLED_STATES.includes(row.remote_state)) &&
+    (row.context_status === null ||
+      row.context_status === 'completed' ||
+      row.context_status === 'failed' ||
+      row.context_status === 'circuit_broken')
+  )
 }
 
 /** Workspaces a worker start created, keyed by worktree id. Reused workspaces are never listed. */
 export function listWorkerCreatedWorktrees(
   db: OrchestrationDb
 ): Map<string, WorkerCreatedWorktree> {
+  const transaction = beginLifecycleWriteTransaction(db.db, 'worker_created_worktrees', 'read')
+  try {
+    const result = readWorkerCreatedWorktrees(db)
+    commitLifecycleWriteTransaction(db.db, transaction)
+    return result
+  } catch (error) {
+    rollbackLifecycleWriteTransaction(db.db, transaction)
+    throw error
+  }
+}
+
+function readWorkerCreatedWorktrees(db: OrchestrationDb): Map<string, WorkerCreatedWorktree> {
   // Local workers live in worker_dispatches; on a federated worker's host they live in remote_dispatch_attachments.
   // A worker still starting in an existing workspace has only its resolved target, not worktree_id yet.
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the query selects exactly these columns.
@@ -93,9 +133,13 @@ function readWorkerTerminals(db: OrchestrationDb): {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the query selects exactly these columns.
   const rows = db.db
     .prepare(
-      `SELECT origin_dispatch_id, owner_dispatch_id, prior_owner_dispatch_ids, created_at,
-              host_scope, worktree_id, release_state
-         FROM worker_terminal_resources`
+      `SELECT t.origin_dispatch_id, t.owner_dispatch_id, t.prior_owner_dispatch_ids, t.created_at,
+              t.host_scope, t.worktree_id, t.release_state, t.ownership_state, t.retained_reason,
+              w.state AS worker_state, r.state AS remote_state, d.status AS context_status
+         FROM worker_terminal_resources AS t
+         LEFT JOIN worker_dispatches AS w ON t.ownership_state = 'external' AND w.dispatch_id = t.owner_dispatch_id
+         LEFT JOIN remote_dispatch_attachments AS r ON t.ownership_state = 'external' AND r.dispatch_id = t.owner_dispatch_id
+         LEFT JOIN dispatch_contexts AS d ON t.ownership_state = 'external' AND d.id = t.owner_dispatch_id`
     )
     .all() as WorkerTerminalRow[]
   const terminals = {
@@ -119,7 +163,7 @@ function readWorkerTerminals(db: OrchestrationDb): {
     // Includes a terminal placed in the workspace before its dispatch recorded the workspace.
     if (row.worktree_id !== null && row.release_state === 'released') {
       terminals.releasedWorktreeIds.add(row.worktree_id)
-    } else if (row.worktree_id !== null) {
+    } else if (row.worktree_id !== null && !isSettledExternalTerminal(row)) {
       terminals.heldWorktreeIds.add(row.worktree_id)
     }
   }

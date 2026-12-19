@@ -27,7 +27,8 @@ export async function reserveGroupTurns(
   completed: Awaited<ReturnType<typeof completedGroupReplies>>
 }> {
   const page = groups.store.roomMessages(group.id, threadId, 40)
-  const completed = await completedGroupReplies(groups, page)
+  const neverReached = new Set<string>()
+  const completed = await completedGroupReplies(groups, page, neverReached)
   // Remote answers are merged after that read, so one that arrived during it is in this context.
   const history = collectRemoteAnswers(groups, page)
   const contexts = new Map<string, string>()
@@ -38,7 +39,7 @@ export async function reserveGroupTurns(
       return []
     }
     const operationId = operationIdOf(botId) ?? mintAgentSessionOperationId(Date.now())
-    contexts.set(operationId, botGroupContext(history, completed, member))
+    contexts.set(operationId, botGroupContext(history, completed, member, neverReached))
     const { name: botName, avatar, avatarColor, avatarOutfit, agent } = bot
     return [
       {

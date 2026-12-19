@@ -103,7 +103,11 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
     meta?: TerminalTitleFactMeta,
     /** `statusOnly`: no title was observed, so title evidence, clocks and display stay as they are.
      *  `status`: the agent reported its status some other way, so the title is not classified. */
-    { statusOnly = false, status }: { statusOnly?: boolean; status?: AgentStatus } = {}
+    {
+      statusOnly = false,
+      status,
+      deliverPendingMail = true
+    }: { statusOnly?: boolean; status?: AgentStatus; deliverPendingMail?: boolean } = {}
   ): boolean {
     if (meta?.staleWorkingTitleClear) {
       return this.applyStaleWorkingTitleClear(ptyId, rawTitle, normalizedTitle)
@@ -230,7 +234,7 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
       leaf.lastAgentStatus = agentStatus
       leaf.lastAgentStatusObservedLive = true
     }
-    if (ptyInputEdge) {
+    if (ptyInputEdge && deliverPendingMail) {
       this.deliverPendingMessagesForPty(ptyId)
     }
     return ptyRecordChanged

@@ -23,6 +23,12 @@ import { isMailboxTerminalTakingInput } from '../../orchestration/mailbox/routin
 import type { MailboxDeliveryHold } from '../../orchestration/mailbox/delivery-hold/mailbox-delivery-hold'
 import { tuiAgentDisplayName } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { receiptMailboxOwnershipHold } from '../../orchestration/mailbox/delivery-hold/receipt-mailbox-ownership'
+import {
+  hasQuietStatuslessComposer,
+  isStatuslessPty,
+  prepareUnverifiedStatuslessMail,
+  StatuslessAgentDiscoveryRetries
+} from './statusless-agent-mail-readiness'
 
 const DIALOG_HOLD_RECHECK_MS = 2000
 const CORROBORATED_HOLDS: ReadonlySet<MailboxDeliveryHold['kind']> = new Set([
@@ -33,7 +39,9 @@ const CORROBORATED_HOLDS: ReadonlySet<MailboxDeliveryHold['kind']> = new Set([
 ])
 
 export abstract class MioRuntimeWithResolveExitWaiters extends MioRuntimeWithBindPtyIncarnationHandle {
+  private readonly statuslessDiscoveryRetries = new StatuslessAgentDiscoveryRetries()
   protected resolvePtyExitWaiters(pty: RuntimePtyWorktreeRecord, ptyId: string): void {
+    this.statuslessDiscoveryRetries.reset(ptyId)
     for (const waiter of this.terminalWaiters.forPty(ptyId)) {
       if (waiter.condition === 'exit') {
         this.terminalWaiters.resolve(waiter, buildPtyTerminalWaitResult(waiter.handle, 'exit', pty))
@@ -82,6 +90,9 @@ export abstract class MioRuntimeWithResolveExitWaiters extends MioRuntimeWithBin
 
   /** Point a terminal at its mail once it takes input and is settled; refusal re-arms the recheck. */
   protected deliverPendingMessagesForPty(ptyId: string): void {
+    prepareUnverifiedStatuslessMail(ptyId, this.statuslessMailAdmissionDeps(), false, () =>
+      this.deliverPendingMessagesForPty(ptyId)
+    )
     const terminal = this.getOrchestrationMailboxTerminal(ptyId)
     if (
       terminal &&
@@ -89,6 +100,45 @@ export abstract class MioRuntimeWithResolveExitWaiters extends MioRuntimeWithBin
       this.checkDeliverySettledAndArmRecheck(ptyId)
     ) {
       this.orchestrationMailboxNotifications.deliverForTerminal(terminal)
+    }
+  }
+
+  override deliverPendingMessagesForHandle(
+    handle: string,
+    reservedTypes?: ReadonlySet<string>
+  ): void {
+    const terminal = this.orchestrationMailboxDeliveryTarget.resolveTerminal(handle)
+    if (terminal) {
+      prepareUnverifiedStatuslessMail(
+        terminal.ptyId,
+        this.statuslessMailAdmissionDeps(),
+        true,
+        () => this.deliverPendingMessagesForPty(terminal.ptyId)
+      )
+    }
+    super.deliverPendingMessagesForHandle(handle, reservedTypes)
+  }
+
+  private statuslessMailAdmissionDeps() {
+    return {
+      getPty: (ptyId: string) => this.ptysById.get(ptyId),
+      getPaneTerminalAgent: (ptyId: string) => this.getPaneTerminalAgent(ptyId),
+      readCaughtUpRuledScreen: (ptyId: string) => this.readCaughtUpRuledScreen(ptyId),
+      tuiIdleEvidenceSource: this.tuiIdleEvidenceSource,
+      hasDeliverableMail: (ptyId: string) => {
+        const terminal = this.getOrchestrationMailboxTerminal(ptyId)
+        return !!terminal && this.orchestrationMailboxNotifications.hasDeliverableMail(terminal)
+      },
+      refreshForegroundAgent: (ptyId: string) => this.ptyForegroundAgent.refresh(ptyId),
+      isAgentSettledForDelivery: (ptyId: string) => this.isAgentSettledForDelivery(ptyId),
+      markLiveIdleWithoutDelivering: (ptyId: string, title: string) =>
+        void this.applyTrackedPtyTitle(ptyId, title, title, undefined, {
+          statusOnly: true,
+          status: 'idle',
+          deliverPendingMail: false
+        }),
+      armDeliveryRecheck: (ptyId: string) => this.armDeliveryRecheck(ptyId),
+      discoveryRetries: this.statuslessDiscoveryRetries
     }
   }
 
@@ -108,6 +158,7 @@ export abstract class MioRuntimeWithResolveExitWaiters extends MioRuntimeWithBin
       clearTimeout(timer)
       this.deliveryRecheckTimersByPtyId.delete(ptyId)
     }
+    this.statuslessDiscoveryRetries.reset(ptyId)
   }
 
   private armDeliveryRecheck(ptyId: string): void {
@@ -159,11 +210,17 @@ export abstract class MioRuntimeWithResolveExitWaiters extends MioRuntimeWithBin
     if (notRead) {
       return notRead
     }
+    const pty = this.ptysById.get(terminal.ptyId)
+    const takingInput =
+      isMailboxTerminalTakingInput(terminal) ||
+      (!!pty &&
+        isStatuslessPty(pty) &&
+        hasQuietStatuslessComposer(pty, this.statuslessMailAdmissionDeps()))
     const refusal = this.deliveryRefusal(terminal.ptyId)
     if (refusal === 'no-terminal') {
       return null
     }
-    if (isMailboxTerminalTakingInput(terminal)) {
+    if (takingInput) {
       return refusal
     }
     // Without live status, only holds Mio read on screen or from the agent stay true once status arrives.
