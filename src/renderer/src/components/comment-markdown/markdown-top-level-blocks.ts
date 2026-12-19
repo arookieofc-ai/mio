@@ -69,6 +69,15 @@ function wholeDocument(source: string, literalMath = false): MarkdownBlockSplit 
   return { source, blocks: [{ start: 0, line: 1, text: source, literalMath }], whole: true }
 }
 
+function endsBeforeBlankLine(block: MarkdownBlock): boolean {
+  const paragraph = block.tree?.children[0]
+  if (paragraph?.type !== 'paragraph' || block.tree?.children.length !== 1) {
+    return false
+  }
+  const end = paragraph.position?.end.offset
+  return end !== undefined && /^\r?\n[ \t]*\r?\n/.test(block.text.slice(end))
+}
+
 export function splitMarkdownTopLevelBlocks(
   source: string,
   previous: MarkdownBlockSplit | null,
@@ -84,10 +93,11 @@ export function splitMarkdownTopLevelBlocks(
   }
   // A sliced, indented opener must retain the original discovery context.
   const last = grewFromPrevious ? previous.blocks.at(-1) : undefined
+  const preceding = grewFromPrevious ? previous.blocks.at(-UNSETTLED_BLOCKS) : undefined
   let unsettled =
     parse &&
-    grewFromPrevious &&
-    previous.blocks.at(-UNSETTLED_BLOCKS)?.closedFence &&
+    preceding &&
+    (preceding.closedFence || endsBeforeBlankLine(preceding)) &&
     last &&
     source[last.start - 1] === '\n'
       ? 1
@@ -109,6 +119,9 @@ export function splitMarkdownTopLevelBlocks(
     chatMathCodeFences(tree, tail)
   }
   if (reachesAcrossBlocks(tree, rendersAsText)) {
+    if (parse && base > 0) {
+      return splitMarkdownTopLevelBlocks(source, null, math, parse, canReuse, rendersAsText)
+    }
     const whole = wholeDocument(source, math && hasLiteralMath(tree))
     return parse && base === 0 ? { ...whole, blocks: [{ ...whole.blocks[0], tree }] } : whole
   }

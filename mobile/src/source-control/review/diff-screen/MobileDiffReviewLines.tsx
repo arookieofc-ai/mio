@@ -46,9 +46,19 @@ const CODE_END_PADDING = 10
 const NOTES_WIDTH = 40
 
 function lineColumns(text: string): number {
+  if (!/[\t\uD800-\uDBFF]/.test(text)) {
+    return text.length
+  }
   let columns = 0
-  for (const char of text) {
-    columns = char === '\t' ? (Math.floor(columns / TAB_COLUMNS) + 1) * TAB_COLUMNS : columns + 1
+  for (let index = 0; index < text.length; index++) {
+    if (text[index] === '\t') {
+      columns += TAB_COLUMNS - (columns % TAB_COLUMNS)
+    } else {
+      columns++
+      if (text.codePointAt(index)! > 0xffff) {
+        index++
+      }
+    }
   }
   return columns
 }
@@ -110,15 +120,18 @@ export function MobileDiffReviewLines({
   // Long lines run on one line and the whole file scrolls sideways, so every row is as wide as the longest.
   const [charWidth, setCharWidth] = useState(0)
   const [viewportWidth, setViewportWidth] = useState(0)
-  const { numberWidth, codeColumns } = useMemo(() => {
+  const { digits, codeColumns } = useMemo(() => {
     let digits = 1
     let columns = 0
     for (const line of lines) {
       digits = Math.max(digits, String(line.newLineNumber ?? line.oldLineNumber ?? '').length)
-      columns = Math.max(columns, lineColumns(line.text))
+      if (Platform.OS === 'web') {
+        columns = Math.max(columns, lineColumns(line.text))
+      }
     }
-    return { numberWidth: mobileDiffReviewNumberWidth(digits, charWidth), codeColumns: columns }
-  }, [charWidth, lines])
+    return { digits, codeColumns: columns }
+  }, [lines])
+  const numberWidth = mobileDiffReviewNumberWidth(digits, charWidth)
   const gutterWidth = mobileDiffReviewGutterWidth(numberWidth)
   const rowFrame: ViewStyle =
     Platform.OS === 'web' && charWidth > 0

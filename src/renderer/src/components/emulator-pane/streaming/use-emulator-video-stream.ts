@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { createEmulatorVideoPainter } from './emulator-video-painter'
 
 type VideoFrameMessage = {
   streamId: string
@@ -97,25 +98,16 @@ export function useEmulatorVideoStream(
     let unsubMeta: (() => void) | undefined
     let unsubFrame: (() => void) | undefined
     let unsubEnd: (() => void) | undefined
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d') ?? null
-    if (canvas) {
-      const context = canvas.getContext('2d')
-      context?.clearRect(0, 0, canvas.width, canvas.height)
-    }
+    const painter = createEmulatorVideoPainter(canvasRef.current, reportSize)
 
     const decoder = new DecoderCtor({
       output: (frame) => {
-        if (!disposed && ctx && canvas) {
-          clearFirstFrameTimeout()
-          if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
-            canvas.width = frame.displayWidth
-            canvas.height = frame.displayHeight
-          }
-          reportSize(frame.displayWidth, frame.displayHeight)
-          ctx.drawImage(frame, 0, 0)
+        if (disposed || !painter) {
+          frame.close()
+          return
         }
-        frame.close()
+        clearFirstFrameTimeout()
+        painter.present(frame)
       },
       error: (err) => fatal(err.message)
     })
@@ -168,6 +160,7 @@ export function useEmulatorVideoStream(
         return
       }
       stopStream()
+      painter?.discard()
       decoder.reset()
       configured = false
       waitingForKeyFrame = true
@@ -181,6 +174,7 @@ export function useEmulatorVideoStream(
         return
       }
       disposed = true
+      painter?.discard()
       clearFirstFrameTimeout()
       unsubMeta?.()
       unsubFrame?.()
@@ -223,6 +217,7 @@ export function useEmulatorVideoStream(
         // serve-sim sends a new avcC description whenever its encoder restarts, e.g. on resize.
         try {
           if (configured) {
+            painter?.discard()
             decoder.reset()
           }
           decoder.configure({

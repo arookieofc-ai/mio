@@ -28,6 +28,7 @@ export function MobilePanZoomImage({
   const [loaded, setLoaded] = useState<{ uri: string; size: PanZoomSize } | null>(null)
   const content = size ?? (loaded?.uri === uri ? loaded.size : null)
   const panZoom = useMobilePanZoom(content, upscale, insets)
+  const vector = size !== null || upscale
 
   const onLoad = (event: SyntheticEvent<HTMLImageElement>): void => {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget
@@ -48,10 +49,9 @@ export function MobilePanZoomImage({
           content && panZoom.offset
             ? {
                 ...IMAGE_STYLE,
-                left: panZoom.offset.x,
-                top: panZoom.offset.y,
-                width: content.width * panZoom.scale,
-                height: content.height * panZoom.scale
+                width: vector ? content.width * panZoom.scale : content.width,
+                height: vector ? content.height * panZoom.scale : content.height,
+                transform: `translate3d(${panZoom.offset.x}px, ${panZoom.offset.y}px, 0) scale(${vector ? 1 : panZoom.scale})`
               }
             : HIDDEN_IMAGE_STYLE
         }
@@ -70,6 +70,13 @@ const CANVAS_STYLE = {
   userSelect: 'none'
 } as const
 
-const IMAGE_STYLE = { position: 'absolute', maxWidth: 'none', pointerEvents: 'none' } as const
+const IMAGE_STYLE = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  transformOrigin: '0 0',
+  maxWidth: 'none',
+  pointerEvents: 'none'
+} as const
 
 const HIDDEN_IMAGE_STYLE = { ...IMAGE_STYLE, visibility: 'hidden' } as const
