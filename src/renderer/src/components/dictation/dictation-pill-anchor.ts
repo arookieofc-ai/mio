@@ -1,8 +1,17 @@
 import { useLayoutEffect, useState } from 'react'
+import {
+  getDictationComposerElement,
+  subscribeDictationComposerTargets
+} from './dictation-composer-registry'
 import type { DictationInsertionTarget } from './dictation-insertion-target'
 
 /** The pane the words go to; the pill floats over its bottom edge, or just above a chat composer. */
-export type DictationPillAnchor = { element: HTMLElement; placement: 'over' | 'above' }
+export type DictationPillAnchor = {
+  element: HTMLElement
+  placement: 'over' | 'above'
+  resolve?: () => HTMLElement | null
+  subscribe?: (onChange: () => void) => () => void
+}
 
 /** Fixed-position box: `left` is the pill's centre, `bottom` its distance from the window's bottom edge. */
 type DictationPillBox = { left: number; bottom: number; width: number }
@@ -16,6 +25,14 @@ export function dictationPillAnchorFor(
   target: DictationInsertionTarget | null
 ): DictationPillAnchor | null {
   if (target?.kind === 'composer') {
+    if (target.scopeKey) {
+      return {
+        element: target.root,
+        placement: 'above',
+        resolve: () => getDictationComposerElement(target.scopeKey ?? ''),
+        subscribe: subscribeDictationComposerTargets
+      }
+    }
     return { element: target.root, placement: 'above' }
   }
   if (target?.kind === 'terminal') {
@@ -24,8 +41,10 @@ export function dictationPillAnchorFor(
   return null
 }
 
-function readPillBox(anchor: DictationPillAnchor): DictationPillBox | null {
-  const { element, placement } = anchor
+function readPillBox(
+  element: HTMLElement,
+  placement: DictationPillAnchor['placement']
+): DictationPillBox | null {
   if (!element.isConnected || !element.checkVisibility({ visibilityProperty: true })) {
     return null
   }
@@ -41,6 +60,35 @@ function readPillBox(anchor: DictationPillAnchor): DictationPillBox | null {
   }
 }
 
+function observeAnchor(
+  anchor: DictationPillAnchor,
+  onBoxChange: (box: DictationPillBox | null) => void
+): () => void {
+  let observed: HTMLElement | null = null
+  const observer = new ResizeObserver(update)
+
+  function update(): void {
+    const element = anchor.resolve?.() ?? anchor.element
+    if (element !== observed) {
+      observer.disconnect()
+      observed = element
+      if (element) {
+        observer.observe(element)
+      }
+    }
+    onBoxChange(element ? readPillBox(element, anchor.placement) : null)
+  }
+
+  const unsubscribe = anchor.subscribe?.(update)
+  update()
+  window.addEventListener('resize', update)
+  return () => {
+    unsubscribe?.()
+    observer.disconnect()
+    window.removeEventListener('resize', update)
+  }
+}
+
 /** Follows the anchor pane's size; once it's hidden or gone, null puts the pill at the window's bottom centre. */
 export function useDictationPillBox(anchor: DictationPillAnchor | null): DictationPillBox | null {
   const [box, setBox] = useState<DictationPillBox | null>(null)
@@ -49,15 +97,7 @@ export function useDictationPillBox(anchor: DictationPillAnchor | null): Dictati
       setBox(null)
       return
     }
-    const update = (): void => setBox(readPillBox(anchor))
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(anchor.element)
-    window.addEventListener('resize', update)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', update)
-    }
+    return observeAnchor(anchor, setBox)
   }, [anchor])
   return box
 }

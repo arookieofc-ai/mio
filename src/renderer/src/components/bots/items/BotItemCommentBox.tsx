@@ -7,6 +7,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } fro
 import { ArrowUp } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useLatestHandler } from '@/lib/use-latest-handler'
+import { useSendAfterDictation } from '../../dictation/use-dictation-queued-send'
 import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { NativeChatComposerPrimaryButton } from '../../native-chat/composer/controls/NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from '../../native-chat/composer/controls/NativeChatAttachButton'
@@ -42,7 +43,6 @@ import {
   useBotItemCommentBoxHandle,
   type BotItemCommentBoxHandle
 } from './use-bot-item-comment-box-handle'
-
 export type { BotItemCommentBoxHandle }
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItemReplyMarkState } from '../../../../../shared/bots/bot-item-reply-target'
@@ -63,10 +63,8 @@ import {
   useBotItemCommentAttachments,
   type BotItemCommentAttachTarget
 } from './use-bot-item-comment-attachments'
-
 const NO_TARGET = () => null
 const NO_REPLY_MARK: BotItemReplyMarkState = { hidden: false, hide: () => {}, show: () => {} }
-
 type BotItemCommentBoxProps = Parameters<typeof BotItemCommentField>[0]
 
 export function BotItemCommentBox(props: BotItemCommentBoxProps): React.JSX.Element {
@@ -228,16 +226,18 @@ function BotItemCommentField({
   const layout = useBotItemCommentStacked(draft, field, reply.crowded, leads)
   const caretToEnd = useBotItemCommentBoxHandle(ref, {
     scopeKey,
+    box,
     input: () => input.current,
     composer,
     reply,
-    setDraft
+    setDraft,
+    isComposing: ime.isComposing
   })
   // The thumbnails' order numbers their pills, as in chat.
   const imageRow = useMemo(() => images.map(({ id }) => id), [images])
   const pending = images.some((image) => image.pending) || attachments.pastedTextSaving
   const empty = !draft.trim() && images.length === 0
-  const send = (): void => {
+  const sendComment = (): void => {
     const submitted = readNativeChatComposerDraft(scopeKey)
     const cleared = !submitted.text.trim() && submitted.images.length === 0
     if (empty || pending || mentions.sendHeld || cleared) {
@@ -268,6 +268,7 @@ function BotItemCommentField({
     }
     setNotice(null)
   }
+  const send = useSendAfterDictation(box, sendComment, scopeKey)
   // Stable identities let the memoized editor skip the per-keystroke render, as in chat.
   const editorChange = useLatestHandler((node: NativeChatComposerInput) => {
     shown.current = node.value
@@ -424,7 +425,7 @@ function BotItemCommentField({
           <NativeChatComposerPrimaryButton
             aria-label={t('bots.items.comment.submit', 'Comment')}
             disabled={empty || pending || mentions.sendHeld}
-            onClick={send}
+            onClick={() => send()}
           >
             <ArrowUp className="size-4" />
           </NativeChatComposerPrimaryButton>
