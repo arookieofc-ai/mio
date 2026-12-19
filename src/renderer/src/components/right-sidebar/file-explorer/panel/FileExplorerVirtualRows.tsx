@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { dirname } from '@/lib/path'
+import { useAppStore } from '@/store/index'
+import { selectFileExplorerRowLayout } from '../../file-explorer-row-layout'
 import { cn } from '@/lib/class-names'
 import type { GitFileStatus } from '../../../../../../shared/git/status/git-status-types'
 import { FileExplorerRow } from './FileExplorerRow'
@@ -150,6 +152,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
     nativeDropTargetDir
   } = props
 
+  const layout = useAppStore(selectFileExplorerRowLayout)
   const [outlineKey, setOutlineKey] = useState<string | null>(null)
   const [comparison, setComparison] = useState<
     (FileExplorerComparisonRequest & { kind: FileExplorerComparisonKind }) | null
@@ -179,7 +182,10 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
     resolveFileExplorerDragSourceOwner(rowProjection, dirCache, paths)
 
   return (
-    <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+    <div
+      className="relative my-2 w-full in-data-[islands]:mt-0.5"
+      style={{ height: `${virtualizer.getTotalSize()}px` }}
+    >
       {comparison &&
         comparison.worktreeId === sourceWorkspaceId &&
         comparison.root === workspaceRoot && (
@@ -220,6 +226,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
               style={{ transform: `translateY(${vItem.start}px)` }}
             >
               <InlineInputRow
+                layout={layout}
                 depth={inlineDepth - displayDepthOffset}
                 inlineInput={inlineInput!}
                 onSubmit={handleInlineSubmit}
@@ -266,6 +273,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
             style={{ transform: `translateY(${vItem.start}px)` }}
           >
             <FileExplorerRow
+              layout={layout}
               displayDepthOffset={displayDepthOffset}
               highlightedGuideLevel={
                 branchPrefix && normalizedRelativePath.startsWith(branchPrefix)
@@ -368,6 +376,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
             {showOutline && sourceWorkspaceId && workspaceRoot && (
               <FileExplorerFileOutline
                 key={fileOutlineKey}
+                layout={layout}
                 node={n}
                 worktreeId={sourceWorkspaceId}
                 root={workspaceRoot}

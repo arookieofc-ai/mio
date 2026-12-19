@@ -27,14 +27,16 @@ import type { Worktree } from '../../../../../../shared/worktree/types'
 export function FileExplorerOpenFiles({
   workspace,
   rootPath,
-  hidden
+  hidden,
+  defaultOpen = false
 }: {
   workspace: Worktree
   rootPath: string
   hidden: boolean
+  defaultOpen?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const { activeEditorTabId, folderWorkspaces, openFiles, tabs, worktreesByRepo } = useAppStore(
     useShallow((state) => ({
       activeEditorTabId: state.getActiveTab(workspace.id)?.id,

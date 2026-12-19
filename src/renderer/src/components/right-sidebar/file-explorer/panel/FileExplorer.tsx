@@ -21,14 +21,13 @@ import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
 import { getVisibleFileExplorerWorktreePath } from '../navigation/file-explorer-reset'
 import { FileExplorerBackgroundMenu } from './FileExplorerBackgroundMenu'
 import { FileExplorerFilesTreePane } from '../tree/FileExplorerFilesTreePane'
-import { FileExplorerNameFilter } from './FileExplorerNameFilter'
+import { getSelectedFolderExpansion } from '../tree/file-explorer-subfolder-expansion'
+import { useFileExplorerProjectView } from './FileExplorerProjectMenu'
 import { handleFileExplorerNameFilterKey } from './file-explorer-name-filter-keyboard'
 import { FileExplorerOpenFiles } from './FileExplorerOpenFiles'
 import { FileExplorerLibraries } from '../libraries/FileExplorerLibraries'
-import { FileExplorerQueryStrip } from './FileExplorerQueryStrip'
-import { FileExplorerToolbar } from './FileExplorerToolbar'
-import { SearchFilters } from '../content-search/SearchFilters'
-import { SearchQueryRow } from '../content-search/SearchQueryRow'
+import { FileExplorerSearch } from './FileExplorerQueryStrip'
+import { FileExplorerToolbar, FileExplorerEmpty } from './FileExplorerToolbar'
 import { SearchResultsPane } from '../content-search/SearchResultsPane'
 import { useFileSearchPanel } from '../content-search/useFileSearchPanel'
 import {
@@ -49,12 +48,14 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { InlineInput } from '../mutations/file-explorer-inline-input-row'
 
-/** Coordinates scoped navigation while retaining the actual worktree root for file operations and runtime routing. */
-const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX.Element {
+type FileExplorerProps = { closeButton?: React.ReactNode }
+
+const FileExplorerFilesMemo = React.memo(function FileExplorerFiles({
+  closeButton
+}: FileExplorerProps): React.JSX.Element {
   const t = useTranslate()
   useUiLanguageRevision()
   const explorerView = useAppStore((s) => s.rightSidebarExplorerView)
-  const setRightSidebarExplorerView = useAppStore((s) => s.setRightSidebarExplorerView)
   const searchPanel = useFileSearchPanel(explorerView)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const runtimeEnvironmentId = useAppStore((s) =>
@@ -221,6 +222,14 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
     pathOwner: openInOwner
   })
   const { inlineInputState, rowScrolling } = paneState
+  const project = useFileExplorerProjectView({
+    repoName,
+    view: explorerView,
+    shellRef: rowScrolling.explorerShellRef,
+    viewportRef: paneState.scrollRef,
+    hasNameFilter,
+    clearFilter: handleClearNameFilter
+  })
   const rootChangeDisabled =
     Boolean(paneState.dragDrop.dragSourcePath) || paneState.dragDrop.isNativeDragOver
   const {
@@ -245,16 +254,7 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
   })
 
   if (!worktreePath) {
-    return (
-      <div className="flex h-full items-center justify-center text-[11px] text-muted-foreground px-4 text-center">
-        {explorerView === 'search'
-          ? t('auto.components.right.sidebar.Search.98c8435e36', 'Select a workspace to search')
-          : t(
-              'auto.components.right.sidebar.FileExplorer.79b1537dd3',
-              'Select a workspace to browse files'
-            )}
-      </div>
-    )
+    return <FileExplorerEmpty closeButton={closeButton} searching={!isFilesViewActive} />
   }
 
   return (
@@ -271,7 +271,9 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
               rowProjection,
               setNameFilterQuery,
               selection.setSingleSelectedPath,
-              rowScrolling.scrollToIndex
+              rowScrolling.scrollToIndex,
+              project.showFilter,
+              project.search.onClose
             )
           }
         }}
@@ -282,6 +284,19 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
       >
         <FileExplorerToolbar
           repoName={repoName}
+          projectMenu={project.menu}
+          closeButton={closeButton}
+          onExpand={
+            project.islands && isFilesViewActive && !hasNameFilter
+              ? getSelectedFolderExpansion(
+                  selectedNode,
+                  tree,
+                  rowProjection,
+                  expanded,
+                  paneState.handlers.handleClick
+                )
+              : undefined
+          }
           worktreePath={worktreePath}
           {...getRouteForLocalPathOpenOwner(openInOwner)}
           workspaceId={activeWorktreeId}
@@ -298,47 +313,28 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
         />
         {(activeWorktree?.isSparse || rootOptions) && (
           <FileExplorerScopeNotice
-            rootSelect={
-              isFilesViewActive && rootOptions
-                ? {
-                    options: rootOptions,
-                    value: rootChoice,
-                    onValueChange: rootNavigation.selectRoot,
-                    disabled: rootChangeDisabled,
-                    folderWorkspace: !activeRepoSupportsGit
-                  }
-                : null
-            }
-            returnRoot={rootNavigation.returnRoot}
-            onSelectRoot={rootNavigation.selectRoot}
+            navigation={rootNavigation}
+            folderWorkspace={!activeRepoSupportsGit}
             disabled={rootChangeDisabled}
             searching={!isFilesViewActive}
             sparse={!!activeWorktree?.isSparse}
           />
         )}
-        <FileExplorerQueryStrip view={explorerView} onSelectView={setRightSidebarExplorerView}>
-          {/* Keep query rows mounted to preserve input selection when switching modes. */}
-          <div className="relative min-h-8">
-            <div hidden={explorerView !== 'files'}>
-              <FileExplorerNameFilter
-                query={nameFilterQuery}
-                scopeLabel={rootOptions?.find((option) => option.value === rootChoice)?.label}
-                loading={nameFilterFiles.loading}
-                onQueryChange={setNameFilterQuery}
-                onClear={handleClearNameFilter}
-              />
-            </div>
-            <div hidden={explorerView !== 'search'}>
-              <SearchQueryRow {...searchPanel.queryRowProps} />
-            </div>
-            <div hidden={explorerView !== 'search'}>
-              <SearchFilters key={activeWorktreeId} {...searchPanel.filtersProps} />
-            </div>
-          </div>
-        </FileExplorerQueryStrip>
-        {activeWorktree && displayRootPath && (
+        <FileExplorerSearch
+          {...project.search}
+          searchPanel={searchPanel}
+          nameFilter={{
+            query: nameFilterQuery,
+            scopeLabel: rootOptions?.find((option) => option.value === rootChoice)?.label,
+            loading: nameFilterFiles.loading,
+            onQueryChange: setNameFilterQuery,
+            onClear: handleClearNameFilter
+          }}
+        />
+        {project.showOpenFiles && activeWorktree && displayRootPath && (
           <FileExplorerOpenFiles
             workspace={activeWorktree}
+            defaultOpen={project.islands}
             rootPath={displayRootPath}
             hidden={!visibleFilesWorktreePath || hasNameFilter}
           />
@@ -386,9 +382,10 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
             )}
           </div>
         </div>
-        {visibleFilesWorktreePath && !hasNameFilter && displayRootPath === worktreePath && (
-          <FileExplorerLibraries workspace={activeWorktree} />
-        )}
+        {project.showLibraries &&
+          visibleFilesWorktreePath &&
+          !hasNameFilter &&
+          displayRootPath === worktreePath && <FileExplorerLibraries workspace={activeWorktree} />}
       </div>
 
       <FileExplorerBackgroundMenu
@@ -404,12 +401,12 @@ const FileExplorerFilesMemo = React.memo(function FileExplorerFiles(): React.JSX
   )
 })
 
-function FileExplorer(): React.JSX.Element {
+function FileExplorer(props: FileExplorerProps): React.JSX.Element {
   const ownerKey = useAppStore((state) =>
     JSON.stringify(getFileExplorerOperationOwnerFromState(state, state.activeWorktreeId))
   )
   // Different hosts can expose the same path; their explorer caches must have separate lifetimes.
-  return <FileExplorerFilesMemo key={ownerKey} />
+  return <FileExplorerFilesMemo key={ownerKey} {...props} />
 }
 
 export default React.memo(FileExplorer)

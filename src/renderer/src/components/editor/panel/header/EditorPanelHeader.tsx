@@ -1,4 +1,5 @@
 import { useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Columns2, Eye, FileText, ListTree, Rows2 } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { useVisibleWorktreeDiffComments } from '../../../diff-comments/use-visible-worktree-diff-comments'
@@ -21,6 +22,7 @@ import { EditorPanelActionsMenu } from './EditorPanelActionsMenu'
 import { EditorFileLocationMenuItems } from './EditorFileLocationMenuItems'
 import { useTranslate } from '@/i18n/use-translate'
 import { EditorPanelHeaderPath } from './EditorPanelHeaderPath'
+import { useEditorChromeSlots } from './EditorChromeSlots'
 import { useDiffNavigation } from '../../diff/review/diff-navigation-context'
 import { useShortcutKeyDetails } from '@/lib/keyboard/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
@@ -118,6 +120,7 @@ export function EditorPanelHeader({
     ? t('auto.components.editor.EditorPanelHeader.94756f08ba', 'Switch to inline diff')
     : t('auto.components.editor.EditorPanelHeader.e836faacfa', 'Switch to side-by-side diff')
   const headerRef = useRef<HTMLDivElement>(null)
+  const { actions, status } = useEditorChromeSlots()
   const reloadControls = useEditorHeaderReloadControls(activeFile, headerRef, onReloadFromDisk)
   const { owner: commentOwner, comments: diffComments } = useVisibleWorktreeDiffComments(
     activeFile.worktreeId,
@@ -162,15 +165,19 @@ export function EditorPanelHeader({
     />
   )
 
-  return (
-    <div className="editor-header" ref={headerRef}>
-      <EditorPanelHeaderPath
-        activeFile={activeFile}
-        copiedPathVisible={copiedPathVisible}
-        canShowMarkdownPreview={canShowMarkdownPreview}
-        onCopyPath={onCopyPath}
-        onOpenMarkdownPreview={onOpenMarkdownPreview}
-      />
+  const path = (
+    <EditorPanelHeaderPath
+      activeFile={activeFile}
+      breadcrumbs={Boolean(status)}
+      copiedPathVisible={copiedPathVisible}
+      canShowMarkdownPreview={canShowMarkdownPreview}
+      onCopyPath={onCopyPath}
+      onOpenMarkdownPreview={onOpenMarkdownPreview}
+    />
+  )
+  const header = (
+    <div className={actions ? 'flex w-max items-center gap-1' : 'editor-header'} ref={headerRef}>
+      {!actions && path}
       {isSingleDiff && (
         <SendNotesSlot className="ml-1">
           {/* Mount the menu only for a file with unsent notes; most diff headers have none. */}
@@ -384,5 +391,14 @@ export function EditorPanelHeader({
       />
       <FloatingSplitTabCloseButton worktreeId={activeFile.worktreeId} tabId={viewStateId} />
     </div>
+  )
+  if (!actions) {
+    return header
+  }
+  return (
+    <>
+      {createPortal(header, actions)}
+      {status && createPortal(path, status)}
+    </>
   )
 }

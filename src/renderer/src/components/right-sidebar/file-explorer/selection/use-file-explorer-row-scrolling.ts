@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
 import { useAppStore } from '@/store/index'
-import { FILE_EXPLORER_ROW_HEIGHT } from '../../file-explorer-row-layout'
+import { selectFileExplorerRowLayout } from '../../file-explorer-row-layout'
 import type { DirCache } from '../tree/file-explorer-types'
 import type { FileExplorerRowProjection } from '../tree/file-explorer-row-projection'
 import { useFileExplorerAutoReveal } from '../navigation/useFileExplorerAutoReveal'
@@ -64,11 +64,12 @@ export function useFileExplorerRowScrolling({
   const flashTimeoutRef = useRef<number | null>(null)
 
   const totalCount = visibleRowCount + (inlineInputIndex >= 0 ? 1 : 0)
+  const rowLayout = useAppStore(selectFileExplorerRowLayout)
 
   const virtualizer = useVirtualizer({
     count: totalCount,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => FILE_EXPLORER_ROW_HEIGHT,
+    estimateSize: () => rowLayout.height,
     overscan: 20,
     getItemKey: (index) => {
       if (inlineInputIndex >= 0) {

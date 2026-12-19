@@ -336,6 +336,26 @@
   color: var(--muted-foreground);
 }
 
+[data-editor-breadcrumbs] {
+  font-size: var(--workbench-text);
+}
+
+[data-editor-breadcrumbs] .editor-header-text {
+  flex: 0 1 auto;
+}
+
+[data-editor-breadcrumbs]:not(:empty) + [data-usage-area] {
+  justify-content: safe flex-end;
+}
+
+[data-editor-breadcrumbs] .editor-header-copy-toast:not(.is-visible) {
+  display: none;
+}
+
+[data-editor-breadcrumbs] [data-editor-header-rename-input] {
+  width: 24rem;
+}
+
 @media (max-width: 1000px) {
   .workbench-launch button > span.truncate,
   .workbench-titlebar .titlebar-app-name {

@@ -242,6 +242,10 @@ function RightSidebarInner({
     }),
     [containerRef, side]
   )
+  const projectHeader = islands && vertical && effectiveTab === 'explorer' && !creatingWorktree
+  const closeButton = rightSidebarOpen ? (
+    <RightSidebarToggle side={side} minimize={projectHeader} />
+  ) : null
   const panelContent = rightSidebarOpen ? (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
       {creatingWorktree ? (
@@ -255,6 +259,7 @@ function RightSidebarInner({
         <RightSidebarGutterResizeProvider value={gutterResize}>
           <RightSidebarPanelContent
             effectiveTab={effectiveTab}
+            explorerCloseButton={projectHeader ? closeButton : null}
             rightSidebarOpen={rightSidebarOpen}
             focusVaultSearch={focusVaultSearch}
             onVaultSearchFocusHandled={() => setFocusVaultSearch(false)}
@@ -294,7 +299,7 @@ function RightSidebarInner({
     effectiveTab,
     onSelectTab: selectActivityTab,
     checksStatus,
-    closeButton: rightSidebarOpen ? <RightSidebarToggle side={side} /> : null,
+    closeButton,
     activityBarPosition,
     onChangeActivityBarPosition: setActivityBarPosition,
     arrangementItems: orderedItems,
@@ -350,11 +355,13 @@ function RightSidebarInner({
               }
         }
       >
-        <RightSidebarPanelHeader
-          islands={islands}
-          onLeft={onLeft}
-          topActivityProps={panelHeaderProps}
-        />
+        {!projectHeader && (
+          <RightSidebarPanelHeader
+            islands={islands}
+            onLeft={onLeft}
+            topActivityProps={panelHeaderProps}
+          />
+        )}
         {panelContent}
         {rightSidebarOpen ? (
           <div

@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Box, ChevronRight, SquareFunction } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { basename } from '@/lib/path'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ import {
 import { TextTooltip } from '@/components/ui/tooltip'
 import type { EditorBreadcrumbChannel } from '../codemirror/editor-breadcrumb-channel'
 import type { EditorOutlineSymbol } from '../codemirror/editor-outline-symbols'
+import { useEditorChromeSlots } from '../panel/header/EditorChromeSlots'
 
 function SymbolChooser({
   scope,
@@ -73,29 +75,36 @@ export function CodeBreadcrumbs({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const snapshot = useSyncExternalStore(channel.subscribe, channel.getSnapshot)
+  const { actions, status } = useEditorChromeSlots()
   const strip = useRef<HTMLElement>(null)
   const trail = snapshot?.trail
   useLayoutEffect(() => {
     if (strip.current && !strip.current.contains(document.activeElement)) {
       strip.current.scrollLeft = strip.current.scrollWidth
     }
-  }, [trail])
+  }, [trail, status])
 
-  if (!snapshot) {
+  if (!snapshot || (actions && !status)) {
     return null
   }
 
   const { roots, jump } = snapshot
   const file = basename(filePath)
-  return (
+  const breadcrumbs = (
     <nav
       ref={strip}
       aria-label={t('ideBreadcrumbs.title', 'Code breadcrumbs')}
-      className="scrollbar-none flex h-7 shrink-0 items-center gap-0.5 overflow-x-auto border-t border-border bg-background px-2 text-muted-foreground"
+      className={
+        status
+          ? 'scrollbar-none order-last flex max-w-[50%] shrink-0 items-center overflow-x-auto'
+          : 'scrollbar-none flex h-7 shrink-0 items-center gap-0.5 overflow-x-auto border-t border-border bg-background px-2 text-muted-foreground'
+      }
     >
-      <TextTooltip text={filePath}>
-        <span className="max-w-36 shrink-0 truncate px-1 font-mono text-xs">{file}</span>
-      </TextTooltip>
+      {!status && (
+        <TextTooltip text={filePath}>
+          <span className="max-w-36 shrink-0 truncate px-1 font-mono text-xs">{file}</span>
+        </TextTooltip>
+      )}
       {jump && (
         <>
           <SymbolChooser scope={file} symbols={roots} current={snapshot.trail[0]} jump={jump} />
@@ -105,12 +114,20 @@ export function CodeBreadcrumbs({
                 <Button
                   type="button"
                   variant={index === snapshot.trail.length - 1 ? 'ghost' : 'ghost-muted'}
-                  size="xs"
+                  size={status ? 'inlineInherit' : 'xs'}
                   aria-current={index === snapshot.trail.length - 1 ? 'location' : undefined}
                   className="shrink-0"
                   onClick={() => jump(symbol.declaration)}
                 >
-                  <span className="max-w-36 truncate font-mono">{symbol.name}</span>
+                  {status &&
+                    (/^(method|function|constructor)$/i.test(symbol.kind) ? (
+                      <SquareFunction aria-hidden className="size-3.5" />
+                    ) : (
+                      <Box aria-hidden className="size-3.5" />
+                    ))}
+                  <span className={status ? 'max-w-36 truncate' : 'max-w-36 truncate font-mono'}>
+                    {symbol.name}
+                  </span>
                 </Button>
               </TextTooltip>
               {symbol.children.length > 0 && (
@@ -127,4 +144,5 @@ export function CodeBreadcrumbs({
       )}
     </nav>
   )
+  return status ? createPortal(breadcrumbs, status) : breadcrumbs
 }

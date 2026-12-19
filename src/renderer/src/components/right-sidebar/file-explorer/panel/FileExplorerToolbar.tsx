@@ -1,5 +1,14 @@
 import React from 'react'
-import { Ellipsis, ListCollapse, Loader2, LocateFixed, RefreshCw } from 'lucide-react'
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Ellipsis,
+  EllipsisVertical,
+  ListCollapse,
+  Loader2,
+  LocateFixed,
+  RefreshCw
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,12 +19,11 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { TextTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TextTooltip } from '@/components/ui/tooltip'
 import { WorktreeOpenInMenuItems } from '@/components/sidebar/workspace-actions/open/WorktreeOpenInMenu'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
-import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import { selectedBookmarkWorkspace } from '@/lib/editor/bookmarks/editor-bookmark-workspace'
 import { showEditorBookmarks } from '@/lib/editor/bookmarks/editor-bookmark-navigation'
@@ -28,6 +36,9 @@ import {
 
 type FileExplorerToolbarProps = {
   repoName: string
+  projectMenu: React.ReactNode
+  closeButton?: React.ReactNode
+  onExpand?: () => void
   worktreePath: string
   connectionId?: string | null
   runtimeEnvironmentId?: string | null
@@ -49,6 +60,34 @@ type FileExplorerToolbarProps = {
   onToggleDotfiles: () => void
 }
 
+export function FileExplorerEmpty({
+  closeButton,
+  searching
+}: {
+  closeButton?: React.ReactNode
+  searching: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <>
+      {closeButton && (
+        <div className="flex h-(--workspace-tab-row-height) shrink-0 items-center justify-between pl-3">
+          {t('auto.components.right.sidebar.AiVaultPanelControls.project', 'Project')}
+          {closeButton}
+        </div>
+      )}
+      <div className="flex flex-1 items-center justify-center px-4 text-center text-[11px] text-muted-foreground">
+        {searching
+          ? t('auto.components.right.sidebar.Search.98c8435e36', 'Select a workspace to search')
+          : t(
+              'auto.components.right.sidebar.FileExplorer.79b1537dd3',
+              'Select a workspace to browse files'
+            )}
+      </div>
+    </>
+  )
+}
+
 function formatOpenInAppLabel(appName: string): string {
   return translate(
     'auto.components.right.sidebar.FileExplorerToolbar.openInApp',
@@ -61,6 +100,9 @@ function formatOpenInAppLabel(appName: string): string {
 
 export function FileExplorerToolbar({
   repoName,
+  projectMenu,
+  closeButton,
+  onExpand,
   worktreePath,
   connectionId,
   runtimeEnvironmentId,
@@ -89,84 +131,87 @@ export function FileExplorerToolbar({
       : currentWorkspaceEditHistoryScope(workspaceId, worktreePath, runtimeEnvironmentId)
   const { hasUndo, hasRedo } = useWorkspaceEditHistoryActions(historyScope)
   const selectOpenedFileLabel = t('fileExplorer.selectOpenedFile', 'Select Opened File')
+  const collapseLabel = t(
+    'auto.components.right.sidebar.FileExplorerToolbar.6026b16950',
+    'Collapse All'
+  )
+  const expandLabel = t('fileExplorer.expandSubfolders', 'Expand Subfolders')
+  const refreshLabel = t(
+    'auto.components.right.sidebar.FileExplorerToolbar.d95e30fe28',
+    'Refresh Explorer'
+  )
+  const moreLabel = t(
+    'auto.components.right.sidebar.FileExplorerToolbar.31b4c3195d',
+    'More Explorer Actions'
+  )
+  const size = projectMenu ? 'icon-toolbar' : 'icon-xs'
   return (
-    <div className="flex h-8 min-h-8 items-center gap-2 border-b border-border px-2">
-      <TextTooltip text={repoName}>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-          {repoName}
-        </span>
-      </TextTooltip>
+    <div
+      className={
+        projectMenu
+          ? 'flex h-(--workspace-tab-row-height) shrink-0 items-center px-1'
+          : 'flex h-8 min-h-8 items-center gap-2 border-b border-border px-2'
+      }
+      data-ignore-file-explorer-keys="true"
+    >
+      {projectMenu ? (
+        <div className="flex min-w-0 flex-1">{projectMenu}</div>
+      ) : (
+        <TextTooltip text={repoName}>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+            {repoName}
+          </span>
+        </TextTooltip>
+      )}
       <TextTooltip text={selectOpenedFileLabel}>
         <Button
           type="button"
           variant="ghost-muted"
-          size="icon-xs"
+          size={size}
           aria-label={selectOpenedFileLabel}
           aria-disabled={!activeEditorFilePath || !workspaceId}
-          data-ignore-file-explorer-keys="true"
           onClick={() => {
             if (activeEditorFilePath && workspaceId) {
               revealInExplorer(workspaceId, activeEditorFilePath)
             }
           }}
         >
-          <LocateFixed className="size-3.5" />
+          <LocateFixed className={projectMenu ? 'size-4' : 'size-3.5'} />
         </Button>
       </TextTooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
+      {projectMenu && (
+        <TextTooltip text={expandLabel}>
           <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className={cn(
-              'text-muted-foreground hover:text-foreground',
-              !canCollapseAll && 'cursor-not-allowed opacity-50'
-            )}
-            aria-label={t(
-              'auto.components.right.sidebar.FileExplorerToolbar.6026b16950',
-              'Collapse All'
-            )}
-            aria-disabled={!canCollapseAll}
-            // Native disabled buttons suppress Radix tooltip triggers in Chromium.
-            onClick={(event) => {
-              if (!canCollapseAll) {
-                event.preventDefault()
-                return
-              }
-              onCollapseAll()
-            }}
+            variant="ghost-muted"
+            size={size}
+            aria-label={expandLabel}
+            aria-disabled={!onExpand}
+            onClick={onExpand}
           >
-            <ListCollapse className="size-3" />
+            <ChevronsUpDown />
           </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={4}>
-          {t('auto.components.right.sidebar.FileExplorerToolbar.6026b16950', 'Collapse All')}
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
+        </TextTooltip>
+      )}
+      <TextTooltip text={collapseLabel}>
+        <Button
+          variant="ghost-muted"
+          size={size}
+          aria-label={collapseLabel}
+          aria-disabled={!canCollapseAll}
+          onClick={canCollapseAll ? onCollapseAll : undefined}
+        >
+          {projectMenu ? <ChevronsDownUp /> : <ListCollapse />}
+        </Button>
+      </TextTooltip>
+      {!projectMenu && (
+        <TextTooltip text={refreshLabel}>
           <Button
-            type="button"
-            variant="ghost"
+            variant="ghost-muted"
             size="icon-xs"
-            className={cn(
-              'text-muted-foreground hover:text-foreground',
-              !canRefresh && 'cursor-not-allowed opacity-50'
-            )}
-            aria-label={t(
-              'auto.components.right.sidebar.FileExplorerToolbar.d95e30fe28',
-              'Refresh Explorer'
-            )}
+            aria-label={refreshLabel}
             aria-disabled={!canRefresh || refresh.isRefreshing}
             disabled={refresh.isRefreshing}
-            onClick={(event) => {
-              if (!canRefresh) {
-                event.preventDefault()
-                return
-              }
-              refresh.handleRefresh()
-            }}
+            onClick={canRefresh ? refresh.handleRefresh : undefined}
           >
             {refresh.showRefreshSpinner ? (
               <Loader2 className="size-3 animate-spin" />
@@ -174,37 +219,34 @@ export function FileExplorerToolbar({
               <RefreshCw className="size-3" />
             )}
           </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={4}>
-          {t('auto.components.right.sidebar.FileExplorerToolbar.d95e30fe28', 'Refresh Explorer')}
-        </TooltipContent>
-      </Tooltip>
+        </TextTooltip>
+      )}
       <DropdownMenu>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="text-muted-foreground hover:text-foreground"
-                aria-label={t(
-                  'auto.components.right.sidebar.FileExplorerToolbar.31b4c3195d',
-                  'More Explorer Actions'
-                )}
-              >
-                <Ellipsis className="size-3" />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={4}>
-            {t(
-              'auto.components.right.sidebar.FileExplorerToolbar.31b4c3195d',
-              'More Explorer Actions'
-            )}
-          </TooltipContent>
-        </Tooltip>
+        <TextTooltip text={moreLabel}>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost-muted" size={size} aria-label={moreLabel}>
+              {projectMenu ? (
+                refresh.showRefreshSpinner ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <EllipsisVertical />
+                )
+              ) : (
+                <Ellipsis />
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+        </TextTooltip>
         <DropdownMenuContent align="end" className="min-w-[12rem]">
+          {projectMenu && (
+            <DropdownMenuItem
+              disabled={!canRefresh || refresh.isRefreshing}
+              onSelect={refresh.handleRefresh}
+            >
+              <RefreshCw />
+              {refreshLabel}
+            </DropdownMenuItem>
+          )}
           {historyScope && hasUndo && (
             <DropdownMenuItem onSelect={() => runWorkspaceEditHistoryAction(historyScope, 'undo')}>
               {t('ideFix.undoLast', 'Undo Last Workspace Edit')}
@@ -272,6 +314,7 @@ export function FileExplorerToolbar({
           />
         </DropdownMenuContent>
       </DropdownMenu>
+      {closeButton}
     </div>
   )
 }

@@ -27,6 +27,7 @@ const BotChatsPanel = lazy(() => import('../bots/BotChatsPanel'))
 
 type RightSidebarPanelContentProps = {
   effectiveTab: ActiveRightSidebarTab
+  explorerCloseButton: React.ReactNode
   rightSidebarOpen: boolean
   focusVaultSearch: boolean
   onVaultSearchFocusHandled: () => void
@@ -34,6 +35,7 @@ type RightSidebarPanelContentProps = {
 
 export function RightSidebarPanelContent({
   effectiveTab,
+  explorerCloseButton,
   rightSidebarOpen,
   focusVaultSearch,
   onVaultSearchFocusHandled
@@ -50,7 +52,7 @@ export function RightSidebarPanelContent({
       data-plugin-panel-surface={isPluginPanelTabKey(effectiveTab) ? effectiveTab : undefined}
     >
       <Suspense fallback={effectiveTab === 'bot-chats' ? <BotChatsSkeleton toolbar /> : null}>
-        {effectiveTab === 'explorer' && <FileExplorer />}
+        {effectiveTab === 'explorer' && <FileExplorer closeButton={explorerCloseButton} />}
         {effectiveTab === 'source-control' &&
           rightSidebarOpen &&
           (isFolderWorkspace ? <FolderWorkspaceSourceControl /> : <SourceControl />)}
