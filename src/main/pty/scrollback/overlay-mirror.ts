@@ -1,7 +1,8 @@
 // Pi/OpenCode overlays link into user-owned state; teardown must never follow symlinks/junctions or leave the owned root (#1083).
 
-import { cp, link, lstat, readdir, rmdir, symlink, unlink } from 'node:fs/promises'
+import { link, lstat, readdir, rmdir, symlink, unlink } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { copyPath } from '../../../shared/copy-path'
 
 export async function mirrorEntry(sourcePath: string, targetPath: string): Promise<void> {
   // Mirror user symlinks themselves; Windows junctions can also report isDirectory(), so test isSymbolicLink() first.
@@ -19,7 +20,7 @@ export async function mirrorEntry(sourcePath: string, targetPath: string): Promi
       await link(sourcePath, targetPath)
       return
     } catch {
-      await cp(sourcePath, targetPath)
+      await copyPath(sourcePath, targetPath)
       return
     }
   }

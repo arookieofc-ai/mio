@@ -241,7 +241,7 @@ export class AntigravityHookService {
           expectedRaw: snapshot.raw,
           shouldContinue: options?.shouldContinue
         })
-        return this.getStatus()
+        return await this.getStatus()
       } catch (error) {
         if (!(error instanceof ConcurrentFileEditError)) {
           throw error
@@ -290,7 +290,7 @@ export class AntigravityHookService {
         }
         try {
           await writeHooksJsonAsync(configPath, snapshot.config, { expectedRaw: snapshot.raw })
-          return this.getStatus()
+          return await this.getStatus()
         } catch (error) {
           if (error instanceof ConcurrentFileEditError) {
             if (attempt + 1 < MAX_INSTALL_CAS_ATTEMPTS) {

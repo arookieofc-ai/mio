@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { access, opendir, stat } from 'node:fs/promises'
+import { access, stat } from 'node:fs/promises'
+import { openDirectory, type DirectoryHandle } from '../../../../shared/open-directory'
 import type { TerminalCheckpointFile } from '../../protocol/daemon-checkpoint-file'
 import { getHistorySessionDirName } from '../storage/history-paths'
 import { decodeTerminalHistoryLog, LOG_HEADER_BYTES } from '../storage/terminal-history-log'
@@ -156,9 +157,9 @@ export class HistoryReader {
   }
 
   async listRestorable(): Promise<string[]> {
-    let directory: Awaited<ReturnType<typeof opendir>>
+    let directory: DirectoryHandle
     try {
-      directory = await opendir(this.basePath)
+      directory = await openDirectory(this.basePath)
     } catch {
       return []
     }
