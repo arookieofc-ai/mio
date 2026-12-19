@@ -40,14 +40,12 @@ export class WslMiodLivenessSupervisor {
   private readonly supervised = new Map<string, Supervised>()
   private readonly now: () => number
   private readonly schedule: (delayMs: number, task: () => void) => WslMiodTimer
-  private readonly heartbeatMs: number
   private readonly unsubscribePower: () => void
   private suspended = false
 
   constructor(private readonly deps: WslMiodLivenessDependencies) {
     this.now = deps.monotonicNow ?? (() => performance.now())
     this.schedule = deps.schedule ?? defaultSchedule
-    this.heartbeatMs = deps.heartbeatMs ?? WSL_MIOD_HEARTBEAT_MS
     this.unsubscribePower = subscribeWake(deps.subscribePower, (suspended) => {
       this.suspended = suspended
       if (!suspended) {
@@ -178,7 +176,7 @@ export class WslMiodLivenessSupervisor {
       entry,
       this.schedule,
       this.now,
-      this.heartbeatMs,
+      this.deps.heartbeatMs ?? WSL_MIOD_HEARTBEAT_MS,
       this.trigger.bind(this, entry)
     )
   }
@@ -332,6 +330,9 @@ export class WslMiodLivenessSupervisor {
     )
     if (gated && entry.generation === generation) {
       await this.act(entry, gated)
+    } else if (entry.state === 'failed' && entry.generation === generation) {
+      // Each dial into the dead server's bridge spawns wsl.exe; the next connect relistens.
+      await this.deps.manager.retireListener(entry.distro)
     }
   }
 }
