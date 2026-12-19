@@ -26,4 +26,17 @@ describe('mapIssueWorkItem', () => {
     )
     expect(mapIssueWorkItem(issue, { owner: 'o', repo: 'r' }).apiHost).toBe(undefined)
   })
+
+  it('reads open blockers from REST and GraphQL summaries and treats a missing summary as unblocked', () => {
+    expect(
+      mapIssueWorkItem({ ...issue, issue_dependencies_summary: { blocked_by: 2 } })
+    ).toMatchObject({ openBlockerCount: 2 })
+    expect(
+      mapIssueWorkItem({ ...issue, issueDependenciesSummary: { blockedBy: 1 } })
+    ).toMatchObject({ openBlockerCount: 1 })
+    expect(mapIssueWorkItem(issue)).not.toHaveProperty('openBlockerCount')
+    expect(
+      mapIssueWorkItem({ ...issue, issue_dependencies_summary: { blocked_by: 0 } })
+    ).not.toHaveProperty('openBlockerCount')
+  })
 })

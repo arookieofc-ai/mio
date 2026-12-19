@@ -28,6 +28,8 @@ const badgeVariants = cva(
         paneLabel:
           'h-4 border-current/30 px-1.5 py-0 align-[1px] text-3xs font-semibold tracking-wider uppercase',
         /** A caution next to a name, such as a community plugin asking for trust. */
+        compactWarning:
+          'border-status-warning-border bg-status-warning-background text-status-warning-text px-1.5 py-0 text-3xs leading-none',
         warning:
           'border-status-warning-border bg-status-warning-background text-status-warning-text',
         /** A skill, file or bot sitting inline in the chat message box, ringed while selected. */

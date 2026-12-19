@@ -45,6 +45,7 @@ import { PRChecksCell } from '../pull-requests/ChecksCell'
 import { PRMergeCell } from '../pull-requests/MergeCell'
 import { PRReviewCell } from '../pull-requests/ReviewCell'
 import { GHAssigneesCell } from './AssigneesCell'
+import { TaskPageGitHubBlockedBadge } from './task-page-github-blocked-badge'
 import {
   getTaskPageGitHubPRIconTone,
   getTaskPageGitHubWorkItemStateLabel
@@ -192,6 +193,7 @@ function GitHubTaskRow({
             >
               {item.title}
             </span>
+            <TaskPageGitHubBlockedBadge item={item} />
             {item.labels.map((label) => (
               <Badge
                 key={label}
