@@ -36,6 +36,7 @@ import { htmlRendersAsText, remarkUnknownHtmlAsText } from './comment-markdown-u
 import { CommentMarkdownWords } from './CommentMarkdownWords'
 import {
   MemoizedMarkdown,
+  canReuseGrowingCodeFence,
   useMarkdownBlocks,
   markdownBlockContent
 } from './comment-markdown-block-pipeline'
@@ -296,10 +297,12 @@ const CommentMarkdown = React.memo(
                       }
                     >
                       {growing && index === blocks.length - 1 && !block.literalMath
-                        ? remend(authored, {
-                            linkMode: 'text-only',
-                            ...(math ? { katex: false, inlineKatex: false } : {})
-                          })
+                        ? canReuseGrowingCodeFence(block, authored)
+                          ? authored
+                          : remend(authored, {
+                              linkMode: 'text-only',
+                              ...(math ? { katex: false, inlineKatex: false } : {})
+                            })
                         : authored}
                     </MemoizedMarkdown>
                   </CommentMarkdownBlockLineContext.Provider>
