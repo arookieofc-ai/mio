@@ -9,6 +9,7 @@ import { useAppStore } from '../../store/index'
 import { reconcileHydratedWorkspaceTabModels } from './reconcile-hydrated-workspace-tab-models'
 import { useStartupActions } from './use-app-startup-actions'
 import { waitForNativeChatDraftsAtStartup } from '../../components/native-chat/drafts/native-chat-draft-startup'
+import { createStartupWorktreeBatch } from '../../store/slices/worktrees/listing/worktree-refresh-pool'
 import { WORKTREE_REFRESH_CONCURRENCY } from '../../store/slices/worktrees/listing/worktree-slice-constants'
 import { sweepRestoredCodexPanesForStaleAccounts } from '../../lib/agent-session/accounts/codex/codex-stale-pane-sweep'
 import { fetchWorkspaceSessionWithRuntimeHostOwners } from '../../lib/workspace/persistence/workspace-session-host-hydration'
@@ -158,9 +159,13 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           await timeRendererStartupStep('git-environment-barrier-await', () =>
             window.api.app.awaitGitEnvironmentStartupBarrier()
           )
+          const waitForStartupBatch = createStartupWorktreeBatch(hydrationRepos.length)
           await timeRendererStartupStep('fetch-hydration-worktrees', () =>
             mapWithConcurrency(hydrationRepos, WORKTREE_REFRESH_CONCURRENCY, (repo) =>
-              actions.fetchWorktrees(repo.id, { executionHostId: getRepoExecutionHostId(repo) })
+              actions.fetchWorktrees(repo.id, {
+                executionHostId: getRepoExecutionHostId(repo),
+                waitForStartupBatch
+              })
             )
           )
           return sessionRead
@@ -322,5 +327,5 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
       cancelled = true
       abortController.abort()
     }
-  }, [actions])
+  }, [actions, onOnboardingLoadedRef])
 }

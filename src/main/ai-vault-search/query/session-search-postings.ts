@@ -46,16 +46,27 @@ export class SessionSearchPostings {
       return
     }
     const statement = this.db.prepare(
-      `SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?
-       ${window.after === null ? '' : 'AND rowid < CAST(? AS INTEGER)'} ORDER BY rowid DESC`
+      this.scope === 'conversation'
+        ? `SELECT rowid,
+            rowid IN (
+              SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?
+            ) AS in_scope
+           FROM messages_fts WHERE messages_fts MATCH ?
+           ${window.after === null ? '' : 'AND rowid < CAST(? AS INTEGER)'} ORDER BY rowid DESC`
+        : `SELECT rowid, 1 AS in_scope FROM messages_fts WHERE messages_fts MATCH ?
+           ${window.after === null ? '' : 'AND rowid < CAST(? AS INTEGER)'} ORDER BY rowid DESC`
     )
-    const values = window.after === null ? [expression] : [expression, window.after]
+    const values =
+      this.scope === 'conversation'
+        ? window.after === null
+          ? [scopedExpression(this.scope, expression), expression]
+          : [scopedExpression(this.scope, expression), expression, window.after]
+        : window.after === null
+          ? [expression]
+          : [expression, window.after]
     const message = this.db.prepare(
       `SELECT m.id AS rowid, m.session_row_id, m.role, m.ts FROM messages m
        JOIN sessions s ON s.id = m.session_row_id WHERE m.id = ? AND m.role != 'tool'`
-    )
-    const scoped = this.db.prepare(
-      'SELECT rowid FROM messages_fts WHERE messages_fts MATCH ? AND rowid IN (SELECT ?)'
     )
     for (const posting of statement.iterate(...values)) {
       if (!this.examinePosting()) {
@@ -66,10 +77,7 @@ export class SessionSearchPostings {
       if (!row || !this.acceptsSession(Number(row.session_row_id))) {
         continue
       }
-      if (
-        this.scope === 'conversation' &&
-        !scoped.get(scopedExpression(this.scope, expression), window.after)
-      ) {
+      if (this.scope === 'conversation' && !posting.in_scope) {
         continue
       }
       const match: MessageRow = {

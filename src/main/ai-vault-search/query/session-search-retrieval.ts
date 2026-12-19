@@ -1,4 +1,5 @@
 import type SyncDatabase from '../../sqlite/sync-database'
+import type { SqliteRow } from '../../sqlite/sqlite-statement'
 import type { SessionSearchRoute, SessionSearchScope } from './session-search-engine-types'
 import type { SessionSearchFrozenHit } from './session-search-ranked-cursor'
 import { SessionSearchCursorError } from './session-search-page-cursor'
@@ -54,7 +55,7 @@ export type RetrievalScope = {
   sort: 'relevance' | 'newest'
   filter: SessionRowFilter
   /** Apply the sidebar’s repo:/path: predicates after SQL filtering to preserve query semantics. */
-  matchesOperators: (session: SessionRow) => boolean
+  matchesOperators: (session: Pick<SessionRow, 'cwd' | 'file_path'>) => boolean
   /** Session candidates before final ranking and pagination. */
   candidateLimit: number
 }
@@ -73,6 +74,11 @@ export function scopedWeights(scope: SessionSearchScope): string {
   return scope === 'all' ? FULL_WEIGHTS : CONVERSATION_WEIGHTS
 }
 
+function sessionRow(row: SqliteRow): SessionRow {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The selected columns match the private sessions schema defining SessionRow.
+  return row as SessionRow
+}
+
 export class SessionSearchRetrieval {
   private readonly typoRepair: SessionSearchTypoRepair
 
@@ -84,11 +90,20 @@ export class SessionSearchRetrieval {
   run(plan: SessionSearchQueryPlan, scope: RetrievalScope): Retrieved {
     let incomplete = false
     const sessionCache = new Map<number, SessionRow | null>()
+    const byId = this.sessionStatement(1, scope.filter)
     const postings = new SessionSearchPostings(this.db, scope.scope, (id) => {
-      if (!sessionCache.has(id)) {
-        sessionCache.set(id, this.loadSessions([id], scope)[0] ?? null)
+      const cached = sessionCache.get(id)
+      if (cached !== undefined) {
+        return cached !== null
       }
-      return sessionCache.get(id) !== null
+      const row = byId.get(id, ...scope.filter.candidate.values)
+      const session =
+        row && scope.filter.matchesScope(typeof row.cwd_key === 'string' ? row.cwd_key : null)
+          ? sessionRow(row)
+          : null
+      const accepted = session && scope.matchesOperators(session) ? session : null
+      sessionCache.set(id, accepted)
+      return accepted !== null
     })
     const match = (expression: string): MessageRow[] => {
       const rows = this.match(expression, scope, postings)
@@ -129,36 +144,46 @@ export class SessionSearchRetrieval {
     }
   }
 
-  /** Page until enough JS-filtered operator matches are found, or the scan ceiling is reached. */
+  /** Keep the final partial scan allowance rounded up to a full page. */
   recent(scope: RetrievalScope): { sessions: SessionRow[]; incomplete: boolean } {
     const { conditions, values } = scope.filter
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
-    const page = this.db.prepare(
-      `SELECT ${SESSION_COLUMN_LIST} FROM sessions ${where}
+    const ordered = this.db.prepare(
+      `SELECT id, cwd, file_path FROM sessions ${where}
        ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`
     )
     const ceiling = scope.candidateLimit * RECENT_SCAN_FACTOR
-    const sessions: SessionRow[] = []
+    const limit = Math.ceil(ceiling / RECENT_PAGE_ROWS) * RECENT_PAGE_ROWS
+    const ids: number[] = []
     let scanned = 0
-    // Reaching the scan ceiling is incomplete even when no operator matches were found.
-    let incomplete = false
-    while (sessions.length < scope.candidateLimit) {
-      if (scanned >= ceiling) {
-        incomplete = true
+    const firstPage = conditions.length ? Math.min(limit, RECENT_PAGE_ROWS * 2) : limit
+    for (const end of [firstPage, limit]) {
+      if (scanned >= end) {
         break
       }
-      const rows = page.all(...values, RECENT_PAGE_ROWS, scanned) as SessionRow[]
-      if (rows.length === 0) {
-        break
-      }
-      scanned += rows.length
-      for (const row of rows) {
-        if (sessions.length < scope.candidateLimit && scope.matchesOperators(row)) {
-          sessions.push(row)
+      for (const row of ordered.iterate(...values, end - scanned, scanned)) {
+        scanned++
+        if (
+          scope.matchesOperators({
+            cwd: typeof row.cwd === 'string' ? row.cwd : null,
+            file_path: String(row.file_path)
+          })
+        ) {
+          ids.push(Number(row.id))
+          if (ids.length >= scope.candidateLimit) {
+            break
+          }
         }
       }
+      if (scanned < end || ids.length >= scope.candidateLimit) {
+        break
+      }
     }
-    return { sessions, incomplete: incomplete || sessions.length >= scope.candidateLimit }
+    const byId = new Map(this.readSessionRows(ids).map((row) => [row.id, row]))
+    return {
+      sessions: ids.map((id) => byId.get(id)!),
+      incomplete: scanned >= ceiling || ids.length >= scope.candidateLimit
+    }
   }
 
   /** Hydrate only the frozen slice; reapply scope and message ownership to untrusted cursor IDs. */
@@ -198,21 +223,29 @@ export class SessionSearchRetrieval {
 
   /** Bound SQL parameters independently of the configurable candidate limit. */
   private loadSessions(ids: readonly number[], scope: RetrievalScope): SessionRow[] {
+    return this.readSessionRows(ids, scope.filter).filter((row) => scope.matchesOperators(row))
+  }
+
+  private sessionStatement(count: number, filter?: SessionRowFilter): SyncDatabase.Statement {
+    const placeholders = Array(count).fill('?').join(',')
+    const conditions = [`id IN (${placeholders})`, ...(filter?.candidate.conditions ?? [])]
+    return this.db.prepare(
+      `SELECT ${SESSION_COLUMN_LIST} FROM sessions WHERE ${conditions.join(' AND ')}`
+    )
+  }
+
+  private readSessionRows(ids: readonly number[], filter?: SessionRowFilter): SessionRow[] {
     const rows: SessionRow[] = []
-    const { conditions: predicates, values } = scope.filter.candidate
+    const values = filter?.candidate.values ?? []
     for (let start = 0; start < ids.length; start += SESSION_ID_BATCH) {
       const batch = ids.slice(start, start + SESSION_ID_BATCH)
-      const conditions = [`id IN (${batch.map(() => '?').join(',')})`, ...predicates]
-      const sessionRows = this.db
-        .prepare(`SELECT ${SESSION_COLUMN_LIST} FROM sessions WHERE ${conditions.join(' AND ')}`)
-        .all(...batch, ...values)
-        .filter((row) =>
-          scope.filter.matchesScope(typeof row.cwd_key === 'string' ? row.cwd_key : null)
-        )
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: The selected columns match the private sessions schema defining SessionRow.
-      rows.push(...(sessionRows as SessionRow[]))
+      for (const row of this.sessionStatement(batch.length, filter).all(...batch, ...values)) {
+        if (!filter || filter.matchesScope(typeof row.cwd_key === 'string' ? row.cwd_key : null)) {
+          rows.push(sessionRow(row))
+        }
+      }
     }
-    return rows.filter((row) => scope.matchesOperators(row))
+    return rows
   }
 
   private repair(

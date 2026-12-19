@@ -19,19 +19,30 @@ type OwnerRowCatalog = Readonly<
 const ownerRowTokens = new WeakMap<OwnerRowCatalog, object>()
 // Weak so a removed catalog isn't pinned when nothing tokenizes a newer map.
 let lastOwnerRows: { rows: WeakRef<WorktreeOwnerRows>; token: object } | null = null
+const WORKTREE_OWNER_FIELDS = [
+  'id',
+  'repoId',
+  'hostId',
+  'runtimeOwnerEnvironmentId'
+] as const satisfies readonly (keyof Required<WorktreeOperationOwnerRecord>)[]
+type MissingWorktreeOwnerFields = Exclude<
+  keyof Required<WorktreeOperationOwnerRecord>,
+  (typeof WORKTREE_OWNER_FIELDS)[number]
+>
+const ALL_WORKTREE_OWNER_FIELDS_INCLUDED: MissingWorktreeOwnerFields extends never ? true : never =
+  true
 
 export function sameWorktreeRowOwner(
   a: WorktreeOperationOwnerRecord,
   b: WorktreeOperationOwnerRecord
 ): boolean {
-  // Every owner field, so a new one cannot be silently left out of the comparison.
-  const fields: { [K in keyof Required<WorktreeOperationOwnerRecord>]: boolean } = {
-    id: a.id === b.id,
-    repoId: a.repoId === b.repoId,
-    hostId: a.hostId === b.hostId,
-    runtimeOwnerEnvironmentId: a.runtimeOwnerEnvironmentId === b.runtimeOwnerEnvironmentId
-  }
-  return fields.id && fields.repoId && fields.hostId && fields.runtimeOwnerEnvironmentId
+  void ALL_WORKTREE_OWNER_FIELDS_INCLUDED
+  return (
+    a.id === b.id &&
+    a.repoId === b.repoId &&
+    a.hostId === b.hostId &&
+    a.runtimeOwnerEnvironmentId === b.runtimeOwnerEnvironmentId
+  )
 }
 
 /** Identity-first walk: a patch usually reuses every bucket and row but one, so this stays allocation-free on the hot path. */

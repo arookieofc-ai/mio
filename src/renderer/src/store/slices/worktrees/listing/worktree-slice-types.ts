@@ -27,6 +27,7 @@ export type BackgroundRuntimeRefreshOptions = {
 
 export type DetectedWorktreeRefreshOptions = BackgroundRuntimeRefreshOptions & {
   executionHostId: ExecutionHostId
+  waitForStartupBatch?: () => Promise<void>
   requireAuthoritative?: boolean
   directSshAuthority?: DirectSshAuthority
   // Each caller’s purge snapshot needs its own teardown; never share it with coalesced scan state (#10562).

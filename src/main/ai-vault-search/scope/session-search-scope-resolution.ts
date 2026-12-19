@@ -1,5 +1,6 @@
 import { toAiVaultProjectKey } from '../../../shared/ai-vault/scanning/ai-vault-project-key'
 import type { AiVaultSearchScopeIdentity } from '../../../shared/ai-vault/search/ai-vault-search-scope'
+import { appendToGroup } from '../../../shared/collections/grouped-by'
 import {
   getRepoIdFromWorktreeId,
   getRepoMainWorktreeId,
@@ -84,20 +85,31 @@ function resolveProjectScope(projectKey: string, catalog: SessionSearchScopeCata
   if (projectKey.startsWith('repo:')) {
     repoIds.add(projectKey.slice('repo:'.length))
   }
+  const worktreesByRepo = new Map<string, string[]>()
   for (const worktreeId in catalog.worktreeMeta) {
     if (!Object.hasOwn(catalog.worktreeMeta, worktreeId)) {
       continue
     }
     const meta = catalog.worktreeMeta[worktreeId]
     const repoId = getRepoIdFromWorktreeId(worktreeId)
+    appendToGroup(worktreesByRepo, repoId, worktreeId)
     if (toAiVaultProjectKey(meta.projectId ?? null, repoId) === projectKey) {
       repoIds.add(repoId)
     }
   }
+  const repos = new Map<string, ScopeRepo>()
+  for (const repo of catalog.repos) {
+    if (repos.size === repoIds.size) {
+      break
+    }
+    if (repoIds.has(repo.id) && !repos.has(repo.id)) {
+      repos.set(repo.id, repo)
+    }
+  }
   for (const repoId of repoIds) {
-    const repo = repoById(catalog, repoId)
+    const repo = repos.get(repoId)
     if (repo) {
-      addRepoScopePaths(paths, repo, catalog)
+      addRepoScopePaths(paths, repo, catalog, worktreesByRepo.get(repoId) ?? [])
     }
   }
   return paths.folded()
@@ -106,19 +118,14 @@ function resolveProjectScope(projectKey: string, catalog: SessionSearchScopeCata
 function addRepoScopePaths(
   paths: ScopePathSet,
   repo: ScopeRepo,
-  catalog: SessionSearchScopeCatalog
+  catalog: SessionSearchScopeCatalog,
+  worktreeIds: readonly string[]
 ): void {
   paths.add(repo.path)
   for (const directory of managedWorktreeDirectories(repo, catalog.settings)) {
     paths.add(directory)
   }
-  for (const worktreeId in catalog.worktreeMeta) {
-    if (
-      !Object.hasOwn(catalog.worktreeMeta, worktreeId) ||
-      getRepoIdFromWorktreeId(worktreeId) !== repo.id
-    ) {
-      continue
-    }
+  for (const worktreeId of worktreeIds) {
     paths.add(splitWorktreeIdForFilesystem(worktreeId)?.worktreePath)
     addPriorWorktreePaths(paths, worktreeId, catalog)
   }

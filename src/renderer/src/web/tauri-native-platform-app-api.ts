@@ -1,10 +1,11 @@
 import type { PreloadApi } from '../../../shared/desktop-api/api-types'
 import type { AppApi, PlatformApi } from '../../../shared/desktop-api/api/app-api'
-import type { RuntimeMobileSessionAgentTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
-import type { RuntimeMobileSessionTabsResult } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { createWebAppApi } from './preload-api/app/web-app-api'
-import { createWebRuntimeApi } from './preload-api/runtime/web-runtime-api'
 import { callRuntimeResult } from './runtime/client/web-runtime-calls'
+import {
+  holdsStructuredAgentSessions,
+  onStructuredAgentSessionsHeldChanged
+} from './tauri-native-structured-session-signal'
 import { getBrowserPlatform } from './preload-api/web-storage'
 import type { MarkdownDocument } from '../../../shared/file-listing/file-document'
 import type {
@@ -34,129 +35,6 @@ function fallbackPlatformInfo(): TauriNativePlatformInfo {
 }
 
 let cachedNativePlatformInfo: TauriNativePlatformInfo | undefined
-let structuredSessionHeld: boolean | undefined
-let structuredSessionSubscription: { unsubscribe: () => void } | null = null
-let structuredSessionSubscriptionStart: Promise<void> | null = null
-let structuredSessionRetryTimer: ReturnType<typeof setTimeout> | null = null
-const structuredSessionHeldListeners = new Set<(held: boolean) => void>()
-
-function isSessionTabsResult(
-  value: unknown
-): value is { snapshots?: RuntimeMobileSessionTabsResult[] } {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-  if (!('snapshots' in value)) {
-    return true
-  }
-  const snapshots = value.snapshots
-  return (
-    snapshots === undefined ||
-    (Array.isArray(snapshots) &&
-      snapshots.every(
-        (snapshot) =>
-          typeof snapshot === 'object' &&
-          snapshot !== null &&
-          'tabs' in snapshot &&
-          Array.isArray(snapshot.tabs)
-      ))
-  )
-}
-
-function isAgentSessionTab(tab: unknown): tab is RuntimeMobileSessionAgentTab {
-  return typeof tab === 'object' && tab !== null && 'type' in tab && tab.type === 'agent-session'
-}
-
-async function holdsTauriStructuredAgentSessions(): Promise<boolean> {
-  try {
-    const result = await callRuntimeResult<unknown>('session.tabs.listAll')
-    if (!isSessionTabsResult(result)) {
-      return false
-    }
-    return (result.snapshots ?? []).some((snapshot) => snapshot.tabs.some(isAgentSessionTab))
-  } catch {
-    // Runtime startup and first pairing happen before the renderer is mounted;
-    // an unavailable inventory is not evidence that the sessions were deleted.
-    return false
-  }
-}
-
-async function refreshTauriStructuredAgentSessionSignal(): Promise<void> {
-  const next = await holdsTauriStructuredAgentSessions()
-  const changed = structuredSessionHeld !== undefined && structuredSessionHeld !== next
-  structuredSessionHeld = next
-  if (changed) {
-    for (const listener of structuredSessionHeldListeners) {
-      listener(next)
-    }
-  }
-}
-
-function stopTauriStructuredAgentSessionSubscription(): void {
-  if (structuredSessionRetryTimer !== null) {
-    clearTimeout(structuredSessionRetryTimer)
-    structuredSessionRetryTimer = null
-  }
-  structuredSessionSubscription?.unsubscribe()
-  structuredSessionSubscription = null
-  structuredSessionSubscriptionStart = null
-}
-
-function scheduleTauriStructuredAgentSessionSubscription(): void {
-  if (structuredSessionHeldListeners.size === 0 || structuredSessionRetryTimer !== null) {
-    return
-  }
-  structuredSessionRetryTimer = setTimeout(() => {
-    structuredSessionRetryTimer = null
-    void startTauriStructuredAgentSessionSubscription()
-  }, 500)
-}
-
-async function startTauriStructuredAgentSessionSubscription(): Promise<void> {
-  if (
-    structuredSessionHeldListeners.size === 0 ||
-    structuredSessionSubscription ||
-    structuredSessionSubscriptionStart
-  ) {
-    return structuredSessionSubscriptionStart ?? Promise.resolve()
-  }
-  const start = (async () => {
-    try {
-      const subscription = await createWebRuntimeApi().subscribe(
-        { method: 'session.tabs.subscribeAll', params: {} },
-        () => {
-          void refreshTauriStructuredAgentSessionSignal().catch(() => {})
-        }
-      )
-      if (structuredSessionHeldListeners.size === 0) {
-        subscription.unsubscribe()
-      } else {
-        structuredSessionSubscription = subscription
-      }
-    } catch {
-      scheduleTauriStructuredAgentSessionSubscription()
-    }
-  })()
-  structuredSessionSubscriptionStart = start
-  try {
-    await start
-  } finally {
-    structuredSessionSubscriptionStart = null
-  }
-}
-
-function onTauriStructuredAgentSessionsHeldChanged(callback: (held: boolean) => void): () => void {
-  structuredSessionHeldListeners.add(callback)
-  void refreshTauriStructuredAgentSessionSignal().catch(() => {})
-  void startTauriStructuredAgentSessionSubscription()
-  return () => {
-    structuredSessionHeldListeners.delete(callback)
-    if (structuredSessionHeldListeners.size === 0) {
-      stopTauriStructuredAgentSessionSubscription()
-    }
-  }
-}
-
 export function createTauriNativePlatformApi(): Partial<PlatformApi> {
   if (!isTauriNativeHost()) {
     return {}
@@ -266,8 +144,8 @@ export function createTauriNativeAppApi(): Partial<AppApi> {
     // Tauri owns a local miod runtime through the same RPC boundary as a
     // paired desktop. Query its durable inventory so existing Codex/Claude
     // chats are restored even when the new-chat preference is disabled.
-    holdsStructuredAgentSessions: holdsTauriStructuredAgentSessions,
-    onStructuredAgentSessionsHeldChanged: onTauriStructuredAgentSessionsHeldChanged,
+    holdsStructuredAgentSessions,
+    onStructuredAgentSessionsHeldChanged,
     // `reload` intentionally keeps the Rust process and sidecar alive. The
     // other two operations must replace the native owner, like Electron's
     // app.relaunch()/restart() do.

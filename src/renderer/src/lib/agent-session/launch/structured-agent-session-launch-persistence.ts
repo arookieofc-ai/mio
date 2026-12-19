@@ -150,37 +150,59 @@ export function readStructuredAgentLaunchRecords(): readonly StructuredAgentLaun
   return [...records.values()]
 }
 
-/** Each worktree's live local launch slots (target group and tab) as one comparable string, read in
- *  one pass, so a cached tab session can tell whether a worktree's slots changed. */
-export function structuredLaunchSlotSignatures(): Map<string, string> {
-  const slotsByWorktree = new Map<string, string[]>()
-  for (const record of readStructuredAgentLaunchRecords()) {
+function* localLaunchSlots(onlyWorktreeId?: string) {
+  load()
+  for (const record of records.values()) {
     const worktreeId = record.surfaceAddress?.worktreeId
-    if (record.executionHostId !== 'local' || record.lifecycle === 'failed' || !worktreeId) {
+    if (
+      record.executionHostId !== 'local' ||
+      record.lifecycle === 'failed' ||
+      worktreeId === undefined ||
+      (onlyWorktreeId !== undefined && onlyWorktreeId !== worktreeId)
+    ) {
       continue
     }
-    const slots = slotsByWorktree.get(worktreeId) ?? []
-    slots.push(
-      `${record.surfaceAddress?.targetGroupId ?? ''}\u0000${record.tabId ?? structuredAgentSessionTabId(record.sessionId)}`
-    )
-    slotsByWorktree.set(worktreeId, slots)
+    yield {
+      worktreeId,
+      groupId: record.surfaceAddress?.targetGroupId,
+      tabId: record.tabId ?? structuredAgentSessionTabId(record.sessionId)
+    }
   }
-  return new Map(
-    [...slotsByWorktree].map(([worktreeId, slots]) => [worktreeId, slots.sort().join('\u0001')])
-  )
+}
+
+export type StructuredLaunchSlots = {
+  byGroup: Map<string, Set<string>>
+  all: Set<string>
+  signature: string[]
+}
+
+export function indexStructuredLaunchSlots(): Map<string, StructuredLaunchSlots> {
+  const slotsByWorktree = new Map<string, StructuredLaunchSlots>()
+  for (const { worktreeId, groupId, tabId } of localLaunchSlots()) {
+    let slots = slotsByWorktree.get(worktreeId)
+    if (!slots) {
+      slots = { byGroup: new Map(), all: new Set(), signature: [] }
+      slotsByWorktree.set(worktreeId, slots)
+    }
+    slots.all.add(tabId)
+    if (groupId) {
+      const ids = slots.byGroup.get(groupId) ?? new Set<string>()
+      ids.add(tabId)
+      slots.byGroup.set(groupId, ids)
+    }
+    slots.signature.push(`${groupId ?? ''}\u0000${tabId}`)
+  }
+  return slotsByWorktree
 }
 
 export function structuredLaunchSlotIds(worktreeId: string, groupId?: string): Set<string> {
-  return new Set(
-    readStructuredAgentLaunchRecords().flatMap((record) =>
-      record.executionHostId === 'local' &&
-      record.lifecycle !== 'failed' &&
-      record.surfaceAddress?.worktreeId === worktreeId &&
-      (!groupId || record.surfaceAddress.targetGroupId === groupId)
-        ? [record.tabId ?? structuredAgentSessionTabId(record.sessionId)]
-        : []
-    )
-  )
+  const ids = new Set<string>()
+  for (const slot of localLaunchSlots(worktreeId)) {
+    if (!groupId || slot.groupId === groupId) {
+      ids.add(slot.tabId)
+    }
+  }
+  return ids
 }
 
 export function readStructuredAgentLaunchRecord(

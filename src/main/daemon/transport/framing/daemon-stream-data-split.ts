@@ -9,6 +9,7 @@ import {
   type StreamDataPayloadMeta
 } from './daemon-stream-binary-framing'
 import { encodeNdjson } from '../../../../shared/json-stream/main-process-ndjson-framer'
+import { jsonStringContentPrefix } from '../../../../shared/json-stream/node-bounded-json-stringify'
 
 export type StreamWriteChunk = string | Buffer
 
@@ -90,31 +91,11 @@ function splitOversizedStreamDataForNdjson(
   sequenceChars?: number
 ): string[] {
   const chunks: string[] = []
+  const dataBudget = maxLineBytes - streamDataEventLineBytes(sessionId, '', sequenceChars)
   let start = 0
   while (start < data.length) {
-    let low = start + 1
-    let high = data.length
-    let best = start
-
-    while (low <= high) {
-      const rawMid = Math.floor((low + high) / 2)
-      const mid = clampToSafeSplitIndex(data, start, rawMid)
-      if (mid <= start) {
-        low = rawMid + 1
-        continue
-      }
-
-      if (
-        streamDataEventLineBytes(sessionId, data.slice(start, mid), sequenceChars) <= maxLineBytes
-      ) {
-        best = mid
-        low = rawMid + 1
-      } else {
-        high = rawMid - 1
-      }
-    }
-
-    const end = best > start ? best : nextSafeSplitIndex(data, start)
+    const prefix = jsonStringContentPrefix(data, start, dataBudget)
+    const end = prefix.end > start ? prefix.end : nextSafeSplitIndex(data, start)
     chunks.push(data.slice(start, end))
     start = end
   }

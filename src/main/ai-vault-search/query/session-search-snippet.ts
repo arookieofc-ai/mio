@@ -33,11 +33,17 @@ export function sessionSearchSnippet(
   scope: SessionSearchScope,
   rowid: number,
   plan: SessionSearchQueryPlan,
-  route: SessionSearchRoute
+  route: SessionSearchRoute,
+  role?: string
 ): SessionSearchSnippet {
   // Prefer prose over identifier fragments; -1 covers shadow-only matches.
   // The MATCH expression already restricts columns to the requested scope.
-  const columns = [0, 1, 2, -1]
+  const columns =
+    scope === 'conversation' && role === 'user'
+      ? [0]
+      : scope === 'conversation' && role === 'assistant'
+        ? [1]
+        : [0, 1, 2, -1]
   // Compare marked and plain renderings so content cannot pose as a highlight.
   const select = columns
     .flatMap((column, index) => [

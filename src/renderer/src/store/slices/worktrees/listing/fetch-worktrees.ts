@@ -89,6 +89,8 @@ export function createFetchWorktrees(
       }
       const refresh = await listDetectedWorktreesForRepoCoalesced(repoId, {
         executionHostId: hostId,
+        waitForStartupBatch:
+          requestStartedWorktrees === undefined ? options?.waitForStartupBatch : undefined,
         requireAuthoritative: options?.requireAuthoritative,
         directSshAuthority,
         connectionId: repoOwner?.connectionId,

@@ -68,6 +68,7 @@ const NO_ANCESTORS = {
   lineageCandidateIds: undefined
 }
 type ActivityChanges = ReadonlyMap<Worktree, Worktree>
+const SMALL_ACTIVITY_BATCH = 4
 const visibleActivity = new WeakMap<
   readonly Worktree[],
   WeakMap<readonly Worktree[], ActivityChanges>
@@ -160,6 +161,10 @@ export function getActivityReplacements(
 
 export function createActivityRowReplacer(replacements: ActivityChanges) {
   const single = replacements.size === 1 ? replacements.entries().next().value : undefined
+  const sparse =
+    replacements.size > 1 && replacements.size <= SMALL_ACTIVITY_BATCH
+      ? [...replacements]
+      : undefined
   function replace(rows: Worktree[]): Worktree[]
   function replace(rows: readonly Worktree[]): readonly Worktree[]
   function replace(rows: readonly Worktree[]): readonly Worktree[] {
@@ -176,6 +181,17 @@ export function createActivityRowReplacer(replacements: ActivityChanges) {
       return next
     }
     let next: Worktree[] | undefined
+    if (sparse) {
+      for (const [before, after] of sparse) {
+        let index = rows.indexOf(before)
+        while (index !== -1) {
+          next ??= rows.slice()
+          next[index] = after
+          index = rows.indexOf(before, index + 1)
+        }
+      }
+      return next ?? rows
+    }
     for (let index = 0; index < rows.length; index++) {
       const replacement = replacements.get(rows[index])
       if (replacement) {
@@ -198,9 +214,15 @@ export function createVisibleWorktreeSelector(
     const replacements = previous && getActivityReplacements(previous.rows, rows)
     let visible: Worktree[]
     if (previous && replacements) {
-      visible = createActivityRowReplacer(replacements)(previous.visible)
-      if (visible !== previous.visible && replacements.size === 1) {
-        visibleActivity.set(visible, new WeakMap([[previous.visible, replacements]]))
+      const priorVisible = previous.visible
+      visible = createActivityRowReplacer(replacements)(priorVisible)
+      if (visible !== priorVisible && replacements.size <= SMALL_ACTIVITY_BATCH) {
+        let changes = replacements
+        if (replacements.size > 1) {
+          visibleActivity.set(rows, new WeakMap([[previous.rows, replacements]]))
+          changes = new Map([...replacements].filter(([row]) => priorVisible.includes(row)))
+        }
+        visibleActivity.set(visible, new WeakMap([[priorVisible, changes]]))
       }
     } else {
       visible = computeVisibleWorktrees(worktreesByRepo, sortedKeys, opts)
