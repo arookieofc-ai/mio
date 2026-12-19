@@ -31,15 +31,19 @@ export function formatSnapshot(result: BrowserSnapshotResult): string {
   return `${header}\n${formatSnapshotBody(result.snapshot)}`
 }
 
-function formatAuthProfile(notice: BrowserAuthNotice): string {
-  const label = notice.profileLabel || notice.profileId
+function formatAuthProfile(
+  notice:
+    | Pick<BrowserAuthNotice, 'profileLabel' | 'profileId' | 'importedFrom'>
+    | Partial<BrowserAuthNotice>
+): string {
+  const label = notice.profileLabel || notice.profileId || 'unknown'
   const imported = notice.importedFrom ? `, imported from ${notice.importedFrom}` : ''
   return `profile "${label}"${imported}`
 }
 
 function formatHttpAuthStatusLine(
   httpStatus: number | undefined,
-  authNotice: BrowserAuthNotice | undefined
+  authNotice: BrowserSnapshotResult['authNotice']
 ): string | undefined {
   if (authNotice) {
     const profile = formatAuthProfile(authNotice)

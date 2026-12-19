@@ -27,6 +27,11 @@ import {
 } from '../../desktop-browser-bridge/remote-cli-browser-scope'
 import type { getRuntimeBrowserWorkspaceProfiles } from '../../browser/commands/runtime-browser-workspace-profiles'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { getWorkspaceSessionBrowserTabIds } from '../../../../shared/workspace-session/workspace-session-tab-activity'
+import type {
+  LayoutApplyOutcome,
+  LayoutCommand
+} from '../../../../shared/workspace-layout/workspace-layout-command-types'
 
 export type RuntimeTerminalBrowserResourceDependencies = {
   getRuntimeId(): string
@@ -60,14 +65,18 @@ export type RuntimeTerminalBrowserResourceDependencies = {
   getOffscreenBrowserBackend(): BrowserBackend | null
   getWorkspaceSessionForWorktree(worktreeId: string): WorkspaceSessionState | null
   getWorkspaceSessionHostIdForWorktree(worktreeId: string): ExecutionHostId
-  setWorkspaceSessionForWorktree(worktreeId: string, session: WorkspaceSessionState): void
+  saveWorkspaceSession(worktreeId: string, session: WorkspaceSessionState): void
   requireStore(): RuntimeStore
+  applyBrowserLayout(
+    command: LayoutCommand,
+    hostIds?: readonly ExecutionHostId[]
+  ): Promise<LayoutApplyOutcome>
   getEmulatorBridge(): EmulatorBridge | null
   resolveEmulatorWorkspaceId(selector: string): Promise<string>
   resolveEmulatorCleanupWorkspaceId(selector: string): Promise<string>
   store: RuntimeStore | null
   mobileSessionTabsByWorktree: ReadonlyMap<string, RuntimeMobileSessionTabsSnapshot>
-  accounts: RuntimeAccountController
+  getAccounts(): RuntimeAccountController
   notifier: Pick<RuntimeNotifier, 'browserDriverChanged' | 'browserRemoteViewersChanged'> | null
   registerSubscriptionCleanup(
     subscriptionId: string,
@@ -101,18 +110,12 @@ export function createRuntimeTerminalBrowserResources(
       ),
     savedWorktreeIds: () =>
       (deps.store?.getWorkspaceSessionHostIds?.() ?? []).flatMap((hostId) =>
-        Object.keys(deps.store?.getWorkspaceSession?.(hostId)?.browserTabsByWorktree ?? {})
+        getWorkspaceSessionBrowserTabIds(deps.store?.getWorkspaceSession?.(hostId))
       ),
     session: (worktreeId) => deps.getWorkspaceSessionForWorktree(worktreeId),
     hostId: (worktreeId) => deps.getWorkspaceSessionHostIdForWorktree(worktreeId),
-    save: (worktreeId, session) => deps.setWorkspaceSessionForWorktree(worktreeId, session),
-    applyLayout: async (command, hostId) => {
-      const store = deps.requireStore()
-      if (!store.applyLayoutCommand) {
-        throw new Error('layout_store_unavailable')
-      }
-      return store.applyLayoutCommand(command, [hostId])
-    }
+    save: (worktreeId, session) => deps.saveWorkspaceSession(worktreeId, session),
+    sendLayoutCommand: (command, hostId) => deps.applyBrowserLayout(command, [hostId])
   })
 
   const browserHost: RuntimeBrowserCommandHost = {
@@ -165,7 +168,7 @@ export function createRuntimeTerminalBrowserResources(
   edgeCommands = new RuntimeEdgeCommandController({
     jiraHost: {
       getSettings: () => deps.requireStore().getSettings(),
-      getAgentEnvironment: () => deps.accounts.getCommitMessageAgentEnvironment()
+      getAgentEnvironment: () => deps.getAccounts().getCommitMessageAgentEnvironment()
     },
     browserHost,
     getBrowserCommands: () => browserCommands,

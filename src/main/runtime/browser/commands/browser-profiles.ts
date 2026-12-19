@@ -212,7 +212,10 @@ export class RuntimeBrowserProfiles {
     const profileId = params.profileId === 'default' ? null : params.profileId
     const profile = await desktop.setDefaultProfile(profileId)
     if (!profile) {
-      throw new BrowserError('invalid_argument', `Browser profile ${params.profileId} was not found`)
+      throw new BrowserError(
+        'invalid_argument',
+        `Browser profile ${params.profileId} was not found`
+      )
     }
     return {
       defaultProfileId: profile.id === 'default' ? null : profile.id,

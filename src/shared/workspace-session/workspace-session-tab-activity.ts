@@ -9,6 +9,12 @@ import { normalizeWorkspaceSessionKeyToWorkspaceId } from '../workspace/identity
 type SessionTabs = Pick<WorkspaceSessionState, 'browserTabsByWorktree' | 'unifiedTabs'>
 type ChatStatusLookup = (sessionId: string) => AgentSessionSleepFields | undefined
 
+export function getWorkspaceSessionBrowserTabIds(
+  session: Pick<WorkspaceSessionState, 'browserTabsByWorktree'> | null | undefined
+): string[] {
+  return Object.keys(session?.browserTabsByWorktree ?? {})
+}
+
 /** Client sessions report browser/native-chat sidebar activity; hosts report live terminals/agents. Read saved session keys, matching renderer getWorktreeIdsWithStructuredChat.
  *  With `readChatStatus`, a chat whose host status holds a Sleep mark is not activity; an unknown chat still is. */
 export function getWorkspaceSessionTabActivity(

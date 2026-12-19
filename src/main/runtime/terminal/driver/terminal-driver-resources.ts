@@ -23,6 +23,7 @@ import type {
   LayoutQueueEntry,
   PtyLayoutState
 } from '../layout/terminal-layout-state'
+import { getRuntimeBrowserWorkspaceProfiles } from '../../browser/commands/runtime-browser-workspace-profiles'
 
 import { RuntimeTerminalDriverController } from './runtime-terminal-driver-controller'
 import { RemoteDesktopTerminalFloor } from '../layout/remote-desktop-terminal-floor'
@@ -32,10 +33,7 @@ import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-
 import { RuntimeWorktreeBaseReconciliation } from '../../workspaces/metadata/runtime-worktree-base-reconciliation'
 import { RuntimeWorktreeRemovalInFlight } from '../../workspaces/removal/runtime-worktree-removal-in-flight'
 import type { ServeBrowserPageState } from '../../browser/headless/serve-browser-tab-layout'
-import {
-  createRuntimeTerminalBrowserResources,
-  type RuntimeTerminalBrowserResourceDependencies
-} from './runtime-terminal-browser-resources'
+import { createRuntimeTerminalBrowserResources } from './runtime-terminal-browser-resources'
 
 export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOverrideListeners {
   abstract currentLocalStructuredSessionPresentation(
@@ -134,14 +132,54 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
       this.mobileTookFloor(ptyId, clientId, previousFloor, isCurrent)
   })
 
-  private readonly terminalBrowserResources = createRuntimeTerminalBrowserResources(
-    this as unknown as RuntimeTerminalBrowserResourceDependencies
-  )
+  private readonly terminalBrowserResources = createRuntimeTerminalBrowserResources({
+    getRuntimeId: () => this.getRuntimeId(),
+    getAgentBrowserBridge: () => this.agentBrowserBridge,
+    resolveWorkspaceSelector: (selector) => this.resolveBrowserWorkspace(selector),
+    resolveBrowserWorkspace: (selector) => this.resolveBrowserWorkspace(selector),
+    getRuntimeBrowserWorkspaceProfiles: (workspace) =>
+      getRuntimeBrowserWorkspaceProfiles(this.store, workspace),
+    resolveBrowserNetworkExecutionHost: (worktree) =>
+      this.resolveBrowserNetworkExecutionHostForWorktree(worktree),
+    getPairedDeviceName: (pairedDeviceId) => this.getPairedDeviceNameFn(pairedDeviceId),
+    getAuthoritativeWindow: () => this.getAuthoritativeWindow(),
+    getAvailableAuthoritativeWindow: () => this.getAvailableAuthoritativeWindow(),
+    markHeadlessBrowserSessionTabActive: (worktreeId, browserPageId, options) =>
+      this.markHeadlessBrowserSessionTabActive(worktreeId, browserPageId, options),
+    notifyMobileSessionTabsChanged: (worktreeId) => this.notifyMobileSessionTabsChanged(worktreeId),
+    retireRuntimeOwnedBrowserSessionTab: (worktreeId, browserPageId) =>
+      this.retireRuntimeOwnedBrowserSessionTab(worktreeId, browserPageId),
+    getOffscreenBrowserBackend: () => this.offscreenBrowserBackend,
+    getWorkspaceSessionForWorktree: (worktreeId) => this.getWorkspaceSessionForWorktree(worktreeId),
+    getWorkspaceSessionHostIdForWorktree: (worktreeId) =>
+      this.getWorkspaceSessionHostIdForWorktree(worktreeId),
+    saveWorkspaceSession: (worktreeId, session) =>
+      this.setWorkspaceSessionForWorktree(worktreeId, session),
+    requireStore: () => this.requireStore(),
+    applyBrowserLayout: async (command, hostIds) => {
+      const applyLayoutCommand = this.requireStore().applyLayoutCommand
+      if (!applyLayoutCommand) {
+        throw new Error('layout_store_unavailable')
+      }
+      return applyLayoutCommand(command, hostIds)
+    },
+    getEmulatorBridge: () => this.emulatorBridge,
+    resolveEmulatorWorkspaceId: (selector) => this.resolveEmulatorWorkspaceId(selector),
+    resolveEmulatorCleanupWorkspaceId: (selector) =>
+      this.resolveEmulatorCleanupWorkspaceId(selector),
+    store: this.store,
+    mobileSessionTabsByWorktree: this.mobileSessionTabsByWorktree,
+    getAccounts: () => this.accounts,
+    notifier: this.notifier,
+    registerSubscriptionCleanup: (subscriptionId, cleanup, connectionId) =>
+      this.registerSubscriptionCleanup(subscriptionId, cleanup, connectionId),
+    cleanupSubscription: (subscriptionId) => this.cleanupSubscription(subscriptionId)
+  })
 
   readonly serveBrowserTabs = this.terminalBrowserResources.serveBrowserTabs
 
   serveBrowserPageNavigated(page: ServeBrowserPageState): void {
-    this.serveBrowserTabs.navigated(page)
+    void this.serveBrowserTabs.navigated(page)
   }
 
   protected readonly edgeCommands = this.terminalBrowserResources.edgeCommands

@@ -22,7 +22,10 @@ export async function createBrowserTabInRenderer(
 ): Promise<{ browserPageId: string }> {
   const rendererWebContents = host.getAuthoritativeWindow().webContents
   const requestId = randomUUID()
-  const hostDefault = profileId === undefined ? getRuntimeBrowserDesktopAdapter().getDefaultNewTabProfile() : undefined
+  const hostDefault =
+    profileId === undefined
+      ? getRuntimeBrowserDesktopAdapter().getDefaultNewTabProfile()
+      : undefined
 
   const browserPageId = await new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -54,10 +57,13 @@ export async function createBrowserTabInRenderer(
       // undefined preserves renderer default-profile inheritance; null would override it.
       sessionProfileId: profileId,
       sessionPartition,
-      ...(hostDefault ? {
-        hostDefaultProfileId: hostDefault.scope === 'default' ? null : hostDefault.id,
-        hostDefaultPartition: hostDefault.scope === 'default' ? undefined : hostDefault.partition
-      } : {}),
+      ...(hostDefault
+        ? {
+            hostDefaultProfileId: hostDefault.scope === 'default' ? null : hostDefault.id,
+            hostDefaultPartition:
+              hostDefault.scope === 'default' ? undefined : hostDefault.partition
+          }
+        : {}),
       activate,
       ...(fallbackWorktreeId ? { fallbackWorktreeId } : {}),
       ...(split ? { split: split.direction, splitFromTabId: split.fromTabId } : {})

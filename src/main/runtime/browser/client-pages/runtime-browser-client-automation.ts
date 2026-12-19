@@ -17,7 +17,10 @@ import type {
   RuntimeBrowserPageRegistry
 } from './runtime-browser-page-registry'
 import { isAgentRpcCaller, type RpcCallerIdentity } from '../../rpc/callers/rpc-caller-identity'
-import { isWindowsAbsolutePathLike, relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
+import {
+  isWindowsAbsolutePathLike,
+  relativePathInsideRoot
+} from '../../../../shared/file-access/cross-platform-path'
 import {
   normalizeHttpStatus,
   resolveBrowserAuthNotice,

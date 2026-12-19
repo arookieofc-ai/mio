@@ -81,7 +81,9 @@ export type RuntimeBrowserDesktopAdapter = {
   ): Promise<BrowserCertificateProceedResult>
   getDefaultProfile(): BrowserSessionProfile
   getDefaultNewTabProfile(): BrowserSessionProfile
-  setDefaultProfile(profileId: string | null): Promise<BrowserSessionProfile | null> | BrowserSessionProfile | null
+  setDefaultProfile(
+    profileId: string | null
+  ): Promise<BrowserSessionProfile | null> | BrowserSessionProfile | null
   getProfile(profileId: string): BrowserSessionProfile | null | undefined
   resolveKnownPartition(profileId: string | undefined): string | null
   listProfiles(): BrowserSessionProfile[]
@@ -130,7 +132,8 @@ const inertBrowserDesktopAdapter: RuntimeBrowserDesktopAdapter = {
   proceedCertificate: async () => ({ ok: false, reason: 'missing' }),
   getDefaultProfile: () => DEFAULT_PROFILE,
   getDefaultNewTabProfile: () => DEFAULT_PROFILE,
-  setDefaultProfile: (profileId) => (profileId === null || profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE : null),
+  setDefaultProfile: (profileId) =>
+    profileId === null || profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE : null,
   getProfile: (profileId) => (profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE : undefined),
   resolveKnownPartition: (profileId) =>
     !profileId || profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE.partition : null,

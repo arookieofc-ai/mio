@@ -46,8 +46,8 @@ export class ServeBrowserTabs {
       session: (worktreeId: string) => WorkspaceSessionState | null
       hostId: (worktreeId: string) => ExecutionHostId
       save: (worktreeId: string, session: WorkspaceSessionState) => void
-      /** `layout.apply` on one partition in a layout-owner build. */
-      applyLayout?: LayoutApply
+      /** Sends a layout command to the owner of one partition. */
+      sendLayoutCommand?: LayoutApply
     }
   ) {}
 
@@ -63,8 +63,8 @@ export class ServeBrowserTabs {
   ): void | Promise<void> {
     page = redactBrowserMetadata(page)
     // Main commits the tab layout before its page address is saved.
-    if (MIO_LAYOUT_OWNER_IS_MAIN && this.deps.applyLayout) {
-      return this.openThroughLayout(page, this.deps.applyLayout)
+    if (MIO_LAYOUT_OWNER_IS_MAIN && this.deps.sendLayoutCommand) {
+      return this.openThroughLayout(page, this.deps.sendLayoutCommand)
     }
     this.write(page.worktreeId, (hostId, session) =>
       withOpenedServeBrowserTab(hostId, session, page)
@@ -85,8 +85,8 @@ export class ServeBrowserTabs {
   /** A closed page's tab, true when one was saved; a page destroyed with the process is not a close. */
   closed(worktreeId: string, pageId: string): boolean {
     // Drop page facts before main closes the tab layout.
-    if (MIO_LAYOUT_OWNER_IS_MAIN && this.deps.applyLayout) {
-      return this.closeThroughLayout(worktreeId, pageId, this.deps.applyLayout)
+    if (MIO_LAYOUT_OWNER_IS_MAIN && this.deps.sendLayoutCommand) {
+      return this.closeThroughLayout(worktreeId, pageId, this.deps.sendLayoutCommand)
     }
     return this.write(worktreeId, (hostId, session) =>
       withClosedServeBrowserTab(hostId, session, worktreeId, pageId)

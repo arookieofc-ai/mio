@@ -1,6 +1,7 @@
 import type { BrowserWebviewElement } from '../../../shared/desktop-api/browser-webview-element'
 import { invokeNative, isTauriNativeHost, listenNative } from './tauri-native-host'
 import { buildTauriBrowserWebviewTag } from './tauri-native-browser-webview-tag'
+import { dispatchElementEvent } from './tauri-native-browser-webview-events'
 import type { TauriBrowserPageEvent as BrowserPageEvent } from './tauri-native-browser-events'
 import {
   applyPageEventToGuestMetadata,
@@ -53,26 +54,6 @@ function ensurePageEventListener(): void {
     }
     dispatchElementEvent(page, 'console-message', { message: event.message })
   })
-}
-
-function defineEventProperties(event: Event, properties: Record<string, unknown>): void {
-  for (const [key, value] of Object.entries(properties)) {
-    Object.defineProperty(event, key, {
-      configurable: true,
-      enumerable: true,
-      value
-    })
-  }
-}
-
-function dispatchElementEvent(
-  page: NativeBrowserPage,
-  eventType: string,
-  properties: Record<string, unknown> = {}
-): void {
-  const event = new Event(eventType)
-  defineEventProperties(event, properties)
-  page.element.dispatchEvent(event)
 }
 
 function dispatchPageEvent(event: BrowserPageEvent): void {
