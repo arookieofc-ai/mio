@@ -1,4 +1,5 @@
 import { readAgentCliVersion } from '../../agent-launch/preflight/agent-cli-version-probe'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { observeAcpForkSupport } from '../capabilities/acp-fork-support'
 import {
   assertStructuredAgentResolutionCurrent,
@@ -95,16 +96,13 @@ export function createAcpModelCatalogProbe(
         resolveWorkingDirectory: () => cwd
       })
     assertStructuredAgentResolutionCurrent(operation)
-    const configFiles = [
-      ...(spec.modelConfigFiles?.({
-        env,
-        homePath: cwd,
-        directory: workspace || cwd
-      }) ?? []),
-      ...('locator' in accountHome && accountHome.locator.kind === 'managed' && env.OPENCODE_CONFIG
-        ? [env.OPENCODE_CONFIG]
-        : [])
-    ]
+    const managedConfig =
+      'locator' in accountHome && accountHome.locator.kind === 'managed'
+        ? readEnvironmentVariable(env, 'OPENCODE_CONFIG')
+        : undefined
+    const modelFiles =
+      spec.modelConfigFiles?.({ env, homePath: cwd, directory: workspace || cwd }) ?? []
+    const configFiles = managedConfig ? [...modelFiles, managedConfig] : modelFiles
     return {
       answerSignIn: spec.signIn?.answered,
       identity: { command, prefixArgs, cwd, workspace },

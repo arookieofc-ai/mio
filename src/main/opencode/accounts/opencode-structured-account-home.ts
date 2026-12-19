@@ -7,6 +7,7 @@ import {
   type ManagedDataAccountService
 } from '../../managed-data-accounts/service'
 import type { AcpAccountBinding } from '../../acp/launch/acp-account-binding'
+import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 
 type AccountReader = Pick<
   ManagedDataAccountService,
@@ -17,7 +18,7 @@ export function restoredOpenCodeEnvironment(
   environment: NodeJS.ProcessEnv,
   managedAccounts: Pick<AccountReader, 'restoreOriginalEnvironment'>
 ): Record<string, string | undefined> {
-  const copy = { ...environment }
+  const copy = overlayEnvironmentVariables({}, environment, process.platform)
   managedAccounts.restoreOriginalEnvironment(copy)
   delete copy.MIO_DATA_ACCOUNT_PROVIDER
   delete copy.MIO_DATA_ACCOUNT_DATA_HOME
