@@ -180,11 +180,9 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
     const settings = this.requireStore().getSettings()
     const launchEnv = this.structuredAgentLaunchEnv(input.agent, settings)
     const options = structuredLaunchSeedOptions(
-      {
-        ...settings,
-        agentLaunchChoices: input.resumeFrom ? undefined : settings.agentLaunchChoices
-      },
-      input.agent
+      input.resumeFrom ? { ...settings, agentLaunchChoices: undefined } : settings,
+      input.agent,
+      input.seedSource ?? 'configured'
     )
     const location = await this.resolveStructuredAgentSessionLocation(input.worktree)
     const definition = this.requireRegisteredStructuredAgent(input.agent)

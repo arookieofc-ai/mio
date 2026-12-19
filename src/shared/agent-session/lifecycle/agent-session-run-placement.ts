@@ -21,6 +21,8 @@ export type AgentSessionRunPlacement =
   | {
       fence: number
       kind: 'relayed'
+      /** First fence of this run, retained across repeated reattachments before owner proof. */
+      launchFence?: number
       relayId: string
       daemon: AgentSessionRunDaemon
       /** The run's agent process, kept here because owner release clears the lease's copy. */
@@ -78,9 +80,22 @@ export function agentSessionRunPlacement(record: {
     ? {
         fence,
         kind: 'relayed',
+        ...(positiveInt(placement.launchFence) && placement.launchFence <= fence
+          ? { launchFence: placement.launchFence }
+          : {}),
         relayId: placement.relayId,
         daemon: placement.daemon,
         agent: placement.agent
       }
     : null
+}
+
+/** The first fence of the live run at `fence`: a reattached relayed run keeps the fence it launched
+ *  at, so what its agent did before the reattach is still its own. Otherwise `fence` itself. */
+export function agentSessionRunLaunchFence(
+  record: { lastRunPlacement?: unknown } | null | undefined,
+  fence: number
+): number {
+  const run = record ? agentSessionRunPlacement(record) : null
+  return run?.kind === 'relayed' && run.fence === fence ? (run.launchFence ?? fence) : fence
 }

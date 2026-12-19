@@ -140,6 +140,7 @@ export async function retireOutgrownStructuredAgentSessionChild(
     launchAccountKey?: () => string | null
     launchToolsChanged?: () => Promise<boolean>
     launchCliOutdated?: () => Promise<boolean>
+    runLaunchFence?: number
     /** The send about to be handed over; a new model pick may need the requested approval mode. */
     next?: AgentJournalSubmission
     requiresModelTransitionRestart?: (next: AgentJournalSubmission) => boolean
@@ -206,6 +207,7 @@ export async function retireOutgrownStructuredAgentSessionChild(
   }
   const facts = await session.journal.reads.outgrownChild({
     fence: child.fence,
+    ...(deps.runLaunchFence !== undefined ? { launchFence: deps.runLaunchFence } : {}),
     ...(deps.next ? { nextClientMessageId: deps.next.clientMessageId } : {})
   })
   const reason =
