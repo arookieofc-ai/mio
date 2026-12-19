@@ -5,7 +5,7 @@ import type {
 } from '../../shared/ai-vault/contracts/ai-vault-types'
 import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host/execution-host'
 import { withSpan } from '../observability/tracer'
-import { sessionSortTime } from './parsing/session-scanner-accumulator'
+import { sortSessionsByRecency } from './parsing/session-scanner-accumulator'
 import { dedupeScannedSessions } from './parsing/session-root-dedup'
 import { withAntigravityWorkspaceScan } from './scanners/antigravity/antigravity-workspace-scan'
 import { sessionCandidatesFromDiscoveries } from './discovery/session-scanner-candidates'
@@ -226,9 +226,7 @@ async function scanAiVaultSessionStores(
               settled: (candidate, parsed) => workload?.settle(candidate, 'global', parsed)
             })
 
-            const recentSessions = dedupeScannedSessions(parsedSessions).sort(
-              (left, right) => sessionSortTime(right) - sessionSortTime(left)
-            )
+            const recentSessions = sortSessionsByRecency(dedupeScannedSessions(parsedSessions))
             // Scope-only keeps the recency pass for agents without cwd buckets, but returns only its in-scope rows.
             const inScope = scopeOnly
               ? createAiVaultScopeCwdMatcher(options.scopePaths ?? [])
@@ -303,9 +301,7 @@ function mergeSessions(
   for (const session of scopeSessions) {
     byId.set(session.id, session)
   }
-  return dedupeScannedSessions([...byId.values()]).sort(
-    (left, right) => sessionSortTime(right) - sessionSortTime(left)
-  )
+  return sortSessionsByRecency(dedupeScannedSessions([...byId.values()]))
 }
 
 function clampPositiveInteger(value: number | undefined, fallback: number): number {

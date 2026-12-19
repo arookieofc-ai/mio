@@ -18,7 +18,7 @@ import {
 } from '../parse-cache/session-parse-cache-store'
 import type { AntigravityWorkspaceResolver } from '../scanners/antigravity/session-scanner-antigravity-history'
 import { parseSessionCandidates } from '../parsing/session-scanner-candidate-parse'
-import { sessionSortTime } from '../parsing/session-scanner-accumulator'
+import { sortSessionsByRecency } from '../parsing/session-scanner-accumulator'
 import {
   discoveryFileCandidates,
   dropCodexHardlinkAliases
@@ -149,9 +149,7 @@ async function walkInScopeSessions(
     selectCandidate: (candidate) => mayBeInScope(candidate, inScope, args.platform, signal),
     admitSession: (session) => inScope(session.cwd, session.filePath)
   })
-  return sessions
-    .sort((left, right) => sessionSortTime(right) - sessionSortTime(left))
-    .slice(0, args.limit)
+  return sortSessionsByRecency(sessions).slice(0, args.limit)
 }
 
 /** Pure membership enumeration; pruning and ranking remain execution decisions. */

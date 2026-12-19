@@ -1,7 +1,18 @@
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_GIT_MAX_BUFFER } from '../../git/command-runner/git-exec-options'
+import type * as WorkerChildModule from '../../worker-thread-child-process/worker-thread-child-process'
 import { getJobTrace } from './pipeline-job-mutations'
+
+// Source tests use direct spawn because the packaged worker entry is unavailable.
+vi.mock(
+  '../../worker-thread-child-process/worker-thread-child-process',
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof WorkerChildModule>()),
+    canSpawnOnWorkerThread: () => false,
+    whenSpawnWorkerReady: async () => false
+  })
+)
 
 const mocks = vi.hoisted(() => ({ resolveCommand: vi.fn() }))
 
