@@ -28,8 +28,27 @@ export function buildMobileDiffLines(
 ): { lines: MobileDiffLine[]; truncated: boolean } {
   const oneSided = originalContent === '' || modifiedContent === ''
   const limit = oneSided ? MAX_MOBILE_DIFF_LINES + 1 : undefined
-  const originalLines = splitDiffLines(originalContent, limit)
-  const modifiedLines = splitDiffLines(modifiedContent, limit)
+  const originalLines = originalContent === '' ? [] : splitDiffLines(originalContent, limit)
+  const modifiedLines = modifiedContent === '' ? [] : splitDiffLines(modifiedContent, limit)
+  if (oneSided) {
+    const count = originalLines.length + modifiedLines.length
+    const changes =
+      count === 0
+        ? []
+        : [
+            {
+              count,
+              added: originalLines.length === 0,
+              removed: modifiedLines.length === 0
+            }
+          ]
+    const lines = buildChangeDiffLines(changes, originalLines, modifiedLines)
+    const truncated = lines.length > MAX_MOBILE_DIFF_LINES
+    if (truncated) {
+      lines[MAX_MOBILE_DIFF_LINES] = TRUNCATED_LINE
+    }
+    return { lines, truncated }
+  }
   // Desktop's diff hides leading/trailing-whitespace-only edits unless whitespace is shown.
   let originalKeys = originalLines
   let modifiedKeys = modifiedLines
