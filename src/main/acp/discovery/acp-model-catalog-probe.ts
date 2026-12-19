@@ -157,7 +157,7 @@ export function createAcpModelCatalogProbe(
             cwd,
             // A shared tool process started by this listing keeps its environment for later chats.
             ...(spec.sharedToolProcess
-              ? sealSharedToolProcessChild(env, envToDelete)
+              ? await sealSharedToolProcessChild(env, envToDelete)
               : { env, envToDelete })
           }
           // Chats send this identity, and some servers list models only to clients they allowlist.

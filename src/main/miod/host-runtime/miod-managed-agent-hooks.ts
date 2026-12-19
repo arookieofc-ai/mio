@@ -73,10 +73,8 @@ export function startMiodManagedAgentHooks(
   )
   // Grok's, Cursor's and Droid's own MCP files follow this host's list; off with its switch.
   void published.promise.then(() => registerCleanup(startMcpAgentFileSync()))
-  try {
-    refreshInstalledOpenCodeStatusPlugins(getSettings())
-  } catch (error) {
+  void refreshInstalledOpenCodeStatusPlugins(getSettings()).catch((error) => {
     console.warn('[miod] could not refresh OpenCode status plugins:', error)
-  }
+  })
   return { readinessPublished: () => published.resolve() }
 }

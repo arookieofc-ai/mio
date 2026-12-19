@@ -1,4 +1,4 @@
-import { globSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { glob, readFile, realpath, stat } from 'node:fs/promises'
 import { homedir, hostname, userInfo } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { compareCodePoints } from '../../../shared/sidebar-list/sorting/text-order'
@@ -20,7 +20,7 @@ const MAX_INCLUDE_GLOB_MATCHES = 256
 const MAX_INCLUDE_FILE_BYTES = 1024 * 1024
 const TARGET_DEPENDENT_INCLUDE_TOKENS = new Set(['h', 'n', 'p', 'r', 'j', 'k', 'C'])
 
-export function expandSshConfigIncludes(configPath: string): string {
+export async function expandSshConfigIncludes(configPath: string): Promise<string> {
   const home = homedir()
   const pathApi = getPathApi(configPath)
   const currentUser = getCurrentUser()
@@ -36,20 +36,20 @@ export function expandSshConfigIncludes(configPath: string): string {
     username: currentUser
   }
 
-  return expandSshConfigFile(configPath, context, []).join('\n')
+  return (await expandSshConfigFile(configPath, context, [])).join('\n')
 }
 
-function expandSshConfigFile(
+async function expandSshConfigFile(
   filePath: string,
   context: IncludeExpansionContext,
   activeStack: string[]
-): string[] {
-  const canonicalPath = getCanonicalPath(filePath)
+): Promise<string[]> {
+  const canonicalPath = await getCanonicalPath(filePath)
   if (!canonicalPath || activeStack.includes(canonicalPath)) {
     return []
   }
 
-  const rawContent = readCachedFile(canonicalPath, context)
+  const rawContent = await readCachedFile(canonicalPath, context)
   if (rawContent === null) {
     return []
   }
@@ -65,8 +65,11 @@ function expandSshConfigFile(
     }
 
     for (const includeArg of includeArgs) {
-      for (const matchedPath of resolveIncludePaths(includeArg, context)) {
-        appendExpandedLines(expandedLines, expandSshConfigFile(matchedPath, context, nextStack))
+      for (const matchedPath of await resolveIncludePaths(includeArg, context)) {
+        appendExpandedLines(
+          expandedLines,
+          await expandSshConfigFile(matchedPath, context, nextStack)
+        )
       }
     }
   }
@@ -81,18 +84,21 @@ function appendExpandedLines(target: string[], lines: readonly string[]): void {
   }
 }
 
-function readCachedFile(filePath: string, context: IncludeExpansionContext): string | null {
+async function readCachedFile(
+  filePath: string,
+  context: IncludeExpansionContext
+): Promise<string | null> {
   const cached = context.cache.get(filePath)
   if (cached !== undefined) {
     return cached
   }
 
-  if (!isReadableRegularFile(filePath)) {
+  if (!(await isReadableRegularFile(filePath))) {
     return null
   }
 
   try {
-    const content = readFileSync(filePath, 'utf-8')
+    const content = await readFile(filePath, 'utf-8')
     context.cache.set(filePath, content)
     return content
   } catch {
@@ -115,7 +121,10 @@ function parseIncludeDirective(line: string): string[] | null {
   return args.length > 0 ? args : null
 }
 
-function resolveIncludePaths(pattern: string, context: IncludeExpansionContext): string[] {
+async function resolveIncludePaths(
+  pattern: string,
+  context: IncludeExpansionContext
+): Promise<string[]> {
   const withEnv = expandEnvironmentVariables(pattern)
   if (withEnv === null) {
     return []
@@ -130,7 +139,11 @@ function resolveIncludePaths(pattern: string, context: IncludeExpansionContext):
   if (hasGlobPattern(absolutePattern)) {
     try {
       // OpenSSH glob(3) orders matches bytewise, not by locale collation.
-      const matches = globSync(absolutePattern).sort(compareCodePoints)
+      const matches: string[] = []
+      for await (const entry of glob(absolutePattern)) {
+        matches.push(entry)
+      }
+      matches.sort(compareCodePoints)
       if (matches.length > MAX_INCLUDE_GLOB_MATCHES) {
         console.warn(
           `[ssh] Include pattern "${absolutePattern}" matched ${matches.length} files; processing first ${MAX_INCLUDE_GLOB_MATCHES}`
@@ -246,17 +259,17 @@ function hasGlobPattern(input: string): boolean {
   return /[*?[]/.test(input)
 }
 
-function getCanonicalPath(filePath: string): string | null {
+async function getCanonicalPath(filePath: string): Promise<string | null> {
   try {
-    return realpathSync.native(filePath)
+    return await realpath(filePath)
   } catch {
     return null
   }
 }
 
-function isReadableRegularFile(filePath: string): boolean {
+async function isReadableRegularFile(filePath: string): Promise<boolean> {
   try {
-    const stats = statSync(filePath)
+    const stats = await stat(filePath)
     if (!stats.isFile()) {
       console.warn(`[ssh] Skipping SSH config include "${filePath}": not a regular file`)
       return false

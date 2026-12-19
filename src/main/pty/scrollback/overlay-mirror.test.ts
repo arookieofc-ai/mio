@@ -9,7 +9,7 @@ import { safeRemoveOverlay } from './overlay-mirror'
 const tempRoots: string[] = []
 
 afterEach(() => {
-  vi.doUnmock('fs')
+  vi.doUnmock('node:fs/promises')
   vi.doUnmock('path')
   vi.restoreAllMocks()
   vi.resetModules()
@@ -23,7 +23,7 @@ describe('safeRemoveOverlay', () => {
     const root = await mkdtemp(join(tmpdir(), 'mio-overlay-missing-'))
     tempRoots.push(root)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    safeRemoveOverlay(join(root, 'missing', 'leaf'), join(root, 'missing'))
+    await safeRemoveOverlay(join(root, 'missing', 'leaf'), join(root, 'missing'))
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -39,9 +39,9 @@ describe('safeRemoveOverlay', () => {
     const linked = join(overlay, 'linked')
     symlinkSync(outside, linked, process.platform === 'win32' ? 'junction' : 'dir')
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    safeRemoveOverlay(join(linked, 'keep.txt'), overlay)
+    await safeRemoveOverlay(join(linked, 'keep.txt'), overlay)
     expect(existsSync(sentinel)).toBe(true)
-    safeRemoveOverlay(linked, overlay)
+    await safeRemoveOverlay(linked, overlay)
     expect(existsSync(linked)).toBe(false)
     expect(existsSync(sentinel)).toBe(true)
   })
@@ -54,7 +54,7 @@ describe('safeRemoveOverlay', () => {
     writeFileSync(join(overlayDir, 'marker.txt'), 'overlay')
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    safeRemoveOverlay(overlayDir, root)
+    await safeRemoveOverlay(overlayDir, root)
 
     expect(existsSync(overlayDir)).toBe(false)
     expect(warnSpy).not.toHaveBeenCalled()
@@ -67,7 +67,7 @@ describe('safeRemoveOverlay', () => {
     writeFileSync(marker, 'root')
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    safeRemoveOverlay(root, root)
+    await safeRemoveOverlay(root, root)
 
     expect(existsSync(marker)).toBe(true)
     expect(warnSpy).toHaveBeenCalledOnce()
@@ -84,26 +84,26 @@ describe('safeRemoveOverlay', () => {
     writeFileSync(marker, 'outside')
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    safeRemoveOverlay(join(root, '..', 'outside'), root)
+    await safeRemoveOverlay(join(root, '..', 'outside'), root)
 
     expect(existsSync(marker)).toBe(true)
     expect(warnSpy).toHaveBeenCalledOnce()
   })
 
   it('refuses Windows overlay targets on a different drive than the root', async () => {
-    const lstatSyncMock = vi.fn(() => ({
+    const lstatMock = vi.fn(async () => ({
       isSymbolicLink: () => false,
       isDirectory: () => false
     }))
-    const unlinkSyncMock = vi.fn()
-    vi.doMock('fs', () => ({
-      cpSync: vi.fn(),
-      linkSync: vi.fn(),
-      lstatSync: lstatSyncMock,
-      readdirSync: vi.fn(),
-      rmdirSync: vi.fn(),
-      symlinkSync: vi.fn(),
-      unlinkSync: unlinkSyncMock
+    const unlinkMock = vi.fn(async () => {})
+    vi.doMock('node:fs/promises', () => ({
+      cp: vi.fn(),
+      link: vi.fn(),
+      lstat: lstatMock,
+      readdir: vi.fn(),
+      rmdir: vi.fn(),
+      symlink: vi.fn(),
+      unlink: unlinkMock
     }))
     vi.doMock('path', async () => {
       const path = await vi.importActual<typeof NodePath>('node:path')
@@ -115,12 +115,12 @@ describe('safeRemoveOverlay', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const { safeRemoveOverlay: safeRemoveOverlayWithWinPath } = await import('./overlay-mirror')
-    safeRemoveOverlayWithWinPath(String.raw`D:\users\me\config`, String.raw`C:\mio\overlays`)
+    await safeRemoveOverlayWithWinPath(String.raw`D:\users\me\config`, String.raw`C:\mio\overlays`)
 
     expect(warnSpy).toHaveBeenCalledWith(
       '[overlay-mirror] refusing to remove overlay outside root: target=D:\\users\\me\\config root=C:\\mio\\overlays'
     )
-    expect(lstatSyncMock).not.toHaveBeenCalled()
-    expect(unlinkSyncMock).not.toHaveBeenCalled()
+    expect(lstatMock).not.toHaveBeenCalled()
+    expect(unlinkMock).not.toHaveBeenCalled()
   })
 })

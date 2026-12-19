@@ -189,7 +189,6 @@ export function directGitProvider(id: string, root: string): LocalGitProvider {
     rebaseFromBase: unsupported,
     syncForkDefaultBranch: unsupported,
     getCommitDiff: unsupported,
-    isGitRepo: unsupported,
     createBranch: async (_, name, oid) => {
       assertValidBranchName(name)
       if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(oid)) {

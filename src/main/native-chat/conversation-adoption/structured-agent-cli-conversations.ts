@@ -31,7 +31,7 @@ export type StructuredAgentTranscriptImport = {
   conversationStore: (input: {
     accountHome: AgentSessionAccountHome
     launchEnv: NodeJS.ProcessEnv
-  }) => string | null
+  }) => string | null | Promise<string | null>
   admitTranscriptPath: (input: { store: string; transcriptPath: string }) => Promise<string | null>
   findTranscript: (input: {
     providerSessionId: string
@@ -54,7 +54,7 @@ export function directoryTranscriptImport(directories: {
   conversationStore: (input: {
     accountHomePath: string
     launchEnv: NodeJS.ProcessEnv
-  }) => string | null
+  }) => string | null | Promise<string | null>
   accountHomeCandidates: (input: {
     settings: StructuredAgentTranscriptImportSettings
     selectedAccountHomePath: string
@@ -71,10 +71,10 @@ export function directoryTranscriptImport(directories: {
 }): StructuredAgentTranscriptImport {
   return {
     readableContext: { kind: 'file' },
-    conversationStore: ({ accountHome, launchEnv }) =>
+    conversationStore: async ({ accountHome, launchEnv }) =>
       isLegacyAgentSessionAccountHome(accountHome)
         ? absoluteConversationStore(
-            directories.conversationStore({ accountHomePath: accountHome.path, launchEnv })
+            await directories.conversationStore({ accountHomePath: accountHome.path, launchEnv })
           )
         : null,
     admitTranscriptPath: async ({ store, transcriptPath }) =>

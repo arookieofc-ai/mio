@@ -1,10 +1,14 @@
 import { lstatSync } from 'node:fs'
-import { readObservedFileSync } from '../../../filesystem/file-content-observation'
+import { lstat } from 'node:fs/promises'
+import {
+  readObservedFileAsync,
+  readObservedFileSync
+} from '../../../filesystem/file-content-observation'
 import {
   isBlankFileContent,
   isCrashBlankedFileContent
 } from '../../../../shared/file-content/blank-file-content'
-import { resolveHooksJsonWritePath } from './hook-config-write-path'
+import { resolveHooksJsonWritePath, resolveHooksJsonWritePathAsync } from './hook-config-write-path'
 
 export function toHookConfigSource<T>(
   text: string,
@@ -34,6 +38,26 @@ export function readCrashNulFilledHookConfigBackup<T>(
       return null
     }
     const backupText = readObservedFileSync(backupPath, 'utf-8')
+    return isBlankFileContent(backupText) ? null : toHookConfigSource(backupText, parse(backupText))
+  } catch {
+    return null
+  }
+}
+
+export async function readCrashNulFilledHookConfigBackupAsync<T>(
+  configPath: string,
+  text: string,
+  parse: (backupText: string) => T | null
+): Promise<{ text: string; config: T } | null> {
+  if (!isCrashBlankedFileContent(text)) {
+    return null
+  }
+  try {
+    const backupPath = `${await resolveHooksJsonWritePathAsync(configPath)}.bak`
+    if (!(await lstat(backupPath)).isFile()) {
+      return null
+    }
+    const backupText = await readObservedFileAsync(backupPath, 'utf-8')
     return isBlankFileContent(backupText) ? null : toHookConfigSource(backupText, parse(backupText))
   } catch {
     return null

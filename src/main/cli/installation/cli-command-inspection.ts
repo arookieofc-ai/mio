@@ -90,7 +90,7 @@ export class CliCommandInspection extends CliInstallLocation {
       const isManagedStaleTarget =
         !isInstalled &&
         (resolvedCurrentTarget === resolvedLauncher ||
-          this.isManagedSymlinkTarget(resolvedCurrentTarget, launcherPath))
+          (await this.isManagedSymlinkTarget(resolvedCurrentTarget, launcherPath)))
       return this.buildStatus({
         commandPath,
         launcherPath,
@@ -120,7 +120,10 @@ export class CliCommandInspection extends CliInstallLocation {
     }
   }
 
-  protected isManagedSymlinkTarget(resolvedTarget: string, launcherPath: string): boolean {
+  protected async isManagedSymlinkTarget(
+    resolvedTarget: string,
+    launcherPath: string
+  ): Promise<boolean> {
     const expectedName = basename(launcherPath)
     if (this.isPackaged && this.isSiblingDevLauncherTarget(resolvedTarget, expectedName)) {
       return true
@@ -146,7 +149,7 @@ export class CliCommandInspection extends CliInstallLocation {
       if (this.isPackagedLinuxLauncherTarget(resolvedTarget, expectedName)) {
         return true
       }
-      const extractionOptions = this.appImageExtractionOptions()
+      const extractionOptions = await this.appImageExtractionOptions()
       return extractionOptions
         ? isAppImageExtractedLauncherPath(extractionOptions, resolvedTarget)
         : false
@@ -180,8 +183,12 @@ export class CliCommandInspection extends CliInstallLocation {
     )
   }
 
-  protected isLinuxAppImage(): boolean {
-    return this.platform === 'linux' && Boolean(this.appImagePath)
+  protected async isLinuxAppImage(): Promise<boolean> {
+    if (this.platform !== 'linux') {
+      return false
+    }
+    const { appImagePath } = await this.resolveAppImageRuntime()
+    return Boolean(appImagePath)
   }
 
   protected isWindowsPackagedBundledCommand(

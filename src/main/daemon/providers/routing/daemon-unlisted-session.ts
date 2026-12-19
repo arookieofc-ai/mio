@@ -105,7 +105,7 @@ export async function isUnlistedLostSession(
   daemons: readonly SessionListingDaemon[]
 ): Promise<boolean> {
   return (
-    historyReader?.probeRestorableHistory(id).status === 'restorable' &&
+    (await historyReader?.probeRestorableHistory(id))?.status === 'restorable' &&
     !(await mayAnyDaemonRunSession(id, runtimeDir, daemons))
   )
 }

@@ -54,7 +54,10 @@ const PRIME_AGENT_SESSIONS_DIR = primeAgentSessionsDirFromEnv()
 /** Shared discovery rules constrain which paths the delete validator accepts. */
 export type AiVaultAgentSource = {
   // Resolve lazily: module-time Grok resolution breaks cross-chunk initialization ordering.
-  rootDirs: (options: AiVaultScanOptions, wslHomeDirs: readonly string[]) => string[]
+  rootDirs: (
+    options: AiVaultScanOptions,
+    wslHomeDirs: readonly string[]
+  ) => string[] | Promise<string[]>
   extensions: readonly string[]
   filePredicate?: (filePath: string) => boolean
   // Sidecar stats affect freshness and recency; async resolution supports non-derived paths.
@@ -283,13 +286,13 @@ export function sessionDeleteAgentSource(agent: AiVaultFileDeletableAgent): AiVa
 }
 
 // The Pi walk labels the OMP transcripts it reads, so an OMP row can sit under Pi's roots too.
-export function sessionRowRootDirs(
+export async function sessionRowRootDirs(
   agent: AiVaultFileDeletableAgent,
   options: AiVaultScanOptions,
   wslHomeDirs: readonly string[]
-): string[] {
-  const roots = sessionDeleteAgentSource(agent).rootDirs(options, wslHomeDirs)
+): Promise<string[]> {
+  const roots = await sessionDeleteAgentSource(agent).rootDirs(options, wslHomeDirs)
   return agent === 'omp'
-    ? [...roots, ...AI_VAULT_AGENT_SOURCES.pi.rootDirs(options, wslHomeDirs)]
+    ? [...roots, ...(await AI_VAULT_AGENT_SOURCES.pi.rootDirs(options, wslHomeDirs))]
     : roots
 }

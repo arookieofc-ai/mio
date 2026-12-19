@@ -15,7 +15,9 @@ const INHERITED_PANE_IDENTITY_KEYS = [
 ] as const
 
 /** Give an in-process hook this app's `mio` CLI, as terminals get it. */
-export function applyHostHookMioCliEnv(env: Record<string, string | undefined>): void {
+export async function applyHostHookMioCliEnv(
+  env: Record<string, string | undefined>
+): Promise<void> {
   for (const key of INHERITED_PANE_IDENTITY_KEYS) {
     delete env[key]
   }
@@ -28,7 +30,7 @@ export function applyHostHookMioCliEnv(env: Record<string, string | undefined>):
     Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)
   )
   childEnv.MIO_USER_DATA_PATH = userDataPath
-  prependMioCliDirToChildPath(childEnv, {
+  await prependMioCliDirToChildPath(childEnv, {
     isPackaged: app.isPackaged(),
     userDataPath,
     resourcesPath: process.resourcesPath ?? null

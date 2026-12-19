@@ -1,4 +1,5 @@
 import { readFileSync, realpathSync } from 'node:fs'
+import { readFile, realpath } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -12,33 +13,19 @@ import {
 import { isDefinitiveAbsence } from '../../../errors/definitive-filesystem-absence'
 import {
   writeCanonicalOpenCodePluginAtomically,
-  writeOverlayOpenCodePluginAtomically
+  writeCanonicalOpenCodePluginAtomicallyAsync,
+  writeOverlayOpenCodePluginAtomically,
+  writeOverlayOpenCodePluginAtomicallyAsync
 } from './opencode-plugin-atomic-write'
 
 export class InvalidOpenCodeTuiConfigError extends Error {}
 
-/** Register 1.x's explicit TUI entry without changing other settings or overlay targets. */
-export function registerOpenCodeTuiPlugin(
-  configDir: string,
+function computeUpdatedOpenCodeTuiConfig(
+  text: string,
+  sourceDir: string,
   entry: string,
   ownership: 'canonical' | 'overlay'
-): void {
-  let configPath = join(configDir, 'tui.json')
-  let text = '{}\n'
-  let configExists = false
-  for (const name of ['tui.jsonc', 'tui.json']) {
-    const candidate = join(configDir, name)
-    try {
-      text = readFileSync(candidate, 'utf8')
-      configPath = candidate
-      configExists = true
-      break
-    } catch (error) {
-      if (!isDefinitiveAbsence(error)) {
-        throw error
-      }
-    }
-  }
+): string | null {
   const errors: ParseError[] = []
   const root = parseTree(text, errors, { allowTrailingComma: true })
   if (errors.length || root?.type !== 'object') {
@@ -50,7 +37,6 @@ export function registerOpenCodeTuiPlugin(
       'Cannot register OpenCode TUI plugin in invalid plugin list'
     )
   }
-  const sourceDir = configExists ? dirname(realpathSync(configPath)) : configDir
   const plugin = pathToFileURL(entry).href
   const rebase = (item: string): string =>
     ownership === 'overlay' && /^\.{1,2}[\\/]/.test(item)
@@ -79,7 +65,34 @@ export function registerOpenCodeTuiPlugin(
           formattingOptions: { tabSize: 2, insertSpaces: true }
         })
       )
-  if (updated === text) {
+  return updated === text ? null : updated
+}
+
+/** Register 1.x's explicit TUI entry without changing other settings or overlay targets. */
+export function registerOpenCodeTuiPlugin(
+  configDir: string,
+  entry: string,
+  ownership: 'canonical' | 'overlay'
+): void {
+  let configPath = join(configDir, 'tui.json')
+  let text = '{}\n'
+  let configExists = false
+  for (const name of ['tui.jsonc', 'tui.json']) {
+    const candidate = join(configDir, name)
+    try {
+      text = readFileSync(candidate, 'utf8')
+      configPath = candidate
+      configExists = true
+      break
+    } catch (error) {
+      if (!isDefinitiveAbsence(error)) {
+        throw error
+      }
+    }
+  }
+  const sourceDir = configExists ? dirname(realpathSync(configPath)) : configDir
+  const updated = computeUpdatedOpenCodeTuiConfig(text, sourceDir, entry, ownership)
+  if (updated === null) {
     return
   }
   const write =
@@ -87,4 +100,37 @@ export function registerOpenCodeTuiPlugin(
       ? writeCanonicalOpenCodePluginAtomically
       : writeOverlayOpenCodePluginAtomically
   write(configPath, updated)
+}
+
+export async function registerOpenCodeTuiPluginAsync(
+  configDir: string,
+  entry: string,
+  ownership: 'canonical' | 'overlay'
+): Promise<void> {
+  let configPath = join(configDir, 'tui.json')
+  let text = '{}\n'
+  let configExists = false
+  for (const name of ['tui.jsonc', 'tui.json']) {
+    const candidate = join(configDir, name)
+    try {
+      text = await readFile(candidate, 'utf8')
+      configPath = candidate
+      configExists = true
+      break
+    } catch (error) {
+      if (!isDefinitiveAbsence(error)) {
+        throw error
+      }
+    }
+  }
+  const sourceDir = configExists ? dirname(await realpath(configPath)) : configDir
+  const updated = computeUpdatedOpenCodeTuiConfig(text, sourceDir, entry, ownership)
+  if (updated === null) {
+    return
+  }
+  const writeAsync =
+    ownership === 'canonical'
+      ? writeCanonicalOpenCodePluginAtomicallyAsync
+      : writeOverlayOpenCodePluginAtomicallyAsync
+  await writeAsync(configPath, updated)
 }

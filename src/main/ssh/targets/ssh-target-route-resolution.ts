@@ -30,7 +30,7 @@ export type SshRouteResolvers = {
     options: { aliasClaimedByConfig?: false }
   ) => Promise<SshResolvedConfig | null>
   /** Whether the user's config still has a Host block for the alias; the connection asks the same. */
-  aliasClaimed?: (alias: string) => boolean
+  aliasClaimed?: (alias: string) => boolean | Promise<boolean>
 }
 
 // System ssh runs without -F, so neither does this; -G only prints the route system ssh would take.
@@ -74,7 +74,7 @@ async function resolveRouteKey(target: SshTarget, resolvers: SshRouteResolvers):
   )
   // An unclaimed alias makes system ssh restore the saved endpoint, as the connection does.
   const aliasClaimed = target.configHost
-    ? (resolvers.aliasClaimed ?? mayUserSshConfigClaimAlias)(target.configHost)
+    ? await (resolvers.aliasClaimed ?? mayUserSshConfigClaimAlias)(target.configHost)
     : true
   // A claimed config-backed target's system command is just the alias, which `resolved` already answers.
   // Reuse only when `ssh -G` read the config system ssh will: a divergent HOME adds -F.

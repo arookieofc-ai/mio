@@ -68,7 +68,7 @@ export async function resolveLocalServeRuntime(
 }
 
 /** Electron serve binds every interface (`exposeNetworkByDefault`); miod does it on request. */
-export function serveWithMiod(
+export async function serveWithMiod(
   selection: Extract<ServeRuntimeSelection, { kind: 'miod' }>,
   args: ServeMioAppArgs,
   userDataPath: string,
@@ -101,8 +101,8 @@ export function serveWithMiod(
   const spawnChild = shouldRedactSupervisedStdout(args.supervise === true)
     ? redactingSpawn(spawnProcess)
     : spawnProcess
-  if (isSupervisedSpawnHeld()) {
-    return Promise.resolve(0)
+  if (await isSupervisedSpawnHeld()) {
+    return 0
   }
   const child = spawnChild(spec)
   if (args.recipeJson) {

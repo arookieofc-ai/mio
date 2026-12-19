@@ -284,7 +284,7 @@ export function composeStructuredLaunch<L>(
         ? await resolveWindowsAgentNiubashEnv(definition.agent, env, launchEnv())
         : undefined
     admittedRecord(definition, sources.store, identity.sessionId)
-    const child = sealStructuredSessionChild({
+    const child = await sealStructuredSessionChild({
       sessionId: identity.sessionId,
       spawnToken,
       env: shellEnv ? overlayEnvironmentVariables(env, shellEnv, 'win32') : env,

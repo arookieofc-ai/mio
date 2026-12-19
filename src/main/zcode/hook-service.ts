@@ -3,9 +3,11 @@ import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallStatus } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { errorMessage } from '../../shared/errors/error-message'
 import { buildStandardAgentHookScript } from '../agent-hooks/installation/scripts/standard-agent-hook-script'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import { readTextFileRemote } from '../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeHooksJsonRemote } from '../agent-hooks/installation/configuration/hooks-json-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
@@ -75,9 +77,16 @@ function withExistingSettingsFile(config: ZCodeHookFile, settings: ZCodeHookFile
     : [config, settings]
 }
 
-function readLocalHookFiles(): ZCodeHookFile[] {
-  const read = (path: string): ZCodeHookFile => ({ path, source: readZCodeConfigSource(path) })
-  return withExistingSettingsFile(read(getZCodeConfigPath()), read(getZCodeAppCliSettingsPath()))
+async function readLocalHookFiles(): Promise<ZCodeHookFile[]> {
+  const read = async (path: string): Promise<ZCodeHookFile> => ({
+    path,
+    source: await readZCodeConfigSource(path)
+  })
+  const [config, settings] = await Promise.all([
+    read(getZCodeConfigPath()),
+    read(getZCodeAppCliSettingsPath())
+  ])
+  return withExistingSettingsFile(config, settings)
 }
 
 function readHookFileStatus(
@@ -126,28 +135,28 @@ export class ZCodeHookService {
     await refreshManagedScriptIfPresent(getZCodeManagedScriptPath(), getManagedScript())
   }
 
-  getStatus(): AgentHookInstallStatus {
+  async getStatus(): Promise<AgentHookInstallStatus> {
     const scriptFileName = getZCodeManagedScriptFileName()
     return combineHookFileStatuses(
-      readLocalHookFiles().map((file) => readHookFileStatus(file, scriptFileName))
+      (await readLocalHookFiles()).map((file) => readHookFileStatus(file, scriptFileName))
     )
   }
 
-  install(): AgentHookInstallStatus {
+  async install(): Promise<AgentHookInstallStatus> {
     const scriptPath = getZCodeManagedScriptPath()
     const scriptFileName = getZCodeManagedScriptFileName()
     const command = getZCodeManagedCommand(scriptPath)
-    const files = readLocalHookFiles()
+    const files = await readLocalHookFiles()
     // Write script before publishing config references so no event points at a missing file.
     if (files.some((file) => file.source)) {
-      writeManagedScript(scriptPath, getManagedScript())
+      await restoreManagedScript(scriptPath, getManagedScript())
     }
     for (const { path, source } of files) {
       if (!source) {
         continue
       }
       const nextConfig = applyZCodeManagedHooks(source.config, command, scriptFileName)
-      writeHooksJson(path, nextConfig, {
+      await writeHooksJsonAsync(path, nextConfig, {
         serialized: serializeZCodeConfig(source.text, nextConfig)
       })
     }
@@ -199,15 +208,15 @@ export class ZCodeHookService {
     }
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     const scriptFileName = getZCodeManagedScriptFileName()
-    for (const { path, source } of readLocalHookFiles()) {
+    for (const { path, source } of await readLocalHookFiles()) {
       if (!source) {
         continue
       }
       const { config: nextConfig, changed } = removeZCodeManagedHooks(source.config, scriptFileName)
       if (changed) {
-        writeHooksJson(path, nextConfig, {
+        await writeHooksJsonAsync(path, nextConfig, {
           serialized: serializeZCodeConfig(source.text, nextConfig)
         })
       }

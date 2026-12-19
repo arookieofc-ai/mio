@@ -64,7 +64,7 @@ export async function requiresSystemSshForSecurityKey(
   for (const keyPath of identityPaths) {
     if (await identityRequiresSystemSsh(keyPath)) {
       // Inspect all keys, but without system ssh leave agent/password auth available through ssh2.
-      return findSystemSsh() !== null
+      return (await findSystemSsh()) !== null
     }
   }
   return false

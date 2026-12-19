@@ -143,11 +143,11 @@ export async function openSshSftpChannel(
   }, signal)
 }
 
-export function spawnTrackedSystemSshChannel(
+export async function spawnTrackedSystemSshChannel(
   host: SshSessionChannelHost,
   command: string,
   options?: SshExecChannelOptions
-): ClientChannel {
+): Promise<ClientChannel> {
   if (options?.signal?.aborted) {
     throw createSshOperationAbortError()
   }
@@ -159,8 +159,12 @@ export function spawnTrackedSystemSshChannel(
   assertNotDisposed(host)
   const channel =
     commandOptions === undefined
-      ? spawnSystemSshCommand(host.target, command)
-      : spawnSystemSshCommand(host.target, command, commandOptions)
+      ? await spawnSystemSshCommand(host.target, command)
+      : await spawnSystemSshCommand(host.target, command, commandOptions)
+  if (options?.signal?.aborted) {
+    channel.close()
+    throw createSshOperationAbortError()
+  }
   trackSshConnectionChannelLifetime(channel, reportUnhandledChannelError(host, 'command'))
   host.systemCommandChannels.add(channel)
   const onAbort = (): void => {

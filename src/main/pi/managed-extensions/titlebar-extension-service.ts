@@ -1,5 +1,5 @@
 import { materializeOmpFreshConfig } from '../../../shared/agent-launch/startup/omp-fresh-config'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
@@ -59,6 +59,15 @@ export function withMioManagedExtensionMarker(source: string): string {
     : `// ${MIO_MANAGED_EXTENSION_MARKER}\n${source}`
 }
 
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export class PiTitlebarExtensionService {
   private getOverlayRoot(kind: LegacyOverlayAgentKind): string {
     return join(getAppEnvironment().getPath('userData'), OVERLAY_ROOT_DIR_NAME[kind])
@@ -78,14 +87,17 @@ export class PiTitlebarExtensionService {
     return join(this.getOverlayRoot(kind), ptyId)
   }
 
-  private safeRemoveOverlay(overlayDir: string, kind: LegacyOverlayAgentKind): void {
-    safeRemoveOverlay(overlayDir, this.getOverlayRoot(kind))
+  private async safeRemoveOverlay(overlayDir: string, kind: LegacyOverlayAgentKind): Promise<void> {
+    await safeRemoveOverlay(overlayDir, this.getOverlayRoot(kind))
   }
 
-  private writeManagedExtension(path: string, source: string): ManagedExtensionWriteResult {
+  private async writeManagedExtension(
+    path: string,
+    source: string
+  ): Promise<ManagedExtensionWriteResult> {
     let installed: string | undefined
     try {
-      installed = readFileSync(path, 'utf8')
+      installed = await readFile(path, 'utf8')
     } catch {
       installed = undefined
     }
@@ -97,50 +109,57 @@ export class PiTitlebarExtensionService {
     }
 
     try {
-      writeFileSync(path, source)
+      await writeFile(path, source)
       return 'written'
     } catch {
       return 'failed'
     }
   }
 
-  private writeOmpFallbackStatusExtension(source: string): string | undefined {
+  private async writeOmpFallbackStatusExtension(source: string): Promise<string | undefined> {
     const fallbackDir = join(
       getAppEnvironment().getPath('userData'),
       OMP_MANAGED_STATUS_EXTENSION_DIR
     )
     try {
-      mkdirSync(fallbackDir, { recursive: true })
+      await mkdir(fallbackDir, { recursive: true })
     } catch {
       return undefined
     }
 
     const fallbackPath = join(fallbackDir, MIO_PI_AGENT_STATUS_EXTENSION_FILE)
-    return this.writeManagedExtension(fallbackPath, source) === 'written' ? fallbackPath : undefined
+    return (await this.writeManagedExtension(fallbackPath, source)) === 'written'
+      ? fallbackPath
+      : undefined
   }
 
   /** Refreshes Mio-owned extension files in a Pi agent dir; user-owned files with these names stay. */
-  installManagedExtensions(sourceAgentDir: string, kind: PiAgentKind): PiManagedExtensionEnv {
+  async installManagedExtensions(
+    sourceAgentDir: string,
+    kind: PiAgentKind
+  ): Promise<PiManagedExtensionEnv> {
     const extensionsDir = join(sourceAgentDir, 'extensions')
     try {
-      mkdirSync(extensionsDir, { recursive: true })
+      await mkdir(extensionsDir, { recursive: true })
     } catch {
       return { sourceAgentDir }
     }
 
     if (kind !== 'prime-agent') {
-      this.writeManagedExtension(
-        join(extensionsDir, MIO_PI_EXTENSION_FILE),
-        withMioManagedExtensionMarker(getPiTitlebarExtensionSource(kind))
-      )
-      this.writeManagedExtension(
-        join(extensionsDir, MIO_PI_PREFILL_EXTENSION_FILE),
-        withMioManagedExtensionMarker(getPiPrefillExtensionSource(kind))
-      )
+      await Promise.all([
+        this.writeManagedExtension(
+          join(extensionsDir, MIO_PI_EXTENSION_FILE),
+          withMioManagedExtensionMarker(getPiTitlebarExtensionSource(kind))
+        ),
+        this.writeManagedExtension(
+          join(extensionsDir, MIO_PI_PREFILL_EXTENSION_FILE),
+          withMioManagedExtensionMarker(getPiPrefillExtensionSource(kind))
+        )
+      ])
     }
     const statusExtensionPath = join(extensionsDir, MIO_PI_AGENT_STATUS_EXTENSION_FILE)
     const statusSource = withMioManagedExtensionMarker(getPiAgentStatusExtensionSource(kind))
-    const statusResult = this.writeManagedExtension(statusExtensionPath, statusSource)
+    const statusResult = await this.writeManagedExtension(statusExtensionPath, statusSource)
 
     return {
       extensionDir: extensionsDir,
@@ -149,7 +168,7 @@ export class PiTitlebarExtensionService {
         statusResult === 'written'
           ? statusExtensionPath
           : kind === 'omp'
-            ? this.writeOmpFallbackStatusExtension(statusSource)
+            ? await this.writeOmpFallbackStatusExtension(statusSource)
             : undefined
     }
   }
@@ -162,18 +181,18 @@ export class PiTitlebarExtensionService {
     }
   }
 
-  buildPtyEnv(
+  async buildPtyEnv(
     ptyId: string,
     existingAgentDir: string | undefined,
     kind: PiAgentKind,
     options?: { materializeDefaultHome?: boolean; configDirName?: string; cliOnPath?: boolean }
-  ): Record<string, string> {
+  ): Promise<Record<string, string>> {
     const freshConfigEnv = kind === 'omp' ? this.buildFreshOmpEnv() : {}
     const sourceAgentDir = existingAgentDir || getDefaultPiAgentDir(kind, options?.configDirName)
     if (kind !== 'prime-agent') {
       try {
-        this.safeRemoveOverlay(this.getPtyOverlayDir(ptyId, kind), kind)
-        this.safeRemoveOverlay(this.getLegacyOverlayDir(ptyId, kind), kind)
+        await this.safeRemoveOverlay(this.getPtyOverlayDir(ptyId, kind), kind)
+        await this.safeRemoveOverlay(this.getLegacyOverlayDir(ptyId, kind), kind)
       } catch {
         // Locked legacy overlays must not prevent terminal startup.
       }
@@ -181,10 +200,13 @@ export class PiTitlebarExtensionService {
 
     // Bare shells must not recreate deleted agent homes (#10196) or write into one whose CLI is gone (#43445).
     const materializeDefaultHome = options?.materializeDefaultHome !== false
-    if (!materializeDefaultHome && (options?.cliOnPath === false || !existsSync(sourceAgentDir))) {
+    if (
+      !materializeDefaultHome &&
+      (options?.cliOnPath === false || !(await pathExists(sourceAgentDir)))
+    ) {
       if (kind === 'omp') {
         const statusSource = withMioManagedExtensionMarker(getPiAgentStatusExtensionSource(kind))
-        const statusExtensionPath = this.writeOmpFallbackStatusExtension(statusSource)
+        const statusExtensionPath = await this.writeOmpFallbackStatusExtension(statusSource)
         return statusExtensionPath
           ? { ...freshConfigEnv, MIO_OMP_STATUS_EXTENSION: statusExtensionPath }
           : freshConfigEnv
@@ -193,10 +215,13 @@ export class PiTitlebarExtensionService {
     }
 
     if (kind === 'omp') {
-      migrateLegacyOmpOverlayState(sourceAgentDir, this.getSourceOverlayDir(sourceAgentDir, 'omp'))
+      await migrateLegacyOmpOverlayState(
+        sourceAgentDir,
+        this.getSourceOverlayDir(sourceAgentDir, 'omp')
+      )
     }
 
-    const installed = this.installManagedExtensions(sourceAgentDir, kind)
+    const installed = await this.installManagedExtensions(sourceAgentDir, kind)
     const env: Record<string, string> = { ...freshConfigEnv }
     if (kind === 'omp') {
       env.MIO_OMP_SOURCE_AGENT_DIR = installed.sourceAgentDir
@@ -214,12 +239,12 @@ export class PiTitlebarExtensionService {
   clearPty(ptyId: string): void {
     // Teardown lacks agent kind; sweep both PTY roots but preserve source overlays containing user state.
     for (const kind of Object.keys(OVERLAY_ROOT_DIR_NAME) as LegacyOverlayAgentKind[]) {
-      try {
-        this.safeRemoveOverlay(this.getPtyOverlayDir(ptyId, kind), kind)
+      void Promise.all([
+        this.safeRemoveOverlay(this.getPtyOverlayDir(ptyId, kind), kind),
         this.safeRemoveOverlay(this.getLegacyOverlayDir(ptyId, kind), kind)
-      } catch {
+      ]).catch(() => {
         // Windows AV/indexer locks leave harmless stale overlays; retry on the next spawn/teardown.
-      }
+      })
     }
   }
 }

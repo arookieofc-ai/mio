@@ -48,7 +48,7 @@ export async function buildPtyHostEnv(
   mergePersistedWindowsPath(baseEnv)
   Object.assign(baseEnv, buildConfiguredProxyEnv(opts.networkProxySettings))
 
-  const openCodeConfig = captureOpenCodeSourceConfig(baseEnv, opts.userDataPath)
+  const openCodeConfig = await captureOpenCodeSourceConfig(baseEnv, opts.userDataPath)
   const launchCommandHint = resolveSetupAgentSequenceLaunchCommand(baseEnv, opts.launchCommand)
   await applyManagedDataAccountEnvironment(baseEnv, { ...opts, launchCommand: launchCommandHint })
   applyClaudeAgentViewEnv(baseEnv, opts)
@@ -86,7 +86,7 @@ export async function buildPtyHostEnv(
       ? resolvePiAgentSourceDir(baseEnv, 'prime-agent')
       : resolveScopedPiAgentSourceDir(baseEnv, 'prime-agent')
 
-  const openCodeAgent = applyOpenCodeStatusPluginEnv(
+  const openCodeAgent = await applyOpenCodeStatusPluginEnv(
     id,
     baseEnv,
     openCodeConfig,
@@ -107,8 +107,9 @@ export async function buildPtyHostEnv(
   })
   const mimoSourceConfigDir = resolveMimocodeSourceConfigDir(baseEnv)
   if (opts.agentStatusHooksEnabled && isMimoLaunchCommand(launchCommandHint)) {
-    mimoCodeHookService.carryOverLegacyAuth({ ...process.env, ...baseEnv })
-    const overlay = mimoCodeHookService.buildPtyEnv(id, mimoSourceConfigDir).MIMOCODE_CONFIG_DIR
+    await mimoCodeHookService.carryOverLegacyAuth({ ...process.env, ...baseEnv })
+    const overlay = (await mimoCodeHookService.buildPtyEnv(id, mimoSourceConfigDir))
+      .MIMOCODE_CONFIG_DIR
     if (overlay && overlay !== mimoSourceConfigDir) {
       baseEnv.MIMOCODE_CONFIG_DIR = overlay
       baseEnv.MIO_MIMOCODE_CONFIG_DIR = overlay
@@ -173,7 +174,7 @@ export async function buildPtyHostEnv(
     clearPiAgentShadowEnv(baseEnv, 'prime-agent')
     // Bare shells must not create agent homes; use existing Pi/OMP directories or userData for OMP status (#10196).
     if (shouldInstallPiExtensions && piAgentKind === 'pi') {
-      const piEnv = piTitlebarExtensionService.buildPtyEnv(id, preexistingPiAgentDir, 'pi', {
+      const piEnv = await piTitlebarExtensionService.buildPtyEnv(id, preexistingPiAgentDir, 'pi', {
         materializeDefaultHome: explicitPiAgentKind === 'pi',
         cliOnPath: opts.agentsOnPath?.has('pi') === true
       })
@@ -182,16 +183,21 @@ export async function buildPtyHostEnv(
     }
 
     if (shouldInstallOmpExtensions && shouldPrepareOmpShadow) {
-      const ompEnv = piTitlebarExtensionService.buildPtyEnv(id, preexistingOmpAgentDir, 'omp', {
-        materializeDefaultHome: explicitPiAgentKind === 'omp',
-        cliOnPath: opts.agentsOnPath?.has('omp') === true,
-        // WSL loads the host-rooted managed extension through drvfs; guest storage stays separate.
-        ...(opts.isWsl
-          ? { configDirName: '.omp' }
-          : baseEnv.PI_CONFIG_DIR !== undefined
-            ? { configDirName: baseEnv.PI_CONFIG_DIR }
-            : {})
-      })
+      const ompEnv = await piTitlebarExtensionService.buildPtyEnv(
+        id,
+        preexistingOmpAgentDir,
+        'omp',
+        {
+          materializeDefaultHome: explicitPiAgentKind === 'omp',
+          cliOnPath: opts.agentsOnPath?.has('omp') === true,
+          // WSL loads the host-rooted managed extension through drvfs; guest storage stays separate.
+          ...(opts.isWsl
+            ? { configDirName: '.omp' }
+            : baseEnv.PI_CONFIG_DIR !== undefined
+              ? { configDirName: baseEnv.PI_CONFIG_DIR }
+              : {})
+        }
+      )
       Object.assign(baseEnv, ompEnv)
       exposePiManagedExtensionEnv(baseEnv, 'omp', ompEnv)
     } else if (shouldPrepareOmpShadow) {
@@ -201,7 +207,7 @@ export async function buildPtyHostEnv(
     }
 
     if (shouldInstallPrimeAgentExtensions && piAgentKind === 'prime-agent' && !opts.isWsl) {
-      const primeEnv = piTitlebarExtensionService.buildPtyEnv(
+      const primeEnv = await piTitlebarExtensionService.buildPtyEnv(
         id,
         preexistingPrimeAgentDir,
         'prime-agent',
@@ -297,7 +303,7 @@ export async function buildPtyHostEnv(
     }
     delete baseEnv.MIO_CLI_COMMAND
   }
-  const cliLauncher = prependMioCliDirToChildPath(baseEnv, {
+  const cliLauncher = await prependMioCliDirToChildPath(baseEnv, {
     isPackaged: opts.isPackaged,
     userDataPath: opts.userDataPath,
     resourcesPath: opts.resourcesPath
@@ -323,7 +329,7 @@ export async function buildPtyHostEnv(
   stripLegacyTerminalShimEnv(baseEnv, process.platform)
 
   if (!opts.isWsl) {
-    ensureOpenCodeStartupPromptForLaunch(baseEnv)
+    await ensureOpenCodeStartupPromptForLaunch(baseEnv)
   }
   return baseEnv
 }

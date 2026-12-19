@@ -23,8 +23,15 @@ export type SystemSshLoopbackRouteArgs = {
   hostKeyAlias: string
 }
 
-export function buildSshArgs(target: SshTarget, options?: SystemSshBuildArgsOptions): string[] {
-  return buildSshArgsWithControlPath(target, getMioControlSocketPath(target, options), options)
+export async function buildSshArgs(
+  target: SshTarget,
+  options?: SystemSshBuildArgsOptions
+): Promise<string[]> {
+  return buildSshArgsWithControlPath(
+    target,
+    await getMioControlSocketPath(target, options),
+    options
+  )
 }
 
 function buildSshArgsWithControlPath(
@@ -135,10 +142,10 @@ export function appendSshTargetDestinationArgs(
 }
 
 /** Forwards must own their listener and refusal stderr: a mux client exits while its master retains both. If standalone auth cannot repeat, managed tunnels use the master's exec bridge. */
-export function buildForwardProcessSshArgs(
+export async function buildForwardProcessSshArgs(
   target: SshTarget,
   options?: SystemSshBuildArgsOptions
-): string[] {
+): Promise<string[]> {
   // Why no loopbackRoute: forwards outlive commands, and the route's own forward must take the real proxy.
   return buildSshArgsWithControlPath(target, null, {
     ...options,
@@ -150,10 +157,10 @@ export function buildForwardProcessSshArgs(
   })
 }
 
-export function getMioControlSocketPath(
+export async function getMioControlSocketPath(
   target: SshTarget,
   options?: SystemSshBuildArgsOptions
-): string | null {
+): Promise<string | null> {
   if (shouldDisableMioControlMaster(target, options)) {
     return null
   }

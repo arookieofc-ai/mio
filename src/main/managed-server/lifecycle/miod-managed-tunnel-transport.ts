@@ -153,7 +153,7 @@ export class MiodManagedTunnelTransportProvider implements SshPortForwardProvide
 }
 
 /** Cancel only Mio's persisted forward spec, preserving the user's ControlMaster and other forwards. */
-export function reserveManagedTunnelLocalPort(
+export async function reserveManagedTunnelLocalPort(
   conn: SshConnection,
   options: PortForwardStartOptions
 ): Promise<number> {
@@ -161,7 +161,7 @@ export function reserveManagedTunnelLocalPort(
     return reserveLocalForwardPort(options.localPort)
   }
   const buildArgsOptions = systemSshForwardBuildArgsOptions(conn)
-  const orphanArgs = buildSystemSshPortForwardArgs(
+  const orphanArgs = await buildSystemSshPortForwardArgs(
     conn.getTarget(),
     options.localPort,
     options.remoteHost,

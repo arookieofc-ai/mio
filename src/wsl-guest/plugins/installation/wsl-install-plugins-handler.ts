@@ -29,7 +29,9 @@ export type InstallPluginsResult = {
   }
 }
 
-export type InstallPluginsHandler = (params: Record<string, unknown>) => InstallPluginsResult
+export type InstallPluginsHandler = (
+  params: Record<string, unknown>
+) => Promise<InstallPluginsResult>
 
 // OpenCode replaces its default config root when OPENCODE_CONFIG_DIR is set,
 // so mirror the default root into the guest overlay as well as explicit paths.
@@ -41,7 +43,7 @@ export function createInstallPluginsHandler(
   let materialized: { source: string; sourceDir: string | undefined; dir: string } | null = null
   let materialized2: { source: string; sourceDir: string | undefined; dir: string } | null = null
 
-  return (params) => {
+  return async (params) => {
     const claudeAgentView = params.claudeAgentViewSource
     assertPluginSourceUnderByteCap('claudeAgentViewSource', claudeAgentView)
     const startupPrompt = params.opencodeStartupPromptSource
@@ -158,7 +160,7 @@ export function createInstallPluginsHandler(
       pluginOverlay.installOpenCodeStartupPromptPlugin(env, dir)
     )
     const startupPromptInstalled = promptInstallResults.every(Boolean)
-    const claude = pluginOverlay.claudeAgentView.materialize(
+    const claude = await pluginOverlay.claudeAgentView.materialize(
       env[WSL_HOOK_RELAY_INSTANCE_ENV] ?? 'wsl-claude',
       env.CLAUDE_CONFIG_DIR
     )

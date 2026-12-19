@@ -1,20 +1,4 @@
-import {
-  readNodeFileSyncWithinLimit,
-  readNodeFileWithinLimit
-} from '../../../../shared/file-content/node-bounded-file-reader'
-
-export function readTerminalHistoryBuffer(filePath: string, maxBytes: number): Buffer {
-  return readNodeFileSyncWithinLimit(filePath, maxBytes).buffer
-}
-
-export function readTerminalHistoryText(filePath: string, maxBytes: number): string {
-  return readTerminalHistoryBuffer(filePath, maxBytes).toString('utf8')
-}
-
-// Byte bounds protect local checkpoints; structural pre-scans reject legitimate link-dense history.
-export function readTerminalHistoryJson<T>(filePath: string, maxBytes: number): T {
-  return JSON.parse(readTerminalHistoryText(filePath, maxBytes)) as T
-}
+import { readNodeFileWithinLimit } from '../../../../shared/file-content/node-bounded-file-reader'
 
 // Cold-restore payload reads must yield the main thread while retaining the byte bound.
 export async function readTerminalHistoryBufferAsync(
@@ -31,6 +15,7 @@ export async function readTerminalHistoryTextAsync(
   return (await readTerminalHistoryBufferAsync(filePath, maxBytes)).toString('utf8')
 }
 
+// Byte bounds protect local checkpoints; structural pre-scans reject legitimate link-dense history.
 export async function readTerminalHistoryJsonAsync<T>(
   filePath: string,
   maxBytes: number

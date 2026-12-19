@@ -38,7 +38,7 @@ async function tightenTree(root: string): Promise<void> {
       return
     }
     // chmod changes recovery fingerprints; frozen trees are tightened by their own writers after recovery.
-    if (current.depth > 0 && isTerminalHistorySessionDirRecoveryProtected(current.dir)) {
+    if (current.depth > 0 && (await isTerminalHistorySessionDirRecoveryProtected(current.dir))) {
       continue
     }
     await chmodQuietly(current.dir, PRIVATE_DIR_MODE)
@@ -61,7 +61,10 @@ async function tightenTree(root: string): Promise<void> {
         }
       } else if (entry.isFile()) {
         // A freeze may begin after this directory was queued.
-        if (current.depth > 0 && isTerminalHistorySessionDirRecoveryProtected(current.dir)) {
+        if (
+          current.depth > 0 &&
+          (await isTerminalHistorySessionDirRecoveryProtected(current.dir))
+        ) {
           break
         }
         await chmodQuietly(child, PRIVATE_FILE_MODE)

@@ -79,11 +79,11 @@ describe('Droid managed hooks', () => {
       writeFileSync(settingsPath, JSON.stringify({ model: 'x', hooks: settingsHooks }))
       const hooksFile = { Stop: USER_STOP, showHookOutput: false }
       writeFileSync(hooksPath, JSON.stringify(hooksFile))
-      expect(droidHookService.getStatus()).toMatchObject({ state: 'not_installed' })
+      expect(await droidHookService.getStatus()).toMatchObject({ state: 'not_installed' })
 
       const status =
         target === 'local'
-          ? droidHookService.install()
+          ? await droidHookService.install()
           : await droidHookService.installRemote(localDiskSftp(), home)
 
       expect(status.state).toBe('installed')
@@ -98,8 +98,8 @@ describe('Droid managed hooks', () => {
       // Uninstall must disclose hooks.json while it carries Mio's entries.
       expect(status.additionalConfigPaths?.map((path) => normalize(path))).toEqual([hooksPath])
       if (target === 'local') {
-        expect(droidHookService.getStatus().state).toBe('installed')
-        expect(droidHookService.remove()).toMatchObject({ state: 'not_installed' })
+        expect((await droidHookService.getStatus()).state).toBe('installed')
+        expect(await droidHookService.remove()).toMatchObject({ state: 'not_installed' })
         expect(readJson(hooksPath)).toEqual(hooksFile)
         expect(readJson(settingsPath)).toEqual({
           model: 'x',
@@ -109,23 +109,23 @@ describe('Droid managed hooks', () => {
     }
   )
 
-  it('keeps every hook in settings.json when hooks.json is absent', () => {
+  it('keeps every hook in settings.json when hooks.json is absent', async () => {
     writeFileSync(settingsPath, JSON.stringify({ hooks: { PreToolUse: USER_GUARD } }))
 
-    expect(droidHookService.install()).toMatchObject({ state: 'installed' })
+    expect(await droidHookService.install()).toMatchObject({ state: 'installed' })
     expect(existsSync(hooksPath)).toBe(false)
     expect(readJson(settingsPath).hooks).toMatchObject({ PreToolUse: [USER_GUARD[0], {}] })
     expect(managedEvents(effectiveHooks())).toEqual(EVENTS)
   })
 
   // A hooks.json `[]` hides that settings.json event, so uninstall must not drop it.
-  it('keeps an empty hooks.json event the user wrote', () => {
+  it('keeps an empty hooks.json event the user wrote', async () => {
     writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: USER_STOP } }))
     writeFileSync(hooksPath, JSON.stringify({ Stop: [] }))
 
-    droidHookService.install()
+    await droidHookService.install()
     expect(managedEvents(readJson(hooksPath))).toEqual(['Stop'])
-    droidHookService.remove()
+    await droidHookService.remove()
     expect(readJson(hooksPath)).toEqual({ Stop: [] })
   })
 
@@ -143,22 +143,22 @@ describe('Droid managed hooks', () => {
     writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: USER_STOP } }))
     writeFileSync(hooksPath, text)
 
-    expect(droidHookService.install()).toMatchObject({ state, detail: detail(hooksPath) })
+    expect(await droidHookService.install()).toMatchObject({ state, detail: detail(hooksPath) })
     expect(await droidHookService.installRemote(localDiskSftp(), home)).toMatchObject({
       state,
       detail: detail(`${home}/.factory/hooks.json`)
     })
     expect(readFileSync(hooksPath, 'utf-8')).toBe(text)
-    expect(droidHookService.remove()).toMatchObject({ state: 'not_installed' })
+    expect(await droidHookService.remove()).toMatchObject({ state: 'not_installed' })
     expect(readJson(settingsPath)).toEqual({ hooks: { Stop: USER_STOP } })
   })
 
   // Droid rejects a hooks.json whose event is not an array, so Mio must not repair it into use.
-  it('leaves a non-array hooks.json event alone', () => {
+  it('leaves a non-array hooks.json event alone', async () => {
     writeFileSync(settingsPath, '{}')
     writeFileSync(hooksPath, JSON.stringify({ Stop: null }))
 
-    droidHookService.install()
+    await droidHookService.install()
     expect(readJson(hooksPath)).toEqual({ Stop: null })
   })
 
@@ -171,22 +171,22 @@ describe('Droid managed hooks', () => {
 
       const status =
         target === 'local'
-          ? droidHookService.install()
+          ? await droidHookService.install()
           : await droidHookService.installRemote(localDiskSftp(), home)
 
       expect(status).toMatchObject({ state: 'installed' })
       expect(managedEvents(readJson(settingsPath).hooks)).toEqual(EVENTS)
-      expect(droidHookService.remove()).toMatchObject({ state: 'not_installed' })
+      expect(await droidHookService.remove()).toMatchObject({ state: 'not_installed' })
       expect(readJson(settingsPath)).toEqual({ hooks: settingsHooks })
       expect(readJson(hooksPath)).toEqual({ PreToolUse: [null] })
     }
   )
 
-  it('reports hooksDisabled set in hooks.json', () => {
+  it('reports hooksDisabled set in hooks.json', async () => {
     writeFileSync(settingsPath, '{}')
     writeFileSync(hooksPath, JSON.stringify({ hooksDisabled: true }))
 
-    expect(droidHookService.install()).toMatchObject({
+    expect(await droidHookService.install()).toMatchObject({
       state: 'partial',
       detail: 'Droid hooks are disabled in Factory settings'
     })
@@ -198,7 +198,7 @@ describe('Droid managed hooks', () => {
     writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: USER_STOP } }))
     mkdirSync(hooksPath)
 
-    expect(droidHookService.install()).toMatchObject({ state: 'installed' })
+    expect(await droidHookService.install()).toMatchObject({ state: 'installed' })
     expect(await droidHookService.installRemote(localDiskSftp(), home)).toMatchObject({
       state: 'installed',
       configPath: `${home}/.factory/settings.json`
@@ -212,7 +212,7 @@ describe('Droid managed hooks', () => {
     mkdirSync(join(factoryDir, 'hooks'))
     writeFileSync(legacyPath, JSON.stringify({ Stop: USER_STOP }))
 
-    expect(droidHookService.install()).toMatchObject({
+    expect(await droidHookService.install()).toMatchObject({
       state: 'installed',
       additionalConfigPaths: [legacyPath]
     })
@@ -245,11 +245,11 @@ describe('Droid managed hooks', () => {
       writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: compositeHooks } }))
       writeFileSync(targetHooksPath, JSON.stringify({ Stop: compositeHooks }))
 
-      expect(droidHookService.install()).toMatchObject({ state: 'installed' })
+      expect(await droidHookService.install()).toMatchObject({ state: 'installed' })
       expect(await droidHookService.installRemote(localDiskSftp(), home)).toMatchObject({
         state: 'installed'
       })
-      expect(droidHookService.remove()).toMatchObject({ state: 'not_installed' })
+      expect(await droidHookService.remove()).toMatchObject({ state: 'not_installed' })
       expect(readJson(targetHooksPath)).toEqual({ Stop: compositeHooks })
       expect(readJson(settingsPath)).toEqual({ hooks: { Stop: compositeHooks } })
     }
@@ -390,7 +390,7 @@ describe('Droid managed hooks', () => {
     })
   })
 
-  it('installs managed hooks under an absolute FACTORY_HOME_OVERRIDE', () => {
+  it('installs managed hooks under an absolute FACTORY_HOME_OVERRIDE', async () => {
     const override = join(home, 'factory-home')
     const overrideFactory = join(override, '.factory')
     const overrideSettings = join(overrideFactory, 'settings.json')
@@ -400,7 +400,7 @@ describe('Droid managed hooks', () => {
     writeFileSync(overrideHooks, JSON.stringify({ Stop: USER_STOP }))
     vi.stubEnv('FACTORY_HOME_OVERRIDE', override)
 
-    expect(droidHookService.install()).toMatchObject({
+    expect(await droidHookService.install()).toMatchObject({
       state: 'installed',
       configPath: overrideSettings
     })
@@ -410,11 +410,11 @@ describe('Droid managed hooks', () => {
     expect(existsSync(hooksPath)).toBe(false)
   })
 
-  it('installs into ~/.factory when FACTORY_HOME_OVERRIDE is relative', () => {
+  it('installs into ~/.factory when FACTORY_HOME_OVERRIDE is relative', async () => {
     writeFileSync(settingsPath, JSON.stringify({ hooks: { PreToolUse: USER_GUARD } }))
     vi.stubEnv('FACTORY_HOME_OVERRIDE', 'relative/factory')
 
-    expect(droidHookService.install()).toMatchObject({
+    expect(await droidHookService.install()).toMatchObject({
       state: 'installed',
       configPath: settingsPath
     })

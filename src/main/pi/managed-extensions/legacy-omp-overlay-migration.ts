@@ -1,6 +1,7 @@
-import { cpSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { lstat, mkdir, readdir, unlink, writeFile } from 'node:fs/promises'
 import type { Dirent, Stats } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { copyPath } from '../../../shared/copy-path'
 import { MIO_PI_AGENT_STATUS_EXTENSION_FILE } from './agent-status/agent-status-extension-source'
 import { MIO_PI_PREFILL_EXTENSION_FILE } from './prefill-extension-source'
 import { MIO_PI_EXTENSION_FILE } from './titlebar-extension-source'
@@ -23,9 +24,9 @@ type DeferredSidecar = {
   nextSegments: string[]
 }
 
-function getPathStats(path: string): Stats | undefined {
+async function getPathStats(path: string): Promise<Stats | undefined> {
   try {
-    return lstatSync(path)
+    return await lstat(path)
   } catch {
     return undefined
   }
@@ -61,17 +62,17 @@ function shouldSkipLegacyOverlayEntry(pathSegments: string[]): boolean {
   )
 }
 
-function copyLegacyFile(
+async function copyLegacyFile(
   overlayPath: string,
   targetPath: string,
   copiedFilePaths: Set<string>
-): boolean {
-  if (getPathStats(targetPath)) {
+): Promise<boolean> {
+  if (await getPathStats(targetPath)) {
     return true
   }
   try {
-    mkdirSync(dirname(targetPath), { recursive: true })
-    cpSync(overlayPath, targetPath, {
+    await mkdir(dirname(targetPath), { recursive: true })
+    await copyPath(overlayPath, targetPath, {
       errorOnExist: true,
       force: false,
       preserveTimestamps: true
@@ -83,25 +84,25 @@ function copyLegacyFile(
   }
 }
 
-function removeCopiedFiles(paths: string[], copiedFilePaths: Set<string>): void {
+async function removeCopiedFiles(paths: string[], copiedFilePaths: Set<string>): Promise<void> {
   for (const path of paths) {
     if (!copiedFilePaths.delete(path)) {
       continue
     }
     try {
-      unlinkSync(path)
+      await unlink(path)
     } catch {
       // Best-effort: withholding the marker lets later spawns retry.
     }
   }
 }
 
-function copyDeferredSidecars(
+async function copyDeferredSidecars(
   overlayDir: string,
   sourceAgentDir: string,
   copiedFilePaths: Set<string>,
   deferredSidecars: DeferredSidecar[]
-): boolean {
+): Promise<boolean> {
   let completed = true
   const copiedSidecarsByBase = new Map<string, string[]>()
   for (const { baseTargetPath, entry, nextSegments } of deferredSidecars) {
@@ -111,9 +112,9 @@ function copyDeferredSidecars(
 
     const overlayPath = join(overlayDir, entry.name)
     const targetPath = join(sourceAgentDir, ...nextSegments)
-    const stats = getPathStats(overlayPath)
+    const stats = await getPathStats(overlayPath)
     if (!stats) {
-      removeCopiedFiles(
+      await removeCopiedFiles(
         [baseTargetPath, ...(copiedSidecarsByBase.get(baseTargetPath) ?? [])],
         copiedFilePaths
       )
@@ -124,8 +125,8 @@ function copyDeferredSidecars(
       continue
     }
     const wasCopied = copiedFilePaths.has(targetPath)
-    if (!copyLegacyFile(overlayPath, targetPath, copiedFilePaths)) {
-      removeCopiedFiles(
+    if (!(await copyLegacyFile(overlayPath, targetPath, copiedFilePaths))) {
+      await removeCopiedFiles(
         [baseTargetPath, ...(copiedSidecarsByBase.get(baseTargetPath) ?? [])],
         copiedFilePaths
       )
@@ -142,16 +143,16 @@ function copyDeferredSidecars(
   return completed
 }
 
-function copyMissingLegacyOmpOverlayEntries(
+async function copyMissingLegacyOmpOverlayEntries(
   overlayDir: string,
   sourceAgentDir: string,
   pathSegments: string[] = [],
   copiedFilePaths = new Set<string>()
-): boolean {
+): Promise<boolean> {
   let completed = true
   let entries: Dirent[]
   try {
-    entries = readdirSync(overlayDir, { withFileTypes: true })
+    entries = await readdir(overlayDir, { withFileTypes: true })
   } catch {
     return false
   }
@@ -175,7 +176,7 @@ function copyMissingLegacyOmpOverlayEntries(
 
     const overlayPath = join(overlayDir, entry.name)
     const targetPath = join(sourceAgentDir, ...nextSegments)
-    const stats = getPathStats(overlayPath)
+    const stats = await getPathStats(overlayPath)
     if (!stats) {
       completed = false
       continue
@@ -184,54 +185,58 @@ function copyMissingLegacyOmpOverlayEntries(
       continue
     }
     if (stats.isDirectory()) {
-      const targetStats = getPathStats(targetPath)
+      const targetStats = await getPathStats(targetPath)
       if (targetStats && !isSafeDescendCandidate(targetStats)) {
         continue
       }
       if (!targetStats) {
         try {
-          mkdirSync(targetPath, { recursive: true })
+          await mkdir(targetPath, { recursive: true })
         } catch {
           completed = false
           continue
         }
       }
       completed =
-        copyMissingLegacyOmpOverlayEntries(
+        (await copyMissingLegacyOmpOverlayEntries(
           overlayPath,
           sourceAgentDir,
           nextSegments,
           copiedFilePaths
-        ) && completed
+        )) && completed
       continue
     }
     if (!stats.isFile()) {
       continue
     }
-    completed = copyLegacyFile(overlayPath, targetPath, copiedFilePaths) && completed
+    completed = (await copyLegacyFile(overlayPath, targetPath, copiedFilePaths)) && completed
   }
 
   return (
-    copyDeferredSidecars(overlayDir, sourceAgentDir, copiedFilePaths, deferredSidecars) && completed
+    (await copyDeferredSidecars(overlayDir, sourceAgentDir, copiedFilePaths, deferredSidecars)) &&
+    completed
   )
 }
 
-export function migrateLegacyOmpOverlayState(sourceAgentDir: string, overlayDir: string): void {
+export async function migrateLegacyOmpOverlayState(
+  sourceAgentDir: string,
+  overlayDir: string
+): Promise<void> {
   // Rescue auth/session state stranded by legacy OMP overlays.
-  const overlayStats = getPathStats(overlayDir)
+  const overlayStats = await getPathStats(overlayDir)
   if (!overlayStats || overlayStats.isSymbolicLink() || !overlayStats.isDirectory()) {
     return
   }
   const markerPath = join(overlayDir, LEGACY_OMP_OVERLAY_MIGRATION_MARKER_FILE)
-  if (getPathStats(markerPath)) {
+  if (await getPathStats(markerPath)) {
     return
   }
   try {
-    mkdirSync(sourceAgentDir, { recursive: true })
+    await mkdir(sourceAgentDir, { recursive: true })
     // Pre-managed-extension builds may have saved first-login state only in the overlay.
-    if (copyMissingLegacyOmpOverlayEntries(overlayDir, sourceAgentDir)) {
+    if (await copyMissingLegacyOmpOverlayEntries(overlayDir, sourceAgentDir)) {
       // Preserve recovery overlays but avoid rescanning completed migrations on every spawn.
-      writeFileSync(markerPath, 'complete\n')
+      await writeFile(markerPath, 'complete\n')
     }
   } catch (error) {
     console.warn('[pi-titlebar-extension] failed to migrate legacy OMP overlay state:', error)

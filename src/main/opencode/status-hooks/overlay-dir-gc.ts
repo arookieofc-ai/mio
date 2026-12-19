@@ -19,7 +19,7 @@ export type OpenCodeDirGcOptions = {
   now?: number
   minAgeMs?: number
   maxRemovals?: number
-  removeTree?: (directory: string, root: string) => void
+  removeTree?: (directory: string, root: string) => void | Promise<void>
   yieldBetweenRemovals?: () => Promise<void>
 }
 
@@ -135,7 +135,7 @@ export async function sweepOrphanedOpenCodeDirs(
       }
       const source = await resolveOwnedOverlaySource(
         directory,
-        readOpenCodeOverlayManifest(directory)
+        await readOpenCodeOverlayManifest(directory)
       )
       if (!source) {
         result.keptUnverifiable += 1
@@ -183,7 +183,7 @@ export async function sweepOrphanedOpenCodeDirs(
         continue
       }
       try {
-        removeTree(directory, options.overlayRoot)
+        await removeTree(directory, options.overlayRoot)
         try {
           await lstat(directory)
           result.failed += 1

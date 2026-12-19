@@ -74,7 +74,7 @@ export async function pruneAppImageExtractedRoots(
 export async function removeAppImageInstalledPayloads(namespacePath: string): Promise<void> {
   const resolvedNamespace = resolve(namespacePath)
   const cacheRootPath = dirname(resolvedNamespace)
-  removeAppImageLegacyLiveEndpoint(cacheRootPath)
+  await removeAppImageLegacyLiveEndpoint(cacheRootPath)
   if (await removeInstalledEndpoint(cacheRootPath, resolvedNamespace)) {
     await pruneNamespace(cacheRootPath, resolvedNamespace, new Set())
     await rm(join(resolvedNamespace, APPIMAGE_SOURCE_RECORD_NAME), { force: true }).catch(() => {})

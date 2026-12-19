@@ -174,24 +174,27 @@ export abstract class CodexRuntimeHomeState {
   protected abstract repointLegacyActiveHomePointer(
     activeHomePath: string,
     runtimeHomePath: string
-  ): void
+  ): Promise<void>
   protected abstract activeHomeAlreadyPointsToRuntimeHome(
     activeHomePath: string,
     runtimeHomePath: string
-  ): boolean
+  ): Promise<boolean>
   protected abstract linkTargetsMatch(
     linkTarget: string,
     linkPath: string,
     expectedTargetPath: string
   ): boolean
-  protected abstract legacyActiveHomeLinkIsReplaceable(activeHomePath: string): boolean
-  protected abstract legacyActiveHomePathExists(activeHomePath: string): boolean
-  protected abstract removeLegacyActiveHomeLinkIfOwned(activeHomePath: string): void
-  protected abstract isWindowsReadableLink(targetPath: string): boolean
-  protected abstract migrateLegacyManagedStateIfNeeded(): void
-  protected abstract getLegacyManagedHomes(): string[]
-  protected abstract migrateLegacySessions(managedHomePath: string, accountId: string): void
-  protected abstract listFilesRecursively(rootPath: string): string[]
+  protected abstract legacyActiveHomeLinkIsReplaceable(activeHomePath: string): Promise<boolean>
+  protected abstract legacyActiveHomePathExists(activeHomePath: string): Promise<boolean>
+  protected abstract removeLegacyActiveHomeLinkIfOwned(activeHomePath: string): Promise<void>
+  protected abstract isWindowsReadableLink(targetPath: string): Promise<boolean>
+  protected abstract migrateLegacyManagedStateIfNeeded(): Promise<void>
+  protected abstract getLegacyManagedHomes(): Promise<string[]>
+  protected abstract migrateLegacySessions(
+    managedHomePath: string,
+    accountId: string
+  ): Promise<void>
+  protected abstract listFilesRecursively(rootPath: string): Promise<string[]>
   protected abstract appendListedFiles(target: string[], source: readonly string[]): void
   protected abstract getPreservedLegacySessionPath(
     runtimeFilePath: string,
@@ -201,9 +204,9 @@ export abstract class CodexRuntimeHomeState {
   protected abstract copyLegacyFileWithoutOverwrite(
     legacyFilePath: string,
     targetPath: string,
-    readLegacy: () => Buffer
-  ): 'copied' | 'identical' | 'conflict'
-  protected abstract appendMigrationDiagnostic(record: Record<string, string>): void
+    readLegacy: () => Promise<Buffer>
+  ): Promise<'copied' | 'identical' | 'conflict'>
+  protected abstract appendMigrationDiagnostic(record: Record<string, string>): Promise<void>
 
   protected abstract captureSystemDefaultSnapshot(options: { force: boolean }): void
   protected abstract syncRuntimeAuthWithSystemDefault(): void

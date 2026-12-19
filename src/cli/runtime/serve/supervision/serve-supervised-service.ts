@@ -141,7 +141,7 @@ export async function superviseServeService(options: SupervisedServeOptions): Pr
   const awaitClearToSpawn = async (): Promise<boolean> => {
     const since = now()
     while (!stopped) {
-      const evidence: ServeInstallEvidence = parkWatch?.idle()
+      const evidence: ServeInstallEvidence = (await parkWatch?.idle())
         ? { kind: 'hold', reason: 'install-park' }
         : await readEvidence(options.executable)
       if (evidence.kind === 'clear') {
@@ -166,7 +166,7 @@ export async function superviseServeService(options: SupervisedServeOptions): Pr
       current: null
     }
     while (!stopped) {
-      const evidence: ServeInstallEvidence = parkWatch?.idle()
+      const evidence: ServeInstallEvidence = (await parkWatch?.idle())
         ? { kind: 'hold', reason: 'install-park' }
         : await readEvidence(options.executable)
       if (stopped) {
@@ -265,6 +265,6 @@ export async function superviseServeService(options: SupervisedServeOptions): Pr
   } finally {
     removeStopListener()
     resetSupervisedServeStop()
-    parkWatch?.close()
+    await parkWatch?.close()
   }
 }

@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
 import {
-  readCrashNulFilledHookConfigBackup,
+  readCrashNulFilledHookConfigBackupAsync,
   toHookConfigSource
 } from '../agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup'
 
@@ -52,17 +52,19 @@ export function parseMuseSettingsText(
   return isPlainObject(parsed) ? parsed : null
 }
 
-export function readMuseSettingsSource(configPath: string): MuseSettingsSource | null {
+export async function readMuseSettingsSource(
+  configPath: string
+): Promise<MuseSettingsSource | null> {
   let text: string
   try {
-    text = readFileSync(configPath, 'utf-8')
+    text = await readFile(configPath, 'utf-8')
   } catch (error) {
     return isDefinitiveAbsence(error) ? { text: null, config: {} } : null
   }
   return (
-    readCrashNulFilledHookConfigBackup(configPath, text, (backupText) =>
+    (await readCrashNulFilledHookConfigBackupAsync(configPath, text, (backupText) =>
       parseMuseSettingsText(backupText, 'Muse settings.json.bak')
-    ) ?? toHookConfigSource(text, parseMuseSettingsText(text, 'Muse settings.json'))
+    )) ?? toHookConfigSource(text, parseMuseSettingsText(text, 'Muse settings.json'))
   )
 }
 

@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
 import {
-  readCrashNulFilledHookConfigBackup,
+  readCrashNulFilledHookConfigBackupAsync,
   toHookConfigSource
 } from '../agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup'
 import type { HooksConfig } from '../agent-hooks/installation/configuration/hook-config-schema'
@@ -17,23 +17,23 @@ function isMissingFileError(error: unknown): boolean {
 }
 
 /** Devin documents config.json as JSONC; stock JSON.parse rejects comments. */
-export function readDevinHooksConfig(configPath: string): HooksConfig | null {
-  return readDevinHooksSource(configPath)?.config ?? null
+export async function readDevinHooksConfig(configPath: string): Promise<HooksConfig | null> {
+  return (await readDevinHooksSource(configPath))?.config ?? null
 }
 
-export function readDevinHooksSource(
+export async function readDevinHooksSource(
   configPath: string
-): { text: string | null; config: HooksConfig } | null {
+): Promise<{ text: string | null; config: HooksConfig } | null> {
   let text: string
   try {
-    text = readFileSync(configPath, 'utf-8')
+    text = await readFile(configPath, 'utf-8')
   } catch (error) {
     return isMissingFileError(error) ? { text: null, config: {} } : null
   }
   return (
-    readCrashNulFilledHookConfigBackup(configPath, text, (backupText) =>
+    (await readCrashNulFilledHookConfigBackupAsync(configPath, text, (backupText) =>
       parseDevinHooksConfigText(backupText, 'Devin config.json.bak')
-    ) ?? toHookConfigSource(text, parseDevinHooksConfigText(text, 'Devin config.json'))
+    )) ?? toHookConfigSource(text, parseDevinHooksConfigText(text, 'Devin config.json'))
   )
 }
 

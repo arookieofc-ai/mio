@@ -1,16 +1,16 @@
-import { mkdirSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  isInstalledOpenCodePluginCurrent,
-  isOverlayOpenCodePluginCurrent
+  isInstalledOpenCodePluginCurrentAsync,
+  isOverlayOpenCodePluginCurrentAsync
 } from '../../../shared/agent-launch/plugins/opencode/opencode-installed-plugin'
 import {
-  writeCanonicalOpenCodePluginAtomically,
-  writeOverlayOpenCodePluginAtomically
+  writeCanonicalOpenCodePluginAtomicallyAsync,
+  writeOverlayOpenCodePluginAtomicallyAsync
 } from '../../../shared/agent-launch/plugins/opencode/opencode-plugin-atomic-write'
 import {
-  writeOpenCodeTuiPlugin,
-  writeOpenCodeTuiPluginDirectory
+  writeOpenCodeTuiPluginAsync,
+  writeOpenCodeTuiPluginDirectoryAsync
 } from '../../../shared/agent-launch/plugins/opencode/opencode-tui-plugin-install'
 
 let cachedSourceBytes: { source: string; bytes: Buffer } | null = null
@@ -24,34 +24,39 @@ function encodePluginSource(source: string): Buffer {
   return bytes
 }
 
-export function writeOpenCodePluginConfig(options: {
+export async function writeOpenCodePluginConfig(options: {
   configDir: string
   pluginFileName: string
   getSource: () => string
   installsTuiPlugin: boolean
   tuiOnlyDirectory: string | undefined
   ownership: 'canonical' | 'overlay'
-}): void {
+}): Promise<void> {
   const pluginsDir = join(options.configDir, 'plugins')
-  mkdirSync(pluginsDir, { recursive: true })
+  await mkdir(pluginsDir, { recursive: true })
   const pluginPath = join(pluginsDir, options.pluginFileName)
   const source = options.getSource()
   if (options.tuiOnlyDirectory) {
-    writeOpenCodeTuiPluginDirectory(pluginsDir, options.tuiOnlyDirectory, source, options.ownership)
+    await writeOpenCodeTuiPluginDirectoryAsync(
+      pluginsDir,
+      options.tuiOnlyDirectory,
+      source,
+      options.ownership
+    )
     return
   }
   if (options.installsTuiPlugin) {
-    writeOpenCodeTuiPlugin(pluginsDir, options.pluginFileName, source, options.ownership)
+    await writeOpenCodeTuiPluginAsync(pluginsDir, options.pluginFileName, source, options.ownership)
   }
   const overlay = options.ownership === 'overlay'
   const sourceBytes = encodePluginSource(source)
-  const current = overlay
-    ? isOverlayOpenCodePluginCurrent(pluginPath, sourceBytes)
-    : isInstalledOpenCodePluginCurrent(pluginPath, sourceBytes)
+  const current = await (overlay
+    ? isOverlayOpenCodePluginCurrentAsync(pluginPath, sourceBytes)
+    : isInstalledOpenCodePluginCurrentAsync(pluginPath, sourceBytes))
   if (!current) {
     const write = overlay
-      ? writeOverlayOpenCodePluginAtomically
-      : writeCanonicalOpenCodePluginAtomically
-    write(pluginPath, source)
+      ? writeOverlayOpenCodePluginAtomicallyAsync
+      : writeCanonicalOpenCodePluginAtomicallyAsync
+    await write(pluginPath, source)
   }
 }

@@ -67,7 +67,7 @@ export async function structuredSessionRecoveryOptions(
     return { canSwitchAccount: false }
   }
   try {
-    const store = importer.conversationStore({ accountHome: record.accountHome, launchEnv })
+    const store = await importer.conversationStore({ accountHome: record.accountHome, launchEnv })
     if (!store) {
       return { canSwitchAccount: false }
     }

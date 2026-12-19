@@ -36,11 +36,11 @@ export async function findStructuredAgentSessionAdoptionTranscript(
   })
   // Resolve each account store once so lookup, hook path and re-admission agree despite environment changes.
   const stores = new Map<AgentSessionAccountHome, string | null>()
-  const storeOf = (accountHome: AgentSessionAccountHome): string | null => {
+  const storeOf = async (accountHome: AgentSessionAccountHome): Promise<string | null> => {
     if (!stores.has(accountHome)) {
       stores.set(
         accountHome,
-        input.transcriptImport.conversationStore({
+        await input.transcriptImport.conversationStore({
           accountHome,
           launchEnv: input.launchEnv
         })
@@ -51,7 +51,7 @@ export async function findStructuredAgentSessionAdoptionTranscript(
   let admitted: { accountHome: AgentSessionAccountHome; path: string } | null = null
   if (transcriptPath) {
     for (const accountHome of candidates) {
-      const store = storeOf(accountHome)
+      const store = await storeOf(accountHome)
       const path = store
         ? await input.transcriptImport.admitTranscriptPath({ store, transcriptPath })
         : null
@@ -96,7 +96,7 @@ export async function findStructuredAgentSessionAdoptionTranscript(
           }
         }
       }
-      const store = storeOf(args.accountHome)
+      const store = await storeOf(args.accountHome)
       if (!store) {
         return null
       }

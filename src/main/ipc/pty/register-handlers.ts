@@ -83,7 +83,9 @@ export function registerPtyHandlers(
   if (process.platform === 'linux') {
     const appEnvironment = getAppEnvironment()
     if (appEnvironment.isPackaged()) {
-      ensureLinuxTerminalMioCliShimDir({ userDataPath: appEnvironment.getPath('userData') })
+      void ensureLinuxTerminalMioCliShimDir({
+        userDataPath: appEnvironment.getPath('userData')
+      }).catch(() => {})
     }
   }
   const ipcMain = getPtyIpc()

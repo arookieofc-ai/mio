@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { safeRemoveOverlay } from '../../pty/scrollback/overlay-mirror'
 
@@ -9,11 +9,13 @@ export type OpenCodeOverlayManifest = {
   sourceConfigDir?: string
 }
 
-export function readOpenCodeOverlayManifest(overlayDir: string): OpenCodeOverlayManifest {
+export async function readOpenCodeOverlayManifest(
+  overlayDir: string
+): Promise<OpenCodeOverlayManifest> {
   const empty = { topLevelEntries: [], pluginEntries: [] }
   try {
     const parsed: unknown = JSON.parse(
-      readFileSync(join(overlayDir, OPENCODE_OVERLAY_MANIFEST_FILE), 'utf8')
+      await readFile(join(overlayDir, OPENCODE_OVERLAY_MANIFEST_FILE), 'utf8')
     )
     if (!parsed || typeof parsed !== 'object') {
       return empty
@@ -36,29 +38,29 @@ export function readOpenCodeOverlayManifest(overlayDir: string): OpenCodeOverlay
   }
 }
 
-export function writeOpenCodeOverlayManifest(
+export async function writeOpenCodeOverlayManifest(
   overlayDir: string,
   manifest: OpenCodeOverlayManifest
-): void {
-  writeFileSync(
+): Promise<void> {
+  await writeFile(
     join(overlayDir, OPENCODE_OVERLAY_MANIFEST_FILE),
     `${JSON.stringify(manifest, null, 2)}\n`
   )
 }
 
-export function clearOpenCodeOverlayManifestEntries(
+export async function clearOpenCodeOverlayManifestEntries(
   overlayDir: string,
   manifest: OpenCodeOverlayManifest,
   pluginFileName: string
-): void {
+): Promise<void> {
   for (const entryName of manifest.topLevelEntries) {
-    safeRemoveOverlay(join(overlayDir, entryName), overlayDir)
+    await safeRemoveOverlay(join(overlayDir, entryName), overlayDir)
   }
   const overlayPluginsDir = join(overlayDir, 'plugins')
   for (const entryName of manifest.pluginEntries) {
     if (entryName === pluginFileName) {
       continue
     }
-    safeRemoveOverlay(join(overlayPluginsDir, entryName), overlayPluginsDir)
+    await safeRemoveOverlay(join(overlayPluginsDir, entryName), overlayPluginsDir)
   }
 }

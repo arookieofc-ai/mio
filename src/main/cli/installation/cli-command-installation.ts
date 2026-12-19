@@ -132,7 +132,10 @@ export class CliCommandInstallation extends CliCommandInspection {
     await link(heldPath, commandPath)
   }
 
-  protected isManagedLegacyLinuxTarget(resolvedTarget: string, launcherPath: string): boolean {
+  protected async isManagedLegacyLinuxTarget(
+    resolvedTarget: string,
+    launcherPath: string
+  ): Promise<boolean> {
     const legacyLauncherPath = resolve(dirname(launcherPath), LEGACY_LINUX_COMMAND_NAME)
     if (resolvedTarget === legacyLauncherPath) {
       return true
@@ -151,7 +154,7 @@ export class CliCommandInstallation extends CliCommandInspection {
       return true
     }
 
-    const extractionOptions = this.appImageExtractionOptions()
+    const extractionOptions = await this.appImageExtractionOptions()
     return extractionOptions
       ? isAppImageExtractedLauncherPath(
           extractionOptions,
@@ -166,14 +169,14 @@ export class CliCommandInstallation extends CliCommandInspection {
   }
 
   protected async ensureLinuxAppImagePayload(): Promise<AppImageExtractedRoot | null> {
-    const extractionOptions = this.appImageExtractionOptions()
-    if (!this.isLinuxAppImage() || !extractionOptions) {
+    const extractionOptions = await this.appImageExtractionOptions()
+    if (!(await this.isLinuxAppImage()) || !extractionOptions) {
       return null
     }
     const extractedRoot = await ensureAppImageExtractedRoot(extractionOptions)
     if (!extractedRoot) {
       throw new Error(
-        `Could not extract the Mio AppImage at ${this.appImagePath}. Check that it is executable and that ${this.appImageCacheRootPath} has free space.`
+        `Could not extract the Mio AppImage at ${extractionOptions.appImagePath}. Check that it is executable and that ${this.appImageCacheRootPath} has free space.`
       )
     }
     return extractedRoot
@@ -222,14 +225,15 @@ export class CliCommandInstallation extends CliCommandInspection {
     const resolvedTarget = inspected.rawSymlinkTarget
       ? resolve(dirname(commandPath), inspected.rawSymlinkTarget)
       : inspected.status.currentTarget
+    const { appImagePath } = await this.resolveAppImageRuntime()
     return {
       fileSha256: inspected.fileSha256,
       rawSymlinkTarget: inspected.rawSymlinkTarget,
       snapshot: inspected.snapshot,
       managed: Boolean(
         resolvedTarget &&
-        (this.isManagedLegacyLinuxTarget(resolvedTarget, launcherPath) ||
-          (this.appImagePath && resolve(resolvedTarget) === resolve(this.appImagePath)))
+        ((await this.isManagedLegacyLinuxTarget(resolvedTarget, launcherPath)) ||
+          (appImagePath && resolve(resolvedTarget) === resolve(appImagePath)))
       )
     }
   }

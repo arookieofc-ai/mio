@@ -55,7 +55,7 @@ describe('findHostProgram', () => {
 
 describe('OpenCode Command override resolution', () => {
   // OpenCode 2's `acp` refuses `--standalone`, which its terminal Command carries.
-  it.each(['opencode', 'opencode2'])('drops --standalone before %s acp', (agent) => {
+  it.each(['opencode', 'opencode2'])('drops --standalone before %s acp', async (agent) => {
     const dir = mkdtempSync(join(tmpdir(), 'acp-opencode-override-'))
     try {
       const program = join(dir, process.platform === 'win32' ? `${agent}.cmd` : agent)
@@ -70,7 +70,7 @@ describe('OpenCode Command override resolution', () => {
       const options = { commandSettings: settings, dataDirectory: null }
       const args = spec.args({ fullAccess: false, pluginDirs: [] })
 
-      const resolved = resolveAcpLaunchCommand(spec, env, options)
+      const resolved = await resolveAcpLaunchCommand(spec, env, options)
       expect(resolved.command).toBe(program)
       expect([...resolved.prefixArgs, ...args]).toEqual(['--print-logs', 'acp'])
     } finally {

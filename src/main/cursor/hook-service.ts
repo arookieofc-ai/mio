@@ -15,10 +15,9 @@ import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/
 import {
   isPlainObject,
   parseHooksJsonText,
-  readHooksJson
+  readHooksJsonAsync
 } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   refreshManagedScriptIfPresent,
   restoreManagedScript,
@@ -106,14 +105,14 @@ export class CursorHookService {
     // Cursor desktop runs these entries without the CLI that gates install(); update only what Mio already owns.
     const scan = await scanManagedEntries(getConfigPath(), scriptPath)
     if (scan.outdated) {
-      this.install(scan.events, { onlyOwnedEvents: true })
+      await this.install(scan.events, { onlyOwnedEvents: true })
     }
   }
 
-  getStatus(): AgentHookInstallStatus {
+  async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json')
     }
@@ -160,13 +159,13 @@ export class CursorHookService {
     return { agent: 'cursor', state: 'partial', configPath, managedHooksPresent, detail }
   }
 
-  install(
+  async install(
     events: readonly CursorEvent[] = CURSOR_EVENTS,
     options: { onlyOwnedEvents?: boolean } = {}
-  ): AgentHookInstallStatus {
+  ): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json')
     }
@@ -214,10 +213,10 @@ export class CursorHookService {
         ])
       }
       for (const [path, content] of scripts) {
-        writeManagedScript(path, content)
+        await restoreManagedScript(path, content)
       }
     }
-    writeHooksJson(configPath, nextConfig)
+    await writeHooksJsonAsync(configPath, nextConfig)
     return this.getStatus()
   }
 
@@ -251,9 +250,9 @@ export class CursorHookService {
     })
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json')
     }
@@ -261,7 +260,7 @@ export class CursorHookService {
     const nextHooks = { ...config.hooks }
     stripManagedCursorHookEntries(nextHooks)
     const nextConfig = { ...config, hooks: nextHooks }
-    writeHooksJson(configPath, nextConfig)
+    await writeHooksJsonAsync(configPath, nextConfig)
     return this.getStatus()
   }
 }

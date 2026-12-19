@@ -27,8 +27,11 @@ import {
 } from './hermes-home-filesystem'
 import { installHermesHooksRemote } from './hermes-remote-hook-install'
 
-function buildStatus(configPath: string, config: HermesConfig): AgentHookInstallStatus {
-  const pluginFiles = getPluginFilesState()
+async function buildStatus(
+  configPath: string,
+  config: HermesConfig
+): Promise<AgentHookInstallStatus> {
+  const pluginFiles = await getPluginFilesState()
   const enablement = getConfigEnablement(config)
   const details = [
     pluginFiles.detail,
@@ -71,18 +74,18 @@ async function updateManagedProfiles(
   },
   active: string | null = null
 ): Promise<void> {
-  for (const home of listManagedProfileHomes(active)) {
+  for (const home of await listManagedProfileHomes(active)) {
     try {
-      const configPath = getConfigPath(home)
-      const parsed = readConfigFile(configPath)
+      const configPath = await getConfigPath(home)
+      const parsed = await readConfigFile(configPath)
       const next = parsed.ok ? update(parsed.content, home === active) : { content: null }
       if (!parsed.ok || next.content === null) {
         continue
       }
-      const pluginDir = getPluginDir(home)
+      const pluginDir = await getPluginDir(home)
       await plugin.beforeConfig?.(pluginDir)
       if (next.content !== parsed.content) {
-        writeConfigFile(configPath, next.content)
+        await writeConfigFile(configPath, next.content)
       }
       await plugin.afterConfig?.(pluginDir)
     } catch (error) {
@@ -104,15 +107,15 @@ function reloadStaleGateway(home: string): void {
 }
 
 export class HermesHookService {
-  getStatus(): AgentHookInstallStatus {
-    const configPath = getConfigPath()
-    const parsed = readConfigFile(configPath)
+  async getStatus(): Promise<AgentHookInstallStatus> {
+    const configPath = await getConfigPath()
+    const parsed = await readConfigFile(configPath)
     if (!parsed.ok) {
       return {
         agent: 'hermes',
         state: 'error',
         configPath,
-        managedHooksPresent: getPluginFilesState().managed,
+        managedHooksPresent: (await getPluginFilesState()).managed,
         detail: `Could not parse Hermes config.yaml: ${parsed.detail}`
       }
     }
@@ -120,9 +123,9 @@ export class HermesHookService {
   }
 
   async install(): Promise<AgentHookInstallStatus> {
-    const configPath = getConfigPath()
-    const pluginFiles = getPluginFilesState()
-    const parsed = readConfigFile(configPath)
+    const configPath = await getConfigPath()
+    const pluginFiles = await getPluginFilesState()
+    const parsed = await readConfigFile(configPath)
     if (!parsed.ok) {
       return {
         agent: 'hermes',
@@ -156,9 +159,9 @@ export class HermesHookService {
         detail: `Could not update Hermes config.yaml: ${next.detail ?? 'unknown error'}`
       }
     }
-    writePluginFiles()
+    await writePluginFiles()
     if (next.content !== parsed.content) {
-      writeConfigFile(configPath, next.content)
+      await writeConfigFile(configPath, next.content)
     }
     reloadStaleGateway(dirname(configPath))
     // A root's chats and bots run its active profile, which loads only its own plugins.
@@ -178,14 +181,14 @@ export class HermesHookService {
   }
 
   async remove(): Promise<AgentHookInstallStatus> {
-    const configPath = getConfigPath()
-    const parsed = readConfigFile(configPath)
+    const configPath = await getConfigPath()
+    const parsed = await readConfigFile(configPath)
     if (!parsed.ok) {
       return {
         agent: 'hermes',
         state: 'error',
         configPath,
-        managedHooksPresent: getPluginFilesState().managed,
+        managedHooksPresent: (await getPluginFilesState()).managed,
         detail: `Could not parse Hermes config.yaml: ${parsed.detail}`
       }
     }
@@ -195,15 +198,15 @@ export class HermesHookService {
         agent: 'hermes',
         state: 'error',
         configPath,
-        managedHooksPresent: getPluginFilesState().managed,
+        managedHooksPresent: (await getPluginFilesState()).managed,
         detail: `Could not update Hermes config.yaml: ${next.detail ?? 'unknown error'}`
       }
     }
     if (next.content !== parsed.content) {
-      writeConfigFile(configPath, next.content)
+      await writeConfigFile(configPath, next.content)
     }
-    const pluginDir = getPluginDir()
-    if (getPluginFilesState(pluginDir).managed) {
+    const pluginDir = await getPluginDir()
+    if ((await getPluginFilesState(pluginDir)).managed) {
       await rm(pluginDir, { recursive: true, force: true })
     }
     await updateManagedProfiles(removeMioStatusContent, {

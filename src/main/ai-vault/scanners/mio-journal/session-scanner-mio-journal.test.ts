@@ -323,7 +323,7 @@ describe('Mio journal session scanner & search indexing', () => {
     })
     expect(continuation.source.transcriptPath).toBeNull()
     expect(
-      validateAiVaultSessionDeleteTarget({
+      await validateAiVaultSessionDeleteTarget({
         agent: 'devin',
         filePath: wtRow.filePath,
         executionHostId: 'local'

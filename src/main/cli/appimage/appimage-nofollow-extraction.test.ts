@@ -96,7 +96,7 @@ describe.skipIf(!isLinux)('AppImage no-follow descriptor extraction', () => {
 
     const first = await ensureAppImageExtractedRoot({ appImagePath, cacheRootPath })
     expect(first).not.toBeNull()
-    expect(isAppImageExtractionComplete(first!)).toBe(true)
+    expect(await isAppImageExtractionComplete(first!)).toBe(true)
     expect(readFileSync(first!.payloadLauncherPath, 'utf8')).toContain('VALID_PAYLOAD')
     expect(listOpenFdsInDir(dir)).toEqual([])
 
@@ -252,7 +252,7 @@ describe.skipIf(!isLinux)('AppImage no-follow descriptor extraction', () => {
     // Populate a complete cached generation for CACHE_V1.
     const seeded = await ensureAppImageExtractedRoot({ appImagePath, cacheRootPath })
     expect(seeded).not.toBeNull()
-    expect(isAppImageExtractionComplete(seeded!)).toBe(true)
+    expect(await isAppImageExtractionComplete(seeded!)).toBe(true)
 
     const initialStats = lstatSync(appImagePath)
     const descriptor = openAppImageDescriptor(appImagePath)

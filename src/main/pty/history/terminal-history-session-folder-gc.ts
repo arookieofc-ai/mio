@@ -53,7 +53,7 @@ export async function isSessionFolderOfGoneWorktree(
   if (
     scan.liveWorktreeIds.has(owner.worktreeId) ||
     scan.liveSessionIds.has(owner.sessionId) ||
-    isTerminalHistorySessionDirRecoveryProtected(entryPath)
+    (await isTerminalHistorySessionDirRecoveryProtected(entryPath))
   ) {
     return false
   }

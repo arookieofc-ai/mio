@@ -18,12 +18,10 @@
 1 src/main/daemon/pty-subprocess/shell-launch-plan.ts
 3 src/main/filesystem/atomic-file-publication.ts
 1 src/main/git/command-runner/git-exec-file-sync.ts
-1 src/main/git/repositories/discovery/repo-detection-command.ts
 1 src/main/ipc/worktrees/paths/worktree-logic.ts
 1 src/main/miod/instance-lock/miod-data-root-privacy.ts
 2 src/main/miod/native-runtime/node-pty-precondition.ts
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
-1 src/main/opencode/status-hooks/legacy-plugin-acl-retry.ts
 2 src/main/persistence/profile-state/access/profile-state-access-identity.ts
 1 src/main/persistence/profile-state/recovery/profile-state-recovery-copy.ts
 1 src/main/plugins/catalog/plugin-private-marketplace-ssh-shim.cjs

@@ -6,9 +6,11 @@ import {
 } from './appimage-stable-launcher'
 
 // Generation services lack $APPIMAGE; register the stable launcher so later pruning cannot break it.
-export function resolveGenerationStableLauncherPath(resourcesPath: string): string | null {
+export async function resolveGenerationStableLauncherPath(
+  resourcesPath: string
+): Promise<string | null> {
   const generation = resolveAppImageGenerationOfExecutable(join(dirname(resourcesPath), 'mio'))
-  if (!generation || !isAppImageStableLauncherReady(generation.cacheRootPath)) {
+  if (!generation || !(await isAppImageStableLauncherReady(generation.cacheRootPath))) {
     return null
   }
   return resolveAppImageStableLauncherPath(generation.cacheRootPath)

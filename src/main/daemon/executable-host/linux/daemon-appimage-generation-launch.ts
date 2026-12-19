@@ -58,14 +58,14 @@ export async function resolveAppImageGenerationDaemonLaunch({
     return null
   }
   try {
-    const root = resolveAppImageExtractedRoot({
+    const root = await resolveAppImageExtractedRoot({
       appImagePath: identity.appImagePath,
       appImageDescriptor: identity.descriptor,
       cacheRootPath
     })
     if (
       !root ||
-      !isAppImageExtractionComplete(root) ||
+      !(await isAppImageExtractionComplete(root)) ||
       !identity.descriptor.matchesCurrentStats()
     ) {
       return { fallback: 'no-extracted-copy' }

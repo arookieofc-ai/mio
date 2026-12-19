@@ -1,9 +1,18 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { access, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, normalize, parse, resolve, win32 } from 'node:path'
 import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 import { normalizeAgentSessionsDir } from '../../discovery/agent-session-directories'
 import { normalizedOmpProfile } from '../../../../shared/agent-launch/startup/omp-profile'
+
+async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
 
 function safeRoot(value: string): string {
   const trimmed = value.trim()
@@ -18,14 +27,14 @@ function safeRoot(value: string): string {
 }
 
 /** Mirrors OMP dirs.ts on the execution host; an explicit root never falls back. */
-export function resolveOmpSessionsDir(
+export async function resolveOmpSessionsDir(
   options: {
     sessionsDir?: string
     env?: NodeJS.ProcessEnv
     homeDir?: string
     platform?: NodeJS.Platform
   } = {}
-): string {
+): Promise<string> {
   if (options.sessionsDir !== undefined) {
     return safeRoot(options.sessionsDir)
   }
@@ -64,7 +73,7 @@ export function resolveOmpSessionsDir(
   ) {
     const appRoot = join(env.XDG_DATA_HOME, 'omp')
     const dataRoot = profile ? join(appRoot, 'profiles', profile) : appRoot
-    if (existsSync(dataRoot)) {
+    if (await pathExists(dataRoot)) {
       return safeRoot(join(dataRoot, 'sessions'))
     }
   }
@@ -72,13 +81,13 @@ export function resolveOmpSessionsDir(
 }
 
 /** Existing session dirs of named profiles: each OMP run picks its profile from its own env, not Mio's. */
-export function ompProfileSessionsDirs(
+export async function ompProfileSessionsDirs(
   options: {
     env?: NodeJS.ProcessEnv
     homeDir?: string
     platform?: NodeJS.Platform
   } = {}
-): string[] {
+): Promise<string[]> {
   const env = options.env ?? process.env
   const home = options.homeDir ?? homedir()
   const platform = options.platform ?? process.platform
@@ -92,22 +101,25 @@ export function ompProfileSessionsDirs(
     (platform === 'linux' || platform === 'darwin') && env.XDG_DATA_HOME
       ? join(env.XDG_DATA_HOME, 'omp', 'profiles')
       : undefined
-  const names = new Set(
-    [profilesDir, xdgProfilesDir].flatMap((dir) => (dir ? profileDirNames(dir) : []))
+  const nameGroups = await Promise.all(
+    [profilesDir, xdgProfilesDir].map((dir) => (dir ? profileDirNames(dir) : Promise.resolve([])))
   )
-  return [...names]
-    .sort()
-    .flatMap((name) => [
-      // OMP writes here once the profile's XDG dir exists, so ID lookup must find it before older copies.
-      ...(xdgProfilesDir ? [join(xdgProfilesDir, name, 'sessions')] : []),
-      join(profilesDir, name, 'agent', 'sessions')
-    ])
-    .filter((dir) => existsSync(dir))
+  const names = new Set(nameGroups.flat())
+  const candidates = [...names].sort().flatMap((name) => [
+    // OMP writes here once the profile's XDG dir exists, so ID lookup must find it before older copies.
+    ...(xdgProfilesDir ? [join(xdgProfilesDir, name, 'sessions')] : []),
+    join(profilesDir, name, 'agent', 'sessions')
+  ])
+  const checked = await Promise.all(
+    candidates.map(async (dir) => ((await pathExists(dir)) ? dir : null))
+  )
+  return checked.filter((dir): dir is string => dir !== null)
 }
 
-function profileDirNames(profilesDir: string): string[] {
+async function profileDirNames(profilesDir: string): Promise<string[]> {
   try {
-    return readdirSync(profilesDir, { withFileTypes: true })
+    const entries = await readdir(profilesDir, { withFileTypes: true })
+    return entries
       .filter((entry) => entry.isDirectory() && normalizedOmpProfile(entry.name) === entry.name)
       .map((entry) => entry.name)
   } catch {

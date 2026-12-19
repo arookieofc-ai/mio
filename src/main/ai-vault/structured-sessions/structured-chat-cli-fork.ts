@@ -143,7 +143,7 @@ export async function prepareStructuredChatCliFork(
       throw new Error('The saved conversation does not match this chat.')
     }
   } else {
-    const store = importer.conversationStore({ accountHome: record.accountHome, launchEnv })
+    const store = await importer.conversationStore({ accountHome: record.accountHome, launchEnv })
     filePath = store
       ? await importer.findTranscript({ providerSessionId, store, launchEnv, workspaceCwd: cwd })
       : null

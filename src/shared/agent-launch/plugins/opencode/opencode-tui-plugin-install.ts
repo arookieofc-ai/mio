@@ -1,16 +1,22 @@
 import { mkdirSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import {
   writeCanonicalOpenCodePluginAtomically,
-  writeOverlayOpenCodePluginAtomically
+  writeCanonicalOpenCodePluginAtomicallyAsync,
+  writeOverlayOpenCodePluginAtomically,
+  writeOverlayOpenCodePluginAtomicallyAsync
 } from './opencode-plugin-atomic-write'
 import { dirname, join } from 'node:path'
 import {
   InvalidOpenCodeTuiConfigError,
-  registerOpenCodeTuiPlugin
+  registerOpenCodeTuiPlugin,
+  registerOpenCodeTuiPluginAsync
 } from './opencode-tui-config-registration'
 import {
   isInstalledOpenCodePluginCurrent,
-  isOverlayOpenCodePluginCurrent
+  isInstalledOpenCodePluginCurrentAsync,
+  isOverlayOpenCodePluginCurrent,
+  isOverlayOpenCodePluginCurrentAsync
 } from './opencode-installed-plugin'
 
 /** OpenCode 2 loads plugins-subdirectory TUI entrypoints; v1 requires explicit config registration. */
@@ -101,6 +107,66 @@ function registerTuiPlugin(
 ): void {
   try {
     registerOpenCodeTuiPlugin(dirname(pluginsDir), entry, ownership)
+  } catch (error) {
+    if (!(error instanceof InvalidOpenCodeTuiConfigError)) {
+      throw error
+    }
+    // Invalid TUI settings must not block the separate server status plugin.
+    console.warn('[OpenCode] Failed to register TUI status plugin:', entry, error)
+  }
+}
+
+export async function writeOpenCodeTuiPluginAsync(
+  pluginsDir: string,
+  pluginFileName: string,
+  source: string,
+  ownership: 'canonical' | 'overlay' = 'canonical'
+): Promise<void> {
+  await writeOpenCodeTuiPluginDirectoryAsync(
+    pluginsDir,
+    openCodeTuiPluginDirName(pluginFileName),
+    source,
+    ownership
+  )
+}
+
+export async function writeOpenCodeTuiPluginDirectoryAsync(
+  pluginsDir: string,
+  directoryName: string,
+  source: string,
+  ownership: 'canonical' | 'overlay' = 'canonical'
+): Promise<void> {
+  const dir = join(pluginsDir, directoryName)
+  const entry = join(dir, 'tui.js')
+  const { tuiSource, tuiBytes, isDerived } = resolveOpenCodeTuiSource(source, directoryName)
+  const isCurrentAsync =
+    ownership === 'canonical'
+      ? isInstalledOpenCodePluginCurrentAsync
+      : isOverlayOpenCodePluginCurrentAsync
+  if (await isCurrentAsync(entry, tuiBytes)) {
+    if (isDerived) {
+      await registerTuiPluginAsync(pluginsDir, entry, ownership)
+    }
+    return
+  }
+  await mkdir(dir, { recursive: true })
+  const writeAsync =
+    ownership === 'canonical'
+      ? writeCanonicalOpenCodePluginAtomicallyAsync
+      : writeOverlayOpenCodePluginAtomicallyAsync
+  await writeAsync(entry, tuiSource)
+  if (isDerived) {
+    await registerTuiPluginAsync(pluginsDir, entry, ownership)
+  }
+}
+
+async function registerTuiPluginAsync(
+  pluginsDir: string,
+  entry: string,
+  ownership: 'canonical' | 'overlay'
+): Promise<void> {
+  try {
+    await registerOpenCodeTuiPluginAsync(dirname(pluginsDir), entry, ownership)
   } catch (error) {
     if (!(error instanceof InvalidOpenCodeTuiConfigError)) {
       throw error
