@@ -42,6 +42,9 @@ export class RuntimeBrowserTabCatalog {
         index: 0,
         url: page.url,
         title: page.title,
+        ...(page.httpStatus !== null && page.httpStatus !== undefined && page.httpStatus > 0
+          ? { httpStatus: page.httpStatus }
+          : {}),
         active: page.active,
         loadError: null,
         certificateFailure: null,

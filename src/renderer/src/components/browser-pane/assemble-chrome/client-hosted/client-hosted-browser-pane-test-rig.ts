@@ -79,6 +79,7 @@ export function reportClientHostedGuestMetadata(
     kind: 'snapshot',
     url: 'about:blank',
     title: 'New Tab',
+    httpStatus: null,
     loading: false,
     canGoBack: true,
     canGoForward: false,

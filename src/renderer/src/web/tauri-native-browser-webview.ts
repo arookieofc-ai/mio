@@ -25,6 +25,7 @@ export type NativeBrowserPage = {
   element: HTMLDivElement
   url: string
   title: string
+  httpStatus: number | null
   loading: boolean
   hasLoadError: boolean
   navigationQueued: boolean
@@ -79,7 +80,7 @@ function dispatchPageEvent(event: BrowserPageEvent): void {
   if (!page || page.destroyed) {
     return
   }
-  if (event.url && event.isMainFrame !== false) {
+  if (event.url && event.isMainFrame !== false && event.eventType !== 'http-status-changed') {
     page.url = event.url
   }
   if (event.title !== null && event.title !== undefined) {
@@ -108,6 +109,7 @@ function dispatchPageEvent(event: BrowserPageEvent): void {
     errorCode: event.errorCode,
     errorDescription: event.errorDescription,
     validatedURL: event.validatedUrl,
+    httpStatus: page.httpStatus,
     favicons: event.favicons,
     reason: event.reason,
     exitCode: event.exitCode
@@ -147,6 +149,7 @@ function queueNavigation(page: NativeBrowserPage, url: string): void {
   page.navigationQueued = true
   page.hasLoadError = false
   page.url = url
+  page.httpStatus = null
   recordNativeBrowserPageHistory(page, url)
   void invokeBrowserPageCommand(page, 'mio_browser_navigate', {
     browserPageId: page.browserPageId,
@@ -160,6 +163,7 @@ function closeNativePage(page: NativeBrowserPage): void {
   }
   page.destroyed = true
   page.loading = false
+  page.httpStatus = null
   retireTauriNativeBrowserGuestMetadata(page)
   void invokeBrowserPageCommand(page, 'mio_browser_close', {
     browserPageId: page.browserPageId
@@ -173,11 +177,21 @@ export function hasTauriNativeBrowserPage(browserPageId: string): boolean {
   return nativePages.has(browserPageId)
 }
 
-export function getTauriNativeBrowserPageInfo(
-  browserPageId: string
-): { url: string; title: string } | null {
+export function getTauriNativeBrowserPageInfo(browserPageId: string): {
+  url: string
+  title: string
+  loading: boolean
+  httpStatus: number | null
+} | null {
   const page = nativePages.get(browserPageId)
-  return page && !page.destroyed ? { url: page.url, title: page.title } : null
+  return page && !page.destroyed
+    ? {
+        url: page.url,
+        title: page.title,
+        loading: page.loading,
+        httpStatus: page.httpStatus
+      }
+    : null
 }
 
 export function removeTauriNativeBrowserPage(browserPageId: string): void {
@@ -249,6 +263,7 @@ export function createTauriNativeBrowserWebview({
     element,
     url: 'about:blank',
     title: '',
+    httpStatus: null,
     loading: false,
     hasLoadError: false,
     navigationQueued: false,

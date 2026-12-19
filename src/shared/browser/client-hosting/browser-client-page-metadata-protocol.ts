@@ -14,6 +14,8 @@ export const BrowserClientPageMetadataParams = lazyZodSchema(() =>
     revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     url: z.string().max(8192),
     title: z.string().max(4096),
+    /** Older desktops omit it; null clears a stale status. */
+    httpStatus: z.number().int().min(0).max(999).nullable().optional(),
     loading: z.boolean(),
     canGoBack: z.boolean(),
     canGoForward: z.boolean(),
@@ -42,7 +44,12 @@ export function isChromeExtensionSchemeUrl(url: string | null | undefined): bool
 
 /** Paired servers and mobile never receive or drive desktop-local chrome-extension:// pages. */
 export function redactExtensionClientPageMetadata<
-  T extends { url: string; title: string; faviconUrl?: string | null }
+  T extends {
+    url: string
+    title: string
+    faviconUrl?: string | null
+    httpStatus?: number | null
+  }
 >(metadata: T): T {
   if (!isChromeExtensionSchemeUrl(metadata.url)) {
     return metadata
@@ -51,6 +58,7 @@ export function redactExtensionClientPageMetadata<
     ...metadata,
     url: 'about:blank',
     title: '',
-    ...('faviconUrl' in metadata ? { faviconUrl: null } : {})
+    ...('faviconUrl' in metadata ? { faviconUrl: null } : {}),
+    ...('httpStatus' in metadata ? { httpStatus: null } : {})
   }
 }

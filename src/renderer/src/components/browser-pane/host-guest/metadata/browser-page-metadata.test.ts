@@ -68,6 +68,7 @@ function nativeState(patch: Partial<BrowserGuestMetadata> = {}): BrowserGuestMet
     kind: 'snapshot',
     url: 'https://example.test/old',
     title: 'Saved title',
+    httpStatus: null,
     loading: false,
     canGoBack: true,
     canGoForward: false,

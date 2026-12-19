@@ -22,6 +22,8 @@ export type RuntimeBrowserClientPage = Readonly<{
   pairedDeviceId?: string
   url: string
   title: string
+  /** Main-frame HTTP status; null when absent or non-HTTP. */
+  httpStatus?: number | null
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean
@@ -43,18 +45,26 @@ type RuntimeBrowserClientPageInput = Pick<
   Partial<
     Pick<
       RuntimeBrowserClientPage,
-      'pairedDeviceId' | 'title' | 'canGoBack' | 'canGoForward' | 'metadataRevision'
+      | 'pairedDeviceId'
+      | 'title'
+      | 'httpStatus'
+      | 'canGoBack'
+      | 'canGoForward'
+      | 'metadataRevision'
     >
   >
 
 type RuntimeBrowserPageUpdate = Partial<
-  Pick<RuntimeBrowserClientPage, 'url' | 'title' | 'loading' | 'canGoBack' | 'canGoForward'>
+  Pick<
+    RuntimeBrowserClientPage,
+    'url' | 'title' | 'httpStatus' | 'loading' | 'canGoBack' | 'canGoForward'
+  >
 >
 
 type RuntimeBrowserPageMetadata = Pick<
   RuntimeBrowserClientPage,
   'url' | 'title' | 'loading' | 'canGoBack' | 'canGoForward' | 'metadataRevision'
->
+> & { httpStatus?: number | null }
 
 export class RuntimeBrowserPageRegistry {
   private readonly pages = new Map<string, RuntimeBrowserClientPage>()
@@ -105,6 +115,7 @@ export class RuntimeBrowserPageRegistry {
       active,
       placement: Object.freeze({ ...input.placement }),
       title: input.title ?? 'Browser',
+      httpStatus: input.httpStatus ?? null,
       canGoBack: input.canGoBack ?? false,
       canGoForward: input.canGoForward ?? false,
       metadataRevision: input.metadataRevision ?? 0
@@ -145,11 +156,13 @@ export class RuntimeBrowserPageRegistry {
       return false
     }
     const { revision, ...metadata } = update
+    const { httpStatus, ...restMetadata } = metadata
     this.pages.set(
       browserPageId,
       freezePage({
         ...current,
-        ...metadata,
+        ...restMetadata,
+        ...(httpStatus !== undefined ? { httpStatus } : {}),
         metadataRevision: revision,
         placement: current.placement
       })

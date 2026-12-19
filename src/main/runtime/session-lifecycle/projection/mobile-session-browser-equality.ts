@@ -16,6 +16,7 @@ export function headlessBrowserTabsUnchanged(
       tab.id === prev.id &&
       tab.title === prev.title &&
       tab.url === prev.url &&
+      (tab.httpStatus ?? 0) === (prev.httpStatus ?? 0) &&
       tab.loading === prev.loading &&
       tab.initializationState === prev.initializationState &&
       tab.canGoBack === prev.canGoBack &&

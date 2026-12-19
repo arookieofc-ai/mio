@@ -40,6 +40,7 @@ export type ElectronSidecarPage = {
   openerPublicPageId?: string
   url: string
   title: string
+  httpStatus?: number
   profileId?: string
   loading: boolean
   canGoBack: boolean
@@ -54,6 +55,7 @@ export type ElectronSidecarPageMetaPatch = Partial<
     ElectronSidecarPage,
     | 'url'
     | 'title'
+    | 'httpStatus'
     | 'profileId'
     | 'loading'
     | 'canGoBack'
@@ -106,6 +108,7 @@ export class ElectronSidecarTabRegistry {
       openerPublicPageId,
       url: initial?.url || 'about:blank',
       title: initial?.title || initial?.url || 'Browser',
+      ...(initial?.httpStatus !== undefined ? { httpStatus: initial.httpStatus } : {}),
       ...(initial?.profileId ? { profileId: initial.profileId } : {}),
       loading: initial?.loading ?? false,
       canGoBack: initial?.canGoBack ?? false,

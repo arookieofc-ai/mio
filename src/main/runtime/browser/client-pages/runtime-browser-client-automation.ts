@@ -17,10 +17,13 @@ import type {
   RuntimeBrowserPageRegistry
 } from './runtime-browser-page-registry'
 import { isAgentRpcCaller, type RpcCallerIdentity } from '../../rpc/callers/rpc-caller-identity'
+import { isWindowsAbsolutePathLike, relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
 import {
-  isWindowsAbsolutePathLike,
-  relativePathInsideRoot
-} from '../../../../shared/file-access/cross-platform-path'
+  normalizeHttpStatus,
+  resolveBrowserAuthNotice,
+  toBrowserAuthNoticeProfile
+} from '../../../../shared/browser/navigation/browser-auth-notice'
+import { getRuntimeBrowserDesktopAdapter } from '../installation/runtime-browser-desktop-adapter'
 
 export type ClientHostedBrowserRpcRoute = { handled: false } | { handled: true; result: unknown }
 
@@ -131,7 +134,27 @@ async function runOnClientPage(
       ? browserExpectedUrlMismatchError(result.expectedUrlMismatch)
       : browserClientPageRefusal(result.errorCode, result.errorMessage)
   }
-  return { handled: true, result: result.value }
+  return { handled: true, result: resolveClientAutomationResult(method, page, result.value) }
+}
+
+function resolveClientAutomationResult(
+  method: BrowserClientAutomationMethod,
+  page: RuntimeBrowserClientPage,
+  value: unknown
+): unknown {
+  if (method !== 'browser.snapshot' || !isRecord(value)) {
+    return value
+  }
+  const desktop = getRuntimeBrowserDesktopAdapter()
+  const profile = desktop.getProfile(page.browserProfileId) ?? desktop.getDefaultProfile()
+  const { httpStatus: rawStatus, authNotice: rawNotice, ...rest } = value
+  const httpStatus = normalizeHttpStatus(rawStatus)
+  const authNotice = resolveBrowserAuthNotice(rawNotice, toBrowserAuthNoticeProfile(profile))
+  return {
+    ...rest,
+    ...(httpStatus !== undefined ? { httpStatus } : {}),
+    ...(authNotice !== undefined ? { authNotice } : {})
+  }
 }
 
 async function resolveTargetPage(

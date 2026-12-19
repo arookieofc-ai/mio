@@ -21,6 +21,9 @@ export function buildRuntimeClientBrowserTabs(
       executionHostKey: page.executionHostKey,
       placement: page.placement,
       url: page.url,
+      ...(typeof page.httpStatus === 'number' && page.httpStatus > 0
+        ? { httpStatus: page.httpStatus }
+        : {}),
       initializationState,
       loading:
         initializationState === 'pending'
