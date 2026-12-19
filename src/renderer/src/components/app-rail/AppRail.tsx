@@ -8,8 +8,7 @@ import { AppRailPopupSide } from './app-rail-popup-side'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
-import { selectBotsRailPanel, WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
-import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
+import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
 import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { AppRailBotsItem } from './AppRailBotsItem'
@@ -21,6 +20,7 @@ import {
   isWorkspacesRailItemActive,
   navigateFromRail
 } from './app-rail-navigation'
+import { selectSidebarSurface } from './sidebar-surface'
 import {
   APP_RAIL_ICON_SIZE,
   APP_RAIL_ICON_STROKE_WIDTH,
@@ -70,24 +70,19 @@ export function AppRail({
     (s) => s.activityBarPosition === 'side' && canShowRightSidebarForView(s.activeView)
   )
   const showBotsInAppRail = botsEnabled && !botsDockedLeft
-  const listShowsBots = useAppStore(selectBotsRailPanel)
-  const listShowsChat = useAppStore(selectChatRailPanel)
-  const botsActive = useAppStore((s) => s.activeView === 'terminal' && selectBotsRailPanel(s))
-  const chatActive = useAppStore(selectChatRailPanel)
+  const sidebarSurface = useAppStore(selectSidebarSurface)
+  const listShowsBots = sidebarSurface === 'bots'
+  const listShowsChat = sidebarSurface === 'chat'
   const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
   const currentPage = useAppStore(selectCurrentRailDestination)
   const currentDestination: RailEntry | null = workbenchActive
     ? 'workbench'
-    : chatActive
+    : sidebarSurface === 'chat'
       ? 'chat'
-      : botsActive
+      : sidebarSurface === 'bots'
         ? 'bots'
         : currentPage
-  const listShowsWorkspaces =
-    useAppStore((s) => s.sidebarBody !== 'agents') &&
-    !listShowsBots &&
-    !listShowsChat &&
-    !workbenchActive
+  const listShowsWorkspaces = sidebarSurface === 'workspaces' && !workbenchActive
   const listRegionPresent = useWorkspaceListRegionPresent()
   const setupProgress = useSetupGuideProgressSnapshot()
   // The account menu's Milestones row and ring read the app-wide setup reading; the rail runs no setup checks itself.
