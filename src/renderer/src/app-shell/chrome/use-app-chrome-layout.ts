@@ -30,8 +30,7 @@ export function useAppChromeLayout() {
   const sidebarOpen = savedSidebarOpen && !listHiddenByRailPage
   const chatRailPanelActive = useAppStore(selectChatRailPanel)
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
-  // OpenIDEA keeps one tool surface visible at a time. The workspace list yields its column to the tool panel.
-  const workspaceListOpen = sidebarOpen && !rightSidebarOpen
+  const workspaceListOpen = sidebarOpen
   const toolsBarOnTop = useAppStore((s) => s.activityBarPosition === 'top')
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
