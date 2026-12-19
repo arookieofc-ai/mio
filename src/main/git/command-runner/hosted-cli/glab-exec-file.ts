@@ -50,7 +50,7 @@ export function redirectPortedHostnameToEnv(
 export async function glabExecFileAsync(
   args: string[],
   options: GlabExecOptions = {}
-): Promise<{ stdout: string; stderr: string }> {
+): Promise<{ stdout: string; stderr: string; stdoutTruncated?: boolean }> {
   ;({ args, options } = redirectPortedHostnameToEnv(args, options))
   // WSLENV is not extended, so wsl.exe-routed glab keeps the distro's proxy like WSL terminals.
   const env = withConfiguredProxyEnv(options.env)
@@ -61,13 +61,14 @@ export async function glabExecFileAsync(
   for (let attempt = 0; attempt <= GH_RETRY_DELAYS_MS.length; attempt++) {
     try {
       // Kill the whole shim tree so descendants cannot outlive the deadline.
-      const { stdout, stderr } = await execFileCaptureToTermination(
+      const { stdout, stderr, stdoutTruncated } = await execFileCaptureToTermination(
         resolved.binary,
         resolved.args,
         {
           cwd: resolved.cwd,
           encoding: (options.encoding ?? 'utf-8') as BufferEncoding,
           maxBuffer: options.maxBuffer,
+          allowTruncatedOutput: options.allowTruncatedOutput,
           timeout: timeoutMs,
           env,
           signal: options.signal,
@@ -75,7 +76,7 @@ export async function glabExecFileAsync(
         },
         resolved.termination
       )
-      return { stdout: stdout as string, stderr: stderr as string }
+      return { stdout: stdout as string, stderr: stderr as string, stdoutTruncated }
     } catch (err) {
       lastError = err
       const { stderr } = extractExecError(err)
