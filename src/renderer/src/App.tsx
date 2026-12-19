@@ -53,12 +53,10 @@ function App(): React.JSX.Element {
   )
   const windowControlsWidth = tilingWindowMode ? '46px' : WINDOW_CONTROLS_WIDTH
   const compactWorkspaceChrome = tilingWindowMode && layout.workspaceChromeActive
-  const windowControlsHeight = compactWorkspaceChrome
-    ? 'var(--workspace-tab-row-height)'
-    : WINDOW_CONTROLS_HEIGHT
+  const windowControlsHeight = WINDOW_CONTROLS_HEIGHT === '0px' ? '0px' : 'var(--app-header-height)'
   const layoutStyle: React.CSSProperties & Record<`--${string}`, string> = {
     '--collapsed-sidebar-header-width': `${layout.collapsedSidebarHeaderWidth}px`,
-    ...(compactWorkspaceChrome && { '--app-header-height': windowControlsHeight })
+    ...(compactWorkspaceChrome && { '--app-header-height': 'var(--workspace-tab-row-height)' })
   }
   const floatingWorkspace = useFloatingWorkspacePanel()
   const onboardingGate = useOnboardingAndFeatureTips()
@@ -103,6 +101,7 @@ function App(): React.JSX.Element {
     <div
       ref={setAppRootNode}
       className="app-layout"
+      data-islands={layout.islands || undefined}
       data-linux-tiling-window-mode={tilingWindowMode || undefined}
       style={layoutStyle}
     >

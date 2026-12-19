@@ -1,3 +1,5 @@
+import type { Ref } from 'react'
+import { WorkbenchTitlebar } from './WorkbenchTitlebar'
 import { Minimize2 } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -8,7 +10,13 @@ import { selectActiveTerminalChromeState } from './active-terminal-chrome-select
 import { hasCustomTitleBar } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 
-export function TitlebarMainStrip({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
+export function TitlebarMainStrip({
+  layout,
+  launchRef
+}: {
+  layout: AppChromeLayout
+  launchRef: Ref<HTMLDivElement>
+}): React.JSX.Element {
   const t = useTranslate()
   const handleToggleExpand = (): void => {
     const { effectiveActiveTabId } = selectActiveTerminalChromeState(useAppStore.getState())
@@ -26,6 +34,8 @@ export function TitlebarMainStrip({ layout }: { layout: AppChromeLayout }): Reac
     <>
       {layout.activeView === 'activity' ? (
         <ActivityTitlebarControls />
+      ) : layout.islands ? (
+        <WorkbenchTitlebar workspace={layout.workspaceChromeActive} launchRef={launchRef} />
       ) : layout.creationLayoutActive ? null : (
         <div
           id="titlebar-tabs"

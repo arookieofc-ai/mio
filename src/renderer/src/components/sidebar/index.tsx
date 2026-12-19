@@ -309,6 +309,7 @@ function Sidebar({
         <div
           ref={sidebarRef}
           data-sidebar-content-shell=""
+          data-workspace-panel-side={sidebarOpen ? side : undefined}
           id={WORKSPACE_LIST_REGION_ID}
           className={cn(
             'relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden',

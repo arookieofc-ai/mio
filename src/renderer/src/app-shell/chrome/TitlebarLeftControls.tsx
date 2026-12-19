@@ -94,6 +94,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
   const {
     titlebarLeftControlsRef,
     leftTitlebarChromeLayout,
+    islands,
     isFullScreen,
     showSidebar,
     showTitlebarAppName,
@@ -143,7 +144,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
     <div
       ref={titlebarLeftControlsRef}
       className={`flex h-full shrink-0 items-center${
-        leftTitlebarChromeLayout.isFloating ? ' w-max' : ' w-full'
+        islands || leftTitlebarChromeLayout.isFloating ? ' w-max' : ' w-full'
       }`}
     >
       <div className="flex h-full items-center">
@@ -224,7 +225,7 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       {/* Why: Back/Forward span worktree + page history, so show the cluster wherever the shortcut is live (hidden in Settings/non-stack views). */}
       {shouldShowWorktreeHistoryControls(activeView) && (
         // Collapsed headers shrink-wrap, so ml-auto alone cannot leave a history-button gutter.
-        <div className="ml-auto mr-3 flex items-center pl-2">
+        <div className="titlebar-history ml-auto mr-3 flex items-center pl-2">
           <Tooltip>
             <TooltipTrigger asChild>
               <button

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useDroppable } from '@dnd-kit/core'
 import { selectRightWorkspaceColumnOpen } from '@/app-shell/workspace-docking'
@@ -83,13 +83,16 @@ export default function TabGroupPanel({
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
   const t = useTranslate()
+  const workbenchLaunchTarget = useContext(EditorDebugLaunchTarget)
+  const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
   const rightColumnOpen = useAppStore(selectRightWorkspaceColumnOpen)
-  const reserveRightTitlebarSpace = reserveClosedExplorerToggleSpace && !rightColumnOpen
+  const reserveRightTitlebarSpace = !islands && reserveClosedExplorerToggleSpace && !rightColumnOpen
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
-  // A bot's page chrome sits in the top-right strip, the one that spacing flag marks, so splits show it once.
   const bot = useBotForWorkspace(reserveClosedExplorerToggleSpace ? worktreeId : null)
   const quickCommandsSlotRef = useRef<HTMLDivElement>(null)
   const [debugLaunchTarget, setDebugLaunchTarget] = useState<HTMLDivElement | null>(null)
+  const editorDebugTarget =
+    isVisible && isFocused ? (workbenchLaunchTarget ?? debugLaunchTarget) : debugLaunchTarget
   const {
     activeTab,
     agentSessionItems,
@@ -102,7 +105,6 @@ export default function TabGroupPanel({
   const showsSplitLanding = useAppStore((state) =>
     isSplitLandingGroup(state, worktreeId, model.group ?? undefined)
   )
-  // Why: one strip owns the worktree's client-hosted rows, or every split repeats them.
   const ownsClientHostedRows = useAppStore(
     (state) =>
       resolveClientHostedBrowserRowStripGroupId(
@@ -282,10 +284,8 @@ export default function TabGroupPanel({
       }`}
       style={splitFocusStyle}
       onPointerDown={commands.focusGroup}
-      // Why: keyboard/AT focus can enter a split group without a pointer event.
       onFocusCapture={commands.focusGroup}
     >
-      {/* Each visible split needs its own strip; hidden duplicates would register competing drag sortables. */}
       {tabStrip !== 'attached' ? null : (
         <div
           className="h-(--workspace-tab-row-height) shrink-0 border-b border-border bg-tab-bar"
@@ -295,8 +295,7 @@ export default function TabGroupPanel({
           onPointerDownCapture={holdTabStripPointerGesture}
         >
           <div className="flex h-full items-stretch pr-1">
-            {/* Why: this no-drag spacer keeps the collapsed sidebar toggle clickable. */}
-            {reserveCollapsedSidebarHeaderSpace ? (
+            {!islands && reserveCollapsedSidebarHeaderSpace ? (
               <div
                 className="shrink-0"
                 style={
@@ -388,7 +387,7 @@ export default function TabGroupPanel({
                 </div>
               }
             >
-              <EditorDebugLaunchTarget.Provider value={debugLaunchTarget}>
+              <EditorDebugLaunchTarget.Provider value={editorDebugTarget}>
                 <EditorPanel
                   activeFileId={activeTab.entityId}
                   activeViewStateId={activeTab.id}

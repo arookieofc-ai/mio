@@ -188,6 +188,7 @@ export function buildDefaultSettings(args: {
     sourceControlCompareAgainstUpstream: false,
     prAutoRefresh: 'default',
     showTitlebarAppName: true,
+    workbenchLayout: 'islands',
     linuxTilingWindowMode: false,
     showTasksButton: true,
     showStatusBarMemory: true,

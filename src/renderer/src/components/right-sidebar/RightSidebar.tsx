@@ -19,10 +19,9 @@ import { getActiveChecksStatus } from './checks-panel/status/active-checks-statu
 import {
   RIGHT_SIDEBAR_MIN_WIDTH,
   clampRightSidebarPanelWidth,
-  computeMaxRightSidebarPanelWidth,
-  RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH as ACTIVITY_BAR_SIDE_WIDTH
+  computeMaxRightSidebarPanelWidth
 } from './layout/right-sidebar-width'
-import { APP_RAIL_WIDTH } from '@/components/app-rail/app-rail-layout'
+import { getRightSidebarActivityBarWidth } from './layout/right-sidebar-activity-bar-width'
 import { RightSidebarRailDndHost } from '@/app-shell/WorkspaceRailDndContext'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
@@ -30,12 +29,12 @@ import { RightSidebarPanelContent } from './right-sidebar-panel-content'
 import { useMeasuredWidth } from './layout/right-sidebar-measured-width'
 import { PanelDragHandleBand } from '../pane-resize/PaneSplitResizeHandle'
 import { RightSidebarGutterResizeProvider } from './layout/right-sidebar-gutter-resize'
+import { RightSidebarPanelHeader } from './layout/RightSidebarPanelHeader'
 import {
   isPairedWebClientWindow,
   shouldRenderDesktopWindowChrome
 } from '@/app-shell/chrome/desktop-window-chrome'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
-import { RightSidebarTopActivityBar } from './activity-bar/right-sidebar-top-activity-bar'
 import { cancelActivityBarFocusHandoff } from './activity-bar/activity-bar-focus-handoff'
 import {
   RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING,
@@ -51,11 +50,13 @@ import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/wor
 function RightSidebarInner({
   defaultSide,
   leftDock,
+  panelToolsRef,
   rightDock,
   rightRailDock
 }: {
   defaultSide: ActivityBarSide
   leftDock: HTMLElement | null
+  panelToolsRef?: React.Ref<HTMLDivElement>
   rightDock: HTMLElement | null
   /** Defined (`null` while AppRail mounts, then its tools dock element) when AppRail hosts right-docked tools. */
   rightRailDock?: HTMLElement | null
@@ -68,10 +69,13 @@ function RightSidebarInner({
   })
   useUiLanguageRevision()
   useBotPanelMemory()
-  const hasDesktopWindowChrome = shouldRenderDesktopWindowChrome({
-    platform: getRendererAppPlatform(),
-    isWebClient: isPairedWebClientWindow()
-  })
+  const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
+  const hasDesktopWindowChrome =
+    !islands &&
+    shouldRenderDesktopWindowChrome({
+      platform: getRendererAppPlatform(),
+      isWebClient: isPairedWebClientWindow()
+    })
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const routeRequestId = useAppStore((s) => s.rightSidebarRouteRequestId)
@@ -80,11 +84,10 @@ function RightSidebarInner({
   const lastRouteRequestId = useRef(routeRequestId)
   const [focusVaultSearch, setFocusVaultSearch] = useState(false)
   const userRightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
-  // `mio plugin shot --width` sizes the panel for one capture without touching the saved width.
   const captureWidth = usePluginViewCaptureStore((s) => s.panelWidth)
   const rightSidebarWidth = captureWidth ?? userRightSidebarWidth
   const setRightSidebarWidth = useAppStore((s) => s.setRightSidebarWidth)
-  // Creation keeps the prior worktree active until handoff, so its panels would show that worktree.
+
   const creatingWorktree = useAppStore(selectWorktreeCreationSurfaceShown)
   const checksStatus = useAppStore((s) =>
     s.rightSidebarOpen && !creatingWorktree ? getActiveChecksStatus(s) : null
@@ -117,7 +120,6 @@ function RightSidebarInner({
     isBotPage,
     toggleActiveTool: vertical
   })
-
   const { order, botOrder, hidden, sideById } = useAppStore(
     useShallow((s) => ({
       order: s.activityBarOrder,
@@ -136,7 +138,6 @@ function RightSidebarInner({
     if (!panelDock) {
       return
     }
-    // Keep the panel's portal target stable when the user moves it to the other side.
     panelDock.appendChild(panelHost)
     return () => panelHost.remove()
   }, [panelDock, panelHost])
@@ -153,7 +154,6 @@ function RightSidebarInner({
     (item) => item.id === effectiveTab && hidden.includes(item.id) && item.pluginKey
   )
   useEffect(() => cancelActivityBarFocusHandoff, [])
-
   useEffect(() => {
     if (lastRouteRequestId.current === routeRequestId) {
       if (!rightSidebarOpen || creatingWorktree || effectiveTab !== 'vault') {
@@ -179,7 +179,6 @@ function RightSidebarInner({
     settingsFocusRequested,
     routeFocusesVaultSearch
   ])
-
   useEffect(() => {
     if (!focusVaultSearch) {
       return
@@ -192,7 +191,6 @@ function RightSidebarInner({
       document.removeEventListener('keydown', cancel, true)
     }
   }, [focusVaultSearch])
-
   const rightInAppRail = rightRailDock !== undefined
   const leftItems = visibleItems.filter(
     (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'left'
@@ -200,18 +198,17 @@ function RightSidebarInner({
   const rightItems = visibleItems.filter(
     (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'right'
   )
-  const activityBarSideWidth = vertical
-    ? Number(
-        leftItems.length > 0 ||
-          dockedLeftBots !== undefined ||
-          (hiddenActiveItem !== undefined && onLeft)
-      ) *
-        ACTIVITY_BAR_SIDE_WIDTH +
-      (rightInAppRail
-        ? APP_RAIL_WIDTH
-        : Number(rightItems.length > 0 || (hiddenActiveItem !== undefined && !onLeft)) *
-          ACTIVITY_BAR_SIDE_WIDTH)
-    : 0
+  const activityBarSideWidth = getRightSidebarActivityBarWidth({
+    vertical,
+    rightInAppRail,
+    panelToolsOnLeft: panelToolsRef !== undefined && side === 'left',
+    panelToolsOnRight: panelToolsRef !== undefined && side === 'right',
+    leftItemCount: leftItems.length,
+    rightItemCount: rightItems.length,
+    hasDockedLeftBots: dockedLeftBots !== undefined,
+    hasHiddenActiveLeftItem: hiddenActiveItem !== undefined && onLeft,
+    hasHiddenActiveRightItem: hiddenActiveItem !== undefined && !onLeft
+  })
   const windowWidth = useWindowWidth()
   const maxWidth = computeMaxRightSidebarPanelWidth(windowWidth, activityBarSideWidth)
   const renderedRightSidebarWidth = clampRightSidebarPanelWidth(
@@ -219,6 +216,7 @@ function RightSidebarInner({
     windowWidth,
     activityBarSideWidth
   )
+
   const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLDivElement>({
     isOpen: rightSidebarOpen,
     width: renderedRightSidebarWidth,
@@ -234,7 +232,6 @@ function RightSidebarInner({
   useLayoutEffect(() => {
     onResizeStartRef.current = onResizeStart
   })
-  // Stable, so the panels below never re-render for the resize callback's width-dependent identity.
   const gutterResize = useMemo(
     () => ({
       side,
@@ -245,7 +242,6 @@ function RightSidebarInner({
     }),
     [containerRef, side]
   )
-
   const panelContent = rightSidebarOpen ? (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
       {creatingWorktree ? (
@@ -256,7 +252,6 @@ function RightSidebarInner({
           )}
         </div>
       ) : (
-        // Keep panels mounted across worktree switches; remounts caused Windows IPC storms and multi-second freezes.
         <RightSidebarGutterResizeProvider value={gutterResize}>
           <RightSidebarPanelContent
             effectiveTab={effectiveTab}
@@ -268,7 +263,6 @@ function RightSidebarInner({
       )}
     </div>
   ) : null
-
   const topActivityLayout = useMemo(
     () =>
       getTopActivityBarLayout(
@@ -290,10 +284,23 @@ function RightSidebarInner({
       hiddenActiveItem
     ]
   )
-
   const handleMoveItem = (tab: typeof effectiveTab, targetSide: ActivityBarSide): void =>
     setSide(tab, targetSide, { isBotSurface })
-  const closeButton = rightSidebarOpen ? <RightSidebarToggle side={side} /> : null
+  const panelHeaderProps = {
+    hasDesktopWindowChrome: hasDesktopWindowChrome && !onLeft,
+    atWindowEdge: !islands && !onLeft,
+    topActivityStripRef,
+    topActivityLayout,
+    effectiveTab,
+    onSelectTab: selectActivityTab,
+    checksStatus,
+    closeButton: rightSidebarOpen ? <RightSidebarToggle side={side} /> : null,
+    activityBarPosition,
+    onChangeActivityBarPosition: setActivityBarPosition,
+    arrangementItems: orderedItems,
+    hiddenActiveItem,
+    isBotPage
+  }
   const renderRail = (
     railSide: ActivityBarSide,
     dock: HTMLElement | null,
@@ -303,6 +310,7 @@ function RightSidebarInner({
       ? createPortal(
           <RightSidebarSideActivityBar
             side={railSide}
+            panelToolsRef={railSide === side ? panelToolsRef : undefined}
             items={railSide === 'left' ? leftItems : rightItems}
             allItems={orderedItems}
             effectiveTab={rightSidebarOpen ? effectiveTab : null}
@@ -318,7 +326,6 @@ function RightSidebarInner({
           dock
         )
       : null
-
   const panel = (
     <div
       ref={containerRef}
@@ -327,50 +334,28 @@ function RightSidebarInner({
       inert={!rightSidebarOpen}
       className={cn(
         'relative flex-shrink-0 flex flex-row',
-        // Allow the open resize handle to overflow; clip the closed panel.
         rightSidebarOpen ? 'overflow-visible' : 'overflow-hidden'
       )}
     >
       <div
+        data-workbench-tools=""
         className="flex flex-col flex-1 min-w-0 bg-sidebar overflow-hidden"
-        style={{
-          [onLeft ? 'borderRight' : 'borderLeft']: rightSidebarOpen
-            ? '1px solid var(--sidebar-border)'
-            : 'none'
-        }}
+        style={
+          islands
+            ? undefined
+            : {
+                [onLeft ? 'borderRight' : 'borderLeft']: rightSidebarOpen
+                  ? '1px solid var(--sidebar-border)'
+                  : 'none'
+              }
+        }
       >
-        {activityBarPosition === 'top' ? (
-          <RightSidebarTopActivityBar
-            hasDesktopWindowChrome={hasDesktopWindowChrome && !onLeft}
-            atWindowEdge={!onLeft}
-            topActivityStripRef={topActivityStripRef}
-            topActivityLayout={topActivityLayout}
-            effectiveTab={effectiveTab}
-            onSelectTab={selectActivityTab}
-            checksStatus={checksStatus}
-            closeButton={closeButton}
-            activityBarPosition={activityBarPosition}
-            onChangeActivityBarPosition={setActivityBarPosition}
-            arrangementItems={orderedItems}
-            hiddenActiveItem={hiddenActiveItem}
-            isBotPage={isBotPage}
-          />
-        ) : (
-          /* The 40px activity bar absorbs part of the 138px window-control overlay; inset the header by the remaining 98px. */
-          <div
-            className={cn(
-              'flex h-(--app-header-height) min-h-(--app-header-height) items-center border-b border-border px-3 right-sidebar-header-drag',
-              !onLeft && 'right-sidebar-header-side-inset'
-            )}
-          >
-            <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-foreground">
-              {orderedItems.find((item) => item.id === effectiveTab)?.title ?? ''}
-            </span>
-          </div>
-        )}
-
+        <RightSidebarPanelHeader
+          islands={islands}
+          onLeft={onLeft}
+          topActivityProps={panelHeaderProps}
+        />
         {panelContent}
-
         {rightSidebarOpen ? (
           <div
             ref={resizeHandleRef}
@@ -387,7 +372,6 @@ function RightSidebarInner({
       </div>
     </div>
   )
-
   return (
     <RightSidebarRailDndHost
       orderedItems={orderedItems}
@@ -409,6 +393,4 @@ function RightSidebarInner({
     </RightSidebarRailDndHost>
   )
 }
-
-const RightSidebar = React.memo(RightSidebarInner)
-export default RightSidebar
+export default React.memo(RightSidebarInner)
