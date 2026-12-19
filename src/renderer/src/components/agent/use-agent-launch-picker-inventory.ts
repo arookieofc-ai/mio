@@ -203,6 +203,9 @@ export function useAgentLaunchPickerInventorySource(
       observesHostCatalog
     ]
   )
+  // createSupport returns the interactive chat seed, even in a settings picker.
+  const needsChatSupport = (entry: AgentPickerEntry) =>
+    entry.surfaces.includes('chat') && (entry.agent !== 'codex' || seedSource === 'chat')
   const build = (defaults: AgentPickerDefaultSettings | null | undefined) =>
     model.state === 'settled'
       ? agentPickerEntriesFromRows(
@@ -221,7 +224,7 @@ export function useAgentLaunchPickerInventorySource(
           structuredDefaultsPending:
             target?.kind === 'local' &&
             selector !== undefined &&
-            entry.surfaces.includes('chat') &&
+            needsChatSupport(entry) &&
             independentAgentModelCatalog(entry.agent) &&
             !entry.structured.model,
           ...((!target && !(cliDiscoveryRuntime && agentPickerListsCliModels(entry))) ||
@@ -233,9 +236,6 @@ export function useAgentLaunchPickerInventorySource(
             : {})
         }))
       : []
-  // Remote createSupport returns the interactive chat seed, even in a settings picker.
-  const needsChatSupport = (entry: AgentPickerEntry) =>
-    entry.surfaces.includes('chat') && (entry.agent !== 'codex' || seedSource === 'chat')
   const fallback = useMemo(
     () =>
       target?.kind === 'environment'
