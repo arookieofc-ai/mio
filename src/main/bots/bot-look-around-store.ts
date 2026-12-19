@@ -57,6 +57,7 @@ const BotLookSchema = lazyZodSchema(() =>
         z.object({
           title: z.string(),
           key: z.string().optional(),
+          link: z.string().optional(),
           at: z.number()
         })
       )
