@@ -65,7 +65,12 @@ export async function readConfirmedRunningWslDistros(
   }
 }
 
-export type WslDistroGateNote = { kind: 'stopped' | 'woken'; distro: string }
+export type WslDistroGateNote = {
+  kind: 'stopped' | 'woken'
+  distro: string
+  /** A confirmed running list already omitted the distro, so its stop is proven. */
+  seen?: boolean
+}
 const noteListeners = new Set<(note: WslDistroGateNote) => void>()
 
 function ensureStopSubscription(): void {
@@ -73,7 +78,7 @@ function ensureStopSubscription(): void {
   unsubscribeStops ??= onRunningWslDistrosStopped((stopped) => {
     for (const candidate of stopped) {
       recordWslDistroMayHaveStopped(candidate, true)
-      notifyGateNoteListeners({ kind: 'stopped', distro: candidate })
+      notifyGateNoteListeners({ kind: 'stopped', distro: candidate, seen: true })
     }
   })
 }
@@ -95,9 +100,16 @@ function notifyGateNoteListeners(note: WslDistroGateNote): void {
 }
 
 /** A link into the distro died, or a read saw it stop: later running reads must start after it settles. */
-export function noteWslDistroMayHaveStopped(distro: string): void {
-  recordWslDistroMayHaveStopped(distro)
-  notifyGateNoteListeners({ kind: 'stopped', distro })
+export function noteWslDistroMayHaveStopped(
+  distro: string,
+  options: { seen?: boolean } = {}
+): void {
+  recordWslDistroMayHaveStopped(distro, options.seen === true)
+  notifyGateNoteListeners({
+    kind: 'stopped',
+    distro,
+    ...(options.seen === true ? { seen: true } : {})
+  })
 }
 
 /**
