@@ -1,3 +1,5 @@
+/* oxlint-disable max-lines -- Browser creation coordinates one transaction across paired hosts and local state. */
+
 import { translate } from '../../../i18n/i18n'
 import { useAppStore } from '../../../store/index'
 import { runtimeBrowserProfileOverride } from '@/store/slices/browser/profiles/browser-new-tab-profile'
@@ -37,7 +39,6 @@ import {
   wasStagedBrowserTabHandedToFrames
 } from '@/runtime/browser/creation/staged-browser-frame-handover'
 import type { BrowserPageCreationPlacement } from '../../../../../shared/browser/client-hosting/browser-client-host-placement'
-import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { BrowserTabCreateResult } from '../../../../../shared/browser/runtime/runtime-browser-contracts'
 import * as pendingInitialOpen from '@/components/browser-pane/stream-remote/remote-browser-initial-open'
 
@@ -100,8 +101,8 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
     context.createAttempted = true
     const navigateAfterCreate =
       args.waitForRegistration === true && args.url && args.url !== 'about:blank'
-    const created = unwrapRuntimeRpcResult(
-      (await context.callEnvironment({
+    const createdResult = unwrapRuntimeRpcResult(
+      await context.callEnvironment({
         method: 'browser.tabCreate',
         params: {
           worktree: toRuntimeWorktreeSelector(args.worktreeId),
@@ -109,7 +110,8 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
           ...(context.hostSupportsKnownPageId ? { page: context.provisionalPageId } : {}),
           ...(placement.kind === 'client' ? { placement } : {}),
           profileId:
-            args.profileId ?? runtimeBrowserProfileOverride(useAppStore.getState(), args.worktreeId, environmentId),
+            args.profileId ??
+            runtimeBrowserProfileOverride(useAppStore.getState(), args.worktreeId, environmentId),
           activate: context.shouldFocusOnCreate,
           // Why: `activate` alone made every paired device — the host desktop included — jump to a
           // tab this client created. New hosts read `navigation`; old ones ignore it and keep
@@ -121,8 +123,12 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
           waitForRegistration: args.waitForRegistration ?? false
         },
         timeoutMs: 15_000
-      })) as RuntimeRpcResponse<BrowserTabCreateResult>
+      })
     )
+    if (!isBrowserTabCreateResult(createdResult)) {
+      throw new Error('The runtime returned an invalid browser tab creation result.')
+    }
+    const created = createdResult
     context.createdPageId = created.browserPageId
     if (navigateAfterCreate) {
       const goto = context
@@ -244,15 +250,18 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
     if (failure.cleanupPageId) {
       try {
         const closeResult = unwrapRuntimeRpcResult(
-          (await context.callEnvironment({
+          await context.callEnvironment({
             method: 'browser.tabClose',
             params: {
               worktree: toRuntimeWorktreeSelector(args.worktreeId),
               page: failure.cleanupPageId
             },
             timeoutMs: 15_000
-          })) as RuntimeRpcResponse<{ closed: boolean }>
+          })
         )
+        if (!isBrowserTabCloseResult(closeResult)) {
+          throw new Error('The runtime returned an invalid browser tab close result.')
+        }
         if (!closeResult.closed) {
           throw new Error('The paired runtime did not close the unreconciled browser tab.')
         }
@@ -300,6 +309,24 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
 }
 
 registerPairedBrowserTabCreator(createWebRuntimeSessionBrowserTab)
+
+function isBrowserTabCreateResult(value: unknown): value is BrowserTabCreateResult {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'browserPageId' in value &&
+    typeof value.browserPageId === 'string'
+  )
+}
+
+function isBrowserTabCloseResult(value: unknown): value is { closed: boolean } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'closed' in value &&
+    typeof value.closed === 'boolean'
+  )
+}
 
 /** Local proof that this desktop asked for the page here; snapshot rebuilds keep it, a server never sets it. */
 function markDesktopPlacedClientPage(environmentId: string, remotePageId: string): void {

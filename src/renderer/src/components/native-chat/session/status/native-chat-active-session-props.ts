@@ -4,7 +4,7 @@ import type { NativeChatStructuredViewProps } from '../../native-chat-view-types
 
 export function nativeChatActiveSessionProps(
   input: Omit<NativeChatStructuredViewProps, 'mode'>,
-  agent: AgentSessionStatusSummary['agent'] | undefined
+  agent?: AgentSessionStatusSummary['agent']
 ): Omit<NativeChatStructuredViewProps, 'mode'> {
   return agent && isTuiAgent(agent) && agent !== input.agent ? { ...input, agent } : input
 }

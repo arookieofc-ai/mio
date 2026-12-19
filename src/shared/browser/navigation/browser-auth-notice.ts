@@ -1,11 +1,7 @@
-import type {
-  BrowserAuthNotice,
-  BrowserAuthNoticeKind
-} from '../runtime/runtime-browser-contracts'
-import type {
-  BrowserSessionProfile,
-  BrowserSessionProfileSource
-} from '../workspaces/browser-workspace-types'
+/* oxlint-disable max-lines -- Browser auth notices keep probe, parsing, and profile presentation rules together. */
+
+import type { BrowserAuthNotice, BrowserAuthNoticeKind } from '../runtime/runtime-browser-contracts'
+import type { BrowserSessionProfile } from '../workspaces/browser-workspace-types'
 
 export const SIGN_IN_PATH_SEGMENTS = new Set([
   'login',
@@ -53,19 +49,18 @@ export const NON_SIGN_IN_PREFIXES = new Set([
 export const AUTH_PROBE_TIMEOUT_MS = 1_500
 const MAX_PATH_SEGMENTS = 2
 
-const BROWSER_FAMILY_LABELS: Partial<Record<BrowserSessionProfileSource['browserFamily'], string>> =
-  {
-    chrome: 'Chrome',
-    chromium: 'Chromium',
-    brave: 'Brave',
-    arc: 'Arc',
-    edge: 'Edge',
-    firefox: 'Firefox',
-    safari: 'Safari',
-    comet: 'Comet',
-    helium: 'Helium',
-    vivaldi: 'Vivaldi'
-  }
+const BROWSER_FAMILY_LABELS: Readonly<Record<string, string>> = {
+  chrome: 'Chrome',
+  chromium: 'Chromium',
+  brave: 'Brave',
+  arc: 'Arc',
+  edge: 'Edge',
+  firefox: 'Firefox',
+  safari: 'Safari',
+  comet: 'Comet',
+  helium: 'Helium',
+  vivaldi: 'Vivaldi'
+}
 
 export type BrowserAuthNoticeProfile = {
   profileId: string
@@ -266,9 +261,7 @@ export const SIGN_IN_PROMPT_PROBE = `(() => {
 
 export function isBrowserAuthNoticeKind(value: unknown): value is BrowserAuthNoticeKind {
   return (
-    value === 'http-auth-error' ||
-    value === 'sign-in-page' ||
-    value === 'not-found-sign-in-prompt'
+    value === 'http-auth-error' || value === 'sign-in-page' || value === 'not-found-sign-in-prompt'
   )
 }
 
@@ -325,15 +318,27 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value : undefined
 }
 
+type BrowserAuthNoticeValue = {
+  kind: unknown
+  httpStatus?: unknown
+  profileId?: unknown
+  profileLabel?: unknown
+  importedFrom?: unknown
+}
+
+function isBrowserAuthNoticeValue(value: object): value is BrowserAuthNoticeValue {
+  return 'kind' in value
+}
+
 /** Keeps only known fields; fills a draft from the page's profile and preserves a sidecar's complete notice. */
 export function resolveBrowserAuthNotice(
   value: unknown,
   profile: BrowserAuthNoticeProfile
 ): BrowserAuthNotice | undefined {
-  if (typeof value !== 'object' || value === null || !('kind' in value)) {
+  if (typeof value !== 'object' || value === null || !isBrowserAuthNoticeValue(value)) {
     return undefined
   }
-  const raw = value as Record<string, unknown>
+  const raw = value
   if (!isBrowserAuthNoticeKind(raw.kind)) {
     return undefined
   }

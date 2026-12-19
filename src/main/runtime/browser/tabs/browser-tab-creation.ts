@@ -79,8 +79,7 @@ export class RuntimeBrowserTabCreation {
       : undefined
     const worktreeId = worktree?.id
     const desktop = getRuntimeBrowserDesktopAdapter()
-    const resolvedProfileId =
-      params.profileId ?? desktop.getDefaultNewTabProfile().id
+    const resolvedProfileId = params.profileId ?? desktop.getDefaultNewTabProfile().id
     const sessionPartition = desktop.resolveKnownPartition(resolvedProfileId)
     if (!sessionPartition) {
       throw new BrowserError(
@@ -209,7 +208,7 @@ export class RuntimeBrowserTabCreation {
       ...(params.page ? { browserPageId: params.page } : {})
     })
     if (worktreeId) {
-      this.host.serveBrowserTabs?.opened({
+      void this.host.serveBrowserTabs?.opened({
         worktreeId,
         pageId: created.browserPageId,
         url,

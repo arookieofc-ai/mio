@@ -295,7 +295,9 @@ export function SidebarBotsSection({
                             <BotFolderRow
                               row={entry}
                               permissions={permissions}
-                              onReview={reviewFolder}
+                              onReview={(review) => {
+                                void reviewFolder(review)
+                              }}
                               filtered={entry.folder.keys.some((key) => savedIds.has(key))}
                               showFilterHint={entries.length > 0}
                               dragging={drag.state.draggingGroupId === entry.id}

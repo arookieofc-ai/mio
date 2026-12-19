@@ -197,7 +197,7 @@ export class PiBackgroundCompactionController {
     })
     this.discarding = done
     await done
-    while (this.discarding && this.discarding !== done) {
+    while (this.discarding !== undefined && this.discarding !== done) {
       await this.discarding
     }
   }

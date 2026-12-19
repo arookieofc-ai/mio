@@ -17,15 +17,21 @@ import type { RuntimePtyController } from '../../terminal/lifecycle/runtime-pty-
 import type { RuntimeAccountController } from '../../agent-session/environment/runtime-account-controller'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { MioRuntimeService } from '../../mio-runtime'
-import { forgetAgyLogin } from '../../rpc/methods/accounts/agy-login-change'
+import type { TerminalPromptRuntime } from '../../rpc/methods/agent-launch/agent-launch-terminal-prompt'
 import { deliverTerminalAgentLaunchPrompt } from '../../rpc/methods/agent-launch/agent-launch-terminal-prompt'
 import { terminalAccountDeps } from '../../terminal/recovery/terminal-account-roster'
 import { TerminalUsageLimit } from '../../terminal/recovery/terminal-usage-limit'
 import type { TerminalProvider } from '../../terminal/recovery/terminal-account-switch'
 import { readAgentPaneForeground } from './agent-pane-foreground-read'
 
-type TerminalHost = {
-  runtime: MioRuntimeService
+type TerminalUsageRuntime = Pick<
+  MioRuntimeService,
+  'agentTransitions' | 'restartAgentPaneInPlace'
+> &
+  TerminalPromptRuntime
+
+export type TerminalHost = {
+  runtime: TerminalUsageRuntime
   accounts: RuntimeAccountController
   settings: () => ReturnType<RuntimeStore['getSettings']> | undefined
   controller: () => RuntimePtyController | null | undefined
@@ -40,6 +46,7 @@ type TerminalHost = {
     paneKey: string
   ) => Promise<boolean>
   afterStop: (paneKey: string) => void
+  forgetAgyLogin: () => void
 }
 
 function terminalAccount(
@@ -136,7 +143,7 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
   const canContinue = () =>
     enabled() && host.settings()?.nativeChatAutoContinueAfterUsageLimit === true
   const limits = new TerminalUsageLimit({
-    ...terminalAccountDeps(host.accounts, host.settings, () => forgetAgyLogin(runtime)),
+    ...terminalAccountDeps(host.accounts, host.settings, host.forgetAgyLogin),
     enabled,
     phase: (key) => transitions.phaseOf(key),
     read: (key) => transitions.latestRow(key),
@@ -258,37 +265,9 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
   })
 }
 
-export function watchRuntimeTerminalUsageLimits(runtime: MioRuntimeService): void {
-  const host = runtime as unknown as {
-    accounts: RuntimeAccountController
-    store?: RuntimeStore
-    ptyController?: RuntimePtyController | null
-    getPtyRecordForPaneKey: (key: string) => RuntimePtyWorktreeRecord | null | undefined
-    handleByPtyId: Map<string, string>
-    claudeAgentTeams: { holdsHandle: (handle: string) => boolean }
-    terminalRunFacts: { readLastTypedInputAt: (ptyId: string) => number | null }
-    restartRefusalBeforeStop: (pty: RuntimePtyWorktreeRecord) => boolean
-    isProviderSessionLiveInAnotherPane: (
-      session: { agent: TerminalProvider; providerSession: AgentProviderSessionMetadata },
-      paneKey: string
-    ) => Promise<boolean>
-    terminalWorkerRestartResume: { skipContinueForHeldPane: (paneKey: string) => void }
-  }
-  watchTerminalUsageLimits({
-    runtime,
-    accounts: host.accounts,
-    settings: () => host.store?.getSettings(),
-    controller: () => host.ptyController,
-    pane: (key) => host.getPtyRecordForPaneKey(key),
-    handle: (id) => host.handleByPtyId.get(id),
-    team: (handle) => host.claudeAgentTeams.holdsHandle(handle),
-    typedAt: (id) => host.terminalRunFacts.readLastTypedInputAt(id),
-    canRestart: (pty) =>
-      !!host.ptyController?.stopAndWait &&
-      !!host.ptyController.spawn &&
-      host.restartRefusalBeforeStop(pty) === null,
-    otherHolder: (agent, providerSession, key) =>
-      host.isProviderSessionLiveInAnotherPane({ agent, providerSession }, key),
-    afterStop: (key) => host.terminalWorkerRestartResume.skipContinueForHeldPane(key)
-  })
+export function watchRuntimeTerminalUsageLimits(
+  runtime: TerminalUsageRuntime,
+  host: Omit<TerminalHost, 'runtime'>
+): void {
+  watchTerminalUsageLimits({ runtime, ...host })
 }

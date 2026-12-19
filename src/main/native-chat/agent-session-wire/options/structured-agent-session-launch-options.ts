@@ -122,7 +122,7 @@ async function applySingleLaunchOptions(
                 : false
             )
             .catch((e: unknown) => warnSync(context, 'deferred launch sync failed', sessionId, e))
-          context.trackProviderOperation?.(retry)
+          void context.trackProviderOperation?.(retry)
         } else {
           warnSync(context, 'launch sync dropped after max retries', sessionId, 'start-flight-busy')
         }
@@ -205,7 +205,7 @@ async function applySingleLaunchOptions(
             },
             { key: 'model', value: nextModel }
           )
-          context.trackProviderOperation?.(confirming)
+          void context.trackProviderOperation?.(confirming)
           void confirming.catch((e) =>
             warnSync(context, 'idle session metadata confirm failed', sessionId, e, 'idle-option')
           )

@@ -79,7 +79,7 @@ async function statToken(filePath: string): Promise<string> {
     const info = await stat(filePath)
     return `${info.mtimeMs}:${info.size}:${info.ino}`
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
+    const code = getErrorCode(error)
     return code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'err'
   }
 }

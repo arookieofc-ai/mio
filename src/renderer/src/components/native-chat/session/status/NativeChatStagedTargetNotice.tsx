@@ -5,7 +5,7 @@ import type { StructuredAgentSessionStagedTargetSelection } from '../../../../..
 export function NativeChatStagedTargetNotice({
   target
 }: {
-  target: StructuredAgentSessionStagedTargetSelection | undefined
+  target?: StructuredAgentSessionStagedTargetSelection
 }): React.JSX.Element | null {
   const t = useTranslate()
   if (!target) {

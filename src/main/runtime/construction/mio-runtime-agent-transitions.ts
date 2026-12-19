@@ -1,3 +1,5 @@
+/* oxlint-disable max-lines -- Agent transition construction keeps the runtime's related observers together. */
+
 import { crewStatusRowChange } from '../orchestration/crew/crew-changes'
 import type { PairedDeviceAccountLookup } from '../rpc/server/pairing/device-entry'
 import { worktreesUnderHomes } from '../../bots/bot-handed-workspaces'
@@ -5,6 +7,7 @@ import { forgetPairedReads } from '../../bots/bot-paired-handed-agents'
 import type { SlackMirror } from '../../external-conversations/slack-mirror'
 import type { AdmittedMessage } from '../../native-chat/agent-session-wire/host/structured-agent-session-host-types'
 import { botChatTakingMail } from '../rpc/methods/bots-chats'
+import { forgetAgyLogin } from '../rpc/methods/accounts/agy-login-change'
 import { watchMovedWorkerResumeSessions } from '../rpc/methods/orchestration/worker/follow-up/worker-resume-session-capture'
 import { AgentTransitionDetector } from '../../agent-hooks/observations/agent-transition-detector'
 import { watchRuntimeTerminalUsageLimits } from '../session-lifecycle/projection/automatic-terminal-account-switch'
@@ -208,7 +211,23 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
 
   constructor(...args: ConstructorParameters<typeof MioRuntimeWithAgentAwake>) {
     super(...args)
-    watchRuntimeTerminalUsageLimits(this)
+    watchRuntimeTerminalUsageLimits(this, {
+      accounts: this.accounts,
+      settings: () => this.store?.getSettings(),
+      controller: () => this.ptyController,
+      pane: (key) => this.getPtyRecordForPaneKey(key),
+      handle: (id) => this.handleByPtyId.get(id),
+      team: (handle) => this.claudeAgentTeams.holdsHandle(handle),
+      typedAt: (id) => this.terminalRunFacts.readLastTypedInputAt(id),
+      canRestart: (pty) =>
+        !!this.ptyController?.stopAndWait &&
+        !!this.ptyController.spawn &&
+        this.restartRefusalBeforeStop(pty) === null,
+      otherHolder: (agent, providerSession, key) =>
+        this.isProviderSessionLiveInAnotherPane({ agent, providerSession }, key),
+      afterStop: (key) => this.terminalWorkerRestartResume.skipContinueForHeldPane(key),
+      forgetAgyLogin: () => forgetAgyLogin(this)
+    })
     this.servedMioProfileId = args[2]?.servedMioProfileId ?? null
     this.automation.botChat = (bot, id) => botChatTakingMail(this, bot, id)
     this.agentTransitions.subscribe((change) => this.terminalAgentPhonePush.observe(change))
