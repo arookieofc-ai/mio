@@ -1,4 +1,3 @@
-import { StringDecoder } from 'node:string_decoder'
 import { generationArgumentText } from '../../../shared/source-control/ai/generation/generation-argument'
 import { textGenerationFailure } from '../../../shared/text-generation/text-generation-failure-copy'
 import { killSourceControlAgentProcess } from './source-control-agent-termination'
@@ -15,14 +14,13 @@ import {
   userFacingUnsafeWindowsBatchArgs
 } from '../failures/source-control-agent-failure'
 import {
+  CANCELED_GENERATION_RESULT,
   clearLocalGenerationCancelToken,
   localGenerationLaneKey,
   setLocalGenerationCancelToken
 } from './source-control-generation-lanes'
-import {
-  MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES,
-  SOURCE_CONTROL_GENERATION_TIMEOUT_MS
-} from './source-control-generation-limits'
+import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from './source-control-generation-limits'
+import { createBoundedAgentOutput } from './source-control-output-decoder'
 import type {
   InternalTextGenerationResult,
   LocalProcessExecution,
@@ -71,6 +69,11 @@ export function runLocalSourceControlPlan(
           resolve({ success: false, ...budgetFailure })
           return
         }
+        if (input.signal?.aborted) {
+          markProcessClosed()
+          resolve(CANCELED_GENERATION_RESULT)
+          return
+        }
         child = input.spawnAgent({
           binary: plan.binary,
           args: plan.args.map(generationArgumentText),
@@ -102,16 +105,9 @@ export function runLocalSourceControlPlan(
         resolve({ success: false, ...couldNotStart })
         return
       }
-
       const stop = new AbortController()
       const timeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
       const deadline = Date.now() + timeoutMs
-      const stdoutDecoder = new StringDecoder('utf8')
-      const stderrDecoder = new StringDecoder('utf8')
-      let stdout = ''
-      let stderr = ''
-      let stdoutBytes = 0
-      let stderrBytes = 0
       let outputLimitExceeded = false
       let settled = false
       let canceledByUser = false
@@ -144,6 +140,7 @@ export function runLocalSourceControlPlan(
           timer = null
         }
         detachChildListeners()
+        input.signal?.removeEventListener('abort', cancel)
         clearLocalGenerationCancelToken(laneKey, cancel)
         resolve(value)
         markClosedAfterTermination()
@@ -151,13 +148,10 @@ export function runLocalSourceControlPlan(
       const cancel = (): void => {
         canceledByUser = true
         startTermination()
-        finalize({
-          success: false,
-          error: 'Generation canceled.',
-          canceled: true
-        })
+        finalize(CANCELED_GENERATION_RESULT)
       }
       setLocalGenerationCancelToken(laneKey, cancel)
+      input.signal?.addEventListener('abort', cancel, { once: true })
       timer = setTimeout(() => {
         startTermination()
         finalize({
@@ -167,27 +161,17 @@ export function runLocalSourceControlPlan(
           })
         })
       }, timeoutMs)
-
-      const onStdoutData = (chunk: Buffer): void => {
-        stdoutBytes += chunk.byteLength
-        if (stdoutBytes > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
-          outputLimitExceeded = true
-          startTermination()
-          return
-        }
-        stdout += stdoutDecoder.write(chunk)
+      const onOutputLimit = (): void => {
+        outputLimitExceeded = true
+        startTermination()
       }
+      const stdout = input.stdout ?? createBoundedAgentOutput(onOutputLimit)
+      const stderr = createBoundedAgentOutput(onOutputLimit)
+      const onStdoutData = (chunk: Buffer): void => stdout.write(chunk)
       const onStderrData = (chunk: Buffer): void => {
-        if (settled) {
-          return
+        if (!settled) {
+          stderr.write(chunk)
         }
-        stderrBytes += chunk.byteLength
-        if (stderrBytes > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
-          outputLimitExceeded = true
-          startTermination()
-          return
-        }
-        stderr += stderrDecoder.write(chunk)
       }
       const onError = (error: Error): void => {
         if (!child.pid) {
@@ -214,11 +198,7 @@ export function runLocalSourceControlPlan(
         child.off?.('close', onClose)
         markClosedAfterTermination()
         if (canceledByUser) {
-          finalize({
-            success: false,
-            error: 'Generation canceled.',
-            canceled: true
-          })
+          finalize(CANCELED_GENERATION_RESULT)
           return
         }
         if (outputLimitExceeded) {
@@ -232,8 +212,8 @@ export function runLocalSourceControlPlan(
         finalize(
           finalizeFromAgentOutput({
             code,
-            stdout: stdout + stdoutDecoder.end(),
-            stderr: stderr + stderrDecoder.end(),
+            stdout: stdout.end(),
+            stderr: stderr.end(),
             label: plan.label,
             outputFormat: plan.outputFormat,
             operation

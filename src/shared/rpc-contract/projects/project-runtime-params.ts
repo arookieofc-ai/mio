@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  MAX_GRAPH_QUERY_LENGTH,
+  MAX_GRAPH_RESULTS
+} from '../../architecture/understand-anything-graph'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
 import { WorktreeSelector } from '../filesystem/files-target-params'
@@ -14,6 +18,37 @@ export const AnalyzeArchitecture = lazyZodSchema(() =>
     language: z.enum(['zh', 'en']),
     subpath: OptionalString
   })
+)
+
+export const KnowledgeGraphStatus = lazyZodSchema(() =>
+  WorktreeSelector.extend({ scanRoot: z.string().min(1).max(4096).optional() })
+)
+
+export const KnowledgeGraphSearch = lazyZodSchema(() =>
+  KnowledgeGraphStatus.extend({
+    query: z.string().max(MAX_GRAPH_QUERY_LENGTH).trim().min(1),
+    limit: z.number().int().min(1).max(MAX_GRAPH_RESULTS).optional()
+  })
+)
+
+export const KnowledgeGraphNode = lazyZodSchema(() =>
+  KnowledgeGraphStatus.extend({
+    nodeId: z.string().min(1).max(1024),
+    offset: z.number().int().min(0).max(150_000).optional()
+  })
+)
+
+export const KnowledgeGraphGenerate = lazyZodSchema(() =>
+  KnowledgeGraphStatus.extend({
+    agent: AnalyzeArchitecture.shape.agent,
+    language: AnalyzeArchitecture.shape.language,
+    full: z.boolean().optional()
+  })
+)
+export type UnderstandAnythingAgent = z.infer<typeof KnowledgeGraphGenerate>['agent']
+
+export const KnowledgeGraphCancel = lazyZodSchema(() =>
+  KnowledgeGraphStatus.extend({ runId: z.uuid() })
 )
 
 export const ProjectProviderIdentity = lazyZodSchema(() =>
