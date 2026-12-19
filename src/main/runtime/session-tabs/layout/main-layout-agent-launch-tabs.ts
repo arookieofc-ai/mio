@@ -5,7 +5,21 @@ import type {
   AgentLaunchTabPublishRequest
 } from '../../../../shared/agent-launch/contracts/agent-launch-tab-publication'
 import type { AgentLaunchPlacementReceipt } from '../../../../shared/agent-launch/contracts/agent-launch-intent'
-import type { AgentLaunchPaneAddress } from '../../../../shared/agent-launch/contracts/agent-launch-pane-verdict'
+import {
+  AGENT_LAUNCH_PANE_REFUSED_CODE,
+  type AgentLaunchPaneAddress,
+  type AgentLaunchPaneVerdict
+} from '../../../../shared/agent-launch/contracts/agent-launch-pane-verdict'
+import {
+  forgetFailedAgentLaunches,
+  resolveAgentLaunchPaneVerdict
+} from '../../../agent-launch/agent-launch-pane-attachment'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import type {
+  RestoredPane,
+  RestoredPaneTrigger,
+  StartedPty
+} from '../../terminal/recovery/restored-pane-start'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
@@ -29,6 +43,11 @@ export abstract class MioRuntimeWithMainLayoutAgentLaunchTabs extends MioRuntime
     context?: TerminalIdentityReadContext
   ): RuntimePtyWorktreeRecord | null
 
+  abstract reportAgentLaunchPaneVerdict(
+    pane: AgentLaunchPaneAddress,
+    verdict: AgentLaunchPaneVerdict
+  ): void
+
   /** Whether a running process holds this pane now: such a pane is attached to, never launched into. */
   hasLiveTerminalForPaneKey(paneKey: string, context?: TerminalIdentityReadContext): boolean {
     return this.getLivePtyIdForPaneKey(paneKey, context) !== null
@@ -44,6 +63,36 @@ export abstract class MioRuntimeWithMainLayoutAgentLaunchTabs extends MioRuntime
       ? this.getPtyLivenessVerdict(pty.ptyId)?.status !== 'exited'
       : pty.connected === true
     return live ? pty.ptyId : null
+  }
+
+  /** The launch that published an early tab owns its first terminal and start status. */
+  override ensureRestoredPaneStarted(
+    pane: RestoredPane,
+    trigger: RestoredPaneTrigger = {}
+  ): Promise<StartedPty | null> {
+    if (trigger.restart) {
+      return super.ensureRestoredPaneStarted(pane, trigger).then((started) => {
+        if (started) {
+          forgetFailedAgentLaunches(pane.worktreeId, { kind: 'pane', ...pane })
+        }
+        return started
+      })
+    }
+    const paneKey = makePaneKey(pane.tabId, pane.leafId)
+    const launch = resolveAgentLaunchPaneVerdict({ worktreeId: pane.worktreeId, paneKey }, (key) =>
+      this.hasLiveTerminalForPaneKey(key)
+    )
+    if (!launch) {
+      return super.ensureRestoredPaneStarted(pane, trigger)
+    }
+    return launch.then((verdict) => {
+      this.reportAgentLaunchPaneVerdict(pane, verdict)
+      if (verdict.kind !== 'proceed') {
+        throw new Error(AGENT_LAUNCH_PANE_REFUSED_CODE)
+      }
+      const launched = this.getLivePtyIdForPaneKey(paneKey)
+      return launched ? { id: launched } : super.ensureRestoredPaneStarted(pane, trigger)
+    })
   }
 
   /** Whether main's layout holds the tab's workspace, so main writes the tab itself. */
