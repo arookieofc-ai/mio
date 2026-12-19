@@ -112,6 +112,7 @@ export function computeVisibleWorktrees(
   return selectVisibleSidebarWorktrees({
     rows: withoutBotListedWorktrees(ordered ?? rows, opts.botListedWorktreeIdentities),
     ancestorByIdentity: ancestors.ancestorByIdentity,
+    botListedWorktreeIdentities: opts.botListedWorktreeIdentities,
     lineageCandidateIds: ancestors.lineageCandidateIds,
     rankOf: rankByKey ? (worktree) => rankByKey.get(keyOf(worktree)) : null,
     filters: sidebarWorkspaceRowFilters(opts),
