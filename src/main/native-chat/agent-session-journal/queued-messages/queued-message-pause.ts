@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import type { JournalQueueReadCard } from '../journal-domain-queue-reads'
 import { orchestrationMailNotice } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import type * as journalTypes from '../../../../shared/agent-session/journal/agent-session-journal-types'
 // Derive pauses from journal state: failed turns, personal Stop, clear and reopen.
@@ -11,7 +13,6 @@ import {
   type JournalQueuePauseMarks,
   type JournalReopenFloor
 } from './queued-message-pause-marks'
-export { queueBatchRevision, queuePauseLiftOnItsWay } from './queued-message-pause-publication'
 
 export type QueuePauseReason = 'stopped' | 'failed' | 'cleared' | 'restarted'
 
@@ -24,6 +25,24 @@ export type DerivedQueuePause = {
   mailRuns?: true
   /** The failed turn itself stopped at a usage limit. */
   usageLimit?: true
+}
+
+export function queueBatchRevision(
+  epoch: string,
+  rows: readonly JournalQueueReadCard[],
+  pauses: readonly DerivedQueuePause[]
+): string {
+  const members = rows
+    .filter((row) => row.state === 'waiting' || row.state === 'returned')
+    .map(({ messageId, position, rowRevision, holdReason }) => [
+      messageId,
+      position,
+      rowRevision,
+      holdReason
+    ])
+  return createHash('sha256')
+    .update(JSON.stringify([epoch, members, pauses]))
+    .digest('hex')
 }
 
 type QueueCard = {
@@ -248,6 +267,8 @@ export function resumableQueuePause(
   return null
 }
 
+/** A clear hides the queue-wide pause banner. A newer reopen outranks Stop and failure, and shows
+ *  only while it holds a card the person queued: held mail alone waits silently, as before. */
 export function visibleResumableQueuePause(
   pauses: readonly DerivedQueuePause[],
   cards: readonly QueueCard[]
@@ -279,5 +300,24 @@ function queuePauseHoldsPersonalCard(pause: DerivedQueuePause, card: QueueCard):
     card.unattended !== true &&
     card.body?.from === undefined &&
     queuedBefore(pause, card)
+  )
+}
+
+/** A turn sent after `pause` began that the agent has not answered yet and whose acceptance lifts
+ *  the pause (`owesSend`), so the pause is not shown meanwhile; a refusal shows it again. A send
+ *  made before a Stop lifts nothing, so it never counts. */
+export function queuePauseLiftOnItsWay<
+  Submission extends Pick<journalTypes.AgentJournalSubmission, 'dispatchState' | 'acceptedSequence'>
+>(
+  pause: DerivedQueuePause,
+  submissions: readonly Submission[],
+  owesSend: (submission: Submission) => boolean = () => true
+): boolean {
+  const anchor = pause.since?.sequence ?? 0
+  return submissions.some(
+    (submission) =>
+      submission.dispatchState === 'pending' &&
+      (submission.acceptedSequence ?? 0) > anchor &&
+      owesSend(submission)
   )
 }

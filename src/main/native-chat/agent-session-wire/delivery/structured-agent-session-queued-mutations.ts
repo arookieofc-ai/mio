@@ -2,7 +2,6 @@
 // Published cards own rendered text; mutation answers carry none.
 
 import { contextStructuredAgentSessionCurrentWork } from '../observations/structured-agent-session-current-work'
-import { isSystemMailWithdrawalCaller } from '../../agent-session-journal/writing/mail-withdrawal-receipts'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type {
   AgentSessionMutationEnvelope,
@@ -11,30 +10,33 @@ import type {
   AgentSessionSendResult
 } from '../../../../shared/agent-session/agent-session-wire'
 import type { QueuedMessageRow } from '../../agent-session-journal/queued-messages/queued-message-table'
-import type {
-  AgentSessionQueuedMessageDeleteResult,
-  AgentSessionQueuedMessagesResumeResult
-} from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import {
   QueuedMessageNotConsumableError,
   QueuedMessageNotOwedError
 } from '../../agent-session-journal/queued-messages/queued-message-consume-error'
 import { refusingNewerMioJournal } from '../../agent-session-journal/replay/journal-open-failure'
-import {
-  journalRowReceiptResult,
-  type MutationPlan
-} from '../operations/structured-agent-session-mutation-plans'
+import type { MutationPlan } from '../operations/structured-agent-session-mutation-plans'
 import type { CommandReceiptResult } from '../../agent-session-journal/writing/command-receipt-schema'
-import { structuredQueueHold } from './structured-agent-session-queued-gate'
-import * as queuedPick from './structured-agent-session-queued-send-pick'
+import {
+  canSteerStructuredQueuedMessage,
+  structuredQueueHold
+} from './structured-agent-session-queued-gate'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import {
+  queuedCardMatchesAgent,
+  queuedCardTurnOptions
+} from '../../../../shared/agent-session/view/structured-agent-session-queue-batch'
+import { readAgentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
+import { QUEUE_BATCH_BLOCK_COPY } from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import { admitQueuedMessage } from './structured-agent-session-queued-mail'
-import { resumeStructuredQueue } from './structured-agent-session-queued-pause'
 import {
   mutateStructuredAgentSession,
   type StructuredAgentSessionMutationContext
 } from '../operations/structured-agent-session-mutation-context'
-import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
+export {
+  deleteQueuedStructuredAgentMessage,
+  resumeStructuredAgentQueue
+} from './structured-agent-session-queued-mutation-tail'
 import {
   openForWrite,
   structuredAgentSessionSendBlock
@@ -91,6 +93,25 @@ export function mutateQueued<TValue>(
   )
 }
 
+/** Retrying a returned message follows the newly selected model and its matching effort. */
+function queuedSendOptions(row: QueuedMessageRow, session?: Readonly<Record<string, string>>) {
+  const base = queuedCardTurnOptions(row)
+  if (
+    row.state !== 'returned' ||
+    (!session?.model &&
+      readAgentSessionFailureFact(row.returnedRejection)?.kind !== 'modelUnavailable')
+  ) {
+    return base
+  }
+  const { model: _model, effort: _effort, ...rest } = base ?? {}
+  const options = {
+    ...rest,
+    ...(session?.model ? { model: session.model } : {}),
+    ...(session?.effort ? { effort: session.effort } : {})
+  }
+  return Object.keys(options).length > 0 ? options : undefined
+}
+
 /** Override FIFO/hold/working policy only, never send/prompt safety gates; link via queuedMessageId. */
 export function sendQueuedStructuredAgentMessage(
   context: StructuredAgentSessionMutationContext,
@@ -136,41 +157,50 @@ export function sendQueuedStructuredAgentMessage(
           ? { ok: true, value: { clientMessageId: submission.clientMessageId, submission } }
           : invalid('This queued message was already sent.')
       }
+      if (
+        !record ||
+        caller.readsAgent?.(record.provider) === false ||
+        !queuedCardMatchesAgent(row, record.provider)
+      ) {
+        return invalid(QUEUE_BATCH_BLOCK_COPY.settings)
+      }
+      const options = queuedSendOptions(row, record.options)
       // Commands cannot steer; enforce idle-only Send even for older clients.
       if (row.body.command && work.working()) {
         return invalid("A command can't be sent while the agent is working.")
       }
-      const picksOtherAgent = queuedPick.queuedCardPicksOtherAgent(context, record, row)
-      const pickRefusal = picksOtherAgent
-        ? queuedPick.queuedSendPickRefusal(caller, record, row, work)
-        : null
-      if (pickRefusal) {
-        return invalid(pickRefusal)
-      }
+      // Work that can't take input yet (starting, stopping, a different Codex choice) gets the card
+      // as a steer: the queue hands it over once it can, or as the next message after this turn.
       if (
-        await queuedPick.queuedSendWaits(context, ctx.sessionId, record, work, row, picksOtherAgent)
+        (work.activeTurnId() !== null || work.queueState().owedEnteredSubmissions.length > 0) &&
+        !canSteerStructuredQueuedMessage(
+          {
+            record,
+            work,
+            child: context.sessions.get(ctx.sessionId)?.child,
+            stopping: await context.readStopping(ctx.sessionId),
+            adapter: context.deps.adapter
+          },
+          { ...row, options }
+        )
       ) {
-        const card =
-          (await ctx.journal.queuedMessages.steerWhenReady(messageId, picksOtherAgent)) ?? row
+        if (row.state === 'returned') {
+          return invalid(QUEUE_BATCH_BLOCK_COPY.working)
+        }
+        const card = (await ctx.journal.queuedMessages.steerWhenReady(messageId)) ?? row
         return { ok: true, value: { clientMessageId: operationId, queued: queuedReceipt(card) } }
       }
       const submissionId = operationId
-      const unstaged = picksOtherAgent
-        ? await queuedPick.stageQueuedSendPick(context, ctx.sessionId, row, submissionId)
-        : null
-      if (unstaged) {
-        return invalid(unstaged)
-      }
       try {
         const owed = admitQueuedMessage(context.deps, ctx.sessionId, messageId, row.body)
-        const effectiveOptions = queuedPick.queuedSendOptions(context, record, row, picksOtherAgent)
         await ctx.journal.appendSubmission(
           {
             clientMessageId: submissionId,
+            // Personal handoffs return as cards on close/restart.
             origin: 'client',
             payloadFingerprint: row.fingerprint,
             body: row.body,
-            ...(effectiveOptions ? { options: effectiveOptions } : {}),
+            ...(options ? { options } : {}),
             fence: ctx.fence,
             handoverRecorded: true
           },
@@ -178,9 +208,6 @@ export function sendQueuedStructuredAgentMessage(
           ctx.operationReceipt
         )
       } catch (error) {
-        if (picksOtherAgent) {
-          await queuedPick.unstageQueuedSendPick(context, ctx.sessionId, submissionId)
-        }
         if (error instanceof QueuedMessageNotConsumableError) {
           return invalid('The queued message changed underneath this Send; try again.')
         }
@@ -194,7 +221,7 @@ export function sendQueuedStructuredAgentMessage(
               refusal: refuse(
                 'execution_owner_reconciling',
                 { reason: 'mailOwnerUnconfirmed' },
-                "Orca can't confirm this queued mail is still owed to this chat."
+                "Mio can't confirm this queued mail is still owed to this chat."
               )
             }
           }
@@ -237,87 +264,6 @@ export function sendQueuedStructuredAgentMessage(
         ? { clientMessageId: submission.clientMessageId, submission }
         : null
     }
-  }
-  return mutateQueued(context, caller, params.envelope, plan)
-}
-
-/** Discard with no text in the reply; published removal is the client’s outcome. */
-export function deleteQueuedStructuredAgentMessage(
-  context: StructuredAgentSessionMutationContext,
-  caller: StructuredAgentSessionCaller,
-  params: { envelope: AgentSessionMutationEnvelope; messageId: string }
-): Promise<AgentSessionMutationResult<AgentSessionQueuedMessageDeleteResult>> {
-  const { messageId } = params
-  const plan: MutationPlan<AgentSessionQueuedMessageDeleteResult> = {
-    method: 'agentSession.queuedMessageDelete',
-    fields: { messageId },
-    conversationWrite: true,
-    commandReceipt: {
-      result: () => ({ kind: 'queued-draft', messageId }),
-      binding: { at: 'last', answer: { kind: 'queued-draft', messageId } },
-      unwritten: (value) =>
-        value.deleted
-          ? null
-          : {
-              kind: 'no-op',
-              outcome: { kind: 'queue-delete', messageId, disposition: value.disposition }
-            }
-    },
-    run: async (ctx): Promise<TurnOutcome<AgentSessionQueuedMessageDeleteResult>> => {
-      const row = await Promise.resolve(ctx.journal.queuedMessages.get(messageId))
-      if (!row) {
-        return { ok: true, value: { deleted: false, messageId, disposition: 'missing' } }
-      }
-      if (row.state === 'dispatched') {
-        return { ok: true, value: { deleted: false, messageId, disposition: 'dispatched' } }
-      }
-      if (row.state === 'withdrawn') {
-        return { ok: true, value: { deleted: false, messageId, disposition: 'withdrawn' } }
-      }
-      // Withdrawal commits wake delivery; removing a returned head can unblock later cards.
-      const withdrawn = await ctx.journal.queuedMessages.withdraw(
-        [messageId],
-        ctx.operationReceipt,
-        isSystemMailWithdrawalCaller(caller.callerKey, params.envelope.sessionId)
-      )
-      return withdrawn.length > 0
-        ? { ok: true, value: { deleted: true, messageId } }
-        : { ok: true, value: { deleted: false, messageId, disposition: 'withdrawn' } }
-    },
-    // Receipt survives tombstone pruning.
-    replay: (_ctx, _outcome, receipt) => {
-      if (receipt?.kind === 'no-op' && receipt.outcome.kind === 'queue-delete') {
-        return { deleted: false, messageId, disposition: receipt.outcome.disposition }
-      }
-      return receipt?.kind === 'queued-draft' ? { deleted: true, messageId } : null
-    }
-  }
-  return mutateQueued(context, caller, params.envelope, plan)
-}
-
-/** Lift queue pauses, preserving per-card holds for explicit Send; no-op when unpaused. */
-export function resumeStructuredAgentQueue(
-  context: StructuredAgentSessionMutationContext,
-  caller: StructuredAgentSessionCaller,
-  params: { envelope: AgentSessionMutationEnvelope }
-): Promise<AgentSessionMutationResult<AgentSessionQueuedMessagesResumeResult>> {
-  const plan: MutationPlan<AgentSessionQueuedMessagesResumeResult> = {
-    method: 'agentSession.queuedMessagesResume',
-    fields: {},
-    conversationWrite: true,
-    commandReceipt: {
-      result: (row) => journalRowReceiptResult(row, 'tombstone'),
-      binding: { at: 'last', kinds: ['tombstone'], answer: 'journal-row' },
-      unwritten: () => ({ kind: 'no-op', outcome: { kind: 'queue-resume', resumed: false } })
-    },
-    run: async (ctx) => ({
-      ok: true,
-      value: {
-        resumed: await resumeStructuredQueue(ctx.journal, ctx.fence, ctx.operationReceipt)
-      }
-    }),
-    // Replay must not lift a newer pause.
-    replay: () => ({ resumed: false })
   }
   return mutateQueued(context, caller, params.envelope, plan)
 }

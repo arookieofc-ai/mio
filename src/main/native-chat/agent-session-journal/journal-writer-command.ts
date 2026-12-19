@@ -1,7 +1,7 @@
 import type { JournalForkInstall } from './journal-fork-stages'
 import type { JournalSendAdmission } from './journal-send-admission'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentSessionExecutionOptions } from '../../../shared/agent-session/options/protocol/agent-session-execution-options'
+import type { JournalSqlQueueWrite } from './journal-sql-queued-messages'
 import type {
   AgentSessionQueueBatch,
   AgentSessionQueuedMessageMoveAnchor
@@ -14,6 +14,7 @@ import type {
 } from './durable-rows/journal-row-schema'
 import type { JournalReplacementItem } from './context-epochs/journal-epoch-replacement'
 import type { QueuedMessageHoldReason } from './queued-messages/queued-message-table'
+import type { JournalQueueReopenCause } from './queued-messages/queued-message-pause-marks'
 import type { AgentJournalDispatchRejection } from '../../../shared/agent-session/failures/agent-session-failure-words'
 import type { JournalSubmissionSelector } from './journal-submission-selector'
 import type { QueuedMessageUpdate } from './queued-messages/queued-message-update'
@@ -62,8 +63,8 @@ export type JournalWriterCoreOperation =
     }
   | { kind: 'dispatch'; input: ResolveDispatchInput; onlyIfUnsettled?: true }
   | { kind: 'stop'; event: Omit<JournalStopEvent, 'at'>; fence: number }
-  | { kind: 'queue-resume'; fence: number; onlyRestarted?: true }
-  | { kind: 'queue-reopen'; fence: number; since?: number }
+  | { kind: 'queue-resume'; fence: number; onlyRestarted?: true | 'mail' }
+  | { kind: 'queue-reopen'; fence: number; since?: number; cause: JournalQueueReopenCause }
 
 export type JournalWriterOperation =
   | JournalWriterCoreOperation
@@ -96,8 +97,6 @@ export type JournalWriterInputOperation =
       batch: AgentSessionQueueBatch
       clientMessageId: string
       fence: number
-      /** Switching is released, so a card picked for another agent can't join the batch. */
-      picksApply?: true
     }
   | { kind: 'edit-lease'; operation: JournalDomainEditLeaseOperation }
   | {
@@ -112,25 +111,14 @@ export type JournalWriterInputOperation =
   | { kind: 'command-settle'; input: JournalCommandSettlementInput }
   | { kind: 'command-open'; input: JournalCommandOpenInput }
   | { kind: 'handover'; input: JournalHandoverInput }
-  | {
-      kind: 'queue-insert'
-      input: {
-        messageId: string
-        body: AgentJournalMessageItem
-        requireAttachments?: true
-        holdReason?: string
-        options?: AgentSessionExecutionOptions
-        deliveryMode?: 'queue' | 'steer'
-        unattended?: boolean
-      }
-    }
+  | Extract<JournalSqlQueueWrite, { kind: 'queue-insert' }>
   | { kind: 'queue-update'; input: QueuedMessageUpdate }
   | { kind: 'queue-hold'; messageIds: readonly string[]; reason: QueuedMessageHoldReason }
+  | { kind: 'queue-return'; messageIds: readonly string[] }
   | { kind: 'queue-withdraw'; messageIds: readonly string[] }
   | { kind: 'queue-move'; input: { messageId: string } & AgentSessionQueuedMessageMoveAnchor }
-  /** keepQueued releases a hold only: a card picked for another agent never joins the running turn. */
-  | { kind: 'queue-steer'; messageId: string; keepQueued?: true }
-  | { kind: 'queue-reopen-mark'; fence: number; since?: number }
+  | { kind: 'queue-steer'; messageId: string }
+  | { kind: 'queue-reopen-mark'; fence: number; since?: number; cause: JournalQueueReopenCause }
   | { kind: 'pending-unknown'; fence: number; reason?: string }
   | { kind: 'pending-reject'; fence: number; rejection: AgentJournalDispatchRejection }
   | {

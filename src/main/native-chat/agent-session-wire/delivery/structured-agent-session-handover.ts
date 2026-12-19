@@ -1,9 +1,7 @@
-import { liveInputNotDelivered } from '../providers/structured-agent-session-dispatch-input'
 import {
-  prepareProviderHandoff,
-  outgoingProviderHandoff,
-  recordProviderHandoffOutcome
-} from '../operations/structured-agent-session-provider-handoff-preparation'
+  liveInputNotDelivered,
+  refuseLiveInput
+} from '../providers/structured-agent-session-dispatch-input'
 // Commit pending/settlement around an external provider call so concurrent sends remain acceptable.
 
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
@@ -14,7 +12,13 @@ import {
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { StructuredAgentSessionInputNotAdmitted } from './structured-agent-session-input-admission'
 import type { AgentSessionHandoverContext } from '../host/structured-agent-session-host-types'
-import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
+import {
+  agentSessionFailureFact,
+  providerDiagnosticOf
+} from '../../../../shared/agent-session/failures/agent-session-failure'
+import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
+import { isAbortSignalReason } from '../../../../shared/concurrency/abort-signal-reason'
+import { isAgentSessionOptionRejectedError } from '../options/structured-agent-session-option-error'
 import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import { resolveHandover } from '../operations/structured-agent-session-operation-settlement'
 import { readContextStructuredAgentSessionTurnScope } from '../observations/structured-agent-session-read-work'
@@ -32,8 +36,6 @@ import {
   beginStructuredAgentSessionHandover,
   whileStructuredAgentSessionHandingOver
 } from './structured-agent-session-handing-over'
-import { dispatchStructuredAgentSessionSafely } from './structured-agent-session-safe-dispatch'
-import { cancelledStructuredAgentSessionDispatch } from './structured-agent-session-cancelled-dispatch'
 
 /** One input operation runs provider work outside ordering and commits its result inside it. */
 export type StructuredAgentSessionPendingHandover = {
@@ -69,19 +71,11 @@ export async function beginSubmissionHandover(
     return null
   }
   // Join only current turns; persist stopped-history carry before writing to the provider.
-  const { executionOptions, switchFence, needsHandoff, handoff } = await prepareProviderHandoff(
-    ctx,
-    submission
-  )
   const turnScope = await readContextStructuredAgentSessionTurnScope(ctx)
   let carried: StoppedHistoryDelivery | null = null
   const rideAlong = structuredAgentSessionRideAlong(ctx, submission, body)
-  const outgoing = (): AgentJournalMessageItem => {
-    return outgoingProviderHandoff(
-      () => rideAlong.outgoing(carried ? withStoppedHistory(body, carried.messages) : body),
-      handoff
-    )
-  }
+  const outgoing = (): AgentJournalMessageItem =>
+    rideAlong.outgoing(carried ? withStoppedHistory(body, carried.messages) : body)
   let ownsChild = stillCurrent
   let closing: UnsentSendHold['cause'] | undefined
   let unwritten = false
@@ -149,14 +143,14 @@ export async function beginSubmissionHandover(
               )
               unwritten = attempt?.signal.aborted === true
               outcome = unwritten
-                ? cancelledStructuredAgentSessionDispatch(queued)
+                ? cancelledDispatch(queued)
                 : ownsChild()
-                  ? await dispatchStructuredAgentSessionSafely(
+                  ? await dispatchSafely(
                       ctx,
                       submission,
                       outgoing(),
                       requestedAt,
-                      executionOptions,
+                      submission.options,
                       queued,
                       ownsChild,
                       prepareFresh,
@@ -230,14 +224,9 @@ export async function beginSubmissionHandover(
             await ctx.settleEndedInput?.(released)
           }
           if (outcome?.state === 'accepted' || outcome?.state === 'admitted') {
-            await recordProviderHandoffOutcome({
-              ctx,
-              outcome,
-              clientMessageId,
-              queuedMessageId: submission.queuedMessageId,
-              executionOptions,
-              needsHandoff,
-              switchFence
+            await ctx.recordRanOptions?.({
+              message: submission.options,
+              executed: outcome.ranOptions
             })
             await rideAlong.taken(ctx.fence)
           }
@@ -247,5 +236,81 @@ export async function beginSubmissionHandover(
         released()
       }
     }
+  }
+}
+
+/** Adapter throws may be lost replies; never resend. Only explicit rejection proves non-delivery. */
+async function dispatchSafely(
+  ctx: AgentSessionHandoverContext,
+  { clientMessageId, liveTurnId }: { clientMessageId: string; liveTurnId?: string },
+  body: AgentJournalMessageItem,
+  requestedAt: number,
+  executionOptions: AgentSessionExecutionOptions | undefined,
+  queued: boolean,
+  isCurrent: () => boolean,
+  prepare: (fence: number) => Promise<AgentJournalMessageItem>,
+  signal?: AbortSignal
+): Promise<AgentSessionDispatchOutcome> {
+  const { admitFreshInput } = ctx
+  try {
+    const outcome = await ctx.adapter.dispatch({
+      sessionId: ctx.sessionId,
+      clientMessageId,
+      ...(liveTurnId !== undefined ? { liveTurnId } : {}),
+      body,
+      ...(executionOptions ? { executionOptions } : {}),
+      ...(signal ? { signal } : {}),
+      ...(admitFreshInput
+        ? {
+            admitFreshInput: (enqueue, _signal, kind) => {
+              const pending = admitFreshInput(enqueue, signal, prepare, kind)
+              if (liveTurnId === undefined) {
+                return pending
+              }
+              return pending.then((result) =>
+                result.kind === 'acquire' ? refuseLiveInput() : result
+              )
+            }
+          }
+        : {}),
+      isCurrent,
+      fence: ctx.fence,
+      requestedAt,
+      onInputPreparation: ctx.recordRanOptions?.prepareInput,
+      onExecutionSnapshot: ctx.recordRanOptions?.checkpoint
+    })
+    return outcome
+  } catch (error) {
+    if (error instanceof StructuredAgentSessionInputNotAdmitted) {
+      throw error
+    }
+    // This signal affects preparation only; its original reason proves no provider write.
+    if (isAbortSignalReason(signal, error)) {
+      throw new StructuredAgentSessionInputNotAdmitted(cancelledDispatch(queued))
+    }
+    if (isAgentSessionOptionRejectedError(error)) {
+      return {
+        state: 'rejected',
+        ...agentSessionFailureWords(
+          error.rejection ??
+            agentSessionFailureFact('providerRejected', { detail: providerDiagnosticOf(error) }),
+          { ...ctx.failureTextContext, surface: 'rejection' }
+        )
+      }
+    }
+    return { state: 'unknown', reason: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** Non-delivery proof applies only to queued handoffs; direct sends still owe stopped-history handling. */
+function cancelledDispatch(
+  neverReachedAgent: boolean
+): Extract<AgentSessionDispatchOutcome, { state: 'rejected' }> {
+  return {
+    state: 'rejected',
+    ...agentSessionFailureWords(
+      agentSessionFailureFact('cancelled', neverReachedAgent ? { neverReachedAgent } : {}),
+      { surface: 'rejection' }
+    )
   }
 }

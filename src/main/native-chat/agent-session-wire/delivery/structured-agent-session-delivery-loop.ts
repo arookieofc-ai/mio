@@ -1,14 +1,12 @@
 import { withLiveBatchTurn } from '../providers/structured-agent-session-dispatch-input'
-import {
-  prepareQueuedTarget,
-  type StructuredAgentSessionDeliveryLoopDeps
-} from './structured-agent-session-delivery-loop-deps'
+import type { StructuredAgentSessionDeliveryLoopDeps } from './structured-agent-session-delivery-loop-deps'
 // Accept sends separately, then derive each delivery step from journal/child state. Wait outside
 // serialization for startup/readiness/provider calls so acceptance and Stop stay responsive.
 // Recover earlier-process queued sends before any handover; running commands block input.
 
 import { beginStructuredAgentSessionInputHandover } from './structured-agent-session-input-handover'
 import { agentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
+import type { StructuredAgentSessionStartClaim } from '../startup/structured-agent-session-agent-start'
 import type { StructuredAgentSessionProviderChildIdentity } from '../host/structured-agent-session-host-types'
 import {
   oldestQueuedSubmission,
@@ -18,14 +16,25 @@ import {
 import type { StructuredAgentSessionPendingHandover } from './structured-agent-session-handover'
 import { structuredAgentSessionNextHandover } from './structured-agent-session-opening-send'
 import { structuredAgentSessionCommandRunning } from '../operations/structured-agent-session-command-turn'
+import type { StructuredAgentSessionStartReadiness } from '../startup/structured-agent-session-start-readiness'
 import { holdRestartedStructuredAgentSessionSends } from '../termination/structured-agent-session-host-lifetime'
 import { structuredAgentSessionEndedChildFailure } from '../termination/structured-agent-session-ended-child-failure'
 import { waitsForCodexTurnOptions } from '../options/structured-agent-session-message-options'
 import { sameProviderChild } from '../host/structured-agent-session-provider-child'
 import { DeliveryProgress } from './structured-agent-session-delivery-progress'
 import { selectableStructuredSubmission } from './structured-agent-session-input-selection'
-import { consumeDeliveryLookup } from './structured-agent-session-delivery-lookup'
-import type { StructuredAgentSessionDeliveryPrepared as Prepared } from './structured-agent-session-delivery-prepared'
+
+type Prepared =
+  | 'stop'
+  | 'continue'
+  | { start: StructuredAgentSessionStartClaim }
+  | {
+      ok: true
+      awaited: StructuredAgentSessionProviderChildIdentity
+      clientMessageId: string
+      readiness: StructuredAgentSessionStartReadiness | null
+      before: Promise<void>
+    }
 
 type StartFailure = NonNullable<Awaited<ReturnType<typeof startThatFailedWhileQueued>>>
 
@@ -85,10 +94,6 @@ export class StructuredAgentSessionDeliveryLoop {
           return
         }
         if (prepared === 'continue') {
-          continue
-        }
-        if (typeof prepared === 'object' && 'lookup' in prepared) {
-          await consumeDeliveryLookup(prepared, this.deps.trackStart, () => progress.woke())
           continue
         }
         if ('start' in prepared) {
@@ -194,10 +199,6 @@ export class StructuredAgentSessionDeliveryLoop {
     const failedStart = await startThatFailedWhileQueued(session, oldest)
     if (failedStart) {
       return this.fail(sessionId, failedStart, oldest.clientMessageId)
-    }
-    const target = await prepareQueuedTarget(this.deps.prepareTarget, sessionId, oldest)
-    if (target !== 'ready') {
-      return target === 'stop' ? this.stop(sessionId) : target
     }
     await this.deps.retireOutgrownChild(sessionId, undefined, oldest)
     const child = this.deps.sessions.get(sessionId)?.child
