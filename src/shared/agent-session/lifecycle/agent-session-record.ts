@@ -1,3 +1,9 @@
+import {
+  hasValidOptionalProviderSwitchFields,
+  isAgentSessionOptions,
+  type AgentSessionProviderSwitchFields
+} from './provider-switch/agent-session-provider-switch'
+export { isAgentSessionOptions }
 import { isNonNullObject as isStoredRecordObject } from '../../validation/is-record'
 import { isOptionalUsageLimitContinueCancel } from './stopping/agent-session-usage-limit-continue'
 import type { AgentSessionDeathEvidence } from './leases/agent-session-death-evidence'
@@ -110,7 +116,7 @@ export type AgentSessionLease = {
   deathEvidence: AgentSessionDeathEvidence | null
 }
 
-export type AgentSessionRecord = {
+export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   schemaVersion: typeof AGENT_SESSION_RECORD_SCHEMA_VERSION
   sessionId: string
   location: AgentSessionExecutionLocation
@@ -224,20 +230,6 @@ export function isAgentSessionProcessIdentity(
   )
 }
 
-export function isAgentSessionOptions(value: unknown): value is Record<string, string> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false
-  }
-  const entries = Object.entries(value)
-  return (
-    entries.length <= 32 &&
-    entries.every(
-      ([key, option]) =>
-        isBoundedString(key, MAX_ID_LENGTH) && isBoundedString(option, MAX_ID_LENGTH)
-    )
-  )
-}
-
 export function isAgentSessionLaunchEnv(value: unknown): value is AgentSessionLaunchEnv {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false
@@ -315,6 +307,7 @@ export function isPersistedAgentSessionObservationRecord(
   if (
     !(
       record.schemaVersion === AGENT_SESSION_RECORD_SCHEMA_VERSION &&
+      hasValidOptionalProviderSwitchFields(record) &&
       isAgentSessionId(record.sessionId) &&
       isAgentSessionExecutionLocation(record.location) &&
       isStructuredAgentId(record.provider) &&

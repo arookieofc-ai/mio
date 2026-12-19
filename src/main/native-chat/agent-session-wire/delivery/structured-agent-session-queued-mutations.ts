@@ -115,7 +115,7 @@ export function sendQueuedStructuredAgentMessage(
       ) {
         return invalid(QUEUE_BATCH_BLOCK_COPY.settings)
       }
-      const options = queuedSendOptions(row, record.options)
+      const options = queuedSendOptions(row, record.options, record)
       // Commands cannot steer; enforce idle-only Send even for older clients.
       if (row.body.command && work.working()) {
         return invalid("A command can't be sent while the agent is working.")

@@ -10,6 +10,7 @@ import type {
   StructuredAgentSessionProviderChild
 } from '../host/structured-agent-session-host-types'
 import { structuredAgentSessionOptionOverridesRefusal } from './structured-agent-session-option-intent'
+import { suppressRanOptionsAfterLaunchClear } from './structured-agent-session-launch-reset'
 
 type RanOptionsContext = {
   deps: Pick<StructuredAgentSessionHostDeps, 'store' | 'logger' | 'agents' | 'modelCatalog'>
@@ -20,6 +21,8 @@ type RanOptionsContext = {
 type RanOptions = Partial<Record<'model' | 'effort', string>>
 
 export type StructuredAgentSessionHandedOptions = {
+  clientMessageId?: string
+  queuedMessageId?: string
   message?: AgentSessionExecutionOptions
   executed?: Readonly<Record<string, string>>
 }
@@ -180,6 +183,16 @@ export async function recordStructuredAgentSessionRanOptions(
   const { store, logger, agents } = context.deps
   const record = store.getRecord(sessionId)
   if (!child || !record) {
+    return
+  }
+  if (
+    suppressRanOptionsAfterLaunchClear(
+      context.sessions.get(sessionId),
+      child,
+      record.options,
+      handed
+    )
+  ) {
     return
   }
   const { message, executed } = handed

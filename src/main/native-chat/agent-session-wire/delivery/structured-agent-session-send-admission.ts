@@ -20,7 +20,7 @@ import {
 import { captureStructuredExecutionOptions } from '../options/structured-agent-session-execution-options'
 
 export type StructuredSendAdmissionParams = {
-  envelope: { clientOperationId: string }
+  envelope: { clientOperationId: string; expectedRuntimeFence?: number | null }
   body: AgentJournalMessageItem
   delivery?: 'queue-if-active'
   queuedImageCards?: boolean
@@ -63,7 +63,12 @@ export async function admitStructuredAgentSessionSend(
   params: StructuredSendAdmissionParams,
   queueOnly = false
 ): Promise<TurnOutcome<AgentSessionSendResult> | null> {
-  const captured = captureStructuredExecutionOptions(ctx, params.options, params.selection)
+  const switchedAt = context.deps.store.getRecord(ctx.sessionId)?.providerSwitchedAtFence
+  const expected = params.envelope.expectedRuntimeFence
+  const stale = switchedAt !== undefined && expected != null && expected < switchedAt
+  const captured = stale
+    ? captureStructuredExecutionOptions(ctx)
+    : captureStructuredExecutionOptions(ctx, params.options, params.selection)
   if ('refusal' in captured) {
     return { ok: false as const, refusal: captured.refusal }
   }
@@ -77,6 +82,7 @@ export async function admitStructuredAgentSessionSend(
     const commit = await ctx.journal.write(
       {
         kind: 'send-admission',
+        optionsAgent: ctx.agent,
         input: {
           clientMessageId: params.envelope.clientOperationId,
           body: params.body,

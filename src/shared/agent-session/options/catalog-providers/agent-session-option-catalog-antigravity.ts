@@ -17,6 +17,10 @@ export const ANTIGRAVITY_LEVEL_SUFFIX = new RegExp(
   `^(.+)-(${ANTIGRAVITY_EFFORT_LEVELS.join('|')})$`
 )
 
+export function isAntigravityLeveledModel(agent: string, modelId: string): boolean {
+  return agent === 'antigravity' && ANTIGRAVITY_LEVEL_SUFFIX.test(modelId)
+}
+
 /** agy's TUI runs its default model for a leveled id that conflicts with --effort (#39556). */
 export function composeAntigravityLaunchModel(modelId: string, effort: unknown): string {
   const match = ANTIGRAVITY_LEVEL_SUFFIX.exec(modelId)

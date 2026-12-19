@@ -1,4 +1,4 @@
-import { queuedCardTurnOptions } from '../../../shared/agent-session/view/structured-agent-session-queue-batch'
+import { queuedCardTurnOptions } from './queued-messages/queued-message-table'
 import { checkpointJournalRequestEvents } from './journal-writer-request-events'
 import type Database from '../../sqlite/sync-database'
 import { structuredMessageSteeringOptionsDiffer } from '../../../shared/agent-session/options/codex-message-compiler'
@@ -65,7 +65,7 @@ export function applyJournalSqlAutomaticSubmissionCommand(
     )
   }
   const { card, steer } = selected
-  const options = card ? queuedCardTurnOptions(card) : undefined
+  const options = card && queuedCardTurnOptions(card, selection)
   if (
     !card ||
     (steer &&
@@ -112,7 +112,7 @@ export function applyJournalSqlAutomaticSubmissionCommand(
           ...(card.body.from?.kind === 'agent' ? { source: { kind: 'agent' as const } } : {}),
           body: card.body,
           payloadFingerprint: card.fingerprint,
-          ...(options !== undefined ? { options } : {})
+          ...(options ? { options } : {})
         }
       },
       facts,

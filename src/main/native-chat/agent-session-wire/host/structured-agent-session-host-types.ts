@@ -263,6 +263,11 @@ export type StructuredAgentSessionHostDeps = {
   /** The account home a start of this chat would launch under now, read without side effects;
    *  null for an agent whose chats keep the account they were created on. The default read may
    *  throw while that account's folder is missing; `identity` names it regardless. */
+  resolveSwitchAccountHome?: (
+    agent: string,
+    record: AgentSessionRecord,
+    permissionMode?: string
+  ) => Promise<AgentSessionAccountHome>
   launchAccountHome?: (
     record: AgentSessionRecord,
     purpose?: 'read' | 'identity'
@@ -327,6 +332,7 @@ export type StructuredAgentSessionConversationNaming = {
 }
 
 export type AgentSessionHandoverContext = StructuredAgentSessionCommandHandoverContext & {
+  clearProviderHandoff?: (expectedSwitchFence: number | null) => Promise<void>
   admitFreshInput?: StructuredAgentSessionAdmitHostInput
   continueInput?: StructuredAgentSessionContinueInput
   acquireAborts?: Pick<StructuredAgentSessionAcquireAborts, 'begin'>

@@ -58,6 +58,8 @@ export function wireStructuredAgentSessionQueuedMessages(
       const stopping = await ctx.readStopping(sessionId)
       const record = ctx.deps.store.getRecord(sessionId)
       return {
+        provider: record?.provider,
+        providerSwitchedAtFence: record?.providerSwitchedAtFence,
         ...captureQueuedLiveSelection(ctx, sessionId, journal, stopping, record?.provider),
         // A provider that takes input mid-turn only by cancelling its prompt gets mail after the turn.
         mailJoinsTurn:

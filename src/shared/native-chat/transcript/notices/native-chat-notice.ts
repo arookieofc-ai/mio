@@ -13,6 +13,11 @@ import {
 import { AGENT_SESSION_MIO_STOP_PRESENTATION } from '../../../agent-session/lifecycle/stopping/agent-session-mio-stop'
 import { NATIVE_CHAT_STOPPED_BEFORE_START_PRESENTATION } from '../pending-sends/native-chat-stopped-before-start'
 import { AGENT_SESSION_FORKED_FROM_PRESENTATION } from '../../../agent-session/lifecycle/records/agent-session-fork'
+import {
+  AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
+  AGENT_SESSION_MODEL_SWITCHED_PRESENTATION,
+  type AgentSessionHarnessSwitchRow
+} from '../../../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import type { NativeChatBlock, NativeChatTextBlock } from '../../native-chat-types'
 import {
   readCodexAutoReviewDenialFrame,
@@ -42,6 +47,12 @@ export type NativeChatNoticeLook =
       /** The host has no readable record of the source: nothing to open, no name to show. */
       sourceMissing: boolean
     }
+  /** The quiet rule marking an in-chat switch of agent, or of model on the same agent. */
+  | ({
+      kind: 'harness-switched'
+      /** A model change on the same agent; clients without model endpoints show the row's text. */
+      sameAgent: boolean
+    } & AgentSessionHarnessSwitchRow)
   /** Laid out in columns, so drawn in monospace. */
   | { kind: 'command-output' }
   /** The host's line in the reader's words, drawn faint. */
@@ -95,6 +106,14 @@ export function nativeChatNoticeLook(block: NativeChatTextBlock): NativeChatNoti
       sourceForked: block.forkedFrom.sourceForked === true,
       sourceMissing: block.forkedFrom.sourceMissing === true
     }
+  }
+  if (
+    (presentation === AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION ||
+      presentation === AGENT_SESSION_MODEL_SWITCHED_PRESENTATION) &&
+    block.harnessSwitch
+  ) {
+    const row = block.harnessSwitch
+    return { kind: 'harness-switched', ...row, sameAgent: row.fromAgent === row.toAgent }
   }
   if (presentation === 'command-output') {
     return { kind: 'command-output' }

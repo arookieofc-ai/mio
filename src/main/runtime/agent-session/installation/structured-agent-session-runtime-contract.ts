@@ -137,6 +137,7 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
    *  reads with no session record. Absent disables the catalog surface. */
   resolveAgentAccountHome?: RuntimeAgentAccountHomeResolver
   canSwitchAntigravityAccount?: StructuredAgentSessionHostDeps['canSwitchAntigravityAccount']
+  resolveSwitchAccountHome?: StructuredAgentSessionHostDeps['resolveSwitchAccountHome']
   /** See `StructuredAgentSessionHostDeps.launchAccountHome`. */
   launchAccountHome?: StructuredAgentSessionHostDeps['launchAccountHome']
   /** See `StructuredAgentSessionHostDeps.launchTools`. */

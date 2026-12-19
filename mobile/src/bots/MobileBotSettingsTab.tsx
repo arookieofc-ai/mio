@@ -30,7 +30,6 @@ import { MobileBotIdentityPage } from './MobileBotIdentityPage'
 import { MobileBotAgentPage } from './MobileBotAgentPage'
 import { MobileBotComputerPage } from './MobileBotComputerPage'
 import { MobileBotWhoCanAskPage } from './MobileBotWhoCanAskPage'
-import { ensureBotHomeChat } from './host-bots-read'
 import { useMobileBotConnectorSettings } from './connectors/MobileBotConnectors'
 import { useBotSoulMemorySkills } from './use-bot-soul-memory-skills'
 import { useMobileBotSharingSettings } from './sharing/MobileBotSharing'
@@ -264,12 +263,7 @@ export function MobileBotSettingsTab(props: {
         onBack={backToSettings}
         onLaunch={(launch) => void save({ launch })}
         onSwitch={async (agent) => {
-          // The Home Chat starts fresh now, not on its next message, as the desktop's switch does.
-          if ((await save({ agent, launch: null })) && props.client) {
-            await ensureBotHomeChat(props.client, bot.id).then(
-              (refusal) => refusal && props.showToast(refusal, 3000)
-            )
-          }
+          await save({ agent, launch: null })
         }}
       />
     )

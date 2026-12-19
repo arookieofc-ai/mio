@@ -45,16 +45,21 @@ export async function nameNewHome(
   await releaseReplacedHomes(host, bot)
 }
 
-/** Every Home in the bot's home but its Chat gives up the name and is named from its content, as
- *  side chats are. Naming is metadata: a chat that cannot be renamed keeps its name, blocking nothing. */
-export async function releaseReplacedHomes(host: BotHomeHost, bot: Bot): Promise<void> {
-  const home = folderWorkspaceKey(bot.folderWorkspaceId)
+export function botHomeRootOf(host: Pick<BotHomeHost, 'deps'>) {
   const resolve = createCanonicalMioSessionResolver({
     listRecords: host.deps.store.listConversations,
     lineageRevision: host.deps.store.lineageRevision
   })
   // By /clear root, so a Chat continued by /clear stays the Chat.
   const rootOf = (id: string): string => (isMioSessionId(id) ? resolve(id) : id)
+  return rootOf
+}
+
+/** Every Home in the bot's home but its Chat gives up the name and is named from its content, as
+ *  side chats are. Naming is metadata: a chat that cannot be renamed keeps its name, blocking nothing. */
+export async function releaseReplacedHomes(host: BotHomeHost, bot: Bot): Promise<void> {
+  const home = folderWorkspaceKey(bot.folderWorkspaceId)
+  const rootOf = botHomeRootOf(host)
   const chat = bot.chatSessionId ? rootOf(bot.chatSessionId) : null
   for (const conversation of host.deps.store.listConversations()) {
     if (

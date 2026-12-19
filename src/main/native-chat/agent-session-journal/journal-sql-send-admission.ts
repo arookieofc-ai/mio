@@ -198,7 +198,7 @@ export function applyJournalSqlSendAdmission(
           messageId: id,
           body: input.body,
           options: input.options,
-          optionsAgent: eligibility.record?.provider,
+          optionsAgent: operation.optionsAgent ?? eligibility.record?.provider,
           deliveryMode: operation.deliveryMode,
           unattended: !operation.fromPerson,
           ...(input.origin === 'client' ? { requireAttachments: true as const } : {})

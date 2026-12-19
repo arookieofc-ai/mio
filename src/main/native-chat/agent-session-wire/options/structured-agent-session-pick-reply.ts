@@ -7,13 +7,19 @@ import type { AgentSessionModelOption } from '../../../../shared/agent-session/o
 export async function savedAgentSessionCatalogModels(
   deps: { modelCatalog?: Pick<AgentModelCatalogService, 'read'> },
   provider: string,
-  sessionId: string,
+  sessionId?: string,
   workspacePath?: string | null,
   verifiedOnly = true
 ): Promise<readonly AgentSessionModelOption[] | undefined> {
   const scope = workspacePath === undefined ? {} : { workspacePath }
   const listing = await deps.modelCatalog
-    ?.read({ agent: provider, sessionId, savedOnly: true, verifiedOnly, ...scope })
+    ?.read({
+      agent: provider,
+      ...(sessionId ? { sessionId } : {}),
+      savedOnly: true,
+      verifiedOnly,
+      ...scope
+    })
     .catch(() => null)
   return listing && listing.origin !== 'unknown'
     ? structuredAgentSessionCapabilityView(provider, listing, undefined).models

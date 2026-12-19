@@ -89,6 +89,7 @@ export type RuntimeStructuredAgentSessionHostBootstrapContext = {
     requireStore: () => RuntimeStore
   ) => ReturnType<MioRuntimeService['botStructuredSessionHostDeps']>
   usageLimitAutoContinueHostDeps: () => StructuredHostDeps['usageLimitAutoContinue']
+  resolveStructuredAgentSwitchAccountHome?: StructuredHostDeps['resolveSwitchAccountHome']
   resolveStructuredAgentLaunchAccountHome: NonNullable<StructuredHostDeps['launchAccountHome']>
   prepareStructuredAgentLaunchAccountHome: NonNullable<
     StructuredHostDeps['prepareLaunchAccountHome']
@@ -160,6 +161,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
         isEnabled: () => context.requireStore().getSettings().nativeChatInlineVisuals !== false
       },
       ...structuredAgentSettingGates(() => context.requireStore().getSettings()),
+      resolveSwitchAccountHome: context.resolveStructuredAgentSwitchAccountHome,
       launchAccountHome: (record, purpose) =>
         context.resolveStructuredAgentLaunchAccountHome(record, purpose),
       canSwitchAntigravityAccount: (record) =>

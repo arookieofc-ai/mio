@@ -207,6 +207,8 @@ export type AgentSessionStatusSummary = {
   sessionId: string
   workspaceId: string
   agent: AgentSessionRecord['provider']
+  /** Saved next-turn target staged by bot settings or CLI, when it differs from this provider. */
+  stagedTargetSelection?: AgentSessionRecord['stagedTargetSelection']
   /** Null until the journal holds a persisted user or assistant message. */
   status: StructuredAgentSessionProjectedStatus | null
   /** Present only while this host has the provider child executing the session. */

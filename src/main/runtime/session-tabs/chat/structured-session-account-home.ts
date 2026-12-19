@@ -55,6 +55,25 @@ export abstract class MioRuntimeWithStructuredSessionAccountHome extends MioRunt
       )
   }
 
+  async resolveStructuredAgentSwitchAccountHome(
+    provider: StructuredAgentId,
+    record: AgentSessionRecord,
+    permissionMode?: string
+  ): Promise<AgentSessionAccountHome> {
+    const resolve = this.structuredAgentAccountHomeResolver(
+      provider,
+      `id:${record.location.workspaceId}`,
+      'launch',
+      record.launchDirectory
+    )
+    if (!resolve) {
+      throw new Error('Target agent is unavailable')
+    }
+    await this.accounts.prepareHostAgentLaunch(provider)
+    const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
+    return resolve({ launchEnv, location: record.location }, permissionMode)
+  }
+
   /** The account home a start of this chat would launch under now, read without side effects; null
    *  for an agent whose chats keep the account they were created on. `identity` names it before its
    *  folder exists; the default read checks availability. */

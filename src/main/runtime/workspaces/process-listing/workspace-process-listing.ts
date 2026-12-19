@@ -241,6 +241,8 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
       botStructuredSessionHostDeps: (requireStore) =>
         this.botStructuredSessionHostDeps(requireStore),
       usageLimitAutoContinueHostDeps: () => this.usageLimitAutoContinueHostDeps(),
+      resolveStructuredAgentSwitchAccountHome: (agent, record, permissionMode) =>
+        this.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
       resolveStructuredAgentLaunchAccountHome: (record, purpose) =>
         this.resolveStructuredAgentLaunchAccountHome(record, purpose),
       prepareStructuredAgentLaunchAccountHome: (record, launchDirectory) =>

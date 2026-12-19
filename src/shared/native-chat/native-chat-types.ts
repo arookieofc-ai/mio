@@ -1,3 +1,5 @@
+import type { AgentSessionHarnessSwitchRow } from '../agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+export type { AgentSessionHarnessSwitchRow }
 import type { BotTidyUpNote } from '../bots/bot-tidy-up'
 import type { TookOverNotice } from './took-over-notice'
 import type {
@@ -59,6 +61,7 @@ export type NativeChatTextBlock = {
   text: string
   /** Optional journal display hints; readers narrow only the values they know. */
   presentation?: string
+  harnessSwitch?: AgentSessionHarnessSwitchRow
   contextClear?: AgentSessionProviderContextBoundary
   tone?: string
   /** Optional structured detail for an otherwise ordinary fallback line. */

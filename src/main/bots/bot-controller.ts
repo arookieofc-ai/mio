@@ -36,6 +36,7 @@ import {
 import { makeBotsHome } from './bot-home-workspace'
 import { newBotRecord } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
+import { updateBotChatSession } from './bot-chat-session-update'
 
 /** Where a new bot came from, kept on its record. */
 export type BotOrigin = Partial<Pick<Bot, 'sharedFrom' | 'templateId'>>
@@ -218,18 +219,23 @@ export class BotController {
   }
 
   /** A function reads the bot as saved, inside the queue, so a concurrent edit is not lost. */
-  update(botId: string, edit: BotHostUpdates | ((bot: Bot) => BotHostUpdates)): Promise<Bot> {
+  update(
+    botId: string,
+    edit: BotHostUpdates | ((bot: Bot) => BotHostUpdates | null)
+  ): Promise<Bot> {
     return this.serialize(async () => {
       const store = requireBotStore(this.deps.getStore())
       const home = await readBotHomePicture(this.deps, requireStoredBot(store, botId))
       const updates = typeof edit === 'function' ? edit(home.bot) : edit
-      const pictureChoice = [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
-        (value) => value !== undefined
-      )
+      if (updates === null) {
+        return home.bot
+      }
       const bot =
         updates.avatar !== undefined
           ? botForManualPicture(this.deps, home, () => store.getFolderWorkspaces())
-          : pictureChoice
+          : [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
+                (value) => value !== undefined
+              )
             ? knownBotPicture(home)
             : home.bot
       if (updates.name !== undefined) {
@@ -298,14 +304,9 @@ export class BotController {
 
   /** Not a user edit: the Chat module names which session is the bot's Chat. */
   setChatSession(botId: string, chatSessionId: string): Promise<Bot> {
-    return this.serialize(async () => {
-      const store = requireBotStore(this.deps.getStore())
-      const bot = requireStoredBot(store, botId)
-      const next: Bot = { ...bot, chatSessionId, updatedAt: Date.now() }
-      store.saveBot(next)
-      this.deps.notifyBotsWritten(false)
-      return next
-    })
+    return this.serialize(() =>
+      Promise.resolve(updateBotChatSession(this.deps, botId, chatSessionId))
+    )
   }
 
   /** Its owner's first turn in its Chat is handled, so first-run rules end; a no-op for a bot not in them. */

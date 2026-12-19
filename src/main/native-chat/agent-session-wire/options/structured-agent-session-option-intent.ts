@@ -60,11 +60,22 @@ export async function recordStructuredAgentSessionOptionIntent(
     adapter?: Pick<StructuredAgentSessionAdapter, 'projectOptions'>
   } & Parameters<typeof savedAgentSessionCatalogModels>[0],
   ctx: Pick<AgentSessionTurnContext, 'sessionId' | 'fence' | 'publish' | 'now'>,
-  input: { key: string; value: string },
+  input: { key: string; value: string; envelope?: { expectedRuntimeFence: number | null } },
   reader: StructuredAgentSessionOptionsReader = IN_PROCESS_OPTIONS_READER
 ): Promise<TurnOutcome<AgentSessionOptionResult>> {
   const { sessionId, fence } = ctx
   const record = deps.store.getRecord(sessionId)
+  const expected = input.envelope?.expectedRuntimeFence
+  if (
+    record?.providerSwitchedAtFence !== undefined &&
+    expected != null &&
+    expected < record.providerSwitchedAtFence
+  ) {
+    return {
+      ok: false,
+      refusal: refuse('agent_session_checkpoint_stale', { reason: 'leaseMoved' })
+    }
+  }
   if (!record || !acceptsOptionPick(deps.agents, record.provider, input.key, input.value)) {
     return {
       ok: false,

@@ -6,6 +6,8 @@ import type { JournalSqlFailure } from './journal-sql-failure'
 
 /** Only external owner observations cross the port; SQL derives work and card eligibility. */
 export type JournalAutomaticSelection = {
+  provider?: string
+  providerSwitchedAtFence?: number
   authority: JournalCurrentWorkAuthority
   child: {
     fence: number

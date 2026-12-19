@@ -45,6 +45,8 @@ import { OWNER_ACTS_FOR } from '../../../../shared/bots/bot-acts-for'
 import { mioSignInServer } from '../../../bots/mio-sign-in-server'
 import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 
+import { updateBotAgentSetup } from './bots-agent-setup-update'
+
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
@@ -53,12 +55,12 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (members !== undefined || added !== undefined || permissionMode !== undefined) {
     ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Mio.')
   }
-  const bot = await context.runtime.bots.update(params.botId, params.updates)
+  const { bot, previousSetup } = await updateBotAgentSetup(params, context)
   if (params.updates.skillProjects !== undefined) {
     // Replies after the links and caches change, so a `/` menu opened next lists them.
     await relinkBotSkills(bot, context.runtime.listRepos())
   }
-  if (params.updates.agent !== undefined) {
+  if (params.updates.agent !== undefined || (previousSetup && previousSetup.agent !== bot.agent)) {
     void linkBotOwnSkills(botHomeFolder(bot)).catch(() => {})
   }
   if (params.updates.paused === true) {

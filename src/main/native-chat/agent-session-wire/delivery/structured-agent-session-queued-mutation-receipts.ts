@@ -4,7 +4,7 @@ import type { QueuedMessageRow } from '../../agent-session-journal/queued-messag
 import type { CommandReceiptResult } from '../../agent-session-journal/writing/command-receipt-schema'
 import type { AgentSessionTurnContext } from '../operations/structured-agent-session-turns'
 import { readAgentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
-import { queuedCardTurnOptions } from '../../../../shared/agent-session/view/structured-agent-session-queue-batch'
+import { queuedCardTurnOptions } from '../../agent-session-journal/queued-messages/queued-message-table'
 
 export function invalid(message: string): {
   ok: false
@@ -40,9 +40,10 @@ export function submissionRowReceipt(
 
 export function queuedSendOptions(
   row: QueuedMessageRow,
-  session?: Readonly<Record<string, string>>
+  session?: Readonly<Record<string, string>>,
+  chat?: { provider?: string; providerSwitchedAtFence?: number }
 ) {
-  const base = queuedCardTurnOptions(row)
+  const base = queuedCardTurnOptions(row, chat ?? null)
   if (
     row.state !== 'returned' ||
     (!session?.model &&

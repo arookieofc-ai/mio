@@ -1,5 +1,5 @@
 // Agent and model: the agents this bot's computer can run; switching asks first, as the desktop does,
-// because the Home Chat starts over on the new agent.
+// because it changes the bot’s default agent for new work.
 import { useState, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { RotateCcw } from 'lucide-react-native'
@@ -64,7 +64,7 @@ export function MobileBotAgentPage(props: {
     const pickedModel = optionId === 'model' ? value : modelId
     // With no model known, an effort is kept on its own rather than adopting a model.
     const launch = pickedModel
-      ? botLaunchWithPicks(bot.launch, [{ modelId: pickedModel, optionId, value }])
+      ? botLaunchWithPicks(bot.agent, bot.launch, [{ modelId: pickedModel, optionId, value }])
       : botLaunchFromChoices({ options: { ...bot.launch?.options, [optionId]: value } })
     if (launch && JSON.stringify(launch) !== JSON.stringify(bot.launch)) {
       props.onLaunch(launch)
@@ -202,8 +202,8 @@ function AgentSwitchDetails({ agent }: { agent: BotAgent }) {
   const styles = useThemedStyles(stylesSheet)
   const label = botAgentLabel(agent)
   const [before, after] = t(
-    'bots.agentSwitch.homeChatStartsFreshOn',
-    'Home Chat starts fresh on {{agent}}. The current conversation stays in history.',
+    'bots.agentSwitch.homeChatContinuesOn',
+    'Home Chat continues on {{agent}} from the next turn. The current reply can finish.',
     { agent: AGENT_SLOT }
   ).split(AGENT_SLOT)
   const bullet = (content: ReactNode) => (

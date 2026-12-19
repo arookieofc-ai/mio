@@ -1,3 +1,4 @@
+import { createConversationProviderSwitchDelivery } from './structured-agent-session-conversation-target'
 import { selectableStructuredSubmission } from './structured-agent-session-input-selection'
 // Open conversations with queued sends always need delivery; opening also wakes leftover recovery.
 
@@ -10,10 +11,8 @@ import {
   openStructuredAgentSessionConversation,
   resettleOpenStructuredAgentSessionConversation,
   settleGoneStructuredAgentSessionGeneration,
-  type OpenedStructuredAgentSessionConversation,
-  type StructuredAgentSessionConversationOpenOptions
+  type OpenedStructuredAgentSessionConversation
 } from '../host/structured-agent-session-conversation-open'
-import type { StructuredAgentSessionClientDelivery } from '../publication/subscribers/structured-agent-session-client-delivery'
 import type { StructuredAgentSessionDeliveryOrder } from './structured-agent-session-delivery-order'
 import { StructuredAgentSessionDeliveryLoop } from './structured-agent-session-delivery-loop'
 
@@ -42,32 +41,14 @@ import { closeWhatTheUserClosed } from '../structured-agent-session-user-closed-
 import { recoverStructuredAgentSessionKeptOpen } from '../host/structured-agent-session-kept-at-open'
 import { StructuredAgentSessionKeptOpens } from './structured-agent-session-kept-open-reconciler'
 import type { StructuredAgentSessionAcquireAborts } from '../startup/structured-agent-session-acquire-aborts'
-import type { StructuredAgentSessionStopEnding } from '../termination/structured-agent-session-host-stop-event'
 import { settleStructuredAgentSessionLeftovers } from '../termination/structured-agent-session-leftover-settlement'
 import { createStructuredAgentSessionRanRecorder } from '../options/structured-agent-session-ran-options'
-
-export type StructuredAgentSessionConversationDelivery = {
-  loop: StructuredAgentSessionDeliveryLoop
-  /** The chat closed: a run it waited on stops being asked about for it. */
-  closed: (sessionId: string) => void
-  open: (
-    sessionId: string,
-    options?: StructuredAgentSessionConversationOpenOptions
-  ) => Promise<StructuredAgentSessionHostSession | null>
-  /** Queue commit wakes under serialization so they cannot race a loop’s stopping decision. */
-  afterCommit: (sessionId: string, journal: AgentSessionJournal) => void
-  /** Settle edges affect status/steer holds without rows or renewed idle activity. */
-  afterSettleEdge: (sessionId: string, journal: AgentSessionJournal) => void
-  dispose: () => void
-  /** Whether a committed send is still waiting for its delivery pass. */
-  hasPendingWake: (sessionId: string) => boolean
-  /** After an account switch; see `retireStructuredAgentSessionChildOnOtherAccount`. */
-  offAccount: (sessionId: string, committed: () => boolean) => Promise<void>
-  adoptOpened: (
-    sessionId: string,
-    opened: OpenedStructuredAgentSessionConversation
-  ) => Promise<void>
-}
+import { createStructuredAgentSessionRetainedWork } from './structured-agent-session-retained-work'
+import type {
+  StructuredAgentSessionConversationClientDelivery,
+  StructuredAgentSessionConversationDelivery,
+  StructuredAgentSessionConversationStopper
+} from './structured-agent-session-conversation-delivery'
 
 export function createStructuredAgentSessionConversationDelivery(input: {
   deps: StructuredAgentSessionHostDeps
@@ -87,35 +68,19 @@ export function createStructuredAgentSessionConversationDelivery(input: {
   ) => StructuredAgentSessionStartReadiness | null
   /** Stops a chat's child as its lifetime does, for one the chat outgrew (a new login, account or
    *  permission mode) or one a permission change replaces. */
-  stopAgent: (sessionId: string, ending: StructuredAgentSessionStopEnding) => Promise<void>
-  clientDelivery: Pick<
-    StructuredAgentSessionClientDelivery,
-    | 'publishRestored'
-    | 'readChildWork'
-    | 'childWorkOpen'
-    | 'readStopping'
-    | 'publishStatus'
-    | 'publishStatusAndSettlement'
-    | 'publishGenerationEnded'
-  >
+  stopAgent: StructuredAgentSessionConversationStopper
+  clientDelivery: StructuredAgentSessionConversationClientDelivery
 }): StructuredAgentSessionConversationDelivery {
-  const { deps, sessions } = input
+  const { deps, sessions, clientDelivery } = input
   const { launchTools } = deps
-  const workHost = { store: deps.store, sessions }
-  const retainedWork = (sessionId: string, continuingId?: string) => ({
-    currentWork: () =>
-      readHostStructuredAgentSessionWork(workHost, sessionId, { kind: 'child-work' }),
-    childWork: () => input.clientDelivery.readChildWork(sessionId),
-    childWorkOpen: () => input.clientDelivery.childWorkOpen(sessionId),
-    nonAgentChildWorkOpen: () => input.clientDelivery.childWorkOpen(sessionId, 'non-agent'),
-    hasOpenDispatch: () => {
-      const record = deps.store.getConversation(sessionId)
-      return record !== null && deps.hasOpenDispatch?.(record) === true
-    },
-    providerHoldsDispatch: () =>
-      deps.adapter.holdsDispatch?.(sessionId) === true ||
-      [...(sessions.get(sessionId)?.child?.heldSends?.() ?? [])].some((id) => id !== continuingId)
-  })
+  const retainedWork = (sessionId: string, continuingId?: string) =>
+    createStructuredAgentSessionRetainedWork({
+      deps,
+      sessions,
+      clientDelivery,
+      sessionId,
+      continuingId
+    })
   const owesWork = async (sessionId: string, id: string): Promise<boolean> =>
     sessions.has(sessionId) &&
     (await structuredAgentSessionChildOwesWork(retainedWork(sessionId, id)))
@@ -145,6 +110,13 @@ export function createStructuredAgentSessionConversationDelivery(input: {
       const record = deps.store.getRecord(sessionId)
       return record ? structuredAgentSessionImmediatePermission(deps, record) : null
     },
+    ...createConversationProviderSwitchDelivery({
+      deps,
+      sessions,
+      owesWork,
+      stopAgent: input.stopAgent,
+      clientDelivery: input.clientDelivery
+    }),
     retainedWork: owesWork,
     ...(toolsRefreshDue ? { launchToolsRefreshDue: toolsRefreshDue } : {}),
     readiness: input.readiness,
@@ -190,9 +162,10 @@ export function createStructuredAgentSessionConversationDelivery(input: {
         }
       }
     },
-    currentWork: (sessionId) => hostStructuredAgentSessionCurrentWork(workHost, sessionId),
+    currentWork: (sessionId) =>
+      hostStructuredAgentSessionCurrentWork({ store: deps.store, sessions }, sessionId),
     readWork: (sessionId) => (operation) =>
-      readHostStructuredAgentSessionWork(workHost, sessionId, operation),
+      readHostStructuredAgentSessionWork({ store: deps.store, sessions }, sessionId, operation),
     readChildWork: input.clientDelivery.readChildWork,
     workChanged: (sessionId) => input.clientDelivery.publishGenerationEnded(sessionId),
     childWorkOpen: input.clientDelivery.childWorkOpen,

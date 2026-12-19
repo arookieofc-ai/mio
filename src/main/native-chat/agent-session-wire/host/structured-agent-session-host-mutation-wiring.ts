@@ -1,3 +1,7 @@
+import {
+  applyStructuredAgentSessionLaunchOptionsBatch,
+  type LaunchOptionsInput
+} from '../options/structured-agent-session-launch-options'
 import { rebindKeptStructuredAgentSessionAgent } from '../startup/structured-agent-session-kept-agent'
 import {
   cancelStructuredAgentSessionTurn,
@@ -107,6 +111,8 @@ export function structuredAgentSessionMutationDelegates(
   attachContext: () => StructuredAgentSessionAttachContext
 ) {
   return {
+    applyLaunchOptionsBatch: (sessionIds: readonly string[], input: LaunchOptionsInput) =>
+      applyStructuredAgentSessionLaunchOptionsBatch(context(), sessionIds, input),
     cancel: (
       caller: StructuredAgentSessionCaller,
       params: Parameters<typeof cancelStructuredAgentSessionTurn>[2]
