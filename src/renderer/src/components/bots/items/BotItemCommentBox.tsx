@@ -29,16 +29,7 @@ import { useNativeChatComposerAttachments } from '../../native-chat/attachments/
 import { useNativeChatFileDrops } from '../../native-chat/attachments/intake/use-native-chat-file-drops'
 import type { NativeChatAttachmentOwner } from '../../native-chat/attachments/uploads/native-chat-attachment-owner'
 import { useNativeChatDraft } from '../../native-chat/drafts/use-native-chat-draft'
-import {
-  clearNativeChatComposerDraftIfUnchanged,
-  readNativeChatComposerDraft
-} from '../../native-chat/drafts/native-chat-composer-draft-store'
-import {
-  admitNativeChatPastedText,
-  projectNativeChatPastedText
-} from '../../native-chat/paste/native-chat-composer-pasted-text-references'
-import { imageReferencesToPromptMarkers } from '../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
-import { botItemHeldAnswersLimitNotice } from './bot-item-held-answers'
+import { sendBotItemComment } from './bot-item-comment-send'
 import {
   useBotItemCommentBoxHandle,
   type BotItemCommentBoxHandle
@@ -237,37 +228,21 @@ function BotItemCommentField({
   const imageRow = useMemo(() => images.map(({ id }) => id), [images])
   const pending = images.some((image) => image.pending) || attachments.pastedTextSaving
   const empty = !draft.trim() && images.length === 0
-  const sendComment = (): void => {
-    const submitted = readNativeChatComposerDraft(scopeKey)
-    const cleared = !submitted.text.trim() && submitted.images.length === 0
-    if (empty || pending || mentions.sendHeld || cleared) {
-      return
-    }
-    if (!admitNativeChatPastedText(scopeKey, draft, setNotice)) {
-      return
-    }
-    const sent = images.filter((image) => image.path)
-    // Chips become the [Image #N] of the images sent, as chat numbers them.
-    const text = imageReferencesToPromptMarkers(
-      projectNativeChatPastedText(draft, submitted.pastedTextFiles),
-      sent.map((image) => image.id)
-    ).trim()
-    const paths = sent.map((image) => image.path)
-    const skills = commentSkills(text, submitted.document)
-    if (!skills) {
-      return
-    }
-    // Refused, the comment stays in the box, saying why.
-    const limit = onSend(text, paths, reply.quote?.id ?? null, skills)
-    if (limit) {
-      setNotice(botItemHeldAnswersLimitNotice(t, limit))
-      return
-    }
-    if (clearNativeChatComposerDraftIfUnchanged(scopeKey, submitted)) {
-      attachments.clearImageAttachments()
-    }
-    setNotice(null)
-  }
+  const sendComment = (): void =>
+    sendBotItemComment({
+      scopeKey,
+      draft,
+      empty,
+      pending,
+      sendHeld: mentions.sendHeld,
+      images,
+      replyingTo: reply.quote?.id ?? null,
+      onSend,
+      commentSkills,
+      clearImageAttachments: attachments.clearImageAttachments,
+      setNotice,
+      t
+    })
   const send = useSendAfterDictation(box, sendComment, scopeKey)
   // Stable identities let the memoized editor skip the per-keystroke render, as in chat.
   const editorChange = useLatestHandler((node: NativeChatComposerInput) => {
