@@ -36,6 +36,7 @@ import { useBotSidebarPaging } from './bot-sidebar-paging'
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useBotsRevealSettle } from './bots-sidebar-reveal-context'
+import type { BotSidebarRowSelection } from './use-bot-sidebar-selection'
 
 // The bot row's status lane and gap, so a line's status glyph lands under the bot's avatar.
 export const BOT_WORKSPACE_LINE_INDENT = 19
@@ -61,7 +62,8 @@ export function BotSidebarEntry({
   onOpen,
   drag,
   beginRename = false,
-  onBeginRenameConsumed
+  onBeginRenameConsumed,
+  selection
 }: {
   bot: Bot
   home: FolderWorkspace
@@ -70,6 +72,7 @@ export function BotSidebarEntry({
   drag?: BotSidebarEntryDrag
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
+  selection?: BotSidebarRowSelection
 }): React.JSX.Element {
   // A disconnected server's row keeps its place in a drag but can't start one: nothing can save it.
   const offline = useBotHostOffline(bot.hostId)
@@ -146,6 +149,7 @@ export function BotSidebarEntry({
         dragHandle={drag !== undefined && !offline}
         beginRename={beginRename}
         onBeginRenameConsumed={onBeginRenameConsumed}
+        selection={selection}
         // A down host's bot is its row alone, so it has nothing to fold.
         fold={
           offline
