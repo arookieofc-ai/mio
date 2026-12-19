@@ -27,18 +27,18 @@ export function directChatWorkspace(repos: readonly Repo[], workspaceId: string)
     return null
   }
   const rows = repos.filter((row) => row.id === parsed.repoId)
-  const repo = rows[0]
-  if (!repo) {
+  const directRows = rows.filter((row) => row.directSsh)
+  if (directRows.length === 0) {
     return null
   }
-  const id = getRepoDialableSshTargetId(repo)
-  if (!rows.some((row) => row.directSsh)) {
-    return null
-  }
-  if (!id || !repo.directSsh) {
+  const matchingRows = directRows.filter((row) => workspaceId === getRepoMainWorktreeId(row))
+  if (matchingRows.length !== 1) {
     throw new Error('SSH project is unavailable')
   }
-  if (rows.length !== 1 || !isDirectSshTarget(id) || workspaceId !== getRepoMainWorktreeId(repo)) {
+
+  const repo = matchingRows[0]!
+  const id = getRepoDialableSshTargetId(repo)
+  if (!id || !isDirectSshTarget(id)) {
     throw new Error('SSH project is unavailable')
   }
   return { id, root: repo.path }
