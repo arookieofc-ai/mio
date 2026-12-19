@@ -1,4 +1,3 @@
-import { daemonDiedRespawnMessage } from '../../launch/daemon-exit-record'
 import { HOST_LOST_EXIT_CAUSE } from '../../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
 import {
   rebindLocalProviderListeners,
@@ -8,15 +7,12 @@ import { DegradedDaemonPtyProvider } from '../routing/degraded-daemon-pty-provid
 import {
   DaemonEndpointOwnershipError,
   cleanupFailedDaemonAdoption,
-  releaseDaemonAdoptionLease,
-  takeDaemonAdoptionLeaseRelease
+  releaseDaemonAdoptionLease
 } from '../../launch/daemon-endpoint-adoption'
 import {
   getDaemonHistoryDir as getHistoryDir,
   getDaemonRuntimeDir as getRuntimeDir
 } from '../../launch/daemon-launch-paths'
-import { trackDaemonRetired } from '../../observability/daemon-lifecycle-event'
-import { attributeNextDaemonReplacement } from '../../launch/daemon-out-of-process-launcher'
 import {
   disposeProviderSubscriptionsOnly,
   getCurrentDaemonAdapter,
@@ -25,15 +21,11 @@ import {
 } from './daemon-provider-routing'
 import { getDaemonProvider, getDaemonSpawner, replaceDaemonProvider } from './daemon-provider-state'
 import { DaemonPtyAdapter } from '../adapter/daemon-pty-adapter'
-import type { DaemonRespawnReason } from '../adapter/daemon-pty-adapter-options'
 import { DaemonPtyRouter } from '../routing/daemon-pty-router'
 import { isHoldingForNewerProtocolDaemon } from '../routing/daemon-newer-protocol-hold'
 import { cleanupDaemonForProtocol } from '../../launch/daemon-protocol-cleanup'
-import {
-  isDaemonRestartInFlight,
-  runCoalescedDaemonRestart,
-  type RestartDaemonResult
-} from './daemon-restart-state'
+import { createDaemonAdapterRespawnHandler } from './daemon-adapter-respawn'
+import { runCoalescedDaemonRestart, type RestartDaemonResult } from './daemon-restart-state'
 import {
   getDaemonPidPath,
   getDaemonSocketPath,
@@ -139,22 +131,7 @@ async function runRestartDaemon(
     runtimeDir,
     packagedAppVersion: currentSpawner.staleDaemonRecycleVersion,
     historyPath: getHistoryDir(),
-    respawn: async (reason: DaemonRespawnReason) => {
-      // A wedged daemon can look dead here; launch reports the proven replacement cause after recovery.
-      if (reason === 'daemon_died') {
-        console.warn(daemonDiedRespawnMessage())
-        // Synthetic exits during manual restart must not enter the crash bucket.
-        if (!isDaemonRestartInFlight()) {
-          trackDaemonRetired('died_respawn')
-        }
-      } else {
-        // Must reach the launcher below without an await in between; see the consume site.
-        attributeNextDaemonReplacement(reason)
-      }
-      currentSpawner.resetHandle()
-      await currentSpawner.ensureRunning()
-      return takeDaemonAdoptionLeaseRelease(currentSpawner.getHandle())
-    }
+    respawn: createDaemonAdapterRespawnHandler(currentSpawner)
   })
   let newProvider: DaemonProvider = newCurrent
   try {
