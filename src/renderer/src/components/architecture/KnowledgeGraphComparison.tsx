@@ -44,10 +44,9 @@ export function KnowledgeGraphComparison({
         if (!request.signal.aborted) {
           setFailed(true)
         }
-      } finally {
-        if (!request.signal.aborted) {
-          setBusy(false)
-        }
+      }
+      if (!request.signal.aborted) {
+        setBusy(false)
       }
     },
     [call, digest]

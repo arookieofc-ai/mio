@@ -84,11 +84,10 @@ export function KnowledgeGraphQuestion({
           )
         )
       }
-    } finally {
-      if (active.current === job) {
-        active.current = null
-        setBusy(false)
-      }
+    }
+    if (active.current === job) {
+      active.current = null
+      setBusy(false)
     }
   }
   const label = t('architecture.knowledgeQuestion', 'Ask about this project using the graph')
