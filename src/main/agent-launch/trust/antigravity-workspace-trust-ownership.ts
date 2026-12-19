@@ -14,13 +14,13 @@ const antigravityTrustOwnership = createAgentTrustOwnershipLedger(
 )
 
 /** Records the `trustedWorkspaces` entry Mio appended for `workspacePath`. */
-export function recordMioCreatedAntigravityTrust(
+export async function recordMioCreatedAntigravityTrust(
   settingsPath: string,
   workspacePath: string,
   entry: string
-): void {
+): Promise<void> {
   try {
-    antigravityTrustOwnership.record(settingsPath, workspacePath, entry)
+    await antigravityTrustOwnership.recordAsync(settingsPath, workspacePath, entry)
   } catch (error) {
     // Why: the grant already landed; an unrecorded entry only loses cleanup, never safety.
     console.warn('[antigravity-trust] Failed to record the created workspace trust entry:', error)

@@ -67,9 +67,9 @@ export type ValidateAiVaultSessionDeleteTargetArgs = {
 }
 
 // Path approval still requires filesystem containment checks before removal.
-export function validateAiVaultSessionDeleteTarget(
+export async function validateAiVaultSessionDeleteTarget(
   args: ValidateAiVaultSessionDeleteTargetArgs
-): AiVaultSessionDeleteValidationResult {
+): Promise<AiVaultSessionDeleteValidationResult> {
   const { agent } = args
   const filePath = typeof args.filePath === 'string' ? args.filePath.trim() : ''
   if (!filePath) {
@@ -104,7 +104,7 @@ export function validateAiVaultSessionDeleteTarget(
           ...args.rootOptions
         }
       : (args.rootOptions ?? {})
-  const roots = sessionRowRootDirs(agent, rootOptions, args.wslHomeDirs ?? [])
+  const roots = (await sessionRowRootDirs(agent, rootOptions, args.wslHomeDirs ?? []))
     // An empty root resolves to cwd and would silently allowlist it.
     .filter((rootDir) => rootDir.trim().length > 0)
     .map((rootDir) => resolve(rootDir))

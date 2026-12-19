@@ -14,20 +14,25 @@ function unclaimedAlias(host: string): SshTarget {
   }
 }
 
-function hostnameOverride(target: SshTarget): string | undefined {
-  const args = buildSshArgs(target, { aliasClaimedByConfig: false, disableControlMaster: true })
+async function hostnameOverride(target: SshTarget): Promise<string | undefined> {
+  const args = await buildSshArgs(target, {
+    aliasClaimedByConfig: false,
+    disableControlMaster: true
+  })
   return args.find((arg) => arg.startsWith('Hostname='))
 }
 
 describe('unclaimed alias Hostname override', () => {
-  it('escapes a literal % so ssh does not read an IPv6 zone as a token', () => {
-    expect(hostnameOverride(unclaimedAlias('fe80::1%en0'))).toBe('Hostname=fe80::1%%en0')
+  it('escapes a literal % so ssh does not read an IPv6 zone as a token', async () => {
+    expect(await hostnameOverride(unclaimedAlias('fe80::1%en0'))).toBe('Hostname=fe80::1%%en0')
   })
 
-  it('keeps %h and %% stored unexpanded by older imports', () => {
-    expect(hostnameOverride(unclaimedAlias('%h.corp.example.com'))).toBe(
+  it('keeps %h and %% stored unexpanded by older imports', async () => {
+    expect(await hostnameOverride(unclaimedAlias('%h.corp.example.com'))).toBe(
       'Hostname=%h.corp.example.com'
     )
-    expect(hostnameOverride(unclaimedAlias('100%%.example.com'))).toBe('Hostname=100%%.example.com')
+    expect(await hostnameOverride(unclaimedAlias('100%%.example.com'))).toBe(
+      'Hostname=100%%.example.com'
+    )
   })
 })

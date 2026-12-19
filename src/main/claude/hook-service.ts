@@ -1,24 +1,23 @@
-import { rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import {
-  listClaudeProfileHomes,
-  listClaudeProfileHomesAsync
-} from '../claude-accounts/profiles/claude-profile-homes'
+import { listClaudeProfileHomesAsync } from '../claude-accounts/profiles/claude-profile-homes'
 import type { AgentHookSource } from '../../shared/agent-hook-listener/transport/agent-hook-relay'
 import type { SFTPWrapper } from 'ssh2'
 import type {
   AgentHookInstallState,
   AgentHookInstallStatus
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
-import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
+import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   readHooksJsonRemote,
   writeHooksJsonRemote
 } from '../agent-hooks/installation/configuration/hooks-json-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import { getManagedScript } from './hooks/hook-script'
 import {
   removeClaudeAgentViewRemote,
@@ -125,14 +124,14 @@ export class ClaudeHookService {
     }
   }
 
-  getStatus(options: ClaudeHookTargetOptions = {}): AgentHookInstallStatus {
-    const refused = refuseProfileAtDefaultHome(this.options, options.configDir)
+  async getStatus(options: ClaudeHookTargetOptions = {}): Promise<AgentHookInstallStatus> {
+    const refused = await refuseProfileAtDefaultHome(this.options, options.configDir)
     if (refused) {
       return refused
     }
     const configPath = getConfigPath(this.options.settings, options.configDir)
     const scriptPath = getManagedScriptPath(this.options.settings)
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return this.unparsableSettings(configPath)
     }
@@ -189,20 +188,22 @@ export class ClaudeHookService {
     )
   }
 
-  install(options: ClaudeHookTargetOptions = {}): AgentHookInstallStatus {
-    const refused = refuseProfileAtDefaultHome(this.options, options.configDir)
+  async install(options: ClaudeHookTargetOptions = {}): Promise<AgentHookInstallStatus> {
+    const refused = await refuseProfileAtDefaultHome(this.options, options.configDir)
     if (refused) {
       return refused
     }
     const configPath = getConfigPath(this.options.settings, options.configDir)
     const scriptPath = getManagedScriptPath(this.options.settings)
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return this.unparsableSettings(configPath)
     }
 
     const plan = this.managedHookPlan(options)
-    const exePath = this.usesWindowsEntry ? installWindowsClaudeHookExecutable(scriptPath) : null
+    const exePath = this.usesWindowsEntry
+      ? await installWindowsClaudeHookExecutable(scriptPath)
+      : null
     const execForm = claudeAcceptsExecFormHooks(options.claudeVersion)
     let nextConfig = applyManagedHooks(
       config,
@@ -213,11 +214,9 @@ export class ClaudeHookService {
       process.platform !== 'win32'
     )
     const payload = this.managedScript()
-    if (this.usesWindowsEntry) {
-      installWindowsClaudeHookFiles(scriptPath, payload)
-    } else {
-      writeManagedScript(scriptPath, payload)
-    }
+    await (this.usesWindowsEntry
+      ? installWindowsClaudeHookFiles(scriptPath, payload)
+      : restoreManagedScript(scriptPath, payload))
     if (options.configDir === undefined) {
       const merged = nextConfig.hooks ?? {}
       // applyManagedHooks appends Mio's entry last per event; reuse it so a user's async choice carries over.
@@ -229,12 +228,12 @@ export class ClaudeHookService {
     }
     // Profiles inherit statusLine from the default-home settings copy.
     if (options.configDir === undefined && plan.statusLine === 'install') {
-      nextConfig = installClaudeManagedStatusLine(nextConfig, this.options.settings)
+      nextConfig = await installClaudeManagedStatusLine(nextConfig, this.options.settings)
     } else if (options.configDir === undefined && plan.statusLine === 'retire') {
-      nextConfig = retireClaudeManagedStatusLine(nextConfig, this.options.settings)
+      nextConfig = await retireClaudeManagedStatusLine(nextConfig, this.options.settings)
     }
-    writeHooksJson(configPath, nextConfig)
-    return this.getStatus(options)
+    await writeHooksJsonAsync(configPath, nextConfig)
+    return await this.getStatus(options)
   }
 
   async installRemote(
@@ -296,10 +295,10 @@ export class ClaudeHookService {
     }
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     removeClaudeHookPlugin(this.options.agent)
     const configPath = getConfigPath(this.options.settings)
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return this.unparsableSettings(configPath)
     }
@@ -312,18 +311,16 @@ export class ClaudeHookService {
       getStatusLineScriptFileName(this.options.settings)
     )
     if (hooksChanged || statusLineChanged) {
-      writeHooksJson(configPath, nextConfig)
+      await writeHooksJsonAsync(configPath, nextConfig)
     }
     if (this.options.agent === 'claude') {
-      for (const configDir of [
-        undefined,
-        ...listClaudeProfileHomes(getAppEnvironment().getPath('userData'))
-      ]) {
-        removeClaudeAgentView(getConfigPath(this.options.settings, configDir))
+      const profiles = await listClaudeProfileHomesAsync(getAppEnvironment().getPath('userData'))
+      for (const configDir of [undefined, ...profiles]) {
+        await removeClaudeAgentView(getConfigPath(this.options.settings, configDir))
       }
       try {
         // Explicit uninstall resets opt-out memory for a future re-enable.
-        rmSync(getStatusLineInstallMarkerPath(this.options.settings), { force: true })
+        await rm(getStatusLineInstallMarkerPath(this.options.settings), { force: true })
       } catch {
         // Marker cleanup is best-effort.
       }

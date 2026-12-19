@@ -34,7 +34,7 @@ export async function freezeHistorySessionForRecovery(
   deps.recoveryFreezes.hold(sessionId, activeFreeze)
   try {
     await deps.mutations.wait(sessionId)
-    activeFreeze.fingerprint = fingerprintTerminalHistorySession(deps.basePath, sessionId)
+    activeFreeze.fingerprint = await fingerprintTerminalHistorySession(deps.basePath, sessionId)
     return handle
   } catch (err) {
     if (deps.recoveryFreezes.get(sessionId) === activeFreeze) {

@@ -19,12 +19,12 @@ export type SystemSshCommandOptions = SshExecOptions &
     closeStdin?: boolean
   }
 
-export function spawnSystemSshCommand(
+export async function spawnSystemSshCommand(
   target: SshTarget,
   command: string,
   options?: SystemSshCommandOptions
-): SystemSshCommandChannel {
-  const sshPath = findSystemSsh()
+): Promise<SystemSshCommandChannel> {
+  const sshPath = await findSystemSsh()
   if (!sshPath) {
     throw new Error(
       'No system ssh binary found. Install OpenSSH to use ProxyUseFdpass, FIDO2 keys, or ControlMaster.'
@@ -35,7 +35,8 @@ export function spawnSystemSshCommand(
     options?.wrapCommand === false
       ? command
       : wrapRemoteCommandForPosixShell(command, { compress: options?.compressCommand === true })
-  const proc = spawn(sshPath, [...buildSshArgs(target, options), remoteCommand], {
+  const sshArgs = await buildSshArgs(target, options)
+  const proc = spawn(sshPath, [...sshArgs, remoteCommand], {
     stdio: ['pipe', 'pipe', 'pipe'],
     windowsHide: true
   })

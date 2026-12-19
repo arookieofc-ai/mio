@@ -98,7 +98,7 @@ async function gcScanEntry(
 
       result.orphaned++
       // Tombstone before async removal to avoid a recursive walk on the main thread.
-      if (scheduleWorktreeHistoryTreeDeletion(entryPath, root)) {
+      if (await scheduleWorktreeHistoryTreeDeletion(entryPath, root)) {
         result.pruned++
         console.log(`[pty:history:gc] Pruned orphaned history: ${meta.worktreeId}`)
       }
@@ -171,7 +171,7 @@ async function executeHistoryGc(
 
     const wslTotals = { totalDirs: 0, orphaned: 0, pruned: 0 }
     const liveFishHistoryDirs = new Set(main.fishHistoryDirs)
-    for (const distroRoot of listWslHistoryRoots()) {
+    for (const distroRoot of await listWslHistoryRoots()) {
       if (signal.aborted) {
         break
       }
@@ -256,7 +256,7 @@ async function pruneGoneWorktreeSessionFolders(
     }
     for (const { root, entryPath } of folders) {
       orphaned++
-      if (scheduleWorktreeHistoryTreeDeletion(entryPath, root)) {
+      if (await scheduleWorktreeHistoryTreeDeletion(entryPath, root)) {
         pruned++
       }
     }

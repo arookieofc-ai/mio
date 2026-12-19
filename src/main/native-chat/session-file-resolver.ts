@@ -195,11 +195,16 @@ async function resolveSessionFileById(
   }
   if (transcriptAgent === 'omp') {
     const override = options.ompSessionsDir
-    return resolveTiered('omp', trimmedId, ompSessionsRootDirs({ ompSessionsDir: override }), {
-      wslTier: wslTier && override === undefined,
-      signal,
-      strictErrors: options.strictErrors
-    })
+    return resolveTiered(
+      'omp',
+      trimmedId,
+      await ompSessionsRootDirs({ ompSessionsDir: override }),
+      {
+        wslTier: wslTier && override === undefined,
+        signal,
+        strictErrors: options.strictErrors
+      }
+    )
   }
   transcriptAgent satisfies never
   return null

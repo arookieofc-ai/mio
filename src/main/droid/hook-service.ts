@@ -10,14 +10,16 @@ import { buildPosixFormAgentHookPostCommand } from '../agent-hooks/installation/
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
   isPlainObject,
-  readHooksJsonWithRaw
+  readHooksJsonWithRawAsync
 } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { isCrashBlankedFileContent } from '../../shared/file-content/blank-file-content'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { wrapLocalHookCommand as getManagedCommand } from '../agent-hooks/installation/commands/local-hook-command'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   readHooksJsonRemoteWithRaw,
   writeHooksJsonRemote
@@ -63,13 +65,18 @@ type DroidConfigFiles = {
   settingsRaw: string | null
 }
 
-function readDroidConfigFiles(): DroidConfigFiles | AgentHookInstallStatus {
+async function readDroidConfigFiles(): Promise<DroidConfigFiles | AgentHookInstallStatus> {
   const settingsPath = join(droidFactoryDir(), 'settings.json')
-  const { raw: settingsRaw, config: settings } = readHooksJsonWithRaw(settingsPath)
+  const { raw: settingsRaw, config: settings } = await readHooksJsonWithRawAsync(settingsPath)
   if (!settings) {
     return droidHookError(settingsPath, 'Could not parse Factory settings.json')
   }
-  return { hooksFile: readDroidHooksFile(droidFactoryDir()), settingsPath, settings, settingsRaw }
+  return {
+    hooksFile: await readDroidHooksFile(droidFactoryDir()),
+    settingsPath,
+    settings,
+    settingsRaw
+  }
 }
 
 type DroidConfigUpdate = {
@@ -101,7 +108,10 @@ function nextDroidConfigFiles(
   }
 }
 
-function writeDroidConfigFiles(files: DroidConfigFiles, command: string | null): DroidConfigFiles {
+async function writeDroidConfigFiles(
+  files: DroidConfigFiles,
+  command: string | null
+): Promise<DroidConfigFiles> {
   const { hooks, settingsHooks, next } = nextDroidConfigFiles(
     files,
     getManagedScriptFileName(),
@@ -109,10 +119,10 @@ function writeDroidConfigFiles(files: DroidConfigFiles, command: string | null):
   )
   // A crash-blanked file was rebuilt from its .bak, so it differs from the disk even when nothing changed.
   if (hooks || (files.hooksFile.editable && isCrashBlankedFileContent(files.hooksFile.raw))) {
-    writeHooksJson(files.hooksFile.path, next.hooksFile.events)
+    await writeHooksJsonAsync(files.hooksFile.path, next.hooksFile.events)
   }
   if (settingsHooks || isCrashBlankedFileContent(files.settingsRaw)) {
-    writeHooksJson(files.settingsPath, next.settings)
+    await writeHooksJsonAsync(files.settingsPath, next.settings)
   }
   return next
 }
@@ -182,19 +192,19 @@ export class DroidHookService {
     await refreshManagedScriptIfPresent(getManagedScriptPath(), getManagedScript())
   }
 
-  getStatus(): AgentHookInstallStatus {
-    const files = readDroidConfigFiles()
+  async getStatus(): Promise<AgentHookInstallStatus> {
+    const files = await readDroidConfigFiles()
     return 'agent' in files ? files : buildLocalStatus(files)
   }
 
-  install(): AgentHookInstallStatus {
-    const files = readDroidConfigFiles()
+  async install(): Promise<AgentHookInstallStatus> {
+    const files = await readDroidConfigFiles()
     if ('agent' in files) {
       return files
     }
     const scriptPath = getManagedScriptPath()
-    writeManagedScript(scriptPath, getManagedScript())
-    return buildLocalStatus(writeDroidConfigFiles(files, getManagedCommand(scriptPath)))
+    await restoreManagedScript(scriptPath, getManagedScript())
+    return buildLocalStatus(await writeDroidConfigFiles(files, getManagedCommand(scriptPath)))
   }
 
   // Remote installs always use POSIX scripts and paths, including from Windows clients.
@@ -267,12 +277,12 @@ export class DroidHookService {
     }
   }
 
-  remove(): AgentHookInstallStatus {
-    const files = readDroidConfigFiles()
+  async remove(): Promise<AgentHookInstallStatus> {
+    const files = await readDroidConfigFiles()
     if ('agent' in files) {
       return files
     }
-    return buildLocalStatus(writeDroidConfigFiles(files, null))
+    return buildLocalStatus(await writeDroidConfigFiles(files, null))
   }
 }
 

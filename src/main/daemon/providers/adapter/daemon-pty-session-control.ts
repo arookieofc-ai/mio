@@ -59,8 +59,8 @@ export abstract class DaemonPtySessionControl extends DaemonPtySessionInput {
   }
 
   /** Use the same saved-history probe as spawn. */
-  hasRestorableHistory(id: string): boolean {
-    return this.historyReader?.hasRestorableHistory(id) ?? false
+  async hasRestorableHistory(id: string): Promise<boolean> {
+    return (await this.historyReader?.hasRestorableHistory(id)) ?? false
   }
 
   async probePtyLiveness(id: string): Promise<boolean | null> {

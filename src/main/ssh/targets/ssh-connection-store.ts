@@ -195,11 +195,13 @@ export class SshConnectionStore {
   }
 
   /** The latest route snapshot if nothing it was built from changed; the picker reads this without waiting. */
-  currentSshRouteSnapshot(): SshRouteSnapshot | null {
+  async currentSshRouteSnapshot(): Promise<SshRouteSnapshot | null> {
     const snapshot = this.latestRouteSnapshot
-    return snapshot &&
-      Date.now() - snapshot.builtAt < ROUTE_SNAPSHOT_TTL_MS &&
-      snapshot.fingerprint === this.routeSnapshotFingerprint(loadUserSshConfigWithText().text)
+    if (!snapshot || Date.now() - snapshot.builtAt >= ROUTE_SNAPSHOT_TTL_MS) {
+      return null
+    }
+    return snapshot.fingerprint ===
+      this.routeSnapshotFingerprint((await loadUserSshConfigWithText()).text)
       ? snapshot
       : null
   }
@@ -224,7 +226,7 @@ export class SshConnectionStore {
   }
 
   private async buildSshRouteSnapshot(): Promise<SshRouteSnapshot> {
-    const config = loadUserSshConfigWithText()
+    const config = await loadUserSshConfigWithText()
     const fingerprint = this.routeSnapshotFingerprint(config.text)
     const latest = this.latestRouteSnapshot
     if (

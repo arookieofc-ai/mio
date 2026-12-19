@@ -105,10 +105,10 @@ it.each(INSTALLERS)(
 
 it("leaves a 0-byte config and its .bak untouched, since emptying it may be the user's edit", async () => {
   const backup = await installedBackup(claudeHookService)
-  const configPath = claudeHookService.getStatus().configPath
+  const configPath = (await claudeHookService.getStatus()).configPath
   writeFileSync(configPath, '')
 
-  expect(claudeHookService.getStatus().state).toBe('error')
+  expect((await claudeHookService.getStatus()).state).toBe('error')
   expect((await claudeHookService.install()).state).toBe('error')
   expect(readFileSync(configPath, 'utf8')).toBe('')
   expect(readFileSync(`${configPath}.bak`, 'utf8')).toBe(backup)
@@ -160,24 +160,30 @@ describe('readHooksJsonWithRaw', () => {
 
 describe('JSONC hook config readers', () => {
   const JSONC_BACKUP = '{\n  // kept\n  "userSetting": "kept"\n}\n'
-  const READERS: [string, (path: string) => { text: string | null; config: object } | null][] = [
+  const READERS: [
+    string,
+    (path: string) => Promise<{ text: string | null; config: object } | null>
+  ][] = [
     ['Devin', readDevinHooksSource],
     ['Muse', readMuseSettingsSource],
     ['ZCode', readZCodeConfigSource]
   ]
 
-  it.each(READERS)('%s edits a NUL-filled file from its .bak text', (_name, read) => {
+  it.each(READERS)('%s edits a NUL-filled file from its .bak text', async (_name, read) => {
     const configPath = join(home, 'config.json')
     writeFileSync(configPath, NUL_FILLED)
     writeFileSync(`${configPath}.bak`, JSONC_BACKUP)
 
-    expect(read(configPath)).toEqual({ text: JSONC_BACKUP, config: { userSetting: 'kept' } })
+    expect(await read(configPath)).toEqual({
+      text: JSONC_BACKUP,
+      config: { userSetting: 'kept' }
+    })
   })
 
-  it.each(READERS)('%s still refuses a NUL-filled file with no .bak', (_name, read) => {
+  it.each(READERS)('%s still refuses a NUL-filled file with no .bak', async (_name, read) => {
     const configPath = join(home, 'config.json')
     writeFileSync(configPath, NUL_FILLED)
 
-    expect(read(configPath)).toBeNull()
+    expect(await read(configPath)).toBeNull()
   })
 })

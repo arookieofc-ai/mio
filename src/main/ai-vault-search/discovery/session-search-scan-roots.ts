@@ -65,15 +65,15 @@ function hasScanRootBoundary(path: string, length: number): boolean {
 }
 
 /** Resolve merged roots from the source table; path delimiters may occur inside directory names. */
-export function sessionSearchRootListings(
+export async function sessionSearchRootListings(
   roots: SessionSearchScanRoots,
   discoveries: readonly SessionFileDiscovery[]
-): SessionSearchRootListing[] {
+): Promise<SessionSearchRootListing[]> {
   const options = searchDiscoveryRoots(roots)
   const wslHomeDirs = normalizedWslHomeDirs(options.wslHomeDirs)
   const counts = new Map<string, number>()
   for (const discovery of discoveries) {
-    const constituents = constituentRoots(options, wslHomeDirs, discovery)
+    const constituents = await constituentRoots(options, wslHomeDirs, discovery)
     for (const root of constituents) {
       counts.set(root, counts.get(root) ?? 0)
     }
@@ -88,15 +88,16 @@ export function sessionSearchRootListings(
   return [...counts].map(([root, files]) => ({ root, files }))
 }
 
-function constituentRoots(
+async function constituentRoots(
   roots: SessionSearchScanRoots,
   wslHomeDirs: readonly string[],
   discovery: SessionFileDiscovery
-): string[] {
+): Promise<string[]> {
   if (discovery.mioJournal) {
     return [discovery.rootDir]
   }
-  const declared = AI_VAULT_AGENT_SOURCES[discovery.agent]?.rootDirs(roots, wslHomeDirs) ?? []
+  const declared =
+    (await AI_VAULT_AGENT_SOURCES[discovery.agent]?.rootDirs(roots, wslHomeDirs)) ?? []
   if (discovery.sqliteContainer || declared.includes(discovery.rootDir)) {
     return [discovery.rootDir]
   }

@@ -16,10 +16,10 @@ export type MioCliChildPathOptions = {
 }
 
 /** Return the launcher path so children can bypass login shells that reorder PATH; null if unavailable. */
-export function prependMioCliDirToChildPath(
+export async function prependMioCliDirToChildPath(
   env: Record<string, string>,
   opts: MioCliChildPathOptions
-): string | null {
+): Promise<string | null> {
   const platform = opts.platform ?? process.platform
   delete env.MIO_CLI_BIN_DIR
   // Honor injected Windows platforms when tests run on another host.
@@ -52,7 +52,7 @@ export function prependMioCliDirToChildPath(
     return join(devCliBin, platform === 'win32' ? `${DEV_COMMAND_NAME}.cmd` : DEV_COMMAND_NAME)
   } else if (platform === 'linux') {
     // Keep managed children on this app's launcher.
-    const shimDir = ensureLinuxTerminalMioCliShimDir({ userDataPath: opts.userDataPath })
+    const shimDir = await ensureLinuxTerminalMioCliShimDir({ userDataPath: opts.userDataPath })
     if (shimDir) {
       env.MIO_CLI_BIN_DIR = shimDir
       const inheritedEntries = readInheritedPath(env, platform)

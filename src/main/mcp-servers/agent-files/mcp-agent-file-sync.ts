@@ -260,11 +260,10 @@ export function startMcpAgentFileSync(): () => void {
   const folder = mcpHostListFolder()
   const userDataPath = getAppEnvironment().getPath('userData')
   // Once: this run of Mio's launcher doesn't move.
-  const launcher = thisAppMioCliLauncher(userDataPath)
-  const deps = (): McpAgentFileSyncDeps => ({
+  const deps = async (): Promise<McpAgentFileSyncDeps> => ({
     folder,
     userDataPath,
-    launcher,
+    launcher: await thisAppMioCliLauncher(userDataPath),
     context: { homeDir: homedir(), env: process.env, platform: process.platform },
     ledger: new McpAgentFileLedger(join(folder, '.mio', 'agent-files-ledger.json')),
     log: (message) => console.warn(message)
@@ -280,7 +279,7 @@ export function startMcpAgentFileSync(): () => void {
     try {
       do {
         again = false
-        await syncMcpAgentFiles(deps()).catch((error: unknown) =>
+        await syncMcpAgentFiles(await deps()).catch((error: unknown) =>
           console.warn('[mcp-servers] couldn’t sync agents’ MCP files:', error)
         )
       } while (again)

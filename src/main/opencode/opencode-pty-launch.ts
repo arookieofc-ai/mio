@@ -112,7 +112,7 @@ export async function prepareOpenCodePtyLaunch(options: {
         launchEnv[OPENCODE_STARTUP_PROMPT_BODY_ENV] = body
         launchEnv[OPENCODE_STARTUP_PROMPT_NONCE_ENV] = randomUUID()
         launchEnv[OPENCODE_STARTUP_PROMPT_ENDPOINT_ENV] = endpoint
-        if (installOpenCodeStartupPromptForLaunch(launchEnv, false, probeEnv)) {
+        if (await installOpenCodeStartupPromptForLaunch(launchEnv, false, probeEnv)) {
           for (const key of [
             'OPENCODE_CONFIG_DIR',
             'MIO_OPENCODE_CONFIG_DIR',

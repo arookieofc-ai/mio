@@ -217,7 +217,7 @@ export abstract class DaemonPtyProcessInspection extends DaemonPtyBufferSnapshot
       if (historyManager.hasWriter(session.sessionId)) {
         return
       }
-      const probe = historyReader.probeRestorableHistory(session.sessionId)
+      const probe = await historyReader.probeRestorableHistory(session.sessionId)
       if (probe.status === 'unreadable') {
         return
       }
@@ -240,7 +240,7 @@ export abstract class DaemonPtyProcessInspection extends DaemonPtyBufferSnapshot
             historyManager.suspendSession(session.sessionId, recoveryFreeze)
             return
           }
-          historyManager.reopenSession(session.sessionId, recoveryFreeze)
+          await historyManager.reopenSession(session.sessionId, recoveryFreeze)
         } finally {
           historyManager.abandonRecoveryFreeze(recoveryFreeze)
         }

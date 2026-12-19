@@ -165,7 +165,7 @@ export function createLegacyRelayBridgeConnections(deps: {
       if (primary.usesSystemSshTransport()) {
         // Without a ControlMaster every exec is its own ssh process and sshd connection: no shared cap.
         // With one, a side connection would join the same sshd session, so only the budget helps.
-        return primary.canRunConcurrentExecCommands()
+        return (await primary.canRunConcurrentExecCommands())
           ? openOnPrimary(primary, command, options)
           : primary.exec(command, options)
       }

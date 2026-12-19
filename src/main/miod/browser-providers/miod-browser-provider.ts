@@ -166,11 +166,11 @@ async function startElectronServeProvider(
   // Register for macOS bundle replacement and Windows installer locks.
   const park =
     openWindowsBrowserInstallPark({ env: environment }) ??
-    openServeBundlePark({
+    (await openServeBundlePark({
       executable: executablePath,
       label: MIOD_BROWSER_PARK_LABEL,
       env: environment
-    })
+    }))
   // Launching the app while an installer replaces it fails or aborts the install; the watcher starts it once the hold ends.
   const parked = park ? await park.holds() : false
   signal?.throwIfAborted()

@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, statSync } from 'node:fs'
+import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { posix, win32 } from 'node:path'
 
@@ -26,6 +26,15 @@ function* sshPathCandidates(platform: NodeJS.Platform): Generator<string> {
   }
 }
 
+async function pathExists(candidate: string): Promise<boolean> {
+  try {
+    await access(candidate)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function findSystemSshAsync(): Promise<string | null> {
   for (const candidate of [
     ...systemSshPaths(process.platform),
@@ -45,14 +54,14 @@ export async function findSystemSshAsync(): Promise<string | null> {
   return null
 }
 
-function findSshOnPath(platform: NodeJS.Platform): string | null {
+async function findSshOnPath(platform: NodeJS.Platform): Promise<string | null> {
   for (const candidate of sshPathCandidates(platform)) {
     try {
-      if (!statSync(candidate).isFile()) {
+      if (!(await stat(candidate)).isFile()) {
         continue
       }
       if (platform !== 'win32') {
-        accessSync(candidate, constants.X_OK)
+        await access(candidate, constants.X_OK)
       }
       return candidate
     } catch {
@@ -62,12 +71,12 @@ function findSshOnPath(platform: NodeJS.Platform): string | null {
   return null
 }
 
-export function findSystemSsh(): string | null {
+export async function findSystemSsh(): Promise<string | null> {
   if (process.env.MIO_SYSTEM_SSH_PATH) {
     return process.env.MIO_SYSTEM_SSH_PATH
   }
   for (const candidate of systemSshPaths(process.platform)) {
-    if (existsSync(candidate)) {
+    if (await pathExists(candidate)) {
       return candidate
     }
   }

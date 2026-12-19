@@ -11,10 +11,12 @@ import {
   removeManagedHooksFromConfig
 } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { buildInstalledManagedHookEvents } from '../agent-hooks/installation/configuration/managed-hooks-json-events'
-import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   COPILOT_EVENTS,
   definitionHasCurrentCommand,
@@ -43,10 +45,10 @@ export class CopilotHookService {
     await refreshManagedScriptIfPresent(getManagedScriptPath(), getManagedScript())
   }
 
-  getStatus(): AgentHookInstallStatus {
+  async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return {
         agent: 'copilot',
@@ -110,10 +112,10 @@ export class CopilotHookService {
     return { agent: 'copilot', state, configPath, managedHooksPresent, detail }
   }
 
-  install(): AgentHookInstallStatus {
+  async install(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return {
         agent: 'copilot',
@@ -135,8 +137,8 @@ export class CopilotHookService {
     config.version = 1
     delete config.disableAllHooks
     config.hooks = nextHooks
-    writeManagedScript(scriptPath, getManagedScript())
-    writeHooksJson(configPath, config)
+    await restoreManagedScript(scriptPath, getManagedScript())
+    await writeHooksJsonAsync(configPath, config)
     return this.getStatus()
   }
 
@@ -153,7 +155,7 @@ export class CopilotHookService {
     if (!exists) {
       return this.getStatus()
     }
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return {
         agent: 'copilot',
@@ -172,7 +174,7 @@ export class CopilotHookService {
       return this.getStatus()
     }
     config.hooks = cleaned.hooks
-    writeHooksJson(configPath, config)
+    await writeHooksJsonAsync(configPath, config)
     return this.getStatus()
   }
 }

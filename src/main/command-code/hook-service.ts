@@ -6,12 +6,14 @@ import { getManagedHooksStatus } from '../agent-hooks/installation/configuration
 import { buildInstalledManagedHookEvents } from '../agent-hooks/installation/configuration/managed-hooks-json-events'
 import { removeManagedHooksFromConfig } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
-import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
+import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import { installRemoteJsonHooks } from '../agent-hooks/installation/remote/remote-json-hook-install'
 import { buildCommandCodeManagedScript } from './command-code-managed-script'
 
@@ -54,10 +56,10 @@ export class CommandCodeHookService {
     await refreshManagedScriptIfPresent(getManagedScriptPath(), buildCommandCodeManagedScript())
   }
 
-  getStatus(): AgentHookInstallStatus {
+  async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return {
         agent: 'command-code',
@@ -77,10 +79,10 @@ export class CommandCodeHookService {
     )
   }
 
-  install(): AgentHookInstallStatus {
+  async install(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return {
         agent: 'command-code',
@@ -97,8 +99,8 @@ export class CommandCodeHookService {
       getManagedCommand(scriptPath),
       getManagedScriptFileName()
     )
-    writeManagedScript(scriptPath, buildCommandCodeManagedScript())
-    writeHooksJson(configPath, config)
+    await restoreManagedScript(scriptPath, buildCommandCodeManagedScript())
+    await writeHooksJsonAsync(configPath, config)
     return this.getStatus()
   }
 
@@ -124,9 +126,9 @@ export class CommandCodeHookService {
     })
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const config = readHooksJson(configPath)
+    const config = await readHooksJsonAsync(configPath)
     if (!config) {
       return {
         agent: 'command-code',
@@ -138,7 +140,7 @@ export class CommandCodeHookService {
     }
 
     config.hooks = removeManagedHooksFromConfig(config, getManagedScriptFileName()).config.hooks
-    writeHooksJson(configPath, config)
+    await writeHooksJsonAsync(configPath, config)
     return this.getStatus()
   }
 }

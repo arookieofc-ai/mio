@@ -402,7 +402,7 @@ describe('Kiro V3 end-to-end discovery, search indexing, dedup, and native chat 
       limitPerAgent: Number.POSITIVE_INFINITY
     })
     const byRoot = Object.fromEntries(
-      sessionSearchRootListings(roots, discoveries).map((r) => [r.root, r.files])
+      (await sessionSearchRootListings(roots, discoveries)).map((r) => [r.root, r.files])
     )
     expect(byRoot[cliDir]).toBe(1)
     expect(byRoot[sessionsDir]).toBe(2)

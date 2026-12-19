@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { access, lstat, readdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
-  ensurePrivateDir,
+  ensurePrivateDirAsync,
   PRIVATE_FILE_MODE
 } from '../../endpoint/publication/daemon-private-file-modes'
 import { getHistorySessionDirName } from './history-paths'
@@ -20,6 +20,15 @@ export type HistoryRecoveryFreeze = {
 export type ActiveHistoryRecoveryFreeze = {
   handle: HistoryRecoveryFreeze
   fingerprint?: TerminalHistoryDirectoryFingerprint
+}
+
+async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function isTerminalHistoryQuarantineEntry(name: string): boolean {
@@ -53,33 +62,38 @@ export function unmarkTerminalHistorySessionRecoveryFrozen(sessionDir: string): 
 }
 
 /** Protect frozen or quarantined session trees from mutations outside their recovery handshake. */
-export function isTerminalHistorySessionDirRecoveryProtected(sessionDir: string): boolean {
-  return (
-    recoveryFrozenSessionDirs.has(resolve(sessionDir)) ||
-    existsSync(join(sessionDir, RECOVERY_PROTECTION_MARKER))
-  )
+export async function isTerminalHistorySessionDirRecoveryProtected(
+  sessionDir: string
+): Promise<boolean> {
+  if (recoveryFrozenSessionDirs.has(resolve(sessionDir))) {
+    return true
+  }
+  return pathExists(join(sessionDir, RECOVERY_PROTECTION_MARKER))
 }
 
-export function hasTerminalHistoryRecoveryProtection(basePath: string, sessionId: string): boolean {
-  return existsSync(join(basePath, getHistorySessionDirName(sessionId), RECOVERY_PROTECTION_MARKER))
+export function hasTerminalHistoryRecoveryProtection(
+  basePath: string,
+  sessionId: string
+): Promise<boolean> {
+  return pathExists(join(basePath, getHistorySessionDirName(sessionId), RECOVERY_PROTECTION_MARKER))
 }
 
-export function clearTerminalHistoryRecoveryProtection(dir: string): void {
+export async function clearTerminalHistoryRecoveryProtection(dir: string): Promise<void> {
   try {
-    unlinkSync(join(dir, RECOVERY_PROTECTION_MARKER))
+    await unlink(join(dir, RECOVERY_PROTECTION_MARKER))
   } catch {
     // Leave undeletable markers in place so recovery remains blocked.
   }
 }
 
-export function fingerprintTerminalHistorySession(
+export async function fingerprintTerminalHistorySession(
   basePath: string,
   sessionId: string
-): TerminalHistoryDirectoryFingerprint {
+): Promise<TerminalHistoryDirectoryFingerprint> {
   const sessionDir = join(basePath, getHistorySessionDirName(sessionId))
   let entries: string[]
   try {
-    entries = readdirSync(sessionDir).sort()
+    entries = (await readdir(sessionDir)).sort()
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
       return null
@@ -89,7 +103,7 @@ export function fingerprintTerminalHistorySession(
 
   const fingerprint = createHash('sha256')
   for (const name of ['.', ...entries]) {
-    const stats = lstatSync(name === '.' ? sessionDir : join(sessionDir, name))
+    const stats = await lstat(name === '.' ? sessionDir : join(sessionDir, name))
     fingerprint.update(name)
     fingerprint.update('\0')
     fingerprint.update(
@@ -100,12 +114,12 @@ export function fingerprintTerminalHistorySession(
   return fingerprint.digest('hex')
 }
 
-export function quarantineTerminalHistorySession(
+export async function quarantineTerminalHistorySession(
   basePath: string,
   sessionId: string,
   expectedFingerprint: TerminalHistoryDirectoryFingerprint
-): string {
-  const actualFingerprint = fingerprintTerminalHistorySession(basePath, sessionId)
+): Promise<string> {
+  const actualFingerprint = await fingerprintTerminalHistorySession(basePath, sessionId)
   if (actualFingerprint !== expectedFingerprint) {
     throw new Error('terminal_history_recovery_generation_changed')
   }
@@ -113,9 +127,9 @@ export function quarantineTerminalHistorySession(
   const sessionDir = join(basePath, getHistorySessionDirName(sessionId))
   const ownerDir = getTerminalHistoryQuarantineOwnerDir(basePath, sessionId)
   // Block future writers even if the quarantine rename fails.
-  writeFileSync(join(sessionDir, RECOVERY_PROTECTION_MARKER), '', { mode: PRIVATE_FILE_MODE })
-  ensurePrivateDir(ownerDir)
+  await writeFile(join(sessionDir, RECOVERY_PROTECTION_MARKER), '', { mode: PRIVATE_FILE_MODE })
+  await ensurePrivateDirAsync(ownerDir)
   const quarantineDir = join(ownerDir, randomUUID())
-  renameSync(sessionDir, quarantineDir)
+  await rename(sessionDir, quarantineDir)
   return quarantineDir
 }

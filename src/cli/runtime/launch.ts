@@ -154,14 +154,14 @@ export function serveMioApp(args: ServeMioAppArgs = {}): Promise<number> {
   const userDataPath = resolveLaunchUserDataPath()
   if (args.supervise) {
     // Successful relocation replaces this process and never resolves.
-    return relocateThisServeSupervisor(resolveAppRoot(), userDataPath).then(() => {
+    return relocateThisServeSupervisor(resolveAppRoot(), userDataPath).then(async () => {
       let attempt = 0
       return superviseServeService({
         userDataPath,
         executable,
         appRoot: resolveAppRoot(),
         force: args.force === true,
-        park: openServeBundlePark({ executable }),
+        park: await openServeBundlePark({ executable }),
         appImageUpdate: supervisedAppImageUpdate(executable, userDataPath, args.force === true),
         // --force overrides the brake once; later attempts use its updated state.
         runOnce: () =>
@@ -239,7 +239,7 @@ async function serveWithElectron(
   return refusal ?? spawnElectronServe(executable, args, userDataPath)
 }
 
-function spawnElectronServe(
+async function spawnElectronServe(
   executable: string,
   args: ServeMioAppArgs,
   userDataPath: string
@@ -296,8 +296,8 @@ function spawnElectronServe(
       handoff: interruptedHandoff
     })
   }
-  if (isSupervisedSpawnHeld()) {
-    return Promise.resolve(0)
+  if (await isSupervisedSpawnHeld()) {
+    return 0
   }
   const child = spawnServeChild(spec)
   const spawnedAt = Date.now()

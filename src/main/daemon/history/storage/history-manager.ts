@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { access } from 'node:fs/promises'
 import { getHistorySessionDirName } from './history-paths'
-import { ensurePrivateDir } from '../../endpoint/publication/daemon-private-file-modes'
+import { ensurePrivateDirAsync } from '../../endpoint/publication/daemon-private-file-modes'
 import { clearReplayableTerminalHistorySessionFiles } from './terminal-history-session-files'
 import {
   fingerprintTerminalHistorySession,
@@ -70,18 +70,26 @@ export class HistoryManager {
       const activeFreeze = this.requireActiveFreeze(sessionId, recoveryFreeze)
 
       if (opts.quarantineUnreadableRecovery) {
-        quarantineTerminalHistorySession(this.basePath, sessionId, activeFreeze.fingerprint ?? null)
-      } else if (hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
+        await quarantineTerminalHistorySession(
+          this.basePath,
+          sessionId,
+          activeFreeze.fingerprint ?? null
+        )
+      } else if (await hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
         throw new Error('terminal_history_recovery_protected')
       } else if (
-        fingerprintTerminalHistorySession(this.basePath, sessionId) !== activeFreeze.fingerprint
+        (await fingerprintTerminalHistorySession(this.basePath, sessionId)) !==
+        activeFreeze.fingerprint
       ) {
         throw new Error('terminal_history_recovery_generation_changed')
       }
       this.recoveryFreezes.release(sessionId)
-      ensurePrivateDir(dir)
+      await ensurePrivateDirAsync(dir)
 
-      writeTerminalHistoryMeta(dir, newTerminalHistoryMeta(opts, this.hostingResizeModel() ?? null))
+      await writeTerminalHistoryMeta(
+        dir,
+        newTerminalHistoryMeta(opts, this.hostingResizeModel() ?? null)
+      )
 
       if (!opts.quarantineUnreadableRecovery) {
         await clearReplayableTerminalHistorySessionFiles(dir)
@@ -123,11 +131,11 @@ export class HistoryManager {
   }
 
   // Warm reattach must preserve on-disk recovery until the next checkpoint.
-  registerWriter(sessionId: string, recoveryFreeze?: HistoryRecoveryFreeze): void {
+  async registerWriter(sessionId: string, recoveryFreeze?: HistoryRecoveryFreeze): Promise<void> {
     if (this.writers.has(sessionId)) {
       return
     }
-    if (hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
+    if (await hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
       this.abandonRecoveryFreeze(recoveryFreeze)
       return void this.disabledSessions.add(sessionId)
     }
@@ -135,7 +143,8 @@ export class HistoryManager {
       try {
         const activeFreeze = this.requireActiveFreeze(sessionId, recoveryFreeze)
         if (
-          fingerprintTerminalHistorySession(this.basePath, sessionId) !== activeFreeze.fingerprint
+          (await fingerprintTerminalHistorySession(this.basePath, sessionId)) !==
+          activeFreeze.fingerprint
         ) {
           throw new Error('terminal_history_recovery_generation_changed')
         }
@@ -156,15 +165,15 @@ export class HistoryManager {
   }
 
   // Wake preserves the sleep checkpoint and clears the clean-end marker for future recovery.
-  reopenSession(sessionId: string, recoveryFreeze?: HistoryRecoveryFreeze): void {
+  async reopenSession(sessionId: string, recoveryFreeze?: HistoryRecoveryFreeze): Promise<void> {
     this.disabledSessions.delete(sessionId)
-    this.registerWriter(sessionId, recoveryFreeze)
+    await this.registerWriter(sessionId, recoveryFreeze)
     const writer = this.writers.get(sessionId)
     if (!writer) {
       return
     }
     try {
-      updateTerminalHistoryMeta(writer.dir, { endedAt: null, exitCode: null })
+      await updateTerminalHistoryMeta(writer.dir, { endedAt: null, exitCode: null })
     } catch (err) {
       this.handleWriteError(sessionId, err)
     }
@@ -238,7 +247,7 @@ export class HistoryManager {
       const resizeModel = this.hostingResizeModel()
       // The fresh log is recorded against the daemon hosting the session now; unknown keeps the stamp.
       if (checkpoint.result === 'committed' && resizeModel !== undefined) {
-        stampTerminalHistoryResizeModel(writer.dir, resizeModel)
+        await stampTerminalHistoryResizeModel(writer.dir, resizeModel)
       }
       if (checkpoint.result === 'retryable') {
         this.onWriteError?.(sessionId, checkpoint.error)
@@ -261,7 +270,7 @@ export class HistoryManager {
     this.disabledSessions.delete(sessionId)
     await this.mutations.wait(sessionId)
     try {
-      updateTerminalHistoryMeta(writer.dir, { endedAt: new Date().toISOString(), exitCode })
+      await updateTerminalHistoryMeta(writer.dir, { endedAt: new Date().toISOString(), exitCode })
     } catch (err) {
       // Missing endedAt would falsely authorize cold restore on the next launch.
       this.handleWriteError(sessionId, err)
@@ -296,7 +305,7 @@ export class HistoryManager {
     )
   }
 
-  readMeta(sessionId: string): SessionMeta | null {
+  readMeta(sessionId: string): Promise<SessionMeta | null> {
     return readTerminalHistoryMetaFromDir(this.sessionDir(sessionId))
   }
 
@@ -308,7 +317,10 @@ export class HistoryManager {
     // Mark orderly teardown clean so ended sessions cannot trigger cold restore.
     for (const [sessionId, writer] of openWriters) {
       try {
-        updateTerminalHistoryMeta(writer.dir, { endedAt: new Date().toISOString(), exitCode: null })
+        await updateTerminalHistoryMeta(writer.dir, {
+          endedAt: new Date().toISOString(),
+          exitCode: null
+        })
       } catch {
         this.disabledSessions.add(sessionId)
       }

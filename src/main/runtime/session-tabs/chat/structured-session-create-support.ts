@@ -249,10 +249,10 @@ export abstract class MioRuntimeWithGetStructuredAgentSessionCreateSupport exten
               ...(input.agent === 'codex'
                 ? {
                     conversationStore:
-                      transcriptImport!.conversationStore({
+                      (await transcriptImport!.conversationStore({
                         accountHome: adoption.accountHome,
                         launchEnv
-                      }) ?? undefined
+                      })) ?? undefined
                   }
                 : {}),
               transcriptPath: adoption.transcriptPath,

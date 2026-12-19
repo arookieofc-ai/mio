@@ -46,18 +46,18 @@ export type SealedStructuredSessionChild = {
 }
 
 /** Strip the inherited keys composition names; sealed identity keys survive. Put cliRuntimeCommand's directory behind this app's CLI so the Node launcher finds its runtime. */
-export function sealStructuredSessionChild(input: {
+export async function sealStructuredSessionChild(input: {
   sessionId: string
   spawnToken: string
   env: Record<string, string>
   inheritedEnvToDelete: readonly string[]
   cliRuntimeCommand?: string
-}): SealedStructuredSessionChild {
+}): Promise<SealedStructuredSessionChild> {
   // Why: pair before naming the child so this app's CLI dir stays ahead of a runtime dir holding another `mio`.
   const paired = input.cliRuntimeCommand
     ? withCliRuntimeOnPath(input.cliRuntimeCommand, input.env, { platform: process.platform })
     : input.env
-  const identity = childIdentity(input.sessionId, paired)
+  const identity = await childIdentity(input.sessionId, paired)
   const named = new Set([...Object.keys(identity.commandEnv), MIO_AGENT_SESSION_SPAWN_TOKEN_ENV])
   return {
     env: { ...identity.env, [MIO_AGENT_SESSION_SPAWN_TOKEN_ENV]: input.spawnToken },
@@ -66,10 +66,10 @@ export function sealStructuredSessionChild(input: {
   }
 }
 
-function childIdentity(
+async function childIdentity(
   sessionId: string,
   childEnv: Record<string, string>
-): { env: Record<string, string>; commandEnv: Record<string, string> } {
+): Promise<{ env: Record<string, string>; commandEnv: Record<string, string> }> {
   const identity = resolveStructuredWorkerIdentityForSession(sessionId, null)
   const named: Record<string, string> = {
     ...(identity ? { MIO_TERMINAL_HANDLE: identity.handle } : {}),
@@ -77,11 +77,11 @@ function childIdentity(
     [MIO_STRUCTURED_SESSION_ENV]: '1'
   }
   const env = { ...childEnv, ...named }
-  return { env, commandEnv: { ...named, ...applyThisAppCli(env) } }
+  return { env, commandEnv: { ...named, ...(await applyThisAppCli(env)) } }
 }
 
 /** Without an installed app environment, no user-data root is known; inventing one would write the CLI shim into the wrong directory. */
-function applyThisAppCli(env: Record<string, string>): Record<string, string> {
+async function applyThisAppCli(env: Record<string, string>): Promise<Record<string, string>> {
   delete env.MIO_CLI_COMMAND
   if (!hasAppEnvironment()) {
     return {}
@@ -94,7 +94,7 @@ function applyThisAppCli(env: Record<string, string>): Record<string, string> {
     set[key] = ''
   }
   Object.assign(env, set)
-  const launcher = prependMioCliDirToChildPath(env, {
+  const launcher = await prependMioCliDirToChildPath(env, {
     isPackaged,
     userDataPath,
     resourcesPath: process.resourcesPath ?? null
@@ -124,11 +124,11 @@ export function withoutCallerIdentity(
 
 /** A chat's seal with no caller, for a shared tool process that a non-chat spawn may start: it keeps
  *  this environment for every later chat, so it carries the marker and this app's CLI too. */
-export function sealSharedToolProcessChild(
+export async function sealSharedToolProcessChild(
   env: Readonly<Record<string, string>>,
   envToDelete: readonly string[]
-): { env: Record<string, string>; envToDelete: string[] } {
+): Promise<{ env: Record<string, string>; envToDelete: string[] }> {
   const sealed: Record<string, string> = { ...env, [MIO_STRUCTURED_SESSION_ENV]: '1' }
-  applyThisAppCli(sealed)
+  await applyThisAppCli(sealed)
   return withoutCallerIdentity(sealed, [...envToDelete, ...STRUCTURED_CHILD_ENV_TO_DELETE])
 }

@@ -10,10 +10,7 @@
 7 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts # one-shot stat guards the reinstall fast path against an unconditional chmod (+1, #61848)
 1 src/main/agent-launch/trust/agent-trust-ownership-ledger.ts
 2 src/main/agent-launch/trust/agent-trust-path-canonicalization.ts # moved out of agent-trust-presets.ts (its count dropped by 2) so the Codex trust worker shares it
-8 src/main/agent-launch/trust/agent-trust-presets.ts
-1 src/main/agent-launch/trust/execution-host-workspace-trust.ts
 1 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts
-3 src/main/ai-vault/scanners/omp/omp-session-root.ts # small fixed profile-dir probes mirroring OMP dirs.ts; one readdir + per-profile candidate checks, not a per-file sweep
 2 src/main/artifacts/artifact-create-intent-store.ts
 2 src/main/artifacts/artifact-share-record-store.ts
 1 src/main/bots/bot-look-around-store.ts
@@ -24,16 +21,8 @@
 1 src/main/claude-accounts/profiles/routing/claude-observed-config-dirs.ts
 4 src/main/claude-accounts/profiles/routing/claude-profile-router.ts
 2 src/main/claude-accounts/sign-in/claude-account-folder.ts
-2 src/main/claude/agent-view/agent-view-install.ts
 8 src/main/claude/configuration/claude-folder-trust-file.ts
-1 src/main/claude/hook-service.ts
-2 src/main/claude/hooks/claude-profile-hook-target.ts
-3 src/main/claude/hooks/statusline-install.ts
-6 src/main/claude/hooks/windows-hook-files.ts
-3 src/main/cli/appimage/appimage-extracted-root.ts
 1 src/main/cli/appimage/appimage-generation-lease.ts
-16 src/main/cli/appimage/appimage-stable-launcher.ts
-6 src/main/cli/launchers/linux-terminal-mio-cli-shim.ts
 2 src/main/cli/wsl/wsl-managed-cli.ts
 1 src/main/codex-accounts/credentials/codex-credential-absence-grace.ts
 1 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
@@ -47,9 +36,8 @@
 1 src/main/codex-accounts/runtime-home/credentials/runtime-home-service-wsl-core.ts
 3 src/main/codex-accounts/runtime-home/credentials/runtime-home-system-default-auth-file.ts # split out of runtime-home-service-auth-sync; the system-default auth file ops were inside its upstream allowance (one-shot login/logout sync)
 2 src/main/codex-accounts/runtime-home/legacy-host/legacy-shared-auth-migration.ts
-17 src/main/codex-accounts/runtime-home/legacy-host/runtime-home-service-legacy-migration.ts
 1 src/main/codex-accounts/runtime-home/routing/runtime-home-service-managed-home.ts
-14 src/main/codex-accounts/runtime-home/runtime-home-service-paths.ts
+1 src/main/codex-accounts/runtime-home/runtime-home-service-paths.ts
 1 src/main/codex-accounts/runtime-home/runtime-home-service-sync.ts
 1 src/main/codex/configuration/codex-path-observation.ts
 21 src/main/codex/configuration/homes/codex-home-paths.ts
@@ -82,8 +70,6 @@
 2 src/main/daemon/endpoint/publication/daemon-endpoint-ownership.ts
 2 src/main/daemon/endpoint/publication/daemon-private-file-modes.ts
 2 src/main/daemon/endpoint/publication/daemon-socket-endpoint-path.ts
-1 src/main/daemon/history/storage/terminal-history-metadata.ts
-7 src/main/daemon/history/storage/terminal-history-recovery-quarantine.ts
 2 src/main/daemon/launch/daemon-launch-paths.ts
 11 src/main/daemon/launch/daemon-spawner.ts
 1 src/main/daemon/observability/daemon-file-log.ts
@@ -91,20 +77,15 @@
 1 src/main/daemon/process-scopes/daemon-user-manager-lifetime.ts
 2 src/main/daemon/process-scopes/terminal-scopes.ts
 1 src/main/daemon/shell-readiness/shell-ready.ts
-1 src/main/devin/hook-config-json.ts
-3 src/main/dsh/dsh-hook-packages.ts
 1 src/main/emulator/android/android-sdk-host-discovery.ts
 13 src/main/filesystem/atomic-file-publication.ts
 9 src/main/filesystem/durable-file-write.ts
 3 src/main/filesystem/file-content-observation.ts # Existing reads/existence checks relocated from observed callers; no new synchronous I/O.
 2 src/main/filesystem/local-file-io/filesystem-path-containment.ts
 2 src/main/filesystem/rolling-file-backup.ts # +1 Windows-only chmod inside the existing sync backup copy: clears the read-only attribute so a later rename over the backup cannot fail (STA-16113)
-3 src/main/git/repositories/discovery/repo-detection.ts
-13 src/main/git/repositories/discovery/repo-git-marker-scan.ts
 1 src/main/github/client/check/check-job-log-cache-retention-child.mjs
 3 src/main/google/google-setup-runs.ts
 1 src/main/hermes/hermes-default-home.ts
-6 src/main/hermes/hermes-home-filesystem.ts
 1 src/main/ipc/command-path/command-path-resolver.ts
 1 src/main/ipc/filesystem/watcher-process/child-lifecycle/parcel-watcher-canary-directory.ts
 1 src/main/ipc/filesystem/watcher-process/child-lifecycle/parcel-watcher-child-launch.ts
@@ -113,11 +94,9 @@
 1 src/main/ipc/filesystem/watcher-process/root-paths/watcher-event-root-path-rewrite.ts
 1 src/main/ipc/filesystem/watcher-process/supervision/parcel-watcher-supervisor-subscribe.ts
 1 src/main/ipc/pty/host-env/spawn-pane-env.ts
-1 src/main/kiro/standalone-hooks.ts
 3 src/main/lib/hidden-probe-cwd.ts
 5 src/main/managed-data-accounts/service.ts
 1 src/main/managed-server/activation/miod-held-fence-tokens.ts
-11 src/main/mimo/hook-service.ts
 3 src/main/mio-profiles/catalog/other-profile-workspace-catalog.ts
 2 src/main/mio-profiles/cloud-auth/profile-artifact-cloud-cleanup.ts
 1 src/main/mio-profiles/cloud-auth/profile-cloud-index.ts
@@ -144,16 +123,10 @@
 5 src/main/miod/instance-lock/miod-process-start-time.ts
 1 src/main/miod/instance-lock/miod-wsl-holder-release.ts
 1 src/main/miod/serve-startup/miod-command-arguments.ts
-1 src/main/muse/hook-config-json.ts
 2 src/main/native-chat/transcript-filesystem/process/wsl-transcript-fs-process-spawn.ts
-7 src/main/node-runtime/managed-runtime-release.ts
 1 src/main/observability/bounded-log-file-writer.ts
 2 src/main/observability/local-file-sink.ts
 1 src/main/opencode/opencode-private-server.ts
-13 src/main/opencode/status-hooks/hook-service.ts
-1 src/main/opencode/status-hooks/legacy-plugin-acl-retry.ts
-2 src/main/opencode/status-hooks/opencode-overlay-manifest.ts
-1 src/main/opencode/status-hooks/opencode-plugin-config-writer.ts
 6 src/main/persistence/atomic-snapshot-writer.ts
 4 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-blob-installers.ts
 3 src/main/persistence/migrating-miod-catalog/blob-transfer/miod-migration-blob-staging.ts
@@ -192,19 +165,14 @@
 3 src/main/persistence/profile-state/startup/profile-state-migration.ts
 1 src/main/persistence/profile-state/writer/profile-state-writer-worker-path.ts
 2 src/main/persistence/restoring-sessions/floating-workspace-normalization.ts
-8 src/main/pi/managed-extensions/legacy-omp-overlay-migration.ts
-5 src/main/pi/managed-extensions/titlebar-extension-service.ts
 2 src/main/provider-process/provider-executable-missing.ts
 3 src/main/provider-process/provider-ownership-journal.ts
 4 src/main/providers/local-pty/local-pty-executable-spawn.ts
 1 src/main/providers/local-pty/local-pty-shell-ready-wrapper-root.ts
 2 src/main/providers/shell-launch/windows/powershell-executable.ts
 1 src/main/providers/shell-launch/windows/windows-interactive-login-spawn.ts
-3 src/main/pty/history/terminal-history-deletion.ts
-1 src/main/pty/history/terminal-history-paths.ts
 5 src/main/pty/history/terminal-history.ts
 1 src/main/pty/process-retirement/posix-pty-process-table.ts
-12 src/main/pty/scrollback/overlay-mirror.ts
 7 src/main/pty/scrollback/terminal-scrollback-snapshots.ts
 2 src/main/pty/shell-startup/codex-shell-launch-preflight.ts
 7 src/main/pty/shell-startup/git-bash.ts
@@ -241,10 +209,6 @@
 2 src/main/sqlite/row-cache/legacy-json-source.ts
 2 src/main/sqlite/sync-database.ts # +1: Bun-only, once per read-only open whose WAL -shm is missing
 2 src/main/sqlite/versioned-cache-database.ts
-1 src/main/ssh/config/ssh-config-alias-claim.ts
-4 src/main/ssh/config/ssh-config-include-expander.ts
-2 src/main/ssh/system-transport/ssh-control-socket.ts
-3 src/main/ssh/system-transport/system-ssh-binary.ts
 1 src/main/startup/diagnostics/startup-diagnostics.ts
 1 src/main/startup/linux-runtime/linux-rttime-limit.ts
 2 src/main/startup/network-compatibility/http1-compatibility-marker.ts
@@ -262,7 +226,6 @@
 3 src/main/wsl/filesystem/wsl-drive-project-new-default.ts
 2 src/main/wsl/filesystem/wsl-guest-windows-drive-path.ts
 1 src/main/wsl/filesystem/wsl-share-path-resolution.ts # realpathSync.native of a drive root, only on Windows for a drive-letter config target in a promotion pass that writes back or holds values back, so a drive mapped to a distro share is never written (#45247)
-1 src/main/zcode/hook-config-json.ts
 9 src/shared/agent-hook-listener/providers/codex/codex-rollout-jsonl-cursor.ts
 1 src/shared/agent-hook-listener/providers/codex/codex-subagent-roster.ts
 3 src/shared/agent-hook-listener/providers/grok/grok-session-paths.ts
@@ -276,7 +239,6 @@
 1 src/shared/agent-launch/plugins/opencode/opencode-tui-plugin-install.ts
 3 src/shared/agent-launch/startup/omp-fresh-config.ts
 2 src/shared/desktop-distribution/appimage/appimage-cache-identity.ts
-2 src/shared/file-access/real-path-sync.ts
 6 src/shared/file-content/node-bounded-file-reader.ts
 5 src/shared/file-content/node-file-content-equality.ts
 3 src/shared/file-write/windows-retry-file-operations.ts # removeFileWithWindowsRetry: the rmSync moved here from rolling-file-backup.ts, which dropped one
@@ -285,7 +247,6 @@
 1 src/shared/plugins/declarative/testing/mio-testing.ts
 1 src/shared/remote-runtime/host-store/runtime-environment-store-records.ts
 2 src/shared/remote-runtime/miod-distribution/miod-build-identity.ts
-7 src/shared/remote-runtime/serve-supervisor/serve-bundle-park.ts
 1 src/shared/remote-runtime/serve-supervisor/serve-user-data-path.ts
 2 src/shared/secure-storage/secure-file-async-write.ts # one renameSync per publish (POSIX + Windows compatible async), in the same turn as shouldPublish so sign-out/revocation cannot land between; staging and fsync are async
 13 src/shared/secure-storage/secure-file.ts

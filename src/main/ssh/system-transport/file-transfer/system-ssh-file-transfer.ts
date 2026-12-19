@@ -59,7 +59,7 @@ export async function uploadDirectoryViaSystemSsh(
     return
   }
 
-  const sshPath = findSystemSsh()
+  const sshPath = await findSystemSsh()
   if (!sshPath) {
     throw new Error('No system ssh binary found. Install OpenSSH to use system SSH transport.')
   }
@@ -78,7 +78,7 @@ export async function uploadDirectoryViaSystemSsh(
   const remoteCommand = `mkdir -p ${quotePosixShell(remoteDir)} && tar -xzf - -C ${quotePosixShell(remoteDir)}`
   const sshExtract = spawn(
     sshPath,
-    [...buildSshArgs(target, options), wrapRemoteCommandForPosixShell(remoteCommand)],
+    [...(await buildSshArgs(target, options)), wrapRemoteCommandForPosixShell(remoteCommand)],
     {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true
@@ -265,7 +265,7 @@ async function createWindowsUploadDirectoriesViaPowerShell(
   payload: string,
   options: SystemSshOperationOptions
 ): Promise<void> {
-  const channel = spawnSystemSshCommand(target, makeWindowsCreateDirectoriesCommand(), {
+  const channel = await spawnSystemSshCommand(target, makeWindowsCreateDirectoriesCommand(), {
     wrapCommand: false,
     ...getSystemSshBuildArgsFromOperationOptions(options)
   })

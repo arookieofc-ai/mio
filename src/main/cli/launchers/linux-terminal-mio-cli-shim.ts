@@ -1,8 +1,10 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import type { Stats } from 'node:fs'
+import { access, chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import {
   hasAppImagePathEnvironment,
-  resolveAppImageRuntimeIdentity
+  resolveAppImageRuntimeIdentityAsync
 } from '../../updater/linux-package/appimage-runtime-identity'
 import {
   getAppImageCacheRootPath,
@@ -12,7 +14,6 @@ import {
   ensureAppImageStableLauncher,
   removeAppImageLegacyLiveEndpoint
 } from '../appimage/appimage-stable-launcher'
-import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { getBundledLauncherPath } from '../packaged-assets/bundled-cli-launcher-path'
 import { buildBareMioCliScript } from './linux-bare-mio-dispatcher'
 import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/launch/shell-argument-quoting'
@@ -30,13 +31,13 @@ export type LinuxTerminalMioCliShimOptions = {
 }
 
 // Give managed PTYs the launcher for their own app generation.
-export function ensureLinuxTerminalMioCliShimDir(
+export async function ensureLinuxTerminalMioCliShimDir(
   options: LinuxTerminalMioCliShimOptions
-): string | null {
+): Promise<string | null> {
   const resourcesPath =
     options.resourcesPath === undefined ? process.resourcesPath : options.resourcesPath
   const hasExplicitAppImagePath = Object.hasOwn(options, 'appImagePath')
-  const runtimeIdentity = resolveAppImageRuntimeIdentity({ resourcesPath })
+  const runtimeIdentity = await resolveAppImageRuntimeIdentityAsync({ resourcesPath })
   if (!hasExplicitAppImagePath && hasAppImagePathEnvironment() && !runtimeIdentity) {
     return null
   }
@@ -51,39 +52,39 @@ export function ensureLinuxTerminalMioCliShimDir(
     return null
   }
   const launcherPath = getBundledLauncherPath('linux', resourcesPath)
-  return launcherPath && existsSync(launcherPath)
+  return launcherPath && (await pathExists(launcherPath))
     ? ensureShimForLauncher(options.userDataPath, launcherPath)
     : null
 }
 
-function ensureAppImageShim(
+async function ensureAppImageShim(
   options: LinuxTerminalMioCliShimOptions,
   resourcesPath: string | null,
   appImagePath: string
-): string | null {
+): Promise<string | null> {
   if (!resourcesPath) {
     return null
   }
   const cacheRootPath = options.appImageCacheRootPath ?? getAppImageCacheRootPath()
-  removeAppImageLegacyLiveEndpoint(cacheRootPath)
+  await removeAppImageLegacyLiveEndpoint(cacheRootPath)
 
   const liveLauncherPath = getBundledLauncherPath('linux', resourcesPath)
-  if (!liveLauncherPath || !existsSync(liveLauncherPath)) {
+  if (!liveLauncherPath || !(await pathExists(liveLauncherPath))) {
     return null
   }
 
-  const stableLauncherPath = ensureAppImageStableLauncher(cacheRootPath)
+  const stableLauncherPath = await ensureAppImageStableLauncher(cacheRootPath)
   if (
     stableLauncherPath &&
-    isAppImageInstalledLauncherCurrent({
+    (await isAppImageInstalledLauncherCurrent({
       appImagePath,
       cacheRootPath
-    })
+    }))
   ) {
     return ensureShimForLauncher(options.userDataPath, stableLauncherPath)
   }
 
-  const fence = captureAppImageRuntimeFence(liveLauncherPath)
+  const fence = await captureAppImageRuntimeFence(liveLauncherPath)
   return fence
     ? ensureShimForScript(
         options.userDataPath,
@@ -99,14 +100,18 @@ type AppImageRuntimeFence = {
   launcherPath: string
 }
 
-function captureAppImageRuntimeFence(launcherPath: string): AppImageRuntimeFence | null {
+async function captureAppImageRuntimeFence(
+  launcherPath: string
+): Promise<AppImageRuntimeFence | null> {
   if (process.platform !== 'linux') {
     return null
   }
   const resolvedLauncherPath = resolve(launcherPath)
   const runtimeRoot = dirname(dirname(dirname(resolvedLauncherPath)))
-  const runtimeIdentity = readFileIdentity(runtimeRoot)
-  const launcherIdentity = readFileIdentity(resolvedLauncherPath)
+  const [runtimeIdentity, launcherIdentity] = await Promise.all([
+    readFileIdentity(runtimeRoot),
+    readFileIdentity(resolvedLauncherPath)
+  ])
   return runtimeIdentity && launcherIdentity
     ? {
         runtimeRoot,
@@ -117,9 +122,9 @@ function captureAppImageRuntimeFence(launcherPath: string): AppImageRuntimeFence
     : null
 }
 
-function readFileIdentity(path: string): string | null {
+async function readFileIdentity(path: string): Promise<string | null> {
   try {
-    const stats = statSync(path)
+    const stats = await stat(path)
     return formatFileIdentity(stats)
   } catch {
     return null
@@ -162,32 +167,52 @@ exec "$launcher" "$@"
 `
 }
 
-function ensureShimForLauncher(userDataPath: string, launcherPath: string): string | null {
+async function ensureShimForLauncher(
+  userDataPath: string,
+  launcherPath: string
+): Promise<string | null> {
   const script = buildBareMioCliScript(launcherPath)
 
   return ensureShimForScript(userDataPath, script)
 }
 
-function ensureShimForScript(userDataPath: string, script: string): string | null {
+async function ensureShimForScript(userDataPath: string, script: string): Promise<string | null> {
   const shimDir = join(userDataPath, SHIM_DIR_NAME)
   const shimPath = join(shimDir, 'mio')
   try {
-    if (readShim(shimPath) !== script) {
-      mkdirSync(shimDir, { recursive: true })
+    if ((await readShim(shimPath)) !== script) {
+      await mkdir(shimDir, { recursive: true })
       // Bash reads scripts incrementally; an in-place rewrite can run a half-old, half-new shim.
-      writeFileAtomically(shimPath, script, { mode: 0o755 })
+      const tempPath = join(shimDir, `.mio-${process.pid}-${randomUUID()}.tmp`)
+      try {
+        await writeFile(tempPath, script, { encoding: 'utf8', mode: 0o755 })
+        await chmod(tempPath, 0o755)
+        await rename(tempPath, shimPath)
+      } catch (error) {
+        await rm(tempPath, { force: true }).catch(() => {})
+        throw error
+      }
     }
-    chmodSync(shimPath, 0o755)
+    await chmod(shimPath, 0o755)
   } catch {
     return null
   }
   return shimDir
 }
 
-function readShim(shimPath: string): string | null {
+async function readShim(shimPath: string): Promise<string | null> {
   try {
-    return readFileSync(shimPath, 'utf8')
+    return await readFile(shimPath, 'utf8')
   } catch {
     return null
+  }
+}
+
+async function pathExists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath)
+    return true
+  } catch {
+    return false
   }
 }

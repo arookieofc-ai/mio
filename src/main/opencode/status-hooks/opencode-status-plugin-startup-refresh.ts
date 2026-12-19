@@ -3,13 +3,13 @@ import type { ManagedHookDetectionSettings } from '../../agent-hooks/installatio
 import { openCode2HookService, openCodeHookService } from './hook-service'
 
 // Refresh running OpenCode 2 services on upgrade without waiting for a pane to rewrite the plugin.
-export function refreshInstalledOpenCodeStatusPlugins(
+export async function refreshInstalledOpenCodeStatusPlugins(
   settings: ManagedHookDetectionSettings
-): void {
+): Promise<void> {
   if (isAgentStatusHooksEnabledForAgent(settings, 'opencode')) {
-    openCodeHookService.refreshInstalledPlugins()
+    await openCodeHookService.refreshInstalledPlugins()
   }
   if (isAgentStatusHooksEnabledForAgent(settings, 'opencode2')) {
-    openCode2HookService.refreshInstalledPlugins()
+    await openCode2HookService.refreshInstalledPlugins()
   }
 }

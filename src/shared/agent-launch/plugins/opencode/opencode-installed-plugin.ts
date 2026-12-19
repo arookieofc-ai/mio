@@ -1,5 +1,9 @@
 import { lstatSync } from 'node:fs'
-import { nodeFileContentsEqualSync } from '../../../file-content/node-file-content-equality'
+import { lstat } from 'node:fs/promises'
+import {
+  nodeFileContentsEqual,
+  nodeFileContentsEqualSync
+} from '../../../file-content/node-file-content-equality'
 
 // OpenCode 2 reloads this and subsequent plugins on mtime changes even for identical bytes; skip current writes.
 // Follow canonical symlinks because OpenCode loads through them.
@@ -21,6 +25,28 @@ export function isOverlayOpenCodePluginCurrent(
 ): boolean {
   try {
     return lstatSync(pluginPath).isFile() && nodeFileContentsEqualSync(pluginPath, source)
+  } catch {
+    return false
+  }
+}
+
+export async function isInstalledOpenCodePluginCurrentAsync(
+  pluginPath: string,
+  source: string | Buffer
+): Promise<boolean> {
+  try {
+    return await nodeFileContentsEqual(pluginPath, source)
+  } catch {
+    return false
+  }
+}
+
+export async function isOverlayOpenCodePluginCurrentAsync(
+  pluginPath: string,
+  source: string | Buffer
+): Promise<boolean> {
+  try {
+    return (await lstat(pluginPath)).isFile() && (await nodeFileContentsEqual(pluginPath, source))
   } catch {
     return false
   }

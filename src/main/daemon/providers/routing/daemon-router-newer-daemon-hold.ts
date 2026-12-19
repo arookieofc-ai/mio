@@ -16,7 +16,7 @@ export async function routeSpawnOrHold(
     routed ||
     !sessionId ||
     !isHoldingForNewerProtocolDaemon() ||
-    !current.hasRestorableHistory(sessionId)
+    !(await current.hasRestorableHistory(sessionId))
   ) {
     return routed ?? current
   }

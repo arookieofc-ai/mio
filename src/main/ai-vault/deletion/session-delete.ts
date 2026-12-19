@@ -22,7 +22,7 @@ export async function deleteAiVaultSessionFile(
   args: ValidateAiVaultSessionDeleteTargetArgs,
   removePath: AiVaultSessionPathRemover
 ): Promise<AiVaultDeleteSessionResult> {
-  const validation = validateAiVaultSessionDeleteTarget(args)
+  const validation = await validateAiVaultSessionDeleteTarget(args)
   if (!validation.allowed) {
     return { outcome: 'rejected', agent: validation.agent, reason: validation.reason }
   }

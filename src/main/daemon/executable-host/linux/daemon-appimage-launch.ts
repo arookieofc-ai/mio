@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
-import { resolveAppImageRuntimeIdentity } from '../../../updater/linux-package/appimage-runtime-identity'
+import { resolveAppImageRuntimeIdentityAsync } from '../../../updater/linux-package/appimage-runtime-identity'
 import type { DurableDaemonScopeCommand } from '../../process-scopes/daemon-cgroup-scope'
 import { envWithoutAppImageRuntime } from '../../../pty/shell-startup/appimage-terminal-env'
 
@@ -57,8 +57,8 @@ export async function resolveAppImageDaemonLaunch({
   if (!entryPathInAppDir || !appPathInAppDir) {
     return null
   }
-  // Defer synchronous identity reads until cheap path checks pass.
-  const identity = resolveAppImageRuntimeIdentity({ environment })
+  // Defer identity reads until cheap path checks pass.
+  const identity = await resolveAppImageRuntimeIdentityAsync({ environment })
   if (!identity) {
     return null
   }

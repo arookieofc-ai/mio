@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { normalizeSshConfigAlias } from '../../../shared/remote-runtime/ssh/ssh-config-alias'
@@ -42,17 +42,17 @@ const CLAIM_CACHE_TTL_MS = 5_000
 let cachedClaims: { key: string; readAt: number; claims: SshConfigAliasClaims } | null = null
 
 /** Null means unreadable/absent, not proof of an empty config. */
-function loadUserSshConfigAliasClaims(): SshConfigAliasClaims | null {
+async function loadUserSshConfigAliasClaims(): Promise<SshConfigAliasClaims | null> {
   const configPath = join(homedir(), '.ssh', 'config')
   try {
     // Root metadata alone misses Include edits, so also expire by TTL.
-    const stats = statSync(configPath)
+    const stats = await stat(configPath)
     const key = `${stats.mtimeMs}:${stats.size}`
     const now = Date.now()
     if (cachedClaims?.key === key && now - cachedClaims.readAt < CLAIM_CACHE_TTL_MS) {
       return cachedClaims.claims
     }
-    const claims = parseSshConfigAliasClaims(expandSshConfigIncludes(configPath))
+    const claims = parseSshConfigAliasClaims(await expandSshConfigIncludes(configPath))
     cachedClaims = { key, readAt: now, claims }
     return claims
   } catch {
@@ -60,6 +60,6 @@ function loadUserSshConfigAliasClaims(): SshConfigAliasClaims | null {
   }
 }
 
-export function mayUserSshConfigClaimAlias(alias: string): boolean {
-  return sshConfigMayClaimAlias(alias, loadUserSshConfigAliasClaims())
+export async function mayUserSshConfigClaimAlias(alias: string): Promise<boolean> {
+  return sshConfigMayClaimAlias(alias, await loadUserSshConfigAliasClaims())
 }

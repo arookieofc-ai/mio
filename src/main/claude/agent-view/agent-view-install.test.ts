@@ -17,7 +17,7 @@ afterEach(() => {
   }
 })
 
-it('preserves JSONC comments and trailing commas through install and removal', () => {
+it('preserves JSONC comments and trailing commas through install and removal', async () => {
   const root = mkdtempSync(join(tmpdir(), 'mio-agent-view-'))
   roots.push(root)
   const path = join(root, 'keybindings.json')
@@ -29,21 +29,21 @@ it('preserves JSONC comments and trailing commas through install and removal', (
     } }],
   }`
   writeFileSync(path, original)
-  installClaudeAgentView(join(root, 'settings.json'))
+  await installClaudeAgentView(join(root, 'settings.json'))
   const installed = readFileSync(path, 'utf8')
   expect(installed).toContain('// My keybindings')
   expect(installed).toContain('// This user binding must survive')
   expect(claudeAgentViewChord(installed)).toBe('ctrl+alt+h')
-  installClaudeAgentView(join(root, 'settings.json'))
+  await installClaudeAgentView(join(root, 'settings.json'))
   expect(readFileSync(path, 'utf8')).toBe(installed)
-  removeClaudeAgentView(join(root, 'settings.json'))
+  await removeClaudeAgentView(join(root, 'settings.json'))
   const removed = readFileSync(path, 'utf8')
   expect(removed).toContain('// This user binding must survive')
   expect(parse(removed).bindings[0].bindings['Alt+Control+G']).toBe('command:user-command')
   expect(claudeAgentViewChord(removed)).toBeUndefined()
 })
 
-it('installs into a keybindings.json saved with a UTF-8 BOM and keeps the BOM', () => {
+it('installs into a keybindings.json saved with a UTF-8 BOM and keeps the BOM', async () => {
   const root = mkdtempSync(join(tmpdir(), 'mio-agent-view-'))
   roots.push(root)
   const path = join(root, 'keybindings.json')
@@ -51,44 +51,44 @@ it('installs into a keybindings.json saved with a UTF-8 BOM and keeps the BOM', 
     bindings: [{ context: 'Chat', bindings: { 'ctrl+a': 'user:action' } }]
   })
   writeFileSync(path, `\uFEFF${withoutBom}`)
-  expect(installClaudeAgentView(join(root, 'settings.json'))).toBe(true)
+  expect(await installClaudeAgentView(join(root, 'settings.json'))).toBe(true)
   const installed = readFileSync(path, 'utf8')
   expect(installed.charCodeAt(0)).toBe(0xfeff)
   expect(claudeAgentViewChord(installed)).toBe('ctrl+alt+g')
-  removeClaudeAgentView(join(root, 'settings.json'))
+  await removeClaudeAgentView(join(root, 'settings.json'))
   const removed = readFileSync(path, 'utf8')
   expect(removed.charCodeAt(0)).toBe(0xfeff)
   expect(parse(removed).bindings[0].bindings['ctrl+a']).toBe('user:action')
   expect(claudeAgentViewChord(removed)).toBeUndefined()
 })
 
-it('never overwrites an unowned skill and removes only its own installation', () => {
+it('never overwrites an unowned skill and removes only its own installation', async () => {
   const root = mkdtempSync(join(tmpdir(), 'mio-agent-view-'))
   roots.push(root)
   const folder = join(root, 'skills', 'mio-agent-view')
   mkdirSync(folder, { recursive: true })
   writeFileSync(join(folder, 'SKILL.md'), 'user-owned')
-  installClaudeAgentView(join(root, 'settings.json'))
-  removeClaudeAgentView(join(root, 'settings.json'))
+  await installClaudeAgentView(join(root, 'settings.json'))
+  await removeClaudeAgentView(join(root, 'settings.json'))
   expect(readFileSync(join(folder, 'SKILL.md'), 'utf8')).toBe('user-owned')
   rmSync(folder, { recursive: true })
   writeFileSync(
     join(root, 'keybindings.json'),
     JSON.stringify({ bindings: [{ context: 'Chat', bindings: { 'ctrl+a': 'user:action' } }] })
   )
-  installClaudeAgentView(join(root, 'settings.json'))
-  removeClaudeAgentView(join(root, 'settings.json'))
+  await installClaudeAgentView(join(root, 'settings.json'))
+  await removeClaudeAgentView(join(root, 'settings.json'))
   expect(JSON.parse(readFileSync(join(root, 'keybindings.json'), 'utf8')).bindings).toEqual([
     { context: 'Chat', bindings: { 'ctrl+a': 'user:action' } }
   ])
 })
 
-it('removes only its recorded binding across reinstalls, preserving other contexts and chords', () => {
+it('removes only its recorded binding across reinstalls, preserving other contexts and chords', async () => {
   const root = mkdtempSync(join(tmpdir(), 'mio-agent-view-'))
   roots.push(root)
   const settings = join(root, 'settings.json')
   const path = join(root, 'keybindings.json')
-  installClaudeAgentView(settings)
+  await installClaudeAgentView(settings)
   const config = JSON.parse(readFileSync(path, 'utf8'))
   const userBindings = [
     { context: 'Global', bindings: { 'ctrl+alt+g': 'command:mio-agent-view' } },
@@ -96,25 +96,25 @@ it('removes only its recorded binding across reinstalls, preserving other contex
   ]
   config.bindings.push(...userBindings)
   writeFileSync(path, JSON.stringify(config))
-  installClaudeAgentView(settings)
-  removeClaudeAgentView(settings)
+  await installClaudeAgentView(settings)
+  await removeClaudeAgentView(settings)
   expect(JSON.parse(readFileSync(path, 'utf8')).bindings).toEqual([...userBindings])
 })
 
-it('remembers removed and edited bindings across launches', () => {
+it('remembers removed and edited bindings across launches', async () => {
   const root = mkdtempSync(join(tmpdir(), 'mio-agent-view-'))
   roots.push(root)
   const settings = join(root, 'settings.json')
   const bindings = join(root, 'keybindings.json')
-  expect(installClaudeAgentView(settings)).toBe(true)
+  expect(await installClaudeAgentView(settings)).toBe(true)
   writeFileSync(bindings, '{"bindings": []}')
-  expect(installClaudeAgentView(settings)).toBe(false)
+  expect(await installClaudeAgentView(settings)).toBe(false)
   expect(readFileSync(bindings, 'utf8')).toBe('{"bindings": []}')
   writeFileSync(
     bindings,
     '{"bindings": [{"context":"Chat","bindings":{"ctrl+x":"command:mio-agent-view"}}]}'
   )
-  expect(installClaudeAgentView(settings)).toBe(false)
+  expect(await installClaudeAgentView(settings)).toBe(false)
   expect(claudeAgentViewChord(readFileSync(bindings, 'utf8'))).toBeUndefined()
 })
 
@@ -153,6 +153,6 @@ it.each([false, true])(
     }
     expect(existsSync(legacy)).toBe(false)
     expect(JSON.parse(readFileSync(bindings, 'utf8')).bindings).toEqual([])
-    expect(installClaudeAgentView(join(root, 'settings.json'))).toBe(true)
+    expect(await installClaudeAgentView(join(root, 'settings.json'))).toBe(true)
   }
 )

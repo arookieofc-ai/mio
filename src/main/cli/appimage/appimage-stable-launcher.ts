@@ -1,19 +1,17 @@
 import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
-  closeSync,
-  constants,
-  copyFileSync,
-  fstatSync,
-  linkSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readSync,
-  renameSync,
-  symlinkSync,
-  unlinkSync,
-  writeFileSync
-} from 'node:fs'
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  open,
+  rename,
+  symlink,
+  unlink,
+  writeFile,
+  type FileHandle
+} from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { LINUX_CLI_COMMAND_NAME } from '../packaged-assets/bundled-cli-launcher-path'
 import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/launch/shell-argument-quoting'
@@ -41,32 +39,32 @@ export function resolveAppImageLauncherEndpointPath(
   )
 }
 
-export function isAppImageStableLauncherReady(cacheRootPath: string): boolean {
+export async function isAppImageStableLauncherReady(cacheRootPath: string): Promise<boolean> {
   const launcherPath = resolveAppImageStableLauncherPath(cacheRootPath)
   return isExactExecutableLauncher(launcherPath, buildStableLauncherScript(cacheRootPath))
 }
 
 /** Ensures the persistent wrapper exists without publishing an endpoint. */
-export function ensureAppImageStableLauncher(cacheRootPath: string): string | null {
+export async function ensureAppImageStableLauncher(cacheRootPath: string): Promise<string | null> {
   return ensureAppImageStableLauncherFile(cacheRootPath)
 }
 
 /** Removes the legacy live endpoint only when it is a symlink. */
-export function removeAppImageLegacyLiveEndpoint(cacheRootPath: string): void {
+export async function removeAppImageLegacyLiveEndpoint(cacheRootPath: string): Promise<void> {
   const endpointPath = resolveAppImageLauncherEndpointPath(cacheRootPath, 'live')
   try {
-    if (lstatSync(endpointPath).isSymbolicLink()) {
-      unlinkSync(endpointPath)
+    if ((await lstat(endpointPath)).isSymbolicLink()) {
+      await unlink(endpointPath)
     }
   } catch {}
 }
 
-export function publishAppImageLauncherEndpoint(
+export async function publishAppImageLauncherEndpoint(
   cacheRootPath: string,
   endpoint: 'installed',
   targetPath: string
-): string | null {
-  const launcherPath = ensureAppImageStableLauncherFile(cacheRootPath)
+): Promise<string | null> {
+  const launcherPath = await ensureAppImageStableLauncherFile(cacheRootPath)
   if (!launcherPath) {
     return null
   }
@@ -74,24 +72,24 @@ export function publishAppImageLauncherEndpoint(
   const endpointPath = resolveAppImageLauncherEndpointPath(cacheRootPath, endpoint)
   const temporaryPath = join(dirname(endpointPath), `.${endpoint}-${process.pid}-${randomUUID()}`)
   try {
-    symlinkSync(targetPath, temporaryPath)
-    renameSync(temporaryPath, endpointPath)
+    await symlink(targetPath, temporaryPath)
+    await rename(temporaryPath, endpointPath)
     return launcherPath
   } catch {
     return null
   } finally {
     try {
-      unlinkSync(temporaryPath)
+      await unlink(temporaryPath)
     } catch {}
   }
 }
 
-function ensureAppImageStableLauncherFile(cacheRootPath: string): string | null {
+async function ensureAppImageStableLauncherFile(cacheRootPath: string): Promise<string | null> {
   const launcherPath = resolveAppImageStableLauncherPath(cacheRootPath)
   const content = buildStableLauncherScript(cacheRootPath)
   try {
-    mkdirSync(dirname(launcherPath), { recursive: true })
-    if (!installLauncher(launcherPath, content)) {
+    await mkdir(dirname(launcherPath), { recursive: true })
+    if (!(await installLauncher(launcherPath, content))) {
       return null
     }
     return launcherPath
@@ -100,8 +98,8 @@ function ensureAppImageStableLauncherFile(cacheRootPath: string): string | null 
   }
 }
 
-function installLauncher(launcherPath: string, content: string): boolean {
-  if (isExactExecutableLauncher(launcherPath, content)) {
+async function installLauncher(launcherPath: string, content: string): Promise<boolean> {
+  if (await isExactExecutableLauncher(launcherPath, content)) {
     return true
   }
   const temporaryPath = join(
@@ -109,99 +107,107 @@ function installLauncher(launcherPath: string, content: string): boolean {
     `.${LINUX_CLI_COMMAND_NAME}-${process.pid}-${randomUUID()}`
   )
   try {
-    writeFileSync(temporaryPath, content, { encoding: 'utf8', flag: 'wx', mode: 0o755 })
-    if (publishLauncherIfVacant(temporaryPath, launcherPath)) {
+    await writeFile(temporaryPath, content, { encoding: 'utf8', flag: 'wx', mode: 0o755 })
+    if (await publishLauncherIfVacant(temporaryPath, launcherPath)) {
       return true
     }
-    if (!isOwnedLauncher(launcherPath)) {
+    if (!(await isOwnedLauncher(launcherPath))) {
       return false
     }
-    return replaceOwnedLauncher(launcherPath, temporaryPath, content)
+    return await replaceOwnedLauncher(launcherPath, temporaryPath, content)
   } finally {
-    unlinkIfPresent(temporaryPath)
+    await unlinkIfPresent(temporaryPath)
   }
 }
 
-function replaceOwnedLauncher(
+async function replaceOwnedLauncher(
   launcherPath: string,
   replacementPath: string,
   replacementContent: string
-): boolean {
+): Promise<boolean> {
   const displacedPath = join(
     dirname(launcherPath),
     `.mio-preserved-launcher-${process.pid}-${randomUUID()}`
   )
   try {
-    renameSync(launcherPath, displacedPath)
+    await rename(launcherPath, displacedPath)
   } catch {
-    return isExactExecutableLauncher(launcherPath, replacementContent)
+    return await isExactExecutableLauncher(launcherPath, replacementContent)
   }
 
-  if (!isOwnedLauncher(displacedPath)) {
-    restoreForeignLauncher(displacedPath, launcherPath)
+  if (!(await isOwnedLauncher(displacedPath))) {
+    await restoreForeignLauncher(displacedPath, launcherPath)
     return false
   }
 
   if (
-    publishLauncherIfVacant(replacementPath, launcherPath) ||
-    isExactExecutableLauncher(launcherPath, replacementContent)
+    (await publishLauncherIfVacant(replacementPath, launcherPath)) ||
+    (await isExactExecutableLauncher(launcherPath, replacementContent))
   ) {
-    unlinkIfPresent(displacedPath)
+    await unlinkIfPresent(displacedPath)
     return true
   }
 
-  if (publishLauncherIfVacant(displacedPath, launcherPath)) {
-    unlinkIfPresent(displacedPath)
+  if (await publishLauncherIfVacant(displacedPath, launcherPath)) {
+    await unlinkIfPresent(displacedPath)
   }
-  return isExactExecutableLauncher(launcherPath, replacementContent)
+  return await isExactExecutableLauncher(launcherPath, replacementContent)
 }
 
-function restoreForeignLauncher(displacedPath: string, launcherPath: string): void {
-  if (publishLauncherIfVacant(displacedPath, launcherPath)) {
-    unlinkIfPresent(displacedPath)
+async function restoreForeignLauncher(displacedPath: string, launcherPath: string): Promise<void> {
+  if (await publishLauncherIfVacant(displacedPath, launcherPath)) {
+    await unlinkIfPresent(displacedPath)
   }
 }
 
-function publishLauncherIfVacant(sourcePath: string, destinationPath: string): boolean {
+async function publishLauncherIfVacant(
+  sourcePath: string,
+  destinationPath: string
+): Promise<boolean> {
   try {
-    linkSync(sourcePath, destinationPath)
+    await link(sourcePath, destinationPath)
     return true
   } catch {}
   try {
-    copyFileSync(sourcePath, destinationPath, constants.COPYFILE_EXCL)
+    await copyFile(sourcePath, destinationPath, constants.COPYFILE_EXCL)
     return true
   } catch {
     return false
   }
 }
 
-function isExactExecutableLauncher(launcherPath: string, content: string): boolean {
-  const launcher = readLauncherFile(launcherPath)
+async function isExactExecutableLauncher(launcherPath: string, content: string): Promise<boolean> {
+  const launcher = await readLauncherFile(launcherPath)
   return launcher?.executable === true && launcher.content === content
 }
 
-function isOwnedLauncher(launcherPath: string): boolean {
-  return readLauncherFile(launcherPath)?.content.split('\n')[1] === LAUNCHER_MARKER
+async function isOwnedLauncher(launcherPath: string): Promise<boolean> {
+  return (await readLauncherFile(launcherPath))?.content.split('\n')[1] === LAUNCHER_MARKER
 }
 
-function readLauncherFile(launcherPath: string): { content: string; executable: boolean } | null {
-  let fd: number | undefined
+async function readLauncherFile(
+  launcherPath: string
+): Promise<{ content: string; executable: boolean } | null> {
+  let handle: FileHandle | undefined
   try {
-    fd = openSync(launcherPath, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
-    const before = fstatSync(fd)
+    handle = await open(
+      launcherPath,
+      constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+    )
+    const before = await handle.stat()
     if (!before.isFile() || before.size > LAUNCHER_MAX_BYTES) {
       return null
     }
     const bytes = Buffer.alloc(before.size)
     let offset = 0
     while (offset < bytes.length) {
-      const count = readSync(fd, bytes, offset, bytes.length - offset, offset)
-      if (count === 0) {
+      const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset)
+      if (bytesRead === 0) {
         return null
       }
-      offset += count
+      offset += bytesRead
     }
-    const after = fstatSync(fd)
+    const after = await handle.stat()
     if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) {
       return null
     }
@@ -209,9 +215,9 @@ function readLauncherFile(launcherPath: string): { content: string; executable: 
   } catch {
     return null
   } finally {
-    if (fd !== undefined) {
+    if (handle !== undefined) {
       try {
-        closeSync(fd)
+        await handle.close()
       } catch {
         // Advisory cleanup must not override the verified launcher read.
       }
@@ -219,9 +225,9 @@ function readLauncherFile(launcherPath: string): { content: string; executable: 
   }
 }
 
-function unlinkIfPresent(candidatePath: string): void {
+async function unlinkIfPresent(candidatePath: string): Promise<void> {
   try {
-    unlinkSync(candidatePath)
+    await unlink(candidatePath)
   } catch {}
 }
 

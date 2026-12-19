@@ -25,7 +25,7 @@ const qwenSettings: ClaudeCompatibleHookSettings = {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('Claude hook default config directory resolution', () => {
-  it('isolates CLAUDE_CONFIG_DIR without leaking to profiles, other agents, or remote paths', () => {
+  it('isolates CLAUDE_CONFIG_DIR without leaking to profiles, other agents, or remote paths', async () => {
     const custom = join(tmpdir(), 'mio-custom-claude-config')
     const profile = join(tmpdir(), 'mio-separate-claude-profile')
     vi.stubEnv('CLAUDE_CONFIG_DIR', `  ${custom}  `)
@@ -37,9 +37,9 @@ describe('Claude hook default config directory resolution', () => {
     expect(getRemoteConfigPath('/remote/user')).toBe('/remote/user/.claude/settings.json')
 
     const service = { agent: 'claude' as const, settings: CLAUDE_HOOK_SETTINGS }
-    expect(refuseProfileAtDefaultHome(service, custom)?.state).toBe('error')
-    expect(refuseProfileAtDefaultHome(service, join(home, '.claude'))?.state).toBe('error')
-    expect(refuseProfileAtDefaultHome(service, profile)).toBeNull()
+    expect((await refuseProfileAtDefaultHome(service, custom))?.state).toBe('error')
+    expect((await refuseProfileAtDefaultHome(service, join(home, '.claude')))?.state).toBe('error')
+    expect(await refuseProfileAtDefaultHome(service, profile)).toBeNull()
   })
 
   it('expands leading tilde and rejects empty, whitespace, or relative overrides', () => {

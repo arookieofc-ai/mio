@@ -8,9 +8,11 @@ import type {
   AgentHookInstallStatus
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { buildStandardAgentHookScript } from '../agent-hooks/installation/scripts/standard-agent-hook-script'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   readTextFileRemote,
   writeTextFileRemoteAtomic
@@ -118,7 +120,7 @@ export class MuseHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getMuseConfigPath()
     const managedHooksPath = getMuseManagedHooksPath()
-    const source = readMuseSettingsSource(configPath)
+    const source = await readMuseSettingsSource(configPath)
     if (!source) {
       return {
         agent: 'muse',
@@ -144,7 +146,7 @@ export class MuseHookService {
   async install(): Promise<AgentHookInstallStatus> {
     const configPath = getMuseConfigPath()
     const managedHooksPath = getMuseManagedHooksPath()
-    const source = readMuseSettingsSource(configPath)
+    const source = await readMuseSettingsSource(configPath)
     if (!source) {
       return {
         agent: 'muse',
@@ -170,15 +172,15 @@ export class MuseHookService {
     const scriptPath = getMuseManagedScriptPath()
     const command = getMuseManagedCommand(scriptPath)
     // Publish script/hooks before settings can point at them.
-    writeManagedScript(scriptPath, getManagedScript())
-    writeHooksJson(
+    await restoreManagedScript(scriptPath, getManagedScript())
+    await writeHooksJsonAsync(
       managedHooksPath,
       { hooks: {} },
       {
         serialized: buildMuseManagedHooksFile(command)
       }
     )
-    writeHooksJson(configPath, source.config, {
+    await writeHooksJsonAsync(configPath, source.config, {
       serialized: serializeMuseSettings(source.text, managedHooksPath)
     })
     return await this.getStatus()
@@ -245,7 +247,7 @@ export class MuseHookService {
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getMuseConfigPath()
     const managedHooksPath = getMuseManagedHooksPath()
-    const source = readMuseSettingsSource(configPath)
+    const source = await readMuseSettingsSource(configPath)
     if (!source) {
       return {
         agent: 'muse',
@@ -258,7 +260,7 @@ export class MuseHookService {
     // Builds before the env-var cleanup dropped only the pointer; finish those too.
     const pointer = source.config.managed_hooks_path
     if (pointer === managedHooksPath || (pointer === undefined && hasMioEnvVars(source.config))) {
-      writeHooksJson(configPath, source.config, {
+      await writeHooksJsonAsync(configPath, source.config, {
         serialized: serializeMuseSettings(source.text, undefined)
       })
     }

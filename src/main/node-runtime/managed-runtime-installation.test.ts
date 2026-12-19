@@ -110,7 +110,7 @@ async function settled(subject: ManagedRuntimeInstallation) {
   return subject.status(false)
 }
 
-const launches = () => resolveInstalledRuntimeRelease(root, PINNED.pin).release
+const launches = async () => (await resolveInstalledRuntimeRelease(root, PINNED.pin)).release
 
 const recordFile = () => join(data, 'agent-runtimes', '.server-auto-update.json')
 
@@ -147,7 +147,7 @@ it('updates an older Mio install to the pinned release without a click', async (
   const state = await settled(subject)
   expect(state.operation?.phase).toBe('succeeded')
   expect(state).toMatchObject({ installedVersion: '1.5.2', installedCurrent: true })
-  expect(launches()).toMatchObject({ version: '1.5.2', current: true })
+  expect(await launches()).toMatchObject({ version: '1.5.2', current: true })
   expect(fetcher).toHaveBeenCalledTimes(1)
 })
 
@@ -212,7 +212,7 @@ it('keeps the older release on failure and backs off before retrying', async () 
   expect(failed.operation?.error).toMatch(/Couldn't download Server/)
   // Settings still offers Update on the copy chats keep running.
   expect(failed).toMatchObject({ installedVersion: '1.5.0', installedCurrent: false })
-  expect(launches()).toMatchObject({ version: '1.5.0', current: false })
+  expect(await launches()).toMatchObject({ version: '1.5.0', current: false })
   expect(await readdir(root)).toEqual(['1.5.0'])
 
   await subject.updateIfBehind()
@@ -243,7 +243,7 @@ it('honors the kill switch', async () => {
   const fetcher = serve()
   await installation(fetcher, { updatesEnabled: () => false }).updateIfBehind()
   expect(fetcher).not.toHaveBeenCalled()
-  expect(launches()).toMatchObject({ version: '1.5.0' })
+  expect(await launches()).toMatchObject({ version: '1.5.0' })
 })
 
 it('installs nothing where Mio has no release', async () => {
@@ -285,7 +285,7 @@ it('treats a Cancel of an automatic update as declining that release', async () 
   vi.setSystemTime(Date.now() + 48 * 60 * 60_000)
   await subject.updateIfBehind()
   expect(fetcher).toHaveBeenCalledTimes(1)
-  expect(launches()).toMatchObject({ version: '1.5.0' })
+  expect(await launches()).toMatchObject({ version: '1.5.0' })
 })
 
 it('keeps its backoff across host restarts, so a failing update is not fetched on every start', async () => {
@@ -387,7 +387,7 @@ it('stops a running automatic download when the kill switch is turned off, witho
   subject.stopAutoUpdate()
   held.release()
   expect((await settled(subject)).operation?.phase).toBe('cancelled')
-  expect(launches()).toMatchObject({ version: '1.5.0' })
+  expect(await launches()).toMatchObject({ version: '1.5.0' })
   // Turned back on, it is an ordinary retry, not a declined release.
   enabled = true
   vi.setSystemTime(Date.now() + 61 * 60_000)
@@ -632,7 +632,7 @@ describe('limits on automatic attempts', () => {
     expect(await checkStarts(installation(portal))).toBe(true)
     vi.setSystemTime(Date.now() + 61 * 60_000)
     expect(await checkStarts(installation(serve()))).toBe(true)
-    expect(launches()).toMatchObject({ version: '1.5.2', current: true })
+    expect(await launches()).toMatchObject({ version: '1.5.2', current: true })
   })
 
   const refusing = (failure: ManagedRuntimeStartFailure | null) =>
@@ -656,7 +656,7 @@ describe('limits on automatic attempts', () => {
     vi.setSystemTime(Date.now() + 30 * day)
     expect(await checkStarts(installation(fetcher, { runtime: probe }))).toBe(false)
     expect(fetcher).toHaveBeenCalledTimes(1)
-    expect(launches()).toMatchObject({ version: '1.5.0' })
+    expect(await launches()).toMatchObject({ version: '1.5.0' })
   })
 
   it('retries a probe that timed out, never started a process, or failed outside the release', async () => {

@@ -177,7 +177,7 @@ describe('Antigravity AI Vault session deletion', () => {
     expect([target.brainDir, target.transcriptPath].every(existsSync)).toBe(true)
   })
 
-  it('rejects traversal, undiscoverable paths, mismatched sessionId, and non-local hosts', () => {
+  it('rejects traversal, undiscoverable paths, mismatched sessionId, and non-local hosts', async () => {
     const brain = join(cliHomeOf(), 'brain')
     const cases = [
       ['../conversations/a.db', LOCAL_EXECUTION_HOST_ID, undefined, 'path-outside-known-roots'],
@@ -214,7 +214,7 @@ describe('Antigravity AI Vault session deletion', () => {
       ]
     ] as const
     for (const [rel, executionHostId, sessionId, reason] of cases) {
-      const res = validateAiVaultSessionDeleteTarget({
+      const res = await validateAiVaultSessionDeleteTarget({
         agent: 'antigravity',
         sessionId,
         filePath: join(brain, ...rel.split('/')),

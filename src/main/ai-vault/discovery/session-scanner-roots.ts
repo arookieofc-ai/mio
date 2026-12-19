@@ -85,15 +85,19 @@ export async function realDirAliases(dirs: readonly string[]): Promise<Map<strin
 }
 
 // Use these same roots for discovery, transcript path validation and native chat ID lookup.
-export function ompSessionsRootDirs(args: {
+export async function ompSessionsRootDirs(args: {
   ompSessionsDir?: string
   wslHomeDirs?: readonly string[]
-}): string[] {
+}): Promise<string[]> {
+  const [primaryDir, profileDirs] = await Promise.all([
+    resolveOmpSessionsDir({ sessionsDir: args.ompSessionsDir }),
+    // An explicit sessions dir pins one location.
+    args.ompSessionsDir === undefined ? ompProfileSessionsDirs() : Promise.resolve([])
+  ])
   return uniqueDirs(
     [
-      resolveOmpSessionsDir({ sessionsDir: args.ompSessionsDir }),
-      // An explicit sessions dir pins one location.
-      ...(args.ompSessionsDir === undefined ? ompProfileSessionsDirs() : []),
+      primaryDir,
+      ...profileDirs,
       ...wslHomeSessionDirs('omp', normalizedWslHomeDirs(args.wslHomeDirs))
     ]
       // Reject empty roots: normalizing OMP_CODING_AGENT_DIR=/ can otherwise allowlist the process cwd.

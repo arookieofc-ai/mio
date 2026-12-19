@@ -49,7 +49,7 @@ export async function downloadFileViaSystemSsh(
   const command = isWindows
     ? makeWindowsReadFileCommand(remotePath)
     : `cat ${quotePosixShell(remotePath)}`
-  const channel = spawnSystemSshCommand(target, command, {
+  const channel = await spawnSystemSshCommand(target, command, {
     wrapCommand: !isWindows,
     closeStdin: true,
     ...getSystemSshBuildArgsFromOperationOptions(options)
@@ -96,7 +96,7 @@ export async function writeBufferViaSystemSsh(
     return
   }
 
-  const channel = spawnSystemSshCommand(
+  const channel = await spawnSystemSshCommand(
     target,
     makePosixWriteFileCommand(remotePath, options),
     getSystemSshBuildArgsFromOperationOptions(options)
@@ -151,7 +151,7 @@ export async function uploadFileViaSystemSsh(
       return
     }
 
-    const channel = spawnSystemSshCommand(
+    const channel = await spawnSystemSshCommand(
       target,
       makePosixWriteFileCommand(remotePath, options),
       getSystemSshBuildArgsFromOperationOptions(options)

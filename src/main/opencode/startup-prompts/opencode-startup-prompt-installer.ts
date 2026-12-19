@@ -28,11 +28,11 @@ export function createOpenCodeStartupPromptInstaller(source: () => string): Open
 
 const installer = createOpenCodeStartupPromptInstaller(getOpenCodeStartupPromptSource)
 
-export function installOpenCodeStartupPromptForLaunch(
+export async function installOpenCodeStartupPromptForLaunch(
   env: Record<string, string>,
   restoreAfterShellStartup = true,
   sourceEnvironment: NodeJS.ProcessEnv = { ...process.env, ...env }
-): boolean {
+): Promise<boolean> {
   const nonce = env[OPENCODE_STARTUP_PROMPT_NONCE_ENV]
   if (!nonce || env.MIO_OPENCODE_PLUGIN_API !== 'v2') {
     return false
@@ -44,14 +44,14 @@ export function installOpenCodeStartupPromptForLaunch(
     env.MIO_OPENCODE_AGENT === 'opencode2' ? openCode2HookService : openCodeHookService
   const existing =
     env.OPENCODE_CONFIG_DIR && env.OPENCODE_CONFIG_DIR === env.MIO_OPENCODE_CONFIG_DIR
-      ? installer.installIntoSourceOverlay(env.OPENCODE_CONFIG_DIR, source, statusOwner)
+      ? await installer.installIntoSourceOverlay(env.OPENCODE_CONFIG_DIR, source, statusOwner)
       : 'unmatched'
   const overlay =
     existing === 'installed'
       ? env.OPENCODE_CONFIG_DIR
       : existing === 'failed'
         ? undefined
-        : installer.buildPtyEnv(nonce, source).OPENCODE_CONFIG_DIR
+        : (await installer.buildPtyEnv(nonce, source)).OPENCODE_CONFIG_DIR
   if (
     !overlay ||
     !isOverlayOpenCodePluginCurrent(
@@ -79,8 +79,13 @@ export function installOpenCodeStartupPromptForLaunch(
   return true
 }
 
-export function ensureOpenCodeStartupPromptForLaunch(env: Record<string, string>): void {
-  if (env[OPENCODE_STARTUP_PROMPT_NONCE_ENV] && !installOpenCodeStartupPromptForLaunch(env)) {
+export async function ensureOpenCodeStartupPromptForLaunch(
+  env: Record<string, string>
+): Promise<void> {
+  if (
+    env[OPENCODE_STARTUP_PROMPT_NONCE_ENV] &&
+    !(await installOpenCodeStartupPromptForLaunch(env))
+  ) {
     throw new Error('Cannot prepare OpenCode startup prompt; launch was canceled.')
   }
 }

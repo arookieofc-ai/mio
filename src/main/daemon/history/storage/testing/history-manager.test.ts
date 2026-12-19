@@ -146,7 +146,7 @@ describe('HistoryManager', () => {
       })
 
       expect(mgr.isSessionDisabled(sessionId)).toBe(true)
-      expect(hasTerminalHistoryRecoveryProtection(dir, sessionId)).toBe(true)
+      expect(await hasTerminalHistoryRecoveryProtection(dir, sessionId)).toBe(true)
       expect(existsSync(sessionPath(dir, sessionId, 'checkpoint.json'))).toBe(true)
     })
 
@@ -164,11 +164,11 @@ describe('HistoryManager', () => {
       })
       const relaunched = new HistoryManager(dir)
       const verifiedFreeze = await relaunched.freezeForRecovery(sessionId)
-      relaunched.registerWriter(sessionId, verifiedFreeze)
+      await relaunched.registerWriter(sessionId, verifiedFreeze)
 
       await relaunched.checkpoint(sessionId, makeSnapshot({ snapshotAnsi: 'verified recovery' }))
 
-      expect(hasTerminalHistoryRecoveryProtection(dir, sessionId)).toBe(true)
+      expect(await hasTerminalHistoryRecoveryProtection(dir, sessionId)).toBe(true)
       expect(relaunched.hasWriter(sessionId)).toBe(false)
       expect(relaunched.isSessionDisabled(sessionId)).toBe(true)
     })
@@ -185,7 +185,7 @@ describe('HistoryManager', () => {
       })
       mgr.suspendSession(sessionId)
 
-      mgr.registerWriter(sessionId, recoveryFreeze)
+      await mgr.registerWriter(sessionId, recoveryFreeze)
 
       expect(mgr.isSessionDisabled(sessionId)).toBe(true)
     })
@@ -343,14 +343,14 @@ describe('HistoryManager', () => {
       const closePromise = mgr.closeSession(sessionId, 0)
       await Promise.all([probePromise, closePromise])
 
-      const afterRace = mgr.readMeta(sessionId)
+      const afterRace = await mgr.readMeta(sessionId)
       expect(afterRace?.endedAt).not.toBeNull()
       expect(afterRace?.exitCode).toBe(0)
       expect(afterRace?.lastProbedCwd).toBe('/alpha/sub')
 
       const sessionDir = join(dir, getHistorySessionDirName(sessionId))
       await updateTerminalHistoryProbedCwd(sessionDir, '/alpha/late')
-      const afterLateProbe = mgr.readMeta(sessionId)
+      const afterLateProbe = await mgr.readMeta(sessionId)
       expect(afterLateProbe?.endedAt).not.toBeNull()
       expect(afterLateProbe?.exitCode).toBe(0)
       expect(afterLateProbe?.lastProbedCwd).toBe('/alpha/sub')

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { access, stat } from 'node:fs/promises'
+import { access, opendir, stat } from 'node:fs/promises'
 import type { TerminalCheckpointFile } from '../../protocol/daemon-checkpoint-file'
 import { getHistorySessionDirName } from '../storage/history-paths'
 import { decodeTerminalHistoryLog, LOG_HEADER_BYTES } from '../storage/terminal-history-log'
@@ -34,7 +34,6 @@ import {
 } from './terminal-history-cold-restore-info'
 import { readTerminalHistoryCheckpoint } from './terminal-history-checkpoint-reader'
 import { isValidTerminalHistorySize } from './terminal-history-dimensions'
-import { openDirectorySync, type DirectoryHandle } from '../../../../shared/open-directory'
 
 export type RestorableHistoryProbe =
   | { status: 'none' }
@@ -52,11 +51,11 @@ export class HistoryReader {
   }
 
   // Check small metadata before paying for checkpoint parsing and log replay.
-  probeRestorableHistory(sessionId: string): RestorableHistoryProbe {
-    if (hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
+  async probeRestorableHistory(sessionId: string): Promise<RestorableHistoryProbe> {
+    if (await hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
       return { status: 'unreadable', sessionId }
     }
-    const metaRead = this.readMetaState(sessionId)
+    const metaRead = await this.readMetaState(sessionId)
     if (metaRead.status === 'unreadable') {
       return { status: 'unreadable', sessionId }
     }
@@ -66,8 +65,8 @@ export class HistoryReader {
     return { status: 'restorable', sessionId }
   }
 
-  hasRestorableHistory(sessionId: string): boolean {
-    return this.probeRestorableHistory(sessionId).status !== 'none'
+  async hasRestorableHistory(sessionId: string): Promise<boolean> {
+    return (await this.probeRestorableHistory(sessionId)).status !== 'none'
   }
 
   async detectColdRestore(
@@ -82,10 +81,10 @@ export class HistoryReader {
     sessionId: string,
     opts?: { ignoreCleanEnd?: boolean; wslDistro?: string }
   ): Promise<ColdRestoreDetection> {
-    if (hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
+    if (await hasTerminalHistoryRecoveryProtection(this.basePath, sessionId)) {
       return { status: 'unreadable', sessionId }
     }
-    const metaRead = this.readMetaState(sessionId)
+    const metaRead = await this.readMetaState(sessionId)
     if (metaRead.status === 'missing') {
       return { status: 'none' }
     }
@@ -156,22 +155,21 @@ export class HistoryReader {
     }
   }
 
-  listRestorable(): string[] {
-    let directory: DirectoryHandle
+  async listRestorable(): Promise<string[]> {
+    let directory: Awaited<ReturnType<typeof opendir>>
     try {
-      directory = openDirectorySync(this.basePath)
+      directory = await opendir(this.basePath)
     } catch {
       return []
     }
 
-    const sessions = function* (
-      reader: HistoryReader
-    ): Generator<RestorableTerminalHistorySession> {
-      let order = 0
+    const sessions: RestorableTerminalHistorySession[] = []
+    let order = 0
+    try {
       while (true) {
-        const entry = directory.readSync()
+        const entry = await directory.read()
         if (!entry) {
-          return
+          break
         }
         if (!entry.isDirectory()) {
           continue
@@ -188,26 +186,23 @@ export class HistoryReader {
         } catch {
           continue
         }
-        const meta = reader.readMeta(sessionId)
+        const meta = await this.readMeta(sessionId)
         if (meta && meta.endedAt === null) {
           const parsedStartedAt = Date.parse(meta.startedAt)
-          yield {
+          sessions.push({
             sessionId,
             startedAtMs: Number.isFinite(parsedStartedAt) ? parsedStartedAt : 0,
             order
-          }
+          })
           order += 1
         }
       }
-    }
-
-    try {
-      return retainNewestRestorableTerminalHistorySessions(sessions(this))
+      return retainNewestRestorableTerminalHistorySessions(sessions)
     } catch {
       return []
     } finally {
       try {
-        directory.closeSync()
+        await directory.close()
       } catch {
         // Best effort after a directory read failure.
       }
@@ -318,12 +313,12 @@ export class HistoryReader {
     }
   }
 
-  private readMeta(sessionId: string): SessionMeta | null {
-    const metaRead = this.readMetaState(sessionId)
+  private async readMeta(sessionId: string): Promise<SessionMeta | null> {
+    const metaRead = await this.readMetaState(sessionId)
     return metaRead.status === 'readable' ? metaRead.meta : null
   }
 
-  private readMetaState(sessionId: string): SessionMetaRead {
+  private readMetaState(sessionId: string): Promise<SessionMetaRead> {
     return readTerminalHistoryMeta(this.basePath, sessionId)
   }
 }

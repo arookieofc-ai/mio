@@ -7,16 +7,14 @@ import {
   withoutOwnedBinding
 } from './agent-view-binding-plan'
 import { dirname, join, posix } from 'node:path'
-import { rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import type { SFTPWrapper } from 'ssh2'
-import { writeHooksJson } from '../../agent-hooks/installation/configuration/hooks-json-write'
 import type { HooksConfig } from '../../agent-hooks/installation/configuration/hook-config-schema'
 import {
-  readHooksJson,
+  readHooksJsonAsync,
   parseHooksJsonText,
-  readHooksJsonWithRaw
+  readHooksJsonWithRawAsync
 } from '../../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJsonAsync } from '../../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
@@ -33,55 +31,57 @@ import { renamePlain } from '../../agent-hooks/installation/remote/hook-sftp-ope
 import { CLAUDE_AGENT_VIEW_PLUGIN } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 
 // Called only after the user opts in; a surviving marker remembers deletions and edited chords.
-export function installClaudeAgentView(configPath: string): boolean {
+export async function installClaudeAgentView(configPath: string): Promise<boolean> {
   const configDir = dirname(configPath)
   const keybindings = join(configDir, 'keybindings.json')
-  const { raw } = readHooksJsonWithRaw(keybindings)
-  const config = raw === null ? readHooksJson(keybindings) : parseClaudeAgentViewBindings(raw)
+  const { raw } = await readHooksJsonWithRawAsync(keybindings)
+  const config =
+    raw === null ? await readHooksJsonAsync(keybindings) : parseClaudeAgentViewBindings(raw)
   if (!config) {
     return false
   }
   const marker = join(configDir, markerName)
   const legacyRoot = join(configDir, 'skills', CLAUDE_AGENT_VIEW_PLUGIN)
-  const legacy = readHooksJson(join(legacyRoot, '.claude-plugin', 'mio-managed.json'))
+  const legacy = await readHooksJsonAsync(join(legacyRoot, '.claude-plugin', 'mio-managed.json'))
   if (legacy?.owner === ownership.owner) {
-    writeHooksJson(marker, { ...legacy, setup: 'attempted' })
-    rmSync(legacyRoot, { recursive: true, force: true })
+    await writeHooksJsonAsync(marker, { ...legacy, setup: 'attempted' })
+    await rm(legacyRoot, { recursive: true, force: true })
     return claudeAgentViewChord(raw ?? '') !== undefined
   }
-  const markerSnapshot = readHooksJsonWithRaw(marker)
+  const markerSnapshot = await readHooksJsonWithRawAsync(marker)
   const previous = markerSnapshot.raw === null ? undefined : markerSnapshot.config
   const plan = planClaudeAgentViewInstall(raw, config, previous)
   if (plan.marker) {
-    writeHooksJson(marker, plan.marker)
-    writeHooksJson(keybindings, plan.config, {
+    await writeHooksJsonAsync(marker, plan.marker)
+    await writeHooksJsonAsync(keybindings, plan.config, {
       serialized: serializeClaudeAgentViewBindings(raw, plan.config)
     })
   }
   return plan.supported
 }
 
-export function removeClaudeAgentView(configPath: string): void {
+export async function removeClaudeAgentView(configPath: string): Promise<void> {
   const configDir = dirname(configPath)
   const root = join(configDir, 'skills', CLAUDE_AGENT_VIEW_PLUGIN)
-  const legacy = readHooksJson(join(root, '.claude-plugin', 'mio-managed.json'))
+  const legacy = await readHooksJsonAsync(join(root, '.claude-plugin', 'mio-managed.json'))
   const markerPath = join(configDir, markerName)
-  const marker = legacy?.owner === ownership.owner ? legacy : readHooksJson(markerPath)
+  const marker = legacy?.owner === ownership.owner ? legacy : await readHooksJsonAsync(markerPath)
   if (marker?.owner !== ownership.owner) {
     return
   }
   const keybindings = join(configDir, 'keybindings.json')
-  const { raw } = readHooksJsonWithRaw(keybindings)
-  const config = raw === null ? readHooksJson(keybindings) : parseClaudeAgentViewBindings(raw)
+  const { raw } = await readHooksJsonWithRawAsync(keybindings)
+  const config =
+    raw === null ? await readHooksJsonAsync(keybindings) : parseClaudeAgentViewBindings(raw)
   const plan = planClaudeAgentViewDisable(config, marker)
-  writeHooksJson(markerPath, plan.marker)
+  await writeHooksJsonAsync(markerPath, plan.marker)
   if (plan.config && JSON.stringify(config) !== JSON.stringify(plan.config)) {
-    writeHooksJson(keybindings, plan.config, {
+    await writeHooksJsonAsync(keybindings, plan.config, {
       serialized: serializeClaudeAgentViewBindings(raw, plan.config)
     })
   }
   if (legacy?.owner === ownership.owner) {
-    rmSync(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true })
   }
 }
 

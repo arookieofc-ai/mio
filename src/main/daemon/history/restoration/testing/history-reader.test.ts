@@ -94,7 +94,7 @@ describe('HistoryReader', () => {
       writeFileSync(join(sessionDir, 'meta.json'), metadata)
       writeFileSync(join(sessionDir, 'checkpoint.json'), JSON.stringify(makeCheckpoint()))
 
-      expect(reader.probeRestorableHistory('invalid-meta')).toEqual({
+      expect(await reader.probeRestorableHistory('invalid-meta')).toEqual({
         status: 'unreadable',
         sessionId: 'invalid-meta'
       })
@@ -267,20 +267,20 @@ describe('HistoryReader', () => {
   })
 
   describe('listRestorable', () => {
-    it('returns decoded session ids for encoded on-disk directories', () => {
+    it('returns decoded session ids for encoded on-disk directories', async () => {
       const sessionId = 'repo-1::C:/Users/dev/feature'
       writeSessionWithScrollback(dir, sessionId, makeMeta(), 'data')
 
-      expect(reader.listRestorable()).toEqual([sessionId])
+      expect(await reader.listRestorable()).toEqual([sessionId])
     })
 
-    it('does not enumerate quarantined bundle metadata as live sessions', () => {
+    it('does not enumerate quarantined bundle metadata as live sessions', async () => {
       writeSessionWithScrollback(dir, 'alive', makeMeta(), 'data')
       const quarantined = join(dir, '.recovery-quarantine', 'owner', 'bundle')
       mkdirSync(quarantined, { recursive: true })
       writeFileSync(join(quarantined, 'meta.json'), JSON.stringify(makeMeta()))
 
-      expect(reader.listRestorable()).toEqual(['alive'])
+      expect(await reader.listRestorable()).toEqual(['alive'])
     })
   })
 })

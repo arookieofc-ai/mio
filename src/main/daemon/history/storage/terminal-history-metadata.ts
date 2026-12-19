@@ -1,15 +1,14 @@
-import { promises as fsPromises, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
-import {
-  durableWriteTempPath,
-  writeFileDurableIfCurrent
-} from '../../../filesystem/durable-file-write'
+import { writeFileAtomicallyAsync } from '../../../filesystem/atomic-file-publication-async'
 import { getHistorySessionDirName } from './history-paths'
 import { isValidTerminalHistorySize } from '../restoration/terminal-history-dimensions'
-import { readTerminalHistoryJson } from './terminal-history-file-reader'
+import { readTerminalHistoryJsonAsync } from './terminal-history-file-reader'
 import { TERMINAL_HISTORY_META_MAX_BYTES } from './terminal-history-file-limits'
-import { PRIVATE_FILE_MODE } from '../../endpoint/publication/daemon-private-file-modes'
+import {
+  PRIVATE_FILE_MODE,
+  tightenPathModeAsync
+} from '../../endpoint/publication/daemon-private-file-modes'
 
 export type SessionMeta = {
   cwd: string
@@ -29,10 +28,16 @@ export type SessionMetaRead =
   | { status: 'readable'; meta: SessionMeta }
   | { status: 'unreadable' }
 
-export function readTerminalHistoryMeta(basePath: string, sessionId: string): SessionMetaRead {
+export async function readTerminalHistoryMeta(
+  basePath: string,
+  sessionId: string
+): Promise<SessionMetaRead> {
   const metaPath = join(basePath, getHistorySessionDirName(sessionId), 'meta.json')
   try {
-    const meta = readTerminalHistoryJson<unknown>(metaPath, TERMINAL_HISTORY_META_MAX_BYTES)
+    const meta = await readTerminalHistoryJsonAsync<unknown>(
+      metaPath,
+      TERMINAL_HISTORY_META_MAX_BYTES
+    )
     return isSessionMeta(meta) ? { status: 'readable', meta } : { status: 'unreadable' }
   } catch (err) {
     if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'ENOENT') {
@@ -42,9 +47,9 @@ export function readTerminalHistoryMeta(basePath: string, sessionId: string): Se
   }
 }
 
-export function readTerminalHistoryMetaFromDir(dir: string): SessionMeta | null {
+export async function readTerminalHistoryMetaFromDir(dir: string): Promise<SessionMeta | null> {
   try {
-    return JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf-8'))
+    return JSON.parse(await readFile(join(dir, 'meta.json'), 'utf-8'))
   } catch {
     return null
   }
@@ -66,95 +71,89 @@ export function newTerminalHistoryMeta(
   }
 }
 
-/** Restamps the model a fresh log is recorded against; null drops it (an older daemon). */
-export function stampTerminalHistoryResizeModel(dir: string, resizeModel: string | null): void {
-  const meta = readTerminalHistoryMetaFromDir(dir)
-  if (!meta || meta.resizeModel === (resizeModel ?? undefined)) {
-    return
-  }
-  const { resizeModel: _previous, ...rest } = meta
-  writeTerminalHistoryMeta(dir, resizeModel ? { ...rest, resizeModel } : rest)
+const metaWriteQueueByDir = new Map<string, Promise<void>>()
+
+function enqueueMetaWrite(dir: string, work: () => Promise<void>): Promise<void> {
+  const previous = metaWriteQueueByDir.get(dir) ?? Promise.resolve()
+  const next = previous.then(work)
+  const settled = next
+    .catch(() => {})
+    .finally(() => {
+      if (metaWriteQueueByDir.get(dir) === settled) {
+        metaWriteQueueByDir.delete(dir)
+      }
+    })
+  metaWriteQueueByDir.set(dir, settled)
+  return next
 }
 
-const probedCwdQueueByDir = new Map<string, Promise<void>>()
-const latestSyncMetaByDir = new Map<string, SessionMeta>()
-
-export function writeTerminalHistoryMeta(dir: string, meta: SessionMeta): void {
+async function writeMetaFile(dir: string, meta: SessionMeta): Promise<void> {
   const metaPath = join(dir, 'meta.json')
   // A write that stops partway (full disk, crash) leaves truncated JSON that reads back unreadable.
-  writeFileAtomically(metaPath, JSON.stringify(meta, null, 2), { mode: PRIVATE_FILE_MODE })
-  if (probedCwdQueueByDir.has(dir)) {
-    latestSyncMetaByDir.set(dir, { ...meta })
-  }
+  await writeFileAtomicallyAsync(metaPath, JSON.stringify(meta, null, 2), {
+    mode: PRIVATE_FILE_MODE
+  })
+  // Creation modes do not tighten existing files from older daemons.
+  await tightenPathModeAsync(metaPath, PRIVATE_FILE_MODE)
 }
 
-export function updateTerminalHistoryMeta(dir: string, updates: Partial<SessionMeta>): void {
-  const meta = readTerminalHistoryMetaFromDir(dir)
-  if (!meta) {
-    return
-  }
-  Object.assign(meta, updates)
-  writeTerminalHistoryMeta(dir, meta)
+/** Restamps the model a fresh log is recorded against; null drops it (an older daemon). */
+export function stampTerminalHistoryResizeModel(
+  dir: string,
+  resizeModel: string | null
+): Promise<void> {
+  return enqueueMetaWrite(dir, async () => {
+    const meta = await readTerminalHistoryMetaFromDir(dir)
+    if (!meta || meta.resizeModel === (resizeModel ?? undefined)) {
+      return
+    }
+    const { resizeModel: _previous, ...rest } = meta
+    await writeMetaFile(dir, resizeModel ? { ...rest, resizeModel } : rest)
+  })
+}
+
+export function writeTerminalHistoryMeta(dir: string, meta: SessionMeta): Promise<void> {
+  return enqueueMetaWrite(dir, () => writeMetaFile(dir, meta))
+}
+
+export function updateTerminalHistoryMeta(
+  dir: string,
+  updates: Partial<SessionMeta>
+): Promise<void> {
+  return enqueueMetaWrite(dir, async () => {
+    const meta = await readTerminalHistoryMetaFromDir(dir)
+    if (!meta) {
+      return
+    }
+    Object.assign(meta, updates)
+    await writeMetaFile(dir, meta)
+  })
 }
 
 export function updateTerminalHistoryProbedCwd(dir: string, cwd: string | null): Promise<void> {
-  const previous = probedCwdQueueByDir.get(dir) ?? Promise.resolve()
-  const next = previous.catch(() => {}).then(() => applyProbedCwdUpdate(dir, cwd))
-  probedCwdQueueByDir.set(dir, next)
-  return next.finally(() => {
-    if (probedCwdQueueByDir.get(dir) === next) {
-      probedCwdQueueByDir.delete(dir)
-      latestSyncMetaByDir.delete(dir)
-    }
-  })
+  return enqueueMetaWrite(dir, () => applyProbedCwdUpdate(dir, cwd))
 }
 
 async function applyProbedCwdUpdate(dir: string, cwd: string | null): Promise<void> {
   const metaPath = join(dir, 'meta.json')
-  for (let attempt = 0; attempt < 3; attempt++) {
-    let snapshot = latestSyncMetaByDir.get(dir)
-    const isCurrent = (): boolean => latestSyncMetaByDir.get(dir) === snapshot
-    let meta: SessionMeta
-    try {
-      meta = JSON.parse(await fsPromises.readFile(metaPath, 'utf-8'))
-    } catch {
-      return
-    }
-    if (!isCurrent()) {
-      continue
-    }
-    if (cwd === null) {
-      if (meta.lastProbedCwd === undefined) {
-        return
-      }
-      delete meta.lastProbedCwd
-    } else {
-      if (meta.endedAt !== null || meta.lastProbedCwd === cwd) {
-        return
-      }
-      meta.lastProbedCwd = cwd
-    }
-    const publish = (next: SessionMeta): Promise<boolean> =>
-      writeFileDurableIfCurrent(
-        durableWriteTempPath(metaPath),
-        metaPath,
-        JSON.stringify(next, null, 2),
-        isCurrent,
-        PRIVATE_FILE_MODE
-      )
-    let published = await publish(meta)
-    if (isCurrent()) {
-      return
-    }
-    // An exit or resize can land while rename is in flight. Restore the latest snapshot first.
-    while (published && !isCurrent()) {
-      snapshot = latestSyncMetaByDir.get(dir)
-      if (!snapshot) {
-        return
-      }
-      published = await publish(snapshot)
-    }
+  let meta: SessionMeta
+  try {
+    meta = JSON.parse(await readFile(metaPath, 'utf-8'))
+  } catch {
+    return
   }
+  if (cwd === null) {
+    if (meta.lastProbedCwd === undefined) {
+      return
+    }
+    const { lastProbedCwd: _previous, ...rest } = meta
+    await writeMetaFile(dir, rest)
+    return
+  }
+  if (meta.endedAt !== null || meta.lastProbedCwd === cwd) {
+    return
+  }
+  await writeMetaFile(dir, { ...meta, lastProbedCwd: cwd })
 }
 
 function isSessionMeta(value: unknown): value is SessionMeta {

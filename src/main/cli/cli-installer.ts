@@ -17,16 +17,16 @@ import { CliPathRegistration } from './command-paths/cli-path-registration'
 import { removeLinuxBareMioDispatcher } from './launchers/linux-bare-mio-dispatcher'
 
 export class CliInstaller extends CliPathRegistration {
-  isAppImageRegistrationOwnedBySibling(status: CliInstallStatus): boolean {
+  async isAppImageRegistrationOwnedBySibling(status: CliInstallStatus): Promise<boolean> {
     if (
       status.currentTarget !== status.launcherPath ||
-      !isAppImageStableLauncherReady(this.appImageCacheRootPath)
+      !(await isAppImageStableLauncherReady(this.appImageCacheRootPath))
     ) {
       return false
     }
-    const extractionOptions = this.appImageExtractionOptions()
+    const extractionOptions = await this.appImageExtractionOptions()
     return Boolean(
-      extractionOptions && isAppImageInstalledLauncherOwnedBySibling(extractionOptions)
+      extractionOptions && (await isAppImageInstalledLauncherOwnedBySibling(extractionOptions))
     )
   }
 
@@ -51,10 +51,11 @@ export class CliInstaller extends CliPathRegistration {
 
     const launcherPath = await this.resolveLauncherPath()
     if (!launcherPath) {
-      const detail = this.hasUnverifiedAppImageRuntime
+      const { appImagePath, hasUnverifiedAppImageRuntime } = await this.resolveAppImageRuntime()
+      const detail = hasUnverifiedAppImageRuntime
         ? 'Mio could not verify the inherited AppImage runtime identity, so CLI registration is unavailable.'
-        : this.isLinuxAppImage() && this.appImagePath
-          ? `The AppImage file at ${this.appImagePath} is missing. Move it back or re-run CLI registration from the current AppImage location.`
+        : (await this.isLinuxAppImage()) && appImagePath
+          ? `The AppImage file at ${appImagePath} is missing. Move it back or re-run CLI registration from the current AppImage location.`
           : this.isPackaged
             ? 'The bundled CLI launcher is missing from this Mio build.'
             : 'Development mode uses a generated launcher for validation only.'
@@ -87,11 +88,11 @@ export class CliInstaller extends CliPathRegistration {
       spec.installMethod === 'symlink'
         ? await this.inspectSymlink(spec.commandPath, launcherPath)
         : await this.inspectWindowsWrapper(spec.commandPath, launcherPath)
-    const extractionOptions = this.appImageExtractionOptions()
+    const extractionOptions = await this.appImageExtractionOptions()
     const baseStatus =
       inspectedStatus.state === 'installed' &&
       extractionOptions &&
-      !isAppImageInstalledLauncherCurrent(extractionOptions)
+      !(await isAppImageInstalledLauncherCurrent(extractionOptions))
         ? {
             ...inspectedStatus,
             state: 'stale' as const,
@@ -149,7 +150,7 @@ export class CliInstaller extends CliPathRegistration {
     if (extractedRoot) {
       await pruneAppImageExtractedRoots(
         extractedRoot.rootPath,
-        this.legacyAppImageNamespacePath() ?? undefined
+        (await this.legacyAppImageNamespacePath()) ?? undefined
       )
     }
 
@@ -185,7 +186,7 @@ export class CliInstaller extends CliPathRegistration {
       throw new Error(`Refusing to remove a command not owned by Mio at ${status.commandPath}.`)
     }
 
-    if (status.state === 'stale' && this.isAppImageRegistrationOwnedBySibling(status)) {
+    if (status.state === 'stale' && (await this.isAppImageRegistrationOwnedBySibling(status))) {
       await this.removeLinuxAppImagePayloads()
       return this.getStatus()
     }
@@ -220,20 +221,20 @@ export class CliInstaller extends CliPathRegistration {
   }
 
   private async removeLinuxAppImagePayloads(): Promise<void> {
-    const extractionOptions = this.appImageExtractionOptions()
-    if (this.isLinuxAppImage() && extractionOptions) {
+    const extractionOptions = await this.appImageExtractionOptions()
+    if ((await this.isLinuxAppImage()) && extractionOptions) {
       await removeAppImageInstalledPayloads(resolveAppImageNamespacePath(extractionOptions))
       await removeAppImageInstalledPayloads(resolveLegacyAppImageNamespacePath(extractionOptions))
     }
   }
 
-  private legacyAppImageNamespacePath(): string | null {
-    const extractionOptions = this.appImageExtractionOptions()
+  private async legacyAppImageNamespacePath(): Promise<string | null> {
+    const extractionOptions = await this.appImageExtractionOptions()
     return extractionOptions ? resolveLegacyAppImageNamespacePath(extractionOptions) : null
   }
 
-  private runAppImageRegistrationOperation<T>(operation: () => Promise<T>): Promise<T> {
-    return this.isLinuxAppImage()
+  private async runAppImageRegistrationOperation<T>(operation: () => Promise<T>): Promise<T> {
+    return (await this.isLinuxAppImage())
       ? withAppImageRegistrationLock(this.appImageCacheRootPath, operation, {
           deadlineAt: this.appImageDeadlineAt
         })

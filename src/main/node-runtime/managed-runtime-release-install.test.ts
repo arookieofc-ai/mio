@@ -101,7 +101,7 @@ it('publishes on Windows once a scanner releases the just-run copy', async () =>
   Object.defineProperty(process, 'platform', { value: 'win32' })
   locked.renames = 10
   await install()
-  expect(resolveInstalledRuntimeRelease(root, pin).release?.current).toBe(true)
+  expect((await resolveInstalledRuntimeRelease(root, pin)).release?.current).toBe(true)
   expect(await readdir(root)).toEqual(['1.5.2'])
 })
 
