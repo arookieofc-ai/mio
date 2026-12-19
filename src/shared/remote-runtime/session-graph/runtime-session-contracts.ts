@@ -42,15 +42,14 @@ export const BROWSER_UNAVAILABLE_ERROR_CODE = 'browser_unavailable' as const
 // Render actionable per-cause messages host-side so older clients can display reasons they cannot decode.
 const BROWSER_UNAVAILABLE_MESSAGES: Record<RuntimeBrowserUnavailableReason, string> = {
   unconfigured:
-    'Browser automation has no backend on this host. Install the Mio desktop app, or set MIO_BROWSER_EXECUTABLE to a Chromium executable.',
+    'Browser automation has no backend on this host. Install Ego Lite on Windows or macOS, or set MIO_BROWSER_EXECUTABLE to a Chromium executable.',
   driver_missing:
-    'MIO_BROWSER_EXECUTABLE is set, but the bundled agent-browser driver is missing or not executable on this host, so Chromium cannot be driven.',
+    'The bundled agent-browser driver is missing or not executable on this host, so Chromium cannot be driven.',
   executable_not_found: 'MIO_BROWSER_EXECUTABLE points at a path that does not exist.',
   executable_not_executable:
     'MIO_BROWSER_EXECUTABLE points at a file that is not executable by this host.',
   electron_start_failed: 'The installed Electron browser provider failed to start.',
-  chromium_start_failed:
-    'The Chromium browser provider named by MIO_BROWSER_EXECUTABLE failed to start.',
+  chromium_start_failed: 'The selected Chromium browser failed to start.',
   provider_unhealthy: 'The browser provider started but is no longer answering health checks.',
   desktop_window_unavailable:
     'Browser automation on this host needs a desktop window, and none is available.',
