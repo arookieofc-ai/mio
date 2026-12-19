@@ -149,9 +149,15 @@ export function createBotTurnContext(
       const rules = firstRun.rules(stored.botId, sessionId)
       const skillsNow = skillsUpdate(entry)
       const text = [rules, skillsNow?.text, unanswered?.text].filter(Boolean)
-      const taken = withNoteGiven(unanswered, () =>
-        skillsNow ? update(sessionId, { skills: skillsNow.skills }) : undefined
-      )
+      const taken = withNoteGiven(unanswered, () => {
+        if (!rules && !skillsNow) {
+          return undefined
+        }
+        update(sessionId, {
+          ...(rules ? { firstRunRulesGiven: true } : {}),
+          ...(skillsNow ? { skills: skillsNow.skills } : {})
+        })
+      })
       const plan = text.length === 0 ? null : { text: text.join('\n\n'), given: taken }
       return withMioRules(sessionId, entry, held, plan)
     },
@@ -212,6 +218,7 @@ export function createBotTurnContext(
             memoryText: botMemoryKnown(entry.memoryText, files.memory),
             memoryRecord,
             topics,
+            ...(rules ? { firstRunRulesGiven: true } : {}),
             ...(recent ? { recentChats: recent.key } : {}),
             ...(skillsNow ? { skills: skillsNow.skills } : {})
           })
@@ -243,7 +250,7 @@ export function createBotTurnContext(
             const { items } = journal
             const turn = since === null ? items : items.filter((item) => item.sequence > since)
             // That turn's own opener: rows written since, such as a next turn's, are not this end's.
-            if (ownerOpened(journal, turnId)) {
+            if (ownerOpened(journal, turnId) && (given.get(sessionId) ?? entry).firstRunRulesGiven) {
               firstRun.ownerTurnEnded(entry.botId, sessionId)
             }
             // The other conversations, read only when this end can take a fact into the shared
