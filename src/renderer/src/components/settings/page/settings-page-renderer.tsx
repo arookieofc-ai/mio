@@ -214,7 +214,7 @@ export function renderSettingsPage(
                   {renderAdvancedSettingsSection(context, t)}
                   {renderDevSettingsSection(context, t)}
                   {renderExperimentalSettingsSection(context, t)}
-                  {renderPluginsSettingsSection(context)}
+                  {renderPluginsSettingsSection(context, t)}
                   {renderProjectSettingsSections(context, t)}
                 </ActiveSettingsSectionProvider>
               </SettingsContentScrollElementProvider>

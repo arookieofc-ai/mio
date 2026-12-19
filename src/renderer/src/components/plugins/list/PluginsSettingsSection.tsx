@@ -30,6 +30,8 @@ type PluginsSettingsSectionProps = {
   mounted: boolean
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
+  /** The paired server Settings is scoped to while this pane still manages local plugins. */
+  localOnlyHostName?: string | null
   /** Renders the same content as the app rail's Plugins page instead of a Settings pane. */
   railPage?: { onClose: () => void }
 }
@@ -43,6 +45,7 @@ export function PluginsSettingsSection({
   mounted,
   settings,
   updateSettings,
+  localOnlyHostName,
   railPage
 }: PluginsSettingsSectionProps): React.JSX.Element {
   const t = useTranslate()
@@ -420,6 +423,7 @@ export function PluginsSettingsSection({
   return (
     <PluginsSectionFrame
       railPage={railPage}
+      localOnlyHostName={localOnlyHostName}
       page={page}
       featureEnabled={featureEnabled}
       count={featureEnabled && !loading && !error ? plugins.length : null}
