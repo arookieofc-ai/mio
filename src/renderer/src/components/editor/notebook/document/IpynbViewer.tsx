@@ -117,6 +117,7 @@ export default function IpynbViewer({
     onDeactivateEditor: deactivateEditor
   })
   const execution = useIpynbCellExecution({
+    notebook: parsed.notebook,
     filePath,
     worktreeId,
     rootPath,
