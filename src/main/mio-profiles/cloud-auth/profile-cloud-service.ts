@@ -190,35 +190,35 @@ export async function signOutCurrentMioProfile(
 
 export async function createCloudLinkedMioProfile(
   userDataPath: string,
-  args: CreateCloudLinkedMioProfileArgs
+  args: CreateCloudLinkedMioProfileArgs,
+  initialize?: (profileId: string) => void | Promise<void>
 ): Promise<CreateCloudLinkedMioProfileResult> {
   const active = ensureActiveMioProfile(userDataPath)
   const currentAuth = () => getCurrentMioProfileAuthStatus(userDataPath)
-  if (isMioCloudDevAuthEnabled()) {
-    const result = createDevCloudLinkedMioProfile(active, userDataPath, args)
-    if (result.status !== 'created') {
+  try {
+    if (isMioCloudDevAuthEnabled()) {
+      const result = await createDevCloudLinkedMioProfile(active, userDataPath, args, initialize)
+      if (result.status !== 'created') {
+        return {
+          status: 'reconnect-required',
+          auth: getMioProfileAuthStatusFromProfile(active, userDataPath)
+        }
+      }
       return {
-        status: 'reconnect-required',
+        status: 'created',
+        auth: currentAuth(),
+        ...result.list
+      }
+    }
+
+    const configState = getMioCloudAuthConfig()
+    if (!configState.configured) {
+      return {
+        status: 'unconfigured',
         auth: getMioProfileAuthStatusFromProfile(active, userDataPath)
       }
     }
-    return {
-      status: 'created',
-      auth: currentAuth(),
-      activeProfileId: result.list.activeProfileId,
-      profiles: result.list.profiles,
-      profile: result.list.profile
-    }
-  }
 
-  const configState = getMioCloudAuthConfig()
-  if (!configState.configured) {
-    return {
-      status: 'unconfigured',
-      auth: getMioProfileAuthStatusFromProfile(active, userDataPath)
-    }
-  }
-  try {
     const operation = await runWithFreshMioCloudSession(
       configState.config,
       active,
@@ -229,14 +229,17 @@ export async function createCloudLinkedMioProfile(
       return { status: 'reconnect-required', auth: currentAuth() }
     }
     const created = operation.value
-    const list = createCloudLinkedMioProfileRecord(created.cloud, { name: args.name }, userDataPath)
-    signInCloudSession(list.profile.id, userDataPath, created)
+    const list = await createCloudLinkedMioProfileRecord(
+      created.cloud,
+      { name: args.name },
+      userDataPath,
+      (profileId) => signInCloudSession(profileId, userDataPath, created),
+      initialize
+    )
     return {
       status: 'created',
       auth: currentAuth(),
-      activeProfileId: list.activeProfileId,
-      profiles: list.profiles,
-      profile: list.profile
+      ...list
     }
   } catch (error) {
     return {

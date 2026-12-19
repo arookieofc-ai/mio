@@ -160,10 +160,54 @@ describe('profile index store', () => {
     expect(readFileSync(join(testState.dir, 'mio-data.json'), 'utf-8')).toContain('legacy')
   })
 
+  it('publishes a profile only after initialization without losing concurrent creations', async () => {
+    const store = await loadProfileIndexStore()
+    const first = await store.createLocalMioProfile(
+      { name: 'First' },
+      testState.dir,
+      async (id) => {
+        const second = await store.createLocalMioProfile({ name: 'Second' }, testState.dir)
+        expect(second.profiles.some((profile) => profile.id === id)).toBe(false)
+      }
+    )
+    expect(first.profiles.slice(-2).map((profile) => profile.name)).toEqual(['Second', 'First'])
+  })
+
+  it('keeps a saved cloud profile and session when initialization fails', async () => {
+    const { createCloudLinkedMioProfileRecord } = await import('./cloud-auth/profile-cloud-index')
+    const failure = new Error('setup failed')
+    let savedProfileId = ''
+
+    await expect(
+      createCloudLinkedMioProfileRecord(
+        {
+          cloudProfileId: 'cloud-work',
+          userId: 'user-work',
+          email: 'work@example.com',
+          linkedAt: 1
+        },
+        { name: 'Work' },
+        testState.dir,
+        (profileId) => {
+          savedProfileId = profileId
+        },
+        () => {
+          throw failure
+        }
+      )
+    ).rejects.toBe(failure)
+
+    const index = readJson(join(testState.dir, 'mio-profile-index.json')) as MioProfileIndex
+    const published = index.profiles.find((profile) => profile.id === savedProfileId)
+    expect(savedProfileId).not.toBe('')
+    expect(published?.kind).toBe('cloud-linked')
+    expect(published?.cloud?.cloudProfileId).toBe('cloud-work')
+  })
+
   it('supersedes a sign-in still in flight before the switch is published', async () => {
     const { createLocalMioProfile, setActiveMioProfile } = await loadProfileIndexStore()
     const attempts = await import('./cloud-auth/profile-cloud-connect-attempts')
-    const created = createLocalMioProfile({ name: 'Work' })
+    const created = await createLocalMioProfile({ name: 'Work' })
     const attempt = attempts.beginCloudConnectAttempt()
 
     setActiveMioProfile(created.profile.id)
@@ -195,7 +239,7 @@ describe('profile index store', () => {
   it('retains the selected profile when only its backup index remains', async () => {
     const store = await loadProfileIndexStore()
     store.ensureActiveMioProfile()
-    const created = store.createLocalMioProfile({ name: 'Work' })
+    const created = await store.createLocalMioProfile({ name: 'Work' })
     store.setActiveMioProfile(created.profile.id)
     const indexPath = (await import('./profile-storage-paths')).getMioProfileIndexPath()
     renameSync(indexPath, `${indexPath}.bak`)
