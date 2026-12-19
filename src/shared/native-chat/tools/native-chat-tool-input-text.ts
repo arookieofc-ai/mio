@@ -1,7 +1,7 @@
 import { unwrapLoginShellCommand } from './native-chat-tool-preview-prefix'
 import { normalizeToolInput } from './native-chat-tool-summary'
 
-type NativeChatTextInputKey = 'command' | 'cmd' | 'description' | 'url'
+type NativeChatTextInputKey = 'command' | 'cmd' | 'description' | 'url' | 'skill'
 type NativeChatTextInput = Partial<Record<NativeChatTextInputKey, unknown>>
 
 function isNativeChatTextInput(value: unknown): value is NativeChatTextInput {

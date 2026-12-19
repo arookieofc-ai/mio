@@ -14,6 +14,7 @@ import {
 import { nativeChatToolIconName } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-icon'
 import { nativeChatToolRowVerbCopy } from './native-chat-tool-row-verb-copy'
 import { nativeChatToolLineView } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-line-view'
+import { nativeChatToolInputText } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-input-text'
 import type {
   NativeChatToolCallBlock,
   NativeChatToolResultBlock
@@ -208,7 +209,12 @@ export function MobileNativeChatToolLine({
       ? `${mcp.server} / ${mcp.tool}`
       : call.name
     : t('chat.nativeChatToolLine.result', 'Result')
-  const target = label ? label.target : resultPreview
+  // A skill step says which skill it loaded, never its raw input.
+  const skill = call?.name === 'Skill' ? nativeChatToolInputText(call.input, 'skill')?.trim() : null
+  const skillDescription = skill
+    ? t('chat.nativeChatToolLine.loadedSkill', 'Loaded {{value0}} skill', { value0: skill })
+    : null
+  const target = skillDescription || (label?.target ?? resultPreview)
   const filePath = label?.filePath ?? null
   const type = toolType(fontScale)
   const iconSize = 15 * fontScale
@@ -236,7 +242,7 @@ export function MobileNativeChatToolLine({
               />
             ) : null}
           </View>
-          {commandAlone ? null : (
+          {commandAlone || skillDescription ? null : (
             <Text style={[styles.lineWord, type.row, !verb && styles.lineName]} numberOfLines={1}>
               {verb ?? name}
             </Text>

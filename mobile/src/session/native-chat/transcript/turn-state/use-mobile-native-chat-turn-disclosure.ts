@@ -9,6 +9,7 @@ import { useMobileNativeChatTurnOrder } from './use-mobile-native-chat-turn-orde
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import type { NativeChatTaskListPredecessors } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-task-list-history'
 import { nativeChatReasoningDisclosureKey } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-reasoning-row'
+import { mobileNativeChatSettledReplyActions } from './mobile-native-chat-reply-actions'
 import { mobileLiveLineDetails, mobileLiveLineGate } from './mobile-native-chat-live-line-gate'
 import { nativeChatLiveLine } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-live-line'
 import type {
@@ -179,6 +180,11 @@ export function useMobileNativeChatTurnDisclosure({
     [enabled, isWorking, liveTurnKey, turnKeys, unresolvedRowIds, rows]
   )
   const activeActivityText = enabled && isWorking ? (activityText ?? null) : null
+  // Copy and ⋯ mark the end of the agent's work: none on its newest reply while it still works.
+  const replyActionIndices = useMemo(
+    () => mobileNativeChatSettledReplyActions(currentRows, turnKeys, inLiveWorkingTurn, isWorking),
+    [currentRows, inLiveWorkingTurn, isWorking, turnKeys]
+  )
   const gate = mobileLiveLineGate(enabled, isWorking, active, rows, liveTurnKey, turnKeys)
   const line = useMemo(
     () =>
@@ -256,6 +262,9 @@ export function useMobileNativeChatTurnDisclosure({
         ...(workRuns.joined.has(index) ? { joinsWorkRun: true } : {}),
         ...(activityJoins.has(index) ? { activityJoin: activityJoins.get(index) } : {}),
         mayStillGrow: !lineYields && message.id === latestAssistantId,
+        ...(message.role === 'assistant' && !replyActionIndices.has(index)
+          ? { withoutMeta: true as const }
+          : {}),
         reasoningIsLive: message.id === liveReasoningId,
         reasoningExpanded:
           message.role === 'reasoning' &&
@@ -285,6 +294,7 @@ export function useMobileNativeChatTurnDisclosure({
       fold,
       rows,
       latestAssistantId,
+      replyActionIndices,
       lineYields,
       liveReasoningId,
       expandedReasoning,

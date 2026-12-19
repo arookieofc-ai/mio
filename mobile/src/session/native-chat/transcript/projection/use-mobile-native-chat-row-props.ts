@@ -31,6 +31,7 @@ export type MobileNativeChatTurnRow = {
   foldedAway?: boolean
   openReasoning?: ReadonlySet<string>
   mayStillGrow: boolean
+  withoutMeta?: true
   reasoningIsLive: boolean
   reasoningExpanded: boolean
   onToggleReasoning: (key: string) => void
