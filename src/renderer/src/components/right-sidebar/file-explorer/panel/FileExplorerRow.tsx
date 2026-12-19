@@ -4,7 +4,10 @@ import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { cn } from '@/lib/class-names'
 import { WorkspaceFileIcon } from '@/components/WorkspaceFileIcon'
 import { FileExplorerIndentGuides } from '../../FileExplorerIndentGuides'
-import { FILE_EXPLORER_ROW_HEIGHT, getFileExplorerRowPadding } from '../../file-explorer-row-layout'
+import {
+  getFileExplorerRowPadding,
+  type FileExplorerRowLayout
+} from '../../file-explorer-row-layout'
 import {
   encodeWorkspaceFilePaths,
   WORKSPACE_FILE_PATH_MIME,
@@ -29,6 +32,7 @@ import { keybindingMatchesAction } from '../../../../../../shared/keybindings/ma
 import type { FileExplorerComparisonKind } from '../comparison/file-explorer-comparison-request'
 
 export type FileExplorerRowProps = {
+  layout: FileExplorerRowLayout
   node: TreeNode
   displayDepthOffset?: number
   highlightedGuideLevel?: number
@@ -90,6 +94,7 @@ export type FileExplorerRowProps = {
 
 /** Offsets visual indentation for a scoped tree without changing the node paths passed to file actions. */
 export function FileExplorerRow({
+  layout,
   node,
   displayDepthOffset = 0,
   highlightedGuideLevel,
@@ -206,8 +211,8 @@ export function FileExplorerRow({
             isFlashing && 'bg-amber-400/20 ring-1 ring-inset ring-amber-400/70'
           )}
           style={{
-            height: FILE_EXPLORER_ROW_HEIGHT,
-            paddingLeft: getFileExplorerRowPadding(visibleDepth)
+            height: layout.height,
+            paddingLeft: getFileExplorerRowPadding(visibleDepth, layout)
           }}
           ref={setRowDragNode}
           // The OS-drop owner reads the target folder here at drop time.
@@ -250,12 +255,18 @@ export function FileExplorerRow({
           onClick={(e) => onClick(e)}
           onDoubleClick={onDoubleClick}
         >
-          <FileExplorerIndentGuides depth={visibleDepth} highlightedLevel={highlightedGuideLevel} />
+          {layout.classic && (
+            <FileExplorerIndentGuides
+              depth={visibleDepth}
+              highlightedLevel={highlightedGuideLevel}
+            />
+          )}
           {node.isDirectory ? (
             <>
               <ChevronRight
                 className={cn(
-                  'size-3 shrink-0 text-muted-foreground transition-transform',
+                  'shrink-0 text-muted-foreground motion-safe:transition-transform',
+                  layout.classic ? 'size-3' : 'size-3.5',
                   isExpanded && 'rotate-90'
                 )}
               />
@@ -273,7 +284,7 @@ export function FileExplorerRow({
             </>
           ) : (
             <>
-              <span className="size-3 shrink-0" />
+              <span className={layout.classic ? 'size-3 shrink-0' : 'size-3.5 shrink-0'} />
               {node.isSymlink ? (
                 <Link className="size-3 shrink-0 text-muted-foreground" />
               ) : (

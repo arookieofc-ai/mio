@@ -3,28 +3,24 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  FileExplorerRootSelect,
-  type FileExplorerRootSelectProps
-} from '../navigation/FileExplorerRootSelect'
-import type { ExplorerRootOption } from '../navigation/file-explorer-display-root'
+import { FileExplorerRootSelect } from '../navigation/FileExplorerRootSelect'
+import type { useFileExplorerRootNavigation } from '../navigation/use-file-explorer-root-navigation'
 
 export function FileExplorerScopeNotice({
-  rootSelect,
-  returnRoot,
-  onSelectRoot,
+  navigation,
+  folderWorkspace,
   disabled,
   searching,
   sparse
 }: {
-  rootSelect?: FileExplorerRootSelectProps | null
-  returnRoot: ExplorerRootOption | null
-  onSelectRoot: (value: string) => void
+  navigation: ReturnType<typeof useFileExplorerRootNavigation>
+  folderWorkspace: boolean
   disabled: boolean
   searching: boolean
   sparse: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const { options, choice, selectRoot, returnRoot } = navigation
   return (
     <div className="border-b border-border">
       <div className="flex min-h-8 min-w-0 items-center gap-1 px-2">
@@ -39,7 +35,7 @@ export function FileExplorerScopeNotice({
                 aria-label={t('fileExplorer.root.back', 'Back to {{path}}', {
                   path: returnRoot.label
                 })}
-                onClick={() => onSelectRoot(returnRoot.value)}
+                onClick={() => selectRoot(returnRoot.value)}
               >
                 <ArrowLeft />
               </Button>
@@ -49,8 +45,14 @@ export function FileExplorerScopeNotice({
             </TooltipContent>
           </Tooltip>
         )}
-        {rootSelect && !searching ? (
-          <FileExplorerRootSelect {...rootSelect} />
+        {options && !searching ? (
+          <FileExplorerRootSelect
+            options={options}
+            value={choice}
+            onValueChange={selectRoot}
+            disabled={disabled}
+            folderWorkspace={folderWorkspace}
+          />
         ) : (
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {searching

@@ -1,3 +1,4 @@
+import { Minus } from 'lucide-react'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -8,9 +9,11 @@ import { useBotForWorkspace } from '../../components/bots/bot-workspace'
 import { useBotNeedsYouCount, useBotNow } from '../../components/bots/use-bot-now'
 
 export function RightSidebarToggle({
-  side = 'right'
+  side = 'right',
+  minimize = false
 }: {
   side?: 'left' | 'right'
+  minimize?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const onLeft = side === 'left'
@@ -44,7 +47,7 @@ export function RightSidebarToggle({
                 : t('auto.App.9e0b441a91', 'Toggle right sidebar'))
           }
         >
-          <SidebarToggleIcon side={side} size={16} />
+          {minimize ? <Minus className="size-4" /> : <SidebarToggleIcon side={side} size={16} />}
           {needsYouLabel ? (
             <span
               aria-hidden

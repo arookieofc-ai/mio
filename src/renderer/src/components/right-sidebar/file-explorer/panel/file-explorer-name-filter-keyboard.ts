@@ -10,7 +10,9 @@ export function handleFileExplorerNameFilterKey(
   rowProjection: FileExplorerRowProjection,
   setQuery: (query: string) => void,
   selectPath: (path: string) => void,
-  scrollToIndex: (index: number) => void
+  scrollToIndex: (index: number) => void,
+  showFilter?: () => void,
+  closeFilter?: () => void
 ): void {
   if (
     event.defaultPrevented ||
@@ -41,6 +43,7 @@ export function handleFileExplorerNameFilterKey(
     event.preventDefault()
     event.stopPropagation()
     if (!event.repeat) {
+      showFilter?.()
       input.focus({ preventScroll: true })
       input.select()
     }
@@ -50,9 +53,13 @@ export function handleFileExplorerNameFilterKey(
     return
   }
 
-  if (event.key === 'Escape' && input.value) {
+  if (event.key === 'Escape' && (input.value || closeFilter)) {
     event.preventDefault()
     event.stopPropagation()
+    if (closeFilter) {
+      closeFilter()
+      return
+    }
     setQuery('')
     viewport.focus({ preventScroll: true })
     return
@@ -84,6 +91,7 @@ export function handleFileExplorerNameFilterKey(
   if (/^[^\s]$/u.test(event.key)) {
     event.preventDefault()
     event.stopPropagation()
+    showFilter?.()
     setQuery(input.value + event.key)
     input.focus({ preventScroll: true })
   }
