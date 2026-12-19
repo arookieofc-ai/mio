@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { hasReachedAppVersion } from '../../shared/app-lifecycle/identity/app-version'
 import { normalizedOmpProfile } from '../../shared/agent-launch/startup/omp-profile'
+import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 import type { McpServer } from '../acp/generated/acp-protocol.generated'
 import type { AcpOwnMcpServersLoader } from '../acp/launch/acp-launch-contract'
 import { acpMcpServer, type AcpMcpServerSource } from '../acp/launch/acp-mcp-server'
@@ -58,7 +59,9 @@ export function ompDefaultAgentDir(
   home: string,
   env: Readonly<Record<string, string | undefined>>
 ): string {
-  return join(home, env.PI_CONFIG_DIR || '.omp', 'agent')
+  const configDir =
+    readEnvironmentVariable(env, 'PI_CONFIG_DIR', process.platform) ?? process.env.PI_CONFIG_DIR
+  return join(home, configDir || '.omp', 'agent')
 }
 
 /** OMP takes a named profile's folder, under its own home, over PI_CODING_AGENT_DIR. */
