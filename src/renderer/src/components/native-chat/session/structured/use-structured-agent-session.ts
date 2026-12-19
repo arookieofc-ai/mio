@@ -280,8 +280,8 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     trimHistory,
     prompts,
     pending,
-    /** A send is out, or a /clear holds sends; the chat takes none until it settles. */
-    sendOut: sending || sends.held,
+    /** A send or goal change is out, or a /clear holds sends; the chat takes none until it settles. */
+    sendOut: sending || sends.held || threadGoal?.pending === true,
     /** The journal's rows for sent messages, which carry a rejected message's whole fact. */
     submissions: transportState.submissions,
     send,

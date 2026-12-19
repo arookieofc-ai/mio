@@ -59,6 +59,8 @@ export function nativeChatComposerSendState(
     mioCommand?: boolean
     /** Goal mode submits the draft as an objective, which starts work. */
     goalMode?: boolean
+    /** A composer submission is already in flight. */
+    submitting?: boolean
     /** A picked bot chat that can't take the message, or isn't checked yet: Send waits. */
     mentionHold?: boolean
   },
@@ -69,6 +71,7 @@ export function nativeChatComposerSendState(
   const localHold =
     input.pastedTextSaving ||
     input.disabled ||
+    input.submitting === true ||
     transport?.sendOut === true ||
     imageBlock.holdsSend ||
     input.mentionHold === true
@@ -132,6 +135,7 @@ export function nativeChatComposerSendState(
       input.imageAttachments.length === 0 &&
       !input.isWorking &&
       !input.disabled &&
+      input.submitting !== true &&
       transport?.sendOut !== true &&
       !input.editSession &&
       input.goalMode !== true

@@ -41,7 +41,10 @@ export function useStructuredAgentSessionThreadGoal(args: {
   const { journalItems, mutate, support, reported, journalEpoch, send } = args
   const agentResumes = getNativeChatAgentProfile(args.agent)?.resumesOwnGoal === true
   // Kept with the chat tab: a view released mid-change returns still pending.
-  const [pendingCount, setPendingCount] = useNativeChatViewGuard('thread-goal-pending', 0)
+  const [pendingCount, setPendingCount, readPendingCount] = useNativeChatViewGuard(
+    'thread-goal-pending',
+    0
+  )
   const goalRows = rowsBesideStreamedText(journalItems)
   const report = useMemo(
     // Goal rows never carry reply text, so a streaming reply keeps the memo.
@@ -54,6 +57,9 @@ export function useStructuredAgentSessionThreadGoal(args: {
       if (!hostChanges) {
         const command = agentOwnedThreadGoalCommand(next, agentResumes)
         return command !== null && send(command) !== false
+      }
+      if (readPendingCount() > 0) {
+        return false
       }
       setPendingCount((count) => count + 1)
       return await runWithFinally(
@@ -70,7 +76,7 @@ export function useStructuredAgentSessionThreadGoal(args: {
         }
       )
     },
-    [agentResumes, hostChanges, mutate, send, setPendingCount]
+    [agentResumes, hostChanges, mutate, readPendingCount, send, setPendingCount]
   )
   if (report === null) {
     return null

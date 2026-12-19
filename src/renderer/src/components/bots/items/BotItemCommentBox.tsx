@@ -238,13 +238,14 @@ function BotItemCommentField({
   const pending = images.some((image) => image.pending) || attachments.pastedTextSaving
   const empty = !draft.trim() && images.length === 0
   const send = (): void => {
-    if (empty || pending || mentions.sendHeld) {
+    const submitted = readNativeChatComposerDraft(scopeKey)
+    const cleared = !submitted.text.trim() && submitted.images.length === 0
+    if (empty || pending || mentions.sendHeld || cleared) {
       return
     }
     if (!admitNativeChatPastedText(scopeKey, draft, setNotice)) {
       return
     }
-    const submitted = readNativeChatComposerDraft(scopeKey)
     const sent = images.filter((image) => image.path)
     // Chips become the [Image #N] of the images sent, as chat numbers them.
     const text = imageReferencesToPromptMarkers(

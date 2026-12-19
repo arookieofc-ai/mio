@@ -163,12 +163,16 @@ export function useNativeChatComposerKeyDown({
       }
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault()
+        // A held Enter on a lagging composer must never submit repeatedly.
+        if (event.repeat) {
+          return
+        }
         if (!modified) {
           send()
         } else if (draft.trim() !== '' || hasAttachments) {
           // The other thing than the setting, for this one message.
           send({ alternate: true })
-        } else if (chordSteersHead && !event.repeat) {
+        } else if (chordSteersHead) {
           // Nothing of its own to steer, so the head card goes; never where the chord means queue,
           // or a second press would steer the card the first one just queued.
           steerHead?.()
