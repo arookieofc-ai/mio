@@ -40,6 +40,7 @@ export function projectHydratedBrowserSession(
   const persistedActiveBrowserTabIdByWorktree = session.activeBrowserTabIdByWorktree ?? {}
   const persistedActiveTabTypeByWorktree = session.activeTabTypeByWorktree ?? {}
   const browserTabsByWorktree: Record<string, BrowserWorkspace[]> = {}
+  const validBrowserTabIds = new Set<string>()
   const browserPagesByWorkspace: Record<string, BrowserPage[]> = {}
   const browserAnnotationsByPageId: Record<string, BrowserPageAnnotation[]> = {}
 
@@ -94,6 +95,7 @@ export function projectHydratedBrowserSession(
         }
       })
       browserPagesByWorkspace[tab.id] = nextPages
+      validBrowserTabIds.add(tab.id)
       hydratedTabs.push(
         mirrorWorkspaceFromActivePage(
           {
@@ -111,12 +113,6 @@ export function projectHydratedBrowserSession(
       browserTabsByWorktree[worktreeId] = hydratedTabs
     }
   }
-
-  const validBrowserTabIds = new Set(
-    Object.values(browserTabsByWorktree)
-      .flat()
-      .map((tab) => tab.id)
-  )
 
   const activeBrowserTabIdByWorktree: Record<string, string | null> = {}
   for (const [worktreeId, tabs] of Object.entries(browserTabsByWorktree)) {
@@ -136,8 +132,10 @@ export function projectHydratedBrowserSession(
       : null
 
   const nextActiveTabTypeByWorktree = { ...s.activeTabTypeByWorktree }
+  let editorWorktrees: Set<string> | undefined
+  let repairedBrowserSelection = false
   for (const worktreeId of validWorktreeIds) {
-    const hasBrowserTabs = (browserTabsByWorktree[worktreeId] ?? []).length > 0
+    const hasBrowserTabs = Boolean(browserTabsByWorktree[worktreeId]?.length)
     if (
       persistedActiveTabTypeByWorktree[worktreeId] === 'browser' &&
       hasBrowserTabs &&
@@ -147,12 +145,16 @@ export function projectHydratedBrowserSession(
       continue
     }
     if (nextActiveTabTypeByWorktree[worktreeId] === 'browser' && !hasBrowserTabs) {
+      if (repairedBrowserSelection) {
+        editorWorktrees ??= new Set(s.openFiles.map((file) => file.worktreeId))
+      }
       nextActiveTabTypeByWorktree[worktreeId] = getFallbackTabTypeForWorktree(
         worktreeId,
-        s.openFiles,
+        editorWorktrees ?? s.openFiles,
         s.tabsByWorktree,
         browserTabsByWorktree
       )
+      repairedBrowserSelection = true
     }
   }
 
@@ -164,15 +166,9 @@ export function projectHydratedBrowserSession(
     if (restoredTabType === 'browser' && activeBrowserTabId) {
       return 'browser'
     }
-    if (
-      restoredTabType === 'editor' &&
-      s.openFiles.some((file) => file.worktreeId === activeWorktreeId)
-    ) {
-      return 'editor'
-    }
     return getFallbackTabTypeForWorktree(
       activeWorktreeId,
-      s.openFiles,
+      editorWorktrees ?? s.openFiles,
       s.tabsByWorktree,
       browserTabsByWorktree
     )

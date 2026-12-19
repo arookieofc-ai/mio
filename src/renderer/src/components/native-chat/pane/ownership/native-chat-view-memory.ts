@@ -197,6 +197,24 @@ function isUpdater<T>(action: SetStateAction<T>): action is (previous: T) => T {
 
 const NO_SUBSCRIPTION = (): (() => void) => () => {}
 
+export function useNativeChatViewSlot<T>(key: string | undefined, initial: T, keepNewest?: number) {
+  const viewTab = useContext(NativeChatViewTabContext)
+  const tab = key === undefined ? null : viewTab
+  // This lifetime of the tab: a request settling after the tab closed and its id opened again writes nothing.
+  const life = useMemo(() => (tab ? lifeOf(tab) : null), [tab])
+  return useMemo(() => {
+    if (!tab || key === undefined) {
+      return null
+    }
+    return {
+      read: () => readNativeChatViewMemory<T>(tab, key) ?? initial,
+      subscribe: (listener: () => void) => subscribeToTab(tab.tabId, listener),
+      write: (next: T) =>
+        writeNativeChatViewMemory(tab, key, next === initial ? undefined : next, keepNewest, life)
+    }
+  }, [tab, key, initial, keepNewest, life])
+}
+
 /**
  * `useState` whose value lives with the tab, so a released view returns with it and a request settling after
  * the view is gone still updates the view that replaced it. `initial` must be stable, like a default.
@@ -207,31 +225,24 @@ export function useNativeChatViewState<T>(
   initial: T,
   keepNewest?: number
 ): [T, (action: SetStateAction<T>) => void] {
-  const viewTab = useContext(NativeChatViewTabContext)
-  const tab = key === undefined ? null : viewTab
+  const slot = useNativeChatViewSlot(key, initial, keepNewest)
   const [local, setLocal] = useState(initial)
-  // This lifetime of the tab: a request settling after the tab closed and its id opened again writes nothing.
-  const life = useMemo(() => (tab ? lifeOf(tab) : null), [tab])
-  const subscribe = useCallback(
-    (listener: () => void) => (tab ? subscribeToTab(tab.tabId, listener) : NO_SUBSCRIPTION()),
-    [tab]
-  )
-  const kept = useSyncExternalStore(subscribe, () =>
-    tab && key !== undefined ? (readNativeChatViewMemory<T>(tab, key) ?? initial) : initial
+  const kept = useSyncExternalStore(
+    slot?.subscribe ?? NO_SUBSCRIPTION,
+    slot?.read ?? (() => initial)
   )
   const setValue = useCallback(
     (action: SetStateAction<T>) => {
       const apply = (value: T): T => (isUpdater(action) ? action(value) : action)
-      if (!tab || key === undefined) {
+      if (!slot) {
         setLocal(apply)
         return
       }
-      const next = apply(readNativeChatViewMemory<T>(tab, key) ?? initial)
-      writeNativeChatViewMemory(tab, key, next === initial ? undefined : next, keepNewest, life)
+      slot.write(apply(slot.read()))
     },
-    [tab, key, initial, keepNewest, life]
+    [slot]
   )
-  return [tab ? kept : local, setValue]
+  return [slot ? kept : local, setValue]
 }
 
 /**

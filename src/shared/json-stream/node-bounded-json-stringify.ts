@@ -10,8 +10,18 @@ export class JsonStringifyByteLimitError extends Error {
 
 /** UTF-8 bytes inside a JSON string's quotes, including escapes. */
 export function jsonStringContentBytes(value: string): number {
+  return jsonStringContentPrefix(value, 0, Infinity).bytes
+}
+
+export function jsonStringContentPrefix(
+  value: string,
+  start: number,
+  maxBytes: number
+): { end: number; bytes: number } {
   let bytes = 0
-  for (let index = 0; index < value.length; index += 1) {
+  for (let index = start; index < value.length; index += 1) {
+    const previousBytes = bytes
+    const offset = index
     const code = value.charCodeAt(index)
     if (code === 0x22 || code === 0x5c) {
       bytes += 2
@@ -35,8 +45,11 @@ export function jsonStringContentBytes(value: string): number {
     } else {
       bytes += 3
     }
+    if (bytes > maxBytes) {
+      return { end: offset, bytes: previousBytes }
+    }
   }
-  return bytes
+  return { end: value.length, bytes }
 }
 
 function jsonStringBytes(value: string): number {

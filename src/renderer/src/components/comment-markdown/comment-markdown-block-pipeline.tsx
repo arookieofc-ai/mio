@@ -184,3 +184,13 @@ export function markdownBlockContent(block: MarkdownBlock): string {
     ? block.text.slice(0, block.end - block.start)
     : block.text
 }
+
+export function canReuseGrowingCodeFence(block: MarkdownBlock, content: string): boolean {
+  return (
+    block.closedFence === true &&
+    !content.endsWith(' ') &&
+    !content.endsWith('\t') &&
+    block.tree?.children.length === 1 &&
+    block.tree.children[0]?.type === 'code'
+  )
+}

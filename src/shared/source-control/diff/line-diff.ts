@@ -6,19 +6,18 @@ type PreferRemoval = (originalIndex: number, modifiedIndex: number) => boolean
 const MAX_TRACE_EDITS = 64
 const LINE_BUCKETS = 64
 
-export function splitDiffLines(content: string | undefined): string[] {
-  if (!content) {
-    return []
-  }
-  if (content.includes('\r')) {
+export function splitDiffLines(content = '', limit = Infinity): string[] {
+  if (limit < Infinity || content.includes('\r')) {
     const lines: string[] = []
     let start = 0
-    for (let end = content.indexOf('\n'); end !== -1; end = content.indexOf('\n', start)) {
+    while (start < content.length && lines.length < limit) {
+      const end = content.indexOf('\n', start)
+      if (end === -1) {
+        lines.push(content.slice(start))
+        break
+      }
       lines.push(content.slice(start, content.charCodeAt(end - 1) === 13 ? end - 1 : end))
       start = end + 1
-    }
-    if (start < content.length) {
-      lines.push(content.slice(start))
     }
     return lines
   }

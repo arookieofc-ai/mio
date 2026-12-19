@@ -26,12 +26,33 @@ export function buildMobileDiffLines(
   modifiedContent: string,
   options?: { ignoreTrimWhitespace?: boolean }
 ): { lines: MobileDiffLine[]; truncated: boolean } {
-  const originalLines = splitDiffLines(originalContent)
-  const modifiedLines = splitDiffLines(modifiedContent)
+  const oneSided = originalContent === '' || modifiedContent === ''
+  const limit = oneSided ? MAX_MOBILE_DIFF_LINES + 1 : undefined
+  const originalLines = originalContent === '' ? [] : splitDiffLines(originalContent, limit)
+  const modifiedLines = modifiedContent === '' ? [] : splitDiffLines(modifiedContent, limit)
+  if (oneSided) {
+    const count = originalLines.length + modifiedLines.length
+    const changes =
+      count === 0
+        ? []
+        : [
+            {
+              count,
+              added: originalLines.length === 0,
+              removed: modifiedLines.length === 0
+            }
+          ]
+    const lines = buildChangeDiffLines(changes, originalLines, modifiedLines)
+    const truncated = lines.length > MAX_MOBILE_DIFF_LINES
+    if (truncated) {
+      lines[MAX_MOBILE_DIFF_LINES] = TRUNCATED_LINE
+    }
+    return { lines, truncated }
+  }
   // Desktop's diff hides leading/trailing-whitespace-only edits unless whitespace is shown.
   let originalKeys = originalLines
   let modifiedKeys = modifiedLines
-  if (options?.ignoreTrimWhitespace) {
+  if (!oneSided && options?.ignoreTrimWhitespace) {
     if (originalLines.length === modifiedLines.length) {
       originalKeys = originalLines.slice()
       modifiedKeys = modifiedLines.slice()

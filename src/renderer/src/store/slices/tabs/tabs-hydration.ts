@@ -1,7 +1,7 @@
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { legacyEditorTabs } from './legacy-editor-tab-hydration'
 import { normalizeStructuredChatHostId } from '@/runtime/native-chat/local-sessions/local-structured-session-owner'
-import { structuredLaunchSlotIds } from '@/lib/agent-session/launch/structured-agent-session-launch-persistence'
+import { indexStructuredLaunchSlots } from '@/lib/agent-session/launch/structured-agent-session-launch-persistence'
 import type {
   Tab,
   TabGroup,
@@ -176,6 +176,7 @@ export function buildHydratedTabState(
     tabIdAliasesByWorktree[worktreeId] = deduped.tabIdAliasesByGroup
   }
 
+  const slotsByWorktree = indexStructuredLaunchSlots()
   for (const [worktreeId, groups] of Object.entries(session.tabGroups ?? {})) {
     if (!validWorktreeIds.has(worktreeId) && !chatOnlyWorktreeIds.has(worktreeId)) {
       continue
@@ -187,15 +188,16 @@ export function buildHydratedTabState(
     const hydratedTabsForWorktree = tabsByWorktree[worktreeId] ?? []
     const tabIdAliasesByGroup = tabIdAliasesByWorktree[worktreeId]
     const tabOwners = resolveTabGroupOwners(hydratedTabsForWorktree, groups, tabIdAliasesByGroup)
+    const launchSlots = slotsByWorktree.get(worktreeId)
     const validatedGroups = appendOwnedTabIdsToGroups(groups, tabOwners).map((g) => {
-      const slots = structuredLaunchSlotIds(worktreeId, g.id)
+      const slots = g.id ? launchSlots?.byGroup.get(g.id) : launchSlots?.all
       const tabIdAliases = tabIdAliasesByGroup?.get(g.id)
       const canonicalTabId = (tabId: string): string => tabIdAliases?.get(tabId) ?? tabId
       // Repair persisted duplicate tabOrder IDs before neighbor/count-dependent operations.
       const tabOrder = dedupeTabOrder(
         g.tabOrder
           .map(canonicalTabId)
-          .filter((tid) => tabOwners.get(tid) === g.id || slots.has(tid))
+          .filter((tid) => tabOwners.get(tid) === g.id || slots?.has(tid))
       )
       const canonicalActiveTabId = g.activeTabId ? canonicalTabId(g.activeTabId) : null
       const ownedTabOrder = tabOrder.filter((id) => tabOwners.get(id) === g.id)
@@ -220,6 +222,7 @@ export function buildHydratedTabState(
         recentTabIds
       }
     })
+    const allEmpty = validatedGroups.every((group) => group.tabOrder.length === 0)
     const hydratedGroups = validatedGroups.filter((group, index) => {
       const hadTabsBeforeHydration = groups[index]?.tabOrder.length > 0
       if (group.tabOrder.length > 0) {
@@ -228,7 +231,7 @@ export function buildHydratedTabState(
       if (hadTabsBeforeHydration) {
         return false
       }
-      return validatedGroups.every((candidate) => candidate.tabOrder.length === 0)
+      return allEmpty
     })
     if (hydratedGroups.length === 0) {
       if ((tabsByWorktree[worktreeId] ?? []).length === 0) {

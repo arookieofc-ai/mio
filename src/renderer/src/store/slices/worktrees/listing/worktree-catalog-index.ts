@@ -27,6 +27,67 @@ const worktreeSnapshotCache = new WeakMap<AppState['worktreesByRepo'], WorktreeS
 const rowsById = new WeakMap<AppState['worktreesByRepo'], Map<string, Worktree[]>>()
 type Rows = readonly Worktree[]
 const singleReplacements = new WeakMap<Rows, WeakMap<Rows, number>>()
+type WorktreeLocations = ReturnType<typeof getWorktreeLocationIndex>
+type IndexedLocation = NonNullable<ReturnType<WorktreeLocations['get']>>
+
+class IndexedWorktreeMap implements ReadonlyMap<string, Worktree> {
+  constructor(
+    private readonly rows: readonly Worktree[],
+    private readonly locations: WorktreeLocations,
+    private readonly slots: Uint32Array | undefined
+  ) {}
+
+  get size(): number {
+    return this.locations.size
+  }
+
+  private firstRow(location: IndexedLocation): Worktree {
+    const { ordinal } = Array.isArray(location) ? location[0]! : location
+    return this.rows[this.slots?.[ordinal] ?? ordinal]!
+  }
+
+  private *firstRows(): MapIterator<Worktree> {
+    for (const location of this.locations.values()) {
+      yield this.firstRow(location)
+    }
+  }
+
+  get(id: string): Worktree | undefined {
+    const location = this.locations.get(id)
+    return location === undefined ? undefined : this.firstRow(location)
+  }
+
+  has(id: string): boolean {
+    return this.locations.has(id)
+  }
+
+  keys(): MapIterator<string> {
+    return this.locations.keys()
+  }
+
+  values(): MapIterator<Worktree> {
+    return this.slots ? this.firstRows() : this.rows.values()
+  }
+
+  *entries(): MapIterator<[string, Worktree]> {
+    for (const row of this.values()) {
+      yield [row.id, row]
+    }
+  }
+
+  [Symbol.iterator](): MapIterator<[string, Worktree]> {
+    return this.entries()
+  }
+
+  forEach(
+    callbackfn: (value: Worktree, key: string, map: ReadonlyMap<string, Worktree>) => void,
+    thisArg?: unknown
+  ): void {
+    for (const row of this.values()) {
+      callbackfn.call(thisArg, row, row.id, this)
+    }
+  }
+}
 
 export function getSingleWorktreeReplacementIndex(
   previous: Rows,
@@ -186,39 +247,7 @@ export function getIndexedWorktreeMap(
   }
   const { allWorktrees: rows, slots } = snapshot
   const locations = getWorktreeLocationIndex(worktreesByRepo)
-  function firstRow(location: WorktreeLocation | WorktreeLocation[]) {
-    const { ordinal } = Array.isArray(location) ? location[0] : location
-    return rows[slots?.[ordinal] ?? ordinal]
-  }
-  function* firstRows(): MapIterator<Worktree> {
-    for (const location of locations.values()) {
-      yield firstRow(location)
-    }
-  }
-  const values = () => (slots ? firstRows() : rows.values())
-  const view: ReadonlyMap<string, Worktree> = {
-    size: locations.size,
-    get(id) {
-      const location = locations.get(id)
-      return location && firstRow(location)
-    },
-    has: (id) => locations.has(id),
-    keys: () => locations.keys(),
-    values,
-    *entries(): MapIterator<[string, Worktree]> {
-      for (const row of values()) {
-        yield [row.id, row]
-      }
-    },
-    [Symbol.iterator]() {
-      return this.entries()
-    },
-    forEach(callback, thisArg) {
-      for (const row of values()) {
-        callback.call(thisArg, row, row.id, this)
-      }
-    }
-  }
+  const view: ReadonlyMap<string, Worktree> = new IndexedWorktreeMap(rows, locations, slots)
   snapshot.worktreeMap = view
   return view
 }

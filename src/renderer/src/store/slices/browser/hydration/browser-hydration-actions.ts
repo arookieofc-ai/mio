@@ -20,16 +20,20 @@ export function createBrowserHydrationActions(
   return {
     hydrateBrowserSession: (session, options) => {
       const persistedTabsByWorktree = session.browserTabsByWorktree ?? {}
-      const currentState = get()
-      const validWorktreeIdsForCleanup = buildValidWorktreeIdsForSessionHydration(
-        currentState,
-        Object.keys(persistedTabsByWorktree)
-      )
-      validWorktreeIdsForCleanup.add(FLOATING_TERMINAL_WORKTREE_ID)
-      for (const workspace of selectFolderWorkspaces(currentState)) {
-        validWorktreeIdsForCleanup.add(folderWorkspaceKey(workspace.id))
+      const validIdsFor = (state: ReturnType<BrowserSliceGet>) => {
+        const ids = buildValidWorktreeIdsForSessionHydration(
+          state,
+          Object.keys(persistedTabsByWorktree)
+        )
+        ids.add(FLOATING_TERMINAL_WORKTREE_ID)
+        for (const workspace of selectFolderWorkspaces(state)) {
+          ids.add(folderWorkspaceKey(workspace.id))
+        }
+        addAdditionalValidWorkspaceKeys(ids, options)
+        return ids
       }
-      addAdditionalValidWorkspaceKeys(validWorktreeIdsForCleanup, options)
+      const currentState = get()
+      const validWorktreeIdsForCleanup = validIdsFor(currentState)
 
       // Why: destroy dropped workspaces' webviews before the pure reducer; no-op today (boot registry empty), defends future re-hydration callers.
       const droppedWorkspaceIds: string[] = []
@@ -45,15 +49,7 @@ export function createBrowserHydrationActions(
       }
 
       set((s) => {
-        const validWorktreeIds = buildValidWorktreeIdsForSessionHydration(
-          s,
-          Object.keys(persistedTabsByWorktree)
-        )
-        validWorktreeIds.add(FLOATING_TERMINAL_WORKTREE_ID)
-        for (const workspace of selectFolderWorkspaces(s)) {
-          validWorktreeIds.add(folderWorkspaceKey(workspace.id))
-        }
-        addAdditionalValidWorkspaceKeys(validWorktreeIds, options)
+        const validWorktreeIds = s === currentState ? validWorktreeIdsForCleanup : validIdsFor(s)
         const restored = projectHydratedBrowserSession(s, session, validWorktreeIds)
         if (restored.remoteBrowserPageHandlesByPageId !== s.remoteBrowserPageHandlesByPageId) {
           markHydratedBrowserPageHandles(restored.remoteBrowserPageHandlesByPageId)
@@ -69,10 +65,20 @@ export function createBrowserHydrationActions(
         if (MIO_LAYOUT_OWNER_IS_MAIN && !runtimeEnvironmentIdUnlessTwin(state, worktreeId)) {
           continue
         }
+        const unifiedTabs = state.unifiedTabsByWorktree[worktreeId] ?? []
+        let existingIds: Set<string> | undefined
+        if (browserTabs.length > 1) {
+          existingIds = new Set<string>()
+          for (const tab of unifiedTabs) {
+            if (tab.contentType === 'browser') {
+              existingIds.add(tab.entityId)
+            }
+          }
+        }
         for (const bt of browserTabs) {
-          const exists = (state.unifiedTabsByWorktree[worktreeId] ?? []).some(
-            (t) => t.contentType === 'browser' && t.entityId === bt.id
-          )
+          const exists = existingIds
+            ? existingIds.has(bt.id)
+            : unifiedTabs.some((tab) => tab.contentType === 'browser' && tab.entityId === bt.id)
           if (!exists) {
             state.createUnifiedTab(worktreeId, 'browser', {
               entityId: bt.id,

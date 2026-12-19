@@ -156,4 +156,21 @@ describe('a reply redrawn whole each step', () => {
     expect(receiveNativeChatText(remembered, 'other', true, false, 0).drawsWhole).toBe(true)
     expect(receiveNativeChatText(remembered, text(1100), false, true, 0).drawsWhole).toBe(true)
   })
+
+  it('shows the first complete streaming fragment without waiting for the reveal delay', () => {
+    const text = '你好'.repeat(60)
+    const initial = startNativeChatTextReveal(text, true, undefined, true, 0)
+    expect(initial.shown).toBe(96)
+
+    const next = receiveNativeChatText({ source: '', shown: 0, arrivals: [] }, text, true, false, 0)
+    expect(next.source).toBe(text)
+    expect(next.shown).toBe(96)
+    expect(next.arrivals).toEqual([
+      {
+        from: 96,
+        to: text.length,
+        at: 0
+      }
+    ])
+  })
 })

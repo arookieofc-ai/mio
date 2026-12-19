@@ -11,6 +11,7 @@ import {
 } from '../../../shared/worktree/id'
 import {
   hostWorktreeTargetForRepo,
+  readAllWorktreeMetaForHost,
   readAllWorktreeMetaForRepo,
   type HostQualifiedWorktreeMetaStore
 } from '../../persistence/host-qualified-worktree-meta'
@@ -128,25 +129,24 @@ export function rekeyStoredWindowsSeparatorWorktreeIds(
   store: AdoptStore & { getRepos: () => Repo[] }
 ): Map<string, string> {
   const moved = new Map<string, string>()
-  for (const repo of store.getRepos()) {
-    // Only ids a local Git listing mints; folder projects and remote hosts key their own way.
-    if (
-      !store.adoptWorktreeIdentity ||
-      !isGitRepoKind(repo) ||
-      getRepoExecutionHostId(repo) !== LOCAL_EXECUTION_HOST_ID
-    ) {
-      continue
-    }
+  if (!store.adoptWorktreeIdentity) {
+    return moved
+  }
+  const repos = store
+    .getRepos()
+    .filter(
+      (repo) => isGitRepoKind(repo) && getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
+    )
+  if (repos.length > 1 && !hasStoredWindowsSeparatorIds(store)) {
+    return moved
+  }
+  for (const repo of repos) {
     const keptPathId = repo.folderUpgradeGitRootPath ? composeWorktreeId(repo.id, repo.path) : null
     const sessionIds = sessionWorktreeIdsForRepo(store, repo.id)
     const stored = new Set([...Object.keys(readAllWorktreeMetaForRepo(store, repo)), ...sessionIds])
     const listed = [...stored].flatMap((id) => {
-      const path = splitWorktreeId(id)?.worktreePath ?? ''
-      return id !== keptPathId &&
-        !id.includes(FOLDER_WORKSPACE_INSTANCE_SEPARATOR) &&
-        /^[A-Za-z]:\\/.test(path)
-        ? [{ path: path.replace(/\\/g, '/') }]
-        : []
+      const path = legacyDrivePath(id)
+      return id !== keptPathId && path ? [{ path: path.replace(/\\/g, '/') }] : []
     })
     if (listed.length > 0) {
       const before = moved.size
@@ -160,12 +160,31 @@ export function rekeyStoredWindowsSeparatorWorktreeIds(
   return moved
 }
 
+function legacyDrivePath(id: string): string | undefined {
+  if (!id.includes('\\') || id.includes(FOLDER_WORKSPACE_INSTANCE_SEPARATOR)) {
+    return undefined
+  }
+  const path = splitWorktreeId(id)?.worktreePath
+  return path && /^[A-Za-z]:\\/.test(path) ? path : undefined
+}
+
+function sessionTabRecords(store: AdoptStore) {
+  const session = store.getWorkspaceSession?.()
+  return [session?.tabsByWorktree, session?.unifiedTabs, session?.tabGroups]
+}
+
+function hasStoredWindowsSeparatorIds(store: AdoptStore): boolean {
+  const local = readAllWorktreeMetaForHost(store, LOCAL_EXECUTION_HOST_ID)
+  return [local, ...sessionTabRecords(store)].some((record) =>
+    Object.keys(record ?? {}).some(legacyDrivePath)
+  )
+}
+
 /** Ids the saved session holds tabs under, which can exist without a metadata row. */
 function sessionWorktreeIdsForRepo(store: AdoptStore, repoId: string): string[] {
-  const session = store.getWorkspaceSession?.()
   const prefix = composeWorktreeId(repoId, '')
   const ids = new Set<string>()
-  for (const record of [session?.tabsByWorktree, session?.unifiedTabs, session?.tabGroups]) {
+  for (const record of sessionTabRecords(store)) {
     for (const id of Object.keys(record ?? {})) {
       if (id.startsWith(prefix)) {
         ids.add(id)

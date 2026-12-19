@@ -2,6 +2,28 @@ import { describe, expect, it } from 'vitest'
 import { buildMobileDiffLines } from './mobile-diff-lines'
 
 describe('buildMobileDiffLines', () => {
+  it('keeps single-sided additions and deletions bounded without matching', () => {
+    const content = Array.from({ length: 20_001 }, (_, index) => `line ${index + 1}`).join('\n')
+
+    const added = buildMobileDiffLines('', content)
+    const deleted = buildMobileDiffLines(content, '')
+
+    expect(added.truncated).toBe(true)
+    expect(added.lines).toHaveLength(20_001)
+    expect(added.lines[0]).toEqual({ kind: 'add', text: 'line 1', newLineNumber: 1 })
+    expect(added.lines[20_000]).toEqual({
+      kind: 'context',
+      text: '... diff truncated for mobile preview ...'
+    })
+    expect(deleted.truncated).toBe(true)
+    expect(deleted.lines).toHaveLength(20_001)
+    expect(deleted.lines[0]).toEqual({ kind: 'delete', text: 'line 1', oldLineNumber: 1 })
+  })
+
+  it('does not create a phantom line for an empty one-sided diff', () => {
+    expect(buildMobileDiffLines('', '')).toEqual({ lines: [], truncated: false })
+  })
+
   it('preserves unchanged sections when a large diff exceeds the edit budget', () => {
     const original = Array.from({ length: 600 }, (_, index) => `line-${index + 1}`)
     const modified = [
