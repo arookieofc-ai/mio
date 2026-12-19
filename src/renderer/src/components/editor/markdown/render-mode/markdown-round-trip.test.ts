@@ -90,6 +90,13 @@ function markdownAfterTypingBesideImage(content: string, typed: string): string 
 }
 
 describe('rich markdown round trip', () => {
+  it('keeps repeated spaces and tabs in table code when editing another cell', () => {
+    const table = '| A | B |\n| --- | --- |\n| x | `a  b\tc` |'
+    const saved = markdownAfterTextReplace(table, 'x', 'y')
+    expect(saved.split('\n').at(-1)).toBe('| y   | `a  b\tc` |')
+    expect(roundTripMarkdown(saved)).toBe(saved)
+  })
+
   it('keeps typed backticks inside code next to a linked code span', () => {
     const saved = markdownAfterTextReplace(
       'Use [`key`](https://example.org)`value`.',

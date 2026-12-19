@@ -45,6 +45,21 @@ describe.skipIf(process.platform === 'win32')('WSL account facts probe', () => {
     expect(readWslHostFacts(output)?.account?.uid).toBe(String(process.getuid?.()))
   })
 
+  it('identifies the runtime owner through wrappers and spaced paths', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mio-wsl-facts-'))
+    dirs.push(dir)
+    const runtime = '/home/dev box/.mio-remote/bun-runtime'
+    const entry = '/home/dev box/.mio-remote/miod.js --json --bind 127.0.0.1'
+    const lines = [
+      `10001 /usr/bin/su guest -s /bin/sh -c ${runtime} ${entry}`,
+      `10001 sh -c ${runtime} ${entry}`,
+      `10002 ${runtime} --max-old-space-size=4096 ${entry}`
+    ]
+    writeFileSync(join(dir, 'ps'), `${lines.join('\n')}\n`)
+    const facts = run(wslAccountFactsCommand({ processes: `cat '${join(dir, 'ps')}'` }))
+    expect(facts?.otherServerAccount?.uid).toBe('10002')
+  })
+
   it("names another account's managed miod", () => {
     const dir = mkdtempSync(join(tmpdir(), 'mio-wsl-facts-'))
     dirs.push(dir)
