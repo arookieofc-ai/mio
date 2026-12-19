@@ -1,16 +1,10 @@
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { ArrowLeft, Network } from 'lucide-react'
-import { toast } from 'sonner'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
 import { getFolderWorkspaceWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
-import {
-  getRuntimePathBasename,
-  relativePathInsideRoot,
-  resolveRuntimePath
-} from '../../../../shared/file-access/cross-platform-path'
-import type { ArchitectureSource } from '../../../../shared/architecture/project-graph'
+import { getRuntimePathBasename } from '../../../../shared/file-access/cross-platform-path'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
@@ -26,22 +20,9 @@ import {
   getRuntimeEnvironmentRevision,
   onRuntimeEnvironmentRevisionsPublished
 } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
-import {
-  isCurrentEditorSourceWorkspace,
-  openEditorSource
-} from '@/lib/editor/file-operations/editor-source-location'
 import { Button } from '@/components/ui/button'
-import { ArchitectureToolbar } from './ArchitectureToolbar'
 import { ArchitectureView } from './ArchitectureView'
-import { SnapshotComparison } from './SnapshotComparison'
-import { ImpactReportView } from './ImpactReportView'
-import { KnowledgeGraphSearchView } from './KnowledgeGraphSearchView'
-import type { ArchitectureSection } from './ArchitectureSections'
-import {
-  architectureScanRoot,
-  buildArchitectureWorkspaceKey,
-  type ArchitectureWorkspace
-} from './architecture-snapshot'
+import { buildArchitectureWorkspaceKey, type ArchitectureWorkspace } from './architecture-snapshot'
 import {
   nestedExcludePathsForScan,
   type ArchitectureCandidateWorktree,
@@ -214,134 +195,39 @@ export default function ArchitecturePage() {
       key={workspace.key}
       workspace={workspace}
       sessionContext={sessionContext}
-      onClose={close}
     />
   )
 }
 
 function WorkspaceArchitecture({
   workspace,
-  sessionContext,
-  onClose
+  sessionContext
 }: {
   workspace: ArchitectureWorkspace
   sessionContext: ArchitectureSessionContext
-  onClose: () => void
 }) {
-  const [section, setSection] = useState<ArchitectureSection>(() =>
-    useAppStore.getState().architectureFocus?.worktreeId === workspace.worktreeId ? 'report' : 'map'
-  )
-  const [moduleId, selectModule] = useState<string>()
-  const changes = useArchitectureChanges(workspace, section === 'report', sessionContext)
+  const changes = useArchitectureChanges(workspace, false, sessionContext)
   return (
     <ArchitectureWorkspacePanel
       key={changes.workspace.key}
       workspace={changes.workspace}
       changes={changes}
-      section={section}
-      moduleId={moduleId}
-      onSelectModule={selectModule}
-      onSelectSection={(next) => {
-        selectModule(undefined)
-        setSection(next)
-      }}
-      onClose={onClose}
     />
   )
 }
 
 function ArchitectureWorkspacePanel({
   workspace,
-  changes,
-  section,
-  moduleId,
-  onSelectModule,
-  onSelectSection,
-  onClose
+  changes
 }: {
   workspace: ArchitectureWorkspace
   changes: ArchitectureChanges
-  section: ArchitectureSection
-  moduleId: string | undefined
-  onSelectModule: (id: string | undefined) => void
-  onSelectSection: (section: ArchitectureSection) => void
-  onClose: () => void
 }) {
-  const t = useTranslate()
-  const { worktreeId, worktreePath, target, pairingRevision } = workspace
-  const scanRoot = architectureScanRoot(workspace)
   const generation = useArchitectureSnapshot(workspace, changes)
-  const { snapshot, history, error } = generation
-  const viewKey = `${snapshot?.created}-${changes.selection.key}-${changes.selection.turn}`
-  function open(source: ArchitectureSource) {
-    const file = resolveRuntimePath(scanRoot, source.path)
-    const context = { worktreeId, root: worktreePath, target }
-    const authorized = isFloatingWorkspaceId(worktreeId)
-      ? target.kind === 'local'
-      : isCurrentEditorSourceWorkspace(context, pairingRevision)
-    if (!relativePathInsideRoot(scanRoot, file) || !authorized) {
-      toast.error(
-        t('architecture.outside', 'The file is outside this workspace or the host has changed.')
-      )
-      return
-    }
-    useAppStore.getState().setActiveView('terminal')
-    openEditorSource(file, source.line, 1, context)
-  }
+  const { snapshot } = generation
   return (
-    <main className="scrollbar-sleek @container/arch flex size-full min-h-0 min-w-0 flex-col overflow-auto bg-background text-foreground">
-      <ArchitectureToolbar
-        name={workspace.name}
-        onClose={onClose}
-        changes={changes}
-        generation={generation}
-        section={section}
-        onSelect={onSelectSection}
-      />
-      {section === 'knowledge' ? (
-        <KnowledgeGraphSearchView workspace={workspace} changes={changes} onOpen={open} />
-      ) : snapshot && section === 'compare' ? (
-        <SnapshotComparison
-          key={snapshot.created}
-          root={scanRoot}
-          history={history}
-          onOpen={open}
-          pin={generation.pin}
-          busy={Boolean(generation.busy)}
-        />
-      ) : snapshot && section === 'report' ? (
-        <ImpactReportView
-          key={viewKey}
-          root={scanRoot}
-          history={history}
-          changes={changes}
-          onOpen={open}
-          onCompare={() => onSelectSection('compare')}
-          onModule={(id) => {
-            onSelectModule(id)
-            onSelectSection('map')
-          }}
-          copyText={(text) => window.api.ui.writeClipboardText(text)}
-        />
-      ) : snapshot ? (
-        <ArchitectureView
-          key={viewKey}
-          initialModule={moduleId}
-          snapshot={snapshot}
-          root={scanRoot}
-          data={changes.data}
-          head={changes.head}
-          overview={changes.selection.key === 'overview'}
-          onOpen={open}
-        />
-      ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Network className="size-8" />
-          {error
-            ? t('architecture.retry', 'Retry the scan or choose an agent above.')
-            : t('architecture.preparing', 'Preparing the project map…')}
-        </div>
-      )}
+    <main className="flex size-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
+      {snapshot && <ArchitectureView key={snapshot.created} snapshot={snapshot} />}
     </main>
   )
 }
