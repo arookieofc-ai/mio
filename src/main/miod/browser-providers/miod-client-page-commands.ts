@@ -1,13 +1,6 @@
-/* oxlint-disable max-lines -- Paired-page commands share one dispatch surface. */
 import { BrowserError } from '../../browser/browser-error'
 import type { RuntimeBrowserCommands } from '../../runtime/browser/commands/browser-commands'
 import type { RuntimeBrowserCommandHost } from '../../runtime/browser/commands/browser-command-contracts'
-import type {
-  BrowserTabListResult,
-  BrowserTabShowResult,
-  BrowserTabSwitchResult
-} from '../../../shared/browser/runtime/runtime-browser-contracts'
-import { isRecord } from '../../../shared/validation/is-record'
 import { browserUnavailableError } from '../../runtime/browser/installation/runtime-browser-commands-factory'
 import { browserTabCreateClientPageStartsActive } from '../../runtime/browser/tabs/browser-tab-create-publication'
 import {
@@ -26,9 +19,14 @@ import { opensOnPairedDesktop } from '../../runtime/browser/client-pages/server-
 import { cloneBrowserClientPage } from '../../runtime/browser/client-pages/browser-client-page-clone'
 import {
   BrowserClientPageQueries,
-  yieldClientPageSelection,
-  type BrowserEngineTabs
+  yieldClientPageSelection
 } from '../../runtime/browser/client-pages/browser-client-page-queries'
+import {
+  callTabQuery,
+  engineTabs,
+  miodProfileLabel,
+  requireCreatedPage
+} from './miod-client-page-command-support'
 
 import {
   findListedBrowserTab,
@@ -243,80 +241,4 @@ async function createTab(
     )
   }
   return createOnEngine()
-}
-
-function requireCreatedPage(value: unknown): { browserPageId: string } {
-  return requireTabResult(value, isTabSwitchResult)
-}
-
-function engineTabs(forward: Forward): BrowserEngineTabs {
-  return {
-    list: async (params) =>
-      requireTabResult(await forward([params], 'browserTabList'), isTabListResult),
-    current: async (params) =>
-      requireTabResult(await forward([params], 'browserTabCurrent'), isTabShowResult),
-    switchTo: async (params) =>
-      requireTabResult(await forward([params], 'browserTabSwitch'), isTabSwitchResult)
-  }
-}
-
-function requireTabResult<T>(value: unknown, guard: (candidate: unknown) => candidate is T): T {
-  if (!guard(value)) {
-    throw new BrowserError('browser_error', 'The browser engine returned an unreadable tab result.')
-  }
-  return value
-}
-
-function isTabListResult(value: unknown): value is BrowserTabListResult {
-  return (
-    isRecord(value) &&
-    Array.isArray(value.tabs) &&
-    value.tabs.every(
-      (tab: unknown) =>
-        isRecord(tab) && typeof tab.browserPageId === 'string' && typeof tab.active === 'boolean'
-    )
-  )
-}
-
-function isTabShowResult(value: unknown): value is BrowserTabShowResult {
-  return isRecord(value) && isRecord(value.tab) && typeof value.tab.browserPageId === 'string'
-}
-
-function isTabSwitchResult(value: unknown): value is BrowserTabSwitchResult {
-  return isRecord(value) && typeof value.browserPageId === 'string'
-}
-
-function callTabQuery(
-  queries: BrowserClientPageQueries,
-  name: (typeof LOGICAL_TAB_QUERIES)[number],
-  args: unknown[]
-): unknown {
-  const params: Record<string, unknown> = isRecord(args[0]) ? args[0] : {}
-  const worktree = typeof params.worktree === 'string' ? params.worktree : undefined
-  const page = typeof params.page === 'string' ? params.page : undefined
-  switch (name) {
-    case 'browserTabList':
-      return queries.browserTabList({ worktree })
-    case 'browserTabCurrent':
-      return queries.browserTabCurrent({ worktree })
-    case 'browserTabShow':
-      if (!page) {
-        throw new BrowserError('invalid_argument', 'Missing required --page')
-      }
-      return queries.browserTabShow({ page, worktree })
-    case 'browserTabSwitch':
-      return queries.browserTabSwitch({
-        worktree,
-        page,
-        index: typeof params.index === 'number' ? params.index : undefined,
-        focus: typeof params.focus === 'boolean' ? params.focus : undefined
-      })
-  }
-}
-
-function miodProfileLabel(browserProfileId: string): { id: string; label: string } {
-  return {
-    id: browserProfileId,
-    label: browserProfileId === DEFAULT_BROWSER_PROFILE_ID ? 'Default' : browserProfileId
-  }
 }

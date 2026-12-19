@@ -15,13 +15,10 @@ import type { RuntimeMobileSessionBrowserTab } from '../../../../shared/remote-r
 import { BROWSER_UNAVAILABLE_ERROR_CODE } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { spawnProcess } from '@mio/process-host'
 import { isProcessAlive } from '../../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
-import { removeTree } from '../../../../shared/file-write/windows-transient-lock-removal'
 import { sendMiodSidecarRequest } from '../miod-sidecar-runtime-client'
 import { browserWaitRequestTimeoutMs } from '../../../../shared/browser/automation/browser-wait-timeout'
 import {
   launchOnElectronSidecarProfile,
-  stopAnsweringElectronSidecar,
-  stopElectronSidecar,
   type ElectronSidecarProfile
 } from './electron-sidecar-profile'
 import { launchElectronServeBrowser } from './electron-serve-browser-launch'
@@ -32,7 +29,6 @@ import {
 import {
   projectSidecarSessionTabs,
   publishSidecarSwitchedTab,
-  retireSidecarPages,
   syncSidecarTabMetadata
 } from './electron-sidecar-session-tabs'
 import {
@@ -46,6 +42,7 @@ import {
   TARGETLESS_BROWSER_METHODS
 } from './electron-sidecar-method-routing'
 import { ElectronSidecarDefaultProfileCache } from './electron-sidecar-default-profile'
+import { stopElectronServeBrowserProcess } from './electron-serve-browser-stop'
 
 export class ElectronServeBrowserProcess {
   private child: ReturnType<typeof spawnProcess> | null = null
@@ -137,28 +134,21 @@ export class ElectronServeBrowserProcess {
   }
 
   async stop(): Promise<void> {
-    const childPid = this.pid()
-    const { metadata, sidecarProfile: profile } = this
-    const retiredPages = [...this.tabs.allPages()]
-    this.child = null
-    this.metadata = null
-    this.sidecarCapabilities = []
-    this.sidecarProfile = null
-    this.defaultProfileCache.reset()
-    this.tabs.clear()
-    retireSidecarPages(this.hosts, retiredPages)
-    if (childPid !== null) {
-      await stopElectronSidecar(metadata?.pid ?? childPid)
-    } else if (metadata) {
-      // The child is gone, so its pids may be recycled; signal only a sidecar that still answers.
-      await stopAnsweringElectronSidecar(metadata)
-    }
-    if (profile && !profile.persistent) {
-      // Windows helpers may briefly hold this temp profile; cleanup failure must not strand the instance lock.
-      await removeTree(profile.path).catch((error: unknown) =>
-        console.warn('[miod] Electron browser sidecar data was not removed:', error)
-      )
-    }
+    await stopElectronServeBrowserProcess({
+      getPid: () => this.pid(),
+      metadata: this.metadata,
+      profile: this.sidecarProfile,
+      pages: [...this.tabs.allPages()],
+      hosts: this.hosts,
+      clear: () => {
+        this.child = null
+        this.metadata = null
+        this.sidecarCapabilities = []
+        this.sidecarProfile = null
+        this.defaultProfileCache.reset()
+        this.tabs.clear()
+      }
+    })
   }
 
   private async invoke(
