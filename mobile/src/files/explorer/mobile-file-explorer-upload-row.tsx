@@ -65,6 +65,7 @@ export function MobileFileExplorerUploadRow({
                 })
               : t('files.fileExplorerUpload.waiting', 'Waiting')
   const fraction = upload.byteLength > 0 ? sent / upload.byteLength : 0
+  const destination = item.showDestination ? upload.parent : null
 
   const problem = failed || unconfirmed
   return (
@@ -75,7 +76,9 @@ export function MobileFileExplorerUploadRow({
         onPress={() => (failed ? retryUpload(upload.id) : setClashPromptClosed([upload.id], false))}
         accessibilityRole="button"
         accessibilityState={{ disabled: !actionable }}
-        accessibilityLabel={`${upload.name}, ${detail}`}
+        accessibilityLabel={
+          destination ? `${upload.name}, ${destination}, ${detail}` : `${upload.name}, ${detail}`
+        }
       >
         <View style={styles.chevronSpacer} />
         <View style={styles.iconSlot}>
@@ -89,6 +92,11 @@ export function MobileFileExplorerUploadRow({
           <Text style={styles.rowTitle} numberOfLines={1}>
             {upload.name}
           </Text>
+          {destination ? (
+            <Text style={own.detail} numberOfLines={1} ellipsizeMode="middle">
+              {destination}
+            </Text>
+          ) : null}
           <View style={own.detailLine}>
             {upload.status === 'uploading' ? (
               <View
