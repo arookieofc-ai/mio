@@ -4,6 +4,7 @@ export const TARGETLESS_BROWSER_METHODS: Record<string, true> = {
   browserProfileClearCookies: true,
   browserProfileCreate: true,
   browserProfileDelete: true,
+  browserProfileSetDefault: true,
   browserProfileDetectBrowsers: true,
   browserProfileImportFromBrowser: true,
   browserProfileList: true,

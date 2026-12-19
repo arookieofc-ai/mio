@@ -103,6 +103,7 @@ export class RuntimeBrowserCommands {
   readonly browserProfileList: RuntimeBrowserProfiles['browserProfileList']
   readonly browserProfileCreate: RuntimeBrowserProfiles['browserProfileCreate']
   readonly browserProfileDelete: RuntimeBrowserProfiles['browserProfileDelete']
+  readonly browserProfileSetDefault: RuntimeBrowserProfiles['browserProfileSetDefault']
   readonly browserScreencast: RuntimeBrowserScreencasts['browserScreencast']
   readonly browserDialogAccept: RuntimeBrowserDialogs['browserDialogAccept']
   readonly browserDialogDismiss: RuntimeBrowserDialogs['browserDialogDismiss']
@@ -210,6 +211,7 @@ export class RuntimeBrowserCommands {
     this.browserProfileList = profiles.browserProfileList.bind(profiles)
     this.browserProfileCreate = profiles.browserProfileCreate.bind(profiles)
     this.browserProfileDelete = profiles.browserProfileDelete.bind(profiles)
+    this.browserProfileSetDefault = profiles.browserProfileSetDefault.bind(profiles)
     this.browserScreencast = screencasts.browserScreencast.bind(screencasts)
     this.browserDialogAccept = dialogs.browserDialogAccept.bind(dialogs)
     this.browserDialogDismiss = dialogs.browserDialogDismiss.bind(dialogs)
@@ -223,6 +225,7 @@ export class RuntimeBrowserCommands {
       'browserProfileList',
       'browserProfileCreate',
       'browserProfileDelete',
+      'browserProfileSetDefault',
       'browserProfileDetectBrowsers',
       'browserProfileImportFromBrowser',
       'browserProfileClearGoogleCookies',

@@ -1,4 +1,4 @@
-// Paired desktops can host pages without a local engine; present engine and desktop pages as one tab list.
+/* oxlint-disable max-lines -- Paired-page commands share one dispatch surface. */
 import { BrowserError } from '../../browser/browser-error'
 import type { RuntimeBrowserCommands } from '../../runtime/browser/commands/browser-commands'
 import type { RuntimeBrowserCommandHost } from '../../runtime/browser/commands/browser-command-contracts'
@@ -34,6 +34,11 @@ import {
   findListedBrowserTab,
   readBrowserTabAnnotations
 } from '../../runtime/browser/tabs/browser-tab-annotations'
+import {
+  miodBrowserProfileId,
+  resolveDesktopBrowserProfile,
+  type BrowserProfileResolvers
+} from './miod-browser-profile-resolution'
 
 type Forward = (args: unknown[], name?: string) => unknown
 
@@ -54,19 +59,22 @@ export function miodClientPageCommand<
   host: RuntimeBrowserCommandHost,
   name: K,
   forward: Forward,
-  engineAvailable: () => boolean
+  engineAvailable: () => boolean,
+  profiles?: BrowserProfileResolvers
 ): RuntimeBrowserCommands[K] | undefined
 export function miodClientPageCommand(
   host: RuntimeBrowserCommandHost,
   name: string,
   forward: Forward,
-  engineAvailable: () => boolean
+  engineAvailable: () => boolean,
+  profiles?: BrowserProfileResolvers
 ): ((...args: never[]) => unknown) | undefined
 export function miodClientPageCommand(
   host: RuntimeBrowserCommandHost,
   name: string,
   forward: Forward,
-  engineAvailable: () => boolean
+  engineAvailable: () => boolean,
+  profiles: BrowserProfileResolvers = {}
 ): ((...args: never[]) => unknown) | undefined {
   const logicalTabs = (): BrowserClientPageQueries =>
     new BrowserClientPageQueries(
@@ -75,12 +83,22 @@ export function miodClientPageCommand(
       engineAvailable() ? engineTabs(forward) : null
     )
   if (name === 'browserOpenUrlOnClient') {
-    return (...args: Parameters<RuntimeBrowserCommands['browserOpenUrlOnClient']>) =>
-      openBrowserUrlOnClient(host, args[0], args[1]?.signal)
+    return async (...args: Parameters<RuntimeBrowserCommands['browserOpenUrlOnClient']>) =>
+      openBrowserUrlOnClient(
+        host,
+        args[0],
+        args[1]?.signal,
+        await resolveDesktopBrowserProfile(
+          host,
+          profiles,
+          undefined,
+          await host.resolveBrowserWorkspace(args[0].worktree)
+        )
+      )
   }
   if (name === 'browserTabCreate') {
     return (...args: Parameters<RuntimeBrowserCommands['browserTabCreate']>) =>
-      createTab(host, args, forward, engineAvailable)
+      createTab(host, args, forward, engineAvailable, profiles)
   }
   if (name === 'browserTabClose') {
     return async (...args: Parameters<RuntimeBrowserCommands['browserTabClose']>) => {
@@ -123,9 +141,10 @@ export function miodClientPageCommand(
     return async (...args: Parameters<RuntimeBrowserCommands['browserTabProfileClone']>) => {
       const params = args[0]
       const pages = host.getRuntimeBrowserPageRegistry()
-      const workspaceId = params.worktree
-        ? (await host.resolveBrowserWorkspace(params.worktree)).id
+      const workspace = params.worktree
+        ? await host.resolveBrowserWorkspace(params.worktree)
         : undefined
+      const workspaceId = workspace?.id
       const source = params.page
         ? pages.getPage(params.page)
         : workspaceId !== undefined
@@ -140,7 +159,9 @@ export function miodClientPageCommand(
           `Browser page ${source.browserPageId} was not found in this worktree`
         )
       }
-      const profile = miodProfileLabel(miodBrowserProfileId(params.profileId))
+      const profile = miodProfileLabel(
+        await resolveDesktopBrowserProfile(host, profiles, params.profileId, workspace)
+      )
       const created = await cloneBrowserClientPage(host, source, profile.id)
       return {
         browserPageId: created.browserPageId,
@@ -163,28 +184,42 @@ export function miodClientPageCommand(
   return undefined
 }
 
-function createTab(
+async function createTab(
   host: RuntimeBrowserCommandHost,
   [params, caller]: Parameters<RuntimeBrowserCommands['browserTabCreate']>,
   forward: Forward,
-  engineAvailable: () => boolean
-): unknown {
+  engineAvailable: () => boolean,
+  profiles: BrowserProfileResolvers
+): Promise<unknown> {
   if (params?.placement?.kind === 'client') {
     const placement = params.placement
-    return (async () => {
-      const worktree = params.worktree
-        ? await host.resolveBrowserWorkspace(params.worktree)
-        : undefined
-      return createBrowserClientPage(
-        host,
-        { ...params, placement },
-        { worktree, browserProfileId: miodBrowserProfileId(params.profileId), caller }
-      )
-    })()
+    const worktree = params.worktree
+      ? await host.resolveBrowserWorkspace(params.worktree)
+      : undefined
+    const browserProfileId = await resolveDesktopBrowserProfile(
+      host,
+      profiles,
+      params.profileId,
+      worktree
+    )
+    return createBrowserClientPage(
+      host,
+      { ...params, placement },
+      { worktree, browserProfileId, caller }
+    )
   }
   const hasEngine = engineAvailable()
+  const workspace = params?.worktree
+    ? await host.resolveBrowserWorkspace(params.worktree)
+    : undefined
+  const profileId = hasEngine
+    ? (params?.profileId ?? (await profiles.engineDefault?.()))
+    : profiles.desktopProfile
+      ? await resolveDesktopBrowserProfile(host, profiles, params?.profileId, workspace)
+      : params?.profileId
+  const pinned = profileId ?? DEFAULT_BROWSER_PROFILE_ID
   const createOnEngine = async (): Promise<unknown> => {
-    const created = await forward([params, caller])
+    const created = await forward([{ ...params, profileId: pinned }, caller])
     if (
       hasEngine &&
       browserTabCreateClientPageStartsActive(params?.activate) &&
@@ -196,14 +231,14 @@ function createTab(
   }
   // Engine tabs reach no client, so this host's own agents open on a paired desktop when one can host.
   // The engine keeps profiles miod cannot describe to a desktop.
-  const engineOnlyProfile =
-    hasEngine && params?.profileId !== undefined && params.profileId !== DEFAULT_BROWSER_PROFILE_ID
-  if (!engineOnlyProfile && opensOnPairedDesktop(host, params, caller, hasEngine)) {
+  const engineOnlyProfile = hasEngine && pinned !== DEFAULT_BROWSER_PROFILE_ID
+  const canUseEngine = hasEngine
+  if (!engineOnlyProfile && opensOnPairedDesktop(host, params, caller, canUseEngine)) {
     return createBrowserPageOnPairedHost(
       host,
       params ?? {},
-      miodBrowserProfileId(params?.profileId),
-      hasEngine ? async () => requireCreatedPage(await createOnEngine()) : undefined,
+      profiles.desktopProfile ? pinned : miodBrowserProfileId(pinned),
+      canUseEngine ? async () => requireCreatedPage(await createOnEngine()) : undefined,
       caller?.signal
     )
   }
@@ -277,14 +312,6 @@ function callTabQuery(
         focus: typeof params.focus === 'boolean' ? params.focus : undefined
       })
   }
-}
-
-// miod lacks a registry to describe non-default profiles to the desktop.
-function miodBrowserProfileId(profileId: string | undefined): string {
-  if (profileId !== undefined && profileId !== DEFAULT_BROWSER_PROFILE_ID) {
-    throw new BrowserError('invalid_argument', `Browser profile ${profileId} was not found`)
-  }
-  return DEFAULT_BROWSER_PROFILE_ID
 }
 
 function miodProfileLabel(browserProfileId: string): { id: string; label: string } {

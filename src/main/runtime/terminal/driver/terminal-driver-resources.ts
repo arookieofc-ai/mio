@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- Runtime terminal resources own the browser command host. */
 import type { RuntimeServiceCommandSurface } from '../../construction/runtime-service-command-surface'
 import type { MioRuntimeWithCloseStructuredAgentSessionTab as ChatPresentation } from '../../session-tabs/chat/structured-session-tab-close'
 import {
@@ -47,6 +48,7 @@ import { readBrowserTabBar } from '../../browser/tabs/browser-tab-listing'
 import { readSavedBrowserPageAnnotations } from '../../browser/tabs/browser-tab-annotations'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
+import { getRuntimeBrowserWorkspaceProfiles } from '../../browser/commands/runtime-browser-workspace-profiles'
 import type { ServeBrowserPageState } from '../../browser/headless/serve-browser-tab-layout'
 
 export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOverrideListeners {
@@ -187,6 +189,8 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
         resolveRemoteCliBrowserScopeSelector(selector) ?? this.resolveWorkspaceSelector(selector),
       resolveBrowserWorkspace: (selector) =>
         resolveRemoteCliBrowserScopeSelector(selector) ?? this.resolveBrowserWorkspace(selector),
+      getBrowserWorkspaceProfiles: (workspace) =>
+        getRuntimeBrowserWorkspaceProfiles(this.store, workspace),
       getBrowserHostLeaseRegistry: () => getBrowserHostLeaseRegistry(this),
       getBrowserHostRequestRegistry: () => getBrowserHostRequestRegistry(this),
       getPairedDeviceName: (pairedDeviceId) => this.getPairedDeviceNameFn(pairedDeviceId),

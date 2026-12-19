@@ -1,5 +1,6 @@
 import { translate } from '../../../i18n/i18n'
 import { useAppStore } from '../../../store/index'
+import { runtimeBrowserProfileOverride } from '@/store/slices/browser/profiles/browser-new-tab-profile'
 import { hasRuntimeRpcErrorCode } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-error-code'
 import { unwrapRuntimeRpcResult } from '../../rpc/calls/runtime-rpc-result'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
@@ -107,7 +108,8 @@ export async function createWebRuntimeSessionBrowserTabOnHost(
           url: navigateAfterCreate ? undefined : args.url,
           ...(context.hostSupportsKnownPageId ? { page: context.provisionalPageId } : {}),
           ...(placement.kind === 'client' ? { placement } : {}),
-          profileId: args.profileId ?? undefined,
+          profileId:
+            args.profileId ?? runtimeBrowserProfileOverride(useAppStore.getState(), args.worktreeId, environmentId),
           activate: context.shouldFocusOnCreate,
           // Why: `activate` alone made every paired device — the host desktop included — jump to a
           // tab this client created. New hosts read `navigation`; old ones ignore it and keep

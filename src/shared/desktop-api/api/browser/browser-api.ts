@@ -216,6 +216,8 @@ export type BrowserApi = {
   /** Escape pressed in a focused page; the page also receives it unless a grab pick is running. */
   onGuestEscape: (callback: (args: { browserPageId: string }) => void) => () => void
   sessionListProfiles: () => Promise<BrowserSessionProfile[]>
+  sessionGetDefaultProfile?: () => Promise<string | null>
+  sessionSetDefaultProfile?: (args: { profileId: string | null }) => Promise<BrowserSessionProfile | null>
   onSessionProfilesChanged: (callback: () => void) => () => void
   /** Resolves once the SSH workspace's partition is bound and proxy-verified; the webview must wait for it. */
   prepareSshWorkspacePartition: (args: {

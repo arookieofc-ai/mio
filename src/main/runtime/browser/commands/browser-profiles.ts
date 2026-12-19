@@ -4,6 +4,7 @@ import type {
   BrowserProfileCreateResult,
   BrowserProfileDeleteResult,
   BrowserProfileListResult,
+  BrowserProfileSetDefaultResult,
   BrowserTabProfileCloneResult,
   BrowserTabProfileShowResult,
   BrowserTabSetProfileResult,
@@ -195,9 +196,28 @@ export class RuntimeBrowserProfiles {
   }
 
   async browserProfileList(): Promise<BrowserProfileListResult> {
+    const desktop = getRuntimeBrowserDesktopAdapter()
+    const selected = desktop.getDefaultNewTabProfile()
     return {
-      profiles: getRuntimeBrowserDesktopAdapter().listProfiles(),
+      profiles: desktop.listProfiles(),
+      defaultProfileId: selected.scope === 'default' ? null : selected.id,
       executorRuntimeId: this.host.getRuntimeId()
+    }
+  }
+
+  async browserProfileSetDefault(params: {
+    profileId: string | null
+  }): Promise<BrowserProfileSetDefaultResult> {
+    const desktop = getRuntimeBrowserDesktopAdapter()
+    const profileId = params.profileId === 'default' ? null : params.profileId
+    const profile = await desktop.setDefaultProfile(profileId)
+    if (!profile) {
+      throw new BrowserError('invalid_argument', `Browser profile ${params.profileId} was not found`)
+    }
+    return {
+      defaultProfileId: profile.id === 'default' ? null : profile.id,
+      profileId: profile.id,
+      profileLabel: profile.label
     }
   }
 

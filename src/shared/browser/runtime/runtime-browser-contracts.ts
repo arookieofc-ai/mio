@@ -229,10 +229,13 @@ export type BrowserTabProfileCloneResult = {
 
 export type BrowserProfileListResult = {
   profiles: BrowserSessionProfile[]
+  /** Configured default profile for new tabs. Older hosts omit this field. */
+  defaultProfileId?: string | null
   executorRuntimeId?: string
 }
 export type BrowserProfileCreateResult = { profile: BrowserSessionProfile | null }
 export type BrowserProfileDeleteResult = { deleted: boolean; profileId: string }
+export type { BrowserProfileSetDefaultResult } from '../workspaces/browser-workspace-types'
 export type BrowserDetectedProfileInfo = { name: string; directory: string }
 
 export type BrowserDetectedInfo = {

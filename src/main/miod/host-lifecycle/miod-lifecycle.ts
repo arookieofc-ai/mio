@@ -286,7 +286,7 @@ export async function startMiodWithHost<T extends object>(
     async (registerCleanup) => {
       admission = acquireProfileStateRuntimeAdmission(userDataPath)
       // Browser authorization UI must not block RPC readiness.
-      browserProvider = startMiodBrowserProvider({ userDataPath })
+      browserProvider = startMiodBrowserProvider({ userDataPath }, desktopLauncherChannel)
       // Only managed hosts have opted-in desktop bridges; user-started hosts route to paired page hosts.
       setDesktopBrowserBridgeHostEnabled(Boolean(process.env[MIOD_MANAGED_ACTIVATION_ROOT_ENV]))
       return { ...(await start(registerCleanup)), instance }

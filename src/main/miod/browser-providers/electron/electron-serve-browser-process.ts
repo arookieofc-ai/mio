@@ -45,6 +45,7 @@ import {
   electronSidecarRuntimeMethodName,
   TARGETLESS_BROWSER_METHODS
 } from './electron-sidecar-method-routing'
+import { ElectronSidecarDefaultProfileCache } from './electron-sidecar-default-profile'
 
 export class ElectronServeBrowserProcess {
   private child: ReturnType<typeof spawnProcess> | null = null
@@ -54,6 +55,7 @@ export class ElectronServeBrowserProcess {
   private readonly hosts = new Set<RuntimeBrowserCommandHost>()
   private sidecarCapabilities: readonly string[] = []
   private sidecarProfile: ElectronSidecarProfile | null = null
+  private readonly defaultProfileCache = new ElectronSidecarDefaultProfileCache()
   private readonly request = sendMiodSidecarRequest
 
   constructor(
@@ -63,6 +65,7 @@ export class ElectronServeBrowserProcess {
 
   async start(signal?: AbortSignal): Promise<void> {
     this.sidecarCapabilities = []
+    this.defaultProfileCache.reset()
     signal?.throwIfAborted()
     await launchOnElectronSidecarProfile(
       this.miodUserDataPath,
@@ -111,6 +114,10 @@ export class ElectronServeBrowserProcess {
     return this.metadata !== null && isProcessAlive(this.metadata.pid)
   }
 
+  getEngineDefaultProfileId(): Promise<string | null> {
+    return this.defaultProfileCache.resolve(this.metadata, this.isAvailable(), this.request)
+  }
+
   private retirePage(host: RuntimeBrowserCommandHost, page: ElectronSidecarPage): void {
     this.tabs.delete(page)
     if (page.worktreeId) {
@@ -137,6 +144,7 @@ export class ElectronServeBrowserProcess {
     this.metadata = null
     this.sidecarCapabilities = []
     this.sidecarProfile = null
+    this.defaultProfileCache.reset()
     this.tabs.clear()
     retireSidecarPages(this.hosts, retiredPages)
     if (childPid !== null) {
@@ -227,12 +235,12 @@ export class ElectronServeBrowserProcess {
 
     const send = async (): Promise<unknown> => {
       try {
-        return await this.request(
+        return await this.defaultProfileCache.track(method, () => this.request(
           metadata,
           rpcMethod,
           params,
           method === 'browserWait' ? browserWaitRequestTimeoutMs(params.timeout) : undefined
-        )
+        ))
       } catch (error) {
         if (
           targetPage &&
@@ -250,12 +258,16 @@ export class ElectronServeBrowserProcess {
       }
     }
     if (method === 'browserTabCreate') {
+      const profileId = typeof original.profileId === 'string'
+        ? original.profileId
+        : (await this.getEngineDefaultProfileId()) ?? 'default'
+      params.profileId = profileId
       return this.tabOpens.create({
         host,
         tabs: this.tabs,
         worktreeId,
         requestedPageId,
-        original,
+        original: { ...original, profileId },
         rawCaller: args[1],
         send,
         close: (page) => this.request(metadata, 'browser.tabClose', { page })

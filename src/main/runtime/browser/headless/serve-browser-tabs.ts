@@ -197,7 +197,7 @@ export class ServeBrowserTabs {
       browserPageId: page.pageId,
       url: page.url,
       worktreeId: page.worktreeId,
-      ...(page.profileId ? { profileId: page.profileId } : {})
+      profileId: page.profileId ?? 'default'
     })
     return true
   }

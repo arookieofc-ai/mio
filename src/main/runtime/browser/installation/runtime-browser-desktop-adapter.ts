@@ -9,7 +9,6 @@ import type {
   BrowserCookieImportResult,
   BrowserSessionProfile
 } from '../../../../shared/browser/workspaces/browser-workspace-types'
-import { DEFAULT_LOCAL_MIO_PROFILE_ID } from '../../../../shared/mio-profiles/mio-profiles'
 import { BrowserError } from '../../../browser/browser-error'
 import type { BrowserGuestWebContents } from '../../../browser/guest-lifecycle/browser-guest-surface-types'
 import type { RuntimeDesktopWindow } from '../../construction/runtime-desktop-surface'
@@ -81,6 +80,8 @@ export type RuntimeBrowserDesktopAdapter = {
     challengeId: string
   ): Promise<BrowserCertificateProceedResult>
   getDefaultProfile(): BrowserSessionProfile
+  getDefaultNewTabProfile(): BrowserSessionProfile
+  setDefaultProfile(profileId: string | null): Promise<BrowserSessionProfile | null> | BrowserSessionProfile | null
   getProfile(profileId: string): BrowserSessionProfile | null | undefined
   resolveKnownPartition(profileId: string | undefined): string | null
   listProfiles(): BrowserSessionProfile[]
@@ -114,7 +115,7 @@ export type RuntimeBrowserDesktopAdapter = {
 }
 
 const DEFAULT_PROFILE: BrowserSessionProfile = {
-  id: DEFAULT_LOCAL_MIO_PROFILE_ID,
+  id: 'default',
   scope: 'default',
   partition: MIO_BROWSER_PARTITION,
   label: 'Default',
@@ -128,6 +129,8 @@ const inertBrowserDesktopAdapter: RuntimeBrowserDesktopAdapter = {
   holdPaintFmiopture: () => () => {},
   proceedCertificate: async () => ({ ok: false, reason: 'missing' }),
   getDefaultProfile: () => DEFAULT_PROFILE,
+  getDefaultNewTabProfile: () => DEFAULT_PROFILE,
+  setDefaultProfile: (profileId) => (profileId === null || profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE : null),
   getProfile: (profileId) => (profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE : undefined),
   resolveKnownPartition: (profileId) =>
     !profileId || profileId === DEFAULT_PROFILE.id ? DEFAULT_PROFILE.partition : null,

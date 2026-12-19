@@ -612,6 +612,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'browser.profileDetectBrowsers': null,
   'browser.profileImportFromBrowser': Schema50.ProfileImportFromBrowser,
   'browser.profileList': null,
+  'browser.profileSetDefault': Schema50.ProfileSetDefault,
   'browser.reload': Schema48.ExpectUrlBrowserTarget,
   'browser.screencast': Schema61.Screencast,
   'browser.screencast.ack': Schema61.ScreencastAck,

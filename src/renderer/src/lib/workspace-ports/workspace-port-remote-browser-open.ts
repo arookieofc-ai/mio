@@ -5,7 +5,8 @@ import { createNonSecureContextUuid as createBrowserUuid } from '../../../../sha
 import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../shared/browser/runtime/browser-runtime-capabilities'
 import { RUNTIME_BROWSER_UNAVAILABLE_MESSAGE } from '../workspace/creation/surface-policy/client-creation-action-policy'
 import { markSettledRemoteBrowserInitialOpen } from '@/components/browser-pane/stream-remote/remote-browser-initial-open'
-import type { useAppStore } from '@/store/index'
+import { useAppStore } from '@/store/index'
+import { runtimeBrowserProfileOverride } from '@/store/slices/browser/profiles/browser-new-tab-profile'
 
 type AppActions = ReturnType<typeof useAppStore.getState>
 
@@ -26,7 +27,11 @@ export async function openWorkspacePortInStreamedBrowser(args: {
   const remotePage = await callRuntimeRpc<{ browserPageId: string }>(
     target,
     'browser.tabCreate',
-    { worktree: toRuntimeWorktreeSelector(args.worktreeId), url: args.url },
+    {
+      worktree: toRuntimeWorktreeSelector(args.worktreeId),
+      url: args.url,
+      profileId: runtimeBrowserProfileOverride(useAppStore.getState(), args.worktreeId, args.environmentId)
+    },
     { timeoutMs: 30_000 }
   )
   const browserPageId = createBrowserUuid()

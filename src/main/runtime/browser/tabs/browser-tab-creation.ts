@@ -79,11 +79,13 @@ export class RuntimeBrowserTabCreation {
       : undefined
     const worktreeId = worktree?.id
     const desktop = getRuntimeBrowserDesktopAdapter()
-    const sessionPartition = desktop.resolveKnownPartition(params.profileId)
+    const resolvedProfileId =
+      params.profileId ?? desktop.getDefaultNewTabProfile().id
+    const sessionPartition = desktop.resolveKnownPartition(resolvedProfileId)
     if (!sessionPartition) {
       throw new BrowserError(
         'invalid_argument',
-        `Browser profile ${params.profileId} was not found`
+        `Browser profile ${resolvedProfileId} was not found`
       )
     }
     // Why reject rather than ignore: a caller asking for a split pane should learn it got none.
@@ -102,7 +104,7 @@ export class RuntimeBrowserTabCreation {
         { ...params, placement: params.placement },
         {
           worktree,
-          browserProfileId: params.profileId ?? desktop.getDefaultProfile().id,
+          browserProfileId: resolvedProfileId,
           caller
         }
       )
@@ -114,14 +116,22 @@ export class RuntimeBrowserTabCreation {
         if (!offscreen) {
           throw new BrowserError('browser_error', 'This host does not support browser panes.')
         }
-        return this.createOffscreenTab(offscreen, params, caller, url, worktreeId, focus)
+        return this.createOffscreenTab(
+          offscreen,
+          params,
+          caller,
+          url,
+          worktreeId,
+          focus,
+          resolvedProfileId
+        )
       }
       // A desktop on "Server (streamed)" declines when asked, so agent tabs keep streaming from here.
       if (opensOnPairedDesktop(this.host, params, caller, offscreen !== null)) {
         return createBrowserPageOnPairedHost(
           this.host,
           params,
-          params.profileId ?? desktop.getDefaultProfile().id,
+          resolvedProfileId,
           offscreen ? createOffscreen : undefined,
           caller?.signal
         )
@@ -132,8 +142,8 @@ export class RuntimeBrowserTabCreation {
       this.host,
       url,
       worktreeId,
-      params.profileId,
-      params.profileId ? sessionPartition : undefined,
+      params.profileId === 'default' ? null : params.profileId,
+      params.profileId && params.profileId !== 'default' ? sessionPartition : undefined,
       focus.focusesHost,
       params.page,
       undefined,
@@ -189,12 +199,13 @@ export class RuntimeBrowserTabCreation {
     caller: BrowserTabCreateCaller | undefined,
     url: string,
     worktreeId: string | undefined,
-    focus: BrowserTabCreateFocusResolution
+    focus: BrowserTabCreateFocusResolution,
+    profileId: string
   ): Promise<{ browserPageId: string }> {
     const created = await offscreen.createTab({
       url,
       worktreeId,
-      profileId: params.profileId,
+      profileId,
       ...(params.page ? { browserPageId: params.page } : {})
     })
     if (worktreeId) {
@@ -203,7 +214,7 @@ export class RuntimeBrowserTabCreation {
         pageId: created.browserPageId,
         url,
         title: '',
-        ...(params.profileId ? { profileId: params.profileId } : {}),
+        ...(profileId !== 'default' ? { profileId } : {}),
         ...(params.targetGroupId ? { groupId: params.targetGroupId } : {})
       })
     }
@@ -226,6 +237,8 @@ export class RuntimeBrowserTabCreation {
     },
     options?: { signal?: AbortSignal }
   ): Promise<{ browserPageId: string }> {
-    return openBrowserUrlOnClient(this.host, params, options?.signal)
+    const desktop = getRuntimeBrowserDesktopAdapter()
+    const profileId = desktop.getDefaultNewTabProfile().id
+    return openBrowserUrlOnClient(this.host, params, options?.signal, profileId)
   }
 }

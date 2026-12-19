@@ -1,3 +1,4 @@
+import { isRemovedRuntimeHostId } from '../../../host-catalog/removed-runtime-host-rows'
 import type { AppState } from '../../../types'
 import type {
   BrowserCookieImportResult,
@@ -153,7 +154,63 @@ export function getDefaultBrowserProfileForHost(
   return typeof profileId === 'string' ? profileId : null
 }
 
+const SYNCED_HOSTS_KEY = 'mio.browserDefaultProfileSyncedHosts'
 let defaultProfileWrites: Promise<void> = Promise.resolve()
+let syncedDefaultProfileHosts: Set<ExecutionHostId> | null = null
+const defaultProfileEpochByHost = new Map<ExecutionHostId, number>()
+const saveSyncedHosts = (hosts: Set<ExecutionHostId>): void => {
+  try {
+    window.localStorage?.setItem(SYNCED_HOSTS_KEY, JSON.stringify([...hosts]))
+  } catch {}
+}
+function syncedHosts(): Set<ExecutionHostId> {
+  if (!syncedDefaultProfileHosts) {
+    let raw: unknown
+    try {
+      raw = JSON.parse(window.localStorage?.getItem(SYNCED_HOSTS_KEY) ?? '[]')
+    } catch {}
+    const parsed = Array.isArray(raw)
+      ? raw.map((e) => (typeof e === 'string' ? parseExecutionHostId(e)?.id : undefined))
+      : []
+    syncedDefaultProfileHosts = new Set(parsed.filter((id): id is ExecutionHostId => Boolean(id)))
+  }
+  return syncedDefaultProfileHosts
+}
+export const hasSyncedDefaultBrowserProfile = (id: ExecutionHostId): boolean =>
+  syncedHosts().has(id)
+export const setDefaultBrowserProfileSynced = (id: ExecutionHostId, synced: boolean): void => {
+  const hosts = syncedHosts()
+  if (hosts.has(id) === synced) {
+    return
+  }
+  if (synced) {
+    hosts.add(id)
+  } else {
+    hosts.delete(id)
+  }
+  saveSyncedHosts(hosts)
+}
+export const getDefaultBrowserProfileEpoch = (id: ExecutionHostId): number =>
+  defaultProfileEpochByHost.get(id) ?? 0
+export const bumpDefaultBrowserProfileEpoch = (id: ExecutionHostId): number => {
+  const next = getDefaultBrowserProfileEpoch(id) + 1
+  defaultProfileEpochByHost.set(id, next)
+  return next
+}
+export const forgetRemovedDefaultBrowserProfileHosts = (removed: ReadonlySet<string>): void => {
+  if (removed.size === 0) {
+    return
+  }
+  const hosts = syncedHosts()
+  const prev = hosts.size
+  hosts.forEach((id) => isRemovedRuntimeHostId(id, removed) && hosts.delete(id))
+  if (hosts.size !== prev) {
+    saveSyncedHosts(hosts)
+  }
+  defaultProfileEpochByHost.forEach(
+    (_, id) => isRemovedRuntimeHostId(id, removed) && defaultProfileEpochByHost.delete(id)
+  )
+}
 
 /** Rewrites one host's default pick (null = Default) from the latest saved map. */
 export function updateDefaultBrowserProfileForHost(
@@ -162,20 +219,25 @@ export function updateDefaultBrowserProfileForHost(
   next: (current: string | null) => string | null
 ): Promise<void> {
   // Why: each write replaces the whole map, so it reads the map only after the previous write lands.
-  defaultProfileWrites = defaultProfileWrites.then(() => {
-    const state = getState()
-    const { [hostId]: current = null, ...otherHosts } =
-      state.settings?.browserDefaultProfileIdByHostId ?? {}
-    const profileId = next(current)
-    if (profileId === current) {
-      return
-    }
-    return state.updateSettings({
-      browserDefaultProfileIdByHostId: profileId
-        ? { ...otherHosts, [hostId]: profileId }
-        : otherHosts
+  defaultProfileWrites = defaultProfileWrites
+    .catch(() => {})
+    .then(() => {
+      const state = getState()
+      if (!state.settings) {
+        return
+      }
+      const { [hostId]: current = null, ...otherHosts } =
+        state.settings.browserDefaultProfileIdByHostId ?? {}
+      const profileId = next(current)
+      if (profileId === current) {
+        return
+      }
+      return state.updateSettings({
+        browserDefaultProfileIdByHostId: profileId
+          ? { ...otherHosts, [hostId]: profileId }
+          : otherHosts
+      })
     })
-  })
   return defaultProfileWrites
 }
 

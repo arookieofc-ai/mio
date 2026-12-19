@@ -109,6 +109,14 @@ export function useRemoteBrowserPageLifecycle({
       subscribeScreencast: (args, callbacks) => subscribeRuntimeEnvironment(args, callbacks),
       getWorktreeSelector: () => runtimeWorktreeRef.current,
       getCurrentUrl: () => currentBrowserTabUrlRef.current,
+      getSessionProfileId: () => {
+        const state = useAppStore.getState()
+        const page = readRemoteBrowserPage(state, currentWorkspaceIdRef.current, currentBrowserTabIdRef.current)
+        const workspace = page && state.browserTabsByWorktree[page.worktreeId]?.find(
+          (tab) => tab.id === currentWorkspaceIdRef.current
+        )
+        return workspace ? workspace.sessionProfileId ?? 'default' : undefined
+      },
       readCurrentObservation: () =>
         readRemoteBrowserPageObservation(
           useAppStore.getState(),

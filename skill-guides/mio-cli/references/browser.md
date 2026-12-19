@@ -55,6 +55,10 @@ MIO tab create --url <url> --json
 MIO tab create --url <url> --split right --json
 MIO tab switch --index <n> --json
 MIO tab close --index <n> --json
+MIO tab profile list --json
+MIO tab profile create --label <name> --scope isolated --json
+MIO tab profile set-default --profile <profileId|default> --json
+MIO tab profile use-default --page <browserPageId> --json
 MIO cookie get --page <browserPageId> --json
 MIO capture start --page <browserPageId> --json
 MIO console --page <browserPageId> --limit 50 --json

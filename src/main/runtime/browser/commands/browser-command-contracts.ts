@@ -1,3 +1,4 @@
+import type { ManagedBrowserProfileOwner } from '../../../../shared/browser/profiles/browser-profile-scope'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { BrowserNetworkExecutionHost } from '../../../../shared/browser/client-hosting/browser-network-execution-host'
 import type { BrowserHostLeaseRegistry } from '../../browser-host/leases/browser-host-lease-registry'
@@ -38,7 +39,17 @@ export type ResolvedBrowserPageWebContents = {
   webContents: BrowserGuestWebContents
 }
 
+export type BrowserWorkspaceProfiles = {
+  repoProfileId?: string
+  managed?: { owner: ManagedBrowserProfileOwner; label: string }
+}
+
 export type RuntimeBrowserCommandHost = {
+  getBrowserWorkspaceProfiles?(workspace: {
+    id: string
+    repoId?: string
+    hostId?: ExecutionHostId
+  }): BrowserWorkspaceProfiles
   getRuntimeId(): string
   getAgentBrowserBridge(): RuntimeAgentBrowserBridge | null
   resolveWorkspaceSelector(selector: string): Promise<{
