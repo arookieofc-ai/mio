@@ -109,6 +109,13 @@ const COMMAND_SCOPED_FLAG_HELP: Record<string, Record<string, string>> = {
   'file diff': {
     focus: FILE_OPEN_FOCUS_HELP
   },
+  'file semantic': {
+    query: '--query <text>         Search by meaning (up to 2048 UTF-8 bytes)',
+    path: '--path <directory>     Limit candidates to a project-relative directory',
+    limit: '--limit <n>            Maximum results (1 to 20, default 10)',
+    'context-chars':
+      '--context-chars <n>    Select source excerpts (0 to 8192 UTF-16 units, default 0)'
+  },
   'file open-changed': {
     focus: FILE_OPEN_FOCUS_HELP
   },

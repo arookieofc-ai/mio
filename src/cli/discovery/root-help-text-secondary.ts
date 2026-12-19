@@ -67,6 +67,7 @@ export const ROOT_HELP_TEXT_SECONDARY = [
   '  mio file open <path> [--line <n> [--column <n>]] [--worktree <selector>] [--focus] [--json]',
   '  mio file diff <path> [--staged] [--worktree <selector>] [--focus] [--json]',
   '  mio file open-changed [--mode edit|diff|both] [--worktree <selector>] [--focus] [--json]',
+  '  mio file semantic <query> [--worktree <selector>] [--path <directory>] [--limit <n>] [--context-chars <n>] [--json]',
   '  mio terminal list [--worktree <selector>] [--limit <n>] [--include-visual-layouts] [--json]',
   '  mio terminal show [--terminal <handle>] [--json]',
   '  mio terminal read [--terminal <handle>] [--cursor <n>] [--limit <n>] [--screen] [--json]',

@@ -3,6 +3,23 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 
 export const FILE_COMMAND_SPECS: CommandSpec[] = [
   {
+    path: ['file', 'semantic'],
+    summary: 'Rank local project paths by meaning and optionally select source excerpts',
+    usage:
+      'mio file semantic <query> [--worktree <selector>] [--path <directory>] [--limit <n>] [--context-chars <n>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'query', 'worktree', 'path', 'limit', 'context-chars'],
+    positionalArgs: ['query'],
+    notes: [
+      'Requires a local workspace. Sends the query and sampled file paths to a trusted local Ollama server on 127.0.0.1:11434 running bge-m3:latest. No automatic model download. Falls back to Quick Open path matches without excerpts when unavailable.',
+      'Large inventories are sampled. Use --path to narrow the search to a project-relative directory. Omit --context-chars to search paths only.',
+      'With a positive context budget, up to 20 candidate source files contribute their first 4096 bytes to the same local model. Review returned excerpts before sharing them.'
+    ],
+    examples: [
+      'mio file semantic "terminal graphics" --limit 5',
+      'mio file semantic "media preview" --path mobile/src --context-chars 1200 --json'
+    ]
+  },
+  {
     path: ['file', 'open'],
     summary:
       'Open a file as a tab in its worktree without changing your view; --focus brings you to it',
