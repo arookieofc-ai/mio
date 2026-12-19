@@ -1,8 +1,8 @@
-import { FileText, GitCompareArrows, Network } from 'lucide-react'
+import { FileText, GitCompareArrows, Network, Workflow } from 'lucide-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useTranslate } from '@/i18n/use-translate'
 
-export type ArchitectureSection = 'map' | 'compare' | 'report'
+export type ArchitectureSection = 'map' | 'compare' | 'report' | 'knowledge'
 
 export function ArchitectureSections({
   section,
@@ -16,6 +16,7 @@ export function ArchitectureSections({
     <SegmentedControl<ArchitectureSection>
       size="xs"
       wrap
+      className="max-w-full"
       ariaLabel={t('architecture.view', 'Architecture view')}
       value={section}
       onValueChange={onSelect}
@@ -34,6 +35,11 @@ export function ArchitectureSections({
           value: 'report',
           label: t('architecture.reportTab', 'Impact report'),
           icon: <FileText className="size-3.5" />
+        },
+        {
+          value: 'knowledge',
+          label: t('architecture.knowledgeTab', 'Knowledge graph'),
+          icon: <Workflow className="size-3.5" />
         }
       ]}
     />

@@ -347,7 +347,7 @@
 10 src/main/hermes/hermes-home-filesystem.ts
 26 src/main/hermes/hook-service.ts
 15 src/main/ipc/filesystem/access/filesystem-auth.ts
-15 src/main/ipc/filesystem/access/local-file-access-resolution.ts
+10 src/main/ipc/filesystem/access/local-file-access-resolution.ts
 2 src/main/ipc/filesystem/search/filesystem-list-files.ts
 2 src/main/ipc/filesystem/search/filesystem-search-file-paths.ts
 1 src/main/ipc/filesystem/search/markdown-documents.ts
@@ -374,7 +374,6 @@
 1 src/main/ipc/pty/spawn/spawn-options-assembly.ts
 2 src/main/ipc/runtime-environments/connections/paired-desktop-account-declaration.ts
 1 src/main/ipc/workspace-cleanup/workspace-cleanup-git-evidence.ts
-3 src/main/ipc/worktrees/floating-workspace-directory.ts
 1 src/main/ipc/worktrees/removal/registered-worktree-root-match.ts
 3 src/main/ipc/worktrees/removal/registered-worktree-roots-cache.ts
 1 src/main/jcode/hook-service.ts
@@ -484,7 +483,7 @@
 3 src/main/miod/serve-startup/miod-command-startup.ts
 1 src/main/muse/hook-config-json.ts # Only a crash-blanked config needs the rolling backup (#54310)
 7 src/main/muse/hook-service.ts
-5 src/main/native-chat/agent-launch/structured-agent-command-resolution.ts
+4 src/main/native-chat/agent-launch/structured-agent-command-resolution.ts
 1 src/main/native-chat/agent-model-catalog/agent-model-catalog-probe-runner.ts
 1 src/main/native-chat/agent-model-catalog/agent-model-catalog-refresh.ts
 1 src/main/native-chat/agent-model-catalog/agent-model-catalog-scope.ts
@@ -674,14 +673,11 @@
 1 src/main/runtime/agent-session/records/local-agent-session-record-store-startup-open.ts
 1 src/main/runtime/client/settings/runtime-client-settings.ts
 1 src/main/runtime/construction/runtime-identity-state.ts
-2 src/main/runtime/files/chat-scratch-file-root.ts
-4 src/main/runtime/files/file-mutations.ts
-4 src/main/runtime/files/file-reads.ts
-1 src/main/runtime/files/file-target.ts
+1 src/main/runtime/files/chat-scratch-file-root.ts
+1 src/main/runtime/files/file-reads.ts
 1 src/main/runtime/files/paths/mio-runtime-read-kitty-file.ts
-1 src/main/runtime/files/staged-file-save-commands.ts
 1 src/main/runtime/files/staged-file-saves.ts
-2 src/main/runtime/files/watch/file-watches.ts
+1 src/main/runtime/files/watch/file-watches.ts
 16 src/main/runtime/host-instance-identity.ts
 1 src/main/runtime/hosts/platform-probe/host-descriptor.ts
 3 src/main/runtime/hosts/runtime-status.ts
@@ -908,7 +904,7 @@
 2 src/main/wsl/filesystem/unc-path-access.ts
 3 src/main/wsl/filesystem/wsl-automount-root.ts
 1 src/main/wsl/filesystem/wsl-drive-project-new-default.ts
-8 src/main/wsl/filesystem/wsl-guest-windows-drive-path.ts
+5 src/main/wsl/filesystem/wsl-guest-windows-drive-path.ts
 1 src/main/wsl/filesystem/wsl-unc-delete.ts
 1 src/main/wsl/host-lifecycle/wsl-host-account-migration.ts # per user Connect of an unpinned host after a mismatch: one root wsl.exe transport; its only sync step is the cached wsl.exe existsSync
 5 src/main/wsl/host-lifecycle/wsl-host-kept-for-peers.ts

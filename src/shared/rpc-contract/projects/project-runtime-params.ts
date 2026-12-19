@@ -1,4 +1,11 @@
 import { z } from 'zod'
+import { MAX_EXPANSIONS, MAX_IMPACT_FILES } from '../../architecture/knowledge-graph-canvas'
+import { isArchitecturePath } from '../../architecture/project-graph'
+import {
+  MAX_GRAPH_QUERY_LENGTH,
+  MAX_GRAPH_QUESTION_LENGTH,
+  MAX_GRAPH_RESULTS
+} from '../../architecture/understand-anything-graph'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
 import { WorktreeSelector } from '../filesystem/files-target-params'
@@ -13,6 +20,78 @@ export const AnalyzeArchitecture = lazyZodSchema(() =>
     agent: z.enum(['codex', 'claude']),
     language: z.enum(['zh', 'en']),
     subpath: OptionalString
+  })
+)
+
+const GraphTarget = lazyZodSchema(() =>
+  WorktreeSelector.extend({ scanRoot: z.string().min(1).max(4096).optional() })
+)
+
+export const KnowledgeGraphStatus = lazyZodSchema(() => {
+  const id = z.string().min(1).max(1024)
+  const file = z.array(z.string().refine(isArchitecturePath)).min(1).max(2)
+  return GraphTarget.extend({
+    domain: z.boolean().optional(),
+    guideIndex: z.number().int().min(0).max(49_999).optional(),
+    canvas: z
+      .object({
+        rootId: id.optional(),
+        expanded: z.array(id).max(MAX_EXPANSIONS).optional(),
+        files: z.array(file).max(MAX_IMPACT_FILES).optional()
+      })
+      .optional()
+  })
+})
+
+export const KnowledgeGraphSearch = lazyZodSchema(() =>
+  GraphTarget.extend({
+    domain: z.boolean().optional(),
+    query: z.string().max(MAX_GRAPH_QUERY_LENGTH).trim().min(1),
+    limit: z.number().int().min(1).max(MAX_GRAPH_RESULTS).optional()
+  })
+)
+
+export const KnowledgeGraphNode = lazyZodSchema(() =>
+  KnowledgeGraphStatus.extend({
+    nodeId: z.string().min(1).max(1024),
+    offset: z.number().int().min(0).max(150_000).optional()
+  })
+)
+
+export const KnowledgeGraphGenerate = lazyZodSchema(() =>
+  GraphTarget.extend({
+    agent: AnalyzeArchitecture.shape.agent,
+    language: AnalyzeArchitecture.shape.language,
+    domain: z.boolean().optional(),
+    full: z.boolean().optional()
+  })
+)
+export type UnderstandAnythingAgent = z.infer<typeof KnowledgeGraphGenerate>['agent']
+
+export const KnowledgeGraphCancel = lazyZodSchema(() => GraphTarget.extend({ runId: z.uuid() }))
+
+export const KnowledgeGraphAsk = lazyZodSchema(() =>
+  KnowledgeGraphCancel.extend({
+    digest: z.string().regex(/^[a-f0-9]{64}$/),
+    agent: AnalyzeArchitecture.shape.agent,
+    language: AnalyzeArchitecture.shape.language,
+    question: z.string().trim().min(1).max(MAX_GRAPH_QUESTION_LENGTH),
+    nodeId: z.string().min(1).max(1024).optional()
+  })
+)
+
+export const KnowledgeGraphCompare = lazyZodSchema(() =>
+  GraphTarget.extend({
+    digest: KnowledgeGraphAsk.shape.digest,
+    save: z.boolean().optional(),
+    offset: z.number().int().min(0).max(400_000).optional()
+  })
+)
+
+export const KnowledgeGraphFreshness = lazyZodSchema(() =>
+  GraphTarget.extend({
+    commit: z.string().regex(/^[0-9a-f]{7,64}$/i),
+    head: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i)
   })
 )
 

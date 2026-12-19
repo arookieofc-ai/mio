@@ -7,8 +7,7 @@ import {
   resolveRuntimePath
 } from '../../../../shared/file-access/cross-platform-path'
 import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
-import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
-import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
+import { loadGitChanges } from './architecture-git-changes'
 import {
   getLastFocusedChatTabId,
   useWorktreeChatTurnDiffRecords,
@@ -34,6 +33,8 @@ type ChangeSet = {
 }
 type GitChanges = ChangeSet & {
   head?: string
+  dirty?: boolean
+  working?: { paths: string[]; count: number; truncated: boolean }
   revision: number
   commit: boolean
   workspaceKey: string
@@ -113,34 +114,6 @@ function sessionChanges(
   }
 }
 
-async function loadGitChanges(
-  workspace: ArchitectureWorkspace,
-  commit: boolean,
-  signal: AbortSignal
-) {
-  const status = await getRuntimeGitStatus(workspace, { includeLineStats: false, signal })
-  signal.throwIfAborted()
-  const { head } = status
-  if (status.readError) {
-    throw new Error(status.readError)
-  }
-  if (!commit) {
-    return { head, files: status.entries, truncated: Boolean(status.didHitLimit) }
-  }
-  if (!head) {
-    return { files: [], truncated: false, unavailable: true, head }
-  }
-  const comparison = await getRuntimeGitCommitCompare(workspace, head)
-  if (comparison.summary.status !== 'ready') {
-    throw new Error('Commit unavailable')
-  }
-  return {
-    head,
-    files: comparison.entries,
-    truncated: comparison.summary.changedFiles > comparison.entries.length
-  }
-}
-
 export function useArchitectureChanges(
   workspace: ArchitectureWorkspace,
   reportOpen: boolean,
@@ -187,6 +160,7 @@ export function useArchitectureChanges(
   )
   const effectiveScanRoot = architectureScanRoot(effectiveWorkspace)
   const [revision, refresh] = useState(0)
+  const refreshGit = useCallback(() => refresh((value) => value + 1), [])
   const [git, setGit] = useState<GitChanges>()
   const request = useRef(0)
   const readGit = useCallback(
@@ -295,7 +269,9 @@ export function useArchitectureChanges(
     setSelection,
     head: gitCurrent ? git?.head : undefined,
     isGit,
-    refresh: () => refresh((value) => value + 1)
+    dirty: gitCurrent ? git.dirty : undefined,
+    working: gitCurrent ? git.working : undefined,
+    refresh: refreshGit
   }
 }
 export type ArchitectureChanges = ReturnType<typeof useArchitectureChanges>

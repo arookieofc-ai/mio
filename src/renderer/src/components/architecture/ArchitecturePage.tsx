@@ -35,6 +35,7 @@ import { ArchitectureToolbar } from './ArchitectureToolbar'
 import { ArchitectureView } from './ArchitectureView'
 import { SnapshotComparison } from './SnapshotComparison'
 import { ImpactReportView } from './ImpactReportView'
+import { KnowledgeGraphSearchView } from './KnowledgeGraphSearchView'
 import type { ArchitectureSection } from './ArchitectureSections'
 import {
   architectureScanRoot,
@@ -297,7 +298,9 @@ function ArchitectureWorkspacePanel({
         section={section}
         onSelect={onSelectSection}
       />
-      {snapshot && section === 'compare' ? (
+      {section === 'knowledge' ? (
+        <KnowledgeGraphSearchView workspace={workspace} changes={changes} onOpen={open} />
+      ) : snapshot && section === 'compare' ? (
         <SnapshotComparison
           key={snapshot.created}
           root={scanRoot}

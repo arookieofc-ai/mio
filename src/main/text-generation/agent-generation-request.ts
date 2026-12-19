@@ -46,11 +46,12 @@ export async function runGenerationRequest(input: {
   operation: TextGenerationOperation
   spawnAgent: SpawnSourceControlAgent
   shouldExecute?: () => boolean
+  toolFree?: boolean
 }): Promise<InternalTextGenerationResult> {
   const params = {
     ...input.params,
     backslash: commandBackslashMode(input.target),
-    toolFree: input.operation === 'dictation-cleanup'
+    toolFree: input.operation === 'dictation-cleanup' || input.toolFree === true
   }
   const prompt =
     input.operation === 'conversation-name'

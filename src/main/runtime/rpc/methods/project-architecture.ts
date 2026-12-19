@@ -1,7 +1,26 @@
 import { randomUUID } from 'node:crypto'
 import { defineMethod } from '../core'
 import { getCommitMessageAgentSpec } from '../../../../shared/source-control/ai/generation/commit-message-agent-spec'
-import { AnalyzeArchitecture } from '../../../../shared/rpc-contract/projects/project-runtime-params'
+import {
+  AnalyzeArchitecture,
+  KnowledgeGraphAsk,
+  KnowledgeGraphCompare,
+  KnowledgeGraphFreshness,
+  KnowledgeGraphCancel,
+  KnowledgeGraphGenerate,
+  KnowledgeGraphNode,
+  KnowledgeGraphSearch,
+  KnowledgeGraphStatus
+} from '../../../../shared/rpc-contract/projects/project-runtime-params'
+import {
+  queryKnowledgeGraph,
+  resolveGraphGenerationDirectory
+} from '../../files/architecture-knowledge-graph'
+import { cancelUnderstandAnythingGeneration } from '../../files/understand-anything-progress'
+import { askKnowledgeGraph, cancelGraphQuestion } from '../../files/knowledge-graph-question'
+import { compareGraphBaseline } from '../../files/knowledge-graph-baseline'
+import { graphRevisionChanges } from '../../files/knowledge-graph-freshness'
+import { runUnderstandAnythingGeneration } from '../../files/understand-anything-generation'
 import { requireLocalRuntimeFileRoute } from '../../files/file-target'
 import {
   architectureEvidencePaths,
@@ -31,6 +50,42 @@ function architecturePrompt(language: 'zh' | 'en') {
 }
 
 export const PROJECT_ARCHITECTURE_METHODS = [
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphAsk',
+    permission: 'workspace',
+    params: KnowledgeGraphAsk,
+    handler: (params, { runtime, signal }) => askKnowledgeGraph(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphCompare',
+    permission: 'workspace',
+    params: KnowledgeGraphCompare,
+    handler: (params, { runtime, signal }) => compareGraphBaseline(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphFreshness',
+    permission: 'workspace',
+    params: KnowledgeGraphFreshness,
+    handler: (params, { runtime, signal }) => graphRevisionChanges(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphStatus',
+    permission: 'workspace',
+    params: KnowledgeGraphStatus,
+    handler: (params, { runtime, signal }) => queryKnowledgeGraph(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphSearch',
+    permission: 'workspace',
+    params: KnowledgeGraphSearch,
+    handler: (params, { runtime, signal }) => queryKnowledgeGraph(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphNode',
+    permission: 'workspace',
+    params: KnowledgeGraphNode,
+    handler: (params, { runtime, signal }) => queryKnowledgeGraph(runtime, params, signal)
+  }),
   defineMethod({
     name: 'project.architecture.analyze',
     permission: 'workspace',
@@ -88,6 +143,25 @@ export const PROJECT_ARCHITECTURE_METHODS = [
       } finally {
         signal?.removeEventListener('abort', cancel)
       }
+    }
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphGenerate',
+    permission: 'workspace',
+    params: KnowledgeGraphGenerate,
+    handler: (params, { runtime, signal }) =>
+      runUnderstandAnythingGeneration(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphCancel',
+    permission: 'workspace',
+    params: KnowledgeGraphCancel,
+    handler: async (params, { runtime }) => {
+      if (cancelGraphQuestion(params)) {
+        return { canceled: true }
+      }
+      const cwd = await resolveGraphGenerationDirectory(runtime, params)
+      return { canceled: cancelUnderstandAnythingGeneration(cwd, params.runId) }
     }
   })
 ]

@@ -58,6 +58,7 @@ export type TextGenerationOperation =
   | 'github-reading-translation'
   | 'code-review'
   | 'architecture'
+  | 'understand-anything'
 
 export type CommitMessageGenerationTarget =
   | { kind: 'local'; cwd: string; env?: NodeJS.ProcessEnv; wslDistro?: string; laneId?: string }
@@ -145,4 +146,7 @@ export type LocalSourceControlPlanInput = {
   spawnAgent: SpawnSourceControlAgent
   /** How long the agent may run; the source-control default when absent. */
   timeoutMs?: number
+  /** Structured streams can discard tool payloads as each record arrives. */
+  stdout?: { write(chunk: Buffer): void; end(): string }
+  signal?: AbortSignal
 }
