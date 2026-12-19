@@ -1,4 +1,4 @@
 export {
   RuntimeBrowserPageRegistry,
   type RuntimeBrowserClientPage
-} from ./runtime-browser-page-registry-core
+} from './runtime-browser-page-registry-core'

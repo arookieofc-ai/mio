@@ -36,12 +36,7 @@ export type RuntimeBrowserClientPageInput = Pick<
   Partial<
     Pick<
       RuntimeBrowserClientPage,
-      | 'pairedDeviceId'
-      | 'title'
-      | 'httpStatus'
-      | 'canGoBack'
-      | 'canGoForward'
-      | 'metadataRevision'
+      'pairedDeviceId' | 'title' | 'httpStatus' | 'canGoBack' | 'canGoForward' | 'metadataRevision'
     >
   >
 

@@ -5,7 +5,10 @@ import type {
   BrowserTabSwitchResult
 } from '../../../shared/browser/runtime/runtime-browser-contracts'
 import { isRecord } from '../../../shared/validation/is-record'
-import type { BrowserClientPageQueries, BrowserEngineTabs } from '../../runtime/browser/client-pages/browser-client-page-queries'
+import type {
+  BrowserClientPageQueries,
+  BrowserEngineTabs
+} from '../../runtime/browser/client-pages/browser-client-page-queries'
 import { DEFAULT_BROWSER_PROFILE_ID } from '../../runtime/browser/client-pages/browser-client-page-opening'
 
 type Forward = (args: unknown[], name?: string) => unknown

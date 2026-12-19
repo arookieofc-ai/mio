@@ -225,12 +225,14 @@ export class ElectronServeBrowserProcess {
 
     const send = async (): Promise<unknown> => {
       try {
-        return await this.defaultProfileCache.track(method, () => this.request(
-          metadata,
-          rpcMethod,
-          params,
-          method === 'browserWait' ? browserWaitRequestTimeoutMs(params.timeout) : undefined
-        ))
+        return await this.defaultProfileCache.track(method, () =>
+          this.request(
+            metadata,
+            rpcMethod,
+            params,
+            method === 'browserWait' ? browserWaitRequestTimeoutMs(params.timeout) : undefined
+          )
+        )
       } catch (error) {
         if (
           targetPage &&
@@ -248,9 +250,10 @@ export class ElectronServeBrowserProcess {
       }
     }
     if (method === 'browserTabCreate') {
-      const profileId = typeof original.profileId === 'string'
-        ? original.profileId
-        : (await this.getEngineDefaultProfileId()) ?? 'default'
+      const profileId =
+        typeof original.profileId === 'string'
+          ? original.profileId
+          : ((await this.getEngineDefaultProfileId()) ?? 'default')
       params.profileId = profileId
       return this.tabOpens.create({
         host,
