@@ -34,6 +34,14 @@ const CODEX_UPDATE_COMMAND_SINCE = '0.126.0'
 const QWEN_UPDATE_COMMAND_SINCE = '0.20.0'
 // Below 2.0.0 is the archived Python CLI, which Kimi Code replaces rather than updates.
 const KIMI_CODE_SINCE = '2.0.0'
+// Codex's npm, Homebrew and standalone builds all publish from this release.
+const CODEX_RELEASE: AgentCliReleaseSource = {
+  kind: 'github',
+  repo: 'openai/codex',
+  tagPrefix: 'rust-v'
+}
+const CODEX_DESKTOP_BINARY_PATTERN =
+  /(?:^|\/)(?:(?:ChatGPT|Codex)\.app\/Contents\/Resources\/(?:codex-cli\/bin\/)?codex|WindowsApps\/OpenAI\.(?:Codex|ChatGPT-Desktop)_[^/]+__2p2nqsd0c76g0\/app\/resources\/(?:codex-cli\/bin\/)?codex(?:\.exe)?)$/i
 
 function homebrewOwner(realPath: string): { keg: string; cask: boolean } | null {
   const owner = /\/(Caskroom|Cellar)\/([^/]+)\//.exec(realPath.replaceAll('\\', '/'))
@@ -48,10 +56,11 @@ function homebrewUpgradeCommand(keg: string, realPath: string): string | null {
 
 // `claude-code` follows Claude's stable channel and `claude-code@latest` its latest one.
 const CLAUDE_CASKS = new Set(['claude-code', 'claude-code@latest'])
+const DEVIN_CASKS = new Set(['devin-cli'])
 
-function claudeCask(realPath: string): string | null {
+function homebrewCask(realPath: string, casks: ReadonlySet<string>): string | null {
   const owner = homebrewOwner(realPath)
-  return owner?.cask && CLAUDE_CASKS.has(owner.keg) ? owner.keg : null
+  return owner?.cask && casks.has(owner.keg) ? owner.keg : null
 }
 
 // The CLI's own update only prints the package manager's command for an install it owns.
@@ -60,7 +69,7 @@ const packageManagerPlan = (command: string | null): AgentCliUpdatePlan | null =
 
 // `claude update` only names the brew or winget command for these installs.
 function claudeUpdatePlan(_installed: string, realPath: string): AgentCliUpdatePlan {
-  const cask = claudeCask(realPath)
+  const cask = homebrewCask(realPath, CLAUDE_CASKS)
   const command = /Microsoft[/\\]WinGet[/\\]Packages[/\\]Anthropic\.ClaudeCode_/i.test(realPath)
     ? 'winget upgrade Anthropic.ClaudeCode'
     : cask && `brew upgrade --cask ${cask}`
@@ -79,6 +88,10 @@ function manualCodexUpdateCommand(realPath: string): string {
   )
 }
 
+function isCodexDesktopAppBinaryPath(realPath: string): boolean {
+  return CODEX_DESKTOP_BINARY_PATTERN.test(realPath.replaceAll('\\', '/'))
+}
+
 export function isNpmInstall(realPath: string): boolean {
   return /[/\\]node_modules[/\\]/.test(realPath)
 }
@@ -89,7 +102,7 @@ const AGENT_CLI_UPDATE_DEFINITIONS: Record<AgentCliUpdateAgent, AgentCliUpdateDe
   claude: {
     // Over an npm install `claude update` installs npm's tag for the channel, which can lag Claude's own release.
     latest: (_installed, realPath) => {
-      const cask = claudeCask(realPath)
+      const cask = homebrewCask(realPath, CLAUDE_CASKS)
       if (cask) {
         return { kind: 'homebrew-cask', cask }
       }
@@ -99,12 +112,16 @@ const AGENT_CLI_UPDATE_DEFINITIONS: Record<AgentCliUpdateAgent, AgentCliUpdateDe
   },
   codex: {
     parseVersion: parseCodexCliVersion,
-    // Codex's npm, Homebrew and standalone builds all publish from this release.
-    latest: () => ({ kind: 'github', repo: 'openai/codex', tagPrefix: 'rust-v' }),
+    latest: (installed, realPath) =>
+      isCodexDesktopAppBinaryPath(realPath)
+        ? { kind: 'bundled', installed, release: CODEX_RELEASE }
+        : CODEX_RELEASE,
     plan: (installed, realPath) =>
-      compareAppVersions(installed, CODEX_UPDATE_COMMAND_SINCE) >= 0
-        ? { runnable: true, args: ['update'] }
-        : { runnable: false, command: manualCodexUpdateCommand(realPath) }
+      isCodexDesktopAppBinaryPath(realPath)
+        ? { runnable: false, command: 'https://chatgpt.com/codex' }
+        : compareAppVersions(installed, CODEX_UPDATE_COMMAND_SINCE) >= 0
+          ? { runnable: true, args: ['update'] }
+          : { runnable: false, command: manualCodexUpdateCommand(realPath) }
   },
   // `grok update` follows the stable channel, which npm's latest tag carries.
   grok: { latest: () => npm('@xai-official/grok'), plan: selfUpdate('update') },
@@ -196,8 +213,14 @@ const AGENT_CLI_UPDATE_DEFINITIONS: Record<AgentCliUpdateAgent, AgentCliUpdateDe
   },
   // `devin update` needs a terminal: without one it exits 130 before checking.
   devin: {
-    latest: () => ({ kind: 'acp-registry', id: 'devin' }),
-    plan: () => ({ runnable: false, command: 'devin update' })
+    latest: (_installed, realPath) => {
+      const cask = homebrewCask(realPath, DEVIN_CASKS)
+      return cask ? { kind: 'homebrew-cask', cask } : { kind: 'acp-registry', id: 'devin' }
+    },
+    plan: (_installed, realPath) => {
+      const cask = homebrewCask(realPath, DEVIN_CASKS)
+      return { runnable: false, command: cask ? `brew upgrade --cask ${cask}` : 'devin update' }
+    }
   },
   // `codebuddy update` follows how it was installed (npm, Homebrew or its native installer).
   codebuddy: { latest: () => npm('@tencent-ai/codebuddy-code'), plan: selfUpdate('update') },

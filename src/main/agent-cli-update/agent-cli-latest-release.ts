@@ -13,6 +13,8 @@ import { isMuslHost } from '../node-runtime/linux-libc-probe'
 
 /** Where an agent publishes the release its own update command installs. */
 export type AgentCliReleaseSource =
+  /** A CLI only its app replaces; `release` is the standalone build a manual update installs. */
+  | { kind: 'bundled'; installed: string; release: AgentCliReleaseSource }
   | { kind: 'claude' }
   /** npm's dist-tag named after the user's Claude update channel. */
   | { kind: 'claude-npm' }
@@ -157,8 +159,14 @@ async function refreshClaudeLatest(): Promise<string | null> {
   return CLAUDE_MANAGED_RUNTIME.pin()?.version ?? null
 }
 
-export async function latestAgentCliRelease(source: AgentCliReleaseSource): Promise<string | null> {
+export async function latestAgentCliRelease(
+  source: AgentCliReleaseSource,
+  afterUpdate = false
+): Promise<string | null> {
   switch (source.kind) {
+    case 'bundled':
+      // A failed standalone update that re-resolves to the bundle must not verify against the bundle.
+      return afterUpdate ? latestAgentCliRelease(source.release) : source.installed
     case 'claude':
       return refreshClaudeLatest()
     case 'claude-npm':
