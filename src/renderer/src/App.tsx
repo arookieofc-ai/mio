@@ -102,6 +102,7 @@ function App(): React.JSX.Element {
       ref={setAppRootNode}
       className="app-layout"
       data-islands={layout.islands || undefined}
+      data-landing={layout.showLanding || undefined}
       data-linux-tiling-window-mode={tilingWindowMode || undefined}
       style={layoutStyle}
     >

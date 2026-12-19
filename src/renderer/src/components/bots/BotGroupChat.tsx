@@ -286,6 +286,7 @@ export function BotGroupChat({
             forwardedGesture={follow.forwardedGesture}
             showJump={follow.showJump}
             onJump={follow.jumpToLatest}
+            deferToolRunMount
             overlays={<NativeChatSurfaceFindBar surface={surface} isVisible={isVisible} />}
           >
             <BotGroupTranscriptOwner

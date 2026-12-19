@@ -29,7 +29,7 @@ export function fittingJournalDomainEventCount(
         CASE WHEN item.wire_version=${AGENT_SESSION_ITEM_WIRE_VERSION} THEN 0
         ELSE ${JOURNAL_DOMAIN_HISTORY_SUBMISSION_BYTES} END AS submission_bytes FROM json_each(?) wanted
         CROSS JOIN journal_items item
-        WHERE item.session_id=? AND item.epoch=? AND item.item_id=wanted.value AND item.hidden=0`)
+        WHERE item.session_id=+? AND item.epoch=+? AND item.item_id=wanted.value AND item.hidden=0`)
       .all(JSON.stringify([...new Set(touched.flat())]), head.sessionId, head.epoch)
       .map((row) => [String(row.item_id), row])
   )
