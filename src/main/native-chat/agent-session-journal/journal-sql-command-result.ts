@@ -5,7 +5,10 @@ import type Database from '../../sqlite/sync-database'
 import type { JournalWriterCommand } from './journal-writer-command'
 import type { JournalWriterCommit, JournalWriterPublication } from './journal-writer-changes'
 import { applyJournalWriterEffect, type JournalWriterCoordinate } from './journal-writer-effects'
-import { readJournalDomainQueueRevision } from './journal-domain-queue-revision'
+import {
+  readJournalDomainQueueRevision,
+  readJournalDomainWaitingCardCount
+} from './journal-domain-queue-revision'
 
 export function finishJournalSqlCommand(
   db: Database.Database,
@@ -57,6 +60,9 @@ export function finishJournalSqlCommand(
     referencedUploads: claims.referencedUploads
   }
   const queue = readJournalDomainQueueRevision(db, command.target.sessionId)
+  const queueWaitingCount = commandMayChangeWaitingCards(command.operation.kind, result.cards.length)
+    ? readJournalDomainWaitingCardCount(db, command.target.sessionId, queue.epoch)
+    : undefined
   return {
     cursor,
     inputChanged:
@@ -65,6 +71,7 @@ export function finishJournalSqlCommand(
         (position) => position.epoch === queue.epoch && position.seq === queue.revision
       ),
     queueRevision: `${queue.epoch}:${queue.revision}`,
+    ...(queueWaitingCount !== undefined ? { queueWaitingCount } : {}),
     keys: [],
     inputKeys: [],
     items: [
@@ -86,6 +93,41 @@ export function finishJournalSqlCommand(
     ...('goals' in claims ? { goals: claims.goals } : {}),
     effects,
     ...(receiptWritten && command.effects ? { receiptWritten: true as const } : {})
+  }
+}
+
+function commandMayChangeWaitingCards(
+  kind: JournalWriterCommand['operation']['kind'],
+  cardChanges: number
+): boolean {
+  if (cardChanges > 0) return true
+  switch (kind) {
+    case 'open':
+    case 'fork-install':
+    case 'epoch-replace':
+    case 'context-clear':
+    case 'queue-insert':
+    case 'queue-update':
+    case 'queue-hold':
+    case 'queue-withdraw':
+    case 'queue-move':
+    case 'queue-steer':
+    case 'automatic-submission':
+    case 'queue-batch':
+    case 'send-admission':
+    case 'submission':
+    case 'dispatch':
+    case 'handover':
+    case 'accept-late':
+    case 'late-dispatch':
+    case 'pending-unknown':
+    case 'pending-reject':
+    case 'queued-reject':
+    case 'hold-unsent':
+    case 'stop-accept':
+      return true
+    default:
+      return false
   }
 }
 

@@ -9,6 +9,7 @@ import type { AgentSessionRecordStore } from '../../../runtime/agent-session/rec
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
 import type { QueuedMessageRow } from '../../agent-session-journal/queued-messages/queued-message-table'
 import {
+  queueBatchRevision,
   queuePauseLiftOnItsWay,
   visibleResumableQueuePause,
   type DerivedQueuePause
@@ -142,6 +143,9 @@ async function publishedQueueRows(journal: AgentSessionJournal): Promise<ListMem
   const rows = await journal.queuedMessages.list()
   const pauses = await structuredQueuePauses(journal)
   const list = computePublishedQueuedMessages(rows)
+  if (list.length >= 2) {
+    list[0]!.batchRevision = queueBatchRevision(journal.physicalCursor().epoch, rows, pauses)
+  }
   const serialized = JSON.stringify(list)
   const next = {
     key,

@@ -341,6 +341,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.queuedMessageSend': Schema11.QueuedMessageActionParams,
   'agentSession.queuedMessageUpdate': Schema21.QueuedMessageUpdateParams,
   'agentSession.queuedMessagesResume': Schema11.QueuedMessagesResumeParams,
+  'agentSession.queuedMessagesSendAll': Schema11.QueuedMessagesSendAllParams,
   'agentSession.readVisual': Schema22.ReadVisualParams,
   'agentSession.regenerateName': Schema11.OptionsParams,
   'agentSession.release': Schema12.HoldParams,
