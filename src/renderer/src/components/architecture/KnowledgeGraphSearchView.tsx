@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { RefreshCw, Sparkles, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl, type SegmentedControlOption } from '@/components/ui/segmented-control'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import {
   Select,
@@ -13,30 +14,24 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { formatAgentTypeLabel } from '../../../../shared/agent-status/presentation/agent-type-label'
 import {
   KNOWLEDGE_GRAPH_PATH,
+  DOMAIN_GRAPH_PATH,
   type KnowledgeGraphGenerationProgress,
   type KnowledgeGraphResponse
 } from '../../../../shared/architecture/understand-anything-graph'
 import type { ArchitectureWorkspace } from './architecture-snapshot'
 import type { ArchitectureChanges } from './use-architecture-changes'
-import { useKnowledgeGraph } from './use-knowledge-graph'
+import { useKnowledgeGraph, type GraphMode } from './use-knowledge-graph'
+import { KnowledgeGraphFreshness } from './KnowledgeGraphFreshness'
 import { KnowledgeGraphExplorer } from './KnowledgeGraphExplorer'
 import type { OpenSource } from './SourceEvidence'
 
-type GitState = Pick<ArchitectureChanges, 'head' | 'dirty' | 'refresh'>
 type Graph = Extract<KnowledgeGraphResponse, { status: 'ready' }>
 
-function GraphInfo({ info, changes }: { info: Graph['info']; changes: GitState }) {
+function GraphInfo({ info }: { info: Graph['info'] }) {
   const t = useTranslate()
   const locale = useIntlLocale()
   const { gitCommitHash, analyzedAt, name } = info.project
   const hash = gitCommitHash?.trim().toLowerCase()
-  const head = changes.head?.toLowerCase()
-  const stale =
-    hash &&
-    head &&
-    /^[0-9a-f]{7,64}$/.test(hash) &&
-    !head.startsWith(hash) &&
-    !hash.startsWith(head)
   const analyzed = analyzedAt && Date.parse(analyzedAt)
   return (
     <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-muted-foreground">
@@ -62,19 +57,6 @@ function GraphInfo({ info, changes }: { info: Graph['info']; changes: GitState }
             })
           })}
         </time>
-      )}
-      {stale && (
-        <span className="text-status-warning-text">
-          {t(
-            'architecture.knowledgeStale',
-            'HEAD has changed since analysis. Regenerate the graph.'
-          )}
-        </span>
-      )}
-      {changes.dirty && (
-        <span className="text-status-warning-text">
-          {t('architecture.knowledgeDirty', 'The graph may omit uncommitted changes.')}
-        </span>
       )}
       {info.partial && (
         <span className="text-status-warning-text">
@@ -128,13 +110,29 @@ export function KnowledgeGraphSearchView({
   const state = useKnowledgeGraph(workspace, changes)
   const { response, pending, running, result, canceling, cancel, reload, generate } = state
   const graph = response?.status === 'ready' ? response : undefined
+  const domain = state.mode === 'domain'
+  const modes: SegmentedControlOption<GraphMode>[] = [
+    { value: 'explore', label: t('architecture.knowledgeExplore', 'Explore') },
+    { value: 'ask', label: t('architecture.knowledgeAsk', 'Ask') },
+    { value: 'domain', label: t('architecture.knowledgeDomain', 'Business domains') },
+    { value: 'tour', label: t('architecture.knowledgeTour', 'Guided tour') }
+  ]
+  if (changes.scopes.length > 1) {
+    modes.push({ value: 'impact', label: t('architecture.knowledgeImpact', 'Change impact') })
+  }
+  modes.push({ value: 'compare', label: t('architecture.knowledgeCompare', 'Compare versions') })
   const progress = response?.generation
   const refresh = t('architecture.knowledgeRefresh', 'Reload knowledge graph')
   const messages = {
-    missing: t(
-      'architecture.knowledgeMissing',
-      'Graph not found. Run /understand in this project, then reload the graph.'
-    ),
+    missing: domain
+      ? t(
+          'architecture.knowledgeDomainMissing',
+          'Generate a domain graph or run /understand-domain in this project.'
+        )
+      : t(
+          'architecture.knowledgeMissing',
+          'Graph not found. Run /understand in this project, then reload the graph.'
+        ),
     invalid: t(
       'architecture.knowledgeInvalid',
       'Invalid knowledge graph. Check the JSON, node paths and relationships.'
@@ -185,7 +183,7 @@ export function KnowledgeGraphSearchView({
             {t('architecture.knowledgeProvider', 'Understand Anything')}
           </h2>
           <code className="break-all text-muted-foreground" dir="ltr">
-            {KNOWLEDGE_GRAPH_PATH}
+            {domain && !graph?.embeddedDomain ? DOMAIN_GRAPH_PATH : KNOWLEDGE_GRAPH_PATH}
           </code>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -222,11 +220,13 @@ export function KnowledgeGraphSearchView({
                 <>
                   <Button size="toolbar" onClick={() => generate(agent, false)}>
                     <Sparkles />
-                    {graph
-                      ? t('architecture.knowledgeUpdate', 'Update graph')
-                      : t('architecture.knowledgeGenerate', 'Generate graph')}
+                    {domain
+                      ? t('architecture.knowledgeExtract', 'Analyze domains')
+                      : graph
+                        ? t('architecture.knowledgeUpdate', 'Update graph')
+                        : t('architecture.knowledgeGenerate', 'Generate graph')}
                   </Button>
-                  {graph && (
+                  {graph && !domain && (
                     <Button size="toolbar" variant="outline" onClick={() => generate(agent, true)}>
                       {t('architecture.knowledgeFull', 'Rebuild graph')}
                     </Button>
@@ -247,7 +247,14 @@ export function KnowledgeGraphSearchView({
           </Button>
         </div>
       </div>
-      {graph && <GraphInfo info={graph.info} changes={changes} />}
+      {graph && <GraphInfo info={graph.info} />}
+      {graph && !workspace.isFolder && (
+        <KnowledgeGraphFreshness
+          changes={changes}
+          commit={graph.info.project.gitCommitHash}
+          call={state.call}
+        />
+      )}
       {running && <GenerationStatus progress={progress} />}
       {result && outcomes[result] && (
         <div
@@ -257,8 +264,30 @@ export function KnowledgeGraphSearchView({
           {outcomes[result]}
         </div>
       )}
+      <SegmentedControl<GraphMode>
+        size="xs"
+        wrap
+        className="mt-3 mb-2 max-w-full"
+        ariaLabel={t('architecture.knowledgeTab', 'Knowledge graph')}
+        value={state.mode}
+        options={modes}
+        onValueChange={(mode) => {
+          const nodeId = state.request.trail?.at(-1)?.nodeId
+          const trail =
+            mode === 'ask' && !domain && nodeId
+              ? [{ nodeId, rootId: nodeId, offset: 0 }]
+              : undefined
+          state.setRequest({ mode, text: '', trail })
+        }}
+      />
       {graph ? (
-        <KnowledgeGraphExplorer state={state} graph={graph} changes={changes} onOpen={onOpen} />
+        <KnowledgeGraphExplorer
+          state={state}
+          graph={graph}
+          changes={changes}
+          onOpen={onOpen}
+          agent={agent}
+        />
       ) : (
         <div role="status" className="mt-3 flex items-center gap-2 text-muted-foreground">
           {pending ? (

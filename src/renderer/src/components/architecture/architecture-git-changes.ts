@@ -3,6 +3,7 @@ import {
   resolveRuntimePath
 } from '../../../../shared/file-access/cross-platform-path'
 import { getRuntimeGitStatus } from '@/runtime/source-control/git/runtime-git-status-client'
+import { isGraphArtifact } from '../../../../shared/architecture/understand-anything-graph'
 import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
 import { architectureScanRoot, type ArchitectureWorkspace } from './architecture-snapshot'
 
@@ -18,18 +19,32 @@ export async function loadGitChanges(
     throw new Error(status.readError)
   }
   const root = architectureScanRoot(workspace)
-  const inProject = (path: string) => {
-    const relative = relativePathInsideRoot(root, resolveRuntimePath(workspace.worktreePath, path))
-    return relative && relative !== '.ua' && !relative.startsWith('.ua/')
+  const paths = new Set<string>()
+  for (const { path, oldPath } of status.entries) {
+    for (const file of [path, oldPath]) {
+      if (!file) {
+        continue
+      }
+      const relative = relativePathInsideRoot(
+        root,
+        resolveRuntimePath(workspace.worktreePath, file)
+      )
+      if (relative && !isGraphArtifact(relative)) {
+        paths.add(relative)
+      }
+    }
   }
-  const dirty = status.entries.some(
-    ({ path, oldPath }) => inProject(path) || (oldPath && inProject(oldPath))
-  )
+  const working = {
+    paths: Array.from(paths).slice(0, 12),
+    count: paths.size,
+    truncated: Boolean(status.didHitLimit)
+  }
+  const dirty = paths.size > 0
   if (!commit) {
-    return { head, dirty, files: status.entries, truncated: Boolean(status.didHitLimit) }
+    return { head, dirty, working, files: status.entries, truncated: Boolean(status.didHitLimit) }
   }
   if (!head) {
-    return { files: [], truncated: false, unavailable: true, head, dirty }
+    return { files: [], truncated: false, unavailable: true, head, dirty, working }
   }
   const comparison = await getRuntimeGitCommitCompare(workspace, head)
   if (comparison.summary.status !== 'ready') {
@@ -38,6 +53,7 @@ export async function loadGitChanges(
   return {
     head,
     dirty,
+    working,
     files: comparison.entries,
     truncated: comparison.summary.changedFiles > comparison.entries.length
   }

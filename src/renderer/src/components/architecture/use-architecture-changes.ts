@@ -34,6 +34,7 @@ type ChangeSet = {
 type GitChanges = ChangeSet & {
   head?: string
   dirty?: boolean
+  working?: { paths: string[]; count: number; truncated: boolean }
   revision: number
   commit: boolean
   workspaceKey: string
@@ -269,6 +270,7 @@ export function useArchitectureChanges(
     head: gitCurrent ? git?.head : undefined,
     isGit,
     dirty: gitCurrent ? git.dirty : undefined,
+    working: gitCurrent ? git.working : undefined,
     refresh: refreshGit
   }
 }

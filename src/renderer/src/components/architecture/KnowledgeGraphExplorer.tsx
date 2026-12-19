@@ -1,8 +1,7 @@
-import { ArrowLeft, Expand, GitFork, LocateFixed, Search, Workflow } from 'lucide-react'
+import { ArrowLeft, Expand, LocateFixed, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   type CanvasNode,
@@ -16,6 +15,9 @@ import {
 } from '../../../../shared/architecture/understand-anything-graph'
 import { KnowledgeGraphCanvas } from './KnowledgeGraphCanvas'
 import { KnowledgeGraphImpact } from './KnowledgeGraphImpact'
+import { KnowledgeGraphGuide } from './KnowledgeGraphGuide'
+import { KnowledgeGraphComparison } from './KnowledgeGraphComparison'
+import { KnowledgeGraphQuestion } from './KnowledgeGraphQuestion'
 import { GraphNodeDetail, GraphResult } from './KnowledgeGraphNode'
 import type { OpenSource } from './SourceEvidence'
 import type { ArchitectureChanges } from './use-architecture-changes'
@@ -26,6 +28,7 @@ type Props = {
   graph: Extract<KnowledgeGraphResponse, { status: 'ready' }>
   changes: ArchitectureChanges
   onOpen: OpenSource
+  agent: 'claude' | 'codex'
 }
 
 function impactPath(nodes: CanvasNode[], selected?: CanvasNode) {
@@ -39,9 +42,11 @@ function impactPath(nodes: CanvasNode[], selected?: CanvasNode) {
   return route
 }
 
-export function KnowledgeGraphExplorer({ state, graph, changes, onOpen }: Props) {
+export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }: Props) {
   const t = useTranslate()
-  const { request, setRequest, scope, pending, sameCanvas } = state
+  const { request, setRequest, scope, pending, sameCanvas, mode } = state
+  const domain = mode === 'domain'
+  const showSearch = mode === 'explore' || mode === 'impact' || domain
   const search = t('architecture.knowledgeSearch', 'Search names, paths, tags and summaries')
   const trail = request.trail ?? []
   const location = trail.at(-1)
@@ -60,13 +65,31 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen }: Props)
     if (id === selected) {
       return
     }
-    if (canvas?.nodes.some((item) => item.id === id)) {
+    if (!domain && canvas?.nodes.some((item) => item.id === id)) {
       setRequest({ ...request, trail: [...trail, { ...location, nodeId: id, offset: 0 }] })
     } else {
       focus(id)
     }
   }
   const current = graph.detail
+  if ((mode === 'ask' || mode === 'compare' || mode === 'tour') && !graph.digest) {
+    return (
+      <p>
+        {t('architecture.knowledgeCanvasUnsupported', 'Update the Mio host to explore the graph.')}
+      </p>
+    )
+  }
+  if (mode === 'ask' && !graph.canGenerate) {
+    return (
+      <p>
+        {t(
+          'architecture.knowledgeAskHost',
+          'Use a local workspace or a paired Mio host to ask about this graph.'
+        )}
+      </p>
+    )
+  }
+  const comparing = mode === 'compare' && !location
   const source = current?.filePath ? scope?.sourceFile(current.filePath) : undefined
   const detail = !pending && current && (
     <GraphNodeDetail
@@ -84,181 +107,205 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen }: Props)
   )
   return (
     <>
-      <div className="my-3 flex flex-wrap items-center gap-2">
-        {changes.scopes.length > 1 && (
-          <SegmentedControl<'explore' | 'impact'>
-            size="xs"
-            ariaLabel={t('architecture.knowledgeTab', 'Knowledge graph')}
-            value={scope ? 'impact' : 'explore'}
-            onValueChange={(mode) => setRequest({ text: '', impact: mode === 'impact' })}
-            options={[
-              {
-                value: 'explore',
-                label: t('architecture.knowledgeExplore', 'Explore'),
-                icon: <Workflow className="size-3.5" />
-              },
-              {
-                value: 'impact',
-                label: t('architecture.knowledgeImpact', 'Change impact'),
-                icon: <GitFork className="size-3.5" />
-              }
-            ]}
-          />
-        )}
-        <div className="relative min-w-48 flex-1">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            density="compact"
-            inset="leadingIcon"
-            aria-label={search}
-            placeholder={search}
-            maxLength={MAX_GRAPH_QUERY_LENGTH}
-            value={request.text}
-            onChange={(event) => setRequest({ text: event.target.value })}
+      {mode === 'compare' && graph.digest && (
+        <div hidden={!comparing}>
+          <KnowledgeGraphComparison
+            key={graph.digest}
+            state={state}
+            digest={graph.digest}
+            onSelect={focus}
           />
         </div>
+      )}
+      {(showSearch || location) && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          {showSearch && (
+            <div className="relative min-w-48 flex-1">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                density="compact"
+                inset="leadingIcon"
+                aria-label={search}
+                placeholder={search}
+                maxLength={MAX_GRAPH_QUERY_LENGTH}
+                value={request.text}
+                onChange={(event) =>
+                  setRequest({ text: event.target.value, mode: domain ? 'domain' : 'explore' })
+                }
+              />
+            </div>
+          )}
 
-        {location && (
-          <Button
-            size="xs"
-            variant="ghost-muted"
-            onClick={() => setRequest({ ...request, trail: trail.slice(0, -1) })}
-          >
-            <ArrowLeft />
-            {trail.length === 1 && request.text.trim()
-              ? t('architecture.knowledgeBackResults', 'Back to results')
-              : t('architecture.knowledgeBackNode', 'Previous node')}
-          </Button>
-        )}
-      </div>
+          {location && (
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              onClick={() => setRequest({ ...request, trail: trail.slice(0, -1) })}
+            >
+              <ArrowLeft />
+              {trail.length === 1 && mode === 'compare'
+                ? t('architecture.knowledgeCompare', 'Compare versions')
+                : trail.length === 1 && request.text.trim()
+                  ? t('architecture.knowledgeBackResults', 'Back to results')
+                  : t('architecture.knowledgeBackNode', 'Previous node')}
+            </Button>
+          )}
+        </div>
+      )}
+      {mode === 'ask' && graph.digest && (
+        <KnowledgeGraphQuestion
+          key={graph.digest}
+          state={state}
+          agent={agent}
+          digest={graph.digest}
+          context={location && current}
+          onOpen={onOpen}
+          onSelect={focus}
+        />
+      )}
+      {!searching && (mode === 'tour' || domain) && graph.guide && (
+        <KnowledgeGraphGuide
+          guide={graph.guide}
+          domain={domain}
+          selected={selected}
+          onSelect={select}
+          onChange={(guideIndex) => setRequest({ text: '', mode, guideIndex })}
+        />
+      )}
       {scope && (
         <KnowledgeGraphImpact
           scope={scope}
           changes={changes}
           impact={canvas?.impact}
-          onChoose={(path) => setRequest({ text: '', impact: true, path })}
+          onChoose={(path) => setRequest({ text: '', mode: 'impact', path })}
         />
       )}
-      <div role="status" className="flex items-center gap-2 text-muted-foreground">
-        {pending && !canvas ? (
-          <>
-            <LoadingSpinner className="size-3.5" />
-            {t('architecture.knowledgeLoading', 'Reading knowledge graph…')}
-          </>
-        ) : searching ? (
-          graph.total === 0 ? (
-            t(
-              'architecture.knowledgeEmpty',
-              'No matching nodes. Try a different name, path or tag.'
+      {!comparing && (
+        <div role="status" className="flex items-center gap-2 text-muted-foreground">
+          {pending && !canvas ? (
+            <>
+              <LoadingSpinner className="size-3.5" />
+              {t('architecture.knowledgeLoading', 'Reading knowledge graph…')}
+            </>
+          ) : searching ? (
+            graph.total === 0 ? (
+              t(
+                'architecture.knowledgeEmpty',
+                'No matching nodes. Try a different name, path or tag.'
+              )
+            ) : (
+              t('architecture.knowledgeCount', 'Showing {{shown}} of {{total}} matches', {
+                shown: graph.results.length,
+                total: graph.total
+              })
             )
-          ) : (
-            t('architecture.knowledgeCount', 'Showing {{shown}} of {{total}} matches', {
-              shown: graph.results.length,
-              total: graph.total
-            })
-          )
-        ) : !pending && location && !graph.detail ? (
-          t('architecture.knowledgeNodeMissing', 'This node is no longer in the graph.')
-        ) : !canvas ? (
-          t('architecture.knowledgeCanvasUnsupported', 'Update the Mio host to explore the graph.')
-        ) : !graph.info.nodeCount ? (
-          t(
-            'architecture.knowledgeNoNodes',
-            'The graph has no nodes. Rebuild it to analyze the project.'
-          )
-        ) : scope?.included.length && !canvas.nodes.length ? (
-          t(
-            'architecture.knowledgeNoImpact',
-            'No paths matched. Check the selected changes or update the graph.'
-          )
-        ) : null}
-      </div>
-      {canvas && canvas.nodes.length > 0 ? (
-        <div className="flex min-h-fit flex-1 flex-col overflow-hidden rounded-lg border @3xl/arch:min-h-80 @3xl/arch:flex-row">
-          <KnowledgeGraphCanvas
-            canvas={canvas}
-            selected={selected}
-            route={route}
-            onChoose={select}
-          />
-          <aside
-            key={selected}
-            className="scrollbar-sleek max-h-80 min-h-48 min-w-0 shrink-0 overflow-y-auto border-t bg-card px-3 @3xl/arch:max-h-none @3xl/arch:w-80 @3xl/arch:border-t-0 @3xl/arch:border-l"
-          >
-            {node && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {node.hidden > 0 && canExpand && (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => {
-                      const next = {
-                        ...location,
-                        nodeId: node.id,
-                        offset: location?.offset ?? 0,
-                        expanded: [...expanded, node.id]
-                      }
-                      setRequest({ ...request, trail: [...trail, next] })
-                    }}
-                  >
-                    <Expand />
-                    {t('architecture.knowledgeExpand', 'Expand neighbors')}
-                  </Button>
-                )}
-                {(scope || node.id !== canvas.nodes[0]?.id || !canExpand) && (
-                  <Button
-                    size="xs"
-                    variant="ghost-muted"
-                    disabled={pending}
-                    onClick={() => focus(node.id)}
-                  >
-                    <LocateFixed />
-                    {t('architecture.knowledgeFocus', 'Explore from here')}
-                  </Button>
-                )}
-                {pending && <LoadingSpinner className="size-3.5" />}
-              </div>
-            )}
-            {route.length > 1 && (
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-1 gap-y-1">
-                <span className="text-muted-foreground">
-                  {t('architecture.knowledgePath', 'Impact path')}
-                </span>
-                {route.map((step, index) => (
-                  <span key={step.id} className="min-w-0 wrap-anywhere">
-                    {index > 0 && (
-                      <span aria-hidden className="text-muted-foreground">
-                        ›{' '}
-                      </span>
-                    )}
-                    {index === 0 ? (
-                      step.name
-                    ) : (
-                      <Button
-                        size="inlineText"
-                        variant="link"
-                        className="max-w-full whitespace-normal"
-                        onClick={() => select(step.id)}
-                      >
-                        {step.name}
-                      </Button>
-                    )}
-                  </span>
-                ))}
-              </div>
-            )}
-            {detail}
-          </aside>
+          ) : !pending && location && !graph.detail ? (
+            t('architecture.knowledgeNodeMissing', 'This node is no longer in the graph.')
+          ) : !canvas ? (
+            t(
+              'architecture.knowledgeCanvasUnsupported',
+              'Update the Mio host to explore the graph.'
+            )
+          ) : !graph.info.nodeCount ? (
+            t(
+              'architecture.knowledgeNoNodes',
+              'The graph has no nodes. Rebuild it to analyze the project.'
+            )
+          ) : scope?.included.length && !canvas.nodes.length ? (
+            t(
+              'architecture.knowledgeNoImpact',
+              'No paths matched. Check the selected changes or update the graph.'
+            )
+          ) : null}
         </div>
-      ) : (
-        !searching && detail
       )}
-      {canvas && (canvas.truncated || (!canExpand && !!node?.hidden)) && (
+      {!comparing &&
+        (canvas && canvas.nodes.length > 0 ? (
+          <div className="flex min-h-fit flex-1 flex-col overflow-hidden rounded-lg border @3xl/arch:min-h-80 @3xl/arch:flex-row">
+            <KnowledgeGraphCanvas
+              canvas={canvas}
+              selected={selected}
+              route={route}
+              onChoose={select}
+            />
+            <aside
+              key={selected}
+              className="scrollbar-sleek max-h-80 min-h-48 min-w-0 shrink-0 overflow-y-auto border-t bg-card px-3 @3xl/arch:max-h-none @3xl/arch:w-80 @3xl/arch:border-t-0 @3xl/arch:border-l"
+            >
+              {node && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {node.hidden > 0 && canExpand && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => {
+                        const next = {
+                          ...location,
+                          nodeId: node.id,
+                          offset: location?.offset ?? 0,
+                          expanded: [...expanded, node.id]
+                        }
+                        setRequest({ ...request, trail: [...trail, next] })
+                      }}
+                    >
+                      <Expand />
+                      {t('architecture.knowledgeExpand', 'Expand neighbors')}
+                    </Button>
+                  )}
+                  {(scope || node.id !== canvas.nodes[0]?.id || !canExpand) && (
+                    <Button
+                      size="xs"
+                      variant="ghost-muted"
+                      disabled={pending}
+                      onClick={() => focus(node.id)}
+                    >
+                      <LocateFixed />
+                      {t('architecture.knowledgeFocus', 'Explore from here')}
+                    </Button>
+                  )}
+                  {pending && <LoadingSpinner className="size-3.5" />}
+                </div>
+              )}
+              {route.length > 1 && (
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-1 gap-y-1">
+                  <span className="text-muted-foreground">
+                    {t('architecture.knowledgePath', 'Impact path')}
+                  </span>
+                  {route.map((step, index) => (
+                    <span key={step.id} className="min-w-0 wrap-anywhere">
+                      {index > 0 && (
+                        <span aria-hidden className="text-muted-foreground">
+                          ›{' '}
+                        </span>
+                      )}
+                      {index === 0 ? (
+                        step.name
+                      ) : (
+                        <Button
+                          size="inlineText"
+                          variant="link"
+                          className="max-w-full whitespace-normal"
+                          onClick={() => select(step.id)}
+                        >
+                          {step.name}
+                        </Button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {detail}
+            </aside>
+          </div>
+        ) : (
+          !searching && detail
+        ))}
+      {!comparing && canvas && (canvas.truncated || (!canExpand && !!node?.hidden)) && (
         <span className="mt-2 text-muted-foreground">
           {t(
             'architecture.knowledgeLimited',

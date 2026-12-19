@@ -154,12 +154,13 @@ function initialNode(graph: KnowledgeGraph) {
 export function knowledgeGraphCanvas(
   graph: KnowledgeGraph,
   root: string,
-  query: CanvasQuery
+  query: CanvasQuery,
+  focusNodes?: { id: string }[]
 ): KnowledgeCanvas {
   const impact = query.files ? traceImpact(graph, root, query.files) : undefined
   const visible = impact ? initialImpactNodes(impact) : new Set<string>()
   const links = new Set<GraphEdge>()
-  const start = query.rootId ?? initialNode(graph)
+  const start = query.rootId ?? (focusNodes ? focusNodes[0]?.id : initialNode(graph))
   if (impact) {
     for (const id of visible) {
       const via = impact.via.get(id)
@@ -169,6 +170,11 @@ export function knowledgeGraphCanvas(
     }
   } else if (start && graph.nodes.has(start)) {
     visible.add(start)
+    for (const { id } of focusNodes ?? []) {
+      if (visible.size < MAX_CANVAS_NODES && graph.nodes.has(id)) {
+        visible.add(id)
+      }
+    }
   }
   if (!visible.size) {
     return { nodes: [], edges: [], truncated: false, impact: impact?.counts }

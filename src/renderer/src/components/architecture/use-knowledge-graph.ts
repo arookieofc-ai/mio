@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/file-access/cross-platform-path'
 import {
   KNOWLEDGE_GRAPH_PATH,
+  DOMAIN_GRAPH_PATH,
   type KnowledgeGraphGenerationProgress,
   type KnowledgeGraphGenerationResult,
   type KnowledgeGraphResponse
@@ -20,11 +21,13 @@ import type { ArchitectureChanges } from './use-architecture-changes'
 import { knowledgeGraphChanges } from './knowledge-graph-changes'
 
 type NodeLocation = { nodeId: string; offset: number; rootId?: string; expanded?: string[] }
+export type GraphMode = 'explore' | 'impact' | 'tour' | 'domain' | 'ask' | 'compare'
 type SearchRequest = {
   text: string
+  mode?: GraphMode
+  guideIndex?: number
   limit?: number
   trail?: NodeLocation[]
-  impact?: boolean
   path?: string
 }
 type SearchResponse =
@@ -73,12 +76,15 @@ function useGraphWatch(
       resolveRuntimePath(scanRoot, KNOWLEDGE_GRAPH_PATH)
     )
     const directory = normalizeRuntimePathForComparison(resolveRuntimePath(scanRoot, '.ua'))
+    const domain = normalizeRuntimePathForComparison(
+      resolveRuntimePath(scanRoot, DOMAIN_GRAPH_PATH)
+    )
     function matches(path?: string) {
       if (!path) {
         return false
       }
       const candidate = normalizeRuntimePathForComparison(path)
-      return candidate === graph || candidate === directory
+      return candidate === graph || candidate === domain || candidate === directory
     }
     const queue = createGraphRefreshQueue(reload, refreshGit)
     function onChange({ detail }: WindowEventMap[typeof MIO_WORKTREE_FILE_CHANGE_EVENT]) {
@@ -126,7 +132,9 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
   const worktree = toRuntimeWorktreeSelector(worktreeId)
   const [request, setRequest] = useState<SearchRequest>({ text: '' })
   const location = request.trail?.at(-1)
-  const impact = request.impact && !location?.rootId
+  const mode = request.mode ?? 'explore'
+  const domain = mode === 'domain'
+  const impact = mode === 'impact' && !location?.rootId
   const scope = useMemo(
     () => (impact ? knowledgeGraphChanges(scanRoot, data, request.path) : undefined),
     [impact, scanRoot, data, request.path]
@@ -145,6 +153,25 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
     refreshGit()
   }, [refreshGit])
   useGraphWatch(workspace, reload, refreshGit)
+  const call = useCallback(
+    <T>(
+      method: string,
+      params: Record<string, unknown>,
+      signal?: AbortSignal,
+      timeoutMs = 60_000
+    ) =>
+      callRuntimeRpc<T>(
+        target,
+        method,
+        { worktree, scanRoot, ...params },
+        {
+          timeoutMs,
+          signal,
+          expectedEnvironmentPairingRevision: pairingRevision
+        }
+      ),
+    [target, worktree, scanRoot, pairingRevision]
+  )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -158,6 +185,8 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
     const params = {
       worktree,
       scanRoot,
+      ...(domain ? { domain: true } : {}),
+      ...(mode === 'tour' || domain ? { guideIndex: request.guideIndex ?? 0 } : {}),
       ...(location ? { nodeId: location.nodeId, offset: location.offset } : {}),
       ...(query && !location
         ? { query, limit: request.limit }
@@ -175,6 +204,9 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
           signal,
           background: poll
         })
+        if (domain && !response.domain) {
+          response = { status: 'unsupported', canGenerate: false }
+        }
       } catch (error) {
         const unsupported =
           error instanceof RuntimeRpcCallError && error.code === 'method_not_found'
@@ -193,7 +225,19 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
       clearTimeout(timer)
       controller.abort()
     }
-  }, [request, location, scope, target, worktree, pairingRevision, scanRoot, job, revision])
+  }, [
+    request,
+    location,
+    scope,
+    target,
+    worktree,
+    pairingRevision,
+    scanRoot,
+    job,
+    revision,
+    mode,
+    domain
+  ])
 
   useEffect(() => {
     if (!job) {
@@ -216,11 +260,11 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
     if (jobs.has(key) || completed?.response.generation) {
       return
     }
-    const pending = callRuntimeRpc<KnowledgeGraphGenerationResult>(
-      target,
+    const pending = call<KnowledgeGraphGenerationResult>(
       'project.architecture.knowledgeGraphGenerate',
-      { worktree, scanRoot, agent, language, full },
-      { timeoutMs: 31 * 60_000, expectedEnvironmentPairingRevision: pairingRevision }
+      { agent, language, full, domain },
+      undefined,
+      31 * 60_000
     )
       .catch(() => 'failed' as const)
       .finally(() => jobs.delete(key))
@@ -232,12 +276,7 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
   async function cancel(runId: string) {
     setCanceling(true)
     try {
-      await callRuntimeRpc(
-        target,
-        'project.architecture.knowledgeGraphCancel',
-        { worktree, scanRoot, runId },
-        { timeoutMs: 10_000, expectedEnvironmentPairingRevision: pairingRevision }
-      )
+      await call('project.architecture.knowledgeGraphCancel', { runId }, undefined, 10_000)
     } catch {
       setResult('cancel-failed')
     }
@@ -247,12 +286,19 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
 
   return {
     request,
+    mode,
+    call,
+    language,
+    revision,
     setRequest,
-    response: completed?.response,
+    response: (completed?.request.mode === 'domain') === domain ? completed?.response : undefined,
     scope,
     pending: completed?.request !== request || completed.scope !== scope,
     sameCanvas:
-      completed?.scope === scope && completed?.request.trail?.at(-1)?.rootId === location?.rootId,
+      completed?.scope === scope &&
+      completed?.request.mode === request.mode &&
+      completed?.request.guideIndex === request.guideIndex &&
+      completed?.request.trail?.at(-1)?.rootId === location?.rootId,
     reload,
     generate,
     cancel,

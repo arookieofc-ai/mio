@@ -3,6 +3,9 @@ import { defineMethod } from '../core'
 import { getCommitMessageAgentSpec } from '../../../../shared/source-control/ai/generation/commit-message-agent-spec'
 import {
   AnalyzeArchitecture,
+  KnowledgeGraphAsk,
+  KnowledgeGraphCompare,
+  KnowledgeGraphFreshness,
   KnowledgeGraphCancel,
   KnowledgeGraphGenerate,
   KnowledgeGraphNode,
@@ -14,6 +17,9 @@ import {
   resolveGraphGenerationDirectory
 } from '../../files/architecture-knowledge-graph'
 import { cancelUnderstandAnythingGeneration } from '../../files/understand-anything-progress'
+import { askKnowledgeGraph, cancelGraphQuestion } from '../../files/knowledge-graph-question'
+import { compareGraphBaseline } from '../../files/knowledge-graph-baseline'
+import { graphRevisionChanges } from '../../files/knowledge-graph-freshness'
 import { runUnderstandAnythingGeneration } from '../../files/understand-anything-generation'
 import { requireLocalRuntimeFileRoute } from '../../files/file-target'
 import {
@@ -44,6 +50,24 @@ function architecturePrompt(language: 'zh' | 'en') {
 }
 
 export const PROJECT_ARCHITECTURE_METHODS = [
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphAsk',
+    permission: 'workspace',
+    params: KnowledgeGraphAsk,
+    handler: (params, { runtime, signal }) => askKnowledgeGraph(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphCompare',
+    permission: 'workspace',
+    params: KnowledgeGraphCompare,
+    handler: (params, { runtime, signal }) => compareGraphBaseline(runtime, params, signal)
+  }),
+  defineMethod({
+    name: 'project.architecture.knowledgeGraphFreshness',
+    permission: 'workspace',
+    params: KnowledgeGraphFreshness,
+    handler: (params, { runtime, signal }) => graphRevisionChanges(runtime, params, signal)
+  }),
   defineMethod({
     name: 'project.architecture.knowledgeGraphStatus',
     permission: 'workspace',
@@ -133,6 +157,9 @@ export const PROJECT_ARCHITECTURE_METHODS = [
     permission: 'workspace',
     params: KnowledgeGraphCancel,
     handler: async (params, { runtime }) => {
+      if (cancelGraphQuestion(params)) {
+        return { canceled: true }
+      }
       const cwd = await resolveGraphGenerationDirectory(runtime, params)
       return { canceled: cancelUnderstandAnythingGeneration(cwd, params.runId) }
     }

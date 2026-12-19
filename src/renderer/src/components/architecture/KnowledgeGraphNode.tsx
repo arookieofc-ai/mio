@@ -105,6 +105,33 @@ export function GraphNodeDetail({
       </div>
       <NodeSource node={node} onOpen={onOpen} />
       {node.summary && <p className="whitespace-pre-wrap">{node.summary}</p>}
+      {node.domainMeta?.entryPoint && (
+        <p>
+          {t('architecture.knowledgeEntry', 'Entry point')} ·{' '}
+          <code>{node.domainMeta.entryPoint}</code>
+        </p>
+      )}
+      {!!node.domainMeta?.entities?.length && (
+        <p>
+          {t('architecture.knowledgeEntities', 'Entities')} · {node.domainMeta.entities.join(' / ')}
+        </p>
+      )}
+      {!!node.domainMeta?.businessRules?.length && (
+        <div>
+          <h4 className="font-medium">{t('architecture.knowledgeRules', 'Business rules')}</h4>
+          <ul className="list-disc pl-4">
+            {Array.from(new Set(node.domainMeta.businessRules), (rule) => (
+              <li key={rule}>{rule}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!!node.domainMeta?.crossDomainInteractions?.length && (
+        <p>
+          {t('architecture.knowledgeCross', 'Cross-domain interactions')} ·{' '}
+          {node.domainMeta.crossDomainInteractions.join(' / ')}
+        </p>
+      )}
       {node.tags.length > 0 && (
         <p className="text-muted-foreground">{node.tags.map((tag) => `#${tag}`).join('  ')}</p>
       )}

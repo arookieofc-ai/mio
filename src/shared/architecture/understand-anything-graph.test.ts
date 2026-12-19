@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
 import { knowledgeGraphCanvas } from './knowledge-graph-canvas'
+import { compareKnowledgeGraphs } from './knowledge-graph-diff'
+import { graphDomains } from './knowledge-graph-guide'
+import { parseGraphAnswer } from './knowledge-graph-question'
 import {
   knowledgeGraphDetail,
   parseKnowledgeGraph,
@@ -87,6 +90,64 @@ it('preserves source positions and resolves forward, backward and bidirectional 
 it('rejects ambiguous node identities and dangling endpoints', () => {
   expect(() => parse([engine, engine])).toThrow()
   expect(() => parse([file], [{ source: file.id, target: engine.id, type: 'contains' }])).toThrow()
+})
+
+it('matches parallel relationships before classifying edits and ignores array ordering', () => {
+  const edge = { source: file.id, target: engine.id, type: 'calls' }
+  const first = parse(
+    [file, engine],
+    [
+      { ...edge, weight: 0.1 },
+      { ...edge, weight: 0.8 }
+    ]
+  )
+  const second = parse(
+    [engine, file],
+    [
+      { ...edge, weight: 0.8 },
+      { ...edge, weight: 0.2 }
+    ]
+  )
+  expect(compareKnowledgeGraphs(first, second)).toMatchObject({
+    total: 1,
+    edges: { added: 0, removed: 0, modified: 1 },
+    items: [{ fields: [{ key: 'weight', before: '0.1', after: '0.2' }] }]
+  })
+})
+
+it('orders domain steps by ascending weight with stable ties and treats [0,0] as unavailable', () => {
+  const graph = parse(
+    [
+      { id: 'domain', type: 'domain', name: 'Checkout' },
+      { id: 'flow', type: 'flow', name: 'Pay' },
+      ...['a', 'b', 'c'].map((id) => ({ id, type: 'step', name: id, lineRange: [0, 0] }))
+    ],
+    [
+      { source: 'domain', target: 'flow', type: 'contains_flow' },
+      { source: 'flow', target: 'c', type: 'flow_step', weight: 0.9 },
+      { source: 'flow', target: 'b', type: 'flow_step', weight: 0.3 },
+      { source: 'flow', target: 'a', type: 'flow_step', weight: 0.3 }
+    ]
+  )
+  expect(graphDomains(graph, 0, 'b').nodes.map((node) => node.id)).toEqual([
+    'domain',
+    'flow',
+    'b',
+    'a',
+    'c'
+  ])
+  expect(graph.nodes.get('a')?.lineRange).toBeUndefined()
+})
+
+it('only accepts citations into the submitted evidence and ignores agent-provided paths', () => {
+  const refs = [{ id: 'known', name: 'Search', filePath: 'src/search.ts' }]
+  expect(
+    parseGraphAnswer('{"answer":"Search","sources":[1,1],"filePath":"../secret"}', refs)
+  ).toEqual({
+    answer: 'Search',
+    sources: [{ id: 'known', name: 'Search', filePath: 'src/search.ts' }]
+  })
+  expect(() => parseGraphAnswer('{"answer":"Search","sources":[1,2]}', refs)).toThrow()
 })
 
 it('matches the pre-rename path using host casing and traces callers once across a dependency cycle', () => {

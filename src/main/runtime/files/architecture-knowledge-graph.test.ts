@@ -10,6 +10,7 @@ import {
   storeFolderWorkspace
 } from '../construction/test-context/runtime-store-partial-fixture'
 import type { ResolvedRuntimeFileWorktree } from './file-target'
+import { compareGraphBaseline } from './knowledge-graph-baseline'
 import {
   queryKnowledgeGraph,
   resolveGraphGenerationDirectory,
@@ -31,6 +32,7 @@ beforeEach(async () => {
   await mkdir(other)
   installFakeAppEnvironment({ getPath: (name) => join(base, name) })
   const store = partialRuntimeStore({
+    getProfileStorageDirectory: () => join(base, 'profile'),
     getFolderWorkspaces: () => [
       storeFolderWorkspace({ id: 'project', projectGroupId: 'projects', folderPath: root }),
       storeFolderWorkspace({ id: 'other', projectGroupId: 'projects', folderPath: other })
@@ -94,4 +96,31 @@ it('rejects a scan directory linked to another authorized workspace for both rea
   await expect(resolveGraphGenerationDirectory(host, { worktree, scanRoot })).rejects.toThrow(
     'outside workspace'
   )
+})
+
+it('keeps a validated baseline per scan directory and rejects a save after the graph changes', async () => {
+  const scanRoot = join(root, 'app')
+  const file = join(scanRoot, '.ua', 'knowledge-graph.json')
+  await mkdir(join(scanRoot, '.ua'), { recursive: true })
+  await writeFile(file, graph('first'))
+  const first = await queryKnowledgeGraph(host, { worktree, scanRoot })
+  if (first.status !== 'ready' || !first.digest) {
+    throw new Error('Missing first graph')
+  }
+  const save = { worktree, scanRoot, digest: first.digest, save: true }
+  await compareGraphBaseline(host, save)
+  await writeFile(file, graph('next').replaceAll('index.ts', 'renamed.ts'))
+  await expect(compareGraphBaseline(host, save)).rejects.toThrow('Knowledge graph changed')
+  const next = await queryKnowledgeGraph(host, { worktree, scanRoot })
+  if (next.status !== 'ready' || !next.digest) {
+    throw new Error('Missing replacement graph')
+  }
+  await expect(
+    compareGraphBaseline(host, { worktree, scanRoot, digest: next.digest })
+  ).resolves.toMatchObject({
+    nodes: { added: 1, removed: 1, modified: 0 }
+  })
+  await mkdir(join(root, '.ua'))
+  await writeFile(join(root, '.ua', 'knowledge-graph.json'), graph('first'))
+  await expect(compareGraphBaseline(host, { worktree, digest: first.digest })).resolves.toBeNull()
 })

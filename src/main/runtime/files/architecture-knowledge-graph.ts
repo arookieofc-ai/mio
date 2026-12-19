@@ -5,6 +5,7 @@ import {
   type CanvasQuery
 } from '../../../shared/architecture/knowledge-graph-canvas'
 import {
+  DOMAIN_GRAPH_PATH,
   KNOWLEDGE_GRAPH_PATH,
   knowledgeGraphDetail,
   parseKnowledgeGraph,
@@ -12,6 +13,7 @@ import {
   type KnowledgeGraph,
   type KnowledgeGraphResponse
 } from '../../../shared/architecture/understand-anything-graph'
+import { graphDomains, graphTour } from '../../../shared/architecture/knowledge-graph-guide'
 import { isArchitecturePath } from '../../../shared/architecture/project-graph'
 import { relativePathInsideRoot } from '../../../shared/file-access/cross-platform-path'
 import {
@@ -31,7 +33,7 @@ import { requireLocalRuntimeFileRoute, runtimeFileSshTargetId } from './file-tar
 import { joinWorktreeRelativePath } from './paths/runtime-relative-paths'
 import { getUnderstandAnythingGenerationProgress } from './understand-anything-progress'
 
-const GRAPH_BYTE_LIMIT = 32 * 1024 * 1024
+export const GRAPH_BYTE_LIMIT = 32 * 1024 * 1024
 export type GraphHost = Pick<RuntimeFileCommandHost, 'resolveRuntimeFileTarget' | 'requireStore'>
 type GraphRequest = {
   worktree: string
@@ -41,6 +43,8 @@ type GraphRequest = {
   nodeId?: string
   offset?: number
   canvas?: CanvasQuery
+  domain?: boolean
+  guideIndex?: number
 }
 
 function decodeGraph(bytes: Buffer): KnowledgeGraph | null {
@@ -79,16 +83,22 @@ export async function resolveGraphGenerationDirectory(host: GraphHost, params: G
 }
 
 // Recheck access and file identity on every request, even if the last parsed graph is still live.
-type GraphFile = { graph: KnowledgeGraph; digest: string }
+type GraphFile = { graph: KnowledgeGraph; digest: string; buffer: Buffer }
 let lastGraph: { key: string; file: WeakRef<GraphFile> } | undefined
+
+function graphFile(buffer: Buffer): GraphFile | null {
+  const graph = decodeGraph(buffer)
+  return graph ? { graph, digest: createHash('sha256').update(buffer).digest('hex'), buffer } : null
+}
 
 async function readLocalGraph(
   host: GraphHost,
   directory: string,
+  relativePath: string,
   signal?: AbortSignal,
   useCache = true
 ) {
-  const path = joinWorktreeRelativePath(directory, KNOWLEDGE_GRAPH_PATH)
+  const path = joinWorktreeRelativePath(directory, relativePath)
   const file = await resolveRuntimeAuthorizedPath(path, host.requireStore())
   if (!(await isDescendantOrEqualAsync(file, directory))) {
     throw new Error('Knowledge graph outside scan root')
@@ -109,11 +119,10 @@ async function readLocalGraph(
     }
     const { buffer } = await readNodeFileHandleWithinLimit(handle, GRAPH_BYTE_LIMIT, { signal })
     signal?.throwIfAborted()
-    const graph = decodeGraph(buffer)
-    if (!graph) {
+    const parsed = graphFile(buffer)
+    if (!parsed) {
       return null
     }
-    const parsed = { graph, digest: createHash('sha256').update(buffer).digest('hex') }
     lastGraph = { key, file: new WeakRef(parsed) }
     return parsed
   } finally {
@@ -124,10 +133,12 @@ async function readLocalGraph(
 export async function graphDigestForGeneration(
   host: GraphHost,
   directory: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  domain = false
 ) {
   try {
-    return (await readLocalGraph(host, directory, signal, false))?.digest
+    const path = domain ? DOMAIN_GRAPH_PATH : KNOWLEDGE_GRAPH_PATH
+    return (await readLocalGraph(host, directory, path, signal, false))?.digest
   } catch (error) {
     if (isPathAbsentError(error) || error instanceof NodeFileReadTooLargeError) {
       return undefined
@@ -136,31 +147,82 @@ export async function graphDigestForGeneration(
   }
 }
 
+export async function resolveGraphTarget(host: GraphHost, params: GraphRequest) {
+  const target = await host.resolveRuntimeFileTarget(params.worktree)
+  const root = target.worktree.path
+  const scanRoot = graphRoot(root, params.scanRoot)
+  const ssh = runtimeFileSshTargetId(target)
+  const directory = ssh ? scanRoot : await localGraphDirectory(host, root, scanRoot)
+  return { root, scanRoot, directory, ssh, worktreeId: target.worktree.id }
+}
+
+async function loadGraph(
+  host: GraphHost,
+  target: Awaited<ReturnType<typeof resolveGraphTarget>>,
+  path: string,
+  signal?: AbortSignal
+) {
+  signal?.throwIfAborted()
+  const { ssh, root, directory } = target
+  if (!ssh) {
+    return readLocalGraph(host, directory, path, signal)
+  }
+  const bytes = await readDirectFile(
+    ssh,
+    root,
+    joinWorktreeRelativePath(directory, path),
+    GRAPH_BYTE_LIMIT
+  )
+  signal?.throwIfAborted()
+  return graphFile(bytes)
+}
+
+export async function currentGraphVersion(
+  host: GraphHost,
+  params: GraphRequest & { digest: string },
+  signal?: AbortSignal
+) {
+  const target = await resolveGraphTarget(host, params)
+  const file = await loadGraph(host, target, KNOWLEDGE_GRAPH_PATH, signal)
+  signal?.throwIfAborted()
+  if (file?.digest !== params.digest) {
+    throw new Error('Knowledge graph changed. Reload the graph.')
+  }
+  return { ...file, target }
+}
+
 export async function queryKnowledgeGraph(
   host: GraphHost,
   params: GraphRequest,
   signal?: AbortSignal
 ): Promise<KnowledgeGraphResponse> {
   signal?.throwIfAborted()
-  const target = await host.resolveRuntimeFileTarget(params.worktree)
-  const root = target.worktree.path
-  const scanRoot = graphRoot(root, params.scanRoot)
-  const ssh = runtimeFileSshTargetId(target)
-  const directory = ssh ? scanRoot : await localGraphDirectory(host, root, scanRoot)
+  const target = await resolveGraphTarget(host, params)
+  const { ssh, scanRoot, directory } = target
   const state = () => ({
+    domain: params.domain,
     canGenerate: !ssh,
     generation: ssh ? undefined : getUnderstandAnythingGenerationProgress(directory)
   })
-  let graph: KnowledgeGraph | null
+  let file: GraphFile | null
+  let embeddedDomain = false
   try {
-    signal?.throwIfAborted()
-    if (ssh) {
-      const path = joinWorktreeRelativePath(directory, KNOWLEDGE_GRAPH_PATH)
-      const bytes = await readDirectFile(ssh, root, path, GRAPH_BYTE_LIMIT)
-      signal?.throwIfAborted()
-      graph = decodeGraph(bytes)
-    } else {
-      graph = (await readLocalGraph(host, directory, signal))?.graph ?? null
+    try {
+      file = await loadGraph(
+        host,
+        target,
+        params.domain ? DOMAIN_GRAPH_PATH : KNOWLEDGE_GRAPH_PATH,
+        signal
+      )
+    } catch (error) {
+      if (!params.domain || !isPathAbsentError(error)) {
+        throw error
+      }
+      file = await loadGraph(host, target, KNOWLEDGE_GRAPH_PATH, signal)
+      if (!file || !Array.from(file.graph.nodes.values()).some((node) => node.type === 'domain')) {
+        return { ...state(), status: 'missing' }
+      }
+      embeddedDomain = true
     }
   } catch (error) {
     signal?.throwIfAborted()
@@ -176,10 +238,17 @@ export async function queryKnowledgeGraph(
     throw error
   }
   signal?.throwIfAborted()
-  if (!graph) {
+  if (!file) {
     return { ...state(), status: 'invalid' }
   }
-  const canvas = params.canvas && knowledgeGraphCanvas(graph, scanRoot, params.canvas)
+  const { graph, digest } = file
+  const guide = params.domain
+    ? graphDomains(graph, params.guideIndex ?? 0, params.nodeId)
+    : params.guideIndex !== undefined
+      ? graphTour(graph, params.guideIndex)
+      : undefined
+  const focus = params.canvas?.rootId && !params.domain ? undefined : guide?.nodes
+  const canvas = params.canvas && knowledgeGraphCanvas(graph, scanRoot, params.canvas, focus)
   const nodeId =
     canvas && !canvas.nodes.some((node) => node.id === params.nodeId)
       ? canvas.nodes[0]?.id
@@ -188,6 +257,9 @@ export async function queryKnowledgeGraph(
     ...state(),
     status: 'ready',
     info: graph.info,
+    digest,
+    guide,
+    embeddedDomain,
     ...searchKnowledgeGraph(graph, params.query ?? '', params.limit),
     ...(canvas ? { canvas } : {}),
     ...(nodeId ? { detail: knowledgeGraphDetail(graph, nodeId, params.offset) } : {})
