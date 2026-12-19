@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useSourceControlWatchConsumer } from '@/components/editor/external-changes/watching/source-control-watch-consumers'
+import { MIO_WORKTREE_FILE_CHANGE_EVENT } from '@/runtime/files/watching/worktree-file-change-event'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
+import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import { useIntlLocale } from '@/i18n/use-translate'
+import {
+  normalizeRuntimePathForComparison,
+  resolveRuntimePath
+} from '../../../../shared/file-access/cross-platform-path'
+import {
+  KNOWLEDGE_GRAPH_PATH,
+  type KnowledgeGraphGenerationProgress,
+  type KnowledgeGraphGenerationResult,
+  type KnowledgeGraphResponse
+} from '../../../../shared/architecture/understand-anything-graph'
+import { architectureScanRoot, type ArchitectureWorkspace } from './architecture-snapshot'
+
+type NodeLocation = { nodeId: string; offset: number }
+type SearchRequest = { text: string; limit?: number; trail?: NodeLocation[] }
+type SearchResponse =
+  | KnowledgeGraphResponse
+  | { status: 'unsupported' | 'failed'; canGenerate: false; generation?: undefined }
+type GenerationResult = KnowledgeGraphGenerationResult | 'cancel-failed'
+const jobs = new Map<string, Promise<KnowledgeGraphGenerationResult>>()
+
+function createGraphRefreshQueue(reload: () => void, refreshGit: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let graphChanged = false
+  function flush() {
+    timer = undefined
+    const refresh = graphChanged ? reload : refreshGit
+    graphChanged = false
+    refresh()
+  }
+  return {
+    schedule(includeGraph: boolean) {
+      graphChanged ||= includeGraph
+      timer ??= setTimeout(flush, graphChanged ? 300 : 800)
+    },
+    dispose() {
+      clearTimeout(timer)
+    }
+  }
+}
+
+function useGraphWatch(
+  workspace: ArchitectureWorkspace,
+  reload: () => void,
+  refreshGit: () => void
+) {
+  const { worktreeId, worktreePath, target } = workspace
+  const scanRoot = architectureScanRoot(workspace)
+  const runtimeEnvironmentId = target.kind === 'environment' ? target.environmentId : null
+  useSourceControlWatchConsumer(`architecture:${workspace.key}`, {
+    worktreeId,
+    worktreePath,
+    runtimeEnvironmentId,
+    connectionId: undefined
+  })
+  useEffect(() => {
+    const root = normalizeRuntimePathForComparison(worktreePath)
+    const graph = normalizeRuntimePathForComparison(
+      resolveRuntimePath(scanRoot, KNOWLEDGE_GRAPH_PATH)
+    )
+    const directory = normalizeRuntimePathForComparison(resolveRuntimePath(scanRoot, '.ua'))
+    function matches(path?: string) {
+      if (!path) {
+        return false
+      }
+      const candidate = normalizeRuntimePathForComparison(path)
+      return candidate === graph || candidate === directory
+    }
+    const queue = createGraphRefreshQueue(reload, refreshGit)
+    function onChange({ detail }: WindowEventMap[typeof MIO_WORKTREE_FILE_CHANGE_EVENT]) {
+      const { payload } = detail
+      if (
+        detail.runtimeEnvironmentId !== runtimeEnvironmentId ||
+        payload.connectionId ||
+        normalizeRuntimePathForComparison(payload.worktreePath) !== root
+      ) {
+        return
+      }
+      const graphChanged =
+        payload.resync ||
+        payload.events.some(
+          (event) =>
+            event.kind === 'overflow' ||
+            matches(event.absolutePath) ||
+            matches(event.oldAbsolutePath)
+        )
+      const checkGit =
+        !workspace.isFolder &&
+        payload.events.some(
+          (event) =>
+            !normalizeRuntimePathForComparison(event.absolutePath).startsWith(`${directory}/`)
+        )
+      if (graphChanged || checkGit) {
+        queue.schedule(graphChanged)
+      }
+    }
+    window.addEventListener(MIO_WORKTREE_FILE_CHANGE_EVENT, onChange)
+    window.addEventListener('focus', reload)
+    return () => {
+      window.removeEventListener(MIO_WORKTREE_FILE_CHANGE_EVENT, onChange)
+      window.removeEventListener('focus', reload)
+      queue.dispose()
+    }
+  }, [worktreePath, scanRoot, runtimeEnvironmentId, workspace.isFolder, reload, refreshGit])
+}
+
+export function useKnowledgeGraph(workspace: ArchitectureWorkspace, refreshGit: () => void) {
+  const { target, worktreeId, pairingRevision, key } = workspace
+  const language = useIntlLocale().startsWith('zh') ? 'zh' : 'en'
+  const scanRoot = architectureScanRoot(workspace)
+  const worktree = toRuntimeWorktreeSelector(worktreeId)
+  const [request, setRequest] = useState<SearchRequest>({ text: '' })
+  const [completed, setCompleted] = useState<{ request: SearchRequest; response: SearchResponse }>()
+  const [revision, setRevision] = useState(0)
+  const [job, setJob] = useState(() => jobs.get(key))
+  const [result, setResult] = useState<GenerationResult>()
+  const [canceling, setCanceling] = useState(false)
+  const reload = useCallback(() => {
+    setRevision((value) => value + 1)
+    refreshGit()
+  }, [refreshGit])
+  useGraphWatch(workspace, reload, refreshGit)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const query = request.text.trim()
+    const location = request.trail?.at(-1)
+    const method = location
+      ? 'project.architecture.knowledgeGraphNode'
+      : query
+        ? 'project.architecture.knowledgeGraphSearch'
+        : 'project.architecture.knowledgeGraphStatus'
+    const params = {
+      worktree,
+      scanRoot,
+      ...(location ?? (query ? { query, limit: request.limit } : {}))
+    }
+    let timer: ReturnType<typeof setTimeout>
+    async function read(poll = false) {
+      let response: SearchResponse
+      try {
+        response = await callRuntimeRpc<KnowledgeGraphResponse>(target, method, params, {
+          timeoutMs: 60_000,
+          expectedEnvironmentPairingRevision: pairingRevision,
+          signal,
+          background: poll
+        })
+      } catch (error) {
+        const unsupported =
+          error instanceof RuntimeRpcCallError && error.code === 'method_not_found'
+        response = { status: unsupported ? 'unsupported' : 'failed', canGenerate: false }
+      }
+      if (signal.aborted) {
+        return
+      }
+      setCompleted({ request, response })
+      if (job || response.generation) {
+        timer = setTimeout(() => void read(true), 1500)
+      }
+    }
+    timer = setTimeout(() => void read(), query && !location ? 220 : 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [request, target, worktree, pairingRevision, scanRoot, job, revision])
+
+  useEffect(() => {
+    if (!job) {
+      return
+    }
+    let live = true
+    void job.then((outcome) => {
+      if (live) {
+        setJob(undefined)
+        setResult(outcome)
+        reload()
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [job, reload])
+
+  function generate(agent: KnowledgeGraphGenerationProgress['agent'], full: boolean) {
+    if (jobs.has(key) || completed?.response.generation) {
+      return
+    }
+    const pending = callRuntimeRpc<KnowledgeGraphGenerationResult>(
+      target,
+      'project.architecture.knowledgeGraphGenerate',
+      { worktree, scanRoot, agent, language, full },
+      { timeoutMs: 31 * 60_000, expectedEnvironmentPairingRevision: pairingRevision }
+    )
+      .catch(() => 'failed' as const)
+      .finally(() => jobs.delete(key))
+    jobs.set(key, pending)
+    setResult(undefined)
+    setJob(pending)
+  }
+
+  async function cancel(runId: string) {
+    setCanceling(true)
+    try {
+      await callRuntimeRpc(
+        target,
+        'project.architecture.knowledgeGraphCancel',
+        { worktree, scanRoot, runId },
+        { timeoutMs: 10_000, expectedEnvironmentPairingRevision: pairingRevision }
+      )
+    } catch {
+      setResult('cancel-failed')
+    } finally {
+      setCanceling(false)
+      reload()
+    }
+  }
+
+  return {
+    request,
+    setRequest,
+    response: completed?.response,
+    pending: completed?.request !== request,
+    reload,
+    generate,
+    cancel,
+    canceling,
+    result,
+    running: !!job || !!completed?.response.generation
+  }
+}
