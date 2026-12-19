@@ -132,6 +132,7 @@ export function RightSidebarSideActivityBar({
   isBotPage,
   checksStatus,
   inAppRail = false,
+  panelToolsRef,
   dockedBots,
   onSelect,
   onUseTop,
@@ -145,6 +146,7 @@ export function RightSidebarSideActivityBar({
   isBotPage: boolean
   checksStatus: CheckStatus | 'cancelled' | null
   inAppRail?: boolean
+  panelToolsRef?: React.Ref<HTMLDivElement>
   dockedBots?: DockedBotsRailEntry
   onSelect: (tab: ActiveRightSidebarTab, fromKeyboard: boolean) => void
   onUseTop: () => void
@@ -158,7 +160,7 @@ export function RightSidebarSideActivityBar({
   const { setNodeRef } = useDroppable({ id: dockId })
   const itemIds = useMemo(() => new Set(items.map((item) => item.id)), [items])
   const hasToolItems = items.length > 0 || Boolean(hiddenActiveItem)
-  const empty = !hasToolItems && !dockedBots
+  const empty = !hasToolItems && !dockedBots && !panelToolsRef
   if (empty && !active) {
     return null
   }
@@ -294,6 +296,13 @@ export function RightSidebarSideActivityBar({
           )}
         >
           {buttons}
+          {panelToolsRef && (
+            <div
+              ref={panelToolsRef}
+              data-panel-tool-dock=""
+              className="mt-auto flex shrink-0 flex-col items-center empty:hidden"
+            />
+          )}
         </div>
       </ContextMenuTrigger>
       {positionMenu}

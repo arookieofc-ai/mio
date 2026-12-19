@@ -20,6 +20,7 @@ import {
   getTypographyEntries,
   getZoomEntries
 } from './appearance-search'
+import { getWorkbenchLayoutEntries } from './appearance-workbench-layout-search'
 import { getMenuBarIconEntries, getSystemTrayEntries } from './appearance-system-presence-search'
 import { SHOW_UI_LANGUAGE_SETTING } from '@/i18n/supported-languages'
 import { useTranslate } from '@/i18n/use-translate'
@@ -100,6 +101,7 @@ export function AppearanceInterfaceSection({
   const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
   const titlebarEntry = getTitlebarEntries()[0]
   const typographyEntry = getTypographyEntries()[0]
+  const layoutEntry = getWorkbenchLayoutEntries()[0]
   const zoomEntry = getZoomEntries()[0]
   const reduceVisualEffectsEntry = getReduceVisualEffectsEntries()[0]
   const advancedEntries = [
@@ -238,6 +240,39 @@ export function AppearanceInterfaceSection({
           />
         </SearchableSetting>
       ) : null}
+
+      <SearchableSetting
+        title={layoutEntry.title}
+        description={layoutEntry.description}
+        keywords={layoutEntry.keywords}
+        forceVisible={forceVisiblePrimary}
+      >
+        <SettingsRow
+          label={layoutEntry.title}
+          control={
+            <SettingsSearchableSelect
+              ariaLabel={layoutEntry.title}
+              value={settings.workbenchLayout ?? 'islands'}
+              onValueChange={(value) =>
+                updateSettings({
+                  workbenchLayout: value === 'compact' || value === 'classic' ? value : 'islands'
+                })
+              }
+              searchPlaceholder={t('workbenchLayout.search', 'Search layouts…')}
+              groups={[
+                {
+                  key: 'workbench-layout',
+                  options: [
+                    { value: 'islands', label: t('workbenchLayout.islands', 'Islands') },
+                    { value: 'compact', label: t('workbenchLayout.compact', 'Islands compact') },
+                    { value: 'classic', label: t('workbenchLayout.classic', 'Classic') }
+                  ]
+                }
+              ]}
+            />
+          }
+        />
+      </SearchableSetting>
 
       {SHOW_UI_LANGUAGE_SETTING ? (
         <AppearanceLanguageSetting

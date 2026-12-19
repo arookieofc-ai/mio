@@ -24,6 +24,7 @@ import { ChatOverlayHostContext } from './sidebar-chat-dock'
 import { useSidebarChatDockSync } from './use-sidebar-chat-dock-sync'
 import { SharedWorkspaceTabDragProvider } from '../components/tab-group/WorkspaceTabDragLayer'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
+import { EditorDebugLaunchTarget } from '../components/editor/debug/EditorDebugLaunchSlot'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
@@ -90,7 +91,7 @@ function WorktreeSidebar({
       resetKey={layout.activeView}
       title={t('auto.App.1468601e7b', 'The workspace list hit an error.')}
       description={
-        layout.leftTitlebarChromeLayout.shouldMount
+        layout.workspaceChromeActive
           ? t(
               'auto.App.bdc71dddc9',
               'The active workspace remains open. Retry the list or switch views.'
@@ -191,7 +192,7 @@ export function AppWorkspaceShell(props: {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
   const shellRef = useRef<HTMLDivElement>(null)
-  useNarrowWorkspaceSidebars(shellRef, layout.headerOverTools)
+  useNarrowWorkspaceSidebars(shellRef, layout.showRightSidebarControls)
   useSidebarChatDockSync()
   const activeDragWorktreeId = useAppStore((s) =>
     s.activeWorktreeId && s.activeWorktreeId !== FLOATING_TERMINAL_WORKTREE_ID
@@ -202,7 +203,9 @@ export function AppWorkspaceShell(props: {
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
-  const titlebarMainStrip = <TitlebarMainStrip layout={layout} />
+  const [launchTarget, setLaunchTarget] = useState<HTMLDivElement | null>(null)
+  const [panelToolsDock, setPanelToolsDock] = useState<HTMLDivElement | null>(null)
+  const titlebarMainStrip = <TitlebarMainStrip layout={layout} launchRef={setLaunchTarget} />
   // Keep scroll memory above sidebar view remounts to preserve list position.
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
@@ -235,6 +238,9 @@ export function AppWorkspaceShell(props: {
       <RightSidebar
         defaultSide={DEFAULT_TOOLS_PANEL_SIDE}
         leftDock={leftToolsDock}
+        panelToolsRef={
+          layout.islands && layout.workspaceChromeActive ? setPanelToolsDock : undefined
+        }
         rightDock={rightToolsDock}
         rightRailDock={layout.appRailVisible ? rightRailToolsDock : undefined}
       />
@@ -253,6 +259,12 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
+      {layout.islands && (
+        <div className="titlebar workbench-titlebar">
+          {titlebarLeftControls}
+          {titlebarMainStrip}
+        </div>
+      )}
       <div
         ref={shellRef}
         data-tool-workspace=""
@@ -285,7 +297,7 @@ export function AppWorkspaceShell(props: {
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
-          {!layout.leftTitlebarChromeLayout.shouldMount ? (
+          {!layout.islands && !layout.leftTitlebarChromeLayout.shouldMount ? (
             <div className="titlebar">
               <div className="flex items-center shrink-0 mr-2">{titlebarLeftControls}</div>
               {titlebarMainStrip}
@@ -313,48 +325,56 @@ export function AppWorkspaceShell(props: {
                     <div className="titlebar">{titlebarMainStrip}</div>
                   ) : null}
                   {/* Why: overflow-clip (not hidden) so focus or scrollIntoView can't scroll the frame and expose a strip below the page. */}
-                  <div className="relative flex flex-1 min-w-0 min-h-0 overflow-clip">
-                    <div
-                      ref={pageColumnRef}
-                      data-app-page-column=""
-                      className="flex flex-1 min-w-0 min-h-0 flex-col"
-                    >
-                      {layout.shouldMountTerminalWorkbench ? (
-                        <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
-                          <Suspense fallback={null}>
-                            <RecoverableRenderErrorBoundary
-                              boundaryId="terminal.workbench"
-                              surface="terminal-workbench"
-                              resetKey="terminal"
-                              title={t(
-                                'auto.App.5a9519aef0',
-                                'The workspace workbench hit an error.'
-                              )}
-                              description={t(
-                                'auto.App.98d4ea2823',
-                                'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
-                              )}
-                            >
-                              <Terminal />
-                            </RecoverableRenderErrorBoundary>
-                          </Suspense>
-                        </TerminalWorkbenchContainer>
-                      ) : null}
-                      <Suspense fallback={null}>
-                        <RecoverableRenderErrorBoundary
-                          boundaryId={`page.${layout.activeView}`}
-                          surface="page"
-                          resetKey={layout.activeView}
-                          title={t('auto.App.b7a714db1e', 'This page hit an error.')}
-                          description={t(
-                            'auto.App.03a14f6b5b',
-                            'Retry the page or navigate to another Mio surface.'
-                          )}
-                        >
-                          <ActivePage layout={layout} />
-                        </RecoverableRenderErrorBoundary>
-                      </Suspense>
-                    </div>
+                  <div
+                    data-workbench-center=""
+                    className="relative flex flex-1 min-w-0 min-h-0 overflow-clip"
+                  >
+                    <EditorDebugLaunchTarget.Provider value={launchTarget}>
+                      <div
+                        ref={pageColumnRef}
+                        data-app-page-column=""
+                        className="flex flex-1 min-w-0 min-h-0 flex-col"
+                      >
+                        {layout.islands && layout.workspaceChromeActive && (
+                          <div id="titlebar-tabs" className="shrink-0 empty:hidden" />
+                        )}
+                        {layout.shouldMountTerminalWorkbench ? (
+                          <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>
+                            <Suspense fallback={null}>
+                              <RecoverableRenderErrorBoundary
+                                boundaryId="terminal.workbench"
+                                surface="terminal-workbench"
+                                resetKey="terminal"
+                                title={t(
+                                  'auto.App.5a9519aef0',
+                                  'The workspace workbench hit an error.'
+                                )}
+                                description={t(
+                                  'auto.App.98d4ea2823',
+                                  'Terminal, browser, or editor rendering failed in this workspace. Retry to remount it.'
+                                )}
+                              >
+                                <Terminal />
+                              </RecoverableRenderErrorBoundary>
+                            </Suspense>
+                          </TerminalWorkbenchContainer>
+                        ) : null}
+                        <Suspense fallback={null}>
+                          <RecoverableRenderErrorBoundary
+                            boundaryId={`page.${layout.activeView}`}
+                            surface="page"
+                            resetKey={layout.activeView}
+                            title={t('auto.App.b7a714db1e', 'This page hit an error.')}
+                            description={t(
+                              'auto.App.03a14f6b5b',
+                              'Retry the page or navigate to another Mio surface.'
+                            )}
+                          >
+                            <ActivePage layout={layout} />
+                          </RecoverableRenderErrorBoundary>
+                        </Suspense>
+                      </div>
+                    </EditorDebugLaunchTarget.Provider>
                     {floatingWorkspace.showToggleButton && !capturingPluginShot ? (
                       <MemoFloatingTerminalToggleButton
                         open={floatingWorkspace.open}
@@ -364,7 +384,7 @@ export function AppWorkspaceShell(props: {
                   </div>
                   {layout.workspaceChromeActive && (
                     <Suspense fallback={null}>
-                      <WorkspaceBottomPanel />
+                      <WorkspaceBottomPanel toolsDock={panelToolsDock} />
                     </Suspense>
                   )}
                 </div>
@@ -377,7 +397,7 @@ export function AppWorkspaceShell(props: {
           {toolsSidebar}
           {layout.appRailVisible ? (
             <div className="flex min-h-0 shrink-0 flex-col">
-              <div aria-hidden className="titlebar shrink-0" />
+              {!layout.islands && <div aria-hidden className="titlebar shrink-0" />}
               <AppRailPopupSide.Provider value="left">
                 <AppRail
                   listVisible={layout.showSidebar && layout.sidebarOpen}
