@@ -15,6 +15,7 @@ import type {
 import type {
   ApiProvider,
   ApiProviderSaveParams,
+  MagpieApiProviderImportParams,
   OpenCodeProviderSettings
 } from '../../../../shared/rpc-contract/accounts/accounts-params'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
@@ -45,6 +46,7 @@ import {
   type CodexRateLimitResetRpcResult,
   type RuntimeAccountServices
 } from './runtime-account-snapshots'
+import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
 
 export type {
   AccountsSnapshot,
@@ -140,6 +142,10 @@ export class RuntimeAccountController {
     return params.provider === 'codex'
       ? codexAccounts.saveApiProvider(params.settings, params.target)
       : selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, params)
+  }
+
+  async importMagpieApiProviders(params: MagpieApiProviderImportParams) {
+    return importMagpieApiProviders(this.requireServices(), params)
   }
 
   addDataFromHome(

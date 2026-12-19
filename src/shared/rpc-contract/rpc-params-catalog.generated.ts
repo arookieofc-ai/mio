@@ -263,6 +263,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.hostSignInWait': Schema1.HostAccountSignInWaitParams,
   'accounts.list': Schema1.ListAccountsParams,
   'accounts.listData': null,
+  'accounts.magpieApiProviderImport': Schema1.MagpieApiProviderImportParams,
   'accounts.minimaxClearApiKey': null,
   'accounts.minimaxClearSessionCookie': null,
   'accounts.minimaxCredentialsStatus': null,
