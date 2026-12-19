@@ -6,6 +6,7 @@ type LeftColumnLayout = Pick<
   | 'appRailVisible'
   | 'showSidebar'
   | 'sidebarOpen'
+  | 'workspaceListOpen'
   | 'listHiddenByRailPage'
   | 'leftTitlebarChromeLayout'
 >
@@ -19,6 +20,7 @@ export function AppShellLeftColumn({
   list: React.ReactNode
 }): React.JSX.Element | null {
   const railOn = layout.appRailVisible
+  const workspaceListOpen = layout.showSidebar && layout.workspaceListOpen
   const { shouldMount } = layout.leftTitlebarChromeLayout
   return railOn || layout.showSidebar ? (
     // Remove the collapsed header from flex layout so panes reclaim the left edge.
@@ -35,11 +37,11 @@ export function AppShellLeftColumn({
           key="worktree-list"
           data-left-column-list={railOn ? '' : undefined}
           className={`flex min-h-0 shrink-0${
-            layout.sidebarOpen
+            workspaceListOpen
               ? shouldMount
                 ? ' mt-(--app-header-height)'
                 : ''
-              : layout.listHiddenByRailPage
+              : layout.listHiddenByRailPage || layout.workspaceListOpen === false
                 ? ' w-0 overflow-hidden'
                 : ' w-0'
           }`}

@@ -91,9 +91,7 @@ export function selectToolsPanelSide(state: {
   rightSidebarIsBotSurface?: boolean
 }): ActivityBarSide {
   const activeTab = state.rightSidebarEffectiveTab ?? state.rightSidebarTab
-  const islands =
-    state.settings?.workbenchLayout === 'islands' || state.settings?.workbenchLayout === 'compact'
-  const defaultSide = islands ? 'right' : DEFAULT_TOOLS_PANEL_SIDE
+  const defaultSide = DEFAULT_TOOLS_PANEL_SIDE
   return state.activityBarPosition === 'side'
     ? resolveActivityBarItemSide(
         activeTab,

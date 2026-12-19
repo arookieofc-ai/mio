@@ -30,6 +30,8 @@ export function useAppChromeLayout() {
   const sidebarOpen = savedSidebarOpen && !listHiddenByRailPage
   const chatRailPanelActive = useAppStore(selectChatRailPanel)
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  // OpenIDEA keeps one tool surface visible at a time. The workspace list yields its column to the tool panel.
+  const workspaceListOpen = sidebarOpen && !rightSidebarOpen
   const toolsBarOnTop = useAppStore((s) => s.activityBarPosition === 'top')
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
@@ -85,7 +87,8 @@ export function useAppChromeLayout() {
   // Activity/Space own full pages and hide the workspace sidebar.
   const showSidebar =
     activeView !== 'settings' && activeView !== 'activity' && activeView !== 'space'
-  const leftWorkspaceSidebarOpen = showSidebar && sidebarOpen && workspaceSidebarSide === 'left'
+  const leftWorkspaceSidebarOpen =
+    showSidebar && workspaceListOpen && workspaceSidebarSide === 'left'
   // Tasks/Landing keep sidebar-width chrome when open; creation suppresses stacked chrome.
   const stackedSidebarOpen =
     !workspaceChromeActive &&
@@ -98,7 +101,9 @@ export function useAppChromeLayout() {
     workspaceChromeActive: workspaceChromeActive && !islands,
     stackedSidebarOpen,
     creationLayoutActive: creationLayoutActive && !islands,
-    sidebarOpen: headerOverTools ? leftToolsPanelOpen || leftWorkspaceSidebarOpen : sidebarOpen
+    sidebarOpen: headerOverTools
+      ? leftToolsPanelOpen || leftWorkspaceSidebarOpen
+      : workspaceListOpen
   })
 
   // Fit terminals before paint in the width-change frame to avoid transient wrong sizes.
@@ -187,6 +192,7 @@ export function useAppChromeLayout() {
     showTitlebarExpandButton: workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded,
     // Whether the list shows (the saved state, except collapsed on a rail page).
     sidebarOpen,
+    workspaceListOpen,
     listHiddenByRailPage,
     stackedSidebarOpen,
     // Retained workbench panes need a separate visibility condition.

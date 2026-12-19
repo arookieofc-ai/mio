@@ -398,7 +398,7 @@ export function AppWorkspaceShell(props: {
               {!layout.islands && <div aria-hidden className="titlebar shrink-0" />}
               <AppRailPopupSide.Provider value="left">
                 <AppRail
-                  listVisible={layout.showSidebar && layout.sidebarOpen}
+                  listVisible={layout.showSidebar && layout.workspaceListOpen}
                   style={layout.leftSidebarStyle}
                   toolsDockRef={setRightRailToolsDock}
                 />
