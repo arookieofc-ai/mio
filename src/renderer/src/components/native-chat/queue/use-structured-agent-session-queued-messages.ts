@@ -1,4 +1,3 @@
-import { runWithFinally } from '@/lib/run-with-finally'
 import {
   useStructuredAgentSessionQueuedReorder,
   type QueuedMessageReorder
@@ -7,7 +6,6 @@ import {
 
 import { useCallback, useMemo, useRef } from 'react'
 import { useLatestRefEffect } from '@/hooks/useLatestRef'
-import { useNativeChatViewGuard } from '../pane/ownership/native-chat-view-memory'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { AgentJournalSubmission } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
@@ -31,6 +29,16 @@ import {
   type QueuedMessageCard
 } from '../../../../../shared/agent-session/view/structured-agent-session-queued-cards'
 import { useStructuredAgentSessionWaitingAgentMail } from './use-structured-agent-session-waiting-agent-mail'
+import {
+  QUEUE_KEY,
+  useQueuedMessageActions,
+  useQueuedMessageIds,
+  useStructuredAgentSessionQueueBatch
+} from './use-structured-agent-session-queue-actions'
+import {
+  createQueueBatchCardSource,
+  type QueueBatchControl
+} from '../../../../../shared/agent-session/view/structured-agent-session-queue-batch'
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import {
   pendingQueueSendsOnTheirWay,
@@ -55,7 +63,8 @@ export type StructuredAgentSessionQueuedMessagesController = {
   resume: () => Promise<boolean>
   /** Delete every card shown; false when one could not be (already a toast). */
   clear: () => Promise<boolean>
-  /** Resume or Clear all on its way: both header actions grey, and the pressed one spins. */
+  sendAll?: QueueBatchControl
+  /** All header actions wait while the pressed one spins. */
   queuePending: QueuedMessagesPendingAction | null
   /** Card action or enclosing Clear in flight; disable the card and spin the pressed control. */
   pending: (messageId: string) => QueuedMessagesPendingAction | null
@@ -83,12 +92,10 @@ export type StructuredAgentSessionQueuedMessagesController = {
   stopping: boolean
 }
 
-export type QueuedMessagesPendingAction = 'send' | 'delete' | 'resume' | 'clear'
+export type QueuedMessagesPendingAction = 'send' | 'delete' | 'resume' | 'clear' | 'sendAll'
 
 const NO_SENDS: readonly StructuredAgentSessionPendingSend[] = []
 const CLEAR_DELETE_CONCURRENCY = 8
-/** Held by Resume and Clear all, so each refuses the other; message ids never contain NUL. */
-const QUEUE_KEY = '\u0000queue'
 
 function alreadySentNotice(): void {
   toast.error(
@@ -96,11 +103,12 @@ function alreadySentNotice(): void {
   )
 }
 
-const NONE_IN_FLIGHT: ReadonlyMap<string, QueuedMessagesPendingAction> = new Map()
-
 export function useStructuredAgentSessionQueuedMessages(args: {
   /** Host advertises `agent-session.queued-messages.v2` and the transport has a fence. */
   enabled: boolean
+  batchCurrent: boolean
+  turnId: string | null
+  queueSendsNext: boolean
   queuedMessages: readonly AgentSessionQueuedMessage[] | null
   queuePause: AgentSessionQueuePause | null
   submissions: readonly AgentJournalSubmission[]
@@ -120,8 +128,12 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   capturePresentation: CaptureStructuredAgentSessionPresentation
   editTransport: QueuedEditTransport
 }): StructuredAgentSessionQueuedMessagesController {
-  const { composerScopeKey, enabled, hasPendingPrompt, mutate, queuedMessages, submissions } = args
+  const { composerScopeKey, enabled, hasPendingPrompt, mutate, submissions } = args
   const { admit, capturePresentation, isWorking, queuePause, steerInterrupts } = args
+  const queueSource = useMemo(() => createQueueBatchCardSource(), [])
+  const queuedMessages = queueSource(args.queuedMessages)
+  const queuedMessageIds = useQueuedMessageIds(queuedMessages)
+  const queuePaused = queuePause !== null
   const sending = args.sending ?? NO_SENDS
 
   const allCards = useMemo(
@@ -130,20 +142,15 @@ export function useStructuredAgentSessionQueuedMessages(args: {
         // A command card offers no send while the agent works.
         agentWorking: isWorking,
         chatAgent: args.chatAgent,
-        queuePaused: queuePause !== null,
+        queuePaused,
         steersInTranscript: true
       }),
       ...sendingQueuedMessageCards(
-        pendingQueueSendsOnTheirWay(
-          sending,
-          (queuedMessages ?? []).map((message) => message.messageId),
-          isWorking,
-          submissions
-        ),
+        pendingQueueSendsOnTheirWay(sending, queuedMessageIds, isWorking, submissions),
         args.chatAgent
       )
     ],
-    [args.chatAgent, isWorking, sending, queuePause, queuedMessages, submissions]
+    [args.chatAgent, isWorking, sending, queuePaused, queuedMessageIds, queuedMessages, submissions]
   )
   const editing = useStructuredAgentSessionQueuedEdit({
     transport: args.editTransport,
@@ -174,33 +181,7 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   const heldRef = useRef(allCards)
   useLatestRefEffect(heldRef, allCards)
 
-  // Kept with the chat tab: a view released mid-request returns still excluding what that request holds.
-  // Read synchronously, so same-frame double clicks and chords are refused before disabled state renders.
-  const [inFlight, setInFlight, readInFlight] = useNativeChatViewGuard(
-    'queue-in-flight',
-    NONE_IN_FLIGHT
-  )
-  const run = useCallback(
-    async <T>(
-      keys: readonly string[],
-      pending: QueuedMessagesPendingAction,
-      action: () => Promise<T>
-    ): Promise<T | false> => {
-      const held = readInFlight()
-      if (keys.some((key) => held.has(key))) {
-        return false
-      }
-      setInFlight((current) => new Map([...current, ...keys.map((key) => [key, pending] as const)]))
-      return await runWithFinally(action, () => {
-        setInFlight((current) => {
-          const next = new Map([...current].filter(([key]) => !keys.includes(key)))
-          return next.size === 0 ? NONE_IN_FLIGHT : next
-        })
-      })
-    },
-    [readInFlight, setInFlight]
-  )
-
+  const { inFlight, readInFlight, run, edit, runBatch } = useQueuedMessageActions(editing)
   const steer = useCallback(
     async (messageId: string): Promise<void> => {
       await run([messageId], 'send', () =>
@@ -268,6 +249,15 @@ export function useStructuredAgentSessionQueuedMessages(args: {
   const clearCapable = !allCards.some(
     (card) => card.hold === 'sending' || inFlight.has(card.messageId)
   )
+  const queuePending = inFlight.get(QUEUE_KEY) ?? null
+  const sendAll = useStructuredAgentSessionQueueBatch(args, {
+    cards,
+    reordered,
+    editing: editingMessageId !== undefined,
+    busy: !clearCapable || queuePending !== null,
+    stableMessages: queuedMessages,
+    run: runBatch
+  })
   const clear = useCallback(async (): Promise<boolean> => {
     const messageIds = heldRef.current
       .filter((card) => card.hold !== 'sending')
@@ -323,11 +313,12 @@ export function useStructuredAgentSessionQueuedMessages(args: {
     pause,
     resume,
     clear,
-    queuePending: inFlight.get(QUEUE_KEY) ?? null,
+    sendAll,
+    queuePending,
     pending,
     steer,
     remove,
-    edit: editing.begin,
+    edit,
     editCapable: editing.capable,
     editor: editing.editor,
     steerHead: headSteers ? steerHead : undefined,

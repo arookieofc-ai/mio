@@ -86,6 +86,13 @@ export const queuedMessageStylesSheet = themedStyleSheet((colors) => ({
     color: colors.textPrimary,
     fontWeight: '500'
   },
+  headerNotice: {
+    color: colors.textMuted,
+    fontSize: typography.metaSize,
+    lineHeight: META_LINE_HEIGHT,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs
+  },
   headerCount: {
     color: colors.textMuted,
     fontSize: typography.metaSize,

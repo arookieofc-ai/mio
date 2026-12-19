@@ -2,7 +2,12 @@ import { stripSentImagePromptMarkers } from '../../../../../../src/shared/native
 import type { AgentSessionFailureFact } from '../../../../../../src/shared/agent-session/failures/agent-session-failure'
 import { mobileAgentSessionWriteNoticeText } from '../../agent-session/agent-session-write-notice-copy'
 import type { Translate } from '../../../../i18n/mobile-i18n'
-import type { AgentJournalSubmission } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
+import type {
+  AgentJournalRenderItem,
+  AgentJournalSubmission
+} from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
+import { agentSessionVisibleFailureFacts } from '../../../../../../src/shared/agent-session/failures/agent-session-visible-failures'
+import { structuralValuesEqual } from '../../../../../../src/shared/collections/structural-value-equality'
 import {
   QUEUED_MESSAGE_PAUSED_SEND_FAILED,
   type AgentSessionQueuedMessage
@@ -106,4 +111,16 @@ export function mobileQueuedMessageCards(
     needsAttention: queuedMessageCardNeedsAttention(card),
     caption: queuedMessageCardCaption(card, facts.agentName, facts.statedFailures ?? [], t)
   }))
+}
+
+const NO_FACTS: readonly AgentSessionFailureFact[] = []
+
+/** Streamed text keeps the same failure facts, so it needn't rebuild returned cards. */
+export function createStatedFailureFacts() {
+  let last = NO_FACTS
+  return (items: readonly AgentJournalRenderItem[] | undefined) => {
+    const next = items ? agentSessionVisibleFailureFacts(items) : NO_FACTS
+    last = structuralValuesEqual(next, last) ? last : next
+    return last
+  }
 }

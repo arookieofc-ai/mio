@@ -6,7 +6,10 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSubmission
 } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
-import { agentSessionVisibleFailureFacts } from '../../../../../../src/shared/agent-session/failures/agent-session-visible-failures'
+import {
+  createQueueBatchCardSource,
+  type QueueBatchControl
+} from '../../../../../../src/shared/agent-session/view/structured-agent-session-queue-batch'
 import type {
   AgentSessionQueuedMessage,
   AgentSessionQueuedMessageDeleteResult,
@@ -21,14 +24,17 @@ import {
 } from '../../../../../../src/shared/agent-session/view/structured-agent-session-waiting-agent-mail'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import {
+  createStatedFailureFacts,
   mobileQueuedMessageCards,
   type MobileQueuedMessageCard
 } from './mobile-structured-queued-message-cards'
 import type { MobileStructuredAgentMutate } from '../../agent-session/use-mobile-structured-agent-mutation'
+import type { StructuredAgentSessionHostSupport } from '../../agent-session/mobile-structured-agent-session-host-support'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import { useMobileStructuredQueuedEdit } from './use-mobile-structured-queued-edit'
 import { useMobileWaitingAgentMailArrivalAnnouncement } from '../../transcript/agent-messages/use-mobile-waiting-agent-mail-arrival-announcement'
 import type { MobileQueuedMessageInlineEditor } from './mobile-queued-message-edit-draft'
+import { useMobileQueuedBatch, type MobileQueuedBatchTurn } from './use-mobile-queued-batch'
 // The host owns queued drafts; render its published cards even when it cannot queue new sends.
 
 // Notify only after copying into the composer, before Delete leaves.
@@ -41,6 +47,7 @@ export type MobileStructuredQueuedMessageControls = {
   steerInterrupts: boolean
   mailSteerInterrupts: boolean
   send: (messageId: string) => Promise<boolean>
+  sendAll?: QueueBatchControl
   delete: (messageId: string) => Promise<boolean>
   clear: (messageIds: string[]) => Promise<boolean>
   /** What Delete all deletes and holds: every message the host holds, waiting agent mail included. */
@@ -59,7 +66,6 @@ export type MobileStructuredQueuedMessageControls = {
   agentMailEditable: (messageId: string) => boolean
 }
 
-const NO_ITEMS: readonly AgentJournalRenderItem[] = []
 const NO_ROWS: readonly NativeChatMessage[] = []
 
 export function useMobileStructuredQueuedMessageControls(args: {
@@ -81,28 +87,28 @@ export function useMobileStructuredQueuedMessageControls(args: {
   transcriptShown: boolean
   /** The queue is the host's current one, not a saved or reloading copy. */
   queueCurrent: boolean
+  hostSupport: StructuredAgentSessionHostSupport | null
+  batchReady: boolean
+  batchTurn: MobileQueuedBatchTurn
+  batchPromptOpen: boolean
+  batchStopping: boolean
   queuedMessages: readonly AgentSessionQueuedMessage[] | null
   queuePause: AgentSessionQueuePause | null
   submissions: readonly AgentJournalSubmission[]
   agentWorking?: boolean
   mutate: MobileStructuredAgentMutate
   // Without a live composer or a successful copy, Edit must refuse.
-  appendComposerText: ((text: string) => boolean) | undefined
+  appendComposerText?: (text: string) => boolean
   onQueuedEditNotice?: (message: string) => void
   onSendError: (message: string) => void
   onActionResolved?: () => void
 }): MobileStructuredQueuedMessageControls {
   const t = useMobileTranslation()
-  const {
-    appendComposerText,
-    mutate,
-    onActionResolved,
-    onSendError,
-    queuedMessages,
-    queuePause,
-    sessionKey,
-    submissions
-  } = args
+  const { appendComposerText, onActionResolved, onSendError } = args
+  const { mutate, queuePause, sessionKey, submissions } = args
+  const queueSource = useMemo(() => createQueueBatchCardSource(), [])
+  const queuedMessages = queueSource(args.queuedMessages)
+  const queuePaused = queuePause !== null
   const composerActions = useMobileQueuedMessageComposerActions({
     ...args,
     messages: queuedMessages,
@@ -111,16 +117,18 @@ export function useMobileStructuredQueuedMessageControls(args: {
   const orderedMessages = composerActions.messages
   const agentWorking = args.agentWorking === true
   // Only a returned card's caption reads the transcript, so streaming leaves the cards alone otherwise.
+  const failureFacts = useMemo(() => createStatedFailureFacts(), [])
   const failureItems = queuedMessages?.some((draft) => draft.state === 'returned')
-    ? (args.journalItems ?? NO_ITEMS)
-    : null
+    ? args.journalItems
+    : undefined
+  const statedFailures = useMemo(() => failureFacts(failureItems), [failureFacts, failureItems])
   const allCards = useMemo(() => {
     const visibleCards = mobileQueuedMessageCards(queuedMessages, submissions, t, {
       agentWorking,
-      queuePaused: queuePause !== null,
+      queuePaused,
       agentName: args.agentName,
       chatAgent: args.chatAgent,
-      statedFailures: failureItems ? agentSessionVisibleFailureFacts(failureItems) : []
+      statedFailures
     })
     // Preview changes display order; published membership and current handoff visibility stay intact.
     const visibleById = new Map(visibleCards.map((card) => [card.messageId, card]))
@@ -132,14 +140,18 @@ export function useMobileStructuredQueuedMessageControls(args: {
     agentWorking,
     args.agentName,
     args.chatAgent,
-    failureItems,
+    statedFailures,
     orderedMessages,
-    queuePause,
+    queuePaused,
     queuedMessages,
     submissions,
     t
   ])
-  const { begin: beginInlineEdit, editor } = useMobileStructuredQueuedEdit({
+  const {
+    begin: beginInlineEdit,
+    editor,
+    isEditing
+  } = useMobileStructuredQueuedEdit({
     ...args,
     enabled: args.enabled && args.editCapable === true,
     messages: queuedMessages,
@@ -182,6 +194,13 @@ export function useMobileStructuredQueuedMessageControls(args: {
       ),
     [mutate, resolved]
   )
+  const sendAll = useMobileQueuedBatch(args, {
+    cards,
+    current: orderedMessages === queuedMessages,
+    editing: editor !== undefined,
+    isEditing,
+    resolved
+  })
   const deleteQueued = useCallback(
     async (messageId: string, copied: boolean): Promise<boolean> => {
       const result = await mutate<AgentSessionQueuedMessageDeleteResult>(
@@ -284,6 +303,7 @@ export function useMobileStructuredQueuedMessageControls(args: {
     steerInterrupts: args.steerInterrupts,
     mailSteerInterrupts: args.steerInterrupts || args.chatAgent === 'hermes',
     send,
+    sendAll,
     delete: deleteDraft,
     clear,
     clearIds,

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
 
 /** Which control started a card's action, so that one shows it pending. */
-export type MobileQueuedCardControl = 'send' | 'more' | 'move' | 'deleteAll' | 'resume'
+export type MobileQueuedCardControl = 'send' | 'more' | 'move' | 'deleteAll' | 'resume' | 'sendAll'
 
 const NO_IDS: ReadonlyMap<string, MobileQueuedCardControl> = new Map()
 
@@ -56,7 +56,11 @@ export function createMobileQueuedCardActionStore() {
     ): boolean => {
       const keys = [messageId, ...resources]
       const held = pending.get(chat) ?? new Map<string, MobileQueuedCardControl>()
-      if (!action || keys.some((key) => held.has(key))) {
+      if (
+        !action ||
+        (control === 'sendAll' && held.size > 0) ||
+        keys.some((key) => held.has(key))
+      ) {
         return false
       }
       keys.forEach((key) => held.set(key, control))
