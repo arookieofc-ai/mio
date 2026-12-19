@@ -5,8 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { readOmpMcpServers } from './omp-mcp-servers'
 
 const roots: string[] = []
+const hostPlatform = Object.getOwnPropertyDescriptor(process, 'platform')
 
 afterEach(() => {
+  if (hostPlatform) {
+    Object.defineProperty(process, 'platform', hostPlatform)
+  }
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true })
   }
@@ -62,5 +66,47 @@ describe('readOmpMcpServers mcp.allowedServers', () => {
       version: '19.6.1'
     })
     expect(servers.map((s) => s.name).sort()).toEqual(['trusted', 'unlisted'])
+  })
+})
+
+describe('readOmpMcpServers env names on win32', () => {
+  it('expands PI_CODING_AGENT_DIR to the profile folder over a stale lowercase alias', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    const root = mkdtempSync(join(tmpdir(), 'mio-omp-env-case-'))
+    roots.push(root)
+    const home = join(root, 'home')
+    const profileAgentDir = join(home, '.custom-omp', 'profiles', 'work', 'agent')
+    const cwd = join(root, 'repo')
+    mkdirSync(profileAgentDir, { recursive: true })
+    mkdirSync(cwd, { recursive: true })
+    writeFileSync(
+      join(profileAgentDir, 'mcp.json'),
+      JSON.stringify({
+        mcpServers: {
+          profileServer: {
+            type: 'http',
+            url: 'http://127.0.0.1:4100/mcp',
+            headers: { 'X-Agent-Dir': '${PI_CODING_AGENT_DIR}' }
+          }
+        }
+      })
+    )
+
+    const servers = await readOmpMcpServers({
+      cwd,
+      env: {
+        omp_profile: 'work',
+        userprofile: home,
+        pi_config_dir: '.custom-omp',
+        pi_coding_agent_dir: join(root, 'stale-agent-dir')
+      },
+      version: '19.6.1'
+    })
+
+    expect(servers).toHaveLength(1)
+    expect(servers[0]).toMatchObject({
+      name: 'profileServer',
+      headers: [{ name: 'X-Agent-Dir', value: profileAgentDir }]
+    })
   })
 })

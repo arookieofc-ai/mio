@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { resolveAbsoluteDirOverride } from '../../../shared/file-access/absolute-dir-override'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
 import { runExclusivelyForCodexTrustConfig } from '../../codex/trust/toml/codex-trust-config-mutation-queue'
@@ -43,7 +44,10 @@ export function markCopilotFolderTrusted(
   env?: Record<string, string | undefined>
 ): void {
   const absPath = canonicalize(workspacePath)
-  const configDir = resolveAbsoluteDirOverride(env?.COPILOT_HOME, join(home, '.copilot'))
+  const configDir = resolveAbsoluteDirOverride(
+    readEnvironmentVariable(env ?? {}, 'COPILOT_HOME'),
+    join(home, '.copilot')
+  )
   const configPath = join(configDir, 'config.json')
   let originalText: string | null = null
   let config: Record<string, unknown> = {}

@@ -1,4 +1,5 @@
 import { join, win32 } from 'node:path'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 
 /** A Windows installer's `<LOCALAPPDATA>\<folder>\bin`, then the profile default it falls back to. */
 export function windowsLocalAppDataBinDirectories(
@@ -6,9 +7,7 @@ export function windowsLocalAppDataBinDirectories(
   homePath: string,
   folder: string
 ): string[] {
-  const localAppData = Object.entries(env)
-    .find(([key]) => key.toUpperCase() === 'LOCALAPPDATA')?.[1]
-    ?.trim()
+  const localAppData = readEnvironmentVariable(env, 'LOCALAPPDATA', 'win32')?.trim()
   return [
     ...new Set([
       ...(localAppData && win32.isAbsolute(localAppData)
