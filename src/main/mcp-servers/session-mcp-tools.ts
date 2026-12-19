@@ -51,7 +51,8 @@ export class SessionMcpTools {
       this.commandEnv,
       true,
       this.hostNames,
-      true
+      true,
+      this.botId
     )
   }
 
@@ -65,7 +66,9 @@ export class SessionMcpTools {
     readonly relayed: boolean,
     /** Which of `servers` came from the host's list, which the `/mcp` tray shows as Mio's. */
     readonly hostNames: ReadonlySet<string>,
-    readonly directSsh = false
+    readonly directSsh = false,
+    /** Owning bot id when these tools belong to a bot session; null for non-bot sessions. */
+    readonly botId: string | null = null
   ) {}
 
   /**
@@ -134,7 +137,9 @@ export class SessionMcpTools {
       commandsOnly ? {} : tokenEnv,
       commandsOnly ? tokenEnv : {},
       own.some(relayed) || hostRelayed,
-      new Set(host.map((server) => server.name))
+      new Set(host.map((server) => server.name)),
+      false,
+      launch.bot?.botId ?? null
     )
   }
 
@@ -171,7 +176,8 @@ export class SessionMcpTools {
         this.commandEnv,
         this.relayed,
         new Set([...this.hostNames].filter((name) => !skipped.has(name))),
-        this.directSsh
+        this.directSsh,
+        this.botId
       ),
       skipped: [...skipped]
     }
