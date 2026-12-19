@@ -89,6 +89,7 @@ type Props = {
   markers?: DiagramMarkers
   selected: string
   onChoose: (id: string) => void
+  controls?: boolean
 }
 
 export function MapFinder({
@@ -126,7 +127,14 @@ export function MapFinder({
   )
 }
 
-export function ArchitectureMap({ graph, impact, markers, selected, onChoose }: Props) {
+export function ArchitectureMap({
+  graph,
+  impact,
+  markers,
+  selected,
+  onChoose,
+  controls = true
+}: Props) {
   const t = useTranslate()
   const instance = useId()
   const scene = useMemo(() => layoutArchitecture(graph), [graph])
@@ -219,13 +227,17 @@ export function ArchitectureMap({ graph, impact, markers, selected, onChoose }: 
         onEdgeClick={(_, edge) => onChoose(edge.source)}
       >
         <Background color="var(--muted-foreground)" gap={20} size={1} style={{ opacity: 0.28 }} />
-        <MapFinder
-          items={graph.modules}
-          label={t('architecture.find', 'Find module')}
-          selected={selected}
-          onChoose={onChoose}
-        />
-        <MapZoom options={options} />
+        {controls && (
+          <>
+            <MapFinder
+              items={graph.modules}
+              label={t('architecture.find', 'Find module')}
+              selected={selected}
+              onChoose={onChoose}
+            />
+            <MapZoom options={options} />
+          </>
+        )}
       </ReactFlow>
     </div>
   )
