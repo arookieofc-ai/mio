@@ -64,6 +64,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
   private readonly predictions = new CodexComposerPredictions(this.sessions, () => this.deps)
 
   constructor(private readonly deps: CodexStructuredSessionAdapterDeps) {
+    this.keptLaunchOutgrown = codexKeptLaunchOutgrown(this.sessions, this.deps.backgroundCompaction)
     this.atRestCommands = deps.atRestCommands
     this.notificationRetries = createCodexStructuredNotificationRetry({
       sessionFor: (sessionId) => this.sessions.get(sessionId),
@@ -209,7 +210,7 @@ export class CodexStructuredSessionAdapter implements SessionAdapter {
     this.sessions.get(sessionId)?.backgroundTasks.state
 
   relayOpenWork = backgroundStops.codexRelayOpenWork(this.sessions)
-  keptLaunchOutgrown = codexKeptLaunchOutgrown(this.sessions, this.deps.backgroundCompaction)
+  keptLaunchOutgrown: NonNullable<SessionAdapter['keptLaunchOutgrown']>
   heldSends = (id: string) => this.sessions.get(id)?.dispatchEchoes.heldSends()
 
   holdsLiveProviderProcess = codexHoldsLiveProviderProcess(this.sessions, this.acquisitions)

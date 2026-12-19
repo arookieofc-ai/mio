@@ -137,7 +137,6 @@ export async function prepareCodexThreadLaunch(
 
 export async function codexSessionLaunchOutgrown(
   session: CodexSession | undefined,
-  outdated: boolean,
   owes: () => Promise<boolean>,
   backgroundCompaction?: () => boolean
 ): Promise<'pending' | boolean | undefined> {
@@ -160,6 +159,6 @@ export function codexKeptLaunchOutgrown(
   sessions: Map<string, CodexSession>,
   backgroundCompaction?: () => boolean
 ) {
-  return (id: string, outdated: boolean, owes: () => Promise<boolean>) =>
-    codexSessionLaunchOutgrown(sessions.get(id), outdated, owes, backgroundCompaction)
+  return (id: string, _outdated: boolean, owes: () => Promise<boolean>) =>
+    codexSessionLaunchOutgrown(sessions.get(id), owes, backgroundCompaction)
 }

@@ -1,3 +1,4 @@
+import type { ClaudeAcquisitionAttempt } from './claude-structured-acquisition-registry'
 import type { StructuredAgentSessionChildWorkProducer } from '../../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
 import type { ClaudeStartupOutcome } from './startup/claude-structured-startup-outcome'
 import type {
