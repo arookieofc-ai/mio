@@ -136,14 +136,12 @@ export class MioAccountService {
     return result
   }
 
-  /** `onCreated` runs before the account hooks, for per-profile setup the caller owns. */
   async createCloudLinked(
     args: CreateCloudLinkedMioProfileArgs,
-    onCreated?: (profileId: string) => void
+    initialize?: (profileId: string) => void | Promise<void>
   ): Promise<CreateCloudLinkedMioProfileResult> {
-    const result = await createCloudLinkedMioProfile(this.userDataPath(), args)
+    const result = await createCloudLinkedMioProfile(this.userDataPath(), args, initialize)
     if (result.status === 'created') {
-      onCreated?.(result.profile.id)
       this.hooks.onAuthMutation?.()
     }
     return result

@@ -5,12 +5,16 @@ import { createWslMiodHostTransport } from './wsl-miod-host-transport'
 import { pinnedWslHostLinuxUser } from './wsl-miod-host-user'
 import { miodPublicKeyCommand } from '../host-lifecycle/wsl-host-ssh-miod-conflict'
 import type { WslMiodHostTarget } from './wsl-miod-host-target'
+import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
+import { MIOD_BUN_RUNTIME_FILENAME } from '../../../shared/remote-runtime/miod-distribution/miod-artifacts'
 
 const USER_MARKER = '__MIO_WSL_USER__ '
 const KEY_MARKER = '__MIO_WSL_KEY__ '
 const PEER_MARKER = '__MIO_WSL_PEER__ '
 // Every managed miod's argv names its entry this way; the probe's own argv runs as this account.
 const MIOD_ARGV = '/miod.js --json --bind '
+
+const MIOD_RUNTIMES = `node | node[0-9.]* | nodejs | bun | bun[0-9.]* | ${MIOD_BUN_RUNTIME_FILENAME} | electron`
 
 /** Test seam: where the probe reads the process list. */
 type FactsSources = { processes: string }
@@ -22,7 +26,17 @@ export function wslAccountFactsCommand(
   return [
     `_mio_me=$(id -u); printf '${USER_MARKER}%s %s\\n' "$_mio_me" "$(id -un 2>/dev/null)";`,
     `printf '${KEY_MARKER}%s\\n' "$(${miodPublicKeyCommand('$HOME')})";`,
-    `_mio_peer=$(${sources.processes} | awk -v me="$_mio_me" '$1 != me && index($0, "${MIOD_ARGV}") { print $1; exit }');`,
+    // A parent like su -c carries the same server argv, but only the runtime owns the server.
+    `_mio_peer=$(${sources.processes} | while read -r _mio_uid _mio_args; do`,
+    `[ "$_mio_uid" != "$_mio_me" ] || continue;`,
+    `case "$_mio_args" in (*${quotePosixShell(MIOD_ARGV)}*) ;; (*) continue;; esac;`,
+    `_mio_rt=\${_mio_args%%${quotePosixShell(MIOD_ARGV)}*}; _mio_rt=\${_mio_rt% /*};`,
+    'while :; do case "$_mio_rt" in (*" --"*) _mio_t=${_mio_rt##* };',
+    'case "$_mio_t" in (--*/*) break;; (--*) _mio_rt=${_mio_rt%" $_mio_t"};; (*) break;; esac;; (*) break;; esac; done;',
+    '_mio_ex=; case "$_mio_rt" in ("") continue;; (/*) if [ -f "$_mio_rt" ] && [ -x "$_mio_rt" ]; then _mio_ex=1;',
+    'else case "$_mio_rt" in (*" -"* | *" /"*) continue;; esac; fi;; (*" "*) continue;; esac;',
+    `[ -n "$_mio_ex" ] || case "\${_mio_rt##*/}" in (${MIOD_RUNTIMES}) ;; (*) continue;; esac;`,
+    'printf %s "$_mio_uid"; break; done);',
     `printf '${PEER_MARKER}%s %s\\n' "$_mio_peer" "$([ -n "$_mio_peer" ] && getent passwd "$_mio_peer" | cut -d: -f1)"`
   ].join(' ')
 }

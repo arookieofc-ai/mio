@@ -219,6 +219,9 @@ describe('Mio-created project trust lifecycle', () => {
   it('keeps an edit another writer publishes between the grant reading and replacing a config', async () => {
     writeFileSync(managedConfigPath, 'model = "o3"\n')
     beforePublish.run = (configPath) => {
+      if (configPath !== managedConfigPath) {
+        return
+      }
       beforePublish.run = null
       writeFileSync(configPath, 'model = "gpt-5"\n')
     }

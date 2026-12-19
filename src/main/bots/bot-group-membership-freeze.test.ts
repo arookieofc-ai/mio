@@ -1,16 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { agentSessionFailureFact } from '../../shared/agent-session/failures/agent-session-failure'
 import type {
   AgentJournalItemBody,
   AgentJournalRenderItem,
-  AgentJournalSnapshot
+  AgentJournalSnapshot,
+  AgentJournalSubmission
 } from '../../shared/agent-session/journal/agent-session-journal-types'
+import { DISPATCH_REJECTED_CANCELLED } from '../../shared/agent-session/requests/structured-agent-session-dispatch-rejection'
 import { indexBotGroupJournal, type BotGroup } from '../../shared/bots/bot-group'
 import type { JournalOperationWindowAnchors } from '../native-chat/agent-session-journal/journal-domain-operation-window'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import { removeBotFromGroups } from './bot-group-membership'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { BotGroupStore } from './bot-group-store'
+import { reserveGroupTurns } from './bot-group-turn-reservation'
 import { journalSubmission } from './bot-journal-submission.test-fixture'
+import { makeTestBot } from './bot.test-fixture'
 
 const journal = vi.hoisted(() => vi.fn())
 vi.mock('./bot-chat-session', async (load) => ({
@@ -32,6 +37,7 @@ const TURNS_PER_REPLY = 8
 
 const databases: OrchestrationDb[] = []
 afterEach(() => {
+  journal.mockReset()
   for (const database of databases.splice(0)) {
     database.close()
   }
@@ -111,6 +117,56 @@ function setupRoom(): BotGroupRuntime {
     changed: () => {}
   } as unknown as BotGroupRuntime
 }
+
+it('carries missed room posts until the latest attempt reaches the member', async () => {
+  const groups = setupRoom()
+  const bot = makeTestBot({ ...MEMBER, id: 'bot-0', name: 'Scout' })
+  const turn = { ...MEMBER, botId: bot.id, botName: bot.name, sessionId: SCOUT }
+  for (const [id, text, turns] of [
+    ['asked', '@Scout plan it', [{ ...turn, operationId: 'asked', reply: 'Planned' }]],
+    ['note', 'Ship on Friday', []],
+    ['dropped', '@Scout ready?', [{ ...turn, operationId: 'dropped' }]]
+  ] as const) {
+    groups.store.append({
+      id,
+      groupId: 'room-1',
+      author: { kind: 'owner' },
+      text,
+      createdAt: 1,
+      turns: [...turns]
+    })
+  }
+  const refused = {
+    dispatchState: 'rejected',
+    reason: DISPATCH_REJECTED_CANCELLED,
+    rejection: agentSessionFailureFact('cancelled', { neverReachedAgent: true }),
+    answeredInTurn: null
+  } satisfies Partial<AgentJournalSubmission>
+  const contextAfter = async (...submissions: AgentJournalSubmission[]) => {
+    journal.mockResolvedValueOnce({ snapshot: { items: [], submissions } })
+    const { contexts } = await reserveGroupTurns(
+      groups,
+      groups.store.get('room-1'),
+      undefined,
+      [bot],
+      [bot.id],
+      () => 'next'
+    )
+    return JSON.parse(contexts.get('next') ?? '')
+  }
+  expect(await contextAfter(journalSubmission({ clientMessageId: 'dropped', ...refused }))).toEqual(
+    [
+      { author: { kind: 'owner' }, text: 'Ship on Friday' },
+      { author: { kind: 'owner' }, text: '@Scout ready?' }
+    ]
+  )
+  expect(
+    await contextAfter(
+      journalSubmission({ clientMessageId: 'attempt-1', queuedMessageId: 'dropped', ...refused }),
+      journalSubmission({ clientMessageId: 'attempt-2', queuedMessageId: 'dropped' })
+    )
+  ).toEqual([])
+})
 
 it('removes a member whose room turns together pass one journal reply', async () => {
   const groups = setupRoom()

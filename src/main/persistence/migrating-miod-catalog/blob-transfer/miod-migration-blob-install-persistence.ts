@@ -1,6 +1,7 @@
 import { MIOD_MIGRATION_BLOB_KIND_CONTRACTS } from '../../../../shared/miod-migration/miod-migration-blob-transfer'
 import type { MiodMigrationManifest } from '../../../../shared/miod-migration/miod-migration-manifest'
 import type { PersistedState } from '../../../../shared/mio-profiles/persisted-state-types'
+import { resolveTerminalWorkspacePath } from '../../../../shared/shell/launch/terminal-startup-cwd'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { getDaemonHistoryDir } from '../../../daemon/launch/daemon-launch-paths'
 import { getHistoryRoot } from '../../../pty/history/terminal-history-paths'
@@ -200,13 +201,12 @@ function clock(options: ClockOptions): number {
   return (options.now ?? (() => new Date()))().getTime()
 }
 
-// A git worktree id carries its path; a folder workspace's is on its record.
+// Same root a new terminal in this workspace opens at.
 function findWorkspacePath(state: PersistedState, worktreeId: string): string | null {
-  const separator = worktreeId.indexOf('::')
-  if (separator > 0) {
-    return worktreeId.slice(separator + 2) || null
-  }
-  return state.folderWorkspaces.find((folder) => folder.id === worktreeId)?.folderPath ?? null
+  return resolveTerminalWorkspacePath(
+    worktreeId,
+    (id) => state.folderWorkspaces.find((folder) => folder.id === id)?.folderPath
+  )
 }
 
 // The commit merged the moved session in with its worktree ids unchanged.

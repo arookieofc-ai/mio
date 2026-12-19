@@ -86,7 +86,8 @@ export function useTabBarCreateMenuController({
     worktreeId,
     agentMenu,
     newTabMenuOpen && showAgentLaunchItems,
-    selectedPickerAgent
+    selectedPickerAgent,
+    'chat'
   )
   const pendingNewTabMenuFocusRef = useRef<{ focus: () => void; synchronous?: true } | null>(null)
   const pendingNewTabMenuFocusAnimationRef = useRef<number | null>(null)

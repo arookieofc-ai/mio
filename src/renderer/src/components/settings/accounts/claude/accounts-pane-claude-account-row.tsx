@@ -22,6 +22,7 @@ import { AccountNameInlineEdit } from '../account-name-inline-edit'
 import { AccountRowMoreMenu } from '../account-row-more-menu'
 import { accountRowRename } from '../account-row-rename'
 import { getObservedAccountPlan } from '@/lib/provider-accounts/observed-account-plans'
+import { formatClaudeMismatchedLogin } from '@/lib/provider-accounts/claude-account-label'
 
 export function renderClaudeAccountRow(
   account: ClaudeRateLimitAccountsState['accounts'][number],
@@ -64,6 +65,9 @@ export function renderClaudeAccountRow(
     : getObservedAccountPlan(claudeAccountPlans, account.id, accountRuntimeView)
   // A named row keeps its sign-in email visible, most of all when it needs signing in.
   const namedEmail = account.displayName ? account.email : null
+  const mismatchedLoginLabel = account.mismatchedLogin
+    ? formatClaudeMismatchedLogin(account.mismatchedLogin, t)
+    : null
   const reauthenticate = (copyLink: boolean): Promise<void> =>
     runClaudeAccountAction(
       `reauth:${account.id}`,
@@ -151,7 +155,14 @@ export function renderClaudeAccountRow(
                 : account.needsSignIn
                   ? [
                       namedEmail,
-                      t('accounts.claude.signInRequired', 'Sign in again to use this account')
+                      account.organizationName,
+                      mismatchedLoginLabel
+                        ? t(
+                            'accounts.claude.signedInAsOther',
+                            'Signed in as {{value0}} instead. Sign in again to use this account',
+                            { value0: mismatchedLoginLabel }
+                          )
+                        : t('accounts.claude.signInRequired', 'Sign in again to use this account')
                     ]
                   : [
                       account.organizationName,

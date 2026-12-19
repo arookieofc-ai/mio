@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+mod signature;
+
 use getrandom::fill as fill_random;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -360,12 +362,7 @@ fn format_crash_report_text(
             format!("Source: {}", report.source),
             format!("Process: {}", report.process_type),
             format!("Reason: {}", report.reason),
-            format!(
-                "Exit code: {}",
-                report
-                    .exit_code
-                    .map_or_else(|| "unknown".to_string(), |code| code.to_string())
-            ),
+            format!("Exit code: {}", signature::exit_code(report)),
             format!("App version: {}", report.app_version),
             format!(
                 "Platform: {} {} {}",
@@ -373,6 +370,7 @@ fn format_crash_report_text(
             ),
             format!("Electron: {}", report.electron_version),
             format!("Chrome: {}", report.chrome_version),
+            format!("Signature: {}", signature::format(report)),
         ]);
         if !report.details.is_empty() {
             lines.push(String::new());
@@ -1569,6 +1567,42 @@ mod tests {
             details: Map::new(),
             breadcrumbs: None,
         }
+    }
+
+    #[test]
+    fn crash_signature_distinguishes_windows_exceptions_from_process_exits() {
+        let mut report = test_report("guest", "pending");
+        report.reason = "crashed".into();
+        report.process_type = "guest".into();
+        report.exit_code = Some(-36863);
+        report
+            .details
+            .insert("minidumpExceptionCode".into(), Value::from("0xc000012d"));
+        report
+            .details
+            .insert("minidumpCheckFile".into(), Value::from("node.cc"));
+        report
+            .details
+            .insert("minidumpCheckLine".into(), Value::from(123));
+        assert_eq!(
+            signature::exit_code(&report),
+            "-36863 (0xffff7001 CRASHPAD_NO_DUMP_TIMEOUT)"
+        );
+        assert_eq!(
+            signature::format(&report),
+            "crashed | 0xffff7001 CRASHPAD_NO_DUMP_TIMEOUT | exception=0xc000012d STATUS_COMMITMENT_LIMIT | node.cc:123"
+        );
+        report.exit_code = Some(-1073741523);
+        assert_eq!(
+            signature::format(&report),
+            "crashed | 0xc000012d STATUS_COMMITMENT_LIMIT | node.cc:123"
+        );
+        report.details.clear();
+        report.platform = "linux".into();
+        report.exit_code = Some(11);
+        assert_eq!(signature::format(&report), "crashed | SIGSEGV");
+        report.process_type = "node-runtime".into();
+        assert_eq!(signature::format(&report), "crashed | exit=11");
     }
 
     fn lookup_args(report_id: Option<&str>) -> Option<CrashReportLookupArgs> {

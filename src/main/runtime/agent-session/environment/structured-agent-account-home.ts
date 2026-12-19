@@ -9,6 +9,7 @@ import {
   getSystemCodexHomePath
 } from '../../../codex/configuration/homes/codex-home-paths'
 import { resolveAbsoluteDirOverride } from '../../../../shared/file-access/absolute-dir-override'
+import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -105,7 +106,8 @@ export function resolveStructuredEnvAccountHomePath(input: {
   homePath?: string
 }): string {
   return resolveAbsoluteDirOverride(
-    input.launchEnv[input.variable] ?? (input.processEnv ?? process.env)[input.variable],
+    readEnvironmentVariable(input.launchEnv, input.variable, process.platform) ??
+      readEnvironmentVariable(input.processEnv ?? process.env, input.variable, process.platform),
     input.defaultPath(input.homePath ?? homedir())
   )
 }

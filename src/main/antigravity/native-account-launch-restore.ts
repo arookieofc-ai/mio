@@ -3,35 +3,41 @@ import type {
   AntigravityAccountVault,
   StoredAntigravityAccount
 } from './native-account-store'
-import type { AntigravityNativeCredential } from './native-credential-codec'
+import type {
+  AntigravityCredentialIdentity,
+  AntigravityNativeCredential
+} from './native-credential-codec'
 import {
   AntigravityLaunchRestoreError,
   type AntigravityLoginEvidence,
   type AntigravityLoginReader,
   type AntigravityQuietRead
 } from './native-account-login-view'
-import type { AntigravityRewrittenLoginIdentity } from './native-account-rewritten-login'
 import { AntigravityKeychainAccessError, withBriefKeychainAccess } from './native-macos-credentials'
+import {
+  finalizeAdoptedLogin,
+  openSwitchTracker,
+  withSwitchWindow,
+  type AntigravityLaunchRestore,
+  type SwitchHandle
+} from './native-account-drift'
+
+export {
+  restoresAtLaunch,
+  syncAntigravityDriftingAccounts,
+  withSwitchWindow,
+  type AntigravityLaunchRestore
+} from './native-account-drift'
 
 const NATIVE_ACCOUNT_CHANGED =
   'The native Antigravity account changed. Select the account again in Accounts before launching agy.'
 
-export type AntigravityLaunchRestore = {
-  /** True while Mio's own agy sign-in may have put a login it hasn't saved yet in the slot. */
-  signInHoldsLogin: () => boolean
-}
-
 export type AntigravityLaunchPrepareDeps = {
   store: AntigravityAccountStore
-  backend: {
-    read(): Promise<AntigravityNativeCredential | null>
-    readWithoutPrompt?(): Promise<AntigravityQuietRead>
-  }
+  readWithoutPrompt?: () => Promise<AntigravityQuietRead>
   logins: AntigravityLoginReader
-  rewrittenLogins: AntigravityRewrittenLoginIdentity
   launchRestore?: AntigravityLaunchRestore
   isPrompting: () => boolean
-  withVaultWrite: <T>(operation: () => Promise<T>) => Promise<T>
   matches: (account: StoredAntigravityAccount, current: AntigravityNativeCredential) => boolean
   reconcile: (
     selectedId?: string,
@@ -42,6 +48,11 @@ export type AntigravityLaunchPrepareDeps = {
     fingerprint: string | null
     identifiedByLookup: boolean
   }>
+  identifyForLaunch: (
+    current: AntigravityNativeCredential
+  ) => Promise<AntigravityCredentialIdentity | null>
+  readNative: () => Promise<AntigravityNativeCredential | null>
+  persistVerifiedLogin: () => Promise<void>
   saveCurrentLogin: (
     vault: AntigravityAccountVault,
     current: AntigravityNativeCredential,
@@ -53,7 +64,10 @@ export type AntigravityLaunchPrepareDeps = {
   }>
   switchNative: (
     selected: StoredAntigravityAccount,
-    current: AntigravityNativeCredential | null
+    current: AntigravityNativeCredential | null,
+    wrote?: () => void,
+    beforeWrite?: () => void,
+    onReadback?: () => () => void
   ) => Promise<unknown>
   serialize: <T>(operation: () => Promise<T>, mayPrompt?: boolean) => Promise<T>
 }
@@ -82,16 +96,17 @@ function logNativeAccountMismatch(
 async function nativeLoginStillMatches(
   deps: AntigravityLaunchPrepareDeps,
   contents: string,
-  fingerprint: string | null
+  fingerprint: string | null,
+  requireFingerprint = true
 ): Promise<boolean> {
-  if (deps.backend.readWithoutPrompt) {
-    const after = await deps.backend.readWithoutPrompt()
+  if (deps.readWithoutPrompt) {
+    const after = await deps.readWithoutPrompt()
     if ('credential' in after) {
       return after.credential?.contents === contents
     }
-    return fingerprint !== null && after.fingerprint === fingerprint
+    return fingerprint !== null ? after.fingerprint === fingerprint : !requireFingerprint
   }
-  return (await deps.backend.read())?.contents === contents
+  return (await deps.readNative())?.contents === contents
 }
 
 /** Saves the login agy signed in over the selected account so the launch can stay on it;
@@ -113,7 +128,7 @@ async function saveUnsavedNativeLogin(
   | { status: 'unidentified' | 'ambiguous' | 'changed' }
 > {
   const neededLookup = identifiedByLookup || !current.identity
-  const identity = current.identity ?? (await deps.rewrittenLogins.identifyForLaunch(current))
+  const identity = current.identity ?? (await deps.identifyForLaunch(current))
   if (!identity?.subject) {
     return { status: 'unidentified' }
   }
@@ -131,6 +146,31 @@ async function saveUnsavedNativeLogin(
   return saved.savedId
     ? { status: 'saved', vault: saved.vault, current: saved.current, savedId: saved.savedId }
     : { status: 'unidentified' }
+}
+
+/** Adopts a saved account holding agy's login without rewriting the native slot. */
+async function adoptSavedNativeLogin(
+  deps: AntigravityLaunchPrepareDeps,
+  current: AntigravityNativeCredential,
+  fingerprint: string | null,
+  identifiedByLookup: boolean,
+  replacing: string
+) {
+  if (
+    (identifiedByLookup || Boolean(deps.readWithoutPrompt)) &&
+    !(await nativeLoginStillMatches(deps, current.contents, fingerprint, identifiedByLookup))
+  ) {
+    return { status: 'changed' as const }
+  }
+  const latest = await deps.store.read()
+  const count = latest.accounts.filter((entry) => deps.matches(entry, current)).length
+  if (count !== 1) {
+    return count > 1 ? { status: 'ambiguous' as const } : { status: 'missing' as const }
+  }
+  const saved = await deps.saveCurrentLogin(latest, current, replacing)
+  return saved.savedId
+    ? { status: 'adopted' as const, ...saved, savedId: saved.savedId }
+    : { status: 'missing' as const }
 }
 
 /** `mayPrompt: false` (a chat start) never waits on a keychain dialog: it skips the restore while
@@ -155,9 +195,13 @@ async function prepareLogin(
   { mayPrompt = true, quiet = false }: { mayPrompt?: boolean; quiet?: boolean },
   seen: AntigravityLoginEvidence
 ): Promise<string | null> {
-  const early = mayPrompt ? undefined : await deps.backend.readWithoutPrompt?.()
+  const earlyAt = deps.launchRestore?.driftGeneration?.()
+  const early = mayPrompt ? undefined : await deps.readWithoutPrompt?.()
   const settled = await deps.logins.settlesLaunch(early, false)
   if (settled !== null) {
+    if (settled) {
+      deps.launchRestore?.onLoginObserved?.(settled, earlyAt)
+    }
     return settled
   }
   // Nobody asked (`quiet`): a login only a keychain read could name waits for the next launch.
@@ -169,19 +213,29 @@ async function prepareLogin(
       "Checking agy's login for the selected account could ask for keychain access, so it was left as it is."
     )
   }
-  const restore = async (): Promise<string> => {
-    const quietNow = await deps.backend.readWithoutPrompt?.()
-    const settled = await deps.logins.settlesLaunch(quietNow, true)
-    if (settled !== null) {
-      return settled
+  const restore = async (outerSwitch?: SwitchHandle): Promise<string | null> => {
+    const observedAt = deps.launchRestore?.driftGeneration?.()
+    const quietNow = await deps.readWithoutPrompt?.()
+    const settledNow = await deps.logins.settlesLaunch(quietNow, true)
+    if (settledNow !== null) {
+      if (settledNow) {
+        deps.launchRestore?.onLoginObserved?.(settledNow, observedAt)
+      }
+      return settledNow
     }
+    const readAt =
+      quietNow && 'credential' in quietNow ? observedAt : deps.launchRestore?.driftGeneration?.()
     const { vault, current, fingerprint, identifiedByLookup } = await deps.reconcile(
       undefined,
       quietNow
     )
+    outerSwitch?.confirmReadback(readAt)
     seen.login = current
     const selected = vault.accounts.find((account) => account.id === vault.selectedAccountId)
     if (!vault.selectedAccountId || (selected && current && deps.matches(selected, current))) {
+      if (vault.selectedAccountId) {
+        deps.launchRestore?.onLoginObserved?.(vault.selectedAccountId, readAt)
+      }
       return vault.selectedAccountId ?? ''
     }
     // Each running agy writes its own login back to the one native slot on every token refresh.
@@ -202,7 +256,8 @@ async function prepareLogin(
       )
       throw new Error(NATIVE_ACCOUNT_CHANGED)
     }
-    if (deps.launchRestore.signInHoldsLogin()) {
+    const launchRestore = deps.launchRestore
+    if (launchRestore.signInHoldsLogin()) {
       if (holders.length === 0) {
         warn('blocked-sign-in-in-progress')
       }
@@ -218,32 +273,57 @@ async function prepareLogin(
         warn(saved ? `blocked-${saved.status}` : 'blocked-quiet')
         throw new Error(NATIVE_ACCOUNT_CHANGED)
       }
-      if (saved.vault.selectedAccountId !== saved.savedId) {
-        throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
+      return finalizeAdoptedLogin(deps, saved, fingerprint, warn, 'saved-and-launched-native')
+    }
+    const holder = holders[0]
+    if (!launchRestore.mayHaveDrifted(holder.id)) {
+      if (quiet) {
+        if (!identifiedByLookup) {
+          launchRestore.onLoginObserved?.(holder.id, observedAt)
+        }
+        warn('skipped-quiet-external')
+        return null
       }
-      if (fingerprint !== null) {
-        await deps.withVaultWrite(async () => {
-          await deps.logins.known(await deps.store.read(), fingerprint, true)
-        })
+      const adopted = await adoptSavedNativeLogin(
+        deps,
+        current,
+        fingerprint,
+        identifiedByLookup,
+        selected.id
+      )
+      if (adopted.status !== 'adopted') {
+        warn(`blocked-${adopted.status}`)
+        throw new Error(NATIVE_ACCOUNT_CHANGED)
       }
-      warn('saved-and-launched-native', saved.current)
-      return saved.savedId
+      return finalizeAdoptedLogin(deps, adopted, fingerprint, warn, 'adopted-saved-native')
     }
     // From the write on, what this restore read no longer names agy's login.
     delete seen.login
-    await deps.switchNative(selected, current)
-    // No vault write: both logins are already saved, and another Mio process selecting meanwhile wins.
-    if ((await deps.store.read()).selectedAccountId !== selected.id) {
-      throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
+    const sw = openSwitchTracker(launchRestore, selected.id, outerSwitch)
+    let wrote = false
+    const markWrote = () => {
+      wrote = true
     }
+    try {
+      await deps.switchNative(selected, current, markWrote, undefined, sw.onReadback)
+      // No vault write: both logins are already saved, and another Mio process selecting meanwhile wins.
+      if ((await deps.store.read()).selectedAccountId !== selected.id) {
+        throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
+      }
+    } catch (error) {
+      sw.rethrow(wrote, error)
+    }
+    launchRestore.onLoginObserved?.(selected.id, sw.observedAt())
+    await deps.persistVerifiedLogin()
     return selected.id
   }
   // A chat's keychain calls give up early; one the keychain refused or left unanswered stops the
   // next chats asking, while other refusals (a sign-in in progress) don't.
+  const runRestore = () => withSwitchWindow(deps.launchRestore, null, restore)
   const chatRestore = () =>
-    withBriefKeychainAccess(restore).catch((error: unknown) => {
+    withBriefKeychainAccess(runRestore).catch((error: unknown) => {
       deps.logins.briefAccessFailed ||= error instanceof AntigravityKeychainAccessError
       throw error
     })
-  return deps.serialize(mayPrompt ? restore : chatRestore, mayPrompt)
+  return deps.serialize(mayPrompt ? runRestore : chatRestore, mayPrompt)
 }

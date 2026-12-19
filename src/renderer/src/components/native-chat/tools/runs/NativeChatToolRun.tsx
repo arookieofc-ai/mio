@@ -93,7 +93,10 @@ export function NativeChatToolRun({
     disclosureId === undefined
       ? undefined
       : `run:${disclosureId}:${expandSignal}:${revealedDiff?.requestId ?? '-'}`
-  const { open, setOpen } = useNativeChatDisclosure(runKey, revealedDiff ? true : expandSignal)
+  const { open, setOpen, deferToolRunMount } = useNativeChatDisclosure(
+    runKey,
+    revealedDiff ? true : expandSignal
+  )
   const [inspecting, setInspecting] = useState(false)
   const transcriptScroll = useContext(NativeChatTranscriptScrollContext)
 
@@ -246,7 +249,7 @@ export function NativeChatToolRun({
         runtimeContext={runtimeContext}
         className="mb-0 mt-1"
       />
-      <NativeChatExpandable open={open && showsHeader}>
+      <NativeChatExpandable deferMount={deferToolRunMount} open={open && showsHeader}>
         <NativeChatToolRunMemberList
           blocks={blocks}
           headerBlocks={headerBlocks}

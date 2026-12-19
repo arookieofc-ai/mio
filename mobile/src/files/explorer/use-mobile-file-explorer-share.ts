@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLatestRefAlways } from '../../hooks/use-latest-ref'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { FileShareRefusedError } from '../../platform/file-sharing/file-sharer-contract'
 import { useFileSharer } from '../../platform/file-sharing/file-sharer'
@@ -17,13 +16,13 @@ export function useMobileFileExplorerShare(
   const sharer = useFileSharer()
   // The row whose file is downloading; its sheet row spins until the share sheet is up.
   const [sharing, setSharing] = useState<string | null>(null)
-  const pending = useRef<object | null>(null)
+  const pending = useRef<{ cancel: () => void } | null>(null)
 
-  const share = (node: TreeNode, onShown: () => void) => {
-    if (!sharer || pending.current) {
+  const share = (node: Pick<TreeNode, 'name' | 'relativePath'>, onShown?: () => void) => {
+    if (!sharer || !worktreeId || pending.current) {
       return
     }
-    const attempt = {}
+    const attempt = { cancel: sharer.cancel }
     pending.current = attempt
     setSharing(node.relativePath)
     void sharer.share({ worktreeId, relativePath: node.relativePath }).then(
@@ -31,7 +30,7 @@ export function useMobileFileExplorerShare(
         if (pending.current === attempt) {
           pending.current = null
           setSharing(null)
-          onShown()
+          onShown?.()
         }
       },
       (error: unknown) => {
@@ -53,28 +52,24 @@ export function useMobileFileExplorerShare(
     )
   }
 
-  // Leaving Files (another dock tab, a closed bot sheet) or showing another workspace abandons a
-  // download as closing the sheet does.
-  const sharerRef = useLatestRefAlways(sharer)
-  useEffect(
-    () => () => {
-      if (pending.current) {
-        pending.current = null
-        setSharing(null)
-        sharerRef.current?.cancel()
-      }
-    },
-    [scope]
-  )
-
   // Closing the sheet while the file downloads abandons it, so no share sheet opens later.
-  const cancel = () => {
-    if (pending.current) {
+  const cancel = useCallback(() => {
+    const attempt = pending.current
+    if (attempt) {
       pending.current = null
       setSharing(null)
-      sharer?.cancel()
+      attempt.cancel()
     }
-  }
+  }, [])
 
-  return sharer ? { sharing, share, cancel } : null
+  // Leaving Files (another dock tab, a closed bot sheet) or showing another workspace abandons a
+  // download as closing the sheet does.
+  useLayoutEffect(
+    () => () => {
+      cancel()
+    },
+    [cancel, scope, worktreeId]
+  )
+
+  return sharer && worktreeId ? { sharing, share, cancel } : null
 }

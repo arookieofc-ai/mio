@@ -17,6 +17,21 @@ import { defaultProxySession, type ProxySession } from './electron-default-proxy
 import { resolveProxyPolicyWithoutSession, type ProxyApplyResult } from './proxy-policy-resolution'
 
 const PROXY_PROBE_URL = 'https://api.anthropic.com/'
+
+async function probeProxy(session: ProxySession, url: string): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      session.resolveProxy(url),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 3_000)
+      })
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 type SessionProxyApplicationState = {
   appliedKey: string | null
   settledKey: string | null
@@ -114,7 +129,12 @@ async function resolveAndApplySessionProxy(
 
   // Release our pin before probing or it would answer instead of system policy.
   await releaseSessionProxyPin(proxySession, state)
-  if ((await proxySession.resolveProxy(options.probeUrl ?? PROXY_PROBE_URL)) !== 'DIRECT') {
+  const route = await probeProxy(proxySession, options.probeUrl ?? PROXY_PROBE_URL)
+  // A stalled lookup leaves the session in system mode, where Chromium holds each request on it. An env proxy's precedence is unknown, so that stays closed.
+  if (route === null && envProxy.ok && envProxy.value) {
+    throw new Error('Proxy resolution timed out')
+  }
+  if (route !== 'DIRECT') {
     return { source: 'system' }
   }
   if (!envProxy.ok) {

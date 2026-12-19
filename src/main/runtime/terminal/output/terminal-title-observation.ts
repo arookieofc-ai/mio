@@ -8,6 +8,7 @@ import type { ClaudeTerminalEvidence } from '../../../../shared/agent-hook-liste
 import { agentStatusTakesTypedInput } from '../../orchestration/mailbox/routing/mailbox-owner'
 import { hermesNativeTitleStatus } from '../../../../shared/agent-status/title/providers/hermes-terminal-title'
 import { jcodePaneTitleStatus } from '../../../../shared/agent-status/title/providers/jcode-terminal-title'
+import { resetTerminalProviderGenerationRecords } from './terminal-provider-generation-reset'
 
 /** Claude fires PermissionRequest just before it reports the block; older wait hooks belong to other prompts. */
 const PERMISSION_HOOK_LEAD_MS = 5_000
@@ -103,7 +104,11 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
     meta?: TerminalTitleFactMeta,
     /** `statusOnly`: no title was observed, so title evidence, clocks and display stay as they are.
      *  `status`: the agent reported its status some other way, so the title is not classified. */
-    { statusOnly = false, status }: { statusOnly?: boolean; status?: AgentStatus } = {}
+    {
+      statusOnly = false,
+      status,
+      deliverPendingMail = true
+    }: { statusOnly?: boolean; status?: AgentStatus; deliverPendingMail?: boolean } = {}
   ): boolean {
     if (meta?.staleWorkingTitleClear) {
       return this.applyStaleWorkingTitleClear(ptyId, rawTitle, normalizedTitle)
@@ -230,7 +235,7 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
       leaf.lastAgentStatus = agentStatus
       leaf.lastAgentStatusObservedLive = true
     }
-    if (ptyInputEdge) {
+    if (ptyInputEdge && deliverPendingMail) {
       this.deliverPendingMessagesForPty(ptyId)
     }
     return ptyRecordChanged
@@ -290,38 +295,7 @@ export abstract class MioRuntimeWithApplyTrackedPtyTitle extends MioRuntimeWithG
     this.agentPromptPermissionSequenceByPtyId.delete(ptyId)
     this.clearAgentPromptCorrelationForPty(ptyId)
     this.clearWaitBlockedCheckState(ptyId)
-    const pty = this.ptysById.get(ptyId)
-    if (pty) {
-      pty.lastOscTitle = null
-      pty.lastOscTitleAt = null
-      pty.lastOscTitleEpochMs = null
-      pty.titleDisplayClear = null
-      pty.lastAgentStatus = null
-      // Why: the prior process's first-party status would otherwise veto idle for its
-      // replacement — a stale `working` keeps tui-idle unresolved on the new generation.
-      pty.lastExplicitAgentStatus = null
-      // Why: the prior process's live frames say nothing about the replacement,
-      // so the seed a same-id restore applies must not inherit its authority.
-      pty.lastAgentStatusObservedLive = false
-      pty.lastAgentStatusStartedAtEpochMs = null
-      pty.lastAgentStatusWorkingStartedAtEpochMs = null
-      pty.lastAgentStatusEndedTurn = false
-      pty.lastAgentStatusRichInvalidatedAtEpochMs = Date.now()
-      pty.providerGenerationResetAtEpochMs = pty.lastAgentStatusRichInvalidatedAtEpochMs
-      pty.managementTitle = null
-      pty.managementTitleAt = null
-      pty.waitBlockedAt = null
-      pty.tailWaitState = undefined
-      pty.commandPaint = undefined
-    }
-    for (const leaf of this.getLeavesForPty(ptyId)) {
-      leaf.lastOscTitle = null
-      leaf.lastOscTitleAt = null
-      leaf.lastAgentStatus = null
-      leaf.lastAgentStatusObservedLive = false
-      leaf.waitBlockedAt = null
-      leaf.tailWaitState = undefined
-    }
+    resetTerminalProviderGenerationRecords(this.ptysById.get(ptyId), this.getLeavesForPty(ptyId))
     this.markPaneLiveTitlesDirty(ptyId)
     this.reconcileAgentStatusForEndedProcessFn?.(this.collectAgentStatusPaneKeysForPty(ptyId))
     this.primeWaitBlockedBaselineFromSeededTail(ptyId)

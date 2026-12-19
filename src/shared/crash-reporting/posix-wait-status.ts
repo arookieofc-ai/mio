@@ -1,25 +1,13 @@
-// Decode Chromium’s raw POSIX waitpid status for display (61696 → exit 241); preserve the stored raw value.
+import exitCodeNames from './crash-exit-code-names.json'
 
+// Decode Chromium’s raw POSIX waitpid status for display (61696 → exit 241); preserve the stored raw value.
 export type PosixWaitStatusDecode =
   | { kind: 'exited'; exitStatus: number }
   | { kind: 'signaled'; signal: number; signalName: string | null; coreDumped: boolean }
 
 // Only numbers that are identical on Linux and macOS; naming a divergent one
 // (e.g. 7 = SIGBUS on Linux but SIGEMT on macOS) would mislabel real crashes.
-const POSIX_INVARIANT_SIGNAL_NAMES: Record<number, string> = {
-  1: 'SIGHUP',
-  2: 'SIGINT',
-  3: 'SIGQUIT',
-  4: 'SIGILL',
-  5: 'SIGTRAP',
-  6: 'SIGABRT',
-  8: 'SIGFPE',
-  9: 'SIGKILL',
-  11: 'SIGSEGV',
-  13: 'SIGPIPE',
-  14: 'SIGALRM',
-  15: 'SIGTERM'
-}
+const POSIX_INVARIANT_SIGNAL_NAMES: Record<number, string> = exitCodeNames.posix
 
 const WAIT_STATUS_SIGNAL_MASK = 0x7f
 const WAIT_STATUS_CORE_DUMP_FLAG = 0x80

@@ -37,13 +37,18 @@ import {
   shouldShowWorktreeContextMenuDeleteShortcut,
   useWorktreeContextMenuDeleteShortcut
 } from './use-worktree-context-menu-delete-shortcut'
+import { isAgentRowUnvisited } from '@/components/sidebar/workspace-card/activity/worktree-card-agent-ack-inputs'
+import { useAppStore } from '@/store/index'
+import type { AgentRowMenuTarget } from './agent-row-menu-target'
 
 export function WorktreeContextMenuPopup({
   model,
-  openedFromAgentRow
+  openedFromAgentRow,
+  agentRow
 }: {
   model: WorktreeContextMenuModel
   openedFromAgentRow: boolean
+  agentRow: AgentRowMenuTarget | null
 }): React.JSX.Element {
   const {
     batchDeleteWorktrees,
@@ -82,6 +87,13 @@ export function WorktreeContextMenuPopup({
     workspaceStatuses
   } = model
   const t = useTranslate()
+  const menuAgent = agentRow?.agent ?? null
+  const menuAgentMarkable = menuAgent ? isAgentRowUnvisited(menuAgent, 0) : false
+  const menuAgentUnread = useAppStore((state) =>
+    menuAgentMarkable && menuAgent
+      ? isAgentRowUnvisited(menuAgent, state.acknowledgedAgentsByPaneKey[menuAgent.paneKey] ?? 0)
+      : false
+  )
   useWorktreeContextMenuDeleteShortcut({
     enabled:
       menuOpen &&
@@ -175,7 +187,24 @@ export function WorktreeContextMenuPopup({
               replacesSleep={lineageDescendantCount === 0}
             />
           )}
-          {!isMultiContext && (
+          {!isMultiContext && menuAgent && menuAgentMarkable ? (
+            <DropdownMenuItem
+              onSelect={() => {
+                const state = useAppStore.getState()
+                if (menuAgentUnread) {
+                  state.acknowledgeAgents([menuAgent.paneKey], undefined, 'explicit')
+                } else {
+                  state.unacknowledgeAgents([menuAgent.paneKey])
+                }
+              }}
+            >
+              {menuAgentUnread ? <BellOff className="size-3.5" /> : <Bell className="size-3.5" />}
+              {menuAgentUnread
+                ? t('auto.components.sidebar.WorktreeContextMenu.8dacff1fe0', 'Mark Read')
+                : t('auto.components.sidebar.WorktreeContextMenu.f50603c6b2', 'Mark Unread')}
+            </DropdownMenuItem>
+          ) : null}
+          {!isMultiContext && !menuAgentMarkable && (
             <DropdownMenuItem onSelect={handleToggleRead} disabled={isDeleting}>
               {showsUnread ? <BellOff className="size-3.5" /> : <Bell className="size-3.5" />}
               {showsUnread

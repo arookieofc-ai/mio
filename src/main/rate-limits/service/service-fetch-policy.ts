@@ -123,7 +123,11 @@ export abstract class RateLimitServiceFetchPolicy extends RateLimitServiceFetchT
     ) {
       return
     }
-    if (authPreparation?.readingAccount?.apiAccount) {
+    if (
+      authPreparation?.readingAccount?.apiAccount ||
+      authPreparation?.provenance === 'profile:unavailable' ||
+      authPreparation?.usageError
+    ) {
       this.liveClaudeUsage = null
       this.lastClaudeAuthSnapshot = null
       return

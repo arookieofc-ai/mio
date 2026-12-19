@@ -5,6 +5,10 @@ import {
 } from './native-credential-codec'
 import { keychainAccessIsBrief, type AntigravityKeychainRevision } from './native-macos-credentials'
 import { takeOverReplacedSelection } from './native-account-rewritten-login'
+import {
+  persistAntigravityLastRead,
+  type AntigravityLoginRead
+} from './native-account-login-persistence'
 import type {
   AntigravityAccountStore,
   AntigravityAccountVault,
@@ -105,7 +109,7 @@ export function refreshSavedAntigravityLogin(
 export class AntigravityLoginReader {
   // The latest login read under a fingerprint that held still across the read, until a listing
   // keeps it in the vault.
-  private lastRead: { fingerprint: string; current: AntigravityNativeCredential } | null = null
+  private lastRead: AntigravityLoginRead | null = null
   // Why the latest read under a fingerprint failed, so launches don't raise the dialog again.
   private refused: { fingerprint: string; error: unknown } | null = null
   /** A brief access (a chat start's) failed; a read that may wait on the dialog clears it. */
@@ -117,7 +121,9 @@ export class AntigravityLoginReader {
     private readonly matches: (
       account: StoredAntigravityAccount,
       current: AntigravityNativeCredential
-    ) => boolean
+    ) => boolean,
+    private readonly withVaultWrite: <T>(operation: () => Promise<T>) => Promise<T> = (operation) =>
+      operation()
   ) {}
 
   /** `quiet`: what the caller already read without a prompt. `fingerprint`: the keychain item's,
@@ -193,6 +199,19 @@ export class AntigravityLoginReader {
     if (fingerprint && current) {
       this.lastRead = { fingerprint, current }
     }
+  }
+
+  /** Keeps the latest verified read in the vault, under the account queue. */
+  async persistLastRead(): Promise<void> {
+    await persistAntigravityLastRead(this.lastRead, {
+      current: () => this.lastRead,
+      store: this.store,
+      withVaultWrite: this.withVaultWrite,
+      view: (vault, current) => this.view(vault, current),
+      clear: () => {
+        this.lastRead = null
+      }
+    })
   }
 
   /** For a launch, where reading agy's login may raise a keychain dialog: the selected account

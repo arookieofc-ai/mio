@@ -161,7 +161,8 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   }
 
   forkForRewind = claudeForkForRewind
-  copyConversation = copyClaudeConversation
+  copyConversation: NonNullable<StructuredAgentSessionAdapter['copyConversation']> = (input) =>
+    copyClaudeConversation(input, this.deps.resolveLaunchEnv)
   reconcileAtRestHistory = this.atRestHistory.reconcile
   forgetAtRestHistory = this.atRestHistory.forget
   stopProviderNaming = (): void => this.naming?.stop()

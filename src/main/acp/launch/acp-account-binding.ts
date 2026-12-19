@@ -1,6 +1,7 @@
 import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { chmod, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 import {
   isLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
@@ -57,7 +58,7 @@ export function directoryAccountBinding(
       if (!isLegacyAgentSessionAccountHome(home) || home.variable !== variable) {
         throw new Error(`sessions of this agent pin ${variable}`)
       }
-      return { ...env, [variable]: home.path }
+      return overlayEnvironmentVariables(env, { [variable]: home.path }, process.platform)
     }
   }
 }

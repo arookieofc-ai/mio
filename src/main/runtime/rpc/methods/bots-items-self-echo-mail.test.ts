@@ -7,6 +7,7 @@ import { codexProviderHandle } from '../../../../shared/agent-session/lifecycle/
 import type { AgentJournalRenderItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../shared/bots/bot-item-mail-sender'
 import type { AgentJournalBotItemNoteItem } from '../../../../shared/bots/bot-item-note'
+import { botMemorySourceLabel, botMemorySourcesOf } from '../../../../shared/bots/bot-memory-source'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { BotItemsStore } from '../../../bots/bot-items-store'
 import type { BotItemMail } from '../../../bots/bot-items-schema'
@@ -21,6 +22,8 @@ import { setStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { agentSessionRecordFixture } from '../../../native-chat/testing/agent-session-record-test-fixture'
 import { openTestAgentSessionDatabase } from '../../agent-session/records/agent-session-record-store-test-harness'
 import { OrchestrationDb } from '../../orchestration/db/orchestration-db'
+import { structuredMailBatchMessage } from '../../orchestration/mailbox/structured-mail/structured-mail-batch'
+import { structuredMailMessage } from '../../orchestration/mailbox/structured-mail/structured-mail-source'
 import type { MioRuntimeService } from '../../mio-runtime'
 import { botItemMailId, sendBotItemMail } from './bots-items-mail'
 
@@ -450,6 +453,55 @@ describe('sendBotItemMail same-bot sibling-chat self-echoes', () => {
         by: 'other-agent'
       })
     ])
+  })
+
+  it('clears the outside-source memory tag only for item mail wholly from the owner', async () => {
+    const rig = await createRig()
+    const { uid } = rig.items.add(
+      {
+        ownerBotId: BOT_ID,
+        chatId: HOME,
+        source: { kind: 'home', title: 'Home Chat' },
+        title: 'Confirm deployment plan',
+        status: 'working',
+        links: []
+      },
+      HOME_ACTOR,
+      1_000
+    )
+    const context = {
+      db: rig.mail,
+      mailboxHandle: `mio_session_id:${HOME}`,
+      dispatchId: null,
+      cliCommand: 'mio' as const,
+      senderSnapshot: () => ({ name: 'Items', agent: null })
+    }
+    const deliverLatest = async () => {
+      const owed = rig.items.owedMail(0).mails.at(-1)!
+      expect(await sendBotItemMail(rig.runtime, owed)).toBe(true)
+      rig.items.markMailSent(owed.changes.map(({ event }) => event.id))
+      const sent = rig.mail.getMessageById(botItemMailId(owed.id))!
+      const { body } = structuredMailMessage({ ...context, message: sent, followUp: undefined })
+      return { sent, label: botMemorySourceLabel([botMemorySourcesOf([body])]) }
+    }
+
+    rig.items.link(uid, [{ kind: 'pr', ref: 'stablyai/mio#42' }], OTHER_BOT_ACTOR, {}, 2_000)
+    const fromOtherBot = await deliverLatest()
+    expect(fromOtherBot.label).toBe('another agent')
+
+    rig.items.ownerComment(uid, 'Ship from phone.', { kind: 'owner', device: 'phone-1' }, [], 3_000)
+    const fromOwner = await deliverLatest()
+    expect(fromOwner.label).toBeNull()
+
+    const mixed = structuredMailBatchMessage({
+      ...context,
+      members: [
+        { message: fromOwner.sent, followUp: undefined },
+        { message: fromOtherBot.sent, followUp: undefined }
+      ]
+    })
+    expect(mixed.body).not.toBeNull()
+    expect(botMemorySourceLabel([botMemorySourcesOf([mixed.body!])])).toBe('another agent')
   })
 
   it('stays idempotent across retries and host restarts without duplicating passive UI notes', async () => {

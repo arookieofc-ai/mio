@@ -42,3 +42,16 @@ describe('npm-installed Claude Code release', () => {
     expect(refreshPin).not.toHaveBeenCalled()
   })
 })
+
+describe('desktop-bundled CLI release', () => {
+  it('uses the installed version before an update and the wrapped source after one', async () => {
+    const { latestAgentCliRelease } = await import('./agent-cli-latest-release')
+    const source = {
+      kind: 'bundled' as const,
+      installed: '1.0.0',
+      release: { kind: 'npm' as const, package: 'test-package' }
+    }
+    expect(await latestAgentCliRelease(source)).toBe('1.0.0')
+    expect(await latestAgentCliRelease(source, true)).toBe('2.1.337')
+  })
+})

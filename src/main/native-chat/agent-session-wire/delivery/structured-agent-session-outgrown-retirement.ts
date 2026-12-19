@@ -16,6 +16,7 @@ import {
   structuredAgentSessionLaunchPermission,
   structuredAgentSessionInputCompilerPermission
 } from '../options/structured-agent-session-launch-permission'
+import { agentSessionRunLaunchFence } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 
 type RetirementDeps = Parameters<typeof retireOutgrownStructuredAgentSessionChild>[2]
 
@@ -95,6 +96,14 @@ export function createStructuredAgentSessionOutgrownRetirement(input: {
         return outdated === true
       },
       logger: deps.logger,
+      ...(session?.child
+        ? {
+            runLaunchFence: agentSessionRunLaunchFence(
+              deps.store.getRecord(sessionId),
+              session.child.fence
+            )
+          }
+        : {}),
       ...(committed && session
         ? {
             accountSwitch: {

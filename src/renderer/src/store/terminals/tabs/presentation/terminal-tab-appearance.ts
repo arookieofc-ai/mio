@@ -5,7 +5,7 @@ import { getTerminalTabOwnerWorktreeIds } from '../../ownership/terminal-tab-own
 import { scheduleRuntimeGraphSync } from '@/runtime/sync-runtime-graph/graph-sync-scheduler'
 import { resolveTerminalWorktreeRoute } from '@/lib/workspace/ownership/terminal-worktree-route'
 import type { TerminalSlice, TerminalStoreGet, TerminalStoreSet } from '../../terminal-state'
-import { findRenamableUnifiedTab } from './renamable-unified-tab'
+import { findColorableUnifiedTab, findRenamableUnifiedTab } from './renamable-unified-tab'
 import { captureStructuredChatRename } from '@/runtime/native-chat/naming/structured-chat-rename-action'
 
 export function createTerminalTabAppearanceActions(
@@ -81,10 +81,13 @@ export function createTerminalTabAppearanceActions(
           )
         }
       })
-      const item = findRenamableUnifiedTab(get().unifiedTabsByWorktree, tabId)
+      const item = findColorableUnifiedTab(get().unifiedTabsByWorktree, tabId)
       if (item) {
         get().setUnifiedTabColor(item.id, color, opts)
-        // Why: tab color is host-authoritative for remote-server tabs; mirror it so it persists instead of reverting on the next snapshot.
+        // Room tabs have no corresponding remote terminal row.
+        if (item.contentType === 'room') {
+          return
+        }
         const state = get()
         const owningWorktreeId = Object.keys(state.unifiedTabsByWorktree).find((wId) =>
           (state.unifiedTabsByWorktree[wId] ?? []).some((entry) => entry.id === item.id)

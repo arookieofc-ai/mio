@@ -19,6 +19,8 @@ export type RestoredPaneTrigger = {
   wslUserAct?: true
   targetsHost?: boolean
   targetGroupId?: string
+  /** An explicit Restart replaces a launch's terminal even if the launch failed. */
+  restart?: boolean
 }
 
 export type RestoredPaneStartPorts = {

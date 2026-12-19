@@ -11,6 +11,7 @@ import { OAuthUsageError } from './claude-oauth-usage-error'
 import type { ClaudeRateLimitFetchOptions } from './claude-usage-fetch-options'
 import { abortedClaudeRateLimitResult, makeClaudeUsageResult } from './claude-usage-result'
 import { CLAUDE_PROFILE_MISSING_MESSAGE } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
+import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '../../../../shared/agent-accounts/claude/claude-sign-in-link'
 
 /** Usage observes the account; only a user-started Claude process may refresh its login. */
 export async function fetchActiveClaudeRateLimits(
@@ -23,7 +24,10 @@ export async function fetchActiveClaudeRateLimits(
   if (usageError) {
     return makeClaudeUsageResult('error', usageError, {
       failureKind:
-        usageError === CLAUDE_PROFILE_MISSING_MESSAGE ? 'missing-credentials' : 'usage-unavailable',
+        usageError === CLAUDE_PROFILE_MISSING_MESSAGE ||
+        usageError === CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE
+          ? 'missing-credentials'
+          : 'usage-unavailable',
       attemptedSources: []
     })
   }

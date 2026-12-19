@@ -42,13 +42,12 @@ import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-
 import { RuntimeWorktreeBaseReconciliation } from '../../workspaces/metadata/runtime-worktree-base-reconciliation'
 import { RuntimeWorktreeRemovalInFlight } from '../../workspaces/removal/runtime-worktree-removal-in-flight'
 import { ServeBrowserTabs } from '../../browser/headless/serve-browser-tabs'
+import { runtimeBrowserCommandsFactoryIsHeadless } from '../../browser/installation/runtime-browser-commands-factory'
 import { readBrowserTabBar } from '../../browser/tabs/browser-tab-listing'
 import { readSavedBrowserPageAnnotations } from '../../browser/tabs/browser-tab-annotations'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import type { ServeBrowserPageState } from '../../browser/headless/serve-browser-tab-layout'
-import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import type { LayoutCommand } from '../../../../shared/workspace-layout/workspace-layout-command-types'
 
 export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOverrideListeners {
   abstract currentLocalStructuredSessionPresentation(
@@ -149,6 +148,9 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
 
   readonly serveBrowserTabs = new ServeBrowserTabs({
     backend: () => (this.getAvailableAuthoritativeWindow() ? null : this.offscreenBrowserBackend),
+    canWriteLayout: () =>
+      !this.getAvailableAuthoritativeWindow() &&
+      (!!this.offscreenBrowserBackend || runtimeBrowserCommandsFactoryIsHeadless()),
     livePageIds: (worktreeId) =>
       new Set(
         (this.agentBrowserBridge?.tabList?.(worktreeId).tabs ?? []).map((tab) => tab.browserPageId)
@@ -160,18 +162,13 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
     session: (worktreeId) => this.getWorkspaceSessionForWorktree(worktreeId),
     hostId: (worktreeId) => this.getWorkspaceSessionHostIdForWorktree(worktreeId),
     save: (worktreeId, session) => this.setWorkspaceSessionForWorktree(worktreeId, session),
-    // Switch point: a layout-owner build writes served tabs through `layout.apply`.
-    ...(MIO_LAYOUT_OWNER_IS_MAIN
-      ? {
-          applyLayout: async (command: LayoutCommand, hostId: ExecutionHostId) => {
-            const store = this.requireStore()
-            if (!store.applyLayoutCommand) {
-              throw new Error('layout_store_unavailable')
-            }
-            return store.applyLayoutCommand(command, [hostId])
-          }
-        }
-      : {})
+    applyLayout: async (command, hostId) => {
+      const store = this.requireStore()
+      if (!store.applyLayoutCommand) {
+        throw new Error('layout_store_unavailable')
+      }
+      return store.applyLayoutCommand(command, [hostId])
+    }
   })
 
   serveBrowserPageNavigated(page: ServeBrowserPageState): void {

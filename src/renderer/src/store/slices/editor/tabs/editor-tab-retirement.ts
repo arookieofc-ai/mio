@@ -13,6 +13,7 @@ import {
 import { pushRecentlyClosedTabKind } from '../../tabs/recently-closed-tabs'
 import { MAX_RECENT_CLOSED_EDITOR_TABS } from '../types/open-file'
 import { isEditorTabContentType } from './editor-tab-content-type'
+import { shouldDeleteUntouchedUntitledFile } from './untitled-file-cleanup'
 import { canReleaseEditorFileInBatch } from './editor-tab-close-target'
 import { mirroredEditorCloseNotifier } from '@/runtime/web-session-tabs-sync/closing/close-mirrored-editor-tab'
 import {
@@ -62,7 +63,7 @@ export function editorTabsRetirement(
         closed.filter(
           ({ file }) =>
             file.mode !== 'markdown-preview' &&
-            !(file.isUntitled && !file.isDirty && !before.editorDrafts[file.id])
+            !shouldDeleteUntouchedUntitledFile(file, file.id in before.editorDrafts)
         ),
         ({ tab }) => tab.worktreeId
       )

@@ -4,6 +4,7 @@ import { MioRuntimeWithGetTerminalInteractiveWait } from '../wait/terminal-inter
 import { startedMainTerminalSurfaces } from './main-terminal-surfaces'
 import { MOBILE_TERMINAL_SURFACE_TIMEOUT_MS } from '../view/terminal-surface-deadlines'
 import type { RestoredPane } from '../recovery/restored-pane-start'
+import { AGENT_LAUNCH_PANE_REFUSED_CODE } from '../../../../shared/agent-launch/contracts/agent-launch-pane-verdict'
 
 export abstract class MioRuntimeWithRestoredHandlePaneStart extends MioRuntimeWithGetTerminalInteractiveWait {
   /** Resume an Agent-slept pane in place; null when the handle names no slept agent. */
@@ -28,13 +29,23 @@ export abstract class MioRuntimeWithRestoredHandlePaneStart extends MioRuntimeWi
     return withinCallerBounds(this.ensureRestoredPaneStarted(pane), {
       ...bounds,
       startTimeoutMs: MOBILE_TERMINAL_SURFACE_TIMEOUT_MS
-    }).then((started) => {
-      const pty = started === null ? undefined : this.ptysById.get(started.id)
-      if (!pty) {
-        throw new Error('terminal_not_found')
+    }).then(
+      (started) => {
+        const pty = started === null ? undefined : this.ptysById.get(started.id)
+        if (!pty) {
+          throw new Error('terminal_not_found')
+        }
+        return this.issuePtyHandle(pty)
+      },
+      (error: unknown) => {
+        if (error instanceof Error && error.message === AGENT_LAUNCH_PANE_REFUSED_CODE) {
+          throw new Error(
+            "This pane's agent launch failed. Restart the pane in Mio to start a terminal."
+          )
+        }
+        throw error
       }
-      return this.issuePtyHandle(pty)
-    })
+    )
   }
 
   private restoredPaneToStart(handle: string): RestoredPane | null {

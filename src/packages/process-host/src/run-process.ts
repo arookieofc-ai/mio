@@ -5,6 +5,7 @@ import { forceTerminateProcessTree, signalProcessTree } from './process-tree-ter
 import { inFlightWindowsTreeKill } from './windows-tree-kill'
 import { createOutputSink } from './bounded-output-sink'
 import { createChildTerminationReporter } from './child-termination-reporter'
+import { attachRunProcessOutputCapture, runProcessResultFromClose } from './run-process-output'
 
 import type { LaunchedProcess, ProcessSpec, ProcessResult } from './process-spec'
 import { DEFAULT_PROCESS_TIMEOUT_MS, DEFAULT_MAX_OUTPUT_BYTES } from './process-spec'
@@ -78,26 +79,13 @@ export function runProcess(
       act()
     }
 
-    child.stdout?.on('data', (chunk: Buffer | string) => {
-      stdout.write(chunk)
-      if (spec.killOnOutputLimit && stdout.truncated()) {
-        stopAndSettle()
-      }
+    attachRunProcessOutputCapture({
+      child,
+      stdout,
+      stderr,
+      spec,
+      stopAndSettle: () => stopAndSettle()
     })
-    child.stderr?.on('data', (chunk: Buffer | string) => {
-      stderr.write(chunk)
-      spec.onStderr?.(chunk)
-      if (spec.killOnOutputLimit && stderr.truncated()) {
-        stopAndSettle()
-      }
-      if (typeof spec.terminationBarrier === 'object') {
-        spec.terminationBarrier.observeStderr?.(chunk)
-      }
-    })
-    // Stream errors (including stdin EPIPE) are otherwise uncaught; the exit still reaches callers.
-    for (const stream of [child.stdin, child.stdout, child.stderr]) {
-      stream?.on('error', () => {})
-    }
 
     let graceTimer: ReturnType<typeof setTimeout> | undefined
     let barrierDeadlineTimer: ReturnType<typeof setTimeout> | undefined
@@ -114,16 +102,7 @@ export function runProcess(
 
     const resolveFromClose = (code: number | null, signal: NodeJS.Signals | null): void =>
       settle(() =>
-        resolve({
-          code,
-          signal,
-          stdout: spec.captureStdoutAsBytes ? '' : stdout.text(),
-          ...(spec.captureStdoutAsBytes ? { stdoutBytes: stdout.buffer() } : {}),
-          stderr: spec.captureStderrAsBytes ? '' : stderr.text(),
-          ...(spec.captureStderrAsBytes ? { stderrBytes: stderr.buffer() } : {}),
-          timedOut,
-          outputTruncated: stdout.truncated() || stderr.truncated()
-        })
+        resolve(runProcessResultFromClose({ code, signal, spec, stdout, stderr, timedOut }))
       )
 
     const settleBarrierOutcome = (): void => {

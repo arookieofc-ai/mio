@@ -1,6 +1,6 @@
 import { assertApiProviderReady } from '../../../providers/accounts/native-api-provider'
 import {
-  claudeAccountUsagePreparation,
+  claudeAccountUsagePreparation as prepareClaudeAccountUsage,
   claudeProfileUsage
 } from './claude-account-usage-preparation'
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
@@ -341,7 +341,7 @@ export class ClaudeProfileRouter {
 
   /** Read usage from the same login the account would launch with. */
   accountUsagePreparation(accountId: string): ClaudeRuntimeAuthPreparation {
-    return claudeAccountUsagePreparation(this, accountId)
+    return prepareClaudeAccountUsage(this, accountId, this.args.getSettings().claudeManagedAccounts)
   }
 
   async accountSelectionHomes(launchEnv: NodeJS.ProcessEnv = process.env): Promise<string[]> {

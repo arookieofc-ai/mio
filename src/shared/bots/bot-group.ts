@@ -3,6 +3,7 @@ import type {
   AgentJournalRenderItem,
   AgentJournalSnapshot
 } from '../agent-session/journal/agent-session-journal-types'
+import { refusedBeforeWrite } from '../agent-session/lifecycle/stopping/agent-session-stopped-history'
 import { structuredAgentTurnAnchors } from '../native-chat/transcript/turns/native-chat-turn-membership'
 import { remoteMemberKey } from './bot-group-mentions'
 import { remoteAnswerLines, remoteMemberAsked } from './bot-group-remote-context'
@@ -128,7 +129,7 @@ function submissionOf(snapshot: GroupJournal, operationId: string) {
 
 /** Native chat's own turn attribution, read per group operation: the operation's turn rows plus
  *  the workers it started. */
-export function indexBotGroupJournal(snapshot: GroupJournal) {
+export function indexBotGroupJournal(snapshot: GroupJournal, neverReached?: Set<string>) {
   const openedBy = new Map(
     [...structuredAgentTurnAnchors(snapshot.items, snapshot.submissions)].map(([turn, anchor]) => [
       anchor,
@@ -159,6 +160,9 @@ export function indexBotGroupJournal(snapshot: GroupJournal) {
     workerDispatchIds: readonly string[] = []
   ): AgentJournalRenderItem[] => {
     const submission = submissionOf(snapshot, operationId)
+    if (neverReached && submission && refusedBeforeWrite(submission)) {
+      neverReached.add(operationId)
+    }
     const keys = [
       agentJournalSubmissionKey(submission?.clientMessageId ?? operationId),
       submission?.providerItemId ?? ''
@@ -256,14 +260,19 @@ export function botGroupCompletedReply(
 export function botGroupContext(
   messages: readonly BotGroupMessage[],
   completed: ReadonlyMap<string, string>,
-  member: Pick<BotGroupMember, 'botId' | 'sessionId'> | { remoteKey: string }
+  member: Pick<BotGroupMember, 'botId' | 'sessionId'> | { remoteKey: string },
+  neverReached?: ReadonlySet<string>
 ): string {
   const local = 'sessionId' in member ? member : null
   const remoteKey = 'remoteKey' in member ? member.remoteKey : null
   const seen = messages.findLastIndex((message) =>
     local
       ? message.turns.some(
-          (turn) => turn.sessionId === local.sessionId && !turn.mailbox && !turn.error
+          (turn) =>
+            turn.sessionId === local.sessionId &&
+            !turn.mailbox &&
+            !turn.error &&
+            !neverReached?.has(turn.operationId)
         )
       : remoteMemberAsked(message, remoteKey)
   )

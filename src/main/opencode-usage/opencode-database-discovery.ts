@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 import {
   wslGatedReaddir,
   wslGatedStat
@@ -17,7 +18,7 @@ type OpenCodeDatabaseOverride = {
 }
 
 function getOpenCodeDatabaseOverride(environment: NodeJS.ProcessEnv): OpenCodeDatabaseOverride {
-  const raw = environment.OPENCODE_DB?.trim()
+  const raw = readEnvironmentVariable(environment, 'OPENCODE_DB')?.trim()
   if (!raw) {
     return { isConfigured: false, path: null }
   }

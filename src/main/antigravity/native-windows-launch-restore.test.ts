@@ -8,20 +8,7 @@ import {
   FAKE_USER_SID
 } from '../../shared/secure-storage/windows-security-addon.test-fixture'
 import { hardenedDaclSddl } from '../../shared/secure-storage/windows-secure-dacl'
-import type { AgyAccountSelection } from './agy-account-selection'
 import { credential, refreshedWithoutIdToken } from './native-account-test-fixtures'
-
-function exitOldProcess(selection: AgyAccountSelection, key: string): void {
-  let exit!: () => void
-  const child = {
-    onExit(listener: () => void) {
-      exit = listener
-    }
-  }
-  selection.started(child)
-  selection.spawned(child, { sessionId: 'old', key })
-  exit()
-}
 
 let dir: string | undefined
 
@@ -144,6 +131,7 @@ it('restores the selected Windows agy account across PTY, chat, and exit-time re
 
   // An older lingering agy.EXE on account A refreshes its token and overwrites gemini:antigravity.
   // Call prepareAntigravityAccountForLaunch BEFORE listAccounts so launch itself proves capture + restore.
+  const disposeLingeringA = AGY_HOST_SELECTION.track(a)
   const refreshedA = refreshedWithoutIdToken(3, 'refresh-1')
   writeNative(refreshedA)
   expect(await prepareAntigravityAccountForLaunch({ command: 'agy.EXE' })).toBe(b)
@@ -198,8 +186,18 @@ it('restores the selected Windows agy account across PTY, chat, and exit-time re
   expect(readNative()).toBe(refreshedA3)
 
   // Exit of the last old-account agy process restores B quietly on Windows.
-  exitOldProcess(AGY_HOST_SELECTION, a)
-  await vi.waitFor(() => expect(readNative()).toBe(bTyped))
+  disposeLingeringA()
+  await vi.waitFor(() => expect(AGY_HOST_SELECTION.mayHaveDrifted(a)).toBe(false))
+  await service.settled()
+  expect(readNative()).toBe(bTyped)
+
+  // Once no old A process can drift, an external switch back to saved A is adopted instead of overwritten.
+  writeNative(refreshedA3)
+  expect((await service.listAccounts()).restoresSelectionAtLaunch).toBeUndefined()
+  expect(await restoreSelectedAntigravityAccount({})).toEqual({ key: a, target: a })
+  expect(readNative()).toBe(refreshedA3)
+  expect(AGY_HOST_SELECTION.current()).toBe(a)
+  await service.selectAccount(b)
 
   // An identified unsaved external sign-in is auto-saved and launched without overwriting native,
   // while an unidentified external sign-in is still refused (and gcloud AGY_ADC_AUTH=1 is never blocked).
@@ -306,6 +304,7 @@ it('preserves a concurrent standalone Windows sign-in across direct writes and a
   await service.selectAccount(accountB)
 
   const refreshedA = refreshedWithoutIdToken(4, 'refresh-1')
+  const disposeOld = AGY_HOST_SELECTION.track(accountA)
 
   // 3a. PTY launch restore.
   writeNative(refreshedA)
@@ -330,7 +329,7 @@ it('preserves a concurrent standalone Windows sign-in across direct writes and a
   writeNative(refreshedA)
   const casBeforeExit = casCalls
   injectBeforeCas = standaloneC
-  exitOldProcess(AGY_HOST_SELECTION, accountA)
+  disposeOld()
   await vi.waitFor(() => {
     expect(casCalls).toBe(casBeforeExit + 1)
     expect(warn).toHaveBeenCalledWith(

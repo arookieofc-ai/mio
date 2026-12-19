@@ -15,6 +15,7 @@ import {
 } from '../../pane/ownership/native-chat-view-memory'
 
 export type NativeChatDisclosureStore = {
+  deferToolRunMount?: boolean
   read: (key: string) => boolean | undefined
   subscribe?: (key: string, listener: () => void) => () => void
   /** Opening with `group` (a key prefix) closes that group's other open keys: one open at a time. */
@@ -108,7 +109,10 @@ function createDisclosures(slot: DisclosureSlot) {
 }
 
 /** `memoryKey` names the transcript within its chat tab, so a released chat view returns with its disclosures. */
-export function useNativeChatDisclosures(memoryKey?: string): NativeChatDisclosureStore {
+export function useNativeChatDisclosures(
+  memoryKey?: string,
+  deferToolRunMount = false
+): NativeChatDisclosureStore {
   const slot = useNativeChatViewSlot(
     `disclosures:${memoryKey ?? ''}`,
     NO_DISCLOSURES,
@@ -117,12 +121,13 @@ export function useNativeChatDisclosures(memoryKey?: string): NativeChatDisclosu
   const [local] = useState(() => createDisclosures(null))
   const [toolRunMeasurements] = useState(() => new Map<string, VirtualItem[]>())
   return useMemo(
-    () => ({ ...(slot ? createDisclosures(slot) : local), toolRunMeasurements }),
-    [slot, local, toolRunMeasurements]
+    () => ({ ...(slot ? createDisclosures(slot) : local), toolRunMeasurements, deferToolRunMount }),
+    [slot, local, toolRunMeasurements, deferToolRunMount]
   )
 }
 
 export type NativeChatDisclosure = {
+  deferToolRunMount?: boolean
   open: boolean
   /** A reader's choice: remembered past this row's lifetime when keyed. */
   setOpen: (next: boolean) => void
@@ -156,5 +161,5 @@ export function useNativeChatDisclosure(
     },
     [group, initialOpen, key, write]
   )
-  return { open, setOpen }
+  return { open, setOpen, deferToolRunMount: store?.deferToolRunMount }
 }

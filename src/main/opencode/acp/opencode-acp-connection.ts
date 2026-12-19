@@ -1,4 +1,3 @@
-import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { spawnProcess } from '@mio/process-host'
 import type { ProviderProcessSpawner } from '../../provider-process/provider-process-spawn'
@@ -83,8 +82,7 @@ class OpenCodeAcpConnection extends AcpAgentConnection {
     private readonly readFailure: typeof readOpenCodePromptFailure
   ) {
     const env = resolveProviderChildEnv(launch, process.env)
-    const home = (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || homedir()
-    const selected = resolveOpenCodeDatabasePath(env, home)
+    const selected = resolveOpenCodeDatabasePath(env)
     const dbPath = selected === null ? null : resolve(launch.cwd ?? process.cwd(), selected)
     super(launch, options, spawnImpl)
     this.dbPath = dbPath

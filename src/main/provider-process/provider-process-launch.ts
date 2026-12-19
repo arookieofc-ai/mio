@@ -1,7 +1,7 @@
 import { removeAppImageRuntimeEnv } from '../pty/shell-startup/appimage-terminal-env'
 
 /** Windows env names are case-insensitive, so an overlay's `Path` must remove an inherited `PATH`. */
-function deleteEnvKeys(env: NodeJS.ProcessEnv, keys: readonly string[]): void {
+export function deleteEnvKeys(env: NodeJS.ProcessEnv, keys: readonly string[]): void {
   if (process.platform === 'win32') {
     const upper = new Set(keys.map((key) => key.toUpperCase()))
     for (const key of Object.keys(env)) {

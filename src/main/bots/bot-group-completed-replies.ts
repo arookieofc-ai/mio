@@ -14,7 +14,8 @@ import type { BotGroupRuntime } from './bot-group-runtime'
  *  member's from its frozen rows. Only turns saved before replies were read their member's chat. */
 export async function completedGroupReplies(
   groups: BotGroupRuntime,
-  messages: readonly BotGroupMessage[]
+  messages: readonly BotGroupMessage[],
+  neverReached?: Set<string>
 ): Promise<Map<string, string>> {
   const turns = messages.flatMap((message) => message.turns)
   const unsaved = Map.groupBy(
@@ -24,7 +25,8 @@ export async function completedGroupReplies(
   const reads = botChatReads(groups.runtime)
   const read = new Map<string, AgentJournalRenderItem[]>()
   for (const [sessionId, sessionTurns] of unsaved) {
-    for (const [operationId, items] of await reads.turnItems(sessionId, sessionTurns)) {
+    const turnsByOperation = await reads.turnItems(sessionId, sessionTurns, neverReached)
+    for (const [operationId, items] of turnsByOperation) {
       read.set(operationId, items)
     }
   }

@@ -76,6 +76,7 @@ export function SplitPaneLanding({
   const browserShortcut = useOptionalShortcutLabel('tab.newBrowser')
   const markdownShortcut = useOptionalShortcutLabel('tab.newMarkdown')
   const emulatorShortcut = useOptionalShortcutLabel('tab.newSimulator')
+  const closeShortcut = useOptionalShortcutLabel('tab.close')
 
   const openTerminal = (): void => {
     void openNewTerminalTabInWorkspace(useAppStore.getState, worktreeId, groupId).catch(
@@ -296,6 +297,7 @@ export function SplitPaneLanding({
                 <span className="text-muted-foreground">
                   {t('components.tabGroup.splitPaneLanding.closePane', 'Close pane')}
                 </span>
+                <LandingItemShortcut label={closeShortcut} />
               </Button>
             </div>
           ) : null}

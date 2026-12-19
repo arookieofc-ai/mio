@@ -117,7 +117,7 @@ function MobileNativeChatMessageImpl({
   awaiting?: boolean
   userMessageOpen?: boolean
   onToggleUserMessage?: (messageId: string) => void
-  /** A group room draws one time line per turn; otherwise the time line always shows, so the row never shifts when copy appears. */
+  /** Group rooms own their time line; actions sit only under a turn's settled last reply. */
   withoutMeta?: true
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)

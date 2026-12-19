@@ -45,6 +45,7 @@ export type ClaudeTranscriptResumeInput = {
   cwd?: string
   /** Ephemeral runs write no transcript, so a missing file starts fresh even with a saved leaf. */
   ephemeral?: boolean
+  followDesktopSelection?: boolean
   hasTranscript?: typeof claudeTranscriptExists
 }
 
@@ -67,20 +68,22 @@ export async function claudeLaunchResumesTranscript(
   input: ClaudeTranscriptResumeInput
 ): Promise<boolean> {
   const { router, providerSessionId, claudeConfigDir, cwd } = input
-  if (!input.ephemeral && !router && input.leafUuid !== null) {
+  if (!input.ephemeral && !router && !input.followDesktopSelection && input.leafUuid !== null) {
     return true
   }
   const hasTranscript = input.hasTranscript ?? claudeTranscriptExists
   if (await hasTranscript({ providerSessionId, claudeConfigDir, cwd })) {
     return true
   }
-  if (input.leafUuid === null) {
+  if (input.leafUuid === null && !input.followDesktopSelection) {
     return false
   }
   const chatHomes = [input.recordHome, ...(input.launchedHome ? [input.launchedHome] : [])]
   const otherHomes = router
     ? [...chatHomes, ...router.accountHomes(), router.systemDefaultHome()]
-    : []
+    : input.followDesktopSelection
+      ? chatHomes
+      : []
   for (const home of new Set(otherHomes.filter((home) => home !== claudeConfigDir))) {
     if (await hasTranscript({ providerSessionId, claudeConfigDir: home, cwd })) {
       throw new AgentSessionPreSpawnError(
@@ -90,5 +93,5 @@ export async function claudeLaunchResumesTranscript(
     }
   }
   // Ephemeral runs write no transcript, so a saved leaf starts fresh when no home holds one.
-  return !input.ephemeral
+  return input.leafUuid !== null && !input.ephemeral
 }

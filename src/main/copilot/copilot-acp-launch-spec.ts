@@ -5,6 +5,7 @@ import { directoryAccountBinding } from '../acp/launch/acp-account-binding'
 import { deliverCopilotInstructions } from '../acp/launch/acp-instructions'
 import { loadCopilotSkillRoots } from '../acp/launch/acp-skill-roots'
 import { agentSessionSetupFor } from '../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
+import { deleteEnvKeys } from '../provider-process/provider-process-launch'
 import {
   resumeInvocationFromOptions,
   sessionFileResumeTargetMatches,
@@ -24,6 +25,9 @@ const COPILOT_SESSION_HISTORY: StructuredAgentSessionHistory = {
   resumeTargetMatches: sessionFileResumeTargetMatches
 }
 
+// Allow-all bypasses Ask, and assisted approval prevents Copilot ACP from starting.
+const COPILOT_PERMISSION_ENV = ['COPILOT_ALLOW_ALL', 'COPILOT_ASSISTED_APPROVAL'] as const
+
 // Copilot uses its own sign-in (or gh's), so GH_HOST and enterprise policy carry over unchanged.
 export const COPILOT_LAUNCH_SPEC: AcpLaunchSpec = {
   agent: 'copilot',
@@ -31,10 +35,9 @@ export const COPILOT_LAUNCH_SPEC: AcpLaunchSpec = {
   // No bypass flag; full access approves permission requests individually.
   args: () => ['--acp'],
   env: {},
-  // An inherited allow-all would approve everything while the chat shows Ask.
   scrubEnvironment: (env) => {
-    delete env.COPILOT_ALLOW_ALL
-    return ['COPILOT_ALLOW_ALL']
+    deleteEnvKeys(env, COPILOT_PERMISSION_ENV)
+    return [...COPILOT_PERMISSION_ENV]
   },
   dialect: COPILOT_ACP_DIALECT,
   loginCommand: agentSessionSetupFor('copilot')?.loginCommand ?? [],

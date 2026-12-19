@@ -37,6 +37,8 @@ import {
 } from '../../../../../../shared/workspace-view/workspace-creator-visibility'
 import { createSleepingSweepHiddenCheck } from './sleeping-sweep-visibility'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { readBotListedWorktreeIdentities } from '@/components/bots/use-bot-listed-worktree-identities'
+import { getWorktreeHostIdentity } from '../../../../../../shared/worktree/host-qualified-identity'
 
 export type SidebarWorktreeFilters = ReturnType<typeof useSidebarWorktreeFilters>
 
@@ -134,6 +136,14 @@ export function useSidebarWorktreeFilters() {
     }
     for (const key of activeWorkspaceRowFilterKeys(sidebarWorkspaceRowFilters(state))) {
       REVEAL_WORKSPACE[key](context)
+    }
+    if (
+      state.hideBotCreatedWorkspaces &&
+      readBotListedWorktreeIdentities(state, context.statuses).has(
+        getWorktreeHostIdentity(worktree)
+      )
+    ) {
+      state.setHideBotCreatedWorkspaces(false)
     }
   }, [])
 

@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import type { AgentMcpConfigDialect } from '../../../shared/mcp/agent-mcp-config-entry'
 import { resolveClaudeGlobalConfigFile } from '../../claude/configuration/claude-folder-trust-file'
 import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-profile-paths'
-import { hasCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
+import { resolveCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
 import { copyRecord as record } from '../../../shared/records/as-record'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { openCodeLaunchConfigLocations } from './opencode-mcp-config-locations'
 
 /** The agents whose own MCP config Mio reads, in the order merged rows name them. */
@@ -39,18 +40,18 @@ export type AgentMcpConfigContext = {
   platform: NodeJS.Platform
 }
 
-const envDir = (env: NodeJS.ProcessEnv, name: string): string | undefined =>
-  env[name]?.trim() || undefined
+const envDir = (context: AgentMcpConfigContext, name: string): string | undefined =>
+  readEnvironmentVariable(context.env, name, context.platform)?.trim() || undefined
 
 /** Codex's own home: a CODEX_HOME the user set, never one Mio launched this process with. */
 export function codexSourceHome(context: AgentMcpConfigContext): string {
-  return hasCustomCodexHomeOverride(context.env) && context.env.CODEX_HOME
-    ? context.env.CODEX_HOME.trim()
-    : join(context.homeDir, '.codex')
+  return (
+    resolveCustomCodexHomeOverride(context.env, context.platform) ?? join(context.homeDir, '.codex')
+  )
 }
 
 const xdgConfigHome = (context: AgentMcpConfigContext): string =>
-  envDir(context.env, 'XDG_CONFIG_HOME') ?? join(context.homeDir, '.config')
+  envDir(context, 'XDG_CONFIG_HOME') ?? join(context.homeDir, '.config')
 
 /** Claude's global config file for `configDir` (its default when undefined), as Claude picks it. */
 export async function claudeGlobalConfigFile(
@@ -83,8 +84,8 @@ async function userFiles(agent: McpConfigAgent, context: AgentMcpConfigContext):
     case 'codex':
       return [join(codexSourceHome(context), 'config.toml')]
     case 'opencode': {
-      const dir = envDir(env, 'OPENCODE_CONFIG_DIR') ?? join(xdgConfigHome(context), 'opencode')
-      const explicit = envDir(env, 'OPENCODE_CONFIG')
+      const dir = envDir(context, 'OPENCODE_CONFIG_DIR') ?? join(xdgConfigHome(context), 'opencode')
+      const explicit = envDir(context, 'OPENCODE_CONFIG')
       return [
         join(dir, 'opencode.json'),
         join(dir, 'opencode.jsonc'),
@@ -94,15 +95,17 @@ async function userFiles(agent: McpConfigAgent, context: AgentMcpConfigContext):
     case 'gemini':
       return [join(homeDir, '.gemini', 'settings.json')]
     case 'copilot':
-      return [join(envDir(env, 'COPILOT_HOME') ?? join(homeDir, '.copilot'), 'mcp-config.json')]
+      return [join(envDir(context, 'COPILOT_HOME') ?? join(homeDir, '.copilot'), 'mcp-config.json')]
     case 'pi':
-      return [join(envDir(env, 'PI_CODING_AGENT_DIR') ?? join(homeDir, '.pi', 'agent'), 'mcp.json')]
+      return [
+        join(envDir(context, 'PI_CODING_AGENT_DIR') ?? join(homeDir, '.pi', 'agent'), 'mcp.json')
+      ]
     case 'grok':
-      return [join(envDir(env, 'GROK_HOME') ?? join(homeDir, '.grok'), 'config.toml')]
+      return [join(envDir(context, 'GROK_HOME') ?? join(homeDir, '.grok'), 'config.toml')]
     case 'cursor':
-      return [join(envDir(env, 'CURSOR_CONFIG_DIR') ?? join(homeDir, '.cursor'), 'mcp.json')]
+      return [join(envDir(context, 'CURSOR_CONFIG_DIR') ?? join(homeDir, '.cursor'), 'mcp.json')]
     case 'droid':
-      return [join(envDir(env, 'FACTORY_HOME_OVERRIDE') ?? homeDir, '.factory', 'mcp.json')]
+      return [join(envDir(context, 'FACTORY_HOME_OVERRIDE') ?? homeDir, '.factory', 'mcp.json')]
     case 'amp':
       return [join(xdgConfigHome(context), 'amp', 'settings.json')]
   }

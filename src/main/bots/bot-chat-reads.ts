@@ -15,7 +15,9 @@ export type BotChatReads = {
   /** The items of the turns these group operations opened, keyed by operation. */
   turnItems: (
     sessionId: string,
-    turns: readonly { operationId: string; workerDispatchIds?: readonly string[] }[]
+    turns: readonly { operationId: string; workerDispatchIds?: readonly string[] }[],
+    /** Operations whose latest send was refused before reaching the agent. */
+    neverReached?: Set<string>
   ) => Promise<Map<string, AgentJournalRenderItem[]>>
 }
 
@@ -45,7 +47,7 @@ export function botChatReads(runtime: MioRuntimeService): BotChatReads {
   return {
     messagesSince: async (sessionId, since) =>
       (await window(sessionId, { observedSince: since })).items,
-    turnItems: async (sessionId, turns) => {
+    turnItems: async (sessionId, turns, neverReached) => {
       if (turns.length === 0) {
         return new Map()
       }
@@ -55,7 +57,8 @@ export function botChatReads(runtime: MioRuntimeService): BotChatReads {
           throughAnchoredTurns: true,
           anchorsOnly: true,
           withoutToolOutput: true
-        })
+        }),
+        neverReached
       )
       return new Map(
         turns.map((turn) => [turn.operationId, read(turn.operationId, turn.workerDispatchIds)])

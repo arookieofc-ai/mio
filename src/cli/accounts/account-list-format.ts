@@ -1,9 +1,18 @@
 import type { AntigravityAccountState } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-import type { ManagedDataAccountsState } from '../../shared/agent-accounts/managed-account-types'
+import type {
+  ClaudeMismatchedFolderLogin,
+  ManagedDataAccountsState
+} from '../../shared/agent-accounts/managed-account-types'
 import { getManagedAccountInlineLabel } from '../../shared/agent-accounts/managed-account-display-names'
 
 type AccountsBlock = {
-  accounts: readonly { id: string; email: string; displayName?: string; needsSignIn?: true }[]
+  accounts: readonly {
+    id: string
+    email: string
+    displayName?: string
+    needsSignIn?: true
+    mismatchedLogin?: ClaudeMismatchedFolderLogin
+  }[]
   activeAccountId: string | null
   activeAccountIdsByRuntime?: {
     host: string | null
@@ -36,13 +45,29 @@ export function formatAccountsBlock(label: string, block: AccountsBlock): string
     ...Object.values(block.activeAccountIdsByRuntime?.wsl ?? {})
   ])
   // Why the id: `mio account select --account` needs it when one email signs into several orgs.
-  const lines = block.accounts.map(
-    (account) =>
-      `  ${account.id}  ${getManagedAccountInlineLabel(account)}${activeAccountIds.has(account.id) ? ' (active)' : ''}${
-        account.needsSignIn ? ' (sign in again in Mio Settings > AI Provider Accounts)' : ''
-      }`
-  )
+  const lines = block.accounts.map((account) => {
+    const mismatched = account.mismatchedLogin
+      ? formatMismatchedLogin(account.mismatchedLogin)
+      : null
+    const signInHint = mismatched
+      ? ` (signed in as ${mismatched} instead; sign in again in Mio Settings > AI Provider Accounts)`
+      : account.needsSignIn
+        ? ' (sign in again in Mio Settings > AI Provider Accounts)'
+        : ''
+    return `  ${account.id}  ${getManagedAccountInlineLabel(account)}${
+      activeAccountIds.has(account.id) ? ' (active)' : ''
+    }${signInHint}`
+  })
   return `Managed ${label} accounts (${block.accounts.length}):\n${system}\n${lines.join('\n')}`
+}
+
+function formatMismatchedLogin(login: ClaudeMismatchedFolderLogin): string {
+  const organization =
+    login.organizationName?.trim() ||
+    (login.organizationUuid?.trim()
+      ? `Organization ···${login.organizationUuid.trim().slice(-4)}`
+      : '')
+  return organization ? `${login.email} (${organization})` : login.email
 }
 
 /** Antigravity has no system default: one saved account always owns the native login. */

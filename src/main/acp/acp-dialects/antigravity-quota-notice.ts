@@ -6,7 +6,7 @@ import type { AcpTurnEnding } from './acp-dialect'
 // subscription to increase your limits. Resets in 2h30m0s." The bundle must stay ASCII, so the
 // sign is escaped. Only these leads are agy's: other warning prose naming quota is the model's.
 const QUOTA_NOTICE_LEAD =
-  /^\u26a0 (?:Individual quota reached|You have exhausted your (?:quota|capacity) on this model)\b/
+  /^\u26a0 (?:Individual quota reached|You have exhausted your (?:quota|capacity) on this model|Your AI credits balance is too low to continue)\b/
 // agy's lines are far shorter; a longer chunk is the model's reply.
 const MAX_NOTICE_LENGTH = 2_048
 

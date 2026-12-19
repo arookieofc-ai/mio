@@ -20,6 +20,7 @@ import { findOriginalAiVaultSessionPane } from './ai-vault-original-pane'
 import {
   createLazyAiVaultOriginalPaneIndex,
   findAiVaultSessionLiveStateInIndex,
+  findAiVaultSessionPaneOwnerWorkspaceIdInIndex,
   findOriginalAiVaultSessionPaneInIndex
 } from './ai-vault-original-pane-index'
 import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
@@ -30,6 +31,7 @@ export function useAiVaultOriginalPaneActions(): {
     session: AiVaultSession
   ) => ReturnType<typeof findOriginalAiVaultSessionPane>
   getSessionLiveState: (session: AiVaultSession) => AgentDotState | null
+  getSessionPaneOwnerWorkspaceId: (session: AiVaultSession) => string | null
   isStructuredSessionOpen: (session: AiVaultSession) => boolean
   /** Settles false when the pane is gone and nothing was switched. */
   jumpToOriginalPane: (session: AiVaultSession) => Promise<boolean>
@@ -101,6 +103,12 @@ export function useAiVaultOriginalPaneActions(): {
     [getOriginalPaneIndex]
   )
 
+  const getSessionPaneOwnerWorkspaceId = useCallback(
+    (session: AiVaultSession) =>
+      findAiVaultSessionPaneOwnerWorkspaceIdInIndex(getOriginalPaneIndex(), session),
+    [getOriginalPaneIndex]
+  )
+
   const jumpToOriginalPane = useCallback(
     async function jumpToOriginalPane(session: AiVaultSession): Promise<boolean> {
       if (session.structuredSession && isStructuredSessionOpen(session)) {
@@ -149,6 +157,7 @@ export function useAiVaultOriginalPaneActions(): {
   return {
     getOriginalPaneTarget,
     getSessionLiveState,
+    getSessionPaneOwnerWorkspaceId,
     isStructuredSessionOpen,
     jumpToOriginalPane,
     jumpToWorktree

@@ -22,6 +22,7 @@ import { activePaneIsCoveredByNativeChat } from '../../chat/native-chat-covered-
 
 type UseTerminalPaneGlobalEffectsArgs = {
   tabId: string
+  worktreeId?: string
   cwd?: string
   isActive: boolean
   isVisible: boolean
@@ -43,6 +44,7 @@ type UseTerminalPaneGlobalEffectsArgs = {
 
 export function useTerminalPaneGlobalEffects({
   tabId,
+  worktreeId,
   isActive,
   isVisible,
   isChatViewMode = false,
@@ -214,5 +216,5 @@ export function useTerminalPaneGlobalEffects({
 
   useTerminalProgrammaticPasteEvent({ tabId, managerRef, paneTransportsRef })
 
-  useTerminalDictationInsertEvent({ isActiveRef, managerRef, paneTransportsRef, tabId })
+  useTerminalDictationInsertEvent({ isActiveRef, managerRef, paneTransportsRef, tabId, worktreeId })
 }

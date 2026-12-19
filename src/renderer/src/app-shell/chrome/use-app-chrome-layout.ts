@@ -167,7 +167,7 @@ export function useAppChromeLayout() {
     islands,
     headerOverTools,
     creationLayoutActive,
-    hasActiveWorktree,
+    showLanding: activeView === 'terminal' && !hasActiveWorktree && !creationLayoutActive,
     isFullScreen,
     leftSidebarStyle,
     leftTitlebarChromeLayout,

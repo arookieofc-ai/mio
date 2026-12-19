@@ -20,6 +20,14 @@ export class WslDistroNotRunningError extends Error {
   }
 }
 
+/** A confirmed running-list read omitted the distro after a possible stop: a proven stop. */
+export class WslDistroConfirmedStoppedError extends WslDistroNotRunningError {
+  constructor(distro: string) {
+    super(distro)
+    this.name = 'WslDistroConfirmedStoppedError'
+  }
+}
+
 /** A no-boot gate couldn't read WSL's running list: nothing was started, and the verdict is open. */
 export class WslDistroUnverifiableConnectError extends Error {
   constructor(distro: string) {

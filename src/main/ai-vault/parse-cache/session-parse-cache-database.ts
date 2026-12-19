@@ -1,4 +1,9 @@
 import { isRecord } from '../../../shared/validation/is-record'
+import {
+  CLAUDE_PROJECT_CWD_REVISION,
+  claudeProjectBuckets,
+  claudeTranscriptBucketName
+} from '../scanners/claude/claude-project-dir-encoding'
 import { startSpan } from '../../observability/tracer'
 // Scanner-owned per-transcript rows persist changes without rewriting or capping the full working set.
 import { isSqliteCorruption } from '../../sqlite/sqlite-read-failure'
@@ -51,6 +56,15 @@ CREATE INDEX IF NOT EXISTS rows_seen_at ON rows(seen_at);
 const PRIVATE_DIRECTORY_MODE = 0o700
 // A ~2.3 KB row fills most of a 4 KB page; 8 KB pages fit three.
 const PAGE_SIZE = 8192
+
+// Keep dependency metadata in the existing sidecar JSON. Older readers see no sidecar for revision-only rows.
+function serializeSessionDependencies(entry: PersistedSessionParseCacheEntry): string | null {
+  const { sidecar, contentRevision } = entry
+  if (contentRevision !== undefined) {
+    return JSON.stringify({ sidecar, contentRevision })
+  }
+  return sidecar === undefined ? null : JSON.stringify(sidecar)
+}
 
 export class SessionParseCacheDatabase {
   private db: SyncDatabase | null
@@ -128,7 +142,7 @@ export class SessionParseCacheDatabase {
             entry.mtimeMs,
             entry.sizeBytes,
             entry.platform,
-            entry.sidecar === undefined ? null : JSON.stringify(entry.sidecar),
+            serializeSessionDependencies(entry),
             JSON.stringify(entry.session),
             JSON.stringify(entry.skippedRecords ?? []),
             seenAt
@@ -264,6 +278,7 @@ export function parsePersistedSessionParseCacheRow(
     return null
   }
   const sidecar = parsePersistedSidecar(entry.sidecar)
+  const contentRevision = isRecord(entry.sidecar) ? entry.sidecar.contentRevision : undefined
   const skippedRecords: SkippedTranscriptRecord[] = []
   if (entry.skippedRecords !== undefined) {
     if (!Array.isArray(entry.skippedRecords)) {
@@ -287,11 +302,26 @@ export function parsePersistedSessionParseCacheRow(
       })
     }
   }
+  // A previous build may have replaced a repaired row with its original working directory.
+  if (
+    session?.agent === 'claude' &&
+    contentRevision !== CLAUDE_PROJECT_CWD_REVISION &&
+    typeof session.cwd === 'string' &&
+    /\.jsonl$/i.test(path)
+  ) {
+    const bucket = claudeTranscriptBucketName(path)
+    if (bucket && !claudeProjectBuckets(session.cwd).has(bucket)) {
+      return null
+    }
+  }
   return [
     path,
     {
       mtimeMs,
       sizeBytes,
+      ...(typeof contentRevision === 'number' && Number.isSafeInteger(contentRevision)
+        ? { contentRevision }
+        : {}),
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only ever compared for equality with process.platform, so an unknown value is a miss, not a misuse.
       platform: platform as NodeJS.Platform,
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: written only from AiVaultSession values by this build or one with the same schema version; a semantics change bumps the version and drops the rows.

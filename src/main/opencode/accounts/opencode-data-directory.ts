@@ -1,26 +1,30 @@
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 
 export function resolveOpenCodeDataDirectory(
   environment: NodeJS.ProcessEnv = process.env,
-  homeDirectory = homedir()
+  homeDirectory = readEnvironmentVariable(
+    environment,
+    process.platform === 'win32' ? 'USERPROFILE' : 'HOME'
+  ) || homedir()
 ): string {
-  const xdgDataHome = environment.XDG_DATA_HOME?.trim()
+  const xdgDataHome = readEnvironmentVariable(environment, 'XDG_DATA_HOME')?.trim()
   return join(xdgDataHome || join(homeDirectory, '.local', 'share'), 'opencode')
 }
 
 export function resolveOpenCodeStorageDirectory(
   environment: NodeJS.ProcessEnv = process.env,
-  homeDirectory = homedir()
+  homeDirectory?: string
 ): string {
   return join(resolveOpenCodeDataDirectory(environment, homeDirectory), 'storage')
 }
 
 export function resolveOpenCodeDatabasePath(
   environment: NodeJS.ProcessEnv = process.env,
-  homeDirectory = homedir()
+  homeDirectory?: string
 ): string | null {
-  const selection = environment.OPENCODE_DB?.trim()
+  const selection = readEnvironmentVariable(environment, 'OPENCODE_DB')?.trim()
   if (selection === ':memory:') {
     return null
   }

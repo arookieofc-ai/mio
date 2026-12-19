@@ -48,6 +48,7 @@ export function harness(initial: string | null = credential('a'), { keychain = f
   let native = initial
   let revision = 0
   let signInHeld = false
+  let driftingAccounts = new Set<string>()
   let vault: AntigravityAccountVault = { accounts: [], selectedAccountId: null }
   const store: AntigravityAccountStore = {
     read: vi.fn(async () => structuredClone(vault)),
@@ -84,11 +85,16 @@ export function harness(initial: string | null = credential('a'), { keychain = f
     backend,
     lookupIdentity,
     service: new AntigravityAccountService(store, backend, Date.now, lookupIdentity, {
-      signInHoldsLogin: () => signInHeld
+      signInHoldsLogin: () => signInHeld,
+      mayHaveDrifted: (id) => driftingAccounts.has(id),
+      onLoginObserved: (id) => {
+        driftingAccounts = new Set([...driftingAccounts].filter((x) => x === id))
+      }
     }),
     setSignInHeld: (held: boolean) => {
       signInHeld = held
     },
+    setDriftingAccounts: (ids: Iterable<string>) => void (driftingAccounts = new Set(ids)),
     setNative: (contents: string | null) => {
       native = contents
       revision++

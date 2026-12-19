@@ -31,12 +31,15 @@ import {
 } from './electron-sidecar-tab-registry'
 import {
   projectSidecarSessionTabs,
-  publishSidecarCreatedTab,
   publishSidecarSwitchedTab,
   retireSidecarPages,
-  SIDECAR_CREATE_STRIPPED_KEYS,
   syncSidecarTabMetadata
 } from './electron-sidecar-session-tabs'
+import {
+  closeSavedTabWithoutSidecarPage,
+  ElectronSidecarTabOpens,
+  prepareSidecarCreateParams
+} from './electron-sidecar-tab-create'
 import * as SidecarResults from './electron-sidecar-result-schemas'
 import {
   electronSidecarRuntimeMethodName,
@@ -47,6 +50,7 @@ export class ElectronServeBrowserProcess {
   private child: ReturnType<typeof spawnProcess> | null = null
   private metadata: RuntimeMetadata | null = null
   private readonly tabs = new ElectronSidecarTabRegistry()
+  private readonly tabOpens = new ElectronSidecarTabOpens()
   private readonly hosts = new Set<RuntimeBrowserCommandHost>()
   private sidecarCapabilities: readonly string[] = []
   private sidecarProfile: ElectronSidecarProfile | null = null
@@ -187,19 +191,14 @@ export class ElectronServeBrowserProcess {
     const requestedIndex = typeof original.index === 'number' ? original.index : undefined
     let targetPage: ElectronSidecarPage | undefined
     let rpcMethod = electronSidecarRuntimeMethodName(method)
-    if (method === 'browserTabCreate') {
-      if (requestedPageId) {
-        const existing = this.tabs.find(requestedPageId)
-        if (existing) {
-          this.tabs.require(requestedPageId, worktreeId)
-          return { browserPageId: requestedPageId }
-        }
-        // Sidecars mint their own IDs; adopt the caller’s provisional ID after creation.
-        delete params.page
-      }
-      // Sidecar has no layout or paired desktops; open directly as an offscreen server page.
-      params.placement = { kind: 'server' }
-      SIDECAR_CREATE_STRIPPED_KEYS.forEach((key) => delete params[key])
+    const answered =
+      method === 'browserTabCreate'
+        ? prepareSidecarCreateParams(params, this.tabs, requestedPageId, worktreeId)
+        : method === 'browserTabClose' && requestedPageId
+          ? closeSavedTabWithoutSidecarPage(host, this.tabs, worktreeId, requestedPageId)
+          : null
+    if (answered) {
+      return answered
     }
 
     if (method === 'browserTabCurrent' && worktreeId) {
@@ -226,40 +225,43 @@ export class ElectronServeBrowserProcess {
       params.page = targetPage.sidecarPageId
     }
 
-    let result: unknown
-    try {
-      result = await this.request(
-        metadata,
-        rpcMethod,
-        params,
-        method === 'browserWait' ? browserWaitRequestTimeoutMs(params.timeout) : undefined
-      )
-    } catch (error) {
-      if (
-        targetPage &&
-        error instanceof BrowserError &&
-        (error.code === 'browser_tab_not_found' || error.code === 'browser_tab_closed')
-      ) {
-        this.retirePage(host, targetPage)
+    const send = async (): Promise<unknown> => {
+      try {
+        return await this.request(
+          metadata,
+          rpcMethod,
+          params,
+          method === 'browserWait' ? browserWaitRequestTimeoutMs(params.timeout) : undefined
+        )
+      } catch (error) {
+        if (
+          targetPage &&
+          error instanceof BrowserError &&
+          (error.code === 'browser_tab_not_found' || error.code === 'browser_tab_closed')
+        ) {
+          this.retirePage(host, targetPage)
+        }
+        // The sidecar named its own page id, which the caller's --page can't use.
+        const mismatch =
+          error instanceof BrowserError
+            ? BrowserExpectedUrlMismatch.safeParse(this.tabs.rewriteResult(error.data))
+            : null
+        throw mismatch?.success ? browserExpectedUrlMismatchError(mismatch.data) : error
       }
-      // The sidecar named its own page id, which the caller's --page can't use.
-      const mismatch =
-        error instanceof BrowserError
-          ? BrowserExpectedUrlMismatch.safeParse(this.tabs.rewriteResult(error.data))
-          : null
-      throw mismatch?.success ? browserExpectedUrlMismatchError(mismatch.data) : error
     }
     if (method === 'browserTabCreate') {
-      const created = SidecarResults.BrowserPageResult.parse(result)
-      const page = this.tabs.register(created.browserPageId, requestedPageId, worktreeId, {
-        ...(typeof original.url === 'string' ? { url: original.url } : {}),
-        ...(typeof original.profileId === 'string' ? { profileId: original.profileId } : {})
+      return this.tabOpens.create({
+        host,
+        tabs: this.tabs,
+        worktreeId,
+        requestedPageId,
+        original,
+        rawCaller: args[1],
+        send,
+        close: (page) => this.request(metadata, 'browser.tabClose', { page })
       })
-      if (worktreeId) {
-        await publishSidecarCreatedTab(host, worktreeId, page.publicPageId, original, args[1])
-      }
-      return { ...created, browserPageId: page.publicPageId }
     }
+    const result = await send()
     if (method === 'browserTabList') {
       const listed = SidecarResults.BrowserTabListResult.parse(result)
       const tabs = this.tabs.reconcileTabs(listed.tabs, worktreeId, {

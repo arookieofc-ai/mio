@@ -79,9 +79,10 @@ const stylesSheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm
   },
+  // A step like any other: the agent's words are the only black text in a turn.
   label: {
     flexShrink: 1,
-    color: colors.textPrimary
+    color: colors.textSecondary
   },
   status: {
     marginLeft: 'auto',

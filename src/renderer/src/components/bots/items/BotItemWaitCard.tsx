@@ -1,8 +1,9 @@
 // What a Waiting item waits on, in Activity where the move to Waiting is: the Needs you card's calm
 // sibling, on the comment card's surface with no tag and nothing to answer. Once the item moves on,
-// that move reads as a plain line again.
+// that move reads as a plain line again. Its text is Markdown, so an item it waits on opens from its link.
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatMessageTimestamp } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
+import { BotItemMarkdown } from './BotItemMarkdown'
 import { BotItemStatusIcon } from './BotItemStatusIcon'
 
 export function BotItemWaitCard({ text, at }: { text: string; at: number }): React.JSX.Element {
@@ -29,9 +30,7 @@ export function BotItemWaitCard({ text, at }: { text: string; at: number }): Rea
             className="ml-auto shrink-0 text-2xs text-muted-foreground"
           />
         </div>
-        <p className="min-w-0 pl-7 text-[13px] leading-[19px] text-foreground [overflow-wrap:anywhere]">
-          {text}
-        </p>
+        <BotItemMarkdown text={text} className="min-w-0 pl-7 [overflow-wrap:anywhere]" />
       </div>
     </div>
   )

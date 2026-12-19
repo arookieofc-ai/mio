@@ -1,5 +1,6 @@
 import {
   getMiodSshDeployment,
+  isWslHostRuntimeEnvironment,
   type PublicKnownRuntimeEnvironment
 } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 
@@ -33,7 +34,30 @@ function sameRegistration(
   if (before && after && !before.miodDeployment && !after.miodDeployment) {
     return Boolean(before.hostKeyFingerprint && after.hostKeyFingerprint)
   }
-  // Why SSH only: a WSL deployment takes the stricter re-pair path until its host identity lands.
+  if (
+    (before && isWslHostRuntimeEnvironment(before)) ||
+    (after && isWslHostRuntimeEnvironment(after))
+  ) {
+    if (
+      !(before && isWslHostRuntimeEnvironment(before)) ||
+      !(after && isWslHostRuntimeEnvironment(after))
+    ) {
+      return false
+    }
+    if (
+      before.miodDeployment.distro.trim().toLowerCase() !==
+      after.miodDeployment.distro.trim().toLowerCase()
+    ) {
+      return false
+    }
+    const beforeDistroId = before.miodDeployment.distroId
+    const afterDistroId = after.miodDeployment.distroId
+    return (
+      beforeDistroId === undefined ||
+      afterDistroId === undefined ||
+      beforeDistroId === afterDistroId
+    )
+  }
   const left = before && getMiodSshDeployment(before)
   const right = after && getMiodSshDeployment(after)
   return Boolean(

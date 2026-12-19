@@ -10,7 +10,7 @@ import { createDevMioCloudSession } from './profile-cloud-dev-auth'
 type DevCreateProfileResult =
   | {
       status: 'created'
-      list: ReturnType<typeof createCloudLinkedMioProfileRecord>
+      list: Awaited<ReturnType<typeof createCloudLinkedMioProfileRecord>>
     }
   | { status: 'reconnect-required' }
 
@@ -30,17 +30,23 @@ export function connectDevMioCloudProfile(
   return linkMioProfileToCloud(active.profile.id, session.cloud, userDataPath)
 }
 
-export function createDevCloudLinkedMioProfile(
+export async function createDevCloudLinkedMioProfile(
   active: ActiveMioProfileState,
   userDataPath: string,
-  args: CreateCloudLinkedMioProfileArgs
-): DevCreateProfileResult {
+  args: CreateCloudLinkedMioProfileArgs,
+  initialize?: (profileId: string) => void | Promise<void>
+): Promise<DevCreateProfileResult> {
   if (readCloudSession(active.profile.id, userDataPath).status !== 'found') {
     return { status: 'reconnect-required' }
   }
   const session = createDevMioCloudSession({ orgId: args.orgId })
-  const list = createCloudLinkedMioProfileRecord(session.cloud, { name: args.name }, userDataPath)
-  signInCloudSession(list.profile.id, userDataPath, session)
+  const list = await createCloudLinkedMioProfileRecord(
+    session.cloud,
+    { name: args.name },
+    userDataPath,
+    (profileId) => signInCloudSession(profileId, userDataPath, session),
+    initialize
+  )
   return { status: 'created', list }
 }
 
