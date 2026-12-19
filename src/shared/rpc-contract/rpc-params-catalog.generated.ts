@@ -1250,6 +1250,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'plugins.shotReplay': Schema166.PluginShotReplayParams,
   'plugins.uninstall': Schema166.PluginUninstallParams,
   'plugins.update': Schema166.PluginUpdateParams,
+  'preflight.agentModels': Schema167.PreflightAgentModels,
   'preflight.check': Schema167.PreflightCheck,
   'preflight.detectAgents': Schema167.PreflightProjectAgentDetection,
   'preflight.detectRemoteAgents': Schema167.PreflightDetectRemoteAgents,
