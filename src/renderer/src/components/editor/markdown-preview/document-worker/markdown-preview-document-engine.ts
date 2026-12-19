@@ -1,10 +1,14 @@
 import type { Root } from 'hast'
 import { yieldToEventLoop } from '../../../../../../shared/concurrency/event-loop-yield'
-import { trimBoundedCollection } from '../../../../../../shared/collections/bounded-collection'
+import {
+  refreshMapEntry,
+  setBoundedMapEntry
+} from '../../../../../../shared/collections/bounded-collection'
 import { isClipboardTextByteLengthOverLimit } from '../../../../../../shared/clipboard/clipboard-text'
+import { buildLocaleLowercaseIndex } from '../../../../../../shared/locale-lowercase-index'
 import '../search/markdown-preview-search'
 import {
-  findTextMatchRanges,
+  scanTextMatches,
   isTextSearchQueryTooLarge as isMarkdownPreviewSearchQueryTooLarge
 } from '../../../../lib/text-search/text-match-ranges'
 import {
@@ -58,7 +62,7 @@ function collectTextNodes(node: Root | Root['children'][number], values: string[
 
 export class MarkdownPreviewDocumentEngine {
   private tree: Root | null = null
-  private readonly cache = new Map<number, MarkdownPreviewRenderedBlock>()
+  private readonly cache = new Map<number, { block: MarkdownPreviewRenderedBlock; count: number }>()
   private readonly searchText = new Map<number, string[]>()
   private searchTextBytes = 0
   private searchTextNodes = 0
@@ -81,17 +85,16 @@ export class MarkdownPreviewDocumentEngine {
     return document
   }
 
-  private render(index: number): MarkdownPreviewRenderedBlock {
-    const existing = this.cache.get(index)
+  private render(index: number) {
+    const existing = refreshMapEntry(this.cache, index)
     if (existing) {
-      this.cache.delete(index)
-      this.cache.set(index, existing)
       return existing
     }
     const block = this.compile(index)
-    this.cache.set(index, block)
-    trimBoundedCollection(this.cache, 64)
-    return block
+    const count = countMarkdownPreviewNodes(block.tree, MARKDOWN_PREVIEW_VIEWPORT_MAX_NODES)
+    const entry = { block, count }
+    setBoundedMapEntry(this.cache, index, entry, 64)
+    return entry
   }
 
   private compile(index: number): MarkdownPreviewRenderedBlock {
@@ -120,12 +123,13 @@ export class MarkdownPreviewDocumentEngine {
     if (!isMarkdownPreviewBlockTooLarge(source)) {
       collectTextNodes(
         markdownPreviewBlockHasMath(source)
-          ? (this.cache.get(index) ?? this.compile(index)).tree
+          ? (this.cache.get(index)?.block ?? this.compile(index)).tree
           : source,
         values
       )
     }
-    const bytes = values.reduce((total, value) => total + value.length * 2, 0)
+    const normalizedValues = values.map((value) => buildLocaleLowercaseIndex(value).text)
+    const bytes = normalizedValues.reduce((total, value) => total + value.length * 2, 0)
     if (
       this.searchTextBytes + bytes > MARKDOWN_PREVIEW_SEARCH_TEXT_MAX_BYTES ||
       this.searchTextNodes + values.length > MARKDOWN_PREVIEW_SEARCH_TEXT_MAX_NODES
@@ -133,10 +137,10 @@ export class MarkdownPreviewDocumentEngine {
       this.searchIndexFailed = true
       throw new Error('Document exceeds the preview search limit.')
     }
-    this.searchText.set(index, values)
+    this.searchText.set(index, normalizedValues)
     this.searchTextBytes += bytes
     this.searchTextNodes += values.length
-    return values
+    return normalizedValues
   }
 
   cancelSearch(): void {
@@ -155,8 +159,7 @@ export class MarkdownPreviewDocumentEngine {
     }
     let remaining = MARKDOWN_PREVIEW_VIEWPORT_MAX_NODES
     return [...new Set(indices)].map((index) => {
-      const block = this.render(index)
-      const count = countMarkdownPreviewNodes(block.tree, remaining)
+      const { block, count } = this.render(index)
       if (count > remaining) {
         return { index, tree: { type: 'root' as const, children: [] }, oversized: true }
       }
@@ -176,6 +179,7 @@ export class MarkdownPreviewDocumentEngine {
     if (this.searchIndexFailed) {
       throw new Error('Document exceeds the preview search limit.')
     }
+    const normalizedQuery = buildLocaleLowercaseIndex(query).text
     for (let blockIndex = 0; blockIndex < (this.tree?.children.length ?? 0); blockIndex += 1) {
       if (revision !== this.searchRevision) {
         return null
@@ -183,11 +187,13 @@ export class MarkdownPreviewDocumentEngine {
       const values = this.searchableText(blockIndex)
       let occurrence = 0
       for (const value of values) {
-        for (const _range of findTextMatchRanges(value, query)) {
-          if (matches.length >= MARKDOWN_PREVIEW_MAX_SEARCH_MATCHES) {
-            return { matches, truncated: true }
-          }
+        const remainingMatches = MARKDOWN_PREVIEW_MAX_SEARCH_MATCHES - matches.length
+        const count = scanTextMatches(value, normalizedQuery, undefined, remainingMatches + 1)
+        for (let match = 0; match < Math.min(count, remainingMatches); match += 1) {
           matches.push({ block: blockIndex, occurrence: occurrence++ })
+        }
+        if (count > remainingMatches) {
+          return { matches, truncated: true }
         }
       }
       if (blockIndex % 16 === 15) {

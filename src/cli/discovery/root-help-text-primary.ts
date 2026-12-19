@@ -164,6 +164,7 @@ export const ROOT_HELP_TEXT_PRIMARY = [
   '  file open                 Open a file as a tab, view stays put (--focus brings you to it)',
   '  file diff                 Open a file diff as a tab, view stays put (--focus brings you to it)',
   '  file open-changed         Open changed files as tabs, view stays put (--focus brings you there)',
+  '  file semantic             Find project files by meaning with a local model',
   '',
   'Terminals:',
   '  terminal list             List live Mio-managed terminals',

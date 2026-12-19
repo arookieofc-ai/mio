@@ -1,6 +1,6 @@
 import { combinedDiffViewportAttributes, combinedDiffRowAttributes } from './combined-diff-viewport'
 import type React from 'react'
-import { useMemo } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { joinGitFilePath } from '@/lib/path'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
@@ -13,6 +13,8 @@ import { canOpenDiffSectionPreviewToSide } from '../../diff/sections/diff-sectio
 import type { DiffSection } from '../../diff/sections/diff-section-types'
 import type { CombinedDiffScrollThumb } from './use-combined-diff-scrollbar'
 import { useTranslate } from '@/i18n/use-translate'
+
+const MemoizedDiffSectionItem = memo(DiffSectionItem)
 
 export function CombinedDiffSectionList({
   activeGroupId,
@@ -82,6 +84,23 @@ export function CombinedDiffSectionList({
     }
     return counts
   }, [diffCommentsForWorktree])
+  const renderHeaderTrailingContent = useCallback(
+    (section: DiffSection) => {
+      const fileNoteCount = commentCountByFilePath.get(section.path) ?? 0
+      return fileNoteCount > 0 ? (
+        <DiffNotesSendMenu
+          owner={commentOwner}
+          worktreeId={file.worktreeId}
+          groupId={activeGroupId ?? file.worktreeId}
+          comments={diffCommentsForWorktree}
+          filePath={section.path}
+          showFileScope
+          triggerClassName="p-0.5 can-hover:opacity-0 group-hover:opacity-100"
+        />
+      ) : null
+    },
+    [activeGroupId, commentCountByFilePath, commentOwner, diffCommentsForWorktree, file.worktreeId]
+  )
   return (
     <div className="relative min-w-0 flex-1">
       <div
@@ -110,7 +129,7 @@ export function CombinedDiffSectionList({
                 // Position with top: transforms create containing blocks that make sticky headers jump.
                 style={{ top: `${virtualItem.start}px` }}
               >
-                <DiffSectionItem
+                <MemoizedDiffSectionItem
                   section={section}
                   index={virtualItem.index}
                   isBranchMode={isBranchMode}
@@ -148,20 +167,7 @@ export function CombinedDiffSectionList({
                   setSections={setSections}
                   modifiedEditorsRef={modifiedEditorsRef}
                   handleSectionSaveRef={handleSectionSaveRef}
-                  renderHeaderTrailingContent={(section) => {
-                    const fileNoteCount = commentCountByFilePath.get(section.path) ?? 0
-                    return fileNoteCount > 0 ? (
-                      <DiffNotesSendMenu
-                        owner={commentOwner}
-                        worktreeId={file.worktreeId}
-                        groupId={activeGroupId ?? file.worktreeId}
-                        comments={diffCommentsForWorktree}
-                        filePath={section.path}
-                        showFileScope
-                        triggerClassName="p-0.5 can-hover:opacity-0 group-hover:opacity-100"
-                      />
-                    ) : null
-                  }}
+                  renderHeaderTrailingContent={renderHeaderTrailingContent}
                 />
               </div>
             )

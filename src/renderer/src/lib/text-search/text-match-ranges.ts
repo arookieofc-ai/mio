@@ -37,21 +37,37 @@ export function findTextMatchRanges(
   return ranges.filter((range) => isWholeWordMatch(text, range.start, range.end))
 }
 
+export function scanTextMatches(
+  text: string,
+  query: string,
+  visit?: (start: number, end: number) => void,
+  maxMatches = Infinity
+): number {
+  let count = 0
+  let searchStart = 0
+  if (!query) {
+    return 0
+  }
+  while (searchStart <= text.length - query.length && count < maxMatches) {
+    const start = text.indexOf(query, searchStart)
+    if (start === -1) {
+      break
+    }
+    searchStart = start + query.length
+    visit?.(start, searchStart)
+    count++
+  }
+  return count
+}
+
 function findCaseSensitiveMatchRanges(
   text: string,
   query: string
 ): { start: number; end: number }[] {
   const matches: { start: number; end: number }[] = []
-  let searchStart = 0
-
-  while (searchStart <= text.length - query.length) {
-    const matchStart = text.indexOf(query, searchStart)
-    if (matchStart === -1) {
-      break
-    }
-    matches.push({ start: matchStart, end: matchStart + query.length })
-    searchStart = matchStart + query.length
-  }
+  scanTextMatches(text, query, (start, end) => {
+    matches.push({ start, end })
+  })
 
   return matches
 }
@@ -63,22 +79,12 @@ function findCaseInsensitiveMatchRanges(
   const normalizedText = buildLocaleLowercaseIndex(text)
   const normalizedQuery = buildLocaleLowercaseIndex(query).text
   const matches: { start: number; end: number }[] = []
-  let searchStart = 0
-
-  while (searchStart <= normalizedText.text.length - normalizedQuery.length) {
-    const matchStart = normalizedText.text.indexOf(normalizedQuery, searchStart)
-    if (matchStart === -1) {
-      break
-    }
-
-    const matchEnd = matchStart + normalizedQuery.length
+  scanTextMatches(normalizedText.text, normalizedQuery, (matchStart, matchEnd) => {
     matches.push({
       start: normalizedText.originalStartByNormalizedOffset?.[matchStart] ?? matchStart,
       end: normalizedText.originalEndByNormalizedOffset?.[matchEnd - 1] ?? matchEnd
     })
-    // Advance at least one even if future locale normalization yields an empty query.
-    searchStart = matchEnd + (normalizedQuery.length === 0 ? 1 : 0)
-  }
+  })
 
   return matches
 }
