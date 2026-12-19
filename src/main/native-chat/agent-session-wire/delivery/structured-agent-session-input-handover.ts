@@ -40,7 +40,7 @@ export async function beginStructuredAgentSessionInputHandover(
   sessionId: string,
   session: StructuredAgentSessionHostSession,
   awaitedChild: StructuredAgentSessionProviderChild,
-  next: AgentJournalSubmission,
+  next: AgentJournalSubmission & { liveTurnId?: string },
   isDisposed: () => boolean
 ): Promise<StructuredAgentSessionPendingHandover | null> {
   let binding = awaitedChild

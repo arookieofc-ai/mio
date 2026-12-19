@@ -1,3 +1,4 @@
+import { assertLiveInputTurn } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-input'
 import { randomUUID } from 'node:crypto'
 import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { claudePromptUuidForSubmission } from '../lifecycle/claude-structured-session-id'
@@ -131,6 +132,7 @@ export async function dispatchClaudeTurn(
   input: {
     sessionId?: string
     clientMessageId?: string
+    liveTurnId?: string
     body: AgentJournalMessageItem
     requestedAt?: number
     sentUuid?: string
@@ -183,9 +185,14 @@ export async function dispatchClaudeTurn(
     parent_tool_use_id: null,
     session_id: session.providerSessionId
   }
+  const checkTarget = () => {
+    const turn = session.translator
+    assertLiveInputTurn(input.liveTurnId, turn?.openTurnHasInputWork ? turn.currentTurnId : null)
+  }
   const pending = { replay: beforeDispatch ? undefined : arm() }
   const authorize = beforeDispatch
     ? async () => {
+        checkTarget()
         const { steers } = await beforeDispatch()
         // `now` ends the running step at once; its open turn carries on with this message.
         if (steers) {
@@ -195,6 +202,7 @@ export async function dispatchClaudeTurn(
           if (session.dispatchWaiters.length >= MAX_ACTIVE_DISPATCH_WAITERS) {
             throw claudeUnwrittenUserMessageError(new Error(DISPATCH_REJECTED_QUEUE_FULL))
           }
+          checkTarget()
           pending.replay = arm()
           if (message.priority === 'now') {
             pending.replay.waiter.steers = true

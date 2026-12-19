@@ -23,6 +23,7 @@ import { CodexManagedHomeLifecycle } from './managed-homes/codex-managed-home-li
 import { CodexResetCreditCoordinator } from './reset-credits/codex-reset-credit-coordinator'
 import { CodexAccountSelection } from './account-management/codex-account-selection'
 import { CodexAccountRegistration } from './account-management/codex-account-registration'
+import { readCodexTerminalSwitchAccounts } from './codex-terminal-account-switch'
 import type {
   CodexAccountAddTarget,
   CodexAccountReauthenticateOptions,
@@ -138,9 +139,7 @@ export class CodexAccountService {
   }
 
   /** Expose runtime-home status without preparing a launch home. */
-  get runtimeHomeService(): CodexRuntimeHomeService {
-    return this.runtimeHome
-  }
+  runtimeHomeService = this.runtimeHome
 
   private serializeMutation<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(fn, fn)
@@ -148,8 +147,17 @@ export class CodexAccountService {
     return next
   }
 
-  listAccounts(): Promise<CodexRateLimitAccountsState> {
-    return this.selection.list()
+  listAccounts = (): Promise<CodexRateLimitAccountsState> => this.selection.list()
+
+  terminalSwitchAccounts = (): Promise<CodexRateLimitAccountsState> =>
+    readCodexTerminalSwitchAccounts(this.selection, this.managedHomePaths, this.identity)
+
+  async selectForTerminal(accountId: string, current: () => boolean): Promise<void> {
+    await this.serializeMutation(async () => {
+      if (current()) {
+        await this.selection.select(accountId, { runtime: 'host' })
+      }
+    })
   }
 
   async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {

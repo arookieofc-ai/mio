@@ -16,9 +16,11 @@ import type {
   AntigravityAccountSelectionChange
 } from '../../../../shared/agent-accounts/antigravity/antigravity-account-types'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
-
-/** No saved account was selected as the terminal started, so agy ran on the login it held. */
-const NO_ACCOUNT = ''
+import {
+  forgetAntigravityTerminalAccount,
+  resolveAntigravityTerminalAccount,
+  type AntigravityTerminalAccountNote
+} from './antigravity-terminal-account-note'
 
 type AgyTerminal = {
   pty: RuntimePtyWorktreeRecord
@@ -29,8 +31,6 @@ type AgyTerminal = {
 }
 
 /** The account one agy invocation runs on, and the conversation that invocation reported. */
-type AgyTerminalNote = { account: string; conversationId: string | null }
-
 export type AntigravityHostSwitch = {
   from: string | null
   to: string
@@ -53,7 +53,7 @@ export type AntigravityUnheldTerminalsMove = {
  *  rest, and all of them when it has no window. */
 export abstract class MioRuntimeWithAntigravityRunningPaneAccountMove extends MioRuntimeWithClaudeRunningPaneAccountMove {
   /** The account each live agy terminal runs on, noted at every switch its invocation outlived. */
-  private readonly agyTerminalNotes = new Map<string, AgyTerminalNote>()
+  private readonly agyTerminalNotes = new Map<string, AntigravityTerminalAccountNote>()
   private agyPanePlans: Promise<unknown> = Promise.resolve()
   private agyPaneRestarts: Promise<unknown> = Promise.resolve()
   /** The last switch that left terminals here running under Ask, for its answer. */
@@ -81,7 +81,7 @@ export abstract class MioRuntimeWithAntigravityRunningPaneAccountMove extends Mi
         (terminal) => ptyIds.has(terminal.pty.ptyId) && terminal.account !== move.accountId
       )
       return this.moveAgyTerminals(off, {
-        from: move.previousAccountId ?? NO_ACCOUNT,
+        from: move.previousAccountId ?? '',
         to: move.accountId,
         policy: move.runningSessions,
         ptyIds
@@ -108,7 +108,7 @@ export abstract class MioRuntimeWithAntigravityRunningPaneAccountMove extends Mi
   /** The terminal's command finished or the terminal exited: a later agy there launches on the
    *  account selected then. */
   protected forgetAgyInvocation(ptyId: string): void {
-    this.agyTerminalNotes.delete(ptyId)
+    forgetAntigravityTerminalAccount(ptyId, this.agyTerminalNotes)
   }
 
   /** One plan at a time, in switch order; a failed plan never fails the switch, already saved. */
@@ -125,13 +125,13 @@ export abstract class MioRuntimeWithAntigravityRunningPaneAccountMove extends Mi
     change: AntigravityHostSwitch
   ): Promise<Pick<AntigravityAccountSelectResult, 'runningTerminals' | 'runningSessions'>> {
     this.askedAgyMove = undefined
-    const from = change.from ?? NO_ACCOUNT
+    const from = change.from ?? ''
     const off = (await this.listAgyTerminals(from)).filter(
       (terminal) => terminal.account !== change.to
     )
     const accountEmails: Record<string, string> = {}
     for (const account of [from, change.to, ...off.map((terminal) => terminal.account)]) {
-      const email = account === NO_ACCOUNT ? null : AGY_HOST_SELECTION.email(account)
+      const email = account === '' ? null : AGY_HOST_SELECTION.email(account)
       if (email) {
         accountEmails[account] = email
       }
@@ -142,7 +142,7 @@ export abstract class MioRuntimeWithAntigravityRunningPaneAccountMove extends Mi
       accountId: change.to,
       terminals: off.map(({ pty, account }) => ({
         ptyId: pty.ptyId,
-        accountId: account === NO_ACCOUNT ? null : account
+        accountId: account === '' ? null : account
       })),
       accountEmails
     }
@@ -298,12 +298,13 @@ export abstract class MioRuntimeWithAntigravityRunningPaneAccountMove extends Mi
       const conversationId = terminal.session?.id ?? null
       const noted = this.agyTerminalNotes.get(ptyId)
       // Another conversation is a later invocation, which launched on the account selected then.
-      const sameInvocation =
-        noted !== undefined &&
-        (noted.conversationId === null ||
-          conversationId === null ||
-          noted.conversationId === conversationId)
-      const account = sameInvocation ? noted.account : unnoted
+      const account = resolveAntigravityTerminalAccount({
+        paneKey,
+        ptyId,
+        conversationId,
+        noted,
+        unnoted
+      })
       this.agyTerminalNotes.set(ptyId, {
         account,
         conversationId: conversationId ?? noted?.conversationId ?? null

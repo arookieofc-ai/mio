@@ -97,6 +97,8 @@ export type RuntimePtyController = {
     env?: Record<string, string>
     envToDelete?: string[]
     resumeProviderSession?: AgentProviderSessionMetadata
+    /** A host-only guard, checked again immediately before the replacement process starts. */
+    accountRestart?: () => boolean
     resumeOrigin?: 'saved'
     telemetry?: WorktreeStartupLaunch['telemetry']
     connectionId?: string | null

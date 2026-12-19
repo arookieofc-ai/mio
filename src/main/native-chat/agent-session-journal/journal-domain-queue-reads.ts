@@ -1,5 +1,4 @@
 import type Database from '../../sqlite/sync-database'
-import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import { orchestrationMailNotice } from '../../../shared/agent-session/journal/agent-session-message-source'
 import type { AgentJournalSubmission } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { isQueuedAgentJournalSubmission } from '../../../shared/agent-session/requests/agent-session-queued-submission'
@@ -29,14 +28,6 @@ export function readJournalDomainLiveQueueRows(db: Database.Database, target: Ta
       AND state IN ('waiting','returned') ORDER BY position, message_id`)
     .all(target.sessionId, target.epoch)
     .map((row) => readJournalDomainQueueRow(target.sessionId, row))
-}
-
-function liveCards(db: Database.Database, target: Target): QueuedMessageRow[] {
-  return db
-    .prepare(`${SELECT_JOURNAL_DOMAIN_QUEUE_ROW} WHERE session_id=? AND epoch=?
-      AND state IN ('waiting','returned') ORDER BY position, message_id`)
-    .all(target.sessionId, target.epoch)
-    .map((row) => readJournalDomainQueueRow(target.sessionId, row).card)
 }
 
 /** A card a failed send returned, with whether an editor holds it and when its send was taken. */
@@ -145,37 +136,21 @@ export function journalDomainQueueAwaitsReopen(db: Database.Database, target: Ta
 export function readJournalDomainQueuePauses(
   db: Database.Database,
   target: Target,
-  reopenFloor: JournalReopenFloor | AgentJournalCursor | null,
+  reopenFloor: JournalReopenFloor | null,
   rows = readJournalDomainLiveQueueRows(db, target)
 ): DerivedQueuePause[] {
-  const cards = rows
-    .map(({ card }) => card)
-    .filter((card) => card.state === 'waiting' && card.holdReason === null)
-  const context = readJournalDomainQueuePauseContext(
-    db,
-    target,
-    reopenFloor,
-    cards.map((card) => card.messageId)
-  )
-  const { cleared } = context.marks
-  return deriveQueuePauses({
-    ...context,
-    marks: {
-      ...context.marks,
-      ...(cleared ? { cleared: { ...cleared, messageIds: [...context.clearMembers] } } : {})
-    },
-    cards
-  })
+  return deriveQueuePauses(readQueuePauseFacts(db, target, reopenFloor, rows))
 }
 
 function readQueuePauseFacts(
   db: Database.Database,
   target: Target,
-  reopenFloor: JournalReopenFloor | null
+  reopenFloor: JournalReopenFloor | null,
+  rows = readJournalDomainLiveQueueRows(db, target)
 ): QueuePauseFacts & { cards: QueuedMessageRow[] } {
-  const cards = liveCards(db, target).filter(
-    (card) => card.state === 'waiting' && card.holdReason === null
-  )
+  const cards = rows
+    .map(({ card }) => card)
+    .filter((card) => card.state === 'waiting' && card.holdReason === null)
   const context = readJournalDomainQueuePauseContext(
     db,
     target,

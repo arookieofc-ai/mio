@@ -74,6 +74,10 @@ export class PiRpcTurns {
     })
   }
 
+  get settlingTurn(): boolean {
+    return this.settling
+  }
+
   get holdsDispatch(): boolean {
     return this.delivery.holdsDispatch
   }

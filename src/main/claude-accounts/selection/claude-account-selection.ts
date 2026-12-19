@@ -230,7 +230,8 @@ export class ClaudeAccountSelection {
 
   async select(
     accountId: string | null,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    current?: () => boolean
   ): Promise<ClaudeRateLimitAccountsState> {
     let effectiveTarget: ClaudeAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
@@ -247,6 +248,9 @@ export class ClaudeAccountSelection {
       ) {
         throw new Error(CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE)
       }
+    }
+    if (current && !current()) {
+      throw new Error('terminal_switch_superseded')
     }
     const previous = this.store.getSettings()
     const outgoingAccountId = getSelectedClaudeAccountIdForTarget(previous, effectiveTarget)

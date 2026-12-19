@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import type { JournalQueueReadCard } from '../journal-domain-queue-reads'
 import { orchestrationMailNotice } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import type * as journalTypes from '../../../../shared/agent-session/journal/agent-session-journal-types'
 // Derive pauses from journal state: failed turns, personal Stop, clear and reopen.
@@ -265,40 +267,6 @@ export function resumableQueuePause(
   return null
 }
 
-export function visibleResumableQueuePause(
-  pauses: readonly DerivedQueuePause[],
-  cards: readonly QueueCard[]
-): DerivedQueuePause | null {
-  if (pauses.some((pause) => pause.reason === 'cleared')) {
-    return null
-  }
-  const visible = Math.max(
-    0,
-    ...pauses
-      .filter((pause) => pause.reason === 'stopped' || pause.reason === 'failed')
-      .map((pause) => pause.since?.sequence ?? 0)
-  )
-  const reopened = pauses.find(
-    (pause) =>
-      pause.reason === 'restarted' && (!visible || !pause.since || visible < pause.since.sequence)
-  )
-  const pause = reopened ?? resumableQueuePause(pauses, cards)
-  if (pause?.reason !== 'restarted') {
-    return pause
-  }
-  return cards.some((card) => queuePauseHoldsPersonalCard(pause, card)) ? pause : null
-}
-
-function queuePauseHoldsPersonalCard(pause: DerivedQueuePause, card: QueueCard): boolean {
-  return (
-    card.state === 'waiting' &&
-    card.holdReason === null &&
-    card.unattended !== true &&
-    card.body?.from === undefined &&
-    queuedBefore(pause, card)
-  )
-}
-
 /** A clear hides the queue-wide pause banner. A newer reopen outranks Stop and failure, and shows
  *  only while it holds a card the person queued: held mail alone waits silently, as before. */
 export function visibleResumableQueuePause(
@@ -353,5 +321,3 @@ export function queuePauseLiftOnItsWay<
       owesSend(submission)
   )
 }
-import { createHash } from 'node:crypto'
-import type { JournalQueueReadCard } from '../journal-domain-queue-reads'

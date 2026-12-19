@@ -56,6 +56,7 @@ import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSecti
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useApiAccountEditor } from './providers/api-account-editor'
 import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
+import { renderAutomaticAccountSwitchingSection } from './accounts-pane-automatic-switch-section'
 
 export function AccountsPane({
   settings,
@@ -346,6 +347,7 @@ export function AccountsPane({
     matchesSettingsSearch(searchQuery, getAccountsLocationSearchEntries())
       ? renderAccountsLocationSection(model, t)
       : null,
+    renderAutomaticAccountSwitchingSection(model),
     claudeSectionShown ? renderClaudeAccountsSection(model, t, intlLocale) : null,
     codexSectionShown ? renderCodexAccountsSection(model, t, intlLocale) : null,
     matchesSettingsSearch(searchQuery, getAccountsAntigravitySearchEntries()) ? (

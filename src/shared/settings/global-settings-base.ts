@@ -104,4 +104,5 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   StatusBarMemorySettings &
   FloatingWorkspaceRolloutSettings & {
     providerAccountOrder?: ProviderAccountOrder
+    automaticAccountSwitching?: boolean
   }

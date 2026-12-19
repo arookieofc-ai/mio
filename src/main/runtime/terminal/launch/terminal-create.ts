@@ -151,6 +151,7 @@ export abstract class MioRuntimeWithCreateTerminal extends MioRuntimeWithTermina
               agentTeamsPlan?.envToDelete
             ),
             resumeProviderSession: launchOpts.resumeProviderSession,
+            accountRestart: launchOpts.accountRestart,
             ...(launchOpts.resumeOrigin ? { resumeOrigin: launchOpts.resumeOrigin } : {}),
             telemetry: launchOpts.telemetry,
             connectionId: workspace.connectionId,

@@ -7,6 +7,7 @@ import type { AdmittedMessage } from '../../native-chat/agent-session-wire/host/
 import { botChatTakingMail } from '../rpc/methods/bots-chats'
 import { watchMovedWorkerResumeSessions } from '../rpc/methods/orchestration/worker/follow-up/worker-resume-session-capture'
 import { AgentTransitionDetector } from '../../agent-hooks/observations/agent-transition-detector'
+import { watchRuntimeTerminalUsageLimits } from '../session-lifecycle/projection/automatic-terminal-account-switch'
 import {
   followAgentPhasesForBots,
   followWorktreeLifecycleForBots
@@ -207,6 +208,7 @@ export abstract class MioRuntimeWithAgentTransitions extends MioRuntimeWithAgent
 
   constructor(...args: ConstructorParameters<typeof MioRuntimeWithAgentAwake>) {
     super(...args)
+    watchRuntimeTerminalUsageLimits(this)
     this.servedMioProfileId = args[2]?.servedMioProfileId ?? null
     this.automation.botChat = (bot, id) => botChatTakingMail(this, bot, id)
     this.agentTransitions.subscribe((change) => this.terminalAgentPhonePush.observe(change))
