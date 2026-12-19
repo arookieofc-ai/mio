@@ -9,7 +9,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { buildFontFamily } from '../../../../../shared/styles/monospace-font-family'
 import { resolveEffectiveTerminalAppearance } from '@/lib/terminal/appearance/terminal-theme'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { MiniWindow } from './ChatSurfacePreview'
+import { CHAT_DEMO_FILE, MiniWindow } from './ChatSurfacePreview'
 
 export { ChatSurfacePreview } from './ChatSurfacePreview'
 

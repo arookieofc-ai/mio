@@ -18,6 +18,11 @@ import {
   type AntigravityQuietRead
 } from './native-account-login-view'
 import * as launch from './native-account-launch-restore'
+import {
+  removeAntigravityAccount,
+  selectAntigravityAccount,
+  type AntigravityAccountSelectionDeps
+} from './native-account-selection'
 
 export type { AntigravityLaunchRestore } from './native-account-launch-restore'
 
@@ -161,83 +166,11 @@ export class AntigravityAccountService {
     id: string,
     switched?: AntigravityAccountSwitchedCallback
   ): Promise<AntigravityAccountState> {
-    return this.serialize(async () => {
-      const { vault, current } = await this.reconcile(id)
-      const selected = vault.accounts.find((account) => account.id === id)
-      if (!selected) {
-        throw new Error('Antigravity account was not found.')
-      }
-      const previousSelected = vault.selectedAccountId ?? null
-      const previousNative = current
-        ? (vault.accounts.find((account) => this.matches(account, current))?.id ?? null)
-        : null
-      let reported = false
-      const wrote = () => {
-        reported = true
-        switched?.(previousSelected === id ? previousNative : previousSelected, {
-          displacedNativeAccountId: previousNative,
-          previousSelectedAccountId: previousSelected,
-          wroteNative: true
-        })
-      }
-      const sw = launch.openSwitchTracker(this.launchRestore, id)
-      const readback = await this.switchNative(selected, current, wrote, undefined, sw.onReadback)
-        .then((result) => result.readback)
-        .catch((error: unknown) => {
-          try {
-            sw.rethrow(reported && previousSelected === id, error)
-          } finally {
-            sw.end()
-          }
-        })
-      let latestPrevious: string | null = null
-      const latest = await this.withVaultWrite(async () => {
-        const next = await this.store.read()
-        if (
-          !next.accounts.some((account) => account.id === id && this.matches(account, readback))
-        ) {
-          throw new Error('Antigravity snapshots changed during selection; refresh before retrying.')
-        }
-        latestPrevious = next.selectedAccountId ?? null
-        next.selectedAccountId = id
-        this.updateSnapshot(next, readback)
-        if (latestPrevious === id) {
-          this.launchRestore?.onLoginObserved?.(id, sw.observedAt(), { sync: false })
-        }
-        await this.store.write(next)
-        return next
-      })
-        .catch((error: unknown) => sw.rethrow(previousSelected === id, error))
-        .finally(sw.end)
-      if (!reported && latestPrevious !== id) {
-        switched?.(latestPrevious)
-      }
-      return this.state({ vault: latest, current: readback })
-    })
+    return this.serialize(() => selectAntigravityAccount(this.selectionDeps(), id, switched))
   }
 
   removeAccount(id: string): Promise<AntigravityAccountState> {
-    return this.serialize(async () => {
-      const { vault, current } = await this.reconcile()
-      const account = vault.accounts.find((entry) => entry.id === id)
-      if (!account) {
-        throw new Error('Antigravity account was not found.')
-      }
-      if (current && this.matches(account, current)) {
-        throw new Error('Switch agy to another account before removing the one it is signed in to.')
-      }
-      const vault = await this.withVaultWrite(async () => {
-        const latest = await this.store.read()
-        latest.accounts = latest.accounts.filter((entry) => entry.id !== id)
-        // Only Mio's snapshot goes; agy keeps its own login, so a removed selection must stop gating launches.
-        if (latest.selectedAccountId === id) {
-          latest.selectedAccountId = null
-        }
-        await this.store.write(latest)
-        return latest
-      })
-      return this.state({ vault, current })
-    })
+    return this.serialize(() => removeAntigravityAccount(this.selectionDeps(), id))
   }
 
   /** Persists the host's drifting-account set without prompting or blocking account operations. */
@@ -346,6 +279,20 @@ export class AntigravityAccountService {
 
   private updateSnapshot(vault: AntigravityAccountVault, current: AntigravityNativeCredential) {
     return refreshSavedAntigravityLogin(vault, current, (a) => this.matches(a, current), this.now())
+  }
+
+  private selectionDeps(): AntigravityAccountSelectionDeps {
+    return {
+      store: this.store,
+      launchRestore: this.launchRestore,
+      withVaultWrite: this.withVaultWrite,
+      reconcile: (id) => this.reconcile(id),
+      switchNative: (selected, current, wrote, beforeWrite, onReadback) =>
+        this.switchNative(selected, current, wrote, beforeWrite, onReadback),
+      matches: (account, current) => this.matches(account, current),
+      updateSnapshot: (vault, current) => this.updateSnapshot(vault, current),
+      state: (args) => this.state(args)
+    }
   }
 
   private state({

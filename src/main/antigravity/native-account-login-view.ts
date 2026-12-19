@@ -5,6 +5,10 @@ import {
 } from './native-credential-codec'
 import { keychainAccessIsBrief, type AntigravityKeychainRevision } from './native-macos-credentials'
 import { takeOverReplacedSelection } from './native-account-rewritten-login'
+import {
+  persistAntigravityLastRead,
+  type AntigravityLoginRead
+} from './native-account-login-persistence'
 import type {
   AntigravityAccountStore,
   AntigravityAccountVault,
@@ -105,7 +109,7 @@ export function refreshSavedAntigravityLogin(
 export class AntigravityLoginReader {
   // The latest login read under a fingerprint that held still across the read, until a listing
   // keeps it in the vault.
-  private lastRead: { fingerprint: string; current: AntigravityNativeCredential } | null = null
+  private lastRead: AntigravityLoginRead | null = null
   // Why the latest read under a fingerprint failed, so launches don't raise the dialog again.
   private refused: { fingerprint: string; error: unknown } | null = null
   /** A brief access (a chat start's) failed; a read that may wait on the dialog clears it. */
@@ -199,34 +203,15 @@ export class AntigravityLoginReader {
 
   /** Keeps the latest verified read in the vault, under the account queue. */
   async persistLastRead(): Promise<void> {
-    const read = this.lastRead
-    if (!read) {
-      return
-    }
-    await this.withVaultWrite(async () => {
-      if (this.lastRead !== read) {
-        return
-      }
-      const latest = await this.store.read()
-      const next = this.view(latest, read.current)
-      const cached = latest.verifiedLogin
-      if (
-        cached?.fingerprint !== read.fingerprint ||
-        cached.email !== next.email ||
-        cached.subject !== next.subject ||
-        cached.authMethod !== next.authMethod ||
-        cached.accountId !== next.accountId ||
-        cached.expiresAt !== next.expiresAt ||
-        cached.cannotRefresh !== next.cannotRefresh ||
-        cached.expiryRead !== next.expiryRead
-      ) {
-        latest.verifiedLogin = { fingerprint: read.fingerprint, ...next }
-        await this.store.write(latest)
-      }
-      if (this.lastRead === read) {
+    await persistAntigravityLastRead(this.lastRead, {
+      current: () => this.lastRead,
+      store: this.store,
+      withVaultWrite: this.withVaultWrite,
+      view: (vault, current) => this.view(vault, current),
+      clear: () => {
         this.lastRead = null
       }
-    }).catch(() => undefined)
+    })
   }
 
   /** For a launch, where reading agy's login may raise a keychain dialog: the selected account
