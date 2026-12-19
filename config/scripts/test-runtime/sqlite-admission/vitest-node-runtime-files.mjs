@@ -9,6 +9,10 @@ const NODE_RUNTIME_INCLUDE = [
   'src/main/mcp-servers/shared-process/shared-mcp-processes.test.ts',
   // Windows directory deletion exercises libuv's native watcher.
   'src/main/runtime/files/watch/windows-file-watch.win32.test.ts',
+  // Bun on Windows can stall between the trust worker fixture's queued setImmediate callbacks.
+  ...(process.platform === 'win32'
+    ? ['src/main/codex/trust/project-trust/codex-project-trust-ownership.test.ts']
+    : []),
   // Exercises a real peer reset through Node's native Socket.setTypeOfService.
   // The Node host closes only its own copy of a shared socket; Bun's destroy shuts it down.
   'config/scripts/ci/workflow-contracts/cloud-security-history-workflow.test.mjs',

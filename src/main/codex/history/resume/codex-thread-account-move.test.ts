@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as transcriptPaths from '../../../native-chat/transcript-discovery/host-readable-transcript-path'
 import * as legacyResume from './codex-legacy-session-resume'
 import { moveCodexThreadIntoAccountHome } from './codex-thread-account-move'
 
@@ -21,10 +22,12 @@ describe('moving a compressed Codex thread into another account home', () => {
     vi.stubEnv('USERPROFILE', join(root, 'home'))
     vi.stubEnv('CODEX_HOME', '')
     vi.stubEnv('MIO_USER_DATA_PATH', join(root, 'user-data'))
+    vi.spyOn(transcriptPaths, 'wslAgentSessionsDirs').mockResolvedValue([])
     ;[from, to] = [join(root, 'from'), join(root, 'to')]
   })
 
   afterEach(async () => {
+    vi.restoreAllMocks()
     vi.unstubAllEnvs()
     await rm(root, { recursive: true, force: true })
   })
