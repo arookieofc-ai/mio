@@ -8,6 +8,7 @@ import {
 import { claudeAccountIdentityKey } from '../../../../../shared/claude-account-identity'
 import type { ClaudeRateLimitAccountsState } from '../../../../../shared/agent-accounts/managed-account-types'
 import { translate } from '@/i18n/i18n'
+import { getClaudeStatusSignInCopy } from '@/lib/provider-accounts/claude-account-label'
 import {
   getCodexStatusRuntimeKey,
   getCodexStatusRuntimeLabel,
@@ -142,7 +143,9 @@ export function buildClaudeStatusSwitchGroups(
         },
         ...identities.map(({ selected, representative, usable }) => {
           const account = selected ?? usable ?? representative
-          const signedOut = !account.apiAccount && !!account.needsSignIn
+          const signedOut =
+            !account.apiAccount && Boolean(account.needsSignIn || account.mismatchedLogin)
+          const signInCopy = getClaudeStatusSignInCopy(account)
           const organization =
             account.organizationName?.trim() ||
             (account.organizationUuid?.trim()
@@ -159,9 +162,7 @@ export function buildClaudeStatusSwitchGroups(
             active: selected !== undefined,
             runtimeTarget: target,
             detail: [
-              signedOut
-                ? translate('auto.components.status.bar.StatusBar.signedOutAccounts', 'Signed out')
-                : null,
+              signInCopy.detail,
               account.apiAccount
                 ? translate('accounts.apiProvider.badge', 'API account')
                 : organization,
@@ -172,14 +173,7 @@ export function buildClaudeStatusSwitchGroups(
             ...(readOnly
               ? { disabled: true }
               : signedOut
-                ? {
-                    disabled: true,
-                    needsSignIn: true,
-                    hint: translate(
-                      'accounts.claude.signInRequired',
-                      'Sign in again to use this account'
-                    )
-                  }
+                ? { disabled: true, needsSignIn: true, hint: signInCopy.hint }
                 : {})
           }
         })

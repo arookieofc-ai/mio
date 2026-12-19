@@ -1,4 +1,4 @@
-import { mkdir, realpath, rmdir, unlink } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import '../../../filesystem/atomic-file-publication'
 import { mergeDirectoryIntoLink } from '../../../filesystem/merged-directory-link'
@@ -10,7 +10,7 @@ import {
   type ClaudeProfileReport,
   type ClaudeProfileSurfaceOutcome
 } from '../claude-profile-report'
-import { lstatIfPresent, mergeClaudeProfilePromptHistory } from './claude-profile-prompt-history'
+import { mergeClaudeProfilePromptHistory } from './claude-profile-prompt-history'
 
 // Exclude `sessions`: its live-process registry belongs to each folder's daemon.
 export const CLAUDE_PROFILE_HISTORY_DIRS = [
@@ -41,31 +41,6 @@ export function mergeClaudeProfileDirectory(
   })
 }
 
-// Undo legacy session sharing; Claude recreates its per-folder process registry.
-async function unlinkSharedSessions(
-  profile: string,
-  home: string
-): Promise<ClaudeProfileSurfaceOutcome> {
-  const source = join(profile, 'sessions')
-  if (!(await lstatIfPresent(source))?.isSymbolicLink()) {
-    return 'unchanged'
-  }
-  const [sourceReal, homeSessionsReal] = await Promise.all([
-    realpath(source),
-    realpath(join(home, 'sessions'))
-  ])
-  if (sourceReal !== homeSessionsReal) {
-    return 'user-owned'
-  }
-  try {
-    await unlink(source)
-  } catch {
-    // A Windows junction is removed as a directory.
-    await rmdir(source)
-  }
-  return 'synced'
-}
-
 /** Call after profile ownership checks and creation on the execution host. */
 export async function shareClaudeProfileHistory(args: {
   profileHome: string
@@ -83,9 +58,6 @@ export async function shareClaudeProfileHistory(args: {
       mergeClaudeProfileDirectory(args.profileHome, defaultHome, name, platform, report)
     )
   }
-  await runClaudeProfileSurface(report, 'sessions', () =>
-    unlinkSharedSessions(args.profileHome, defaultHome)
-  )
   await runClaudeProfileSurface(report, 'history.jsonl', () =>
     mergeClaudeProfilePromptHistory(args.profileHome, defaultHome, platform, report)
   )

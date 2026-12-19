@@ -1,4 +1,6 @@
 export const CLAUDE_SIGN_IN_FAILED_MESSAGE = 'Claude sign-in failed. Please try again.'
+export const CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE =
+  'Sign in to this Claude account again before selecting it.'
 
 /** Whether Mio can catch the sign-in link: Claude's own host runs a POSIX shell for BROWSER. */
 export function canCopyClaudeSignInLink(

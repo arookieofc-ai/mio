@@ -28,7 +28,7 @@ import {
 import {
   resolveClaudeStructuredInvocation,
   type ClaudeStructuredLaunchPartDeps
-} from '../structured/launch/claude-structured-launch-resolution'
+} from '../structured/launch/claude-structured-invocation'
 import { CLAUDE_DEFAULT_SETTING_SOURCES } from '../structured/launch/claude-discovery-options'
 import {
   resolveClaudeChildEnvSources,
