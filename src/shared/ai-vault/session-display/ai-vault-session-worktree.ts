@@ -216,22 +216,6 @@ export function createAiVaultSessionWorktreeResolver(args: {
   }
 }
 
-/** Session id to owning workspace, without the active-worktree stamp so workspace switches reuse it. */
-export function buildAiVaultSessionWorktreeMap(args: {
-  sessions: readonly AiVaultSession[]
-  repos: readonly AiVaultSessionOwnerRepo[]
-  worktrees: readonly AiVaultSessionOwnerWorkspace[]
-}): ReadonlyMap<string, AiVaultSessionWorktreeInfo> {
-  // Build session-independent candidates and normalized roots once.
-  const candidates = buildWorktreeCandidates(args.worktrees, args.repos)
-  return new Map(
-    args.sessions.flatMap((session) => {
-      const worktreeInfo = resolveWorktreeDisplayFromCandidates(session, candidates)
-      return worktreeInfo ? [[session.id, worktreeInfo] as const] : []
-    })
-  )
-}
-
 export function canJumpToAiVaultSessionWorktree(
   worktreeInfo: AiVaultSessionWorktreeInfo | null
 ): boolean {
