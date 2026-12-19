@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -18,12 +18,14 @@ it('resumes a moved Claude transcript in its new project, even if a later shell 
       timestamp: '2026-09-01T10:00:00.000Z',
       message: { role: 'user', content: 'hello' }
     }
-    await writeJsonlFile(join(roots.claudeProjectsDir, '-repo-app', 'moved.jsonl'), [
+    const moved = join(roots.claudeProjectsDir, '-repo-app', 'moved.jsonl')
+    await writeJsonlFile(moved, [
       user,
       { ...user, cwd: '/repo/app' },
       { ...user, cwd: '/repo/app/config' },
       { ...user, cwd: '/repo-app' }
     ])
+    await utimes(moved, 1000, 1000)
     await writeJsonlFile(join(roots.claudeProjectsDir, '-other', 'recent.jsonl'), [
       { ...user, cwd: '/other', timestamp: '2026-09-03T10:00:00.000Z' }
     ])
@@ -31,6 +33,7 @@ it('resumes a moved Claude transcript in its new project, even if a later shell 
       ...roots,
       platform: 'linux',
       limit: 1,
+      limitPerAgent: 1,
       scopePaths: ['/repo/app']
     })
     expect(sessions.find((session) => session.sessionId === 'moved')).toMatchObject({
