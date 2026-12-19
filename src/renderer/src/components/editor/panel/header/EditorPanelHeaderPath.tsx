@@ -23,9 +23,11 @@ import { getEditorHeaderCopyState } from './editor-header'
 import { splitPathForDisplay } from './editor-path-display'
 import { EditorFileLocationMenuItems } from './EditorFileLocationMenuItems'
 import { TextTooltip } from '@/components/ui/tooltip'
+import { WorkbenchFileBreadcrumbs } from './WorkbenchFileBreadcrumbs'
 
 type EditorPanelHeaderPathProps = {
   activeFile: OpenFile
+  breadcrumbs: boolean
   copiedPathVisible: boolean
   canShowMarkdownPreview: boolean
   onCopyPath: () => void
@@ -34,6 +36,7 @@ type EditorPanelHeaderPathProps = {
 
 export function EditorPanelHeaderPath({
   activeFile,
+  breadcrumbs,
   copiedPathVisible,
   canShowMarkdownPreview,
   onCopyPath,
@@ -109,6 +112,8 @@ export function EditorPanelHeaderPath({
             }}
             onBlur={commitRename}
           />
+        ) : breadcrumbs && canCopyHeaderPath && activeFile.mode !== 'conflict-review' ? (
+          <WorkbenchFileBreadcrumbs file={activeFile} onCopyPath={onCopyPath} />
         ) : (
           <TextTooltip text={headerCopyState.pathTitle}>
             <button

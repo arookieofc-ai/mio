@@ -17,6 +17,7 @@ import AccountSwitchDialog from './components/provider-accounts/account-switch/A
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
+import { EditorStatusProvider } from './components/editor/panel/header/EditorChromeSlots'
 import { WindowControls } from './app-shell/chrome/WindowControls'
 import {
   MAC_TRAFFIC_LIGHTS_WIDTH,
@@ -113,11 +114,13 @@ function App(): React.JSX.Element {
           <LinkRoutingPreferenceDialogProvider>
             <AppBackgroundServices />
             <SpaceWindowStatePublisher />
-            <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
-            <AppRootSurfaces
-              floatingWorkspace={floatingWorkspace}
-              onboardingGate={onboardingGate}
-            />
+            <EditorStatusProvider>
+              <AppWorkspaceShell layout={layout} floatingWorkspace={floatingWorkspace} />
+              <AppRootSurfaces
+                floatingWorkspace={floatingWorkspace}
+                onboardingGate={onboardingGate}
+              />
+            </EditorStatusProvider>
             <BrowserWebAuthnAccountDialog />
             <BrowserExtensionInstallDialog />
           </LinkRoutingPreferenceDialogProvider>
