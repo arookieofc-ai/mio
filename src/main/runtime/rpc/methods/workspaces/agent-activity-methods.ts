@@ -20,9 +20,7 @@ export const AGENT_ACTIVITY_METHODS = [
       await runtime.applyAgentPaneActivity({
         kind: params.read ? 'read' : 'unread',
         paneKeys: params.paneKeys,
-        ...(params.read && params.upToTimestamp !== undefined
-          ? { upToTimestamp: params.upToTimestamp }
-          : {})
+        ...(params.upToTimestamp !== undefined ? { upToTimestamp: params.upToTimestamp } : {})
       })
       return { applied: true }
     }
@@ -32,7 +30,13 @@ export const AGENT_ACTIVITY_METHODS = [
     permission: 'workspace',
     params: AgentActivityClearParams,
     handler: async (params, { runtime }) => {
-      await runtime.applyAgentPaneActivity({ kind: 'clear', paneKeys: params.paneKeys })
+      const upToTimestamp =
+        params.upToTimestamp === undefined ? undefined : Math.min(params.upToTimestamp, Date.now())
+      await runtime.applyAgentPaneActivity({
+        kind: 'clear',
+        paneKeys: params.paneKeys,
+        ...(upToTimestamp !== undefined ? { upToTimestamp } : {})
+      })
       return { applied: true }
     }
   }),
