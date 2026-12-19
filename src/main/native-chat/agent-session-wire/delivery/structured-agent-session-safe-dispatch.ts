@@ -1,8 +1,5 @@
 import { refuseLiveInput } from '../providers/structured-agent-session-dispatch-input'
-import type {
-  AgentJournalMessageItem,
-  AgentJournalSubmission
-} from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { AgentSessionHandoverContext } from '../host/structured-agent-session-host-types'
 import type { AgentSessionDispatchOutcome } from '../providers/structured-agent-session-adapter'
@@ -18,7 +15,7 @@ import { cancelledStructuredAgentSessionDispatch } from './structured-agent-sess
 
 export async function dispatchStructuredAgentSessionSafely(
   ctx: AgentSessionHandoverContext,
-  { clientMessageId, liveTurnId }: Pick<AgentJournalSubmission, 'clientMessageId' | 'liveTurnId'>,
+  { clientMessageId, liveTurnId }: { clientMessageId: string; liveTurnId?: string },
   body: AgentJournalMessageItem,
   requestedAt: number,
   executionOptions: AgentSessionExecutionOptions | undefined,

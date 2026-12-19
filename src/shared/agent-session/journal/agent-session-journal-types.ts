@@ -18,7 +18,12 @@ import type { NativeChatBlock, NativeChatRole } from '../../native-chat/native-c
 import type { AgentMessageSource } from './agent-session-message-source'
 import type { AgentSessionExecutionOptions } from '../options/protocol/agent-session-execution-options'
 import type { AgentJournalMioCardItem } from '../../agent-journal-mio-card-items'
-import type { AgentJournalStatusItem } from './agent-session-journal-status-item'
+import type {
+  AgentJournalPlainStatusItem,
+  AgentJournalStatusItem
+} from './agent-session-journal-status-item'
+
+export type { AgentJournalPlainStatusItem, AgentJournalStatusItem }
 export type {
   AgentJournalAgentHandoffItem,
   AgentJournalAgentStartItem

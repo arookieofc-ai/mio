@@ -230,12 +230,13 @@ export class BotController {
       if (updates === null) {
         return home.bot
       }
+      const pictureChoice = [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
+        (value) => value !== undefined
+      )
       const bot =
         updates.avatar !== undefined
           ? botForManualPicture(this.deps, home, () => store.getFolderWorkspaces())
-          : [updates.avatar, updates.avatarColor, updates.avatarOutfit].some(
-                (value) => value !== undefined
-              )
+          : pictureChoice
             ? knownBotPicture(home)
             : home.bot
       if (updates.name !== undefined) {

@@ -9,6 +9,11 @@ import {
   type AgentJournalSubmission
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import {
+  agentSessionFailureFact,
+  providerDiagnostic
+} from '../../../../shared/agent-session/failures/agent-session-failure'
+import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
+import {
   modelSwitchDividerItemId,
   stagedTargetSelectionsEqual,
   type StructuredAgentSessionStagedTargetSelection
@@ -190,13 +195,19 @@ export function createQueuedTargetCommit(context: SwitchContext) {
         onlyIfAgent: target.agent,
         now: context.now()
       })
+      const reason =
+        refusal ??
+        `Could not switch to ${target.agent}. Check the agent and its account on this host.`
       await session.journal.resolveDispatch({
         clientMessageId: submission.clientMessageId,
         state: 'rejected',
         fence: record.lease.runtimeFence,
-        reason:
-          refusal ??
-          `Could not switch to ${target.agent}. Check the agent and its account on this host.`
+        ...agentSessionFailureWords(
+          agentSessionFailureFact('providerRejected', {
+            detail: providerDiagnostic(reason, 'person')
+          }),
+          { surface: 'rejection' }
+        )
       })
       context.publish(sessionId, session.journal)
       context.publishWorkChanged(sessionId)

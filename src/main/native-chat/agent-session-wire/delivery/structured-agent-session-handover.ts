@@ -33,6 +33,7 @@ import {
   whileStructuredAgentSessionHandingOver
 } from './structured-agent-session-handing-over'
 import { dispatchStructuredAgentSessionSafely } from './structured-agent-session-safe-dispatch'
+import { cancelledStructuredAgentSessionDispatch } from './structured-agent-session-cancelled-dispatch'
 
 /** One input operation runs provider work outside ordering and commits its result inside it. */
 export type StructuredAgentSessionPendingHandover = {
@@ -148,7 +149,7 @@ export async function beginSubmissionHandover(
               )
               unwritten = attempt?.signal.aborted === true
               outcome = unwritten
-                ? cancelledDispatch(queued)
+                ? cancelledStructuredAgentSessionDispatch(queued)
                 : ownsChild()
                   ? await dispatchStructuredAgentSessionSafely(
                       ctx,

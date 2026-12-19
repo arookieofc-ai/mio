@@ -73,7 +73,11 @@ export async function recordStructuredAgentSessionOptionIntent(
   ) {
     return {
       ok: false,
-      refusal: refuse('agent_session_checkpoint_stale', { reason: 'leaseMoved' })
+      refusal: refuse(
+        'agent_session_checkpoint_stale',
+        { reason: 'leaseMoved' },
+        'This chat changed hands while Mio was saving the option. Try again.'
+      )
     }
   }
   if (!record || !acceptsOptionPick(deps.agents, record.provider, input.key, input.value)) {

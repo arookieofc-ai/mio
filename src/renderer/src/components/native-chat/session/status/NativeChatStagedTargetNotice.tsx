@@ -1,6 +1,6 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
-import type { StructuredAgentSessionStagedTargetSelection } from '../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
+import type { StructuredAgentSessionStagedTargetSelection } from '../../../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 
 export function NativeChatStagedTargetNotice({
   target

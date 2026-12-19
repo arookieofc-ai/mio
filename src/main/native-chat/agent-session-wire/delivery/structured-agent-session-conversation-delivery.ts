@@ -5,10 +5,8 @@ import type {
   OpenedStructuredAgentSessionConversation,
   StructuredAgentSessionConversationOpenOptions
 } from '../host/structured-agent-session-conversation-open'
-import type {
-  StructuredAgentSessionHostSession,
-  StructuredAgentSessionStopEnding
-} from '../host/structured-agent-session-host-types'
+import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
+import type { StructuredAgentSessionStopEnding } from '../termination/structured-agent-session-host-stop-event'
 
 export type StructuredAgentSessionConversationDelivery = {
   loop: StructuredAgentSessionDeliveryLoop

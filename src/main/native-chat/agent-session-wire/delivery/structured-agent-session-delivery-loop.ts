@@ -87,7 +87,8 @@ export class StructuredAgentSessionDeliveryLoop {
         if (prepared === 'continue') {
           continue
         }
-        if (await consumeDeliveryLookup(prepared, this.deps.trackStart, () => progress.woke())) {
+        if (typeof prepared === 'object' && 'lookup' in prepared) {
+          await consumeDeliveryLookup(prepared, this.deps.trackStart, () => progress.woke())
           continue
         }
         if ('start' in prepared) {

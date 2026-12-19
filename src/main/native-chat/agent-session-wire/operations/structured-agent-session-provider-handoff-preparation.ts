@@ -80,7 +80,10 @@ export async function recordProviderHandoffOutcome(args: {
     clientMessageId: args.clientMessageId,
     queuedMessageId: args.queuedMessageId,
     message: args.executionOptions,
-    executed: args.outcome.ranOptions
+    executed:
+      args.outcome.state === 'accepted' || args.outcome.state === 'admitted'
+        ? args.outcome.ranOptions
+        : undefined
   })
   if (args.needsHandoff && args.outcome.state === 'accepted') {
     await args.ctx.clearProviderHandoff?.(args.switchFence ?? null)

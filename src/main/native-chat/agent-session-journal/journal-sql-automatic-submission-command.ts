@@ -65,7 +65,7 @@ export function applyJournalSqlAutomaticSubmissionCommand(
     )
   }
   const { card, steer } = selected
-  const options = card && queuedCardTurnOptions(card, selection)
+  const options = card ? queuedCardTurnOptions(card, selection) : undefined
   if (
     !card ||
     (steer &&

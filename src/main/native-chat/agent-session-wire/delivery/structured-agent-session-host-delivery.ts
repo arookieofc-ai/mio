@@ -50,6 +50,8 @@ import type {
   StructuredAgentSessionConversationStopper
 } from './structured-agent-session-conversation-delivery'
 
+export type { StructuredAgentSessionConversationDelivery }
+
 export function createStructuredAgentSessionConversationDelivery(input: {
   deps: StructuredAgentSessionHostDeps
   acquireAborts: Pick<StructuredAgentSessionAcquireAborts, 'begin'>
