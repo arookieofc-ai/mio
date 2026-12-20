@@ -87,6 +87,7 @@ export function selectToolsPanelSide(state: {
   activityBarSideById: ActivityBarSideById
   rightSidebarEffectiveTab: ActiveRightSidebarTab | null
   rightSidebarTab: ActiveRightSidebarTab
+  rightSidebarTabBySide?: Partial<Record<ActivityBarSide, ActiveRightSidebarTab>>
   settings?: Pick<AppState, 'settings'>['settings']
   rightSidebarIsBotSurface?: boolean
 }): ActivityBarSide {
@@ -100,6 +101,26 @@ export function selectToolsPanelSide(state: {
         state.rightSidebarIsBotSurface === true
       )
     : defaultSide
+}
+
+export function selectToolsPanelOpenOnSide(
+  state: {
+    activityBarPosition: ActivityBarPosition
+    activityBarSideById: ActivityBarSideById
+    rightSidebarEffectiveTab: ActiveRightSidebarTab | null
+    rightSidebarTab: ActiveRightSidebarTab
+    rightSidebarTabBySide?: Partial<Record<ActivityBarSide, ActiveRightSidebarTab>>
+    rightSidebarOpen: boolean
+    rightSidebarOpenBySide?: Partial<Record<ActivityBarSide, boolean>>
+    settings?: Pick<AppState, 'settings'>['settings']
+    rightSidebarIsBotSurface?: boolean
+  },
+  side: ActivityBarSide
+): boolean {
+  if (state.activityBarPosition === 'side' && state.rightSidebarOpenBySide) {
+    return state.rightSidebarOpenBySide[side] === true
+  }
+  return state.rightSidebarOpen && selectToolsPanelSide(state) === side
 }
 
 export function selectWorkspaceSidebarSide(
@@ -126,10 +147,11 @@ export function selectRightWorkspaceColumnOpen(
     Parameters<typeof selectWorkspaceSidebarSide>[0] & {
       sidebarOpen: boolean
       rightSidebarOpen: boolean
+      rightSidebarOpenBySide?: Partial<Record<ActivityBarSide, boolean>>
     }
 ): boolean {
   return (
     (state.sidebarOpen && selectWorkspaceSidebarSide(state) === 'right') ||
-    (state.rightSidebarOpen && selectToolsPanelSide(state) === 'right')
+    selectToolsPanelOpenOnSide(state, 'right')
   )
 }

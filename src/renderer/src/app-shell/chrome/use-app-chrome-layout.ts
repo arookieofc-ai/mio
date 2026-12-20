@@ -8,7 +8,11 @@ import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/wor
 import { useAppStore } from '../../store/index'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { selectActiveTerminalChromeState } from './active-terminal-chrome-selector'
-import { selectToolsPanelSide, selectWorkspaceSidebarSide } from '../workspace-docking'
+import {
+  selectToolsPanelOpenOnSide,
+  selectToolsPanelSide,
+  selectWorkspaceSidebarSide
+} from '../workspace-docking'
 import {
   selectAppRailVisible,
   selectRailPageHidesWorkspaceList
@@ -38,7 +42,7 @@ export function useAppChromeLayout() {
   const settings = useAppStore((s) => s.settings)
   const toolsPanelSide = useAppStore(selectToolsPanelSide)
   const workspaceSidebarSide = useAppStore(selectWorkspaceSidebarSide)
-  const leftToolsPanelOpen = rightSidebarOpen && toolsPanelSide === 'left'
+  const leftToolsPanelOpen = useAppStore((s) => selectToolsPanelOpenOnSide(s, 'left'))
   const showRightSidebarControls = canShowRightSidebarForView(activeView)
   const workbenchLayout = settings?.workbenchLayout ?? 'islands'
   const islands = workbenchLayout !== 'classic'

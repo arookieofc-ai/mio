@@ -7,13 +7,25 @@ import {
   type ActivityBarSideById,
   type RightSidebarExplorerView
 } from '../../../../../shared/ui-chrome/ui-chrome-types'
-import { activityBarSideStorageKey, buildBotsDockSideUpdate } from '@/app-shell/workspace-docking'
-import { defaultFileSearchState } from '../editor/search/file-search-state'
+import {
+  activityBarSideStorageKey,
+  buildBotsDockSideUpdate,
+  DEFAULT_TOOLS_PANEL_SIDE,
+  resolveActivityBarItemSide
+} from '@/app-shell/workspace-docking'
+import { createRightSidebarNavigationActions } from './right-sidebar-navigation-actions'
+
+export type RightSidebarOpenBySide = Record<ActivityBarSide, boolean>
+export type RightSidebarTabBySide = Record<ActivityBarSide, ActiveRightSidebarTab>
 
 export type RightSidebarState = {
   rightSidebarOpen: boolean
+  /** Whether each side's tool-window panel is expanded. */
+  rightSidebarOpenBySide: RightSidebarOpenBySide
   rightSidebarWidth: number
   rightSidebarTab: ActiveRightSidebarTab
+  /** The last selected tool window on each side. */
+  rightSidebarTabBySide: RightSidebarTabBySide
   rightSidebarExplorerView: RightSidebarExplorerView
   rightSidebarRouteRequestId: number
   /** Whether the latest route asked Agents to focus its search box (keyboard activation of its tab). */
@@ -37,6 +49,12 @@ export type RightSidebarState = {
   activityBarSideById: ActivityBarSideById
   toggleRightSidebar: () => void
   setRightSidebarOpen: (open: boolean) => void
+  setRightSidebarSideOpen: (side: ActivityBarSide, open: boolean) => void
+  setRightSidebarSideTab: (
+    side: ActivityBarSide,
+    tab: ActiveRightSidebarTab,
+    options?: { focusVaultSearch?: boolean }
+  ) => void
   setRightSidebarWidth: (width: number) => void
   setRightSidebarTab: (tab: ActiveRightSidebarTab, options?: { focusVaultSearch?: boolean }) => void
   setRightSidebarExplorerView: (view: RightSidebarExplorerView) => void
@@ -61,8 +79,10 @@ export type RightSidebarState = {
 export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightSidebarState {
   return {
     rightSidebarOpen: false,
+    rightSidebarOpenBySide: { left: false, right: false },
     rightSidebarWidth: 280,
     rightSidebarTab: 'explorer',
+    rightSidebarTabBySide: { left: 'explorer', right: 'explorer' },
     rightSidebarExplorerView: 'files',
     rightSidebarRouteRequestId: 0,
     rightSidebarRouteFocusesVaultSearch: false,
@@ -79,16 +99,93 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     setActivityBarOrder: (activityBarOrder) => set({ activityBarOrder }),
     setActivityBarBotOrder: (activityBarBotOrder) => set({ activityBarBotOrder }),
     setActivityBarHidden: (activityBarHidden) => set({ activityBarHidden }),
-    toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
-    setRightSidebarOpen: (open) => set({ rightSidebarOpen: open }),
+    toggleRightSidebar: () =>
+      set((s) => {
+        const open = !s.rightSidebarOpen
+        const side = resolveActivityBarItemSide(
+          s.rightSidebarTab,
+          s.activityBarSideById,
+          DEFAULT_TOOLS_PANEL_SIDE,
+          s.rightSidebarIsBotSurface
+        )
+        const rightSidebarOpenBySide = open
+          ? { ...s.rightSidebarOpenBySide, [side]: true }
+          : { left: false, right: false }
+        return {
+          rightSidebarOpen: open,
+          rightSidebarOpenBySide
+        }
+      }),
+    setRightSidebarOpen: (open) =>
+      set((s) => {
+        if (!open) {
+          return {
+            rightSidebarOpen: false,
+            rightSidebarOpenBySide: { left: false, right: false }
+          }
+        }
+        const side = resolveActivityBarItemSide(
+          s.rightSidebarTab,
+          s.activityBarSideById,
+          DEFAULT_TOOLS_PANEL_SIDE,
+          s.rightSidebarIsBotSurface
+        )
+        return {
+          rightSidebarOpen: true,
+          rightSidebarOpenBySide: { ...s.rightSidebarOpenBySide, [side]: true }
+        }
+      }),
+    setRightSidebarSideOpen: (side, open) =>
+      set((s) => {
+        const rightSidebarOpenBySide = { ...s.rightSidebarOpenBySide, [side]: open }
+        const rightSidebarOpen = rightSidebarOpenBySide.left || rightSidebarOpenBySide.right
+        const activeSide = open
+          ? side
+          : rightSidebarOpenBySide.left
+            ? 'left'
+            : rightSidebarOpenBySide.right
+              ? 'right'
+              : side
+        return {
+          rightSidebarOpen,
+          rightSidebarOpenBySide,
+          rightSidebarTab: s.rightSidebarTabBySide[activeSide]
+        }
+      }),
+    setRightSidebarSideTab: (side, tab, options) =>
+      set((s) => {
+        const rightSidebarTabBySide = { ...s.rightSidebarTabBySide, [side]: tab }
+        const rightSidebarOpenBySide = { ...s.rightSidebarOpenBySide, [side]: true }
+        return {
+          rightSidebarOpen: true,
+          rightSidebarOpenBySide,
+          rightSidebarTabBySide,
+          rightSidebarTab: tab,
+          rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
+          rightSidebarRouteFocusesVaultSearch:
+            tab === 'vault' && options?.focusVaultSearch === true,
+          ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
+        }
+      }),
     setRightSidebarWidth: (width) => set({ rightSidebarWidth: width }),
     setRightSidebarTab: (tab, options) =>
-      set((s) => ({
-        rightSidebarTab: tab,
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        rightSidebarRouteFocusesVaultSearch: tab === 'vault' && options?.focusVaultSearch === true,
-        ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
-      })),
+      set((s) => {
+        const side = resolveActivityBarItemSide(
+          tab,
+          s.activityBarSideById,
+          DEFAULT_TOOLS_PANEL_SIDE,
+          s.rightSidebarIsBotSurface
+        )
+        const rightSidebarTabBySide = { ...s.rightSidebarTabBySide, [side]: tab }
+        return {
+          rightSidebarTab: tab,
+          rightSidebarTabBySide,
+          rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
+          rightSidebarRouteFocusesVaultSearch:
+            tab === 'vault' && options?.focusVaultSearch === true,
+          ...(tab === 'explorer' ? { rightSidebarExplorerView: 'files' as const } : {})
+        }
+      }),
     setRightSidebarExplorerView: (view) =>
       set((s) => ({
         rightSidebarExplorerView: view,
@@ -102,79 +199,7 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
             }
           : {})
       })),
-    showRightSidebarFiles: () =>
-      set((s) => ({
-        rightSidebarOpen: true,
-        rightSidebarTab: 'explorer',
-        rightSidebarExplorerView: 'files',
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        ...(s.activeWorktreeId
-          ? {
-              rightSidebarExplorerViewByWorktree: {
-                ...s.rightSidebarExplorerViewByWorktree,
-                [s.activeWorktreeId]: 'files'
-              }
-            }
-          : {})
-      })),
-    showRightSidebarSearch: (payload) =>
-      set((s) => {
-        const next = {
-          rightSidebarOpen: true,
-          rightSidebarTab: 'explorer' as const,
-          rightSidebarExplorerView: 'search' as const,
-          rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-          ...(s.activeWorktreeId
-            ? {
-                rightSidebarExplorerViewByWorktree: {
-                  ...s.rightSidebarExplorerViewByWorktree,
-                  [s.activeWorktreeId]: 'search' as const
-                }
-              }
-            : {})
-        }
-        if (!s.activeWorktreeId) {
-          return next
-        }
-
-        const query = payload?.query?.trim() ? payload.query : null
-        const includePattern = payload?.includePattern?.trim() ? payload.includePattern : null
-        const current = s.fileSearchStateByWorktree[s.activeWorktreeId] || defaultFileSearchState()
-        const shouldSeed = Boolean(query || (includePattern && current.query.trim()))
-        const shouldFocus = !shouldSeed
-        const nextSearchState = {
-          ...current,
-          ...(query ? { query } : {}),
-          ...(includePattern ? { includePattern } : {}),
-          ...(shouldSeed
-            ? {
-                results: null,
-                resultOwner: null,
-                loading: false,
-                collapsedFiles: new Set<string>(),
-                seedRequestId: (current.seedRequestId ?? 0) + 1
-              }
-            : {}),
-          ...(shouldFocus ? { focusRequestId: (current.focusRequestId ?? 0) + 1 } : {})
-        }
-
-        return {
-          ...next,
-          fileSearchStateByWorktree: {
-            ...s.fileSearchStateByWorktree,
-            [s.activeWorktreeId]: nextSearchState
-          }
-        }
-      }),
-    // Settings sends the user here; the panel owns scope, so this asks rather than writes.
-    showAiVaultSearch: () =>
-      set((s) => ({
-        rightSidebarOpen: true,
-        rightSidebarTab: 'vault' as const,
-        rightSidebarRouteRequestId: s.rightSidebarRouteRequestId + 1,
-        aiVaultSearchFocusRequested: true
-      })),
-    clearAiVaultSearchFocusRequest: () => set({ aiVaultSearchFocusRequested: false }),
+    ...createRightSidebarNavigationActions(set),
     setRightSidebarEffectiveTab: (tab) =>
       set((s) => (s.rightSidebarEffectiveTab === tab ? {} : { rightSidebarEffectiveTab: tab })),
     setRightSidebarIsBotSurface: (isBotSurface) =>
@@ -187,9 +212,35 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     setActivityBarSide: (tab, side, options) =>
       set((s) => {
         const key = activityBarSideStorageKey(tab, options?.isBotSurface === true)
-        return s.activityBarSideById[key] === side
-          ? s
-          : { activityBarSideById: { ...s.activityBarSideById, [key]: side } }
+        if (s.activityBarSideById[key] === side) {
+          return s
+        }
+        const previousSide = resolveActivityBarItemSide(
+          tab,
+          s.activityBarSideById,
+          DEFAULT_TOOLS_PANEL_SIDE,
+          options?.isBotSurface === true
+        )
+        const activityBarSideById = { ...s.activityBarSideById, [key]: side }
+        if (
+          !s.rightSidebarOpenBySide[previousSide] ||
+          s.rightSidebarTabBySide[previousSide] !== tab
+        ) {
+          return { activityBarSideById }
+        }
+        return {
+          activityBarSideById,
+          rightSidebarOpenBySide: {
+            ...s.rightSidebarOpenBySide,
+            [previousSide]: false,
+            [side]: true
+          },
+          rightSidebarTabBySide: {
+            ...s.rightSidebarTabBySide,
+            [side]: tab
+          },
+          rightSidebarTab: tab
+        }
       }),
     setAppRailBotsSide: (side) =>
       set((s) => {
