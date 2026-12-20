@@ -11,7 +11,7 @@ import {
   journalRowReceiptResult,
   type MutationPlan
 } from '../operations/structured-agent-session-mutation-plans'
-import { mutateQueued } from './structured-agent-session-queued-mutations'
+import { mutateQueued } from './structured-agent-session-queued-mutation-runner'
 import { resumeStructuredQueue } from './structured-agent-session-queued-pause'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'

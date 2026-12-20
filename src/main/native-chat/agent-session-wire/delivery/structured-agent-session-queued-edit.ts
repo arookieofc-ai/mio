@@ -17,7 +17,7 @@ import { agentSessionAttachmentExpiredRefusal } from '../operations/structured-a
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import type { MutationPlan } from '../operations/structured-agent-session-mutation-plans'
-import { mutateQueued } from './structured-agent-session-queued-mutations'
+import { mutateQueued } from './structured-agent-session-queued-mutation-runner'
 import { queuedMessagesPublishedBytesRefusal } from './structured-agent-session-queued-published-bytes'
 // Save compares body fingerprints without changing card identity/order; edit leases block automatic delivery.
 

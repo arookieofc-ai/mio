@@ -8,7 +8,7 @@ import type {
 } from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
-import { mutateQueued } from './structured-agent-session-queued-mutations'
+import { mutateQueued } from './structured-agent-session-queued-mutation-runner'
 
 /** The saved result spends a move even after compaction, so replay never moves a card twice. */
 export function moveQueuedStructuredAgentMessage(

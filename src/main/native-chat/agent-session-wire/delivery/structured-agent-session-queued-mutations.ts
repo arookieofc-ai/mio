@@ -15,7 +15,6 @@ import {
   QueuedMessageNotConsumableError,
   QueuedMessageNotOwedError
 } from '../../agent-session-journal/queued-messages/queued-message-consume-error'
-import { refusingNewerMioJournal } from '../../agent-session-journal/replay/journal-open-failure'
 import type { MutationPlan } from '../operations/structured-agent-session-mutation-plans'
 import { journalRowReceiptResult } from '../operations/structured-agent-session-mutation-plans'
 import type { CommandReceiptResult } from '../../agent-session-journal/writing/command-receipt-schema'
@@ -31,18 +30,14 @@ import {
 import { readAgentSessionFailureFact } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { QUEUE_BATCH_BLOCK_COPY } from '../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 import { admitQueuedMessage } from './structured-agent-session-queued-mail'
-import {
-  mutateStructuredAgentSession,
-  type StructuredAgentSessionMutationContext
-} from '../operations/structured-agent-session-mutation-context'
+import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
+import { mutateQueued } from './structured-agent-session-queued-mutation-runner'
+export { mutateQueued } from './structured-agent-session-queued-mutation-runner'
 export {
   deleteQueuedStructuredAgentMessage,
   resumeStructuredAgentQueue
 } from './structured-agent-session-queued-mutation-tail'
-import {
-  openForWrite,
-  structuredAgentSessionSendBlock
-} from '../operations/structured-agent-session-send-preparation'
+import { structuredAgentSessionSendBlock } from '../operations/structured-agent-session-send-preparation'
 import type {
   AgentSessionTurnContext,
   TurnOutcome
@@ -78,21 +73,6 @@ function submissionRowReceipt(
     epoch: ctx.journal.cursor().epoch,
     sequence: submission.submittedSequence
   }
-}
-
-export function mutateQueued<TValue>(
-  context: StructuredAgentSessionMutationContext,
-  caller: StructuredAgentSessionCaller,
-  envelope: AgentSessionMutationEnvelope,
-  plan: MutationPlan<TValue>
-): Promise<AgentSessionMutationResult<TValue>> {
-  return mutateStructuredAgentSession(
-    context,
-    caller,
-    envelope,
-    { ...plan, run: (ctx) => refusingNewerMioJournal(plan.run(ctx)) },
-    openForWrite(context, envelope)
-  )
 }
 
 /** Retrying a returned message follows the newly selected model and its matching effort. */
