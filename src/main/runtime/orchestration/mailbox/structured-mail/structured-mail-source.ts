@@ -1,5 +1,6 @@
 import type { ChatMailPlace } from '../../../../../shared/connectors/external-conversation-link'
 import { BOT_ITEM_MAIL_SENDER } from '../../../../../shared/bots/bot-item-mail-sender'
+import { parseBotItemMailOwnerSourced } from '../../../../../shared/bots/bot-item-owner'
 import { AGENT_STATUS_RULE } from '../../../../../shared/orchestration/mailbox/agent-status-rule'
 import { readAnswerSenderSnapshot } from '../../../../../shared/agent-session/journal/answer-sender-snapshot'
 /** Snapshot distinct sender provenance and join mail to its surviving Run, Dispatch and message records. */
@@ -148,7 +149,11 @@ export function structuredMailSource(input: {
       messages: input.batch.map((message) => ({
         messageId: message.id,
         runId: message.run_id,
-        from: message.from_handle
+        from: message.from_handle,
+        ...(message.from_handle === BOT_ITEM_MAIL_SENDER &&
+        parseBotItemMailOwnerSourced(message.payload)
+          ? { ownerSourced: true as const }
+          : {})
       }))
     }
   }

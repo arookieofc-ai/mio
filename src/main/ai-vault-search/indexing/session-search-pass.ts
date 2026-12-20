@@ -175,7 +175,7 @@ export async function runSessionSearchPass(
       completed = false
     }
 
-    const listings = sessionSearchRootListings(args.roots, swept.discoveries)
+    const listings = await sessionSearchRootListings(args.roots, swept.discoveries)
     const roots = listings.map((listing) => listing.root)
     const rootsWithFiles = new Set(
       listings.filter((listing) => listing.files > 0).map((listing) => listing.root)

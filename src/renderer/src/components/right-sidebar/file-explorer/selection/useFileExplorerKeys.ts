@@ -27,7 +27,7 @@ import { translate } from '@/i18n/i18n'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
 import { tryHandleFileExplorerDotfilesShortcut } from './file-explorer-dotfiles-shortcut'
-import { FILE_EXPLORER_ROW_HEIGHT } from '../../file-explorer-row-layout'
+import { selectFileExplorerRowLayout } from '../../file-explorer-row-layout'
 
 export function shouldIgnoreFileExplorerKeyTarget(target: EventTarget | null): boolean {
   return (
@@ -199,6 +199,7 @@ export function useFileExplorerKeys(opts: {
       }
 
       if (inExplorer) {
+        const { height: rowHeight } = selectFileExplorerRowLayout(useAppStore.getState())
         const viewportHeight =
           e.key === 'PageUp' || e.key === 'PageDown'
             ? opts.containerRef.current?.querySelector('[data-slot="scroll-area-viewport"]')
@@ -212,10 +213,7 @@ export function useFileExplorerKeys(opts: {
               selectedNode: selectedNodeRef.current,
               isExpanded: isDirExpanded,
               canToggleDirectories: canToggleDirectoriesRef.current,
-              pageSize: Math.max(
-                1,
-                Math.floor((viewportHeight ?? 0) / FILE_EXPLORER_ROW_HEIGHT) - 1
-              ),
+              pageSize: Math.max(1, Math.floor((viewportHeight ?? 0) / rowHeight) - 1),
               findFocusedIndex,
               handlers: {
                 moveSelection: moveSelectionRef.current,

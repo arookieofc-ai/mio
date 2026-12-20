@@ -133,6 +133,10 @@ export const ProfileDelete = lazyZodSchema(() =>
   z.object({ profileId: requiredString('Missing required --profile') })
 )
 
+export const ProfileSetDefault = lazyZodSchema(() =>
+  z.object({ profileId: z.string().min(1, 'Missing required --profile').nullable() })
+)
+
 export const ProfileClearGoogleCookies = lazyZodSchema(() =>
   ProfileDelete.extend({
     executorRuntimeId: z.string().min(1)

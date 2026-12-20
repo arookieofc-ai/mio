@@ -51,11 +51,7 @@ export function ServerMioAccountPane({
     cantSave === null &&
     (account?.state === 'signed-out' || account?.state === 'reconnect-required')
   return (
-    <MioAccountHeader
-      name={account?.displayName}
-      connected={account?.state === 'signed-in'}
-      line={line}
-    >
+    <MioAccountHeader name={account?.displayName} line={line}>
       {canSignIn && hasBots ? (
         <BotHostSignInControl
           hostId={hostId}

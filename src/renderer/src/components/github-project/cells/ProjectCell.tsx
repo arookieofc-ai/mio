@@ -28,7 +28,7 @@ type Props = {
   editable: boolean
   onEditField?: (fieldId: string, value: GitHubProjectFieldMutationValue | null) => void
   onEditAssignees?: (add: string[], remove: string[]) => void
-  onEditLabels?: (add: string[], remove: string[]) => void
+  onEditLabels?: (add: string[], remove: string[], labelColors?: Record<string, string>) => void
   onEditIssueType?: (issueType: GitHubIssueType | null) => void
   onOpenDialog?: () => void
   sourceHost?: string

@@ -1,3 +1,4 @@
+import type { ManagedBrowserProfileOwner } from '../../../../shared/browser/profiles/browser-profile-scope'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { BrowserNetworkExecutionHost } from '../../../../shared/browser/client-hosting/browser-network-execution-host'
 import type { BrowserHostLeaseRegistry } from '../../browser-host/leases/browser-host-lease-registry'
@@ -38,7 +39,17 @@ export type ResolvedBrowserPageWebContents = {
   webContents: BrowserGuestWebContents
 }
 
+export type BrowserWorkspaceProfiles = {
+  repoProfileId?: string
+  managed?: { owner: ManagedBrowserProfileOwner; label: string }
+}
+
 export type RuntimeBrowserCommandHost = {
+  getBrowserWorkspaceProfiles?(workspace: {
+    id: string
+    repoId?: string
+    hostId?: ExecutionHostId
+  }): BrowserWorkspaceProfiles
   getRuntimeId(): string
   getAgentBrowserBridge(): RuntimeAgentBrowserBridge | null
   resolveWorkspaceSelector(selector: string): Promise<{
@@ -78,5 +89,8 @@ export type RuntimeBrowserCommandHost = {
   readBrowserTabBar?(worktreeId: string | undefined): BrowserTabBarEntry[]
   retireRuntimeOwnedBrowserSessionTab?(worktreeId: string, browserPageId: string): boolean | void
   /** Persist/start only when no host window exists; hasStartable reads saved tabs either way. */
-  serveBrowserTabs?: Pick<ServeBrowserTabs, 'opened' | 'start' | 'hasStartable' | 'savedWorktreeOf'>
+  serveBrowserTabs?: Pick<
+    ServeBrowserTabs,
+    'opened' | 'start' | 'hasStartable' | 'savedWorktreeOf' | 'isSaved' | 'canWriteLayout'
+  >
 }

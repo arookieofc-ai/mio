@@ -1,4 +1,5 @@
 import { Minimize2 } from 'lucide-react'
+import type { Ref } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -19,6 +20,7 @@ import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/f
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { selectActiveTerminalChromeState } from './active-terminal-chrome-selector'
 import { hasCustomTitleBar } from './app-window-chrome'
+import { WorkbenchTitlebar } from './WorkbenchTitlebar'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 
 type WorkspaceContext = {
@@ -116,7 +118,13 @@ function WorkspaceContextStrip(): React.JSX.Element | null {
   )
 }
 
-export function TitlebarMainStrip({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
+export function TitlebarMainStrip({
+  layout,
+  launchRef
+}: {
+  layout: AppChromeLayout
+  launchRef: Ref<HTMLDivElement>
+}): React.JSX.Element {
   const t = useTranslate()
   const handleToggleExpand = (): void => {
     const { effectiveActiveTabId } = selectActiveTerminalChromeState(useAppStore.getState())
@@ -137,6 +145,8 @@ export function TitlebarMainStrip({ layout }: { layout: AppChromeLayout }): Reac
           <ActivityTitlebarControls />
           <WorkspaceContextStrip />
         </>
+      ) : layout.islands ? (
+        <WorkbenchTitlebar workspace={layout.workspaceChromeActive} launchRef={launchRef} />
       ) : layout.creationLayoutActive ? null : (
         <>
           <WorkspaceContextStrip />

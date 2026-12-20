@@ -12,6 +12,7 @@ import {
 import { join } from 'node:path'
 import { PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 import { resolveDaemonUnixSocketPath } from '../endpoint/publication/daemon-socket-endpoint-path'
+import type { DaemonReplaceReason } from '../../../shared/telemetry/daemon-lifecycle-telemetry'
 import { DaemonCrashLoopError, DaemonRespawnThrottle } from './daemon-respawn-throttle'
 
 export type DaemonConnectionInfo = {
@@ -47,8 +48,17 @@ export type DaemonLauncher = (
   socketPath: string,
   tokenPath: string,
   pidPath?: string,
-  launchNonce?: string
+  launchNonce?: string,
+  replaceReason?: DaemonReplaceReason
 ) => Promise<DaemonProcessHandle>
+
+export type DaemonEnsureRunningOptions = {
+  replaceReason?: DaemonReplaceReason
+  /** Clear the handle only once admitted so throttled replacements preserve the live daemon. */
+  clearHandleOnAdmit?: boolean
+  /** Runs synchronously after admission, before the launcher starts. */
+  onLaunchAdmitted?: () => void
+}
 
 export type DaemonSpawnerOptions = {
   runtimeDir: string
@@ -78,8 +88,8 @@ export class DaemonSpawner {
     this.pidPath = getDaemonPidPath(this.runtimeDir)
   }
 
-  async ensureRunning(): Promise<DaemonConnectionInfo> {
-    if (this.handle) {
+  async ensureRunning(options?: DaemonEnsureRunningOptions): Promise<DaemonConnectionInfo> {
+    if (!options?.clearHandleOnAdmit && this.handle) {
       return { socketPath: this.socketPath, tokenPath: this.tokenPath }
     }
 
@@ -89,8 +99,19 @@ export class DaemonSpawner {
       throw new DaemonCrashLoopError(admission)
     }
 
+    if (options?.clearHandleOnAdmit) {
+      this.handle = null
+    }
+    options?.onLaunchAdmitted?.()
+
     // A launch nonce prevents detached cleanup from deleting a replacement's PID record.
-    this.handle = await this.launcher(this.socketPath, this.tokenPath, this.pidPath, randomUUID())
+    this.handle = await this.launcher(
+      this.socketPath,
+      this.tokenPath,
+      this.pidPath,
+      randomUUID(),
+      options?.replaceReason
+    )
 
     return { socketPath: this.socketPath, tokenPath: this.tokenPath }
   }

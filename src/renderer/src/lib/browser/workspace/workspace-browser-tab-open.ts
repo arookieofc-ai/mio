@@ -261,7 +261,6 @@ export async function openWorkspaceBrowserTab(
         { ...request, targetGroupId, ...(destination ? { split: placement.split } : {}) },
         environmentId
       ),
-      ...(destination ? { profileId: destination.sessionProfileId } : {}),
       ...(request.linkContext ? { isCurrentRequest: request.linkContext.isCurrentRequest } : {}),
       ...(destination
         ? {

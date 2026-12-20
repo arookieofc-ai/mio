@@ -9,6 +9,7 @@ import {
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import {
   botAgentChoices,
+  botAgentsNotRunnable,
   newBotAgent,
   readyBotDefaultAgent
 } from '../../../../shared/bots/bot-agent-choices'
@@ -96,9 +97,12 @@ export async function hostBotAgentChoices(runtime: MioRuntimeService) {
   const agents = botAgentChoices(model)
   return {
     agents,
-    defaultAgent: newBotAgent(agents, readyBotDefaultAgent(model, settings.defaultTuiAgent))
+    defaultAgent: newBotAgent(agents, readyBotDefaultAgent(model, settings.defaultTuiAgent)),
+    unavailable: botAgentsNotRunnable(model)
   }
 }
+
+export type HostBotAgentChoices = Awaited<ReturnType<typeof hostBotAgentChoices>>
 
 export const BOT_AGENT_CHOICES_METHOD = defineMethod({
   name: 'bots.agentChoices',

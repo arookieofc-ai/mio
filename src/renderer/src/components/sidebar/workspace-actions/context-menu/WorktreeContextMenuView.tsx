@@ -12,6 +12,7 @@ import {
   shouldUseNativeContextMenu
 } from './worktree-context-menu-policy'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
+import { AgentRowMenuTargetContext, type AgentRowMenuTarget } from './agent-row-menu-target'
 
 const LazyWorktreeContextMenuPopup = lazyWithRetry(
   () =>
@@ -38,6 +39,9 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
   } = model
   const portalScope = useId()
   const [openedFromAgentRow, setOpenedFromAgentRow] = useState(false)
+  const [openEvent, setOpenEvent] = useState<Event | null>(null)
+  const [reportedRow, reportAgentRow] = useState<AgentRowMenuTarget | null>(null)
+  const agentRow = reportedRow?.event === openEvent ? reportedRow : null
   const hasOpenedPopup = useLatchedOpen(
     menuOpen || model.createGroupDialogOpen || Boolean(model.parentPicker)
   )
@@ -48,6 +52,7 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
     window.dispatchEvent(new Event(CLOSE_ALL_CONTEXT_MENUS_EVENT))
     setDeveloperMenuRevealed(event.altKey)
     setOpenedFromAgentRow(fromPortal || isFromWorkspaceAgentRow(event.currentTarget, event.target))
+    setOpenEvent(event.nativeEvent)
     setContextWorktrees(
       fromPortal ? [worktree] : (onContextMenuSelect?.(event) ?? effectiveSelectedWorktrees)
     )
@@ -85,12 +90,18 @@ export default function WorktreeContextMenuView({ model }: { model: WorktreeCont
         suppressOpeningPointerEvent(event)
       }}
     >
-      <WorktreeContextMenuPortalScope.Provider value={portalScope}>
-        {children}
-      </WorktreeContextMenuPortalScope.Provider>
+      <AgentRowMenuTargetContext.Provider value={reportAgentRow}>
+        <WorktreeContextMenuPortalScope.Provider value={portalScope}>
+          {children}
+        </WorktreeContextMenuPortalScope.Provider>
+      </AgentRowMenuTargetContext.Provider>
       {hasOpenedPopup ? (
         <React.Suspense fallback={null}>
-          <LazyWorktreeContextMenuPopup model={model} openedFromAgentRow={openedFromAgentRow} />
+          <LazyWorktreeContextMenuPopup
+            model={model}
+            openedFromAgentRow={openedFromAgentRow}
+            agentRow={menuOpen ? agentRow : null}
+          />
         </React.Suspense>
       ) : null}
     </div>

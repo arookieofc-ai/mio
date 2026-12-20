@@ -5,6 +5,7 @@ import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-a
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
 import { readObservedFileSync } from '../filesystem/file-content-observation'
+import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 import { withTrustDirectory } from '../qoder/workspace-trust'
 
 /** text is null when the file does not exist. */
@@ -39,9 +40,9 @@ export function markQwenWorkspaceTrusted(
     // Missing paths retain their supplied spelling.
   }
   // Mirrors Qwen 1.0 getConfigHomeDir.
-  const configDir = env.QWEN_CONFIG_DIR
-    ? resolve(env.QWEN_CONFIG_DIR)
-    : join(env.QWEN_CLI_HOME || home, '.qwen')
+  const configDirOverride = readEnvironmentVariable(env, 'QWEN_CONFIG_DIR', process.platform)
+  const cliHome = readEnvironmentVariable(env, 'QWEN_CLI_HOME', process.platform)
+  const configDir = configDirOverride ? resolve(configDirOverride) : join(cliHome || home, '.qwen')
   const settingsPath = join(configDir, 'settings.json')
   const settings = readJsoncObject(settingsPath)
   const updated = settings && withTrustDirectory(settings.config, canonicalPath)

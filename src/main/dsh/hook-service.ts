@@ -9,9 +9,11 @@ import type {
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { parseJsonOrNull } from '../../shared/json-stream/parse-json-or-null'
 import { buildStandardAgentHookScript } from '../agent-hooks/installation/scripts/standard-agent-hook-script'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   readTextFileRemote,
   writeTextFileRemoteAtomic
@@ -64,7 +66,7 @@ async function readTextOrAbsent(path: string): Promise<string | null> {
 async function writePatchText(configPath: string, text: string): Promise<void> {
   await mkdir(dirname(configPath), { recursive: true })
   // Reuse atomic replacement and backups while preserving owner-only permissions.
-  writeHooksJson(configPath, {}, { serialized: text, preserveMode: true })
+  await writeHooksJsonAsync(configPath, {}, { serialized: text })
 }
 
 const FLOW_STYLE_DETAIL =
@@ -79,12 +81,12 @@ function status(
   return { agent: 'dsh', state, configPath, managedHooksPresent, detail }
 }
 
-function buildStatus(
+async function buildStatus(
   patchText: string,
   managedHooksPath: string,
   managedText: string | null,
   configPath: string
-): AgentHookInstallStatus {
+): Promise<AgentHookInstallStatus> {
   if (managedText === null) {
     return status(configPath, 'error', 'Could not read Mio managed hooks file')
   }
@@ -109,7 +111,7 @@ function buildStatus(
   const missing = DSH_HOOK_EVENTS.filter((event) => !present.has(event))
   if (missing.length === 0) {
     // Mio's files alone do not activate the row: DSH must also load the package it names.
-    const packagesDetail = describeDshProfilesMissingHookPackages(getDshHome())
+    const packagesDetail = await describeDshProfilesMissingHookPackages(getDshHome())
     return status(
       configPath,
       packagesDetail === null ? 'installed' : 'partial',
@@ -135,7 +137,7 @@ export class DshHookService {
       return status(configPath, 'error', 'Could not read the DSH home patch file')
     }
     const managedHooksPath = getDshManagedHooksPath()
-    return buildStatus(
+    return await buildStatus(
       patchText,
       managedHooksPath,
       await readTextOrAbsent(managedHooksPath),
@@ -152,8 +154,8 @@ export class DshHookService {
     const scriptPath = getDshManagedScriptPath()
     const managedHooksPath = getDshManagedHooksPath()
     // Publish dependencies before the patch layer so it cannot reference missing files.
-    writeManagedScript(scriptPath, getManagedScript())
-    writeHooksJson(
+    await restoreManagedScript(scriptPath, getManagedScript())
+    await writeHooksJsonAsync(
       managedHooksPath,
       { hooks: {} },
       { serialized: buildDshManagedHooksFile(getDshManagedCommand(scriptPath)) }

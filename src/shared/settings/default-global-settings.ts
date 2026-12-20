@@ -12,7 +12,7 @@ import {
 } from '../source-control/ai/settings/source-control-ai-settings'
 import { DEFAULT_APP_ICON_ID } from '../app-lifecycle/identity/app-icon'
 import { DEFAULT_OPEN_IN_APPLICATIONS } from '../editor/launch/open-in-applications'
-import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import { DEFAULT_NATIVE_CHAT_SETTINGS } from '../native-chat/settings/native-chat-default-settings'
 import { DEFAULT_BROWSER_MEMORY_SAVER_HOURS } from '../browser/guest-lifecycle/browser-memory-saver'
 import { DEFAULT_DISABLED_TUI_AGENTS } from '../agent-launch/catalog/tui-agent-selection'
 import { UI_LANGUAGE_SYSTEM } from '../i18n/ui-language'
@@ -163,19 +163,7 @@ export function buildDefaultSettings(args: {
     terminalUrlMiddleClickBehavior: 'open',
     browserExtensionsEnabled: true,
     agentDefaultSurface: 'terminal',
-    nativeChatResumeWorkOnRestart: true,
-    nativeChatQueueFollowUps: true,
-    nativeChatAutoContinueAfterUsageLimit: true,
-    nativeChatAutoContinueAfterUsageLimitDefaultedOn: true,
-    nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
-    nativeChatInlineVisuals: true,
-    nativeChatLinkPreviews: true,
-    nativeChatOpenedPullRequests: true,
-    nativeChatScrollToLatestOnSend: true,
-    nativeChatTurnDiffSummary: true,
-    nativeChatInheritShellEnvironment: true,
-    nativeChatShellEnvironmentVariables: [],
-    nativeChatSessionOptions: {},
+    ...DEFAULT_NATIVE_CHAT_SETTINGS,
     // New chats of agents on their own settings; others start in their agent permission.
     nativeChatPermissionMode: 'full-access',
     openInApplications: [...DEFAULT_OPEN_IN_APPLICATIONS],
@@ -188,6 +176,7 @@ export function buildDefaultSettings(args: {
     sourceControlCompareAgainstUpstream: false,
     prAutoRefresh: 'default',
     showTitlebarAppName: true,
+    workbenchLayout: 'islands',
     linuxTilingWindowMode: false,
     showTasksButton: true,
     showStatusBarMemory: true,

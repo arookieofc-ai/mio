@@ -1,3 +1,4 @@
+import { queuedCardMatchesAgent } from '../../../shared/agent-session/view/structured-agent-session-queue-batch'
 import { decodePersistedAgentSessionRecord } from '../../../shared/agent-session/lifecycle/records/agent-session-record-stored-form'
 import { isReadableAgentSessionStoreRecord } from '../../runtime/agent-session/records/agent-session-store-row-rules'
 import type { JournalCurrentWorkAuthority, JournalObserverResult } from './journal-observer-read'
@@ -106,21 +107,29 @@ export function selectJournalEligibleQueueCard(
   if (mailOnly && !(steer && childAcceptsInput && owedSendsAreFromAgents(state.handover))) {
     return none
   }
+  const selected = nextJournalDomainQueueCard(
+    scope.db,
+    scope,
+    {
+      reopenFloor: facts.reopenFloor,
+      now,
+      steer,
+      automatic: true,
+      mail: facts.mail,
+      mailOnly,
+      mailJoinsTurn
+    },
+    state.context.inputHead
+  )
+  if (
+    selected.kind === 'selected' &&
+    selected.card &&
+    !queuedCardMatchesAgent(selected.card, state.record?.provider)
+  ) {
+    return none
+  }
   return {
-    ...nextJournalDomainQueueCard(
-      scope.db,
-      scope,
-      {
-        reopenFloor: facts.reopenFloor,
-        now,
-        steer,
-        automatic: true,
-        mail: facts.mail,
-        mailOnly,
-        mailJoinsTurn
-      },
-      state.context.inputHead
-    ),
+    ...selected,
     steer,
     command: state.activeTurnId?.startsWith('compact:') === true
   }

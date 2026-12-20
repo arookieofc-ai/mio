@@ -63,17 +63,27 @@ function reconcileCurrentArtifactCloudCleanup(
   completeArtifactCloudCleanupIfCommitted(profileId, userDataPath, currentCloud)
 }
 
-export function createCloudLinkedMioProfileRecord(
+export async function createCloudLinkedMioProfileRecord(
   cloud: MioProfileCloudSummary,
   args: { name?: string },
-  userDataPath: string
-): CreateCloudLinkedMioProfileRecordResult {
+  userDataPath: string,
+  saveSession: (profileId: string) => void,
+  initialize?: (profileId: string) => void | Promise<void>
+): Promise<CreateCloudLinkedMioProfileRecordResult> {
+  const id = `cloud-${randomUUID()}`
+  // The cloud already issued this profile, so a local setup failure must not discard it.
+  let initializationFailure: { error: unknown } | undefined
+  try {
+    await initialize?.(id)
+  } catch (error) {
+    initializationFailure = { error }
+  }
   const index = loadOrCreateProfileIndex(userDataPath)
   const now = Date.now()
   const fallbackName = cloud.activeOrgName ?? cloud.displayName ?? cloud.email
   const name = sanitizeProfileName(args.name, fallbackName)
   const profile: MioProfileSummary = {
-    id: `cloud-${randomUUID()}`,
+    id,
     name,
     avatar: {
       kind: 'initials',
@@ -90,8 +100,12 @@ export function createCloudLinkedMioProfileRecord(
     ...index,
     profiles: [...index.profiles, profile]
   }
-  mkdirSync(getMioProfileDirectory(profile.id, userDataPath), { recursive: true })
+  mkdirSync(getMioProfileDirectory(id, userDataPath), { recursive: true })
   writeProfileIndex(getMioProfileIndexPath(userDataPath), nextIndex)
+  saveSession(id)
+  if (initializationFailure) {
+    throw initializationFailure.error
+  }
   return {
     activeProfileId: nextIndex.activeProfileId,
     profiles: nextIndex.profiles,

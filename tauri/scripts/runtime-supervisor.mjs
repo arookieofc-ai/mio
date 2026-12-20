@@ -30,7 +30,7 @@ export function superviseRuntime({ entry, input, owner = process, spawn = spawnP
       stop()
       return
     }
-    if (!child.connected || line.length > 32 * 1024) {
+    if (!child.connected || line.length > 4 * 1024 * 1024) {
       return
     }
     let frame
@@ -39,13 +39,17 @@ export function superviseRuntime({ entry, input, owner = process, spawn = spawnP
     } catch {
       return
     }
-    if (frame?.type === 'mio_desktop_pairing_request') {
+    if (
+      (frame?.type === 'mio_desktop_pairing_request' && line.length <= 32 * 1024) ||
+      frame?.type === 'mio_desktop_browser_profile_reply'
+    ) {
       child.send(frame, () => {})
     }
   }
   const reply = (frame) => {
     if (
       frame?.type === 'mio_desktop_pairing_reply' ||
+      frame?.type === 'mio_desktop_browser_profile_request' ||
       frame?.type === 'mio_desktop_mobile_devices_changed' ||
       frame?.type === 'mio_desktop_owner_notice'
     ) {

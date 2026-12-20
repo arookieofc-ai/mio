@@ -3,7 +3,10 @@ import { Braces, Loader2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { EditorOutlineSymbol } from '@/components/editor/codemirror/editor-outline-symbols'
-import { getFileExplorerRowPadding } from '../../file-explorer-row-layout'
+import {
+  getFileExplorerRowPadding,
+  type FileExplorerRowLayout
+} from '../../file-explorer-row-layout'
 import type { readFileExplorerOutline } from './file-explorer-file-outline'
 import type { TreeNode } from './file-explorer-types'
 
@@ -14,12 +17,14 @@ const loadFileExplorerOutline = () => import('./file-explorer-file-outline')
 type Outline = NonNullable<Awaited<ReturnType<typeof readFileExplorerOutline>>>
 
 export function FileExplorerFileOutline({
+  layout,
   node,
   worktreeId,
   root,
   depth,
   onClose
 }: {
+  layout: FileExplorerRowLayout
   node: TreeNode
   worktreeId: string
   root: string
@@ -68,7 +73,7 @@ export function FileExplorerFileOutline({
   collect(outline?.symbols ?? [], 0)
   const title = t('fileExplorerOutline.title', 'File Structure')
   const indentation = {
-    paddingLeft: getFileExplorerRowPadding(depth) + 18
+    paddingLeft: getFileExplorerRowPadding(depth, layout, 18)
   }
   return (
     <section
@@ -129,7 +134,11 @@ export function FileExplorerFileOutline({
                     size="xs"
                     className="w-full min-w-0 justify-start"
                     style={{
-                      paddingLeft: getFileExplorerRowPadding(depth + Math.min(nesting, 8)) + 18
+                      paddingLeft: getFileExplorerRowPadding(
+                        depth + Math.min(nesting, 8),
+                        layout,
+                        18
+                      )
                     }}
                     disabled={opening}
                     title={symbol.name}

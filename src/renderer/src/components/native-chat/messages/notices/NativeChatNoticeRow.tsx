@@ -1,3 +1,4 @@
+import { NativeChatHarnessSwitchedRow } from './NativeChatHarnessSwitchedRow'
 import { NativeChatGoalCheckNotice } from './NativeChatGoalCheckNotice'
 import { BotTidyUpLine } from '@/components/bots/BotTidyUpLine'
 import { nativeChatBotCard } from '../../native-chat-bot-cards'
@@ -122,6 +123,9 @@ export function NativeChatNoticeRow({
   const look = nativeChatNoticeLook(block)
   if (look.kind === 'forked-from') {
     return <NativeChatForkedFromRow look={look} />
+  }
+  if (look.kind === 'harness-switched') {
+    return <NativeChatHarnessSwitchedRow look={look} />
   }
   if (look.kind === 'divider') {
     // A compaction carries a receipt worth disclosing; a clear is just the rule.

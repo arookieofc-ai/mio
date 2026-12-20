@@ -61,7 +61,7 @@ export async function listSshConfigHostsForPicker(
 ): Promise<SshConfigHostListResult> {
   const snapshot = args?.refresh
     ? await store.refreshSshRouteSnapshot()
-    : (store.currentSshRouteSnapshot() ?? (await store.refreshSshRouteSnapshot()))
+    : ((await store.currentSshRouteSnapshot()) ?? (await store.refreshSshRouteSnapshot()))
   const mioAliases = listClaimedConfigAliases(store)
   const deletedAliases = new Set(
     store.listSuppressedSshConfigAliases().map((alias) => normalizeSshConfigAlias(alias))

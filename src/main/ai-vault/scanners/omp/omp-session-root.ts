@@ -1,8 +1,18 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { access, readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, normalize, parse, resolve, win32 } from 'node:path'
+import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
 import { normalizeAgentSessionsDir } from '../../discovery/agent-session-directories'
 import { normalizedOmpProfile } from '../../../../shared/agent-launch/startup/omp-profile'
+
+async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
 
 function safeRoot(value: string): string {
   const trimmed = value.trim()
@@ -17,14 +27,14 @@ function safeRoot(value: string): string {
 }
 
 /** Mirrors OMP dirs.ts on the execution host; an explicit root never falls back. */
-export function resolveOmpSessionsDir(
+export async function resolveOmpSessionsDir(
   options: {
     sessionsDir?: string
     env?: NodeJS.ProcessEnv
     homeDir?: string
     platform?: NodeJS.Platform
   } = {}
-): string {
+): Promise<string> {
   if (options.sessionsDir !== undefined) {
     return safeRoot(options.sessionsDir)
   }
@@ -32,24 +42,26 @@ export function resolveOmpSessionsDir(
   const home = options.homeDir ?? homedir()
   const platform = options.platform ?? process.platform
   // Mio's legacy override accepts a sessions root, agent root, or .omp root.
-  if (env.OMP_CODING_AGENT_DIR?.trim()) {
-    return safeRoot(normalizeAgentSessionsDir(env.OMP_CODING_AGENT_DIR, '.omp'))
+  const ompCodingAgentDir = readEnvironmentVariable(env, 'OMP_CODING_AGENT_DIR', platform)
+  if (ompCodingAgentDir?.trim()) {
+    return safeRoot(normalizeAgentSessionsDir(ompCodingAgentDir, '.omp'))
   }
-  const profile = normalizedOmpProfile(
-    env.OMP_PROFILE !== undefined ? env.OMP_PROFILE : env.PI_PROFILE
-  )
+  const ompProfile = readEnvironmentVariable(env, 'OMP_PROFILE', platform)
+  const piProfile = readEnvironmentVariable(env, 'PI_PROFILE', platform)
+  const profile = normalizedOmpProfile(ompProfile !== undefined ? ompProfile : piProfile)
   if (profile === null) {
     return ''
   }
-  const baseConfig = join(home, env.PI_CONFIG_DIR || '.omp')
+  const piConfigDir = readEnvironmentVariable(env, 'PI_CONFIG_DIR', platform)
+  const baseConfig = join(home, piConfigDir || '.omp')
   const configRoot = profile ? join(baseConfig, 'profiles', profile) : baseConfig
   const defaultAgent = join(configRoot, 'agent')
-  const inheritedProfile = normalizedOmpProfile(env.PI_PROFILE)
+  const inheritedProfile = normalizedOmpProfile(piProfile)
   const inheritedAgent = inheritedProfile
     ? join(baseConfig, 'profiles', inheritedProfile, 'agent')
     : undefined
-  const override =
-    !profile && env.PI_CODING_AGENT_DIR !== inheritedAgent ? env.PI_CODING_AGENT_DIR : undefined
+  const piCodingAgentDir = readEnvironmentVariable(env, 'PI_CODING_AGENT_DIR', platform)
+  const override = !profile && piCodingAgentDir !== inheritedAgent ? piCodingAgentDir : undefined
   const agentDir = override ? resolve(override) : defaultAgent
   if (!safeRoot(agentDir)) {
     return ''
@@ -61,7 +73,7 @@ export function resolveOmpSessionsDir(
   ) {
     const appRoot = join(env.XDG_DATA_HOME, 'omp')
     const dataRoot = profile ? join(appRoot, 'profiles', profile) : appRoot
-    if (existsSync(dataRoot)) {
+    if (await pathExists(dataRoot)) {
       return safeRoot(join(dataRoot, 'sessions'))
     }
   }
@@ -69,41 +81,45 @@ export function resolveOmpSessionsDir(
 }
 
 /** Existing session dirs of named profiles: each OMP run picks its profile from its own env, not Mio's. */
-export function ompProfileSessionsDirs(
+export async function ompProfileSessionsDirs(
   options: {
     env?: NodeJS.ProcessEnv
     homeDir?: string
     platform?: NodeJS.Platform
   } = {}
-): string[] {
+): Promise<string[]> {
   const env = options.env ?? process.env
   const home = options.homeDir ?? homedir()
   const platform = options.platform ?? process.platform
   // The legacy override pins one location; enumeration would widen it.
-  if (env.OMP_CODING_AGENT_DIR?.trim()) {
+  if (readEnvironmentVariable(env, 'OMP_CODING_AGENT_DIR', platform)?.trim()) {
     return []
   }
-  const profilesDir = join(home, env.PI_CONFIG_DIR || '.omp', 'profiles')
+  const piConfigDir = readEnvironmentVariable(env, 'PI_CONFIG_DIR', platform)
+  const profilesDir = join(home, piConfigDir || '.omp', 'profiles')
   const xdgProfilesDir =
     (platform === 'linux' || platform === 'darwin') && env.XDG_DATA_HOME
       ? join(env.XDG_DATA_HOME, 'omp', 'profiles')
       : undefined
-  const names = new Set(
-    [profilesDir, xdgProfilesDir].flatMap((dir) => (dir ? profileDirNames(dir) : []))
+  const nameGroups = await Promise.all(
+    [profilesDir, xdgProfilesDir].map((dir) => (dir ? profileDirNames(dir) : Promise.resolve([])))
   )
-  return [...names]
-    .sort()
-    .flatMap((name) => [
-      // OMP writes here once the profile's XDG dir exists, so ID lookup must find it before older copies.
-      ...(xdgProfilesDir ? [join(xdgProfilesDir, name, 'sessions')] : []),
-      join(profilesDir, name, 'agent', 'sessions')
-    ])
-    .filter((dir) => existsSync(dir))
+  const names = new Set(nameGroups.flat())
+  const candidates = [...names].sort().flatMap((name) => [
+    // OMP writes here once the profile's XDG dir exists, so ID lookup must find it before older copies.
+    ...(xdgProfilesDir ? [join(xdgProfilesDir, name, 'sessions')] : []),
+    join(profilesDir, name, 'agent', 'sessions')
+  ])
+  const checked = await Promise.all(
+    candidates.map(async (dir) => ((await pathExists(dir)) ? dir : null))
+  )
+  return checked.filter((dir): dir is string => dir !== null)
 }
 
-function profileDirNames(profilesDir: string): string[] {
+async function profileDirNames(profilesDir: string): Promise<string[]> {
   try {
-    return readdirSync(profilesDir, { withFileTypes: true })
+    const entries = await readdir(profilesDir, { withFileTypes: true })
+    return entries
       .filter((entry) => entry.isDirectory() && normalizedOmpProfile(entry.name) === entry.name)
       .map((entry) => entry.name)
   } catch {

@@ -6,7 +6,7 @@ import type { MioRuntimeWithStopTerminalsForWorktree as WorktreeTerminalStop } f
 import { MioRuntimeWithRestoredPaneStart } from './restored-pane-materialize'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import type { PtyControllerInventory } from '../../terminal/lifecycle/runtime-pty-controller-contract'
-import { isAgentLaunchRunningIn } from '../../../agent-launch/agent-launch-pane-attachment'
+import { isAgentLaunchHoldingPane } from '../../../agent-launch/agent-launch-pane-attachment'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import type {
   RuntimeMobileSessionTabsResult,
@@ -177,8 +177,8 @@ export abstract class MioRuntimeWithPerformMobileSessionPtyRecordsRefresh extend
         (!automatic ||
           (!this.isDeliberatelyParkedPane(worktreeId, tab) &&
             !this.isWorktreeTerminalSleepHeld(worktreeId))) &&
-        // An early launch tab must wait for its launch's own spawn.
-        !isAgentLaunchRunningIn(worktreeId, {
+        // Failed launches keep the pane reserved until an explicit Restart.
+        !isAgentLaunchHoldingPane(worktreeId, {
           kind: 'pane',
           tabId: tab.parentTabId,
           leafId: tab.leafId

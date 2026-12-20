@@ -41,3 +41,49 @@ it('clamps oversized user notes without splitting an emoji when redaction shorte
 
   expect(text).toContain(`${kept}...`)
 })
+
+it('preserves the raw Windows exit and distinguishes a masked minidump exception', () => {
+  const text = formatCrashReportText({
+    ...report,
+    exitCode: -36863,
+    details: {
+      minidumpExceptionCode: '0xc000012d',
+      minidumpCheckFile: 'node.cc',
+      minidumpCheckLine: 123,
+      minidumpFaultingModule: 'Mio.exe'
+    }
+  })
+  expect(text).toContain('Exit code: -36863 (0xffff7001 CRASHPAD_NO_DUMP_TIMEOUT)')
+  expect(text).toContain(
+    'Signature: crashed | 0xffff7001 CRASHPAD_NO_DUMP_TIMEOUT | exception=0xc000012d STATUS_COMMITMENT_LIMIT | node.cc:123'
+  )
+})
+
+it('uses the Windows exception once for missing, signed and unsigned matching exits', () => {
+  for (const exitCode of [null, -1073741819, 0xc0000005]) {
+    const text = formatCrashReportText({
+      ...report,
+      exitCode,
+      details: {
+        minidumpExceptionCode: '0xC0000005',
+        minidumpFaultingModule: 'Mio.exe',
+        minidumpFaultingModuleOffset: '0x42',
+        crashAttribution: 'concurrent-process-deaths'
+      }
+    })
+    expect(text.split('\n')).toContain(
+      'Signature: crashed | 0xc0000005 STATUS_ACCESS_VIOLATION | Mio.exe+0x42 | concurrent-process-deaths'
+    )
+  }
+})
+
+it('decodes Chromium wait statuses and retains plain supervisor and launch codes', () => {
+  const posix = { ...report, platform: 'darwin', exitCode: 11 } as const
+  expect(formatCrashReportText(posix)).toContain('Signature: crashed | SIGSEGV')
+  expect(formatCrashReportText({ ...posix, processType: 'node-runtime' })).toContain(
+    'Signature: crashed | exit=11'
+  )
+  expect(formatCrashReportText({ ...report, reason: 'launch-failed', exitCode: 18 })).toContain(
+    'Signature: launch-failed | exit=18'
+  )
+})

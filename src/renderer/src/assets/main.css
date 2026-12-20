@@ -7,6 +7,7 @@
 @import './rich-markdown-editor.css';
 @import './markdown-preview.css';
 @import './terminal.css';
+@import './workbench-islands.css';
 @import './mobile-page.css';
 @import './text-shimmer.css';
 @import '../../../shared/styles/scrollbar-sleek.css';
@@ -99,6 +100,10 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-editor-surface: var(--editor-surface);
+  --color-workbench-frame: var(--workbench-frame);
+  --color-workbench-panel: var(--workbench-panel);
+  --color-workbench-focus: var(--workbench-focus);
+  --color-workbench-focus-foreground: var(--workbench-focus-foreground);
   --color-floating-surface: var(--floating-surface);
   --color-dialog-surface: var(--dialog-surface);
   --color-floating-border: var(--floating-border, var(--floating-border-default));
@@ -255,6 +260,10 @@
 }
 
 :root {
+  --workbench-frame: #e9eaee;
+  --workbench-panel: var(--background);
+  --workbench-focus: #3871e1;
+  --workbench-focus-foreground: var(--brand-mark);
   --workspace-tab-row-height: 32px;
   /* How far a split divider's invisible grab area reaches past its visible line. */
   --divider-grab-reach: 7px;
@@ -454,6 +463,10 @@
   --mio-security-ring: #737373;
   --mio-security-floating-surface: rgba(0, 0, 0, 0.72);
   --mio-security-dialog-surface: rgba(23, 23, 23, 0.96);
+  --workbench-frame: #26282c;
+  --workbench-panel: #191a1c;
+  --workbench-focus: #3871e1;
+  --workbench-focus-foreground: var(--brand-mark);
   --background: #0a0a0a;
   --editor-surface: #1e1e1e;
   --foreground: #f0f0f0;
@@ -1525,6 +1538,17 @@ html.native-shell .app-layout {
   height: 100%;
 }
 
+/* On Landing, keep the status bar's stacking order without allocating a separate layer. */
+html.native-shell .app-layout[data-landing] [data-mio-status-bar] {
+  will-change: auto;
+  isolation: isolate;
+}
+
+/* Sharing the page's tiles relies on a non-scrolling native shell with no positioned ancestors. */
+html.native-shell body > .status-bar-change-notice-card {
+  position: absolute;
+}
+
 /* Tab-group split resize handle — wide hit area, visible center line. */
 .tab-group-split-resize-handle {
   flex-shrink: 0;
@@ -1776,8 +1800,8 @@ html.native-shell .app-layout {
 }
 
 .titlebar {
-  height: 36px;
-  min-height: 36px;
+  height: var(--app-header-height);
+  min-height: var(--app-header-height);
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -1810,6 +1834,20 @@ html.native-shell .app-layout {
   inset-block: 25%;
   width: 2px;
   border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--tab-active-indicator, var(--foreground));
+}
+
+[data-app-rail-nav='left'] [aria-current='page'] {
+  position: relative;
+}
+
+[data-app-rail-nav='left'] [aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  inset-block: 25%;
+  width: 2px;
+  border-radius: 0 var(--radius) var(--radius) 0;
   background: var(--tab-active-indicator, var(--foreground));
 }
 
@@ -4831,4 +4869,18 @@ body:has([data-contextual-tour-target='tab-create-menu'][data-state='open'])
 /* Holding Alt fades the browser annotate palette so the page under it can be picked; its own tooltips go too. */
 :root[data-browser-annotate-see-through] [data-annotate-palette-tooltip] {
   display: none;
+}
+
+[data-bot-folder-drop='inside'] {
+  background: var(--sidebar-accent);
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+[data-bot-folder-drop='before'] {
+  box-shadow: inset 0 2px var(--ring);
+}
+
+[data-bot-folder-drop='after'] {
+  box-shadow: inset 0 -2px var(--ring);
 }

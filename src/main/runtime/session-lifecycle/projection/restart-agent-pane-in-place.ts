@@ -10,6 +10,10 @@ import type { AgentProviderSessionMetadata } from '../../../../shared/agent-sess
 import type { AgentSessionResumeClaim } from './agent-session-resume-claims'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
 import type { PtyHistorySeed } from '../../../providers/pty/provider-contract'
+import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
+import { isResumableTuiAgent } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { dropAgentResumeArgvFromCommand } from '../../../../shared/agent-launch/startup/agent-resume-argv-drop'
+import { forgetStoppedPaneTerminal } from './restart-agent-pane-in-place-state'
 
 export type AgentPaneRestartRefusal =
   /** Not a live terminal of this host's own (an SSH relay or another server's pane). */
@@ -28,7 +32,7 @@ export type AgentPaneRestartRefusal =
   | 'create_failed'
 
 export type AgentPaneRestartResult =
-  | { ok: true; ptyId: string }
+  | { ok: true; ptyId: string; terminal?: RuntimeTerminalCreate }
   | { ok: false; reason: AgentPaneRestartRefusal }
 
 export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWithResumeAgentSessionInWorkspace {
@@ -45,7 +49,12 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
   async restartAgentPaneInPlace(
     ptyId: string,
     session: { agent: TuiAgent; providerSession: AgentProviderSessionMetadata | null },
-    stillCurrent: () => boolean | Promise<boolean> = () => true
+    stillCurrent: () => boolean | Promise<boolean> = () => true,
+    automatic?: {
+      beforeStop: () => boolean
+      afterStop: (paneKey: string) => void
+      beforeLaunch: () => boolean
+    }
   ): Promise<AgentPaneRestartResult> {
     const pty = this.ptysById.get(ptyId)
     const recorded = this.paneOfPty(pty)
@@ -85,6 +94,21 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
         )
         .catch(() => null)
       if (!resume) {
+        return { ok: false, reason: 'no_resume_command' }
+      }
+      if (
+        automatic &&
+        (!providerSession ||
+          !resume.command ||
+          resume.launchRuntime?.platform !== process.platform ||
+          resume.launchAgent !== session.agent ||
+          !isResumableTuiAgent(session.agent) ||
+          dropAgentResumeArgvFromCommand({
+            command: resume.command,
+            agent: session.agent,
+            providerSession
+          }).status !== 'dropped')
+      ) {
         return { ok: false, reason: 'no_resume_command' }
       }
       const ownPaneKey = makePaneKey(tabId, pane.leafId)
@@ -154,6 +178,9 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
       if (refusalBeforeStop) {
         return refuse(refusalBeforeStop)
       }
+      if (automatic && !automatic.beforeStop()) {
+        return refuse('busy')
+      }
       let stopped = false
       // Left as a slept pane is: its next view starts it afresh and resumes the conversation.
       const failedStart = async (): Promise<AgentPaneRestartResult> => {
@@ -187,6 +214,7 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
         if (!stopped) {
           return refuse('stop_failed')
         }
+        automatic?.afterStop(ownPaneKey)
         // The saved binding still names the stopped terminal, which the create would try to reattach.
         const released = await retireReplacedPaneBinding(this.store, {
           ptyId,
@@ -196,6 +224,7 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
           // Another terminal or a close took the pane meanwhile: nothing is left to resume.
           return refuse('create_failed')
         }
+        let terminal: RuntimeTerminalCreate | undefined
         const created = await this.createRuntimeOwnedMobileSessionTerminal(
           pty.worktreeId,
           wasActive,
@@ -203,6 +232,9 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
           {
             command: resume.command,
             env: resume.env,
+            ...(automatic
+              ? { accountRestart: automatic.beforeLaunch, envToDelete: resume.envToDelete }
+              : {}),
             startupCommandDelivery: resume.startupCommandDelivery,
             launchConfig: resume.launchConfig,
             launchAgent: resume.launchAgent,
@@ -217,11 +249,14 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
             onPtySpawnDispatched: () => {
               dispatched = true
             },
-            onPtyCreated: claim.bind
+            onPtyCreated: (id, result) => {
+              claim.bind(id)
+              terminal = result
+            }
           }
         )
         if (created.tab.status === 'ready' && created.tab.ptyId) {
-          return { ok: true, ptyId: created.tab.ptyId }
+          return { ok: true, ptyId: created.tab.ptyId, ...(automatic ? { terminal } : {}) }
         }
         // A dispatched spawn may still run an agent: its share stays held, as resume's does.
         claim.settleFailure(dispatched)
@@ -279,27 +314,9 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
     ptyId: string
   ): void {
     const snapshot = this.mobileSessionTabsByWorktree.get(worktreeId)
-    let changed = false
-    const tabs = snapshot?.tabs.map((tab) => {
-      if (tab.type !== 'terminal' || tab.parentTabId !== tabId) {
-        return tab
-      }
-      const own = tab.leafId === leafId && tab.ptyId === ptyId
-      const layout = tab.parentLayout
-      const inLayout = layout?.ptyIdsByLeafId?.[leafId] === ptyId
-      if (!own && !inLayout) {
-        return tab
-      }
-      changed = true
-      const { [leafId]: _stopped, ...ptyIdsByLeafId } = layout?.ptyIdsByLeafId ?? {}
-      return {
-        ...tab,
-        ...(own ? { ptyId: null, incarnationId: null } : {}),
-        ...(layout && inLayout ? { parentLayout: { ...layout, ptyIdsByLeafId } } : {})
-      }
-    })
-    if (snapshot && tabs && changed) {
-      this.storeMobileSessionSnapshot(worktreeId, { ...snapshot, tabs })
+    const updated = forgetStoppedPaneTerminal(snapshot, tabId, leafId, ptyId)
+    if (updated) {
+      this.storeMobileSessionSnapshot(worktreeId, updated)
       this.scheduleMobileSessionTabsChanged(worktreeId)
     }
   }

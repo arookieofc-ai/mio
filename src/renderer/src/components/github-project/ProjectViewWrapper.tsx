@@ -168,7 +168,9 @@ function ProjectViewBody({
       onOpenDialog={rowActions.openDialog}
       onEditField={onEditField}
       onEditAssignees={(row, add, remove) => void rowActions.editAssignees(row, add, remove)}
-      onEditLabels={(row, add, remove) => void rowActions.editLabels(row, add, remove)}
+      onEditLabels={(row, add, remove, colors) =>
+        void rowActions.editLabels(row, add, remove, colors)
+      }
       onEditIssueType={(row, issueType) => void rowActions.editIssueType(row, issueType)}
       onOpenInBrowser={(row) => {
         if (row.content.url) {

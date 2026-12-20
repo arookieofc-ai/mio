@@ -2,7 +2,11 @@
 import { assertWslHostRunAllowed, wslHostRuntimeCallGuard } from './wsl-host-gate'
 import type { WslHostDeploymentRecord } from '../../../shared/remote-runtime/host-store/wsl-host-deployment-store'
 import { deferUntilWslDistroRunning } from '../discovery/wsl-background-distro-gate'
-import { rethrowRetryable, settlingConnectFailure } from './wsl-host-connect-failure'
+import {
+  retryableConnectFailure,
+  rethrowRetryable,
+  settlingConnectFailure
+} from './wsl-host-connect-failure'
 import type { WslHostConnector, WslHostServiceDependencies } from './wsl-host-connector-contract'
 import { wslHostNotConnectedMessage } from './wsl-host-add-admission'
 import {
@@ -22,6 +26,10 @@ import {
 } from './wsl-host-idle-stop'
 import { recheckStoppedWslDistros, wasRunningReadCached } from './wsl-stopped-distro-recheck'
 import { RUNTIME_IDLE_STOPPED_MESSAGE } from '../../../shared/remote-runtime/miod-lifecycle/miod-idle-stop-signal'
+import {
+  WslDistroConfirmedStoppedError,
+  WslDistroNotRunningError
+} from '../miod/wsl-miod-connection-errors'
 
 export type WslHostRuntimeCallPort = {
   record: WslHostDeploymentRecord | null
@@ -96,7 +104,42 @@ export async function ensureWslHostForRuntimeCall(
   if (connector.isSettling(record.distro)) {
     throw settlingConnectFailure(record.distro)
   }
-  await connector.connect(record.distro, { noBoot: true }).catch(rethrowRetryable(record.distro))
+  await connector
+    .connect(record.distro, { noBoot: true })
+    .catch((error: unknown) => refuseAfterNoBootConnect(error, record, port, generation))
+}
+
+/**
+ * The connect's own running re-check refused (E9): the call gets the verdict a read before it would
+ * have given, so a stop parks the host and its panes offer Start, never the gate's internal words.
+ */
+async function refuseAfterNoBootConnect(
+  error: unknown,
+  record: WslHostDeploymentRecord,
+  port: WslHostRuntimeCallPort,
+  generation: number
+): Promise<void> {
+  if (!(error instanceof WslDistroNotRunningError)) {
+    throw retryableConnectFailure(record.distro, error)
+  }
+  // A proven stop parks at once: a re-read could join a stale probe and read 'unreachable'.
+  const reachability =
+    error instanceof WslDistroConfirmedStoppedError
+      ? 'stopped'
+      : await port.connector?.reachability(record.distro, record.environmentId)
+  // A Start meanwhile owns the host: its 'stopped' would mark live terminals exited.
+  if (port.readyGeneration() !== generation) {
+    return ensureWslHostForRuntimeCall(record.environmentId, port)
+  }
+  if (reachability === 'available') {
+    return
+  }
+  if (reachability === 'stopped') {
+    parkStopped(record, port)
+    throw wslHostRuntimeCallGuard(wslHostStoppedMessage(record.distro), 'parked')
+  }
+  // A stop note that proved no stop: retryable, so the pane recovers once liveness re-readies it.
+  throw settlingConnectFailure(record.distro)
 }
 
 /** Refused before any read, except a host's first refusal this session: that one reads whether

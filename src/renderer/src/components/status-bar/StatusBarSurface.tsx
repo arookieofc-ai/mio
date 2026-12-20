@@ -25,6 +25,7 @@ import { attachSidewaysWheel } from '../tab-bar/strip/tab-strip-scroll-metrics'
 import { StatusBarVisibilityMenu } from './composition/StatusBarVisibilityMenu'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { GitBlameStatusSegment } from './GitBlameStatusSegment'
+import { EditorStatusSlot } from '../editor/panel/header/EditorChromeSlots'
 
 const PetStatusSegment = lazyWithRetry(() =>
   import('./PetStatusSegment').then((module) => ({ default: module.PetStatusSegment }))
@@ -57,6 +58,9 @@ export function StatusBarSurface({
   useTranslation()
   const controller = useStatusBarController(floatingTerminalOpen)
   const showPluginsSegment = useAppStore((s) => shouldShowPluginsStatusSegment(s.settings))
+  const showEditorPath = useAppStore(
+    (s) => s.settings?.workbenchLayout !== 'classic' && s.activeView === 'terminal'
+  )
   if (!controller) {
     return null
   }
@@ -90,6 +94,7 @@ export function StatusBarSurface({
         setMenuOpen(true)
       }}
     >
+      {showEditorPath && <EditorStatusSlot />}
       <StatusBarUsageArea controller={controller} />
 
       {/* Why: attention segments shrink only after usage reaches its minimum, then scroll instead of

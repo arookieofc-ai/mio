@@ -103,7 +103,8 @@ export abstract class MioRuntimeWithFailedStartPanes extends MioRuntimeWithCreat
         runLayoutPaneStarts(
           command,
           effects,
-          (pane) => this.ensureRestoredPaneStarted(pane),
+          (pane) =>
+            this.ensureRestoredPaneStarted(pane, { restart: command.type === 'restartPane' }),
           this.paneStartStatuses
         )
     }

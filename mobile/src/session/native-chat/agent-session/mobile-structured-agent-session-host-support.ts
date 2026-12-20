@@ -15,6 +15,8 @@ import {
   AGENT_SESSION_QUESTION_ANSWERS_RUNTIME_CAPABILITY,
   AGENT_SESSION_QUEUED_COMMANDS_RUNTIME_CAPABILITY,
   AGENT_SESSION_QUEUED_MESSAGES_RUNTIME_CAPABILITY,
+  AGENT_SESSION_QUEUE_BATCH_RUNTIME_CAPABILITY,
+  AGENT_SESSION_QUEUE_BATCH_LIVE_RUNTIME_CAPABILITY,
   AGENT_SESSION_QUEUED_MESSAGE_EDIT_RUNTIME_CAPABILITY,
   AGENT_SESSION_QUEUED_MESSAGE_REORDER_RUNTIME_CAPABILITY,
   AGENT_SESSION_QUEUED_MESSAGE_IMAGE_EDIT_RUNTIME_CAPABILITY,
@@ -51,6 +53,8 @@ export type StructuredAgentSessionHostSupport = {
   questionAnswers: boolean
   // Older hosts send mid-turn messages immediately instead of queueing drafts.
   queuedMessages: boolean
+  queueBatch?: boolean
+  queueBatchLive?: boolean
   // Older hosts refuse /compact while working instead of queueing it.
   queuedCommands: boolean
   /** Absent on older hosts: queued Edit uses the legacy composer copy there. */
@@ -112,6 +116,8 @@ export function structuredAgentSessionHostSupport(
     promptCancel: capabilities.includes(AGENT_SESSION_PROMPT_CANCEL_RUNTIME_CAPABILITY),
     questionAnswers: capabilities.includes(AGENT_SESSION_QUESTION_ANSWERS_RUNTIME_CAPABILITY),
     queuedMessages: capabilities.includes(AGENT_SESSION_QUEUED_MESSAGES_RUNTIME_CAPABILITY),
+    queueBatch: capabilities.includes(AGENT_SESSION_QUEUE_BATCH_RUNTIME_CAPABILITY),
+    queueBatchLive: capabilities.includes(AGENT_SESSION_QUEUE_BATCH_LIVE_RUNTIME_CAPABILITY),
     queuedCommands: capabilities.includes(AGENT_SESSION_QUEUED_COMMANDS_RUNTIME_CAPABILITY),
     queuedMessageEdit: capabilities.includes(AGENT_SESSION_QUEUED_MESSAGE_EDIT_RUNTIME_CAPABILITY),
     queuedMessageSkillsEdit: capabilities.includes(

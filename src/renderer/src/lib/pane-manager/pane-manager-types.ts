@@ -164,6 +164,7 @@ export type ManagedPaneInternal = {
   webglAddon: WebglAddon | null
   // Ligatures are optional and lazy-loaded; null means disabled or not yet resolved.
   ligaturesAddon: (LigaturesAddon & { clearCache?: () => void }) | null
+  pendingLigaturesLoad?: Promise<void>
   // Images are optional and lazy-loaded; null means disabled or not yet resolved.
   imageAddon: ImageAddon | null
   // Enabled but waiting for the lazy addon; onLoaded drains these panes.

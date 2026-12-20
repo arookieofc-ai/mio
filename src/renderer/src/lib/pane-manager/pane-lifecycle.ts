@@ -20,6 +20,7 @@ import { attachDomBlockFill } from './terminal-rendering/terminal-dom-block-fill
 import { detachHiddenDomRenderer } from './terminal-rendering/terminal-hidden-dom-renderer'
 import {
   attachWebgl,
+  attachWebglAfterFitIfMissing,
   cancelPendingWebglRefresh,
   disposeWebgl
 } from './terminal-rendering/pane-webgl-renderer'
@@ -142,6 +143,7 @@ setTerminalLigaturesAddonLoadHandlers({
 
 export function disposeLigatures(pane: ManagedPaneInternal): void {
   panesAwaitingLigaturesAddon.delete(pane)
+  pane.pendingLigaturesLoad = undefined
   if (pane.ligaturesAddon) {
     try {
       pane.ligaturesAddon.dispose()
@@ -157,7 +159,16 @@ export function attachLigatures(pane: ManagedPaneInternal): void {
   const LigaturesAddonConstructor = getTerminalLigaturesAddonConstructor()
   if (!LigaturesAddonConstructor) {
     panesAwaitingLigaturesAddon.add(pane)
-    void primeTerminalLigaturesAddon()
+    const loading = primeTerminalLigaturesAddon()
+    if (pane.pendingLigaturesLoad !== loading) {
+      pane.pendingLigaturesLoad = loading
+      void loading.then(() => {
+        if (pane.pendingLigaturesLoad === loading) {
+          pane.pendingLigaturesLoad = undefined
+          attachWebglAfterFitIfMissing(pane)
+        }
+      })
+    }
     return
   }
   panesAwaitingLigaturesAddon.delete(pane)
@@ -183,10 +194,13 @@ export function setLigaturesEnabled(pane: ManagedPaneInternal, enabled: boolean)
     attachLigatures(pane)
   } else {
     const hadLigatures = pane.ligaturesAddon !== null
+    const pending = pane.pendingLigaturesLoad
     disposeLigatures(pane)
     if (hadLigatures) {
       // Disposed ligatures remain baked into the WebGL atlas; rebuild for immediate non-ligated rendering.
       rebuildAttachedWebgl(pane)
+    } else if (pending) {
+      attachWebglAfterFitIfMissing(pane)
     }
   }
 }

@@ -1,6 +1,12 @@
 import { buildSnapshot, type RefEntry } from '../../../main/browser/cdp/snapshots/snapshot-engine'
 import type { BrowserClientAutomationMethod } from '../../../shared/browser/client-hosting/browser-client-automation-protocol'
+import {
+  AUTH_PROBE_TIMEOUT_MS,
+  detectBrowserAuthNoticeDraft,
+  normalizeHttpStatus
+} from '../../../shared/browser/navigation/browser-auth-notice'
 import type { BrowserSnapshotResult } from '../../../shared/browser/runtime/runtime-browser-contracts'
+import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import { getTauriNativeBrowserPageInfo } from './tauri-native-browser-webview'
 import { runTauriBrowserAutomationCommand } from './tauri-native-browser-automation-commands'
 import {
@@ -14,6 +20,7 @@ import { retireTauriBrowserCdpEventsPage } from './tauri-native-browser-cdp-even
 
 import {
   createTauriCdpSender,
+  evaluatePageExpression,
   type AutomationCommandContext
 } from './tauri-native-browser-automation-cdp'
 
@@ -40,12 +47,37 @@ export async function snapshotTauriBrowserPage(
   })
   pageStates.set(browserPageId, { generation, refs: built.refMap })
   const info = getTauriNativeBrowserPageInfo(browserPageId)
+  const url = info?.url ?? ''
+  const title = info?.title ?? ''
+  const httpStatus = normalizeHttpStatus(info?.httpStatus) ?? null
+  const authNotice =
+    info && !info.loading && url
+      ? await detectBrowserAuthNoticeDraft({
+          url,
+          httpStatus,
+          probe: async (expression) => {
+            const before = getTauriNativeBrowserPageInfo(browserPageId)
+            if (!before || before.url !== url || before.loading) {
+              return false
+            }
+            const value = await withTimeout(
+              evaluatePageExpression(send, expression),
+              AUTH_PROBE_TIMEOUT_MS,
+              false
+            ).catch(() => false)
+            const after = getTauriNativeBrowserPageInfo(browserPageId)
+            return value === true && after !== null && after.url === url && !after.loading
+          }
+        }).catch(() => undefined)
+      : undefined
   return {
     browserPageId,
     snapshot: built.snapshot,
     refs: built.refs,
-    url: info?.url ?? '',
-    title: info?.title ?? ''
+    url,
+    title,
+    ...(httpStatus !== null ? { httpStatus } : {}),
+    ...(authNotice ? { authNotice } : {})
   }
 }
 

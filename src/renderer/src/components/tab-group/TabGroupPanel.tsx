@@ -1,5 +1,4 @@
-import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
-import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
 import { selectRightWorkspaceColumnOpen } from '@/app-shell/workspace-docking'
 import { useAppStore } from '../../store/index'
@@ -16,7 +15,6 @@ import type { HoveredTabInsertion } from './drag/tab-insertion'
 import { tabGroupBodyAnchorName } from './retained-pane/tab-group-body-anchor'
 import { registerTabGroupBody } from './retained-pane/tab-group-body-geometry'
 import { observeTabGroupBodyGridSize } from '@/runtime/sync-runtime-graph/graph-sync-scheduler'
-import { useTranslate } from '@/i18n/use-translate'
 import {
   toVisibleTabType,
   type TabGroup
@@ -26,7 +24,7 @@ import type { ClientHostedBrowserRow } from '../../../../shared/browser/client-h
 import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { resolveClientHostedBrowserRowStripGroupId } from '../tab-bar/browser-tabs/client-hosted-browser-row-strip-placement'
 import { useEditorGroupFileDropOwner } from '../editor/file-drop/use-editor-group-file-drop-owner'
-import { EditorDebugLaunchTarget } from '../editor/debug/EditorDebugLaunchSlot'
+import { TabGroupEditor } from './panel/TabGroupEditor'
 import { cn } from '@/lib/class-names'
 import { UNFOCUSED_SPLIT_GROUP_OPACITY } from './panel/split-group-dim'
 import { useBotForWorkspace } from '../bots/bot-workspace'
@@ -37,7 +35,6 @@ import { SplitPaneLanding } from './landing/SplitPaneLanding'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
 import { holdTabStripPointerGestureUntilRelease } from '../tab-bar/strip/tab-strip-pointer-gesture'
 
-const EditorPanel = lazy(() => import('../editor/EditorPanel'))
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
 /** The panel draws attached strips; external hosts provide their single strip in shell chrome. */
@@ -82,14 +79,14 @@ export default function TabGroupPanel({
   isTabDragActive?: boolean
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
-  const t = useTranslate()
+  const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
   const rightColumnOpen = useAppStore(selectRightWorkspaceColumnOpen)
-  const reserveRightTitlebarSpace = reserveClosedExplorerToggleSpace && !rightColumnOpen
+  const reserveRightTitlebarSpace = !islands && reserveClosedExplorerToggleSpace && !rightColumnOpen
   const model = useTabGroupWorkspaceModel({ groupId, worktreeId })
-  // A bot's page chrome sits in the top-right strip, the one that spacing flag marks, so splits show it once.
   const bot = useBotForWorkspace(reserveClosedExplorerToggleSpace ? worktreeId : null)
   const quickCommandsSlotRef = useRef<HTMLDivElement>(null)
   const [debugLaunchTarget, setDebugLaunchTarget] = useState<HTMLDivElement | null>(null)
+  const [editorActionsTarget, setEditorActionsTarget] = useState<HTMLDivElement | null>(null)
   const {
     activeTab,
     agentSessionItems,
@@ -102,7 +99,6 @@ export default function TabGroupPanel({
   const showsSplitLanding = useAppStore((state) =>
     isSplitLandingGroup(state, worktreeId, model.group ?? undefined)
   )
-  // Why: one strip owns the worktree's client-hosted rows, or every split repeats them.
   const ownsClientHostedRows = useAppStore(
     (state) =>
       resolveClientHostedBrowserRowStripGroupId(
@@ -146,6 +142,7 @@ export default function TabGroupPanel({
     [bodyAnchorName]
   )
 
+  const editorActive = activeTab && toVisibleTabType(activeTab.contentType) === 'editor'
   const tabBar = (
     <TabBar
       tabs={terminalTabs}
@@ -275,6 +272,7 @@ export default function TabGroupPanel({
       // Why: store focus, not DOM focus, so clicking the sidebar or a dialog keeps the active tab's underline.
       data-unfocused-split-group={hasSplitGroups && !isFocused ? '' : undefined}
       data-split-group={hasSplitGroups ? '' : undefined}
+      data-editor-tab-group=""
       className={`group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden${
         hasSplitGroups
           ? ` ${touchesLeftEdge || suppressLeftBorder ? '' : 'border-l'} ${touchesRightEdge || suppressRightBorder ? '' : 'border-r'} border-border`
@@ -282,10 +280,8 @@ export default function TabGroupPanel({
       }`}
       style={splitFocusStyle}
       onPointerDown={commands.focusGroup}
-      // Why: keyboard/AT focus can enter a split group without a pointer event.
       onFocusCapture={commands.focusGroup}
     >
-      {/* Each visible split needs its own strip; hidden duplicates would register competing drag sortables. */}
       {tabStrip !== 'attached' ? null : (
         <div
           className="h-(--workspace-tab-row-height) shrink-0 border-b border-border bg-tab-bar"
@@ -295,8 +291,7 @@ export default function TabGroupPanel({
           onPointerDownCapture={holdTabStripPointerGesture}
         >
           <div className="flex h-full items-stretch pr-1">
-            {/* Why: this no-drag spacer keeps the collapsed sidebar toggle clickable. */}
-            {reserveCollapsedSidebarHeaderSpace ? (
+            {!islands && reserveCollapsedSidebarHeaderSpace ? (
               <div
                 className="shrink-0"
                 style={
@@ -323,6 +318,12 @@ export default function TabGroupPanel({
                 ) : (
                   <>
                     <div ref={setDebugLaunchTarget} className="shrink-0 empty:hidden" />
+                    {islands && editorActive && (
+                      <div
+                        ref={setEditorActionsTarget}
+                        className="scrollbar-none min-w-0 overflow-x-auto empty:hidden"
+                      />
+                    )}
                     {/* Why: drop an action whole once it cannot fit beside the tab floor. */}
                     <div
                       ref={quickCommandsSlotRef}
@@ -378,26 +379,18 @@ export default function TabGroupPanel({
             data-active-content-type={activeTab?.contentType}
           />
         ) : null}
-        {activeTab && toVisibleTabType(activeTab.contentType) === 'editor' && (
+        {editorActive && (
           // Why: capture the drop before Monaco so the file opens as a tab here.
           <div ref={attachEditorFileDropOwner} className="absolute inset-0 flex min-h-0 min-w-0">
-            <Suspense
-              fallback={
-                <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-                  {t('auto.components.tab.group.TabGroupPanel.814fb04c43', 'Loading editor...')}
-                </div>
-              }
-            >
-              <EditorDebugLaunchTarget.Provider value={debugLaunchTarget}>
-                <EditorPanel
-                  activeFileId={activeTab.entityId}
-                  activeViewStateId={activeTab.id}
-                  isVisible={isVisible}
-                  isCmdSaveOwner={isFocused}
-                  markdownAnnotationsEnabled={markdownAnnotationsEnabled}
-                />
-              </EditorDebugLaunchTarget.Provider>
-            </Suspense>
+            <TabGroupEditor
+              actionTarget={editorActionsTarget}
+              debugTarget={debugLaunchTarget}
+              activeFileId={activeTab.entityId}
+              activeViewStateId={activeTab.id}
+              isVisible={isVisible}
+              isCmdSaveOwner={isFocused}
+              markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+            />
             <EditorRevealFlash viewStateId={activeTab.id} />
           </div>
         )}

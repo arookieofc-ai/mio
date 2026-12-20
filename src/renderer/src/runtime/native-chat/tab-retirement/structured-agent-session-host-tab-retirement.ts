@@ -17,6 +17,28 @@ function retirementKey(target: RuntimeClientTarget, worktreeId: string, sessionI
   return `${target.kind}:${target.kind === 'environment' ? target.environmentId : 'local'}:${worktreeId}:${sessionId}`
 }
 
+export function waitForStructuredAgentSessionTabRetirement(
+  target: RuntimeClientTarget,
+  worktreeId: string,
+  sessionId: string
+): Promise<void> | null {
+  if (inFlightRetirements.size === 0) {
+    return null
+  }
+  const exact = inFlightRetirements.get(retirementKey(target, worktreeId, sessionId))
+  if (exact) {
+    return exact.then(() => undefined)
+  }
+  const hostPrefix = `${target.kind}:${target.kind === 'environment' ? target.environmentId : 'local'}:`
+  const sessionSuffix = `:${sessionId}`
+  for (const [key, pending] of inFlightRetirements) {
+    if (key.startsWith(hostPrefix) && key.endsWith(sessionSuffix)) {
+      return pending.then(() => undefined)
+    }
+  }
+  return null
+}
+
 export function resolveStructuredSessionHostTabId(sessionId: string, tabId?: string): string {
   return tabId && isReopenedChatTabId(tabId) ? tabId : structuredAgentSessionHostTabId(sessionId)
 }

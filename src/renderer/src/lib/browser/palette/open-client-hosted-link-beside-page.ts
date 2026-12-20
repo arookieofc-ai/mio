@@ -41,7 +41,7 @@ export function openClientHostedUrlBesideBrowserPage(args: {
     {
       worktreeId: args.worktreeId,
       url: args.url,
-      ...(profileId ? { profileId } : {}),
+      profileId: profileId ?? 'default',
       ...(sourceUnifiedTab ? { clientAfterTabId: sourceUnifiedTab.id } : {}),
       ...(args.onOpened ? { onMaterialized: args.onOpened } : {}),
       focusOnCreate: args.activate,

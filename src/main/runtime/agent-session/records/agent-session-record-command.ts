@@ -45,7 +45,13 @@ import {
 
 type WithoutRecord<F extends (...args: never[]) => unknown> = Omit<Parameters<F>[0], 'record'>
 
+import {
+  applyAgentSessionProviderSwitchCommand,
+  type AgentSessionProviderSwitchCommand
+} from './agent-session-record-provider-switch'
+
 export type AgentSessionRecordCommand =
+  | AgentSessionProviderSwitchCommand
   | { kind: 'name'; name: string | null; now: number }
   | { kind: 'user-name'; name: string; write: AgentSessionUserNameWrite; now: number }
   | {
@@ -212,6 +218,11 @@ export function applyAgentSessionRecordCommand(
         command.now,
         command.deathEvidenceKind
       )
+      break
+    case 'commit-provider-switch':
+    case 'clear-provider-handoff':
+    case 'staged-target-selection':
+      next = applyAgentSessionProviderSwitchCommand(record, command)
       break
     case 'exit-observed':
       next =

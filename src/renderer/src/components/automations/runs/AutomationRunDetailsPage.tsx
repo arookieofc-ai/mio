@@ -25,6 +25,7 @@ import type { SelectedAutomationRunHistoryOutcome } from './use-selected-automat
 import {
   AUTOMATION_EDITOR_SECTION_LABEL_CLASS,
   AutomationRunErrorNotice,
+  AutomationRunProviderDetails,
   AutomationRunSetupSkippedNotice,
   formatAutomationDateTime,
   formatAutomationDateTimeWithRelative
@@ -155,8 +156,6 @@ export function AutomationRunDetailsPage({
   const usage = run.usage?.status === 'known' ? run.usage : null
   const cost = usage?.estimatedCostUsd
   const tokens = usage?.totalTokens
-  const hasCost = cost != null
-  const hasTokens = tokens != null
   const triggerLabel =
     run.trigger === 'manual'
       ? t('auto.components.automations.runIdentity.triggerManual', 'Run now')
@@ -295,23 +294,23 @@ export function AutomationRunDetailsPage({
               <Monitor aria-hidden="true" className="mr-1 inline size-3.5 align-[-0.15em]" />
               {'\u2060'}
               {hostLabel}
-              {hasCost || hasTokens ? (
+              {cost != null || tokens != null ? (
                 <span aria-hidden="true" className="whitespace-pre">
                   {'\u00a0· '}
                 </span>
               ) : null}
             </span>
-            {hasCost ? (
+            {cost != null ? (
               <>
                 <span className="whitespace-nowrap">
                   {t('auto.components.automations.usage.spent', '{{spend}} spent', {
                     spend: formatAutomationCost(cost, t)
                   })}
                 </span>
-                {hasTokens ? dot : null}
+                {tokens != null ? dot : null}
               </>
             ) : null}
-            {hasTokens ? (
+            {tokens != null ? (
               <span className="whitespace-nowrap">
                 {t('auto.components.automations.usage.tokens', '{{tokens}} tokens', {
                   count: tokens,
@@ -371,6 +370,7 @@ export function AutomationRunDetailsPage({
                 'This run did not start, and no reason was recorded.'
               )
             }
+            details={<AutomationRunProviderDetails key={run.id} run={run} shown={errorText} />}
           />
         ) : null}
 

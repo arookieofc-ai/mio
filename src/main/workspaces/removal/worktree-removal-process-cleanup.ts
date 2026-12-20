@@ -12,13 +12,11 @@ export function dropRemovedWorktreeProcessState(worktreeId: string): void {
   localhostWorktreeLabelProxy.unregisterWorktree(worktreeId)
   // Guarded here: removal purges must degrade, not reject, when AppEnvironment
   // is uninitialized and the history root cannot be resolved.
-  try {
-    deleteWorktreeHistoryDir(worktreeId)
-  } catch (err) {
+  void deleteWorktreeHistoryDir(worktreeId).catch((err: unknown) => {
     console.warn(
       `[pty:history] Failed to delete history dir: ${err instanceof Error ? err.message : String(err)}`
     )
-  }
+  })
 }
 
 /** Removed workspaces must never resurrect from the persisted cleanup/space scan snapshots. */

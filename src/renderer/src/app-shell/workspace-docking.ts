@@ -11,7 +11,7 @@ import { selectChatRailPanel } from './sidebar-chat-dock'
 import type { AppState } from '@/store/types'
 
 export const WORKSPACE_SIDEBAR_SIDE = 'right'
-export const DEFAULT_TOOLS_PANEL_SIDE = 'left'
+export const DEFAULT_TOOLS_PANEL_SIDE = 'right'
 export const APP_RAIL_BOTS_DOCK_ID = 'app-rail:bots'
 export const DEFAULT_APP_RAIL_BOTS_SIDE: ActivityBarSide = 'right'
 
@@ -87,17 +87,19 @@ export function selectToolsPanelSide(state: {
   activityBarSideById: ActivityBarSideById
   rightSidebarEffectiveTab: ActiveRightSidebarTab | null
   rightSidebarTab: ActiveRightSidebarTab
+  settings?: Pick<AppState, 'settings'>['settings']
   rightSidebarIsBotSurface?: boolean
 }): ActivityBarSide {
   const activeTab = state.rightSidebarEffectiveTab ?? state.rightSidebarTab
+  const defaultSide = DEFAULT_TOOLS_PANEL_SIDE
   return state.activityBarPosition === 'side'
     ? resolveActivityBarItemSide(
         activeTab,
         state.activityBarSideById,
-        DEFAULT_TOOLS_PANEL_SIDE,
+        defaultSide,
         state.rightSidebarIsBotSurface === true
       )
-    : DEFAULT_TOOLS_PANEL_SIDE
+    : defaultSide
 }
 
 export function selectWorkspaceSidebarSide(
@@ -105,6 +107,12 @@ export function selectWorkspaceSidebarSide(
     Parameters<typeof selectChatRailPanel>[0] &
     Pick<AppState, 'sidebarBotsSelected'>
 ): ActivityBarSide {
+  if (
+    state.settings?.workbenchLayout === 'islands' ||
+    state.settings?.workbenchLayout === 'compact'
+  ) {
+    return 'left'
+  }
   return selectBotsDockedLeft(state) &&
     selectBotsRailPanel(state) &&
     !selectChatRailPanel(state) &&

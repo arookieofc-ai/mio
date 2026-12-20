@@ -121,6 +121,12 @@ export type AcpLaunchSpec = {
   reconcileAtRestHistory?: (input: StructuredAgentSessionGoneRun) => Promise<void>
   forgetAtRestHistory?: (sessionId: string) => void
   modelDiscovery: AcpModelDiscovery
+  /** User config files whose contents change the agent's model list. */
+  modelConfigFiles?(input: {
+    env: Readonly<Record<string, string>>
+    homePath: string
+    directory: string
+  }): readonly string[]
   /** Loads Mio's visuals skill and linked projects' skills; absent loads none. */
   skillRoots?: AcpSkillRootsLoader
   /** The agent's own MCP servers, for an agent whose ACP mode connects only the client's; absent,

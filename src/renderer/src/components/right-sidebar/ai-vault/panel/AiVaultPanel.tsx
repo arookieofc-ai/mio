@@ -210,11 +210,11 @@ export default function AiVaultPanel({
     getSessionResumeActions,
     getSessionResumeInChat
   } = useAiVaultPanelSessionResume({
-    sessions: resolverSessions,
     repos,
     allWorktrees,
     workspaceId: effectiveActiveWorktreeId,
-    resumeTargetState
+    resumeTargetState,
+    getSessionPaneOwnerWorkspaceId: paneActions.getSessionPaneOwnerWorkspaceId
   })
   const launchActions = useAiVaultSessionLaunchActions({
     activeWorktree: activeWorktree ?? null,

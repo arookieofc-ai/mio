@@ -37,6 +37,7 @@ export type JournalDomainSubmissionAdmission = {
   fence: number
   scope: AgentJournalTurnScope | null
   familyId: string | null
+  batchMessageIds?: readonly string[]
   origin: 'client' | 'host' | null
   sourceKind: string | null
   options: AgentSessionExecutionOptions | null

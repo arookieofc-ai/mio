@@ -47,9 +47,19 @@ export function sidecarTabMetaPatch(raw: Record<string, unknown>): ElectronSidec
       : undefined
   const certificateFailure =
     'certificateFailure' in raw ? parseCertificateFailure(raw.certificateFailure) : undefined
+  const httpStatus =
+    typeof raw.httpStatus === 'number' &&
+    Number.isInteger(raw.httpStatus) &&
+    raw.httpStatus > 0 &&
+    raw.httpStatus <= 999
+      ? raw.httpStatus
+      : raw.httpStatus === null
+        ? null
+        : undefined
   return {
     ...(typeof raw.url === 'string' ? { url: raw.url } : {}),
     ...(typeof raw.title === 'string' ? { title: raw.title } : {}),
+    ...(httpStatus !== undefined ? { httpStatus } : {}),
     ...(typeof raw.profileId === 'string' ? { profileId: raw.profileId } : {}),
     ...(typeof raw.loading === 'boolean' ? { loading: raw.loading } : {}),
     ...(typeof raw.canGoBack === 'boolean' ? { canGoBack: raw.canGoBack } : {}),
@@ -85,6 +95,10 @@ export function applySidecarTabMetaPatch(
   }
   put(patch.url, page.url, (v) => (page.url = v))
   put(patch.title, page.title, (v) => (page.title = v))
+  if ('httpStatus' in patch && page.httpStatus !== patch.httpStatus) {
+    page.httpStatus = patch.httpStatus ?? undefined
+    changed = true
+  }
   put(patch.profileId, page.profileId, (v) => (page.profileId = v))
   put(patch.loading, page.loading, (v) => (page.loading = v))
   put(patch.canGoBack, page.canGoBack, (v) => (page.canGoBack = v))
@@ -155,6 +169,7 @@ export function projectSidecarSessionTabs(
         browserPageId: page.publicPageId,
         ...(page.profileId ? { browserProfileId: page.profileId } : {}),
         url: page.url || 'about:blank',
+        ...(page.httpStatus !== undefined ? { httpStatus: page.httpStatus } : {}),
         loading: page.loading,
         canGoBack: page.canGoBack,
         canGoForward: page.canGoForward,

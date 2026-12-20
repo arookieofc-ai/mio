@@ -10,7 +10,10 @@ import {
   readManifest,
   slotNeedsProviderExec
 } from './miod-prebuild-slot-contents.mjs'
-import { MIOD_PROVIDER_EXEC_SLOT_FILE } from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
+import {
+  MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_WORKTREE_COW_CLONE_SLOT_FILE
+} from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
 import { ensurePinnedNodeExecutable } from './pinned-node-downloads.mjs'
 import { runProcessSync } from '@mio/process-host'
 
@@ -70,6 +73,10 @@ export async function runMiodPrebuildSmoke({ slot, prebuildsDir }) {
   }
   if (slotNeedsProviderExec(slot)) {
     smokeProviderExec(slot, join(prebuildsDir, slot, ...MIOD_PROVIDER_EXEC_SLOT_FILE.split('/')))
+    smokeWorktreeCowClone(
+      slot,
+      join(prebuildsDir, slot, ...MIOD_WORKTREE_COW_CLONE_SLOT_FILE.split('/'))
+    )
   }
   console.log(
     `[miod-prebuilds] ${slot} loads and spawns under pinned Node ${NODE_RUNTIME_PIN.version}`
@@ -83,6 +90,17 @@ function smokeProviderExec(slot, helper) {
   if (result.code !== 64) {
     throw new Error(
       `[miod-prebuilds] ${slot} provider exec helper did not run (exit ${result.code}${result.timedOut ? ', timed out' : ''})`
+    )
+  }
+}
+
+// Usage exit 2 proves the slot's loader and libc started the CoW helper on this host.
+function smokeWorktreeCowClone(slot, helper) {
+  chmodSync(helper, 0o755)
+  const result = runProcessSync({ program: helper, args: [], timeoutMs: 10_000 })
+  if (result.code !== 2) {
+    throw new Error(
+      `[miod-prebuilds] ${slot} worktree CoW helper did not run (exit ${result.code}${result.timedOut ? ', timed out' : ''})`
     )
   }
 }

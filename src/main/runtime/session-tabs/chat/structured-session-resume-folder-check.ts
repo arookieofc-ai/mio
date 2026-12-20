@@ -26,9 +26,10 @@ export abstract class MioRuntimeWithStructuredResumeFolderCheck extends Structur
 
   /** Share new-chat selection between create and createSupport so client pickers show what create will run. */
   structuredAgentSessionLaunchSeedOptions(
-    agent: StructuredAgentId
+    agent: StructuredAgentId,
+    source: 'chat' | 'configured' = 'configured'
   ): Record<string, string> | undefined {
-    return structuredLaunchSeedOptions(this.requireStore().getSettings(), agent)
+    return structuredLaunchSeedOptions(this.requireStore().getSettings(), agent, source)
   }
 
   /** Create's other-folder refusal for a resume, asked before a client closes the terminal running

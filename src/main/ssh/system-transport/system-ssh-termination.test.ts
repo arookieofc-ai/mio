@@ -89,38 +89,38 @@ describe.skipIf(process.platform === 'win32')('terminateSystemSsh', () => {
     await waitForExit(proxy)
   })
 
-  it.skipIf(!findSystemSsh())(
-    'ends the real ProxyCommand child when a channel closes before OpenSSH finishes connecting',
-    async () => {
-      const configFile = join(makeTempDir(), 'ssh_config')
-      const pidFile = join(dir, 'proxy.pid')
-      writeFileSync(configFile, '')
-      const channel = spawnSystemSshCommand(
-        {
-          id: 'proxy-target',
-          label: 'proxy-target',
-          source: 'manual',
-          host: 'mio-unreachable.invalid',
-          port: 22,
-          username: 'mio',
-          systemSshConnectionReuse: false,
-          // Never answers the SSH banner, so ssh stays in its pre-session connect phase.
-          proxyCommand: `/bin/sh -c 'echo $$ > "${pidFile}"; exec sleep 300'`
-        },
-        'true',
-        { configFile, nonInteractive: true, closeStdin: true }
-      )
-      cleanupSsh = () => channel.close()
-      channel.stderr.resume()
-      channel.resume()
-      // The proxy inherits ssh's stderr, so 'close' waits on it; 'exit' does not.
-      const exited = new Promise<void>((resolve) => channel.once('exit', () => resolve()))
-      proxyPid = await waitForPidFile(pidFile)
-
-      channel.close()
-      await exited
-
-      await waitForExit(proxyPid)
+  it('ends the real ProxyCommand child when a channel closes before OpenSSH finishes connecting', async () => {
+    if (!(await findSystemSsh())) {
+      return
     }
-  )
+    const configFile = join(makeTempDir(), 'ssh_config')
+    const pidFile = join(dir, 'proxy.pid')
+    writeFileSync(configFile, '')
+    const channel = await spawnSystemSshCommand(
+      {
+        id: 'proxy-target',
+        label: 'proxy-target',
+        source: 'manual',
+        host: 'mio-unreachable.invalid',
+        port: 22,
+        username: 'mio',
+        systemSshConnectionReuse: false,
+        // Never answers the SSH banner, so ssh stays in its pre-session connect phase.
+        proxyCommand: `/bin/sh -c 'echo $$ > "${pidFile}"; exec sleep 300'`
+      },
+      'true',
+      { configFile, nonInteractive: true, closeStdin: true }
+    )
+    cleanupSsh = () => channel.close()
+    channel.stderr.resume()
+    channel.resume()
+    // The proxy inherits ssh's stderr, so 'close' waits on it; 'exit' does not.
+    const exited = new Promise<void>((resolve) => channel.once('exit', () => resolve()))
+    proxyPid = await waitForPidFile(pidFile)
+
+    channel.close()
+    await exited
+
+    await waitForExit(proxyPid)
+  })
 })

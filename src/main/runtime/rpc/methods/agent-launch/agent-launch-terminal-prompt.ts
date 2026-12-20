@@ -82,6 +82,7 @@ export async function deliverTerminalAgentLaunchPrompt(args: {
   freshLaunch: boolean
   terminalCreation?: TerminalReadinessCreation
   text: string
+  assertBeforeWrite?: (ptyId: string) => void
   /** See `createLaunchedAgentWriteGuard`; default `refuse`. */
   unprovableHost?: UnprovableHostPolicy
   clock?: ReadinessClock
@@ -120,7 +121,12 @@ export async function deliverTerminalAgentLaunchPrompt(args: {
       inputKind: 'launch',
       // A fresh launch's composer was just seen ready; a reused pane's state is only inferred.
       composerReady: args.freshLaunch,
-      beforeWrite: guard.beforeWrite,
+      beforeWrite: args.assertBeforeWrite
+        ? async (ptyId) => {
+            await guard.beforeWrite(ptyId)
+            args.assertBeforeWrite?.(ptyId)
+          }
+        : guard.beforeWrite,
       // Both fields enable queued acceptance; without requestId a slow first turn throws despite written input.
       acceptQueued: true,
       requestId: randomUUID(),

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { getTaskSourceCacheScope } from '../../../../../shared/work-items/task-source-context'
 import { getGitHubRuntimeRepoId } from '@/lib/work-items/github/github-source-runtime-context'
 import { callGitHubTargetOperation } from '@/lib/work-items/github/github-work-item-target-request'
@@ -7,6 +8,10 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import type { GitHubAssignableUser } from '../../../../../shared/github/pull-requests/pull-request-types'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../../../shared/github/repositories/repository-identity'
 import { githubRepoIdentityKey } from '../../../../../shared/github/repositories/repository-identity-key'
+import {
+  normalizeGitHubLabelList,
+  type GitHubLabelListItem
+} from '../../../../../shared/github/work-items/label-colors'
 import {
   createMetadataRequestStore,
   type MetadataRequestStore
@@ -19,7 +24,15 @@ type GitHubMetadataOptions = {
   ownerRepo?: GitHubOwnerRepo | null
 }
 
-const ghLabelStore = createMetadataRequestStore<string[]>()
+export type RepoLabelsMetadataState = MetadataListState<string> & {
+  labelColors: Record<string, string>
+}
+
+export type RepoLabelsMetadataView = MetadataListState<string> & {
+  labelColors?: Readonly<Record<string, string>>
+}
+
+const ghLabelStore = createMetadataRequestStore<GitHubLabelListItem[]>()
 const ghAssigneeStore = createMetadataRequestStore<GitHubAssignableUser[]>()
 
 type GitHubRepoMetadataRequest<T> = {
@@ -29,11 +42,11 @@ type GitHubRepoMetadataRequest<T> = {
   local: (args: Parameters<typeof window.api.gh.listLabels>[0]) => Promise<T[]>
 }
 
-const ghLabelRequest: GitHubRepoMetadataRequest<string> = {
+const ghLabelRequest: GitHubRepoMetadataRequest<GitHubLabelListItem> = {
   store: ghLabelStore,
   errorFallback: 'Failed to load labels',
   method: 'github.listLabels',
-  local: (args) => window.api.gh.listLabels(args)
+  local: (args) => window.api.gh.listLabels({ ...args, includeColors: true })
 }
 
 const ghAssigneeRequest: GitHubRepoMetadataRequest<GitHubAssignableUser> = {
@@ -47,8 +60,13 @@ export function useRepoLabels(
   repoPath: string | null,
   repoId?: string | null,
   options?: GitHubMetadataOptions
-): MetadataListState<string> {
-  return useRepoMetadata(repoPath, repoId, options, ghLabelRequest)
+): RepoLabelsMetadataState {
+  const result = useRepoMetadata(repoPath, repoId, options, ghLabelRequest)
+  const { labels, labelColors } = useMemo(
+    () => normalizeGitHubLabelList(result.data),
+    [result.data]
+  )
+  return { ...result, data: labels, labelColors }
 }
 
 export function useRepoAssignees(
@@ -99,7 +117,10 @@ function useRepoMetadata<T>(
         ownerRepo,
         expectedGhAccount: owner.expectedGhAccount,
         method: request.method,
-        params: { repo: repoSelector },
+        params: {
+          repo: repoSelector,
+          ...(request.method === 'github.listLabels' ? { includeColors: true } : {})
+        },
         timeoutMs: 15_000,
         local: (exact) =>
           request.local({

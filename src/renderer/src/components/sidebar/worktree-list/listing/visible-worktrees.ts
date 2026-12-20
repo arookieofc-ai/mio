@@ -24,6 +24,7 @@ import {
   withoutHiddenVmWorktrees
 } from '@/runtime/ephemeral-vm/vm-create-hidden-checkouts'
 import { computeRenderedSidebarWorktrees } from './rendered-sidebar-worktree-order'
+import { readBotListedWorktreeIdentities } from '@/components/bots/use-bot-listed-worktree-identities'
 
 /** Publish rendered order for shortcut parity; [] means no visible rows, null means the list is unmounted. */
 let _publishedVisibleIds: string[] | null = null
@@ -82,8 +83,10 @@ function computeUnmountedVisibleWorktrees(): Worktree[] {
 
   const visibleHostIds = getVisibleWorkspaceHostIdSet(state)
   const defaultHostId = getSettingsFocusedExecutionHostId(state.settings)
+  const statuses = readRuntimeStatuses()
   const visible = computeVisibleWorktrees(selectWorktreesByRepo(state), sortedKeys, {
-    ...buildVisibleWorktreeOptionsFromState(state, readRuntimeStatuses(), repoMap),
+    ...buildVisibleWorktreeOptionsFromState(state, statuses, repoMap),
+    botListedWorktreeIdentities: readBotListedWorktreeIdentities(state, statuses),
     sortedByHostIdentity: true
   }).filter(
     (worktree) =>

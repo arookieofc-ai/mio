@@ -58,12 +58,12 @@ export function planClearCompletedActivity(
 }
 
 /** Clear one completed thread immediately; bulk clearing owns the undo toast. */
-export function clearActivityThread(thread: AgentPaneThread): boolean {
+export function clearActivityThread(thread: AgentPaneThread, now?: number): boolean {
   const removedRetained = thread.isRetainedClosedSession
     ? removeRetainedProjectSession(thread.paneKey)
     : false
   const state = useAppStore.getState()
-  const plan = planClearCompletedActivity([thread], state)
+  const plan = planClearCompletedActivity([thread], state, now)
   if (plan.clearedThreadCount > 0) {
     state.applyActivityClearedAt(plan.cutoffPatch)
   }

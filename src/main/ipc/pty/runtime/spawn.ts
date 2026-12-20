@@ -27,6 +27,9 @@ export async function spawnPtyFromRuntimeController(
       ctx.args = await applyAgentLaunchPluginHook(ctx.args, deps.runtime)
       // A plugin's own command may not apply the planned options.
       if (ctx.args.command !== planned) {
+        if (args.accountRestart) {
+          throw new Error('terminal_switch_resume_changed')
+        }
         launchSessionOptions = undefined
       }
       await prepareRuntimePtySpawn(ctx)
@@ -44,6 +47,11 @@ export async function spawnPtyFromRuntimeController(
       },
       paneKey: ctx.spawnIdentityPaneKey,
       preAllocatedHandle: args.preAllocatedHandle,
+      validateDispatch: () => {
+        if (args.accountRestart && (!args.accountRestart() || !ctx.launchCommand)) {
+          throw new Error('terminal_switch_superseded')
+        }
+      },
       beforeProviderSpawn: () => markRuntimeSpawnHiddenBeforeSpawn(ctx),
       reportPtySpawnCommitted: () => ctx.reportPtySpawnCommitted()
     }),

@@ -144,11 +144,26 @@ export function useStructuredAgentSessionHostExecution(
   phase: ReturnType<typeof useStructuredAgentSessionHostExecutionPhase>
   stopping: boolean
   optionStamp: string
+  agent: AgentSessionStatusSummary['agent'] | undefined
+  stagedTargetSelection: AgentSessionStatusSummary['stagedTargetSelection']
 } {
+  const { feed, subscribe } = useSessionFeed(sessionId, target)
+  const agent = useSyncExternalStore(
+    subscribe,
+    () => feed.getSnapshot().get(sessionId)?.agent,
+    () => undefined
+  )
+  const stagedTargetSelection = useSyncExternalStore(
+    subscribe,
+    () => feed.getSnapshot().get(sessionId)?.stagedTargetSelection,
+    () => undefined
+  )
   return {
     phase: useStructuredAgentSessionHostExecutionPhase(sessionId, target),
     stopping: useStructuredAgentSessionHostStopping(sessionId, target),
-    optionStamp: useStructuredAgentSessionOptionStamp(sessionId, target)
+    optionStamp: useStructuredAgentSessionOptionStamp(sessionId, target),
+    agent,
+    stagedTargetSelection
   }
 }
 

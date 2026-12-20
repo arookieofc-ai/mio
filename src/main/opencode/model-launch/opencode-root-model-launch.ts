@@ -1,4 +1,6 @@
 import type { AgentStartupShell } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
+import { deleteEnvKeys } from '../../provider-process/provider-process-launch'
 import { resolveCommandOnLocalPath } from '../../ipc/command-path/command-path-resolver'
 import { resolveOpenCodeLaunchModelConfig } from './opencode-launch-model-config'
 import { probeOpenCodeLaunchModelContext } from './opencode-launch-model-context'
@@ -41,17 +43,20 @@ export async function applyOpenCodeRootModelOverlay(options: {
         }).catch(() => null)
       : null
   const configContent = resolveOpenCodeLaunchModelConfig({
-    configContent: options.probeEnv.OPENCODE_CONFIG_CONTENT,
+    configContent: readEnvironmentVariable(options.probeEnv, 'OPENCODE_CONFIG_CONTENT'),
     primaryAgent: context?.primaryAgent,
     model: rewrite.model
   })
   if (configContent === null) {
     return options.command
   }
+  deleteEnvKeys(options.launchEnv, ['OPENCODE_CONFIG_CONTENT'])
   options.launchEnv.OPENCODE_CONFIG_CONTENT = configContent
-  const deletion = options.envToDelete.indexOf('OPENCODE_CONFIG_CONTENT')
-  if (deletion !== -1) {
-    options.envToDelete.splice(deletion, 1)
+  for (let i = options.envToDelete.length - 1; i >= 0; i--) {
+    const name = options.envToDelete[i]
+    if ((process.platform === 'win32' ? name.toUpperCase() : name) === 'OPENCODE_CONFIG_CONTENT') {
+      options.envToDelete.splice(i, 1)
+    }
   }
   return rewrite.command
 }

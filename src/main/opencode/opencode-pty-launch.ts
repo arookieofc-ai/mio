@@ -1,4 +1,5 @@
 import { addWslEnvKeys } from '../../shared/shell/wsl/wsl-env'
+import { overlayEnvironmentVariables } from '../../shared/shell/launch/environment-overlay'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { randomUUID, createHash } from 'node:crypto'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
@@ -23,7 +24,7 @@ const intentKeys = [
   OPENCODE_STARTUP_PROMPT_SHELL_ENV
 ]
 
-import { deleteRequestedEnvKeys } from '../ipc/pty/host-env/path'
+import { deleteEnvKeys } from '../provider-process/provider-process-launch'
 import { probeOpenCodeLaunchCapabilities } from './model-launch/opencode-launch-capabilities'
 import { reserveOpenCodeStartupPrompt } from './startup-prompts/opencode-startup-prompt-owner'
 import { installOpenCodeStartupPromptForLaunch } from './startup-prompts/opencode-startup-prompt-installer'
@@ -65,12 +66,13 @@ export async function prepareOpenCodePtyLaunch(options: {
     return { env, command }
   }
   const probeEnv: Record<string, string> = {}
-  for (const [key, value] of Object.entries({ ...process.env, ...env })) {
+  const inherited = overlayEnvironmentVariables(process.env, env, process.platform)
+  for (const [key, value] of Object.entries(inherited)) {
     if (value !== undefined) {
       probeEnv[key] = value
     }
   }
-  deleteRequestedEnvKeys(probeEnv, options.envToDelete)
+  deleteEnvKeys(probeEnv, options.envToDelete)
   const capabilities = await probeOpenCodeLaunchCapabilities({
     ...options,
     env: probeEnv
@@ -110,7 +112,7 @@ export async function prepareOpenCodePtyLaunch(options: {
         launchEnv[OPENCODE_STARTUP_PROMPT_BODY_ENV] = body
         launchEnv[OPENCODE_STARTUP_PROMPT_NONCE_ENV] = randomUUID()
         launchEnv[OPENCODE_STARTUP_PROMPT_ENDPOINT_ENV] = endpoint
-        if (installOpenCodeStartupPromptForLaunch(launchEnv, false, probeEnv)) {
+        if (await installOpenCodeStartupPromptForLaunch(launchEnv, false, probeEnv)) {
           for (const key of [
             'OPENCODE_CONFIG_DIR',
             'MIO_OPENCODE_CONFIG_DIR',

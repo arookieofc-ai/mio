@@ -164,6 +164,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
   hasOwnedAcquisition?(sessionId: string): boolean
   stoppedAcquisition?(sessionId: string): AcquisitionReceipt | undefined
   dispatch(input: {
+    liveTurnId?: string
     sessionId: string
     clientMessageId: string
     body: AgentJournalMessageItem

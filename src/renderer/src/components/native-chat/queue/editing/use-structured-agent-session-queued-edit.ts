@@ -307,7 +307,8 @@ export function useStructuredAgentSessionQueuedEdit(args: StructuredQueuedEditAr
     () => void save(),
     () => close()
   )
-  return { editor, begin, capable }
+  const isEditing = useCallback(() => activeRef.current !== null, [activeRef])
+  return { editor, begin, capable, isEditing }
 }
 
 /** A read of the ref, not a narrowing: an await may have closed or replaced the edit. */

@@ -78,6 +78,23 @@ function wslUncComparisonKey(pathValue: string): string | null {
   )
 }
 
+/** The platform whose comparison keys both paths share, or null when they name different filesystems. */
+function sharedComparisonPlatform(
+  leftPath: string,
+  rightPath: string,
+  platform: NodeJS.Platform
+): NodeJS.Platform | null {
+  const leftIsPosix = looksLikePosixAbsolutePath(leftPath)
+  if (leftIsPosix || looksLikePosixAbsolutePath(rightPath)) {
+    return leftIsPosix && looksLikePosixAbsolutePath(rightPath) ? platform : null
+  }
+  return platform === 'win32' ||
+    isWindowsAbsolutePathLike(leftPath) ||
+    isWindowsAbsolutePathLike(rightPath)
+    ? 'win32'
+    : platform
+}
+
 export function areWorktreePathsEqual(
   leftPath: string,
   rightPath: string,
@@ -103,6 +120,23 @@ export function areWorktreePathsEqual(
     return canonicalWorktreePath(leftPath, 'win32') === canonicalWorktreePath(rightPath, 'win32')
   }
   return canonicalWorktreePath(leftPath, platform) === canonicalWorktreePath(rightPath, platform)
+}
+
+/** Strict containment under the same keys as areWorktreePathsEqual. */
+export function isWorktreePathDescendant(
+  childPath: string,
+  parentPath: string,
+  platform = process.platform
+): boolean {
+  const keyPlatform = sharedComparisonPlatform(childPath, parentPath, platform)
+  if (keyPlatform === null) {
+    return false
+  }
+  const parent = canonicalWorktreePath(parentPath, keyPlatform)
+  const separator = parent.startsWith('/') ? '/' : '\\'
+  const prefix = parent.endsWith(separator) ? parent : `${parent}${separator}`
+  const child = canonicalWorktreePath(childPath, keyPlatform)
+  return child.length > prefix.length && child.startsWith(prefix)
 }
 
 export function dedupeWorktreesByPath<T extends { path: string }>(
@@ -198,4 +232,9 @@ export function translateWorktreePath(
   return looksLikeWindowsPath(pathValue) && !/^[A-Za-z]:[\\/]/.test(pathValue)
     ? win32.normalize(pathValue)
     : pathValue
+}
+
+/** A Windows drive path as Git lists it (`C:/...`); worktree ids use that spelling. */
+export function gitListingDrivePathSpelling(path: string): string {
+  return /^[A-Za-z]:\\/.test(path) ? path.replace(/\\/g, '/') : path
 }

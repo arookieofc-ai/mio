@@ -1,5 +1,9 @@
 import type { AgentStartupPlanInputs } from '../../../shared/agent-launch/startup/agent-startup-plan-inputs'
 import {
+  overlayEnvironmentVariables,
+  readEnvironmentVariable
+} from '../../../shared/shell/launch/environment-overlay'
+import {
   buildAgentDraftLaunchPlan,
   buildAgentStartupPlan,
   type AgentStartupPlan
@@ -51,7 +55,12 @@ export async function resolveOpenCodeModelLaunchRoute(
     inputs.cmdOverrides.opencode ||
     getTuiAgentLaunchCommand(TUI_AGENT_CONFIG.opencode, inputs.platform)
   const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries({ ...process.env, ...inputs.agentEnv })) {
+  const launchEnvironment = overlayEnvironmentVariables(
+    process.env,
+    inputs.agentEnv,
+    inputs.platform
+  )
+  for (const [key, value] of Object.entries(launchEnvironment)) {
     if (value !== undefined) {
       env[key] = value
     }
@@ -122,7 +131,7 @@ export async function prepareOpenCodeModelStartupInputs(
       }).catch(() => null)
     : null
   const configContent = resolveOpenCodeLaunchModelConfig({
-    configContent: env.OPENCODE_CONFIG_CONTENT,
+    configContent: readEnvironmentVariable(env, 'OPENCODE_CONFIG_CONTENT', inputs.platform),
     primaryAgent: context?.primaryAgent,
     model,
     effort
@@ -134,7 +143,11 @@ export async function prepareOpenCodeModelStartupInputs(
     inputs: {
       ...inputs,
       agentArgs: '--standalone',
-      agentEnv: { ...inputs.agentEnv, OPENCODE_CONFIG_CONTENT: configContent },
+      agentEnv: overlayEnvironmentVariables(
+        inputs.agentEnv,
+        { OPENCODE_CONFIG_CONTENT: configContent },
+        inputs.platform
+      ),
       sessionOptions: undefined
     },
     launchConfig: buildSleepingAgentLaunchConfig({

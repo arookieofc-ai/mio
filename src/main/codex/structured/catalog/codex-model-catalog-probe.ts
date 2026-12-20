@@ -20,7 +20,10 @@ import { isMissingProviderExecutable } from '../../../provider-process/provider-
 import { CODEX_SHORT_LIVED_PROBE_APP_SERVER_ARGS } from '../../../codex-cli/codex-read-only-app-server-args'
 import { runCodexAppServerSession } from '../../app-server/codex-app-server-session'
 import { fetchCodexModelCatalogListing } from './codex-structured-model-catalog'
-import { codexProjectConfigIsolationArgs } from './codex-project-config-isolation'
+import {
+  codexProjectConfigIsolationArgs,
+  isolatedCatalogConfigDigest
+} from './codex-project-config-isolation'
 import { applyCodexConfiguredLaunchDefaults } from '../launch/codex-configured-launch-defaults'
 import {
   resolveCodexStructuredInvocation,
@@ -119,7 +122,8 @@ export function createCodexModelCatalogProbe(
               : accountHomePath,
             'config.toml'
           )
-        ]
+        ],
+        ...(cwd && listIn === cwd ? { configDigest: isolatedCatalogConfigDigest } : {})
       }),
       identity: { command, args, cwd: listIn, overlay: Object.entries(overlay).sort() },
       run: async (

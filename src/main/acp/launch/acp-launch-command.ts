@@ -34,7 +34,7 @@ const withCommandSettingArgs = (spec: AcpLaunchSpec, resolved: StructuredAgentCo
     : resolved
 
 /** Prefer explicit commands, then managed releases, then complete pinned copies on PATH. */
-export function resolveAcpLaunchCommand(
+export async function resolveAcpLaunchCommand(
   spec: AcpLaunchSpec,
   env: Readonly<Record<string, string>>,
   options: {
@@ -43,7 +43,7 @@ export function resolveAcpLaunchCommand(
     homePath?: string
     dataDirectory: string | null
   }
-): StructuredAgentCommand & { version?: string } {
+): Promise<StructuredAgentCommand & { version?: string }> {
   const homePath = env.HOME ?? env.USERPROFILE ?? options.homePath ?? homedir()
   const pathEnv = [env.PATH ?? env.Path, ...spec.installDirectories({ env, homePath })]
     .filter((entry): entry is string => Boolean(entry))
@@ -68,12 +68,12 @@ export function resolveAcpLaunchCommand(
   }
   const pin = managedRuntime.pin()
   const root = options.dataDirectory && managedRuntime.root(options.dataDirectory)
-  const release = root ? resolveInstalledRuntimeRelease(root, pin).release : null
+  const release = root ? (await resolveInstalledRuntimeRelease(root, pin)).release : null
   if (release) {
     return { ...resolve(release.folder), version: release.version }
   }
   const { command } = resolve(pathEnv)
-  const pinned = command !== spec.command && copyBesidePinnedMembers(command, pin)
+  const pinned = command !== spec.command && (await copyBesidePinnedMembers(command, pin))
   return { command: pinned || spec.command, prefixArgs: [] }
 }
 

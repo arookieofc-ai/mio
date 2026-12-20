@@ -1,15 +1,7 @@
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  statSync
-} from 'node:fs'
+import { access, lstat, mkdir, readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { isSafeDescendCandidate, mirrorEntry } from '../../pty/scrollback/overlay-mirror'
 import {
   getOpenCode2PluginSource,
@@ -29,7 +21,7 @@ import {
 } from './legacy-shared-config-dir'
 import {
   openCodeTuiPluginDirName,
-  writeOpenCodeTuiPlugin
+  writeOpenCodeTuiPluginAsync
 } from '../../../shared/agent-launch/plugins/opencode/opencode-tui-plugin-install'
 import { writeLegacyOpenCodePluginWithAclRetry } from './legacy-plugin-acl-retry'
 import {
@@ -39,7 +31,7 @@ import {
 } from './overlay-dir-names'
 import { OpenCodeDirGcLifecycle } from './overlay-dir-gc-lifecycle'
 
-import { writeCanonicalOpenCodePluginAtomically } from '../../../shared/agent-launch/plugins/opencode/opencode-plugin-atomic-write'
+import { writeCanonicalOpenCodePluginAtomicallyAsync } from '../../../shared/agent-launch/plugins/opencode/opencode-plugin-atomic-write'
 import { writeOpenCodePluginConfig } from './opencode-plugin-config-writer'
 
 type OpenCodeHookVariant = {
@@ -55,6 +47,15 @@ type OpenCodeHookVariant = {
 // IDs are hashed downstream, so separators are valid; cap pathological input.
 function isUsableId(id: string): boolean {
   return typeof id === 'string' && id.length > 0 && id.length <= 1024
+}
+
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export class OpenCodeHookService {
@@ -95,21 +96,21 @@ export class OpenCodeHookService {
     // Directories outlive individual PTYs; recursive cleanup here can freeze Windows main.
   }
 
-  installIntoSourceOverlay(
+  async installIntoSourceOverlay(
     directory: string,
     sourceConfigDir: string,
     owner: OpenCodeHookService
-  ): 'unmatched' | 'installed' | 'failed' {
+  ): Promise<'unmatched' | 'installed' | 'failed'> {
     if (directory !== owner.getSourceOverlayDir(sourceConfigDir)) {
       return 'unmatched'
     }
     try {
       for (const path of [owner.getOverlayRoot(), directory, join(directory, 'plugins')]) {
-        if (!isSafeDescendCandidate(lstatSync(path))) {
+        if (!isSafeDescendCandidate(await lstat(path))) {
           return 'failed'
         }
       }
-      this.writePluginIntoOverlay(directory)
+      await this.writePluginIntoOverlay(directory)
       owner.configDirGc.reference(directory)
       return 'installed'
     } catch {
@@ -117,41 +118,42 @@ export class OpenCodeHookService {
     }
   }
 
-  buildPtyEnv(
+  async buildPtyEnv(
     ptyId: string,
     existingConfigDir?: string | undefined,
     defaultConfigDir?: string
-  ): Record<string, string> {
+  ): Promise<Record<string, string>> {
     if (!isUsableId(ptyId)) {
       return existingConfigDir ? { OPENCODE_CONFIG_DIR: existingConfigDir } : {}
     }
 
-    this.refreshLegacySharedPlugin()
+    await this.refreshLegacySharedPlugin()
     const managedConfigDir = this.getSharedConfigDir()
     if (!existingConfigDir || existingConfigDir === managedConfigDir) {
       try {
-        this.writePluginToConfigDir(defaultConfigDir ?? resolveOpenCodeConfigDirectory())
+        await this.writePluginToConfigDir(defaultConfigDir ?? resolveOpenCodeConfigDirectory())
         return {}
       } catch {
         return {}
       }
     }
-    if (!existsSync(existingConfigDir) && !this.tuiOnlyDirectory) {
+    const existingExists = await pathExists(existingConfigDir)
+    if (!existingExists && !this.tuiOnlyDirectory) {
       return { OPENCODE_CONFIG_DIR: existingConfigDir }
     }
     const overlayDir = this.getSourceOverlayDir(existingConfigDir)
     try {
       // Owned directories must stay real; a replaced parent redirects both cleanup and writes.
       for (const directory of [this.getOverlayRoot(), overlayDir, join(overlayDir, 'plugins')]) {
-        mkdirSync(directory, { recursive: true })
-        if (!isSafeDescendCandidate(lstatSync(directory))) {
+        await mkdir(directory, { recursive: true })
+        if (!isSafeDescendCandidate(await lstat(directory))) {
           return { OPENCODE_CONFIG_DIR: existingConfigDir }
         }
       }
-      if (existsSync(existingConfigDir)) {
-        this.mirrorUserConfig(existingConfigDir, overlayDir)
+      if (existingExists) {
+        await this.mirrorUserConfig(existingConfigDir, overlayDir)
       }
-      this.writePluginIntoOverlay(overlayDir)
+      await this.writePluginIntoOverlay(overlayDir)
       this.configDirGc.reference(overlayDir)
       return { OPENCODE_CONFIG_DIR: overlayDir }
     } catch {
@@ -160,7 +162,7 @@ export class OpenCodeHookService {
   }
 
   // Refresh pre-1.4.209 server-only plugins for future loads; running services may retain cached modules.
-  refreshLegacySharedPlugin(): void {
+  async refreshLegacySharedPlugin(): Promise<void> {
     if (this.tuiOnlyDirectory) {
       return
     }
@@ -168,15 +170,15 @@ export class OpenCodeHookService {
     const pluginPath = join(pluginsDir, this.pluginFileName)
     try {
       const source = this.pluginSource()
-      const installed = readFileSync(pluginPath, 'utf8')
+      const installed = await readFile(pluginPath, 'utf8')
       // Old-directory services must find the TUI copy or they report under the starter pane.
-      writeLegacyOpenCodePluginWithAclRetry(
+      await writeLegacyOpenCodePluginWithAclRetry(
         join(pluginsDir, openCodeTuiPluginDirName(this.pluginFileName), 'tui.js'),
         () => this.writeTuiPlugin(pluginsDir, source)
       )
       if (installed !== source) {
-        writeLegacyOpenCodePluginWithAclRetry(pluginPath, () =>
-          writeCanonicalOpenCodePluginAtomically(pluginPath, source)
+        await writeLegacyOpenCodePluginWithAclRetry(pluginPath, () =>
+          writeCanonicalOpenCodePluginAtomicallyAsync(pluginPath, source)
         )
       }
     } catch (error) {
@@ -188,12 +190,12 @@ export class OpenCodeHookService {
   }
 
   // Refresh existing installs at startup so OpenCode 2 reloads upgrades before the next pane opens.
-  refreshInstalledPlugins(): void {
-    this.refreshLegacySharedPlugin()
+  async refreshInstalledPlugins(): Promise<void> {
+    await this.refreshLegacySharedPlugin()
     const overlayRoot = this.getOverlayRoot()
     let overlays: string[] = []
     try {
-      overlays = readdirSync(overlayRoot).map((name) => join(overlayRoot, name))
+      overlays = (await readdir(overlayRoot)).map((name) => join(overlayRoot, name))
     } catch (error) {
       if (!isDefinitiveAbsence(error)) {
         throw error
@@ -201,15 +203,13 @@ export class OpenCodeHookService {
     }
     const configDir = resolveOpenCodeConfigDirectory()
     for (const dir of [configDir, ...overlays]) {
-      if (!existsSync(join(dir, 'plugins', this.pluginFileName))) {
+      if (!(await pathExists(join(dir, 'plugins', this.pluginFileName)))) {
         continue
       }
       try {
-        if (dir === configDir) {
-          this.writePluginToConfigDir(dir)
-        } else {
-          this.writePluginIntoOverlay(dir)
-        }
+        await (dir === configDir
+          ? this.writePluginToConfigDir(dir)
+          : this.writePluginIntoOverlay(dir))
       } catch (error) {
         console.warn('[OpenCode] Failed to refresh status plugin:', dir, error)
       }
@@ -232,10 +232,10 @@ export class OpenCodeHookService {
   }
 
   // Link config for live user edits; keep plugins real so Mio can install a sibling.
-  private mirrorUserConfig(sourceDir: string, overlayDir: string): void {
-    const previousManifest = readOpenCodeOverlayManifest(overlayDir)
+  private async mirrorUserConfig(sourceDir: string, overlayDir: string): Promise<void> {
+    const previousManifest = await readOpenCodeOverlayManifest(overlayDir)
     // Remove only mirrored paths; persistent overlays may contain OpenCode runtime directories.
-    clearOpenCodeOverlayManifestEntries(overlayDir, previousManifest, this.pluginFileName)
+    await clearOpenCodeOverlayManifestEntries(overlayDir, previousManifest, this.pluginFileName)
 
     const nextManifest: OpenCodeOverlayManifest = {
       topLevelEntries: [],
@@ -243,7 +243,7 @@ export class OpenCodeHookService {
       sourceConfigDir: sourceDir
     }
 
-    for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
+    for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
       const sourcePath = join(sourceDir, entry.name)
 
       if (entry.name === 'plugins') {
@@ -252,7 +252,7 @@ export class OpenCodeHookService {
         let isLinkPointingToDir = false
         if (isSymlink) {
           try {
-            isLinkPointingToDir = statSync(sourcePath).isDirectory()
+            isLinkPointingToDir = (await stat(sourcePath)).isDirectory()
           } catch {
             // Preserve broken/inaccessible symlinks verbatim.
             isLinkPointingToDir = false
@@ -261,10 +261,10 @@ export class OpenCodeHookService {
 
         if ((!isSymlink && entry.isDirectory()) || isLinkPointingToDir) {
           // Resolve user plugin links while keeping the overlay directory real to contain writes.
-          const resolvedSource = isLinkPointingToDir ? realpathSync(sourcePath) : sourcePath
+          const resolvedSource = isLinkPointingToDir ? await realpath(sourcePath) : sourcePath
           const overlayPluginsDir = join(overlayDir, 'plugins')
-          mkdirSync(overlayPluginsDir, { recursive: true })
-          for (const pluginEntry of readdirSync(resolvedSource, { withFileTypes: true })) {
+          await mkdir(overlayPluginsDir, { recursive: true })
+          for (const pluginEntry of await readdir(resolvedSource, { withFileTypes: true })) {
             // Never mirror Mio’s filename: installation would overwrite the user’s target.
             if (
               pluginEntry.name === this.pluginFileName ||
@@ -274,7 +274,7 @@ export class OpenCodeHookService {
             ) {
               continue
             }
-            mirrorEntry(
+            await mirrorEntry(
               join(resolvedSource, pluginEntry.name),
               join(overlayPluginsDir, pluginEntry.name)
             )
@@ -284,23 +284,26 @@ export class OpenCodeHookService {
         }
       }
 
-      mirrorEntry(sourcePath, join(overlayDir, entry.name))
+      await mirrorEntry(sourcePath, join(overlayDir, entry.name))
       nextManifest.topLevelEntries.push(entry.name)
     }
 
-    writeOpenCodeOverlayManifest(overlayDir, nextManifest)
+    await writeOpenCodeOverlayManifest(overlayDir, nextManifest)
   }
 
-  private writePluginIntoOverlay(overlayDir: string): void {
-    this.writePluginToDirectory(overlayDir, 'overlay')
+  private async writePluginIntoOverlay(overlayDir: string): Promise<void> {
+    await this.writePluginToDirectory(overlayDir, 'overlay')
   }
 
-  private writePluginToConfigDir(configDir: string): void {
-    this.writePluginToDirectory(configDir, 'canonical')
+  private async writePluginToConfigDir(configDir: string): Promise<void> {
+    await this.writePluginToDirectory(configDir, 'canonical')
   }
 
-  private writePluginToDirectory(configDir: string, ownership: 'canonical' | 'overlay'): void {
-    writeOpenCodePluginConfig({
+  private async writePluginToDirectory(
+    configDir: string,
+    ownership: 'canonical' | 'overlay'
+  ): Promise<void> {
+    await writeOpenCodePluginConfig({
       configDir,
       ownership,
       pluginFileName: this.pluginFileName,
@@ -310,13 +313,13 @@ export class OpenCodeHookService {
     })
   }
 
-  private writeTuiPlugin(
+  private async writeTuiPlugin(
     pluginsDir: string,
     source: string,
     ownership: 'canonical' | 'overlay' = 'canonical'
-  ): void {
+  ): Promise<void> {
     if (this.installsTuiPlugin) {
-      writeOpenCodeTuiPlugin(pluginsDir, this.pluginFileName, source, ownership)
+      await writeOpenCodeTuiPluginAsync(pluginsDir, this.pluginFileName, source, ownership)
     }
   }
 }

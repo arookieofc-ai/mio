@@ -73,7 +73,7 @@ async function agentDiscoveries(
   issues: AiVaultScanIssue[],
   unlimitedIndex?: UnlimitedSessionIndex
 ): Promise<SessionFileDiscovery[]> {
-  const declaredRootDirs = source.rootDirs(options, wslHomeDirs)
+  const declaredRootDirs = await source.rootDirs(options, wslHomeDirs)
   const aliases = source.dedupeRealRootDirs ? await realDirAliases(declaredRootDirs) : null
   const rootDirs = aliases ? [...aliases.keys()] : declaredRootDirs
   // Scope-only reads cwd buckets through the scope pass; Pi stays listed because OMP's dedupe needs its listing.

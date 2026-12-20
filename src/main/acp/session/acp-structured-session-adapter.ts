@@ -1,3 +1,4 @@
+import { assertLiveInputTurn } from '../../native-chat/agent-session-wire/providers/structured-agent-session-dispatch-input'
 import { startAcpStructuredSession } from './start/acp-structured-start'
 
 import type { AgentSessionExecutionLocation } from '../../../shared/agent-session/lifecycle/agent-session-record'
@@ -17,7 +18,7 @@ import type { AcpStructuredSession } from './acp-structured-session-contract'
 import { applyAcpMessageOptions, mailModelCommand } from '../turns/acp-message-execution-options'
 import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 import * as stop from '../turns/acp-structured-stop'
-import { acpSteerCommand } from '../turns/acp-pending-steers'
+import { acpSteerCommand, refuseLiveModelCommand } from '../turns/acp-pending-steers'
 import { acpDispatchPrompt } from '../turns/acp-prompt-content'
 import {
   ACP_STOP_GRACE_MS,
@@ -50,8 +51,10 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   private readonly textTasks: AcpTextTasks
   /** Mail still preparing holds the steering slot, so the host keeps the next one unprepared. */
   private readonly preparingMail = new WeakMap<AcpStructuredSession, number>()
+  private readonly compaction?: () => boolean
   constructor(private readonly deps: AcpStructuredSessionAdapterDeps) {
     this.atRestCommands = deps.atRestCommands
+    this.compaction = deps.backgroundCompaction
     const { reconcileAtRestHistory, forgetAtRestHistory } = deps.spec
     Object.assign(this, reconcileAtRestHistory && { reconcileAtRestHistory, forgetAtRestHistory })
     this.children = new AcpStructuredChildren(deps)
@@ -137,8 +140,9 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
       // Attachment reads may outlive the child; this send never reached it.
       return rejectedAcpDispatch(session)
     }
-    const { sessionId, fence, signal } = input
+    const { sessionId, fence, signal, liveTurnId } = input
     signal?.throwIfAborted()
+    assertLiveInputTurn(liveTurnId, session.lane.openTurnId)
     input.onInputPreparation?.()
     return withAcpModelFallback(session, this.writeBound(session, signal), async (fallback) => {
       const optionsApplied = await applyAcpMessageOptions(
@@ -148,7 +152,11 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
         () =>
           this.children.sessions.get(input.sessionId) === session && session.journalClosed === null,
         signal,
-        mailModelCommand(fallback.command, mail && session.turns.steersMail, session.turns)
+        mailModelCommand(
+          liveTurnId !== undefined && fallback.command ? refuseLiveModelCommand : fallback.command,
+          mail && session.turns.steersMail,
+          session.turns
+        )
       )
       if (!optionsApplied) {
         return rejectedAcpDispatch(session)
@@ -160,10 +168,12 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
       await input.beforeDispatch?.()
       input.signal?.throwIfAborted()
       const commit = fallback.admitting(() => {
+        assertLiveInputTurn(liveTurnId, session.lane.openTurnId)
         const steerCommand = acpSteerCommand(session, input.body)
         session.turns.dispatch(
           {
             clientMessageId: input.clientMessageId,
+            liveTurnId,
             prompt,
             steerCommand,
             requestedAt: input.requestedAt ?? this.now()
@@ -282,8 +292,8 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
   }
 
   relayOpenWork = (id: string) => acpChildRelayOpenWork(this.children.sessions.get(id))
-  keptLaunchOutgrown = (id: string, toolsOutdated: boolean, owesWork: () => Promise<boolean>) =>
-    acpChildKeptLaunchOutgrown(this.children.sessions.get(id), toolsOutdated, owesWork)
+  keptLaunchOutgrown = (id: string, tools: boolean, owesWork: () => Promise<boolean>) =>
+    acpChildKeptLaunchOutgrown(this.children.sessions.get(id), tools, owesWork, this.compaction)
 
   endedBeforeAcquire = (sessionId: string, generation: string): boolean =>
     this.children.endedBeforeAcquire.get(sessionId) === generation

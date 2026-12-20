@@ -110,7 +110,7 @@ export async function copyAcpConversation(
               'omp',
               sessionId,
               {
-                ompSessionsDir: resolveOmpSessionsDir({ env: launch.env })
+                ompSessionsDir: await resolveOmpSessionsDir({ env: launch.env })
               },
               signal
             )
@@ -139,7 +139,7 @@ export async function copyAcpConversation(
     }
     if (input.checkpoint && (deps.spec.agent === 'opencode' || deps.spec.agent === 'opencode2')) {
       try {
-        const dbPath = deps.spec.transcriptImport?.conversationStore({
+        const dbPath = await deps.spec.transcriptImport?.conversationStore({
           accountHome: input.accountHome,
           launchEnv
         })

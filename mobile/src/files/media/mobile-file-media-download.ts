@@ -11,6 +11,10 @@ import { decodeBase64Bytes } from '../../transport/encryption/base64-byte-codec'
 export const MOBILE_MEDIA_CHUNK_BYTES = 384 * 1024
 export const MOBILE_MEDIA_MAX_BYTES = 256 * 1024 * 1024
 
+const mediaBytes: typeof Uint8Array & {
+  fromBase64?(value: string): Uint8Array<ArrayBuffer>
+} = Uint8Array
+
 const statSchema = z.looseObject({
   size: z.number().int().nonnegative(),
   isDirectory: z.boolean(),
@@ -21,7 +25,7 @@ const chunkSchema = z.looseObject({
   contentBase64: z
     .string()
     .max((MOBILE_MEDIA_CHUNK_BYTES * 4) / 3)
-    .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/),
+    .refine((value) => value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value)),
   bytesRead: z.number().int().min(0).max(MOBILE_MEDIA_CHUNK_BYTES),
   eof: z.boolean()
 })
@@ -91,7 +95,7 @@ export type MobileMediaDownloadOptions = {
 }
 
 export type MobileMediaSink = {
-  append(bytes: Uint8Array): void
+  append(bytes: Uint8Array<ArrayBuffer>): void
   finish(): string
   dispose(): void
 }
@@ -198,7 +202,8 @@ export async function downloadMobileFileMedia(
       }
       const chunk = interpretChunk(chunkReply)
       checkDownloadActive(signal)
-      const bytes = decodeBase64Bytes(chunk.contentBase64)
+      const bytes =
+        mediaBytes.fromBase64?.(chunk.contentBase64) ?? decodeBase64Bytes(chunk.contentBase64)
       if (
         bytes.byteLength !== chunk.bytesRead ||
         chunk.bytesRead === 0 ||

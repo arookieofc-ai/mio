@@ -13,7 +13,7 @@ import {
 import {
   isPlainObject,
   parseHooksJsonText,
-  readHooksJsonWithRaw,
+  readHooksJsonWithRawAsync,
   type HooksJsonSnapshot
 } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { readTextFileRemote } from '../agent-hooks/installation/remote/hook-text-files-remote'
@@ -126,14 +126,14 @@ function isAbsent(snapshot: HooksJsonSnapshot): boolean {
 
 // Droid reads the legacy hooks/hooks.json only while hooks.json is absent, so Mio edits whichever
 // one Droid loads.
-export function readDroidHooksFile(factoryDir: string): DroidHooksFile {
+export async function readDroidHooksFile(factoryDir: string): Promise<DroidHooksFile> {
   const path = join(factoryDir, 'hooks.json')
-  const current = readHooksJsonWithRaw(path)
+  const current = await readHooksJsonWithRawAsync(path)
   if (!isAbsent(current)) {
     return parseDroidHooksFile(path, current.raw, current.config)
   }
   const legacyPath = join(factoryDir, 'hooks', 'hooks.json')
-  const legacy = readHooksJsonWithRaw(legacyPath)
+  const legacy = await readHooksJsonWithRawAsync(legacyPath)
   return isAbsent(legacy)
     ? { path, events: {}, editable: true, raw: null }
     : parseDroidHooksFile(legacyPath, legacy.raw, legacy.config)

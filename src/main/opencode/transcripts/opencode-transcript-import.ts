@@ -1,7 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { admitTranscriptPath } from '../../native-chat/transcript-discovery/transcript-path-admission'
 import { dirname } from 'node:path'
-import { homedir } from 'node:os'
 import { isLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { getManagedDataAccountService } from '../../managed-data-accounts/service'
 import {
@@ -26,12 +25,7 @@ function accountDatabase(
       accounts.transcriptEnvironment('opencode', accountHome.locator.managedProfileId)
     )
   }
-  return absoluteConversationStore(
-    resolveOpenCodeDatabasePath(
-      env,
-      (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || homedir()
-    )
-  )
+  return absoluteConversationStore(resolveOpenCodeDatabasePath(env))
 }
 
 export const OPENCODE_TRANSCRIPT_IMPORT: StructuredAgentTranscriptImport = {

@@ -1,10 +1,16 @@
-import { readObservedFileSync as readFileSync } from '../../../filesystem/file-content-observation'
+import {
+  readObservedFileAsync,
+  readObservedFileSync as readFileSync
+} from '../../../filesystem/file-content-observation'
 import { stripByteOrderMark } from '../../../../shared/text/byte-order-mark'
 
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { isRecord } from '../../../../shared/validation/is-record'
 import type { HooksConfig } from './hook-config-schema'
-import { readCrashNulFilledHookConfigBackup } from './crash-nul-filled-hook-config-backup'
+import {
+  readCrashNulFilledHookConfigBackup,
+  readCrashNulFilledHookConfigBackupAsync
+} from './crash-nul-filled-hook-config-backup'
 
 export const isPlainObject = isRecord
 
@@ -43,4 +49,21 @@ export function readHooksJsonWithRaw(configPath: string): HooksJsonSnapshot {
 
 export function readHooksJson(configPath: string): HooksConfig | null {
   return readHooksJsonWithRaw(configPath).config
+}
+
+export async function readHooksJsonWithRawAsync(configPath: string): Promise<HooksJsonSnapshot> {
+  let raw: string
+  try {
+    raw = await readObservedFileAsync(configPath, 'utf-8')
+  } catch (error) {
+    return isDefinitiveAbsence(error) ? { raw: null, config: {} } : { raw: null, config: null }
+  }
+  const config =
+    (await readCrashNulFilledHookConfigBackupAsync(configPath, raw, parseHooksJsonText))?.config ??
+    parseHooksJsonText(raw)
+  return { raw, config }
+}
+
+export async function readHooksJsonAsync(configPath: string): Promise<HooksConfig | null> {
+  return (await readHooksJsonWithRawAsync(configPath)).config
 }

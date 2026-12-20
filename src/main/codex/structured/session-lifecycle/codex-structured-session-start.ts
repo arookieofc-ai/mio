@@ -24,7 +24,7 @@ import type { CodexJournalTranslator } from '../journal/codex-structured-journal
 import { codexProviderHandleLink } from '../acquisition/codex-structured-owner-identity'
 import { openCodexThread } from '../threads/codex-structured-thread-open'
 import { catchUpCodexThread } from '../threads/codex-structured-thread-catch-up'
-import { withCodexSkillRootsThreadConfig } from '../launch/codex-structured-skill-roots'
+import { prepareCodexThreadLaunch } from '../launch/codex-background-compaction'
 import {
   codexReadOnlyMcpOff,
   readCodexLaunchMcpServers
@@ -115,14 +115,11 @@ export async function openCodexStructuredSession(
     }
   }
   current()
-  const threadLaunch = await wait(
-    withCodexSkillRootsThreadConfig(
+  const prepared = await wait(
+    prepareCodexThreadLaunch(
       connection,
       mcpOff ? { ...launch, threadConfig: { ...launch.threadConfig, ...mcpOff } } : launch,
-      {
-        sessionId,
-        ...(deps.logger ? { logger: deps.logger } : {})
-      }
+      { init, log: { sessionId, ...(deps.logger ? { logger: deps.logger } : {}) } }
     )
   )
   current()
@@ -133,7 +130,7 @@ export async function openCodexStructuredSession(
   const opened = await wait(
     openCodexThread(
       connection,
-      { ...threadLaunch, commandEnv },
+      { ...prepared.launch, commandEnv },
       // Long rollout/MCP setup relies on the host ceiling and cancellation unless a timeout is supplied.
       deps.requestTimeoutMs ?? null,
       openInput.signal
@@ -221,6 +218,9 @@ export async function openCodexStructuredSession(
     account: start.account,
     codexHome: launch.codexHome,
     launchedCli,
+    ...(prepared.backgroundCompactionApplied !== undefined
+      ? { backgroundCompactionApplied: prepared.backgroundCompactionApplied }
+      : {}),
     connection,
     ...codexSessionLifecycle(input.fence, generation, launch.remoteAgent),
     threadId: opened.threadId,

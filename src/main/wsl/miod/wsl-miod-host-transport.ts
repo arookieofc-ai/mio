@@ -19,7 +19,10 @@ import { WSL_COMMAND_LOOP_ARGV0, WSL_COMMAND_LOOP_SCRIPT } from '../execution/ws
 import { createWslCommandLoopPool } from '../execution/wsl-command-loop-pool'
 import { uploadDirectoryIntoWsl, wslGuestSourcePath } from '../filesystem/wsl-directory-upload'
 import { resolveWslExecutablePath } from '../execution/wsl-executable-path'
-import { noteWslDistroLaunched } from '../discovery/wsl-background-distro-gate'
+import {
+  noteWslDistroLaunched,
+  noteWslDistroMayHaveStopped
+} from '../discovery/wsl-background-distro-gate'
 import { readWslDistroRegistryIdShared } from '../discovery/wsl-distro-registry-id'
 import { MIOD_WSL_DISTRO_GUID_ENV } from '../../../shared/remote-runtime/serve-supervisor/miod-server-launch-env'
 import {
@@ -28,9 +31,12 @@ import {
 } from '../../../shared/remote-runtime/miod-lifecycle/miod-idle-exit'
 import type { WslMiodHostTarget } from './wsl-miod-host-target'
 import { pinnedWslHostLinuxUser } from './wsl-miod-host-user'
+import { isNoBootRefusal } from './wsl-miod-connection-errors'
 
 export type WslMiodHostTransport = MiodHostTransport & {
   getTarget(): WslMiodHostTarget
+  /** Checks before every wsl.exe starts; `prove` runs before async command setup. Returns its unregister. */
+  gateSpawns(check: () => void, prove: () => Promise<void>): () => void
   /** Ends the idle command loops now instead of after their idle timeout. */
   dispose(): void
 }
@@ -57,7 +63,20 @@ export function createWslMiodHostTransport(
 ): WslMiodHostTransport {
   const spawn = options.spawn ?? spawnProcess
   const { target } = options
+  const spawnChecks = new Set<() => void>()
+  const spawnProofs = new Set<() => Promise<void>>()
+  const checkSpawnGates = (): void => {
+    for (const check of spawnChecks) {
+      check()
+    }
+  }
+  const proveSpawnGates = async (): Promise<void> => {
+    for (const prove of spawnProofs) {
+      await prove()
+    }
+  }
   const spawnWsl = (shellArgs: string[]) => {
+    checkSpawnGates()
     const program = resolveWslExecutablePath()
     const args = buildWslExecArgs(target.distro, shellArgs, {
       user:
@@ -83,7 +102,16 @@ export function createWslMiodHostTransport(
       ? null
       : createWslCommandLoopPool({
           spawnLoop: (marker) =>
-            spawnWsl(['sh', '-c', WSL_COMMAND_LOOP_SCRIPT, WSL_COMMAND_LOOP_ARGV0, marker])
+            spawnWsl(['sh', '-c', WSL_COMMAND_LOOP_SCRIPT, WSL_COMMAND_LOOP_ARGV0, marker]),
+          // A gated transport's loop ending unasked may be a terminate; make its fallback prove
+          // the distro runs. A user's transport notes nothing: its next wsl.exe may boot it anyway.
+          onUnrequestedLoopExit: () => {
+            if (spawnChecks.size > 0) {
+              noteWslDistroMayHaveStopped(target.distro)
+            }
+          },
+          spawnRefused: (error) =>
+            isNoBootRefusal(error) || (error instanceof Error && error.name === 'AbortError')
         })
   // A fence runs before every guest command of a derived transport; the loops stay shared.
   const build = (fence: string | null): WslMiodHostTransport => {
@@ -94,6 +122,7 @@ export function createWslMiodHostTransport(
         if (execOptions?.signal?.aborted || options.signal?.aborted) {
           throw createSshOperationAbortError()
         }
+        await proveSpawnGates()
         const child = spawnWsl(['sh', '-c', fenced(command)])
         const channel = wrapWslCommandProcess(child)
         const endOnAbort = (): void => {
@@ -114,6 +143,7 @@ export function createWslMiodHostTransport(
         return channel
       },
       async execWithClosedStdin(command, execOptions) {
+        await proveSpawnGates()
         return (
           (await loops?.run(fenced(command), execOptions?.signal)) ??
           transport.exec(command, execOptions)
@@ -134,6 +164,14 @@ export function createWslMiodHostTransport(
           ...(id ? [[MIOD_WSL_DISTRO_GUID_ENV, id] as const] : []),
           [MIOD_IDLE_TIMEOUT_ENV, String(WSL_MIOD_IDLE_EXIT_TIMEOUT_MS)]
         ]
+      },
+      gateSpawns: (check, prove) => {
+        spawnChecks.add(check)
+        spawnProofs.add(prove)
+        return () => {
+          spawnChecks.delete(check)
+          spawnProofs.delete(prove)
+        }
       },
       usesSystemSshTransport: () => false,
       // One transport, one wsl.exe lane: nothing underneath is ever replaced.

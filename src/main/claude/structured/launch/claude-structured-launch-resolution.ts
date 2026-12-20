@@ -1,8 +1,11 @@
 import { claudeBotSessionOptions } from './claude-bot-session-options'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
-import { prepareClaudeLaunchAccount, withClaudeLaunchAccountPin } from './claude-launch-account'
-import { assertStructuredAgentResolutionCurrent } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
+import {
+  followsDesktopClaudeSelection,
+  prepareClaudeLaunchAccount,
+  withClaudeLaunchAccountPin
+} from './claude-launch-account'
 import { activeProviderContext } from '../../../../shared/agent-session/conversation-context/agent-session-provider-context'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
@@ -17,14 +20,16 @@ import {
   agentSessionProviderHandleRoot,
   claudeProviderHandleLeafUuid
 } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import type { ClaudeStructuredAuthPolicy } from '../../../claude-accounts/runtime-auth/claude-structured-auth-policy'
 import {
-  claudeChildEnv,
   claudeProbeEnv,
   resolveClaudeChildEnvSources,
-  type ClaudeChildEnvSources,
   type ClaudeEnvDeps
 } from './claude-structured-child-env'
+import {
+  resolveClaudeStructuredInvocation,
+  type ClaudeStructuredInvocation,
+  type ClaudeStructuredLaunchPartDeps
+} from './claude-structured-invocation'
 import { withClaudeArtifactDefault } from './claude-artifact-env'
 import { CLAUDE_DEFAULT_SETTING_SOURCES, claudeDiscoveryOptions } from './claude-discovery-options'
 import { claudeInChromeDefaultArgs } from '../../configuration/claude-in-chrome-default'
@@ -35,13 +40,11 @@ import {
   noteSessionIgnoresHostMcp
 } from '../../../mcp-servers/session-host-mcp-delivery'
 import { noteClaudeMcpConfigRefused } from '../../../mcp-servers/mcp-agent-problems'
-import type {
-  ClaudeCliFlagCheck,
-  ClaudeCliFlagSupport
-} from '../../cli-capabilities/claude-cli-flag-support'
+import type { ClaudeCliFlagCheck } from '../../cli-capabilities/claude-cli-flag-support'
 import { resolveClaudeLaunchFlags } from './claude-structured-launch-flags'
 import { withNativeChatVisualsEnv } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { claudeLaunchResumesTranscript, claudeResumeCheck } from './claude-structured-launch-home'
+import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import type { StructuredAgentLaunchPartResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { claudeSessionIdForMioSession } from '../lifecycle/claude-structured-session-id'
 import {
@@ -108,54 +111,11 @@ export type ClaudeStructuredLaunch = {
   configuredProgram?: string
   /** Chain head replaced by this rewind fork. */
   forkedFromKey?: string
-}
-
-export type ClaudeStructuredLaunchPartDeps = {
-  resolveLaunchArgs: () => Promise<string[]> | string[]
-  resolveCommand?: ClaudeEnvDeps['resolveCommand']
-  /** Explicit policy identifies the account for sign-in errors; use claudeStructuredAuthPolicyForSettings. */
-  resolveAuthPolicy: () => Promise<ClaudeStructuredAuthPolicy> | ClaudeStructuredAuthPolicy
-  /** Host attachment store outside the workspace, granted to the agent at launch. */
-  attachmentDirectory?: string
-  /** Omit version-gated flags when support cannot be checked. */
-  cliFlags?: Pick<ClaudeCliFlagSupport, 'check'>
-  /** This host's setting for suggested next prompts, read at each spawn; absent means off. */
-  promptSuggestions?: () => boolean
-  /** Whether Claude wrote a transcript for this id; defaults to the transcript resolver. */
-  hasTranscript?: (input: {
-    providerSessionId: string
-    claudeConfigDir: string
-  }) => Promise<boolean>
-}
-
-export type ClaudeStructuredInvocation = {
-  command: string
-  prefixArgs: string[]
-  env: Record<string, string>
-  account: 'managed' | 'system'
-}
-
-/** Share binary/env resolution with catalog probes; inherited env drift heals on refresh. */
-export async function resolveClaudeStructuredInvocation(
-  deps: ClaudeEnvDeps & Pick<ClaudeStructuredLaunchPartDeps, 'resolveAuthPolicy'>,
-  decorateEnv: (env: Record<string, string>) => Record<string, string> = (env) => env,
-  /** Already resolved by a caller that needed them earlier; read again otherwise. */
-  resolvedSources?: ClaudeChildEnvSources,
-  options?: Parameters<typeof claudeChildEnv>[2]
-): Promise<ClaudeStructuredInvocation> {
-  const sources = resolvedSources ?? (await resolveClaudeChildEnvSources(deps))
-  assertStructuredAgentResolutionCurrent(deps.operation)
-  deps.signal?.throwIfAborted()
-  const auth = await deps.resolveAuthPolicy()
-  assertStructuredAgentResolutionCurrent(deps.operation)
-  deps.signal?.throwIfAborted()
-  // Preserve proxy credentials alongside ANTHROPIC_BASE_URL for every account.
-  return {
-    command: sources.command,
-    prefixArgs: sources.prefixArgs,
-    env: claudeChildEnv(sources, decorateEnv, options),
-    account: auth.account
-  }
+  /** The session may only read; its permission requests are refused, never prompted. */
+  readOnly?: ReadOnlySessionMode | null
+  /** Host opt-in for Claude's native `precomputeCompactionEnabled` flag; false disables it at spawn,
+   *  true enables it after startup settings unless a non-flag Claude settings source opted out. */
+  backgroundCompaction?: boolean
 }
 
 export function claudeStructuredLaunchPart(
@@ -163,8 +123,8 @@ export function claudeStructuredLaunchPart(
 ): StructuredAgentLaunchPartResolver<ClaudeStructuredLaunch> {
   return async (basis, identity) => {
     const { record } = basis
-    const accountHome =
-      keptClaudeAgentAccountHome(record) ?? requireLegacyAgentSessionAccountHome(record.accountHome)
+    const keptAccountHome = keptClaudeAgentAccountHome(record)
+    const accountHome = keptAccountHome ?? requireLegacyAgentSessionAccountHome(record.accountHome)
     const router = getClaudeProfileRouter()
     const active = activeProviderContext(record)
     const head = active.head?.handle ?? null
@@ -196,12 +156,19 @@ export function claudeStructuredLaunchPart(
       resolveAuthPolicy: deps.resolveAuthPolicy
     }
     const sources = await resolveClaudeChildEnvSources(envDeps)
+    const followDesktopSelection =
+      !keptAccountHome && (await followsDesktopClaudeSelection(sources.overlay))
     // Overlap the version probe with remaining launch preparation.
     const probeLaunch = {
       command: sources.command,
       prefixArgs: sources.prefixArgs,
       cwd,
-      env: await withClaudeLaunchAccountPin(router, claudeProbeEnv(sources), accountHome.path)
+      env: await withClaudeLaunchAccountPin(
+        router,
+        claudeProbeEnv(sources),
+        accountHome.path,
+        followDesktopSelection
+      )
     }
     const launchFlags = resolveClaudeLaunchFlags(
       { ...deps, prepareVisuals: basis.visuals },
@@ -230,7 +197,8 @@ export function claudeStructuredLaunchPart(
       router,
       recordHome: accountHome.path,
       cwd,
-      hasTranscript: deps.hasTranscript
+      hasTranscript: deps.hasTranscript,
+      followDesktopSelection
     })
     const resumes = async (claudeConfigDir: string): Promise<boolean> =>
       (head !== null || active.pendingClear) &&
@@ -242,7 +210,8 @@ export function claudeStructuredLaunchPart(
         ephemeral: basis.readOnly !== null
       }))
     // Fixed homes can be checked before the final account-routing recheck.
-    const resumedWithoutRouter = router ? undefined : await resumes(accountHome.path)
+    const resumedWithoutRouter =
+      router || followDesktopSelection ? undefined : await resumes(accountHome.path)
     // Resolve auth after awaited launch preparation; account routing is rechecked below.
     const tools = await basis.toolServers()
     const { command, prefixArgs, env } = await resolveClaudeStructuredInvocation(
@@ -262,7 +231,12 @@ export function claudeStructuredLaunchPart(
       sources,
       { runtimeOnPath: false }
     )
-    const accountRecipe = await prepareClaudeLaunchAccount(router, env, accountHome.path)
+    const accountRecipe = await prepareClaudeLaunchAccount(
+      router,
+      env,
+      accountHome.path,
+      followDesktopSelection
+    )
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.
     const chromeArgs = await claudeInChromeDefaultArgs(
@@ -315,6 +289,10 @@ export function claudeStructuredLaunchPart(
         cliFlag: async (flag, ...budget) =>
           deps.cliFlags ? deps.cliFlags.check(flag, probeLaunch, ...budget) : 'unknown',
         continuesChain,
+        readOnly: basis.readOnly,
+        ...(deps.backgroundCompaction !== undefined
+          ? { backgroundCompaction: deps.backgroundCompaction() }
+          : {}),
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(sources.configuredProgram ? { configuredProgram: sources.configuredProgram } : {}),

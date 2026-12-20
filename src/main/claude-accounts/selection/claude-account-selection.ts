@@ -30,13 +30,12 @@ import {
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
+import { CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE } from '../../../shared/agent-accounts/claude/claude-sign-in-link'
 import {
   claudeSelectionApplier,
   type ClaudeSelectionOutcome
 } from './claude-account-selection-sync'
-
-export const CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE =
-  'Sign in to this Claude account again before selecting it.'
+import { resolveObservedClaudeFolderSummary } from './claude-folder-login-identity'
 
 export const CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE =
   "Mio couldn't delete this Claude account's folder. Quit any Claude running in this account, then remove it again."
@@ -138,13 +137,14 @@ export class ClaudeAccountSelection {
     }
     const login = readClaudeFolderLogin(claudeStateFile(home))
     if (login) {
-      return {
-        ...summary,
-        home,
-        email: login.email,
-        organizationUuid: login.organizationUuid,
-        organizationName: login.organizationName
-      }
+      const settings = this.store.getSettings()
+      return resolveObservedClaudeFolderSummary(account, home, login, {
+        accounts: settings.claudeManagedAccounts,
+        names: settings.managedAccountDisplayNames,
+        saveSettings: (patch) => this.saveSettings(patch),
+        findAccount: (id) => this.findAccount(id),
+        evictCache: (id) => this.rateLimits.evictInactiveClaudeCache(id)
+      })
     }
     // Allow System default to supply the login until the account signs in separately.
     return this.runtimeAuth.router.coveredBySystemDefault(account.id)
@@ -230,7 +230,8 @@ export class ClaudeAccountSelection {
 
   async select(
     accountId: string | null,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    current?: () => boolean
   ): Promise<ClaudeRateLimitAccountsState> {
     let effectiveTarget: ClaudeAccountSelectionTarget = target ?? { runtime: 'host' }
     if (accountId !== null) {
@@ -247,6 +248,9 @@ export class ClaudeAccountSelection {
       ) {
         throw new Error(CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE)
       }
+    }
+    if (current && !current()) {
+      throw new Error('terminal_switch_superseded')
     }
     const previous = this.store.getSettings()
     const outgoingAccountId = getSelectedClaudeAccountIdForTarget(previous, effectiveTarget)

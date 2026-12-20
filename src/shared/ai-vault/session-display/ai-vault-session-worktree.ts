@@ -57,15 +57,21 @@ export function resolveAiVaultSessionWorktreeInfo({
   session,
   repos = [],
   worktrees,
-  activeWorktreeId
+  activeWorktreeId,
+  paneOwnerWorkspaceId
 }: {
   session: AiVaultSession
   repos?: readonly AiVaultSessionOwnerRepo[]
   worktrees: readonly AiVaultSessionOwnerWorkspace[]
   activeWorktreeId: string | null
+  paneOwnerWorkspaceId?: string | null
 }): AiVaultSessionWorktreeInfo | null {
   return withAiVaultCurrentWorktreeStatus(
-    resolveWorktreeInfoFromCandidates(session, buildWorktreeCandidates(worktrees, repos)),
+    resolveWorktreeInfoFromCandidates(
+      session,
+      buildWorktreeCandidates(worktrees, repos),
+      paneOwnerWorkspaceId
+    ),
     activeWorktreeId
   )
 }
@@ -83,7 +89,8 @@ export function withAiVaultCurrentWorktreeStatus(
 
 function resolveWorktreeInfoFromCandidates(
   session: AiVaultSession,
-  candidates: readonly WorktreeCandidate[]
+  candidates: readonly WorktreeCandidate[],
+  paneOwnerWorkspaceId?: string | null
 ): AiVaultSessionWorktreeInfo | null {
   const sessionHostId = normalizeExecutionHostId(session.executionHostId)
   const hostCandidates = candidates.filter(
@@ -108,7 +115,13 @@ function resolveWorktreeInfoFromCandidates(
     session,
     session.cwd,
     hostCandidates,
-    compareWorktreeCandidates
+    paneOwnerWorkspaceId
+      ? (left, right) =>
+          compareWorktreeCandidates(left, right) ||
+          // Equal roots on one host cannot tell shared-path folder workspaces apart; the session's own pane can.
+          Number(right.worktree.id === paneOwnerWorkspaceId) -
+            Number(left.worktree.id === paneOwnerWorkspaceId)
+      : compareWorktreeCandidates
   )
 
   const best = matched[0]
@@ -149,9 +162,10 @@ export function extractWorktreePathFromSessionTitle(title: string): string | nul
 
 function resolveWorktreeDisplayFromCandidates(
   session: AiVaultSession,
-  candidates: readonly WorktreeCandidate[]
+  candidates: readonly WorktreeCandidate[],
+  paneOwnerWorkspaceId?: string | null
 ): AiVaultSessionWorktreeInfo | null {
-  const resolved = resolveWorktreeInfoFromCandidates(session, candidates)
+  const resolved = resolveWorktreeInfoFromCandidates(session, candidates, paneOwnerWorkspaceId)
   if (resolved) {
     return resolved
   }
@@ -178,20 +192,28 @@ function resolveWorktreeDisplayFromCandidates(
   return null
 }
 
-/** Session id to owning workspace, without the active-worktree stamp so workspace switches reuse it. */
-export function buildAiVaultSessionWorktreeMap(args: {
-  sessions: readonly AiVaultSession[]
+/** Precompute candidates once and cache per-session ownership per pane-owner hint across streaming batches. */
+export function createAiVaultSessionWorktreeResolver(args: {
   repos: readonly AiVaultSessionOwnerRepo[]
   worktrees: readonly AiVaultSessionOwnerWorkspace[]
-}): ReadonlyMap<string, AiVaultSessionWorktreeInfo> {
-  // Build session-independent candidates and normalized roots once.
+}): (
+  session: AiVaultSession,
+  paneOwnerWorkspaceId?: string | null
+) => AiVaultSessionWorktreeInfo | null {
   const candidates = buildWorktreeCandidates(args.worktrees, args.repos)
-  return new Map(
-    args.sessions.flatMap((session) => {
-      const worktreeInfo = resolveWorktreeDisplayFromCandidates(session, candidates)
-      return worktreeInfo ? [[session.id, worktreeInfo] as const] : []
-    })
-  )
+  const bySession = new WeakMap<
+    AiVaultSession,
+    { paneOwnerWorkspaceId: string | null; resolved: AiVaultSessionWorktreeInfo | null }
+  >()
+  return (session, paneOwnerWorkspaceId = null) => {
+    const cached = bySession.get(session)
+    if (cached && cached.paneOwnerWorkspaceId === paneOwnerWorkspaceId) {
+      return cached.resolved
+    }
+    const resolved = resolveWorktreeDisplayFromCandidates(session, candidates, paneOwnerWorkspaceId)
+    bySession.set(session, { paneOwnerWorkspaceId, resolved })
+    return resolved
+  }
 }
 
 export function canJumpToAiVaultSessionWorktree(

@@ -23,7 +23,7 @@ export async function startSystemSshDynamicForwardProcess(
   options?: SystemSshBuildArgsOptions,
   signal?: AbortSignal
 ): Promise<SystemSshDynamicForwardProcess> {
-  const sshPath = findSystemSsh()
+  const sshPath = await findSystemSsh()
   if (!sshPath) {
     throw new Error('No system ssh binary found. Install OpenSSH to use browser tunneling.')
   }
@@ -31,7 +31,7 @@ export async function startSystemSshDynamicForwardProcess(
   if (signal?.aborted) {
     throw new Error('system_ssh_dynamic_forward_aborted')
   }
-  const args = buildForwardProcessSshArgs(target, { ...options, nonInteractive: true })
+  const args = await buildForwardProcessSshArgs(target, { ...options, nonInteractive: true })
   const destinationIndex = args.lastIndexOf('--')
   // Configured forwards may already be held by the main login; probe our -D listener instead of exiting on their collisions.
   const dynamicArgs = ['-N', '-o', 'ExitOnForwardFailure=no', '-D', `127.0.0.1:${localPort}`]

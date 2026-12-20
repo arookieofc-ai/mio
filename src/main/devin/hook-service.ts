@@ -4,9 +4,11 @@ import { getManagedHooksStatus } from '../agent-hooks/installation/configuration
 import { buildWindowsAgentHookPostCommand } from '../agent-hooks/installation/commands/windows-agent-hook-post-command'
 import { buildStandardAgentHookScript } from '../agent-hooks/installation/scripts/standard-agent-hook-script'
 import { buildPosixFormAgentHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import { readTextFileRemote } from '../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeHooksJsonRemote } from '../agent-hooks/installation/configuration/hooks-json-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
@@ -43,10 +45,10 @@ export class DevinHookService {
     await refreshManagedScriptIfPresent(getDevinManagedScriptPath(), getManagedScript())
   }
 
-  getStatus(): AgentHookInstallStatus {
+  async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getDevinConfigPath()
     const scriptPath = getDevinManagedScriptPath()
-    const config = readDevinHooksConfig(configPath)
+    const config = await readDevinHooksConfig(configPath)
     if (!config) {
       return {
         agent: 'devin',
@@ -70,10 +72,10 @@ export class DevinHookService {
     }
   }
 
-  install(): AgentHookInstallStatus {
+  async install(): Promise<AgentHookInstallStatus> {
     const configPath = getDevinConfigPath()
     const scriptPath = getDevinManagedScriptPath()
-    const source = readDevinHooksSource(configPath)
+    const source = await readDevinHooksSource(configPath)
     if (!source) {
       return {
         agent: 'devin',
@@ -90,8 +92,8 @@ export class DevinHookService {
       command,
       getDevinManagedScriptFileName()
     )
-    writeManagedScript(scriptPath, getManagedScript())
-    writeHooksJson(configPath, nextConfig, {
+    await restoreManagedScript(scriptPath, getManagedScript())
+    await writeHooksJsonAsync(configPath, nextConfig, {
       serialized: serializeDevinHooksConfig(source.text, nextConfig)
     })
     return this.getStatus()
@@ -143,9 +145,9 @@ export class DevinHookService {
     }
   }
 
-  remove(): AgentHookInstallStatus {
+  async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getDevinConfigPath()
-    const source = readDevinHooksSource(configPath)
+    const source = await readDevinHooksSource(configPath)
     if (!source) {
       return {
         agent: 'devin',
@@ -160,7 +162,7 @@ export class DevinHookService {
       getDevinManagedScriptFileName()
     )
     if (changed) {
-      writeHooksJson(configPath, nextConfig, {
+      await writeHooksJsonAsync(configPath, nextConfig, {
         serialized: serializeDevinHooksConfig(source.text, nextConfig)
       })
     }

@@ -1,13 +1,39 @@
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 
-/** Presentation actions use terminal entityId for backed tabs, unified ID for rowless structured chats. */
+function findTabForPresentation(
+  unifiedTabsByWorktree: Record<string, Tab[]>,
+  tabId: string,
+  action: 'rename' | 'color'
+): Tab | undefined {
+  let fallback: Tab | undefined
+  for (const tabs of Object.values(unifiedTabsByWorktree)) {
+    for (const entry of tabs) {
+      if (entry.contentType === 'terminal' && entry.entityId === tabId) {
+        return entry
+      }
+      if (
+        !fallback &&
+        entry.id === tabId &&
+        (entry.contentType === 'agent-session' ||
+          (action === 'color' && entry.contentType === 'room'))
+      ) {
+        fallback = entry
+      }
+    }
+  }
+  return fallback
+}
+
 export function findRenamableUnifiedTab(
   unifiedTabsByWorktree: Record<string, Tab[]>,
   tabId: string
 ): Tab | undefined {
-  const unified = Object.values(unifiedTabsByWorktree).flat()
-  return (
-    unified.find((entry) => entry.contentType === 'terminal' && entry.entityId === tabId) ??
-    unified.find((entry) => entry.contentType === 'agent-session' && entry.id === tabId)
-  )
+  return findTabForPresentation(unifiedTabsByWorktree, tabId, 'rename')
+}
+
+export function findColorableUnifiedTab(
+  unifiedTabsByWorktree: Record<string, Tab[]>,
+  tabId: string
+): Tab | undefined {
+  return findTabForPresentation(unifiedTabsByWorktree, tabId, 'color')
 }

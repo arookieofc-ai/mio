@@ -15,8 +15,8 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { getReviewStateIcon } from '@/components/github/review-state-presentation'
+import { GitHubLabelChip } from '@/components/github/github-label-chip'
 import RepoBadgeLabel from '@/components/repo/RepoBadgeLabel'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -35,6 +35,7 @@ import { getWorktreeAttachmentLabel } from '@/lib/workspace/display/worktree-att
 import { getTranslatedExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { isDefaultGitHubHost } from '../../../../../../shared/github/repositories/repository-identity-key'
+import { getGitHubLabelColor } from '../../../../../../shared/github/work-items/label-colors'
 import { resolveGitHubWorkItemTarget } from '../../../../../../shared/github/work-items/work-item-target'
 import type { GitHubWorkItem } from '../../../../../../shared/github/work-items/work-item-types'
 import { formatPRDelta } from '../../task-page-pr-delta-summary'
@@ -45,6 +46,7 @@ import { PRChecksCell } from '../pull-requests/ChecksCell'
 import { PRMergeCell } from '../pull-requests/MergeCell'
 import { PRReviewCell } from '../pull-requests/ReviewCell'
 import { GHAssigneesCell } from './AssigneesCell'
+import { TaskPageGitHubBlockedBadge } from './task-page-github-blocked-badge'
 import {
   getTaskPageGitHubPRIconTone,
   getTaskPageGitHubWorkItemStateLabel
@@ -186,20 +188,19 @@ function GitHubTaskRow({
         </TextTooltip>
         <span className="relative z-10 block min-w-0">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-            <span
-              id={`${id}-title`}
-              className="max-w-full text-sm leading-5 font-semibold wrap-anywhere text-foreground underline-offset-2 group-hover/github-task-open:underline"
-            >
-              {item.title}
+            <span id={`${id}-title`} className="contents">
+              <span className="max-w-full text-sm leading-5 font-semibold wrap-anywhere text-foreground underline-offset-2 group-hover/github-task-open:underline">
+                {item.title}
+              </span>
+              <TaskPageGitHubBlockedBadge item={item} />
             </span>
             {item.labels.map((label) => (
-              <Badge
+              <GitHubLabelChip
                 key={label}
-                variant="referenceLabel"
-                className="h-auto min-h-3.5 max-w-full wrap-anywhere whitespace-normal"
-              >
-                {label}
-              </Badge>
+                name={label}
+                color={getGitHubLabelColor(item.labelColors, label)}
+                className="min-h-3.5 max-w-full wrap-anywhere whitespace-normal"
+              />
             ))}
           </span>
           <span

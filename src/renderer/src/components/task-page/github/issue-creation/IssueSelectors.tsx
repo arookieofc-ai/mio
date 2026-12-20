@@ -4,12 +4,15 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { LoaderCircle, Check } from 'lucide-react'
+import { GitHubLabelChip, GitHubLabelColorDot } from '@/components/github/github-label-chip'
 import { cn } from '@/lib/class-names'
 import type { GitHubAssignableUser } from '../../../../../../shared/github/pull-requests/pull-request-types'
+import { getGitHubLabelColor } from '../../../../../../shared/github/work-items/label-colors'
 import { GitHubAssigneeAvatar } from '../listing/Avatars'
 
 export function GitHubIssueLabelSelector({
   labels,
+  labelColors,
   selectedLabels,
   loading,
   error,
@@ -17,6 +20,7 @@ export function GitHubIssueLabelSelector({
   onChange
 }: {
   labels: string[]
+  labelColors?: Readonly<Record<string, string>>
   selectedLabels: string[]
   loading: boolean
   error: string | null
@@ -59,12 +63,12 @@ export function GitHubIssueLabelSelector({
                 </span>
               ) : (
                 selectedLabels.map((label) => (
-                  <span
+                  <GitHubLabelChip
                     key={label}
-                    className="max-w-full truncate rounded-full border border-border/50 bg-muted/40 px-2 py-0.5 text-2xs font-medium"
-                  >
-                    {label}
-                  </span>
+                    name={label}
+                    color={getGitHubLabelColor(labelColors, label)}
+                    className="max-w-full truncate px-2 text-2xs"
+                  />
                 ))
               )}
             </span>
@@ -105,6 +109,7 @@ export function GitHubIssueLabelSelector({
                   >
                     {selectedSet.has(label) ? <Check className="size-2.5" /> : null}
                   </span>
+                  <GitHubLabelColorDot color={getGitHubLabelColor(labelColors, label)} />
                   <span className="min-w-0 truncate">{label}</span>
                 </button>
               ))

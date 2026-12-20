@@ -136,6 +136,10 @@ function formatFileDiff(result: RuntimeFileOpenResult): string {
 }
 
 export const FILE_HANDLERS: Record<string, CommandHandler> = {
+  'file semantic': async (ctx) => {
+    const { searchSemanticFiles } = await import('./semantic-file-search.js')
+    await searchSemanticFiles(ctx, getFileWorktreeSelector)
+  },
   'file open': async (ctx) => {
     const path = getRequiredStringFlag(ctx.flags, 'path')
     const position = getFileOpenPosition(ctx.flags)

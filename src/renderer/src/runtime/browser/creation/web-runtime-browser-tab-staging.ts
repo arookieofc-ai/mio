@@ -45,7 +45,9 @@ export function stageWebRuntimeBrowserTab(args: {
       executionHostId: toRuntimeExecutionHostId(args.environmentId),
       ...(args.afterTabId ? { afterTabId: args.afterTabId } : {}),
       ...(args.title !== undefined ? { title: args.title } : {}),
-      ...(args.profileId !== undefined ? { sessionProfileId: args.profileId } : {}),
+      ...(args.profileId !== undefined
+        ? { sessionProfileId: args.profileId === 'default' ? null : args.profileId }
+        : {}),
       ...(args.targetGroupId ? { targetGroupId: args.targetGroupId } : {}),
       ...(args.focusAddressBar !== undefined ? { focusAddressBar: args.focusAddressBar } : {})
     })

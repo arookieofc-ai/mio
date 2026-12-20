@@ -23,6 +23,7 @@ import {
   matchesGitHubWorkItemTarget
 } from '../../../../../shared/github/work-items/work-item-target'
 import { useAppStore } from '@/store'
+import { extractGitHubLabelData } from '../../../../../shared/github/work-items/label-colors'
 import { useGitHubTaskProjectTable } from '@/lib/work-items/github/useGitHubTaskItems'
 import type { GitHubItemDialogProjectOrigin } from '@/components/github-item-dialog/load-item-details/github-item-dialog-types'
 import { LabelsEditor } from './LabelsEditor'
@@ -136,7 +137,9 @@ export function SlugDialogBody({
     setBodySaving(false)
   }, [bodyDraft, body, patchProjectIssueOrPr, cacheKey, row, setDetails])
 
-  const labels = row?.content.labels.map((l) => l.name) ?? []
+  const { labels, labelColors } = row
+    ? extractGitHubLabelData(row.content.labels)
+    : (details?.item ?? { labels: [], labelColors: undefined })
   const assignees = row?.content.assignees.map((u) => u.login) ?? []
   const repository = { owner, repo, host }
   const itemTarget = { repository, number, type }
@@ -242,14 +245,15 @@ export function SlugDialogBody({
             repo={repo}
             host={host}
             selected={labels}
+            labelColors={labelColors}
             disabled={!row}
             sourceTarget={sourceTarget}
-            onChange={async (add, remove) => {
+            onChange={async (add, remove, addedColors) => {
               if (!row) {
                 return
               }
               const res = await patchProjectIssueOrPr(cacheKey, row.id, {
-                ...(add.length ? { addLabels: add } : {}),
+                ...(add.length ? { addLabels: add, labelColors: addedColors } : {}),
                 ...(remove.length ? { removeLabels: remove } : {})
               })
               if (!res.ok) {

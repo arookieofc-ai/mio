@@ -16,17 +16,29 @@ function sortedLogins(users: readonly { login: string | null | undefined }[] | u
     .join('\u0000')
 }
 
+function sortedLabelColors(colors: Readonly<Record<string, string>> | undefined): string {
+  if (!colors) {
+    return ''
+  }
+  return Object.entries(colors)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, color]) => `${name}:${color}`)
+    .join('\u0000')
+}
+
 export function taskPageWorkItemStatusSignature(item: GitHubWorkItem): string {
   return JSON.stringify([
     item.type,
     item.number,
     item.title,
     item.state,
+    item.openBlockerCount ?? null,
     item.url,
     item.author,
     item.branchName ?? null,
     item.baseRefName ?? null,
     sortedStrings(item.labels),
+    sortedLabelColors(item.labelColors),
     sortedLogins(item.assignees),
     sortedLogins(item.reviewRequests),
     item.reviewDecision ?? null,

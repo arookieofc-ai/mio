@@ -1,5 +1,4 @@
-import { lstatSync, readlinkSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, rmdir, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readlink, rm, rmdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { resolveCachedAppImagePayloadRoot } from './appimage-cache-layout'
@@ -8,7 +7,7 @@ import { LINUX_CLI_COMMAND_NAME } from '../packaged-assets/bundled-cli-launcher-
 import {
   appImageCacheDigest,
   appImageNamespaceKey,
-  resolveAppImageCacheKey
+  resolveAppImageCacheKeyAsync
 } from '../../../shared/desktop-distribution/appimage/appimage-cache-identity'
 import {
   APPIMAGE_EXTRACTION_TIMEOUT_MS,
@@ -55,15 +54,15 @@ export function getAppImageCacheRootPath(homePath = homedir()): string {
   return join(cacheHome, ...CACHE_DIR_SEGMENTS)
 }
 
-export function resolveAppImageExtractedRoot(
+export async function resolveAppImageExtractedRoot(
   options: AppImageExtractionOptions
-): AppImageExtractedRoot | null {
+): Promise<AppImageExtractedRoot | null> {
   const descriptor = options.appImageDescriptor
   const cacheKey = descriptor
     ? descriptor.matchesCurrentStats()
       ? descriptor.cacheKey
       : null
-    : resolveAppImageCacheKey(options.appImagePath)
+    : await resolveAppImageCacheKeyAsync(options.appImagePath)
   if (!cacheKey) {
     return null
   }
@@ -91,48 +90,41 @@ export function isAppImageExtractedLauncherPath(
   return resolveCachedAppImagePayloadRoot(cacheRootPath, candidatePath, launcherName) !== null
 }
 
-function hasPayloadLauncher(rootPath: string): boolean {
-  try {
-    const stats = lstatSync(join(rootPath, 'resources', 'bin', LINUX_CLI_COMMAND_NAME))
-    return stats.isFile() && (stats.mode & 0o111) !== 0
-  } catch {
-    return false
-  }
+export async function isAppImageExtractionComplete(root: AppImageExtractedRoot): Promise<boolean> {
+  return hasPayloadLauncherAsync(root.rootPath)
 }
 
-export function isAppImageExtractionComplete(root: AppImageExtractedRoot): boolean {
-  return hasPayloadLauncher(root.rootPath)
-}
-
-export function isAppImageInstalledLauncherCurrent(options: AppImageExtractionOptions): boolean {
-  const root = resolveAppImageExtractedRoot(options)
+export async function isAppImageInstalledLauncherCurrent(
+  options: AppImageExtractionOptions
+): Promise<boolean> {
+  const root = await resolveAppImageExtractedRoot(options)
   const cacheRootPath = resolveAppImageCacheRootPath(options)
   if (
     !root ||
-    !isAppImageStableLauncherReady(cacheRootPath) ||
-    !hasPayloadLauncher(root.rootPath)
+    !(await isAppImageStableLauncherReady(cacheRootPath)) ||
+    !(await hasPayloadLauncherAsync(root.rootPath))
   ) {
     return false
   }
   const endpointPath = resolveAppImageLauncherEndpointPath(cacheRootPath, 'installed')
   try {
-    return resolve(dirname(endpointPath), readlinkSync(endpointPath)) === root.payloadLauncherPath
+    return resolve(dirname(endpointPath), await readlink(endpointPath)) === root.payloadLauncherPath
   } catch {
     return false
   }
 }
 
-export function isAppImageInstalledLauncherOwnedBySibling(
+export async function isAppImageInstalledLauncherOwnedBySibling(
   options: AppImageExtractionOptions
-): boolean {
+): Promise<boolean> {
   const cacheRootPath = resolveAppImageCacheRootPath(options)
   const endpointPath = resolveAppImageLauncherEndpointPath(cacheRootPath, 'installed')
   try {
-    const targetPath = resolve(dirname(endpointPath), readlinkSync(endpointPath))
+    const targetPath = resolve(dirname(endpointPath), await readlink(endpointPath))
     const targetRoot = resolveCachedAppImagePayloadRoot(cacheRootPath, targetPath)
     return (
       targetRoot !== null &&
-      hasPayloadLauncher(targetRoot) &&
+      (await hasPayloadLauncherAsync(targetRoot)) &&
       dirname(targetRoot) !== resolveAppImageNamespacePath(options) &&
       dirname(targetRoot) !== resolveLegacyAppImageNamespacePath(options)
     )
@@ -174,7 +166,7 @@ export async function ensureAppImageExtractedRoot(
         await cleanFailedEndpointPublication(root)
         continue
       }
-      const launcherPath = publishAppImageLauncherEndpoint(
+      const launcherPath = await publishAppImageLauncherEndpoint(
         resolveAppImageCacheRootPath(options),
         'installed',
         root.payloadLauncherPath

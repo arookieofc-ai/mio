@@ -5,6 +5,7 @@ import { MioRuntimeWithStructuredSessionAccountHome } from './structured-session
 import {
   isNativeLocalLocation,
   LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId,
   getConnectionExecutionHostId,
   getRepoExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
@@ -170,12 +171,23 @@ export abstract class StructuredSessionWorkspaceScope extends MioRuntimeWithStru
 
   /** The folder a model catalog read may inspect for project settings; null when the selected
    *  workspace is not a native local directory or names no single workspace. */
-  async resolveStructuredAgentCatalogWorkspacePath(selector: string): Promise<string | null> {
+  async resolveStructuredAgentCatalogWorkspacePath(
+    selector: string,
+    expected?: { hostId: ExecutionHostId; path: string }
+  ): Promise<string | null> {
     try {
       const target = isFloatingWorkspaceSelector(selector)
         ? await this.resolveRuntimeFileTarget(selector)
         : this.structuredAgentCatalogTarget(selector)
-      return target && isNativeLocalLocation(this.structuredAgentSessionLocationForTarget(target))
+      // Direct SSH chats use a local launch directory, so verify the project before translating it.
+      if (
+        !target ||
+        (expected &&
+          (target.executionHostId !== expected.hostId || target.worktree.path !== expected.path))
+      ) {
+        return null
+      }
+      return isNativeLocalLocation(this.structuredAgentSessionLocationForTarget(target))
         ? await chatWorkingDirectory(target)
         : null
     } catch {

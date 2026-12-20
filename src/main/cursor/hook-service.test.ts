@@ -124,7 +124,7 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
     )
 
     const service = new CursorHookService()
-    const beforeStatus = service.getStatus()
+    const beforeStatus = await service.getStatus()
     expect(beforeStatus.state).toBe('partial')
     expect(beforeStatus.managedHooksPresent).toBe(true)
 
@@ -150,7 +150,7 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
     await service.refreshManagedScripts()
     expect(existsSync(wrapperPath)).toBe(true)
 
-    const afterRemove = service.remove()
+    const afterRemove = await service.remove()
     expect(afterRemove.state).toBe('not_installed')
     expect(afterRemove.managedHooksPresent).toBe(false)
     expect(readHooksJson(configPath)?.hooks).toEqual({

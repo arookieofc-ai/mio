@@ -7,6 +7,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } fro
 import { ArrowUp } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useLatestHandler } from '@/lib/use-latest-handler'
+import { useSendAfterDictation } from '../../dictation/use-dictation-queued-send'
 import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { NativeChatComposerPrimaryButton } from '../../native-chat/composer/controls/NativeChatComposerPrimaryButton'
 import { NativeChatAttachButton } from '../../native-chat/composer/controls/NativeChatAttachButton'
@@ -28,21 +29,11 @@ import { useNativeChatComposerAttachments } from '../../native-chat/attachments/
 import { useNativeChatFileDrops } from '../../native-chat/attachments/intake/use-native-chat-file-drops'
 import type { NativeChatAttachmentOwner } from '../../native-chat/attachments/uploads/native-chat-attachment-owner'
 import { useNativeChatDraft } from '../../native-chat/drafts/use-native-chat-draft'
-import {
-  clearNativeChatComposerDraftIfUnchanged,
-  readNativeChatComposerDraft
-} from '../../native-chat/drafts/native-chat-composer-draft-store'
-import {
-  admitNativeChatPastedText,
-  projectNativeChatPastedText
-} from '../../native-chat/paste/native-chat-composer-pasted-text-references'
-import { imageReferencesToPromptMarkers } from '../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
-import { botItemHeldAnswersLimitNotice } from './bot-item-held-answers'
+import { sendBotItemComment } from './bot-item-comment-send'
 import {
   useBotItemCommentBoxHandle,
   type BotItemCommentBoxHandle
 } from './use-bot-item-comment-box-handle'
-
 export type { BotItemCommentBoxHandle }
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotItemReplyMarkState } from '../../../../../shared/bots/bot-item-reply-target'
@@ -63,10 +54,8 @@ import {
   useBotItemCommentAttachments,
   type BotItemCommentAttachTarget
 } from './use-bot-item-comment-attachments'
-
 const NO_TARGET = () => null
 const NO_REPLY_MARK: BotItemReplyMarkState = { hidden: false, hide: () => {}, show: () => {} }
-
 type BotItemCommentBoxProps = Parameters<typeof BotItemCommentField>[0]
 
 export function BotItemCommentBox(props: BotItemCommentBoxProps): React.JSX.Element {
@@ -228,46 +217,33 @@ function BotItemCommentField({
   const layout = useBotItemCommentStacked(draft, field, reply.crowded, leads)
   const caretToEnd = useBotItemCommentBoxHandle(ref, {
     scopeKey,
+    box,
     input: () => input.current,
     composer,
     reply,
-    setDraft
+    setDraft,
+    isComposing: ime.isComposing
   })
   // The thumbnails' order numbers their pills, as in chat.
   const imageRow = useMemo(() => images.map(({ id }) => id), [images])
   const pending = images.some((image) => image.pending) || attachments.pastedTextSaving
   const empty = !draft.trim() && images.length === 0
-  const send = (): void => {
-    const submitted = readNativeChatComposerDraft(scopeKey)
-    const cleared = !submitted.text.trim() && submitted.images.length === 0
-    if (empty || pending || mentions.sendHeld || cleared) {
-      return
-    }
-    if (!admitNativeChatPastedText(scopeKey, draft, setNotice)) {
-      return
-    }
-    const sent = images.filter((image) => image.path)
-    // Chips become the [Image #N] of the images sent, as chat numbers them.
-    const text = imageReferencesToPromptMarkers(
-      projectNativeChatPastedText(draft, submitted.pastedTextFiles),
-      sent.map((image) => image.id)
-    ).trim()
-    const paths = sent.map((image) => image.path)
-    const skills = commentSkills(text, submitted.document)
-    if (!skills) {
-      return
-    }
-    // Refused, the comment stays in the box, saying why.
-    const limit = onSend(text, paths, reply.quote?.id ?? null, skills)
-    if (limit) {
-      setNotice(botItemHeldAnswersLimitNotice(t, limit))
-      return
-    }
-    if (clearNativeChatComposerDraftIfUnchanged(scopeKey, submitted)) {
-      attachments.clearImageAttachments()
-    }
-    setNotice(null)
-  }
+  const sendComment = (): void =>
+    sendBotItemComment({
+      scopeKey,
+      draft,
+      empty,
+      pending,
+      sendHeld: mentions.sendHeld,
+      images,
+      replyingTo: reply.quote?.id ?? null,
+      onSend,
+      commentSkills,
+      clearImageAttachments: attachments.clearImageAttachments,
+      setNotice,
+      t
+    })
+  const send = useSendAfterDictation(box, sendComment, scopeKey)
   // Stable identities let the memoized editor skip the per-keystroke render, as in chat.
   const editorChange = useLatestHandler((node: NativeChatComposerInput) => {
     shown.current = node.value
@@ -424,7 +400,7 @@ function BotItemCommentField({
           <NativeChatComposerPrimaryButton
             aria-label={t('bots.items.comment.submit', 'Comment')}
             disabled={empty || pending || mentions.sendHeld}
-            onClick={send}
+            onClick={() => send()}
           >
             <ArrowUp className="size-4" />
           </NativeChatComposerPrimaryButton>

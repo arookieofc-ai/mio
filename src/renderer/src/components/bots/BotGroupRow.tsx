@@ -19,7 +19,8 @@ import { botRowLineAge, BotHoverLatestLine, BotRowLineView } from './BotRowActiv
 import type { BotRowLine } from './bot-row-activity-line'
 import { botGroupStatus } from '../../../../shared/bots/bot-group-status'
 import { botGroupRowLine } from '../../../../shared/bots/bot-sidebar-entries'
-import { BotSidebarRow } from './BotSidebarRow'
+import { BotSidebarRow, type BotSidebarRowSelection } from './BotSidebarRow'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { botErrorMessage } from './bot-presentation'
 import { botGroupFaces } from '../../../../shared/bots/bot-group-face-layout'
 import { BotGroupFaces } from './BotGroupFaces'
@@ -38,7 +39,10 @@ export function BotGroupRow({
   onOpen,
   onManageMembers,
   onDelete,
-  dragHandle = false
+  dragHandle = false,
+  beginRename = false,
+  onBeginRenameConsumed,
+  selection
 }: {
   group: BotGroup
   home: FolderWorkspace
@@ -49,6 +53,9 @@ export function BotGroupRow({
   onManageMembers: () => void
   onDelete: () => void
   dragHandle?: boolean
+  beginRename?: boolean
+  onBeginRenameConsumed?: () => void
+  selection?: BotSidebarRowSelection
 }): React.JSX.Element {
   const t = useTranslate()
   const workspaceId = folderWorkspaceKey(home.id)
@@ -63,6 +70,7 @@ export function BotGroupRow({
   }
   return (
     <BotSidebarRow
+      entryKey={botSidebarEntryKey(group)}
       avatar={
         <BotGroupFaces
           faces={botGroupFaces(members, (bot) => bot.id)}
@@ -77,6 +85,8 @@ export function BotGroupRow({
       isUnread={home.isUnread}
       isActive={isActive}
       dragHandle={dragHandle}
+      beginRename={beginRename}
+      onBeginRenameConsumed={onBeginRenameConsumed}
       onOpen={() => {
         void openBotGroup(group)
           .then(onOpen)
@@ -117,6 +127,7 @@ export function BotGroupRow({
           </ContextMenuItem>
         </>
       }
+      selection={selection}
     />
   )
 }

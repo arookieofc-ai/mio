@@ -1,4 +1,5 @@
 import { lstatSync, realpathSync } from 'node:fs'
+import { lstat, realpath } from 'node:fs/promises'
 import {
   observeFileReadError,
   observeResolvedFilePath
@@ -18,6 +19,23 @@ export function resolveHooksJsonWritePath(configPath: string): string {
   if (isSymlink) {
     // Resolve symlinks before atomic replacement; dangling links must fail closed.
     return observeResolvedFilePath('hooks-write', configPath, realpathSync.native(configPath))
+  }
+  return observeResolvedFilePath('hooks-write', configPath, configPath)
+}
+
+export async function resolveHooksJsonWritePathAsync(configPath: string): Promise<string> {
+  let isSymlink = false
+  try {
+    isSymlink = (await lstat(configPath)).isSymbolicLink()
+  } catch (error) {
+    observeFileReadError(configPath, error)
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw error
+    }
+    return observeResolvedFilePath('hooks-write', configPath, configPath)
+  }
+  if (isSymlink) {
+    return observeResolvedFilePath('hooks-write', configPath, await realpath(configPath))
   }
   return observeResolvedFilePath('hooks-write', configPath, configPath)
 }

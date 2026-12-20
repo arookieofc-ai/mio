@@ -1,12 +1,10 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { type ConfigParseResult, type HermesConfig, parseHermesConfig } from './hermes-config-yaml'
-import { getHermesHome } from './hermes-default-home'
+import { getHermesHomeAsync } from './hermes-default-home'
 import { hermesActiveProfileName } from '../../shared/hermes/hermes-active-profile-home'
-import { resolveHooksJsonWritePath } from '../agent-hooks/installation/configuration/hook-config-write-path'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   HERMES_PLUGIN_MARKER,
   HERMES_PLUGIN_NAME,
@@ -14,29 +12,33 @@ import {
   getPluginManifest
 } from './hermes-managed-plugin-source'
 
-export function getConfigPath(home = getHermesHome()): string {
-  return join(home, 'config.yaml')
+export async function getConfigPath(home?: string): Promise<string> {
+  return join(home ?? (await getHermesHomeAsync()), 'config.yaml')
 }
 
-export function getPluginDir(home = getHermesHome()): string {
-  return join(home, 'plugins', HERMES_PLUGIN_NAME)
+export async function getPluginDir(home?: string): Promise<string> {
+  return join(home ?? (await getHermesHomeAsync()), 'plugins', HERMES_PLUGIN_NAME)
 }
 
 /** The active profile is eligible only when it has no plugin or a Mio-managed copy. */
-export function listManagedProfileHomes(active: string | null): string[] {
-  const profilesDir = join(getHermesHome(), 'profiles')
+export async function listManagedProfileHomes(active: string | null = null): Promise<string[]> {
+  const profilesDir = join(await getHermesHomeAsync(), 'profiles')
   let names: string[]
   try {
-    names = readdirSync(profilesDir)
+    names = await readdir(profilesDir)
   } catch {
     return []
   }
-  return names
-    .map((name) => join(profilesDir, name))
-    .filter((home) => {
-      const files = getPluginFilesState(getPluginDir(home))
-      return files.managed || (home === active && !files.present)
-    })
+  const homes = names.map((name) => join(profilesDir, name))
+  const states = await Promise.all(
+    homes.map(async (home) => ({
+      home,
+      files: await getPluginFilesState(await getPluginDir(home))
+    }))
+  )
+  return states
+    .filter(({ home, files }) => files.managed || (home === active && !files.present))
+    .map(({ home }) => home)
 }
 
 /** The named profile Hermes runs from the root (`hermes profile use`); it may not exist. */
@@ -61,11 +63,23 @@ type ConfigFileReadResult =
   | { ok: true; config: HermesConfig; content: string }
   | Extract<ConfigParseResult, { ok: false }>
 
-export function readConfigFile(configPath: string): ConfigFileReadResult {
-  const readPath = resolveHooksJsonWritePath(configPath)
+async function resolveConfigReadPath(configPath: string): Promise<string> {
+  try {
+    const stats = await lstat(configPath)
+    return stats.isSymbolicLink() ? await realpath(configPath) : configPath
+  } catch (error) {
+    if (isNoEntryError(error)) {
+      return configPath
+    }
+    throw error
+  }
+}
+
+export async function readConfigFile(configPath: string): Promise<ConfigFileReadResult> {
+  const readPath = await resolveConfigReadPath(configPath)
   let content = ''
   try {
-    content = readFileSync(readPath, 'utf-8')
+    content = await readFile(readPath, 'utf-8')
   } catch (error) {
     if (!isNoEntryError(error)) {
       throw error
@@ -75,8 +89,8 @@ export function readConfigFile(configPath: string): ConfigFileReadResult {
   return parsed.ok ? { ...parsed, content } : parsed
 }
 
-export function writeConfigFile(configPath: string, content: string): void {
-  writeHooksJson(configPath, {}, { serialized: content, preserveMode: true, defaultMode: 0o600 })
+export async function writeConfigFile(configPath: string, content: string): Promise<void> {
+  await writeHooksJsonAsync(configPath, {}, { serialized: content })
 }
 
 export const UNMANAGED_HERMES_PLUGIN_DETAIL =
@@ -86,18 +100,19 @@ function isNoEntryError(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
-export function getPluginFilesState(pluginDir = getPluginDir()): {
+export async function getPluginFilesState(pluginDir?: string): Promise<{
   present: boolean
   managed: boolean
   unmanaged: boolean
   error: boolean
   detail: string | null
-} {
+}> {
+  const resolvedPluginDir = pluginDir ?? (await getPluginDir())
   let managedCount = 0
   let hasUnmanaged = false
-  for (const filePath of [getManifestPath(pluginDir), getInitPath(pluginDir)]) {
+  for (const filePath of [getManifestPath(resolvedPluginDir), getInitPath(resolvedPluginDir)]) {
     try {
-      const content = readFileSync(filePath, 'utf-8')
+      const content = await readFile(filePath, 'utf-8')
       if (content.includes(HERMES_PLUGIN_MARKER)) {
         managedCount += 1
       } else {
@@ -136,12 +151,13 @@ export function getPluginFilesState(pluginDir = getPluginDir()): {
   }
 }
 
-export function writePluginFiles(pluginDir = getPluginDir()): void {
-  const state = getPluginFilesState(pluginDir)
+export async function writePluginFiles(pluginDir?: string): Promise<void> {
+  const resolvedPluginDir = pluginDir ?? (await getPluginDir())
+  const state = await getPluginFilesState(resolvedPluginDir)
   if (state.unmanaged || state.error) {
     throw new Error(state.detail ?? UNMANAGED_HERMES_PLUGIN_DETAIL)
   }
-  mkdirSync(pluginDir, { recursive: true })
-  writeFileSync(getManifestPath(pluginDir), getPluginManifest(), 'utf-8')
-  writeFileSync(getInitPath(pluginDir), getPluginInitSource(), 'utf-8')
+  await mkdir(resolvedPluginDir, { recursive: true })
+  await writeFile(getManifestPath(resolvedPluginDir), getPluginManifest(), 'utf-8')
+  await writeFile(getInitPath(resolvedPluginDir), getPluginInitSource(), 'utf-8')
 }

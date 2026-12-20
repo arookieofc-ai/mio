@@ -250,6 +250,12 @@ export const BROWSER_BASIC_COMMAND_SPECS: CommandSpec[] = withBrowserPageTarget(
     allowedFlags: [...GLOBAL_FLAGS, 'profile']
   },
   {
+    path: ['tab', 'profile', 'set-default'],
+    summary: 'Set the default browser profile for new tabs on this host',
+    usage: 'mio tab profile set-default --profile <id|default> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'profile']
+  },
+  {
     path: ['tab', 'profile', 'set'],
     summary: 'Switch a browser tab to a different browser profile',
     usage: 'mio tab profile set (--page <id> | --worktree <selector>) --profile <id> [--json]',

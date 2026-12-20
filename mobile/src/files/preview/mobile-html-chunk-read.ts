@@ -83,7 +83,7 @@ export async function readMobileHtmlFileViaChunks(
     'artifact' in target
       ? `artifact:${target.artifact.worktreeId}:${target.artifact.absolutePath}`
       : `worktree:${target.worktreeId}:${target.relativePath}`
-  let parts: Uint8Array[] = []
+  let buffer: Uint8Array<ArrayBuffer> | null = null
   let total = 0
   let probed = 0
   // Downloads verify the final stat against this one, so it describes the content returned.
@@ -94,24 +94,22 @@ export async function readMobileHtmlFileViaChunks(
       target,
       {
         append(bytes) {
-          parts.push(bytes)
+          if (buffer === null) {
+            buffer = new Uint8Array(stat.size)
+          }
+          buffer.set(bytes, total)
           total += bytes.byteLength
         },
         finish() {
-          const joined = new Uint8Array(total)
-          let offset = 0
-          for (const part of parts) {
-            joined.set(part, offset)
-            offset += part.byteLength
-          }
-          parts = []
-          return (
+          const joined = buffer?.subarray(0, total) ?? new Uint8Array(0)
+          const content =
             pairedE2EENativeCodec()?.decodeUtf8(joined) ??
             new TextDecoder('utf-8', { ignoreBOM: true }).decode(joined)
-          )
+          buffer = null
+          return content
         },
         dispose() {
-          parts = []
+          buffer = null
         }
       },
       controller.signal,

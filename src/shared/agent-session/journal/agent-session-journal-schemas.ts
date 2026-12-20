@@ -1,3 +1,7 @@
+import {
+  isAgentSessionHarnessSwitchRow,
+  type AgentSessionHarnessSwitchRow
+} from '../lifecycle/provider-switch/agent-session-provider-switch'
 // Validate replayed JSON deeply before unguarded reducers/renderers read it; malformed rows fail load without deletion.
 // Extend with keys, open-union tags or a new row v; never tighten existing types/bounds/closed sets.
 // Unknown keys and string vocabularies survive; unknown bodies/blocks/goals/subjects remain undrawn and writable.
@@ -198,6 +202,9 @@ const KnownItemBody = lazyZodSchema(() =>
       kind: z.literal('status'),
       text: z.string(),
       presentation: z.string().optional(),
+      harnessSwitch: z
+        .custom<AgentSessionHarnessSwitchRow>(isAgentSessionHarnessSwitchRow)
+        .optional(),
       contextClear: z
         .object({
           operationId: z.string().min(1).max(512),

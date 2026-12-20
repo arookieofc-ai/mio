@@ -14,6 +14,8 @@ import { getStatusBarMemoryEntry } from './appearance-status-bar-memory-search'
 import { getMenuBarIconEntries, getSystemTrayEntries } from './appearance-system-presence-search'
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
 import { getAppIconEntries } from './appearance-app-icon-search'
+import { getWorkbenchLayoutEntries } from './appearance-workbench-layout-search'
+import { getAppearanceSectionEntries } from './appearance-section-search'
 
 export const getThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   {
@@ -85,7 +87,6 @@ export const getLanguageEntries = createLocalizedCatalog((): SettingsSearchEntry
       ...translateSearchKeyword('settings.appearance.language.russian', 'Русский'),
       ...translateSearchKeyword('settings.appearance.language.turkish', 'Türkçe'),
       ...translateSearchKeyword('settings.appearance.language.german', 'Deutsch'),
-      // Index native language words in every locale so users can find their language from an unfamiliar UI.
       '语言',
       '語言',
       '언어',
@@ -256,7 +257,6 @@ export function getTilingWindowModeEntry(t: Translate = translate): SettingsSear
   }
 }
 
-/** Search entries for every Status Bar control, including the per-provider toggles. */
 export const getStatusBarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   getUsagePercentageDisplayEntry(),
   getStatusBarUsageFormatEntry(),
@@ -266,22 +266,6 @@ export const getStatusBarEntries = createLocalizedCatalog((): SettingsSearchEntr
     description,
     keywords
   }))
-])
-
-const getAppearanceSectionEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
-  {
-    title: translate('auto.components.settings.AppearancePane.interfaceTitle', 'Interface')
-  },
-  {
-    title: translate('auto.components.settings.AppearancePane.terminalTitle', 'Terminal')
-  },
-  {
-    title: translate('auto.components.settings.AppearancePane.e90c5d745a', 'Window & sidebar'),
-    description: translate(
-      'auto.components.settings.AppearancePane.windowSidebarSummary',
-      'Sidebar, status bar, and file explorer'
-    )
-  }
 ])
 
 type AppearancePaneSearchOptions = {
@@ -300,6 +284,7 @@ export function getAppearancePaneSearchEntries(
     ...getThemeEntries(),
     ...getCodeEditorThemeEntries(),
     ...(SHOW_UI_LANGUAGE_SETTING ? getLanguageEntries() : []),
+    ...getWorkbenchLayoutEntries(),
     ...getTypographyEntries(),
     ...getZoomEntries(),
     ...getTerminalAppearanceSearchEntries(options),

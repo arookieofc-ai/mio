@@ -4,7 +4,7 @@ import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment
 import type { CliInstallStatus } from '../../../shared/cli/cli-install-types'
 import {
   hasAppImagePathEnvironment,
-  resolveAppImageRuntimeIdentity
+  resolveAppImageRuntimeIdentityAsync
 } from '../../updater/linux-package/appimage-runtime-identity'
 import {
   getAppImageCacheRootPath,
@@ -35,12 +35,17 @@ import {
 } from '../command-paths/windows-user-path-registry'
 import { pathExists } from '../../filesystem/path-exists'
 
+type ResolvedAppImageRuntime = {
+  appImagePath: string | null
+  hasUnverifiedAppImageRuntime: boolean
+}
+
 export abstract class CliInstallLocation {
   protected abstract inspectSymlink(
     commandPath: string,
     launcherPath: string
   ): Promise<CliInstallStatus>
-  protected abstract isLinuxAppImage(): boolean
+  protected abstract isLinuxAppImage(): Promise<boolean>
 
   protected readonly platform: NodeJS.Platform
   protected readonly isPackaged: boolean
@@ -61,9 +66,8 @@ export abstract class CliInstallLocation {
   protected readonly userPathWriter: (value: string) => Promise<void>
   protected readonly userPathCacheInvalidator: () => void
   protected readonly windowsEnvironment: NodeJS.ProcessEnv
-  protected readonly appImagePath: string | null
-  protected readonly hasExplicitAppImagePath: boolean
-  protected readonly hasUnverifiedAppImageRuntime: boolean
+  private readonly explicitAppImagePath: string | null | undefined
+  private appImageRuntimePromise: Promise<ResolvedAppImageRuntime> | null = null
   protected readonly appImageCacheRootPath: string
   protected readonly appImageExtractRunner?: (appImagePath: string, cwd: string) => Promise<void>
   protected readonly appImageDeadlineAt?: number
@@ -105,29 +109,36 @@ export abstract class CliInstallLocation {
     this.userPathCacheInvalidator =
       options.userPathCacheInvalidator ?? invalidateWindowsUserPathRegistryCache
     this.windowsEnvironment = options.windowsEnvironment ?? process.env
-    const hasExplicitAppImagePath = Object.hasOwn(options, 'appImagePath')
-    this.hasExplicitAppImagePath = hasExplicitAppImagePath
-    const runtimeAppImageIdentity = resolveAppImageRuntimeIdentity({
-      platform: this.platform,
-      execPath: this.execPathValue,
-      resourcesPath: this.resourcesPath
-    })
-    this.hasUnverifiedAppImageRuntime =
-      this.platform === 'linux' &&
-      this.isPackaged &&
-      !hasExplicitAppImagePath &&
-      hasAppImagePathEnvironment() &&
-      !runtimeAppImageIdentity
-    this.appImagePath =
-      this.platform === 'linux' && this.isPackaged
-        ? hasExplicitAppImagePath
-          ? (options.appImagePath ?? null)
-          : (runtimeAppImageIdentity?.appImagePath ?? null)
-        : null
+    this.explicitAppImagePath = Object.hasOwn(options, 'appImagePath')
+      ? (options.appImagePath ?? null)
+      : undefined
     this.appImageCacheRootPath =
       options.appImageCacheRootPath ?? getAppImageCacheRootPath(this.homePath)
     this.appImageExtractRunner = options.appImageExtractRunner
     this.appImageDeadlineAt = options.appImageDeadlineAt
+  }
+
+  protected resolveAppImageRuntime(): Promise<ResolvedAppImageRuntime> {
+    this.appImageRuntimePromise ??= this.computeAppImageRuntime()
+    return this.appImageRuntimePromise
+  }
+
+  private async computeAppImageRuntime(): Promise<ResolvedAppImageRuntime> {
+    if (this.platform !== 'linux' || !this.isPackaged) {
+      return { appImagePath: null, hasUnverifiedAppImageRuntime: false }
+    }
+    if (this.explicitAppImagePath !== undefined) {
+      return { appImagePath: this.explicitAppImagePath, hasUnverifiedAppImageRuntime: false }
+    }
+    const runtimeAppImageIdentity = await resolveAppImageRuntimeIdentityAsync({
+      platform: this.platform,
+      execPath: this.execPathValue,
+      resourcesPath: this.resourcesPath
+    })
+    return {
+      appImagePath: runtimeAppImageIdentity?.appImagePath ?? null,
+      hasUnverifiedAppImageRuntime: hasAppImagePathEnvironment() && !runtimeAppImageIdentity
+    }
   }
 
   protected async resolveInstallSpec(): Promise<InstallSpec | null> {
@@ -260,7 +271,8 @@ export abstract class CliInstallLocation {
       return null
     }
 
-    if (this.hasUnverifiedAppImageRuntime) {
+    const { appImagePath, hasUnverifiedAppImageRuntime } = await this.resolveAppImageRuntime()
+    if (hasUnverifiedAppImageRuntime) {
       return null
     }
 
@@ -268,19 +280,21 @@ export abstract class CliInstallLocation {
       return (await pathExists(this.launcherPathOverride)) ? this.launcherPathOverride : null
     }
 
-    if (this.isLinuxAppImage()) {
-      if (!this.appImagePath || !(await pathExists(this.appImagePath))) {
+    if (await this.isLinuxAppImage()) {
+      if (!appImagePath || !(await pathExists(appImagePath))) {
         return null
       }
-      const extractionOptions = this.appImageExtractionOptions()
+      const extractionOptions = await this.appImageExtractionOptions()
       return extractionOptions
-        ? (resolveAppImageExtractedRoot(extractionOptions)?.stableLauncherPath ?? null)
+        ? ((await resolveAppImageExtractedRoot(extractionOptions))?.stableLauncherPath ?? null)
         : null
     }
 
     if (this.isPackaged) {
       const stableLauncher =
-        this.platform === 'linux' ? resolveGenerationStableLauncherPath(this.resourcesPath) : null
+        this.platform === 'linux'
+          ? await resolveGenerationStableLauncherPath(this.resourcesPath)
+          : null
       if (stableLauncher) {
         return stableLauncher
       }
@@ -297,11 +311,12 @@ export abstract class CliInstallLocation {
     })
   }
 
-  protected appImageExtractionOptions(): AppImageExtractionOptions | null {
-    return this.appImagePath
+  protected async appImageExtractionOptions(): Promise<AppImageExtractionOptions | null> {
+    const { appImagePath } = await this.resolveAppImageRuntime()
+    return appImagePath
       ? {
-          appImagePath: this.appImagePath,
-          ...(!this.hasExplicitAppImagePath
+          appImagePath,
+          ...(this.explicitAppImagePath === undefined
             ? {
                 runtimeIdentity: {
                   platform: this.platform,

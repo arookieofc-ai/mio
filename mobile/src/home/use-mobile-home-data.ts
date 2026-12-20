@@ -1,7 +1,6 @@
 import { useRouter, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  notifyManager,
   replaceEqualDeep,
   useQueries,
   useQueryClient,
@@ -17,11 +16,7 @@ import {
 import { useAgentActivityWrites } from '../agents/use-agent-activity-writes'
 import { accountsSnapshotOptions } from '../accounts/accounts-snapshot-stream'
 import type { AccountsSnapshot } from '../accounts/accounts-snapshot'
-import {
-  HOST_LIST_TARGET,
-  homeWorktreeCountsKey,
-  NO_HOST_LIST_INPUT
-} from '../host-screen/catalog/host-list-queries'
+import { HOST_LIST_TARGET, NO_HOST_LIST_INPUT } from '../host-screen/catalog/host-list-queries'
 import { useNow } from '../hooks/use-now'
 import {
   loadMobileOnboardingSteps,
@@ -46,6 +41,7 @@ import { useHomeBots } from './bots/use-home-bots'
 import { projectHomeHostConnections } from './home-host-connection-projection'
 import { restoreHomeQueries } from './home-query-restore'
 import { homeWorktreeRead } from './home-worktree-read'
+import { useHomeAgentRefetch } from './use-home-agent-refetch'
 import { useHomeUnreachableHosts } from './use-home-unreachable-hosts'
 import { useMobileHomeHostConnections } from './use-mobile-home-host-connections'
 
@@ -217,26 +213,7 @@ export function useMobileHomeData() {
   const sortedHostCatalog = useMemo(() => sortHostsByLastConnected(hostCatalog), [hostCatalog])
   // One clock for every agent count, so Feed, the Agents badge and each desktop agree.
   const now = useNow(30_000, homeFocused)
-  // A write's read is fresh, not one already out: that one may predate the write it must carry. The cached
-  // rows stay its delta base, so the desktop answers with only what changed. Pull to refresh joins a read
-  // already out instead, so it never cancels the one a write awaits.
-  const refetchHostAgents = useCallback(
-    async (hostId: string, cancelRefetch = true): Promise<void> => {
-      const entry = allClientsRef.current.find((candidate) => candidate.hostId === hostId)
-      if (entry?.client.getState() !== 'connected') {
-        return
-      }
-      await queryClient
-        .refetchQueries(
-          { queryKey: homeWorktreeCountsKey(hostId), exact: true },
-          { cancelRefetch, throwOnError: false }
-        )
-        .catch(() => undefined)
-      // Resolves once observers hold the answer, so the write's guess isn't dropped a frame early.
-      await new Promise<void>((resolve) => notifyManager.schedule(resolve))
-    },
-    [queryClient]
-  )
+  const { refetchHostAgents, refetchWrittenAgents } = useHomeAgentRefetch(allClientsRef)
   const refreshAgents = useCallback(async (): Promise<void> => {
     // Pull-to-refresh redials hosts that are down (restarting backoff), never one mid-dial.
     for (const entry of allClientsRef.current) {
@@ -247,7 +224,7 @@ export function useMobileHomeData() {
     }
     await Promise.all(allClientsRef.current.map((entry) => refetchHostAgents(entry.hostId, false)))
   }, [refetchHostAgents])
-  const agentActivity = useAgentActivityWrites(allClients, refetchHostAgents)
+  const agentActivity = useAgentActivityWrites(allClients, refetchWrittenAgents)
   const { pendingActivity } = agentActivity
   const agentList = useMemo<AgentListInput>(
     () => ({

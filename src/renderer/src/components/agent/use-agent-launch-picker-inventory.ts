@@ -65,7 +65,8 @@ export function useAgentLaunchPickerInventorySource(
   worktreeId: string | undefined,
   model: NewTabAgentMenuModel,
   open: boolean,
-  selected?: AgentPickerEntry['agent']
+  selected?: AgentPickerEntry['agent'],
+  seedSource: 'configured' | 'chat' = 'configured'
 ): AgentPickerInventorySource {
   const store = useAppStateView()
   const viewActive = useAppStateViewActive()
@@ -167,6 +168,7 @@ export function useAgentLaunchPickerInventorySource(
     () =>
       fingerprintString(
         JSON.stringify([
+          seedSource,
           context?.key,
           context?.workspace,
           context?.pairingRevision,
@@ -183,12 +185,13 @@ export function useAgentLaunchPickerInventorySource(
             agentLaunchChoices: settings.agentLaunchChoices,
             agentPermissionDefault: settings.agentPermissionDefault,
             agentPermissionOverrides: settings.agentPermissionOverrides,
-            nativeChatSessionOptions: settings.nativeChatSessionOptions,
+            chat: seedSource === 'chat' && settings.nativeChatSessionOptions?.codex?.interactive,
             nativeChatPermissionMode: settings.nativeChatPermissionMode
           }
         ])
       ),
     [
+      seedSource,
       context,
       worktreeId,
       selector,
@@ -200,12 +203,15 @@ export function useAgentLaunchPickerInventorySource(
       observesHostCatalog
     ]
   )
+  // createSupport returns the interactive chat seed, even in a settings picker.
+  const needsChatSupport = (entry: AgentPickerEntry) =>
+    entry.surfaces.includes('chat') && (entry.agent !== 'codex' || seedSource === 'chat')
   const build = (defaults: AgentPickerDefaultSettings | null | undefined) =>
     model.state === 'settled'
       ? agentPickerEntriesFromRows(
           model.rows,
           model.detection.detectedIds ?? [],
-          (agent) => agentPickerChoiceSeeds(agent, defaults),
+          (agent) => agentPickerChoiceSeeds(agent, defaults, seedSource),
           getAgentLabel,
           model.defaultTuiAgent
         ).map((entry) => ({
@@ -218,7 +224,7 @@ export function useAgentLaunchPickerInventorySource(
           structuredDefaultsPending:
             target?.kind === 'local' &&
             selector !== undefined &&
-            entry.surfaces.includes('chat') &&
+            needsChatSupport(entry) &&
             independentAgentModelCatalog(entry.agent) &&
             !entry.structured.model,
           ...((!target && !(cliDiscoveryRuntime && agentPickerListsCliModels(entry))) ||
@@ -239,7 +245,7 @@ export function useAgentLaunchPickerInventorySource(
             structured: {},
             arguments: undefined,
             defaultsPending: true,
-            structuredDefaultsPending: entry.surfaces.includes('chat')
+            structuredDefaultsPending: needsChatSupport(entry)
           }))
         : build(settings),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- The semantic key covers rows, detection, target and defaults without restarting for object identity.
@@ -280,7 +286,7 @@ export function useAgentLaunchPickerInventorySource(
                       defaultsPending: false,
                       // Without a workspace there are no workspace chat seeds to wait for.
                       structuredDefaultsPending:
-                        entry.surfaces.includes('chat') &&
+                        needsChatSupport(entry) &&
                         !defaults.structuredKnown &&
                         selector !== undefined
                     }))

@@ -100,6 +100,15 @@ export async function prepareRuntimePtySpawn(
   ctx.expectedWslDistro = target.expectedWslDistro
   ctx.wslHoldReadAnchor = target.wslHoldReadAnchor
   ctx.codexSelectionTarget = target.codexSelectionTarget
+  if (
+    args.accountRestart &&
+    (ctx.preAdoptedStablePane ||
+      ctx.expectedWslDistro ||
+      ctx.codexSelectionTarget.runtime !== 'host' ||
+      !args.accountRestart())
+  ) {
+    throw new Error('terminal_switch_superseded')
+  }
   args.env = withClaudeProfileTerminalEnv(args.env, ctx.codexSelectionTarget)
   ctx.claudeAuth =
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
@@ -161,7 +170,7 @@ export async function prepareRuntimePtySpawn(
     sessionId: ctx.sessionId,
     callerNamedSession: ctx.callerRequestedSessionId !== undefined,
     mintedSessionId: ctx.requestedSessionId === undefined,
-    resumeOnSelectedAccount: false,
+    resumeOnSelectedAccount: !!args.accountRestart && args.launchAgent === 'codex',
     emptySessionIdSkipsHostEnv: true,
     // The distro may stop after the hold read: a background start's prep must not wake it (E9).
     wslPassiveRestore: args.wslUserAct !== true,
@@ -170,6 +179,13 @@ export async function prepareRuntimePtySpawn(
     deps: ctx.deps
   })
   ctx.agentResumeUnavailable = hostEnv.codexResumeLaunch.notifyResumeUnavailable
+  if (
+    args.accountRestart &&
+    args.launchAgent === 'codex' &&
+    (!hostEnv.codexResumeHomeSelected || hostEnv.codexResumeLaunch.droppedResumeArgv)
+  ) {
+    throw new Error('terminal_switch_resume_unavailable')
+  }
   if (hostEnv.codexResumeLaunch.droppedResumeArgv && args.launchConfig) {
     args.launchConfig = {
       ...args.launchConfig,

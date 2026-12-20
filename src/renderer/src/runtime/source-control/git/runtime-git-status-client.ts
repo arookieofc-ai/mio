@@ -151,28 +151,7 @@ export async function getRuntimeGitSubmoduleStatus(
   )
 }
 
-export async function getRuntimeGitIgnoredPaths(
-  context: RuntimeGitContext,
-  paths: string[]
-): Promise<string[]> {
-  const target = context.target
-  if (paths.length === 0) {
-    return []
-  }
-  if (target.kind === 'local' || !context.worktreeId) {
-    return window.api.git.checkIgnored({
-      worktreePath: resolveLocalWorktreePath(context),
-      connectionId: context.connectionId,
-      paths
-    })
-  }
-  return callRuntimeRpc<string[]>(
-    target,
-    'git.checkIgnored',
-    { worktree: toRuntimeWorktreeSelector(context.worktreeId), paths },
-    { timeoutMs: 15_000 }
-  )
-}
+export { getRuntimeGitIgnoredPaths } from './runtime-git-ignored-paths'
 
 export async function getRuntimeWorktreeAtRiskLocalFiles(
   context: RuntimeGitContext,

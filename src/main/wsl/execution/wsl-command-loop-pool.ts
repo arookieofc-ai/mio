@@ -17,6 +17,10 @@ type WslCommandLoopPoolOptions = {
   idleMs?: number
   /** A guest that cannot answer the self-test in time falls back to one wsl.exe per command. */
   readyTimeoutMs?: number
+  /** Whether a spawnLoop throw refuses every wsl.exe for now, so it neither sticks nor counts as guest failure. */
+  spawnRefused?: (error: unknown) => boolean
+  /** A loop's wsl.exe ended unasked; the distro may have stopped under it. */
+  onUnrequestedLoopExit?: () => void
 }
 
 export function createWslCommandLoopPool(options: WslCommandLoopPoolOptions): WslCommandLoopPool {
@@ -29,6 +33,7 @@ export function createWslCommandLoopPool(options: WslCommandLoopPoolOptions): Ws
   // Sticky: a guest without mktemp/base64, or a wsl.exe that cannot keep a loop, stays direct.
   let unavailable = false
   let disposed = false
+  const spawnRefused = options.spawnRefused ?? isAbortError
 
   const retire = (loop: WslCommandLoop): void => {
     clearTimeout(idleTimers.get(loop))
@@ -42,6 +47,7 @@ export function createWslCommandLoopPool(options: WslCommandLoopPoolOptions): Ws
     const marker = wslCommandLoopMarker()
     const loop = startWslCommandLoop(options.spawnLoop(marker), marker)
     loops.add(loop)
+    loop.onUnrequestedExit(() => options.onUnrequestedLoopExit?.())
     loop.onIdle(() => {
       if (disposed) {
         retire(loop)
@@ -71,9 +77,11 @@ export function createWslCommandLoopPool(options: WslCommandLoopPoolOptions): Ws
     let loop: WslCommandLoop
     try {
       loop = create()
-    } catch {
-      // The caller's own wsl.exe start reports the real failure.
-      unavailable = true
+    } catch (error) {
+      // The caller's own wsl.exe start reports the real failure; a refusal passes with it.
+      if (!spawnRefused(error)) {
+        unavailable = true
+      }
       return null
     }
     reserved.add(loop)
@@ -140,4 +148,8 @@ function waitReady(loop: WslCommandLoop, timeoutMs: number, signal?: AbortSignal
     signal?.addEventListener('abort', onAbort, { once: true })
     loop.ready.then(() => finish(), finish)
   })
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError'
 }

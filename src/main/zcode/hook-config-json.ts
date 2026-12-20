@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { readCrashNulFilledHookConfigBackup } from '../agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup'
+import { readCrashNulFilledHookConfigBackupAsync } from '../agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup'
 import { isZCodeHooksEnabled, readZCodeEventMap, type ZCodeConfig } from './hook-settings'
 
 export type ZCodeConfigSource = {
@@ -39,19 +39,19 @@ export function toZCodeConfigSource(
   return config === null ? null : { text, config }
 }
 
-export function readZCodeConfigSource(configPath: string): ZCodeConfigSource | null {
+export async function readZCodeConfigSource(configPath: string): Promise<ZCodeConfigSource | null> {
   let text: string
   try {
-    text = readFileSync(configPath, 'utf-8')
+    text = await readFile(configPath, 'utf-8')
   } catch (error) {
     // Only definitive absence is a fresh install; unreadable files must never be replaced by stub configs.
     return isDefinitiveAbsence(error) ? { text: null, config: {} } : null
   }
   const diagnosticName = `ZCode ${basename(configPath)}`
   return (
-    readCrashNulFilledHookConfigBackup(configPath, text, (backupText) =>
+    (await readCrashNulFilledHookConfigBackupAsync(configPath, text, (backupText) =>
       parseZCodeConfigText(backupText, `${diagnosticName}.bak`)
-    ) ?? toZCodeConfigSource(text, diagnosticName)
+    )) ?? toZCodeConfigSource(text, diagnosticName)
   )
 }
 

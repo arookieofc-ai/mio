@@ -26,6 +26,7 @@ import { botItemStatusName } from './bot-item-status-name'
 import { NativeChatMessageTimestamp } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
 import { BotItemStatusIcon } from './BotItemStatusIcon'
 import { BotItemLinkedRefs } from './BotItemLinkedRefs'
+import { BOT_ITEM_MARKDOWN_MUTED, BotItemMarkdown } from './BotItemMarkdown'
 import { formatBotItemSnoozeTime } from './bot-item-snooze-time'
 
 const ACTOR = 'font-medium text-foreground/80'
@@ -145,7 +146,9 @@ function EventBody({
               <b className={ACTOR}>{statusWord(data.to, t)}</b>
             </>
           )}
-          {note ? `: ${note}` : null}
+          {note ? (
+            <BotItemMarkdown text={note} className={cn(BOT_ITEM_MARKDOWN_MUTED, 'mt-0.5')} />
+          ) : null}
         </>
       )
     }

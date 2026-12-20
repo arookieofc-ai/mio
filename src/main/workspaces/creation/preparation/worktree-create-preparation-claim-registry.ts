@@ -20,6 +20,10 @@ export function registerClaim(entry: PreparationEntry, requestedKey: string): Pr
   return claim
 }
 
+export function hasClaims(): boolean {
+  return claims.size > 0
+}
+
 export function isClaimed(entry: PreparationEntry): boolean {
   return [...claims].some((claim) => claim.entry === entry)
 }

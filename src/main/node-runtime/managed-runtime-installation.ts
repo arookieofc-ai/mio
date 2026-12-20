@@ -113,7 +113,7 @@ export class ManagedRuntimeInstallation {
 
   private async readInstalledFacts(): Promise<InstalledFacts> {
     const pin = this.runtime.pin()
-    const { release, broken, unreadable } = resolveInstalledRuntimeRelease(this.root, pin)
+    const { release, broken, unreadable } = await resolveInstalledRuntimeRelease(this.root, pin)
     // Until a pin is known, a verified local copy is usable and has no known update.
     const installedCurrent = release !== null && (pin === null || release.current)
     if (!unreadable || installedCurrent) {
@@ -318,7 +318,7 @@ export class ManagedRuntimeInstallation {
 
   private async reclaim(): Promise<void> {
     const pin = this.runtime.pin()
-    const { release, unreadable } = resolveInstalledRuntimeRelease(this.root, pin)
+    const { release, unreadable } = await resolveInstalledRuntimeRelease(this.root, pin)
     if (!unreadable || (release && (pin === null || release.current))) {
       this.deps.onRelease?.(release?.folder ?? null)
     }

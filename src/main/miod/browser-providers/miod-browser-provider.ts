@@ -1,13 +1,14 @@
 import { access, mkdir, open, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { posix, win32 } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import {
   setRuntimeBrowserUnavailableCause,
   type RuntimeBrowserCommandsFactory,
   type RuntimeBrowserUnavailableCause
 } from '../../runtime/browser/installation/runtime-browser-commands-factory'
 import type { RuntimeMobileSessionBrowserTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import { installedEgoLiteCandidates } from './chromium/ego-lite-candidates'
 import { ExternalChromiumBrowserProcess } from './chromium/external-chromium-browser-process'
 import type { ExternalChromiumLaunch } from './chromium/external-chromium-browser-session'
 import { resolveMiodAgentBrowserBinary } from './miod-agent-browser-binary'
@@ -26,6 +27,7 @@ export type MiodBrowserProvider = {
   factory: RuntimeBrowserCommandsFactory
   isAvailable(): boolean
   supportsGoogleCookieClear?(): boolean
+  getEngineDefaultProfileId?(): Promise<string | null>
   /** Live engine pages in a workspace, listed to clients with the session tabs. */
   listEngineSessionTabs?(worktreeId: string): readonly RuntimeMobileSessionBrowserTab[]
   stop(): Promise<void>
@@ -71,10 +73,6 @@ async function probeExecutable(path: string): Promise<ExecutableProbe> {
   } catch {
     return 'missing'
   }
-}
-
-async function executableExists(path: string): Promise<boolean> {
-  return (await probeExecutable(path)) === 'ok'
 }
 
 export function installedElectronCandidates(
@@ -124,11 +122,15 @@ async function isScriptShim(path: string): Promise<boolean> {
 }
 
 /** Require installer-owned paths or the AppImage serve runs from; never guess other AppImage locations. */
-export async function resolveInstalledElectronExecutable(
+export function resolveInstalledElectronExecutable(
   candidates: string[] = installedElectronCandidates(process.platform, homedir(), process.env)
 ): Promise<string | null> {
+  return firstInstalledExecutable(candidates)
+}
+
+async function firstInstalledExecutable(candidates: string[]): Promise<string | null> {
   for (const candidate of candidates) {
-    if ((await executableExists(candidate)) && !(await isScriptShim(candidate))) {
+    if ((await probeExecutable(candidate)) === 'ok' && !(await isScriptShim(candidate))) {
       return candidate
     }
   }
@@ -165,11 +167,11 @@ async function startElectronServeProvider(
   // Register for macOS bundle replacement and Windows installer locks.
   const park =
     openWindowsBrowserInstallPark({ env: environment }) ??
-    openServeBundlePark({
+    (await openServeBundlePark({
       executable: executablePath,
       label: MIOD_BROWSER_PARK_LABEL,
       env: environment
-    })
+    }))
   // Launching the app while an installer replaces it fails or aborts the install; the watcher starts it once the hold ends.
   const parked = park ? await park.holds() : false
   signal?.throwIfAborted()
@@ -196,6 +198,7 @@ async function startElectronServeProvider(
   return {
     kind: 'electron',
     supportsGoogleCookieClear: () => processHandle.supportsGoogleCookieClear(),
+    getEngineDefaultProfileId: () => processHandle.getEngineDefaultProfileId(),
     listEngineSessionTabs: (worktreeId) => processHandle.sessionTabsForWorktree(worktreeId),
     factory: (host) => processHandle.createCommands(host),
     isAvailable: () => processHandle.isAvailable(),
@@ -249,8 +252,15 @@ export async function resolveMiodBrowserProvider(
     }
   }
 
-  // Read configuration before probing drivers so missing drivers cannot look like missing configuration.
-  const chromiumExecutable = environment.MIO_BROWSER_EXECUTABLE?.trim()
+  const configuredExecutable = environment.MIO_BROWSER_EXECUTABLE?.trim()
+  const chromiumExecutable =
+    configuredExecutable ||
+    (await firstInstalledExecutable(
+      installedEgoLiteCandidates(process.platform, homedir(), environment)
+    ))
+  if (options.signal?.aborted) {
+    return null
+  }
   if (!chromiumExecutable) {
     return declined(electronFailure ?? { reason: 'unconfigured' })
   }
@@ -262,7 +272,7 @@ export async function resolveMiodBrowserProvider(
     return declined({ reason: 'driver_missing' })
   }
 
-  const probe = await probeExecutable(chromiumExecutable)
+  const probe = configuredExecutable ? await probeExecutable(configuredExecutable) : 'ok'
   if (options.signal?.aborted) {
     return null
   }
@@ -278,7 +288,8 @@ export async function resolveMiodBrowserProvider(
     return await startProvider(
       agentBrowserPath,
       { executablePath: chromiumExecutable, provider: 'chromium' },
-      options.userDataPath,
+      // The state path also keys the driver session. Keep auto-detected Ego Lite separate from explicit browsers.
+      configuredExecutable ? options.userDataPath : join(options.userDataPath, 'ego-lite'),
       options.signal
     )
   } catch (error) {

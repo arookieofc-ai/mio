@@ -63,7 +63,7 @@ async function findSystemSftp(): Promise<string | null> {
   if (process.env.MIO_SYSTEM_SFTP_PATH) {
     return process.env.MIO_SYSTEM_SFTP_PATH
   }
-  const sshPath = findSystemSsh()
+  const sshPath = await findSystemSsh()
   for (const candidate of systemSftpCandidates(sshPath, process.platform)) {
     try {
       if (!(await stat(candidate)).isFile()) {
@@ -119,7 +119,7 @@ export async function runSftpBatch(
   if (!sftpPath) {
     throw new SftpSubsystemUnavailableError('no sftp client binary found alongside ssh')
   }
-  const args = withSftpKeepalive(translateSshArgsToSftpArgs(buildSshArgs(target, options)))
+  const args = withSftpKeepalive(translateSshArgsToSftpArgs(await buildSshArgs(target, options)))
   let result
   try {
     result = await runProcess({

@@ -1,4 +1,5 @@
 import { readAgentCliVersion } from '../../agent-launch/preflight/agent-cli-version-probe'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import { observeAcpForkSupport } from '../capabilities/acp-fork-support'
 import {
   assertStructuredAgentResolutionCurrent,
@@ -95,6 +96,13 @@ export function createAcpModelCatalogProbe(
         resolveWorkingDirectory: () => cwd
       })
     assertStructuredAgentResolutionCurrent(operation)
+    const managedConfig =
+      'locator' in accountHome && accountHome.locator.kind === 'managed'
+        ? readEnvironmentVariable(env, 'OPENCODE_CONFIG')
+        : undefined
+    const modelFiles =
+      spec.modelConfigFiles?.({ env, homePath: cwd, directory: workspace || cwd }) ?? []
+    const configFiles = managedConfig ? [...modelFiles, managedConfig] : modelFiles
     return {
       answerSignIn: spec.signIn?.answered,
       identity: { command, prefixArgs, cwd, workspace },
@@ -108,12 +116,7 @@ export function createAcpModelCatalogProbe(
               prefixArgs,
               cwd: directory,
               env,
-              configFiles:
-                'locator' in accountHome &&
-                accountHome.locator.kind === 'managed' &&
-                env.OPENCODE_CONFIG
-                  ? [env.OPENCODE_CONFIG]
-                  : []
+              configFiles
             })
           )
         )
@@ -154,7 +157,7 @@ export function createAcpModelCatalogProbe(
             cwd,
             // A shared tool process started by this listing keeps its environment for later chats.
             ...(spec.sharedToolProcess
-              ? sealSharedToolProcessChild(env, envToDelete)
+              ? await sealSharedToolProcessChild(env, envToDelete)
               : { env, envToDelete })
           }
           // Chats send this identity, and some servers list models only to clients they allowlist.

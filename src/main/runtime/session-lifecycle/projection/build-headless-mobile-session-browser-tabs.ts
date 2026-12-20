@@ -51,6 +51,9 @@ export abstract class MioRuntimeWithBuildHeadlessMobileSessionBrowserTabs extend
         browserPageId: tab.browserPageId,
         browserProfileId: tab.profileId ?? undefined,
         url: tab.url || 'about:blank',
+        ...(typeof tab.httpStatus === 'number' && tab.httpStatus > 0
+          ? { httpStatus: tab.httpStatus }
+          : {}),
         loading: navigation?.loading ?? false,
         canGoBack: navigation?.canGoBack ?? false,
         canGoForward: navigation?.canGoForward ?? false,

@@ -1,10 +1,9 @@
-import { readPiSessionHeader, samePiDirectory } from './pi-session-header'
+import { readPiSessionHeader, samePiDirectory, piConversationFiles } from './pi-session-header'
 export { readPiSessionHeader, samePiDirectory } from './pi-session-header'
 import { isAbsolute } from 'node:path'
 import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import {
   agentSessionProviderHandleChainHead,
-  type AgentSessionProviderHandleChain,
   type AgentSessionProviderHandleLink
 } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { agentSessionProviderHandleKey } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
@@ -38,6 +37,7 @@ import {
   ensurePiBackgroundWorkBridge,
   type PiBackgroundWorkLaunch
 } from '../background-work/rpc-background-work-bridge'
+import { piBackgroundCompactionLaunchFields } from '../compaction/rpc-background-compaction-extension'
 import { piTitlebarExtensionService } from '../../managed-extensions/titlebar-extension-service'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { linkedSkillsSection } from '../../../native-chat/native-chat-skill-roots'
@@ -58,6 +58,8 @@ export type PiRpcResolvedLaunch = PiRpcLaunchOptions & {
   lineage?: readonly string[]
   /** Pi shrinks every image it is sent, including ones queued mid-turn. */
   shrinksImages?: true
+  /** Pi >= 1.0.4 accepts `--no-tools --no-mcp` (used by isolated background-compaction helpers). */
+  supportsLimitedTools?: true
 }
 export type PiRpcLaunchPartDeps = {
   resolveCommand?: typeof resolveCliCommand
@@ -218,7 +220,7 @@ export function piRpcLaunchPart(
     const botServers = piBotToolsConfig(botTools)
     // Chat loads extensions from its agent dir, so subagent rows need the current status extension there.
     if (deps.managedExtensionsEnabled?.()) {
-      piTitlebarExtensionService.installManagedExtensions(accountHome.path, 'pi')
+      await piTitlebarExtensionService.installManagedExtensions(accountHome.path, 'pi')
     }
     const backgroundWork = await (
       deps.ensureBackgroundWorkBridge ??
@@ -230,6 +232,13 @@ export function piRpcLaunchPart(
           })
         ))
     )()
+    const bgCompaction = await piBackgroundCompactionLaunchFields({
+      tools,
+      hasBackgroundWork: backgroundWork !== null,
+      launchVersion,
+      prefixArgs,
+      logger: deps.logger
+    })
     return {
       launch: {
         command,
@@ -243,6 +252,7 @@ export function piRpcLaunchPart(
         ...(forkFile ? { forkFile } : {}),
         ...(replacement ? { replacement } : {}),
         ...(backgroundWork ? { backgroundWork } : {}),
+        ...bgCompaction,
         ...(instructionsFile ? { instructionsFile } : {}),
         ...(skillDirs.length > 0 ? { skillDirs } : {}),
         ...(tools ? { tools } : {}),
@@ -266,21 +276,6 @@ export function piRpcLaunchPart(
       ...withPiVisualsEnv(withSessionMcpToolsEnv(withoutPiCallerEnv(env), botTools), visuals)
     }
   }
-}
-
-/** Follow resumes and directory forks to the original session; forks preserve entry IDs. */
-function piConversationFiles(chain: AgentSessionProviderHandleChain): string[] {
-  const files: string[] = []
-  for (const link of chain.toReversed()) {
-    if (link.handle.transport !== 'jsonl-rpc' || link.handle.agent !== 'pi') {
-      break
-    }
-    files.push(link.handle.nativeId)
-    if (link.origin !== 'resumed' && link.origin !== 'forked') {
-      break
-    }
-  }
-  return files
 }
 
 export function piRpcProviderLink(

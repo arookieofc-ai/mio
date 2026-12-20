@@ -3,21 +3,21 @@
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { prependMioCliDirToChildPath } from './mio-cli-child-path'
 
-const resolved = new Map<string, string | null>()
+const resolved = new Map<string, Promise<string | null>>()
 
-export function thisAppMioCliLauncher(userDataPath: string): string | null {
-  if (!resolved.has(userDataPath)) {
-    resolved.set(
-      userDataPath,
-      prependMioCliDirToChildPath(
-        {},
-        {
-          isPackaged: getAppEnvironment().isPackaged(),
-          userDataPath,
-          resourcesPath: process.resourcesPath ?? null
-        }
-      )
-    )
+export function thisAppMioCliLauncher(userDataPath: string): Promise<string | null> {
+  const existing = resolved.get(userDataPath)
+  if (existing) {
+    return existing
   }
-  return resolved.get(userDataPath) ?? null
+  const pending = prependMioCliDirToChildPath(
+    {},
+    {
+      isPackaged: getAppEnvironment().isPackaged(),
+      userDataPath,
+      resourcesPath: process.resourcesPath ?? null
+    }
+  )
+  resolved.set(userDataPath, pending)
+  return pending
 }

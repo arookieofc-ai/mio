@@ -33,6 +33,12 @@ export type WorktreeRemovalPreflightOptions = GitWorktreeExecOptions & {
   ignoredUntrackedPaths?: readonly string[]
 }
 
+export type VerifiedWorktreeBase = {
+  baseBranch: string
+  effectiveBase: string
+  effectiveBaseOid: string
+}
+
 export type AddWorktreeOptions = GitWorktreeExecOptions & {
   checkoutExistingBranch?: boolean
   /** The caller saw the target path absent and claimed it, so a failed `-b` add may remove its checkout. */
@@ -47,6 +53,8 @@ export type AddWorktreeOptions = GitWorktreeExecOptions & {
     branch: string
     ref: string
   }
+  /** Reused instead of re-probing when verified for the same base and no tracking base applies. */
+  verifiedBase?: VerifiedWorktreeBase
 }
 
 export type RemoveWorktreeOptions = GitWorktreeExecOptions & {

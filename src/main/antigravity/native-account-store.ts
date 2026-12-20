@@ -6,6 +6,7 @@ import { getSecretStore, isSecretStoreSealed } from '../../shared/secure-storage
 import { writeCredentialFileAtomic } from '../credentials/integration-credential-file'
 import type { AntigravityAccountSummary } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import { parseAntigravityNativeCredential } from './native-credential-codec'
+import { sanitizeDriftingAccountIds } from './native-account-drift'
 import { readPrivateWindowsCredentialFile } from '../../shared/secure-storage/windows-credential-file-io'
 
 export type StoredAntigravityAccount = AntigravityAccountSummary & {
@@ -29,6 +30,8 @@ export type VerifiedAntigravityLogin = {
 export type AntigravityAccountVault = {
   accounts: StoredAntigravityAccount[]
   selectedAccountId: string | null
+  /** Saved accounts whose Mio-started agy processes ran under `selectedAccountId` and may have written their login back before a launch verified `selectedAccountId`. */
+  driftingAccountIds?: string[]
   /** Older builds drop it when they write the vault; Mio then reads the login again on request. */
   verifiedLogin?: VerifiedAntigravityLogin
 }
@@ -139,6 +142,11 @@ export function createEncryptedAntigravityAccountStore(
               throw new Error('inconsistent identity')
             }
           }
+          const driftingAccountIds = sanitizeDriftingAccountIds(
+            value.driftingAccountIds,
+            value.selectedAccountId,
+            ids
+          )
           return {
             // Older builds cached quota readings in `usage`; drop them so the next write removes them.
             accounts: value.accounts.map(
@@ -146,6 +154,7 @@ export function createEncryptedAntigravityAccountStore(
                 account
             ),
             selectedAccountId: value.selectedAccountId,
+            ...(driftingAccountIds.length > 0 ? { driftingAccountIds } : {}),
             // A malformed cache only costs a read on request, so it never fails the vault.
             ...(isVerifiedLogin(value.verifiedLogin)
               ? {

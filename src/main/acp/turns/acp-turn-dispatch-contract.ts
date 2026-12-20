@@ -18,6 +18,7 @@ export type AcpDispatchSettlement = { clientMessageId: string } & (
 
 // `adopted`: an earlier app's prompt, whose acceptance no replay settles.
 export type AcpTurnSend = {
+  liveTurnId?: string
   clientMessageId: string
   prompt: ContentBlock[]
   requestedAt: number

@@ -54,7 +54,7 @@ function mergeLaunchEnv(
 }
 
 /** The selected account ('' when none) agy's login was found or put on; undefined when this launch
- *  doesn't select one, null when `quiet` left the login unread. */
+ *  doesn't select one, null when `quiet` left the login unread or skipped an external saved account. */
 export async function prepareAntigravityAccountForLaunch(args: {
   launchAgent?: string
   command?: string
@@ -81,9 +81,7 @@ export async function prepareAntigravityAccountForLaunch(args: {
   }
   const env = mergeLaunchEnv(args)
   // Any host terminal may run agy later, typed in its shell: a switch reads who its login is.
-  if (paneKey) {
-    noteAgyTerminalAuthority(paneKey, env, args.envToDelete)
-  }
+  const noteAccount = paneKey ? noteAgyTerminalAuthority(paneKey, env, args.envToDelete) : undefined
   // agy with AGY_ADC_AUTH uses gcloud credentials and ignores the host Google login.
   if (agent !== 'antigravity' || envSelectsAgyAdcAuth(env)) {
     return undefined
@@ -97,10 +95,14 @@ export async function prepareAntigravityAccountForLaunch(args: {
     return ''
   }
   await assertHostCredentialAuthority(env, { envToDelete: args.envToDelete ?? [] })
-  return service.prepareForLaunch({
+  const account = await service.prepareForLaunch({
     mayPrompt: args.mayPrompt ?? true,
     quiet: args.quiet === true
   })
+  if (account) {
+    noteAccount?.(account)
+  }
+  return account
 }
 
 /** Where a launch left agy's login: on the selected account, else on `holder`, the account fresh

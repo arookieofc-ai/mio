@@ -48,6 +48,7 @@ import { MobileNativeChatUsageLimitRow } from './MobileNativeChatUsageLimitStatu
 import { MobileNativeChatNoticeDisclosure } from './MobileNativeChatNoticeDisclosure'
 import { sheetPrimaryButtonStylesSheet } from '../../../../components/sheets/SheetPrimaryButton'
 import { NATIVE_CHAT_GOAL_CHECK_SUMMARY } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-thread-goal-rows'
+import { mobileNativeChatHarnessSwitchRow } from './mobile-native-chat-harness-switch-row'
 
 function toneColor(colors: MobilePalette, tone: NativeChatNoticeTone): string {
   return { warning: colors.statusAmber, error: colors.statusRed, notice: colors.textMuted }[tone]
@@ -187,6 +188,9 @@ export function MobileNativeChatNoticeRow({
           {expanded ? diagnosticBody : null}
         </View>
       )
+    }
+    case 'harness-switched': {
+      return mobileNativeChatHarnessSwitchRow(look, t)
     }
     case 'divider':
       return <MobileNativeChatDivider label={copy[look.label]} />

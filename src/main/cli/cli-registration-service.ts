@@ -105,7 +105,7 @@ export function createCliRegistrationService(): CliRegistrationService {
     const status = await installer.getStatus()
     // Why: an AppImage update replaces the outer file while the managed symlink still targets the prior extracted payload.
     const repairKey = await resolveStaleAppImageRepairKey(status)
-    if (!repairKey || installer.isAppImageRegistrationOwnedBySibling(status)) {
+    if (!repairKey || (await installer.isAppImageRegistrationOwnedBySibling(status))) {
       return status
     }
 
@@ -114,7 +114,7 @@ export function createCliRegistrationService(): CliRegistrationService {
         const currentInstaller = new CliInstaller()
         const currentStatus = await currentInstaller.getStatus()
         return (await resolveStaleAppImageRepairKey(currentStatus)) === repairKey &&
-          !currentInstaller.isAppImageRegistrationOwnedBySibling(currentStatus)
+          !(await currentInstaller.isAppImageRegistrationOwnedBySibling(currentStatus))
           ? currentInstaller.install()
           : currentStatus
       }).catch((error) => {

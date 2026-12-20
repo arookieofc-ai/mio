@@ -1,3 +1,4 @@
+import { queuedCardTurnOptions } from '../../agent-session-journal/queued-messages/queued-message-table'
 import type { JournalCurrentWorkAuthority } from '../../agent-session-journal/journal-observer-read'
 import type { StructuredAgentSessionProviderChild } from '../host/structured-agent-session-host-types'
 import type { StructuredAgentSessionAdapter } from '../providers/structured-agent-session-adapter'
@@ -49,6 +50,11 @@ export function canSteerStructuredQueuedMessage(
     input.work &&
     input.child &&
     structuredAgentSessionChildAcceptsInput({ ...input, current: true }) &&
-    !codexTurnOptionsDiffer(input.record, card.options ?? undefined, input.child, input.adapter)
+    !codexTurnOptionsDiffer(
+      input.record,
+      queuedCardTurnOptions(card, input.record),
+      input.child,
+      input.adapter
+    )
   )
 }

@@ -1,4 +1,4 @@
-import { unlinkSync } from 'node:fs'
+import { unlink } from 'node:fs/promises'
 import type { SFTPWrapper } from 'ssh2'
 import type {
   AgentHookInstallState,
@@ -6,9 +6,9 @@ import type {
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import {
   parseHooksJsonText,
-  readHooksJsonWithRaw
+  readHooksJsonWithRawAsync
 } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { readTextFileRemote } from '../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeHooksJsonRemote } from '../agent-hooks/installation/configuration/hooks-json-remote'
 import {
@@ -52,9 +52,9 @@ function getExistingFileStatus(
     : standaloneStatus(configPath, 'partial', `events: ${missing.join(', ')}`, true)
 }
 
-export function getKiroStandaloneHooksStatus(): AgentHookInstallStatus {
+export async function getKiroStandaloneHooksStatus(): Promise<AgentHookInstallStatus> {
   const configPath = getKiroStandaloneHooksFilePath()
-  const { raw, config } = readHooksJsonWithRaw(configPath)
+  const { raw, config } = await readHooksJsonWithRawAsync(configPath)
   if (raw === null) {
     return config
       ? standaloneStatus(configPath, 'not_installed', null)
@@ -63,14 +63,14 @@ export function getKiroStandaloneHooksStatus(): AgentHookInstallStatus {
   return getExistingFileStatus(configPath, config)
 }
 
-export function installKiroStandaloneHooks(command: string): AgentHookInstallStatus {
+export async function installKiroStandaloneHooks(command: string): Promise<AgentHookInstallStatus> {
   const configPath = getKiroStandaloneHooksFilePath()
-  const { raw, config } = readHooksJsonWithRaw(configPath)
+  const { raw, config } = await readHooksJsonWithRawAsync(configPath)
   // A file someone else wrote at Mio's name keeps its hooks.
   if (config && (raw === null || getKiroStandaloneHooksFileConflict(config) === null)) {
-    writeHooksJson(configPath, buildKiroStandaloneHooksFile(command))
+    await writeHooksJsonAsync(configPath, buildKiroStandaloneHooksFile(command))
   }
-  return getKiroStandaloneHooksStatus()
+  return await getKiroStandaloneHooksStatus()
 }
 
 export async function installKiroStandaloneHooksRemote(
@@ -93,17 +93,15 @@ export async function installKiroStandaloneHooksRemote(
   }
 }
 
-export function removeKiroStandaloneHooks(): AgentHookInstallStatus {
+export async function removeKiroStandaloneHooks(): Promise<AgentHookInstallStatus> {
   const configPath = getKiroStandaloneHooksFilePath()
-  const { config } = readHooksJsonWithRaw(configPath)
+  const { config } = await readHooksJsonWithRawAsync(configPath)
   if (config && readManagedKiroStandaloneTriggers(config).size > 0) {
-    if (getKiroStandaloneHooksFileConflict(config) === null) {
-      unlinkSync(configPath)
-    } else {
-      writeHooksJson(configPath, removeManagedKiroStandaloneHooks(config))
-    }
+    await (getKiroStandaloneHooksFileConflict(config) === null
+      ? unlink(configPath)
+      : writeHooksJsonAsync(configPath, removeManagedKiroStandaloneHooks(config)))
   }
-  return getKiroStandaloneHooksStatus()
+  return await getKiroStandaloneHooksStatus()
 }
 
 /** Agent-config status stays primary; the V3 file adds coverage or surfaces its error. */

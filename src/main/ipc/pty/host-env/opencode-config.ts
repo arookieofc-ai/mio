@@ -19,10 +19,10 @@ type OpenCodeSourceConfig = {
   directory: string | undefined
 }
 
-export function captureOpenCodeSourceConfig(
+export async function captureOpenCodeSourceConfig(
   env: Record<string, string>,
   userDataPath: string
-): OpenCodeSourceConfig {
+): Promise<OpenCodeSourceConfig> {
   const isLegacyDirectory = (dir: string | undefined): boolean =>
     isOpenCodeLegacySharedConfigDir(dir, userDataPath)
   const inheritedEnv: NodeJS.ProcessEnv = {}
@@ -35,13 +35,15 @@ export function captureOpenCodeSourceConfig(
     }
   }
   // A daemon or sibling shell can retain a retired path that main no longer sees.
-  openCodeHookService.refreshLegacySharedPlugin()
-  openCode2HookService.refreshLegacySharedPlugin()
+  await Promise.all([
+    openCodeHookService.refreshLegacySharedPlugin(),
+    openCode2HookService.refreshLegacySharedPlugin()
+  ])
   const directory = resolveOpenCodeSourceConfigDir(env, inheritedEnv)
   return { inheritedEnv, directory: isLegacyDirectory(directory) ? undefined : directory }
 }
 
-export function applyOpenCodeStatusPluginEnv(
+export async function applyOpenCodeStatusPluginEnv(
   id: string,
   env: Record<string, string>,
   config: OpenCodeSourceConfig,
@@ -55,7 +57,7 @@ export function applyOpenCodeStatusPluginEnv(
     | 'agentsOnPath'
   >,
   command: string | undefined
-): 'opencode' | 'opencode2' | null {
+): Promise<'opencode' | 'opencode2' | null> {
   const agent = selectOpenCodeHookAgent(
     options.launchAgent,
     command,
@@ -87,7 +89,7 @@ export function applyOpenCodeStatusPluginEnv(
       ...executionEnv,
       XDG_CONFIG_HOME: shellConfigHome ?? executionEnv.XDG_CONFIG_HOME
     })
-    Object.assign(env, service.buildPtyEnv(id, config.directory, defaultConfigDir))
+    Object.assign(env, await service.buildPtyEnv(id, config.directory, defaultConfigDir))
   }
   if (env.OPENCODE_CONFIG_DIR) {
     // Shell startup can re-export the default; preserve this pane's overlay and original source.

@@ -29,6 +29,7 @@ export type CodexTurnHost = {
 }
 
 export type CodexTurnInput = {
+  liveTurnId?: string
   clientMessageId: string
   body: AgentJournalMessageItem
   requestedAt?: number

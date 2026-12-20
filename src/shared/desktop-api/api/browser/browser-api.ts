@@ -10,10 +10,7 @@ import type { BrowserExtensionToolbarApi } from './browser-extension-toolbar-api
 import type { BrowserExtensionSidePanelApi } from './browser-extension-side-panel-api'
 import type { BrowserExtensionContextMenuApi } from './browser-extension-context-menu-api'
 import type { BrowserExtensionWebStoreApi } from './browser-extension-webstore-api'
-import type {
-  BrowserExtensionActionResult,
-  BrowserExtensionListResult
-} from '../../../browser/extensions/browser-extension-types'
+import type { BrowserExtensionsApi } from './browser-extensions-api'
 import type {
   BrowserPageSiteDisplay,
   BrowserSiteColorScheme
@@ -216,6 +213,10 @@ export type BrowserApi = {
   /** Escape pressed in a focused page; the page also receives it unless a grab pick is running. */
   onGuestEscape: (callback: (args: { browserPageId: string }) => void) => () => void
   sessionListProfiles: () => Promise<BrowserSessionProfile[]>
+  sessionGetDefaultProfile?: () => Promise<string | null>
+  sessionSetDefaultProfile?: (args: {
+    profileId: string | null
+  }) => Promise<BrowserSessionProfile | null>
   onSessionProfilesChanged: (callback: () => void) => () => void
   /** Resolves once the SSH workspace's partition is bound and proxy-verified; the webview must wait for it. */
   prepareSshWorkspacePartition: (args: {
@@ -267,37 +268,8 @@ export type BrowserApi = {
     decision: BrowserSitePermissionDecision | null
   }) => Promise<BrowserSitePermissionEntry[]>
   notifyActiveTabChanged: (args: { browserPageId: string }) => Promise<boolean>
-  extensionsList: (args: { profileId: string }) => Promise<BrowserExtensionListResult>
-  extensionsSetEnabled: (args: {
-    profileId: string
-    extensionId: string
-    enabled: boolean
-  }) => Promise<BrowserExtensionActionResult>
-  extensionsRemove: (args: {
-    profileId: string
-    extensionId: string
-  }) => Promise<BrowserExtensionActionResult>
-  extensionsLoadUnpacked: (args: {
-    profileId: string
-    directory: string
-  }) => Promise<BrowserExtensionActionResult>
-  /** Re-copies an unpacked extension's folder and restarts it in every profile. */
-  extensionsReload: (args: {
-    profileId: string
-    extensionId: string
-  }) => Promise<BrowserExtensionActionResult>
-  extensionsOpenOptions: (args: {
-    profileId: string
-    extensionId: string
-  }) => Promise<BrowserExtensionActionResult>
-  /** Asks about a held store update's new access, then installs it. */
-  extensionsReviewUpdate: (args: {
-    profileId: string
-    extensionId: string
-  }) => Promise<BrowserExtensionActionResult>
-  /** Installs, updates, removals, load errors or held updates changed; refetch the list. */
-  onExtensionsChanged: (callback: () => void) => () => void
-} & BrowserGuestDiscardApi &
+} & BrowserExtensionsApi &
+  BrowserGuestDiscardApi &
   BrowserPageAudioApi &
   BrowserExtensionToolbarApi &
   BrowserExtensionSidePanelApi &

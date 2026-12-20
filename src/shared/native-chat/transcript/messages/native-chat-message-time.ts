@@ -40,7 +40,10 @@ function createNativeChatMessageTimeFormatter(
     day: 'numeric'
   })
 
+  const formatDated = (date: Date, now = new Date()) =>
+    date.getFullYear() === now.getFullYear() ? dateTime.format(date) : dateTimeWithYear.format(date)
   return {
+    formatDated,
     /** `yesterday` wraps the time in the UI language's "Yesterday {{time}}"; without it, yesterday shows its date. */
     format(date: Date, now = new Date(), yesterday?: (time: string) => string): string {
       if (date.toDateString() === now.toDateString()) {
@@ -53,9 +56,7 @@ function createNativeChatMessageTimeFormatter(
           return yesterday(time.format(date))
         }
       }
-      return date.getFullYear() === now.getFullYear()
-        ? dateTime.format(date)
-        : dateTimeWithYear.format(date)
+      return formatDated(date, now)
     },
     /** For a narrow column: today's time, else only the day. */
     formatCompact(date: Date, now = new Date()): string {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { buildAppFontFamily } from '@/app-shell/appearance/app-font-family'
 import { applyCodeFontSmoothing } from '@/lib/editor/appearance/code-font-smoothing'
@@ -54,6 +54,17 @@ export function useDocumentAppearance(): void {
   const appFontFamily = useAppStore((s) => s.settings?.appFontFamily)
   const codeFontSmoothing = useAppStore((s) => s.settings?.codeFontSmoothing)
   const editorFontFamily = useAppStore((s) => s.settings?.editorFontFamily)
+  const layout = useAppStore((s) => s.settings?.workbenchLayout ?? 'islands')
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.workbench = layout
+    root.toggleAttribute('data-custom-app-theme', Boolean(appTheme))
+    return () => {
+      delete root.dataset.workbench
+      root.removeAttribute('data-custom-app-theme')
+    }
+  }, [layout, appTheme])
+
   usePluginIconThemeActivation(useAppStore((s) => s.settings?.pluginIconTheme))
   usePluginFontRegistration()
   const reduceEffects = useReduceVisualEffects(useAppStore((s) => s.settings?.reduceVisualEffects))

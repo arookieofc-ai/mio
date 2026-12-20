@@ -1,7 +1,6 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { access, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AgentHookInstallStatus } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
-import { writeManagedScript } from '../../agent-hooks/installation/scripts/managed-hook-script-write'
 import { getLockedExecutableAsidePath } from '../../agent-hooks/installation/scripts/locked-executable-rename'
 import {
   restoreManagedScript,
@@ -28,46 +27,65 @@ export function getWindowsClaudeHookExecutablePath(entryPath: string): string {
   return join(dirname(entryPath), WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME)
 }
 
+function fileExists(filePath: string): Promise<boolean> {
+  return access(filePath).then(
+    () => true,
+    () => false
+  )
+}
+
 /** Copy bytes unchanged to preserve Authenticode; return null to register the .cmd fallback. */
-export function installWindowsClaudeHookExecutable(entryPath: string): string | null {
+export async function installWindowsClaudeHookExecutable(
+  entryPath: string
+): Promise<string | null> {
   const destination = getWindowsClaudeHookExecutablePath(entryPath)
   try {
-    rmSync(getLockedExecutableAsidePath(destination), { force: true })
+    await rm(getLockedExecutableAsidePath(destination), { force: true })
   } catch {
     // Leave a locked aside for a later install.
   }
   const source = resolveBundledWindowsNativeHookExecutable()
   try {
     if (source) {
-      writeManagedScript(destination, readFileSync(source), { moveLockedTargetAside: true })
+      await restoreManagedScript(destination, await readFile(source), {
+        moveLockedTargetAside: true
+      })
       return destination
     }
   } catch {
     // Locked executable and aside files can block replacement.
   }
   // Existing executable builds all support the claude command.
-  return existsSync(destination) ? destination : null
+  return (await fileExists(destination)) ? destination : null
 }
 
-export function getWindowsClaudeHookFileStatus(
+export async function getWindowsClaudeHookFileStatus(
   status: AgentHookInstallStatus,
   entryPath: string,
   exeRegistered: boolean
-): AgentHookInstallStatus {
-  if (
-    status.state === 'installed' &&
-    (!existsSync(entryPath) ||
-      !existsSync(getWindowsClaudeHookPayloadPath(entryPath)) ||
-      (exeRegistered && !existsSync(getWindowsClaudeHookExecutablePath(entryPath))))
-  ) {
+): Promise<AgentHookInstallStatus> {
+  if (status.state !== 'installed') {
+    return status
+  }
+  const [entryExists, payloadExists, exeExists] = await Promise.all([
+    fileExists(entryPath),
+    fileExists(getWindowsClaudeHookPayloadPath(entryPath)),
+    exeRegistered
+      ? fileExists(getWindowsClaudeHookExecutablePath(entryPath))
+      : Promise.resolve(true)
+  ])
+  if (!entryExists || !payloadExists || !exeExists) {
     return { ...status, state: 'partial', detail: 'Managed Claude hook script is missing' }
   }
   return status
 }
 
-export function installWindowsClaudeHookFiles(entryPath: string, payload: string): void {
-  writeManagedScript(getWindowsClaudeHookPayloadPath(entryPath), payload)
-  writeManagedScript(entryPath, getWindowsClaudeHookEntry())
+export async function installWindowsClaudeHookFiles(
+  entryPath: string,
+  payload: string
+): Promise<void> {
+  await restoreManagedScript(getWindowsClaudeHookPayloadPath(entryPath), payload)
+  await restoreManagedScript(entryPath, getWindowsClaudeHookEntry())
 }
 
 export function getWindowsClaudeHookEntry(): string {

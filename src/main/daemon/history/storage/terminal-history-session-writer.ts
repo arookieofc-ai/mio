@@ -15,7 +15,7 @@ import { TERMINAL_HISTORY_CHECKPOINT_MAX_BYTES } from './terminal-history-file-l
 import { serializeTerminalCheckpointWithinLimit } from '../restoration/terminal-checkpoint-serializer'
 import {
   PRIVATE_FILE_MODE,
-  tightenPathMode
+  tightenPathModeAsync
 } from '../../endpoint/publication/daemon-private-file-modes'
 import { tightenTerminalHistorySessionDirMode } from './terminal-history-session-files'
 
@@ -96,7 +96,7 @@ export class TerminalHistorySessionWriter {
     // Create temporary files privately before publishing the checkpoint.
     await fsPromises.writeFile(tmpPath, data, { mode: PRIVATE_FILE_MODE })
     // Creation mode does not tighten a temporary file left by an earlier crash.
-    tightenPathMode(tmpPath, PRIVATE_FILE_MODE)
+    await tightenPathModeAsync(tmpPath, PRIVATE_FILE_MODE)
     // A transient AV lock here would otherwise disable the session's history until it exits.
     await renameFileWithWindowsRetryAsync(tmpPath, this.checkpointPath)
     await fsPromises.writeFile(this.logPath, encodeLogHeader(generation), {
@@ -108,7 +108,7 @@ export class TerminalHistorySessionWriter {
     if (meta?.lastProbedCwd !== undefined) {
       await updateTerminalHistoryProbedCwd(this.dir, null)
     }
-    clearTerminalHistoryRecoveryProtection(this.dir)
+    await clearTerminalHistoryRecoveryProtection(this.dir)
     return { result: 'committed' }
   }
 

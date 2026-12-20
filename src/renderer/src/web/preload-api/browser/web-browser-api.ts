@@ -86,6 +86,8 @@ export function createBrowserApi(): NonNullable<Partial<PreloadApi>['browser']> 
     onGrabActionShortcut: () => noopUnsubscribe,
     onGuestEscape: () => noopUnsubscribe,
     sessionListProfiles: () => Promise.resolve([]),
+    sessionGetDefaultProfile: () => Promise.resolve(null),
+    sessionSetDefaultProfile: () => Promise.resolve(null),
     onSessionProfilesChanged: () => noopUnsubscribe,
     // Web clients render remote workspaces through the server; no local SSH routing exists.
     prepareSshWorkspacePartition: () =>

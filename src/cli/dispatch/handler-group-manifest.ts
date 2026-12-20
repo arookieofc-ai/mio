@@ -101,7 +101,7 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
   ...WORKTREE_HANDLER_GROUPS,
   {
     name: 'file',
-    keys: ['file open', 'file diff', 'file open-changed'],
+    keys: ['file open', 'file diff', 'file open-changed', 'file semantic'],
     load: async () => (await import('../files/file.js')).FILE_HANDLERS
   },
   {
@@ -224,6 +224,11 @@ export const HANDLER_GROUPS: readonly HandlerGroup[] = [
     name: 'installed-agents',
     keys: ['agent installed'],
     load: async () => (await import('../agents/installed-agents.js')).INSTALLED_AGENT_HANDLERS
+  },
+  {
+    name: 'agent-models',
+    keys: ['agent models'],
+    load: async () => (await import('../agents/agent-models.js')).AGENT_MODEL_HANDLERS
   },
   {
     name: 'agent-conversations',

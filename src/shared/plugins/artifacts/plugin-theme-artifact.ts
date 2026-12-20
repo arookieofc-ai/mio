@@ -246,6 +246,11 @@ function pluginAppThemeArtifactSchema(strictness: PluginArtifactStrictness) {
   )
 }
 
+const appThemeSchemas = {
+  strict: lazyZodSchema(() => pluginAppThemeArtifactSchema('strict')),
+  tolerant: lazyZodSchema(() => pluginAppThemeArtifactSchema('tolerant'))
+}
+
 /** Host-owned id; plugin keys keep ids from colliding across publishers. */
 export const pluginContentIdSchema = lazyZodSchema(() => z.templateLiteral(['plugin:', z.string()]))
 
@@ -286,7 +291,7 @@ export function parsePluginAppThemeArtifact(
   raw: string,
   strictness: PluginArtifactStrictness = 'tolerant'
 ): PluginAppThemeArtifact {
-  const theme = pluginAppThemeArtifactSchema(strictness).parse(JSON.parse(raw))
+  const theme = appThemeSchemas[strictness].parse(JSON.parse(raw))
   return {
     base: theme.base,
     tokens: completePluginAppThemeTokens(theme.tokens),

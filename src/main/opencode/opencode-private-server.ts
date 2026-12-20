@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 import { findOptionOccurrence } from '../../shared/cli/command-option-occurrence'
 import { getCommandTokenPathBasename } from '../../shared/shell/command-resolution/command-token-scanner'
 import { MANAGED_DATA_ACCOUNT_RESUME_ENV } from '../../shared/agent-launch/environment/managed-data-account-resume'
@@ -19,7 +20,9 @@ const CLAIM_MS = 30_000
 let sharedServiceClaim: { stateHome: string; expires: number } | undefined
 
 function stateHome(env: Record<string, string | undefined>): string {
-  return env.XDG_STATE_HOME?.trim() || join(homedir(), '.local', 'state')
+  return (
+    readEnvironmentVariable(env, 'XDG_STATE_HOME')?.trim() || join(homedir(), '.local', 'state')
+  )
 }
 
 // Upstream's discovery contract names the live pid; sync keeps the claim check atomic.

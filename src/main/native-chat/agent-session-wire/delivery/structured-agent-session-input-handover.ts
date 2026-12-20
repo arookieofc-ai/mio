@@ -40,7 +40,7 @@ export async function beginStructuredAgentSessionInputHandover(
   sessionId: string,
   session: StructuredAgentSessionHostSession,
   awaitedChild: StructuredAgentSessionProviderChild,
-  next: AgentJournalSubmission,
+  next: AgentJournalSubmission & { liveTurnId?: string },
   isDisposed: () => boolean
 ): Promise<StructuredAgentSessionPendingHandover | null> {
   let binding = awaitedChild
@@ -83,6 +83,8 @@ export async function beginStructuredAgentSessionInputHandover(
       agents: deps.agents,
       failureTextContext: failureTextContext,
       record: () => deps.record(sessionId),
+      clearProviderHandoff: (fence) =>
+        deps.clearProviderHandoff?.(sessionId, fence) ?? Promise.resolve(),
       turnContext: deps.turnContext,
 
       admitFreshInput: createStructuredAgentSessionFreshInputAdmission({

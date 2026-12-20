@@ -66,6 +66,7 @@ export type HeldWorker = {
   inPlace?: { paneKey: string; lostIncarnation: string | null; timer: { cancel: () => void } }
   /** Offered to a person: its pane's new process takes the Dispatch, but nothing asks it to go on. */
   offered?: true
+  skipContinue?: true
   /** A person's Resume waiting on this worker: told whether its agent came back. */
   settled?: (resumed: boolean) => void
   /** That Resume's answer, which a repeat Resume shares. */
@@ -81,6 +82,15 @@ export abstract class RestartResumeHolds {
   private readonly reopenQueue: (() => void)[] = []
 
   constructor(protected readonly deps: TerminalWorkerRestartResumeDeps) {}
+
+  /** An automatic account restart owns the continuation for this turn. */
+  skipContinueForHeldPane(paneKey: string): void {
+    for (const worker of this.held.values()) {
+      if (worker.inPlace?.paneKey === paneKey) {
+        worker.skipContinue = true
+      }
+    }
+  }
 
   /** A person dismissed this worker: no resume of it settles later. */
   forget(dispatchId: string): void {
@@ -208,6 +218,9 @@ export abstract class RestartResumeHolds {
     if (worker.claim.presence !== 'working') {
       // The restart's own pass skipped it while resuming: a report a wait held back goes out now.
       this.deps.decideHeldRest(dispatchId)
+      return true
+    }
+    if (worker.skipContinue) {
       return true
     }
     await continueResumedWorker(this.deps, {

@@ -1,8 +1,11 @@
 import React from 'react'
 import { ChevronDown, LoaderCircle } from 'lucide-react'
+import { GitHubLabelChip, GitHubLabelColorDot } from '@/components/github/github-label-chip'
+import type { RepoLabelsMetadataView } from '@/lib/work-items/github/useGitHubRepoMetadata'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { resolveGitHubLabelColor } from '../../../../../shared/github/work-items/label-colors'
 import { GitHubLabelsSettingsLink } from './github-labels-settings-link'
 import {
   GHEditSectionMetadataEditTrigger,
@@ -24,7 +27,8 @@ const checkIcon = (
 
 type LabelsPickerProps = {
   localLabels: string[]
-  repoLabels: { data: string[]; loading: boolean; error: string | null }
+  labelColors?: Readonly<Record<string, string>>
+  repoLabels: RepoLabelsMetadataView
   repositoryLabelsUrl: string | null
   isPending: boolean
   popoverOpen: boolean
@@ -36,6 +40,7 @@ function renderLabelsPicker(
   layout: 'sidebar' | 'column' | 'pill',
   localLabels: LabelsPickerProps['localLabels'],
   repoLabels: LabelsPickerProps['repoLabels'],
+  colorFor: (name: string) => string | undefined,
   repositoryLabelsUrl: LabelsPickerProps['repositoryLabelsUrl'],
   onPopoverOpenChange: LabelsPickerProps['onPopoverOpenChange'],
   onToggle: LabelsPickerProps['onToggle']
@@ -60,14 +65,14 @@ function renderLabelsPicker(
               >
                 <span
                   className={cn(
-                    'flex size-3.5 items-center justify-center rounded-sm border',
-                    sidebar && 'shrink-0',
+                    'flex size-3.5 shrink-0 items-center justify-center rounded-sm border',
                     selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input'
                   )}
                 >
                   {selected && checkIcon}
                 </span>
-                {sidebar ? <span className="min-w-0 wrap-anywhere text-left">{label}</span> : label}
+                <GitHubLabelColorDot color={colorFor(label)} />
+                <span className="min-w-0 wrap-anywhere text-left">{label}</span>
               </button>
             )
           })}
@@ -85,6 +90,7 @@ function renderLabelsPicker(
 export function GHEditSectionLabelsColumn({
   sidebar,
   localLabels,
+  labelColors,
   repoLabels,
   repositoryLabelsUrl,
   isPending,
@@ -93,6 +99,8 @@ export function GHEditSectionLabelsColumn({
   onToggle
 }: LabelsPickerProps & { sidebar: boolean }): React.JSX.Element {
   const t = useTranslate()
+  const colorFor = (name: string): string | undefined =>
+    resolveGitHubLabelColor(name, repoLabels.labelColors, labelColors)
   return (
     <section className="min-w-0">
       <GHEditSectionMetadataHeading
@@ -110,6 +118,7 @@ export function GHEditSectionLabelsColumn({
             sidebar ? 'sidebar' : 'column',
             localLabels,
             repoLabels,
+            colorFor,
             repositoryLabelsUrl,
             onPopoverOpenChange,
             onToggle
@@ -123,17 +132,12 @@ export function GHEditSectionLabelsColumn({
       ) : (
         <div className={cn('flex flex-wrap', sidebar ? 'mt-1 gap-1' : 'gap-1.5')}>
           {localLabels.map((name) => (
-            <span
+            <GitHubLabelChip
               key={name}
-              className={cn(
-                'rounded-full border border-border/50 bg-muted/40 px-2 py-0.5 font-medium text-foreground',
-                sidebar
-                  ? 'max-w-full wrap-anywhere text-2xs'
-                  : 'inline-flex items-center text-[11px]'
-              )}
-            >
-              {name}
-            </span>
+              name={name}
+              color={colorFor(name)}
+              className="max-w-full wrap-anywhere px-2 text-2xs"
+            />
           ))}
         </div>
       )}
@@ -143,6 +147,7 @@ export function GHEditSectionLabelsColumn({
 
 export function GHEditSectionLabelsPill({
   localLabels,
+  labelColors,
   repoLabels,
   repositoryLabelsUrl,
   isPending,
@@ -151,6 +156,8 @@ export function GHEditSectionLabelsPill({
   onToggle
 }: LabelsPickerProps): React.JSX.Element {
   const t = useTranslate()
+  const colorFor = (name: string): string | undefined =>
+    resolveGitHubLabelColor(name, repoLabels.labelColors, labelColors)
   return (
     <Popover open={popoverOpen} onOpenChange={onPopoverOpenChange}>
       <PopoverTrigger asChild>
@@ -165,7 +172,8 @@ export function GHEditSectionLabelsPill({
             </span>
           ) : (
             localLabels.map((name) => (
-              <span key={name} className="text-[10px] text-muted-foreground">
+              <span key={name} className="inline-flex items-center gap-1 text-3xs text-foreground">
+                <GitHubLabelColorDot color={colorFor(name)} />
                 {name}
               </span>
             ))
@@ -181,6 +189,7 @@ export function GHEditSectionLabelsPill({
         'pill',
         localLabels,
         repoLabels,
+        colorFor,
         repositoryLabelsUrl,
         onPopoverOpenChange,
         onToggle

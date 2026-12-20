@@ -1,4 +1,7 @@
-import type { AgentSessionRunPlacementLaunch } from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
+import {
+  agentSessionRunPlacement,
+  type AgentSessionRunPlacementLaunch
+} from '../../../../shared/agent-session/lifecycle/agent-session-run-placement'
 import { acquiredAccountAcrossLease } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
 /** Pure transitions applied by the store in one durable transaction.
  * Writer admission requires reservation, observed process identity and provider-handle proof at one fence. */
@@ -119,6 +122,15 @@ export function commitAgentSessionProcessIdentity(
     })
   }
   const launch = args.placement ?? { kind: 'direct' as const }
+  // A reattach commits the same relayed run at a later fence; it keeps the fence it launched at.
+  const previous = agentSessionRunPlacement(record)
+  const continued =
+    launch.kind === 'relayed' &&
+    previous?.kind === 'relayed' &&
+    previous.relayId === launch.relayId &&
+    previous.daemon.instance === launch.daemon.instance
+      ? (previous.launchFence ?? previous.fence)
+      : undefined
   return {
     ...withLease(record, {
       ...record.lease,
@@ -127,7 +139,12 @@ export function commitAgentSessionProcessIdentity(
     }),
     lastRunPlacement:
       launch.kind === 'relayed'
-        ? { ...launch, fence: args.fence, agent: args.process }
+        ? {
+            ...launch,
+            fence: args.fence,
+            agent: args.process,
+            ...(continued === undefined ? {} : { launchFence: continued })
+          }
         : { kind: 'direct', fence: args.fence }
   }
 }

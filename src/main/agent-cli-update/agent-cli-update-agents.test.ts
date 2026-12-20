@@ -77,3 +77,56 @@ describe('hermes update plan', () => {
     expect(hermes.plan('0.22.4', realPath)).toEqual({ runnable: false, command })
   })
 })
+
+describe('devin Homebrew cask install', () => {
+  const devin = agentCliUpdateDefinition('devin')
+
+  it('uses the cask release and upgrade command', () => {
+    const path = '/opt/homebrew/Caskroom/devin-cli/3000.1.27/bin/devin'
+    expect(devin.latest('3000.1.27', path)).toEqual({
+      kind: 'homebrew-cask',
+      cask: 'devin-cli'
+    })
+    expect(devin.plan('3000.1.27', path)).toEqual({
+      runnable: false,
+      command: 'brew upgrade --cask devin-cli'
+    })
+  })
+
+  it.each(['/Users/a/.local/bin/devin', '/usr/local/Cellar/devin-cli/1/bin/devin'])(
+    'uses the registry for %s',
+    (path) => {
+      expect(devin.latest('3000.1.27', path)).toEqual({ kind: 'acp-registry', id: 'devin' })
+      expect(devin.plan('3000.1.27', path)).toEqual({
+        runnable: false,
+        command: 'devin update'
+      })
+    }
+  )
+})
+
+describe('desktop-bundled Codex', () => {
+  const codex = agentCliUpdateDefinition('codex')
+
+  it('suppresses standalone offers while keeping the standalone release for verification', () => {
+    const path = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex'
+    expect(codex.latest('0.178.0', path)).toEqual({
+      kind: 'bundled',
+      installed: '0.178.0',
+      release: { kind: 'github', repo: 'openai/codex', tagPrefix: 'rust-v' }
+    })
+    expect(codex.plan('0.178.0', path)).toEqual({
+      runnable: false,
+      command: 'https://chatgpt.com/codex'
+    })
+  })
+
+  it('keeps standalone Codex updates unchanged', () => {
+    const path = '/Users/a/.local/bin/codex'
+    expect(codex.latest('0.178.0', path)).toEqual({
+      kind: 'github',
+      repo: 'openai/codex',
+      tagPrefix: 'rust-v'
+    })
+  })
+})

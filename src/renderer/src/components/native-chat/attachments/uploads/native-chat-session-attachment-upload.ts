@@ -8,6 +8,8 @@ import type { RuntimeStatus } from '../../../../../../shared/remote-runtime/sess
 import { AGENT_SESSION_ATTACHMENTS_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { translate } from '../../../../i18n/i18n'
 import { AGENT_SESSION_WRITE_NOTICE_COPY } from '../../../../../../shared/agent-session/failures/agent-session-write-notice-copy'
+import { useAppStore } from '../../../../store'
+import { isWslHostRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { readRuntimeStatuses } from '../../../../store/slices/runtime-status/views/runtime-status-owner'
 import {
   isRuntimeHostContactRevoked,
@@ -15,23 +17,41 @@ import {
 } from '../../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { nativeChatHostUnreachableNotice } from '../../host-access/native-chat-host-unreachable-notice'
 
+function verifiedReadySnapshotStatus(
+  owner: NativeChatRuntimeSessionAttachmentOwner
+): RuntimeStatus | null {
+  const snapshot = readRuntimeStatuses().get(owner.environmentId)?.snapshot
+  if (
+    !snapshot ||
+    snapshot.retired ||
+    snapshot.verification !== 'verified' ||
+    snapshot.transport !== 'ready' ||
+    snapshot.pairingRevision !== owner.pairingRevision ||
+    !snapshot.status
+  ) {
+    return null
+  }
+  return snapshot.status
+}
+
 /** Check attachment capability and receiving process before uploading; older hosts need an update, never a client-local path. */
 export async function prepareNativeChatSessionAttachmentUpload(
-  owner: NativeChatRuntimeSessionAttachmentOwner
+  owner: NativeChatRuntimeSessionAttachmentOwner,
+  options: { wake?: true } = {}
 ): Promise<
   { ok: true; target: AgentSessionAttachmentUploadTarget } | { ok: false; notice: string }
 > {
-  const verified = cachedNativeChatPasteUploadTarget(owner)
-  if (verified) {
-    return { ok: true, target: verified }
-  }
-  let status: RuntimeStatus
+  let status = verifiedReadySnapshotStatus(owner)
   try {
-    status = await callRuntimeRpc<RuntimeStatus>(
+    status ??= await callRuntimeRpc<RuntimeStatus>(
       { kind: 'environment', environmentId: owner.environmentId },
       'status.get',
       undefined,
-      { timeoutMs: 15_000, expectedEnvironmentPairingRevision: owner.pairingRevision }
+      {
+        timeoutMs: 15_000,
+        expectedEnvironmentPairingRevision: owner.pairingRevision,
+        ...options
+      }
     )
   } catch {
     // Still a failure, never "too old"; the chat says which host it could not reach.
@@ -81,4 +101,15 @@ export function cachedNativeChatPasteUploadTarget(
     expectedEnvironmentPairingRevision: owner.pairingRevision,
     expectedEnvironmentRuntimeId: status.runtimeId
   }
+}
+
+/** A WSL host shown as idle: its next server has a new runtime id, so a cached target is refused. */
+export function nativeChatPasteHostAsleep(environmentId: string): boolean {
+  const { runtimeEnvironments, wslHostStatuses } = useAppStore.getState()
+  const environment = runtimeEnvironments.find((candidate) => candidate.id === environmentId)
+  return (
+    environment !== undefined &&
+    isWslHostRuntimeEnvironment(environment) &&
+    wslHostStatuses[environmentId]?.state === 'idle'
+  )
 }

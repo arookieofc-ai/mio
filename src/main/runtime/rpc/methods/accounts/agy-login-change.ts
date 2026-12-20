@@ -27,7 +27,7 @@ function antigravityMioHomeCatalogFingerprints(): string[] {
 
 /** What agy's own login served: the model lists taken with it, the chats running on it, and the
  *  checks that vouched for it. The catalog of the HOME chats launch with goes once that is known. */
-export function forgetAgyLogin(runtime: MioRuntimeService): void {
+export function forgetAgyLogin(runtime: Pick<MioRuntimeService, 'requireStore'>): void {
   noteAgyLoginChanged()
   const launchHome = sharedAgyLaunchHome(runtime)
   // Mio's homes list with agy's Google login too (Enterprise, the retired server's chats).

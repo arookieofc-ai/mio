@@ -1,9 +1,13 @@
-import type { Ref } from 'react'
-import { AlertCircle, ChevronDown, ChevronUp, Play, Trash2 } from 'lucide-react'
+import { useId, type Ref } from 'react'
+import { AlertCircle, ChevronDown, ChevronUp, Play, Send, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { QueuedMessagesPendingAction } from './use-structured-agent-session-queued-messages'
 import { NativeChatPendingIcon } from './NativeChatPendingIcon'
+import {
+  queueBatchBlockText,
+  type AgentSessionQueueBatchBlock
+} from '../../../../../shared/agent-session/requests/agent-session-queued-message-wire'
 
 export function NativeChatQueueHeader({
   foldRef,
@@ -16,6 +20,7 @@ export function NativeChatQueueHeader({
   expanded,
   listId,
   onToggle,
+  sendAll,
   onClearAll,
   onResume
 }: {
@@ -30,10 +35,15 @@ export function NativeChatQueueHeader({
   expanded: boolean
   listId: string
   onToggle: () => void
+  sendAll?: { block: AgentSessionQueueBatchBlock | undefined; onPress: () => void }
   onClearAll: () => void
   onResume: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const reasonId = useId()
+  const batchPending = queuePending === 'sendAll'
+  const batchReason =
+    sendAll?.block && !batchPending ? queueBatchBlockText(sendAll.block, t) : undefined
   const state = pause
     ? t('components.native-chat.queuedMessages.paused', 'Paused')
     : steersHeld
@@ -45,7 +55,7 @@ export function NativeChatQueueHeader({
     defaultValue_one: '{{count}} queued'
   })
   return (
-    <div data-native-chat-dock-pinned className="flex h-8 items-center gap-1 px-1.5">
+    <div data-native-chat-dock-pinned className="flex min-h-8 flex-wrap items-center gap-1 px-1.5">
       {count === 0 ? (
         // Only agent mail is waiting, drawn in the transcript: nothing to fold here.
         <span className="flex h-6 min-w-0 flex-1 items-center px-1.5 font-medium text-foreground">
@@ -79,6 +89,27 @@ export function NativeChatQueueHeader({
           ) : null}
         </button>
       )}
+      {sendAll ? (
+        <Button
+          type="button"
+          variant="chat-tool"
+          size="xs"
+          className="shrink-0"
+          disabled={Boolean(sendAll.block) || queuePending !== null || steersHeld}
+          aria-describedby={batchReason ? reasonId : undefined}
+          onClick={sendAll.onPress}
+        >
+          <NativeChatPendingIcon pending={batchPending} className="size-3">
+            <Send className="size-3" />
+          </NativeChatPendingIcon>
+          {t('components.native-chat.queuedMessages.sendAll', 'Send all')}
+        </Button>
+      ) : null}
+      {batchReason ? (
+        <p id={reasonId} className="basis-full px-1.5 pb-1.5 text-xs text-muted-foreground">
+          {batchReason}
+        </p>
+      ) : null}
       {pause ? (
         <>
           {/* Each greys during the other: a Resume would send the cards a Clear is deleting. */}

@@ -2,13 +2,13 @@ import { MobileNativeChatQueueFrame } from './MobileNativeChatQueueFrame'
 import { DragReorderList } from '../../../../components/reorder/DragReorderList'
 import type { DragReorderMove } from '../../../../components/reorder/drag-reorder-positions'
 import { useContext, useLayoutEffect, useState, type ReactNode } from 'react'
-import { Pressable, Text, View, type LayoutRectangle } from 'react-native'
-import { ChevronDown, ChevronUp, Pencil, Play, Trash2 } from 'lucide-react-native'
+import { Pressable, Text, type LayoutRectangle } from 'react-native'
+import { ChevronDown, ChevronUp, Pencil, Play, Send, Trash2 } from 'lucide-react-native'
 import { ActionSheetModal } from '../../../../components/sheets/ActionSheetModal'
 import { MobilePendingButton } from '../../../../components/controls/MobilePendingButton'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
-import { useLargeSystemText } from '../../../../theme/use-large-system-text'
+import { MobileQueuedCardHeader } from './MobileQueuedCardHeader'
 import type { MobileQueuedMessageCard } from './mobile-structured-queued-message-cards'
 import type { MobileQueuedHeadLight } from './mobile-queued-head-light'
 import {
@@ -17,7 +17,11 @@ import {
   type MobileQueuedCardActions
 } from './mobile-queued-card-actions'
 import { headSendableQueuedMessageCard } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
-import type { AgentSessionQueuePause } from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
+import {
+  queueBatchBlockText,
+  type AgentSessionQueuePause
+} from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
+import type { QueueBatchControl } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queue-batch'
 import type { MobileQueuedMessageEdit } from './use-mobile-structured-queued-message-controls'
 import type { MobileQueuedMessageInlineEditor } from './mobile-queued-message-edit-draft'
 import { MobileQueuedMessageCardRow } from './MobileQueuedMessageCardRow'
@@ -42,6 +46,7 @@ export type MobileNativeChatQueuedMessagesProps = {
   actions?: MobileQueuedCardActions
   cards?: MobileQueuedMessageCard[]
   onSend?: (messageId: string) => Promise<boolean>
+  sendAll?: QueueBatchControl
   onDelete?: (messageId: string) => Promise<boolean>
   onClearAll?: (messageIds: string[]) => Promise<boolean>
   /** What Delete all deletes and holds, waiting agent mail included; the cards when omitted. */
@@ -68,6 +73,7 @@ export function MobileNativeChatQueuedMessages({
   actions,
   cards,
   onSend,
+  sendAll,
   onDelete,
   onClearAll,
   clearIds: heldIds,
@@ -101,7 +107,6 @@ export function MobileNativeChatQueuedMessages({
     cards?.filter((card) => card.needsAttention).map((card) => card.messageId) ?? []
   const liveKey = `${liveIds.join('\u0000')}\u0001${attentionIds.join('\u0000')}`
   const [seen, setSeen] = useState({ key: liveKey, ids: liveIds, attentionIds })
-  const largeText = useLargeSystemText()
   // The card a failure opened the list for, scrolled into view once its row lays out.
   const [showRowId, setShowRowId] = useState(
     () => cards?.slice(1).find((card) => card.needsAttention)?.messageId ?? null
@@ -165,6 +170,12 @@ export function MobileNativeChatQueuedMessages({
   const showAll = open || cards.length === 1 || editingHidden
   const shownCards = showAll ? cards : cards.slice(0, 1)
   const queueBusy = busyIds.has(QUEUE_KEY)
+  const sendingAll = busyIds.get(QUEUE_KEY) === 'sendAll'
+  const batchReason =
+    sendAll?.block && !sendingAll ? queueBatchBlockText(sendAll.block, t) : undefined
+  // Keep the space above a prompt available for answering it.
+  const batchAction = abovePrompt && batchReason ? undefined : sendAll
+  const hasHeader = Boolean(pause || batchAction)
   // The shortcut's own head, which is waiting agent mail (no card) when that is first in line.
   const headId = headSendableQueuedMessageCard(
     steerOrder ?? cards,
@@ -185,7 +196,6 @@ export function MobileNativeChatQueuedMessages({
   if (menuFor !== null && !menuCard) {
     setMenuFor(null)
   }
-  // A paused queue keeps a header for Resume and Clear all; an unpaused one offers Clear all in each menu.
   const headerActions = pause ? (
     <>
       {onClearAll ? (
@@ -215,6 +225,18 @@ export function MobileNativeChatQueuedMessages({
         onPress={() => void run(QUEUE_KEY, onResume && (() => onResume()), undefined, 'resume')}
       />
     </>
+  ) : batchAction ? (
+    <MobilePendingButton
+      label={t('chat.queuedMessages.sendAll', 'Send all')}
+      accessibilityHint={batchReason}
+      icon={<Send size={12} color={colors.textPrimary} strokeWidth={2} />}
+      style={styles.headerAction}
+      labelStyle={styles.actionLabel}
+      spinnerColor={colors.textPrimary}
+      pending={sendingAll}
+      disabled={Boolean(batchAction.block) || steerHeld || busyIds.size > 0}
+      onPress={() => void run(QUEUE_KEY, batchAction.send, [MOVE_KEY, ...clearIds], 'sendAll')}
+    />
   ) : null
   const hiddenCount = cards.length - 1
   const foldLabel = showAll
@@ -242,7 +264,7 @@ export function MobileNativeChatQueuedMessages({
         steerInterrupts={steerInterrupts}
         // A returned or failed head reads its own caption, not "Queued".
         lead={
-          first && !pause && card.state !== 'returned' && !card.needsAttention
+          first && !hasHeader && card.state !== 'returned' && !card.needsAttention
             ? t('chat.queuedMessages.queuedState', 'Queued')
             : undefined
         }
@@ -255,7 +277,7 @@ export function MobileNativeChatQueuedMessages({
                 count: cards.length
               })
         }
-        divided={!first || pause != null}
+        divided={!first || hasHeader}
         expanded={expandedIds.has(card.messageId)}
         onToggleExpanded={() => toggleExpanded(card.messageId)}
         onSend={() => void run(card.messageId, onSend)}
@@ -274,37 +296,13 @@ export function MobileNativeChatQueuedMessages({
   return (
     <MobileNativeChatQueueFrame editing={editor !== undefined}>
       <MobileNativeChatQueueFrame box editing={editor !== undefined}>
-        {pause ? (
-          <>
-            {/* A polite region, as the app's other notices: React Native has no status role. */}
-            <View
-              testID="queued-header"
-              style={[styles.header, styles.headerPaused]}
-              accessibilityLiveRegion="polite"
-            >
-              <View style={styles.headerLabels}>
-                <Text style={[styles.headerLabel, styles.headerLabelPaused]}>
-                  {t('chat.queuedMessages.pausedState', 'Paused')}
-                </Text>
-                {cards.length > 0 ? (
-                  <>
-                    <Text
-                      style={styles.headerLabel}
-                      importantForAccessibility="no"
-                      accessibilityElementsHidden
-                    >
-                      ·
-                    </Text>
-                    <Text style={styles.headerCount}>{cards.length}</Text>
-                  </>
-                ) : null}
-              </View>
-              {largeText ? null : headerActions}
-            </View>
-            {largeText ? (
-              <View style={[styles.headerActionsLine, styles.headerPaused]}>{headerActions}</View>
-            ) : null}
-          </>
+        {hasHeader ? (
+          <MobileQueuedCardHeader
+            count={cards.length}
+            paused={Boolean(pause)}
+            actions={headerActions}
+            notice={batchReason}
+          />
         ) : null}
         <MobileQueuedMessageScrollList
           messageIds={messageIds}

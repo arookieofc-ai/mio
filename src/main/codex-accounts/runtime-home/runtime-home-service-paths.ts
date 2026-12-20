@@ -1,12 +1,5 @@
-import {
-  lstatSync,
-  mkdirSync,
-  readlinkSync,
-  renameSync,
-  rmdirSync,
-  symlinkSync,
-  unlinkSync
-} from 'node:fs'
+import { mkdirSync } from 'node:fs'
+import { lstat, mkdir, readlink, rename, rmdir, symlink, unlink } from 'node:fs/promises'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import {
@@ -79,46 +72,49 @@ export abstract class CodexRuntimeHomePaths extends CodexRuntimeHomeState {
     return join(getAppEnvironment().getPath('userData'), 'codex-accounts')
   }
 
-  protected repointLegacyActiveHomePointer(activeHomePath: string, runtimeHomePath: string): void {
-    if (this.activeHomeAlreadyPointsToRuntimeHome(activeHomePath, runtimeHomePath)) {
+  protected async repointLegacyActiveHomePointer(
+    activeHomePath: string,
+    runtimeHomePath: string
+  ): Promise<void> {
+    if (await this.activeHomeAlreadyPointsToRuntimeHome(activeHomePath, runtimeHomePath)) {
       return
     }
-    if (!this.legacyActiveHomeLinkIsReplaceable(activeHomePath)) {
+    if (!(await this.legacyActiveHomeLinkIsReplaceable(activeHomePath))) {
       return
     }
 
-    mkdirSync(runtimeHomePath, { recursive: true })
-    mkdirSync(dirname(activeHomePath), { recursive: true })
+    await mkdir(runtimeHomePath, { recursive: true })
+    await mkdir(dirname(activeHomePath), { recursive: true })
     const nextLinkPath = `${activeHomePath}.next-${process.pid}-${Date.now()}`
-    this.removeLegacyActiveHomeLinkIfOwned(nextLinkPath)
+    await this.removeLegacyActiveHomeLinkIfOwned(nextLinkPath)
     try {
-      symlinkSync(
+      await symlink(
         runtimeHomePath,
         nextLinkPath,
-        process.platform === 'win32' && lstatSync(runtimeHomePath).isDirectory()
+        process.platform === 'win32' && (await lstat(runtimeHomePath)).isDirectory()
           ? 'junction'
           : undefined
       )
       try {
-        renameSync(nextLinkPath, activeHomePath)
+        await rename(nextLinkPath, activeHomePath)
       } catch (error) {
-        if (!this.legacyActiveHomeLinkIsReplaceable(activeHomePath)) {
+        if (!(await this.legacyActiveHomeLinkIsReplaceable(activeHomePath))) {
           throw error
         }
-        this.removeLegacyActiveHomeLinkIfOwned(activeHomePath)
-        renameSync(nextLinkPath, activeHomePath)
+        await this.removeLegacyActiveHomeLinkIfOwned(activeHomePath)
+        await rename(nextLinkPath, activeHomePath)
       }
     } finally {
-      this.removeLegacyActiveHomeLinkIfOwned(nextLinkPath)
+      await this.removeLegacyActiveHomeLinkIfOwned(nextLinkPath)
     }
   }
 
-  protected activeHomeAlreadyPointsToRuntimeHome(
+  protected async activeHomeAlreadyPointsToRuntimeHome(
     activeHomePath: string,
     runtimeHomePath: string
-  ): boolean {
+  ): Promise<boolean> {
     try {
-      return this.linkTargetsMatch(readlinkSync(activeHomePath), activeHomePath, runtimeHomePath)
+      return this.linkTargetsMatch(await readlink(activeHomePath), activeHomePath, runtimeHomePath)
     } catch {
       return false
     }
@@ -135,43 +131,43 @@ export abstract class CodexRuntimeHomePaths extends CodexRuntimeHomeState {
     return resolvedLinkTarget === resolve(expectedTargetPath)
   }
 
-  protected legacyActiveHomeLinkIsReplaceable(activeHomePath: string): boolean {
+  protected async legacyActiveHomeLinkIsReplaceable(activeHomePath: string): Promise<boolean> {
     try {
-      const stat = lstatSync(activeHomePath)
-      return stat.isSymbolicLink() || this.isWindowsReadableLink(activeHomePath)
+      const stat = await lstat(activeHomePath)
+      return stat.isSymbolicLink() || (await this.isWindowsReadableLink(activeHomePath))
     } catch {
       return true
     }
   }
 
-  protected legacyActiveHomePathExists(activeHomePath: string): boolean {
+  protected async legacyActiveHomePathExists(activeHomePath: string): Promise<boolean> {
     try {
-      lstatSync(activeHomePath)
+      await lstat(activeHomePath)
       return true
     } catch {
       return false
     }
   }
 
-  protected removeLegacyActiveHomeLinkIfOwned(activeHomePath: string): void {
+  protected async removeLegacyActiveHomeLinkIfOwned(activeHomePath: string): Promise<void> {
     try {
-      const stat = lstatSync(activeHomePath)
+      const stat = await lstat(activeHomePath)
       if (stat.isSymbolicLink()) {
-        unlinkSync(activeHomePath)
-      } else if (this.isWindowsReadableLink(activeHomePath)) {
-        rmdirSync(activeHomePath)
+        await unlink(activeHomePath)
+      } else if (await this.isWindowsReadableLink(activeHomePath)) {
+        await rmdir(activeHomePath)
       }
     } catch {
       // Missing or inaccessible temporary links are handled by the caller.
     }
   }
 
-  protected isWindowsReadableLink(targetPath: string): boolean {
+  protected async isWindowsReadableLink(targetPath: string): Promise<boolean> {
     if (process.platform !== 'win32') {
       return false
     }
     try {
-      readlinkSync(targetPath)
+      await readlink(targetPath)
       return true
     } catch {
       return false

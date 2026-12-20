@@ -1,3 +1,7 @@
+import {
+  liveInputNotDelivered,
+  refuseLiveInput
+} from '../providers/structured-agent-session-dispatch-input'
 // Commit pending/settlement around an external provider call so concurrent sends remain acceptable.
 
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
@@ -42,11 +46,11 @@ export type StructuredAgentSessionPendingHandover = {
  * Pending before dispatch makes crash delivery uncertain, never provably unwritten. */
 export async function beginSubmissionHandover(
   ctx: AgentSessionHandoverContext,
-  submission: AgentJournalSubmission,
+  submission: AgentJournalSubmission & { liveTurnId?: string },
   stillCurrent: () => boolean,
   isBound: () => boolean
 ): Promise<StructuredAgentSessionPendingHandover | null> {
-  const { clientMessageId } = submission
+  const { clientMessageId, liveTurnId } = submission
   const body = await ctx.journal.reads.itemBody(agentJournalSubmissionKey(clientMessageId))
   if (body?.kind !== 'message') {
     await ctx.journal.resolveDispatch({
@@ -143,7 +147,7 @@ export async function beginSubmissionHandover(
                 : ownsChild()
                   ? await dispatchSafely(
                       ctx,
-                      clientMessageId,
+                      submission,
                       outgoing(),
                       requestedAt,
                       submission.options,
@@ -158,9 +162,9 @@ export async function beginSubmissionHandover(
               if (!(error instanceof StructuredAgentSessionInputNotAdmitted)) {
                 throw error
               }
-              if (error.outcome) {
+              if (error.outcome || liveTurnId !== undefined) {
                 unwritten = true
-                outcome = error.outcome
+                outcome = error.outcome ?? liveInputNotDelivered()
                 break
               }
               if (!ctx.continueInput) {
@@ -238,7 +242,7 @@ export async function beginSubmissionHandover(
 /** Adapter throws may be lost replies; never resend. Only explicit rejection proves non-delivery. */
 async function dispatchSafely(
   ctx: AgentSessionHandoverContext,
-  clientMessageId: string,
+  { clientMessageId, liveTurnId }: { clientMessageId: string; liveTurnId?: string },
   body: AgentJournalMessageItem,
   requestedAt: number,
   executionOptions: AgentSessionExecutionOptions | undefined,
@@ -252,13 +256,21 @@ async function dispatchSafely(
     const outcome = await ctx.adapter.dispatch({
       sessionId: ctx.sessionId,
       clientMessageId,
+      ...(liveTurnId !== undefined ? { liveTurnId } : {}),
       body,
       ...(executionOptions ? { executionOptions } : {}),
       ...(signal ? { signal } : {}),
       ...(admitFreshInput
         ? {
-            admitFreshInput: (enqueue, _signal, kind) =>
-              admitFreshInput(enqueue, signal, prepare, kind)
+            admitFreshInput: (enqueue, _signal, kind) => {
+              const pending = admitFreshInput(enqueue, signal, prepare, kind)
+              if (liveTurnId === undefined) {
+                return pending
+              }
+              return pending.then((result) =>
+                result.kind === 'acquire' ? refuseLiveInput() : result
+              )
+            }
           }
         : {}),
       isCurrent,

@@ -38,8 +38,11 @@ export function useEditorHeaderReloadControls(
     () =>
       onReloadFromDisk?.({
         announce: setStatus,
-        // The header's panel also holds this tab's conflict banner.
-        focusScope: headerRef.current?.parentElement ?? null
+        // A docked toolbar and its conflict banner share the tab group.
+        focusScope:
+          headerRef.current?.closest<HTMLElement>('[data-editor-tab-group]') ??
+          headerRef.current?.parentElement ??
+          null
       }),
     [headerRef, onReloadFromDisk]
   )

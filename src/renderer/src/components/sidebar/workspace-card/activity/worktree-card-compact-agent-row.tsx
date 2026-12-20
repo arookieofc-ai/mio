@@ -29,6 +29,7 @@ import type { ProgramStatusPresentation } from '../../../../../../shared/program
 import { resolveRowProgramStatus } from '@/lib/program-status/agent-row-presentation'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { TextTooltip } from '@/components/ui/tooltip'
+import { useAgentRowMenuTrigger } from '../../workspace-actions/context-menu/agent-row-menu-target'
 
 function getCompactAgentPrimary(
   agent: DashboardAgentRowData,
@@ -168,6 +169,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     },
     [agent, onActivate]
   )
+  const menuTrigger = useAgentRowMenuTrigger(agent, sendTargetStatus)
   const sendTargetRow = useAgentSendTargetRow(agent.paneKey, sendTargetStatus, onSendTargetClick)
   const timestamp = shortTime ? (
     <span
@@ -311,6 +313,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
         onPointerDown={(e) => e.stopPropagation()}
         onDragStart={(e) => e.stopPropagation()}
         data-workspace-agent-row=""
+        {...menuTrigger}
         data-focused-agent-pane={highlighted ? 'true' : undefined}
         data-current={view?.current ? 'true' : undefined}
         aria-current={view?.current ? 'true' : undefined}

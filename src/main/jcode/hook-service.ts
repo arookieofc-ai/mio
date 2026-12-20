@@ -8,8 +8,10 @@ import type {
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { buildWindowsAgentHookPostCommand } from '../agent-hooks/installation/commands/windows-agent-hook-post-command'
 import { createManagedCommandMatcher } from '../agent-hooks/installation/commands/managed-hook-command-matching'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import { buildPosixAgentHookPostCommand } from '../agent-hooks/installation/scripts/hook-post-command'
 import {
   readTextFileRemote,
@@ -177,7 +179,7 @@ export class JcodeHookService {
         detail: 'Could not parse jcode config.toml [hooks] table'
       }
     }
-    writeManagedScript(scriptPath, getManagedScript())
+    await restoreManagedScript(scriptPath, getManagedScript())
     const content = await readConfigContent(configPath)
     const edited = applyJcodeManagedHooks(
       content,

@@ -9,6 +9,23 @@ import {
 } from '../../../../../shared/agent-session/view/structured-agent-session-queued-cards'
 import type { StructuredAgentSessionPendingSend } from '../session/structured/delivery/structured-agent-session-pending-sends'
 
+/** A lost reply stays unknown until the host records its ID as a row or card. */
+export function unconfirmedSendAwaitsHost(
+  pending: readonly StructuredAgentSessionPendingSend[],
+  queuedMessages: readonly AgentSessionQueuedMessage[] | null,
+  submissions: readonly AgentJournalSubmission[]
+): boolean {
+  const unconfirmed = pending.filter((entry) => entry.phase === 'unconfirmed')
+  if (unconfirmed.length === 0) {
+    return false
+  }
+  const recorded = new Set([
+    ...submissions.map((submission) => submission.clientMessageId),
+    ...(queuedMessages ?? []).map((message) => message.messageId)
+  ])
+  return unconfirmed.some((entry) => !recorded.has(entry.clientMessageId))
+}
+
 export function sendingQueuedMessageCards(
   entries: readonly StructuredAgentSessionPendingSend[],
   chatAgent?: string

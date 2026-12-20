@@ -306,7 +306,7 @@ function readContextUsage(db: Database.Database, prefix: Prefix): AgentSessionCo
 export function readJournalSqlGoalRows(db: Database.Database, prefix: Prefix) {
   const row = db
     .prepare(`SELECT payload_json FROM journal_items INDEXED BY journal_items_goal_transition
-    WHERE session_id=? AND epoch=? AND hidden=0 AND goal_transition=1
+    WHERE session_id=+? AND epoch=+? AND hidden=0 AND goal_transition=1
     ORDER BY sequence DESC, ordinal ASC LIMIT 1`)
     .get(...prefix)
   return row ? [readJournalStoredItem(db, prefix, row.payload_json)] : []

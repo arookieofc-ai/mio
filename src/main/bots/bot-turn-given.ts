@@ -29,6 +29,8 @@ export type BotTurnGiven = BotTurnSkills & {
   /** MEMORY.md when the running turn started; null: unchecked, so nothing it holds is the turn's. */
   memoryAtStart: string | null
   receiptAtStart: BotTurnMemorySnapshot | null
+  /** True once a turn carrying first-run rules was actually taken in this conversation. */
+  firstRunRulesGiven: boolean
   /** The journal read through at the last turn end; null before the first. */
   scannedThrough: number | null
   /** Mio's Tools and Rules: the host's now, and what the agent holds. */
@@ -58,6 +60,7 @@ export function launchedBotTurnGiven(launch: {
     memoryRecord: launch.memoryRecord,
     memoryAtStart: null,
     receiptAtStart: null,
+    firstRunRulesGiven: false,
     scannedThrough: null,
     skillsNow: null,
     skills: fingerprint(null),

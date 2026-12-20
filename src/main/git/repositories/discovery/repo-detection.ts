@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { normalizeRuntimePathSeparators } from '../../../../shared/file-access/cross-platform-path'
 import {
@@ -6,16 +6,10 @@ import {
   parseWslUncPath,
   toWindowsWslPath
 } from '../../../../shared/file-access/wsl-paths'
-import { scanGitMarkerSync } from './repo-git-marker-scan'
-import { resolveRealPathSync } from '../../../../shared/file-access/real-path-sync'
+import { scanGitMarkerAsync } from './repo-git-marker-scan'
 import { extractExecError } from '../../command-runner/process-capture/exec-error'
 import { localGitRuntimeDistro } from '../../command-runner/host-routing/local-git-runtime-route'
-import {
-  gitRepoOutput,
-  runGitRepoCommands,
-  runGitRepoCommandsSync,
-  type GitRepoCommands
-} from './repo-detection-command'
+import { runGitRepoOutput } from './repo-detection-command'
 
 type GitRepoProbeResult = 'repo' | 'not-repo' | 'indeterminate'
 type GitRepoProbe = {
@@ -40,20 +34,27 @@ export type GitRepoRegistrationInfo = GitRepoAccess & {
 
 let warnedMarkerFallbackThisSession = false
 
-function* inspectGitRepoAccessCommands(path: string): GitRepoCommands<GitRepoAccess> {
+async function isDirectoryAsync(path: string): Promise<boolean> {
   try {
-    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
-      return { isRepo: false }
-    }
+    return (await stat(path)).isDirectory()
   } catch {
+    return false
+  }
+}
+
+export async function inspectGitRepoAccessAsync(path: string): Promise<GitRepoAccess> {
+  if (!(await isDirectoryAsync(path))) {
     return { isRepo: false }
   }
 
-  const probe = yield* probeGitRepo(path)
-  return { isRepo: isGitRepoFromProbe(path, probe), ownershipError: probe.ownershipError }
+  const probe = await probeGitRepo(path)
+  return { isRepo: await isGitRepoFromProbe(path, probe), ownershipError: probe.ownershipError }
 }
 
-function isGitRepoFromProbe(path: string, { result, ownershipError }: GitRepoProbe): boolean {
+async function isGitRepoFromProbe(
+  path: string,
+  { result, ownershipError }: GitRepoProbe
+): Promise<boolean> {
   if (result === 'repo') {
     return true
   }
@@ -62,7 +63,7 @@ function isGitRepoFromProbe(path: string, { result, ownershipError }: GitRepoPro
     return false
   }
 
-  const markerScan = scanGitMarkerSync(path)
+  const markerScan = await scanGitMarkerAsync(path)
   if (markerScan.status === 'valid' && !warnedMarkerFallbackThisSession) {
     warnedMarkerFallbackThisSession = true
     console.warn('[isGitRepo] git rev-parse could not confirm repo; accepted via .git marker', {
@@ -73,10 +74,10 @@ function isGitRepoFromProbe(path: string, { result, ownershipError }: GitRepoPro
 }
 
 /** Only a clean pair of negative Git answers is a definitive non-repo. */
-function* probeGitRepo(path: string, includeLocation = false): GitRepoCommands<GitRepoProbe> {
+async function probeGitRepo(path: string, includeLocation = false): Promise<GitRepoProbe> {
   try {
     const records = readGitPathOutput(
-      yield* gitRepoOutput(
+      await runGitRepoOutput(
         [
           'rev-parse',
           '--is-inside-work-tree',
@@ -95,7 +96,7 @@ function* probeGitRepo(path: string, includeLocation = false): GitRepoCommands<G
           : 'indeterminate'
     const location =
       includeLocation && insideWorkTree === 'true' && records.length !== 4
-        ? yield* readGitRepoDirectories(path)
+        ? await readGitRepoDirectories(path)
         : { gitDir, commonDir }
     return { result, insideWorkTree: insideWorkTree === 'true', ...location }
   } catch (error) {
@@ -115,24 +116,20 @@ function readGitOwnershipError(path: string, error: unknown): string | undefined
   return message.includes('git config --global --add safe.directory') ? `Git ${message}` : undefined
 }
 
-function* inspectGitRepoForRegistrationCommands(
+export async function inspectGitRepoForRegistrationAsync(
   path: string
-): GitRepoCommands<GitRepoRegistrationInfo> {
-  try {
-    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
-      return { isRepo: false, rootPath: path, mainRepoPath: null }
-    }
-  } catch {
+): Promise<GitRepoRegistrationInfo> {
+  if (!(await isDirectoryAsync(path))) {
     return { isRepo: false, rootPath: path, mainRepoPath: null }
   }
-  const probe = yield* probeGitRepo(path)
-  const isRepo = isGitRepoFromProbe(path, probe)
+  const probe = await probeGitRepo(path)
+  const isRepo = await isGitRepoFromProbe(path, probe)
   let rootPath = path
   let mainRepoPath: string | null = null
   if (isRepo && probe.insideWorkTree) {
     try {
       const records = readGitPathOutput(
-        yield* gitRepoOutput(
+        await runGitRepoOutput(
           [
             'rev-parse',
             '--is-inside-work-tree',
@@ -151,42 +148,45 @@ function* inspectGitRepoForRegistrationCommands(
             ? { toplevel, gitDir, commonDir }
             : {
                 toplevel: readGitPathOutput(
-                  yield* gitRepoOutput(['rev-parse', '--show-toplevel'], { cwd: path })
+                  await runGitRepoOutput(['rev-parse', '--show-toplevel'], { cwd: path })
                 ),
-                ...(yield* readGitRepoDirectories(path))
+                ...(await readGitRepoDirectories(path))
               }
         if (location.toplevel) {
           rootPath = normalizeGitRepoRootForInputPath(path, location.toplevel)
-          const mainCheckout = mainRepoPathFromProbe(path, {
+          const mainCheckout = await mainRepoPathFromProbe(path, {
             result: 'repo',
             insideWorkTree: true,
             ...location
           })
-          mainRepoPath = mainCheckout ? yield* getGitRepoRootCommands(mainCheckout) : null
+          mainRepoPath = mainCheckout ? await getGitRepoRootAsync(mainCheckout) : null
         } else {
-          rootPath = rootPathFromMarker(path)
+          rootPath = await rootPathFromMarker(path)
         }
       } else {
-        rootPath = rootPathFromMarker(path)
+        rootPath = await rootPathFromMarker(path)
       }
     } catch {
-      rootPath = rootPathFromMarker(path)
+      rootPath = await rootPathFromMarker(path)
     }
   } else if (isRepo) {
-    rootPath = rootPathFromMarker(path)
+    rootPath = await rootPathFromMarker(path)
   }
   return { isRepo, ownershipError: probe.ownershipError, rootPath, mainRepoPath }
 }
 
-function* getGitRepoRootCommands(path: string): GitRepoCommands<string> {
+export async function getGitRepoRootAsync(path: string): Promise<string> {
   try {
-    if (!statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+    if (!(await isDirectoryAsync(path))) {
       return path
     }
     // A bare repo has no toplevel; keep its marker fallback separate from the boolean probes.
-    const output = yield* gitRepoOutput(['rev-parse', '--is-inside-work-tree', '--show-toplevel'], {
-      cwd: path
-    })
+    const output = await runGitRepoOutput(
+      ['rev-parse', '--is-inside-work-tree', '--show-toplevel'],
+      {
+        cwd: path
+      }
+    )
     const firstNewline = output.indexOf('\n')
     if (firstNewline !== -1 && output.slice(0, firstNewline).trim() === 'true') {
       const toplevel = readGitPathOutput(output.slice(firstNewline + 1))
@@ -202,38 +202,44 @@ function readGitPathOutput(output: string): string {
   return output.endsWith('\n') ? output.slice(0, -1) : output
 }
 
-function* readGitRepoDirectories(
+async function readGitRepoDirectories(
   path: string
-): GitRepoCommands<Pick<GitRepoProbe, 'gitDir' | 'commonDir'>> {
+): Promise<Pick<GitRepoProbe, 'gitDir' | 'commonDir'>> {
+  const [gitDirOutput, commonDirOutput] = await Promise.all([
+    runGitRepoOutput(['rev-parse', '--git-dir'], { cwd: path }),
+    runGitRepoOutput(['rev-parse', '--git-common-dir'], { cwd: path })
+  ])
   return {
-    gitDir: readGitPathOutput(yield* gitRepoOutput(['rev-parse', '--git-dir'], { cwd: path })),
-    commonDir: readGitPathOutput(
-      yield* gitRepoOutput(['rev-parse', '--git-common-dir'], { cwd: path })
-    )
+    gitDir: readGitPathOutput(gitDirOutput),
+    commonDir: readGitPathOutput(commonDirOutput)
   }
 }
 
-function rootPathFromMarker(path: string): string {
-  const markerScan = scanGitMarkerSync(path)
+async function rootPathFromMarker(path: string): Promise<string> {
+  const markerScan = await scanGitMarkerAsync(path)
   if (markerScan.status === 'valid') {
     return normalizeGitRepoRootForInputPath(path, markerScan.rootPath)
   }
   return path
 }
 
-function canonicalizeGitDirPath(path: string): string {
-  return resolveRealPathSync(path) ?? path
+async function canonicalizeGitDirPath(path: string): Promise<string> {
+  try {
+    return await realpath(path)
+  } catch {
+    return path
+  }
 }
 
-function mainRepoPathFromProbe(path: string, probe: GitRepoProbe): string | null {
+async function mainRepoPathFromProbe(path: string, probe: GitRepoProbe): Promise<string | null> {
   if (!probe.insideWorkTree || !probe.gitDir || !probe.commonDir) {
     return null
   }
-  const absoluteCommonDir = canonicalizeGitDirPath(resolve(path, probe.commonDir))
-  if (
-    canonicalizeGitDirPath(resolve(path, probe.gitDir)) === absoluteCommonDir ||
-    basename(absoluteCommonDir) !== '.git'
-  ) {
+  const [absoluteCommonDir, absoluteGitDir] = await Promise.all([
+    canonicalizeGitDirPath(resolve(path, probe.commonDir)),
+    canonicalizeGitDirPath(resolve(path, probe.gitDir))
+  ])
+  if (absoluteGitDir === absoluteCommonDir || basename(absoluteCommonDir) !== '.git') {
     return null
   }
   return dirname(absoluteCommonDir)
@@ -247,20 +253,4 @@ export function normalizeGitRepoRootForInputPath(inputPath: string, rootPath: st
   }
   // Why: on POSIX a backslash is a filename character, and git already reports `/` separators.
   return process.platform === 'win32' ? normalizeRuntimePathSeparators(rootPath) : rootPath
-}
-
-export function isGitRepo(path: string): boolean {
-  return runGitRepoCommandsSync(inspectGitRepoAccessCommands(path)).isRepo
-}
-
-export function inspectGitRepoAccessAsync(path: string): Promise<GitRepoAccess> {
-  return runGitRepoCommands(inspectGitRepoAccessCommands(path))
-}
-
-export function inspectGitRepoForRegistrationAsync(path: string): Promise<GitRepoRegistrationInfo> {
-  return runGitRepoCommands(inspectGitRepoForRegistrationCommands(path))
-}
-
-export function getGitRepoRootAsync(path: string): Promise<string> {
-  return runGitRepoCommands(getGitRepoRootCommands(path))
 }

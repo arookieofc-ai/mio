@@ -7,6 +7,7 @@ export type JournalContinuationLaunch = { runtimeFence: number; launchFence: num
 
 export type JournalSendAdmission = {
   input: JournalSubmissionInput
+  optionsAgent?: string
   fromPerson: boolean
   fromAgent: boolean
   deliveryMode: 'queue' | 'steer'

@@ -1,3 +1,4 @@
+import { terminalViewMountTabIds } from '../workspace-mounting/terminal-provider-probe-holds'
 import { useAnyBrowserGuestNeedsPaint } from '../../browser-pane/host-guest/retention/browser-guest-paint-retention'
 import { WorktreeSplitSurface } from './TerminalWorktreeSplitSurface'
 import { selectParkedEquivalentMountTabIds } from '../workspace-mounting/startup-terminal-tab-hold'
@@ -16,6 +17,7 @@ export function TerminalSplitWorkspaceSurfaces({
     activityTerminalPortals,
     anyMountedWorktreeHasLayout,
     backgroundMountTabIdsByWorktreeRef,
+    probeHoldsByWorktreeRef,
     effectiveActiveLayout,
     effectiveParkedTerminalWorktreeIds,
     forceParkedTerminalWorktreeIds,
@@ -73,9 +75,11 @@ export function TerminalSplitWorkspaceSurfaces({
               shouldColdParkTerminalPanes={shouldColdParkTerminalPanes}
               isForceParked={forceParkedTerminalWorktreeIds.has(workspace.id)}
               activityTerminalPortals={activityTerminalPortals}
-              backgroundMountTabIds={
-                backgroundMountTabIdsByWorktreeRef.current.get(workspace.id) ?? null
-              }
+              backgroundMountTabIds={terminalViewMountTabIds(
+                probeHoldsByWorktreeRef.current,
+                backgroundMountTabIdsByWorktreeRef.current,
+                workspace.id
+              )}
               hasPendingBackgroundMounts={hasPendingBackgroundMounts(
                 backgroundMountTabIdsByWorktreeRef.current.get(workspace.id) ?? null
               )}

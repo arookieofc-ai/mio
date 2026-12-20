@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
 import type { AcpStructuredSession } from '../session/acp-structured-session-contract'
 import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import { acpSteerCommandText } from '../../../shared/agent-session/requests/acp-command-text'
@@ -15,6 +16,15 @@ import type {
   AcpStructuredTurnsDeps,
   AcpTurnSend
 } from './acp-turn-dispatch-contract'
+
+function undelivered() {
+  return agentSessionFailureFact('notDelivered', { neverReachedAgent: true })
+}
+
+/** A /model prompt cancels the running prompt and takes its steering slot. */
+export function refuseLiveModelCommand(): never {
+  throw new AgentSessionOptionRejectedError('notDelivered', 'optionRejected', undelivered())
+}
 
 export function acpSteerCommand(session: AcpStructuredSession, body: AgentJournalMessageItem) {
   const { options, connection } = session
@@ -59,7 +69,7 @@ export class AcpPendingSteers {
   constructor(
     private readonly deps: Pick<
       AcpStructuredTurnsDeps,
-      'connection' | 'steeringSessionId' | 'settle' | 'agentName'
+      'connection' | 'steeringSessionId' | 'settle' | 'agentName' | 'lane'
     >,
     private readonly turns: {
       /** A prompt runs, or a model command owns the prompt slot. */
@@ -86,8 +96,23 @@ export class AcpPendingSteers {
   }
 
   advance(): void {
-    const next = this.queue[0]
-    if (!next || this.inFlight || this.ended) {
+    if (this.inFlight || this.ended) {
+      return
+    }
+    let next = this.queue[0]
+    // Only an interrupt-only provider intentionally starts a prompt after ending the named turn.
+    while (
+      next &&
+      next.send.liveTurnId !== undefined &&
+      (this.turns.busy()
+        ? next.send.liveTurnId !== this.deps.lane.openTurnId
+        : next.mode !== 'cancel')
+    ) {
+      this.queue.shift()
+      this.reject(next.send.clientMessageId, undelivered())
+      next = this.queue[0]
+    }
+    if (!next) {
       return
     }
     if (!this.turns.busy()) {
@@ -189,6 +214,8 @@ export class AcpPendingSteers {
     } else if (outcome === 'unknown') {
       // Resending could deliver it twice.
       this.unknown(clientMessageId, 'ACP steering reply was lost')
+    } else if (send.liveTurnId !== undefined) {
+      this.reject(clientMessageId, undelivered())
     } else if (stop !== this.stopped) {
       this.reject(
         clientMessageId,

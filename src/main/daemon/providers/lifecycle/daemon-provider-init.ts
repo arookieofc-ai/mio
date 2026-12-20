@@ -1,4 +1,3 @@
-import { daemonDiedRespawnMessage } from '../../launch/daemon-exit-record'
 import { getLocalPtyProvider } from '../../../ipc/pty/provider/registry'
 import { rebindLocalProviderListeners } from '../../../ipc/pty/provider/listener-lifecycle'
 import {
@@ -13,8 +12,7 @@ import {
 import { pruneOldDaemonHosts } from '../../executable-host/windows/daemon-host-prune'
 import {
   cleanupFailedDaemonAdoption,
-  releaseDaemonAdoptionLease,
-  takeDaemonAdoptionLeaseRelease
+  releaseDaemonAdoptionLease
 } from '../../launch/daemon-endpoint-adoption'
 import { createLegacyDaemonAdapters } from '../routing/daemon-legacy-adapters'
 import {
@@ -27,7 +25,6 @@ import {
   resolveStaleDaemonRecycleVersion
 } from '../../launch/daemon-launch-paths'
 import {
-  attributeNextDaemonReplacement,
   createOutOfProcessLauncher,
   type DaemonLaunchPolicy
 } from '../../launch/daemon-out-of-process-launcher'
@@ -36,12 +33,10 @@ import { installDaemonProvider } from './daemon-provider-state'
 import { DegradedDaemonPtyProvider } from '../routing/degraded-daemon-pty-provider'
 import { trackDaemonAdopted } from '../../observability/daemon-adoption-telemetry-event'
 import { readDaemonPidRecord } from '../../endpoint/identity/daemon-endpoint-incarnation'
-import { trackDaemonRetired } from '../../observability/daemon-lifecycle-event'
 import { getMacDaemonTccAttributionHealth } from '../../permissions/daemon-tcc-attribution'
 import { DaemonPtyAdapter } from '../adapter/daemon-pty-adapter'
-import type { DaemonRespawnReason } from '../adapter/daemon-pty-adapter-options'
 import { DaemonPtyRouter } from '../routing/daemon-pty-router'
-import { isDaemonRestartInFlight } from './daemon-restart-state'
+import { createDaemonAdapterRespawnHandler } from './daemon-adapter-respawn'
 import { DaemonSpawner, getDaemonPidPath } from '../../launch/daemon-spawner'
 import { clearSeveredDaemon, installSeveredDaemonController } from './daemon-host-image-state'
 import {
@@ -110,22 +105,7 @@ export async function initDaemonPtyProvider(
     runtimeDir,
     packagedAppVersion: newSpawner.staleDaemonRecycleVersion,
     historyPath: getHistoryDir(),
-    respawn: async (reason: DaemonRespawnReason) => {
-      // A wedged daemon can look dead here; launch reports the proven replacement cause after recovery.
-      if (reason === 'daemon_died') {
-        console.warn(daemonDiedRespawnMessage())
-        // Synthetic exits during manual restart must not enter the crash bucket.
-        if (!isDaemonRestartInFlight()) {
-          trackDaemonRetired('died_respawn')
-        }
-      } else {
-        // Must reach the launcher below without an await in between; see the consume site.
-        attributeNextDaemonReplacement(reason)
-      }
-      newSpawner.resetHandle()
-      await newSpawner.ensureRunning()
-      return takeDaemonAdoptionLeaseRelease(newSpawner.getHandle())
-    }
+    respawn: createDaemonAdapterRespawnHandler(newSpawner)
   })
   let legacyAdapters: DaemonPtyAdapter[] = []
   let routedAdapter: DaemonProvider = newAdapter

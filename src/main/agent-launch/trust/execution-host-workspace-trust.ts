@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { markQoderWorkspaceTrusted } from '../../qoder/workspace-trust'
@@ -35,7 +35,7 @@ export type WorkspaceTrustHost = {
   guestWorkspacePath?: string
   /** KIMI_CODE_HOME for the launched Kimi; unset means `<agentHome>/.kimi-code`. */
   kimiHome?: string
-  /** The launched agent's env, for agents whose config root an env var moves (Qwen). */
+  /** The launched agent's env, for agents whose config root an env var moves (Copilot, Qoder, Qwen). */
   agentEnv?: Record<string, string | undefined>
   deadlineMs: number
 }
@@ -78,22 +78,26 @@ export const AGENT_TRUST_KEYED_BY_START_FOLDER: Record<AgentTrustPreset, boolean
 
 // Claude stores resolved paths; resolve also collapses .. when realpath fails.
 // Why: host realpath cannot cross into the guest and stalls on unreachable shares.
-function withResolvedForm(path: string): string[] {
+async function withResolvedForm(path: string): Promise<string[]> {
   const resolved = [path, resolve(path)]
   if (parseWslUncPath(path)) {
     return resolved
   }
   try {
-    return [...resolved, realpathSync.native(path)]
+    return [...resolved, await realpath(path)]
   } catch {
     return resolved
   }
 }
 
 /** Compare raw and resolved forms because writers store realpaths. */
-function wouldTrustAHome(storedPath: string, homes: readonly string[]): boolean {
-  const homeForms = homes.flatMap(withResolvedForm)
-  return withResolvedForm(storedPath).some((form) => isTooBroadToPreTrust(form, homeForms))
+async function wouldTrustAHome(storedPath: string, homes: readonly string[]): Promise<boolean> {
+  const [homeFormLists, storedForms] = await Promise.all([
+    Promise.all(homes.map(withResolvedForm)),
+    withResolvedForm(storedPath)
+  ])
+  const homeForms = homeFormLists.flat()
+  return storedForms.some((form) => isTooBroadToPreTrust(form, homeForms))
 }
 
 async function writePreset(
@@ -116,9 +120,9 @@ async function writePreset(
     case 'copilot':
       return markCopilotFolderTrusted(storedPath, host.agentHome, host.agentEnv)
     case 'qoder-cn':
-      return markQoderWorkspaceTrusted(storedPath, host.agentHome, '.qoder-cn')
+      return markQoderWorkspaceTrusted(storedPath, host.agentEnv ?? {}, host.agentHome, '.qoder-cn')
     case 'qoder':
-      return markQoderWorkspaceTrusted(storedPath, host.agentHome)
+      return markQoderWorkspaceTrusted(storedPath, host.agentEnv ?? {}, host.agentHome, '.qoder')
     case 'qwen-code':
       return markQwenWorkspaceTrusted(storedPath, host.agentEnv ?? {}, host.agentHome)
     case 'antigravity':
@@ -141,7 +145,7 @@ export async function applyWorkspaceTrustOnThisHost(
     const host = describeHost()
     if (AGENT_TRUST_INHERITS_FROM_A_HOME[preset] || AGENT_TRUST_UNSAFE_AT_A_HOME.has(preset)) {
       const homes = host.homes.filter((home): home is string => Boolean(home))
-      if (homes.length === 0 || wouldTrustAHome(workspacePath, homes)) {
+      if (homes.length === 0 || (await wouldTrustAHome(workspacePath, homes))) {
         return
       }
     }

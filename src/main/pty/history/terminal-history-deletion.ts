@@ -1,12 +1,13 @@
 import { basename, join } from 'node:path'
-import { existsSync, mkdirSync, renameSync } from 'node:fs'
+import { access, mkdir, rename } from 'node:fs/promises'
 import { deleteFishHistoryFile, resolveFishHistoryDir } from './fish-history-session'
-import { readHistoryMeta } from './terminal-history'
+import { readHistoryMetaAsync } from './terminal-history'
 import { getHistoryRoot, listWslHistoryRoots } from './terminal-history-paths'
 import { hashWorktreeId } from './terminal-history-id'
 import {
   getPendingDeleteRoot,
   pendingFishHistoryDeletions,
+  pendingHistoryDeletionSchedules,
   scheduleHistoryTreeRemoval,
   wslDistroForHistoryRoot
 } from './terminal-history-removal-queue'
@@ -21,18 +22,20 @@ export {
 } from './terminal-history-removal-queue'
 
 // Rename first so the caller never recursively walks the live tree.
-function tombstoneHistoryTree(dir: string, historyRoot: string): string | null {
-  if (!existsSync(dir)) {
+async function tombstoneHistoryTree(dir: string, historyRoot: string): Promise<string | null> {
+  try {
+    await access(dir)
+  } catch {
     return null
   }
   const pendingRoot = getPendingDeleteRoot(historyRoot)
   try {
-    mkdirSync(pendingRoot, { recursive: true })
+    await mkdir(pendingRoot, { recursive: true })
     const tombstone = join(
       pendingRoot,
       `${basename(dir)}.${Date.now()}.${Math.random().toString(16).slice(2)}`
     )
-    renameSync(dir, tombstone)
+    await rename(dir, tombstone)
     return tombstone
   } catch (err) {
     console.warn(
@@ -44,9 +47,12 @@ function tombstoneHistoryTree(dir: string, historyRoot: string): string | null {
 }
 
 /** Returns false if tombstoning fails; leave the live tree for a later GC pass. */
-export function scheduleWorktreeHistoryTreeDeletion(dir: string, historyRoot: string): boolean {
+export async function scheduleWorktreeHistoryTreeDeletion(
+  dir: string,
+  historyRoot: string
+): Promise<boolean> {
   // Read metadata before renaming; fish stores its history outside this tree.
-  const meta = readHistoryMeta(dir)
+  const meta = await readHistoryMetaAsync(dir)
   const wslDistro = wslDistroForHistoryRoot(historyRoot)
   if (meta?.fishSession && !wslDistro) {
     // Old metadata lacks the spawn-time directory; fall back to this process's fish data dir.
@@ -58,7 +64,7 @@ export function scheduleWorktreeHistoryTreeDeletion(dir: string, historyRoot: st
     })
     pendingFishHistoryDeletions.add(fishDeletion)
   }
-  const tombstone = tombstoneHistoryTree(dir, historyRoot)
+  const tombstone = await tombstoneHistoryTree(dir, historyRoot)
   if (!tombstone) {
     return false
   }
@@ -67,26 +73,32 @@ export function scheduleWorktreeHistoryTreeDeletion(dir: string, historyRoot: st
 }
 
 // Never recursively remove history on the caller's critical path.
-export function deleteWorktreeHistoryDir(worktreeId: string): void {
+export function deleteWorktreeHistoryDir(worktreeId: string): Promise<void> {
   const worktreeHash = hashWorktreeId(worktreeId)
-  const historyRoot = getHistoryRoot()
-  try {
-    if (scheduleWorktreeHistoryTreeDeletion(join(historyRoot, worktreeHash), historyRoot)) {
-      console.log(`[pty:history] Scheduled history delete for worktree ${worktreeId}`)
+  const task = (async () => {
+    try {
+      const historyRoot = getHistoryRoot()
+      if (await scheduleWorktreeHistoryTreeDeletion(join(historyRoot, worktreeHash), historyRoot)) {
+        console.log(`[pty:history] Scheduled history delete for worktree ${worktreeId}`)
+      }
+    } catch (err) {
+      console.warn(
+        `[pty:history] Failed to schedule history delete: ${err instanceof Error ? err.message : String(err)}`
+      )
     }
-  } catch (err) {
-    console.warn(
-      `[pty:history] Failed to schedule history delete: ${err instanceof Error ? err.message : String(err)}`
-    )
-  }
 
-  try {
-    for (const distroRoot of listWslHistoryRoots()) {
-      scheduleWorktreeHistoryTreeDeletion(join(distroRoot, worktreeHash), distroRoot)
+    try {
+      for (const distroRoot of await listWslHistoryRoots()) {
+        await scheduleWorktreeHistoryTreeDeletion(join(distroRoot, worktreeHash), distroRoot)
+      }
+    } catch (err) {
+      console.warn(
+        `[pty:history] Failed to schedule WSL history delete: ${err instanceof Error ? err.message : String(err)}`
+      )
     }
-  } catch (err) {
-    console.warn(
-      `[pty:history] Failed to schedule WSL history delete: ${err instanceof Error ? err.message : String(err)}`
-    )
-  }
+  })().finally(() => {
+    pendingHistoryDeletionSchedules.delete(task)
+  })
+  pendingHistoryDeletionSchedules.add(task)
+  return task
 }

@@ -17,20 +17,20 @@ export class RelayClaudeAgentViewPlugin {
     }
   }
 
-  materialize(
+  async materialize(
     instance: string,
     configDir = join(this.homeDir, '.claude')
-  ): { pluginDir: string; configDir: string } | undefined {
+  ): Promise<{ pluginDir: string; configDir: string } | undefined> {
     if (!this.source) {
-      removeClaudeAgentView(join(configDir, 'settings.json'))
+      await removeClaudeAgentView(join(configDir, 'settings.json'))
       return undefined
     }
-    if (!installClaudeAgentView(join(configDir, 'settings.json'))) {
+    if (!(await installClaudeAgentView(join(configDir, 'settings.json')))) {
       return undefined
     }
     const id = createHash('sha256').update(instance).digest('hex').slice(0, 32)
     return {
-      pluginDir: ensureClaudeAgentViewPlugin(
+      pluginDir: await ensureClaudeAgentViewPlugin(
         join(this.homeDir, '.mio-relay', 'claude-plugins', id),
         this.source
       ),

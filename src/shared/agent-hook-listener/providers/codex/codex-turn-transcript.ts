@@ -1,6 +1,7 @@
 import { codexSubagentPathLabel } from './codex-agent-path'
 import { type JsonRecord, record } from './codex-rollout-jsonl-format'
 import { SAFE_THREAD_ID } from './codex-rollout-paths'
+import type { AgentTurnFailure } from '../../../agent-status/lifecycle/main-agent-status'
 
 export type CodexTranscriptTurn = {
   turnId?: string
@@ -50,9 +51,13 @@ export function readChildModel(records: JsonRecord[]): string | undefined {
   return model
 }
 
-export function readTurnEnd(
-  recordValue: JsonRecord
-): { turnId: string; end: 'completed' | 'failed' } | undefined {
+export type CodexTurnEnd = {
+  turnId: string
+  end: 'completed' | 'failed'
+  failure?: AgentTurnFailure
+}
+
+export function readTurnEnd(recordValue: JsonRecord): CodexTurnEnd | undefined {
   if (recordValue.type !== 'event_msg') {
     return undefined
   }
@@ -61,7 +66,21 @@ export function readTurnEnd(
   if ((payload?.type !== 'task_complete' && payload?.type !== 'turn_complete') || !turnId) {
     return undefined
   }
-  return { turnId, end: payload.error == null ? 'completed' : 'failed' }
+  if (payload.error == null) {
+    return { turnId, end: 'completed' }
+  }
+  const error = record(payload.error)
+  const info = error?.codex_error_info
+  const code = typeof info === 'string' ? info : Object.keys(record(info) ?? {})[0]
+  if (code !== 'usage_limit_exceeded') {
+    return { turnId, end: 'failed' }
+  }
+  const message = typeof error?.message === 'string' ? error.message.trim() : ''
+  return {
+    turnId,
+    end: 'failed',
+    failure: { error: code, ...(message && { message }) }
+  }
 }
 
 /** The child's turn after these records; undefined when they hold no turn boundary. */

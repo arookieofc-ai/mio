@@ -102,7 +102,8 @@ export function renderExperimentalSettingsSection(
 }
 
 export function renderPluginsSettingsSection(
-  context: SettingsRenderContext
+  context: SettingsRenderContext,
+  t: Translate = translate
 ): React.JSX.Element | null {
   const { model, view } = context
   return model.showDesktopOnlySettings ? (
@@ -110,6 +111,7 @@ export function renderPluginsSettingsSection(
       mounted={view.isSectionMounted('plugins')}
       settings={model.settings}
       updateSettings={model.updateSettingsOrThrow}
+      localOnlyHostName={getSettingsHostServerName(model, t)}
     />
   ) : null
 }

@@ -16,6 +16,8 @@ const pendingHistoryTreeRemovals = new Map<string, Promise<void>>()
 
 export const pendingFishHistoryDeletions = new Set<Promise<unknown>>()
 
+export const pendingHistoryDeletionSchedules = new Set<Promise<unknown>>()
+
 export const MAX_PENDING_HISTORY_TREE_REMOVALS = 64
 
 export const HISTORY_TREE_REMOVAL_RETRY_DELAYS_MS = [30_000, 120_000]
@@ -236,9 +238,10 @@ export function schedulePendingHistoryTreeRemovals(historyRoot: string): Promise
 }
 
 export async function scheduleAllPendingHistoryTreeRemovals(): Promise<void> {
+  const wslRoots = await listWslHistoryRoots()
   await Promise.all([
     schedulePendingHistoryTreeRemovals(getHistoryRoot()),
-    ...listWslHistoryRoots().map((distroRoot) => schedulePendingHistoryTreeRemovals(distroRoot))
+    ...wslRoots.map((distroRoot) => schedulePendingHistoryTreeRemovals(distroRoot))
   ])
 }
 
@@ -248,6 +251,7 @@ export function cancelPendingHistoryTreeRemovalRetries(): void {
   // Held test removals must not leave the next test's flush waiting forever.
   pendingHistoryTreeRemovals.clear()
   pendingFishHistoryDeletions.clear()
+  pendingHistoryDeletionSchedules.clear()
   for (const timer of historyTreeRemovalRetryTimers.values()) {
     clearTimeout(timer)
   }
@@ -259,6 +263,9 @@ export function cancelPendingHistoryTreeRemovalRetries(): void {
 
 /** Tests only: await admitted removals; production drains in the background. */
 export async function flushPendingWorktreeHistoryDeletions(): Promise<void> {
+  if (pendingHistoryDeletionSchedules.size > 0) {
+    await Promise.all(pendingHistoryDeletionSchedules)
+  }
   await scheduleAllPendingHistoryTreeRemovals()
   // Removals scheduled mid-batch must be included before returning.
   while (true) {
@@ -266,6 +273,7 @@ export async function flushPendingWorktreeHistoryDeletions(): Promise<void> {
       admitQueuedHistoryTreeRemovals(root, queue)
     }
     const outstanding = [
+      ...pendingHistoryDeletionSchedules,
       ...pendingHistoryTreeRemovals.values(),
       ...pendingFishHistoryDeletions,
       ...[...historyRemovalQueues.values()].flatMap((queue) => (queue.refill ? [queue.refill] : []))

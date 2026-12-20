@@ -7,11 +7,11 @@ import type { SshTarget } from '../../../../shared/remote-runtime/ssh/ssh-types'
 const SYSTEM_SSH_MUXED_FORWARD_CANCEL_TIMEOUT_MS = 5_000
 
 /** Query the socket used by this target's commands. */
-export function buildControlPathQueryArgs(
+export async function buildControlPathQueryArgs(
   target: SshTarget,
   options?: SystemSshBuildArgsOptions
-): string[] {
-  return ['-G', ...buildSshArgs(target, options)]
+): Promise<string[]> {
+  return ['-G', ...(await buildSshArgs(target, options))]
 }
 
 export function parseControlPath(stdout: string): string | null {
@@ -63,11 +63,11 @@ export async function cancelMuxedLocalForward(
   options?: SystemSshBuildArgsOptions
 ): Promise<boolean> {
   // Why: Win32-OpenSSH has no multiplexing, so no master there can hold the port.
-  const sshPath = process.platform === 'win32' ? null : findSystemSsh()
+  const sshPath = process.platform === 'win32' ? null : await findSystemSsh()
   if (!sshPath) {
     return false
   }
-  const query = await runSsh(sshPath, buildControlPathQueryArgs(target, options))
+  const query = await runSsh(sshPath, await buildControlPathQueryArgs(target, options))
   const controlPath = query?.code === 0 ? parseControlPath(query.stdout) : null
   if (!controlPath) {
     return false

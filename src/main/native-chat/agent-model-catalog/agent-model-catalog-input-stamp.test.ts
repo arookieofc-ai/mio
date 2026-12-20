@@ -6,6 +6,7 @@ import {
   agentExecutableStamp,
   agentModelCatalogInputStamp
 } from './agent-model-catalog-input-stamp'
+import { isolatedCatalogConfigDigest } from '../../codex/structured/catalog/codex-project-config-isolation'
 
 it('invalidates the catalog stamp when the runnable CLI behind a same-named directory changes', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mio-catalog-path-'))
@@ -140,6 +141,30 @@ it('invalidates the stamp when a wrapped binary, JS stub runtime, or owning pack
     ])
     await unlink(cmdShim)
     expect(await agentExecutableStamp({ command: cmdShim, cwd: root, env: {} })).toBeNull()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps the stamp for Codex trust edits when stamped with the isolated config digest', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mio-catalog-config-digest-'))
+  try {
+    const executable = join(root, 'plain-cli')
+    const config = join(root, 'config.toml')
+    await writeFile(executable, Buffer.alloc(8192), { mode: 0o755 })
+    const input = {
+      command: executable,
+      cwd: root,
+      env: {},
+      configFiles: [config],
+      configDigest: isolatedCatalogConfigDigest
+    }
+    await writeFile(config, 'model = "gpt-a"\n')
+    const before = await agentModelCatalogInputStamp(input)
+    await writeFile(config, 'model = "gpt-a"\n\n[projects."/next"]\ntrust_level = "trusted"\n')
+    expect(await agentModelCatalogInputStamp(input)).toBe(before)
+    await writeFile(config, 'model = "gpt-b"\n\n[projects."/next"]\ntrust_level = "trusted"\n')
+    expect(await agentModelCatalogInputStamp(input)).not.toBe(before)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

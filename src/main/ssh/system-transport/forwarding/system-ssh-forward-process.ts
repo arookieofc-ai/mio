@@ -24,20 +24,26 @@ type SystemSshPortForwardProcess = {
   dispose: () => void
 }
 
-export function spawnSystemSshPortForward(
+export async function spawnSystemSshPortForward(
   target: SshTarget,
   localPort: number,
   remoteHost: string,
   remotePort: number,
   options?: SystemSshBuildArgsOptions
-): ChildProcess {
-  const sshPath = findSystemSsh()
+): Promise<ChildProcess> {
+  const sshPath = await findSystemSsh()
   if (!sshPath) {
     throw new Error(
       'No system ssh binary found. Install OpenSSH to use system SSH port forwarding.'
     )
   }
-  const args = buildSystemSshPortForwardArgs(target, localPort, remoteHost, remotePort, options)
+  const args = await buildSystemSshPortForwardArgs(
+    target,
+    localPort,
+    remoteHost,
+    remotePort,
+    options
+  )
   // No Mio credential prompts are wired here; forward authentication belongs to OpenSSH.
   return spawnProcess({
     program: sshPath,
@@ -46,14 +52,14 @@ export function spawnSystemSshPortForward(
   })
 }
 
-export function buildSystemSshPortForwardArgs(
+export async function buildSystemSshPortForwardArgs(
   target: SshTarget,
   localPort: number,
   remoteHost: string,
   remotePort: number,
   options?: SystemSshBuildArgsOptions
-): string[] {
-  const args = buildForwardProcessSshArgs(target, options)
+): Promise<string[]> {
+  const args = await buildForwardProcessSshArgs(target, options)
   // Ignore collisions with configured forwards already held by the main login; ClearAllForwardings would drop our -L too. Probe ours instead.
   return insertForwardArgsBeforeDestination(args, [
     '-N',
@@ -65,7 +71,7 @@ export function buildSystemSshPortForwardArgs(
 }
 
 /** Only managed tunnels may cancel a master's persisted forward; generic fixed-port callers never do. */
-export function startSystemSshPortForwardProcess(
+export async function startSystemSshPortForwardProcess(
   target: SshTarget,
   localPort: number,
   remoteHost: string,
@@ -77,25 +83,30 @@ export function startSystemSshPortForwardProcess(
   const orphanArgs =
     localPort === 0
       ? undefined
-      : buildSystemSshPortForwardArgs(target, localPort, remoteHost, remotePort, options)
-  return reserveLocalForwardPort(localPort, orphanArgs).then((boundPort) => {
-    signal?.throwIfAborted()
-    const process = spawnSystemSshPortForward(target, boundPort, remoteHost, remotePort, options)
-    stopOnOwnListenFailure(process, boundPort)
-    return {
-      process,
-      localPort: boundPort,
-      waitForStartup: () => waitForSystemSshForwardStartup(process, boundPort),
-      close: () => waitForSystemSshForwardStop(process),
-      dispose: () => {
-        try {
-          process.kill('SIGTERM')
-        } catch {
-          /* best-effort teardown */
-        }
+      : await buildSystemSshPortForwardArgs(target, localPort, remoteHost, remotePort, options)
+  const boundPort = await reserveLocalForwardPort(localPort, orphanArgs)
+  signal?.throwIfAborted()
+  const process = await spawnSystemSshPortForward(
+    target,
+    boundPort,
+    remoteHost,
+    remotePort,
+    options
+  )
+  stopOnOwnListenFailure(process, boundPort)
+  return {
+    process,
+    localPort: boundPort,
+    waitForStartup: () => waitForSystemSshForwardStartup(process, boundPort),
+    close: () => waitForSystemSshForwardStop(process),
+    dispose: () => {
+      try {
+        process.kill('SIGTERM')
+      } catch {
+        /* best-effort teardown */
       }
     }
-  })
+  }
 }
 
 /** OpenSSH's report that it could not listen on `localPort`, as opposed to an ssh_config forward. */
@@ -164,9 +175,7 @@ export function waitForSystemSshForwardStartup(
     const onStderr = (chunk: Buffer): void => {
       stderr += stderrDecoder.write(chunk)
     }
-    const onError = (error: Error): void => {
-      finish(() => reject(error))
-    }
+    const onError = (error: Error): void => finish(() => reject(error))
     const onExit = (code: number | null): void => {
       stderr += stderrDecoder.end()
       finish(() => reject(systemSshForwardError(code, stderr, localPort)))
@@ -216,7 +225,7 @@ export function waitForSystemSshForwardStop(process: ChildProcess): Promise<void
     const cleanup = (): void => {
       clearTimeout(escalationTimer)
       clearTimeout(postKillTimer)
-      process.off('exit', onExit)
+      process.off('exit', finish)
     }
     const finish = (): void => {
       if (settled) {
@@ -225,9 +234,6 @@ export function waitForSystemSshForwardStop(process: ChildProcess): Promise<void
       settled = true
       cleanup()
       resolve()
-    }
-    const onExit = (): void => {
-      finish()
     }
     const hasExited = (): boolean => process.exitCode !== null || process.signalCode !== null
     const kill = (signal: NodeJS.Signals): void => {
@@ -255,7 +261,7 @@ export function waitForSystemSshForwardStop(process: ChildProcess): Promise<void
       finish()
       return
     }
-    process.once('exit', onExit)
+    process.once('exit', finish)
     kill('SIGTERM')
   })
 }
@@ -304,11 +310,8 @@ function probeLocalForward(localPort: number, signal?: AbortSignal): Promise<voi
       socket.destroy()
       reject(err)
     }
-    const onTimeout = (): void => {
-      cleanup()
-      socket.destroy()
-      reject(new Error(`Timed out probing local forward on 127.0.0.1:${localPort}`))
-    }
+    const onTimeout = (): void =>
+      onError(new Error(`Timed out probing local forward on 127.0.0.1:${localPort}`))
     socket.setTimeout(SYSTEM_SSH_FORWARD_LISTENER_PROBE_INTERVAL_MS)
     socket.once('connect', onConnect)
     socket.once('error', onError)

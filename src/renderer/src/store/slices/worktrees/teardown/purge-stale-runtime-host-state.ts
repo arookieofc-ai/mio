@@ -28,6 +28,7 @@ import { dropWorktreeRowsForRemovedRuntimeEnvironments } from './stale-runtime-w
 import { buildFullWorktreePurgeState } from './worktree-purge-state'
 import { removeWorktreeVisitEntriesForTargets } from '@/lib/workspace/activation/worktree-visit-recency'
 import { settleAttentionRemovedBy } from '../../workspace-attention/attention-removal-follow-up'
+import { forgetRemovedDefaultBrowserProfileHosts } from '../../browser/hosts/browser-host-state'
 import { flushRetiredHostEdits } from './removed-workspace-unsaved-files'
 
 export function createPurgeStaleRuntimeHostState(
@@ -41,6 +42,7 @@ export function createPurgeStaleRuntimeHostState(
     }
     // Why before the purge: delayed views must commit text it may offer back.
     flushRetiredHostEdits(get(), removed)
+    forgetRemovedDefaultBrowserProfileHosts(removed)
     // Why no flag settle: the purged host's rows are dropped here, and a surviving same-id row on
     // another host must keep its own flag (a marker-less Mark as unread included).
     settleAttentionRemovedBy(

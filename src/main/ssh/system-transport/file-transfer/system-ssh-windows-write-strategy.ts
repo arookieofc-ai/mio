@@ -186,7 +186,7 @@ async function writeOneStdinChunk(
   executable: 'powershell.exe' | 'pwsh.exe'
 ): Promise<void> {
   throwIfAborted(options.signal)
-  const channel = spawnSystemSshCommand(
+  const channel = await spawnSystemSshCommand(
     target,
     makeWindowsWriteFileCommand(stagingPath, {
       append: options.append,
@@ -295,13 +295,13 @@ async function discardStagedWrite(
   }
 }
 
-function runWindowsCommandWithoutStdin(
+async function runWindowsCommandWithoutStdin(
   target: SshTarget,
   command: string,
   label: string,
   options: WindowsWriteOptions
 ): Promise<void> {
-  const channel = spawnSystemSshCommand(target, command, {
+  const channel = await spawnSystemSshCommand(target, command, {
     wrapCommand: false,
     closeStdin: true,
     ...getSystemSshBuildArgsFromOperationOptions(options)

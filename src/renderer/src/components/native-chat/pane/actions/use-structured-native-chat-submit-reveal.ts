@@ -55,25 +55,26 @@ export function useStructuredNativeChatSubmitReveal(
     [respond, revealLatest]
   )
   const revealingQueue = useMemo<StructuredAgentSessionQueuedMessagesController>(() => {
-    // Resume can be refused or find nothing paused, so it reveals only once the host lifts it.
-    const revealing = (lift: () => Promise<boolean>) => async (): Promise<boolean> => {
+    // A refused queue action leaves the person at the cards they were reviewing.
+    const revealing = (action: () => Promise<boolean>) => async (): Promise<boolean> => {
       const isCurrent = capturePresentation()
       const reveal = captureRevealLatest()
-      const resumed = await lift()
-      if (resumed && isCurrent()) {
+      const accepted = await action()
+      if (accepted && isCurrent()) {
         reveal()
       }
-      return resumed
+      return accepted
     }
     if (startsHeld) {
       return {
         ...queuedMessages,
+        sendAll: undefined,
         steer: async () => undefined,
         resume: async () => false,
         steerHead: undefined
       }
     }
-    const { steerHead } = queuedMessages
+    const { steerHead, sendAll } = queuedMessages
     return {
       ...queuedMessages,
       steer: (messageId) => {
@@ -81,6 +82,7 @@ export function useStructuredNativeChatSubmitReveal(
         return queuedMessages.steer(messageId)
       },
       resume: revealing(queuedMessages.resume),
+      sendAll: sendAll && { ...sendAll, send: revealing(sendAll.send) },
       steerHead:
         steerHead &&
         (() => {

@@ -1,3 +1,5 @@
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { resolveNewBrowserTabProfile } from '@/store/slices/browser/profiles/browser-new-tab-profile'
 import { translate } from '@/i18n/i18n'
 import { closeBrowserTabWithReply } from './browser-tab-close-with-reply'
 import { useAppStore } from '../../../store/index'
@@ -111,8 +113,12 @@ export function registerBrowserRequestIpcBridge(unsubs: (() => void)[]): void {
               }),
           // A split open asked to see the page beside the caller: show it there, keeping focus.
           ...(browserPaneGroupId ? { showInGroup: true } : {}),
-          sessionProfileId: data.sessionProfileId,
-          sessionPartition: data.sessionPartition,
+          ...(data.sessionProfileId === undefined && data.hostDefaultProfileId !== undefined
+            ? resolveNewBrowserTabProfile(store, worktreeId, LOCAL_EXECUTION_HOST_ID, {
+                sessionProfileId: data.hostDefaultProfileId,
+                sessionPartition: data.hostDefaultPartition
+              })
+            : { sessionProfileId: data.sessionProfileId, sessionPartition: data.sessionPartition }),
           // This runtime asks for desktop-rendered pages, including managed-SSH workspaces; explicit null prevents streaming another host’s page.
           browserRuntimeEnvironmentId: null,
           activate: data.activate === true

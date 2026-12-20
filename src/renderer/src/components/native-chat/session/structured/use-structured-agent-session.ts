@@ -37,6 +37,7 @@ import { useStructuredAgentSessionThreadGoal } from '../goals/use-structured-age
 import { useStructuredAgentSessionContextUsage } from '../../usage/use-structured-agent-session-context-usage'
 import { useStructuredAgentSessionRailOutline } from '../../viewport/rail/use-structured-agent-session-rail-outline'
 import { useStructuredAgentSessionQueuedMessages } from '../../queue/use-structured-agent-session-queued-messages'
+import { useQueuedMessageIds } from '../../queue/use-structured-agent-session-queue-actions'
 import { structuredConversationCommandRunner } from './writes/structured-conversation-command-send'
 import { useStructuredAgentSessionTranscriptPending } from './delivery/use-structured-agent-session-transcript-pending'
 import { hostStatesTurnScopes } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-membership'
@@ -125,10 +126,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
   const sendOptions = useStructuredAgentSessionSendOptions(sessionId, launch, sendSource)
   // Only a capable host may see `delivery`; a card any host publishes shows, with its actions.
   const queueCapability = useStructuredAgentSessionHostQueuesMessagesState(target)
-  const queuedMessageIds = useMemo(
-    () => (transportState.queuedMessages ?? []).map((message) => message.messageId),
-    [transportState.queuedMessages]
-  )
+  const queuedMessageIds = useQueuedMessageIds(transportState.queuedMessages)
   const stopControlInput = { sessionId, target, transportState, hostStopping, mutate }
   const stopControl = useStructuredAgentSessionStop(stopControlInput)
   const prompts = pendingStructuredSessionPrompts(transportState)
@@ -213,11 +211,14 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     transportState.submissions
   )
   const editTransport = useQueuedMessageEditTransport(target, sessionId, write)
+  const sendOut = sending || sends.held || threadGoal?.pending === true
   const queuedController = useStructuredAgentSessionQueuedMessages({
     ...transportState,
     chatAgent: agent,
     steerInterrupts: steering === 'queue',
     enabled: queueCapability === 'supported' && transportState.fence !== null,
+    batchCurrent:
+      transportEnabled && readCurrent && !sendOut && !transportState.backgroundTasks.isMonitoring,
     hasPendingPrompt: prompts.length > 0,
     isWorking,
     stopping: stopControl.stopping,
@@ -281,7 +282,7 @@ export function useStructuredAgentSession(args: StructuredAgentSessionViewArgs) 
     prompts,
     pending,
     /** A send or goal change is out, or a /clear holds sends; the chat takes none until it settles. */
-    sendOut: sending || sends.held || threadGoal?.pending === true,
+    sendOut,
     /** The journal's rows for sent messages, which carry a rejected message's whole fact. */
     submissions: transportState.submissions,
     send,

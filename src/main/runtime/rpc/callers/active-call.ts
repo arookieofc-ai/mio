@@ -37,3 +37,7 @@ export function getActiveRpcCaller(): RpcCallerIdentity | undefined {
 export function getActiveRpcClientInstanceId(): string | undefined {
   return activeCall.getStore()?.clientInstanceId
 }
+
+export function getActiveRpcAgentSessionId(): string | undefined {
+  return activeCall.getStore()?.agentSessionId
+}

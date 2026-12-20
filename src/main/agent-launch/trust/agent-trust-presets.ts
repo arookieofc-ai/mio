@@ -1,54 +1,70 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { access, mkdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { applyEdits, modify, parse as parseJsonc, type ParseError } from 'jsonc-parser'
 import { resolveAbsoluteDirOverride } from '../../../shared/file-access/absolute-dir-override'
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
-import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
+import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
+import { writeFileAtomicallyAsync } from '../../filesystem/atomic-file-publication-async'
 import { grantCodexProjectTrustOffMain } from '../../codex/trust/project-trust/codex-project-trust-worker-client'
 import { runExclusivelyForCodexTrustConfig } from '../../codex/trust/toml/codex-trust-config-mutation-queue'
-import { canonicalizeAgentTrustPath as canonicalize } from './agent-trust-path-canonicalization'
+import { canonicalizeAgentTrustPathAsync as canonicalize } from './agent-trust-path-canonicalization'
 import { recordMioCreatedAntigravityTrust } from './antigravity-workspace-trust-ownership'
 import type { TuiAgentConfig } from '../../../shared/agent-launch/catalog/tui-agent-config-types'
 import { cursorWorkspaceSlug } from '../../../shared/agent-launch/cursor-workspace-slug'
 
 export type AgentTrustPreset = NonNullable<TuiAgentConfig['preflightTrust']>
 
+async function pathExistsAsync(targetPath: string): Promise<boolean> {
+  try {
+    await access(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
 // Prewrite workspace trust so first-launch menus cannot consume a drafted URL as input.
 // Trust artifacts preserve the agent’s approval and sandbox policy.
 
-export function markCursorWorkspaceTrusted(workspacePath: string, home: string): void {
-  const absPath = canonicalize(workspacePath)
+export async function markCursorWorkspaceTrusted(
+  workspacePath: string,
+  home: string
+): Promise<void> {
+  const absPath = await canonicalize(workspacePath)
   const slug = cursorWorkspaceSlug(absPath)
   if (!slug) {
     return
   }
   const trustDir = join(home, '.cursor', 'projects', slug)
   const trustFile = join(trustDir, '.workspace-trusted')
-  if (existsSync(trustFile)) {
+  if (await pathExistsAsync(trustFile)) {
     return
   }
-  mkdirSync(trustDir, { recursive: true })
+  await mkdir(trustDir, { recursive: true })
   const payload = JSON.stringify(
     { trustedAt: new Date().toISOString(), workspacePath: absPath },
     null,
     2
   )
-  writeFileAtomically(trustFile, `${payload}\n`)
+  await writeFileAtomicallyAsync(trustFile, `${payload}\n`)
 }
 
-export function markCopilotFolderTrusted(
+export async function markCopilotFolderTrusted(
   workspacePath: string,
   home: string,
   env?: Record<string, string | undefined>
-): void {
-  const absPath = canonicalize(workspacePath)
-  const configDir = resolveAbsoluteDirOverride(env?.COPILOT_HOME, join(home, '.copilot'))
+): Promise<void> {
+  const absPath = await canonicalize(workspacePath)
+  const configDir = resolveAbsoluteDirOverride(
+    readEnvironmentVariable(env ?? {}, 'COPILOT_HOME'),
+    join(home, '.copilot')
+  )
   const configPath = join(configDir, 'config.json')
   let originalText: string | null = null
   let config: Record<string, unknown> = {}
   try {
-    const raw = readFileSync(configPath, 'utf-8').replace(/^\uFEFF/, '')
+    const raw = (await readFile(configPath, 'utf-8')).replace(/^\uFEFF/, '')
     const errors: ParseError[] = []
     const parsed: unknown = parseJsonc(raw, errors, { allowTrailingComma: true })
     if (errors.length > 0 || !parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -67,8 +83,10 @@ export function markCopilotFolderTrusted(
     }
   }
   const existing = Array.isArray(config.trustedFolders) ? config.trustedFolders : []
-  const normalizedExisting = existing.map((entry) =>
-    typeof entry === 'string' ? canonicalize(entry) : null
+  const normalizedExisting = await Promise.all(
+    existing.map((entry) =>
+      typeof entry === 'string' ? canonicalize(entry) : Promise.resolve(null)
+    )
   )
   if (normalizedExisting.includes(absPath)) {
     return
@@ -91,26 +109,26 @@ export function markCopilotFolderTrusted(
     const edited = applyEdits(originalText, edits)
     serialized = edited.endsWith('\n') ? edited : `${edited}\n`
   }
-  mkdirSync(configDir, { recursive: true })
+  await mkdir(configDir, { recursive: true })
   // Copilot tokens require owner-only permissions, including on shared SSH hosts.
-  writeFileAtomically(configPath, serialized, { mode: 0o600 })
+  await writeFileAtomicallyAsync(configPath, serialized, { mode: 0o600 })
 }
 
 /**
  * Antigravity trust is exact-path; parent entries do not cover new child workspaces.
  * `guestPath` is the path a WSL agent sees, which this host cannot canonicalize.
  */
-export function markAntigravityWorkspaceTrusted(
+export async function markAntigravityWorkspaceTrusted(
   workspacePath: string,
   home: string,
   guestPath?: string
-): void {
-  const absPath = guestPath ?? canonicalize(workspacePath)
+): Promise<void> {
+  const absPath = guestPath ?? (await canonicalize(workspacePath))
   const configDir = join(home, '.gemini', 'antigravity-cli')
   const configPath = join(configDir, 'settings.json')
   let config: Record<string, unknown> = {}
   try {
-    const raw = readFileSync(configPath, 'utf-8')
+    const raw = await readFile(configPath, 'utf-8')
     const parsed: unknown = JSON.parse(raw)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       config = Object.fromEntries(Object.entries(parsed))
@@ -122,28 +140,36 @@ export function markAntigravityWorkspaceTrusted(
     }
   }
   const existing = Array.isArray(config.trustedWorkspaces) ? config.trustedWorkspaces : []
-  const normalizedExisting = existing.map((entry) =>
-    typeof entry === 'string' ? canonicalize(entry) : null
+  const normalizedExisting = await Promise.all(
+    existing.map((entry) =>
+      typeof entry === 'string' ? canonicalize(entry) : Promise.resolve(null)
+    )
   )
   if (normalizedExisting.includes(absPath)) {
     return
   }
   config.trustedWorkspaces = [...existing.filter((e) => typeof e === 'string'), absPath]
-  mkdirSync(configDir, { recursive: true, mode: 0o700 })
-  writeFileAtomically(configPath, `${JSON.stringify(config, null, 2)}\n`)
-  recordMioCreatedAntigravityTrust(configPath, workspacePath, absPath)
+  await mkdir(configDir, { recursive: true, mode: 0o700 })
+  await writeFileAtomicallyAsync(configPath, `${JSON.stringify(config, null, 2)}\n`)
+  await recordMioCreatedAntigravityTrust(configPath, workspacePath, absPath)
 }
 
 /** Kimi Code 2.3.1 keeps one exact-folder record per cwd (workspaceTrust/trustRecord.ts). */
-export function markKimiWorkspaceTrusted(workspacePath: string, kimiHome: string): void {
+export async function markKimiWorkspaceTrusted(
+  workspacePath: string,
+  kimiHome: string
+): Promise<void> {
   // Kimi keys on process.cwd(): physical on POSIX, the spawn path as given on Windows.
-  const root = process.platform === 'win32' ? resolve(workspacePath) : canonicalize(workspacePath)
+  const root =
+    process.platform === 'win32' ? resolve(workspacePath) : await canonicalize(workspacePath)
   const trustFile = join(kimiHome, 'workspace-trust', kimiWorkspaceTrustKey(root))
-  if (existsSync(trustFile)) {
+  if (await pathExistsAsync(trustFile)) {
     return
   }
-  mkdirSync(dirname(trustFile), { recursive: true, mode: 0o700 })
-  writeFileAtomically(trustFile, JSON.stringify({ root, trustedAt: Date.now() }), { mode: 0o600 })
+  await mkdir(dirname(trustFile), { recursive: true, mode: 0o700 })
+  await writeFileAtomicallyAsync(trustFile, JSON.stringify({ root, trustedAt: Date.now() }), {
+    mode: 0o600
+  })
 }
 
 /** Mirrors Kimi's trustKey: canonicalWorkspaceRoot then encodeWorkDirKey (workdir-slug.ts). */

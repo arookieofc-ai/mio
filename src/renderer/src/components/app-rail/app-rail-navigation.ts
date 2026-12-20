@@ -102,6 +102,7 @@ export function isWorkspacesRailItemActive(state: AppState): boolean {
   return (
     state.activeView === 'terminal' &&
     state.sidebarBody !== 'agents' &&
+    !state.rightSidebarOpen &&
     !selectBotsRailPanel(state) &&
     !selectChatRailPanel(state)
   )
@@ -116,6 +117,9 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
   }
   returnToTerminalView(store)
   focusVisibleNonChatGroupIfDockedChatFocused(getState())
+  if (getState().rightSidebarOpen) {
+    getState().setRightSidebarOpen(false)
+  }
   if (getState().sidebarBotsSelected) {
     getState().setSidebarBotsSelected(false)
   }

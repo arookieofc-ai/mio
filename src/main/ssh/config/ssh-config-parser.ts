@@ -222,15 +222,18 @@ function splitHostPatterns(input: string): string[] {
 }
 
 /** Read and parse the user's ~/.ssh/config file. Returns empty array if not found. */
-export function loadUserSshConfig(): SshConfigHost[] {
-  return loadUserSshConfigWithText().hosts
+export async function loadUserSshConfig(): Promise<SshConfigHost[]> {
+  return (await loadUserSshConfigWithText()).hosts
 }
 
 /** The parsed hosts plus the Include-expanded text, which fingerprints the config for `ssh -G` caching. */
-export function loadUserSshConfigWithText(): { hosts: SshConfigHost[]; text: string } {
+export async function loadUserSshConfigWithText(): Promise<{
+  hosts: SshConfigHost[]
+  text: string
+}> {
   const configPath = join(homedir(), '.ssh', 'config')
   try {
-    const text = expandSshConfigIncludes(configPath)
+    const text = await expandSshConfigIncludes(configPath)
     return text ? { hosts: parseSshConfig(text), text } : { hosts: [], text: '' }
   } catch {
     console.warn(`[ssh] Failed to read SSH config at ${configPath}`)

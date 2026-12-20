@@ -1,12 +1,4 @@
-import {
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs'
+import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   ackFileName,
@@ -30,33 +22,33 @@ import { homedir } from 'node:os'
 
 /** The supervisor's half of the desktop-install park protocol. */
 export type ServeBundlePark = {
-  heartbeat: (childPid: number | null) => void
-  unregister: () => void
+  heartbeat: (childPid: number | null) => Promise<void>
+  unregister: () => Promise<void>
   /** A park the installer is asking for now, or null. */
-  pendingPark: () => { attemptId: string } | null
-  ack: (attemptId: string) => void
+  pendingPark: () => Promise<{ attemptId: string } | null>
+  ack: (attemptId: string) => Promise<void>
   /** True while the shared record says this bundle must stay stopped. */
-  holds: () => boolean
+  holds: () => Promise<boolean>
 }
 
-function writeJsonAtomic(path: string, value: unknown): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 })
   const temporary = `${path}.${process.pid}.tmp`
-  writeFileSync(temporary, JSON.stringify(value), { mode: 0o600 })
-  renameSync(temporary, path)
+  await writeFile(temporary, JSON.stringify(value), { mode: 0o600 })
+  await rename(temporary, path)
 }
 
-function readParkRecord(dir: string): ServeParkRecord | null {
+async function readParkRecord(dir: string): Promise<ServeParkRecord | null> {
   try {
-    return parseServeParkRecord(JSON.parse(readFileSync(parkRecordPath(dir), 'utf8')))
+    return parseServeParkRecord(JSON.parse(await readFile(parkRecordPath(dir), 'utf8')))
   } catch {
     return null
   }
 }
 
-function readBundleIdentity(bundlePath: string): string {
+async function readBundleIdentity(bundlePath: string): Promise<string> {
   try {
-    return formatBundleIdentity(statSync(bundleInfoPlistPath(bundlePath)))
+    return formatBundleIdentity(await stat(bundleInfoPlistPath(bundlePath)))
   } catch {
     return formatBundleIdentity(null)
   }
@@ -64,14 +56,14 @@ function readBundleIdentity(bundlePath: string): string {
 
 /** Only installer-known launchd supervisors participate; unmanaged servers retain install refusal.
  * label supports owners that restart their own child, such as miod. */
-export function openServeBundlePark(input: {
+export async function openServeBundlePark(input: {
   executable: string
   label?: string
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   userDataRoot?: string
   now?: () => number
-}): ServeBundlePark | null {
+}): Promise<ServeBundlePark | null> {
   const env = input.env ?? process.env
   const label = input.label ?? env.XPC_SERVICE_NAME
   if ((input.platform ?? process.platform) !== 'darwin' || !isServeSupervisorLabel(label)) {
@@ -83,7 +75,7 @@ export function openServeBundlePark(input: {
   }
   let realBundle: string
   try {
-    realBundle = realpathSync(bundle)
+    realBundle = await realpath(bundle)
   } catch {
     return null
   }
@@ -94,7 +86,7 @@ export function openServeBundlePark(input: {
   )
   const registrationPath = join(supervisorsDir(dir), `${process.pid}.json`)
   return {
-    heartbeat: (childPid) => {
+    heartbeat: async (childPid) => {
       const registration: ServeSupervisorRegistration = {
         protocol: SERVE_COORDINATION_PROTOCOL,
         pid: process.pid,
@@ -103,20 +95,20 @@ export function openServeBundlePark(input: {
         label
       }
       try {
-        writeJsonAtomic(registrationPath, registration)
+        await writeJsonAtomic(registrationPath, registration)
       } catch {
         // Unregistered is safe: the installer then refuses, exactly as before this protocol.
       }
     },
-    unregister: () => {
+    unregister: async () => {
       try {
-        rmSync(registrationPath, { force: true })
+        await rm(registrationPath, { force: true })
       } catch {
         // A leftover registration goes stale on its own heartbeat.
       }
     },
-    pendingPark: () => {
-      const record = readParkRecord(dir)
+    pendingPark: async () => {
+      const record = await readParkRecord(dir)
       return record?.phase === 'park' &&
         record.supervisorPids.includes(process.pid) &&
         decideServeParkHold(record, {
@@ -127,9 +119,9 @@ export function openServeBundlePark(input: {
         ? { attemptId: record.attemptId }
         : null
     },
-    ack: (attemptId) => {
+    ack: async (attemptId) => {
       try {
-        writeJsonAtomic(join(acksDir(dir), ackFileName(attemptId, process.pid)), {
+        await writeJsonAtomic(join(acksDir(dir), ackFileName(attemptId, process.pid)), {
           pid: process.pid,
           at: now()
         })
@@ -137,13 +129,13 @@ export function openServeBundlePark(input: {
         // No ack means the installer gives up and the park ends; never a stuck service.
       }
     },
-    holds: () => {
-      const record = readParkRecord(dir)
+    holds: async () => {
+      const record = await readParkRecord(dir)
       return (
         decideServeParkHold(record, {
           now: now(),
           installerAlive: record ? isProcessAlive(record.installerPid) : false,
-          bundleNow: readBundleIdentity(realBundle)
+          bundleNow: await readBundleIdentity(realBundle)
         }) === 'hold'
       )
     }

@@ -11,6 +11,7 @@ import {
 } from '../../../../../../src/shared/agent-session/view/messages/agent-message-presentation'
 import { resolveMobileTerminalTabAgentId } from '../../../tabs/mobile-terminal-tab-agent'
 import { agentDotState } from '../../../../worktree/agent-lineage/agent-row-display'
+import { useMobileAgentMessageReadableName } from './mobile-agent-message-readable-name'
 
 type Sender = AgentMessageSource['senders'][number]
 type TerminalIdentity = { handle: string; agentIdentity?: string }
@@ -149,7 +150,9 @@ export function useMobileAgentMessageName(sender: Sender | undefined): string | 
     () => (sender && source ? source.name(sender) : agentMessageSavedName(sender)),
     [source, sender]
   )
-  return useSyncExternalStore(source?.subscribe ?? noopSubscribe, read, read)
+  const name = useSyncExternalStore(source?.subscribe ?? noopSubscribe, read, read)
+  const { agentType } = useMobileAgentMessageView(sender)
+  return useMobileAgentMessageReadableName(name, agentType)
 }
 export function useMobileAgentMessageView(sender: Sender | undefined): AgentMessageSenderView {
   const source = useContext(MobileAgentMessageContext)

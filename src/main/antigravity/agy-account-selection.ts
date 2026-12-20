@@ -2,12 +2,15 @@
 // inside one home, so the home can't tell; the selected saved account names it. A chat that
 // launched on another account moves to the selected one at its next send.
 
+import { AgyAccountProcessTracker, type TrackedAgyProcess } from './agy-account-process-tracker'
+
 type SelectionChangedListener = (committed: () => boolean) => void
 type Vault = {
   selectedAccountId: string | null
   accounts: readonly { id: string; email: string | null }[]
+  driftingAccountIds?: readonly string[]
 }
-type Process = { onExit(listener: () => void): void }
+type Process = TrackedAgyProcess
 /** Where a launch's preparation left agy's login: on `key`, prepared for `target`; `failure` says
  *  why they differ. */
 export type AgyPreparedLogin = { key: string; target: string; failure?: string }
@@ -23,7 +26,8 @@ export class AgyAccountSelection {
   private emails = new Map<string, string>()
   private readVault: (() => Promise<unknown>) | null = null
   private readonly listeners = new Set<SelectionChangedListener>()
-  private readonly processes = new Map<Process, string>()
+  private readonly tracked = new AgyAccountProcessTracker()
+  private readonly driftingChanged = new Set<() => void>()
   private readonly oldLoginsGone = new Set<() => void>()
   private readonly notMoved = new Set<(chat: AgyChatNotMoved) => void>()
   // The selection the latest preparation failed to put agy's login on, until one reaches it or
@@ -37,11 +41,27 @@ export class AgyAccountSelection {
 
   /** The vault as the host's account service last read or wrote it. */
   note(vault: Vault): void {
+    const before = this.selected
+    const needsDriftSync = this.tracked.syncVault(
+      vault.accounts.map((account) => account.id),
+      before,
+      vault.selectedAccountId,
+      vault.driftingAccountIds
+    )
+    if (
+      vault.accounts.length === 0 &&
+      vault.selectedAccountId === null &&
+      !this.tracked.hasProcesses()
+    ) {
+      this.stuck = null
+    }
     this.emails = new Map(
       vault.accounts.flatMap((account) => (account.email ? [[account.id, account.email]] : []))
     )
-    const before = this.selected
     this.selected = vault.selectedAccountId
+    if (needsDriftSync) {
+      this.emitDriftingChanged()
+    }
     if (before !== undefined && before !== vault.selectedAccountId) {
       this.stuck = null
       this.revision += 1
@@ -94,16 +114,75 @@ export class AgyAccountSelection {
     }
   }
 
+  onDriftingChanged(listener: () => void): () => void {
+    this.driftingChanged.add(listener)
+    return () => {
+      this.driftingChanged.delete(listener)
+    }
+  }
+
+  readonly driftGeneration = (): number => this.tracked.driftGeneration()
+
+  readonly beginSwitch = (target: string | null) => this.tracked.beginSwitch(target)
+
+  readonly mayHaveDrifted = (id: string): boolean => this.tracked.mayHaveDrifted(id, this.selected)
+
+  readonly driftingAccountIdsFor = (
+    selected: string | null,
+    accounts: readonly { id: string }[]
+  ): string[] => this.tracked.driftingAccountIdsFor(this.selected, selected, accounts)
+
+  readonly noteObservedLogin = (
+    id: string | null,
+    at?: number | null,
+    opts?: { sync?: boolean }
+  ): void => {
+    if (this.tracked.noteObservedLogin(id, this.selected, at) && opts?.sync !== false) {
+      this.emitDriftingChanged()
+    }
+  }
+
   /** An agy process Mio started now, on the selected account until `spawned` says otherwise. */
   readonly started = (process: Process): void => {
-    this.processes.set(process, this.current() ?? NONE)
+    this.tracked.setProcess(process, this.current() ?? NONE, this.selected, { tentative: true })
     process.onExit(() => {
-      const key = this.processes.get(process)
-      this.processes.delete(process)
-      if (key !== undefined && key !== this.current() && !this.otherAccountRunning()) {
+      const { previous: key, driftingAdded } = this.tracked.deleteProcess(process, this.selected)
+      const removed = key !== undefined ? this.tracked.releaseRemovedIfUnused(key) : false
+      if (driftingAdded || removed) {
+        this.emitDriftingChanged()
+      }
+      if (
+        key !== undefined &&
+        key !== this.current() &&
+        !this.tracked.otherAccountRunning(this.current())
+      ) {
         this.oldLoginsGone.forEach((listener) => listener())
       }
     })
+  }
+
+  /** Tracks an agy process by `key`; disposing it behaves as if the process exited. */
+  track(key: string, options?: { markDrifting?: boolean }): () => void {
+    const process: Process = { onExit: () => {} }
+    if (this.tracked.setProcess(process, key, this.selected, options)) {
+      this.emitDriftingChanged()
+    }
+    return () => {
+      const { previous: recorded, driftingAdded } = this.tracked.deleteProcess(
+        process,
+        this.selected
+      )
+      if (recorded === undefined) {
+        return
+      }
+      const removed = this.tracked.releaseRemovedIfUnused(recorded)
+      if (driftingAdded || removed) {
+        this.emitDriftingChanged()
+      }
+      if (recorded !== this.current() && !this.tracked.otherAccountRunning(this.current())) {
+        this.oldLoginsGone.forEach((listener) => listener())
+      }
+    }
   }
 
   /** A chat's agy spawned on `key`; one whose preparation failed says so in that chat. */
@@ -113,9 +192,12 @@ export class AgyAccountSelection {
   ): void => {
     // One on a login no saved account names (another home or store, a key) writes none of theirs back.
     if (chat.key === undefined) {
-      this.processes.delete(process)
-    } else if (this.processes.has(process)) {
-      this.processes.set(process, chat.key)
+      this.tracked.deleteProcess(process, this.selected, { exited: false })
+    } else if (this.tracked.hasProcess(process)) {
+      const markDrifting = chat.prepared?.failure === undefined
+      if (this.tracked.setProcess(process, chat.key, this.selected, { markDrifting })) {
+        this.emitDriftingChanged()
+      }
     }
     const { prepared } = chat
     if (prepared?.failure !== undefined) {
@@ -141,9 +223,14 @@ export class AgyAccountSelection {
     }
   }
 
-  private otherAccountRunning(): boolean {
-    const current = this.current()
-    return [...this.processes.values()].some((key) => key !== current)
+  private emitDriftingChanged(): void {
+    for (const listener of this.driftingChanged) {
+      try {
+        listener()
+      } catch (error) {
+        console.warn('[antigravity] a drifting-account listener failed:', error)
+      }
+    }
   }
 
   private notify(): void {

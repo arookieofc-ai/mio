@@ -1,16 +1,12 @@
 import type { RuntimeServiceCommandSurface } from '../../construction/runtime-service-command-surface'
 import type { MioRuntimeWithCloseStructuredAgentSessionTab as ChatPresentation } from '../../session-tabs/chat/structured-session-tab-close'
-import {
-  remoteCliBrowserScopeWorkspaceId,
-  resolveRemoteCliBrowserScopeSelector
-} from '../../desktop-browser-bridge/remote-cli-browser-scope'
 import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
-import type { RuntimeAccountController } from '../../agent-session/environment/runtime-account-controller'
 import type { BrowserNetworkExecutionHost } from '../../../../shared/browser/client-hosting/browser-network-execution-host'
 import type { RuntimeDesktopWindow } from '../../construction/runtime-desktop-surface'
 import type { BrowserSessionTabSelectionOptions } from '../../browser/tabs/browser-tab-create-publication'
+import type { RuntimeAccountController } from '../../agent-session/environment/runtime-account-controller'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { PtyLivenessVerdict } from '../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
 import type {
@@ -27,28 +23,17 @@ import type {
   LayoutQueueEntry,
   PtyLayoutState
 } from '../layout/terminal-layout-state'
+import { getRuntimeBrowserWorkspaceProfiles } from '../../browser/commands/runtime-browser-workspace-profiles'
 
 import { RuntimeTerminalDriverController } from './runtime-terminal-driver-controller'
-import { RuntimeEdgeCommandController } from '../../construction/runtime-edge-command-controller'
-import { getBrowserHostLeaseRegistry } from '../../browser-host/leases/browser-host-lease-registry-instance'
-import { getRuntimeBrowserPageRegistry } from '../../browser/client-pages/runtime-browser-page-registry'
-import { getBrowserHostRequestRegistry } from '../../browser-host/leases/browser-host-request-registry'
-
-import { RuntimeBrowserDriverController } from '../../browser/driver/runtime-browser-driver-controller'
 import { RemoteDesktopTerminalFloor } from '../layout/remote-desktop-terminal-floor'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { StatsCollector } from '../../../stats/collector'
 import { RuntimeRemoteFetchController } from '../../repositories/runtime-remote-fetch-controller'
 import { RuntimeWorktreeBaseReconciliation } from '../../workspaces/metadata/runtime-worktree-base-reconciliation'
 import { RuntimeWorktreeRemovalInFlight } from '../../workspaces/removal/runtime-worktree-removal-in-flight'
-import { ServeBrowserTabs } from '../../browser/headless/serve-browser-tabs'
-import { readBrowserTabBar } from '../../browser/tabs/browser-tab-listing'
-import { readSavedBrowserPageAnnotations } from '../../browser/tabs/browser-tab-annotations'
-import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import type { ServeBrowserPageState } from '../../browser/headless/serve-browser-tab-layout'
-import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import type { LayoutCommand } from '../../../../shared/workspace-layout/workspace-layout-command-types'
+import { createRuntimeTerminalBrowserResources } from './runtime-terminal-browser-resources'
 
 export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOverrideListeners {
   abstract currentLocalStructuredSessionPresentation(
@@ -147,115 +132,62 @@ export abstract class MioRuntimeWithTerminalDrivers extends MioRuntimeWithFitOve
       this.mobileTookFloor(ptyId, clientId, previousFloor, isCurrent)
   })
 
-  readonly serveBrowserTabs = new ServeBrowserTabs({
-    backend: () => (this.getAvailableAuthoritativeWindow() ? null : this.offscreenBrowserBackend),
-    livePageIds: (worktreeId) =>
-      new Set(
-        (this.agentBrowserBridge?.tabList?.(worktreeId).tabs ?? []).map((tab) => tab.browserPageId)
-      ),
-    savedWorktreeIds: () =>
-      (this.store?.getWorkspaceSessionHostIds?.() ?? []).flatMap((hostId) =>
-        Object.keys(this.store?.getWorkspaceSession?.(hostId)?.browserTabsByWorktree ?? {})
-      ),
-    session: (worktreeId) => this.getWorkspaceSessionForWorktree(worktreeId),
-    hostId: (worktreeId) => this.getWorkspaceSessionHostIdForWorktree(worktreeId),
-    save: (worktreeId, session) => this.setWorkspaceSessionForWorktree(worktreeId, session),
-    // Switch point: a layout-owner build writes served tabs through `layout.apply`.
-    ...(MIO_LAYOUT_OWNER_IS_MAIN
-      ? {
-          applyLayout: async (command: LayoutCommand, hostId: ExecutionHostId) => {
-            const store = this.requireStore()
-            if (!store.applyLayoutCommand) {
-              throw new Error('layout_store_unavailable')
-            }
-            return store.applyLayoutCommand(command, [hostId])
-          }
-        }
-      : {})
+  private readonly terminalBrowserResources = createRuntimeTerminalBrowserResources({
+    getRuntimeId: () => this.getRuntimeId(),
+    getAgentBrowserBridge: () => this.agentBrowserBridge,
+    resolveWorkspaceSelector: (selector) => this.resolveBrowserWorkspace(selector),
+    resolveBrowserWorkspace: (selector) => this.resolveBrowserWorkspace(selector),
+    getRuntimeBrowserWorkspaceProfiles: (workspace) =>
+      getRuntimeBrowserWorkspaceProfiles(this.store, workspace),
+    resolveBrowserNetworkExecutionHost: (worktree) =>
+      this.resolveBrowserNetworkExecutionHostForWorktree(worktree),
+    getPairedDeviceName: (pairedDeviceId) => this.getPairedDeviceNameFn(pairedDeviceId),
+    getAuthoritativeWindow: () => this.getAuthoritativeWindow(),
+    getAvailableAuthoritativeWindow: () => this.getAvailableAuthoritativeWindow(),
+    markHeadlessBrowserSessionTabActive: (worktreeId, browserPageId, options) =>
+      this.markHeadlessBrowserSessionTabActive(worktreeId, browserPageId, options),
+    notifyMobileSessionTabsChanged: (worktreeId) => this.notifyMobileSessionTabsChanged(worktreeId),
+    retireRuntimeOwnedBrowserSessionTab: (worktreeId, browserPageId) =>
+      this.retireRuntimeOwnedBrowserSessionTab(worktreeId, browserPageId),
+    getOffscreenBrowserBackend: () => this.offscreenBrowserBackend,
+    getWorkspaceSessionForWorktree: (worktreeId) => this.getWorkspaceSessionForWorktree(worktreeId),
+    getWorkspaceSessionHostIdForWorktree: (worktreeId) =>
+      this.getWorkspaceSessionHostIdForWorktree(worktreeId),
+    saveWorkspaceSession: (worktreeId, session) =>
+      this.setWorkspaceSessionForWorktree(worktreeId, session),
+    requireStore: () => this.requireStore(),
+    applyBrowserLayout: async (command, hostIds) => {
+      const applyLayoutCommand = this.requireStore().applyLayoutCommand
+      if (!applyLayoutCommand) {
+        throw new Error('layout_store_unavailable')
+      }
+      return applyLayoutCommand(command, hostIds)
+    },
+    getEmulatorBridge: () => this.emulatorBridge,
+    resolveEmulatorWorkspaceId: (selector) => this.resolveEmulatorWorkspaceId(selector),
+    resolveEmulatorCleanupWorkspaceId: (selector) =>
+      this.resolveEmulatorCleanupWorkspaceId(selector),
+    store: this.store,
+    mobileSessionTabsByWorktree: this.mobileSessionTabsByWorktree,
+    getAccounts: () => this.accounts,
+    notifier: this.notifier,
+    registerSubscriptionCleanup: (subscriptionId, cleanup, connectionId) =>
+      this.registerSubscriptionCleanup(subscriptionId, cleanup, connectionId),
+    cleanupSubscription: (subscriptionId) => this.cleanupSubscription(subscriptionId)
   })
+
+  readonly serveBrowserTabs = this.terminalBrowserResources.serveBrowserTabs
 
   serveBrowserPageNavigated(page: ServeBrowserPageState): void {
-    this.serveBrowserTabs.navigated(page)
+    void this.serveBrowserTabs.navigated(page)
   }
 
-  protected readonly edgeCommands = new RuntimeEdgeCommandController({
-    jiraHost: {
-      getSettings: () => this.requireStore().getSettings(),
-      getAgentEnvironment: () => this.accounts.getCommitMessageAgentEnvironment()
-    },
-    browserHost: {
-      getRuntimeId: () => this.getRuntimeId(),
-      getAgentBrowserBridge: () => this.agentBrowserBridge,
-      resolveWorkspaceSelector: (selector) =>
-        resolveRemoteCliBrowserScopeSelector(selector) ?? this.resolveWorkspaceSelector(selector),
-      resolveBrowserWorkspace: (selector) =>
-        resolveRemoteCliBrowserScopeSelector(selector) ?? this.resolveBrowserWorkspace(selector),
-      getBrowserHostLeaseRegistry: () => getBrowserHostLeaseRegistry(this),
-      getBrowserHostRequestRegistry: () => getBrowserHostRequestRegistry(this),
-      getPairedDeviceName: (pairedDeviceId) => this.getPairedDeviceNameFn(pairedDeviceId),
-      getRuntimeBrowserPageRegistry: () => getRuntimeBrowserPageRegistry(this),
-      resolveBrowserNetworkExecutionHost: (worktree) =>
-        this.resolveBrowserNetworkExecutionHostForWorktree(worktree),
-      getAuthoritativeWindow: () => this.getAuthoritativeWindow(),
-      getAvailableAuthoritativeWindow: () => this.getAvailableAuthoritativeWindow(),
-      getOffscreenBrowserBackend: () => this.offscreenBrowserBackend,
-      markHeadlessBrowserSessionTabActive: this.markHeadlessBrowserSessionTabActive.bind(this),
-      notifyHeadlessBrowserSessionTabsChanged: (worktreeId) =>
-        this.notifyMobileSessionTabsChanged(worktreeId),
-      readBrowserPageAnnotations: (browserPageId) =>
-        readSavedBrowserPageAnnotations(this.store, browserPageId),
-      readBrowserTabBar: (worktreeId) =>
-        readBrowserTabBar(this.mobileSessionTabsByWorktree, worktreeId, (id) => {
-          // Why: an SSH host's bridged workspace may have no row here, yet its pages render in this window.
-          if (id === remoteCliBrowserScopeWorkspaceId()) {
-            return true
-          }
-          const scope = parseWorkspaceKey(id)
-          return scope?.type === 'folder'
-            ? (this.store?.getFolderWorkspaces?.() ?? []).some(
-                (workspace) => workspace.id === scope.folderWorkspaceId
-              )
-            : (this.store?.getRepos() ?? []).some((repo) => repo.id === getRepoIdFromWorktreeId(id))
-        }),
-      retireRuntimeOwnedBrowserSessionTab: (worktreeId, browserPageId) =>
-        this.retireRuntimeOwnedBrowserSessionTab(worktreeId, browserPageId),
-      serveBrowserTabs: this.serveBrowserTabs
-    },
-    screencast: {
-      registerSubscriptionCleanup: (subscriptionId, cleanup, connectionId) =>
-        this.registerSubscriptionCleanup(subscriptionId, cleanup, connectionId),
-      cleanupSubscription: (subscriptionId) => this.cleanupSubscription(subscriptionId),
-      getDriver: (browserPageId) => this.browserDrivers.get(browserPageId),
-      setDriver: (browserPageId, next) => this.browserDrivers.set(browserPageId, next),
-      notifyRemoteViewersChanged: (browserPageId, hasRemoteViewers) =>
-        this.notifier?.browserRemoteViewersChanged?.(browserPageId, hasRemoteViewers)
-    },
-    getBrowserCommands: () => this.browserCommands,
-    emulatorHost: {
-      getEmulatorBridge: () => this.emulatorBridge,
-      resolveEmulatorWorkspaceId: (selector) => this.resolveEmulatorWorkspaceId(selector),
-      resolveEmulatorCleanupWorkspaceId: (selector) =>
-        this.resolveEmulatorCleanupWorkspaceId(selector),
-      getAuthoritativeWindow: () => this.getAuthoritativeWindow(),
-      getSettings: () => this.requireStore().getSettings(),
-      updateEmulatorSettings: (updates) => {
-        const store = this.requireStore()
-        if (!store.updateSettings) {
-          throw new Error('This host cannot save emulator preferences.')
-        }
-        store.updateSettings(updates, { notifyListeners: true })
-      }
-    }
-  })
+  protected readonly edgeCommands = this.terminalBrowserResources.edgeCommands
 
   // Tests and diagnostics replace screencast startup; other edge methods stay pre-bound.
-  protected browserCommands = this.edgeCommands.getBrowserCommands()
+  protected browserCommands = this.terminalBrowserResources.browserCommands
 
-  protected readonly browserDrivers = new RuntimeBrowserDriverController({
-    notifyChanged: (browserPageId, next) =>
-      this.notifier?.browserDriverChanged?.(browserPageId, next),
-    cancelScreencast: (browserPageId) => this.edgeCommands.cancelScreencast(browserPageId)
-  })
+  protected readonly browserDrivers = this.terminalBrowserResources.browserDrivers
 
   protected readonly remoteDesktopFloor = new RemoteDesktopTerminalFloor({
     isMobileDriven: (ptyId) => this.getDriver(ptyId).kind === 'mobile',

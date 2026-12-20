@@ -373,7 +373,7 @@ function MobileFilePreviewDocument({ route, routeKey }: Props & { routeKey: stri
             reconnect: false
           })
         }
-        onRetry={retry}
+        onRetry={preview.status === 'error' && preview.unavailable ? null : retry}
         onOpenFile={(pathText) => {
           const href = previewParams && mobileMarkdownFileLink(previewParams, pathText)
           if (href) {

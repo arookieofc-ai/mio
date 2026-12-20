@@ -103,6 +103,7 @@ const SidebarNav = React.memo(function SidebarNav({
   const mobileActive = activeView === 'mobile'
   const artifactsActive = activeView === 'artifacts'
   const skillsActive = activeView === 'skills'
+  const workflowActive = activeView === 'workbench'
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
   const hideAutomationsButton = React.useCallback(() => {
@@ -163,12 +164,17 @@ const SidebarNav = React.memo(function SidebarNav({
           ref={workflowButtonRef}
           type="button"
           onClick={onOpenWorkflow ?? openWorkbenchPage}
-          className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight text-worktree-sidebar-foreground/60 transition-colors hover:bg-worktree-sidebar-foreground/8 ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`}
-          aria-current={activeView === 'workbench' ? 'page' : undefined}
+          aria-current={workflowActive ? 'page' : undefined}
+          className={cn(
+            `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
+            workflowActive
+              ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+              : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
+          )}
         >
           <Workflow
-            className={`size-4 shrink-0 ${SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME}`}
-            strokeWidth={1.75}
+            className={cn('size-4 shrink-0', !workflowActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME)}
+            strokeWidth={workflowActive ? 2.25 : 1.75}
           />
           {t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')}
         </button>

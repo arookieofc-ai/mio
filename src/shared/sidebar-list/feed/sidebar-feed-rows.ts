@@ -137,6 +137,7 @@ export function planSidebarFeedRows(
   const visibleWorktrees = selectVisibleSidebarWorktrees({
     rows: withoutBotListedWorktrees(allWorktrees, extras.botListedWorktreeIdentities),
     ancestorByIdentity,
+    botListedWorktreeIdentities: extras.botListedWorktreeIdentities,
     rankOf: (worktree) => rankByIdentity.get(getWorktreeHostIdentity(worktree)),
     filters: view.filters,
     facts: {

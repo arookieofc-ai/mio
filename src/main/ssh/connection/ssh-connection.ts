@@ -96,6 +96,7 @@ export class SshConnection {
   private systemCommandChannels = new Set<ClientChannel>()
   private systemOperationAbortController = new AbortController()
   private systemSshResolvedConfig: SshResolvedConfig | null = null
+  private systemSshAliasClaimedByConfig = true
   /** Set by attemptConnect so doSsh2Connect can build a verifier without threading it through. */
   private hostKeyResolvedConfig: SshResolvedConfig | null = null
   /** Read trust sources once per connect generation, not each credential rung. Generation keys prevent superseded attempts sharing evidence with replacements. */
@@ -175,14 +176,14 @@ export class SshConnection {
   usesSystemSshTransport(): boolean {
     return this.useSystemSshTransport
   }
-  canRunConcurrentExecCommands(): boolean {
+  async canRunConcurrentExecCommands(): Promise<boolean> {
     if (!this.useSystemSshTransport) {
       return true
     }
     return (
-      getMioControlSocketPath(this.target, {
+      (await getMioControlSocketPath(this.target, {
         ...this.getSystemSshBuildArgsOptions()
-      }) !== null
+      })) !== null
     )
   }
   getTarget(): SshTarget {
@@ -569,7 +570,7 @@ export class SshConnection {
     this.killProxy()
 
     // Probe before platform detection: raw echo works in POSIX, cmd and PowerShell; /bin/sh wrapping does not.
-    const channel = spawnTrackedSystemSshChannel(
+    const channel = await spawnTrackedSystemSshChannel(
       this.sessionChannelHost(),
       'echo MIO-SYSTEM-SSH-OK',
       {
@@ -606,10 +607,17 @@ export class SshConnection {
     if (!this.isCurrentConnectAttempt(connectGeneration)) {
       throw createCancelledConnectAttemptError()
     }
+    const aliasClaimedByConfig = this.target.configHost
+      ? await mayUserSshConfigClaimAlias(this.target.configHost)
+      : true
+    if (!this.isCurrentConnectAttempt(connectGeneration)) {
+      throw createCancelledConnectAttemptError()
+    }
+    this.systemSshAliasClaimedByConfig = aliasClaimedByConfig
     this.systemSshResolvedConfig = cloneResolvedConfig(resolved)
     this.systemSshControlMasterDisabledForSession = false
     this.systemSshGssapiOnlyForSession = gssapiOnly
-    const controlPath = getMioControlSocketPath(this.target, {
+    const controlPath = await getMioControlSocketPath(this.target, {
       resolvedConfig: this.systemSshResolvedConfig,
       gssapiOnly: this.systemSshGssapiOnlyForSession
     })
@@ -650,7 +658,7 @@ export class SshConnection {
       options.resolvedConfig = this.systemSshResolvedConfig
     }
     // Resolve alias claims outside the arg builder so filesystem state does not make argument construction machine-dependent.
-    if (this.target.configHost && !mayUserSshConfigClaimAlias(this.target.configHost)) {
+    if (this.target.configHost && !this.systemSshAliasClaimedByConfig) {
       options.aliasClaimedByConfig = false
     }
     if (this.systemSshControlMasterDisabledForSession) {
@@ -861,6 +869,7 @@ export class SshConnection {
     this.systemSshLoopbackRoute?.dispose()
     this.systemSshLoopbackRoute = null
     this.systemSshResolvedConfig = null
+    this.systemSshAliasClaimedByConfig = true
     this.systemSshControlMasterDisabledForSession = false
     this.systemSshGssapiOnlyForSession = false
     this.useSystemSshTransport = false

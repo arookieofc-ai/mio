@@ -11,9 +11,13 @@ import {
   type MiodBrowserProviderOptions
 } from './miod-browser-provider'
 import { miodClientPageCommand } from './miod-client-page-commands'
+import { resolveTauriBrowserProfileId, tauriBrowserProfileCommand } from './tauri-browser-profiles'
 
 /** Discover browsers asynchronously so authorization UI cannot block core RPC readiness. */
-export function startMiodBrowserProvider(options: MiodBrowserProviderOptions): {
+export function startMiodBrowserProvider(
+  options: MiodBrowserProviderOptions,
+  desktop = false
+): {
   ready: Promise<void>
   stop(): Promise<void>
 } {
@@ -38,9 +42,17 @@ export function startMiodBrowserProvider(options: MiodBrowserProviderOptions): {
             commands ??= provider.factory(host)
             return callBrowserCommand(commands, name, args)
           }
+          if (desktop && property.startsWith('browserProfile')) {
+            const command = tauriBrowserProfileCommand(property, host.getRuntimeId())
+            if (command) {
+              return command
+            }
+          }
           return (
-            miodClientPageCommand(host, property, forward, engineAvailable) ??
-            ((...args: unknown[]) => forward(args))
+            miodClientPageCommand(host, property, forward, engineAvailable, {
+              engineDefault: () => provider?.getEngineDefaultProfileId?.() ?? Promise.resolve(null),
+              desktopProfile: desktop ? resolveTauriBrowserProfileId : undefined
+            }) ?? ((...args: unknown[]) => forward(args))
           )
         }
       })

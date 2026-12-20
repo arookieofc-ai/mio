@@ -5,7 +5,7 @@ export function createMobileMediaSink(_relativePath: string, mimeType: string): 
   let uri: string | null = null
   return {
     append: (bytes) => {
-      parts.push(new Uint8Array(bytes))
+      parts.push(bytes)
     },
     finish: () => {
       uri = URL.createObjectURL(new Blob(parts, { type: mimeType }))

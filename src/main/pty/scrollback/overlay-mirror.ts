@@ -1,38 +1,31 @@
 // Pi/OpenCode overlays link into user-owned state; teardown must never follow symlinks/junctions or leave the owned root (#1083).
 
-import {
-  cpSync,
-  linkSync,
-  lstatSync,
-  readdirSync,
-  rmdirSync,
-  symlinkSync,
-  unlinkSync
-} from 'node:fs'
+import { link, lstat, readdir, rmdir, symlink, unlink } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { copyPath } from '../../../shared/copy-path'
 
-export function mirrorEntry(sourcePath: string, targetPath: string): void {
+export async function mirrorEntry(sourcePath: string, targetPath: string): Promise<void> {
   // Mirror user symlinks themselves; Windows junctions can also report isDirectory(), so test isSymbolicLink() first.
-  const sourceStats = lstatSync(sourcePath)
+  const sourceStats = await lstat(sourcePath)
   const isSymlink = sourceStats.isSymbolicLink()
   const isDirectoryLike = !isSymlink && sourceStats.isDirectory()
 
   if (process.platform === 'win32') {
     if (isDirectoryLike) {
-      symlinkSync(sourcePath, targetPath, 'junction')
+      await symlink(sourcePath, targetPath, 'junction')
       return
     }
 
     try {
-      linkSync(sourcePath, targetPath)
+      await link(sourcePath, targetPath)
       return
     } catch {
-      cpSync(sourcePath, targetPath)
+      await copyPath(sourcePath, targetPath)
       return
     }
   }
 
-  symlinkSync(sourcePath, targetPath, isDirectoryLike ? 'dir' : 'file')
+  await symlink(sourcePath, targetPath, isDirectoryLike ? 'dir' : 'file')
 }
 
 // A junction may report both flags; descending into it would delete the linked user directory (#1083).
@@ -46,18 +39,18 @@ export function isSafeDescendCandidate(stats: {
   return stats.isDirectory()
 }
 
-// fs.rmSync recursion has followed Windows junctions into user state; unlink links and recurse only into real directories.
-export function safeRemoveTree(path: string): void {
+// fs.rm recursion has followed Windows junctions into user state; unlink links and recurse only into real directories.
+export async function safeRemoveTree(path: string): Promise<void> {
   let stat
   try {
-    stat = lstatSync(path)
+    stat = await lstat(path)
   } catch {
     return
   }
 
   if (!isSafeDescendCandidate(stat)) {
     try {
-      unlinkSync(path)
+      await unlink(path)
     } catch {
       // Windows indexers/antivirus may hold links; leftovers are safe and rebuilt on next spawn.
     }
@@ -66,7 +59,7 @@ export function safeRemoveTree(path: string): void {
 
   let entries
   try {
-    entries = readdirSync(path, { withFileTypes: true })
+    entries = await readdir(path, { withFileTypes: true })
   } catch {
     return
   }
@@ -74,26 +67,26 @@ export function safeRemoveTree(path: string): void {
   for (const entry of entries) {
     const child = join(path, entry.name)
     if (isSafeDescendCandidate(entry)) {
-      safeRemoveTree(child)
+      await safeRemoveTree(child)
       continue
     }
     try {
-      unlinkSync(child)
+      await unlink(child)
     } catch {}
   }
 
   try {
-    rmdirSync(path)
+    await rmdir(path)
   } catch {
     // Failed child unlinks may leave a harmless nonempty directory.
   }
 }
 
 // Reject symlink parents inside the owned overlay.
-function hasSafeOverlayAncestors(root: string, relativeTarget: string): boolean {
+async function hasSafeOverlayAncestors(root: string, relativeTarget: string): Promise<boolean> {
   let current = root
   try {
-    if (lstatSync(current).isSymbolicLink()) {
+    if ((await lstat(current)).isSymbolicLink()) {
       return false
     }
   } catch (error) {
@@ -106,7 +99,7 @@ function hasSafeOverlayAncestors(root: string, relativeTarget: string): boolean 
       break
     }
     try {
-      if (lstatSync(current).isSymbolicLink()) {
+      if ((await lstat(current)).isSymbolicLink()) {
         return false
       }
     } catch (error) {
@@ -117,7 +110,7 @@ function hasSafeOverlayAncestors(root: string, relativeTarget: string): boolean 
 }
 
 // Refuse paths outside the owned root; log misconfiguration without crashing PTY spawn.
-export function safeRemoveOverlay(overlayDir: string, overlayRoot: string): void {
+export async function safeRemoveOverlay(overlayDir: string, overlayRoot: string): Promise<void> {
   const resolvedRoot = resolve(overlayRoot)
   const resolvedTarget = resolve(overlayDir)
   const rel = relative(resolvedRoot, resolvedTarget)
@@ -126,12 +119,12 @@ export function safeRemoveOverlay(overlayDir: string, overlayRoot: string): void
     rel === '..' ||
     rel.startsWith(`..${sep}`) ||
     isAbsolute(rel) ||
-    !hasSafeOverlayAncestors(resolvedRoot, rel)
+    !(await hasSafeOverlayAncestors(resolvedRoot, rel))
   ) {
     console.warn(
       `[overlay-mirror] refusing to remove overlay outside root: target=${resolvedTarget} root=${resolvedRoot}`
     )
     return
   }
-  safeRemoveTree(resolvedTarget)
+  await safeRemoveTree(resolvedTarget)
 }

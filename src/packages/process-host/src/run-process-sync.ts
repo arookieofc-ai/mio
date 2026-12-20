@@ -41,6 +41,8 @@ function runResolvedProcessSync(spec: ProcessSpec, resolved: ResolvedSpawn): Pro
     ...(spec.captureStderrAsBytes ? { stderrBytes: result.stderr ?? Buffer.alloc(0) } : {}),
     // ENOBUFS is rethrown above, so truncated output never reaches this result.
     outputTruncated: false,
+    stdoutTruncated: false,
+    stderrTruncated: false,
     // SIGTERM can be deliberate; only ETIMEDOUT proves a timeout.
     timedOut
   }

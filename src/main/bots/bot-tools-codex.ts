@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { botFailure, botFailureEnglish } from '../../shared/bots/bot-failure-copy'
+import { MIO_AGENT_SESSION_ID_ENV } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import type { BotToolProblem, BotToolServer } from '../../shared/bot-tools'
 import { readMcpServerTomlOwnership } from '../codex/configuration/toml/config-toml-mcp-servers'
 
@@ -24,7 +25,8 @@ export function isTakenByCodexStdio(
  */
 export function codexBotToolsThreadConfig(
   tools: SessionMcpTools,
-  ownerStdioNames: ReadonlySet<string>
+  ownerStdioNames: ReadonlySet<string>,
+  sessionId?: string
 ): Record<string, unknown> {
   return Object.fromEntries(
     tools.servers.flatMap((server): [string, unknown][] => {
@@ -43,7 +45,12 @@ export function codexBotToolsThreadConfig(
         [`${key}.command`, server.command],
         [`${key}.args`, server.args]
       ]
-      return server.env ? [...entries, [`${key}.env`, server.env]] : entries
+      // A bot's own servers learn the calling session; the host list's are shared across chats.
+      const env =
+        sessionId !== undefined && tools.botId !== null && !tools.hostNames.has(server.name)
+          ? { ...server.env, [MIO_AGENT_SESSION_ID_ENV]: sessionId }
+          : server.env
+      return env ? [...entries, [`${key}.env`, env]] : entries
     })
   )
 }

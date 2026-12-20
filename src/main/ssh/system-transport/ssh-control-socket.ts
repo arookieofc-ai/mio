@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { lstat, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join as pathJoin } from 'node:path'
 import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
@@ -27,11 +26,11 @@ const OPENSSH_CONTROL_SOCKET_SUFFIX_BUDGET = 18
 const UNIX_SOCKET_PATH_LIMIT = process.platform === 'darwin' ? 104 : 108
 const CONTROL_SOCKET_PATH_MAX_LENGTH = UNIX_SOCKET_PATH_LIMIT - OPENSSH_CONTROL_SOCKET_SUFFIX_BUDGET
 
-export function getControlSocketPath(
+export async function getControlSocketPath(
   target: SshTarget,
   resolvedConfig?: SystemSshResolvedConfig | null,
   gssapiOnly = false
-): string | null {
+): Promise<string | null> {
   if (process.platform === 'win32') {
     return null
   }
@@ -40,7 +39,7 @@ export function getControlSocketPath(
     return null
   }
 
-  const dir = findControlSocketDirectory(uid)
+  const dir = await findControlSocketDirectory(uid)
   if (!dir) {
     return null
   }
@@ -75,10 +74,10 @@ export async function removeControlSocketPath(socketPath: string): Promise<void>
   } catch {}
 }
 
-function findControlSocketDirectory(uid: number): string | null {
+async function findControlSocketDirectory(uid: number): Promise<string | null> {
   const candidates = getControlSocketDirectoryCandidates(uid)
   for (const dir of candidates) {
-    if (ensurePrivateDirectory(dir, uid)) {
+    if (await ensurePrivateDirectory(dir, uid)) {
       return dir
     }
   }
@@ -95,11 +94,11 @@ function getControlSocketDirectoryCandidates(uid: number): string[] {
   return candidates
 }
 
-function ensurePrivateDirectory(dir: string, uid: number): boolean {
+async function ensurePrivateDirectory(dir: string, uid: number): Promise<boolean> {
   try {
-    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    await mkdir(dir, { recursive: true, mode: 0o700 })
     // Existing mkdir mode is ignored; lstat plus owner/perms checks prevent symlink swaps and cross-user mux access.
-    const st = lstatSync(dir)
+    const st = await lstat(dir)
     return st.isDirectory() && st.uid === uid && (st.mode & 0o77) === 0
   } catch {
     return false

@@ -51,6 +51,8 @@ import {
   MIOD_PARCEL_WATCHER_NATIVE,
   MIOD_PROVIDER_EXEC_FILENAME,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_WORKTREE_COW_CLONE_FILENAME,
+  MIOD_WORKTREE_COW_CLONE_SLOT_FILE,
   MIOD_SERVER_TARGET_FILENAME,
   MIOD_VERSION_FILENAME,
   miodNodePtySlotFiles,
@@ -149,10 +151,16 @@ function stagePrebuildSlot(target) {
   }
   const slotFiles = Object.keys(readManifest(PREBUILDS_DIR).slots[target].files).sort()
   const expected = miodNodePtySlotFiles(target).sort()
-  const providerExec = targetIsWindows ? [] : [MIOD_PROVIDER_EXEC_SLOT_FILE]
-  if (slotFiles.join('\0') !== [...expected, ...providerExec].sort().join('\0')) {
+  const posixExecutables = targetIsWindows
+    ? []
+    : [
+        [MIOD_PROVIDER_EXEC_SLOT_FILE, MIOD_PROVIDER_EXEC_FILENAME],
+        [MIOD_WORKTREE_COW_CLONE_SLOT_FILE, MIOD_WORKTREE_COW_CLONE_FILENAME]
+      ]
+  const expectedSlotFiles = posixExecutables.map(([slotFile]) => slotFile)
+  if (slotFiles.join('\0') !== [...expected, ...expectedSlotFiles].sort().join('\0')) {
     throw new Error(
-      `[build-miod] ${target} prebuild ships ${slotFiles.join(', ')}; miod-artifacts.ts expects ${[...expected, ...providerExec].join(', ')}`
+      `[build-miod] ${target} prebuild ships ${slotFiles.join(', ')}; miod-artifacts.ts expects ${[...expected, ...expectedSlotFiles].join(', ')}`
     )
   }
   const sourceDir = dirname(createRequire(import.meta.url).resolve('node-pty/package.json'))
@@ -169,11 +177,11 @@ function stagePrebuildSlot(target) {
       chmodSync(destination, 0o755)
     }
   }
-  // Beside the server entry: the server execs every POSIX provider CLI through it.
-  for (const file of providerExec) {
-    const destination = join(OUT_DIR, ...MIOD_PROVIDER_EXEC_FILENAME.split('/'))
+  // Beside the server entry: native POSIX executables launch providers and copy worktrees.
+  for (const [slotFile, artifactFile] of posixExecutables) {
+    const destination = join(OUT_DIR, ...artifactFile.split('/'))
     mkdirSync(dirname(destination), { recursive: true })
-    copyFileSync(join(PREBUILDS_DIR, target, ...file.split('/')), destination)
+    copyFileSync(join(PREBUILDS_DIR, target, ...slotFile.split('/')), destination)
     chmodSync(destination, 0o755)
   }
 }

@@ -264,6 +264,9 @@ export function attachWebgl(pane: ManagedPaneInternal): void {
     void primeTerminalWebglAddon()
     return
   }
+  if (pane.pendingLigaturesLoad) {
+    return
+  }
   let webglAddon: WebglAddon | null = null
   try {
     webglAddon = new WebglAddonConstructor()

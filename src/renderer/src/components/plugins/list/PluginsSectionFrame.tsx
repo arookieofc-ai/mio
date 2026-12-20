@@ -12,6 +12,7 @@ import type { PluginPageNavigation } from '../state/use-plugin-page-navigation'
 /** Plugins' one body in either home: the Settings pane, or the app rail page's header and gutters. */
 export function PluginsSectionFrame({
   railPage,
+  localOnlyHostName,
   page,
   featureEnabled,
   count,
@@ -19,6 +20,7 @@ export function PluginsSectionFrame({
   children
 }: {
   railPage: { onClose: () => void } | undefined
+  localOnlyHostName?: string | null
   page: Pick<PluginPageNavigation, 'openKey' | 'back'>
   featureEnabled: boolean
   count: number | null
@@ -35,18 +37,33 @@ export function PluginsSectionFrame({
   const escape = useCallback(() => (pageOpen ? onBack() : onClose?.()), [pageOpen, onBack, onClose])
   useMobilePageEscape(onClose ? escape : null)
   if (!onClose) {
+    const localOnlyNotice =
+      localOnlyHostName == null
+        ? null
+        : t(
+            'components.settings.plugins.localOnlyNotice',
+            'Plugins installed on this computer. {{host}} keeps its own plugins.',
+            { host: localOnlyHostName }
+          )
     return (
       <SettingsSection
         id="plugins"
         {...presentation}
         badge={undefined}
         badgeAccessory={pageOpen ? undefined : <PluginsAlphaTag />}
-        description={<PluginsSectionDescription text={presentation.description} />}
+        description={
+          <PluginsSectionDescription text={localOnlyNotice ?? presentation.description} />
+        }
         hideHeader={pageOpen}
         fullWidthDescriptionOnNarrow
         bodyClassName="gap-6"
         headerAction={headerAction}
       >
+        {pageOpen && localOnlyNotice ? (
+          <p className="max-w-3xl text-sm leading-5 wrap-anywhere text-muted-foreground">
+            {localOnlyNotice}
+          </p>
+        ) : null}
         {children}
       </SettingsSection>
     )

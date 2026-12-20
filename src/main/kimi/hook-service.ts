@@ -13,9 +13,11 @@ import { buildPosixFormAgentHookPostCommand } from '../agent-hooks/installation/
 import { createManagedCommandMatcher } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
 import { wrapLocalHookCommand as getManagedCommand } from '../agent-hooks/installation/commands/local-hook-command'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   readTextFileRemote,
   writeTextFileRemoteAtomic
@@ -163,7 +165,7 @@ export class KimiHookService {
     const next = applyManagedKimiHooks(text, getManagedCommand(scriptPath), isManagedKimiCommand)
     if (next?.installed) {
       // Write the script first so config.toml never points at a missing script.
-      writeManagedScript(scriptPath, getManagedScript())
+      await restoreManagedScript(scriptPath, getManagedScript())
     }
     // A refused merge still writes the repaired text that drops a stale duplicate block.
     if (next) {

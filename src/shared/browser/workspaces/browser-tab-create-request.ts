@@ -8,6 +8,8 @@ export type BrowserTabCreateRequest = {
   browserPageId?: string
   sessionProfileId?: string | null
   sessionPartition?: string
+  hostDefaultProfileId?: string | null
+  hostDefaultPartition?: string
   activate?: boolean
   fallbackWorktreeId?: string
   split?: BrowserTabSplitDirection

@@ -30,13 +30,13 @@ export async function admitSystemSshLoopbackRoute(
   target: SshTarget,
   options: SystemSshBuildArgsOptions
 ): Promise<LoopbackRouteAdmission> {
-  const sshPath = findSystemSsh()
+  const sshPath = await findSystemSsh()
   if (!sshPath) {
     return refuse('no system ssh binary')
   }
   const direct = await readEffectiveSshConfig(
     sshPath,
-    buildSshArgs(target, { ...options, loopbackRoute: undefined })
+    await buildSshArgs(target, { ...options, loopbackRoute: undefined })
   )
   const endpoint = direct ? readDialledEndpoint(direct) : null
   if (!direct || !endpoint) {
@@ -45,7 +45,7 @@ export async function admitSystemSshLoopbackRoute(
   // Why port 1: the real local port is not bound yet, and the port is a rewritten key anyway.
   const routed = await readEffectiveSshConfig(
     sshPath,
-    buildSshArgs(target, {
+    await buildSshArgs(target, {
       ...options,
       loopbackRoute: { localPort: 1, hostKeyAlias: endpoint.hostKeyAlias }
     })

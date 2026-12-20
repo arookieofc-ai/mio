@@ -9,15 +9,17 @@ import type {
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { buildStandardAgentHookScript } from '../agent-hooks/installation/scripts/standard-agent-hook-script'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
-import { writeManagedScript } from '../agent-hooks/installation/scripts/managed-hook-script-write'
+import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   listRemoteDirectory,
   readTextFileRemote,
   writeTextFileRemoteAtomic
 } from '../agent-hooks/installation/remote/hook-text-files-remote'
 import { writeManagedScriptRemote } from '../agent-hooks/installation/scripts/managed-script-write-remote'
-import { refreshManagedScriptIfPresent } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+import {
+  refreshManagedScriptIfPresent,
+  restoreManagedScript
+} from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
 import {
   applyManagedKiroHooks,
   getKiroAgentsDir,
@@ -145,7 +147,7 @@ export class KiroHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const agentsDir = getKiroAgentsDir()
     const files = await readLocalAgentFiles(agentsDir)
-    const standalone = getKiroStandaloneHooksStatus()
+    const standalone = await getKiroStandaloneHooksStatus()
     if (files === null) {
       return withKiroStandaloneHooksStatus(
         status(agentsDir, 'error', 'Could not read the Kiro agents directory'),
@@ -172,7 +174,7 @@ export class KiroHookService {
     const files = await readLocalAgentFiles(agentsDir)
     const scriptPath = getKiroManagedScriptPath()
     // Write the script first so no hooks file ever points at a missing file.
-    writeManagedScript(scriptPath, getManagedScript())
+    await restoreManagedScript(scriptPath, getManagedScript())
     const command = getKiroManagedCommand(scriptPath)
     const isManaged = getKiroManagedCommandMatcher()
     for (const file of files ?? []) {
@@ -180,13 +182,12 @@ export class KiroHookService {
         continue
       }
       const next = applyManagedKiroHooks(file.config, command, isManaged)
-      writeHooksJson(join(agentsDir, file.fileName), next, {
-        serialized: serializeKiroAgentConfig(next),
-        preserveMode: true
+      await writeHooksJsonAsync(join(agentsDir, file.fileName), next, {
+        serialized: serializeKiroAgentConfig(next)
       })
     }
     // V3 applies it to every agent, including the built-in default.
-    installKiroStandaloneHooks(getKiroStandaloneManagedCommand(scriptPath))
+    await installKiroStandaloneHooks(getKiroStandaloneManagedCommand(scriptPath))
     return await this.getStatus()
   }
 
@@ -241,7 +242,7 @@ export class KiroHookService {
   }
 
   async remove(): Promise<AgentHookInstallStatus> {
-    removeKiroStandaloneHooks()
+    await removeKiroStandaloneHooks()
     const agentsDir = getKiroAgentsDir()
     const files = await readLocalAgentFiles(agentsDir)
     if (files === null) {
@@ -254,9 +255,8 @@ export class KiroHookService {
       }
       const next = removeManagedKiroHooks(file.config, isManaged)
       if (next !== file.config) {
-        writeHooksJson(join(agentsDir, file.fileName), next, {
-          serialized: serializeKiroAgentConfig(next),
-          preserveMode: true
+        await writeHooksJsonAsync(join(agentsDir, file.fileName), next, {
+          serialized: serializeKiroAgentConfig(next)
         })
       }
     }

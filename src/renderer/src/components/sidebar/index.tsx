@@ -11,7 +11,6 @@ import {
 } from '@dnd-kit/core'
 import { useAppStore } from '@/store/index'
 import { selectWorkspaceSidebarSide } from '@/app-shell/workspace-docking'
-import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import { SidebarChatPanel } from './chat/SidebarChatPanel'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import SidebarHeader from './chrome/SidebarHeader'
@@ -26,7 +25,6 @@ import WorktreeList from './worktree-list/listing/WorktreeList'
 import WslMovedProjectsSection from '../wsl-move/WslMovedProjectsSection'
 import HiddenProjectsSection from './hidden-projects/HiddenProjectsSection'
 import SidebarToolbar from './chrome/SidebarToolbar'
-import WorkspaceKanbanDrawer from './workspace-board/surface/WorkspaceKanbanDrawer'
 import type { VirtualizedScrollAnchor } from '@/lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import { cn } from '@/lib/class-names'
 import { ActivityThreadCollapseContext } from '@/components/activity/thread-list/activity-thread-collapse-context'
@@ -48,14 +46,18 @@ import { StartupWorktreeRefreshStatus } from './worktree-list/listing/StartupWor
 import { WorktreeCardsIntroNotice } from './workspace-card/template/WorktreeCardsIntroNotice'
 import {
   selectAppRailVisible,
-  selectBotsRailPanel,
   selectRailPageHidesWorkspaceList,
   selectWorkspaceListOpen,
   WORKSPACE_LIST_REGION_ID
 } from '@/components/app-rail/app-rail-layout'
+import {
+  resolveSidebarSurfaceFlags,
+  selectSidebarSurface
+} from '@/components/app-rail/sidebar-surface'
 import { useRailPageListFocusRelease } from '@/components/app-rail/rail-page-list-focus-loss'
 import { setWorkspaceListRegionPresent } from '@/components/app-rail/workspace-list-region-presence'
 import { WorktreeCardsUpdateNotice } from './workspace-card/template/WorktreeCardsUpdateNotice'
+import { SidebarWorkspaceDrawers } from './SidebarWorkspaceDrawers'
 
 // Load the shared Activity badge/list pipeline after the sidebar shell.
 const SidebarAgentsList = lazyWithRetry(() => import('../activity/sidebar/SidebarAgentsList'))
@@ -63,10 +65,6 @@ const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
     default: module.SidebarBotsSection
   }))
-)
-
-const AgentDashboardSidebarHost = lazyWithRetry(
-  () => import('../dashboard/sidebar/AgentDashboardSidebarHost')
 )
 
 const sidebarSectionDragModifiers: Modifier[] = [
@@ -93,22 +91,21 @@ function Sidebar({
   worktreeScrollAnchorRef
 }: SidebarProps): React.JSX.Element {
   const side = useAppStore(selectWorkspaceSidebarSide)
-  // Whether the list shows: collapsed on a rail page (rail on) while the saved choice stays.
   const sidebarOpen = useAppStore(selectWorkspaceListOpen)
-  // Why the saved choice: a rail page only hides the rows (zero width, inert), so their drafts, open dialogs, sort
-  // session and smart-sort latch survive the visit; only the user's own collapse unmounts them.
+  // Rail pages hide rows while preserving their local state.
   const rowsMounted = useAppStore((s) => s.sidebarOpen)
   const hiddenByRailPage = useAppStore(selectRailPageHidesWorkspaceList)
   useRailPageListFocusRelease(hiddenByRailPage)
   const repos = useAppStore((s) => s.repos)
   const botsEnabled = useBotsEnabled()
   const appRailVisible = useAppStore(selectAppRailVisible)
-  const workflowsSelected = useAppStore((s) => s.activeView === 'workbench')
-  const botsPanelSelected = useAppStore(selectBotsRailPanel)
-  const chatPanelSelected = useAppStore(selectChatRailPanel)
+  const sidebarSurface = useAppStore(selectSidebarSurface)
+  const { workflowsSelected, botsPanelSelected, chatPanelSelected } =
+    resolveSidebarSurfaceFlags(sidebarSurface)
   const standaloneBots = appRailVisible && botsEnabled
   const workflowNav = useSidebarWorkflowNavigation()
-  const showWorkspaceControls = sidebarOpen && !workflowsSelected && !chatPanelSelected
+  const showWorkspaceControls =
+    sidebarOpen && (sidebarSurface === 'workspaces' || sidebarSurface === 'activity')
   const startupWorktreeRefreshCompleted = useAppStore((s) => s.startupWorktreeRefreshCompleted)
   const settings = useAppStore((s) => s.settings)
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'sessions')
@@ -309,6 +306,7 @@ function Sidebar({
         <div
           ref={sidebarRef}
           data-sidebar-content-shell=""
+          data-workspace-panel-side={sidebarOpen ? side : undefined}
           id={WORKSPACE_LIST_REGION_ID}
           className={cn(
             'relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden',
@@ -337,11 +335,13 @@ function Sidebar({
               >
                 <SidebarContentViewport
                   hidden={botsPanelSelected || workflowsSelected || chatPanelSelected}
+                  header={
+                    <SidebarNav
+                      onOpenWorkflow={workflowNav.open}
+                      workflowButtonRef={workflowNav.buttonRef}
+                    />
+                  }
                 >
-                  <SidebarNav
-                    onOpenWorkflow={workflowNav.open}
-                    workflowButtonRef={workflowNav.buttonRef}
-                  />
                   {projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]}
                 </SidebarContentViewport>
                 {workflowsSelected && !chatPanelSelected ? (
@@ -397,28 +397,20 @@ function Sidebar({
       </div>
 
       <SidebarWorkspaceDialogs />
-      {sidebarOpen ? (
-        <WorkspaceKanbanDrawer
-          leftSidebarStyle={leftSidebarStyle}
-          open={workspaceBoardRenderedOpen}
-          statusBarVisible={statusBarVisible}
-          dragPreview={workspaceBoardDragPreviewOpen}
-          preserveOpenForMenu={workspaceBoardMenuOpen}
-          onOpenChange={handleWorkspaceBoardOpenChange}
-          onMenuOpenChange={setWorkspaceBoardMenuOpen}
-        />
-      ) : null}
-      {showAgentDashboard ? (
-        <React.Suspense fallback={null}>
-          <AgentDashboardSidebarHost
-            sidebarOpen={showWorkspaceControls}
-            workspaceBoardOpen={workspaceBoardOpen}
-            closeWorkspaceBoard={closeWorkspaceBoard}
-            leftSidebarStyle={leftSidebarStyle}
-            statusBarVisible={statusBarVisible}
-          />
-        </React.Suspense>
-      ) : null}
+      <SidebarWorkspaceDrawers
+        leftSidebarStyle={leftSidebarStyle}
+        sidebarOpen={sidebarOpen}
+        statusBarVisible={statusBarVisible}
+        workspaceBoardRenderedOpen={workspaceBoardRenderedOpen}
+        workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
+        workspaceBoardMenuOpen={workspaceBoardMenuOpen}
+        onWorkspaceBoardOpenChange={handleWorkspaceBoardOpenChange}
+        onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
+        showAgentDashboard={showAgentDashboard}
+        showWorkspaceControls={showWorkspaceControls}
+        workspaceBoardOpen={workspaceBoardOpen}
+        closeWorkspaceBoard={closeWorkspaceBoard}
+      />
     </TooltipProvider>
   )
 }

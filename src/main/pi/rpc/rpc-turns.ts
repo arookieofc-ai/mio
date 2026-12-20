@@ -18,7 +18,7 @@ import type { PiRpcTurnDeps } from './rpc-session-contracts'
 
 /** Prompt replies can be idless and arrive after dialogs; they have no elapsed-time deadline. */
 export class PiRpcTurns {
-  readonly context = new PiRpcContextUsage()
+  readonly context: PiRpcContextUsage
   private readonly messages: PiRpcMessages
   private readonly delivery: PiRpcPromptDelivery
   private readonly idleCheck: PiRpcIdleCheck
@@ -26,13 +26,15 @@ export class PiRpcTurns {
   private turn = 0
   private active?: string
   private settling = false
-  readonly compaction = new PiRpcCompaction(this.context)
+  readonly compaction: PiRpcCompaction
   private stopped = false
   private ended = false
   private failure?: AgentSessionFailureFact
   private opening = false
 
   constructor(private readonly deps: PiRpcTurnDeps) {
+    this.context = new PiRpcContextUsage(deps, () => (this.stopped ? undefined : this.active))
+    this.compaction = new PiRpcCompaction(this.context, deps)
     this.messages = new PiRpcMessages(deps.generation, this.context)
     this.idleCheck = new PiRpcIdleCheck({
       request: () => deps.request('get_state'),
@@ -40,6 +42,7 @@ export class PiRpcTurns {
       current: (revision) =>
         !this.ended && this.settling && !this.compaction.running && revision === this.revision,
       settled: (state) => {
+        deps.onStateObserved?.(state)
         this.deps.lane.apply(this.context.setModel(state.model ?? undefined, Date.now()))
         this.finish()
       },
@@ -72,6 +75,10 @@ export class PiRpcTurns {
         }
       }
     })
+  }
+
+  get settlingTurn(): boolean {
+    return this.settling
   }
 
   get holdsDispatch(): boolean {
@@ -188,6 +195,7 @@ export class PiRpcTurns {
 
   stop(): void {
     this.stopped = true
+    this.deps.onInterrupt?.()
   }
 
   beginCommand(command: StructuredAgentSessionCommandRun): void {

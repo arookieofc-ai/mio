@@ -27,7 +27,7 @@ async function mioCliLauncher(): Promise<{ launcher: string; userDataPath: strin
     return null
   }
   const userDataPath = getAppEnvironment().getPath('userData')
-  const launcher = thisAppMioCliLauncher(userDataPath)
+  const launcher = await thisAppMioCliLauncher(userDataPath)
   const found = launcher
     ? await access(launcher).then(
         () => true,

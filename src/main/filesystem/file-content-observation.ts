@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { checkGuardedRead, recordGuardedPublication } from './concurrent-file-edit-guard'
 import { fileIdentityKey as fileObservationKey } from './file-identity-key'
@@ -175,6 +176,25 @@ export function readObservedFileSync(
 ): string | Buffer {
   try {
     const content = encoding ? readFileSync(filePath, encoding) : readFileSync(filePath)
+    observeFileContent(filePath, content)
+    return content
+  } catch (error) {
+    observeFileReadError(filePath, error)
+    throw error
+  }
+}
+
+export async function readObservedFileAsync(filePath: string): Promise<Buffer>
+export async function readObservedFileAsync(
+  filePath: string,
+  encoding: 'utf-8' | 'utf8'
+): Promise<string>
+export async function readObservedFileAsync(
+  filePath: string,
+  encoding?: 'utf-8' | 'utf8'
+): Promise<string | Buffer> {
+  try {
+    const content = encoding ? await readFile(filePath, encoding) : await readFile(filePath)
     observeFileContent(filePath, content)
     return content
   } catch (error) {

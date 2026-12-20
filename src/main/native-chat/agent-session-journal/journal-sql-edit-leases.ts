@@ -18,6 +18,10 @@ export class SqlQueuedMessageEditLeases {
     private readonly now: () => number
   ) {}
 
+  hasActiveLease(): boolean {
+    return this.deadline !== null && this.deadline > this.now()
+  }
+
   onDeadline(wake: () => void): void {
     this.wake = wake
     this.schedule()
