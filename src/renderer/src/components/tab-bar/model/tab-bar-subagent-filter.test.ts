@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { chatPaneKey } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
+import {
+  chatPaneKey,
+  structuredAgentSessionTabId
+} from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import type { AgentStatusOrchestrationContext } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
+import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import type { TabBarItem } from './tab-bar-item-model'
 import { filterSubagentTabBarItems, isHiddenSubagentTab } from './tab-bar-subagent-filter'
 
@@ -160,5 +164,47 @@ describe('tab-bar-subagent-filter', () => {
     }
 
     expect(filterSubagentTabBarItems(items, orchestration)).toBe(items)
+  })
+
+  it('hides structured workers addressed by their stable worker pane key, including slot tabs', () => {
+    const workerSessionId = 'session-worker-stable'
+    const workerChatTab = makeAgentSessionTab('chat-tab-worker', workerSessionId)
+    const parentChatTab = makeAgentSessionTab(
+      structuredAgentSessionTabId('session-parent'),
+      'session-parent'
+    )
+    const items: TabBarItem[] = [
+      {
+        type: 'agent-session',
+        id: parentChatTab.id,
+        unifiedTabId: parentChatTab.id,
+        isPinned: false,
+        data: parentChatTab
+      },
+      {
+        type: 'agent-session',
+        id: workerChatTab.id,
+        unifiedTabId: workerChatTab.id,
+        isPinned: false,
+        data: workerChatTab
+      }
+    ]
+    const workerPaneKey = makePaneKey(
+      structuredAgentSessionTabId(workerSessionId),
+      '11111111-1111-4111-8111-111111111111'
+    )
+    const orchestration: Record<string, AgentStatusOrchestrationContext> = {
+      [workerPaneKey]: {
+        taskId: 'task-stable-worker',
+        dispatchId: 'ctx-stable-worker',
+        parentPaneKey: chatPaneKey('session-parent')
+      }
+    }
+
+    expect(filterSubagentTabBarItems(items, orchestration).map((item) => item.id)).toEqual([
+      parentChatTab.id
+    ])
+    expect(isHiddenSubagentTab(workerChatTab, orchestration)).toBe(true)
+    expect(isHiddenSubagentTab(parentChatTab, orchestration)).toBe(false)
   })
 })
