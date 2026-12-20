@@ -44,7 +44,6 @@
 #include <sys/mount.h>
 #include <sys/param.h>
 #elif defined(__linux__)
-#include <linux/fs.h>
 #include <sys/ioctl.h>
 #include <sys/statfs.h>
 #include <sys/syscall.h>
