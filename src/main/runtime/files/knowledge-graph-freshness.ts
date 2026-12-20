@@ -12,7 +12,13 @@ export async function graphRevisionChanges(
   params: { worktree: string; scanRoot?: string; head: string; commit: string },
   signal?: AbortSignal
 ): Promise<GraphRevisionChanges> {
-  const { root, scanRoot, ssh } = await resolveGraphTarget(host, params)
+  const { root, scanRoot, ssh, localGitOptions, isFolderWorkspace } = await resolveGraphTarget(
+    host,
+    params
+  )
+  if (isFolderWorkspace) {
+    return { ahead: 0, behind: 0, count: 0, paths: [] }
+  }
   const subpath = relativePathInsideRoot(root, scanRoot)
   if (subpath === null) {
     throw new Error('Invalid architecture scan root')
@@ -21,10 +27,11 @@ export async function graphRevisionChanges(
     signal?.throwIfAborted()
     const command = ['--literal-pathspecs', ...args]
     if (ssh) {
-      return directGit(ssh, root, command)
+      return directGit(ssh, root, command, { signal, timeoutMs: 5000 })
     }
     const result = await gitExecFileAsync(command, {
       cwd: root,
+      ...localGitOptions,
       signal,
       timeout: 5000,
       maxBuffer: 4 * 1024 * 1024

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, Sparkles, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl, type SegmentedControlOption } from '@/components/ui/segmented-control'
@@ -107,10 +107,31 @@ export function KnowledgeGraphSearchView({
 }) {
   const t = useTranslate()
   const [agent, setAgent] = useState<'claude' | 'codex'>('claude')
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const lastGeneration = useRef<{ agent: 'claude' | 'codex'; full: boolean }>({
+    agent: 'claude',
+    full: false
+  })
   const state = useKnowledgeGraph(workspace, changes)
   const { response, pending, running, result, canceling, cancel, reload, generate } = state
   const graph = response?.status === 'ready' ? response : undefined
   const domain = state.mode === 'domain'
+  useEffect(() => {
+    if (result && !running) {
+      retryRef.current?.focus()
+    }
+  }, [result, running])
+  function startGeneration(nextAgent: 'claude' | 'codex', full: boolean) {
+    lastGeneration.current = { agent: nextAgent, full }
+    generate(nextAgent, full)
+  }
+  function retryGeneration() {
+    const next = lastGeneration.current
+    startGeneration(next.agent, next.full)
+  }
+  function requestReload() {
+    reload()
+  }
   const modes: SegmentedControlOption<GraphMode>[] = [
     { value: 'explore', label: t('architecture.knowledgeExplore', 'Explore') },
     { value: 'ask', label: t('architecture.knowledgeAsk', 'Ask') },
@@ -175,8 +196,19 @@ export function KnowledgeGraphSearchView({
     generated: null,
     canceled: null
   }
+  const canRetryGeneration =
+    result !== undefined &&
+    result !== 'generated' &&
+    result !== 'unchanged' &&
+    result !== 'canceled'
   return (
-    <section className="flex min-h-0 w-full flex-1 flex-col px-4 py-3 text-xs">
+    <section
+      className="flex min-h-0 w-full flex-1 flex-col px-4 py-3 text-xs"
+      aria-busy={pending || running}
+    >
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {pending ? t('architecture.knowledgeReloading', 'Reloading knowledge graph…') : null}
+      </span>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 className="text-sm font-semibold">
@@ -211,14 +243,22 @@ export function KnowledgeGraphSearchView({
                   size="toolbar"
                   variant="outline"
                   disabled={canceling || !progress}
+                  aria-busy={canceling}
                   onClick={() => progress && void cancel(progress.runId)}
                 >
-                  <Square />
-                  {t('architecture.knowledgeCancel', 'Cancel')}
+                  {canceling ? <LoadingSpinner /> : <Square />}
+                  {canceling
+                    ? t('architecture.knowledgeCanceling', 'Canceling…')
+                    : t('architecture.knowledgeCancel', 'Cancel')}
                 </Button>
               ) : (
                 <>
-                  <Button size="toolbar" onClick={() => generate(agent, false)}>
+                  <Button
+                    size="toolbar"
+                    disabled={pending}
+                    aria-busy={pending}
+                    onClick={() => startGeneration(agent, false)}
+                  >
                     <Sparkles />
                     {domain
                       ? t('architecture.knowledgeExtract', 'Analyze domains')
@@ -227,7 +267,13 @@ export function KnowledgeGraphSearchView({
                         : t('architecture.knowledgeGenerate', 'Generate graph')}
                   </Button>
                   {graph && !domain && (
-                    <Button size="toolbar" variant="outline" onClick={() => generate(agent, true)}>
+                    <Button
+                      size="toolbar"
+                      variant="outline"
+                      disabled={pending}
+                      aria-busy={pending}
+                      onClick={() => startGeneration(agent, true)}
+                    >
                       {t('architecture.knowledgeFull', 'Rebuild graph')}
                     </Button>
                   )}
@@ -239,9 +285,12 @@ export function KnowledgeGraphSearchView({
             size="icon-xs"
             variant="ghost-muted"
             disabled={pending}
-            aria-label={refresh}
+            aria-busy={pending}
+            aria-label={
+              pending ? t('architecture.knowledgeReloading', 'Reloading knowledge graph…') : refresh
+            }
             title={refresh}
-            onClick={reload}
+            onClick={requestReload}
           >
             <RefreshCw />
           </Button>
@@ -258,10 +307,25 @@ export function KnowledgeGraphSearchView({
       {running && <GenerationStatus progress={progress} />}
       {result && outcomes[result] && (
         <div
-          role="status"
+          role="alert"
+          aria-live="assertive"
           className="mt-3 border bg-status-warning-background px-3 py-2 text-status-warning-text"
         >
-          {outcomes[result]}
+          <div className="flex flex-wrap items-center gap-2">
+            <span>{outcomes[result]}</span>
+            {canRetryGeneration && (
+              <Button
+                ref={retryRef}
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={pending || running}
+                onClick={retryGeneration}
+              >
+                {t('architecture.knowledgeRetryGeneration', 'Retry analysis')}
+              </Button>
+            )}
+          </div>
         </div>
       )}
       <SegmentedControl<GraphMode>
@@ -289,7 +353,11 @@ export function KnowledgeGraphSearchView({
           agent={agent}
         />
       ) : (
-        <div role="status" className="mt-3 flex items-center gap-2 text-muted-foreground">
+        <div
+          role={response?.status === 'failed' ? 'alert' : 'status'}
+          aria-live={response?.status === 'failed' ? 'assertive' : 'polite'}
+          className="mt-3 flex flex-wrap items-center gap-2 text-muted-foreground"
+        >
           {pending ? (
             <>
               <LoadingSpinner className="size-3.5" />
@@ -298,7 +366,20 @@ export function KnowledgeGraphSearchView({
           ) : response &&
             response.status !== 'ready' &&
             !(running && response.status === 'missing') ? (
-            messages[response.status]
+            <>
+              <span>{messages[response.status]}</span>
+              {response.status === 'failed' && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={requestReload}
+                >
+                  {t('architecture.knowledgeReloadRetry', 'Reload')}
+                </Button>
+              )}
+            </>
           ) : null}
         </div>
       )}

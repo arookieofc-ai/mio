@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   compareKnowledgeGraphs,
@@ -9,10 +9,12 @@ import { parseKnowledgeGraph } from '../../../shared/architecture/understand-any
 import { readNodeFileWithinLimit } from '../../../shared/file-content/node-bounded-file-reader'
 import {
   durableWriteTempPath,
-  writeFileDurableIfCurrent
+  syncDirectory,
+  writeTempFileDurable
 } from '../../filesystem/durable-file-write'
 import { isPathAbsentError } from '../../filesystem/local-file-io/filesystem-path-containment'
 import { getProfileUserDataPath } from '../../mio-profiles/profile-storage-paths'
+import { renameFileWithWindowsRetryAsync } from '../../../shared/file-write/windows-retry-file-operations'
 import {
   currentGraphVersion,
   GRAPH_BYTE_LIMIT,
@@ -34,13 +36,35 @@ export async function compareGraphBaseline(
   const path = join(folder, `${key}.json`)
   if (params.save) {
     await mkdir(folder, { recursive: true, mode: 0o700 })
-    await writeFileDurableIfCurrent(
-      durableWriteTempPath(path),
-      path,
-      current.buffer,
-      () => !signal?.aborted,
-      0o600
-    )
+    const buffer = 'buffer' in current ? current.buffer : undefined
+    if (!buffer) {
+      throw new Error('Knowledge graph bytes unavailable')
+    }
+    const temporary = durableWriteTempPath(path)
+    let published = false
+    try {
+      await writeTempFileDurable(temporary, buffer, 0o600)
+      published = await renameFileWithWindowsRetryAsync(
+        temporary,
+        path,
+        async () => {
+          await currentGraphVersion(host, params, signal)
+          return !signal?.aborted
+        },
+        { signal }
+      )
+      if (published) {
+        await syncDirectory(folder)
+      }
+    } finally {
+      if (!published) {
+        await rm(temporary, { force: true }).catch(() => {})
+      }
+    }
+    if (!published) {
+      signal?.throwIfAborted()
+      throw new Error('Knowledge graph changed. Reload the graph.')
+    }
     signal?.throwIfAborted()
   }
   let saved

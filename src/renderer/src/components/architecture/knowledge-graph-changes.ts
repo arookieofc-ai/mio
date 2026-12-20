@@ -1,6 +1,7 @@
 import { changedFilePaths, type ChangedFile } from '../../../../shared/architecture/change-impact'
 import { MAX_IMPACT_FILES } from '../../../../shared/architecture/knowledge-graph-canvas'
 import { isArchitecturePath } from '../../../../shared/architecture/project-graph'
+import { isGraphArtifact } from '../../../../shared/architecture/understand-anything-graph'
 import {
   normalizeRuntimePathForComparison,
   relativePathInsideRoot,
@@ -20,7 +21,7 @@ export function knowledgeGraphChanges(
   for (const file of data?.files ?? []) {
     const paths = changedFilePaths(file).flatMap((value) => {
       const relative = relativePathInsideRoot(root, resolveRuntimePath(root, value))
-      if (relative === '.ua' || relative?.startsWith('.ua/')) {
+      if (relative && isGraphArtifact(relative)) {
         return []
       }
       if (!relative || !isArchitecturePath(relative)) {

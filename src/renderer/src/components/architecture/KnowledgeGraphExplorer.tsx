@@ -1,10 +1,10 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Expand, LocateFixed, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import {
-  type CanvasNode,
   MAX_CANVAS_NODES,
   MAX_EXPANSIONS
 } from '../../../../shared/architecture/knowledge-graph-canvas'
@@ -18,10 +18,14 @@ import { KnowledgeGraphImpact } from './KnowledgeGraphImpact'
 import { KnowledgeGraphGuide } from './KnowledgeGraphGuide'
 import { KnowledgeGraphComparison } from './KnowledgeGraphComparison'
 import { KnowledgeGraphQuestion } from './KnowledgeGraphQuestion'
+import { KnowledgeGraphRelationshipList } from './KnowledgeGraphRelationshipList'
 import { GraphNodeDetail, GraphResult } from './KnowledgeGraphNode'
 import type { OpenSource } from './SourceEvidence'
 import type { ArchitectureChanges } from './use-architecture-changes'
 import type { useKnowledgeGraph } from './use-knowledge-graph'
+import { architectureScanRoot } from './architecture-snapshot'
+import { knowledgeGraphChanges } from './knowledge-graph-changes'
+import { knowledgeGraphImpactPath } from './knowledge-graph-impact-path'
 
 type Props = {
   state: ReturnType<typeof useKnowledgeGraph>
@@ -31,22 +35,15 @@ type Props = {
   agent: 'claude' | 'codex'
 }
 
-function impactPath(nodes: CanvasNode[], selected?: CanvasNode) {
-  const route: CanvasNode[] = []
-  let current = selected
-  while (current && !route.includes(current)) {
-    route.push(current)
-    const via = current.via
-    current = via ? nodes.find((item) => item.id === via) : undefined
-  }
-  return route
-}
-
 export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }: Props) {
   const t = useTranslate()
   const { request, setRequest, scope, pending, sameCanvas, mode } = state
   const domain = mode === 'domain'
   const showSearch = mode === 'explore' || mode === 'impact' || domain
+  const sourceScope = useMemo(
+    () => knowledgeGraphChanges(architectureScanRoot(changes.workspace), changes.data),
+    [changes.data, changes.workspace]
+  )
   const search = t('architecture.knowledgeSearch', 'Search names, paths, tags and summaries')
   const trail = request.trail ?? []
   const location = trail.at(-1)
@@ -55,23 +52,70 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
   const canvas = !searching && sameCanvas ? graph.canvas : undefined
   const selected = pending ? location?.nodeId : graph.detail?.id
   const node = canvas?.nodes.find((item) => item.id === selected)
-  const route = impactPath(canvas?.nodes ?? [], node)
+  const route = knowledgeGraphImpactPath(canvas?.nodes ?? [], node)
+  const current = graph.detail
+  const detailRef = useRef<HTMLElement>(null)
+  const focusAfterAction = useRef(false)
+  const previousSelected = useRef<string | undefined>(undefined)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const canExpand =
     canvas && canvas.nodes.length < MAX_CANVAS_NODES && expanded.length < MAX_EXPANSIONS
-  function focus(id: string) {
-    setRequest({ ...request, trail: [...trail, { nodeId: id, offset: 0, rootId: id }] })
-  }
-  function select(id: string) {
-    if (id === selected) {
+  const focus = useCallback(
+    (id: string) => {
+      focusAfterAction.current = true
+      setRequest((previous) => ({
+        ...previous,
+        trail: [...(previous.trail ?? []), { nodeId: id, offset: 0, rootId: id }]
+      }))
+    },
+    [setRequest]
+  )
+  const select = useCallback(
+    (id: string) => {
+      if (id === selected) {
+        return
+      }
+      focusAfterAction.current = true
+      setRequest((previous) => {
+        const previousTrail = previous.trail ?? []
+        const previousLocation = previousTrail.at(-1)
+        if (!domain && canvas?.nodes.some((item) => item.id === id)) {
+          return {
+            ...previous,
+            trail: [...previousTrail, { ...previousLocation, nodeId: id, offset: 0 }]
+          }
+        }
+        return {
+          ...previous,
+          trail: [...previousTrail, { nodeId: id, offset: 0, rootId: id }]
+        }
+      })
+    },
+    [canvas, domain, selected, setRequest]
+  )
+  useEffect(() => {
+    if (!selected || previousSelected.current === selected) {
       return
     }
-    if (!domain && canvas?.nodes.some((item) => item.id === id)) {
-      setRequest({ ...request, trail: [...trail, { ...location, nodeId: id, offset: 0 }] })
-    } else {
-      focus(id)
+    previousSelected.current = selected
+    const name = node?.name ?? current?.name
+    setSelectionAnnouncement(
+      pending
+        ? t('architecture.knowledgeSelectingNode', 'Loading selected node {{name}}', {
+            name: name ?? selected
+          })
+        : t('architecture.knowledgeNodeSelected', 'Selected node {{name}}', {
+            name: name ?? selected
+          })
+    )
+  }, [current?.name, node?.name, pending, selected, t])
+  useEffect(() => {
+    if (!focusAfterAction.current || pending || !selected || !current) {
+      return
     }
-  }
-  const current = graph.detail
+    detailRef.current?.focus({ preventScroll: true })
+    focusAfterAction.current = false
+  }, [current, pending, selected])
   if ((mode === 'ask' || mode === 'compare' || mode === 'tour') && !graph.digest) {
     return (
       <p>
@@ -90,7 +134,7 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
     )
   }
   const comparing = mode === 'compare' && !location
-  const source = current?.filePath ? scope?.sourceFile(current.filePath) : undefined
+  const source = current?.filePath ? sourceScope.sourceFile(current.filePath) : undefined
   const detail = !pending && current && (
     <GraphNodeDetail
       node={source ? { ...current, filePath: source.path } : current}
@@ -107,14 +151,12 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
   )
   return (
     <>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {selectionAnnouncement}
+      </span>
       {mode === 'compare' && graph.digest && (
         <div hidden={!comparing}>
-          <KnowledgeGraphComparison
-            key={graph.digest}
-            state={state}
-            digest={graph.digest}
-            onSelect={focus}
-          />
+          <KnowledgeGraphComparison state={state} digest={graph.digest} onSelect={focus} />
         </div>
       )}
       {(showSearch || location) && (
@@ -163,6 +205,7 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
           agent={agent}
           digest={graph.digest}
           context={location && current}
+          sourceScope={sourceScope}
           onOpen={onOpen}
           onSelect={focus}
         />
@@ -185,7 +228,12 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
         />
       )}
       {!comparing && (
-        <div role="status" className="flex items-center gap-2 text-muted-foreground">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="flex items-center gap-2 text-muted-foreground"
+        >
           {pending && !canvas ? (
             <>
               <LoadingSpinner className="size-3.5" />
@@ -233,7 +281,9 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
               onChoose={select}
             />
             <aside
-              key={selected}
+              ref={detailRef}
+              tabIndex={-1}
+              aria-label={t('architecture.knowledgeNodeDetails', 'Selected node details')}
               className="scrollbar-sleek max-h-80 min-h-48 min-w-0 shrink-0 overflow-y-auto border-t bg-card px-3 @3xl/arch:max-h-none @3xl/arch:w-80 @3xl/arch:border-t-0 @3xl/arch:border-l"
             >
               {node && (
@@ -300,6 +350,7 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
                 </div>
               )}
               {detail}
+              <KnowledgeGraphRelationshipList canvas={canvas} onSelect={select} />
             </aside>
           </div>
         ) : (
@@ -316,15 +367,26 @@ export function KnowledgeGraphExplorer({ state, graph, changes, onOpen, agent }:
       {!pending && searching && graph.results.length > 0 && (
         <>
           <ul className="mt-2 divide-y border-t">
-            {graph.results.map((node) => (
-              <GraphResult key={node.id} node={node} onOpen={onOpen} onSelect={focus} />
-            ))}
+            {graph.results.map((node) => {
+              const changed = node.filePath ? sourceScope.sourceFile(node.filePath) : undefined
+              return (
+                <GraphResult
+                  key={node.id}
+                  node={changed ? { ...node, filePath: changed.path } : node}
+                  onOpen={changed?.status === 'deleted' ? undefined : onOpen}
+                  onSelect={focus}
+                />
+              )
+            })}
           </ul>
           {graph.results.length < graph.total && graph.results.length < MAX_GRAPH_RESULTS && (
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setRequest({ ...request, limit: MAX_GRAPH_RESULTS })}
+              onClick={() => {
+                focusAfterAction.current = false
+                setRequest({ ...request, limit: MAX_GRAPH_RESULTS })
+              }}
             >
               {t('architecture.knowledgeMore', 'Show first {{count}} matches', {
                 count: Math.min(graph.total, MAX_GRAPH_RESULTS)

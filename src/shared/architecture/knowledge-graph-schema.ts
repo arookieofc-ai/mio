@@ -94,12 +94,38 @@ export type GraphInfo = {
   partial: boolean
 }
 
+export type GraphNodeSearchIndex = {
+  name: string
+  id: string
+  path: string
+  tags: string
+  description: string
+}
+
 export type KnowledgeGraph = {
   info: GraphInfo
   nodes: Map<string, GraphNode>
   edges: GraphEdge[]
+  adjacency: Map<string, GraphEdge[]>
+  searchIndex: Map<string, GraphNodeSearchIndex>
   layers: z.infer<typeof layerSchema>[]
   tour: z.infer<typeof tourSchema>[]
+}
+
+function normalizeSearchText(value: unknown) {
+  return String(value).toLowerCase()
+}
+
+function searchIndexForNode(node: GraphNode): GraphNodeSearchIndex {
+  return {
+    name: normalizeSearchText(node.name),
+    id: normalizeSearchText(node.id),
+    path: normalizeSearchText(node.filePath ?? ''),
+    tags: normalizeSearchText([node.type, ...node.tags].join(' ')),
+    description: normalizeSearchText(
+      [node.summary, node.languageNotes, ...Object.values(node.domainMeta ?? {})].join(' ')
+    )
+  }
 }
 
 export function parseKnowledgeGraph(content: string): KnowledgeGraph {
@@ -127,9 +153,31 @@ export function parseKnowledgeGraph(content: string): KnowledgeGraph {
     }
     return edge
   })
+  const adjacency = new Map<string, GraphEdge[]>()
+  const searchIndex = new Map<string, GraphNodeSearchIndex>()
+  for (const node of nodes.values()) {
+    adjacency.set(node.id, [])
+    searchIndex.set(node.id, searchIndexForNode(node))
+  }
+  for (const edge of edges) {
+    adjacency.get(edge.source)!.push(edge)
+    if (edge.target !== edge.source) {
+      adjacency.get(edge.target)!.push(edge)
+    }
+  }
+  for (const edgesForNode of adjacency.values()) {
+    edgesForNode.sort((a, b) => {
+      if (a.type === 'flow_step' || b.type === 'flow_step') {
+        return a.type === b.type ? a.weight - b.weight : a.type === 'flow_step' ? -1 : 1
+      }
+      return b.weight - a.weight
+    })
+  }
   return {
     nodes,
     edges,
+    adjacency,
+    searchIndex,
     layers: (graph.layers ?? []).map((layer) => layerSchema.parse(layer)),
     tour: (graph.tour ?? [])
       .map((step) => tourSchema.parse(step))

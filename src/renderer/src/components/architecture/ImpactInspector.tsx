@@ -16,8 +16,9 @@ function FileList({ files, onOpen }: { files: ChangedFile[]; onOpen: OpenSource 
         <div key={file.path} className="flex items-start gap-2">
           <button
             type="button"
-            className="min-w-0 flex-1 text-left font-mono text-2xs break-all hover:underline disabled:cursor-default disabled:text-muted-foreground"
+            className="min-w-0 flex-1 text-left font-mono text-2xs break-all hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:text-muted-foreground"
             dir="ltr"
+            title={file.path}
             disabled={file.status === 'deleted'}
             onClick={() => onOpen({ path: file.path, line: 1 })}
           >
@@ -87,13 +88,15 @@ export function ImpactInspector({ graph, impact, module, onChoose, onOpen }: Pro
     (edge) => !shown.has(edge) && (edge.from === module.id || edge.to === module.id)
   )
   function moduleLink(id: string) {
+    const label = graph.modules.find((item) => item.id === id)?.label ?? id
     return (
       <button
         type="button"
         onClick={() => onChoose(id)}
-        className="max-w-full truncate text-left font-medium hover:underline"
+        className="max-w-full truncate text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        title={label}
       >
-        {graph.modules.find((item) => item.id === id)?.label}
+        {label}
       </button>
     )
   }

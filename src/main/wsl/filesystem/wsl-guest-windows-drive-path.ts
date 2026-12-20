@@ -10,6 +10,7 @@ const WINDOWS_DRIVE_MOUNT_TYPES = new Set(['drvfs', '9p', 'virtiofs'])
 import { MIOD_WSL_HOST_ENV } from '../../../shared/remote-runtime/serve-supervisor/miod-server-launch-env'
 
 let cachedGuestMounts: readonly string[] | null = null
+let guestMountsSnapshotPromise: Promise<readonly string[]> | null = null
 
 // The Windows-copy check stats every drive-mounted PATH entry (~50 ms cold); reuse a recent verdict.
 const WINDOWS_COPY_VERDICT_TTL_MS = 30_000
@@ -107,16 +108,28 @@ export async function readGuestWindowsDriveMountsAsync(): Promise<readonly strin
   if (cachedGuestMounts) {
     return cachedGuestMounts
   }
-  let mounts: string[] = []
-  if (process.env[MIOD_WSL_HOST_ENV] === '1' && (await isWslGuestProcessAsync())) {
-    try {
-      mounts = parseWindowsDriveMountPoints(await readFile('/proc/mounts', 'utf8'))
-    } catch {
-      // Unreadable: keep PATH as is rather than guess which entries are Windows drives.
-    }
+
+  if (!guestMountsSnapshotPromise) {
+    guestMountsSnapshotPromise = (async () => {
+      let mounts: string[] = []
+      if (process.env[MIOD_WSL_HOST_ENV] === '1' && (await isWslGuestProcessAsync())) {
+        try {
+          mounts = parseWindowsDriveMountPoints(await readFile('/proc/mounts', 'utf8'))
+        } catch {
+          // Unreadable: keep PATH as is rather than guess which entries are Windows drives.
+        }
+      }
+      cachedGuestMounts = mounts
+      return mounts
+    })()
   }
-  cachedGuestMounts = mounts
-  return mounts
+
+  const snapshot = guestMountsSnapshotPromise
+  try {
+    return await snapshot
+  } finally {
+    guestMountsSnapshotPromise = null
+  }
 }
 
 /** Keep CLI launches consistent with detection by removing Windows drive PATH entries only in WSL-host miod. */

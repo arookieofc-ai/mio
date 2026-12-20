@@ -4,7 +4,10 @@ import {
   resolveLocalProjectRuntimeForRepo,
   type ProjectRuntimeResolutionStore
 } from './local-project-runtime-resolution'
-import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
+import type {
+  ProjectExecutionRuntimeResolution,
+  ResolvedProjectExecutionRuntime
+} from '../../../shared/execution-host/project-execution-runtime'
 import { wslHostsOptedIn } from '../../wsl/host-lifecycle/wsl-host-gate'
 
 export type LocalProjectGitExecOptions = {
@@ -35,18 +38,36 @@ function getLocalProjectGitExecOptionsForRuntime(
   repo: Repo,
   projectRuntime: ProjectExecutionRuntimeResolution | undefined
 ): LocalProjectGitExecOptions {
-  if (!projectRuntime) {
+  const runtime = getResolvedProjectRuntime(projectRuntime)
+  if (!runtime) {
     return { cwd: repo.path }
+  }
+  if (runtime.kind === 'wsl' && runtime.git !== 'windows-host') {
+    return { cwd: repo.path, wslDistro: runtime.distro }
+  }
+  return { cwd: repo.path }
+}
+
+function getResolvedProjectRuntime(
+  projectRuntime: ProjectExecutionRuntimeResolution | undefined
+): ResolvedProjectExecutionRuntime | undefined {
+  if (!projectRuntime) {
+    return undefined
   }
   if (projectRuntime.status === 'repair-required') {
     throw new Error(
       `Project runtime requires repair before git execution: ${projectRuntime.repair.reason}`
     )
   }
-  if (projectRuntime.runtime.kind === 'wsl' && projectRuntime.runtime.git !== 'windows-host') {
-    return { cwd: repo.path, wslDistro: projectRuntime.runtime.distro }
-  }
-  return { cwd: repo.path }
+  return projectRuntime.runtime
+}
+
+/** The agent runtime can be WSL even when Mio's Git stays on the Windows host. */
+export function getLocalProjectRuntimeWslDistroForRuntime(
+  projectRuntime: ProjectExecutionRuntimeResolution | undefined
+): string | undefined {
+  const runtime = getResolvedProjectRuntime(projectRuntime)
+  return runtime?.kind === 'wsl' ? runtime.distro : undefined
 }
 
 export function getLocalProjectWorktreeGitOptions(

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -11,12 +11,14 @@ import {
 import type { GraphAnswer } from '../../../../shared/architecture/knowledge-graph-question'
 import type { useKnowledgeGraph } from './use-knowledge-graph'
 import { SourceEvidence, type OpenSource } from './SourceEvidence'
+import type { knowledgeGraphChanges } from './knowledge-graph-changes'
 
 export function KnowledgeGraphQuestion({
   state,
   digest,
   agent,
   context,
+  sourceScope,
   onSelect,
   onOpen
 }: {
@@ -24,15 +26,20 @@ export function KnowledgeGraphQuestion({
   digest: string
   agent: 'claude' | 'codex'
   context?: KnowledgeGraphDetail | null
+  sourceScope: ReturnType<typeof knowledgeGraphChanges>
   onSelect: (id: string) => void
   onOpen: OpenSource
 }) {
   const t = useTranslate()
   const { call, language, pending, running } = state
+  const inputId = useId()
+  const errorId = useId()
+  const retryRef = useRef<HTMLButtonElement>(null)
   const [text, setText] = useState('')
   const [answer, setAnswer] = useState<GraphAnswer>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  const [retryable, setRetryable] = useState(true)
   const active = useRef<{ runId: string; controller: AbortController } | null>(null)
   const cancel = useCallback(async () => {
     const job = active.current
@@ -49,6 +56,11 @@ export function KnowledgeGraphQuestion({
     },
     [cancel]
   )
+  useEffect(() => {
+    if (error && retryable) {
+      retryRef.current?.focus()
+    }
+  }, [error, retryable])
   async function submit() {
     if (!text.trim() || busy || active.current) {
       return
@@ -57,6 +69,7 @@ export function KnowledgeGraphQuestion({
     active.current = job
     setBusy(true)
     setError(undefined)
+    setRetryable(true)
     setAnswer(undefined)
     try {
       const result = await call<GraphAnswer>(
@@ -92,7 +105,10 @@ export function KnowledgeGraphQuestion({
   }
   const label = t('architecture.knowledgeQuestion', 'Ask about this project using the graph')
   return (
-    <section className="mb-3 space-y-2">
+    <section className="mb-3 space-y-2" aria-busy={busy}>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {busy ? t('architecture.knowledgeAsking', 'Searching the knowledge graph…') : null}
+      </span>
       <form
         className="flex min-w-0 items-center gap-2"
         onSubmit={(event) => {
@@ -100,7 +116,11 @@ export function KnowledgeGraphQuestion({
           void submit()
         }}
       >
+        <label htmlFor={inputId} className="sr-only">
+          {label}
+        </label>
         <Input
+          id={inputId}
           value={text}
           disabled={busy}
           onChange={(event) => {
@@ -112,6 +132,8 @@ export function KnowledgeGraphQuestion({
           density="compact"
           className="min-w-0 flex-1"
           aria-label={label}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           placeholder={label}
         />
         {busy ? (
@@ -121,14 +143,15 @@ export function KnowledgeGraphQuestion({
             variant="ghost"
             onClick={() => {
               void cancel()
-                .catch(() =>
+                .catch(() => {
+                  setRetryable(true)
                   setError(
                     t(
                       'architecture.knowledgeAskCancelFailed',
                       'Could not confirm cancellation on the host.'
                     )
                   )
-                )
+                })
                 .finally(() => setBusy(false))
             }}
           >
@@ -148,31 +171,53 @@ export function KnowledgeGraphQuestion({
           })}
         </p>
       )}
-      <div role="status" className="leading-relaxed wrap-anywhere">
-        {error && <p className="text-status-warning-text">{error}</p>}
+      <div className="leading-relaxed wrap-anywhere">
+        {error && (
+          <div className="flex flex-wrap items-center gap-2" role="alert">
+            <p id={errorId} className="text-status-warning-text">
+              {error}
+            </p>
+            {retryable && (
+              <Button
+                ref={retryRef}
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={busy || !text.trim()}
+                onClick={() => void submit()}
+              >
+                {t('architecture.knowledgeRetry', 'Retry')}
+              </Button>
+            )}
+          </div>
+        )}
         {answer &&
           (answer.answer ? (
             <>
               <p className="whitespace-pre-wrap">{answer.answer}</p>
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                {answer.sources.map((node) => (
-                  <li key={node.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                    <Button
-                      size="inlineText"
-                      variant="link"
-                      className="max-w-full whitespace-normal"
-                      onClick={() => onSelect(node.id)}
-                    >
-                      {node.name}
-                    </Button>
-                    {node.filePath && (
-                      <SourceEvidence
-                        source={{ path: node.filePath, line: node.lineRange?.[0] ?? 1 }}
-                        onOpen={onOpen}
-                      />
-                    )}
-                  </li>
-                ))}
+                {answer.sources.map((node) => {
+                  const changed = node.filePath ? sourceScope.sourceFile(node.filePath) : undefined
+                  const source = changed ? { ...node, filePath: changed.path } : node
+                  return (
+                    <li key={node.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <Button
+                        size="inlineText"
+                        variant="link"
+                        className="max-w-full whitespace-normal"
+                        onClick={() => onSelect(node.id)}
+                      >
+                        {node.name}
+                      </Button>
+                      {source.filePath && (
+                        <SourceEvidence
+                          source={{ path: source.filePath, line: source.lineRange?.[0] ?? 1 }}
+                          onOpen={changed?.status === 'deleted' ? undefined : onOpen}
+                        />
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             </>
           ) : (

@@ -181,9 +181,7 @@ export function knowledgeGraphCanvas(
   }
 
   function expand(id: string, limit: number) {
-    const adjacent = graph.edges
-      .filter((edge) => edge.source === id || edge.target === id)
-      .sort((a, b) => b.weight - a.weight)
+    const adjacent = (graph.adjacency.get(id) ?? []).slice().sort((a, b) => b.weight - a.weight)
     for (const edge of adjacent) {
       if (visible.size >= limit) {
         break

@@ -4,7 +4,7 @@ import { MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES } from './source-control-generati
 export function createBoundedAgentOutput(onLimit: () => void) {
   const decoder = new StringDecoder('utf8')
   let bytes = 0
-  let output = ''
+  const chunks: string[] = []
   return {
     write(chunk: Buffer) {
       if (bytes > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
@@ -15,8 +15,8 @@ export function createBoundedAgentOutput(onLimit: () => void) {
         onLimit()
         return
       }
-      output += decoder.write(chunk)
+      chunks.push(decoder.write(chunk))
     },
-    end: () => output + decoder.end()
+    end: () => chunks.join('') + decoder.end()
   }
 }

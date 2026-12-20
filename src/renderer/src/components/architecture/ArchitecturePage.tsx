@@ -1,10 +1,16 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowLeft, Network } from 'lucide-react'
+import { toast } from 'sonner'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
 import { getFolderWorkspaceWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { getRuntimePathBasename } from '../../../../shared/file-access/cross-platform-path'
+import {
+  getRuntimePathBasename,
+  relativePathInsideRoot,
+  resolveRuntimePath
+} from '../../../../shared/file-access/cross-platform-path'
+import type { ArchitectureSource } from '../../../../shared/architecture/project-graph'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useActiveRepo } from '@/store/repos/use-repository-catalog'
@@ -15,14 +21,27 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useFocusedChatTurnDiffs } from '@/store/native-chat/chat-turn-diffs-focus'
-import { useWorktreeRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
+import { useWorktreeRuntimeTargetStatus } from '@/runtime/rpc/targets/use-worktree-runtime-target'
 import {
   getRuntimeEnvironmentRevision,
   onRuntimeEnvironmentRevisionsPublished
 } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import {
+  isCurrentEditorSourceWorkspace,
+  openEditorSource
+} from '@/lib/editor/file-operations/editor-source-location'
 import { Button } from '@/components/ui/button'
+import { ArchitectureToolbar } from './ArchitectureToolbar'
 import { ArchitectureView } from './ArchitectureView'
-import { buildArchitectureWorkspaceKey, type ArchitectureWorkspace } from './architecture-snapshot'
+import { SnapshotComparison } from './SnapshotComparison'
+import { ImpactReportView } from './ImpactReportView'
+import { KnowledgeGraphSearchView } from './KnowledgeGraphSearchView'
+import type { ArchitectureSection } from './ArchitectureSections'
+import {
+  architectureScanRoot,
+  buildArchitectureWorkspaceKey,
+  type ArchitectureWorkspace
+} from './architecture-snapshot'
 import {
   nestedExcludePathsForScan,
   type ArchitectureCandidateWorktree,
@@ -36,7 +55,7 @@ export default function ArchitecturePage() {
   const close = useAppStore((state) => state.closeArchitecturePage)
   const worktree = useActiveWorktree()
   const repo = useActiveRepo()
-  const target = useWorktreeRuntimeTarget(worktree?.id)
+  const { target, unavailableReason } = useWorktreeRuntimeTargetStatus(worktree?.id)
   const allWorktrees = useAllWorktrees()
   const detectedWorktreesByRepo = useAppStore(selectDetectedWorktreesByRepo)
   const folderWorkspaces = useAppStore(selectFolderWorkspaces)
@@ -174,14 +193,26 @@ export default function ArchitecturePage() {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-3 text-sm">
         <Network className="size-6 text-muted-foreground" />
-        <h1 className="font-semibold">{t('architecture.title', 'Project architecture')}</h1>
+        <h1 id="architecture-page-title" className="font-semibold">
+          {t('architecture.title', 'Project architecture')}
+        </h1>
         <p className="px-4 text-center text-muted-foreground">
-          {!worktree || isFloatingWorkspaceId(worktree.id)
-            ? t('architecture.select', 'Select a project or folder workspace in the sidebar.')
-            : t(
-                'architecture.host',
-                'Open a local project or connect a paired Mio host to analyze this workspace.'
-              )}
+          {unavailableReason === 'direct-ssh' || unavailableReason === 'nested-ssh'
+            ? t(
+                'architecture.sshUnavailable',
+                'Project architecture is unavailable for SSH workspaces because the current runtime transport cannot run architecture analysis there.'
+              )
+            : unavailableReason === 'unresolved-owner'
+              ? t(
+                  'architecture.ownerUnavailable',
+                  'Project architecture is waiting for a verified workspace host. Refresh the workspace and try again.'
+                )
+              : !worktree || isFloatingWorkspaceId(worktree.id)
+                ? t('architecture.select', 'Select a project or folder workspace in the sidebar.')
+                : t(
+                    'architecture.host',
+                    'Open a local project or connect a paired Mio host to analyze this workspace.'
+                  )}
         </p>
         <Button size="sm" variant="outline" onClick={close}>
           <ArrowLeft />
@@ -195,39 +226,147 @@ export default function ArchitecturePage() {
       key={workspace.key}
       workspace={workspace}
       sessionContext={sessionContext}
+      onClose={close}
     />
   )
 }
 
 function WorkspaceArchitecture({
   workspace,
-  sessionContext
+  sessionContext,
+  onClose
 }: {
   workspace: ArchitectureWorkspace
   sessionContext: ArchitectureSessionContext
+  onClose: () => void
 }) {
-  const changes = useArchitectureChanges(workspace, false, sessionContext)
+  const [section, setSection] = useState<ArchitectureSection>(() =>
+    useAppStore.getState().architectureFocus?.worktreeId === workspace.worktreeId ? 'report' : 'map'
+  )
+  const [moduleId, selectModule] = useState<string>()
+  const changes = useArchitectureChanges(workspace, section === 'report', sessionContext)
   return (
     <ArchitectureWorkspacePanel
       key={changes.workspace.key}
       workspace={changes.workspace}
       changes={changes}
+      section={section}
+      moduleId={moduleId}
+      onSelectModule={selectModule}
+      onSelectSection={(next) => {
+        selectModule(undefined)
+        setSection(next)
+      }}
+      onClose={onClose}
     />
   )
 }
 
 function ArchitectureWorkspacePanel({
   workspace,
-  changes
+  changes,
+  section,
+  moduleId,
+  onSelectModule,
+  onSelectSection,
+  onClose
 }: {
   workspace: ArchitectureWorkspace
   changes: ArchitectureChanges
+  section: ArchitectureSection
+  moduleId: string | undefined
+  onSelectModule: (id: string | undefined) => void
+  onSelectSection: (section: ArchitectureSection) => void
+  onClose: () => void
 }) {
+  const t = useTranslate()
+  const { worktreeId, worktreePath, target, pairingRevision } = workspace
+  const scanRoot = architectureScanRoot(workspace)
   const generation = useArchitectureSnapshot(workspace, changes)
-  const { snapshot } = generation
+  const { snapshot, history, error } = generation
+  const viewKey = `${snapshot?.created}-${changes.selection.key}-${changes.selection.turn}`
+  const mainRef = useRef<HTMLElement>(null)
+  const previousSection = useRef(section)
+  useEffect(() => {
+    if (previousSection.current !== section) {
+      previousSection.current = section
+      mainRef.current?.focus({ preventScroll: true })
+    }
+  }, [section])
+  function open(source: ArchitectureSource) {
+    const file = resolveRuntimePath(scanRoot, source.path)
+    const context = { worktreeId, root: worktreePath, target }
+    const authorized = isFloatingWorkspaceId(worktreeId)
+      ? target.kind === 'local'
+      : isCurrentEditorSourceWorkspace(context, pairingRevision)
+    if (!relativePathInsideRoot(scanRoot, file) || !authorized) {
+      toast.error(
+        t('architecture.outside', 'The file is outside this workspace or the host has changed.')
+      )
+      return
+    }
+    useAppStore.getState().setActiveView('terminal')
+    void openEditorSource(file, source.line, 1, context)
+  }
   return (
-    <main className="flex size-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground">
-      {snapshot && <ArchitectureView key={snapshot.created} snapshot={snapshot} />}
+    <main
+      ref={mainRef}
+      tabIndex={-1}
+      aria-labelledby="architecture-page-title"
+      className="scrollbar-sleek @container/arch flex size-full min-h-0 min-w-0 flex-col overflow-auto bg-background text-foreground outline-none"
+    >
+      <ArchitectureToolbar
+        name={workspace.name}
+        onClose={onClose}
+        changes={changes}
+        generation={generation}
+        section={section}
+        onSelect={onSelectSection}
+      />
+      {section === 'knowledge' ? (
+        <KnowledgeGraphSearchView workspace={workspace} changes={changes} onOpen={open} />
+      ) : snapshot && section === 'compare' ? (
+        <SnapshotComparison
+          key={snapshot.created}
+          root={scanRoot}
+          history={history}
+          onOpen={open}
+          pin={generation.pin}
+          busy={Boolean(generation.busy)}
+        />
+      ) : snapshot && section === 'report' ? (
+        <ImpactReportView
+          key={viewKey}
+          root={scanRoot}
+          history={history}
+          changes={changes}
+          onOpen={open}
+          onCompare={() => onSelectSection('compare')}
+          onModule={(id) => {
+            onSelectModule(id)
+            onSelectSection('map')
+          }}
+          copyText={(text) => window.api.ui.writeClipboardText(text)}
+        />
+      ) : snapshot ? (
+        <ArchitectureView
+          key={viewKey}
+          initialModule={moduleId}
+          snapshot={snapshot}
+          root={scanRoot}
+          data={changes.data}
+          head={changes.head}
+          overview={changes.selection.key === 'overview'}
+          onOpen={open}
+        />
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Network className="size-8" />
+          {error
+            ? t('architecture.retry', 'Retry the scan or choose an agent above.')
+            : t('architecture.preparing', 'Preparing the project map…')}
+        </div>
+      )}
     </main>
   )
 }

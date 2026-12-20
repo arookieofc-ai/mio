@@ -35,15 +35,10 @@ function questionTerms(question: string) {
 function selectEvidence(graph: KnowledgeGraph, question: string, nodeId?: string) {
   const terms = questionTerms(question)
   const query = question.toLowerCase()
-  const degree = new Map<string, number>()
-  for (const { source, target } of graph.edges) {
-    degree.set(source, (degree.get(source) ?? 0) + 1)
-    degree.set(target, (degree.get(target) ?? 0) + 1)
-  }
   const ranked = Array.from(graph.nodes.values(), (node) => ({
     id: node.id,
-    score: matchScore(node, query, terms, true),
-    degree: degree.get(node.id) ?? 0
+    score: matchScore(node, query, terms, true, graph.searchIndex.get(node.id)),
+    degree: graph.adjacency.get(node.id)?.length ?? 0
   })).sort((a, b) => b.score - a.score || b.degree - a.degree)
   const selected = new Set<string>()
   if (nodeId && graph.nodes.has(nodeId)) {
@@ -55,31 +50,24 @@ function selectEvidence(graph: KnowledgeGraph, question: string, nodeId?: string
     }
     selected.add(id)
   }
-  for (const step of graph.tour) {
-    if (selected.size >= 8) {
-      break
-    }
-    const id = step.nodeIds.find((id) => graph.nodes.has(id))
-    if (id) {
-      selected.add(id)
+  const adjacent = new Set<(typeof graph.edges)[number]>()
+  for (const id of selected) {
+    for (const edge of graph.adjacency.get(id) ?? []) {
+      adjacent.add(edge)
     }
   }
-  for (const { id } of ranked) {
-    if (selected.size >= 12) {
-      break
-    }
-    selected.add(id)
-  }
-  const adjacent = graph.edges.filter(
-    (edge) => selected.has(edge.source) || selected.has(edge.target)
-  )
-  adjacent.sort((a, b) => b.weight - a.weight)
-  for (const edge of adjacent) {
+  const rankedAdjacent = [...adjacent]
+  rankedAdjacent.sort((a, b) => b.weight - a.weight)
+  for (const edge of rankedAdjacent) {
     if (selected.size >= MAX_SOURCES) {
       break
     }
-    selected.add(edge.source)
-    selected.add(edge.target)
+    if (selected.size < MAX_SOURCES) {
+      selected.add(edge.source)
+    }
+    if (selected.size < MAX_SOURCES) {
+      selected.add(edge.target)
+    }
   }
   return [...selected].map((id) => graph.nodes.get(id)!)
 }

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   Background,
   Handle,
@@ -94,23 +94,67 @@ type Props = {
   onChoose: (id: string) => void
 }
 
-function CanvasFlow({ canvas, selected, onChoose, route }: Props) {
+function appendTopologyPart(parts: string[], value: string) {
+  parts.push(`${value.length}:${value}`)
+}
+
+function knowledgeCanvasTopologyRevision(canvas: KnowledgeCanvas) {
+  const parts = [`nodes:${canvas.nodes.length}`]
+  for (const node of canvas.nodes) {
+    appendTopologyPart(parts, node.id)
+  }
+  parts.push(`edges:${canvas.edges.length}`)
+  for (const edge of canvas.edges) {
+    appendTopologyPart(parts, edge.from)
+    appendTopologyPart(parts, edge.to)
+    appendTopologyPart(parts, edge.type)
+    appendTopologyPart(parts, edge.both ? '1' : '0')
+  }
+  return parts.join('|')
+}
+
+export function pruneKnowledgeGraphPositions(
+  positions: ReadonlyMap<string, XYPosition>,
+  currentNodeIds: ReadonlySet<string>
+) {
+  return new Map([...positions].filter(([nodeId]) => currentNodeIds.has(nodeId)))
+}
+
+function CanvasFlow({
+  canvas,
+  selected,
+  onChoose,
+  route,
+  topologyRevision
+}: Props & { topologyRevision: string }) {
   const t = useTranslate()
   const instance = useId()
-  const [scene] = useState(() =>
-    layoutArchitecture({ modules: canvas.nodes, dependencies: canvas.edges })
+  const scene = useMemo(
+    () => layoutArchitecture({ modules: canvas.nodes, dependencies: canvas.edges }),
+    [canvas.edges, canvas.nodes]
   )
-  const [positions, setPositions] = useState(() => new Map<string, XYPosition>())
+  const [positions, setPositions] = useState<Map<string, XYPosition>>(() => new Map())
+  const currentNodeIds = useMemo(() => new Set(canvas.nodes.map((node) => node.id)), [canvas.nodes])
+  const visiblePositions = useMemo(
+    () => pruneKnowledgeGraphPositions(positions, currentNodeIds),
+    [currentNodeIds, positions]
+  )
+  useEffect(() => {
+    // Release positions for nodes removed from the current graph topology.
+    // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- pruning is required to bound retained graph state.
+    setPositions((previous) => {
+      const pruned = pruneKnowledgeGraphPositions(previous, currentNodeIds)
+      return pruned.size === previous.size ? previous : pruned
+    })
+  }, [currentNodeIds, topologyRevision])
   const paths = useArchitectureRoutes(scene)
-  const options = { maxZoom: 1, padding: architectureViewPadding(scene) }
-  const ids = new Map(canvas.nodes.map((node, index) => [node.id, String(index)]))
+  const options = useMemo(() => ({ maxZoom: 1, padding: architectureViewPadding(scene) }), [scene])
   const nodes: Card[] = canvas.nodes.map((node) => {
     const { x, y, width, height } = scene.boxes.get(node.id)!
-    const id = ids.get(node.id)!
     return {
-      id,
+      id: node.id,
       type: 'knowledge',
-      position: positions.get(id) ?? { x, y },
+      position: visiblePositions.get(node.id) ?? { x, y },
       width,
       height,
       zIndex: 2,
@@ -127,11 +171,11 @@ function CanvasFlow({ canvas, selected, onChoose, route }: Props) {
         ? 'var(--chart-1)'
         : 'var(--muted-foreground)'
     const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }
-    const path = positions.size ? undefined : paths?.[index]
+    const path = visiblePositions.size ? undefined : paths?.[index]
     return {
       id: String(index),
-      source: ids.get(from)!,
-      target: ids.get(to)!,
+      source: from,
+      target: to,
       type: path ? 'archify' : 'default',
       data: path ? { path } : undefined,
       ariaLabel: type,
@@ -170,20 +214,25 @@ function CanvasFlow({ canvas, selected, onChoose, route }: Props) {
       elementsSelectable={false}
       deleteKeyCode={null}
       onNodesChange={(changes) => {
-        for (const change of changes) {
-          if (change.type === 'position' && change.position) {
-            const { id, position } = change
-            setPositions((previous) => new Map(previous).set(id, position))
+        setPositions((previous) => {
+          let changed = false
+          const next = new Map(previous)
+          for (const change of changes) {
+            if (change.type === 'position' && change.position) {
+              next.set(change.id, change.position)
+              changed = true
+            }
           }
-        }
+          return changed ? next : previous
+        })
       }}
     >
       <Background color="var(--muted-foreground)" gap={20} size={1} style={{ opacity: 0.28 }} />
       <MapFinder
         items={nodes.map(({ id, data }) => ({ id, label: data.node.name }))}
-        selected={selected ? (ids.get(selected) ?? '') : ''}
+        selected={selected ?? ''}
         label={t('architecture.knowledgeFind', 'Find a visible node')}
-        onChoose={(id) => onChoose(canvas.nodes[Number(id)].id)}
+        onChoose={onChoose}
       />
       <MapZoom options={options} />
     </ReactFlow>
@@ -192,14 +241,17 @@ function CanvasFlow({ canvas, selected, onChoose, route }: Props) {
 
 export function KnowledgeGraphCanvas(props: Props) {
   const t = useTranslate()
-  const { nodes, edges } = props.canvas
-  const topology = JSON.stringify([nodes.map((node) => node.id), edges])
+  const topologyRevision = useMemo(
+    () => knowledgeCanvasTopologyRevision(props.canvas),
+    [props.canvas]
+  )
   return (
     <div
+      role="region"
       className="min-h-72 min-w-0 flex-1 bg-muted/20"
       aria-label={t('architecture.knowledgeTab', 'Knowledge graph')}
     >
-      <CanvasFlow key={topology} {...props} />
+      <CanvasFlow topologyRevision={topologyRevision} {...props} />
     </div>
   )
 }

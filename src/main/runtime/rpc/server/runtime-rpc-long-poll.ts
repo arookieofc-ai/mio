@@ -76,6 +76,13 @@ export function classifyRuntimeLongPoll(request: RpcRequest): RuntimeLongPollCla
   ) {
     return 'wait'
   }
+  // Architecture questions and graph generation can run for minutes; Unix disconnect must cancel them.
+  if (
+    request.method === 'project.architecture.knowledgeGraphAsk' ||
+    request.method === 'project.architecture.knowledgeGraphGenerate'
+  ) {
+    return 'wait'
+  }
   // Ask blocks by default up to 600s; keepalive avoids idle timeout and disconnect abort releases the waiter.
   if (request.method === 'orchestration.ask') {
     return 'ask'

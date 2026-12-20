@@ -3,8 +3,7 @@ import type {
   RuntimeMarkdownReadTabResult,
   RuntimeMarkdownSaveTabResult
 } from '../../../../shared/editor/markdown/mobile-markdown-document'
-import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { ResolvedRuntimeFileTarget } from '../file-target'
 import {
   readMarkdownTabFromDisk,
   saveMarkdownTabToDisk,
@@ -14,10 +13,7 @@ import {
 import { createMarkdownTabDiskHost } from './markdown-tab-disk-host'
 import { RuntimeMobileSessionTabOrder } from '../../session-tabs/layout/mobile-session-tab-order'
 export abstract class RuntimeMarkdownTabOperations extends RuntimeMobileSessionTabOrder {
-  abstract resolveRuntimeFileTarget(worktreeSelector: string): Promise<{
-    worktree: ResolvedWorktree
-    executionHostId: ExecutionHostId
-  }>
+  abstract resolveRuntimeFileTarget(worktreeSelector: string): Promise<ResolvedRuntimeFileTarget>
 
   protected abstract resolveMobileMarkdownWorktreeId(
     ...args: Parameters<

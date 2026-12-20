@@ -8,12 +8,9 @@
 1 src/main/acp/process/acp-agent-connection.ts
 1 src/main/acp/text-task/acp-text-task.ts
 1 src/main/agent-hooks/first-work/first-work-generation-target.ts
-1 src/main/agent-hooks/installation/bare-shell-plugin-agent-presence.ts
 2 src/main/agent-hooks/installation/configuration/crash-nul-filled-hook-config-backup.ts # One-shot hook recovery resolves and reads the backup only for NUL-filled files (#54310)
 3 src/main/agent-hooks/installation/configuration/hooks-json-read.ts # Only a crash-blanked config needs the rolling backup (#54310)
 7 src/main/agent-hooks/installation/configuration/hooks-json-write.ts
-2 src/main/agent-hooks/installation/local-agent-cli-presence.ts
-1 src/main/agent-hooks/installation/managed-agent-hook-controls.ts
 6 src/main/agent-hooks/installation/scripts/managed-hook-script-write.ts
 1 src/main/agent-hooks/wsl-relay/wsl-hook-relay-deps.ts
 2 src/main/agent-hooks/wsl-relay/wsl-hook-relay-launch.ts
@@ -88,7 +85,6 @@
 1 src/main/claude-accounts/sign-in/claude-account-folder.ts
 7 src/main/claude-accounts/sign-in/claude-command-process.ts
 2 src/main/claude-usage/transcript-file-discovery.ts
-1 src/main/claude/agent-view/agent-view-service.ts
 1 src/main/claude/child-process/claude-agent-sdk-process-spawn.ts
 11 src/main/claude/configuration/claude-folder-trust-file.ts
 1 src/main/claude/conversation-naming/claude-naming-invocation.ts
@@ -119,7 +115,7 @@
 1 src/main/codex-accounts/runtime-home/runtime-home-service-paths.ts
 1 src/main/codex-accounts/runtime-home/runtime-home-service-sync.ts
 1 src/main/codex-accounts/runtime-home/wsl/runtime-home-service-wsl.ts
-10 src/main/codex-cli/command.ts
+9 src/main/codex-cli/command.ts
 1 src/main/codex/app-server/codex-app-server-connection.ts
 2 src/main/codex/app-server/codex-app-server-session.ts
 1 src/main/codex/app-server/shared-servers/codex-shared-server-windows-job.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
@@ -187,7 +183,7 @@
 3 src/main/codex/trust/grants/codex-trust-grant-host.ts
 6 src/main/codex/trust/grants/codex-trust-grant-ledger.ts
 7 src/main/codex/trust/hooks/codex-hook-approval-first-write.ts
-14 src/main/codex/trust/hooks/codex-hook-hash-lookup.ts
+13 src/main/codex/trust/hooks/codex-hook-hash-lookup.ts
 11 src/main/codex/trust/hooks/codex-hook-mio-approvals.ts
 11 src/main/codex/trust/hooks/codex-hook-trust-cleanup.ts
 4 src/main/codex/trust/hooks/codex-hook-trust-derivation.ts
@@ -529,9 +525,7 @@
 1 src/main/plugins/appearance/plugin-appearance-service.ts
 2 src/main/plugins/storage/plugin-secrets-store.ts
 2 src/main/plugins/storage/plugin-storage-store.ts
-3 src/main/preflight/agent-command-detection.ts
-1 src/main/preflight/agent-detection.ts # glab auth env = the same cached /proc/mounts read the exec helper does by default
-1 src/main/preflight/installed-agent-detection.ts
+2 src/main/preflight/agent-command-detection.ts
 2 src/main/provider-process/managed-provider-process.ts
 2 src/main/provider-process/provider-executable-missing.ts
 1 src/main/provider-process/provider-ownership-journal.ts
@@ -716,7 +710,6 @@
 1 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
 1 src/main/runtime/terminal/launch/mobile-terminal-chat-fork.ts
 2 src/main/runtime/terminal/launch/mobile-terminal-startup.ts
-1 src/main/runtime/terminal/launch/qoder-terminal-command-resolution.ts
 1 src/main/runtime/terminal/launch/runtime-agent-terminal-startup.ts
 7 src/main/runtime/terminal/launch/wsl-host-agent-terminal-launch.ts
 1 src/main/runtime/terminal/launch/wsl-host-windows-drive-guard.ts

@@ -1,15 +1,8 @@
 import { useState } from 'react'
-import {
-  ArrowLeft,
-  Ellipsis,
-  LoaderCircle,
-  Network,
-  RefreshCw,
-  ScanSearch,
-  Sparkles
-} from 'lucide-react'
+import { ArrowLeft, Ellipsis, Network, RefreshCw, ScanSearch, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -172,10 +165,12 @@ export function ArchitectureToolbar({
             <ArrowLeft />
           </Button>
           <Network className="size-4 shrink-0" />
-          <h1 className="shrink-0 text-sm font-semibold">
+          <h1 id="architecture-page-title" className="shrink-0 text-sm font-semibold">
             {t('architecture.title', 'Project architecture')}
           </h1>
-          <span className="max-w-48 truncate text-xs text-muted-foreground">{name}</span>
+          <span className="max-w-48 truncate text-xs text-muted-foreground" title={name}>
+            {name}
+          </span>
         </div>
         {section !== 'knowledge' && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -227,7 +222,7 @@ export function ArchitectureToolbar({
               onClick={() => generate(agent)}
             >
               {busy === 'codex' || busy === 'claude' ? (
-                <LoaderCircle className="animate-spin" />
+                <LoadingSpinner className="size-4" />
               ) : (
                 <Sparkles />
               )}
@@ -242,10 +237,14 @@ export function ArchitectureToolbar({
           {(section === 'map' || section === 'report') && <ChangeScopes changes={changes} />}
         </div>
         {section !== 'knowledge' && (
-          <span className="flex items-center gap-1.5 text-2xs text-muted-foreground" role="status">
+          <span
+            className="flex items-center gap-1.5 text-2xs text-muted-foreground"
+            role="status"
+            aria-busy={Boolean(busy)}
+          >
             {busy ? (
               <>
-                <LoaderCircle className="size-3 animate-spin" />
+                <LoadingSpinner className="size-3" />
                 {busy === 'project'
                   ? t('architecture.reading', 'Reading project map…')
                   : busy === 'scan'

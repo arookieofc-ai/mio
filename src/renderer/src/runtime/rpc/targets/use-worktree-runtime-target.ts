@@ -4,6 +4,7 @@ import { getExecutionHostIdForWorktree } from '../../../lib/workspace/ownership/
 import { getRuntimeTargetForFileOwner } from '../../../lib/files/access/file-owner-runtime-target'
 import {
   runtimeRpcTargetForAuthorityKey,
+  runtimeRpcTargetUnavailableReasonForAuthorityKey,
   runtimeTargetForOwnerEnvironment
 } from './runtime-client-target'
 import '../../provider-accounts/ownership/wsl-host-account-owner'
@@ -13,8 +14,21 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 export function useWorktreeRuntimeTarget(
   worktreeId: string | null | undefined
 ): RuntimeClientTarget | null {
+  return useWorktreeRuntimeTargetStatus(worktreeId).target
+}
+
+export function useWorktreeRuntimeTargetStatus(worktreeId: string | null | undefined): {
+  target: RuntimeClientTarget | null
+  unavailableReason: ReturnType<typeof runtimeRpcTargetUnavailableReasonForAuthorityKey>
+} {
   const executionHostId = useAppStore((state) => getExecutionHostIdForWorktree(state, worktreeId))
-  return useMemo(() => runtimeRpcTargetForAuthorityKey(executionHostId), [executionHostId])
+  return useMemo(
+    () => ({
+      target: runtimeRpcTargetForAuthorityKey(executionHostId),
+      unavailableReason: runtimeRpcTargetUnavailableReasonForAuthorityKey(executionHostId)
+    }),
+    [executionHostId]
+  )
 }
 
 /**

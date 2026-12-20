@@ -2,15 +2,43 @@ import type { MioRuntimeWithResolveBrowserNetworkExecutionHostForWorktree } from
 import type { MioRuntimeWithTransitionGraphReloadToTerminalState } from '../session-graph/session-graph-authority'
 import type { ResolvedWorktree } from './catalog/runtime-worktree-path-identity'
 import type { Repo } from '../../../shared/repository/repo-types'
+import type { ProjectExecutionRuntimeResolution } from '../../../shared/execution-host/project-execution-runtime'
 import {
   getConnectionExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../shared/execution-host/execution-host'
-import { getLocalProjectWorktreeGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
+import {
+  resolveLocalLaunchScopeRuntime,
+  resolveLocalProjectRuntimeForRepo
+} from '../../workspaces/execution-host/local-project-runtime-resolution'
+import {
+  getLocalProjectRuntimeWslDistroForRuntime,
+  getLocalProjectWorktreeGitOptions,
+  getLocalProjectWorktreeGitOptionsForRuntime
+} from '../../workspaces/execution-host/project-runtime-git-options'
 import { resolveWorktreeHostRouting } from './catalog/worktree-launch-host-repo'
 import { isFloatingWorkspaceSelector } from '../../../shared/workspace/identity/floating-workspace-worktree'
 import { RuntimeMarkdownTabOperations } from '../files/paths/runtime-markdown-tab-operations'
+import type { ResolvedRuntimeFileTarget } from '../files/file-target'
+
+function localRuntimeTargetOptions(
+  repo: Repo | undefined,
+  projectRuntime: ProjectExecutionRuntimeResolution | undefined
+): Pick<ResolvedRuntimeFileTarget, 'wslDistro' | 'localGitOptions'> {
+  if (!projectRuntime) {
+    return {}
+  }
+  const wslDistro = getLocalProjectRuntimeWslDistroForRuntime(projectRuntime)
+  const localGitOptions = repo
+    ? getLocalProjectWorktreeGitOptionsForRuntime(repo, projectRuntime)
+    : undefined
+  return {
+    ...(wslDistro ? { wslDistro } : {}),
+    ...(localGitOptions && Object.keys(localGitOptions).length ? { localGitOptions } : {})
+  }
+}
+
 export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOperations {
   protected abstract floatingWorkspaceToResolvedWorktree(
     ...args: Parameters<
@@ -61,10 +89,7 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
   }
 
   // Resolve the worktree's filesystem host; getRepo(id) conflates host twins, runtime targets, unresolved owners and local paths (#11163).
-  async resolveRuntimeFileTarget(worktreeSelector: string): Promise<{
-    worktree: ResolvedWorktree
-    executionHostId: ExecutionHostId
-  }> {
+  async resolveRuntimeFileTarget(worktreeSelector: string): Promise<ResolvedRuntimeFileTarget> {
     // Floating workspaces have no row; resolve their authority centrally.
     if (isFloatingWorkspaceSelector(worktreeSelector)) {
       return {
@@ -77,9 +102,16 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     const folderScope = await this.resolveFolderWorkspaceLaunchScope(worktreeSelector)
     if (folderScope?.folderWorkspace) {
       // Folder inference already rejects ambiguity; no repo row or runtime-environment owner can override it.
+      const executionHostId = getConnectionExecutionHostId(folderScope.connectionId)
+      const folderRuntime =
+        executionHostId === LOCAL_EXECUTION_HOST_ID
+          ? resolveLocalLaunchScopeRuntime(this.requireStore(), folderScope)
+          : undefined
       return {
         worktree: this.folderWorkspaceToResolvedWorktree(folderScope.folderWorkspace),
-        executionHostId: getConnectionExecutionHostId(folderScope.connectionId)
+        executionHostId,
+        ...localRuntimeTargetOptions(undefined, folderRuntime),
+        isFolderWorkspace: true
       }
     }
 
@@ -88,18 +120,22 @@ export abstract class RuntimeWorkspaceFileTargets extends RuntimeMarkdownTabOper
     )
   }
 
-  protected runtimeFileTargetForWorktree(worktree: ResolvedWorktree): {
-    worktree: ResolvedWorktree
-    executionHostId: ExecutionHostId
-  } {
+  protected runtimeFileTargetForWorktree(worktree: ResolvedWorktree): ResolvedRuntimeFileTarget {
     const store = this.requireStore()
     const routing = resolveWorktreeHostRouting(store.getRepos(), worktree)
     if (routing.kind === 'ambiguous') {
       throw new Error('worktree_execution_host_unresolved')
     }
+    const executionHostId = routing.kind === 'resolved' ? routing.hostId : LOCAL_EXECUTION_HOST_ID
+    const repo =
+      (routing.kind === 'resolved' ? routing.repo : null) ?? store.getRepo(worktree.repoId)
+    const projectRuntime = repo ? resolveLocalProjectRuntimeForRepo(store, repo) : undefined
     return {
       worktree,
-      executionHostId: routing.kind === 'resolved' ? routing.hostId : LOCAL_EXECUTION_HOST_ID
+      executionHostId,
+      ...(executionHostId === LOCAL_EXECUTION_HOST_ID
+        ? localRuntimeTargetOptions(repo, projectRuntime)
+        : {})
     }
   }
 }

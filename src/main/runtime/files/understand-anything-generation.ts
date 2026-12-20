@@ -25,7 +25,7 @@ import {
 import { structuredAgentSettingsEnv } from '../agent-session/environment/structured-agent-launch-env'
 import {
   graphDigestForGeneration,
-  resolveGraphGenerationDirectory,
+  resolveGraphGenerationTarget,
   type GraphHost
 } from './architecture-knowledge-graph'
 import { createUnderstandAnythingOutput, withGraphGeneration } from './understand-anything-progress'
@@ -61,12 +61,13 @@ function understandPrompt({ agent, language, full, domain }: GenerationRequest) 
 
 async function executeGeneration(
   host: GenerationHost,
-  cwd: string,
+  target: Awaited<ReturnType<typeof resolveGraphGenerationTarget>>,
   params: GenerationRequest,
   progress: KnowledgeGraphGenerationProgress,
   signal: AbortSignal
 ): Promise<KnowledgeGraphGenerationResult> {
   const { agent } = params
+  const { directory: cwd } = target
   const settings = host.requireStore().getSettings()
   if (!isTuiAgentEnabled(agent, settings.disabledTuiAgents)) {
     return 'failed'
@@ -75,7 +76,7 @@ async function executeGeneration(
   if (agent === 'codex' && permission === 'ask') {
     return 'write-permission-required'
   }
-  const wslDistro = wslDistroForCommand(cwd) ?? undefined
+  const wslDistro = target.wslDistro ?? wslDistroForCommand(cwd) ?? undefined
   const account = await waitForPromiseWithSignal(
     prepareTextGenerationAccountEnv(
       agent,
@@ -186,17 +187,22 @@ export async function runUnderstandAnythingGeneration(
   params: GenerationRequest,
   requestSignal?: AbortSignal
 ): Promise<KnowledgeGraphGenerationResult> {
-  const cwd = await resolveGraphGenerationDirectory(host, params)
+  const target = await resolveGraphGenerationTarget(host, params)
   requestSignal?.throwIfAborted()
-  return withGraphGeneration(cwd, params.agent, Boolean(params.full), async (progress, cancel) => {
-    const signal = requestSignal ? AbortSignal.any([requestSignal, cancel]) : cancel
-    try {
-      return await executeGeneration(host, cwd, params, progress, signal)
-    } catch (error) {
-      if (signal.aborted) {
-        return 'canceled'
+  return withGraphGeneration(
+    target.directory,
+    params.agent,
+    Boolean(params.full),
+    async (progress, cancel) => {
+      const signal = requestSignal ? AbortSignal.any([requestSignal, cancel]) : cancel
+      try {
+        return await executeGeneration(host, target, params, progress, signal)
+      } catch (error) {
+        if (signal.aborted) {
+          return 'canceled'
+        }
+        throw error
       }
-      throw error
     }
-  })
+  )
 }

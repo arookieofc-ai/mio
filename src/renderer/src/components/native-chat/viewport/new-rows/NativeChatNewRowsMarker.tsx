@@ -24,7 +24,6 @@ export function NativeChatNewRowsMarker({
   const t = useTranslate()
   const ref = useRef<HTMLDivElement>(null)
   const label = t('components.native-chat.newRowsMarker', 'New')
-
   useLayoutEffect(() => {
     if (!arriving) {
       return
@@ -64,7 +63,7 @@ export function NativeChatNewRowsMarker({
     <div
       ref={ref}
       role="separator"
-      aria-label={label}
+      aria-hidden="true"
       // Nothing to click; pulled up over your bubble's copy button, it must not take its clicks or hover.
       className={cn(
         'pointer-events-none flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.05em] text-chat-unread transition-opacity duration-300 ease-out starting:opacity-0 motion-reduce:transition-none',

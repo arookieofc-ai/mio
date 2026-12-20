@@ -24,9 +24,26 @@ export function KnowledgeGraphComparison({
   const [busy, setBusy] = useState(true)
   const [failed, setFailed] = useState(false)
   const active = useRef<AbortController | null>(null)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const lastRead = useRef({ offset: 0, save: false })
+  const cache = useRef(new Map<string, Map<number, GraphComparison | null>>())
+  useEffect(() => {
+    cache.current.clear()
+  }, [call, digest])
   const read = useCallback(
     async (offset: number, save = false) => {
+      lastRead.current = { offset, save }
       active.current?.abort()
+      const digestCache = cache.current.get(digest)
+      if (!save && digestCache?.has(offset)) {
+        const cached = digestCache.get(offset) ?? null
+        digestCache.delete(offset)
+        digestCache.set(offset, cached)
+        setResult(cached)
+        setFailed(false)
+        setBusy(false)
+        return
+      }
       const request = new AbortController()
       active.current = request
       setBusy(true)
@@ -39,6 +56,19 @@ export function KnowledgeGraphComparison({
         )
         if (!request.signal.aborted) {
           setResult(data)
+          if (save) {
+            cache.current.delete(digest)
+          }
+          const pages = cache.current.get(digest) ?? new Map<number, GraphComparison | null>()
+          pages.delete(offset)
+          pages.set(offset, data)
+          cache.current.set(digest, pages)
+          while (pages.size > 4) {
+            pages.delete(pages.keys().next().value!)
+          }
+          while (cache.current.size > 2) {
+            cache.current.delete(cache.current.keys().next().value!)
+          }
         }
       } catch {
         if (!request.signal.aborted) {
@@ -51,6 +81,11 @@ export function KnowledgeGraphComparison({
     },
     [call, digest]
   )
+  useEffect(() => {
+    if (failed && !busy) {
+      retryRef.current?.focus()
+    }
+  }, [busy, failed])
   useEffect(() => {
     void read(0)
     return () => active.current?.abort()
@@ -78,7 +113,10 @@ export function KnowledgeGraphComparison({
   }
   const baseline = result?.baseline
   return (
-    <section className="space-y-3 py-1">
+    <section className="space-y-3 py-1" aria-busy={busy}>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {busy ? t('architecture.knowledgeCompareLoading', 'Loading graph comparison…') : null}
+      </span>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button
           size="toolbar"
@@ -90,7 +128,12 @@ export function KnowledgeGraphComparison({
             ? t('architecture.knowledgeReplace', 'Replace baseline with current graph')
             : t('architecture.knowledgeSave', 'Save current graph as baseline')}
         </Button>
-        {busy && <LoadingSpinner className="size-3.5" />}
+        {busy && (
+          <span className="inline-flex items-center gap-2 text-muted-foreground" role="status">
+            <LoadingSpinner className="size-3.5" />
+            {t('architecture.knowledgeCompareLoading', 'Loading graph comparison…')}
+          </span>
+        )}
         {result === null && (
           <p className="text-muted-foreground">
             {t(
@@ -109,12 +152,24 @@ export function KnowledgeGraphComparison({
         )}
       </div>
       {failed && (
-        <p role="alert" className="text-status-warning-text">
-          {t(
-            'architecture.knowledgeCompareFailed',
-            'Could not read or save the baseline. Check host storage and reload the graph.'
-          )}
-        </p>
+        <div role="alert" aria-live="assertive" className="flex flex-wrap items-center gap-2">
+          <p className="text-status-warning-text">
+            {t(
+              'architecture.knowledgeCompareFailed',
+              'Could not read or save the baseline. Check host storage and reload the graph.'
+            )}
+          </p>
+          <Button
+            ref={retryRef}
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void read(lastRead.current.offset, lastRead.current.save)}
+          >
+            {t('architecture.knowledgeRetryComparison', 'Retry comparison')}
+          </Button>
+        </div>
       )}
       {result && !failed && (
         <>

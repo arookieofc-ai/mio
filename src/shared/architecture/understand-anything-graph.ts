@@ -1,8 +1,15 @@
-import type { GraphInfo, GraphNode, GraphEdge, KnowledgeGraph } from './knowledge-graph-schema'
+import type {
+  GraphInfo,
+  GraphNode,
+  GraphEdge,
+  GraphNodeSearchIndex,
+  KnowledgeGraph
+} from './knowledge-graph-schema'
 export {
   parseKnowledgeGraph,
   type GraphNode,
   type GraphEdge,
+  type GraphNodeSearchIndex,
   type KnowledgeGraph,
   type GraphInfo
 } from './knowledge-graph-schema'
@@ -17,7 +24,8 @@ export const RELATIONS_PER_PAGE = 25
 export const MAX_GRAPH_QUESTION_LENGTH = 1500
 
 export function isGraphArtifact(path: string) {
-  return /^(?:\.ua|\.understand-anything)(?:\/|$)/.test(path)
+  const normalized = path.replaceAll('\\', '/').replace(/^\.\//, '')
+  return /^(?:\.ua|\.understand-anything)(?:\/|$)/.test(normalized)
 }
 
 export type GraphRevisionChanges = {
@@ -92,11 +100,10 @@ export function matchScore(
   node: GraphNode,
   query: string,
   terms: string[],
-  partial = false
+  partial = false,
+  indexed = normalizeNodeSearchIndex(node)
 ): number {
-  const name = node.name.toLowerCase()
-  const id = node.id.toLowerCase()
-  const path = node.filePath?.toLowerCase() ?? ''
+  const { name, id, path, tags, description } = indexed
   if (name === query || id === query || path === query) {
     return 100
   }
@@ -106,10 +113,6 @@ export function matchScore(
   if (name.includes(query)) {
     return 80
   }
-  const tags = [node.type, ...node.tags].join(' ').toLowerCase()
-  const description = [node.summary, node.languageNotes, ...Object.values(node.domainMeta ?? {})]
-    .join(' ')
-    .toLowerCase()
   let score = 0
   for (const term of terms) {
     if (name.includes(term)) {
@@ -127,21 +130,28 @@ export function matchScore(
   return score / Math.max(terms.length, 1)
 }
 
+function normalizeNodeSearchIndex(node: GraphNode): GraphNodeSearchIndex {
+  return {
+    name: node.name.toLowerCase(),
+    id: node.id.toLowerCase(),
+    path: node.filePath?.toLowerCase() ?? '',
+    tags: [node.type, ...node.tags].join(' ').toLowerCase(),
+    description: [node.summary, node.languageNotes, ...Object.values(node.domainMeta ?? {})]
+      .join(' ')
+      .toLowerCase()
+  }
+}
+
 export function graphEndpoints(edge: GraphEdge) {
   return edge.direction === 'backward'
     ? { from: edge.target, to: edge.source }
     : { from: edge.source, to: edge.target }
 }
 
-function nodeRelations(graph: KnowledgeGraph, id: string, edges: GraphEdge[], limit?: number) {
+function nodeRelations(graph: KnowledgeGraph, id: string, limit?: number) {
   const relations: GraphRelation[] = []
   const seen = new Set<string>()
-  for (const edge of edges.sort((a, b) => {
-    if (a.type === 'flow_step' || b.type === 'flow_step') {
-      return a.type === b.type ? a.weight - b.weight : a.type === 'flow_step' ? -1 : 1
-    }
-    return b.weight - a.weight
-  })) {
+  for (const edge of graph.adjacency.get(id) ?? []) {
     const source = edge.source === id
     const neighbor = graph.nodes.get(source ? edge.target : edge.source)!
     const outgoing = graphEndpoints(edge).from === id
@@ -174,8 +184,7 @@ export function knowledgeGraphDetail(
   if (!node) {
     return null
   }
-  const edges = graph.edges.filter((edge) => edge.source === id || edge.target === id)
-  const relations = nodeRelations(graph, id, edges)
+  const relations = nodeRelations(graph, id)
   return {
     ...node,
     layers: graph.layers
@@ -201,7 +210,7 @@ export function searchKnowledgeGraph(
   const terms = [...new Set(needle.split(/\s+/))]
   const matches: { node: GraphNode; score: number }[] = []
   for (const node of graph.nodes.values()) {
-    const score = matchScore(node, needle, terms)
+    const score = matchScore(node, needle, terms, false, graph.searchIndex.get(node.id))
     if (score > 0) {
       matches.push({ node, score })
     }
@@ -211,19 +220,9 @@ export function searchKnowledgeGraph(
   if (!selected.length) {
     return { results: [], total: matches.length }
   }
-  const incident = new Map<string, GraphEdge[]>()
-  for (const { node } of selected) {
-    incident.set(node.id, [])
-  }
-  for (const edge of graph.edges) {
-    incident.get(edge.source)?.push(edge)
-    if (edge.target !== edge.source) {
-      incident.get(edge.target)?.push(edge)
-    }
-  }
   const results = selected.map(({ node }): KnowledgeGraphMatch => {
     const { id, name, type, filePath, lineRange, summary } = node
-    const relations = nodeRelations(graph, id, incident.get(id) ?? [], 3)
+    const relations = nodeRelations(graph, id, 3)
     return { id, name, type, filePath, lineRange, summary: summary.slice(0, 1024), relations }
   })
   return { results, total: matches.length }

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSourceControlWatchConsumer } from '@/components/editor/external-changes/watching/source-control-watch-consumers'
 import { MIO_WORKTREE_FILE_CHANGE_EVENT } from '@/runtime/files/watching/worktree-file-change-event'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import { useIntlLocale } from '@/i18n/use-translate'
 import {
@@ -13,26 +12,14 @@ import {
   KNOWLEDGE_GRAPH_PATH,
   DOMAIN_GRAPH_PATH,
   type KnowledgeGraphGenerationProgress,
-  type KnowledgeGraphGenerationResult,
-  type KnowledgeGraphResponse
+  type KnowledgeGraphGenerationResult
 } from '../../../../shared/architecture/understand-anything-graph'
 import { architectureScanRoot, type ArchitectureWorkspace } from './architecture-snapshot'
 import type { ArchitectureChanges } from './use-architecture-changes'
 import { knowledgeGraphChanges } from './knowledge-graph-changes'
+import { useKnowledgeGraphPolling, type SearchRequest } from './use-knowledge-graph-polling'
 
-type NodeLocation = { nodeId: string; offset: number; rootId?: string; expanded?: string[] }
 export type GraphMode = 'explore' | 'impact' | 'tour' | 'domain' | 'ask' | 'compare'
-type SearchRequest = {
-  text: string
-  mode?: GraphMode
-  guideIndex?: number
-  limit?: number
-  trail?: NodeLocation[]
-  path?: string
-}
-type SearchResponse =
-  | KnowledgeGraphResponse
-  | { status: 'unsupported' | 'failed'; canGenerate: false; generation?: undefined }
 type GenerationResult = KnowledgeGraphGenerationResult | 'cancel-failed'
 const jobs = new Map<string, Promise<KnowledgeGraphGenerationResult>>()
 
@@ -139,11 +126,6 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
     () => (impact ? knowledgeGraphChanges(scanRoot, data, request.path) : undefined),
     [impact, scanRoot, data, request.path]
   )
-  const [completed, setCompleted] = useState<{
-    request: SearchRequest
-    scope: typeof scope
-    response: SearchResponse
-  }>()
   const [revision, setRevision] = useState(0)
   const [job, setJob] = useState(() => jobs.get(key))
   const [result, setResult] = useState<GenerationResult>()
@@ -173,71 +155,16 @@ export function useKnowledgeGraph(workspace: ArchitectureWorkspace, changes: Arc
     [target, worktree, scanRoot, pairingRevision]
   )
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    const query = request.text.trim()
-    const method = location
-      ? 'project.architecture.knowledgeGraphNode'
-      : query
-        ? 'project.architecture.knowledgeGraphSearch'
-        : 'project.architecture.knowledgeGraphStatus'
-    const params = {
-      worktree,
-      scanRoot,
-      ...(domain ? { domain: true } : {}),
-      ...(mode === 'tour' || domain ? { guideIndex: request.guideIndex ?? 0 } : {}),
-      ...(location ? { nodeId: location.nodeId, offset: location.offset } : {}),
-      ...(query && !location
-        ? { query, limit: request.limit }
-        : {
-            canvas: { rootId: location?.rootId, expanded: location?.expanded, files: scope?.paths }
-          })
-    }
-    let timer: ReturnType<typeof setTimeout>
-    async function read(poll = false) {
-      let response: SearchResponse
-      try {
-        response = await callRuntimeRpc<KnowledgeGraphResponse>(target, method, params, {
-          timeoutMs: 60_000,
-          expectedEnvironmentPairingRevision: pairingRevision,
-          signal,
-          background: poll
-        })
-        if (domain && !response.domain) {
-          response = { status: 'unsupported', canGenerate: false }
-        }
-      } catch (error) {
-        const unsupported =
-          error instanceof RuntimeRpcCallError && error.code === 'method_not_found'
-        response = { status: unsupported ? 'unsupported' : 'failed', canGenerate: false }
-      }
-      if (signal.aborted) {
-        return
-      }
-      setCompleted({ request, scope, response })
-      if (job || response.generation) {
-        timer = setTimeout(() => void read(true), 1500)
-      }
-    }
-    timer = setTimeout(() => void read(), query && !location ? 220 : 0)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [
+  const completed = useKnowledgeGraphPolling({
     request,
-    location,
     scope,
     target,
     worktree,
-    pairingRevision,
     scanRoot,
+    pairingRevision,
     job,
-    revision,
-    mode,
-    domain
-  ])
+    revision
+  })
 
   useEffect(() => {
     if (!job) {

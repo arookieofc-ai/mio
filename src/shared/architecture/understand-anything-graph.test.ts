@@ -115,6 +115,32 @@ it('matches parallel relationships before classifying edits and ignores array or
   })
 })
 
+it('keeps baseline identities on removed nodes and relationships', () => {
+  const removedSource = { id: 'removed-source', type: 'file', name: 'old.ts' }
+  const removedTarget = { id: 'removed-target', type: 'class', name: 'OldClass' }
+  const baseline = parse(
+    [removedSource, removedTarget, { id: 'kept', type: 'file', name: 'kept.ts' }],
+    [{ source: removedSource.id, target: removedTarget.id, type: 'calls' }]
+  )
+  const current = parse([{ id: 'kept', type: 'file', name: 'kept.ts' }])
+
+  expect(compareKnowledgeGraphs(baseline, current)).toMatchObject({
+    nodes: { added: 0, removed: 2, modified: 0 },
+    edges: { added: 0, removed: 1, modified: 0 },
+    items: [
+      { kind: 'nodes', change: 'removed', id: removedSource.id, name: removedSource.name },
+      { kind: 'nodes', change: 'removed', id: removedTarget.id, name: removedTarget.name },
+      {
+        kind: 'edges',
+        change: 'removed',
+        id: removedSource.id,
+        name: removedSource.name,
+        target: { id: removedTarget.id, name: removedTarget.name }
+      }
+    ]
+  })
+})
+
 it('orders domain steps by ascending weight with stable ties and treats [0,0] as unavailable', () => {
   const graph = parse(
     [

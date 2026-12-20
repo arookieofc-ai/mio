@@ -204,6 +204,7 @@ export function ArchitectureMap({
   })
   return (
     <div
+      role="region"
       className="min-h-0 min-w-0 flex-1 bg-muted/20"
       aria-label={t('architecture.map', 'Module dependencies')}
     >

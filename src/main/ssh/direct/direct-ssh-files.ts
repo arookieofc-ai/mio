@@ -1,9 +1,10 @@
 import { notifyDirectFiles } from './direct-ssh-file-events'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import { randomUUID } from 'node:crypto'
 import { posix, win32 } from 'node:path'
 import { promisify } from 'node:util'
-import type { SFTPWrapper } from 'ssh2'
+import type { SFTPWrapper, Stats } from 'ssh2'
 import {
   compareDiskWritePrecondition,
   FILE_WRITE_OK,
@@ -16,41 +17,51 @@ import {
   fileRangePage
 } from '../../filesystem/local-file-io/local-file-range-read'
 import type { LocalFilesystemProvider } from '../../providers/filesystem/local-provider'
-import { directConnection, remotePaths } from './direct-ssh-workspace'
+import {
+  createDirectSftpOperation,
+  directSftpRequest,
+  readDirectSftpBytes,
+  statDirectSftpFile,
+  DIRECT_SFTP_TIMEOUT_MS,
+  directConnection,
+  remotePaths,
+  type DirectSshFileOptions
+} from './direct-ssh-workspace'
 import { MSYS_DRIVE_PATH, readDriveDirectory, workspaceParts } from './direct-ssh-directory'
 
-function missing(error: unknown) {
-  return error instanceof Error && 'code' in error && error.code === 2
-}
+const missing = (error: unknown) => error instanceof Error && 'code' in error && error.code === 2
 
-function unsupported(): never {
+const unsupported = (): never => {
   throw new Error('This file operation requires Mio Server.')
 }
 
 // Git Bash reports C:\code as /c/code, but Windows OpenSSH SFTP only accepts /C:/code.
-async function sftpRoot(sftp: SFTPWrapper, root: string) {
-  if (remotePaths(root) === win32) {
-    return root.replaceAll('\\', '/')
-  }
-  const drive = MSYS_DRIVE_PATH.exec(root)
+async function sftpRoot(sftp: SFTPWrapper, root: string, signal?: AbortSignal) {
+  const windows = remotePaths(root) === win32
+  const drive = windows ? null : MSYS_DRIVE_PATH.exec(root)
   if (!drive) {
-    return root
+    return windows ? root.replaceAll('\\', '/') : root
   }
-  const home = await promisify(sftp.realpath.bind(sftp))('.')
+  const home = await directSftpRequest<string>(signal, (callback) => sftp.realpath('.', callback))
   return /^\/[A-Za-z]:/.test(home) ? `/${drive[1].toUpperCase()}:${drive[2] ?? '/'}` : root
 }
 
-async function authorize(sftp: SFTPWrapper, root: string, file: string, allowMissing = false) {
+async function authorize(
+  sftp: SFTPWrapper,
+  root: string,
+  file: string,
+  allowMissing = false,
+  signal?: AbortSignal
+) {
   const parts = workspaceParts(root, file)
-  let current = await sftpRoot(sftp, root)
+  let current = await sftpRoot(sftp, root, signal)
   for (const [i, part] of parts.entries()) {
     current = posix.join(current, part)
-    const attrs = await promisify(sftp.lstat.bind(sftp))(current).catch((error: unknown) => {
-      if (allowMissing && i === parts.length - 1 && missing(error)) {
-        return null
-      }
-      throw error
-    })
+    const attrs = await directSftpRequest<Stats>(signal, (callback) =>
+      sftp.lstat(current, callback)
+    ).catch((error: unknown) =>
+      allowMissing && i === parts.length - 1 && missing(error) ? null : Promise.reject(error)
+    )
     if (attrs?.isSymbolicLink()) {
       throw new Error('SSH workspace symlinks cannot be followed')
     }
@@ -58,69 +69,59 @@ async function authorize(sftp: SFTPWrapper, root: string, file: string, allowMis
   return current
 }
 
-async function withFiles<T>(id: string, task: (sftp: SFTPWrapper) => Promise<T>): Promise<T> {
-  const sftp = await directConnection(id).sftp()
-  const timer = setTimeout(() => sftp.end(), 60_000)
+async function withFiles<T>(
+  id: string,
+  task: (sftp: SFTPWrapper, signal?: AbortSignal) => Promise<T>,
+  options?: DirectSshFileOptions
+): Promise<T> {
+  // Every direct SFTP operation needs the historical timeout, including mutations and listings.
+  const operation = createDirectSftpOperation(options ?? {})
+  let sftp: SFTPWrapper | undefined
+  const onAbort = (): void => sftp?.end()
   try {
-    return await task(sftp)
+    sftp = await directConnection(id).sftp(operation.signal)
+    operation.signal.addEventListener('abort', onAbort, { once: true })
+    const result = await waitForPromiseWithSignal(task(sftp, operation.signal), operation.signal)
+    if (operation.signal.aborted) {
+      throw operation.isTimedOut() ? operation.timeoutError : operation.signal.reason
+    }
+    return result
   } catch (error) {
+    if (operation.signal.aborted) {
+      throw operation.isTimedOut() ? operation.timeoutError : operation.signal.reason
+    }
     if (missing(error)) {
       throw Object.assign(new Error('SSH file not found'), { code: 'ENOENT' })
     }
     throw error
   } finally {
-    clearTimeout(timer)
-    sftp.end()
+    operation.signal.removeEventListener('abort', onAbort)
+    operation.dispose()
+    sftp?.end()
   }
 }
 
-async function readBytes(
-  sftp: SFTPWrapper,
-  path: string,
+export function readDirectFile(
+  id: string,
+  root: string,
+  file: string,
   limit: number,
-  offset = 0,
-  chunk = false
+  options?: DirectSshFileOptions
 ) {
-  const stat = await promisify(sftp.stat.bind(sftp))(path)
-  if (!stat.isFile()) {
-    throw new Error('Expected a regular SSH file')
-  }
-  if (!chunk && stat.size > limit) {
-    throw new Error('file_too_large')
-  }
-  const size = Math.min(limit, Math.max(0, stat.size - offset))
-  const bytes = Buffer.alloc(size)
-  if (size) {
-    const handle = await promisify(sftp.open.bind(sftp))(path, 'r')
-    try {
-      let position = 0
-      while (position < size) {
-        const count = await new Promise<number>((resolve, reject) =>
-          sftp.read(
-            handle,
-            bytes,
-            position,
-            Math.min(32768, size - position),
-            offset + position,
-            (err, n) => (err ? reject(err) : resolve(n))
-          )
-        )
-        if (!count) {
-          throw new Error('SSH file changed while reading')
-        }
-        position += count
-      }
-    } finally {
-      await promisify(sftp.close.bind(sftp))(handle)
-    }
-  }
-  return { bytes, size: stat.size }
-}
-
-export function readDirectFile(id: string, root: string, file: string, limit: number) {
   return withFiles(
     id,
-    async (sftp) => (await readBytes(sftp, await authorize(sftp, root, file), limit)).bytes
+    async (sftp, signal) =>
+      (
+        await readDirectSftpBytes(
+          sftp,
+          await authorize(sftp, root, file, false, signal),
+          limit,
+          0,
+          false,
+          signal
+        )
+      ).bytes,
+    { timeoutMs: options?.timeoutMs ?? DIRECT_SFTP_TIMEOUT_MS, signal: options?.signal }
   )
 }
 
@@ -129,19 +130,25 @@ export function readDirectChunk(
   root: string,
   file: string,
   offset: number,
-  length: number
+  length: number,
+  options?: DirectSshFileOptions
 ) {
   assertFileReadRange(offset, length)
-  return withFiles(id, async (sftp) => {
-    const { bytes, size } = await readBytes(
-      sftp,
-      await authorize(sftp, root, file),
-      length,
-      offset,
-      true
-    )
-    return fileRangePage(bytes, offset, size)
-  })
+  return withFiles(
+    id,
+    async (sftp, signal) => {
+      const { bytes, size } = await readDirectSftpBytes(
+        sftp,
+        await authorize(sftp, root, file, false, signal),
+        length,
+        offset,
+        true,
+        signal
+      )
+      return fileRangePage(bytes, offset, size)
+    },
+    { timeoutMs: options?.timeoutMs ?? DIRECT_SFTP_TIMEOUT_MS, signal: options?.signal }
+  )
 }
 
 async function saveText(
@@ -176,7 +183,9 @@ async function saveText(
   try {
     await write(temp)
     if (attrs && precondition) {
-      const current = (await readBytes(sftp, path, 16 * 1024 * 1024)).bytes.toString('utf8')
+      const current = (await readDirectSftpBytes(sftp, path, 16 * 1024 * 1024)).bytes.toString(
+        'utf8'
+      )
       const result = compareDiskWritePrecondition(precondition, current, content)
       if (result === 'identical') {
         return FILE_WRITE_UNCHANGED
@@ -258,14 +267,12 @@ export function directFilesystem(id: string, root: string): LocalFilesystemProvi
       })
     },
     stat: (file) =>
-      withFiles(id, async (sftp) => {
-        const attrs = await promisify(sftp.stat.bind(sftp))(await authorize(sftp, root, file))
-        return {
-          type: attrs.isDirectory() ? ('directory' as const) : ('file' as const),
-          size: attrs.size,
-          mtime: attrs.mtime * 1000
-        }
-      }),
+      withFiles(
+        id,
+        async (sftp, signal) =>
+          statDirectSftpFile(sftp, await authorize(sftp, root, file, false, signal), signal),
+        { timeoutMs: DIRECT_SFTP_TIMEOUT_MS }
+      ),
     writeFileWithDiskPrecondition: write,
     writeFile: async (file, content) => {
       await write(file, content, undefined)

@@ -67,7 +67,9 @@ export function ModuleNode({ data }: NodeProps<ArchitectureNode>) {
                     : 'text-muted-foreground'
             )}
           />
-          <span className="truncate text-sm font-semibold">{module.label}</span>
+          <span className="truncate text-sm font-semibold" title={module.label}>
+            {module.label}
+          </span>
         </span>
         <span
           className="truncate font-mono text-2xs text-muted-foreground"

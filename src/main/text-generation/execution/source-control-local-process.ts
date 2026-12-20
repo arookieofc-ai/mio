@@ -3,7 +3,6 @@ import { textGenerationFailure } from '../../../shared/text-generation/text-gene
 import { killSourceControlAgentProcess } from './source-control-agent-termination'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { prepareWslPrompt, stageLocalPromptFiles } from '../prompts/source-control-prompt-files'
-import { producePromptRecords } from '../prompts/source-control-prompt-producer'
 import { argumentBudgetFailure } from './source-control-command-line-budget'
 import { removeTree } from '../../../shared/file-write/windows-transient-lock-removal'
 import { WindowsCmdLineBreakError } from '@mio/process-host/windows-command-line'
@@ -19,8 +18,12 @@ import {
   localGenerationLaneKey,
   setLocalGenerationCancelToken
 } from './source-control-generation-lanes'
-import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from './source-control-generation-limits'
+import {
+  MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES,
+  SOURCE_CONTROL_GENERATION_TIMEOUT_MS
+} from './source-control-generation-limits'
 import { createBoundedAgentOutput } from './source-control-output-decoder'
+import { attachLocalProcessListeners } from './source-control-local-process-listeners'
 import type {
   InternalTextGenerationResult,
   LocalProcessExecution,
@@ -56,6 +59,9 @@ export function runLocalSourceControlPlan(
   const result = new Promise<InternalTextGenerationResult>((resolve) => {
     void (async () => {
       let child: ReturnType<LocalSourceControlPlanInput['spawnAgent']>
+      let canceledBeforeSpawn = input.signal?.aborted ?? false
+      const onAbortBeforeSpawn = () => void (canceledBeforeSpawn = true)
+      input.signal?.addEventListener('abort', onAbortBeforeSpawn, { once: true })
       try {
         plan =
           guest?.plan ??
@@ -65,11 +71,13 @@ export function runLocalSourceControlPlan(
         // Reject oversized argv before opaque E2BIG spawn failure so users can act on the prompt-size limit.
         const budgetFailure = argumentBudgetFailure(plan)
         if (budgetFailure) {
+          input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
           markProcessClosed()
           resolve({ success: false, ...budgetFailure })
           return
         }
-        if (input.signal?.aborted) {
+        if (canceledBeforeSpawn || input.signal?.aborted) {
+          input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
           markProcessClosed()
           resolve(CANCELED_GENERATION_RESULT)
           return
@@ -89,7 +97,12 @@ export function runLocalSourceControlPlan(
           useCwdForNative: true
         })
       } catch (error) {
+        input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
         markProcessClosed()
+        if (canceledBeforeSpawn || input.signal?.aborted) {
+          resolve(CANCELED_GENERATION_RESULT)
+          return
+        }
         if (error instanceof WindowsCommandLineBudgetError) {
           resolve({
             success: false,
@@ -105,6 +118,14 @@ export function runLocalSourceControlPlan(
         resolve({ success: false, ...couldNotStart })
         return
       }
+      input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
+      if (canceledBeforeSpawn || input.signal?.aborted) {
+        void killSourceControlAgentProcess(child)
+          .catch(() => undefined)
+          .finally(markProcessClosed)
+        resolve(CANCELED_GENERATION_RESULT)
+        return
+      }
       const stop = new AbortController()
       const timeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
       const deadline = Date.now() + timeoutMs
@@ -116,6 +137,7 @@ export function runLocalSourceControlPlan(
       let terminal = false
       let terminationComplete: Promise<void> | null = null
       let detachChildListeners = (): void => {}
+      let detachTerminationListeners = (): void => {}
       const active = (): boolean =>
         !settled && !terminal && !stop.signal.aborted && Date.now() < deadline
       const startTermination = (): void => {
@@ -162,19 +184,31 @@ export function runLocalSourceControlPlan(
         })
       }, timeoutMs)
       const onOutputLimit = (): void => {
+        if (settled || outputLimitExceeded) {
+          return
+        }
         outputLimitExceeded = true
         startTermination()
       }
       const stdout = input.stdout ?? createBoundedAgentOutput(onOutputLimit)
       const stderr = createBoundedAgentOutput(onOutputLimit)
-      const onStdoutData = (chunk: Buffer): void => stdout.write(chunk)
-      const onStderrData = (chunk: Buffer): void => {
-        if (!settled) {
-          stderr.write(chunk)
+      let outputBytes = 0
+      const writeOutput = (chunk: Buffer, output: { write(chunk: Buffer): void }): void => {
+        if (settled || outputLimitExceeded) {
+          return
         }
+        if (outputBytes + chunk.byteLength > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
+          onOutputLimit()
+          return
+        }
+        outputBytes += chunk.byteLength
+        output.write(chunk)
       }
+      const onStdoutData = (chunk: Buffer): void => writeOutput(chunk, stdout)
+      const onStderrData = (chunk: Buffer): void => writeOutput(chunk, stderr)
       const onError = (error: Error): void => {
         if (!child.pid) {
+          detachTerminationListeners()
           markProcessClosed()
         } else if (!terminal && child.exitCode == null && child.signalCode == null) {
           startTermination()
@@ -195,7 +229,7 @@ export function runLocalSourceControlPlan(
       const onClose = (code: number | null): void => {
         terminal = true
         stop.abort()
-        child.off?.('close', onClose)
+        detachTerminationListeners()
         markClosedAfterTermination()
         if (canceledByUser) {
           finalize(CANCELED_GENERATION_RESULT)
@@ -220,52 +254,32 @@ export function runLocalSourceControlPlan(
           })
         )
       }
-      child.stdin?.on?.('error', (error: Error) => {
-        if (active()) {
-          startTermination()
-          onError(error)
-        }
+      const listenerCleanup = attachLocalProcessListeners({
+        child,
+        guest,
+        active,
+        stopSignal: stop.signal,
+        onStdoutData,
+        onStderrData,
+        onError,
+        onClose,
+        onExit: () => {
+          terminal = true
+          stop.abort()
+          markClosedAfterTermination()
+        },
+        startTermination,
+        isClosed: () => closed,
+        setPromptDirectory: (directory) => {
+          promptDirectory = directory
+        },
+        markProcessClosed
       })
-      child.stdin?.on?.('close', () => {
-        if (guest && active() && !child.stdin?.writableEnded) {
-          startTermination()
-          onError(new Error('Generation input closed.'))
-        }
-      })
-      child.stdout?.on('data', onStdoutData)
-      if (guest) {
-        child.stderr?.on('data', (chunk: Buffer) => {
-          const proved = guest.observe(chunk, onStderrData)
-          if (proved) {
-            promptDirectory = guest.cleanupPath
-            if (closed) {
-              markProcessClosed()
-            }
-            if (active() && child.stdin) {
-              void producePromptRecords(child.stdin, guest.records(), stop.signal, active).catch(
-                (error: unknown) => {
-                  if (active()) {
-                    startTermination()
-                    onError(error instanceof Error ? error : new Error(String(error)))
-                  }
-                }
-              )
-            }
-          }
-        })
-      } else {
-        child.stderr?.on('data', onStderrData)
-      }
-      child.on('error', onError)
-      child.on('close', onClose)
-      child.on('exit', () => {
-        terminal = true
-        stop.abort()
-        markClosedAfterTermination()
-      })
-      detachChildListeners = () => {
-        child.stdout?.off?.('data', onStdoutData)
-        child.stderr?.off?.('data', onStderrData)
+      detachChildListeners = listenerCleanup
+      detachTerminationListeners = listenerCleanup.detachTerminationListeners
+      if (input.signal?.aborted) {
+        cancel()
+        return
       }
       try {
         if (!guest) {
