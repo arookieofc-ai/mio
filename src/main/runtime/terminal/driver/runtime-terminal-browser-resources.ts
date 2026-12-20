@@ -174,7 +174,13 @@ export function createRuntimeTerminalBrowserResources(
     getBrowserCommands: () => browserCommands,
     screencast: {
       registerSubscriptionCleanup: (subscriptionId, cleanup, connectionId) =>
-        deps.registerSubscriptionCleanup(subscriptionId, cleanup, connectionId),
+        deps.registerSubscriptionCleanup(
+          subscriptionId,
+          () => {
+            void cleanup()
+          },
+          connectionId
+        ),
       cleanupSubscription: (subscriptionId) => deps.cleanupSubscription(subscriptionId),
       getDriver: (browserPageId) => browserDrivers.get(browserPageId),
       setDriver: (browserPageId, next) => browserDrivers.set(browserPageId, next),

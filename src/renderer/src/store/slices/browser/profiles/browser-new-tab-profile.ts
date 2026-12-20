@@ -64,7 +64,7 @@ export function runtimeBrowserProfileOverride(
   }
   return hasSyncedDefaultBrowserProfile(hostId)
     ? undefined
-    : getDefaultBrowserProfileForHost(state, hostId) ?? undefined
+    : (getDefaultBrowserProfileForHost(state, hostId) ?? undefined)
 }
 
 /** The repo's own profile pick (null = Default), or undefined to follow the Browser setting. */

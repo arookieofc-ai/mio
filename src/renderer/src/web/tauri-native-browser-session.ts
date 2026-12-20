@@ -25,9 +25,13 @@ export function createTauriNativeBrowserSessionApi(): Partial<PreloadApi['browse
       invokeNative<BrowserIdentityModeSetResult>('mio_browser_identity_set', {
         args: { mode }
       }),
-    onSessionProfilesChanged: (callback) => listenNative('browser:session-profiles-changed', callback),
+    onSessionProfilesChanged: (callback) =>
+      listenNative('browser:session-profiles-changed', callback),
     sessionEnsureManagedProfile: ({ owner, label }) =>
-      invokeNative<BrowserSessionProfile>('mio_browser_session_ensure_managed_profile', { owner, label }),
+      invokeNative<BrowserSessionProfile>('mio_browser_session_ensure_managed_profile', {
+        owner,
+        label
+      }),
     sessionListProfiles: () =>
       invokeNative<BrowserSessionProfile[]>('mio_browser_session_list_profiles'),
     sessionGetDefaultProfile: () =>

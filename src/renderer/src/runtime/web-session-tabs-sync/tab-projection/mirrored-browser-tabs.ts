@@ -261,7 +261,7 @@ export function buildMirroredBrowserTabs(
       id: workspaceId,
       worktreeId: snapshot.worktree,
       label: existing?.workspace.label,
-      sessionProfileId: tab.browserProfileId === 'default' ? null : tab.browserProfileId ?? null,
+      sessionProfileId: tab.browserProfileId === 'default' ? null : (tab.browserProfileId ?? null),
       activePageId: page.id,
       // Why: the tab strip skips a tab only while every field keeps its identity.
       pageIds:

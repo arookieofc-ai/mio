@@ -124,8 +124,7 @@ export function updateTauriNativeBrowserGuestMetadata(
   const nextUrl = patch.url ?? page.url
   const existingStatusPath = existing ? httpStatusPathKey(existing.url) : null
   const nextStatusPath = httpStatusPathKey(nextUrl)
-  const sameStatusPath =
-    existingStatusPath !== null && existingStatusPath === nextStatusPath
+  const sameStatusPath = existingStatusPath !== null && existingStatusPath === nextStatusPath
   const nextHttpStatus =
     patch.httpStatus !== undefined
       ? (normalizeHttpStatus(patch.httpStatus) ?? null)

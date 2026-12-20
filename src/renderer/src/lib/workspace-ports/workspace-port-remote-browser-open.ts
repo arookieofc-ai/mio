@@ -30,7 +30,11 @@ export async function openWorkspacePortInStreamedBrowser(args: {
     {
       worktree: toRuntimeWorktreeSelector(args.worktreeId),
       url: args.url,
-      profileId: runtimeBrowserProfileOverride(useAppStore.getState(), args.worktreeId, args.environmentId)
+      profileId: runtimeBrowserProfileOverride(
+        useAppStore.getState(),
+        args.worktreeId,
+        args.environmentId
+      )
     },
     { timeoutMs: 30_000 }
   )
