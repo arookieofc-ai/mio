@@ -18,6 +18,7 @@ import {
   hydrateRuntimeEnvironmentSshState
 } from '@/runtime/hosts/ssh/runtime-environment-ssh-state'
 import { subscribeRuntimeClientEvents } from '@/runtime/rpc/subscriptions/runtime-client-events'
+import { refreshRemoteAgentOrchestration } from '@/runtime/agent-orchestration/remote-agent-orchestration'
 import { hostsBrowserPagesFor } from '@/runtime/browser/client-hosting/browser-client-host-request-answer'
 import { toRemoteRuntimePtyId } from '../../../../../shared/remote-runtime/remote-runtime-pty-id'
 import { getEnvironmentSshStateGeneration } from '@/store/slices/ssh/runtime-environment-ssh'
@@ -229,6 +230,8 @@ export function registerRuntimeClientIpcBridge(
       const runtimeGeneration = getRuntimeEnvironmentConnectionGeneration(environmentId)
       const runtimeRevision = getRuntimeEnvironmentRevision(environmentId)
       void useAppStore.getState().fetchHostWorkspaceStatuses(environmentId)
+      // Seed worker lineage immediately on connect/reconnect, including Tauri local-proxy where syncWindowGraph omits it.
+      refreshRemoteAgentOrchestration(environmentId)
       const subscription = subscribeRuntimeClientEvents(
         environmentId,
         (event) => {

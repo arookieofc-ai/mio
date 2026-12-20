@@ -3,12 +3,18 @@ import {
   chatPaneKey,
   structuredAgentSessionTabId
 } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { AcceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import type { AgentStatusOrchestrationContext } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import { toWebTerminalSurfaceTabId } from '../../../../../shared/workspace-layout/terminal-surface-id'
 import type { TabBarItem } from './tab-bar-item-model'
-import { filterSubagentTabBarItems, isHiddenSubagentTab } from './tab-bar-subagent-filter'
+import {
+  filterSubagentTabBarItems,
+  isHiddenSubagentTab,
+  selectHiddenSubagentTabMatchers
+} from './tab-bar-subagent-filter'
 
 function makeAgentSessionTab(
   id: string,
@@ -206,5 +212,143 @@ describe('tab-bar-subagent-filter', () => {
     ])
     expect(isHiddenSubagentTab(workerChatTab, orchestration)).toBe(true)
     expect(isHiddenSubagentTab(parentChatTab, orchestration)).toBe(false)
+  })
+
+  it('hides host-marked isSubagent tabs even with empty orchestration maps while keeping pinned tabs', () => {
+    const subagentTab: Tab & { contentType: 'agent-session' } = {
+      ...makeAgentSessionTab('tab-worker-marked', 'session-worker-marked'),
+      isSubagent: true
+    }
+    const pinnedSubagentTab: Tab & { contentType: 'agent-session' } = {
+      ...makeAgentSessionTab('tab-worker-marked-pinned', 'session-worker-marked-pinned', true),
+      isSubagent: true
+    }
+    const items: TabBarItem[] = [
+      {
+        type: 'agent-session',
+        id: subagentTab.id,
+        unifiedTabId: subagentTab.id,
+        isPinned: false,
+        data: subagentTab
+      },
+      {
+        type: 'agent-session',
+        id: pinnedSubagentTab.id,
+        unifiedTabId: pinnedSubagentTab.id,
+        isPinned: true,
+        data: pinnedSubagentTab
+      }
+    ]
+
+    expect(filterSubagentTabBarItems(items, {}).map((item) => item.id)).toEqual([
+      pinnedSubagentTab.id
+    ])
+    expect(isHiddenSubagentTab(subagentTab, {})).toBe(true)
+    expect(isHiddenSubagentTab(pinnedSubagentTab, {})).toBe(false)
+  })
+
+  it('collects raw remote workers, mirrored remote terminals, and live hook workers while staying stable across unrelated ticks', () => {
+    const remoteWorkerSession = 'session-remote-worker'
+    const remoteTerminalId = 'term-remote-worker'
+    const remoteTerminalPane = makePaneKey(remoteTerminalId, '22222222-2222-4222-8222-222222222222')
+    const hookWorkerPane = makePaneKey('term-hook-worker', '33333333-3333-4333-8333-333333333333')
+    const selfMintedPane = makePaneKey(
+      structuredAgentSessionTabId('session-self'),
+      '44444444-4444-4444-8444-444444444444'
+    )
+    const liveStatus = new AcceptedAgentStatuses(
+      new Map([
+        [
+          hookWorkerPane,
+          {
+            paneKey: hookWorkerPane,
+            state: 'working',
+            prompt: 'review',
+            updatedAt: 1,
+            stateStartedAt: 1,
+            stateHistory: [],
+            orchestration: {
+              taskId: 'task-hook',
+              dispatchId: 'ctx-hook',
+              parentPaneKey: chatPaneKey('session-parent')
+            }
+          }
+        ]
+      ])
+    )
+    const state = {
+      unifiedTabsByWorktree: {},
+      runtimeAgentOrchestrationByPaneKey: {
+        // Self-parented across minted vs canonical pane key must not hide the coordinator.
+        [selfMintedPane]: {
+          taskId: 'task-self',
+          dispatchId: 'ctx-self',
+          parentPaneKey: chatPaneKey('session-self')
+        }
+      },
+      remoteAgentOrchestrationByHost: {
+        'runtime:env-remote': {
+          [chatPaneKey(remoteWorkerSession)]: {
+            taskId: 'task-remote-chat',
+            dispatchId: 'ctx-remote-chat',
+            parentPaneKey: chatPaneKey('session-closed-parent')
+          },
+          [remoteTerminalPane]: {
+            taskId: 'task-remote-term',
+            dispatchId: 'ctx-remote-term',
+            parentPaneKey: chatPaneKey('session-closed-parent')
+          }
+        }
+      },
+      agentStatusByPaneKey: liveStatus
+    }
+
+    const matchers = selectHiddenSubagentTabMatchers(state)
+    expect(isHiddenSubagentTab(makeAgentSessionTab('tab-r', remoteWorkerSession), matchers)).toBe(
+      true
+    )
+    expect(
+      isHiddenSubagentTab(
+        {
+          id: `unified-${toWebTerminalSurfaceTabId(remoteTerminalId)}`,
+          entityId: toWebTerminalSurfaceTabId(remoteTerminalId),
+          contentType: 'terminal',
+          isPinned: false
+        },
+        matchers
+      )
+    ).toBe(true)
+    expect(
+      isHiddenSubagentTab(
+        {
+          id: 'unified-term-hook-worker',
+          entityId: 'term-hook-worker',
+          contentType: 'terminal',
+          isPinned: false
+        },
+        matchers
+      )
+    ).toBe(true)
+    expect(isHiddenSubagentTab(makeAgentSessionTab('tab-self', 'session-self'), matchers)).toBe(
+      false
+    )
+
+    // Unrelated status ticks keep matcher reference identity stable so TabBar does not re-render.
+    const nextLiveStatus = liveStatus.replace([
+      [
+        chatPaneKey('session-unrelated'),
+        {
+          paneKey: chatPaneKey('session-unrelated'),
+          state: 'working',
+          prompt: 'hi',
+          updatedAt: 2,
+          stateStartedAt: 2,
+          stateHistory: []
+        }
+      ]
+    ])
+    expect(
+      selectHiddenSubagentTabMatchers({ ...state, agentStatusByPaneKey: nextLiveStatus })
+    ).toBe(matchers)
   })
 })

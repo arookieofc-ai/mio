@@ -152,6 +152,8 @@ export type RuntimeMobileSessionAgentTab = {
   agent: StructuredAgentId
   /** The chat is a fork, so its title follows the fork mark. Old hosts omit it. */
   forked?: true
+  /** The chat is an orchestration subagent/worker rather than a top-level tab. Old hosts omit it. */
+  isSubagent?: true
   /** The host's structured status row for this chat. Optional: old hosts never send it. */
   chatStatus?: RuntimeMobileSessionAgentTabStatus
   /** The desktop Agents list says this tab's agent has an unread turn. Phones only; hosts with no verdict omit it. */

@@ -4,8 +4,10 @@ import { captureWorkspaceEmptiedReaction } from '../../../lib/workspace/tabs/clo
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { useBulkTabCloseConfirmation } from '../../terminal/tab-lifecycle/use-bulk-tab-close-confirmation'
 import { displayedTabOrder } from '../../bots/bot-home-tab-order'
-import { selectWorktreeAgentOrchestration } from '../../sidebar/workspace-card/activity/worktree-agent-orchestration-index'
-import { isHiddenSubagentTab } from '../../tab-bar/model/tab-bar-subagent-filter'
+import {
+  isHiddenSubagentTab,
+  selectHiddenSubagentTabMatchers
+} from '../../tab-bar/model/tab-bar-subagent-filter'
 import { directionalCloseIds } from './directional-close-ids'
 import { closeTabSelection } from './close-tab-selection'
 import type { BulkTabCloseScope } from '../../../../../shared/workspace-layout/tab-groups/bulk-tab-close-confirmation'
@@ -43,8 +45,8 @@ export function useTabGroupCloseScopeCommands({
       if (itemId === undefined || !tabs.some((tab) => tab.id === itemId)) {
         return []
       }
-      const orchestration = selectWorktreeAgentOrchestration(state, worktreeId)
-      const visibleTabs = tabs.filter((tab) => !isHiddenSubagentTab(tab, orchestration))
+      const subagentMatchers = selectHiddenSubagentTabMatchers(state)
+      const visibleTabs = tabs.filter((tab) => !isHiddenSubagentTab(tab, subagentMatchers))
       if (scope === 'others') {
         return visibleTabs.filter((tab) => tab.id !== itemId && !tab.isPinned).map((tab) => tab.id)
       }

@@ -10,6 +10,11 @@ import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-
 import { displayedTabOrder } from '@/components/bots/bot-home-tab-order'
 import { activateStructuredAgentSessionTab } from '@/lib/agent-session/structured-agent-session-tab-activation'
 import type { HomeBotLookup } from '@/components/tab-bar/model/pinned-home-tab'
+import {
+  isHiddenSubagentTab,
+  selectHiddenSubagentTabMatchers,
+  type SubagentTabFilterState
+} from '@/components/tab-bar/model/tab-bar-subagent-filter'
 
 type TabNumberShortcutState = Pick<
   AppState,
@@ -21,7 +26,8 @@ type TabNumberShortcutState = Pick<
   | 'settings'
   | 'unifiedTabsByWorktree'
   | 'worktreesByRepo'
->
+> &
+  Partial<SubagentTabFilterState>
 
 export function resolveTabNumberShortcutTarget(
   state: TabNumberShortcutState,
@@ -43,8 +49,9 @@ export function resolveTabNumberShortcutTarget(
     return null
   }
 
+  const subagentMatchers = selectHiddenSubagentTabMatchers(state)
   const groupTabs = (state.unifiedTabsByWorktree[worktreeId] ?? []).filter(
-    (tab) => tab.groupId === group.id
+    (tab) => tab.groupId === group.id && !isHiddenSubagentTab(tab, subagentMatchers)
   )
   const tabById = new Map(groupTabs.map((tab) => [tab.id, tab]))
   // Match TabBar reconciliation: stored order is authoritative, but append mounted tabs missing during hydration/drag races.

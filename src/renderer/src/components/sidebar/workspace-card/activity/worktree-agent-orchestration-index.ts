@@ -5,7 +5,26 @@ import {
 } from '@/runtime/agent-orchestration/visible-agent-orchestration'
 import type { AppState } from '@/store/types'
 import type { AgentStatusOrchestrationContext } from '../../../../../../shared/agent-status/contracts/agent-status-types'
+import {
+  chatPaneKey,
+  structuredAgentSessionTabId
+} from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { parsePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
+
+const STRUCTURED_AGENT_SESSION_TAB_PREFIX = structuredAgentSessionTabId('')
+
+function canonicalStructuredChatPaneKey(paneKey: string): string | null {
+  const parsed = parsePaneKey(paneKey)
+  if (!parsed?.tabId.startsWith(STRUCTURED_AGENT_SESSION_TAB_PREFIX)) {
+    return null
+  }
+  const sessionId = parsed.tabId.slice(STRUCTURED_AGENT_SESSION_TAB_PREFIX.length)
+  if (!sessionId) {
+    return null
+  }
+  const canonical = chatPaneKey(sessionId)
+  return canonical !== paneKey ? canonical : null
+}
 
 type OrchestrationIndexState = Pick<
   AppState,
@@ -83,9 +102,12 @@ function projectPaneWorktreeIds(
     ? representedOrchestrationWorktrees(state)
     : new Map<string, string>()
   for (const [paneKey, context] of runtimeEntries) {
+    const canonicalChatKey = canonicalStructuredChatPaneKey(paneKey)
     paneWorktreeIds.push(
-      agentStatusByPaneKey.get(paneKey)?.worktreeId,
-      represented.get(paneKey),
+      agentStatusByPaneKey.get(paneKey)?.worktreeId ??
+        (canonicalChatKey ? agentStatusByPaneKey.get(canonicalChatKey)?.worktreeId : undefined),
+      represented.get(paneKey) ??
+        (canonicalChatKey ? represented.get(canonicalChatKey) : undefined),
       represented.size > 0 && context.parentPaneKey
         ? represented.get(context.parentPaneKey)
         : undefined

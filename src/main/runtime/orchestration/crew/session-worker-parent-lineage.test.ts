@@ -1,7 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { OrchestrationDb } from '../db/orchestration-db'
-import { readSessionWorkerParentLineage } from './session-worker-parent-lineage'
+import {
+  readSessionWorkerParentLineage,
+  readSubagentSessionIds
+} from './session-worker-parent-lineage'
 import { testMioSessionId } from '../../../../shared/agent-session/identity/mio-session-address-test-fixture'
+import {
+  mintStructuredWorkerHandle,
+  mintStructuredWorkerPaneKey,
+  structuredWorkerIdentities,
+  structuredWorkerProcessIncarnation
+} from '../terminal-authority/structured-sessions/structured-worker-identity'
 
 describe('readSessionWorkerParentLineage', () => {
   let db: OrchestrationDb
@@ -129,5 +138,72 @@ describe('readSessionWorkerParentLineage', () => {
   it('ignores sessions with no dispatch rows', () => {
     expect(readSessionWorkerParentLineage(db, ['session-unknown']).size).toBe(0)
     expect(readSessionWorkerParentLineage(db, []).size).toBe(0)
+  })
+
+  it('classifies in-flight structured workers, parentless structured-worker dispatches, and remote workers as subagents', () => {
+    const inFlightSession = testMioSessionId('session-in-flight-worker')
+    const inFlightHandle = mintStructuredWorkerHandle()
+    structuredWorkerIdentities.register({
+      handle: inFlightHandle,
+      sessionId: inFlightSession,
+      agent: 'codex',
+      paneKey: mintStructuredWorkerPaneKey(inFlightSession),
+      processIncarnation: structuredWorkerProcessIncarnation(inFlightSession),
+      worktreeId: 'wt-worker',
+      hostScope: { kind: 'local', hostId: 'local' }
+    })
+
+    const legacyRun = db.createRun({
+      objective: 'legacy',
+      coordinatorHandle: null,
+      coordinatorPaneKey: null,
+      coordinatorMioSessionId: null
+    })
+    db.db.prepare('UPDATE runs SET legacy = 1 WHERE id = ?').run(legacyRun.id)
+    const legacyWorker = testMioSessionId('session-legacy-structured-worker')
+    const legacyDispatch = dispatchWorker({
+      runId: legacyRun.id,
+      creatorMioSessionId: null,
+      assigneeMioSessionId: legacyWorker
+    })
+    db.db
+      .prepare('UPDATE dispatch_contexts SET assignee_handle = ? WHERE id = ?')
+      .run(mintStructuredWorkerHandle(), legacyDispatch.dispatch.id)
+
+    const selfSession = testMioSessionId('session-self-coordinator')
+    const selfRun = db.createRun({
+      objective: 'self',
+      coordinatorHandle: null,
+      coordinatorPaneKey: null,
+      coordinatorMioSessionId: selfSession
+    })
+    dispatchWorker({
+      runId: selfRun.id,
+      creatorMioSessionId: selfSession,
+      assigneeMioSessionId: selfSession
+    })
+
+    const remoteWorker = testMioSessionId('session-remote-only-worker')
+    const remoteTask = db.createTask({ spec: 'remote', runId: selfRun.id })
+    db.db
+      .prepare(
+        `INSERT INTO remote_dispatches
+          (dispatch_id, conversation_id, run_id, environment_id, task_id, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'dispatched', datetime('now'), datetime('now'))`
+      )
+      .run('disp-remote-subagent', remoteWorker, selfRun.id, 'env-remote', remoteTask.id)
+
+    try {
+      const subagents = readSubagentSessionIds(db, null, [
+        inFlightSession,
+        legacyWorker,
+        selfSession,
+        remoteWorker,
+        testMioSessionId('session-regular-chat')
+      ])
+      expect([...subagents].sort()).toEqual([inFlightSession, legacyWorker, remoteWorker].sort())
+    } finally {
+      structuredWorkerIdentities.forget(inFlightHandle)
+    }
   })
 })

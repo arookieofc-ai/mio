@@ -1,9 +1,17 @@
 import { defaultAgentChatLabel } from '../../../../shared/agent-session/conversation-naming/agent-session-chat-label'
 import type { RuntimeMobileSessionAgentTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import type { OrchestrationDb } from '../../orchestration/db/orchestration-db'
+import { readAgentOrchestrationProjectionRecords } from '../../orchestration/addressing/orchestration-fleet-agent-status-snapshot'
+import { readSubagentSessionIds } from '../../orchestration/crew/session-worker-parent-lineage'
 
 /** Whether a chat is a fork on this host, so phones draw its fork mark. */
 export type StructuredConversationForked = (sessionId: string) => boolean
+
+export function structuredConversationForked(sessionId: string): boolean {
+  return !!getStructuredAgentSessionHost()?.deps?.store?.getConversation(sessionId)?.forkedFrom
+}
 
 function titledTab(
   tab: RuntimeMobileSessionAgentTab,
@@ -23,7 +31,8 @@ function titledTab(
 export function titleStructuredConversationTabs(
   snapshot: RuntimeMobileSessionTabsSnapshot,
   nameFor: (sessionId: string) => string | null | undefined,
-  forked: StructuredConversationForked
+  forked: StructuredConversationForked,
+  orchestrationDb?: OrchestrationDb | null
 ): RuntimeMobileSessionTabsSnapshot {
   let changed = false
   const tabs = snapshot.tabs.map((tab) => {
@@ -34,7 +43,10 @@ export function titleStructuredConversationTabs(
     changed ||= next !== tab
     return next
   })
-  return changed ? { ...snapshot, tabs } : snapshot
+  const titled = changed ? { ...snapshot, tabs } : snapshot
+  return orchestrationDb === undefined
+    ? titled
+    : markStructuredSubagentTabs(titled, orchestrationDb)
 }
 
 /** Apply a saved-session title change with one snapshot fence per workspace. */
@@ -53,4 +65,39 @@ export function retitleStructuredConversationTabs(
     return next
   })
   return changed ? { ...snapshot, tabs, snapshotVersion: snapshot.snapshotVersion + 1 } : null
+}
+
+/** Stamp `isSubagent: true` on structured tabs backed by orchestration workers/subagents. */
+export function markStructuredSubagentTabs(
+  snapshot: RuntimeMobileSessionTabsSnapshot,
+  db: OrchestrationDb | null
+): RuntimeMobileSessionTabsSnapshot {
+  const agentSessionIds = snapshot.tabs
+    .filter((tab) => tab.type === 'agent-session')
+    .map((tab) => tab.sessionId)
+  if (agentSessionIds.length === 0) {
+    return snapshot
+  }
+  const subagentSessionIds = readSubagentSessionIds(
+    db,
+    readAgentOrchestrationProjectionRecords(),
+    agentSessionIds
+  )
+  let changed = false
+  const tabs = snapshot.tabs.map((tab) => {
+    if (tab.type !== 'agent-session') {
+      return tab
+    }
+    const isSubagent = subagentSessionIds.has(tab.sessionId)
+    if ((tab.isSubagent === true) === isSubagent) {
+      return tab
+    }
+    changed = true
+    if (isSubagent) {
+      return { ...tab, isSubagent: true as const }
+    }
+    const { isSubagent: _removed, ...rest } = tab
+    return rest
+  })
+  return changed ? { ...snapshot, tabs } : snapshot
 }

@@ -97,6 +97,7 @@ export function tabEqual(a: Tab, b: Tab): boolean {
     a.createdAt === b.createdAt &&
     a.isPreview === b.isPreview &&
     a.isPinned === b.isPinned &&
+    a.isSubagent === b.isSubagent &&
     a.chatPanelDocked === b.chatPanelDocked
   )
 }

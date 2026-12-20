@@ -33,6 +33,7 @@ type LayoutTabFields = {
   viewMode?: 'terminal' | 'chat'
   isPreview?: boolean
   agentSessionAgent?: AgentType
+  isSubagent?: boolean
   chatPanelDocked?: boolean
 }
 
