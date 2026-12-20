@@ -86,6 +86,7 @@ it('bounds cached comparison pages and refetches an evicted page', async () => {
 
   await waitFor(() => expect(mock).toHaveBeenCalledTimes(1))
   for (let page = 1; page <= 4; page++) {
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next page' })).toBeTruthy())
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     await waitFor(() => expect(mock).toHaveBeenCalledTimes(page + 1))
     expect(screen.getByText(`${page * 30 + 1}–${page * 30 + 30} / 150`)).toBeTruthy()

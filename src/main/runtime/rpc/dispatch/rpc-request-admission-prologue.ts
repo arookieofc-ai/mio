@@ -54,9 +54,11 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
     )
   }
   if (options?.clientKind === 'mobile') {
+    const hostCapabilities =
+      typeof runtime.getStatus === 'function' ? runtime.getStatus().capabilities : undefined
     const mobileProjectAdmissionDenial = denyMobileProjectAdmission(
       rawRequest.method,
-      runtime.getStatus().capabilities
+      hostCapabilities
     )
     if (mobileProjectAdmissionDenial) {
       return reject(errorResponse(rawRequest.id, meta, 'forbidden', mobileProjectAdmissionDenial))

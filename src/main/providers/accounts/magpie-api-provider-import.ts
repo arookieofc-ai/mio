@@ -60,16 +60,20 @@ function resolveHomeDir(options: MagpieDiscoveryOptions): string {
   )
 }
 
+function resolveConfiguredPath(value: string, platform: NodeJS.Platform): string {
+  return platform === 'win32' ? path.win32.resolve(value) : path.posix.resolve(value)
+}
+
 export function resolveMagpieConfigDir(options: MagpieDiscoveryOptions = {}): string {
+  const platform = options.platform ?? process.platform
   if (options.configDir?.trim()) {
-    return path.resolve(options.configDir.trim())
+    return resolveConfiguredPath(options.configDir.trim(), platform)
   }
   const env = options.env ?? process.env
   const configured = readEnvValue(env, 'MAGPIE_CONFIG_DIR')
   if (configured?.trim()) {
-    return path.resolve(configured.trim())
+    return resolveConfiguredPath(configured.trim(), platform)
   }
-  const platform = options.platform ?? process.platform
   const home = resolveHomeDir(options)
   if (platform === 'win32') {
     return path.win32.join(home, '.config', 'magpie')

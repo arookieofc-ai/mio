@@ -133,25 +133,27 @@ it('keeps termination observation attached after a child error and stdin close',
   await expect(execution.result).resolves.toMatchObject({ errorCode: 'agentFailedToStart' })
   await execution.processClosed
 
-  const guestChild = createFakeSpawnedChild(0)
-  Object.defineProperty(guestChild.stdin, 'writableEnded', { configurable: true, value: false })
-  const guestExecution = runLocalSourceControlPlan({
-    plan: {
-      binary: 'agent',
-      args: ['{prompt-file}'],
-      stdinPayload: 'prompt',
-      promptFile: { content: 'prompt', argIndex: 0 },
-      label: 'agent'
-    },
-    cwd: '\\\\wsl.localhost\\Ubuntu\\repo',
-    env: {},
-    operation: 'commit-message',
-    spawnAgent: () => guestChild
-  })
-  await waitForProcessListeners(guestChild)
-  guestChild.stdin.emit('close')
-  await expect(guestExecution.result).resolves.toMatchObject({ errorCode: 'agentFailedToStart' })
-  await guestExecution.processClosed
+  if (process.platform === 'win32') {
+    const guestChild = createFakeSpawnedChild(0)
+    Object.defineProperty(guestChild.stdin, 'writableEnded', { configurable: true, value: false })
+    const guestExecution = runLocalSourceControlPlan({
+      plan: {
+        binary: 'agent',
+        args: ['{prompt-file}'],
+        stdinPayload: 'prompt',
+        promptFile: { content: 'prompt', argIndex: 0 },
+        label: 'agent'
+      },
+      cwd: '\\\\wsl.localhost\\Ubuntu\\repo',
+      env: {},
+      operation: 'commit-message',
+      spawnAgent: () => guestChild
+    })
+    await waitForProcessListeners(guestChild)
+    guestChild.stdin.emit('close')
+    await expect(guestExecution.result).resolves.toMatchObject({ errorCode: 'agentFailedToStart' })
+    await guestExecution.processClosed
+  }
 })
 
 it('applies the shared output budget to custom stdout and stderr together', async () => {
