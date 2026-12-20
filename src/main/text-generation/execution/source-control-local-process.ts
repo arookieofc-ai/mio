@@ -1,10 +1,8 @@
-import { StringDecoder } from 'node:string_decoder'
 import { generationArgumentText } from '../../../shared/source-control/ai/generation/generation-argument'
 import { textGenerationFailure } from '../../../shared/text-generation/text-generation-failure-copy'
 import { killSourceControlAgentProcess } from './source-control-agent-termination'
 import { wslDistroForCommand } from '../../../shared/file-access/wsl-paths'
 import { prepareWslPrompt, stageLocalPromptFiles } from '../prompts/source-control-prompt-files'
-import { producePromptRecords } from '../prompts/source-control-prompt-producer'
 import { argumentBudgetFailure } from './source-control-command-line-budget'
 import { removeTree } from '../../../shared/file-write/windows-transient-lock-removal'
 import { WindowsCmdLineBreakError } from '@mio/process-host/windows-command-line'
@@ -15,14 +13,14 @@ import {
   userFacingUnsafeWindowsBatchArgs
 } from '../failures/source-control-agent-failure'
 import {
+  CANCELED_GENERATION_RESULT,
   clearLocalGenerationCancelToken,
   localGenerationLaneKey,
   setLocalGenerationCancelToken
 } from './source-control-generation-lanes'
-import {
-  MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES,
-  SOURCE_CONTROL_GENERATION_TIMEOUT_MS
-} from './source-control-generation-limits'
+import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from './source-control-generation-limits'
+import { createBoundedAgentOutput } from './source-control-output-decoder'
+import { attachLocalProcessListeners } from './source-control-local-process-listeners'
 import type {
   InternalTextGenerationResult,
   LocalProcessExecution,
@@ -58,6 +56,9 @@ export function runLocalSourceControlPlan(
   const result = new Promise<InternalTextGenerationResult>((resolve) => {
     void (async () => {
       let child: ReturnType<LocalSourceControlPlanInput['spawnAgent']>
+      let canceledBeforeSpawn = input.signal?.aborted ?? false
+      const onAbortBeforeSpawn = () => void (canceledBeforeSpawn = true)
+      input.signal?.addEventListener('abort', onAbortBeforeSpawn, { once: true })
       try {
         plan =
           guest?.plan ??
@@ -67,8 +68,15 @@ export function runLocalSourceControlPlan(
         // Reject oversized argv before opaque E2BIG spawn failure so users can act on the prompt-size limit.
         const budgetFailure = argumentBudgetFailure(plan)
         if (budgetFailure) {
+          input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
           markProcessClosed()
           resolve({ success: false, ...budgetFailure })
+          return
+        }
+        if (canceledBeforeSpawn || input.signal?.aborted) {
+          input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
+          markProcessClosed()
+          resolve(CANCELED_GENERATION_RESULT)
           return
         }
         child = input.spawnAgent({
@@ -86,7 +94,12 @@ export function runLocalSourceControlPlan(
           useCwdForNative: true
         })
       } catch (error) {
+        input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
         markProcessClosed()
+        if (canceledBeforeSpawn || input.signal?.aborted) {
+          resolve(CANCELED_GENERATION_RESULT)
+          return
+        }
         if (error instanceof WindowsCommandLineBudgetError) {
           resolve({
             success: false,
@@ -102,16 +115,17 @@ export function runLocalSourceControlPlan(
         resolve({ success: false, ...couldNotStart })
         return
       }
-
+      input.signal?.removeEventListener('abort', onAbortBeforeSpawn)
+      if (canceledBeforeSpawn || input.signal?.aborted) {
+        void killSourceControlAgentProcess(child)
+          .catch(() => undefined)
+          .finally(markProcessClosed)
+        resolve(CANCELED_GENERATION_RESULT)
+        return
+      }
       const stop = new AbortController()
       const timeoutMs = input.timeoutMs ?? SOURCE_CONTROL_GENERATION_TIMEOUT_MS
       const deadline = Date.now() + timeoutMs
-      const stdoutDecoder = new StringDecoder('utf8')
-      const stderrDecoder = new StringDecoder('utf8')
-      let stdout = ''
-      let stderr = ''
-      let stdoutBytes = 0
-      let stderrBytes = 0
       let outputLimitExceeded = false
       let settled = false
       let canceledByUser = false
@@ -144,6 +158,7 @@ export function runLocalSourceControlPlan(
           timer = null
         }
         detachChildListeners()
+        input.signal?.removeEventListener('abort', cancel)
         clearLocalGenerationCancelToken(laneKey, cancel)
         resolve(value)
         markClosedAfterTermination()
@@ -151,13 +166,10 @@ export function runLocalSourceControlPlan(
       const cancel = (): void => {
         canceledByUser = true
         startTermination()
-        finalize({
-          success: false,
-          error: 'Generation canceled.',
-          canceled: true
-        })
+        finalize(CANCELED_GENERATION_RESULT)
       }
       setLocalGenerationCancelToken(laneKey, cancel)
+      input.signal?.addEventListener('abort', cancel, { once: true })
       timer = setTimeout(() => {
         startTermination()
         finalize({
@@ -167,28 +179,17 @@ export function runLocalSourceControlPlan(
           })
         })
       }, timeoutMs)
-
-      const onStdoutData = (chunk: Buffer): void => {
-        stdoutBytes += chunk.byteLength
-        if (stdoutBytes > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
-          outputLimitExceeded = true
-          startTermination()
-          return
-        }
-        stdout += stdoutDecoder.write(chunk)
-      }
-      const onStderrData = (chunk: Buffer): void => {
+      const onOutputLimit = (): void => {
         if (settled) {
           return
         }
-        stderrBytes += chunk.byteLength
-        if (stderrBytes > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
-          outputLimitExceeded = true
-          startTermination()
-          return
-        }
-        stderr += stderrDecoder.write(chunk)
+        outputLimitExceeded = true
+        startTermination()
       }
+      const stdout = input.stdout ?? createBoundedAgentOutput(onOutputLimit)
+      const stderr = createBoundedAgentOutput(onOutputLimit)
+      const onStdoutData = (chunk: Buffer): void => (settled ? undefined : stdout.write(chunk))
+      const onStderrData = (chunk: Buffer): void => (settled ? undefined : stderr.write(chunk))
       const onError = (error: Error): void => {
         if (!child.pid) {
           markProcessClosed()
@@ -214,11 +215,7 @@ export function runLocalSourceControlPlan(
         child.off?.('close', onClose)
         markClosedAfterTermination()
         if (canceledByUser) {
-          finalize({
-            success: false,
-            error: 'Generation canceled.',
-            canceled: true
-          })
+          finalize(CANCELED_GENERATION_RESULT)
           return
         }
         if (outputLimitExceeded) {
@@ -232,61 +229,35 @@ export function runLocalSourceControlPlan(
         finalize(
           finalizeFromAgentOutput({
             code,
-            stdout: stdout + stdoutDecoder.end(),
-            stderr: stderr + stderrDecoder.end(),
+            stdout: stdout.end(),
+            stderr: stderr.end(),
             label: plan.label,
             outputFormat: plan.outputFormat,
             operation
           })
         )
       }
-      child.stdin?.on?.('error', (error: Error) => {
-        if (active()) {
-          startTermination()
-          onError(error)
-        }
+      detachChildListeners = attachLocalProcessListeners({
+        child,
+        guest,
+        active,
+        stopSignal: stop.signal,
+        onStdoutData,
+        onStderrData,
+        onError,
+        onClose,
+        onExit: () => {
+          terminal = true
+          stop.abort()
+          markClosedAfterTermination()
+        },
+        startTermination,
+        isClosed: () => closed,
+        setPromptDirectory: (directory) => {
+          promptDirectory = directory
+        },
+        markProcessClosed
       })
-      child.stdin?.on?.('close', () => {
-        if (guest && active() && !child.stdin?.writableEnded) {
-          startTermination()
-          onError(new Error('Generation input closed.'))
-        }
-      })
-      child.stdout?.on('data', onStdoutData)
-      if (guest) {
-        child.stderr?.on('data', (chunk: Buffer) => {
-          const proved = guest.observe(chunk, onStderrData)
-          if (proved) {
-            promptDirectory = guest.cleanupPath
-            if (closed) {
-              markProcessClosed()
-            }
-            if (active() && child.stdin) {
-              void producePromptRecords(child.stdin, guest.records(), stop.signal, active).catch(
-                (error: unknown) => {
-                  if (active()) {
-                    startTermination()
-                    onError(error instanceof Error ? error : new Error(String(error)))
-                  }
-                }
-              )
-            }
-          }
-        })
-      } else {
-        child.stderr?.on('data', onStderrData)
-      }
-      child.on('error', onError)
-      child.on('close', onClose)
-      child.on('exit', () => {
-        terminal = true
-        stop.abort()
-        markClosedAfterTermination()
-      })
-      detachChildListeners = () => {
-        child.stdout?.off?.('data', onStdoutData)
-        child.stderr?.off?.('data', onStderrData)
-      }
       try {
         if (!guest) {
           child.stdin?.end(plan.stdinPayload ?? undefined)

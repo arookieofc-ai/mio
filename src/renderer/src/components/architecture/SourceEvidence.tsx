@@ -20,7 +20,7 @@ export function SourceEvidence({
   return onOpen ? (
     <button
       type="button"
-      className="flex min-w-0 items-start gap-1.5 text-left font-mono text-2xs break-all text-muted-foreground hover:text-foreground hover:underline focus-visible:underline"
+      className="flex min-w-0 items-start gap-1.5 text-left font-mono text-2xs break-all text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={() => onOpen(source)}
     >
       {label}

@@ -127,12 +127,34 @@ function preparationFailure(error: unknown): { ok: false; error: string } {
   }
 }
 
+type PreparedAgentEnv = { ok: true; env?: NodeJS.ProcessEnv } | { ok: false; error: string }
+
 export async function prepareLocalCommitMessageAgentEnv(
   agentId: string,
   resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
   target?: CommitMessageAgentRuntimeTarget
-): Promise<{ ok: true; env?: NodeJS.ProcessEnv } | { ok: false; error: string }> {
+): Promise<PreparedAgentEnv> {
+  if (agentId === 'claude' || agentId === 'codex') {
+    return prepareTextGenerationAccountEnv(agentId, resolvers, target)
+  }
   // Host agents need shell proxies/tokens; WSL resolves them in the guest.
+  const base = await resolveHostBaseEnv(resolvers, target)
+  const shellConfigEnv = target?.runtime === 'wsl' ? null : prepareShellConfigDirEnv(agentId, base)
+  if (shellConfigEnv) {
+    return shellConfigEnv
+  }
+  if (!base) {
+    return { ok: true }
+  }
+  stripInheritedAgentSessionEnv(base)
+  return { ok: true, env: base }
+}
+
+export async function prepareTextGenerationAccountEnv(
+  agentId: 'claude' | 'codex',
+  resolvers: CommitMessageAgentEnvironmentResolvers | undefined,
+  target?: CommitMessageAgentRuntimeTarget
+): Promise<PreparedAgentEnv> {
   if (agentId === 'claude') {
     try {
       return { ok: true, env: await prepareClaudeTextGenerationEnvironment(resolvers, target) }
@@ -140,21 +162,15 @@ export async function prepareLocalCommitMessageAgentEnv(
       return preparationFailure(error)
     }
   }
-  const hostBase = await resolveHostBaseEnv(resolvers, target)
-  // Shell-config agents short-circuit below; never put a Codex/Claude-style resolver agent on this path.
-  const shellConfigEnv =
-    target?.runtime === 'wsl' ? null : prepareShellConfigDirEnv(agentId, hostBase)
-  if (shellConfigEnv) {
-    return shellConfigEnv
-  }
   if (!resolvers) {
     return { ok: true }
   }
+  const hostBase = await resolveHostBaseEnv(resolvers, target)
   const base = hostBase ?? cloneProcessEnv()
   stripInheritedAgentSessionEnv(base)
 
   try {
-    if (agentId === 'codex' && resolvers.prepareForCodexLaunch) {
+    if (resolvers.prepareForCodexLaunch) {
       const codexHomePath = await resolvers.prepareForCodexLaunch(target)
       const wslCodexHome = codexHomePath ? parseWslUncPath(codexHomePath) : null
       if (target?.runtime === 'wsl') {

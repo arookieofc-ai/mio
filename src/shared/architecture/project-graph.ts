@@ -121,7 +121,7 @@ export function architectureEvidencePaths(graph: ProjectGraph) {
   return paths
 }
 
-export function parseArchitectureReply(output: string): ProjectGraph {
+export function parseArchitectureJson(output: string): unknown {
   const body = output
     .trim()
     .replace(/^```(?:json)?\s*/i, '')
@@ -129,5 +129,9 @@ export function parseArchitectureReply(output: string): ProjectGraph {
   if (body.length > 128_000) {
     throw new Error('Architecture response is too large')
   }
-  return projectGraphSchema.parse(JSON.parse(body))
+  return JSON.parse(body)
+}
+
+export function parseArchitectureReply(output: string): ProjectGraph {
+  return projectGraphSchema.parse(parseArchitectureJson(output))
 }

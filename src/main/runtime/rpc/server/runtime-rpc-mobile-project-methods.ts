@@ -5,6 +5,14 @@ export const MOBILE_PROJECT_RPC_METHODS = [
   'folderWorkspace.list',
   'projectGroup.list',
   'project.list',
+  'project.architecture.knowledgeGraphStatus',
+  'project.architecture.knowledgeGraphCompare',
+  'project.architecture.knowledgeGraphFreshness',
+  'project.architecture.knowledgeGraphSearch',
+  'project.architecture.knowledgeGraphNode',
+  // Ask and generate remain desktop-only until mobile has lifecycle-aware UI for long-running jobs.
+  // Keep cancellation available for jobs started by existing clients.
+  'project.architecture.knowledgeGraphCancel',
   'projectHostSetup.list',
   'repo.baseRefDefault',
   'repo.gitAvailable',

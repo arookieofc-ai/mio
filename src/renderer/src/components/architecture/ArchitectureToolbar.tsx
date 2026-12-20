@@ -1,15 +1,8 @@
 import { useState } from 'react'
-import {
-  ArrowLeft,
-  Ellipsis,
-  LoaderCircle,
-  Network,
-  RefreshCw,
-  ScanSearch,
-  Sparkles
-} from 'lucide-react'
+import { ArrowLeft, Ellipsis, Network, RefreshCw, ScanSearch, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -67,9 +60,16 @@ function Choice({
   )
 }
 
-function ChangeScopes({ changes }: { changes: ArchitectureChanges }) {
+export function ChangeScopes({
+  changes,
+  onSelect
+}: {
+  changes: ArchitectureChanges
+  onSelect?: (selection: ArchitectureChanges['selection']) => void
+}) {
   const t = useTranslate()
-  const { selection, scopes, turns, setSelection, refresh, isGit, head } = changes
+  const { selection, scopes, turns, refresh, isGit, head } = changes
+  const select = onSelect ?? changes.setSelection
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">{t('architecture.range', 'Changes')}</span>
@@ -77,14 +77,14 @@ function ChangeScopes({ changes }: { changes: ArchitectureChanges }) {
         label={t('architecture.range', 'Changes')}
         value={selection.key}
         options={scopes}
-        onSelect={(key) => setSelection({ key, turn: null })}
+        onSelect={(key) => select({ key, turn: null })}
       />
       {turns.length > 0 && (
         <Choice
           label={t('architecture.turnScope', 'Conversation turns')}
           value={selection.turn ?? 'all'}
           options={[{ key: 'all', label: t('architecture.session', 'Entire session') }, ...turns]}
-          onSelect={(key) => setSelection({ ...selection, turn: key === 'all' ? null : key })}
+          onSelect={(key) => select({ ...selection, turn: key === 'all' ? null : key })}
         />
       )}
       {selection.key === 'commit' && head && (
@@ -165,89 +165,99 @@ export function ArchitectureToolbar({
             <ArrowLeft />
           </Button>
           <Network className="size-4 shrink-0" />
-          <h1 className="shrink-0 text-sm font-semibold">
+          <h1 id="architecture-page-title" className="shrink-0 text-sm font-semibold">
             {t('architecture.title', 'Project architecture')}
           </h1>
-          <span className="max-w-48 truncate text-xs text-muted-foreground">{name}</span>
+          <span className="max-w-48 truncate text-xs text-muted-foreground" title={name}>
+            {name}
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost-muted"
-                size="icon-xs"
-                title={exportLabel}
-                aria-label={exportLabel}
-              >
-                <Ellipsis />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={Boolean(busy)} onSelect={() => generate('project')}>
-                {t('architecture.load', 'Load .mio/architecture.json')}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!snapshot} onSelect={() => void copy('mio')}>
-                {t('architecture.copyGraph', 'Copy Mio graph JSON')}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!snapshot} onSelect={() => void copy('archify')}>
-                {t('architecture.export', 'Copy Archify JSON')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            variant="outline"
-            size="toolbar"
-            disabled={Boolean(busy)}
-            onClick={() => generate('scan')}
-          >
-            <ScanSearch />
-            {scan}
-          </Button>
-          <Choice
-            label={t('architecture.agent', 'Analysis agent')}
-            value={agent}
-            options={[
-              { key: 'codex', label: formatAgentTypeLabel('codex') },
-              { key: 'claude', label: formatAgentTypeLabel('claude') }
-            ]}
-            onSelect={(key) => setAgent(key === 'codex' ? 'codex' : 'claude')}
-          />
-          <Button
-            size="toolbar"
-            disabled={Boolean(busy)}
-            title={detail}
-            onClick={() => generate(agent)}
-          >
-            {busy === 'codex' || busy === 'claude' ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <Sparkles />
-            )}
-            {t('architecture.analyze', 'Analyze with agent')}
-          </Button>
-        </div>
+        {section !== 'knowledge' && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost-muted"
+                  size="icon-xs"
+                  title={exportLabel}
+                  aria-label={exportLabel}
+                >
+                  <Ellipsis />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={Boolean(busy)} onSelect={() => generate('project')}>
+                  {t('architecture.load', 'Load .mio/architecture.json')}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!snapshot} onSelect={() => void copy('mio')}>
+                  {t('architecture.copyGraph', 'Copy Mio graph JSON')}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!snapshot} onSelect={() => void copy('archify')}>
+                  {t('architecture.export', 'Copy Archify JSON')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="outline"
+              size="toolbar"
+              disabled={Boolean(busy)}
+              onClick={() => generate('scan')}
+            >
+              <ScanSearch />
+              {scan}
+            </Button>
+            <Choice
+              label={t('architecture.agent', 'Analysis agent')}
+              value={agent}
+              options={[
+                { key: 'codex', label: formatAgentTypeLabel('codex') },
+                { key: 'claude', label: formatAgentTypeLabel('claude') }
+              ]}
+              onSelect={(key) => setAgent(key === 'codex' ? 'codex' : 'claude')}
+            />
+            <Button
+              size="toolbar"
+              disabled={Boolean(busy)}
+              title={detail}
+              onClick={() => generate(agent)}
+            >
+              {busy === 'codex' || busy === 'claude' ? (
+                <LoadingSpinner className="size-4" />
+              ) : (
+                <Sparkles />
+              )}
+              {t('architecture.analyze', 'Analyze with agent')}
+            </Button>
+          </div>
+        )}
       </header>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <ArchitectureSections section={section} onSelect={onSelect} />
-          {section !== 'compare' && <ChangeScopes changes={changes} />}
+          {(section === 'map' || section === 'report') && <ChangeScopes changes={changes} />}
         </div>
-        <span className="flex items-center gap-1.5 text-2xs text-muted-foreground" role="status">
-          {busy ? (
-            <>
-              <LoaderCircle className="size-3 animate-spin" />
-              {busy === 'project'
-                ? t('architecture.reading', 'Reading project map…')
-                : busy === 'scan'
-                  ? t('architecture.scanning', 'Scanning source files…')
-                  : t('architecture.running', 'Analyzing in the background…')}
-            </>
-          ) : (
-            snapshot && snapshotLabel(snapshot, locale, t)
-          )}
-        </span>
+        {section !== 'knowledge' && (
+          <span
+            className="flex items-center gap-1.5 text-2xs text-muted-foreground"
+            role="status"
+            aria-busy={Boolean(busy)}
+          >
+            {busy ? (
+              <>
+                <LoadingSpinner className="size-3" />
+                {busy === 'project'
+                  ? t('architecture.reading', 'Reading project map…')
+                  : busy === 'scan'
+                    ? t('architecture.scanning', 'Scanning source files…')
+                    : t('architecture.running', 'Analyzing in the background…')}
+              </>
+            ) : (
+              snapshot && snapshotLabel(snapshot, locale, t)
+            )}
+          </span>
+        )}
       </div>
-      {error && (
+      {error && section !== 'knowledge' && (
         <div
           role="alert"
           className="border-b bg-status-warning-background px-4 py-2 text-xs text-status-warning-text"

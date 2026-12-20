@@ -35,6 +35,7 @@ import { ArchitectureToolbar } from './ArchitectureToolbar'
 import { ArchitectureView } from './ArchitectureView'
 import { SnapshotComparison } from './SnapshotComparison'
 import { ImpactReportView } from './ImpactReportView'
+import { KnowledgeGraphSearchView } from './KnowledgeGraphSearchView'
 import type { ArchitectureSection } from './ArchitectureSections'
 import {
   architectureScanRoot,
@@ -192,7 +193,9 @@ export default function ArchitecturePage() {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-3 text-sm">
         <Network className="size-6 text-muted-foreground" />
-        <h1 className="font-semibold">{t('architecture.title', 'Project architecture')}</h1>
+        <h1 id="architecture-page-title" className="font-semibold">
+          {t('architecture.title', 'Project architecture')}
+        </h1>
         <p className="px-4 text-center text-muted-foreground">
           {!worktree || isFloatingWorkspaceId(worktree.id)
             ? t('architecture.select', 'Select a project or folder workspace in the sidebar.')
@@ -288,7 +291,10 @@ function ArchitectureWorkspacePanel({
     openEditorSource(file, source.line, 1, context)
   }
   return (
-    <main className="scrollbar-sleek @container/arch flex size-full min-h-0 min-w-0 flex-col overflow-auto bg-background text-foreground">
+    <main
+      aria-labelledby="architecture-page-title"
+      className="scrollbar-sleek @container/arch flex size-full min-h-0 min-w-0 flex-col overflow-auto bg-background text-foreground"
+    >
       <ArchitectureToolbar
         name={workspace.name}
         onClose={onClose}
@@ -297,7 +303,9 @@ function ArchitectureWorkspacePanel({
         section={section}
         onSelect={onSelectSection}
       />
-      {snapshot && section === 'compare' ? (
+      {section === 'knowledge' ? (
+        <KnowledgeGraphSearchView workspace={workspace} changes={changes} onOpen={open} />
+      ) : snapshot && section === 'compare' ? (
         <SnapshotComparison
           key={snapshot.created}
           root={scanRoot}

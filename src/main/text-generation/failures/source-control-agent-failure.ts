@@ -121,6 +121,13 @@ export function emptyResultFailure(
     return { error: 'The translation provider returned an empty response.' }
   }
   if (
+    operation === 'architecture' ||
+    operation === 'understand-anything' ||
+    operation === 'code-review'
+  ) {
+    return { error: `${label} returned an empty analysis.` }
+  }
+  if (
     operation === 'branch-name' ||
     operation === 'conversation-name' ||
     operation === 'dictation-cleanup' ||
@@ -151,8 +158,8 @@ export function finalizeFromAgentOutput(args: {
   outputFormat?: CommitMessagePlan['outputFormat']
 }): InternalTextGenerationResult {
   const { code, stdout, stderr, label } = args
-  if (args.operation === 'github-reading-translation') {
-    // Provider diagnostics can include GitHub text and account details.
+  if (args.operation === 'github-reading-translation' || args.operation === 'understand-anything') {
+    // Provider diagnostics can include project content and account details.
     const rawOutput = cleanAgentAnswer(stdout, args.operation)
     return code === 0 && rawOutput
       ? { success: true, rawOutput, agentLabel: label }

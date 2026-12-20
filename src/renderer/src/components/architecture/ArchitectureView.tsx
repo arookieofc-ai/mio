@@ -79,11 +79,12 @@ export function ArchitectureView({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-4 py-2 text-xs">
         <span className="inline-flex items-center gap-1.5">
           <Box className="size-3.5 text-muted-foreground" />
-          {t('architecture.modules', '{{count}} modules', { count: graph.modules.length })}
+          {graph.modules.length} {t('architecture.module', 'Module')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Network className="size-3.5 text-muted-foreground" />
-          {t('architecture.links', '{{count}} dependencies', { count: graph.dependencies.length })}
+          {graph.dependencies.length}{' '}
+          {t('architecture.dependencies', 'Dependencies · caller → dependency')}
         </span>
         {!overview && data && !data.unavailable && (
           <>
@@ -99,17 +100,19 @@ export function ArchitectureView({
             )}
             <span className="inline-flex items-center gap-1.5">
               <FilePenLine className="size-3.5 text-chart-1" />
-              {t('architecture.direct', 'Directly changed · {{count}}', { count: impact.direct })}
+              {t('architecture.directModules', 'Directly changed modules · {{count}}', {
+                count: impact.direct
+              })}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <GitFork className="size-3.5 text-status-warning-text" />
-              {t('architecture.indirect', 'Potentially affected · {{count}}', {
+              {t('architecture.possibleModules', 'Potentially affected modules · {{count}}', {
                 count: impact.indirect
               })}
             </span>
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 enabled:cursor-pointer enabled:hover:underline"
+              className="inline-flex items-center gap-1.5 enabled:cursor-pointer enabled:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               disabled={!impact.unmapped.length}
               aria-pressed={!selected}
               onClick={() => choose('')}
@@ -128,8 +131,8 @@ export function ArchitectureView({
                 onClick={() => setFilter(!focused)}
               >
                 {focused
-                  ? t('architecture.showAll', 'Show full map')
-                  : t('architecture.focus', 'Focus on impact')}
+                  ? t('architecture.allDifferences', 'All')
+                  : t('architecture.openImpact', 'Show change impact')}
               </Button>
             )}
           </>
@@ -161,16 +164,10 @@ export function ArchitectureView({
         <span>{hint}</span>
         <span>
           {provider === 'project'
-            ? t('architecture.projectHint', 'Loaded from .mio/architecture.json.')
+            ? t('architecture.load', 'Load .mio/architecture.json')
             : provider === 'scan'
-              ? t(
-                  'architecture.scanHint',
-                  'Based on directories and relative JS, TS and Python imports.'
-                )
-              : t(
-                  'architecture.inferred',
-                  'Agent-inferred relationships. Verify at the cited source.'
-                )}
+              ? t('architecture.scan', 'Local scan')
+              : t('architecture.analyze', 'Analyze with agent')}
         </span>
         {stale && (
           <span className="text-status-warning-text">

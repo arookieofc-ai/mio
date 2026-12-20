@@ -3,10 +3,16 @@ import { delimiter, isAbsolute, posix, resolve as resolvePath, win32 } from 'nod
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import {
+  runCliFsReadsAsync,
+  runCliFsReadsSync,
+  type CliFsReads
+} from '../../../shared/shell/command-resolution/cli-fs-reads'
+import {
+  executableCommandLookup,
   expandHomeArgs,
   isSpawnableCommand,
   resolveCliCommand,
-  resolveExecutableCommand
+  type ResolveCommandOptions
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import {
   hasExplicitTuiLaunchCommand,
@@ -23,7 +29,10 @@ import {
 } from '../agent-session-wire/providers/structured-agent-session-adapter-errors'
 import {
   guestNativePathEnv,
-  resolveGuestNativeProgram
+  readGuestWindowsDriveMounts,
+  readGuestWindowsDriveMountsAsync,
+  resolveGuestNativeProgram,
+  resolveGuestNativeProgramAsync
 } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { managedAgentCommandFor } from '../../managed-agent-cli/managed-agent-cli-registry'
 
@@ -50,32 +59,6 @@ export type StructuredAgentCommandSettings = Partial<
   Pick<GlobalSettings, 'agentCmdOverrides' | 'agentDefaultEnv' | 'antigravityChatAuth'>
 >
 type CommandSettings = StructuredAgentCommandSettings
-type CommandOptions = NonNullable<Parameters<typeof resolveExecutableCommand>[1]>
-
-function resolveOverride(
-  agent: TuiAgent,
-  settings: CommandSettings | null | undefined,
-  options: CommandOptions
-) {
-  const plan = structuredAgentCommandPlan(
-    settings?.agentCmdOverrides?.[agent] ?? '',
-    options.platform ?? process.platform
-  )
-  const overlay = settings?.agentDefaultEnv?.[agent]
-  const command = plan
-    ? resolveExecutableCommand(plan.program, {
-        ...options,
-        pathEnv: guestNativePathEnv(options.pathEnv ?? overlay?.PATH ?? overlay?.Path)
-      })
-    : null
-  return command && plan
-    ? {
-        command,
-        prefixArgs: expandHomeArgs(plan.prefixArgs, options.homePath),
-        program: plan.program
-      }
-    : null
-}
 
 export type StructuredAgentCommand = {
   command: string
@@ -84,53 +67,90 @@ export type StructuredAgentCommand = {
   configuredProgram?: string
 }
 
-/** Read live settings on every lookup; invalid explicit commands must refuse instead of launching stock CLI. */
-export function resolveStructuredAgentCommand(
+function stockAgentCommand(
+  agent: TuiAgent,
+  command: string,
+  resolved: string | null
+): StructuredAgentCommand {
+  // The user's own install wins; Mio's copy serves hosts that have none.
+  const managed = resolved === null || !isAbsolute(resolved) ? managedAgentCommandFor(agent) : null
+  if (managed) {
+    return { command: managed, prefixArgs: [] }
+  }
+  if (resolved === null) {
+    throw new AgentSessionPreSpawnError(
+      `${command} is installed only on Windows, not in WSL ${process.env.WSL_DISTRO_NAME ?? 'distro'}`,
+      { reason: 'cliMissing' }
+    )
+  }
+  return { command: resolved, prefixArgs: [] }
+}
+
+/** An invalid explicit command must refuse instead of launching the stock CLI. */
+function* overrideCommandLookup(
   agent: TuiAgent,
   settings: CommandSettings,
-  options: CommandOptions = {},
-  stock: { command?: string; resolve?: typeof resolveCliCommand } = {}
-): StructuredAgentCommand {
-  if (!hasExplicitTuiLaunchCommand(settings, agent)) {
-    // WSL PATH may contain drive-mounted Windows shims after native entries.
-    const command = stock.command ?? agent
-    const resolved = resolveGuestNativeProgram(command, options, stock.resolve)
-    // The user's own install wins; Mio's copy serves hosts that have none.
-    const managed =
-      resolved === null || !isAbsolute(resolved) ? managedAgentCommandFor(agent) : null
-    if (managed) {
-      return { command: managed, prefixArgs: [] }
-    }
-    if (resolved === null) {
-      throw new AgentSessionPreSpawnError(
-        `${command} is installed only on Windows, not in WSL ${process.env.WSL_DISTRO_NAME ?? 'distro'}`,
-        { reason: 'cliMissing' }
-      )
-    }
-    return { command: resolved, prefixArgs: [] }
-  }
-  const configured = settings.agentCmdOverrides?.[agent]?.trim() ?? ''
+  options: ResolveCommandOptions,
+  mounts: readonly string[]
+): CliFsReads<StructuredAgentCommand> {
   const platform = options.platform ?? process.platform
-  const invocation = resolveOverride(agent, settings, options)
-  if (!invocation || !isSpawnableCommand(platform, invocation.command)) {
+  const plan = structuredAgentCommandPlan(settings.agentCmdOverrides?.[agent] ?? '', platform)
+  const overlay = settings.agentDefaultEnv?.[agent]
+  const command = plan
+    ? yield* executableCommandLookup(plan.program, {
+        ...options,
+        pathEnv: guestNativePathEnv(options.pathEnv ?? overlay?.PATH ?? overlay?.Path, mounts)
+      })
+    : null
+  if (!plan || !command || !isSpawnableCommand(platform, command)) {
     const refusal = new AgentSessionPreSpawnError(
       `the ${agent} Command setting is not a runnable program`,
       { reason: 'agentCommandNotRunnable' }
     )
     // Shell syntax keeps the general sentence, which says how to fix it; only a name not found is named.
-    const plan = invocation ? null : structuredAgentCommandPlan(configured, platform)
-    throw plan
+    throw plan && !command
       ? withProviderDiagnostic(
           refusal,
           providerDiagnostic(`'${plan.program}' isn't a program Mio can find`, 'person')
         )
       : refusal
   }
-  const { program, ...resolved } = invocation
   return {
-    ...resolved,
-    configuredProgram: (platform === 'win32' ? win32 : posix).basename(program)
+    command,
+    prefixArgs: expandHomeArgs(plan.prefixArgs, options.homePath),
+    configuredProgram: (platform === 'win32' ? win32 : posix).basename(plan.program)
   }
+}
+
+export function resolveStructuredAgentCommand(
+  agent: TuiAgent,
+  settings: CommandSettings,
+  options: ResolveCommandOptions = {},
+  stock: { command?: string; resolve?: typeof resolveCliCommand } = {}
+): StructuredAgentCommand {
+  if (hasExplicitTuiLaunchCommand(settings, agent)) {
+    return runCliFsReadsSync(
+      overrideCommandLookup(agent, settings, options, readGuestWindowsDriveMounts())
+    )
+  }
+  const command = stock.command ?? agent
+  return stockAgentCommand(
+    agent,
+    command,
+    resolveGuestNativeProgram(command, options, stock.resolve)
+  )
+}
+
+export async function resolveStructuredAgentCommandAsync(
+  agent: TuiAgent,
+  settings: CommandSettings,
+  options: ResolveCommandOptions = {}
+): Promise<StructuredAgentCommand> {
+  if (hasExplicitTuiLaunchCommand(settings, agent)) {
+    const mounts = await readGuestWindowsDriveMountsAsync()
+    return runCliFsReadsAsync(overrideCommandLookup(agent, settings, options, mounts))
+  }
+  return stockAgentCommand(agent, agent, await resolveGuestNativeProgramAsync(agent, options))
 }
 
 export type ProgramSearch<T> = {
