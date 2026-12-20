@@ -1,4 +1,4 @@
-import { ChevronDown, GitBranch, Play, Search, Settings } from 'lucide-react'
+import { ChevronDown, GitBranch, Play, Search } from 'lucide-react'
 import { Suspense, type Ref } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { openWorkspaceEditorDialog } from '@/components/editor/workspace-editor-actions'
@@ -123,7 +123,6 @@ export function WorkbenchTitlebar({
   const search = workspace
     ? t('workbenchLayout.findFile', 'Find file')
     : t('workbenchLayout.switchWorkspace', 'Switch workspace')
-  const settings = t('auto.components.sidebar.SidebarSettingsHelpMenu.a428c25998', 'Settings')
   return (
     <>
       {workspace && <ProjectControls />}
@@ -148,17 +147,6 @@ export function WorkbenchTitlebar({
             }
           >
             <Search />
-          </Button>
-        </TextTooltip>
-        <TextTooltip text={settings}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={settings}
-            onClick={() => useAppStore.getState().openSettingsPage()}
-          >
-            <Settings />
           </Button>
         </TextTooltip>
       </div>
