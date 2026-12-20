@@ -7,19 +7,22 @@ import { useShortcutLabel } from '../../lib/keyboard/useShortcutLabel'
 import { useAppStore } from '../../store'
 import { useBotForWorkspace } from '../../components/bots/bot-workspace'
 import { useBotNeedsYouCount, useBotNow } from '../../components/bots/use-bot-now'
+import { selectToolsPanelOpenOnSide } from '../workspace-docking'
 
 export function RightSidebarToggle({
   side = 'right',
-  minimize = false
+  minimize = false,
+  onToggle
 }: {
   side?: 'left' | 'right'
   minimize?: boolean
+  onToggle?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const onLeft = side === 'left'
   const toggleRightSidebar = useAppStore((s) => s.toggleRightSidebar)
   const rightSidebarShortcutLabel = useShortcutLabel('sidebar.right.toggle')
-  const open = useAppStore((s) => s.rightSidebarOpen)
+  const open = useAppStore((s) => selectToolsPanelOpenOnSide(s, side))
   const bot = useBotForWorkspace(useAppStore((s) => s.activeWorktreeId))
   // A bot page's closed panel badges what needs the owner (the open panel's Activity tab counts it); it never opens by itself.
   const shown = open ? null : bot
@@ -36,7 +39,7 @@ export function RightSidebarToggle({
       <TooltipTrigger asChild>
         <button
           className={open ? 'sidebar-toggle mr-1' : 'sidebar-toggle relative mr-2'}
-          onClick={toggleRightSidebar}
+          onClick={onToggle ?? toggleRightSidebar}
           {...keepPaneFocusPressProps}
           aria-label={
             needsYouLabel ??

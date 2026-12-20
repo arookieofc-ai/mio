@@ -1,6 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { useAppStore } from '@/store'
-import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
 import { selectAppRailWidth } from '@/components/app-rail/app-rail-layout'
 import {
   RIGHT_SIDEBAR_MIN_WIDTH,
@@ -23,11 +22,9 @@ export function useNarrowWorkspaceSidebars(
         return
       }
       const appRailWidth = selectAppRailWidth(state)
-      const standaloneRightRail =
-        appRailWidth === 0 &&
-        Object.entries(state.activityBarSideById).some(
-          ([id, side]) => id !== APP_RAIL_BOTS_DOCK_ID && side === 'right'
-        )
+      // The app rail is on the left. Tool-window rails therefore remain independent columns,
+      // including the right rail that used to be hosted inside the app rail.
+      const standaloneRightRail = state.activityBarPosition === 'side'
       const rail =
         state.activityBarPosition === 'side'
           ? RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH * (standaloneRightRail ? 2 : 1)

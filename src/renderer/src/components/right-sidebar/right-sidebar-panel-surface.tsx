@@ -1,0 +1,164 @@
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type {
+  ActiveRightSidebarTab,
+  ActivityBarSide
+} from '../../../../shared/ui-chrome/ui-chrome-types'
+import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
+import { cn } from '@/lib/class-names'
+import { useSidebarResize } from '@/hooks/useSidebarResize'
+import { useTranslate } from '@/i18n/use-translate'
+import { RightSidebarPanelContent } from './right-sidebar-panel-content'
+import { PanelDragHandleBand } from '../pane-resize/PaneSplitResizeHandle'
+import { RightSidebarGutterResizeProvider } from './layout/right-sidebar-gutter-resize'
+import { RightSidebarPanelHeader } from './layout/RightSidebarPanelHeader'
+import { RIGHT_SIDEBAR_MIN_WIDTH } from './layout/right-sidebar-width'
+
+type RightSidebarPanelHeaderActivityProps = React.ComponentProps<
+  typeof RightSidebarPanelHeader
+>['topActivityProps']
+
+export function RightSidebarPanelSurface({
+  side,
+  open,
+  effectiveTab,
+  panelDock,
+  islands,
+  projectHeader,
+  creatingWorktree,
+  rightSidebarWidth,
+  maxWidth,
+  setRightSidebarWidth,
+  topActivityProps,
+  focusVaultSearch,
+  onVaultSearchFocusHandled,
+  onToggle
+}: {
+  side: ActivityBarSide
+  open: boolean
+  effectiveTab: ActiveRightSidebarTab
+  panelDock: HTMLElement | null
+  islands: boolean
+  projectHeader: boolean
+  creatingWorktree: boolean
+  rightSidebarWidth: number
+  maxWidth: number
+  setRightSidebarWidth: (width: number) => void
+  topActivityProps: RightSidebarPanelHeaderActivityProps
+  focusVaultSearch: boolean
+  onVaultSearchFocusHandled: () => void
+  onToggle: () => void
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const [panelHost] = useState(() => {
+    const host = document.createElement('div')
+    host.className = 'flex min-h-0 shrink-0'
+    return host
+  })
+  useLayoutEffect(() => {
+    if (!panelDock) {
+      return
+    }
+    panelDock.appendChild(panelHost)
+    return () => panelHost.remove()
+  }, [panelDock, panelHost])
+
+  const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLDivElement>({
+    isOpen: open,
+    width: rightSidebarWidth,
+    minWidth: RIGHT_SIDEBAR_MIN_WIDTH,
+    maxWidth,
+    deltaSign: side === 'left' ? 1 : -1,
+    setWidth: setRightSidebarWidth
+  })
+  const resizeHandleRef = useRef<HTMLDivElement | null>(null)
+  const gutterHoverOwnerRef = useRef<HTMLElement | null>(null)
+  const onResizeStartRef = useRef(onResizeStart)
+  useLayoutEffect(() => {
+    onResizeStartRef.current = onResizeStart
+  }, [onResizeStart])
+  const gutterResize = useMemo(
+    () => ({
+      side,
+      startResize: (event: React.MouseEvent) => onResizeStartRef.current(event),
+      containerRef,
+      handleRef: resizeHandleRef,
+      hoverOwnerRef: gutterHoverOwnerRef
+    }),
+    [containerRef, side]
+  )
+  const closeButton = open ? (
+    <RightSidebarToggle side={side} minimize={projectHeader} onToggle={onToggle} />
+  ) : null
+  const panelContent = open ? (
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
+      {creatingWorktree ? (
+        <div className="flex flex-1 items-center justify-center px-4 text-center text-[11px] text-muted-foreground">
+          {t(
+            'auto.components.right.sidebar.index.creatingWorkspace',
+            'Available when the workspace is ready'
+          )}
+        </div>
+      ) : (
+        <RightSidebarGutterResizeProvider value={gutterResize}>
+          <RightSidebarPanelContent
+            effectiveTab={effectiveTab}
+            explorerCloseButton={projectHeader ? closeButton : null}
+            rightSidebarOpen={open}
+            focusVaultSearch={focusVaultSearch}
+            onVaultSearchFocusHandled={onVaultSearchFocusHandled}
+          />
+        </RightSidebarGutterResizeProvider>
+      )}
+    </div>
+  ) : null
+  const panel = (
+    <div
+      ref={containerRef}
+      data-tools-sidebar={side}
+      hidden={!open}
+      inert={!open}
+      className={cn(
+        'relative flex-shrink-0 flex flex-row',
+        open ? 'overflow-visible' : 'overflow-hidden'
+      )}
+    >
+      <div
+        data-workbench-tools=""
+        className="flex flex-col flex-1 min-w-0 bg-sidebar overflow-hidden"
+        style={
+          islands
+            ? undefined
+            : {
+                [side === 'left' ? 'borderRight' : 'borderLeft']: open
+                  ? '1px solid var(--sidebar-border)'
+                  : 'none'
+              }
+        }
+      >
+        {!projectHeader && (
+          <RightSidebarPanelHeader
+            islands={islands}
+            onLeft={side === 'left'}
+            topActivityProps={{ ...topActivityProps, effectiveTab, closeButton }}
+          />
+        )}
+        {panelContent}
+        {open ? (
+          <div
+            ref={resizeHandleRef}
+            className={cn(
+              'panel-drag-handle is-vertical absolute top-0 z-20 h-full w-1 cursor-col-resize',
+              side === 'left' ? 'right-0 is-edge-right' : 'left-0 is-edge-left',
+              isResizing && 'is-dragging'
+            )}
+            onMouseDown={onResizeStart}
+          >
+            <PanelDragHandleBand />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+  return panelDock ? createPortal(panel, panelHost) : null
+}

@@ -64,6 +64,7 @@ import { sanitizeActivityBarArrangement } from './ui-slice-hydration-activity-ba
 import { hydrateWorkspaceFilters } from './ui-slice-hydration-workspace-filters'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { hydrateChatReadMarks } from './hydrate-chat-read-marks'
+import { DEFAULT_TOOLS_PANEL_SIDE, resolveActivityBarItemSide } from '@/app-shell/workspace-docking'
 
 const MAX_LEFT_SIDEBAR_WIDTH = 500
 const MAX_RIGHT_SIDEBAR_WIDTH = 4000
@@ -95,6 +96,18 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
         const sortBy = ui.sortBy
         const statusBarItemsWithGrok = hydrateStatusBarItems(ui)
         const web = isWebClientLocation()
+        const activityBarArrangement = sanitizeActivityBarArrangement(ui, s)
+        const { rightSidebarTab, rightSidebarExplorerView } = normalizeRightSidebarRoute(
+          ui.rightSidebarTab,
+          ui.rightSidebarExplorerView
+        )
+        const rightSidebarSide = resolveActivityBarItemSide(
+          rightSidebarTab,
+          activityBarArrangement.activityBarSideById,
+          DEFAULT_TOOLS_PANEL_SIDE
+        )
+        const rightSidebarOpen =
+          typeof ui.rightSidebarOpen === 'boolean' ? ui.rightSidebarOpen : true
         const hydrated = {
           // Why: persisted widths may be stale/corrupt/hand-edited; clamp during hydration so invalid values can't break layout.
           sidebarWidth: sanitizePersistedSidebarWidth(
@@ -118,9 +131,18 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
             s.combinedDiffFileTreeWidth
           ),
           sidebarOpen: typeof ui.sidebarOpen === 'boolean' ? ui.sidebarOpen : true,
-          rightSidebarOpen: typeof ui.rightSidebarOpen === 'boolean' ? ui.rightSidebarOpen : true,
-          ...normalizeRightSidebarRoute(ui.rightSidebarTab, ui.rightSidebarExplorerView),
-          ...sanitizeActivityBarArrangement(ui, s),
+          rightSidebarOpen,
+          rightSidebarOpenBySide: {
+            left: rightSidebarOpen && rightSidebarSide === 'left',
+            right: rightSidebarOpen && rightSidebarSide === 'right'
+          },
+          rightSidebarTab,
+          rightSidebarTabBySide: {
+            left: rightSidebarTab,
+            right: rightSidebarTab
+          },
+          rightSidebarExplorerView,
+          ...activityBarArrangement,
           groupBy: (ui.groupBy as UISlice['groupBy'] | 'parent') === 'parent' ? 'repo' : ui.groupBy,
           sortBy,
           // Why: main-process getUI() already normalized this (defaulting to 'manual'); read it through without migrating.
