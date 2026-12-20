@@ -1,4 +1,8 @@
 import { useContext, useEffect, useLayoutEffect, useRef } from 'react'
+import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { textFieldClaimsActionKey } from '@/lib/keyboard/text-field-shortcut-policy'
+import { useAppStore } from '@/store/index'
 import { createPortal } from 'react-dom'
 import { CrewHandoffSummary } from '../../orchestration-crew/CrewHandoffSummary'
 import { crewHandoffSummary } from '../../orchestration-crew/crew-handoff-summary-model'
@@ -6,11 +10,13 @@ import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
 import { NativeChatCodeBlock } from '../markdown/code/NativeChatCodeBlock'
 import type { NativeChatSubagentHandoff } from './native-chat-subagent-handoff'
 import {
+  backFromNativeChatSubagent,
   closeNativeChatSubagentOnEscape,
   NATIVE_CHAT_SUBAGENT_SHEET_ATTRIBUTE
 } from './native-chat-open-subagent'
 import { NativeChatSubagentSheetHost } from './NativeChatSubagentSheetLayer'
 import { trapNativeChatSubagentSheetTab } from './native-chat-subagent-sheet-tab'
+import { keybindingMatchesAction } from '../../../../../shared/keybindings/matching'
 
 // 80% of the pane, at least 320px; a pane under 400px tall gives the sheet all of it.
 const SHEET_STYLE: React.CSSProperties = {
@@ -68,6 +74,35 @@ export function NativeChatSubagentSheet({
     setShown?.(true)
     return () => setShown?.(false)
   }, [element, setShown])
+  // The app-level workspace Back chord means agent-parent Back while this modal sheet owns the key.
+  useEffect(() => {
+    const platform = getShortcutPlatform()
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const sheet = sheetRef.current
+      const target = event.target
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        !sheet ||
+        !(target instanceof Node) ||
+        !sheet.contains(target) ||
+        textFieldClaimsActionKey(event, 'worktree.history.back') ||
+        !keybindingMatchesAction(
+          'worktree.history.back',
+          event,
+          platform,
+          useAppStore.getState().keybindings,
+          { context: 'app' }
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      backFromNativeChatSubagent(paneKey)
+    }
+    addAppKeyListener('keydown', onKeyDown, { first: true })
+    return () => removeAppKeyListener('keydown', onKeyDown)
+  }, [paneKey])
   // Opening, or a swap that dropped focus with the view it was in, lands on the sheet itself.
   useLayoutEffect(() => {
     const sheet = sheetRef.current
