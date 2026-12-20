@@ -10,6 +10,7 @@ import {
   OPENCODE_WSL_TEXT_TASK_FILENAME,
   WSL_API_PROVIDER_HELPER_FILENAME,
   WSL_MAGPIE_API_PROVIDER_HELPER_FILENAME,
+  WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME,
   WSL_CLAUDE_PROFILE_HELPER_FILENAME,
   WSL_CODEX_ACCOUNT_HISTORY_HELPER_FILENAME,
   WSL_CODEX_CONFIG_SYNC_HELPER_FILENAME
@@ -65,6 +66,10 @@ await bundle(
 await bundle(
   'src/main/providers/accounts/magpie-api-provider-wsl-entry.ts',
   WSL_MAGPIE_API_PROVIDER_HELPER_FILENAME
+)
+await bundle(
+  'src/main/providers/accounts/magpie-codex-account-wsl-entry.ts',
+  WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME
 )
 await bundle(
   'src/main/claude-accounts/profiles/wsl/claude-profile-wsl-entry.ts',

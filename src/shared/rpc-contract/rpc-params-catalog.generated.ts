@@ -264,6 +264,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.list': Schema1.ListAccountsParams,
   'accounts.listData': null,
   'accounts.magpieApiProviderImport': Schema1.MagpieApiProviderImportParams,
+  'accounts.magpieCodexAccountImport': Schema1.MagpieCodexAccountImportParams,
   'accounts.minimaxClearApiKey': null,
   'accounts.minimaxClearSessionCookie': null,
   'accounts.minimaxCredentialsStatus': null,

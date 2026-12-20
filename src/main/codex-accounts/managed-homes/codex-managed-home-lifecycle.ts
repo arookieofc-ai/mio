@@ -13,7 +13,7 @@ import type {
   CodexAccountAddTarget,
   ManagedCodexHomeLocation
 } from '../account-management/codex-account-service-types'
-import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
+import { writeFileAtomicallyAsync } from '../../filesystem/atomic-file-publication-async'
 import { MERGE_PENDING_SUFFIX, removeDirectoryLink } from '../../filesystem/merged-directory-link'
 import {
   CODEX_DATABASE_FILE,
@@ -163,7 +163,18 @@ export class CodexManagedHomeLifecycle {
       )
     }
     const trustedHome = await this.paths.assert(managedHomePath, accountId)
-    writeFileAtomically(join(trustedHome, 'auth.json'), sourceAuthContents, { mode: 0o600 })
+    await writeFileAtomicallyAsync(join(trustedHome, 'auth.json'), sourceAuthContents, {
+      mode: 0o600
+    })
+  }
+
+  async importAuthContents(
+    authContents: string,
+    managedHomePath: string,
+    accountId: string
+  ): Promise<void> {
+    const trustedHome = await this.paths.assert(managedHomePath, accountId)
+    await writeFileAtomicallyAsync(join(trustedHome, 'auth.json'), authContents, { mode: 0o600 })
   }
 
   /** Preserve an unreadable home: rollback could destroy a successful login. */
