@@ -1,7 +1,8 @@
 import {
   ApiProviderGetParams,
   ApiProviderSaveParams,
-  MagpieApiProviderImportParams
+  MagpieApiProviderImportParams,
+  MagpieCodexAccountImportParams
 } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import { agentModelCatalogStore } from '../../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { defineMethod } from '../../core'
@@ -33,5 +34,11 @@ export const API_PROVIDER_METHODS = [
       agentModelCatalogStore.expireAgent(params.provider)
       return result
     }
+  }),
+  defineMethod({
+    name: 'accounts.magpieCodexAccountImport',
+    permission: 'accounts-admin',
+    params: MagpieCodexAccountImportParams,
+    handler: async (params, { runtime }) => runtime.importMagpieCodexAccounts(params)
   })
 ]

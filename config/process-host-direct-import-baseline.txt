@@ -7,7 +7,6 @@ src/cli/runtime/launch.ts
 src/main/agent-hooks/installation/locking/managed-hook-owner-identity.ts
 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts
 src/main/automations/dispatch/precheck-runner.ts
-src/main/codex-accounts/service.ts
 src/main/computer/desktop-script/desktop-script-provider-bridge.ts
 src/main/computer/macos-permissions/macos-computer-use-permissions.ts
 src/main/computer/macos-native/macos-native-provider-transport.ts

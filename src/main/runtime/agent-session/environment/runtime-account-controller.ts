@@ -16,6 +16,7 @@ import type {
   ApiProvider,
   ApiProviderSaveParams,
   MagpieApiProviderImportParams,
+  MagpieCodexAccountImportParams,
   OpenCodeProviderSettings
 } from '../../../../shared/rpc-contract/accounts/accounts-params'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
@@ -46,6 +47,7 @@ import {
   type RuntimeAccountServices
 } from './runtime-account-snapshots'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
+import { importMagpieCodexAccounts } from '../../../providers/accounts/magpie-codex-account-import-service'
 import {
   getCodexTerminalSwitchAccounts,
   selectRuntimeAccountForTerminal
@@ -167,6 +169,10 @@ export class RuntimeAccountController {
 
   async importMagpieApiProviders(params: MagpieApiProviderImportParams) {
     return importMagpieApiProviders(this.requireServices(), params)
+  }
+
+  async importMagpieCodexAccounts(params: MagpieCodexAccountImportParams) {
+    return importMagpieCodexAccounts(this.requireServices(), params)
   }
 
   addDataFromHome(
@@ -308,7 +314,7 @@ export class RuntimeAccountController {
     return this.requireServices().codexAccounts.reauthenticateAccount(accountId, options)
   }
 
-  cancelCodexPendingLogin(): boolean {
+  cancelCodexPendingLogin(): Promise<boolean> {
     return this.requireServices().codexAccounts.cancelPendingLogin()
   }
 

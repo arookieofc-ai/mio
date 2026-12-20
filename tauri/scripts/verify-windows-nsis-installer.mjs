@@ -15,6 +15,7 @@ import {
 } from '../../src/shared/node-runtime/node-runtime-pin.ts'
 import {
   WSL_API_PROVIDER_HELPER_FILENAME,
+  WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME,
   WSL_CLAUDE_PROFILE_HELPER_FILENAME,
   WSL_CODEX_ACCOUNT_HISTORY_HELPER_FILENAME,
   WSL_CODEX_CONFIG_SYNC_HELPER_FILENAME
@@ -267,6 +268,7 @@ function verifyPayload(root, buildSha) {
     'miod/.version',
     'miod/tauri-runtime-supervisor.mjs',
     `miod/resources/relay/wsl/${WSL_API_PROVIDER_HELPER_FILENAME}`,
+    `miod/resources/relay/wsl/${WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME}`,
     `miod/resources/relay/wsl/${WSL_CLAUDE_PROFILE_HELPER_FILENAME}`,
     `miod/resources/relay/wsl/${WSL_CODEX_ACCOUNT_HISTORY_HELPER_FILENAME}`,
     `miod/resources/relay/wsl/${WSL_CODEX_CONFIG_SYNC_HELPER_FILENAME}`

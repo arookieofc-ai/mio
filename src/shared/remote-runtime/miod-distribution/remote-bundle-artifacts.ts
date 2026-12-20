@@ -18,6 +18,7 @@ export const OPENCODE_SQLITE_READER_FILENAME = 'opencode-sqlite-reader.cjs'
 export const WSL_CLAUDE_PROFILE_HELPER_FILENAME = 'claude-profile-wsl.cjs'
 export const WSL_API_PROVIDER_HELPER_FILENAME = 'native-api-provider-wsl.cjs'
 export const WSL_MAGPIE_API_PROVIDER_HELPER_FILENAME = 'magpie-api-provider-wsl.cjs'
+export const WSL_MAGPIE_CODEX_ACCOUNT_HELPER_FILENAME = 'magpie-codex-account-wsl.cjs'
 /** Built into the WSL guest bundle dir; links a Codex account's history into the distro's ~/.codex. */
 export const WSL_CODEX_ACCOUNT_HISTORY_HELPER_FILENAME = 'codex-account-history-wsl.cjs'
 /** Built into the WSL guest bundle dir; syncs a distro's ~/.codex/config.toml with its managed homes. */

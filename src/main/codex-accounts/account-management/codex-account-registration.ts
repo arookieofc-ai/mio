@@ -28,8 +28,8 @@ import {
   normalizeCodexRuntimeSelection,
   setSelectedCodexAccountIdForTarget
 } from './runtime-selection'
-import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
+import { startCodexAccountQuotaRefresh } from './codex-account-quota-refresh'
 
 type CodexAccountRegistrationDependencies = {
   store: Store
@@ -118,6 +118,15 @@ export class CodexAccountRegistration {
     )
   }
 
+  async addFromAuth(
+    authContents: string,
+    target?: CodexAccountAddTarget
+  ): Promise<CodexRateLimitAccountsState> {
+    return this.add(target, (home, id) =>
+      this.dependencies.managedHomes.importAuthContents(authContents, home, id)
+    )
+  }
+
   async reauthenticate(
     accountId: string,
     options?: CodexAccountReauthenticateOptions,
@@ -184,7 +193,7 @@ export class CodexAccountRegistration {
       this.dependencies.runtimeHome.syncForCurrentSelection(accountTarget)
     } finally {
       // Reauthentication can change identity, so refresh quota without reusing the old account cache.
-      this.startQuotaRefresh(undefined, accountTarget)
+      startCodexAccountQuotaRefresh(this.dependencies.rateLimits, undefined, accountTarget)
     }
     return this.dependencies.selection.snapshot()
   }
@@ -302,22 +311,11 @@ export class CodexAccountRegistration {
 
     const outgoingAccountId = getSelectedCodexAccountIdForTarget(settings, targetSelection)
     // Cache outgoing usage without delaying the already-persisted account addition.
-    this.startQuotaRefresh(
+    startCodexAccountQuotaRefresh(
+      this.dependencies.rateLimits,
       outgoingAccountId ?? hostSystemDefaultUsageId('codex', targetSelection),
       targetSelection
     )
     return this.dependencies.selection.snapshot()
-  }
-
-  private startQuotaRefresh(
-    outgoingAccountId: string | null | undefined,
-    target: CodexAccountSelectionTarget | undefined
-  ): void {
-    // Slow quota probes must not delay or fail an already-persisted account change.
-    void this.dependencies.rateLimits
-      .refreshForCodexAccountChange(outgoingAccountId, target)
-      .catch((error) => {
-        console.error('[codex-accounts] Quota refresh after account change failed:', error)
-      })
   }
 }

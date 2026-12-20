@@ -100,10 +100,9 @@
 1 src/main/cli/wsl/wsl-managed-cli.ts
 1 src/main/codex-accounts/credentials/codex-credential-absence-grace.ts
 3 src/main/codex-accounts/credentials/managed-codex-auth-readiness.ts
-3 src/main/codex-accounts/login/codex-login-session.ts # split: codex-login-spawn-environment carries 4 more; combined 7 does not exceed the pre-split upstream allowance of 10 (login-time only)
+1 src/main/codex-accounts/login/codex-login-session.ts # split: codex-login-spawn-environment carries 4 more; combined 7 does not exceed the pre-split upstream allowance of 10 (login-time only)
 3 src/main/codex-accounts/login/codex-login-spawn-environment.ts # split out of codex-login-session; spawn-env helpers were inside its upstream allowance of 10
 2 src/main/codex-accounts/managed-homes/codex-config-mirror.ts
-1 src/main/codex-accounts/managed-homes/codex-managed-home-lifecycle.ts
 2 src/main/codex-accounts/managed-homes/codex-managed-home-path.ts
 2 src/main/codex-accounts/managed-homes/guest-codex-account-homes.ts
 5 src/main/codex-accounts/managed-homes/host-codex-managed-home-ownership.ts
@@ -120,7 +119,6 @@
 1 src/main/codex-accounts/runtime-home/runtime-home-service-paths.ts
 1 src/main/codex-accounts/runtime-home/runtime-home-service-sync.ts
 1 src/main/codex-accounts/runtime-home/wsl/runtime-home-service-wsl.ts
-2 src/main/codex-accounts/service.ts
 10 src/main/codex-cli/command.ts
 1 src/main/codex/app-server/codex-app-server-connection.ts
 2 src/main/codex/app-server/codex-app-server-session.ts
