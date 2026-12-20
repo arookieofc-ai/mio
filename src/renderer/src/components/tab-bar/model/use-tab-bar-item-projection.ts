@@ -1,7 +1,6 @@
 import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { useMemo, useState } from 'react'
 import type { GitFileStatus } from '../../../../../shared/git/status/git-status-types'
-import type { AgentStatusOrchestrationContext } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TabBarProps } from '../tab-bar-props'
 import {
@@ -11,7 +10,7 @@ import {
   findActiveVisibleTabId,
   type TabBarItem
 } from './tab-bar-item-model'
-import { filterSubagentTabBarItems } from './tab-bar-subagent-filter'
+import { filterSubagentTabBarItems, type SubagentTabFilterInput } from './tab-bar-subagent-filter'
 import type { DropIndicator } from '../strip/drop-indicator'
 import type { HoveredTabInsertion } from '../../tab-group/drag/tab-insertion'
 import { sameStringArray } from '@/runtime/web-session-tabs-sync/snapshots/state-equality-core'
@@ -34,7 +33,7 @@ export function useTabBarItemProjection({
   unifiedTabByVisibleId,
   generatedTabTitlesEnabled,
   statusByRelativePath,
-  worktreeOrchestration
+  subagentTabMatchers
 }: {
   props: TabBarProps
   resolvedGroupId: string
@@ -42,7 +41,7 @@ export function useTabBarItemProjection({
   unifiedTabByVisibleId: Map<string, Tab>
   generatedTabTitlesEnabled: boolean
   statusByRelativePath: Map<string, GitFileStatus>
-  worktreeOrchestration: Readonly<Record<string, AgentStatusOrchestrationContext>>
+  subagentTabMatchers: SubagentTabFilterInput
 }): TabBarItemProjection {
   const {
     tabs,
@@ -112,7 +111,7 @@ export function useTabBarItemProjection({
           agentSessionMap,
           unifiedTabByVisibleId
         }),
-        worktreeOrchestration
+        subagentTabMatchers
       ),
     [
       tabBarOrder,
@@ -127,7 +126,7 @@ export function useTabBarItemProjection({
       browserMap,
       agentSessionMap,
       unifiedTabByVisibleId,
-      worktreeOrchestration
+      subagentTabMatchers
     ]
   )
   const orderedIds = useMemo(() => orderedItems.map((item) => item.id), [orderedItems])

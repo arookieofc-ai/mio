@@ -84,6 +84,8 @@ export type Tab = {
   isPinned?: boolean // pinned tabs survive "close others"
   /** Provider backing a structured agent-session tab. */
   agentSessionAgent?: AgentType
+  /** True when the tab belongs to an orchestration subagent/worker rather than a top-level user tab. */
+  isSubagent?: boolean
   /** Chat overlays retain the mounted terminal; missing/legacy mode uses raw xterm. */
   viewMode?: 'terminal' | 'chat'
   /** Explicitly docked into the workspace's Chat panel (used for CLI/agent terminals). */

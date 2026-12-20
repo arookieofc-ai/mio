@@ -88,6 +88,7 @@ export const tabSchema = lazyZodSchema(() =>
     lastFocusedAt: z.number().finite().nonnegative().optional().catch(undefined),
     isPreview: z.boolean().optional(),
     isPinned: z.boolean().optional(),
+    isSubagent: z.boolean().optional().catch(undefined),
     // Preserve chat mode on restore; unknown future values degrade to terminal and missing legacy values remain absent.
     viewMode: z.enum(['terminal', 'chat']).catch('terminal').optional(),
     chatPanelDocked: z.boolean().optional().catch(undefined)

@@ -65,6 +65,8 @@ export function createRuntimeProjectCatalogRefreshScheduler(): RuntimeProjectRef
     refresh: async (environmentId) => {
       const hostId = runtimeExecutionOwner(environmentId)
       void refreshBotHost(hostId)
+      // Workers that started while this window was away, or the host slept, announced themselves to no one here.
+      refreshRemoteAgentOrchestration(environmentId)
       if (hostId === LOCAL_EXECUTION_HOST_ID) {
         return refreshLocalProjectCatalog()
       }
@@ -72,8 +74,6 @@ export function createRuntimeProjectCatalogRefreshScheduler(): RuntimeProjectRef
       void refreshRuntimeEnvironmentSshTargetMetadata(environmentId).catch(() => {})
       // Why: hosts without workspaceViewChanged still refresh their columns here.
       void useAppStore.getState().fetchHostWorkspaceStatuses(environmentId)
-      // Workers that started while this window was away, or the host slept, announced themselves to no one here.
-      refreshRemoteAgentOrchestration(environmentId)
       const repos = await useAppStore.getState().fetchRuntimeEnvironmentRepos(environmentId)
       // Group/folder edits share reposChanged; refresh groups before folders to resolve their owners.
       const runtimeOwner = { runtimeEnvironmentId: environmentId }

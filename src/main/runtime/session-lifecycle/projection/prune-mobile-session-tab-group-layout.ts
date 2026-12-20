@@ -30,6 +30,7 @@ import { getStructuredAgentSessionHost } from '../../../native-chat/agent-sessio
 import { structuredWorkerHandleAgentStatus } from '../../orchestration/addressing/groups/structured-worker-group-addressing'
 import {
   retitleStructuredConversationTabs,
+  structuredConversationForked,
   titleStructuredConversationTabs
 } from '../../session-tabs/chat/structured-conversation-tab-title'
 import { structuredConversationTabNamer } from '../../session-tabs/chat/structured-conversation-tab-namer'
@@ -89,7 +90,8 @@ export abstract class MioRuntimeWithPruneMobileSessionTabGroupLayout extends Mio
     snapshot = titleStructuredConversationTabs(
       inlineRuntimeBrowserTabFavicons(this, this.settleOwedMobileSessionSnapshotVersion(snapshot)),
       structuredConversationTabNamer(snapshot.worktree, this.savedWorkspaceTabs(snapshot.worktree)),
-      structuredConversationForked
+      structuredConversationForked,
+      this.getExistingOrchestrationDb()
     )
     return projectTabsWithBotHomePins(this.store, snapshot, this.getMobileSessionProjectionHost())
   }
@@ -314,8 +316,4 @@ export abstract class MioRuntimeWithPruneMobileSessionTabGroupLayout extends Mio
   getAgentStatusTerminalHandleForPaneKey(paneKey: string): string | undefined {
     return this.getTerminalHandleForPaneKey(paneKey) ?? undefined
   }
-}
-
-function structuredConversationForked(sessionId: string): boolean {
-  return !!getStructuredAgentSessionHost()?.deps?.store?.getConversation(sessionId)?.forkedFrom
 }
