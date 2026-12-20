@@ -394,9 +394,9 @@ export function AppWorkspaceShell(props: {
         <WorkspaceRailDndProvider>
           {toolsSidebar}
           {layout.appRailVisible ? (
-            <div className="flex min-h-0 shrink-0 flex-col">
+            <div className="order-first flex min-h-0 shrink-0 flex-col">
               {!layout.islands && <div aria-hidden className="titlebar shrink-0" />}
-              <AppRailPopupSide.Provider value="left">
+              <AppRailPopupSide.Provider value="right">
                 <AppRail
                   listVisible={layout.showSidebar && layout.workspaceListOpen}
                   style={layout.leftSidebarStyle}

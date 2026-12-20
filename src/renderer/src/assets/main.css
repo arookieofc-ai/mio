@@ -1837,6 +1837,20 @@ html.native-shell body > .status-bar-change-notice-card {
   background: var(--tab-active-indicator, var(--foreground));
 }
 
+[data-app-rail-nav='left'] [aria-current='page'] {
+  position: relative;
+}
+
+[data-app-rail-nav='left'] [aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  inset-block: 25%;
+  width: 2px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--tab-active-indicator, var(--foreground));
+}
+
 /* Reserve the same 36px baseline (4px drag strip + 32px tabs) for macOS traffic lights and sidebar chrome. */
 .titlebar-left {
   height: var(--app-header-height);
