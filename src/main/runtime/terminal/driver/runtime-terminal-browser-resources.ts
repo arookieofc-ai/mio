@@ -80,7 +80,7 @@ export type RuntimeTerminalBrowserResourceDependencies = {
   notifier: Pick<RuntimeNotifier, 'browserDriverChanged' | 'browserRemoteViewersChanged'> | null
   registerSubscriptionCleanup(
     subscriptionId: string,
-    cleanup: () => void,
+    cleanup: () => void | Promise<void>,
     connectionId?: string
   ): void
   cleanupSubscription(subscriptionId: string): void

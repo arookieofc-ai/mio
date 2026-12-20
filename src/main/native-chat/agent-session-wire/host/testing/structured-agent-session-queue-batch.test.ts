@@ -287,7 +287,10 @@ it('leaves the original cards and settings when the turn or order changes', asyn
       effort: 'high'
     })
   )
-  expect(rig!.dispatch.mock.calls[1]![0].liveTurnId).toBeUndefined()
+  await eventually(() => {
+    expect(rig!.dispatch.mock.calls.length).toBeGreaterThanOrEqual(2)
+    expect(rig!.dispatch.mock.calls[1]![0].liveTurnId).toBeUndefined()
+  })
 })
 
 it('preserves foreign agent cards through explicit, batch and automatic delivery', async () => {

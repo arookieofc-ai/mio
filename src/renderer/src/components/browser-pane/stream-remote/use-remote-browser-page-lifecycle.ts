@@ -26,6 +26,7 @@ import {
   readRemoteBrowserPage,
   readRemoteBrowserPageObservation
 } from './remote-browser-page-observation'
+import { readRemoteBrowserSessionProfileId } from './remote-browser-session-profile'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { javaScriptDialogPrompt } from '../page-prompts/browser-javascript-dialog-prompt'
 
@@ -109,14 +110,11 @@ export function useRemoteBrowserPageLifecycle({
       subscribeScreencast: (args, callbacks) => subscribeRuntimeEnvironment(args, callbacks),
       getWorktreeSelector: () => runtimeWorktreeRef.current,
       getCurrentUrl: () => currentBrowserTabUrlRef.current,
-      getSessionProfileId: () => {
-        const state = useAppStore.getState()
-        const page = readRemoteBrowserPage(state, currentWorkspaceIdRef.current, currentBrowserTabIdRef.current)
-        const workspace = page && state.browserTabsByWorktree[page.worktreeId]?.find(
-          (tab) => tab.id === currentWorkspaceIdRef.current
-        )
-        return workspace ? workspace.sessionProfileId ?? 'default' : undefined
-      },
+      getSessionProfileId: () =>
+        readRemoteBrowserSessionProfileId(
+          currentWorkspaceIdRef.current,
+          currentBrowserTabIdRef.current
+        ),
       readCurrentObservation: () =>
         readRemoteBrowserPageObservation(
           useAppStore.getState(),
