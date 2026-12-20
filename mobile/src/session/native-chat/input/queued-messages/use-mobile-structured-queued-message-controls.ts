@@ -153,6 +153,7 @@ export function useMobileStructuredQueuedMessageControls(args: {
     isEditing
   } = useMobileStructuredQueuedEdit({
     ...args,
+    appendComposerText,
     enabled: args.enabled && args.editCapable === true,
     messages: queuedMessages,
     cards: allCards
