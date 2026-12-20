@@ -3,6 +3,7 @@ import { RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH } from './right-sidebar-width'
 
 export function getRightSidebarActivityBarWidth({
   vertical,
+  leftInAppRail,
   rightInAppRail,
   panelToolsOnLeft,
   panelToolsOnRight,
@@ -13,6 +14,7 @@ export function getRightSidebarActivityBarWidth({
   hasHiddenActiveRightItem
 }: {
   vertical: boolean
+  leftInAppRail: boolean
   rightInAppRail: boolean
   panelToolsOnLeft: boolean
   panelToolsOnRight: boolean
@@ -29,7 +31,8 @@ export function getRightSidebarActivityBarWidth({
     panelToolsOnLeft || leftItemCount > 0 || hasDockedLeftBots || hasHiddenActiveLeftItem
   const rightRail = panelToolsOnRight || rightItemCount > 0 || hasHiddenActiveRightItem
   return (
-    Number(leftRail) * RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH +
-    (rightInAppRail ? APP_RAIL_WIDTH : Number(rightRail) * RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH)
+    Number(leftRail && !leftInAppRail) * RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH +
+    Number(rightRail && !rightInAppRail) * RIGHT_SIDEBAR_SIDE_ACTIVITY_BAR_WIDTH +
+    Number(leftInAppRail || rightInAppRail) * APP_RAIL_WIDTH
   )
 }

@@ -6,14 +6,14 @@ import { useHelpMenuController } from '@/components/sidebar/chrome/help-menu-con
 import { useSetupGuideProgressSnapshot } from '@/components/setup-guide/setup-guide-progress-snapshot'
 import { AppRailPopupSide } from './app-rail-popup-side'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
-import { nextAppRailFocusIndex } from './app-rail-roving-focus'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
+import { shouldShowAgentDashboardButton } from '@/components/sidebar/chrome/SidebarNav'
 import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
 import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
-import { AppRailBotsItem } from './AppRailBotsItem'
 import {
   activateBotsRailItem,
+  activateAgentDashboardRailItem,
   activateChatRailItem,
   activateWorkbenchRailItem,
   activateWorkspacesRailItem,
@@ -27,7 +27,6 @@ import {
   APP_RAIL_ITEM_ATTRIBUTE,
   AppRailButton,
   RailItem,
-  isAppRailItemId,
   type AppRailItemId
 } from './AppRailButton'
 import { AppRailMoreMenu, useAppRailSlotCapacity } from './AppRailMoreMenu'
@@ -48,6 +47,8 @@ import {
 } from './app-rail-destinations'
 import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { AppRailDestinationItems } from './AppRailDestinationItems'
+import { appRailFocusedItem, handleAppRailKeyDown } from './app-rail-keyboard'
 
 /** Icon-only app navigation below the titlebar; one tab stop, arrow keys move within it. */
 export function AppRail({
@@ -65,6 +66,8 @@ export function AppRail({
   const settingsActive = useAppStore((s) => s.activeView === 'settings')
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
   const botsEnabled = useAppStore(selectBotsEnabled)
+  const agentDashboardEnabled = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
+  const agentDashboardOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
   const botsDockedLeft = useAppStore(selectBotsDockedLeft)
   const canDockBotsLeft = useAppStore(
     (s) => s.activityBarPosition === 'side' && canShowRightSidebarForView(s.activeView)
@@ -81,7 +84,9 @@ export function AppRail({
       ? 'chat'
       : sidebarSurface === 'bots'
         ? 'bots'
-        : currentPage
+        : agentDashboardOpen
+          ? 'agents'
+          : currentPage
   const listShowsWorkspaces = sidebarSurface === 'workspaces' && !workbenchActive
   const listRegionPresent = useWorkspaceListRegionPresent()
   const setupProgress = useSetupGuideProgressSnapshot()
@@ -148,9 +153,14 @@ export function AppRail({
   )
   // Hidden destinations are left out before partitioning; hidden is never folded.
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
-  const railEntries: RailEntry[] = showBotsInAppRail
-    ? ['chat', 'workbench', 'bots', ...shownDestinations]
-    : ['chat', 'workbench', ...shownDestinations]
+  const railEntries: RailEntry[] = ['chat', 'workbench']
+  if (showBotsInAppRail) {
+    railEntries.push('bots')
+  }
+  if (agentDashboardEnabled) {
+    railEntries.push('agents')
+  }
+  railEntries.push(...shownDestinations)
   const partition = partitionAppRail(railEntries.length, capacity)
   const railDestinations = railEntries.slice(0, partition.shownDestinations)
   const foldedDestinations = railEntries.slice(partition.shownDestinations)
@@ -256,6 +266,10 @@ export function AppRail({
       navigateFromRail(() => activateBotsRailItem(useAppStore))
       return
     }
+    if (id === 'agents') {
+      navigateFromRail(() => activateAgentDashboardRailItem(useAppStore))
+      return
+    }
     activateRailDestination(id)
   }
   const shownDestinationSet = new Set<AppRailDestinationId>(shownDestinations)
@@ -271,37 +285,9 @@ export function AppRail({
   }))
   const openSettings = (): void => useAppStore.getState().openSettingsPage()
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    const items = Array.from(
-      toolbarRef.current?.querySelectorAll<HTMLElement>(`[${APP_RAIL_ITEM_ATTRIBUTE}]`) ?? []
-    )
-    // Capture phase + preventDefault keeps Radix menu triggers from opening on ArrowDown; menu content portals but still propagates here, so only rail buttons rove.
-    const target = event.target
-    const index = target instanceof HTMLElement ? items.indexOf(target) : -1
-    if (index === -1) {
-      return
-    }
-    // The account button is last, so ArrowDown opens its menu (Radix's trigger key) instead of wrapping to the top.
-    if (
-      event.key === 'ArrowDown' &&
-      items[index].getAttribute(APP_RAIL_ITEM_ATTRIBUTE) === 'account'
-    ) {
-      return
-    }
-    const next = nextAppRailFocusIndex(event.key, index, items.length)
-    if (next === null) {
-      return
-    }
-    event.preventDefault()
-    items[next].focus()
-  }
-
   const handleFocus = (event: React.FocusEvent<HTMLDivElement>): void => {
-    const itemId =
-      event.target instanceof HTMLElement
-        ? event.target.getAttribute(APP_RAIL_ITEM_ATTRIBUTE)
-        : null
-    if (isAppRailItemId(itemId)) {
+    const itemId = appRailFocusedItem(event)
+    if (itemId) {
       setLastFocusedItem(itemId)
     }
   }
@@ -320,7 +306,7 @@ export function AppRail({
         aria-orientation="vertical"
         aria-label={toolsLabel}
         className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden pt-2 pb-1"
-        onKeyDownCapture={handleKeyDown}
+        onKeyDownCapture={(event) => handleAppRailKeyDown(event, toolbarRef.current)}
         onFocus={handleFocus}
       >
         <div className="flex min-h-0 w-full flex-col items-center">
@@ -346,44 +332,20 @@ export function AppRail({
                 onClick={() => navigateFromRail(() => activateWorkspacesRailItem(useAppStore))}
               />
             </RailItem>
-            {railDestinations.map((id) => {
-              const ownsList =
-                (id === 'chat' && listShowsChat && !workbenchActive) ||
-                (id === 'bots' && listShowsBots && !workbenchActive) ||
-                (id === 'workbench' && workbenchActive)
-              if (id === 'bots') {
-                return (
-                  <AppRailBotsItem
-                    key={id}
-                    label={destinationLabel(id)}
-                    active={destinationActive(id)}
-                    ownsList={ownsList}
-                    listVisible={listVisible}
-                    listRegionPresent={listRegionPresent}
-                    tabStop={tabStopItem === id}
-                    canMoveLeft={canDockBotsLeft}
-                    onActivate={() => activateEntry(id)}
-                    onMoveLeft={() => useAppStore.getState().setAppRailBotsSide('left')}
-                  />
-                )
-              }
-              return (
-                <RailItem key={id} tooltip={destinationLabel(id)}>
-                  <AppRailButton
-                    itemId={id}
-                    icon={renderRailEntryIcon(id, APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
-                    label={destinationLabel(id)}
-                    active={destinationActive(id)}
-                    aria-expanded={ownsList ? listVisible : undefined}
-                    aria-controls={
-                      ownsList && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined
-                    }
-                    tabStop={tabStopItem === id}
-                    onClick={() => activateEntry(id)}
-                  />
-                </RailItem>
-              )
-            })}
+            <AppRailDestinationItems
+              destinations={railDestinations}
+              destinationLabel={destinationLabel}
+              destinationActive={destinationActive}
+              listShowsChat={listShowsChat}
+              listShowsBots={listShowsBots}
+              workbenchActive={workbenchActive}
+              listVisible={listVisible}
+              listRegionPresent={listRegionPresent}
+              tabStopItem={tabStopItem}
+              canDockBotsLeft={canDockBotsLeft}
+              activateEntry={activateEntry}
+              onMoveBotsLeft={() => useAppStore.getState().setAppRailBotsSide('left')}
+            />
             {partition.more ? (
               <AppRailMoreMenu
                 tabStop={tabStopItem === 'more'}

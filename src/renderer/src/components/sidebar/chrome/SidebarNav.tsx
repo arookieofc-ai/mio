@@ -288,7 +288,7 @@ const SidebarNav = React.memo(function SidebarNav({
           <HideSidebarMenu onHide={hideAutomationsButton} />
         </ContextMenu>
       ) : null}
-      {showAgentDashboardButton ? (
+      {showAgentDashboardButton && !appRailVisible ? (
         <React.Suspense fallback={null}>
           <AgentDashboardSidebarEntry />
         </React.Suspense>
