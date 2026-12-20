@@ -44,12 +44,15 @@ import { normalizeRightSidebarRoute } from '@/store/slices/right-sidebar/right-s
 function RightSidebarInner({
   defaultSide,
   leftDock,
+  leftRailDock,
   panelToolsRef,
   rightDock,
   rightRailDock
 }: {
   defaultSide: ActivityBarSide
   leftDock: HTMLElement | null
+  /** Defined when the left activity rail is hosted inside AppRail. */
+  leftRailDock?: HTMLElement | null
   panelToolsRef?: React.Ref<HTMLDivElement>
   rightDock: HTMLElement | null
   /** Defined (`null` while AppRail mounts, then its tools dock element) when AppRail hosts right-docked tools. */
@@ -249,6 +252,7 @@ function RightSidebarInner({
     }
   }, [focusVaultSearch])
   const rightInAppRail = rightRailDock !== undefined
+  const leftInAppRail = leftRailDock !== undefined
   const leftItems = visibleItems.filter(
     (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'left'
   )
@@ -257,6 +261,7 @@ function RightSidebarInner({
   )
   const activityBarSideWidth = getRightSidebarActivityBarWidth({
     vertical,
+    leftInAppRail,
     rightInAppRail,
     panelToolsOnLeft: panelToolsRef !== undefined && activePanelSide === 'left',
     panelToolsOnRight: panelToolsRef !== undefined && activePanelSide === 'right',
@@ -387,7 +392,7 @@ function RightSidebarInner({
     >
       {vertical ? panelSurface('left') : panelSurface(defaultSide)}
       {vertical ? panelSurface('right') : null}
-      {renderRail('left', leftDock)}
+      {renderRail('left', leftInAppRail ? leftRailDock : leftDock, leftInAppRail)}
       {renderRail('right', rightInAppRail ? rightRailDock : rightDock, rightInAppRail)}
       {vertical ? <SideActivityDragOverlay items={visibleItems} /> : null}
     </RightSidebarRailDndHost>

@@ -7,6 +7,7 @@ type LeftColumnLayout = Pick<
   | 'showSidebar'
   | 'sidebarOpen'
   | 'workspaceListOpen'
+  | 'leftToolsPanelOpen'
   | 'listHiddenByRailPage'
   | 'leftTitlebarChromeLayout'
 >
@@ -37,14 +38,18 @@ export function AppShellLeftColumn({
           key="worktree-list"
           data-left-column-list={railOn ? '' : undefined}
           className={`flex min-h-0 shrink-0${
-            workspaceListOpen
+            workspaceListOpen && !layout.leftToolsPanelOpen
               ? shouldMount
                 ? ' mt-(--app-header-height)'
                 : ''
-              : layout.listHiddenByRailPage || layout.workspaceListOpen === false
+              : layout.leftToolsPanelOpen ||
+                  layout.listHiddenByRailPage ||
+                  layout.workspaceListOpen === false
                 ? ' w-0 overflow-hidden'
                 : ' w-0'
           }`}
+          inert={layout.leftToolsPanelOpen || undefined}
+          aria-hidden={layout.leftToolsPanelOpen || undefined}
         >
           {list}
         </div>

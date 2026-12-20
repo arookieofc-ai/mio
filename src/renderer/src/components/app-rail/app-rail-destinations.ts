@@ -75,6 +75,8 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
   switch (id) {
     case 'chat':
       return t('appRail.chat', 'Chat')
+    case 'agents':
+      return t('dashboard.sidebar.dashboardLabel', 'Agent Dashboard')
     case 'workbench':
       return t('auto.components.sidebar.SidebarNav.workflow', 'Workflow')
     case 'architecture':

@@ -203,6 +203,7 @@ export function AppWorkspaceShell(props: {
   useRailPageFocusRecovery(pageColumnRef)
   const [launchTarget, setLaunchTarget] = useState<HTMLDivElement | null>(null)
   const [panelToolsDock, setPanelToolsDock] = useState<HTMLDivElement | null>(null)
+  const [leftRailToolsDock, setLeftRailToolsDock] = useState<HTMLDivElement | null>(null)
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} launchRef={setLaunchTarget} />
   // Keep scroll memory above sidebar view remounts to preserve list position.
   const scrollOffsetRef = useRef(0)
@@ -235,6 +236,7 @@ export function AppWorkspaceShell(props: {
       <RightSidebar
         defaultSide={DEFAULT_TOOLS_PANEL_SIDE}
         leftDock={leftToolsDock}
+        leftRailDock={layout.appRailVisible ? leftRailToolsDock : undefined}
         panelToolsRef={
           layout.islands && layout.workspaceChromeActive ? setPanelToolsDock : undefined
         }
@@ -398,6 +400,7 @@ export function AppWorkspaceShell(props: {
                 <AppRail
                   listVisible={layout.showSidebar && layout.workspaceListOpen}
                   style={layout.leftSidebarStyle}
+                  toolsDockRef={setLeftRailToolsDock}
                 />
               </AppRailPopupSide.Provider>
             </div>

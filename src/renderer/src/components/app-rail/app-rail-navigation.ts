@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
+import { resolveAgentDashboardMode } from '@/components/dashboard/settings/agent-dashboard-open-mode'
 import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
 import { selectChatRailPanel, selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
 
@@ -102,6 +103,7 @@ export function isWorkspacesRailItemActive(state: AppState): boolean {
   return (
     state.activeView === 'terminal' &&
     state.sidebarBody !== 'agents' &&
+    !state.agentDashboardDrawerOpen &&
     !state.rightSidebarOpen &&
     !selectBotsRailPanel(state) &&
     !selectChatRailPanel(state)
@@ -128,6 +130,9 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
   }
   if (getState().sidebarBody === 'agents') {
     getState().setSidebarBody('sessions')
+  }
+  if (getState().agentDashboardDrawerOpen) {
+    getState().setAgentDashboardDrawerOpen(false)
   }
   if (!getState().sidebarOpen) {
     getState().setSidebarOpen(true)
@@ -223,6 +228,33 @@ export function activateBotsRailItem(store: RailNavigationStore): void {
   if (!getState().sidebarOpen) {
     getState().setSidebarOpen(true)
   }
+}
+
+export function activateAgentDashboardRailItem(store: RailNavigationStore): void {
+  const state = store.getState()
+  if (resolveAgentDashboardMode(state.settings) === 'popout') {
+    void window.api.dashboard.openPopout()
+    return
+  }
+  if (state.activeView !== 'terminal') {
+    returnToTerminalView(store)
+  }
+  if (state.rightSidebarOpen) {
+    state.setRightSidebarOpen(false)
+  }
+  if (state.sidebarBotsSelected) {
+    state.setSidebarBotsSelected(false)
+  }
+  if (state.sidebarChatSelected) {
+    state.setSidebarChatSelected(false)
+  }
+  if (state.sidebarBody === 'agents') {
+    state.setSidebarBody('sessions')
+  }
+  if (!state.sidebarOpen) {
+    state.setSidebarOpen(true)
+  }
+  state.setAgentDashboardDrawerOpen(!state.agentDashboardDrawerOpen)
 }
 
 export function activateWorkbenchRailItem(store: RailNavigationStore): void {
