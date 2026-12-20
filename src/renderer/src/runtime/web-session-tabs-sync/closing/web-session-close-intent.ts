@@ -4,6 +4,7 @@ import {
   webSessionIntentOwnerKey,
   type WebSessionIntentOwner
 } from '../identity/web-session-intent-owner'
+import { structuredAgentSessionHostTabId } from '../../../../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { WEB_SESSION_TAB_RPC_TIMEOUT_MS } from '../actions/web-session-tab-rpc-timeout'
 
 // Outlast close RPC timeout so snapshot queries cannot evict intent before tab_not_found makes it durable (#9194).
@@ -12,7 +13,7 @@ export const WEB_SESSION_CLOSE_INTENT_TTL_MS =
   WEB_SESSION_TAB_RPC_TIMEOUT_MS + CLOSE_INTENT_ANSWER_GRACE_MS
 export const MAX_WEB_SESSION_CLOSE_INTENT_PARTITIONS = 512
 
-type CloseIntent = { recordedAt: number; durable: boolean }
+type CloseIntent = { recordedAt: number; durable: boolean; sessionId?: string }
 
 const pendingCloseByOwnerAndWorktree = new Map<string, Map<string, CloseIntent>>()
 
@@ -24,7 +25,8 @@ export function recordWebSessionCloseIntent(
   owner: WebSessionIntentOwner,
   worktreeId: string,
   hostTabId: string,
-  now: number
+  now: number,
+  sessionId?: string
 ): void {
   const trimmed = hostTabId.trim()
   if (!worktreeId || !trimmed) {
@@ -43,7 +45,13 @@ export function recordWebSessionCloseIntent(
     }
     pendingCloseByOwnerAndWorktree.set(partitionKey, byTab)
   }
-  byTab.set(trimmed, { recordedAt: now, durable: byTab.get(trimmed)?.durable === true })
+  const prior = byTab.get(trimmed)
+  const effectiveSessionId = sessionId ?? prior?.sessionId
+  byTab.set(trimmed, {
+    recordedAt: now,
+    durable: prior?.durable === true,
+    ...(effectiveSessionId ? { sessionId: effectiveSessionId } : {})
+  })
 }
 
 // Definitive tab_not_found can coexist with stale republished surfaces (#9194); no TTL or unclosable panes return. Clear when a snapshot omits the surface so recovered tabs are not suppressed forever.
@@ -111,6 +119,30 @@ export function clearWebSessionCloseIntent(
   const byTab = pendingCloseByOwnerAndWorktree.get(partitionKey)
   byTab?.delete(hostTabId)
   if (byTab?.size === 0) {
+    pendingCloseByOwnerAndWorktree.delete(partitionKey)
+  }
+}
+
+export function clearWebSessionCloseIntentsForSession(
+  owner: WebSessionIntentOwner,
+  worktreeId: string,
+  sessionId: string
+): void {
+  if (!worktreeId || !sessionId) {
+    return
+  }
+  const partitionKey = closeIntentPartitionKey(owner, worktreeId)
+  const byTab = pendingCloseByOwnerAndWorktree.get(partitionKey)
+  if (!byTab) {
+    return
+  }
+  byTab.delete(structuredAgentSessionHostTabId(sessionId))
+  for (const [hostTabId, intent] of byTab) {
+    if (intent.sessionId === sessionId) {
+      byTab.delete(hostTabId)
+    }
+  }
+  if (byTab.size === 0) {
     pendingCloseByOwnerAndWorktree.delete(partitionKey)
   }
 }

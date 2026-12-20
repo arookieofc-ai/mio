@@ -103,7 +103,7 @@ export function beginStructuredAgentSessionTabClose(args: {
   )
   const hostTabId = resolveStructuredSessionHostTabId(args.sessionId, args.tabId)
   // Hold close intent until a host frame omits the chat; pre-close frames would otherwise reappend it.
-  recordWebSessionCloseIntent(intentOwner, args.worktreeId, hostTabId, Date.now())
+  recordWebSessionCloseIntent(intentOwner, args.worktreeId, hostTabId, Date.now(), args.sessionId)
   void retireStructuredAgentSessionTab({ ...args, hostTabId }).then((hostTabClosed) => {
     if (!hostTabClosed) {
       // The host may still have the chat: let its list show it again.

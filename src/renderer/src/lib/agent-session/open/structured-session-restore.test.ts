@@ -6,6 +6,14 @@ import { resetWebSessionTabsSyncTestState } from '@/runtime/web-session-tabs-syn
 import { refreshLocalStructuredSessionWorktreeTabs } from '@/runtime/local-structured-session-tabs-sync/inventory-refresh'
 import { refreshWebRuntimeSessionTabsSnapshot } from '@/runtime/web-session-tabs-sync/inventory/web-runtime-session-snapshot'
 import { callRuntimeRpc, callRuntimeRpcResponse } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  beginStructuredAgentSessionTabClose,
+  suppressCancelledStructuredSessionTabs
+} from '@/runtime/native-chat/tab-retirement/structured-agent-session-tab-retirement'
+import {
+  hasStructuredAgentSessionLaunchCancellationTombstone,
+  retireStructuredAgentSessionLaunchCancellationTombstone
+} from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
 import { openExistingStructuredSession } from './open-existing-structured-session'
 import { refreshStructuredSessionTabs } from './structured-session-restore'
 
@@ -77,6 +85,7 @@ function okRpcResponse<T>(result: T): RuntimeRpcSuccess<T> {
 
 afterEach(() => {
   vi.clearAllMocks()
+  retireStructuredAgentSessionLaunchCancellationTombstone(WT, SESSION_ID)
   resetWebSessionTabsSyncTestState()
   useAppStore.setState(useAppStore.getInitialState(), true)
 })
@@ -212,5 +221,149 @@ describe('refreshStructuredSessionTabs & paired reveal open', () => {
       afterCurrentInFlight: true,
       isCurrent: undefined
     })
+  })
+
+  it('waits for an in-flight close and clears close intent when immediately reopening a paired chat', async () => {
+    useAppStore.setState(useAppStore.getInitialState(), true)
+    const reopenedTabId = 'agent-chat-tab-v1-reopened-1'
+    let finishClose!: () => void
+    const closeGate = new Promise<void>((resolve) => {
+      finishClose = resolve
+    })
+    const events: string[] = []
+    let revealed = false
+
+    vi.mocked(callRuntimeRpc).mockImplementation(async (_target, method, _params, options) => {
+      if (method === 'session.tabs.close') {
+        events.push('close:start')
+        await closeGate
+        events.push('close:done')
+        return { ok: true }
+      }
+      if (method === 'orchestration.partyLocation' || method === 'orchestration.partyOpen') {
+        return { location: { kind: 'chat', sessionId: SESSION_ID, worktreeId: WT } }
+      }
+      if (method === 'agentSession.reveal') {
+        options?.beforeSend?.()
+        events.push('reveal')
+        revealed = true
+        return { ok: true, sessionId: SESSION_ID, workspaceId: WT, agent: 'codex' }
+      }
+      return undefined
+    })
+
+    vi.mocked(callRuntimeRpcResponse).mockImplementation(async (_target, method) => {
+      if (method === 'session.tabs.list') {
+        return okRpcResponse(
+          revealed
+            ? {
+                ...revealedSnapshot(3),
+                activeTabId: reopenedTabId,
+                tabGroups: [
+                  { id: 'group-1', activeTabId: reopenedTabId, tabOrder: [reopenedTabId] }
+                ],
+                tabs: [
+                  {
+                    type: 'agent-session',
+                    id: reopenedTabId,
+                    title: 'Codex',
+                    sessionId: SESSION_ID,
+                    agent: 'codex',
+                    isActive: true
+                  }
+                ]
+              }
+            : emptySnapshot(1)
+        )
+      }
+      return okRpcResponse(undefined)
+    })
+
+    beginStructuredAgentSessionTabClose({
+      target: { kind: 'environment', environmentId: ENV },
+      worktreeId: WT,
+      sessionId: SESSION_ID,
+      tabId: reopenedTabId,
+      provisional: false,
+      layoutOwner: useAppStore.getState()
+    })
+
+    const opening = openExistingStructuredSession(
+      { workspaceId: WT, sessionId: SESSION_ID },
+      { target: { kind: 'environment', environmentId: ENV }, present: vi.fn() }
+    )
+
+    // Let locate settle while session.tabs.close is still in flight; reveal must wait for it.
+    await vi.waitFor(() => {
+      expect(events).toEqual(['close:start'])
+    })
+    await Promise.resolve()
+    expect(events).not.toContain('reveal')
+
+    finishClose()
+
+    const outcome = await opening
+    expect(outcome).toBe('activated')
+    expect(events).toEqual(['close:start', 'close:done', 'reveal'])
+    expect(useAppStore.getState().unifiedTabsByWorktree[WT]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          contentType: 'agent-session',
+          entityId: SESSION_ID,
+          executionHostId: `runtime:${ENV}`
+        })
+      ])
+    )
+  })
+
+  it('retires a provisional launch cancellation tombstone before reveal publishes the tab', async () => {
+    useAppStore.setState(useAppStore.getInitialState(), true)
+    let revealed = false
+
+    vi.mocked(callRuntimeRpc).mockImplementation(async (_target, method, _params, options) => {
+      if (method === 'session.tabs.close' || method === 'agentSession.close') {
+        return { ok: true }
+      }
+      if (method === 'orchestration.partyLocation' || method === 'orchestration.partyOpen') {
+        return { location: { kind: 'chat', sessionId: SESSION_ID, worktreeId: WT } }
+      }
+      if (method === 'agentSession.reveal') {
+        options?.beforeSend?.()
+        // Tombstone must already be retired before the host emits the reveal stream frame.
+        expect(hasStructuredAgentSessionLaunchCancellationTombstone(WT, SESSION_ID)).toBe(false)
+        revealed = true
+        return { ok: true, sessionId: SESSION_ID, workspaceId: WT, agent: 'codex' }
+      }
+      return undefined
+    })
+
+    vi.mocked(callRuntimeRpcResponse).mockImplementation(async (_target, method) => {
+      if (method === 'session.tabs.list') {
+        const snapshot = revealed ? revealedSnapshot(2) : emptySnapshot(1)
+        const filtered = suppressCancelledStructuredSessionTabs(snapshot, {
+          kind: 'environment',
+          environmentId: ENV
+        })
+        return okRpcResponse(filtered)
+      }
+      return okRpcResponse(undefined)
+    })
+
+    beginStructuredAgentSessionTabClose({
+      target: { kind: 'environment', environmentId: ENV },
+      worktreeId: WT,
+      sessionId: SESSION_ID,
+      provisional: true,
+      layoutOwner: useAppStore.getState()
+    })
+    expect(hasStructuredAgentSessionLaunchCancellationTombstone(WT, SESSION_ID)).toBe(true)
+
+    const outcome = await openExistingStructuredSession(
+      { workspaceId: WT, sessionId: SESSION_ID },
+      { target: { kind: 'environment', environmentId: ENV }, present: vi.fn() }
+    )
+
+    expect(outcome).toBe('activated')
+    expect(hasStructuredAgentSessionLaunchCancellationTombstone(WT, SESSION_ID)).toBe(false)
   })
 })
