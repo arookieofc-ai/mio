@@ -19,6 +19,11 @@ import { runtimeEnvironmentSupportsCapability } from '@/runtime/rpc/compatibilit
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { refreshLocalStructuredSessionWorktreeTabs } from '@/runtime/local-structured-session-tabs-sync/inventory-refresh'
 import { isRuntimeCompatBlockError } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
+import { retireStructuredAgentSessionLaunchCancellationTombstone } from '@/lib/agent-session/launch/structured-agent-session-launch-registry'
+import { structuredAgentSessionFocusOwner } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
+import { waitForStructuredAgentSessionTabRetirement } from '@/runtime/native-chat/tab-retirement/structured-agent-session-host-tab-retirement'
+import { clearWebSessionCloseIntentsForSession } from '@/runtime/web-session-tabs-sync/closing/web-session-close-intent'
+import { captureWebSessionIntentOwner } from '@/runtime/web-session-tabs-sync/identity/web-runtime-session-environment'
 
 export const STRUCTURED_SESSION_RESTORE_TIMEOUT_MS = 5_000
 // Workspace validation can run three 5s scans before publishing the tab.
@@ -45,6 +50,19 @@ export function callStructuredSessionParty(
     method,
     { address, ...(messageIds.length ? { messageIds } : {}) },
     { timeoutMs: STRUCTURED_SESSION_RESTORE_TIMEOUT_MS, ...options }
+  )
+}
+
+function clearStructuredSessionRevealSuppression(
+  host: RuntimeClientTarget,
+  worktreeId: string,
+  sessionId: string
+): void {
+  retireStructuredAgentSessionLaunchCancellationTombstone(worktreeId, sessionId)
+  clearWebSessionCloseIntentsForSession(
+    captureWebSessionIntentOwner(structuredAgentSessionFocusOwner(host).environmentId),
+    worktreeId,
+    sessionId
   )
 }
 
@@ -89,6 +107,22 @@ export async function revealStructuredSession(target: {
   const timeoutMs =
     host.kind === 'local' ? LOCAL_REVEAL_TIMEOUT_MS : STRUCTURED_SESSION_RESTORE_TIMEOUT_MS
   try {
+    // Let an in-flight close finish on the host first so it cannot retire the tab we are about to reveal.
+    const retirement = waitForStructuredAgentSessionTabRetirement(
+      host,
+      target.worktreeId,
+      target.sessionId
+    )
+    if (retirement) {
+      await withStructuredSessionRestoreTimeout(retirement, {
+        signal: target.admissionSignal ?? target.signal,
+        timeoutMs
+      })
+    }
+    throwIfSignalAborted(target.admissionSignal)
+    throwIfSignalAborted(target.signal)
+    const guardSend =
+      target.beforeSend ?? (target.signal ? () => throwIfSignalAborted(target.signal) : undefined)
     const request = callRuntimeRpc<AgentSessionRevealReply>(
       host,
       'agentSession.reveal',
@@ -96,9 +130,11 @@ export async function revealStructuredSession(target: {
       {
         timeoutMs,
         admissionSignal: target.admissionSignal,
-        beforeSend:
-          target.beforeSend ??
-          (target.signal ? () => throwIfSignalAborted(target.signal) : undefined)
+        beforeSend: () => {
+          guardSend?.()
+          // Clear close/cancel suppression before the RPC goes out so the host's publish frame is not dropped or re-closed.
+          clearStructuredSessionRevealSuppression(host, target.worktreeId, target.sessionId)
+        }
       }
     )
     result = await (target.beforeSend
@@ -113,6 +149,10 @@ export async function revealStructuredSession(target: {
     return failure
   }
   if (result?.ok === true) {
+    clearStructuredSessionRevealSuppression(host, target.worktreeId, target.sessionId)
+    if (result.workspaceId !== target.worktreeId || result.sessionId !== target.sessionId) {
+      clearStructuredSessionRevealSuppression(host, result.workspaceId, result.sessionId)
+    }
     return { sessionId: result.sessionId, worktreeId: result.workspaceId, agent: result.agent }
   }
   // Distinguish a missing record from an existing record the host cannot open; only the first means gone.
