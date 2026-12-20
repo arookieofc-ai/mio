@@ -141,8 +141,8 @@ type BrowserAuthNoticeValue = {
   importedFrom?: unknown
 }
 
-function isBrowserAuthNoticeValue(value: object): value is BrowserAuthNoticeValue {
-  return 'kind' in value
+function isBrowserAuthNoticeValue(value: unknown): value is BrowserAuthNoticeValue {
+  return typeof value === 'object' && value !== null && 'kind' in value
 }
 
 /** Keeps only known fields; fills a draft from the page's profile and preserves a sidecar's complete notice. */
