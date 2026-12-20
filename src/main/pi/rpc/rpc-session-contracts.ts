@@ -12,6 +12,7 @@ import type { JsonlRpcRequestOptions } from '../../jsonl-rpc/peer-oversized-reco
 import type { JsonlRpcTimelineLane } from '../../jsonl-rpc/timeline-lane'
 import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 import type { PiHistoryCaptureDeps } from './history/rpc-history-capture'
+import type { PiRpcModel } from './options/rpc-model-schema'
 import type { PiRpcState } from './rpc-protocol'
 import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
 import type { StructuredAgentSessionChildWorkProducer } from '../../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
@@ -35,6 +36,12 @@ export type PiRpcTurnDeps = {
   failed: (error: Error) => void
   diagnostic?: (error: unknown) => void
   prepareStateObservation?: () => (state: PiRpcState) => void
+  onModelInForce?: (model: PiRpcModel | undefined) => void
+  onStateObserved?: (state: PiRpcState) => void
+  onUsageObserved?: (usedTokens: number, activeTurnId: string | undefined) => void
+  onCompactionStart?: () => void
+  onCompactionEnd?: () => void
+  onInterrupt?: () => void
 }
 
 export type PiRpcConnection = Pick<
@@ -70,5 +77,7 @@ export type PiRpcSessionDeps = PiHistoryCaptureDeps & {
     evidence: AgentChildWorkEvidence[],
     producer?: StructuredAgentSessionChildWorkProducer
   ) => void
+  backgroundCompaction?: () => boolean
+  copyUnsupportedModels?: Set<string>
   logger: StructuredAgentSessionLogger
 }

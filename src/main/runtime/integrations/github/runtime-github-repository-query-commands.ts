@@ -149,7 +149,8 @@ export class RuntimeGitHubRepositoryQueryCommands {
   async listRepoLabels(
     repoSelector: string,
     ownerRepo?: GitHubOwnerRepo,
-    expectedGhAccount?: GhAccountBinding | null
+    expectedGhAccount?: GhAccountBinding | null,
+    includeColors?: boolean
   ): Promise<Awaited<ReturnType<typeof listLabels>>> {
     const repo = await this.deps.resolveRepo(repoSelector)
     return listLabels(
@@ -158,7 +159,8 @@ export class RuntimeGitHubRepositoryQueryCommands {
       getRepoRoutingConnectionId(repo),
       this.deps.getLocalGitArgs(repo)[0] ?? {},
       ownerRepo,
-      expectedGhAccount
+      expectedGhAccount,
+      includeColors === true
     )
   }
 

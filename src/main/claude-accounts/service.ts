@@ -191,6 +191,16 @@ export class ClaudeAccountService {
     return this.serializeMutation(() => this.trackSelection(() => this.selection.select(accountId)))
   }
 
+  async selectForTerminal(accountId: string, current: () => boolean): Promise<void> {
+    await this.serializeMutation(async () => {
+      if (current()) {
+        await this.trackSelection(() =>
+          this.selection.select(accountId, { runtime: 'host' }, current)
+        )
+      }
+    })
+  }
+
   selectAccountForTarget(
     accountId: string | null,
     target?: ClaudeAccountSelectionTarget

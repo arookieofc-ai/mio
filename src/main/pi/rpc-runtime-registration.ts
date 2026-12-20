@@ -28,6 +28,12 @@ function createPiRpcAdapter(context: StructuredAgentAdapterContext): StructuredA
       ),
     ...(deps.openPiConnection ? { openConnection: deps.openPiConnection } : {}),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
+    ...(deps.nativeChatBackgroundCompaction
+      ? {
+          backgroundCompaction: deps.nativeChatBackgroundCompaction,
+          copyUnsupportedModels: new Set<string>()
+        }
+      : {}),
     onLifecycle: context.deliverLifecycle,
     onChildWorkEvidence: (sessionId, evidence, producer) =>
       context.host()?.publishChildWorkEvidence(sessionId, evidence, producer),

@@ -4856,3 +4856,17 @@ body:has([data-contextual-tour-target='tab-create-menu'][data-state='open'])
 :root[data-browser-annotate-see-through] [data-annotate-palette-tooltip] {
   display: none;
 }
+
+[data-bot-folder-drop='inside'] {
+  background: var(--sidebar-accent);
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+}
+
+[data-bot-folder-drop='before'] {
+  box-shadow: inset 0 2px var(--ring);
+}
+
+[data-bot-folder-drop='after'] {
+  box-shadow: inset 0 -2px var(--ring);
+}

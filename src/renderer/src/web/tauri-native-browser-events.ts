@@ -10,6 +10,7 @@ export type TauriBrowserPageEvent = {
   eventType: string
   url?: string | null
   title?: string | null
+  httpStatus?: number | null
   errorCode?: number | null
   errorDescription?: string | null
   validatedUrl?: string | null

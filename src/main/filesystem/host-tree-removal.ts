@@ -24,21 +24,35 @@ export function toHostFilesystemPath(targetPath: string): string {
     : targetPath
 }
 
-export function toHostRemovalPath(targetPath: string): string {
-  // Node deletion uses Win32 long paths even after Git has verified the target.
-  return toHostFilesystemPath(targetPath)
-}
+// Node deletion uses Win32 long paths even after Git has verified the target.
+export const toHostRemovalPath = toHostFilesystemPath
 
 /** Recursively remove a host directory tree, retrying transient Windows locks as whole passes. */
 export async function removeHostTree(
   targetPath: string,
-  options: { signal?: AbortSignal; identifyBlockingProcesses?: boolean } = {}
+  options: {
+    signal?: AbortSignal
+    beforeAttempt?: () => Promise<boolean>
+    identifyBlockingProcesses?: boolean
+  } = {}
 ): Promise<void> {
+  const { signal, beforeAttempt, identifyBlockingProcesses = false } = options
   try {
-    await removeTree(toHostRemovalPath(targetPath), { rm, signal: options.signal })
+    await removeTree(toHostRemovalPath(targetPath), {
+      signal,
+      rm: beforeAttempt
+        ? async (path, rmOptions) => {
+            if (!(await beforeAttempt())) {
+              return
+            }
+            signal?.throwIfAborted()
+            await rm(path, rmOptions)
+          }
+        : rm
+    })
   } catch (error) {
-    throw options.identifyBlockingProcesses
-      ? await describeRemovalFailureWithProcesses(error, targetPath, options.signal)
+    throw identifyBlockingProcesses
+      ? await describeRemovalFailureWithProcesses(error, targetPath, signal)
       : describeRemovalFailure(error)
   }
 }

@@ -73,7 +73,9 @@ async function createElectronSidecarTab(input: SidecarCreate): Promise<unknown> 
       : undefined
   const initial = {
     url: typeof original.url === 'string' && original.url ? original.url : 'about:blank',
-    ...(typeof original.profileId === 'string' ? { profileId: original.profileId } : {})
+    ...(typeof original.profileId === 'string' && original.profileId !== 'default'
+      ? { profileId: original.profileId }
+      : {})
   }
   const newTab = layout && saved && !saved.isSaved(layout)
   if (newTab) {

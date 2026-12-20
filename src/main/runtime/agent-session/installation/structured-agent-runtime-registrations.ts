@@ -52,6 +52,12 @@ function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProvid
   }
 }
 
+function optionalBackgroundCompaction(backgroundCompaction?: () => boolean): {
+  backgroundCompaction?: () => boolean
+} {
+  return backgroundCompaction ? { backgroundCompaction } : {}
+}
+
 function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredAgentRuntimeAdapter {
   const { deps, followUps, host } = context
   const providerInvocation = {
@@ -81,13 +87,15 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
           ...(deps.prepareLaunchAccountHome
             ? { prepareLaunchAccountHome: deps.prepareLaunchAccountHome }
             : {}),
-          ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {})
+          ...(deps.resolveCodexCommand ? { resolveCommand: deps.resolveCodexCommand } : {}),
+          ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
         })
       ),
       deps.readCodexInstallation
     ),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
     ...(deps.nativeChatPromptSuggestions
       ? { promptSuggestions: deps.nativeChatPromptSuggestions }
@@ -124,6 +132,7 @@ function createClaudeAdapter(
   const overlay = claudeLaunchEnvOverlay(deps).resolveEnv
   const resolveAccountHome = deps.resolveAgentAccountHome
   return createStructuredClaudeRuntimeAdapter({
+    ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
     store,
     namingInputs: claudeNamingInvocation(
       structuredAgentLaunchSources(context),
@@ -143,7 +152,8 @@ function createClaudeAdapter(
         ...(deps.claudeCliFlags ? { cliFlags: deps.claudeCliFlags } : {}),
         ...(deps.nativeChatPromptSuggestions
           ? { promptSuggestions: deps.nativeChatPromptSuggestions }
-          : {})
+          : {}),
+        ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction)
       })
     ),
     ...(deps.resolveClaudeCommand ? { resolveClaudeCommand: deps.resolveClaudeCommand } : {}),
@@ -179,6 +189,7 @@ function createAcpAdapter(
       savedSession,
       ...deps.acpLaunchCommand,
       dataDirectory: deps.stateDirectory,
+      ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
       logger: deps.logger
     })
     return new AcpStructuredSessionAdapter({
@@ -242,6 +253,7 @@ function createAcpAdapter(
         }
       },
       ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
+      ...optionalBackgroundCompaction(deps.nativeChatBackgroundCompaction),
       onDispatchSettledLate: followUps.onDispatchSettledLate,
       logger: deps.logger,
       onEvent: context.deliverLifecycle

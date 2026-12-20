@@ -10,6 +10,7 @@ import {
   subscribeBrowserGuestMetadata
 } from '../../host-guest/metadata/browser-guest-metadata-cache'
 import { redactKagiSessionToken } from '../../../../../../shared/browser/navigation/browser-url'
+import { normalizeHttpStatus } from '../../../../../../shared/browser/navigation/browser-auth-notice'
 import {
   forgetBrowserClientPageMetadataReports,
   startBrowserClientPageMetadataPublisher
@@ -254,6 +255,10 @@ export function ClientHostedBrowserPagePane(props: Props) {
       }
       publisher.publish({
         ...metadata,
+        httpStatus:
+          presentDocument && !activeLoadFailure
+            ? (normalizeHttpStatus(state.httpStatus) ?? null)
+            : null,
         ...(presentDocument && !activeLoadFailure ? {} : { url: current.url, title: current.title })
       })
       if (observeUrl || (state.kind === 'title' && presentDocument && !activeLoadFailure)) {

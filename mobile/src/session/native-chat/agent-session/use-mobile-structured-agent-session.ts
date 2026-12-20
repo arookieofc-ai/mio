@@ -224,13 +224,17 @@ export function useMobileStructuredAgentSession(
   })
   const queued = useMobileStructuredQueuedMessageControls({
     ...args,
-    appendComposerText: args.appendComposerText,
     sessionKey,
     agentName: agent ? (tuiAgentDisplayName(agent) ?? agent) : undefined,
     journalItems: state.items,
     transcriptShown: messages.length > 0,
     // A saved or reloading copy is not this chat's current queue yet.
     queueCurrent: status !== 'loading' && savedAt === null,
+    batchReady:
+      status === 'ready' && state.fence !== null && !clearing && !backgroundTasks.view.isMonitoring,
+    batchTurn: { turnId, queueSendsNext, sendsOut, sends },
+    batchPromptOpen: commandRefusalCauses.prompt,
+    batchStopping: turnIndicator.stopping,
     queuedMessages,
     queuePause,
     submissions: state.submissions,

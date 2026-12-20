@@ -1,4 +1,3 @@
-import type Database from '../../sqlite/sync-database'
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { agentSessionSendBodyFingerprint } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
@@ -6,6 +5,13 @@ import { structuredAgentSessionCommandTurnIdentity } from '../../../shared/agent
 import type { QueuedMessageRow, QueuedMessageState } from './queued-messages/queued-message-table'
 
 type Target = { sessionId: string; epoch: string }
+
+type JournalQueueDatabase = {
+  prepare(sql: string): {
+    get(...values: unknown[]): unknown
+    run(...values: unknown[]): { changes: number | bigint }
+  }
+}
 
 /** The current card and the content/state revision an edit hold or replacement addresses. */
 export type JournalDomainQueueRow = { card: QueuedMessageRow; revision: number }
@@ -32,14 +38,20 @@ export function readJournalDomainQueueRow(
 }
 
 export function journalDomainQueueRow(
-  db: Database.Database,
+  db: JournalQueueDatabase,
   target: Target,
   messageId: string
 ): JournalDomainQueueRow | null {
   const row = db
     .prepare(`${SELECT_JOURNAL_DOMAIN_QUEUE_ROW} WHERE session_id=? AND epoch=? AND message_id=?`)
     .get(target.sessionId, target.epoch, messageId)
-  return row ? readJournalDomainQueueRow(target.sessionId, row) : null
+  return row
+    ? readJournalDomainQueueRow(
+        target.sessionId,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: journal_queue_cards rows have the SqliteRow shape returned by the synchronous database adapter.
+        row as SqliteRow
+      )
+    : null
 }
 
 /** Whether an attempt admitted from this selected current card counts as the person's own input. */
@@ -67,7 +79,7 @@ function payload(card: QueuedMessageRow): string {
 }
 
 export function insertJournalDomainQueueRow(
-  db: Database.Database,
+  db: JournalQueueDatabase,
   target: Target,
   card: QueuedMessageRow
 ): void {
@@ -85,7 +97,7 @@ export function insertJournalDomainQueueRow(
 
 /** Rewrites content or state in place; the next revision ends edit holds on the addressed one. */
 export function replaceJournalDomainQueueRow(
-  db: Database.Database,
+  db: JournalQueueDatabase,
   target: Target,
   prior: JournalDomainQueueRow,
   card: QueuedMessageRow
@@ -112,7 +124,7 @@ export function replaceJournalDomainQueueRow(
 
 /** A hold reason is neither content nor state, so edit holds survive it. */
 export function holdJournalDomainQueueRow(
-  db: Database.Database,
+  db: JournalQueueDatabase,
   target: Target,
   prior: JournalDomainQueueRow,
   holdReason: string | null
@@ -129,7 +141,7 @@ export function holdJournalDomainQueueRow(
 
 /** Placement only: no body, revision or edit hold changes. */
 export function placeJournalDomainQueueRow(
-  db: Database.Database,
+  db: JournalQueueDatabase,
   target: Target,
   messageId: string,
   position: number

@@ -11,12 +11,12 @@ export function nativeChatSteerDeliveryState(card: {
   /** The chat reads Stopping: no card steers into the turn a Stop is ending. */
   steerHeld: boolean
   /** `send` is this card's own Send or Steer on its way to the host. */
-  pending: 'send' | 'delete' | 'resume' | 'clear' | null
+  pending: 'send' | 'delete' | 'resume' | 'clear' | 'sendAll' | null
 }): NativeChatSteerDeliveryState {
   if (card.pending === 'send') {
     return 'steering'
   }
-  if (card.hold === 'sending') {
+  if (card.pending === 'sendAll' || card.hold === 'sending') {
     return 'sending'
   }
   // A stop, an open question the host is still answering, or a queue pause holds the card here.

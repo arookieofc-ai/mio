@@ -73,7 +73,8 @@ that the CLI is installed; a missing one fails as an `agent_readiness` timeout.
   project, or when your workspace has no project: load
   `references/placement-and-remote.md` ("Which machine"). Otherwise your
   current workspace's project runs where you are, with no host check.
-- Add `--model` only if the user named one.
+- Add `--model` only if the user named one. If your agent does not offer it,
+  run `MIO agent models` to find and use an installed agent that does.
 - If `worker-start` fails, do not rerun it; read `failedStage` and load
   `references/recovery-and-cleanup.md`.
 - To talk to a worker, use

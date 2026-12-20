@@ -258,13 +258,14 @@ function renderPowerShellCommand(command: readonly string[]): string {
   const [program, ...args] = command
   const quotedProgram = quotePowerShellLiteral(program)
   if (!args.some((arg) => arg === '' || arg.includes('"') || arg.endsWith('\\'))) {
-    // Plain hints stay shell-neutral, so a misdetected shell still runs them.
-    const bareArgs = args.map((arg) =>
-      SAFE_POWERSHELL_ARGUMENT.test(arg) ? arg : quotePowerShellLiteral(arg)
-    )
-    return SAFE_POWERSHELL_PROGRAM.test(program)
-      ? [program, ...bareArgs].join(' ')
-      : `& ${[quotedProgram, ...bareArgs].join(' ')}`
+    if (SAFE_POWERSHELL_PROGRAM.test(program)) {
+      // Plain hints stay shell-neutral, so a misdetected shell still runs them.
+      const bareArgs = args.map((arg) =>
+        SAFE_POWERSHELL_ARGUMENT.test(arg) ? arg : quotePowerShellLiteral(arg)
+      )
+      return [program, ...bareArgs].join(' ')
+    }
+    return `& ${[quotedProgram, ...args.map(quotePowerShellLiteral)].join(' ')}`
   }
   const argList = args.map(quotePowerShellLiteral).join(', ')
   return `& { $a = @(${argList}); if (Test-Path variable:PSNativeCommandArgumentPassing) { $PSNativeCommandArgumentPassing = 'Standard' } elseif ($PSVersionTable.PSVersion.Major -lt 6) { $a = @($a | ForEach-Object { ${POWERSHELL_5_LEGACY_ARG_ESCAPE} }) } else { $a = @($a | ForEach-Object { ${PWSH_LEGACY_ARG_ESCAPE} }) }; if ($MyInvocation.ExpectingInput) { $input | & ${quotedProgram} @a } else { & ${quotedProgram} @a } }`

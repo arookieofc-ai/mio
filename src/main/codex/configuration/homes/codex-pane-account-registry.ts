@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { dirname, join } from 'node:path'
 import { getMioUserDataPath } from './codex-home-paths'
@@ -34,6 +35,29 @@ function readRegistryOrNull(): CodexPaneAccountRegistryFile | null {
     return cachedRegistry
   }
   // Cache salvaged/corrupt parse results; rereading unchanged bytes cannot recover more state.
+  const parsedRegistry = parseRegistryJson(rawRegistry)
+  cachedRegistryIsAuthoritative = isAuthoritativeRegistry(parsedRegistry)
+  cachedRegistry = parseRegistry(parsedRegistry)
+  if (!cachedRegistryIsAuthoritative) {
+    cachedRegistry.legacyWslAttributionUnknown = true
+  }
+  return cachedRegistry
+}
+
+async function readRegistryOrNullAsync(): Promise<CodexPaneAccountRegistryFile | null> {
+  if (cachedRegistry) {
+    return cachedRegistry
+  }
+  let rawRegistry: string
+  try {
+    rawRegistry = await readFile(getRegistryPath(), 'utf-8')
+  } catch (error) {
+    if (!isDefinitiveAbsence(error)) {
+      return null
+    }
+    cachedRegistry = parseRegistry(null)
+    return cachedRegistry
+  }
   const parsedRegistry = parseRegistryJson(rawRegistry)
   cachedRegistryIsAuthoritative = isAuthoritativeRegistry(parsedRegistry)
   cachedRegistry = parseRegistry(parsedRegistry)
@@ -178,6 +202,14 @@ export function forgetCodexPaneAccount(ptyId: string): void {
 
 export function getCodexPaneAccount(ptyId: string): CodexPaneAccountRecord | null {
   return readRegistry().panes[ptyId] ?? null
+}
+
+export async function getCodexPaneAccountAsync(
+  ptyId: string
+): Promise<CodexPaneAccountRecord | null> {
+  const pendingRegistry = mutations.getPendingRegistry()
+  const registry = pendingRegistry ?? (await readRegistryOrNullAsync()) ?? { version: 2, panes: {} }
+  return registry.panes[ptyId] ?? null
 }
 
 export function hasRecordedLegacySharedCodexPane(): boolean {

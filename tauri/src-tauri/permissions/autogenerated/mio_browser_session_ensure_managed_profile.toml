@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mio-browser-session-ensure-managed-profile"
+description = "Enables the mio_browser_session_ensure_managed_profile command without any pre-configured scope."
+commands.allow = ["mio_browser_session_ensure_managed_profile"]
+
+[[permission]]
+identifier = "deny-mio-browser-session-ensure-managed-profile"
+description = "Denies the mio_browser_session_ensure_managed_profile command without any pre-configured scope."
+commands.deny = ["mio_browser_session_ensure_managed_profile"]

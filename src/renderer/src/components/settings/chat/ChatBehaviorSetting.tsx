@@ -21,6 +21,7 @@ import {
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatUsageLimitContinueSetting } from './NativeChatUsageLimitContinueSetting'
+import { NativeChatHostSwitchSetting } from './NativeChatHostSwitchSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { getChatBehaviorEntriesByKey, getChatBehaviorTitle } from './chat-behavior-search'
 import { getChatPermissionSearchEntry } from './chat-permission-search'
@@ -61,6 +62,7 @@ export function ChatBehaviorSetting({
     entries.resumeOnRestart,
     entries.idleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
+    entries.backgroundCompaction,
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
@@ -134,6 +136,24 @@ export function ChatBehaviorSetting({
           />
         </SearchableSetting>
       ) : null}
+      <SearchableSetting
+        {...entries.backgroundCompaction}
+        id={entries.backgroundCompaction.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <NativeChatHostSwitchSetting
+          settings={settings}
+          hostScope={hostScope}
+          settingKey="nativeChatBackgroundCompaction"
+          label={entries.backgroundCompaction.title}
+          description={entries.backgroundCompaction.description}
+          ariaLabel={t(
+            'components.settings.nativeChat.backgroundCompactionToggleLabel',
+            'Toggle background compaction'
+          )}
+        />
+      </SearchableSetting>
       {hostQueuesMessages ? (
         <SearchableSetting
           {...entries.queueFollowUps}

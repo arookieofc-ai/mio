@@ -141,6 +141,8 @@ const FLAG_HELP_OVERRIDES: Readonly<Record<string, string>> = {
     '--display-name <text> UI label shown for dispatched worker rows',
   'account add:agent':
     '--agent <id>           Account provider: claude, codex, opencode, or devin (default claude)',
+  'agent models:agent':
+    '--agent <id>           Agent ID from mio agent installed (omit to list all installed agents)',
   'chat rename:session':
     '--session <id>        Chat session id (defaults to the chat this runs in)',
   'chat rename:name': '--name <text>         New name for the chat',

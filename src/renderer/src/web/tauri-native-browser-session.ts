@@ -9,7 +9,7 @@ import type {
   BrowserIdentityModeStatus,
   BrowserUserAgentMode
 } from '../../../shared/browser/identity/browser-user-agent-mode'
-import { invokeNative } from './tauri-native-host'
+import { invokeNative, listenNative } from './tauri-native-host'
 import { getTauriBrowserClientRouteIdentity } from './tauri-native-browser-client-host'
 import {
   asClientRouteSourceFamily,
@@ -25,8 +25,21 @@ export function createTauriNativeBrowserSessionApi(): Partial<PreloadApi['browse
       invokeNative<BrowserIdentityModeSetResult>('mio_browser_identity_set', {
         args: { mode }
       }),
+    onSessionProfilesChanged: (callback) =>
+      listenNative('browser:session-profiles-changed', callback),
+    sessionEnsureManagedProfile: ({ owner, label }) =>
+      invokeNative<BrowserSessionProfile>('mio_browser_session_ensure_managed_profile', {
+        owner,
+        label
+      }),
     sessionListProfiles: () =>
       invokeNative<BrowserSessionProfile[]>('mio_browser_session_list_profiles'),
+    sessionGetDefaultProfile: () =>
+      invokeNative<string | null>('mio_browser_session_get_default_profile'),
+    sessionSetDefaultProfile: ({ profileId }) =>
+      invokeNative<BrowserSessionProfile | null>('mio_browser_session_set_default_profile', {
+        args: { profileId }
+      }),
     sessionCreateProfile: ({ scope, label }) =>
       invokeNative<BrowserSessionProfile | null>('mio_browser_session_create_profile', {
         args: { scope, label }

@@ -58,7 +58,18 @@ export type JournalContinuedPayload = {
 
 export type JournalContinuedField = 'output' | 'patch'
 
+export type JournalContinuationBoundary = {
+  beforeFence: number
+  excludeSubmission: string
+  checkHistoryOnly?: boolean
+  checkConsumedAtOrAfterFence?: number
+  maxReplyBytes?: number
+  maxScanRows?: number
+}
+
 export type JournalContinuationContext = {
+  hasConversationHistory?: boolean
+  handoffAlreadyConsumed?: boolean
   cursor: AgentJournalCursor
   items: readonly AgentJournalRenderItem[]
   submissions: readonly AgentJournalSubmission[]
@@ -119,7 +130,7 @@ export type AgentSessionJournalReads = {
   newestTurn(): Promise<AgentJournalTurnLifecycle | null>
   namedTurn(turnId: string): Promise<JournalNamedTurn>
   messageOptions(clientMessageId: string): Promise<JournalMessageOptions>
-  continuationContext(): Promise<JournalContinuationContext>
+  continuationContext(boundary?: JournalContinuationBoundary): Promise<JournalContinuationContext>
   /** Bytes written, or null once the item is gone or revised (nothing written). */
   continuationSpill(spill: JournalContinuationSpill): Promise<number | null>
   /** The newest turn and its rows a restart settled, for the offer a crash leaves. */

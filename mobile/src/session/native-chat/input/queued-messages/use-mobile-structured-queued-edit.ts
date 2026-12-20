@@ -298,5 +298,6 @@ export function useMobileStructuredQueuedEdit(args: MobileStructuredQueuedEditAr
           }
         }
       : undefined
-  return { begin, editor }
+  const isEditing = useCallback(() => active.current !== null, [active])
+  return { begin, editor, isEditing }
 }

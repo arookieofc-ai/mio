@@ -47,6 +47,9 @@ import type { AgentMessageSource } from '../../../shared/agent-session/journal/a
 import type { QueuedMessageOwed } from './queued-messages/queued-message-consume-error'
 import type { AgentSessionRewindRecord } from '../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
 import type { JournalRewindCut } from './journal-domain-rewind-cut'
+import type { AgentSessionQueueBatch } from '../../../shared/agent-session/requests/agent-session-queued-message-wire'
+import { copyJournalCurrentWorkAuthority } from './journal-observer-read'
+import type { JournalBatchAuthority } from './journal-domain-queue-batch'
 
 /**
  * The in-memory journal's append surface, each method one writer command with the same answer.
@@ -185,6 +188,23 @@ export abstract class SqlJournalAppends {
     admit?: JournalAutomaticAdmit
   ) {
     return claimJournalAutomaticSubmission(this, input, capture, owed, receipt, admit)
+  }
+
+  appendQueueBatch(
+    batch: AgentSessionQueueBatch,
+    clientMessageId: string,
+    fence: number,
+    capture: () => JournalBatchAuthority,
+    receipt?: JournalOperationReceipt
+  ): Promise<AgentJournalCursor> {
+    const operation = { kind: 'queue-batch' as const, batch, clientMessageId, fence }
+    return this.answerOf(
+      this.write(operation, () => {
+        const { live, ...authority } = capture()
+        const send = { ...copyJournalCurrentWorkAuthority(authority), ...(live ? { live } : {}) }
+        return { facts: { send }, receipt }
+      })
+    )
   }
 
   resolveDispatch(

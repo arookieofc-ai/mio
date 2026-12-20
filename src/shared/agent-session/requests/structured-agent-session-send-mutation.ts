@@ -1,3 +1,4 @@
+import type { StructuredAgentId } from '../lifecycle/provider-handles/agent-session-provider-handle'
 import type {
   AgentJournalItemBody,
   AgentJournalMessageItem,
@@ -17,6 +18,12 @@ export type StructuredAgentSessionSendControl = {
   options?: Readonly<Record<string, string>>
   selection?: Readonly<Record<string, string>>
   usageLimitContinuationOfTurnItemId?: string
+}
+
+export type StructuredAgentSessionTargetSelection = {
+  agent: StructuredAgentId
+  options?: Readonly<Record<string, string>>
+  permissionMode?: string
 }
 
 export type StructuredAgentSessionSendMutation = StructuredAgentSessionSendControl & {

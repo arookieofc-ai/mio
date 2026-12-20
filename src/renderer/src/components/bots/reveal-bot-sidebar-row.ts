@@ -7,6 +7,7 @@ import {
   selectWorkspaceListOpen
 } from '@/components/app-rail/app-rail-layout'
 import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
+import { unfoldBotFolder } from './bot-folder-storage'
 
 const READY_DEADLINE_MS = 500
 
@@ -72,6 +73,7 @@ export function revealBotSidebarRow({
   }
   let retries = defer ? 1 : 0
   let seekDeadline: number | null = null
+  let folderUnfoldTried = false
   const step = (): void => {
     frame = null
     if (cancelled || !isCurrent()) {
@@ -79,6 +81,10 @@ export function revealBotSidebarRow({
     }
     const found = findListedRow(sidebarKey, getList)
     if (!found) {
+      if (!folderUnfoldTried) {
+        folderUnfoldTried = true
+        unfoldBotFolder(sidebarKey, isCurrent)
+      }
       const list = getList()
       if (seekDeadline === null && list && botSidebarVirtualScrollers.get(list)?.(sidebarKey)) {
         seekDeadline = performance.now() + READY_DEADLINE_MS

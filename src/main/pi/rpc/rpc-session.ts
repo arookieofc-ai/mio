@@ -20,7 +20,12 @@ import type { StructuredAgentSessionProviderOpenResult } from '../../native-chat
 import type { AgentSessionProviderHandleLink } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { PiRpcSessionStartup } from './rpc-session-startup'
 import { PiHistoryCapture } from './history/rpc-history-capture'
-import { closeFailedPiSession } from './rpc-failure-cleanup'
+import {
+  closeFailedPiSession,
+  createPiSessionBackgroundCompaction,
+  piBackgroundCompactionTurnHooks
+} from './rpc-failure-cleanup'
+import type { PiBackgroundCompactionController } from './compaction/rpc-background-compaction'
 
 export type { PiRpcConnection, PiRpcSessionDeps } from './rpc-session-contracts'
 
@@ -28,6 +33,7 @@ export class PiRpcSession {
   readonly connection: PiRpcConnection
   readonly lane: JsonlRpcTimelineLane
   readonly turns: PiRpcTurns
+  readonly backgroundCompaction: PiBackgroundCompactionController
   private readonly joinedTurns: PiRpcJoinedTurns
   readonly dialogs: PiRpcDialogCallbacks
   readonly selected = new Map<string, string>()
@@ -53,6 +59,7 @@ export class PiRpcSession {
   private exitDelivery: Promise<void> = Promise.resolve()
   private releaseAfterExit?: () => void
   private readonly reading = new ReaderPauseHolds<'lane' | 'journal'>(() => this.connection)
+  private readonly probeDirectory: string | null
   private unbindReadingControl?: () => void
 
   get shrinksImages(): boolean {
@@ -69,6 +76,14 @@ export class PiRpcSession {
     readonly resolvesConfig = false
   ) {
     void this.startupFailure.promise.catch(() => {})
+    this.probeDirectory = resolvedLaunch.backgroundWork?.directory ?? null
+    this.backgroundCompaction = createPiSessionBackgroundCompaction(
+      this,
+      resolvedLaunch,
+      this.probeDirectory,
+      deps,
+      () => true
+    )
     const sink = input.events && providerTimelineSink(input.events)
     if (!sink) {
       throw new Error('Pi structured chat requires the shared timeline sink')
@@ -98,6 +113,7 @@ export class PiRpcSession {
       idle: () => this.dialogs.cancelAll(),
       claimHistory: () => this.history.claim(),
       showsIdleRow: this.history.showsIdleRow,
+      ...piBackgroundCompactionTurnHooks(this.backgroundCompaction),
       failed: (error) => this.fail(error),
       diagnostic: (error) =>
         deps.logger.warn('Pi context usage could not be read', {
@@ -111,7 +127,7 @@ export class PiRpcSession {
       this.lane,
       (frame) => this.connection.send(frame),
       (error) => this.fail(error),
-      resolvedLaunch.backgroundWork?.directory ?? null,
+      this.probeDirectory,
       (evidence) => deps.onChildWorkEvidence?.(input.identity.sessionId, evidence, input.events)
     )
     this.connection = (
@@ -144,6 +160,7 @@ export class PiRpcSession {
       deps,
       resolvesConfig,
       (state) => {
+        this.backgroundCompaction.observeState(state)
         this.lane.apply(this.turns.context.setModel(state.model ?? undefined, Date.now()))
         this.optionObservations.seed(state)
       },
@@ -192,8 +209,10 @@ export class PiRpcSession {
   async close(requested = true): ReturnType<PiRpcConnection['close']> {
     this.historyCatchUp?.abort()
     this.requestedClose ||= requested
+    const bgDrain = this.backgroundCompaction.closeAndDrain()
     this.dialogs.cancelAll()
     const result = await this.connection.close()
+    await bgDrain
     if (result.killDelivered && result.root !== 'exited') {
       await this.exit(new Error('Pi writer killed'))
     }
@@ -244,6 +263,7 @@ export class PiRpcSession {
     this.input.events?.observeExit?.(this.heldSends, observedAt)
     const cause = (this.failure ??= error)
     this.dialogs.close()
+    this.backgroundCompaction.close()
     this.turns.end()
     // The lane is sealed once finalized, so the end event travels with the final transfer.
     this.lane.finalize({

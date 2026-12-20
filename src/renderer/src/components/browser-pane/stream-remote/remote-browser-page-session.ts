@@ -29,6 +29,7 @@ export type RemoteBrowserPageSessionDeps = {
   callRpc: RemoteBrowserRpcCall
   getWorktreeSelector(): string
   getCurrentUrl(): string
+  getSessionProfileId?(): string | undefined
   readCurrentObservation(): readonly unknown[]
   readStoredHandle(): RemoteBrowserPageHandle | null
   writeStoredHandle(handle: RemoteBrowserPageHandle): void
@@ -300,7 +301,7 @@ export class RemoteBrowserPageSession {
       const { browserPageId } = await callRpc<{ browserPageId: string }>(
         target,
         'browser.tabCreate',
-        { worktree, url: initialUrl },
+        { worktree, url: initialUrl, profileId: this.deps.getSessionProfileId?.() },
         { timeoutMs: 30_000, suppressFeatureInteraction: true }
       )
       if (!tokens.isCurrent(token)) {

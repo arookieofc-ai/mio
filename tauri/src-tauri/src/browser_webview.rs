@@ -62,6 +62,7 @@ pub struct BrowserWebviewState {
     pending_attachment_downloads: Mutex<HashMap<String, PendingAttachmentDownload>>,
     navigation_epochs: Mutex<HashMap<String, u64>>,
     navigation_in_flight: Mutex<HashMap<String, String>>,
+    http_statuses: Mutex<HashMap<String, PageHttpStatus>>,
     http_auth: Mutex<BrowserHttpAuthState>,
     active_grab_ops: Mutex<HashMap<String, String>>,
     /// Most recently DOM-focused child webview (the guest posts `focus`/`blur`
@@ -108,6 +109,12 @@ struct BrowserDownload {
 struct AnnotationBridgeConfig {
     token: String,
     script: String,
+}
+
+#[derive(Debug, Clone)]
+struct PageHttpStatus {
+    status: i32,
+    path_key: String,
 }
 
 #[derive(Debug, Clone)]
@@ -169,6 +176,7 @@ pub struct BrowserPageEvent {
     pub event_type: String,
     pub url: Option<String>,
     pub title: Option<String>,
+    pub http_status: Option<i32>,
     pub error_code: Option<i32>,
     pub error_description: Option<String>,
     pub validated_url: Option<String>,
@@ -676,6 +684,42 @@ fn enforce_certificate_grant_bound(accepted: &mut HashMap<String, AcceptedCertif
     }
 }
 
+fn http_status_path_key(url: &Url) -> Option<String> {
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return None;
+    }
+    Some(format!("{}{}", url.origin().ascii_serialization(), url.path()))
+}
+
+fn clear_page_http_status(state: &BrowserWebviewState, page_id: &str) {
+    if let Ok(mut statuses) = state.http_statuses.lock() {
+        statuses.remove(page_id);
+    }
+}
+
+fn record_page_http_status(state: &BrowserWebviewState, page_id: &str, url: &str, status: i32) {
+    if !(1..=999).contains(&status) {
+        return;
+    }
+    let Ok(parsed) = Url::parse(url) else {
+        return;
+    };
+    let Some(path_key) = http_status_path_key(&parsed) else {
+        return;
+    };
+    if let Ok(mut statuses) = state.http_statuses.lock() {
+        statuses.insert(page_id.to_string(), PageHttpStatus { status, path_key });
+    }
+}
+
+fn page_http_status_for_url(state: &BrowserWebviewState, page_id: &str, url: &str) -> Option<i32> {
+    let parsed = Url::parse(url).ok()?;
+    let path_key = http_status_path_key(&parsed)?;
+    let statuses = state.http_statuses.lock().ok()?;
+    let stored = statuses.get(page_id)?;
+    (stored.path_key == path_key).then_some(stored.status)
+}
+
 fn begin_browser_navigation(
     app: &AppHandle,
     state: &BrowserWebviewState,
@@ -691,6 +735,7 @@ fn begin_browser_navigation(
     if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
         in_flight.insert(page_id.to_string(), url.to_string());
     }
+    clear_page_http_status(state, page_id);
     clear_certificate_failure(app, state, page_id);
 }
 
@@ -723,6 +768,7 @@ fn emit_certificate_load_failure(
             event_type: "did-fail-load".to_string(),
             url: Some(url.to_string()),
             title: None,
+            http_status: None,
             error_code: Some(error_code),
             error_description: Some(error.to_string()),
             validated_url: Some(url.to_string()),
@@ -750,6 +796,7 @@ fn record_certificate_failure(
         return;
     };
     emit_certificate_load_failure(app, page_id, &request_url, error_code, error);
+    clear_page_http_status(state, page_id);
     if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
         in_flight.remove(page_id);
     }
@@ -1448,6 +1495,7 @@ fn install_lifecycle_hooks(webview: &tauri::Webview<tauri::Wry>, app: &AppHandle
             event_type: event_type.to_string(),
             url: None,
             title: None,
+            http_status: None,
             error_code: None,
             error_description: None,
             validated_url: None,
@@ -1530,8 +1578,16 @@ fn install_lifecycle_hooks(webview: &tauri::Webview<tauri::Wry>, app: &AppHandle
                     }
                     let mut raw = PWSTR::null();
                     unsafe { args.Uri(&mut raw)? };
+                    let uri = take_pwstr(raw);
+                    let state = app_for_redirect.state::<BrowserWebviewState>();
+                    clear_page_http_status(&state, &page_id_for_redirect);
+                    if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
+                        if in_flight.contains_key(&page_id_for_redirect) {
+                            in_flight.insert(page_id_for_redirect.clone(), uri.clone());
+                        }
+                    }
                     let mut event = base_event(&page_id_for_redirect, "did-redirect-navigation");
-                    event.url = Some(take_pwstr(raw));
+                    event.url = Some(uri);
                     emit_page_event(&app_for_redirect, event);
                     Ok(())
                 }));
@@ -1563,6 +1619,28 @@ fn install_lifecycle_hooks(webview: &tauri::Webview<tauri::Wry>, app: &AppHandle
                         }
                     }
                     let mut event = base_event(&page_id_for_in_page, "did-navigate-in-page");
+                    let state = app_for_in_page.state::<BrowserWebviewState>();
+                    if let Some(url) = url.as_deref() {
+                        let current_key = Url::parse(url)
+                            .ok()
+                            .and_then(|parsed| http_status_path_key(&parsed));
+                        if let Ok(mut statuses) = state.http_statuses.lock() {
+                            let stored = statuses
+                                .get(&page_id_for_in_page)
+                                .map(|entry| (entry.status, entry.path_key.clone()));
+                            match stored {
+                                Some((status, key))
+                                    if current_key.as_deref() == Some(key.as_str()) =>
+                                {
+                                    event.http_status = Some(status);
+                                }
+                                Some(_) => {
+                                    statuses.remove(&page_id_for_in_page);
+                                }
+                                None => {}
+                            }
+                        }
+                    }
                     event.url = url;
                     event.is_in_place = Some(true);
                     emit_page_event(&app_for_in_page, event);
@@ -1657,11 +1735,30 @@ fn install_lifecycle_hooks(webview: &tauri::Webview<tauri::Wry>, app: &AppHandle
                         .ok()
                         .and_then(|mut in_flight| in_flight.remove(&page_id_for_failed));
                     if success.as_bool() {
+                        let Some(url) = url else {
+                            return Ok(());
+                        };
+                        let Ok(args2) =
+                            args.cast::<ICoreWebView2NavigationCompletedEventArgs2>()
+                        else {
+                            return Ok(());
+                        };
+                        let mut code = 0_i32;
+                        unsafe { args2.HttpStatusCode(&mut code)? };
+                        if !(1..=999).contains(&code) {
+                            return Ok(());
+                        }
+                        record_page_http_status(&state, &page_id_for_failed, &url, code);
+                        let mut event = base_event(&page_id_for_failed, "http-status-changed");
+                        event.url = Some(url);
+                        event.http_status = Some(code);
+                        emit_page_event(&app_for_failed, event);
                         return Ok(());
                     }
                     let Some(url) = url else {
                         return Ok(());
                     };
+                    clear_page_http_status(&state, &page_id_for_failed);
                     let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
                     unsafe { args.WebErrorStatus(&mut status)? };
                     // Why dynamic fallback: an unmapped WebView2 status still names
@@ -2177,6 +2274,7 @@ fn take_system_browser_link(app: &AppHandle, page_id: &str, token: &str) {
                     event_type: "popup".to_string(),
                     url: Url::parse(&target).ok().as_ref().map(safe_origin),
                     title: None,
+                    http_status: None,
                     error_code: None,
                     error_description: None,
                     validated_url: None,
@@ -3294,6 +3392,7 @@ pub async fn mio_browser_create(
     if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
         in_flight.remove(&args.browser_page_id);
     }
+    clear_page_http_status(&state, &args.browser_page_id);
     drop_cdp_subscriptions_for_page(&cdp_state, &args.browser_page_id);
 
     let initial_url = Url::parse("about:blank").map_err(|error| error.to_string())?;
@@ -3392,6 +3491,7 @@ pub async fn mio_browser_create(
                     event_type: "did-start-navigation".to_string(),
                     url: page_url(url),
                     title: None,
+                    http_status: None,
                     error_code: None,
                     error_description: None,
                     validated_url: None,
@@ -3414,6 +3514,7 @@ pub async fn mio_browser_create(
                     event_type: "popup".to_string(),
                     url: Some(url.to_string()),
                     title: None,
+                    http_status: None,
                     error_code: None,
                     error_description: None,
                     validated_url: None,
@@ -3441,6 +3542,7 @@ pub async fn mio_browser_create(
                     event_type: "permission-denied".to_string(),
                     url: Some(origin),
                     title: None,
+                    http_status: None,
                     error_code: None,
                     error_description: None,
                     validated_url: None,
@@ -3573,6 +3675,7 @@ pub async fn mio_browser_create(
                         event_type: "did-start-loading".to_string(),
                         url,
                         title: None,
+                        http_status: None,
                         error_code: None,
                         error_description: None,
                         validated_url: None,
@@ -3608,6 +3711,10 @@ pub async fn mio_browser_create(
                     push_handled_shortcuts_to_guest(&app_for_load, &webview);
                     emit_handled_shortcuts(&app_for_load);
                     let loaded_url = webview.url().ok().map(|value| value.to_string()).or(url);
+                    let load_state = app_for_load.state::<BrowserWebviewState>();
+                    let navigate_status = loaded_url.as_deref().and_then(|loaded| {
+                        page_http_status_for_url(&load_state, &page_id_for_load, loaded)
+                    });
                     emit_page_event(
                         &app_for_load,
                         BrowserPageEvent {
@@ -3615,6 +3722,7 @@ pub async fn mio_browser_create(
                             event_type: "dom-ready".to_string(),
                             url: loaded_url.clone(),
                             title: None,
+                            http_status: None,
                             error_code: None,
                             error_description: None,
                             validated_url: None,
@@ -3634,6 +3742,7 @@ pub async fn mio_browser_create(
                             event_type: "did-stop-loading".to_string(),
                             url: loaded_url.clone(),
                             title: None,
+                            http_status: None,
                             error_code: None,
                             error_description: None,
                             validated_url: None,
@@ -3653,6 +3762,7 @@ pub async fn mio_browser_create(
                             event_type: "did-navigate".to_string(),
                             url: loaded_url,
                             title: None,
+                            http_status: navigate_status,
                             error_code: None,
                             error_description: None,
                             validated_url: None,
@@ -3676,6 +3786,7 @@ pub async fn mio_browser_create(
                     event_type: "page-title-updated".to_string(),
                     url: current_url(&app_for_title, &title_label),
                     title: Some(title),
+                    http_status: None,
                     error_code: None,
                     error_description: None,
                     validated_url: None,
@@ -3734,6 +3845,7 @@ pub fn mio_browser_close(
             event_type: "destroyed".to_string(),
             url: None,
             title: None,
+            http_status: None,
             error_code: None,
             error_description: None,
             validated_url: None,
@@ -3767,6 +3879,7 @@ pub fn mio_browser_close(
     if let Ok(mut in_flight) = state.navigation_in_flight.lock() {
         in_flight.remove(&args.browser_page_id);
     }
+    clear_page_http_status(&state, &args.browser_page_id);
     #[cfg(windows)]
     {
         if let Ok(mut pending) = state.pending_attachment_downloads.lock() {

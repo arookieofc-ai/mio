@@ -561,6 +561,7 @@ mod tests {
             partition: "persist:mio-browser".to_owned(),
             label: "Default".to_owned(),
             source: None::<BrowserSessionProfileSource>,
+            owner: None,
         };
         assert!(require_import_browser_profile(&[known], "default").is_ok());
         assert!(require_import_browser_profile(&[], "default").is_err());

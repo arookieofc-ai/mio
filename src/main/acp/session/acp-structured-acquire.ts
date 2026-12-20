@@ -257,6 +257,9 @@ export async function acquireAcpStructuredSession(input: {
     spec,
     cwd: launch.cwd,
     ...launchPermission,
+    ...(!connection.kept && launch.backgroundCompactionApplied !== undefined
+      ? { backgroundCompactionApplied: launch.backgroundCompactionApplied }
+      : {}),
     connection,
     lane: null,
     turns: null,

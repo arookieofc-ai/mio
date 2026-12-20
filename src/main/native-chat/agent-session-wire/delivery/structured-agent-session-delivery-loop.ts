@@ -1,3 +1,4 @@
+import { withLiveBatchTurn } from '../providers/structured-agent-session-dispatch-input'
 import type { StructuredAgentSessionDeliveryLoopDeps } from './structured-agent-session-delivery-loop-deps'
 // Accept sends separately, then derive each delivery step from journal/child state. Wait outside
 // serialization for startup/readiness/provider calls so acceptance and Stop stay responsive.
@@ -286,13 +287,15 @@ export class StructuredAgentSessionDeliveryLoop {
     if (session.child !== awaitedChild) {
       return 'continue'
     }
-    const pending = await beginStructuredAgentSessionInputHandover(
-      this.deps,
-      sessionId,
-      session,
-      awaitedChild,
-      next,
-      () => this.disposed
+    const pending = await withLiveBatchTurn(session.journal, next, (bound) =>
+      beginStructuredAgentSessionInputHandover(
+        this.deps,
+        sessionId,
+        session,
+        awaitedChild,
+        bound,
+        () => this.disposed
+      )
     )
     return pending ?? 'continue'
   }

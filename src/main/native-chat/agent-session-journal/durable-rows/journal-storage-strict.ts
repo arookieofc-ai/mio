@@ -53,7 +53,8 @@ function buildStrictStorage(schema: z.core.$ZodType): z.ZodType {
     schema instanceof z.ZodLiteral ||
     schema instanceof z.ZodEnum ||
     schema instanceof z.ZodNull ||
-    schema instanceof z.ZodUnknown
+    schema instanceof z.ZodUnknown ||
+    schema instanceof z.ZodCustom
   ) {
     return schema
   }

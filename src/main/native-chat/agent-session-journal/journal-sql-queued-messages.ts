@@ -17,8 +17,6 @@ import {
 } from '../../../shared/agent-session/journal/agent-session-message-source'
 import type { QueuedMessageOwed } from './queued-messages/queued-message-consume-error'
 import type { JournalMailCustody } from './journal-writer-host-facts'
-import type { AgentJournalMessageItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentSessionExecutionOptions } from '../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type {
   AgentSessionQueuedMessageMoveAnchor,
   AgentSessionQueuedMessageMoveResult,
@@ -49,15 +47,19 @@ export type JournalSqlQueuePort = {
 export type JournalSqlQueueWrite =
   | {
       kind: 'queue-insert'
-      input: {
-        messageId: string
-        body: AgentJournalMessageItem
+      input: Pick<
+        QueuedMessageRow,
+        | 'messageId'
+        | 'body'
+        | 'options'
+        | 'targetSelection'
+        | 'optionsAgent'
+        | 'deliveryMode'
+        | 'unattended'
+      > & {
         requireAttachments?: true
         /** A card moved from another chat keeps whatever hold it had there. */
         holdReason?: string
-        options?: AgentSessionExecutionOptions
-        deliveryMode?: 'queue' | 'steer'
-        unattended?: boolean
       }
     }
   | { kind: 'queue-update'; input: QueuedMessageUpdate }
@@ -126,7 +128,7 @@ export class SqlJournalQueuedMessages {
     return (await this.read({ kind: 'returned', now: this.now() }, 'returned')).cards
   }
 
-  async list(): Promise<QueuedMessageRow[]> {
+  async list() {
     return (await this.read({ kind: 'list' }, 'list')).cards
   }
 

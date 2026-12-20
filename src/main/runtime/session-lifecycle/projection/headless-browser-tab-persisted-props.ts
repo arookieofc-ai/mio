@@ -14,6 +14,9 @@ export function listEngineBrowserTabs(worktreeId: string): Omit<BrowserTabInfo, 
           {
             browserPageId: tab.browserPageId,
             url: tab.url,
+            ...(typeof tab.httpStatus === 'number' && tab.httpStatus > 0
+              ? { httpStatus: tab.httpStatus }
+              : {}),
             title: tab.title,
             active: tab.isActive,
             worktreeId,

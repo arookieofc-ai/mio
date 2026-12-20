@@ -284,7 +284,18 @@ export const getAccountsZcodePlanSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
+export const getAutomaticSwitchSearchEntries = createLocalizedCatalog(() => [
+  {
+    title: translate('accounts.automaticSwitch.title', 'Switch accounts at usage limits'),
+    description: translate(
+      'accounts.automaticSwitch.description',
+      'When Claude, Codex or Antigravity hits a usage limit, select another saved account and resume only the affected terminal. New launches use the selected account.'
+    )
+  }
+])
+
 export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+  ...getAutomaticSwitchSearchEntries(),
   ...getAccountsLocationSearchEntries(),
   ...getAccountsClaudeSearchEntries(),
   ...getAccountsCodexSearchEntries(),

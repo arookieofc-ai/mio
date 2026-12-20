@@ -60,6 +60,8 @@ export type CodexStructuredLaunchPartDeps = {
     pathEnv?: string | null
     homePath?: string
   }) => StructuredAgentCommand
+  /** This host's opt-in to Codex async compaction, read at each thread start/resume. */
+  backgroundCompaction?: () => boolean
 }
 
 export type CodexStructuredInvocationDeps = Pick<
@@ -182,6 +184,9 @@ export function codexStructuredLaunchPart(
           ...(basis.readOnly
             ? { readOnly: basis.readOnly, threadConfig: codexReadOnlyThreadConfig(basis.readOnly) }
             : {}),
+          ...(!basis.readOnly && deps.backgroundCompaction?.() === true
+            ? { backgroundCompaction: true as const }
+            : {}),
           developerInstructions: [
             'This session runs on the SSH server. Use the built-in tools for all project work.',
             localShell
@@ -291,7 +296,10 @@ export function codexStructuredLaunchPart(
             }
           : {}),
         ...(threadConfig ? { threadConfig } : {}),
-        ...(basis.readOnly && threadConfig ? { readOnly: basis.readOnly } : {})
+        ...(basis.readOnly && threadConfig ? { readOnly: basis.readOnly } : {}),
+        ...(!basis.readOnly && deps.backgroundCompaction?.() === true
+          ? { backgroundCompaction: true as const }
+          : {})
       },
       env: withNativeChatVisualsEnv(
         withSessionMcpToolsEnv(

@@ -220,6 +220,7 @@ export class RuntimeClient {
     }
     return Math.max(
       requestTimeout.artifactMethodTimeoutMs(method),
+      requestTimeout.botUpdateTimeoutMs(method, params),
       requestTimeout.workspaceMutationTimeoutMs(method, params),
       this.requestTimeoutMs
     )

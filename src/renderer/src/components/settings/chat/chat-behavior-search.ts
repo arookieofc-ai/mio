@@ -46,6 +46,31 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       )
     ]
   },
+  backgroundCompaction: {
+    targetSectionId: 'chat-background-compaction',
+    title: translate(
+      'components.settings.nativeChat.backgroundCompactionTitle',
+      'Background compaction'
+    ),
+    description: translate(
+      'components.settings.nativeChat.backgroundCompactionCopy',
+      'Prepare context summaries while the agent works in Codex, Claude, Pi, and OpenCode 2.3.1+. Precomputed summaries count toward usage even if the chat ends before compacting.'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.backgroundCompactionSearchCompact',
+        'compact'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.backgroundCompactionSearchBackground',
+        'background'
+      ),
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.backgroundCompactionSearchContext',
+        'context'
+      )
+    ]
+  },
   idleStop: {
     targetSectionId: 'chat-idle-stop',
     title: translate('components.settings.nativeChat.idleStopTitle', 'Stop idle agents after'),

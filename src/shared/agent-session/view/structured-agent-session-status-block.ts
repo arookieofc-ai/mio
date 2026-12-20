@@ -56,6 +56,7 @@ export function structuredAgentSessionStatusBlock(
     type: 'text',
     text: modelFallback ? claudeModelFallbackText(modelFallback) : body.text,
     ...(presentation !== undefined ? { presentation } : {}),
+    ...(body.harnessSwitch ? { harnessSwitch: body.harnessSwitch } : {}),
     ...(body.contextClear !== undefined ? { contextClear: body.contextClear } : {}),
     ...(body.tone !== undefined ? { tone: body.tone } : modelFallback ? { tone: 'notice' } : {}),
     ...(body.providerFrame ? { providerFrame: body.providerFrame } : {}),

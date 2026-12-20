@@ -8,7 +8,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 #[derive(Default)]
@@ -186,6 +186,28 @@ impl MiodRuntime {
         let reader_pipe = pairing_pipe.clone();
         std::thread::spawn(move || {
             drain_readiness(stdout, sender, |line| {
+                if let Some(app) = &app {
+                    if let Some(request) =
+                        crate::browser_session::DesktopProfileRequest::parse(line)
+                    {
+                        let response = request.reply(app);
+                        let runtime = app.state::<Arc<MiodRuntime>>();
+                        if let Ok(mut slot) = runtime.slot.lock() {
+                            if slot
+                                .pairing_pipe
+                                .as_ref()
+                                .is_some_and(|pipe| Arc::ptr_eq(pipe, &reader_pipe))
+                            {
+                                if let Some(input) =
+                                    slot.child.as_mut().and_then(|child| child.stdin.as_mut())
+                                {
+                                    let _ = input.write_all(&response);
+                                }
+                            }
+                        }
+                        return;
+                    }
+                }
                 reader_pipe.receive(
                     line,
                     &|| {

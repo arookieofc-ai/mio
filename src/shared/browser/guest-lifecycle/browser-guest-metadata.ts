@@ -5,9 +5,19 @@ export type BrowserGuestMetadata = {
   webContentsId: number
   revision: number
   navigationRevision: number
-  kind: 'snapshot' | 'navigation' | 'in-page' | 'title' | 'start' | 'stop' | 'failure' | 'retired'
+  kind:
+    | 'snapshot'
+    | 'navigation'
+    | 'in-page'
+    | 'title'
+    | 'start'
+    | 'stop'
+    | 'failure'
+    | 'status'
+    | 'retired'
   url: string
   title: string
+  httpStatus: number | null
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean

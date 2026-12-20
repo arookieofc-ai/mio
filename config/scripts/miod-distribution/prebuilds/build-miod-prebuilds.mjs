@@ -9,8 +9,12 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { NODE_RUNTIME_PIN } from '../../../../src/shared/node-runtime/node-runtime-pin.ts'
-import { MIOD_PROVIDER_EXEC_SLOT_FILE } from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
+import {
+  MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_WORKTREE_COW_CLONE_SLOT_FILE
+} from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
 import { buildProviderExec } from '../../native-build/posix/build-provider-exec.mjs'
+import { buildWorktreeCowClone } from '../../native-build/build-worktree-cow-clone.mjs'
 import {
   assertCompatSlotHost,
   findPostBaselineNodeApiNames,
@@ -258,8 +262,14 @@ async function build() {
     ? await compileCompatAddons({ slot, workDir: join(WORK_DIR, slot), nodeDir })
     : []
   // Compiled here, with the slot's own toolchain, so it meets the same libc floor as its addons.
-  const providerExec = slotNeedsProviderExec(slot)
-    ? [[MIOD_PROVIDER_EXEC_SLOT_FILE, buildProviderExec({ target: slot })]]
+  const posixNativeExecutables = slotNeedsProviderExec(slot)
+    ? [
+        [MIOD_PROVIDER_EXEC_SLOT_FILE, buildProviderExec({ target: slot })],
+        [
+          MIOD_WORKTREE_COW_CLONE_SLOT_FILE,
+          buildWorktreeCowClone(join(buildDir, 'mio-worktree-cow-clone'), slot.split('-')[1])
+        ]
+      ]
     : []
 
   buildJournalFileLock(
@@ -275,7 +285,7 @@ async function build() {
       nodePtyDir: sourceDir
     }),
     ...compatAddons,
-    ...providerExec
+    ...posixNativeExecutables
   ]) {
     if (!existsSync(source)) {
       throw new Error(`[miod-prebuilds] ${slot} needs ${relative}, but ${source} is missing`)

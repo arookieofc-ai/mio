@@ -35,7 +35,8 @@ export type AntigravityAccountSelectionDeps = {
 export async function selectAntigravityAccount(
   deps: AntigravityAccountSelectionDeps,
   id: string,
-  switched?: AntigravityAccountSwitchedCallback
+  switched?: AntigravityAccountSwitchedCallback,
+  beforeWrite?: () => void
 ): Promise<AntigravityAccountState> {
   const { vault, current } = await deps.reconcile(id)
   const selected = vault.accounts.find((account) => account.id === id)
@@ -46,6 +47,10 @@ export async function selectAntigravityAccount(
   const previousNative = current
     ? (vault.accounts.find((account) => deps.matches(account, current))?.id ?? null)
     : null
+  if (beforeWrite && (!previousNative || previousNative !== previousSelected)) {
+    throw new Error('terminal_switch_login_changed')
+  }
+  beforeWrite?.()
   let reported = false
   const wrote = () => {
     reported = true
@@ -57,7 +62,7 @@ export async function selectAntigravityAccount(
   }
   const sw = openSwitchTracker(deps.launchRestore, id)
   const readback = await deps
-    .switchNative(selected, current, wrote, undefined, sw.onReadback)
+    .switchNative(selected, current, wrote, beforeWrite, sw.onReadback)
     .then((result) => result.readback)
     .catch((error: unknown) => {
       try {

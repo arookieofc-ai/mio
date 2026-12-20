@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { GitHubLabelColorDot } from '@/components/github/github-label-chip'
 import {
   MultiSelectList,
   SingleSelectList,
@@ -240,6 +241,12 @@ export function SectionPicker({
             'Filter labels...'
           )}
           emptyText={t('auto.components.github.PRFilterSections.de26e2eb06', 'No labels')}
+          renderOption={(opt) => (
+            <span className="flex min-w-0 items-center gap-2">
+              <GitHubLabelColorDot color={opt.color} />
+              <span className="truncate">{opt.primary}</span>
+            </span>
+          )}
           onChange={(next, selection) =>
             onSelect(
               selection ? { selection: { qualifier: 'labels', ...selection } } : { labels: next }

@@ -20,7 +20,6 @@ import type {
 } from '../../../../shared/rpc-contract/accounts/accounts-params'
 import { getManagedDataAccountService } from '../../../managed-data-accounts/service'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
-import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 import type {
   HostAccountSignInChannel,
   HostAccountSignInProvider,
@@ -47,6 +46,16 @@ import {
   type RuntimeAccountServices
 } from './runtime-account-snapshots'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
+import {
+  getCodexTerminalSwitchAccounts,
+  selectRuntimeAccountForTerminal
+} from './runtime-account-controller-terminal-selection'
+import { consumeRuntimeCodexResetCredit } from './runtime-account-controller-codex-reset-credit'
+import {
+  refreshRuntimeAccountsForMobile,
+  refreshRuntimeAccountsForMobileSubscriber
+} from './runtime-account-controller-mobile-refresh'
+import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
 
 export type {
   AccountsSnapshot,
@@ -116,6 +125,18 @@ export class RuntimeAccountController {
 
   getClaudeAccountsSnapshot(): ClaudeRateLimitAccountsState {
     return this.requireServices().claudeAccounts.listAccounts()
+  }
+
+  getCodexTerminalSwitchAccounts(): Promise<CodexRateLimitAccountsState> {
+    return getCodexTerminalSwitchAccounts(this.requireServices())
+  }
+
+  selectForTerminal(
+    provider: 'claude' | 'codex',
+    accountId: string,
+    current: () => boolean
+  ): Promise<void> {
+    return selectRuntimeAccountForTerminal(this.requireServices(), provider, accountId, current)
   }
 
   async getSnapshot(): Promise<AccountsSnapshot> {
@@ -190,21 +211,11 @@ export class RuntimeAccountController {
   }
 
   async refreshForMobile(): Promise<void> {
-    const { rateLimits } = this.requireServices()
-    await Promise.allSettled([
-      rateLimits.refresh(),
-      rateLimits.fetchInactiveClaudeAccountsOnOpen(),
-      rateLimits.fetchInactiveCodexAccountsOnOpen()
-    ])
+    return refreshRuntimeAccountsForMobile(this.requireServices())
   }
 
   async refreshForMobileSubscriber(): Promise<void> {
-    const { rateLimits } = this.requireServices()
-    await Promise.allSettled([
-      rateLimits.refreshIfStale(),
-      rateLimits.fetchInactiveClaudeAccountsOnOpen(),
-      rateLimits.fetchInactiveCodexAccountsOnOpen()
-    ])
+    return refreshRuntimeAccountsForMobileSubscriber(this.requireServices())
   }
 
   /** Desktop switches go through IPC and handle their own sessions; this path moves the others. */
@@ -234,25 +245,7 @@ export class RuntimeAccountController {
     idempotencyKey: string,
     expectedScope: CodexResetCreditExpectedScope
   ): Promise<CodexRateLimitResetRpcResult> {
-    const { claudeAccounts, codexAccounts } = this.requireServices()
-    const result = await codexAccounts.consumeRateLimitResetCredit(idempotencyKey, expectedScope)
-    // A phone replaces its whole snapshot with this one, so it keeps the OpenCode and Devin profiles.
-    const snapshot = {
-      ...readStreamDataAccountsSnapshot(),
-      claude: claudeAccounts.listAccounts(),
-      codex: result.codex,
-      rateLimits: result.rateLimits
-    }
-    if ('status' in result) {
-      return {
-        status: result.status,
-        retryDisposition: result.retryDisposition,
-        reason: result.reason,
-        scope: result.scope,
-        snapshot
-      }
-    }
-    return { outcome: result.outcome, scope: result.scope, snapshot }
+    return consumeRuntimeCodexResetCredit(this.requireServices(), idempotencyKey, expectedScope)
   }
 
   removeClaude(accountId: string): Promise<ClaudeRateLimitAccountsState> {
@@ -349,9 +342,5 @@ export class RuntimeAccountController {
       )
     }
     return this.services
-  }
-
-  getRateLimits(): RateLimitService {
-    return this.requireServices().rateLimits
   }
 }

@@ -48,7 +48,8 @@ export function NativeChatQueuedMessageList({
   const unitRef = useRef<HTMLSpanElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const moreRef = useRef<HTMLButtonElement>(null)
-  const { cards, pause } = controller
+  const { cards, pause, sendAll } = controller
+  const sendingAll = controller.queuePending === 'sendAll'
   const listId = useId()
   const [expanded, setExpanded] = useState(true)
   // The person unfolded a queue the dock had folded for room; that choice wins until the queue empties.
@@ -132,7 +133,7 @@ export function NativeChatQueuedMessageList({
     if (regionRef.current) {
       invalidateNativeChatDockFit(regionRef.current)
     }
-  }, [cards.length, editing, rowCap, userOpen, showAll, expanded])
+  }, [cards.length, editing, rowCap, userOpen, showAll, expanded, sendAll?.block, sendingAll])
   // Refocus only if focus stayed on the queue; an active prompt card takes priority over the composer.
   const refocusAfter = (action: Promise<unknown>): void =>
     refocusAfterQueueAction(action, queueRef.current ?? regionRef.current, focusComposer)
@@ -211,6 +212,9 @@ export function NativeChatQueuedMessageList({
               expanded={listShown}
               listId={listId}
               onToggle={toggle}
+              sendAll={
+                sendAll && { block: sendAll.block, onPress: () => refocusAfter(sendAll.send()) }
+              }
               onClearAll={() => refocusAfter(controller.clear())}
               onResume={() => refocusAfter(controller.resume())}
             />
@@ -239,7 +243,7 @@ export function NativeChatQueuedMessageList({
                 <NativeChatQueuedMessageRows
                   cards={shownCards}
                   allCards={cards}
-                  reorder={controller.editor ? undefined : controller.reorder}
+                  reorder={editing || sendingAll ? undefined : controller.reorder}
                   renderCard={(card, drag) => (
                     <NativeChatQueuedMessageCard
                       key={card.messageId}
@@ -266,7 +270,7 @@ export function NativeChatQueuedMessageList({
                           : undefined
                       }
                       editAttachTo={editAttachTo}
-                      editDisabled={controller.editor !== undefined}
+                      editDisabled={editing || sendingAll}
                     />
                   )}
                 />

@@ -7,7 +7,7 @@ import type { RuntimeBrowserClientPlacement } from '../../../../../../shared/bro
 
 export type BrowserClientPageMetadataSnapshot = Pick<
   BrowserClientPageMetadataParams,
-  'url' | 'title' | 'loading' | 'canGoBack' | 'canGoForward'
+  'url' | 'title' | 'httpStatus' | 'loading' | 'canGoBack' | 'canGoForward'
 >
 
 /** Main holds the host lease; the runtime accepts page traffic only on that connection. */

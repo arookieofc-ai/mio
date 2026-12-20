@@ -144,6 +144,14 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
     MioRuntimeWithGetStructuredAgentSessionCreateSupport['resolveStructuredAgentAccountHome']
   >
 
+  abstract resolveStructuredAgentSwitchAccountHome(
+    ...args: Parameters<
+      MioRuntimeWithGetStructuredAgentSessionCreateSupport['resolveStructuredAgentSwitchAccountHome']
+    >
+  ): ReturnType<
+    MioRuntimeWithGetStructuredAgentSessionCreateSupport['resolveStructuredAgentSwitchAccountHome']
+  >
+
   abstract resolveStructuredAgentLaunchAccountHome(
     ...args: Parameters<
       MioRuntimeWithGetStructuredAgentSessionCreateSupport['resolveStructuredAgentLaunchAccountHome']

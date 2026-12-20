@@ -8,7 +8,9 @@ import {
 
 const PANE = 'tab-1:11111111-1111-4111-8111-111111111111'
 // No HOME: agy there reads a login no saved account names, whatever the host's own is.
-const foreignSpawn = (): void => noteAgyTerminalAuthority(PANE, {}, ['HOME'])
+const foreignSpawn = (): void => {
+  noteAgyTerminalAuthority(PANE, {}, ['HOME'])
+}
 
 it("forgets a pane's answer when its terminal exits", async () => {
   foreignSpawn()

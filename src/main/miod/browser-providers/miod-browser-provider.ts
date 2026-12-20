@@ -27,6 +27,7 @@ export type MiodBrowserProvider = {
   factory: RuntimeBrowserCommandsFactory
   isAvailable(): boolean
   supportsGoogleCookieClear?(): boolean
+  getEngineDefaultProfileId?(): Promise<string | null>
   /** Live engine pages in a workspace, listed to clients with the session tabs. */
   listEngineSessionTabs?(worktreeId: string): readonly RuntimeMobileSessionBrowserTab[]
   stop(): Promise<void>
@@ -197,6 +198,7 @@ async function startElectronServeProvider(
   return {
     kind: 'electron',
     supportsGoogleCookieClear: () => processHandle.supportsGoogleCookieClear(),
+    getEngineDefaultProfileId: () => processHandle.getEngineDefaultProfileId(),
     listEngineSessionTabs: (worktreeId) => processHandle.sessionTabsForWorktree(worktreeId),
     factory: (host) => processHandle.createCommands(host),
     isAvailable: () => processHandle.isAvailable(),

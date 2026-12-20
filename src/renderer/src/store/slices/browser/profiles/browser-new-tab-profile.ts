@@ -5,7 +5,8 @@ import { findFirstIndexedWorktree } from '../../../../lib/workspace/ownership/wo
 import { getResourceExecutionHostIdForWorktree } from '../../../../lib/workspace/ownership/worktree-runtime-owner'
 import {
   getBrowserProfileHostId,
-  getDefaultBrowserProfileForHost
+  getDefaultBrowserProfileForHost,
+  hasSyncedDefaultBrowserProfile
 } from '../hosts/browser-host-state'
 import {
   selectFolderWorkspaces,
@@ -15,6 +16,7 @@ import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/w
 import {
   getRepoExecutionHostId,
   parseExecutionHostId,
+  toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
 import {
@@ -27,7 +29,8 @@ import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
 export function resolveNewBrowserTabProfile(
   state: AppState,
   worktreeId: string,
-  hostId: ExecutionHostId
+  hostId: ExecutionHostId,
+  hostDefault?: NewBrowserTabProfile
 ): NewBrowserTabProfile {
   const repoProfileId = getRepoBrowserProfileId(state, worktreeId, hostId)
   if (repoProfileId !== undefined) {
@@ -45,7 +48,23 @@ export function resolveNewBrowserTabProfile(
       managedProfileLabel(state, owner, worktreeId)
     )
   }
-  return { sessionProfileId: getDefaultBrowserProfileForHost(state, hostId) }
+  return hostDefault ?? { sessionProfileId: getDefaultBrowserProfileForHost(state, hostId) }
+}
+
+/** A synced runtime resolves an omitted profile at creation, even after another client changes it. */
+export function runtimeBrowserProfileOverride(
+  state: AppState,
+  worktreeId: string,
+  environmentId: string
+): string | undefined {
+  const hostId = toRuntimeExecutionHostId(environmentId)
+  const repoProfile = getRepoBrowserProfileId(state, worktreeId, hostId)
+  if (repoProfile !== undefined) {
+    return repoProfile ?? 'default'
+  }
+  return hasSyncedDefaultBrowserProfile(hostId)
+    ? undefined
+    : (getDefaultBrowserProfileForHost(state, hostId) ?? undefined)
 }
 
 /** The repo's own profile pick (null = Default), or undefined to follow the Browser setting. */

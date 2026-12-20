@@ -120,6 +120,8 @@ export type RuntimeMobileSessionBrowserTab = {
   url: string
   /** Current runtime initialization disposition; never saved or echoed by a renderer. */
   initializationState?: 'pending' | 'stopped'
+  /** Main-frame committed HTTP status code when live and > 0; old hosts omit it. */
+  httpStatus?: number
   loading: boolean
   canGoBack: boolean
   canGoForward: boolean

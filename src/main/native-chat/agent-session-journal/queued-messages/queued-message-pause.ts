@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import type { JournalQueueReadCard } from '../journal-domain-queue-reads'
 import { orchestrationMailNotice } from '../../../../shared/agent-session/journal/agent-session-message-source'
 import type * as journalTypes from '../../../../shared/agent-session/journal/agent-session-journal-types'
 // Derive pauses from journal state: failed turns, personal Stop, clear and reopen.
@@ -23,6 +25,24 @@ export type DerivedQueuePause = {
   mailRuns?: true
   /** The failed turn itself stopped at a usage limit. */
   usageLimit?: true
+}
+
+export function queueBatchRevision(
+  epoch: string,
+  rows: readonly JournalQueueReadCard[],
+  pauses: readonly DerivedQueuePause[]
+): string {
+  const members = rows
+    .filter((row) => row.state === 'waiting' || row.state === 'returned')
+    .map(({ messageId, position, rowRevision, holdReason }) => [
+      messageId,
+      position,
+      rowRevision,
+      holdReason
+    ])
+  return createHash('sha256')
+    .update(JSON.stringify([epoch, members, pauses]))
+    .digest('hex')
 }
 
 type QueueCard = {

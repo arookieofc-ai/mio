@@ -12,6 +12,7 @@ import {
   useRepoAssigneesBySlug
 } from '@/lib/work-items/github/useGitHubSlugMetadata'
 import {
+  buildLabelPickerOptions,
   focusPickerSearch,
   handlePickerDrillInKeyDown,
   type PickerOption
@@ -170,11 +171,11 @@ export default function PRFilterDropdowns({
   }, [authorLoginsAtOpen, authorLogins, meLabel, parsed.authors])
   const labelOpts = useMemo<PickerOption[]>(
     () =>
-      Array.from(
-        new Set([...(hasLabelMetadata ? labelsState.data : []), ...parsed.labels]),
-        (name) => ({ key: name, primary: name })
+      buildLabelPickerOptions(
+        Array.from(new Set([...(hasLabelMetadata ? labelsState.data : []), ...parsed.labels])),
+        labelsState.labelColors
       ),
-    [hasLabelMetadata, labelsState.data, parsed.labels]
+    [hasLabelMetadata, labelsState.data, labelsState.labelColors, parsed.labels]
   )
 
   const reviewer = getReviewer(parsed)

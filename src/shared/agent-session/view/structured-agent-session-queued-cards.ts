@@ -72,6 +72,7 @@ export type QueuedMessageCard = {
   from?: AgentMessageSource
   /** Typed by someone other than the host's owner, on their paired computer. */
   typedByOther?: OtherPersonTypist
+  targetsOtherAgent?: true
   interruptsTurn?: true
 }
 
@@ -126,13 +127,7 @@ export function projectQueuedMessageCards(
   const ordered = [...(queuedMessages ?? [])]
     .filter((message) => !session.steersInTranscript || !queuedMessageSteersIn(message, session))
     // Mio's own sends draw nothing in the chat, so they wait unseen; one on hold needs the person, so it shows.
-    .filter(
-      (message) =>
-        message.state === 'returned' ||
-        message.paused === true ||
-        session.queuePaused === true ||
-        !isMioNoticeSend(message.body)
-    )
+    .filter((message) => queuedMessageShowsAsCard(message, session.queuePaused === true))
     .sort((left, right) => left.position - right.position)
   // Establish semantic membership before handoff filtering, including during catch-up.
   const cards = ordered.map((message) => {
@@ -165,6 +160,9 @@ export function projectQueuedMessageCards(
         )
       },
       state: message.state,
+      ...(message.targetAgent && message.targetAgent !== session.chatAgent
+        ? { targetsOtherAgent: true as const }
+        : {}),
       hold,
       ...(resumeEligible ? { resumeEligible: true as const } : {}),
       ...(queuedMessageEditableText(message.body) === null ? { notEditable: true as const } : {}),
@@ -184,6 +182,21 @@ export function projectQueuedMessageCards(
     }
   })
   return cards.filter((card) => card.state === 'returned' || !handedOff.has(card.messageId))
+}
+
+export function queuedMessageShowsAsCard(
+  message: Pick<
+    AgentSessionQueuedMessage,
+    'state' | 'paused' | 'body' | 'unattended' | 'queuePaused'
+  >,
+  queuePaused: boolean
+): boolean {
+  return (
+    message.state === 'returned' ||
+    !!message.paused ||
+    (queuePaused && (!message.unattended || message.queuePaused === true)) ||
+    !isMioNoticeSend(message.body)
+  )
 }
 
 function isMioNoticeSend(body: AgentSessionQueuedMessage['body']): boolean {

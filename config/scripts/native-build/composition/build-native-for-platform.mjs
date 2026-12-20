@@ -13,6 +13,7 @@ if (process.platform === 'win32') {
 
 if (process.platform === 'linux') {
   runNodeScript('config/scripts/native-build/linux/build-wayland-clipboard.mjs')
+  runNodeScript('config/scripts/native-build/build-worktree-cow-clone.mjs')
   process.exit(0)
 }
 
@@ -29,7 +30,8 @@ if (process.env.MIO_REUSE_MACOS_NATIVE_HELPERS === '1') {
     'native/keyboard-layout-macos/.build/release/mio-keyboard-layout',
     'native/notification-status-macos/.build/release/mio-notification-status',
     'native/process-footprint-macos/.build/release/mio-process-footprint',
-    'native/socket-owner-macos/.build/release/mio-socket-owner'
+    'native/socket-owner-macos/.build/release/mio-socket-owner',
+    'native/worktree-cow-clone/.build/mio-worktree-cow-clone'
   ]
   if (cachedOutputs.every((rel) => existsSync(path.join(repoRoot, rel)))) {
     console.log('[native-build] reusing cached macOS native helpers')
@@ -65,7 +67,8 @@ const exitCodes = await Promise.all(
     'build:keyboard-layout-macos',
     'build:notification-status-macos',
     'build:process-footprint-macos',
-    'build:socket-owner-macos'
+    'build:socket-owner-macos',
+    'build:worktree-cow-clone'
   ].map((scriptName) => runPnpmScript(scriptName))
 )
 clearTimeout(forceTimer)

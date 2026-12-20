@@ -33,6 +33,8 @@ export type AcpStructuredChild = Pick<
   childStops?: AcpStructuredSession['childStops']
   unbindReadingControl?: () => void
   open: (signal: AbortSignal) => Promise<StructuredAgentSessionProviderOpenResult>
+  /** OpenCode 2.3.1+ background compaction setting applied at spawn (absent for kept reattaches). */
+  backgroundCompactionApplied?: boolean
   closing?: Promise<boolean>
   dispose: () => void
 }

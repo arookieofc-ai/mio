@@ -3,6 +3,7 @@ import type Database from '../../sqlite/sync-database'
 import type { AgentJournalRenderItem } from '../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalCursor } from '../../../shared/agent-session/journal/agent-session-journal-identity'
 import type {
+  JournalContinuationBoundary,
   JournalContinuationSpill,
   JournalContinuationContext,
   JournalContinuedPayload
@@ -64,7 +65,7 @@ type JournalContinuationPage = Omit<JournalContinuationContext, 'cursor'> & {
 }
 
 export type JournalContinuationRead =
-  | { kind: 'continuation-context' }
+  | { kind: 'continuation-context'; boundary?: JournalContinuationBoundary }
   | { kind: 'continuation-spill'; spill: JournalContinuationSpill }
 
 export type JournalContinuationReadResult =
@@ -77,7 +78,10 @@ export function readJournalDomainContinuation(
   operation: JournalContinuationRead
 ): JournalContinuationReadResult {
   return operation.kind === 'continuation-context'
-    ? { kind: 'continuation-context', context: readJournalDomainContinuationContext(db, target) }
+    ? {
+        kind: 'continuation-context',
+        context: readJournalDomainContinuationContext(db, target, operation.boundary)
+      }
     : spillJournalDomainContinuation(db, target, operation.spill)
 }
 
@@ -87,7 +91,8 @@ export function readJournalDomainContinuation(
  */
 function readJournalDomainContinuationContext(
   db: Database.Database,
-  target: { sessionId: string; epoch: string }
+  target: { sessionId: string; epoch: string },
+  boundary?: JournalContinuationBoundary
 ): JournalContinuationContext {
   const items: AgentJournalRenderItem[] = []
   const submissions: JournalContinuationContext['submissions'][number][] = []
@@ -100,6 +105,9 @@ function readJournalDomainContinuationContext(
       WHERE session_id=? AND epoch=? AND hidden=0 AND context_clear=1`)
       .get(target.sessionId, target.epoch)?.sequence ?? 0
   )
+  if (boundary) {
+    return readHandoffContext(db, target, cursor, clear, boundary)
+  }
   const read = (from?: JournalContinuationFrom) =>
     readJournalDomainContinuationPage(db, target, clear, from)
   let page = read()
@@ -114,6 +122,61 @@ function readJournalDomainContinuationContext(
     }
     page = read(page.next)
   }
+}
+
+// Read only accepted messages since the last clear. Queued and rejected sends are never instructions.
+function readHandoffContext(
+  db: Database.Database,
+  target: { sessionId: string; epoch: string },
+  cursor: AgentJournalCursor,
+  clear: number,
+  boundary: JournalContinuationBoundary
+): JournalContinuationContext {
+  const prefix = [target.sessionId, target.epoch] as const
+  const items: AgentJournalRenderItem[] = []
+  const submissions: JournalContinuationContext['submissions'][number][] = []
+  const context = { cursor, items, submissions, continued: [] }
+  if (boundary.checkConsumedAtOrAfterFence !== undefined) {
+    const accepted = db
+      .prepare(`SELECT 1 FROM journal_submission_attempts
+      WHERE session_id=? AND epoch=? AND current=1 AND dispatch_state='accepted'
+        AND accepted_sequence>? AND message_id<>? AND json_extract(payload_json,'$.fence')>=?
+      LIMIT 1`)
+      .get(...prefix, clear, boundary.excludeSubmission, boundary.checkConsumedAtOrAfterFence)
+    return { ...context, handoffAlreadyConsumed: !!accepted }
+  }
+  const where = `FROM journal_items AS i INDEXED BY journal_items_visible_position
+    LEFT JOIN journal_submission_attempts AS s
+      ON s.session_id=i.session_id AND s.epoch=i.epoch AND s.item_id=i.item_id AND s.current=1
+    WHERE i.session_id=? AND i.epoch=? AND i.hidden=0 AND i.sequence>? AND i.owner_fence<?
+      AND i.root=1 AND i.kind='message' AND i.message_role IN ('assistant','user')
+      AND json_type(i.payload_json,'$.body.command') IS NULL
+      AND (s.message_id IS NULL OR (s.dispatch_state='accepted' AND s.message_id<>?))
+    ORDER BY i.sequence DESC, i.sequence_index DESC, i.ordinal DESC`
+  const args = [...prefix, clear, boundary.beforeFence, boundary.excludeSubmission]
+  if (boundary.checkHistoryOnly) {
+    const has = db.prepare(`SELECT 1 ${where} LIMIT 1`).get(...args)
+    return { ...context, hasConversationHistory: !!has }
+  }
+  const read = db.prepare(`SELECT i.payload_json, i.output_blob, s.payload_json AS submission
+    ${where} LIMIT ?`)
+  let remaining = boundary.maxReplyBytes ?? 128 * 1024
+  for (const row of read.iterate(...args, boundary.maxScanRows ?? PAGE)) {
+    const item = readJournalStoredRow(db, prefix, row)
+    const bytes =
+      Buffer.byteLength(JSON.stringify(item)) + Buffer.byteLength(String(row.submission ?? ''))
+    if (bytes > remaining && items.length > 0) {
+      break
+    }
+    remaining -= bytes
+    items.push(item)
+    if (row.submission) {
+      submissions.push(JSON.parse(String(row.submission)))
+    }
+  }
+  items.reverse()
+  submissions.reverse()
+  return context
 }
 
 /** One query page of an export, in visible order and then the chat's sends. */

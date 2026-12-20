@@ -1,3 +1,4 @@
+import { writeOwedProviderSwitchDivider } from '../operations/structured-agent-session-provider-handoff'
 import { prWatchStorage } from '../../../github/pr-watch/pr-watch-storage-client'
 // Open and settle the crash boundary before any reader, command or child: damaged journals fail;
 // handed-over sends remain permanently unknown. Unhanded personal text becomes a paused card,
@@ -37,7 +38,8 @@ export type StructuredAgentSessionConversationOpenDeps = {
   store: Pick<
     AgentSessionRecordStore,
     'getConversation' | 'replacedRuntime' | 'usageLimitContinueCancelReceipt'
-  >
+  > &
+    Partial<Pick<AgentSessionRecordStore, 'getRecord'>>
   journalDatabase: JournalSqlDatabase
   logger: StructuredAgentSessionHostDeps['logger']
   agents?: Pick<StructuredAgentRegistry, 'registration'>
@@ -148,6 +150,10 @@ export async function openStructuredAgentSessionConversationJournal(
     await settleGoneGeneration(deps, record, journal)
   }
   try {
+    const switched = store?.getRecord?.(sessionId)
+    if (switched?.providerSwitchDivider) {
+      await writeOwedProviderSwitchDivider(journal, switched)
+    }
     // CI lines that landed while the chat was closed go in before any new turn can start.
     await deliverPendingPullRequestEvents({
       database: prWatchStorage(deps.journalDatabase),

@@ -5,7 +5,9 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
   MIOD_PROVIDER_EXEC_FILENAME,
-  MIOD_PROVIDER_EXEC_SLOT_FILE
+  MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_WORKTREE_COW_CLONE_FILENAME,
+  MIOD_WORKTREE_COW_CLONE_SLOT_FILE
 } from '../../../../src/shared/remote-runtime/miod-distribution/miod-artifacts.ts'
 
 const require = createRequire(import.meta.url)
@@ -32,11 +34,14 @@ export const COMPAT_SLOT_ADDONS = Object.freeze({
 export function findCompatAddonGaps(targetFilenames, compatSources) {
   return targetFilenames.filter(
     (file) =>
-      (file.endsWith('.node') || file === MIOD_PROVIDER_EXEC_FILENAME) && !compatSources.has(file)
+      (file.endsWith('.node') ||
+        file === MIOD_PROVIDER_EXEC_FILENAME ||
+        file === MIOD_WORKTREE_COW_CLONE_FILENAME) &&
+      !compatSources.has(file)
   )
 }
 
-/** Every POSIX slot carries the provider exec helper its server launches agent CLIs through. */
+/** Every POSIX slot carries native executables compiled by its own toolchain at its libc floor. */
 export function slotNeedsProviderExec(slot) {
   return !slot.startsWith('win32-')
 }
@@ -210,7 +215,9 @@ export function findSlotProblems(manifest, prebuildsDir, requiredSlots) {
     }
     const required = [
       ...(isCompatSlot(slot) ? Object.keys(COMPAT_SLOT_ADDONS) : []),
-      ...(slotNeedsProviderExec(slot) ? [MIOD_PROVIDER_EXEC_SLOT_FILE] : [])
+      ...(slotNeedsProviderExec(slot)
+        ? [MIOD_PROVIDER_EXEC_SLOT_FILE, MIOD_WORKTREE_COW_CLONE_SLOT_FILE]
+        : [])
     ]
     for (const file of required) {
       if (!Object.hasOwn(entry.files ?? {}, file)) {

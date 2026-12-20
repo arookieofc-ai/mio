@@ -1,18 +1,15 @@
 import type { AgentJournalBotMessageFields } from './agent-journal-bot-message-fields'
 import type { AgentJournalTypedBy } from './agent-journal-typed-by'
-import type { AgentSessionForkedFromMark } from '../conversation-naming/agent-session-fork-name'
 import type {
   AgentJournalApprovalMatchedAskRule,
   AgentJournalApprovalSubject
 } from './agent-session-journal-approval-subject'
 import type { AgentJournalCursor, AgentJournalItemIdentity } from './agent-session-journal-identity'
 import type { AgentJournalTurnScope } from './agent-session-journal-turn-scope'
-import type { AgentSessionProviderContextBoundary } from '../conversation-context/agent-session-provider-context'
 // Persist/republish plain JSON only. Append-only rows are upcast on read, never rewritten;
 // unreadable versions/kinds must refuse writes rather than be skipped or compacted away.
 
 import type { UnreadAgentSessionFailureFact } from '../failures/agent-session-failure'
-import type { AgentSessionFailureRowWords } from '../failures/agent-session-failure-words'
 import type { AgentSessionQuestionAnswer } from '../requests/prompts/agent-session-question-answer'
 import type { AgentJournalTurnOutcome } from '../../agent-status/lifecycle/agent-turn-outcome'
 import type { NativeChatToolMetadata } from '../../native-chat/tools/native-chat-tool-identity'
@@ -21,6 +18,12 @@ import type { NativeChatBlock, NativeChatRole } from '../../native-chat/native-c
 import type { AgentMessageSource } from './agent-session-message-source'
 import type { AgentSessionExecutionOptions } from '../options/protocol/agent-session-execution-options'
 import type { AgentJournalMioCardItem } from '../../agent-journal-mio-card-items'
+import type {
+  AgentJournalPlainStatusItem,
+  AgentJournalStatusItem
+} from './agent-session-journal-status-item'
+
+export type { AgentJournalPlainStatusItem, AgentJournalStatusItem }
 export type {
   AgentJournalAgentHandoffItem,
   AgentJournalAgentStartItem
@@ -282,45 +285,6 @@ export type AgentJournalThreadGoal = {
 export type AgentJournalThreadGoalState =
   | { state: 'set'; goal: AgentJournalThreadGoal }
   | { state: 'cleared' }
-
-type AgentJournalStatusItemFields = {
-  kind: 'status'
-  /** Optional display hints; unknown values retain the ordinary text fallback. */
-  presentation?: string
-  contextClear?: AgentSessionProviderContextBoundary
-  tone?: string
-  /** Legacy carrier of a turn record: written by hosts before v3, and published
-   *  to clients that predate the `turn` item. New code reads turns through
-   *  `readAgentJournalTurn`, never this field. */
-  turnLifecycle?: AgentJournalTurnLifecycle
-  /** Additive fallback for provider traffic this host cannot model yet. Older
-   *  clients still render `text`; newer clients expose the bounded frame. */
-  providerFrame?: {
-    provider: string
-    kind: string
-    payload: AgentJournalBoundedPayload
-  }
-  /** Present on thread-goal transitions; absent on rows from older hosts. */
-  threadGoal?: AgentJournalThreadGoalState
-  /** On the row about a reply Mio's own stop cut off: why Mio stopped. Its cause is open (a newer
-   *  host may name one this build does not know), so read it with `readAgentSessionMioStop`. */
-  mioStop?: { cause: string }
-  /** On the derived "Forked from" row: the chat this one was forked from. */
-  forkedFrom?: AgentSessionForkedFromMark
-}
-
-/** A status row that reports no failure; its text is its writer's own. */
-export type AgentJournalPlainStatusItem = AgentJournalStatusItemFields & {
-  text: string
-  failure?: undefined
-}
-
-export type AgentJournalStatusItem =
-  | AgentJournalPlainStatusItem
-  | (AgentJournalStatusItemFields &
-      /** A row that reports a failure: what failed, typed, beside the sentence older clients print,
-       *  both from `agentSessionFailureWords`. Absent on rows from older hosts. */
-      AgentSessionFailureRowWords)
 
 /** The durable record of one root turn. `running` exposes cancellation while
  *  the provider can still accept it; the item is revised to a terminal state,

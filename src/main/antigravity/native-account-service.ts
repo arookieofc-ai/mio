@@ -164,9 +164,12 @@ export class AntigravityAccountService {
    *  with the selection it replaced (read in this serialized step, so each sees its own). */
   selectAccount(
     id: string,
-    switched?: AntigravityAccountSwitchedCallback
+    switched?: AntigravityAccountSwitchedCallback,
+    beforeWrite?: () => void
   ): Promise<AntigravityAccountState> {
-    return this.serialize(() => selectAntigravityAccount(this.selectionDeps(), id, switched))
+    return this.serialize(() =>
+      selectAntigravityAccount(this.selectionDeps(), id, switched, beforeWrite)
+    )
   }
 
   removeAccount(id: string): Promise<AntigravityAccountState> {

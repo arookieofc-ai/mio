@@ -18,7 +18,7 @@ import { BotAvatar } from './BotAvatar'
 import { FOLD_TOGGLE_CLASS } from './BotChatRowControls'
 import { botRowLineAge, BotRowLineView } from './BotRowActivityLine'
 import { BotRowMenuFooter, BotRowMenuItems } from './BotRowContextMenu'
-import { BotSidebarRow } from './BotSidebarRow'
+import { BotSidebarRow, type BotSidebarRowSelection } from './BotSidebarRow'
 import { revealBotHome } from './BotHoverNeedsYou'
 import { BotHoverDetails, useBotRowDetails } from './BotHoverDetails'
 import { usageLimitStopTip } from './BotUsageLimitMark'
@@ -45,6 +45,7 @@ type BotRowProps = {
   dragHandle?: boolean
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
+  selection?: BotSidebarRowSelection
 }
 
 export function BotRow({
@@ -55,7 +56,8 @@ export function BotRow({
   fold = null,
   dragHandle = false,
   beginRename = false,
-  onBeginRenameConsumed
+  onBeginRenameConsumed,
+  selection
 }: BotRowProps): React.JSX.Element {
   const t = useTranslate()
   const details = useBotRowDetails(bot, home)
@@ -79,6 +81,7 @@ export function BotRow({
   }
   return (
     <BotSidebarRow
+      entryKey={purposeKey}
       avatar={<BotAvatar bot={bot} className="size-8 rounded-md text-sm" />}
       name={bot.name}
       workspaceId={workspaceId}
@@ -147,6 +150,7 @@ export function BotRow({
       )}
       menuItems={<BotRowMenuItems bot={bot} home={home} offline={offline} />}
       menuFooter={<BotRowMenuFooter bot={bot} offline={offline} />}
+      selection={selection}
     />
   )
 }
@@ -160,10 +164,12 @@ export function openBotFromSidebar(bot: Bot, onOpened: () => void): boolean {
   return true
 }
 
-export function openBotHomePanelFromSidebar(bot: Bot, onOpened: () => void): void {
-  if (openBotFromSidebar(bot, onOpened)) {
-    revealBotHome()
+export function openBotHomePanelFromSidebar(bot: Bot, onOpened: () => void): boolean {
+  if (!openBotFromSidebar(bot, onOpened)) {
+    return false
   }
+  revealBotHome()
+  return true
 }
 
 /** A paired server's bot: a glyph on its second line, the server's name in its tooltip, so the

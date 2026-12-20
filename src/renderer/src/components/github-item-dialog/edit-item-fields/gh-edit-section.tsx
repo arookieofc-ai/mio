@@ -8,6 +8,7 @@ import {
   useRepoAssigneesBySlug
 } from '@/lib/work-items/github/useGitHubSlugMetadata'
 import { githubRepoIdentityKey } from '../../../../../shared/github/repositories/repository-identity-key'
+import { resolveGitHubLabelColor } from '../../../../../shared/github/work-items/label-colors'
 import { getGitHubRepoRoutingTarget } from '@/lib/work-items/github/github-source-runtime-context'
 import {
   getTaskPageGitHubDuplicateCandidates,
@@ -279,6 +280,7 @@ function GHEditSectionItem({
       runGHEditLabelToggle({
         item,
         label,
+        labelColor: resolveGitHubLabelColor(label, repoLabels.labelColors, item.labelColors),
         localLabels,
         itemNumber: item.number,
         itemRepoId: item.repoId,
@@ -298,6 +300,7 @@ function GHEditSectionItem({
     },
     [
       item,
+      repoLabels.labelColors,
       localLabels,
       repoPath,
       sourceContext,
@@ -400,7 +403,7 @@ function GHEditSectionItem({
   }
 
   if (layout !== 'horizontal') {
-    return <GHEditSectionMetadata {...layoutProps} layout={layout} />
+    return <GHEditSectionMetadata {...layoutProps} layout={layout} labelColors={item.labelColors} />
   }
 
   return (

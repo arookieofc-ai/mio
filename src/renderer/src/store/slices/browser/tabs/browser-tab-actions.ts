@@ -263,7 +263,7 @@ export function createBrowserTabActions(
             worktreeId,
             environmentId: runtimeEnvironmentId,
             url,
-            profileId
+            profileId: profileId ?? 'default'
           })
         } catch (error) {
           console.warn(

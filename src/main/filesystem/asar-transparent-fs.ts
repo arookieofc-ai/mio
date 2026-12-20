@@ -43,8 +43,11 @@ export const rm: typeof nodeFs.promises.rm = (path, options) =>
   nativeFs().promises.rm(path, options)
 export const readdir = (path: string): Promise<string[]> => nativeFs().promises.readdir(path)
 export const unlink = (path: string): Promise<void> => nativeFs().promises.unlink(path)
+export const rename = (oldPath: string, newPath: string): Promise<void> =>
+  nativeFs().promises.rename(oldPath, newPath)
 export const rmdir = (path: string): Promise<void> => nativeFs().promises.rmdir(path)
 export const lstat = (path: string): Promise<nodeFs.Stats> => nativeFs().lstat(path)
+export const realpath = (path: string): Promise<string> => nativeFs().realpath(path)
 export const lstatBigInt = (path: string) => nativeFs().promises.lstat(path, { bigint: true })
 export const readUtf8File = (path: string): Promise<string> =>
   nativeFs().promises.readFile(path, 'utf8')

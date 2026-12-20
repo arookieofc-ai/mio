@@ -41,6 +41,7 @@ import type {
   GitHubWorkItemDetails,
   ListWorkItemsResult
 } from '../../../github/work-items/work-item-types'
+import type { GitHubLabelListItem } from '../../../github/work-items/label-colors'
 import type {
   GitHubCreateIssueResult,
   GitHubIssueUpdate
@@ -140,7 +141,8 @@ export type GithubWorkItemApi = {
     repoId?: string
     sourceContext?: TaskSourceContext | null
     ownerRepo?: GitHubOwnerRepo
-  }) => Promise<string[]>
+    includeColors?: boolean
+  }) => Promise<GitHubLabelListItem[]>
   listAssignableUsers: (args: {
     expectedGhAccount?: GhAccountBinding | null
     repoPath: string

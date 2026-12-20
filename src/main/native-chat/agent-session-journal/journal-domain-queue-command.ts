@@ -137,6 +137,8 @@ export function applyJournalDomainQueueCommand(
         consumedAs: null,
         queuedAt: cursor,
         ...(options ? { options } : {}),
+        ...(input.optionsAgent ? { optionsAgent: input.optionsAgent } : {}),
+        ...(input.targetSelection ? { targetSelection: input.targetSelection } : {}),
         ...(input.deliveryMode !== undefined ? { deliveryMode: input.deliveryMode } : {}),
         ...(input.unattended !== undefined ? { unattended: input.unattended } : {})
       }
@@ -230,9 +232,9 @@ export function applyJournalDomainQueueCommand(
       if (
         prior?.card.state === 'waiting' &&
         !prior.card.body.command &&
-        prior.card.deliveryMode !== 'steer'
+        (prior.card.deliveryMode !== 'steer' || prior.card.holdReason !== null)
       ) {
-        changes = [{ prior, card: { ...prior.card, deliveryMode: 'steer' } }]
+        changes = [{ prior, card: { ...prior.card, deliveryMode: 'steer', holdReason: null } }]
       }
       result = { kind: 'queue-steer', card: changes[0]?.card ?? prior?.card ?? null }
       break

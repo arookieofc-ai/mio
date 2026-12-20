@@ -1,3 +1,4 @@
+import type { QueuedTargetResult } from '../operations/structured-agent-session-queued-target-commit'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { UnsentSendHold } from '../../agent-session-journal/queued-messages/journal-unsent-send-hold'
@@ -23,6 +24,11 @@ import type {
 } from '../host/structured-agent-session-host-types'
 
 export type StructuredAgentSessionDeliveryLoopDeps = {
+  prepareTarget?: (
+    sessionId: string,
+    submission: AgentJournalSubmission
+  ) => Promise<QueuedTargetResult>
+  clearProviderHandoff?: (sessionId: string, expectedSwitchFence: number | null) => Promise<void>
   startFlights?: Pick<StructuredAgentSessionStartFlights, 'get'>
   activityChanged?: (sessionId: string) => void
   deliveryOrder: StructuredAgentSessionDeliveryOrder
@@ -77,6 +83,14 @@ export type StructuredAgentSessionDeliveryLoopDeps = {
   acquireAborts: Pick<StructuredAgentSessionAcquireAborts, 'begin'>
   recordRanOptions?: StructuredAgentSessionRanRecorder
   turnContext?: StructuredAgentSessionTurnContext | undefined
+}
+
+export async function prepareQueuedTarget(
+  prepareTarget: StructuredAgentSessionDeliveryLoopDeps['prepareTarget'],
+  sessionId: string,
+  submission: AgentJournalSubmission
+): Promise<QueuedTargetResult> {
+  return (await prepareTarget?.(sessionId, submission)) ?? 'ready'
 }
 
 export type LaunchToolsRefresh = 'due' | 'not-due' | 'pending'

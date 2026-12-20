@@ -4,13 +4,16 @@ import type {
   StructuredAgentSessionHostSession
 } from '../host/structured-agent-session-host-types'
 import { structuredAgentSessionConversationFence } from '../host/structured-agent-session-provider-child'
-import { captureHostStructuredAgentSessionWork } from '../observations/structured-agent-session-read-work'
 import { StructuredAgentSessionQueuedMessageDrain } from './structured-agent-session-queued-messages'
 import {
   deleteQueuedStructuredAgentMessage,
   resumeStructuredAgentQueue,
   sendQueuedStructuredAgentMessage
 } from './structured-agent-session-queued-mutations'
+import {
+  captureQueuedLiveSelection,
+  sendAllQueuedStructuredAgentMessages
+} from './structured-agent-session-queue-batch'
 import { deferredStructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 import {
   holdQueuedStructuredAgentMessageEdit,
@@ -31,6 +34,15 @@ export function wireStructuredAgentSessionQueuedMessages(
   },
   context: () => StructuredAgentSessionMutationContext
 ) {
+  const keptAgentPending = async (sessionId: string) => {
+    const record = context().deps.store.getRecord(sessionId)
+    const local = record?.location.executionHostId === LOCAL_EXECUTION_HOST_ID
+    return (
+      !!record &&
+      providerRelayMayKeepChat(record.provider, local) &&
+      (await providerRelayRunLiveness(record)) !== 'gone'
+    )
+  }
   const drain = new StructuredAgentSessionQueuedMessageDrain({
     sessions,
     assertQueuedMessageAllowed: (sessionId, messageId) =>
@@ -40,45 +52,13 @@ export function wireStructuredAgentSessionQueuedMessages(
     conversationFence: (sessionId) =>
       structuredAgentSessionConversationFence(context().deps.store, sessionId),
     wakeDelivery: (sessionId) => context().wakeDelivery(sessionId),
-    keptAgentPending: async (sessionId) => {
-      const record = context().deps.store.getRecord(sessionId)
-      const local = record?.location.executionHostId === LOCAL_EXECUTION_HOST_ID
-      if (!record || !providerRelayMayKeepChat(record.provider, local)) {
-        return false
-      }
-      // Kept or not yet known: either way a queued card waits for the run it may belong to.
-      return (await providerRelayRunLiveness(record)) !== 'gone'
-    },
+    keptAgentPending,
     captureSelection: async (sessionId, journal) => {
       const ctx = context()
       const stopping = await ctx.readStopping(sessionId)
-      const child = sessions.get(sessionId)?.child
       const record = ctx.deps.store.getRecord(sessionId)
       return {
-        authority: captureHostStructuredAgentSessionWork(
-          { store: ctx.deps.store, sessions },
-          sessionId,
-          journal
-        ),
-        child: child
-          ? {
-              fence: child.fence,
-              acquisitionGeneration: child.generation,
-              ready: child.phase === 'ready',
-              closing: !!child.close,
-              stopping
-            }
-          : null,
-        steering:
-          record?.provider !== 'codex'
-            ? { kind: 'other' }
-            : child
-              ? (ctx.deps.adapter.captureMessageSteeringInputs?.({
-                  sessionId,
-                  fence: child.fence,
-                  acquisitionGeneration: child.generation
-                }) ?? { kind: 'codex-unavailable' })
-              : { kind: 'codex-unavailable' },
+        ...captureQueuedLiveSelection(ctx, sessionId, journal, stopping, record?.provider),
         // A provider that takes input mid-turn only by cancelling its prompt gets mail after the turn.
         mailJoinsTurn:
           !record ||
@@ -160,6 +140,10 @@ export function wireStructuredAgentSessionQueuedMessages(
       caller: StructuredAgentSessionCaller,
       params: Parameters<typeof sendQueuedStructuredAgentMessage>[2]
     ) => sendQueuedStructuredAgentMessage(context(), caller, params),
+    queuedMessagesSendAll: (
+      caller: StructuredAgentSessionCaller,
+      params: Parameters<typeof sendAllQueuedStructuredAgentMessages>[2]
+    ) => sendAllQueuedStructuredAgentMessages(context(), caller, params, keptAgentPending),
     queuedMessageDelete: (
       caller: StructuredAgentSessionCaller,
       params: Parameters<typeof deleteQueuedStructuredAgentMessage>[2]

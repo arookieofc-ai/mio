@@ -70,6 +70,7 @@ export type OwnedMobileTerminalCreateOptions = {
   launchConfig?: SleepingAgentLaunchConfig
   appliedSessionOptions?: TerminalCreateOptions['appliedSessionOptions']
   resumeProviderSession?: AgentProviderSessionMetadata
+  accountRestart?: () => boolean
   resumeOrigin?: 'saved'
   spawnIntent?: SpawnIntent
   launchRuntime?: AgentLaunchRuntime

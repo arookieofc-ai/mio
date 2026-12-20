@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::browser_cookie_import::{clear_default_cookies, import_cookies_from_file};
@@ -33,19 +33,32 @@ pub struct BrowserSessionProfile {
     pub partition: String,
     pub label: String,
     pub source: Option<BrowserSessionProfileSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<ManagedProfileOwner>,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ManagedProfileOwner {
+    Repo { id: String },
+    Worktree { id: String },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PersistedBrowserSessionState {
     #[serde(default)]
     profiles: Vec<BrowserSessionProfile>,
+    #[serde(default)]
+    default_profile_id: Option<String>,
+    #[serde(skip)]
+    default_source: Option<BrowserSessionProfileSource>,
 }
 
 #[derive(Debug)]
 pub struct BrowserSessionState {
     metadata_path: Option<PathBuf>,
-    profiles: Mutex<Vec<BrowserSessionProfile>>,
+    state: Mutex<PersistedBrowserSessionState>,
 }
 
 impl BrowserSessionState {
@@ -60,90 +73,153 @@ impl BrowserSessionState {
 
     pub fn new(metadata_path: Option<PathBuf>) -> Self {
         Self {
-            profiles: Mutex::new(load_profiles(metadata_path.as_deref())),
+            state: Mutex::new(load_state(metadata_path.as_deref())),
             metadata_path,
         }
     }
 
-    fn snapshot(&self) -> Vec<BrowserSessionProfile> {
-        self.profiles
+    fn snapshot(&self) -> PersistedBrowserSessionState {
+        self.state
             .lock()
-            .map(|profiles| profiles.clone())
-            .unwrap_or_else(|_| vec![default_profile()])
+            .unwrap_or_else(|err| err.into_inner())
+            .clone()
     }
 
-    fn persist(&self, profiles: &[BrowserSessionProfile]) {
-        let Some(path) = self.metadata_path.as_ref() else {
-            return;
+    // Commit profiles and their default together, and publish only after the rename succeeds.
+    fn update<T>(
+        &self,
+        change: impl FnOnce(&mut PersistedBrowserSessionState) -> Option<T>,
+    ) -> std::io::Result<Option<T>> {
+        let mut current = self.state.lock().unwrap_or_else(|err| err.into_inner());
+        let mut next = current.clone();
+        let Some(result) = change(&mut next) else {
+            return Ok(None);
         };
-        let Some(parent) = path.parent() else {
-            return;
-        };
-        if fs::create_dir_all(parent).is_err() {
-            return;
+        if *current == next {
+            return Ok(Some(result));
         }
-        let state = PersistedBrowserSessionState {
-            profiles: profiles
-                .iter()
-                .filter(|profile| profile.id != "default")
-                .cloned()
-                .collect(),
-        };
-        let Ok(contents) = serde_json::to_vec_pretty(&state) else {
-            return;
-        };
-        let temporary_path = path.with_extension("json.tmp");
-        if fs::write(&temporary_path, contents).is_ok() {
-            let _ = fs::rename(&temporary_path, path);
+        if let Some(path) = self.metadata_path.as_ref() {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let temporary_path = path.with_extension("json.tmp");
+            fs::write(
+                &temporary_path,
+                serde_json::to_vec_pretty(&next).map_err(std::io::Error::other)?,
+            )?;
+            fs::rename(temporary_path, path)?;
         }
+        *current = next;
+        Ok(Some(result))
+    }
+
+    fn listing(&self) -> PersistedBrowserSessionState {
+        let mut snapshot = self.snapshot();
+        let mut builtin = default_profile();
+        builtin.source = snapshot.default_source.take();
+        snapshot.profiles.insert(0, builtin);
+        snapshot
     }
 
     pub fn list(&self) -> Vec<BrowserSessionProfile> {
-        self.snapshot()
+        self.listing().profiles
     }
 
     pub fn create(&self, scope: String, label: String) -> Option<BrowserSessionProfile> {
+        self.create_profile(scope, label, None)
+    }
+
+    fn create_profile(
+        &self,
+        scope: String,
+        label: String,
+        owner: Option<ManagedProfileOwner>,
+    ) -> Option<BrowserSessionProfile> {
         if scope != "isolated" && scope != "imported" {
             return None;
         }
         let label = label.trim();
+        let label = if owner.is_some() && label.len() > 200 {
+            let mut limit = 200;
+            while !label.is_char_boundary(limit) {
+                limit -= 1;
+            }
+            &label[..limit]
+        } else {
+            label
+        };
         if label.is_empty() || label.len() > 200 {
             return None;
         }
-        let id = new_profile_id();
-        let profile = BrowserSessionProfile {
-            id: id.clone(),
-            scope,
-            partition: format!("{SESSION_PARTITION_PREFIX}{id}"),
-            label: label.to_owned(),
-            source: None,
-        };
-        let Ok(mut profiles) = self.profiles.lock() else {
-            return None;
-        };
-        profiles.push(profile.clone());
-        self.persist(&profiles);
-        Some(profile)
+        self.update(|state| {
+            if owner.is_some() {
+                if let Some(existing) = state.profiles.iter().find(|profile| profile.owner == owner)
+                {
+                    return Some(existing.clone());
+                }
+            }
+            let id = new_profile_id();
+            let profile = BrowserSessionProfile {
+                partition: format!("{SESSION_PARTITION_PREFIX}{id}"),
+                id,
+                scope,
+                label: label.to_owned(),
+                source: None,
+                owner,
+            };
+            state.profiles.push(profile.clone());
+            Some(profile)
+        })
+        .ok()
+        .flatten()
     }
 
     pub fn delete(&self, profile_id: &str) -> bool {
-        if profile_id == "default" {
-            return false;
-        }
-        let Ok(mut profiles) = self.profiles.lock() else {
-            return false;
-        };
-        let original_len = profiles.len();
-        profiles.retain(|profile| profile.id != profile_id);
-        if profiles.len() == original_len {
-            return false;
-        }
-        self.persist(&profiles);
-        true
+        self.update(|state| {
+            let index = state
+                .profiles
+                .iter()
+                .position(|profile| profile.id == profile_id)?;
+            state.profiles.remove(index);
+            if state.default_profile_id.as_deref() == Some(profile_id) {
+                state.default_profile_id = None;
+            }
+            Some(())
+        })
+        .ok()
+        .flatten()
+        .is_some()
+    }
+
+    pub fn default_profile_id(&self) -> Option<String> {
+        self.state
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .default_profile_id
+            .clone()
+    }
+
+    pub fn set_default_profile(
+        &self,
+        profile_id: Option<&str>,
+    ) -> std::io::Result<Option<BrowserSessionProfile>> {
+        self.update(|state| {
+            let id = profile_id.filter(|id| *id != "default");
+            let profile = match id {
+                Some(id) => state
+                    .profiles
+                    .iter()
+                    .find(|profile| profile.id == id)?
+                    .clone(),
+                None => default_profile(),
+            };
+            state.default_profile_id = id.map(str::to_owned);
+            Some(profile)
+        })
     }
 
     pub fn resolve_partition(&self, profile_id: Option<&str>) -> String {
-        let profiles = self.snapshot();
+        let profiles = self.list();
         profile_id
             .and_then(|id| profiles.iter().find(|profile| profile.id == id))
             .map(|profile| profile.partition.clone())
@@ -151,22 +227,31 @@ impl BrowserSessionState {
     }
 
     pub fn profile_partition(&self, profile_id: &str) -> Option<String> {
-        self.snapshot()
+        self.list()
             .into_iter()
             .find(|profile| profile.id == profile_id)
             .map(|profile| profile.partition)
     }
 
     pub fn update_source(&self, profile_id: &str, source: BrowserSessionProfileSource) -> bool {
-        let Ok(mut profiles) = self.profiles.lock() else {
-            return false;
-        };
-        let Some(profile) = profiles.iter_mut().find(|profile| profile.id == profile_id) else {
-            return false;
-        };
-        profile.source = Some(source);
-        self.persist(&profiles);
-        true
+        if profile_id == "default" {
+            self.state
+                .lock()
+                .unwrap_or_else(|err| err.into_inner())
+                .default_source = Some(source);
+            return true;
+        }
+        self.update(|state| {
+            let profile = state
+                .profiles
+                .iter_mut()
+                .find(|profile| profile.id == profile_id)?;
+            profile.source = Some(source);
+            Some(())
+        })
+        .ok()
+        .flatten()
+        .is_some()
     }
 }
 
@@ -177,19 +262,20 @@ fn default_profile() -> BrowserSessionProfile {
         partition: DEFAULT_PARTITION.to_owned(),
         label: "Default".to_owned(),
         source: None,
+        owner: None,
     }
 }
 
-fn load_profiles(path: Option<&std::path::Path>) -> Vec<BrowserSessionProfile> {
-    let mut profiles = vec![default_profile()];
+fn load_state(path: Option<&std::path::Path>) -> PersistedBrowserSessionState {
+    let mut profiles = Vec::<BrowserSessionProfile>::new();
     let Some(path) = path else {
-        return profiles;
+        return PersistedBrowserSessionState::default();
     };
     let Ok(contents) = fs::read(path) else {
-        return profiles;
+        return PersistedBrowserSessionState::default();
     };
     let Ok(state) = serde_json::from_slice::<PersistedBrowserSessionState>(&contents) else {
-        return profiles;
+        return PersistedBrowserSessionState::default();
     };
     for profile in state.profiles {
         if profile.id != "default"
@@ -200,7 +286,14 @@ fn load_profiles(path: Option<&std::path::Path>) -> Vec<BrowserSessionProfile> {
             profiles.push(profile);
         }
     }
-    profiles
+    let default_profile_id = state
+        .default_profile_id
+        .filter(|id| profiles.iter().any(|profile| profile.id == *id));
+    PersistedBrowserSessionState {
+        profiles,
+        default_profile_id,
+        default_source: None,
+    }
 }
 
 fn new_profile_id() -> String {
@@ -210,6 +303,89 @@ fn new_profile_id() -> String {
         .unwrap_or_default();
     let counter = NEXT_PROFILE_ID.fetch_add(1, Ordering::Relaxed);
     format!("{timestamp:032x}-{counter:016x}")
+}
+
+// Desktop CLI requests use the same state and serialized writes as native Settings.
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+pub enum DesktopProfileRequest {
+    #[serde(rename = "mio_desktop_browser_profile_request")]
+    Request {
+        id: String,
+        request: ProfileOperation,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "method", content = "params")]
+pub enum ProfileOperation {
+    #[serde(rename = "browserProfileList")]
+    List,
+    #[serde(rename = "browserProfileCreate")]
+    Create(BrowserSessionCreateArgs),
+    #[serde(rename = "browserProfileEnsureManaged")]
+    EnsureManaged {
+        owner: ManagedProfileOwner,
+        label: String,
+    },
+    #[serde(rename = "browserProfileDelete")]
+    Delete(BrowserSessionProfileIdArgs),
+    #[serde(rename = "browserProfileSetDefault")]
+    SetDefault(BrowserSessionResolveArgs),
+}
+
+impl DesktopProfileRequest {
+    pub fn parse(line: &[u8]) -> Option<Self> {
+        serde_json::from_slice(line).ok()
+    }
+
+    pub fn reply(self, app: &AppHandle) -> Vec<u8> {
+        use serde_json::json;
+        let Self::Request { id, request } = self;
+        let state = app.state::<BrowserSessionState>();
+        let (result, changed) = match request {
+            ProfileOperation::List => (json!(state.listing()), false),
+            ProfileOperation::EnsureManaged { owner, label } => {
+                let profile = state.create_profile("isolated".to_owned(), label, Some(owner));
+                (json!({ "profile": profile }), profile.is_some())
+            }
+            ProfileOperation::Create(args) => {
+                let profile = state.create(args.scope, args.label);
+                (json!({ "profile": profile }), profile.is_some())
+            }
+            ProfileOperation::Delete(args) => {
+                let deleted = state.delete(&args.profile_id);
+                (
+                    json!({ "deleted": deleted, "profileId": args.profile_id }),
+                    deleted,
+                )
+            }
+            ProfileOperation::SetDefault(args) => {
+                match state.set_default_profile(args.profile_id.as_deref()) {
+                    Ok(Some(profile)) => (
+                        json!({
+                            "defaultProfileId": (profile.id != "default").then_some(&profile.id),
+                            "profileId": profile.id,
+                            "profileLabel": profile.label,
+                        }),
+                        true,
+                    ),
+                    Ok(None) => (json!({ "error": "invalid_argument" }), false),
+                    Err(_) => (json!({ "error": "browser_error" }), false),
+                }
+            }
+        };
+        if changed {
+            let _ = app.emit_to("main", "browser:session-profiles-changed", ());
+        }
+        let mut frame = json!({
+            "type": "mio_desktop_browser_profile_reply", "id": id, "result": result
+        })
+        .to_string()
+        .into_bytes();
+        frame.push(b'\n');
+        frame
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -266,6 +442,34 @@ pub fn mio_browser_session_delete_profile(
     args: BrowserSessionProfileIdArgs,
 ) -> bool {
     state.delete(&args.profile_id)
+}
+
+#[tauri::command]
+pub fn mio_browser_session_get_default_profile(
+    state: State<BrowserSessionState>,
+) -> Option<String> {
+    state.default_profile_id()
+}
+
+#[tauri::command]
+pub fn mio_browser_session_set_default_profile(
+    state: State<BrowserSessionState>,
+    args: BrowserSessionResolveArgs,
+) -> Result<Option<BrowserSessionProfile>, String> {
+    state
+        .set_default_profile(args.profile_id.as_deref())
+        .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+pub fn mio_browser_session_ensure_managed_profile(
+    state: State<BrowserSessionState>,
+    owner: ManagedProfileOwner,
+    label: String,
+) -> Result<BrowserSessionProfile, String> {
+    state
+        .create_profile("isolated".to_owned(), label, Some(owner))
+        .ok_or_else(|| "Could not save the managed browser profile".to_owned())
 }
 
 #[tauri::command]
@@ -425,6 +629,75 @@ mod tests {
         let reloaded = BrowserSessionState::new(Some(path.clone()));
         assert_eq!(reloaded.list().len(), 2);
         assert_eq!(reloaded.list()[1], profile);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn upgrades_legacy_profiles_and_reuses_the_managed_workspace_profile() {
+        let path = temporary_metadata_path();
+        fs::write(&path, br#"{"profiles":[{"id":"work","scope":"isolated","partition":"persist:mio-browser-session-work","source":null,"label":"Work"}]}"#).unwrap();
+        let state = BrowserSessionState::new(Some(path.clone()));
+        assert_eq!(state.default_profile_id(), None);
+        state.set_default_profile(Some("work")).unwrap().unwrap();
+        let owner = super::ManagedProfileOwner::Worktree {
+            id: "repo::path".to_owned(),
+        };
+        let managed = state
+            .create_profile(
+                "isolated".to_owned(),
+                "Workspace".to_owned(),
+                Some(owner.clone()),
+            )
+            .unwrap();
+        let reloaded = BrowserSessionState::new(Some(path.clone()));
+        assert_eq!(reloaded.default_profile_id().as_deref(), Some("work"));
+        assert_eq!(
+            reloaded
+                .create_profile("isolated".to_owned(), "Renamed".to_owned(), Some(owner))
+                .unwrap()
+                .id,
+            managed.id
+        );
+        assert_eq!(reloaded.list().len(), 3);
+        let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn persists_default_profile_and_clears_it_when_deleted() {
+        let path = temporary_metadata_path();
+        let state = BrowserSessionState::new(Some(path.clone()));
+        let profile = state
+            .create("isolated".to_owned(), "Work".to_owned())
+            .expect("profile should be created");
+        assert_eq!(
+            state.set_default_profile(Some(&profile.id)).unwrap(),
+            Some(profile.clone())
+        );
+        assert!(state
+            .set_default_profile(Some("missing"))
+            .unwrap()
+            .is_none());
+        assert_eq!(state.default_profile_id(), Some(profile.id.clone()));
+
+        let reloaded = BrowserSessionState::new(Some(path.clone()));
+        assert_eq!(reloaded.default_profile_id(), Some(profile.id.clone()));
+        assert!(reloaded
+            .set_default_profile(Some("default"))
+            .unwrap()
+            .is_some());
+        assert_eq!(
+            BrowserSessionState::new(Some(path.clone())).default_profile_id(),
+            None
+        );
+        reloaded
+            .set_default_profile(Some(&profile.id))
+            .unwrap()
+            .unwrap();
+        assert!(reloaded.delete(&profile.id));
+        assert_eq!(reloaded.default_profile_id(), None);
+
+        let cleared = BrowserSessionState::new(Some(path.clone()));
+        assert_eq!(cleared.default_profile_id(), None);
         let _ = fs::remove_file(path);
     }
 

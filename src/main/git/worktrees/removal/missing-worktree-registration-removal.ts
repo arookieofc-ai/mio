@@ -18,6 +18,7 @@ import {
   createLockedWorktreeRemovalError
 } from '../../../../shared/worktree/removal/removal'
 import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
+import { translateWslOutputPath } from '../../command-runner/host-routing/wsl-path-translation'
 import { getLocalWorktreePathAccess } from '../../../workspaces/removal/local-worktree-filesystem'
 import { isWorktreePathMissing } from '../../../workspaces/removal/worktree-removal-safety'
 import { listWorktreesStrict } from '../catalog/worktree-listing'
@@ -36,7 +37,13 @@ export function buildWorktreeAdminOptions(
     wslRepo,
     adminOptions: {
       ...(wslDistro ? { wslDistro } : {}),
-      ...(options.signal ? { signal: options.signal } : {})
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(wslDistro
+        ? {
+            translateGuestPath: (linuxPath: string) =>
+              translateWslOutputPath(linuxPath, repoPath, options)
+          }
+        : {})
     }
   }
 }

@@ -17,6 +17,7 @@ import {
 import {
   PreflightAgentRefresh,
   PreflightAgentDetection,
+  PreflightAgentModels,
   PreflightProjectAgentDetection,
   PreflightCheck,
   PreflightDetectRemoteAgents,
@@ -43,6 +44,13 @@ export const PREFLIGHT_METHODS = [
     permission: 'workspace',
     params: PreflightAgentDetection,
     handler: (params, { runtime }) => listInstalledWorkspaceAgents(runtime, params)
+  }),
+  defineMethod({
+    name: 'preflight.agentModels',
+    permission: 'workspace',
+    params: PreflightAgentModels,
+    handler: async (params, ctx) =>
+      (await import('./workspace-agent-models')).readWorkspaceAgentModels(params, ctx)
   }),
   defineMethod({
     name: 'preflight.check',

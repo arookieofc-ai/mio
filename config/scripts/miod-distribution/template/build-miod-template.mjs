@@ -16,6 +16,8 @@ import {
   MIOD_NODE_RUNTIME_MARKER_FILENAME,
   MIOD_PROVIDER_EXEC_FILENAME,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_WORKTREE_COW_CLONE_FILENAME,
+  MIOD_WORKTREE_COW_CLONE_SLOT_FILE,
   MIOD_SERVER_TARGET_FILENAME,
   MIOD_TEMPLATE_MANIFEST_FILENAME,
   MIOD_TEMPLATE_TARGETS_DIR,
@@ -144,6 +146,10 @@ function stageCompatTarget(outputDir, compat, basePackageDir) {
     [
       MIOD_PROVIDER_EXEC_FILENAME,
       join(MIOD_PREBUILDS_DIR, compat, ...MIOD_PROVIDER_EXEC_SLOT_FILE.split('/'))
+    ],
+    [
+      MIOD_WORKTREE_COW_CLONE_FILENAME,
+      join(MIOD_PREBUILDS_DIR, compat, ...MIOD_WORKTREE_COW_CLONE_SLOT_FILE.split('/'))
     ]
   ])
   // Why fatal: the base binary would pass every check here and fail only on a compat host.

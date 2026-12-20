@@ -37,7 +37,33 @@ export type QueuedMessageRow = {
    *  it. Null on cards from builds before it was recorded, which read as queued before any Stop. */
   queuedAt: AgentJournalCursor | null
   options?: AgentSessionExecutionOptions
+  optionsAgent?: string
+  targetSelection?: {
+    agent: string
+    options?: AgentSessionExecutionOptions
+    permissionMode?: string
+  }
   deliveryMode?: 'queue' | 'steer'
   /** Absent only on rows admitted before the single-list format. */
   unattended?: boolean
+}
+
+/** Legacy cards predate provider switching. Never send their choices to a different provider. */
+export function queuedCardTurnOptions(
+  card: Pick<QueuedMessageRow, 'options' | 'optionsAgent' | 'targetSelection'>,
+  chat: { provider?: string; providerSwitchedAtFence?: number } | null
+): AgentSessionExecutionOptions | undefined {
+  if (card.targetSelection !== undefined) {
+    if (
+      card.targetSelection.agent !== chat?.provider ||
+      card.targetSelection.permissionMode !== undefined
+    ) {
+      return undefined
+    }
+    return card.targetSelection.options
+  }
+  if (card.optionsAgent !== undefined) {
+    return chat?.provider === card.optionsAgent ? card.options : undefined
+  }
+  return chat?.providerSwitchedAtFence === undefined ? card.options : undefined
 }

@@ -31,6 +31,8 @@ import {
   readClaudeFastModeFacts,
   observeClaudeSettingsEffort
 } from '../launch/claude-structured-session-options'
+import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
+import { syncClaudeBackgroundCompaction } from '../launch/claude-background-compaction'
 import { claudeExecutionObservations } from '../turns/claude-structured-execution-observations'
 import {
   claudeExitForReport,
@@ -220,6 +222,8 @@ export async function openClaudeSession(input: {
   diagnose: (diagnostic: ClaudeAuthDiagnostic) => void
   onLateRefusal: (error: Error) => void
   report: (event: ClaudeStartupReport) => void
+  backgroundCompaction?: () => boolean
+  logger?: StructuredAgentSessionLogger
 }): Promise<ClaudeOpenFacts> {
   const { session } = input
   const initialized = await input.facts
@@ -277,6 +281,13 @@ async function settleClaudeStartupSettings(
       session.autoDisabled,
       readClaudeSettingsAutoDisabled(settings)
     )
+    void syncClaudeBackgroundCompaction({
+      session,
+      backgroundCompaction: input.backgroundCompaction,
+      settings,
+      timeoutMs: initialized.requestTimeoutMs,
+      logger: input.logger
+    })
   }
   if (!input.isCurrent() || token.pending || session.settingsObservation !== token) {
     return

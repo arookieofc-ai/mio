@@ -46,6 +46,7 @@ export function GHEditSectionHorizontal({
       {status}
       <GHEditSectionLabelsPill
         localLabels={localLabels}
+        labelColors={item.labelColors}
         repoLabels={repoLabels}
         repositoryLabelsUrl={repositoryLabelsUrl}
         isPending={isLabelsPending}
