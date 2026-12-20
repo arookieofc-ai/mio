@@ -18,7 +18,10 @@ import {
   localGenerationLaneKey,
   setLocalGenerationCancelToken
 } from './source-control-generation-lanes'
-import { SOURCE_CONTROL_GENERATION_TIMEOUT_MS } from './source-control-generation-limits'
+import {
+  MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES,
+  SOURCE_CONTROL_GENERATION_TIMEOUT_MS
+} from './source-control-generation-limits'
 import { createBoundedAgentOutput } from './source-control-output-decoder'
 import { attachLocalProcessListeners } from './source-control-local-process-listeners'
 import type {
@@ -134,6 +137,7 @@ export function runLocalSourceControlPlan(
       let terminal = false
       let terminationComplete: Promise<void> | null = null
       let detachChildListeners = (): void => {}
+      let detachTerminationListeners = (): void => {}
       const active = (): boolean =>
         !settled && !terminal && !stop.signal.aborted && Date.now() < deadline
       const startTermination = (): void => {
@@ -180,7 +184,7 @@ export function runLocalSourceControlPlan(
         })
       }, timeoutMs)
       const onOutputLimit = (): void => {
-        if (settled) {
+        if (settled || outputLimitExceeded) {
           return
         }
         outputLimitExceeded = true
@@ -188,10 +192,23 @@ export function runLocalSourceControlPlan(
       }
       const stdout = input.stdout ?? createBoundedAgentOutput(onOutputLimit)
       const stderr = createBoundedAgentOutput(onOutputLimit)
-      const onStdoutData = (chunk: Buffer): void => (settled ? undefined : stdout.write(chunk))
-      const onStderrData = (chunk: Buffer): void => (settled ? undefined : stderr.write(chunk))
+      let outputBytes = 0
+      const writeOutput = (chunk: Buffer, output: { write(chunk: Buffer): void }): void => {
+        if (settled || outputLimitExceeded) {
+          return
+        }
+        if (outputBytes + chunk.byteLength > MAX_SOURCE_CONTROL_AGENT_OUTPUT_BYTES) {
+          onOutputLimit()
+          return
+        }
+        outputBytes += chunk.byteLength
+        output.write(chunk)
+      }
+      const onStdoutData = (chunk: Buffer): void => writeOutput(chunk, stdout)
+      const onStderrData = (chunk: Buffer): void => writeOutput(chunk, stderr)
       const onError = (error: Error): void => {
         if (!child.pid) {
+          detachTerminationListeners()
           markProcessClosed()
         } else if (!terminal && child.exitCode == null && child.signalCode == null) {
           startTermination()
@@ -212,7 +229,7 @@ export function runLocalSourceControlPlan(
       const onClose = (code: number | null): void => {
         terminal = true
         stop.abort()
-        child.off?.('close', onClose)
+        detachTerminationListeners()
         markClosedAfterTermination()
         if (canceledByUser) {
           finalize(CANCELED_GENERATION_RESULT)
@@ -237,7 +254,7 @@ export function runLocalSourceControlPlan(
           })
         )
       }
-      detachChildListeners = attachLocalProcessListeners({
+      const listenerCleanup = attachLocalProcessListeners({
         child,
         guest,
         active,
@@ -258,6 +275,12 @@ export function runLocalSourceControlPlan(
         },
         markProcessClosed
       })
+      detachChildListeners = listenerCleanup
+      detachTerminationListeners = listenerCleanup.detachTerminationListeners
+      if (input.signal?.aborted) {
+        cancel()
+        return
+      }
       try {
         if (!guest) {
           child.stdin?.end(plan.stdinPayload ?? undefined)

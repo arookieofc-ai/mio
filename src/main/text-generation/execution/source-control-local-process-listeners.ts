@@ -23,7 +23,13 @@ type AttachLocalProcessListenersInput = {
   markProcessClosed: () => void
 }
 
-export function attachLocalProcessListeners(input: AttachLocalProcessListenersInput): () => void {
+type LocalProcessListenerCleanup = (() => void) & {
+  detachTerminationListeners: () => void
+}
+
+export function attachLocalProcessListeners(
+  input: AttachLocalProcessListenersInput
+): LocalProcessListenerCleanup {
   const {
     child,
     guest,
@@ -85,13 +91,20 @@ export function attachLocalProcessListeners(input: AttachLocalProcessListenersIn
   child.on('close', onClose)
   child.on('exit', onExit)
 
-  return () => {
-    child.stdout?.off?.('data', onStdoutData)
-    child.stderr?.off?.('data', guest ? onGuestStderrData : onStderrData)
-    child.stdin?.off?.('error', onStdinError)
-    child.stdin?.off?.('close', onStdinClose)
-    child.off?.('error', onError)
-    child.off?.('close', onClose)
-    child.off?.('exit', onExit)
-  }
+  const detach: LocalProcessListenerCleanup = Object.assign(
+    () => {
+      child.stdout?.off?.('data', onStdoutData)
+      child.stderr?.off?.('data', guest ? onGuestStderrData : onStderrData)
+      child.stdin?.off?.('error', onStdinError)
+      child.stdin?.off?.('close', onStdinClose)
+      child.off?.('error', onError)
+    },
+    {
+      detachTerminationListeners: () => {
+        child.off?.('close', onClose)
+        child.off?.('exit', onExit)
+      }
+    }
+  )
+  return detach
 }

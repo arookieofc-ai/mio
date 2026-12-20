@@ -119,7 +119,13 @@ export function compareKnowledgeGraphs(
   }
   for (const node of before.nodes.values()) {
     if (!after.nodes.has(node.id) && inPage(nodes, 'removed')) {
-      items.push({ kind: 'nodes', change: 'removed', name: node.name, type: node.type })
+      items.push({
+        kind: 'nodes',
+        change: 'removed',
+        id: node.id,
+        name: node.name,
+        type: node.type
+      })
     }
   }
   compareEdges(before.edges, after.edges, (old, next) => {
@@ -134,8 +140,8 @@ export function compareKnowledgeGraphs(
       change,
       type,
       name: graph.nodes.get(source)!.name,
-      id: after.nodes.get(source)?.id,
-      target: { name: graph.nodes.get(target)!.name, id: after.nodes.get(target)?.id },
+      id: graph.nodes.get(source)!.id,
+      target: { name: graph.nodes.get(target)!.name, id: graph.nodes.get(target)!.id },
       fields: old && next ? changes(old, next) : undefined
     })
   })

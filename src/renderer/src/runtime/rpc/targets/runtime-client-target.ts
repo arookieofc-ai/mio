@@ -1,5 +1,6 @@
 import {
   LOCAL_EXECUTION_HOST_ID,
+  isUnresolvedOwnerHostId,
   parseRoutableExecutionHostId,
   toRuntimeExecutionHostId,
   type ExecutionHostId
@@ -63,6 +64,22 @@ export function runtimeRpcTargetForAuthorityKey(
     return { kind: 'environment', environmentId: authority.endpoint.environmentId }
   }
   return authority.at === 'local' ? { kind: 'local' } : null
+}
+
+export type RuntimeRpcTargetUnavailableReason = 'direct-ssh' | 'nested-ssh' | 'unresolved-owner'
+
+/** Explain why an authority has no renderer RPC route when the transport contract cannot represent it. */
+export function runtimeRpcTargetUnavailableReasonForAuthorityKey(
+  hostId: ExecutionHostId | HostAuthorityKey | null | undefined
+): RuntimeRpcTargetUnavailableReason | null {
+  if (isUnresolvedOwnerHostId(hostId)) {
+    return 'unresolved-owner'
+  }
+  const authority = parseHostAuthorityKey(hostId)
+  if (!authority || authority.at === LOCAL_EXECUTION_HOST_ID) {
+    return null
+  }
+  return authority.endpoint.kind === 'environment' ? 'nested-ssh' : 'direct-ssh'
 }
 
 /**

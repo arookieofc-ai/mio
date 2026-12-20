@@ -12,6 +12,7 @@ import {
 } from '../files/chat-scratch-file-root'
 import type { RuntimeStore } from './runtime-store-contract'
 import type { ResolvedWorktree } from '../workspaces/catalog/runtime-worktree-path-identity'
+import type { ResolvedRuntimeFileTarget } from '../files/file-target'
 import type { Repo } from '../../../shared/repository/repo-types'
 import type { RuntimeRepoSelector } from '../workspaces/catalog/runtime-repo-selector'
 import type { LayoutApplyReply } from '../../../shared/workspace-layout/workspace-layout-command-types'
@@ -37,10 +38,7 @@ export abstract class MioRuntimeWithFileCommands extends MioRuntimeWithPreserved
     options?: { force?: boolean }
   ): Set<string>
   abstract notifyMobileSessionTabsChanged(worktreeId: string): void
-  abstract resolveRuntimeFileTarget(worktreeSelector: string): Promise<{
-    worktree: ResolvedWorktree
-    executionHostId: ExecutionHostId
-  }>
+  abstract resolveRuntimeFileTarget(worktreeSelector: string): Promise<ResolvedRuntimeFileTarget>
   protected abstract floatingWorkspaceToResolvedWorktree(path: string): ResolvedWorktree
   protected abstract resolveKnownWorkspaceFileTarget(
     absolutePath: string,

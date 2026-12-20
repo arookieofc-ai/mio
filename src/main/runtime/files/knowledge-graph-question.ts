@@ -64,7 +64,7 @@ export async function askKnowledgeGraph(
       return { answer: '', sources: [] }
     }
     const cwd = target.directory
-    const wslDistro = wslDistroForCommand(cwd) ?? undefined
+    const wslDistro = target.wslDistro ?? wslDistroForCommand(cwd) ?? undefined
     const account = await waitForPromiseWithSignal(
       prepareTextGenerationAccountEnv(
         agent,

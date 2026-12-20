@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   Background,
   Handle,
@@ -113,6 +113,13 @@ function knowledgeCanvasTopologyRevision(canvas: KnowledgeCanvas) {
   return parts.join('|')
 }
 
+export function pruneKnowledgeGraphPositions(
+  positions: ReadonlyMap<string, XYPosition>,
+  currentNodeIds: ReadonlySet<string>
+) {
+  return new Map([...positions].filter(([nodeId]) => currentNodeIds.has(nodeId)))
+}
+
 function CanvasFlow({
   canvas,
   selected,
@@ -122,19 +129,24 @@ function CanvasFlow({
 }: Props & { topologyRevision: string }) {
   const t = useTranslate()
   const instance = useId()
-  const sceneCache = useRef<{
-    revision: string
-    scene: ReturnType<typeof layoutArchitecture>
-  } | null>(null)
-  if (sceneCache.current?.revision !== topologyRevision) {
-    sceneCache.current = {
-      revision: topologyRevision,
-      scene: layoutArchitecture({ modules: canvas.nodes, dependencies: canvas.edges })
-    }
-  }
-  const scene = sceneCache.current.scene
-  const positions = useRef(new Map<string, XYPosition>())
-  const [, renderPositions] = useState(0)
+  const scene = useMemo(
+    () => layoutArchitecture({ modules: canvas.nodes, dependencies: canvas.edges }),
+    [canvas.edges, canvas.nodes]
+  )
+  const [positions, setPositions] = useState<Map<string, XYPosition>>(() => new Map())
+  const currentNodeIds = useMemo(() => new Set(canvas.nodes.map((node) => node.id)), [canvas.nodes])
+  const visiblePositions = useMemo(
+    () => pruneKnowledgeGraphPositions(positions, currentNodeIds),
+    [currentNodeIds, positions]
+  )
+  useEffect(() => {
+    // Release positions for nodes removed from the current graph topology.
+    // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- pruning is required to bound retained graph state.
+    setPositions((previous) => {
+      const pruned = pruneKnowledgeGraphPositions(previous, currentNodeIds)
+      return pruned.size === previous.size ? previous : pruned
+    })
+  }, [currentNodeIds, topologyRevision])
   const paths = useArchitectureRoutes(scene)
   const options = useMemo(() => ({ maxZoom: 1, padding: architectureViewPadding(scene) }), [scene])
   const nodes: Card[] = canvas.nodes.map((node) => {
@@ -142,7 +154,7 @@ function CanvasFlow({
     return {
       id: node.id,
       type: 'knowledge',
-      position: positions.current.get(node.id) ?? { x, y },
+      position: visiblePositions.get(node.id) ?? { x, y },
       width,
       height,
       zIndex: 2,
@@ -159,7 +171,7 @@ function CanvasFlow({
         ? 'var(--chart-1)'
         : 'var(--muted-foreground)'
     const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }
-    const path = positions.current.size ? undefined : paths?.[index]
+    const path = visiblePositions.size ? undefined : paths?.[index]
     return {
       id: String(index),
       source: from,
@@ -202,17 +214,17 @@ function CanvasFlow({
       elementsSelectable={false}
       deleteKeyCode={null}
       onNodesChange={(changes) => {
-        let changed = false
-        for (const change of changes) {
-          if (change.type === 'position' && change.position) {
-            const { id, position } = change
-            positions.current.set(id, position)
-            changed = true
+        setPositions((previous) => {
+          let changed = false
+          const next = new Map(previous)
+          for (const change of changes) {
+            if (change.type === 'position' && change.position) {
+              next.set(change.id, change.position)
+              changed = true
+            }
           }
-        }
-        if (changed) {
-          renderPositions((value) => value + 1)
-        }
+          return changed ? next : previous
+        })
       }}
     >
       <Background color="var(--muted-foreground)" gap={20} size={1} style={{ opacity: 0.28 }} />

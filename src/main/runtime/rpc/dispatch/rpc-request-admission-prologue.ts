@@ -25,6 +25,7 @@ import {
 } from '../orchestration/callers/orchestration-session-caller'
 import { admitOrchestrationPeerCall } from '../orchestration/callers/orchestration-peer-caller'
 import { waitForRestoredWorkerCallerIdentity } from '../orchestration/callers/worker-caller-identity-restore-wait'
+import { denyMobileProjectAdmission } from '../server/runtime-rpc-mobile-project-methods'
 
 type RpcRequestAdmissionDeps = {
   runtime: MioRuntimeService
@@ -51,6 +52,15 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
     return reject(
       errorResponse(rawRequest.id, meta, 'method_not_found', `Unknown method: ${rawRequest.method}`)
     )
+  }
+  if (options?.clientKind === 'mobile') {
+    const mobileProjectAdmissionDenial = denyMobileProjectAdmission(
+      rawRequest.method,
+      runtime.getStatus().capabilities
+    )
+    if (mobileProjectAdmissionDenial) {
+      return reject(errorResponse(rawRequest.id, meta, 'forbidden', mobileProjectAdmissionDenial))
+    }
   }
   const sourceFence = runtimeSourceFence(rawRequest, meta)
   if (sourceFence) {

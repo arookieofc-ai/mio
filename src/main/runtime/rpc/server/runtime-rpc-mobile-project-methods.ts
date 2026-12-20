@@ -1,4 +1,15 @@
+import { MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/protocol/mobile-runtime-capabilities'
+
 /** Projects, groups and folder workspaces on the host the phone names; spread into the execution-host routes. */
+export const MOBILE_PROJECT_ADMISSION_RPC_METHODS = [
+  'repo.add',
+  'repo.checkCloneTarget',
+  'repo.clone',
+  'repo.create',
+  'repo.defaultCreateParent',
+  'folderWorkspace.create'
+] as const
+
 export const MOBILE_PROJECT_RPC_METHODS = [
   // A folder row's Delete removes the Mio workspace on its host, as desktop's Remove Workspace does.
   'folderWorkspace.delete',
@@ -23,12 +34,22 @@ export const MOBILE_PROJECT_RPC_METHODS = [
   'repo.sparsePresets',
   'repo.update',
   // Add project from the phone (mobile.project-admission.v1): the host's own add, clone and create rules.
-  'repo.add',
-  'repo.checkCloneTarget',
-  'repo.clone',
-  'repo.create',
-  'repo.defaultCreateParent',
-  // A group's folder workspace; also admits agent.launch's create-folder-workspace target
-  // (agent-launch-target-authorization.ts). The host checks the group's setup trust itself.
-  'folderWorkspace.create'
+  ...MOBILE_PROJECT_ADMISSION_RPC_METHODS
 ] as const
+
+const MOBILE_PROJECT_ADMISSION_RPC_METHOD_SET = new Set<string>(
+  MOBILE_PROJECT_ADMISSION_RPC_METHODS
+)
+
+export function denyMobileProjectAdmission(
+  methodName: string,
+  hostCapabilities: readonly string[] | undefined
+): string | null {
+  if (
+    !MOBILE_PROJECT_ADMISSION_RPC_METHOD_SET.has(methodName) ||
+    hostCapabilities?.includes(MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY) === true
+  ) {
+    return null
+  }
+  return `Method '${methodName}' requires the '${MOBILE_PROJECT_ADMISSION_RUNTIME_CAPABILITY}' runtime capability`
+}

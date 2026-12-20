@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ArrowLeft, Network } from 'lucide-react'
 import { toast } from 'sonner'
 import { isFolderRepo } from '../../../../shared/repository/repo-kind'
@@ -21,7 +21,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useFocusedChatTurnDiffs } from '@/store/native-chat/chat-turn-diffs-focus'
-import { useWorktreeRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
+import { useWorktreeRuntimeTargetStatus } from '@/runtime/rpc/targets/use-worktree-runtime-target'
 import {
   getRuntimeEnvironmentRevision,
   onRuntimeEnvironmentRevisionsPublished
@@ -55,7 +55,7 @@ export default function ArchitecturePage() {
   const close = useAppStore((state) => state.closeArchitecturePage)
   const worktree = useActiveWorktree()
   const repo = useActiveRepo()
-  const target = useWorktreeRuntimeTarget(worktree?.id)
+  const { target, unavailableReason } = useWorktreeRuntimeTargetStatus(worktree?.id)
   const allWorktrees = useAllWorktrees()
   const detectedWorktreesByRepo = useAppStore(selectDetectedWorktreesByRepo)
   const folderWorkspaces = useAppStore(selectFolderWorkspaces)
@@ -197,12 +197,22 @@ export default function ArchitecturePage() {
           {t('architecture.title', 'Project architecture')}
         </h1>
         <p className="px-4 text-center text-muted-foreground">
-          {!worktree || isFloatingWorkspaceId(worktree.id)
-            ? t('architecture.select', 'Select a project or folder workspace in the sidebar.')
-            : t(
-                'architecture.host',
-                'Open a local project or connect a paired Mio host to analyze this workspace.'
-              )}
+          {unavailableReason === 'direct-ssh' || unavailableReason === 'nested-ssh'
+            ? t(
+                'architecture.sshUnavailable',
+                'Project architecture is unavailable for SSH workspaces because the current runtime transport cannot run architecture analysis there.'
+              )
+            : unavailableReason === 'unresolved-owner'
+              ? t(
+                  'architecture.ownerUnavailable',
+                  'Project architecture is waiting for a verified workspace host. Refresh the workspace and try again.'
+                )
+              : !worktree || isFloatingWorkspaceId(worktree.id)
+                ? t('architecture.select', 'Select a project or folder workspace in the sidebar.')
+                : t(
+                    'architecture.host',
+                    'Open a local project or connect a paired Mio host to analyze this workspace.'
+                  )}
         </p>
         <Button size="sm" variant="outline" onClick={close}>
           <ArrowLeft />
@@ -275,6 +285,14 @@ function ArchitectureWorkspacePanel({
   const generation = useArchitectureSnapshot(workspace, changes)
   const { snapshot, history, error } = generation
   const viewKey = `${snapshot?.created}-${changes.selection.key}-${changes.selection.turn}`
+  const mainRef = useRef<HTMLElement>(null)
+  const previousSection = useRef(section)
+  useEffect(() => {
+    if (previousSection.current !== section) {
+      previousSection.current = section
+      mainRef.current?.focus({ preventScroll: true })
+    }
+  }, [section])
   function open(source: ArchitectureSource) {
     const file = resolveRuntimePath(scanRoot, source.path)
     const context = { worktreeId, root: worktreePath, target }
@@ -292,8 +310,10 @@ function ArchitectureWorkspacePanel({
   }
   return (
     <main
+      ref={mainRef}
+      tabIndex={-1}
       aria-labelledby="architecture-page-title"
-      className="scrollbar-sleek @container/arch flex size-full min-h-0 min-w-0 flex-col overflow-auto bg-background text-foreground"
+      className="scrollbar-sleek @container/arch flex size-full min-h-0 min-w-0 flex-col overflow-auto bg-background text-foreground outline-none"
     >
       <ArchitectureToolbar
         name={workspace.name}

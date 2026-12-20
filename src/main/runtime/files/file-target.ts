@@ -5,6 +5,7 @@ import {
 } from './paths/runtime-relative-paths'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { GitWorktreeInfo, Worktree } from '../../../shared/worktree/types'
+import type { LocalProjectWorktreeGitOptions } from '../../workspaces/execution-host/project-runtime-git-options'
 import {
   ExecutionHostNotDispatchableError,
   resolveFilesystemRouteForHost
@@ -23,6 +24,12 @@ export type ResolvedRuntimeFileTarget = {
   worktree: ResolvedRuntimeFileWorktree
   /** Required resolved host: optional connectionId once collapsed runtime/unresolved into local (#11163). */
   executionHostId: ExecutionHostId
+  /** Explicit local WSL runtime for commands whose cwd is a Windows drive path. */
+  wslDistro?: string
+  /** Git routing options for local worktrees. */
+  localGitOptions?: LocalProjectWorktreeGitOptions
+  /** Folder workspaces have a filesystem path but no Git repository to inspect. */
+  isFolderWorkspace?: boolean
 }
 
 export type RuntimeFileExplorerPath = {

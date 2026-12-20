@@ -116,7 +116,7 @@ export const PROJECT_ARCHITECTURE_METHODS = [
         const result = await runGenerationRequest({
           params: { agentId: params.agent, model: spec.defaultModelId, usesMioDefaultModel: true },
           prompt: architecturePrompt(params.language),
-          target: { kind: 'local', cwd, laneId },
+          target: { kind: 'local', cwd, laneId, wslDistro: target.wslDistro },
           operation: 'architecture',
           spawnAgent: spawnSourceControlAgent,
           shouldExecute: () => !signal?.aborted

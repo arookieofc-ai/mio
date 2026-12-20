@@ -14,6 +14,7 @@ import { compareGraphBaseline } from './knowledge-graph-baseline'
 import {
   queryKnowledgeGraph,
   resolveGraphGenerationDirectory,
+  resolveGraphGenerationTarget,
   type GraphHost
 } from './architecture-knowledge-graph'
 
@@ -98,6 +99,22 @@ it('rejects a scan directory linked to another authorized workspace for both rea
   )
 })
 
+it('preserves the resolved runtime metadata for graph generation', async () => {
+  host.resolveRuntimeFileTarget = async () => ({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: graph generation only needs the resolved path.
+    worktree: { id: 'project', path: root } as ResolvedRuntimeFileWorktree,
+    executionHostId: LOCAL_EXECUTION_HOST_ID,
+    wslDistro: 'Ubuntu-22.04',
+    localGitOptions: { wslDistro: 'Ubuntu-22.04' }
+  })
+
+  await expect(resolveGraphGenerationTarget(host, { worktree })).resolves.toMatchObject({
+    directory: root,
+    wslDistro: 'Ubuntu-22.04',
+    localGitOptions: { wslDistro: 'Ubuntu-22.04' }
+  })
+})
+
 it('keeps a validated baseline per scan directory and rejects a save after the graph changes', async () => {
   const scanRoot = join(root, 'app')
   const file = join(scanRoot, '.ua', 'knowledge-graph.json')
@@ -123,4 +140,50 @@ it('keeps a validated baseline per scan directory and rejects a save after the g
   await mkdir(join(root, '.ua'))
   await writeFile(join(root, '.ua', 'knowledge-graph.json'), graph('first'))
   await expect(compareGraphBaseline(host, { worktree, digest: first.digest })).resolves.toBeNull()
+})
+
+it('does not publish a stale baseline when the graph changes before publication', async () => {
+  const scanRoot = join(root, 'app')
+  const file = join(scanRoot, '.ua', 'knowledge-graph.json')
+  await mkdir(join(scanRoot, '.ua'), { recursive: true })
+  await writeFile(file, graph('baseline'))
+  const baseline = await queryKnowledgeGraph(host, { worktree, scanRoot })
+  if (baseline.status !== 'ready' || !baseline.digest) {
+    throw new Error('Missing baseline graph')
+  }
+  await compareGraphBaseline(host, {
+    worktree,
+    scanRoot,
+    digest: baseline.digest,
+    save: true
+  })
+
+  await writeFile(file, graph('current').replaceAll('index.ts', 'current.ts'))
+  const current = await queryKnowledgeGraph(host, { worktree, scanRoot })
+  if (current.status !== 'ready' || !current.digest) {
+    throw new Error('Missing current graph')
+  }
+  const resolveTarget = host.resolveRuntimeFileTarget
+  let targetReads = 0
+  host.resolveRuntimeFileTarget = async (worktreeId) => {
+    targetReads++
+    if (targetReads === 2) {
+      await writeFile(file, graph('newer').replaceAll('index.ts', 'newer.ts'))
+    }
+    return resolveTarget(worktreeId)
+  }
+
+  await expect(
+    compareGraphBaseline(host, {
+      worktree,
+      scanRoot,
+      digest: current.digest,
+      save: true
+    })
+  ).rejects.toThrow('Knowledge graph changed')
+
+  await writeFile(file, graph('current').replaceAll('index.ts', 'current.ts'))
+  await expect(
+    compareGraphBaseline(host, { worktree, scanRoot, digest: current.digest })
+  ).resolves.toMatchObject({ baseline: { digest: baseline.digest } })
 })
