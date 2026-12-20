@@ -306,7 +306,7 @@ function ArchitectureWorkspacePanel({
       return
     }
     useAppStore.getState().setActiveView('terminal')
-    openEditorSource(file, source.line, 1, context)
+    void openEditorSource(file, source.line, 1, context)
   }
   return (
     <main

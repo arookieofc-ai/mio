@@ -83,7 +83,7 @@ export const ACCOUNT_LOGIN_METHODS = [
     params: null,
     handler: async (_, { runtime, clientKind }) => {
       assertInteractiveHostClient(clientKind)
-      return { canceled: runtime.cancelCodexPendingLogin() }
+      return { canceled: await runtime.cancelCodexPendingLogin() }
     }
   }),
   defineMethod({

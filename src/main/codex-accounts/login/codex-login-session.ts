@@ -6,11 +6,7 @@ import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { codexSpawnEnoent } from '../../codex-cli/windows-only-agent-cli'
 import { parseCodexLoginAuthUrl } from './codex-login-auth-url'
 import { DEVICE_AUTH_TIMEOUT_MS, parseCodexDeviceAuthPrompt } from './codex-device-auth-prompt'
-import {
-  loginAuthChanged,
-  readLoginAuthSnapshot,
-  readLoginAuthSnapshotAsync
-} from './codex-login-auth-snapshot'
+import { loginAuthChanged, readLoginAuthSnapshotAsync } from './codex-login-auth-snapshot'
 import { buildWslCodexLoginArgs } from '../../codex-cli/wsl-codex-command'
 
 // Allow copied-link sign-ins to finish across browsers and password managers.
@@ -52,7 +48,7 @@ type CodexLoginSessionDependencies = {
     interactiveLogin?: WindowsHostInteractiveLoginSpawn | null
   ) => void
   /** Registers the handle that abandons this login; the caller clears it. */
-  setCancel: (cancel: () => boolean) => void
+  setCancel: (cancel: () => Promise<boolean>) => void
   /** The browser link codex printed, published as soon as it is complete. */
   onAuthUrl: (url: string) => void
   /** Opens a WSL login's link on this computer; absent where Mio cannot open one. */
@@ -63,23 +59,35 @@ type CodexLoginSessionDependencies = {
 
 type LoginCancellation = {
   isCancelled: () => boolean
-  setSpawnedCancel: (cancel: () => boolean) => void
+  setSpawnedCancel: (cancel: () => Promise<boolean>) => void
 }
 
 export async function runCodexLoginSession(
   managedHomePath: string,
   dependencies: CodexLoginSessionDependencies
 ): Promise<void> {
-  let cancelSpawnedLogin: (() => boolean) | null = null
+  let cancelSpawnedLogin: (() => Promise<boolean>) | null = null
   let cancelled = false
+  let cancelPromise: Promise<boolean> | null = null
   dependencies.setCancel(() => {
-    // Latch only accepted cancellation so a refused attempt cannot disable later cancellation.
-    if (cancelled || cancelSpawnedLogin?.() === false) {
-      return false
+    if (!cancelPromise) {
+      const pendingCancel = (async () => {
+        // Latch only accepted cancellation so a refused attempt cannot disable later cancellation.
+        if (cancelled || (cancelSpawnedLogin && !(await cancelSpawnedLogin()))) {
+          return false
+        }
+        // Remember pre-spawn cancellation so it prevents the browser from opening.
+        cancelled = true
+        return true
+      })()
+      cancelPromise = pendingCancel
+      void pendingCancel.then((accepted) => {
+        if (!accepted && cancelPromise === pendingCancel) {
+          cancelPromise = null
+        }
+      })
     }
-    // Remember pre-spawn cancellation so it prevents the browser from opening.
-    cancelled = true
-    return true
+    return cancelPromise
   })
   await runCodexLoginProcess(managedHomePath, dependencies, {
     isCancelled: () => cancelled,
@@ -204,12 +212,12 @@ async function runCodexLoginProcess(
       callback()
     }
 
-    cancellation.setSpawnedCancel(() => {
+    cancellation.setSpawnedCancel(async () => {
       // Rejecting after credential changes would roll back an authenticated home.
       // Without a baseline, an existing WSL credential cannot justify refusing cancellation.
       const alreadyAuthenticated =
         hasAuthBaseline &&
-        loginAuthChanged(initialAuthSnapshot, readLoginAuthSnapshot(authJsonPath))
+        loginAuthChanged(initialAuthSnapshot, await readLoginAuthSnapshotAsync(authJsonPath))
       if (settled || alreadyAuthenticated) {
         return false
       }

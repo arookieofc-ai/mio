@@ -20,6 +20,7 @@ import {
 } from '../sign-in/account-add-cancel-target'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { ProviderAccountOrderList } from '../provider-account-order-list'
+import { providerAccountMatchesView } from '../../../provider-accounts/provider-account-visibility'
 
 export function renderCodexAccountsSection(
   model: AccountsPaneSectionModel,
@@ -34,11 +35,13 @@ export function renderCodexAccountsSection(
     activeCodexAccountId,
     activeCodexAuthWarning,
     apiAccountsAvailable,
+    codexAccounts,
     codexAction,
     codexConfigSync,
     codexConfigSyncWarning,
     isRemoteAccountScope,
     importMagpieApiAccounts,
+    importMagpieCodexAccounts,
     openApiAccountEditor,
     remoteAccountScopeNotice,
     runCodexAccountAction,
@@ -48,6 +51,11 @@ export function renderCodexAccountsSection(
     wslCapabilitiesLoading
   } = model
   const addDisabled = codexAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
+  const visibleApiCodexAccounts = codexAccounts.accounts.filter(
+    (account) =>
+      account.apiAccount === true &&
+      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  )
   return (
     <div key="codex-accounts" id={ACCOUNTS_SECTION_IDS.codex} className="scroll-mt-6">
       <SettingsGroup
@@ -185,31 +193,16 @@ export function renderCodexAccountsSection(
                 )}
                 {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
               </Button>
-              {apiAccountsAvailable ? (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => openApiAccountEditor('codex')}
-                  disabled={addDisabled}
-                  className="gap-1.5"
-                >
-                  <KeyRound className="size-3" />
-                  {t('accounts.openCodeApi.add', 'Add API account')}
-                </Button>
-              ) : null}
-              {apiAccountsAvailable ? (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => void importMagpieApiAccounts('codex')}
-                  disabled={addDisabled}
-                  className="gap-1.5"
-                >
-                  <Download className="size-3" />
-                  {t('accounts.magpieImport.action', 'Import Magpie')}
-                </Button>
-              ) : null}
-              {/* Follow the running addition; hide Cancel only when its server prompt already offers it. */}
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => void importMagpieCodexAccounts()}
+                disabled={addDisabled}
+                className="gap-1.5"
+              >
+                <Download className="size-3" />
+                {t('accounts.magpieCodexImport.action', 'Sync Magpie login accounts')}
+              </Button>
               {codexAction === 'adding' && !accountAdditionShownInPrompt('codex', accountOwner) ? (
                 <Button
                   variant="ghost"
@@ -260,7 +253,7 @@ export function renderCodexAccountsSection(
                 key={model.accountOrderScopeKey}
                 provider="codex"
                 model={model}
-                roster={model.codexAccounts.accounts}
+                roster={visibleCodexAccounts}
                 visible={visibleCodexAccounts}
                 disabled={codexAction !== 'idle' || accountRuntimeUnavailable}
                 renderAccount={(account) => renderCodexAccountRow(account, model, t, intlLocale)}
@@ -269,6 +262,49 @@ export function renderCodexAccountsSection(
           </div>
         </SearchableSetting>
       </SettingsGroup>
+      {apiAccountsAvailable ? (
+        <SettingsGroup
+          title={t('accounts.apiProvider.codexTitle', 'Codex API accounts')}
+          description={t(
+            'accounts.apiProvider.codexDetails',
+            'Codex connects directly to the Responses API using this /v1 root. The host saves the key in a private Codex configuration. Changes apply to new launches.'
+          )}
+        >
+          <div className="flex items-center gap-1.5 py-3">
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => openApiAccountEditor('codex')}
+              disabled={addDisabled}
+              className="gap-1.5"
+            >
+              <KeyRound className="size-3" />
+              {t('accounts.openCodeApi.add', 'Add API account')}
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => void importMagpieApiAccounts('codex')}
+              disabled={addDisabled}
+              className="gap-1.5"
+            >
+              <Download className="size-3" />
+              {t('accounts.magpieImport.action', 'Import Magpie')}
+            </Button>
+          </div>
+          <div className="space-y-2">
+            {visibleApiCodexAccounts.length === 0 ? (
+              <div className="rounded-md border border-dashed border-border/70 px-3 py-4 text-xs text-muted-foreground">
+                {t('accounts.apiProvider.emptyCodex', 'No Codex API accounts.')}
+              </div>
+            ) : (
+              visibleApiCodexAccounts.map((account) =>
+                renderCodexAccountRow(account, model, t, intlLocale)
+              )
+            )}
+          </div>
+        </SettingsGroup>
+      ) : null}
     </div>
   )
 }

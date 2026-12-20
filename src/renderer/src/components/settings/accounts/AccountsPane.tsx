@@ -9,16 +9,7 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
-import {
-  getAccountsCodexSearchEntries,
-  getAccountsCursorSearchEntries,
-  getAccountsGrokSearchEntries,
-  getAccountsAntigravitySearchEntries,
-  getAccountsLocationSearchEntries,
-  getAccountsMiniMaxSearchEntries,
-  getAccountsOpencodeSearchEntries,
-  getAccountsZcodePlanSearchEntries
-} from './accounts-search'
+import { getAccountsCodexSearchEntries } from './accounts-search'
 import { getRemoteAccountsPaneScope } from '../../provider-accounts/provider-account-scope'
 import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostScopeControl'
 import { SettingsSectionStack } from '../section-layout/SettingsSectionStack'
@@ -29,11 +20,7 @@ import {
   getProviderAccountActiveIdForView,
   providerAccountMatchesView
 } from '../../provider-accounts/provider-account-visibility'
-import { GrokAccountsSection } from './providers/GrokAccountsSection'
-import { AntigravityAccountsSection } from './providers/AntigravityAccountsSection'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
-import { CursorAccountsSection } from './providers/CursorAccountsSection'
-import { ZcodePlanAccountsSection } from './usage/ZcodePlanAccountsSection'
 import type {
   AccountsPaneProps,
   AccountsPaneSectionModel,
@@ -45,18 +32,13 @@ import { EMPTY_WSL_DISTROS, getSelectedAccountRuntime } from './scope/accounts-p
 import { getRuntimeSentenceLabel } from '../../../lib/provider-accounts/account-runtime-label'
 import { watchCodexConfigSyncStatus } from '../../../runtime/provider-accounts/codex-config-sync-observer'
 import { createAccountsPaneRunners } from './accounts-pane-account-actions'
-import { renderAccountsLocationSection } from './scope/accounts-pane-location-section'
 import { isSystemDefaultActive } from './scope/system-default-lanes'
-import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
-import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
-import { renderOpenCodeAccountsSection } from './providers/accounts-pane-opencode-section'
-import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { useUsageHostSettings } from './usage/use-usage-host-settings'
-import { ManagedDataAccountsSection } from './providers/ManagedDataAccountsSection'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useApiAccountEditor } from './providers/api-account-editor'
 import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
-import { AutomaticAccountSwitchingSection } from './accounts-pane-automatic-switch-section'
+import { importMagpieCodexAccounts as importMagpieCodexAccountsClient } from './magpie-codex-account-import-client'
+import { renderAccountsPaneVisibleSections } from './accounts-pane-visible-sections'
 
 export function AccountsPane({
   settings,
@@ -181,11 +163,15 @@ export function AccountsPane({
     remoteOwner: isRemoteAccountScope,
     ownerPlatform: accountOwnerPlatform
   }
-  const visibleClaudeAccounts = claudeAccounts.accounts.filter((account) =>
-    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  const visibleClaudeAccounts = claudeAccounts.accounts.filter(
+    (account) =>
+      account.apiAccount !== true &&
+      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
-  const visibleCodexAccounts = codexAccounts.accounts.filter((account) =>
-    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  const visibleCodexAccounts = codexAccounts.accounts.filter(
+    (account) =>
+      account.apiAccount !== true &&
+      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
   const activeCodexAccountId = getProviderAccountActiveIdForView(codexAccounts, accountRuntime)
   const activeCodexAccount = codexAccounts.accounts.find(
@@ -284,6 +270,15 @@ export function AccountsPane({
     runClaudeAccountAction,
     runCodexAccountAction
   })
+  const importMagpieCodexAccounts = (): Promise<void> =>
+    importMagpieCodexAccountsClient(
+      accountOwner,
+      accountRuntime,
+      accountRuntimeUnavailable,
+      isCurrentAccountOwner,
+      runCodexAccountAction,
+      t
+    )
   const model: AccountsPaneSectionModel = {
     settings,
     accountOwner,
@@ -308,6 +303,7 @@ export function AccountsPane({
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     ...apiAccountModel,
+    importMagpieCodexAccounts,
     accountVisibilityOptions,
     claudeAccounts,
     claudeAction,
@@ -340,67 +336,25 @@ export function AccountsPane({
   // A desktop reads Grok/Cursor from its own files; the web client gets its server's meter.
   const readsOwnerGrokCursor = !isRemoteAccountScope || webClient
   const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
-  const visibleSections = [
-    wslSupportedPlatform &&
-    !isRemoteAccountScope &&
-    !wslHostDistro &&
-    matchesSettingsSearch(searchQuery, getAccountsLocationSearchEntries())
-      ? renderAccountsLocationSection(model, t)
-      : null,
-    <AutomaticAccountSwitchingSection key="automatic-switch" model={model} />,
-    claudeSectionShown ? renderClaudeAccountsSection(model, t, intlLocale) : null,
-    codexSectionShown ? renderCodexAccountsSection(model, t, intlLocale) : null,
-    matchesSettingsSearch(searchQuery, getAccountsAntigravitySearchEntries()) ? (
-      <AntigravityAccountsSection
-        key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
-        owner={accountOwner}
-        target={{ runtime: accountRuntime.runtime, wslDistro: accountRuntime.wslDistro }}
-        label={accountRuntimeSentenceLabel}
-        ownerPlatform={accountOwnerPlatform}
-      />
-    ) : null,
-    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsGrokSearchEntries()) ? (
-      <GrokAccountsSection key="grok" />
-    ) : null,
-    managedDataShown ? (
-      <ManagedDataAccountsSection
-        key={accountOwnerKey}
-        provider="opencode"
-        target={accountOwner}
-        unavailable={accountRosterStatus !== 'ready'}
-      />
-    ) : null,
-    matchesSettingsSearch(searchQuery, getAccountsOpencodeSearchEntries())
-      ? renderOpenCodeAccountsSection(model, t)
-      : null,
-    managedDataShown ? (
-      <ManagedDataAccountsSection
-        key={`devin:${accountOwnerKey}`}
-        provider="devin"
-        target={accountOwner}
-        unavailable={accountRosterStatus !== 'ready'}
-      />
-    ) : null,
-    matchesSettingsSearch(searchQuery, getAccountsMiniMaxSearchEntries()) ? (
-      <MiniMaxAccountsSection
-        key={`minimax:${accountOwnerKey}`}
-        host={usageCredentialHost}
-        usageSettings={usageHostSettings}
-        miniMaxRateLimits={isRemoteAccountScope ? null : miniMaxRateLimits}
-        recordFeatureInteraction={recordFeatureInteraction}
-      />
-    ) : null,
-    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsCursorSearchEntries()) ? (
-      <CursorAccountsSection key="cursor" />
-    ) : null,
-    matchesSettingsSearch(searchQuery, getAccountsZcodePlanSearchEntries()) ? (
-      <ZcodePlanAccountsSection
-        key={`zcode:${accountOwnerKey}`}
-        host={usageCredentialHost}
-        usageSettings={usageHostSettings}
-      />
-    ) : null
-  ]
+  const visibleSections = renderAccountsPaneVisibleSections({
+    model,
+    t,
+    intlLocale,
+    searchQuery,
+    wslSupportedPlatform,
+    isRemoteAccountScope,
+    wslHostDistro,
+    accountOwnerKey,
+    accountRuntime,
+    accountRuntimeSentenceLabel,
+    accountOwnerPlatform,
+    readsOwnerGrokCursor,
+    managedDataShown,
+    usageCredentialHost,
+    usageHostSettings,
+    miniMaxRateLimits,
+    recordFeatureInteraction
+  })
   return (
     <div className="space-y-8">
       {apiAccountDialog}
