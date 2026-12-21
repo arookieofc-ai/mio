@@ -100,6 +100,7 @@ function agendaFixture(width: number, height: number) {
                 state: 'open',
                 url: 'https://github.com/arookieofc-ai/mio/issues/389',
                 labels: ['bug'],
+                milestone: { title: 'v1.5 Milestone', dueOn: `${tomorrowIso}T08:00:00Z` },
                 updatedAt: now.toISOString(),
                 author: 'alice'
               }

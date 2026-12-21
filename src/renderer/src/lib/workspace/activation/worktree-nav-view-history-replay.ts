@@ -3,8 +3,27 @@ import type { WorktreeNavHistoryViewEntry } from '@/store/slices/ui/workspace-na
 
 // Replay via setActiveView: open*Page would mutate previousViewBefore* or duplicate history (navigateToIndex).
 export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry): void {
+  if (entry === 'agenda') {
+    useAppStore.setState((state) => ({
+      activeView: 'agenda',
+      githubTaskDrawerWorkItem: null,
+      taskPageData: {
+        ...state.taskPageData,
+        returnToView: undefined,
+        openGitHubWorkItem: undefined,
+        openGitHubSourceContext: undefined,
+        openGitHubInitialTab: undefined,
+        openGitLabWorkItem: undefined,
+        openGitLabSourceContext: undefined,
+        openLinearIssue: undefined,
+        openLinearSourceContext: undefined,
+        openJiraIssue: undefined,
+        openJiraSourceContext: undefined
+      }
+    }))
+    return
+  }
   if (
-    entry === 'agenda' ||
     entry === 'automations' ||
     entry === 'artifacts' ||
     entry === 'workbench' ||

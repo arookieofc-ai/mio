@@ -1,4 +1,5 @@
 import { mapSettledWithConcurrency } from '../../../../../shared/concurrency/map-with-concurrency'
+import { normalizeMilestoneDueDate } from '../../../../../shared/agenda/agenda-dates'
 import type { AgendaItem, AgendaSourceStatus } from '../../../../../shared/agenda/agenda-types'
 import type { GitHubNotification } from '../../../../../shared/github/notifications/notification-types'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
@@ -23,6 +24,7 @@ const GITHUB_QUERIES: readonly {
 }[] = [
   { query: 'review-requested:@me is:pr is:open', kind: 'review', urgent: true },
   { query: 'assignee:@me is:issue is:open', kind: 'issue', urgent: false },
+  { query: 'assignee:@me is:pr is:open', kind: 'pr', urgent: false },
   { query: 'author:@me is:pr is:open', kind: 'pr', urgent: false }
 ]
 
@@ -41,6 +43,7 @@ function workItemToAgendaItem(
 ): AgendaItem {
   const workItem: GitHubWorkItem = { ...rawItem, repoId: repo.id }
   const repoLabel = repoDisplayLabel(repo, rawItem)
+  const dueAt = normalizeMilestoneDueDate(rawItem.milestone?.dueOn)
   return {
     id: `gh:${repo.id}:${workItem.type}:${workItem.number}`,
     source: 'github',
@@ -48,6 +51,8 @@ function workItemToAgendaItem(
     title: workItem.title,
     subtitle: `${repoLabel} #${workItem.number}`,
     url: workItem.url,
+    dueAt,
+    ...(rawItem.milestone ? { milestone: rawItem.milestone } : {}),
     updatedAt: workItem.updatedAt,
     urgent,
     dedupeKey: workItem.url,

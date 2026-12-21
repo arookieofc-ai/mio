@@ -106,7 +106,12 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
       const currentIsTaskStack =
         currentEntry === 'tasks' ||
         (typeof currentEntry === 'object' && currentEntry.kind === 'task-detail')
-      if (!detailEntry || !currentIsTaskStack) {
+      if (detailEntry && data.returnToView === 'agenda') {
+        // Keep Agenda as the immediate Back target instead of sandwiching Tasks in between.
+        if (currentEntry !== 'agenda') {
+          get().recordViewVisit('agenda')
+        }
+      } else if (!detailEntry || !currentIsTaskStack) {
         get().recordViewVisit('tasks')
       }
       if (detailEntry) {

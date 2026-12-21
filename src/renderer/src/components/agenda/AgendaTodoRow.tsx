@@ -11,6 +11,7 @@ import {
   Gitlab,
   ListTodo,
   Loader2,
+  Milestone,
   MoreHorizontal,
   RotateCcw,
   Trash2
@@ -194,6 +195,12 @@ export function AgendaTodoRow({
                   : item.source.toUpperCase())}
             </span>
           </span>
+          {item.milestone?.title ? (
+            <span className="inline-flex items-center gap-1 truncate max-w-44">
+              <Milestone className="size-3 shrink-0" aria-hidden />
+              <span className="truncate">{item.milestone.title}</span>
+            </span>
+          ) : null}
           {item.dueAt ? (
             <span
               className={cn(

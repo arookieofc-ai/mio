@@ -17,13 +17,14 @@ import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
 import {
   dedupeAgendaItems,
-  groupCalendarEventsByDay,
   partitionAgendaTodoItems
 } from '../../../../shared/agenda/agenda-grouping'
+import { buildAgendaTimelineDays } from '../../../../shared/agenda/agenda-timeline'
 import type {
   AgendaItem,
   AgendaSnoozePreset,
-  AgendaSource
+  AgendaSource,
+  AgendaTimeRange
 } from '../../../../shared/agenda/agenda-types'
 import { AgendaQuickAddBar } from './AgendaQuickAddBar'
 import { AgendaScheduleTimeline } from './AgendaScheduleTimeline'
@@ -65,6 +66,7 @@ export default function AgendaPage(): React.JSX.Element {
   const snoozeUntilById = useAgendaSnoozedMap()
 
   const [sourceTab, setSourceTab] = useState<SourceTab>('all')
+  const [timeRange, setTimeRange] = useState<AgendaTimeRange>('week')
   const [narrowPane, setNarrowPane] = useState<NarrowPane>('todos')
   const [searchQuery, setSearchQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -110,12 +112,40 @@ export default function AgendaPage(): React.JSX.Element {
   }, [allTodoItems])
 
   const activeTodoCount =
-    buckets.overdue.length + buckets.today.length + buckets.upcoming.length + buckets.no_date.length
+    buckets.overdue.length +
+    buckets.today.length +
+    (timeRange !== 'today' ? buckets.this_week.length : 0) +
+    (timeRange === 'all' ? buckets.later.length + buckets.no_date.length : 0)
 
-  const calendarDayGroups = useMemo(
-    () => groupCalendarEventsByDay(snapshot.itemsBySource.calendar, nowDate),
-    [snapshot.itemsBySource.calendar, nowDate]
-  )
+  const timelineDayGroups = useMemo(() => {
+    const filteredTodos =
+      sourceFilter && sourceFilter.size > 0
+        ? allTodoItems.filter((item) => sourceFilter.has(item.source))
+        : allTodoItems
+    const needle = searchQuery.trim().toLowerCase()
+    const combined = [...snapshot.itemsBySource.calendar, ...filteredTodos]
+    const searched = needle
+      ? combined.filter((item) =>
+          `${item.title} ${item.subtitle ?? ''} ${item.milestone?.title ?? ''}`
+            .toLowerCase()
+            .includes(needle)
+        )
+      : combined
+    return buildAgendaTimelineDays({
+      items: searched,
+      now: nowDate,
+      range: timeRange,
+      snoozeUntilById
+    })
+  }, [
+    allTodoItems,
+    nowDate,
+    searchQuery,
+    snapshot.itemsBySource.calendar,
+    snoozeUntilById,
+    sourceFilter,
+    timeRange
+  ])
 
   const handleSnooze = useCallback(
     (item: AgendaItem, preset: AgendaSnoozePreset) => {
@@ -236,6 +266,34 @@ export default function AgendaPage(): React.JSX.Element {
         }
         end={
           <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label={t('agenda.range.label', 'Time range')}
+              className="flex items-center rounded-md border border-border p-0.5"
+            >
+              {(
+                [
+                  { id: 'today', label: t('agenda.range.today', 'Today') },
+                  { id: 'week', label: t('agenda.range.week', 'This week') },
+                  { id: 'all', label: t('agenda.range.all', 'All') }
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setTimeRange(option.id)}
+                  aria-pressed={timeRange === option.id}
+                  className={cn(
+                    'rounded-sm px-2 py-0.5 text-xs font-medium transition-colors',
+                    timeRange === option.id
+                      ? 'bg-muted text-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
             <div className="hidden items-center rounded-md border border-border p-0.5 @max-[56rem]/rail-page:flex">
               <button
                 type="button"
@@ -312,6 +370,7 @@ export default function AgendaPage(): React.JSX.Element {
           <RailPageScroll className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
             <AgendaTodoSections
               buckets={buckets}
+              timeRange={timeRange}
               repos={repos}
               syncing={syncing}
               hasSearch={searchQuery.trim().length > 0 || sourceTab !== 'all'}
@@ -330,7 +389,9 @@ export default function AgendaPage(): React.JSX.Element {
           )}
         >
           <AgendaScheduleTimeline
-            dayGroups={calendarDayGroups}
+            dayGroups={timelineDayGroups}
+            timeRange={timeRange}
+            repos={repos}
             status={snapshot.statusBySource.calendar}
             nowMs={nowDate.getTime()}
             onRefresh={() => refreshSource('calendar')}

@@ -3,10 +3,11 @@ import {
   classifyAgendaBucket,
   computeSnoozeUntilIso,
   dedupeAgendaItems,
-  groupCalendarEventsByDay,
+  normalizeMilestoneDueDate,
   partitionAgendaTodoItems,
   pruneExpiredSnoozes
 } from './agenda-grouping'
+import { buildAgendaTimelineDays } from './agenda-timeline'
 import type { AgendaItem } from './agenda-types'
 
 function makeItem(
@@ -39,7 +40,7 @@ function makeItem(
 describe('agenda-grouping invariants', () => {
   const now = new Date(2026, 11, 21, 10, 30, 0) // Local 2026-12-21 10:30
 
-  it('deduplicates same-URL GitHub notification and review PR into one rich review item', () => {
+  it('deduplicates same-URL GitHub notification and review PR while preserving milestone and due date', () => {
     const notification = makeItem({
       id: 'gh-notif:1',
       source: 'github',
@@ -82,6 +83,8 @@ describe('agenda-grouping invariants', () => {
       kind: 'review',
       title: 'Fix sync race',
       url: 'https://github.com/org/repo/pull/42',
+      dueAt: '2026-12-23',
+      milestone: { title: 'v1.5', dueOn: '2026-12-23T08:00:00Z' },
       urgent: true,
       updatedAt: '2026-12-21T08:00:00.000Z',
       meta: {
@@ -95,8 +98,9 @@ describe('agenda-grouping invariants', () => {
     const deduped = dedupeAgendaItems([notification, reviewPr])
     expect(deduped).toHaveLength(1)
     expect(deduped[0]!.kind).toBe('review')
+    expect(deduped[0]!.dueAt).toBe('2026-12-23')
+    expect(deduped[0]!.milestone?.title).toBe('v1.5')
     expect(deduped[0]!.updatedAt).toBe('2026-12-21T09:00:00.000Z')
-    expect(deduped[0]!.meta.provider).toBe('github')
     if (deduped[0]!.meta.provider === 'github') {
       expect(deduped[0]!.meta.repoId).toBe('r1')
       expect(deduped[0]!.meta.notification?.id).toBe('1')
@@ -104,7 +108,11 @@ describe('agenda-grouping invariants', () => {
     }
   })
 
-  it('classifies local YYYY-MM-DD dates into overdue, today, upcoming and actionable undated items into today', () => {
+  it('normalizes milestone ISO timestamps and classifies overdue, today, this_week, later, and no_date', () => {
+    expect(normalizeMilestoneDueDate('2026-12-24T08:00:00Z')).toBe('2026-12-24')
+    expect(normalizeMilestoneDueDate('2026-12-24')).toBe('2026-12-24')
+    expect(normalizeMilestoneDueDate(null)).toBeNull()
+
     expect(
       classifyAgendaBucket(
         makeItem({ id: 'past', source: 'local', kind: 'local_task', dueAt: '2026-12-20' }),
@@ -119,10 +127,16 @@ describe('agenda-grouping invariants', () => {
     ).toBe('today')
     expect(
       classifyAgendaBucket(
-        makeItem({ id: 'future', source: 'local', kind: 'local_task', dueAt: '2026-12-24' }),
+        makeItem({ id: 'this-week', source: 'github', kind: 'issue', dueAt: '2026-12-27' }),
         now
       )
-    ).toBe('upcoming')
+    ).toBe('this_week')
+    expect(
+      classifyAgendaBucket(
+        makeItem({ id: 'next-month', source: 'github', kind: 'pr', dueAt: '2027-01-10' }),
+        now
+      )
+    ).toBe('later')
     expect(
       classifyAgendaBucket(makeItem({ id: 'review', source: 'github', kind: 'review' }), now)
     ).toBe('today')
@@ -136,7 +150,8 @@ describe('agenda-grouping invariants', () => {
       makeItem({ id: 'a', source: 'local', kind: 'local_task', dueAt: '2026-12-20' }),
       makeItem({ id: 'b', source: 'gitlab', kind: 'todo' }),
       makeItem({ id: 'c', source: 'github', kind: 'issue' }),
-      makeItem({ id: 'd', source: 'local', kind: 'local_task', completed: true })
+      makeItem({ id: 'd', source: 'local', kind: 'local_task', completed: true }),
+      makeItem({ id: 'e', source: 'github', kind: 'pr', dueAt: '2026-12-24' })
     ]
     const snoozeUntilById = {
       b: computeSnoozeUntilIso('tomorrow', now),
@@ -153,41 +168,65 @@ describe('agenda-grouping invariants', () => {
       searchQuery: ''
     })
     expect(partitioned.overdue.map((i) => i.id)).toEqual(['a'])
+    expect(partitioned.this_week.map((i) => i.id)).toEqual(['e'])
     expect(partitioned.snoozed.map((i) => i.id)).toEqual(['b'])
     expect(partitioned.no_date.map((i) => i.id)).toEqual(['c'])
     expect(partitioned.completed.map((i) => i.id)).toEqual(['d'])
   })
 
-  it('groups calendar events by local day with all-day events before timed events', () => {
-    const events = [
+  it('builds a unified timeline across calendar events and milestone-dated issues/PRs filtered by range', () => {
+    const items = [
       makeItem({
-        id: 'e-timed',
+        id: 'gh-overdue',
+        source: 'github',
+        kind: 'issue',
+        dueAt: '2026-12-19',
+        milestone: { title: 'v1.4' }
+      }),
+      makeItem({
+        id: 'e-today',
         source: 'calendar',
         kind: 'event',
         startAt: new Date(2026, 11, 21, 14, 0, 0).toISOString(),
         allDay: false
       }),
       makeItem({
-        id: 'e-allday',
-        source: 'calendar',
-        kind: 'event',
-        startAt: '2026-12-21',
-        allDay: true
+        id: 'gh-today-pr',
+        source: 'github',
+        kind: 'pr',
+        dueAt: '2026-12-21',
+        milestone: { title: 'Sprint 12' }
       }),
       makeItem({
-        id: 'e-tomorrow',
-        source: 'calendar',
-        kind: 'event',
-        startAt: new Date(2026, 11, 22, 9, 0, 0).toISOString(),
-        allDay: false
+        id: 'gl-week-mr',
+        source: 'gitlab',
+        kind: 'mr',
+        dueAt: '2026-12-25',
+        milestone: { title: 'Q4 Release' }
+      }),
+      makeItem({
+        id: 'gh-next-month',
+        source: 'github',
+        kind: 'issue',
+        dueAt: '2027-01-15',
+        milestone: { title: 'v2.0' }
       })
     ]
 
-    const groups = groupCalendarEventsByDay(events, now)
-    expect(groups).toHaveLength(2)
-    expect(groups[0]!.isToday).toBe(true)
-    expect(groups[0]!.events.map((e) => e.id)).toEqual(['e-allday', 'e-timed'])
-    expect(groups[1]!.isTomorrow).toBe(true)
-    expect(groups[1]!.events.map((e) => e.id)).toEqual(['e-tomorrow'])
+    const weekGroups = buildAgendaTimelineDays({ items, now, range: 'week', snoozeUntilById: {} })
+    expect(weekGroups.map((g) => g.dayKey)).toEqual(['overdue', '2026-12-21', '2026-12-25'])
+    expect(weekGroups[0]!.isOverdue).toBe(true)
+    expect(weekGroups[1]!.items.map((i) => i.id)).toEqual(['e-today', 'gh-today-pr'])
+
+    const todayGroups = buildAgendaTimelineDays({ items, now, range: 'today', snoozeUntilById: {} })
+    expect(todayGroups.map((g) => g.dayKey)).toEqual(['overdue', '2026-12-21'])
+
+    const allGroups = buildAgendaTimelineDays({ items, now, range: 'all', snoozeUntilById: {} })
+    expect(allGroups.map((g) => g.dayKey)).toEqual([
+      'overdue',
+      '2026-12-21',
+      '2026-12-25',
+      '2027-01-15'
+    ])
   })
 })

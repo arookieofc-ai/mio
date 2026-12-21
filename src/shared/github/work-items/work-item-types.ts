@@ -18,6 +18,12 @@ import type {
 
 export type GitHubPullRequestTab = 'conversation' | 'commits' | 'checks' | 'files'
 
+export type GitHubWorkItemMilestone = {
+  title: string
+  dueOn?: string | null
+  url?: string
+}
+
 export type GitHubWorkItem = {
   id: string
   type: 'issue' | 'pr'
@@ -28,6 +34,8 @@ export type GitHubWorkItem = {
   labels: string[]
   /** 6-digit hex color per label name; absent on older hosts or uncolored labels. */
   labelColors?: Record<string, string>
+  /** Milestone assigned to this issue or pull request, when present. */
+  milestone?: GitHubWorkItemMilestone
   updatedAt: string
   /** Cross-repo lists merge on it; older hosts omit it. */
   createdAt?: string

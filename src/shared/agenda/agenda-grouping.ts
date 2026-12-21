@@ -1,23 +1,21 @@
 import {
   computeSnoozeUntilIso,
+  endOfRollingWeekDayKey,
   formatLocalDateKey,
   isAgendaItemSnoozed,
+  normalizeMilestoneDueDate,
   parseAgendaDateToLocalDay,
   pruneExpiredSnoozes,
   startOfLocalDay
 } from './agenda-dates'
-import type {
-  AgendaDayGroup,
-  AgendaItem,
-  AgendaItemKind,
-  AgendaSource,
-  AgendaTimeBucket
-} from './agenda-types'
+import type { AgendaItem, AgendaItemKind, AgendaSource, AgendaTimeBucket } from './agenda-types'
 
 export {
   computeSnoozeUntilIso,
+  endOfRollingWeekDayKey,
   formatLocalDateKey,
   isAgendaItemSnoozed,
+  normalizeMilestoneDueDate,
   parseAgendaDateToLocalDay,
   pruneExpiredSnoozes,
   startOfLocalDay
@@ -79,6 +77,8 @@ function mergeDuplicateAgendaItems(existing: AgendaItem, incoming: AgendaItem): 
 
   return {
     ...primary,
+    dueAt: primary.dueAt ?? secondary.dueAt,
+    milestone: primary.milestone ?? secondary.milestone,
     urgent: Boolean(primary.urgent || secondary.urgent),
     updatedAt:
       Date.parse(incoming.updatedAt) > Date.parse(existing.updatedAt)
@@ -116,6 +116,7 @@ export function dedupeAgendaItems(items: readonly AgendaItem[]): AgendaItem[] {
 
 export function classifyAgendaBucket(item: AgendaItem, now: Date): AgendaTimeBucket {
   const todayKey = formatLocalDateKey(now)
+  const weekEndKey = endOfRollingWeekDayKey(now)
   const parsedDue = parseAgendaDateToLocalDay(item.dueAt ?? item.startAt)
 
   if (parsedDue) {
@@ -125,10 +126,12 @@ export function classifyAgendaBucket(item: AgendaItem, now: Date): AgendaTimeBuc
     if (parsedDue.dayKey === todayKey) {
       return 'today'
     }
-    return 'upcoming'
+    if (parsedDue.dayKey <= weekEndKey) {
+      return 'this_week'
+    }
+    return 'later'
   }
 
-  // Actionable requests explicitly waiting on the user surface in Today's Focus.
   if (
     item.kind === 'review' ||
     item.kind === 'todo' ||
@@ -156,15 +159,14 @@ export function compareAgendaTodoItems(a: AgendaItem, b: AgendaItem): number {
   if (aPriority !== bPriority) {
     return bPriority - aPriority
   }
-  const aUpdated = Date.parse(a.updatedAt) || 0
-  const bUpdated = Date.parse(b.updatedAt) || 0
-  return bUpdated - aUpdated
+  return (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0)
 }
 
 export type AgendaBucketedTodos = {
   overdue: AgendaItem[]
   today: AgendaItem[]
-  upcoming: AgendaItem[]
+  this_week: AgendaItem[]
+  later: AgendaItem[]
   no_date: AgendaItem[]
   snoozed: AgendaItem[]
   completed: AgendaItem[]
@@ -186,7 +188,8 @@ export function partitionAgendaTodoItems(
   const buckets: AgendaBucketedTodos = {
     overdue: [],
     today: [],
-    upcoming: [],
+    this_week: [],
+    later: [],
     no_date: [],
     snoozed: [],
     completed: []
@@ -200,7 +203,8 @@ export function partitionAgendaTodoItems(
       continue
     }
     if (needle) {
-      const hay = `${item.title} ${item.subtitle ?? ''}`.toLowerCase()
+      const hay =
+        `${item.title} ${item.subtitle ?? ''} ${item.milestone?.title ?? ''}`.toLowerCase()
       if (!hay.includes(needle)) {
         continue
       }
@@ -213,62 +217,15 @@ export function partitionAgendaTodoItems(
       buckets.snoozed.push(item)
       continue
     }
-    const bucket = classifyAgendaBucket(item, now)
-    buckets[bucket].push(item)
+    buckets[classifyAgendaBucket(item, now)].push(item)
   }
 
   buckets.overdue.sort(compareAgendaTodoItems)
   buckets.today.sort(compareAgendaTodoItems)
-  buckets.upcoming.sort(compareAgendaTodoItems)
+  buckets.this_week.sort(compareAgendaTodoItems)
+  buckets.later.sort(compareAgendaTodoItems)
   buckets.no_date.sort(compareAgendaTodoItems)
   buckets.snoozed.sort(compareAgendaTodoItems)
   buckets.completed.sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
-
   return buckets
-}
-
-export function groupCalendarEventsByDay(
-  events: readonly AgendaItem[],
-  now: Date
-): AgendaDayGroup[] {
-  const todayDate = startOfLocalDay(now)
-  const todayKey = formatLocalDateKey(todayDate)
-  const tomorrowKey = formatLocalDateKey(
-    new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() + 1)
-  )
-
-  const grouped = new Map<string, AgendaDayGroup>()
-  for (const event of events) {
-    const parsed = parseAgendaDateToLocalDay(event.startAt ?? event.dueAt)
-    if (!parsed) {
-      continue
-    }
-    let group = grouped.get(parsed.dayKey)
-    if (!group) {
-      const dayParts = parsed.dayKey.split('-').map(Number)
-      const dateMs = new Date(dayParts[0]!, dayParts[1]! - 1, dayParts[2]!, 0, 0, 0, 0).getTime()
-      group = {
-        dayKey: parsed.dayKey,
-        isToday: parsed.dayKey === todayKey,
-        isTomorrow: parsed.dayKey === tomorrowKey,
-        dateMs,
-        events: []
-      }
-      grouped.set(parsed.dayKey, group)
-    }
-    group.events.push(event)
-  }
-
-  const result = Array.from(grouped.values()).sort((a, b) => a.dateMs - b.dateMs)
-  for (const group of result) {
-    group.events.sort((a, b) => {
-      if (Boolean(a.allDay) !== Boolean(b.allDay)) {
-        return a.allDay ? -1 : 1
-      }
-      const aMs = Date.parse(a.startAt ?? a.dueAt ?? '') || 0
-      const bMs = Date.parse(b.startAt ?? b.dueAt ?? '') || 0
-      return aMs - bMs
-    })
-  }
-  return result
 }
