@@ -1,4 +1,6 @@
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
+import { addWslEnvKeys } from '../../shared/shell/wsl/wsl-env'
+import { wslAccountLaunchEnvironment } from './wsl-launch-environment'
 import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
 import {
   getManagedDataAccountService,
@@ -14,7 +16,12 @@ import {
 
 export async function applyManagedDataAccountEnvironment(
   environment: Record<string, string>,
-  options: { launchAgent?: TuiAgent; launchCommand?: string; isWsl?: boolean }
+  options: {
+    launchAgent?: TuiAgent
+    launchCommand?: string
+    isWsl?: boolean
+    wslDistro?: string | null
+  }
 ): Promise<void> {
   const requestedAccountId = environment[MANAGED_DATA_ACCOUNT_RESUME_ENV]
   delete environment[MANAGED_DATA_ACCOUNT_RESUME_ENV]
@@ -28,18 +35,21 @@ export async function applyManagedDataAccountEnvironment(
       environment[key] = value
     }
   }
-  if (options.isWsl) {
-    return
-  }
   const agent = options.launchAgent ?? getAgentLaunchExecutableName(options.launchCommand)
   const provider =
     agent === 'opencode' || agent === 'opencode2' ? 'opencode' : agent === 'devin' ? 'devin' : null
   if (!provider) {
     return
   }
-  const selected = await managedAccountLaunchEnvironment(service, provider, requestedAccountId)
+  const selected = options.isWsl
+    ? await wslAccountLaunchEnvironment(provider, requestedAccountId, options.wslDistro)
+    : await managedAccountLaunchEnvironment(service, provider, requestedAccountId)
   if (!selected.XDG_DATA_HOME) {
-    if (provider === 'opencode' && requestedAccountId === SYSTEM_DATA_ACCOUNT_RESUME_ID) {
+    if (
+      !options.isWsl &&
+      provider === 'opencode' &&
+      requestedAccountId === SYSTEM_DATA_ACCOUNT_RESUME_ID
+    ) {
       // Later launch checks can't see the consumed request; a bare marker means the System store.
       environment.MIO_DATA_ACCOUNT_PROVIDER = provider
     }
@@ -50,6 +60,16 @@ export async function applyManagedDataAccountEnvironment(
   environment.MIO_DATA_ACCOUNT_DATA_HOME = selected.XDG_DATA_HOME
   environment.MIO_DATA_ACCOUNT_STATE_HOME = selected.XDG_STATE_HOME
   environment.MIO_DATA_ACCOUNT_PROVIDER = provider
+  if (options.isWsl) {
+    addWslEnvKeys(environment, [
+      'MIO_DATA_ACCOUNT_DATA_HOME/u',
+      'MIO_DATA_ACCOUNT_STATE_HOME/u',
+      'MIO_DATA_ACCOUNT_PROVIDER/u',
+      'XDG_DATA_HOME/u',
+      'XDG_STATE_HOME/u',
+      ...(provider === 'opencode' ? ['OPENCODE_DB/u'] : [])
+    ])
+  }
   if (provider === 'opencode') {
     // Clear overrides that could bypass the selected profile's credentials.
     environment.OPENCODE_AUTH_CONTENT = ''

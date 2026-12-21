@@ -8,6 +8,9 @@ export type ManagedDataAccountSummary = {
   label: string
   integrations: string[]
   openCodeProvider?: true
+  magpieSourceId?: string
+  credentialKind?: 'oauth' | 'api' | 'session'
+  needsSignIn?: true
   createdAt: number
 }
 

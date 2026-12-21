@@ -201,7 +201,7 @@ export function renderCodexAccountsSection(
                 className="gap-1.5"
               >
                 <Download className="size-3" />
-                {t('accounts.magpieCodexImport.action', 'Sync Magpie login accounts')}
+                {t('accounts.magpieCodexImport.action', 'Import Codex logins from Magpie')}
               </Button>
               {codexAction === 'adding' && !accountAdditionShownInPrompt('codex', accountOwner) ? (
                 <Button
@@ -289,7 +289,7 @@ export function renderCodexAccountsSection(
               className="gap-1.5"
             >
               <Download className="size-3" />
-              {t('accounts.magpieImport.action', 'Import Magpie')}
+              {t('accounts.magpieImport.action', 'Import Magpie API settings')}
             </Button>
           </div>
           <div className="space-y-2">

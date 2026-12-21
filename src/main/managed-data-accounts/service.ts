@@ -18,6 +18,8 @@ import {
   writeOpenCodeProvider
 } from './opencode-provider-config'
 import { captureDataAccountCredentials } from './credential-capture'
+import { prepareMagpieAccount, type MagpieDataAccount } from './magpie-data-account'
+import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 import { ManagedDataAccountProfileRemoval } from './profile-removal'
 import {
   isMissingManagedDataAccountPathError,
@@ -71,13 +73,33 @@ export class ManagedDataAccountService {
     sourceDataHome: string,
     label: string
   ): Promise<ManagedDataAccountsState> {
-    return this.register(provider, label, async (directory) => ({
-      integrations: await captureDataAccountCredentials(
-        provider,
-        sourceDataHome,
-        join(directory, 'data')
-      )
-    }))
+    return this.mutate(() =>
+      this.register(provider, label, async (directory) => ({
+        integrations: await captureDataAccountCredentials(
+          provider,
+          sourceDataHome,
+          join(directory, 'data')
+        )
+      }))
+    )
+  }
+
+  importMagpieAccount(input: MagpieDataAccount): Promise<'imported' | 'skipped'> {
+    return this.mutate(async () => {
+      const state = this.list(input.provider)
+      if (state.accounts.some((account) => account.magpieSourceId === input.sourceId)) {
+        return 'skipped'
+      }
+      await this.register(input.provider, input.label, prepareMagpieAccount(input), true)
+      return 'imported'
+    })
+  }
+
+  async listAfterMutations(
+    provider: ManagedDataAccountProvider
+  ): Promise<ManagedDataAccountsState> {
+    await this.pending
+    return this.list(provider)
   }
 
   async getOpenCodeProvider(accountId: string): Promise<OpenCodeProviderSettings> {
@@ -89,10 +111,12 @@ export class ManagedDataAccountService {
   saveOpenCodeProvider(input: OpenCodeProviderSave): Promise<ManagedDataAccountsState> {
     const settings = OpenCodeProviderSaveParams.parse(input)
     if ('label' in settings) {
-      return this.register('opencode', settings.label, async (directory, id) => {
-        await writeOpenCodeProvider(directory, id, settings)
-        return { integrations: [openCodeProviderId(id)], openCodeProvider: true }
-      })
+      return this.mutate(() =>
+        this.register('opencode', settings.label, async (directory, id) => {
+          await writeOpenCodeProvider(directory, id, settings)
+          return { integrations: [openCodeProviderId(id)], openCodeProvider: true }
+        })
+      )
     }
     return this.mutate(async () => {
       const state = this.list('opencode')
@@ -115,18 +139,18 @@ export class ManagedDataAccountService {
   private register(
     provider: ManagedDataAccountProvider,
     label: string,
-    prepare: PrepareAccount
+    prepare: PrepareAccount,
+    preserveSelection = false
   ): Promise<ManagedDataAccountsState> {
-    return this.mutate(() =>
-      registerManagedDataAccount({
-        providerRoot: join(this.root, provider),
-        label,
-        prepare,
-        assertOwned: (path) => this.assertOwned(path),
-        read: () => this.list(provider),
-        publish: (state) => this.persist(provider, state)
-      })
-    )
+    return registerManagedDataAccount({
+      providerRoot: join(this.root, provider),
+      label,
+      preserveSelection,
+      prepare,
+      assertOwned: (path) => this.assertOwned(path),
+      read: () => this.list(provider),
+      publish: (state) => this.persist(provider, state)
+    })
   }
 
   select(
@@ -274,7 +298,9 @@ export class ManagedDataAccountService {
   }
 
   private mutate<T>(operation: () => Promise<T>): Promise<T> {
-    const next = this.pending.then(operation)
+    const next = this.pending.then(() =>
+      withFileTransactionLock(this.root, operation, { existingDirectory: true })
+    )
     this.pending = next.catch(() => {})
     return next
   }

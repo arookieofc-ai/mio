@@ -1,15 +1,9 @@
 import type { CodexAccountAddTarget } from './codex-account-service-types'
 import type { CodexRateLimitAccountsState } from '../../../shared/agent-accounts/managed-account-types'
-import type {
-  CodexAccountSelectionTarget,
-  NormalizedCodexAccountSelectionTarget
-} from '../../../shared/agent-accounts/codex/codex-selection-lane'
+import type { NormalizedCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { MagpieCodexAccountCandidate } from '../../providers/accounts/magpie-codex-account-import'
 import type { MagpieCodexAccountImportResult } from '../../../shared/rpc-contract/accounts/magpie-codex-import'
-import {
-  accountDistroKey,
-  resolveAccountRuntimeSelection
-} from '../../../shared/agent-accounts/runtime-selection'
+import { accountDistroKey } from '../../../shared/agent-accounts/runtime-selection'
 
 type ExistingAccount = {
   email: string
@@ -21,14 +15,7 @@ type ExistingAccount = {
 
 type Dependencies = {
   list: () => Promise<CodexRateLimitAccountsState>
-  addFromAuth: (
-    authContents: string,
-    target?: CodexAccountAddTarget
-  ) => Promise<CodexRateLimitAccountsState>
-  select: (
-    accountId: string | null,
-    target: CodexAccountSelectionTarget
-  ) => Promise<CodexRateLimitAccountsState>
+  save: (candidate: MagpieCodexAccountCandidate, target?: CodexAccountAddTarget) => Promise<void>
 }
 
 export async function importMagpieCodexAccounts(
@@ -38,11 +25,6 @@ export async function importMagpieCodexAccounts(
   target?: CodexAccountAddTarget
 ): Promise<MagpieCodexAccountImportResult> {
   const before = await dependencies.list()
-  const selection = resolveAccountRuntimeSelection(
-    before.activeAccountIdsByRuntime ?? { host: before.activeAccountId, wsl: {} },
-    normalizeImportTarget(target)
-  )
-  const previousAccountId = selection.kind === 'selected' ? selection.accountId : null
   const existing: ExistingAccount[] = before.accounts.filter(
     (account) => !account.apiAccount && accountMatchesTarget(account, target)
   )
@@ -50,43 +32,37 @@ export async function importMagpieCodexAccounts(
   let imported = 0
   let skipped = 0
   let failed = 0
-  try {
-    for (const candidate of candidates) {
-      if (existing.some((account) => sameMagpieAccount(account, candidate))) {
-        skipped += 1
-        items.push({
-          id: candidate.sourceId,
-          label: candidate.label,
-          status: 'skipped',
-          reason: 'Already imported'
-        })
-        continue
-      }
-      try {
-        await dependencies.addFromAuth(candidate.authContents, target)
-        existing.push({
-          email: candidate.identity.email ?? candidate.label,
-          providerAccountId: candidate.identity.providerAccountId,
-          workspaceAccountId: candidate.identity.workspaceAccountId,
-          managedHomeRuntime: target?.runtime ?? 'host',
-          wslDistro: target?.wslDistro ?? null
-        })
-        imported += 1
-        items.push({ id: candidate.sourceId, label: candidate.label, status: 'imported' })
-      } catch {
-        failed += 1
-        items.push({
-          id: candidate.sourceId,
-          label: candidate.label,
-          status: 'failed',
-          reason: 'Could not save this Codex account'
-        })
-      }
+  for (const candidate of candidates) {
+    if (existing.some((account) => sameMagpieAccount(account, candidate))) {
+      skipped += 1
+      items.push({
+        id: candidate.sourceId,
+        label: candidate.label,
+        status: 'skipped',
+        reason: 'Already imported'
+      })
+      continue
     }
-  } finally {
-    await dependencies
-      .select(previousAccountId, normalizeImportTarget(target))
-      .catch(() => undefined)
+    try {
+      await dependencies.save(candidate, target)
+      existing.push({
+        email: candidate.identity.email ?? candidate.label,
+        providerAccountId: candidate.identity.providerAccountId,
+        workspaceAccountId: candidate.identity.workspaceAccountId,
+        managedHomeRuntime: target?.runtime ?? 'host',
+        wslDistro: target?.wslDistro ?? null
+      })
+      imported += 1
+      items.push({ id: candidate.sourceId, label: candidate.label, status: 'imported' })
+    } catch {
+      failed += 1
+      items.push({
+        id: candidate.sourceId,
+        label: candidate.label,
+        status: 'failed',
+        reason: 'Could not save this Codex account'
+      })
+    }
   }
   return {
     provider: 'codex',
@@ -122,12 +98,8 @@ function sameMagpieAccount(
   account: ExistingAccount,
   candidate: MagpieCodexAccountCandidate
 ): boolean {
-  if (
-    account.providerAccountId &&
-    candidate.identity.providerAccountId &&
-    account.providerAccountId === candidate.identity.providerAccountId
-  ) {
-    return true
+  if (account.providerAccountId && candidate.identity.providerAccountId) {
+    return account.providerAccountId === candidate.identity.providerAccountId
   }
   if (
     account.workspaceAccountId &&
@@ -139,8 +111,6 @@ function sameMagpieAccount(
   return (
     !account.providerAccountId &&
     !account.workspaceAccountId &&
-    !candidate.identity.providerAccountId &&
-    !candidate.identity.workspaceAccountId &&
     account.email.toLowerCase() === candidate.label.toLowerCase()
   )
 }

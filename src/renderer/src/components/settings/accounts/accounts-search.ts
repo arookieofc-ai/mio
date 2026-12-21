@@ -3,6 +3,7 @@ import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
+import { getMagpieSearchEntries } from './accounts-magpie-search'
 
 export const ACCOUNTS_SECTION_IDS = {
   codex: 'accounts-codex',
@@ -295,6 +296,7 @@ export const getAutomaticSwitchSearchEntries = createLocalizedCatalog(() => [
 ])
 
 export const getAccountsPaneSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+  ...getMagpieSearchEntries(),
   ...getAutomaticSwitchSearchEntries(),
   ...getAccountsLocationSearchEntries(),
   ...getAccountsClaudeSearchEntries(),

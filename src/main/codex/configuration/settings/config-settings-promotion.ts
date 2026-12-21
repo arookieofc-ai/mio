@@ -1,6 +1,10 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { observeAgentStateFile, observeResolvedPathEntry } from '../codex-path-observation'
+import {
+  emptyPromotionPlan,
+  type CodexSettingsPromotionPlan
+} from './config-settings-promotion-plan'
 import { API_DIRECTORY } from '../../../providers/accounts/native-api-home'
 import {
   CodexConfigLinkedIntoWslError,
@@ -101,19 +105,7 @@ export type CodexSettingsPromotionHomes = {
   guestHome?: boolean
 }
 
-export type CodexSettingsPromotionPlan = {
-  apiAccount?: boolean
-  conflicts: ReadonlyMap<string, CodexSettingsConflict>
-  runtimeValuesToPreserve: ReadonlyMap<string, string | null>
-  /** MCP names the previous mirror copied from the canonical source. */
-  mirroredMcpServers: ReadonlySet<string>
-  mirroredMcpServerRoot: boolean
-  /** A pass found ~/.codex outside any WSL distro; the baseline records it to skip that check later. */
-  nativeSource?: boolean
-  confirmNativeSource?: string
-  /** Raw runtime config observed when this promotion plan was computed (null when absent). */
-  observedRuntimeConfig?: string | null
-}
+export type { CodexSettingsPromotionPlan }
 
 /** Promote runtime edits before the mirror overwrites them; the WSL helper supplies distro homes. */
 export function promoteCodexRuntimeSettingsToSystem(
@@ -138,6 +130,7 @@ export function promoteCodexRuntimeSettingsToSystem(
 }
 
 const PUBLISH_ATTEMPTS = 3
+export const ISOLATED_CODEX_LOGIN = '.mio-isolated-login'
 
 /** Null when the user saved the source config after Mio read it; the caller redoes the pass. */
 function promoteCodexRuntimeSettingsToSystemUnsafe(
@@ -149,13 +142,15 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
   if (resolve(runtimeTomlPath) === resolve(systemTomlPath)) {
     return emptyPromotionPlan()
   }
-  // Workers can see an API home while its config is missing or being repaired.
-  const apiDirectory = observeResolvedPathEntry(join(runtimeHomePath, API_DIRECTORY))
-  if (apiDirectory.kind === 'indeterminate') {
-    throw apiDirectory.error
-  }
-  if (apiDirectory.kind === 'present') {
-    return { ...emptyPromotionPlan(), apiAccount: true }
+  // Background workers can mirror homes while their config is missing or being repaired.
+  for (const name of [API_DIRECTORY, ISOLATED_CODEX_LOGIN]) {
+    const marker = observeResolvedPathEntry(join(runtimeHomePath, name))
+    if (marker.kind === 'indeterminate') {
+      throw marker.error
+    }
+    if (marker.kind === 'present') {
+      return { ...emptyPromotionPlan(), isolatedConfig: true }
+    }
   }
   const runtimeTomlObservation = observeAgentStateFile(runtimeTomlPath)
   if (runtimeTomlObservation.kind === 'indeterminate') {
@@ -167,7 +162,7 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
     runtimeTomlObservation.kind === 'present' &&
     readCodexTopLevelModelProvider(runtimeTomlObservation.value) === 'mio-api'
   ) {
-    return { ...emptyPromotionPlan(), apiAccount: true }
+    return { ...emptyPromotionPlan(), isolatedConfig: true }
   }
   // Scalars need a baseline to distinguish stale copies from new Codex edits.
   let baselineObservation = observeCodexSettingsBaseline(runtimeHomePath)
@@ -330,12 +325,3 @@ function promoteCodexRuntimeSettingsToSystemUnsafe(
 }
 
 type HostSource = { writeTarget: { path: string } | { error: unknown }; guest: boolean }
-
-function emptyPromotionPlan(): CodexSettingsPromotionPlan {
-  return {
-    conflicts: new Map(),
-    runtimeValuesToPreserve: new Map(),
-    mirroredMcpServers: new Set(),
-    mirroredMcpServerRoot: false
-  }
-}

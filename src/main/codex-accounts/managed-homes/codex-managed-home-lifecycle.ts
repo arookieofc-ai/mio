@@ -14,6 +14,8 @@ import type {
   ManagedCodexHomeLocation
 } from '../account-management/codex-account-service-types'
 import { writeFileAtomicallyAsync } from '../../filesystem/atomic-file-publication-async'
+import { ISOLATED_CODEX_LOGIN } from '../../codex/configuration/settings/config-settings-promotion'
+import { writePrivateProviderFile } from '../../credentials/private-provider-file'
 import { MERGE_PENDING_SUFFIX, removeDirectoryLink } from '../../filesystem/merged-directory-link'
 import {
   CODEX_DATABASE_FILE,
@@ -174,7 +176,20 @@ export class CodexManagedHomeLifecycle {
     accountId: string
   ): Promise<void> {
     const trustedHome = await this.paths.assert(managedHomePath, accountId)
-    await writeFileAtomicallyAsync(join(trustedHome, 'auth.json'), authContents, { mode: 0o600 })
+    const marker = join(trustedHome, ISOLATED_CODEX_LOGIN)
+    await writeFileAtomicallyAsync(
+      join(trustedHome, 'config.toml'),
+      'model_provider = "openai"\ncli_auth_credentials_store = "file"\n',
+      { mode: 0o600 }
+    )
+    const authPath = join(trustedHome, 'auth.json')
+    if (parseWslUncPath(trustedHome)) {
+      await writeFile(marker, accountId, { flag: 'wx', mode: 0o600 })
+      await writeFileAtomicallyAsync(authPath, authContents, { mode: 0o600 })
+    } else {
+      await writePrivateProviderFile(marker, accountId)
+      await writePrivateProviderFile(authPath, authContents)
+    }
   }
 
   /** Preserve an unreadable home: rollback could destroy a successful login. */

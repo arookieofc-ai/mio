@@ -16,6 +16,7 @@ import type {
   ApiProvider,
   ApiProviderSaveParams,
   MagpieApiProviderImportParams,
+  MagpieAccountImportParams,
   MagpieCodexAccountImportParams,
   OpenCodeProviderSettings
 } from '../../../../shared/rpc-contract/accounts/accounts-params'
@@ -48,6 +49,7 @@ import {
 } from './runtime-account-snapshots'
 import { importMagpieApiProviders } from '../../../providers/accounts/magpie-api-provider-import-service'
 import { importMagpieCodexAccounts } from '../../../providers/accounts/magpie-codex-account-import-service'
+import { importMagpieAccounts } from '../../../providers/accounts/magpie-account-import'
 import {
   getCodexTerminalSwitchAccounts,
   selectRuntimeAccountForTerminal
@@ -173,6 +175,10 @@ export class RuntimeAccountController {
 
   async importMagpieCodexAccounts(params: MagpieCodexAccountImportParams) {
     return importMagpieCodexAccounts(this.requireServices(), params)
+  }
+
+  async importMagpieAccounts(params: MagpieAccountImportParams) {
+    return importMagpieAccounts(this.requireServices(), params)
   }
 
   addDataFromHome(

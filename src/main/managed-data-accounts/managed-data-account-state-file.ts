@@ -18,6 +18,12 @@ export const managedDataAccountsStateSchema = lazyZodSchema(() =>
           label: z.string().min(1).max(120),
           integrations: z.array(z.string()).max(64),
           openCodeProvider: z.literal(true).optional(),
+          magpieSourceId: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .optional(),
+          credentialKind: z.enum(['oauth', 'api', 'session']).optional(),
+          needsSignIn: z.literal(true).optional(),
           createdAt: z.number()
         })
       )
@@ -46,13 +52,14 @@ export function writeManagedDataAccountsState(
   return checked
 }
 
-type AccountCredentials = Pick<ManagedDataAccountSummary, 'integrations' | 'openCodeProvider'>
+type AccountCredentials = Omit<ManagedDataAccountSummary, 'id' | 'label' | 'createdAt'>
 
 export type PrepareAccount = (directory: string, id: string) => Promise<AccountCredentials>
 
 export async function registerManagedDataAccount(options: {
   providerRoot: string
   label: string
+  preserveSelection?: boolean
   prepare: PrepareAccount
   assertOwned: (path: string) => void
   read: () => ManagedDataAccountsState
@@ -79,7 +86,7 @@ export async function registerManagedDataAccount(options: {
         ...state.accounts,
         { id, label: options.label, ...credentials, createdAt: Date.now() }
       ],
-      activeAccountId: id
+      activeAccountId: options.preserveSelection ? state.activeAccountId : id
     })
   } catch (error) {
     // A durable write can fail after publishing. Keep the directory if ownership is uncertain.

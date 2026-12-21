@@ -57,6 +57,7 @@ export type RuntimeServiceCommandSurface = {
   saveApiProvider: RuntimeAccountController['saveApiProvider']
   importMagpieApiProviders: RuntimeAccountController['importMagpieApiProviders']
   importMagpieCodexAccounts: RuntimeAccountController['importMagpieCodexAccounts']
+  importMagpieAccounts: RuntimeAccountController['importMagpieAccounts']
   setCommitMessageAgentEnvironmentResolvers: RuntimeAccountController['setCommitMessageAgentEnvironment']
   getCommitMessageAgentEnvironmentResolvers: RuntimeAccountController['getCommitMessageAgentEnvironment']
   getAccountsSnapshot: RuntimeAccountController['getSnapshot']
@@ -187,6 +188,7 @@ export function installRuntimeServiceCommandSurface(
     saveApiProvider: accounts.saveApiProvider.bind(accounts),
     importMagpieApiProviders: accounts.importMagpieApiProviders.bind(accounts),
     importMagpieCodexAccounts: accounts.importMagpieCodexAccounts.bind(accounts),
+    importMagpieAccounts: accounts.importMagpieAccounts.bind(accounts),
     setCommitMessageAgentEnvironmentResolvers:
       accounts.setCommitMessageAgentEnvironment.bind(accounts),
     getCommitMessageAgentEnvironmentResolvers:

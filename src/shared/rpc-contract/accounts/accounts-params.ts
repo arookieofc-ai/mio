@@ -33,21 +33,25 @@ export const RemoveDataAccountParams = lazyZodSchema(() =>
   })
 )
 
+const WslAccountTarget = lazyZodSchema(() =>
+  z.strictObject({
+    runtime: z.literal('wsl'),
+    wslDistro: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .refine(
+        (name) =>
+          !/[\\/\p{Cc}]/u.test(name) && !['.', '..', '__default__'].includes(name.toLowerCase())
+      )
+  })
+)
+
 const ConcreteAccountTarget = lazyZodSchema(() =>
   z.discriminatedUnion('runtime', [
     z.object({ runtime: z.literal('host'), wslDistro: z.null() }).strict(),
-    z.strictObject({
-      runtime: z.literal('wsl'),
-      wslDistro: z
-        .string()
-        .trim()
-        .min(1)
-        .max(255)
-        .refine(
-          (name) =>
-            !/[\\/\p{Cc}]/u.test(name) && !['.', '..', '__default__'].includes(name.toLowerCase())
-        )
-    })
+    WslAccountTarget
   ])
 )
 
@@ -81,6 +85,26 @@ export const MagpieCodexAccountImportParams = lazyZodSchema(() =>
 )
 
 export type MagpieCodexAccountImportParams = z.infer<typeof MagpieCodexAccountImportParams>
+
+export const MagpieAccountImportParams = lazyZodSchema(() =>
+  z.strictObject({ target: ConcreteAccountTarget })
+)
+export type MagpieAccountImportParams = z.infer<typeof MagpieAccountImportParams>
+
+export const WslDataAccountParams = lazyZodSchema(() =>
+  z.strictObject({
+    target: WslAccountTarget,
+    request: z.discriminatedUnion('action', [
+      ManagedDataAccountProviderParams.extend({
+        action: z.literal('list'),
+        background: z.boolean().optional()
+      }),
+      SelectDataAccountParams.extend({ action: z.literal('select') }),
+      RemoveDataAccountParams.extend({ action: z.literal('remove') })
+    ])
+  })
+)
+export type WslDataAccountParams = z.infer<typeof WslDataAccountParams>
 
 export const AccountSelectionTarget = lazyZodSchema(() =>
   z.discriminatedUnion('runtime', [

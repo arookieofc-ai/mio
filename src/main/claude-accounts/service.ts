@@ -10,6 +10,10 @@ import type {
 import { managedApiProvider } from '../providers/accounts/managed-api-provider'
 import { ClaudeAccountRegistration } from './sign-in/claude-account-registration'
 import {
+  importMagpieClaudeAccount,
+  type MagpieClaudeLogin
+} from './sign-in/claude-magpie-account-import'
+import {
   ClaudeAccountSelection,
   type ClaudeAccountRuntime,
   type ClaudeAccountSettings,
@@ -82,6 +86,15 @@ export class ClaudeAccountService {
 
   listAccounts(): ClaudeRateLimitAccountsState {
     return this.selection.list()
+  }
+
+  importMagpieAccount(
+    candidate: MagpieClaudeLogin,
+    target?: ClaudeAccountSelectionTarget
+  ): Promise<'imported' | 'skipped'> {
+    return this.serializeMutation(() =>
+      importMagpieClaudeAccount(this.store, this.runtimeAuth, candidate, target)
+    )
   }
 
   async getApiProvider(accountId: string): Promise<OpenCodeProviderSettings> {

@@ -310,7 +310,7 @@ export function renderClaudeAccountsSection(
               className="gap-1.5"
             >
               <Download className="size-3" />
-              {t('accounts.magpieImport.action', 'Import Magpie')}
+              {t('accounts.magpieImport.action', 'Import Magpie API settings')}
             </Button>
           </div>
           <div className="space-y-2">

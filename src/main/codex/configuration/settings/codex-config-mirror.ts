@@ -53,7 +53,7 @@ function mirrorSystemConfigIntoManagedCodexHome(homes: CodexSettingsPromotionHom
   }
   // Promote in-chat changes before mirroring ~/.codex or this pass would revert them.
   const promotionPlan = promoteCodexRuntimeSettingsToSystem(homes)
-  if (promotionPlan?.apiAccount) {
+  if (promotionPlan?.isolatedConfig) {
     return { ran: false, complete: true }
   }
   if (!promotionPlan) {
