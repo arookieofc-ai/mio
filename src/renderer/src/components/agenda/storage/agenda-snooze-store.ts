@@ -28,7 +28,7 @@ function readFromStorage(): Record<string, string> {
       return {}
     }
     const map: Record<string, string> = {}
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(parsed)) {
       if (typeof value === 'string') {
         map[key] = value
       }

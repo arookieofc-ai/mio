@@ -15,6 +15,10 @@ const subscribe = createListenerSubscription(listeners)
 
 let cachedTodos: LocalTodoRecord[] | null = null
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function isPriority(value: unknown): value is AgendaLocalPriority {
   return value === 'low' || value === 'medium' || value === 'high'
 }
@@ -34,24 +38,23 @@ function readFromStorage(): LocalTodoRecord[] {
     }
     const valid: LocalTodoRecord[] = []
     for (const entry of parsed) {
-      if (!entry || typeof entry !== 'object') {
+      if (!isRecord(entry)) {
         continue
       }
-      const record = entry as Record<string, unknown>
-      if (typeof record.id !== 'string' || typeof record.title !== 'string') {
+      if (typeof entry.id !== 'string' || typeof entry.title !== 'string') {
         continue
       }
       const nowIso = new Date().toISOString()
       valid.push({
-        id: record.id,
-        title: record.title,
-        notes: typeof record.notes === 'string' ? record.notes : undefined,
-        dueDate: typeof record.dueDate === 'string' ? record.dueDate : null,
-        priority: isPriority(record.priority) ? record.priority : 'medium',
-        completed: Boolean(record.completed),
-        completedAt: typeof record.completedAt === 'string' ? record.completedAt : null,
-        createdAt: typeof record.createdAt === 'string' ? record.createdAt : nowIso,
-        updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : nowIso
+        id: entry.id,
+        title: entry.title,
+        notes: typeof entry.notes === 'string' ? entry.notes : undefined,
+        dueDate: typeof entry.dueDate === 'string' ? entry.dueDate : null,
+        priority: isPriority(entry.priority) ? entry.priority : 'medium',
+        completed: Boolean(entry.completed),
+        completedAt: typeof entry.completedAt === 'string' ? entry.completedAt : null,
+        createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : nowIso,
+        updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : nowIso
       })
     }
     return valid
