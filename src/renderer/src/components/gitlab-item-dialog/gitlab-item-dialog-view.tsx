@@ -125,7 +125,9 @@ export function GitLabItemDialogView({
                     aria-label={t('auto.components.GitLabItemDialog.a199eb364b', 'Close')}
                   >
                     <ChevronLeft aria-hidden="true" />
-                    <span className="truncate">Back</span>
+                    <span className="truncate">
+                      {t('auto.components.TaskPage.backToGitHubList', 'GitHub list')}
+                    </span>
                   </Button>
                   {repositoryLabel ? (
                     <>
@@ -181,7 +183,7 @@ export function GitLabItemDialogView({
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
                   <StateBadge state={visibleState ?? item.state} />
                   <span className="min-w-0 wrap-anywhere">
-                    {item.author ?? t('auto.components.GitLabItemDialog.9bfb4a24d7', 'unknown')} ·{' '}
+                    {item.author ?? t('auto.components.GitHubItemDialog.773ff70035', 'unknown')} ·{' '}
                     {t('auto.components.GitHubItemDialog.updatedRelativeTime', 'updated {{time}}', {
                       time: formatRelativeTime(details?.item.updatedAt ?? item.updatedAt)
                     })}
