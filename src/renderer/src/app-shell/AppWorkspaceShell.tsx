@@ -218,6 +218,8 @@ export function AppWorkspaceShell(props: {
   )
   const [leftToolsDock, setLeftToolsDock] = useState<HTMLDivElement | null>(null)
   const [rightToolsDock, setRightToolsDock] = useState<HTMLDivElement | null>(null)
+  // Keep workspace panel actions with the App Rail when it is mounted. The panel body remains in the workbench.
+  const workspacePanelToolsDock = leftRailToolsDock ?? panelToolsDock
   const toolsSidebar = layout.showRightSidebarControls ? (
     <RecoverableRenderErrorBoundary
       boundaryId="right-sidebar"
@@ -382,7 +384,7 @@ export function AppWorkspaceShell(props: {
                   </div>
                   {layout.workspaceChromeActive && (
                     <Suspense fallback={null}>
-                      <WorkspaceBottomPanel toolsDock={panelToolsDock} />
+                      <WorkspaceBottomPanel toolsDock={workspacePanelToolsDock} />
                     </Suspense>
                   )}
                 </div>
