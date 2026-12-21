@@ -51,6 +51,11 @@ function SortableAppRailEntry({
 }): React.JSX.Element {
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } =
     useSortable({ id: appRailDragId(id) })
+  const { active: dndActive, over } = useDndContext()
+  const isExternalDropTarget =
+    dndActive !== null &&
+    parseAppRailDragId(dndActive.id) === null &&
+    over?.id === appRailDragId(id)
   return (
     <RailItem tooltip={label} disabled={isDragging}>
       <AppRailButton
@@ -66,7 +71,7 @@ function SortableAppRailEntry({
         aria-expanded={ownsList ? listVisible : undefined}
         aria-controls={ownsList && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined}
         tabStop={tabStop}
-        className={cn(isDragging && 'opacity-40')}
+        className={cn(isDragging && 'opacity-40', isExternalDropTarget && 'ring-2 ring-ring')}
         style={{
           transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
           transition

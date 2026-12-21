@@ -87,6 +87,12 @@ function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDete
       }
       return hits
     }
+    // Activity-bar tools can be moved into the App Rail's left-side tool dock.
+    // Treat the whole rail span as a drop target so users do not need to hit the
+    // narrow dock overlay below the destination icons.
+    if (vertical && isPointerInsideAppRailSpan(args, appRailContainers)) {
+      return closestCenter({ ...args, droppableContainers: appRailContainers })
+    }
     const toolContainers = args.droppableContainers.filter(
       (container) => parseAppRailDragId(container.id) === null
     )

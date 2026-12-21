@@ -8,6 +8,7 @@ import {
 } from '@dnd-kit/core'
 import { useAppStore } from '@/store'
 import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
+import { parseAppRailDragId } from '@/components/app-rail/app-rail-order'
 import type { ActivityBarSide } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { activityBarDockId, activityBarSideFor, placeActivityInDock } from './activity-bar-docking'
 import { moveStripActivity, reorderActivityOrders } from './activity-bar-arrangement'
@@ -45,6 +46,9 @@ export function finishActivityBarDrag(
     }
     if (over.id === activityBarDockId('right')) {
       return 'right'
+    }
+    if (parseAppRailDragId(over.id)) {
+      return 'left'
     }
     return null
   }
