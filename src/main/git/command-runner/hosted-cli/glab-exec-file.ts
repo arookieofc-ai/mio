@@ -12,10 +12,9 @@ import {
   isTransientGhError,
   sleep,
   GH_RETRY_AFTER_MAX_MS,
-  GH_RETRY_DELAYS_MS
+  GH_RETRY_DELAYS_MS,
+  defaultGlabExecTimeoutMs
 } from './gh-retry-policy'
-
-const DEFAULT_GLAB_EXEC_TIMEOUT_MS = 30_000
 
 export type GlabExecOptions = Omit<GitExecOptions, 'cwd'> & {
   cwd?: string
@@ -55,7 +54,7 @@ export async function glabExecFileAsync(
   // WSLENV is not extended, so wsl.exe-routed glab keeps the distro's proxy like WSL terminals.
   const env = withConfiguredProxyEnv(options.env)
   let resolved = resolveCommand('glab', args, options.cwd, options.wslDistro, { env })
-  const timeoutMs = options.timeout ?? DEFAULT_GLAB_EXEC_TIMEOUT_MS
+  const timeoutMs = options.timeout ?? defaultGlabExecTimeoutMs(options.env)
   let lastError: unknown
   let attemptedDefaultWslFallback = false
   for (let attempt = 0; attempt <= GH_RETRY_DELAYS_MS.length; attempt++) {
