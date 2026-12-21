@@ -72,6 +72,20 @@ function kindLabel(item: AgendaItem, t: ReturnType<typeof useTranslate>): string
   }
 }
 
+async function runCompleteAgendaItem(
+  item: AgendaItem,
+  repos: readonly Repo[],
+  onRemoteRemoved: (itemId: string, source: 'github' | 'gitlab') => void,
+  setBusy: React.Dispatch<React.SetStateAction<boolean>>
+): Promise<void> {
+  setBusy(true)
+  try {
+    await completeAgendaItem({ item, repos, onRemoteRemoved })
+  } finally {
+    setBusy(false)
+  }
+}
+
 export function AgendaTodoRow({
   item,
   repos,
@@ -97,16 +111,11 @@ export function AgendaTodoRow({
     (item.meta.provider === 'github' && Boolean(item.meta.workItem)) ||
     (item.meta.provider === 'gitlab' && Boolean(item.meta.workItem))
 
-  const handleComplete = async (): Promise<void> => {
+  const handleComplete = (): void => {
     if (!completable || busy) {
       return
     }
-    setBusy(true)
-    try {
-      await completeAgendaItem({ item, repos, onRemoteRemoved })
-    } finally {
-      setBusy(false)
-    }
+    void runCompleteAgendaItem(item, repos, onRemoteRemoved, setBusy)
   }
 
   return (
@@ -122,7 +131,7 @@ export function AgendaTodoRow({
           <button
             type="button"
             disabled={busy}
-            onClick={() => void handleComplete()}
+            onClick={handleComplete}
             aria-label={
               item.completed
                 ? t('agenda.action.markIncomplete', 'Mark as incomplete')
@@ -170,10 +179,7 @@ export function AgendaTodoRow({
             {item.title}
           </button>
           {badgeText ? (
-            <Badge
-              variant={item.kind === 'review' || item.urgent ? 'secondary' : 'outline'}
-              className="h-4 shrink-0 px-1.5 text-3xs font-medium"
-            >
+            <Badge variant={item.kind === 'review' || item.urgent ? 'secondary' : 'referenceLabel'}>
               {badgeText}
             </Badge>
           ) : null}
@@ -299,7 +305,7 @@ export function AgendaTodoRow({
                 type="button"
                 variant="ghost-inset"
                 size="icon-xs"
-                aria-label={t('common.moreActions', 'More actions')}
+                aria-label={t('agenda.action.moreActions', 'More actions')}
               >
                 <MoreHorizontal className="size-3.5" />
               </Button>

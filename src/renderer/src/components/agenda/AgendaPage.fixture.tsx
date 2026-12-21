@@ -16,12 +16,12 @@ function agendaFixture(width: number, height: number) {
       repos: [
         {
           id: 'repo-gh',
-          name: 'mio',
           displayName: 'arookieofc-ai/mio',
           path: '/workspace/mio',
+          badgeColor: '#6366f1',
           kind: 'git',
           addedAt: Date.now()
-        } as never
+        }
       ]
     },
     setup: () => {

@@ -39,6 +39,65 @@ let cachedSnapshot: AgendaRemoteSnapshot = {
   lastSyncedAt: null
 }
 
+async function runSyncBatch(
+  runSource: (source: RemoteAgendaSource) => Promise<void>,
+  onFinish: () => void
+): Promise<void> {
+  try {
+    await Promise.allSettled([runSource('github'), runSource('gitlab'), runSource('calendar')])
+  } finally {
+    onFinish()
+  }
+}
+
+function startAgendaAutoSync(runSync: () => Promise<void>): () => void {
+  let disposed = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  const clearScheduled = (): void => {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+
+  const scheduleNext = (): void => {
+    if (disposed || document.visibilityState === 'hidden') {
+      return
+    }
+    clearScheduled()
+    timer = setTimeout(() => {
+      timer = null
+      if (disposed || document.visibilityState === 'hidden') {
+        return
+      }
+      void runSync().finally(scheduleNext)
+    }, AUTO_SYNC_INTERVAL_MS)
+  }
+
+  const handleVisibilityChange = (): void => {
+    if (document.visibilityState === 'hidden') {
+      clearScheduled()
+      return
+    }
+    const last = cachedSnapshot.lastSyncedAt ?? 0
+    if (Date.now() - last >= RESUME_STALE_THRESHOLD_MS) {
+      void runSync().finally(scheduleNext)
+    } else {
+      scheduleNext()
+    }
+  }
+
+  void runSync().finally(scheduleNext)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+
+  return () => {
+    disposed = true
+    clearScheduled()
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+}
+
 export function useAgendaSync(options: { repos: readonly Repo[]; glabInstalled: boolean }): {
   snapshot: AgendaRemoteSnapshot
   syncing: boolean
@@ -115,18 +174,15 @@ export function useAgendaSync(options: { repos: readonly Repo[]; glabInstalled: 
       inFlightRef.current = true
       const generation = ++generationRef.current
       setSyncing(true)
-      try {
-        await Promise.allSettled([
-          runSourceSync('github', force, generation),
-          runSourceSync('gitlab', force, generation),
-          runSourceSync('calendar', force, generation)
-        ])
-      } finally {
-        if (generation === generationRef.current) {
-          inFlightRef.current = false
-          setSyncing(false)
+      await runSyncBatch(
+        (source) => runSourceSync(source, force, generation),
+        () => {
+          if (generation === generationRef.current) {
+            inFlightRef.current = false
+            setSyncing(false)
+          }
         }
-      }
+      )
     },
     [runSourceSync]
   )
@@ -168,54 +224,7 @@ export function useAgendaSync(options: { repos: readonly Repo[]; glabInstalled: 
     [commitSnapshot]
   )
 
-  // Initial sync + visibility-aware backing-off timer (pauses while hidden; avoids fixed setInterval).
-  useEffect(() => {
-    let disposed = false
-    let timer: ReturnType<typeof setTimeout> | null = null
-
-    const scheduleNext = (): void => {
-      if (disposed || document.visibilityState === 'hidden') {
-        return
-      }
-      if (timer !== null) {
-        clearTimeout(timer)
-      }
-      timer = setTimeout(() => {
-        timer = null
-        if (disposed || document.visibilityState === 'hidden') {
-          return
-        }
-        void runAllSync(false).finally(scheduleNext)
-      }, AUTO_SYNC_INTERVAL_MS)
-    }
-
-    const handleVisibilityChange = (): void => {
-      if (document.visibilityState === 'hidden') {
-        if (timer !== null) {
-          clearTimeout(timer)
-          timer = null
-        }
-        return
-      }
-      const last = cachedSnapshot.lastSyncedAt ?? 0
-      if (Date.now() - last >= RESUME_STALE_THRESHOLD_MS) {
-        void runAllSync(false).finally(scheduleNext)
-      } else {
-        scheduleNext()
-      }
-    }
-
-    void runAllSync(false).finally(scheduleNext)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-
-    return () => {
-      disposed = true
-      if (timer !== null) {
-        clearTimeout(timer)
-      }
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-    }
-  }, [runAllSync])
+  useEffect(() => startAgendaAutoSync(() => runAllSync(false)), [runAllSync])
 
   return {
     snapshot,

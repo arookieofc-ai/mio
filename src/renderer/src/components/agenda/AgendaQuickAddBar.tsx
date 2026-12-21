@@ -8,7 +8,6 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { cn } from '@/lib/class-names'
 import { formatLocalDateKey } from '../../../../shared/agenda/agenda-grouping'
 import type { AgendaLocalPriority } from '../../../../shared/agenda/agenda-types'
 import { addLocalTodo } from './storage/agenda-local-todo-store'
@@ -81,7 +80,7 @@ export function AgendaQuickAddBar(): React.JSX.Element {
       <div className="flex shrink-0 items-center gap-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="xs" className="h-7 gap-1.5 text-xs">
+            <Button type="button" variant="outline" size="xs">
               <Calendar className="size-3.5 text-muted-foreground" />
               <span>{dueLabel}</span>
             </Button>
@@ -119,12 +118,8 @@ export function AgendaQuickAddBar(): React.JSX.Element {
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="outline"
+              variant={priority === 'high' ? 'destructive-chip' : 'outline'}
               size="xs"
-              className={cn(
-                'h-7 gap-1 text-xs',
-                priority === 'high' && 'text-destructive border-destructive/40'
-              )}
               aria-label={t('agenda.priority.label', 'Priority')}
             >
               <Flag className="size-3" />
@@ -144,7 +139,7 @@ export function AgendaQuickAddBar(): React.JSX.Element {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Button type="submit" size="xs" disabled={!title.trim()} className="h-7 px-2.5 text-xs">
+        <Button type="submit" size="xs" disabled={!title.trim()}>
           {t('agenda.quickAdd.submit', 'Add')}
         </Button>
       </div>

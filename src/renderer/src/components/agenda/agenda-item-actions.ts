@@ -159,7 +159,7 @@ export async function completeAgendaItem(options: {
     if (updated?.completed) {
       toast.success(translate('agenda.toast.todoCompleted', 'Todo completed'), {
         action: {
-          label: translate('common.undo', 'Undo'),
+          label: translate('agenda.action.undo', 'Undo'),
           onClick: () => {
             toggleLocalTodoCompleted(updated.id)
           }
@@ -206,7 +206,7 @@ export function removeLocalAgendaTodo(localId: string): void {
   }
   toast.success(translate('agenda.toast.todoDeleted', 'Todo deleted'), {
     action: {
-      label: translate('common.undo', 'Undo'),
+      label: translate('agenda.action.undo', 'Undo'),
       onClick: () => restoreLocalTodo(removed)
     }
   })

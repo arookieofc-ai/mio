@@ -15,8 +15,6 @@ import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
-import { localPreflightContextKey } from '@/runtime/hosts/preflight/local-preflight-context-key'
 import {
   dedupeAgendaItems,
   groupCalendarEventsByDay,
@@ -48,20 +46,15 @@ export default function AgendaPage(): React.JSX.Element {
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   const preflightStatus = useAppStore((s) => s.preflightStatus)
   const preflightStatusChecked = useAppStore((s) => s.preflightStatusChecked)
-  const preflightStatusContextKey = useAppStore((s) => s.preflightStatusContextKey)
   const refreshPreflightStatus = useAppStore((s) => s.refreshPreflightStatus)
-  const expectedPreflightContextKey = useAppStore((s) =>
-    localPreflightContextKey(getLocalPreflightContext(s))
-  )
 
-  const preflightCurrent = preflightStatusContextKey === expectedPreflightContextKey
-  const glabInstalled = preflightCurrent && preflightStatus?.glab?.installed === true
+  const glabInstalled = preflightStatusChecked && preflightStatus?.glab?.installed === true
 
   useEffect(() => {
-    if (!preflightStatusChecked || !preflightCurrent) {
+    if (!preflightStatusChecked) {
       void refreshPreflightStatus()
     }
-  }, [preflightCurrent, preflightStatusChecked, refreshPreflightStatus])
+  }, [preflightStatusChecked, refreshPreflightStatus])
 
   const { snapshot, syncing, refreshAll, refreshSource, removeRemoteItem } = useAgendaSync({
     repos,
@@ -129,7 +122,7 @@ export default function AgendaPage(): React.JSX.Element {
       snoozeAgendaItem(item.id, preset, new Date())
       toast.success(t('agenda.toast.snoozed', 'Todo snoozed'), {
         action: {
-          label: t('common.undo', 'Undo'),
+          label: t('agenda.action.undo', 'Undo'),
           onClick: () => unsnoozeAgendaItem(item.id)
         }
       })
@@ -157,7 +150,7 @@ export default function AgendaPage(): React.JSX.Element {
         label: (
           <span className="inline-flex items-center gap-1.5">
             <Github className="size-3.5" aria-hidden />
-            <span>GitHub</span>
+            <span>{t('agenda.source.github', 'GitHub')}</span>
           </span>
         ),
         count: countsBySource.github
@@ -167,7 +160,7 @@ export default function AgendaPage(): React.JSX.Element {
         label: (
           <span className="inline-flex items-center gap-1.5">
             <Gitlab className="size-3.5" aria-hidden />
-            <span>GitLab</span>
+            <span>{t('agenda.source.gitlab', 'GitLab')}</span>
           </span>
         ),
         count: countsBySource.gitlab
@@ -216,13 +209,7 @@ export default function AgendaPage(): React.JSX.Element {
         }}
         actions={
           <>
-            <Button
-              type="button"
-              variant="outline"
-              size="toolbar"
-              className="gap-1.5 text-xs"
-              onClick={() => openTaskPage()}
-            >
+            <Button type="button" variant="outline" size="toolbar" onClick={() => openTaskPage()}>
               <ExternalLink className="size-3.5" />
               <span className="@max-[40rem]/rail-page:hidden">
                 {t('agenda.header.openTasks', 'Tasks')}

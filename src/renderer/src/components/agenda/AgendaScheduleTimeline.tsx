@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
@@ -22,6 +23,13 @@ import type {
   AgendaSourceStatus
 } from '../../../../shared/agenda/agenda-types'
 
+const EVENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+const DAY_HEADING_FORMAT: Intl.DateTimeFormatOptions = {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric'
+}
+
 function formatEventTimeRange(event: AgendaItem, allDayLabel: string): string {
   if (event.allDay) {
     return allDayLabel
@@ -30,7 +38,7 @@ function formatEventTimeRange(event: AgendaItem, allDayLabel: string): string {
   if (!Number.isFinite(startMs)) {
     return ''
   }
-  const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+  const timeFmt = uiDateTimeFormat(EVENT_TIME_FORMAT)
   const startStr = timeFmt.format(new Date(startMs))
   const endMs = Date.parse(event.endAt ?? '')
   if (!Number.isFinite(endMs)) {
@@ -53,11 +61,7 @@ function formatDayHeading(
   todayLabel: string,
   tomorrowLabel: string
 ): string {
-  const dateLabel = new Intl.DateTimeFormat(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
-  }).format(new Date(group.dateMs))
+  const dateLabel = uiDateTimeFormat(DAY_HEADING_FORMAT).format(new Date(group.dateMs))
   if (group.isToday) {
     return `${todayLabel} · ${dateLabel}`
   }
@@ -135,7 +139,7 @@ export function AgendaScheduleTimeline({
               type="button"
               variant="outline"
               size="xs"
-              className="mt-3 gap-1.5"
+              className="mt-3"
               onClick={handleConnectGoogle}
             >
               <Settings className="size-3.5" />
@@ -220,9 +224,7 @@ export function AgendaScheduleTimeline({
                                 {timeRange}
                               </span>
                               {liveNow ? (
-                                <Badge variant="default" className="h-4 px-1.5 text-3xs">
-                                  {t('agenda.schedule.now', 'Now')}
-                                </Badge>
+                                <Badge variant="paneLabel">{t('agenda.schedule.now', 'Now')}</Badge>
                               ) : null}
                             </div>
                             <p
@@ -238,8 +240,7 @@ export function AgendaScheduleTimeline({
                             <Button
                               type="button"
                               variant={liveNow ? 'default' : 'outline'}
-                              size="xs"
-                              className="h-6 shrink-0 gap-1 px-2 text-2xs"
+                              size="xs-compact"
                               onClick={(e) => openAppHttpLink(meta.meetUrl!, { event: e })}
                             >
                               <Video className="size-3" />
