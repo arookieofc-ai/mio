@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { SquareTerminal } from 'lucide-react'
@@ -133,7 +133,7 @@ export default function WorkspacePanelTerminal({ request }: { request: Workspace
     })
   )
 
-  function start() {
+  const start = useCallback(() => {
     if (!isWorkspacePanelCurrent(request)) {
       return
     }
@@ -149,7 +149,13 @@ export default function WorkspacePanelTerminal({ request }: { request: Workspace
         setSession(key, { status: 'failed' })
       }
     )
-  }
+  }, [key, request])
+
+  useEffect(() => {
+    if (!session) {
+      start()
+    }
+  }, [session, start])
 
   if (ptyId) {
     return (
