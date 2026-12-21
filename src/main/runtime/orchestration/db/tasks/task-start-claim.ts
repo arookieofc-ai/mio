@@ -33,6 +33,14 @@ export function claimTaskForStart(
       task
     )
   }
+  if (db.listGates({ taskId: task.id }).some((gate) => gate.status === 'pending')) {
+    throw taskNotStartableError(
+      db,
+      `Task ${task.id} has a pending decision gate; it cannot start until that gate is answered.`,
+      task,
+      start.retryOf
+    )
+  }
   // A retry of an attempt that ran here is checked as a retry here, wherever it is placed.
   if (start.onServer !== undefined && !start.retriesAttemptHere) {
     // The server checks the rest of the retry chain on its own attempt; here it must be the Task's latest.
