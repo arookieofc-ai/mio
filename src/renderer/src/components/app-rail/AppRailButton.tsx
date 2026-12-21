@@ -72,14 +72,17 @@ export const AppRailButton = React.forwardRef<HTMLButtonElement, AppRailButtonPr
 /** Inward-facing rail tooltip; it also shows on keyboard focus. */
 export function RailItem({
   tooltip,
+  disabled = false,
   children
 }: {
   tooltip: React.ReactNode
+  disabled?: boolean
   children: React.ReactElement
 }): React.JSX.Element {
   const popupSide = React.useContext(AppRailPopupSide)
+  const [open, setOpen] = React.useState(false)
   return (
-    <Tooltip>
+    <Tooltip open={!disabled && open} onOpenChange={(nextOpen) => setOpen(!disabled && nextOpen)}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side={popupSide} sideOffset={6}>
         <span className="flex items-center gap-1.5">{tooltip}</span>

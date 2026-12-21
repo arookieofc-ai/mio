@@ -208,3 +208,95 @@ export const shortWithRightDockedTools = defineFixture({
     }
   }
 })
+
+async function dragRailItem(source: HTMLElement, target: HTMLElement): Promise<void> {
+  const from = source.getBoundingClientRect()
+  const to = target.getBoundingClientRect()
+  const startX = from.left + from.width / 2
+  const startY = from.top + from.height / 2
+  const endX = to.left + to.width / 2
+  const endY = to.top + to.height / 2
+  const stepY = startY + (endY >= startY ? 10 : -10)
+  source.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: startX,
+      clientY: startY
+    })
+  )
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  document.dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: startX,
+      clientY: stepY
+    })
+  )
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  document.dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: endX,
+      clientY: endY
+    })
+  )
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  await new Promise((resolve) => requestAnimationFrame(resolve))
+  document.dispatchEvent(
+    new PointerEvent('pointerup', {
+      bubbles: true,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: endX,
+      clientY: endY
+    })
+  )
+  await new Promise((resolve) => setTimeout(resolve, 40))
+}
+
+export const dragReordered = defineFixture({
+  width: 300,
+  setup: () => {
+    echoSettingsWrites({ botsEnabled: true })
+    useAppStore.setState({ appRailOrder: [], activityBarSideById: {} })
+  },
+  render: () => <RailFrame height={TALL_PX} />,
+  interact: async () => {
+    const readOrder = (): string[] =>
+      Array.from(document.querySelectorAll<HTMLElement>('[data-app-rail-item]'))
+        .map((node) => node.getAttribute('data-app-rail-item') ?? '')
+        .filter((id) => id && id !== 'more' && id !== 'customize' && id !== 'account')
+    const tasks = document.querySelector<HTMLElement>('[data-app-rail-item="tasks"]')
+    const workspaces = document.querySelector<HTMLElement>('[data-app-rail-item="workspaces"]')
+    if (!tasks || !workspaces) {
+      throw new Error('Expected Tasks and Workspaces icons before drag.')
+    }
+    await dragRailItem(tasks, workspaces)
+    const afterFirst = readOrder()
+    if (afterFirst[0] !== 'tasks' || afterFirst[1] !== 'workspaces') {
+      throw new Error(`Expected Tasks moved above Workspaces, got: ${afterFirst.join(', ')}`)
+    }
+    const bots = document.querySelector<HTMLElement>('[data-app-rail-item="bots"]')
+    const automations = document.querySelector<HTMLElement>('[data-app-rail-item="automations"]')
+    if (!bots || !automations) {
+      throw new Error('Expected Bots and Automations icons before second drag.')
+    }
+    await dragRailItem(bots, automations)
+    const afterSecond = readOrder()
+    if (afterSecond.indexOf('bots') <= afterSecond.indexOf('automations')) {
+      throw new Error(`Expected Bots moved below Automations, got: ${afterSecond.join(', ')}`)
+    }
+    const persisted = useAppStore.getState().appRailOrder
+    if (persisted[0] !== 'tasks' || persisted.indexOf('bots') <= persisted.indexOf('automations')) {
+      throw new Error(`Expected appRailOrder to persist both drags, got: ${persisted.join(', ')}`)
+    }
+  }
+})

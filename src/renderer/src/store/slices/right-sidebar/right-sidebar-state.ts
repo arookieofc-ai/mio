@@ -42,9 +42,11 @@ export type RightSidebarState = {
   /** Bot pages keep their own order, so their tabs never move workspace tabs. */
   activityBarBotOrder: string[]
   activityBarHidden: string[]
+  appRailOrder: string[]
   setActivityBarOrder: (order: string[]) => void
   setActivityBarBotOrder: (order: string[]) => void
   setActivityBarHidden: (hidden: string[]) => void
+  setAppRailOrder: (order: string[]) => void
   activityBarPosition: ActivityBarPosition
   activityBarSideById: ActivityBarSideById
   toggleRightSidebar: () => void
@@ -96,9 +98,11 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     activityBarOrder: [],
     activityBarBotOrder: [],
     activityBarHidden: [],
+    appRailOrder: [],
     setActivityBarOrder: (activityBarOrder) => set({ activityBarOrder }),
     setActivityBarBotOrder: (activityBarBotOrder) => set({ activityBarBotOrder }),
     setActivityBarHidden: (activityBarHidden) => set({ activityBarHidden }),
+    setAppRailOrder: (appRailOrder) => set({ appRailOrder }),
     toggleRightSidebar: () =>
       set((s) => {
         const open = !s.rightSidebarOpen

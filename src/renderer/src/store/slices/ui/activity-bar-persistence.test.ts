@@ -8,13 +8,15 @@ it('restores saved activity placement, order, and hidden panels from the write p
     const payload = persistedUIWriteFieldsToWireUpdate({
       activityBarSideById: { 'plugin:test:panel': 'right' },
       activityBarOrder: ['explorer', 'plugin:test:panel'],
-      activityBarHidden: ['plugin:test:panel']
+      activityBarHidden: ['plugin:test:panel'],
+      appRailOrder: ['chat', 'workspaces', 'tasks']
     })
     const store = createUIStore()
     store.getState().hydratePersistedUI(makePersistedUI(payload))
     expect(store.getState().activityBarSideById).toEqual({ 'plugin:test:panel': 'right' })
     expect(store.getState().activityBarOrder).toEqual(['explorer', 'plugin:test:panel'])
     expect(store.getState().activityBarHidden).toEqual(['plugin:test:panel'])
+    expect(store.getState().appRailOrder).toEqual(['chat', 'workspaces', 'tasks'])
   } finally {
     vi.unstubAllGlobals()
   }

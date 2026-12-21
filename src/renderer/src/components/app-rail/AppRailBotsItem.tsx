@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useDraggable } from '@dnd-kit/core'
+import { useSortable } from '@dnd-kit/sortable'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import {
@@ -44,10 +44,10 @@ export function AppRailBotsItem({
   const popupSide = React.useContext(AppRailPopupSide)
   const t = useTranslate()
   const [tooltipOpen, setTooltipOpen] = useState(false)
-  const { setNodeRef, setActivatorNodeRef, listeners, isDragging } = useDraggable({
-    id: APP_RAIL_BOTS_DOCK_ID,
-    disabled: !canMoveLeft
-  })
+  const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } =
+    useSortable({
+      id: APP_RAIL_BOTS_DOCK_ID
+    })
 
   useEffect(() => {
     if (!tooltipOpen) {
@@ -64,7 +64,7 @@ export function AppRailBotsItem({
         setNodeRef(node)
         setActivatorNodeRef(node)
       }}
-      {...(canMoveLeft ? listeners : undefined)}
+      {...listeners}
       itemId="bots"
       icon={renderRailEntryIcon('bots', APP_RAIL_ICON_SIZE, APP_RAIL_ICON_STROKE_WIDTH)}
       label={label}
@@ -73,17 +73,28 @@ export function AppRailBotsItem({
       aria-controls={ownsList && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined}
       tabStop={tabStop}
       className={cn(isDragging && 'opacity-40')}
+      style={{
+        transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+        transition
+      }}
       onClick={onActivate}
     />
   )
 
   if (!canMoveLeft) {
-    return <RailItem tooltip={label}>{button}</RailItem>
+    return (
+      <RailItem tooltip={label} disabled={isDragging}>
+        {button}
+      </RailItem>
+    )
   }
 
   return (
     <ContextMenu>
-      <Tooltip open={tooltipOpen} onOpenChange={setTooltipOpen}>
+      <Tooltip
+        open={!isDragging && tooltipOpen}
+        onOpenChange={(nextOpen) => setTooltipOpen(!isDragging && nextOpen)}
+      >
         <ContextMenuTrigger asChild>
           <TooltipTrigger asChild>{button}</TooltipTrigger>
         </ContextMenuTrigger>

@@ -1,5 +1,4 @@
 import { createPortal } from 'react-dom'
-import { Bot } from 'lucide-react'
 import {
   DragOverlay,
   pointerWithin,
@@ -8,7 +7,6 @@ import {
   type DragEndEvent
 } from '@dnd-kit/core'
 import { useAppStore } from '@/store'
-import { useTranslate } from '@/i18n/use-translate'
 import { APP_RAIL_BOTS_DOCK_ID } from '@/app-shell/workspace-docking'
 import type { ActivityBarSide } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { activityBarDockId, activityBarSideFor, placeActivityInDock } from './activity-bar-docking'
@@ -118,12 +116,10 @@ export function SideActivityDragOverlay({
 }: {
   items: ActivityBarItem[]
 }): React.ReactPortal {
-  const t = useTranslate()
   const { active } = useDndContext()
-  const isBots = active?.id === APP_RAIL_BOTS_DOCK_ID
-  const item = isBots ? null : items.find((candidate) => candidate.id === active?.id)
-  const Icon = isBots ? Bot : item?.icon
-  const title = isBots ? t('bots.section.title', 'Bots') : item?.title
+  const item = items.find((candidate) => candidate.id === active?.id)
+  const Icon = item?.icon
+  const title = item?.title
   return createPortal(
     <DragOverlay dropAnimation={null}>
       {Icon && title ? (
