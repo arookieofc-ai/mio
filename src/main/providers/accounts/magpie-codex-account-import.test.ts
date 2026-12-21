@@ -1,4 +1,20 @@
 import { describe, expect, it } from 'vitest'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  closeTestStores,
+  createStore,
+  testState,
+  writeDataFile
+} from '../../persistence/persistence-test-harness'
+import { CodexManagedHomeLifecycle } from '../../codex-accounts/managed-homes/codex-managed-home-lifecycle'
+import { CodexManagedHomePath } from '../../codex-accounts/managed-homes/codex-managed-home-path'
+import {
+  recoverCodexLogins,
+  stageCodexLogin
+} from '../../codex-accounts/account-management/codex-imported-login'
+import { syncSystemConfigIntoManagedCodexHome } from '../../codex/configuration/settings/codex-config-mirror'
 import { parseMagpieCodexLogins } from './magpie-codex-account-import'
 
 function idToken(email: string, accountId: string): string {
@@ -26,6 +42,76 @@ function login(id: string, email: string, accountId: string, authMode = 'chatgpt
 }
 
 describe('Magpie Codex login import', () => {
+  it('recovers a staged login once without activating it or mirroring the system API provider', async () => {
+    testState.dir = await mkdtemp(join(tmpdir(), 'mio-codex-magpie-'))
+    try {
+      const systemHomePath = join(testState.dir, 'system')
+      await mkdir(systemHomePath)
+      const original = 'model_provider = "custom"\n'
+      await writeFile(join(systemHomePath, 'config.toml'), original)
+      writeDataFile({
+        schemaVersion: 1,
+        settings: {
+          activeCodexManagedAccountId: 'work',
+          codexManagedAccounts: [
+            {
+              id: 'work',
+              email: 'Work',
+              managedHomePath: join(testState.dir, 'work'),
+              apiAccount: true,
+              createdAt: 1,
+              updatedAt: 1,
+              lastAuthenticatedAt: 1
+            }
+          ]
+        }
+      })
+      const store = createStore()
+      const paths = new CodexManagedHomePath()
+      const homes = new CodexManagedHomeLifecycle(paths)
+      const [candidate] = parseMagpieCodexLogins(
+        JSON.stringify([login('new', 'new@example.com', 'new-account')])
+      ).candidates
+      const staged = await stageCodexLogin(paths, homes, candidate, { runtime: 'host' })
+      expect(store.getSettings().codexManagedAccounts).toHaveLength(1)
+      await recoverCodexLogins(store, paths)
+      await closeTestStores()
+      const reopened = createStore()
+      await recoverCodexLogins(reopened, paths)
+      const settings = reopened.getSettings()
+      expect(settings.codexManagedAccounts.map((account) => account.email)).toEqual([
+        'Work',
+        'new@example.com'
+      ])
+      expect(settings.activeCodexManagedAccountId).toBe('work')
+      const runtimeHomePath = staged.managedHomePath
+      expect(syncSystemConfigIntoManagedCodexHome({ systemHomePath, runtimeHomePath })).toBe(true)
+      expect(await readFile(join(runtimeHomePath, 'config.toml'), 'utf8')).toContain(
+        'model_provider = "openai"'
+      )
+      expect(await readFile(join(systemHomePath, 'config.toml'), 'utf8')).toBe(original)
+      expect(JSON.stringify(settings.codexManagedAccounts)).not.toContain('refresh-new')
+    } finally {
+      await closeTestStores()
+      await rm(testState.dir, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects hidden or mismatched identities and mixed API credentials', () => {
+    const original = login('account', 'one@example.com', 'first')
+    const result = parseMagpieCodexLogins(
+      JSON.stringify([
+        { ...original, hidden: 'removed' },
+        { ...original, auth: { ...original.auth, apiKey: 'secret' } },
+        {
+          ...original,
+          auth: { ...original.auth, tokens: { ...original.auth.tokens, account_id: 'other' } }
+        }
+      ])
+    )
+    expect(result).toEqual({ candidates: [], ignored: 3 })
+  })
+
   it('reads OAuth login records and ignores API providers and other agents', () => {
     const result = parseMagpieCodexLogins(
       JSON.stringify([

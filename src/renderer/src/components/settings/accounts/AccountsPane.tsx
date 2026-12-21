@@ -126,6 +126,7 @@ export function AccountsPane({
     accountRosterStatus !== 'ready' ||
     (!isRemoteAccountScope && localAccountRuntime.unavailable === true)
   const [codexAction, setCodexAction] = useState<ProviderAccountAction>('idle')
+  const [dataAccountRevision, setDataAccountRevision] = useState(0)
   const [claudeAction, setClaudeAction] = useState<ProviderAccountAction>('idle')
   const claudeSectionShown = matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
   const codexSectionShown = matchesSettingsSearch(searchQuery, getAccountsCodexSearchEntries())
@@ -338,6 +339,11 @@ export function AccountsPane({
   const managedDataShown = !searchQuery || /opencode|devin|account/i.test(searchQuery)
   const visibleSections = renderAccountsPaneVisibleSections({
     model,
+    dataAccountRevision,
+    onMagpieImport: () => {
+      reloadAccountRoster()
+      setDataAccountRevision((revision) => revision + 1)
+    },
     t,
     intlLocale,
     searchQuery,

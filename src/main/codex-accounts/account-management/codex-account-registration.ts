@@ -118,15 +118,6 @@ export class CodexAccountRegistration {
     )
   }
 
-  async addFromAuth(
-    authContents: string,
-    target?: CodexAccountAddTarget
-  ): Promise<CodexRateLimitAccountsState> {
-    return this.add(target, (home, id) =>
-      this.dependencies.managedHomes.importAuthContents(authContents, home, id)
-    )
-  }
-
   async reauthenticate(
     accountId: string,
     options?: CodexAccountReauthenticateOptions,

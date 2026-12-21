@@ -16,11 +16,12 @@ type InlineAuthBaseline = { value: string; selections: Set<string> }
 
 export function accountDataEnvironment(
   provider: ManagedDataAccountProvider,
-  directory: string
+  directory: string,
+  joinPath = join
 ): Record<string, string> {
   return {
-    XDG_DATA_HOME: join(directory, 'data'),
-    XDG_STATE_HOME: join(directory, 'state'),
+    XDG_DATA_HOME: joinPath(directory, 'data'),
+    XDG_STATE_HOME: joinPath(directory, 'state'),
     ...(provider === 'opencode' ? { OPENCODE_DB: 'opencode.db', OPENCODE_AUTH_CONTENT: '' } : {})
   }
 }

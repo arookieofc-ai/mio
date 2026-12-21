@@ -24,7 +24,9 @@ import {
 const REAUTH_STAGING_PREFIX = '.reauth-'
 const SETTINGS_FILE = 'settings.json'
 
-async function readClaudeStateObject(filePath: string): Promise<Record<string, unknown> | null> {
+export async function readClaudeStateObject(
+  filePath: string
+): Promise<Record<string, unknown> | null> {
   const raw = await readFile(filePath, 'utf8')
   try {
     const parsed: unknown = JSON.parse(stripByteOrderMark(raw))

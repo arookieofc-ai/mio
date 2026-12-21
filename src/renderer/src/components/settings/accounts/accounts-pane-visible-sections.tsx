@@ -6,6 +6,7 @@ import type { AccountsPaneSectionModel } from './accounts-pane-types'
 import type { UsageHostSettingsModel } from './usage/use-usage-host-settings'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { getAccountsClaudeSearchEntries } from './accounts-claude-search'
+import { getMagpieSearchEntries } from './accounts-magpie-search'
 import {
   getAccountsAntigravitySearchEntries,
   getAccountsCodexSearchEntries,
@@ -18,6 +19,7 @@ import {
 } from './accounts-search'
 import { renderAccountsLocationSection } from './scope/accounts-pane-location-section'
 import { AutomaticAccountSwitchingSection } from './accounts-pane-automatic-switch-section'
+import { MagpieAccountImportSection } from './MagpieAccountImportSection'
 import { renderClaudeAccountsSection } from './claude/accounts-pane-claude-section'
 import { renderCodexAccountsSection } from './codex/accounts-pane-codex-section'
 import { AntigravityAccountsSection } from './providers/AntigravityAccountsSection'
@@ -30,6 +32,8 @@ import { ZcodePlanAccountsSection } from './usage/ZcodePlanAccountsSection'
 
 type AccountsPaneVisibleSectionsInput = {
   model: AccountsPaneSectionModel
+  dataAccountRevision: number
+  onMagpieImport: () => void
   t: Translate
   intlLocale?: string
   searchQuery: string
@@ -50,6 +54,8 @@ type AccountsPaneVisibleSectionsInput = {
 
 export function renderAccountsPaneVisibleSections({
   model,
+  dataAccountRevision,
+  onMagpieImport,
   t,
   intlLocale,
   searchQuery,
@@ -67,6 +73,7 @@ export function renderAccountsPaneVisibleSections({
   miniMaxRateLimits,
   recordFeatureInteraction
 }: AccountsPaneVisibleSectionsInput): readonly (ReactElement | null)[] {
+  const runtimeKey = `${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`
   return [
     wslSupportedPlatform &&
     !isRemoteAccountScope &&
@@ -75,6 +82,13 @@ export function renderAccountsPaneVisibleSections({
       ? renderAccountsLocationSection(model, t)
       : null,
     <AutomaticAccountSwitchingSection key="automatic-switch" model={model} />,
+    matchesSettingsSearch(searchQuery, getMagpieSearchEntries()) ? (
+      <MagpieAccountImportSection
+        key={`magpie:${runtimeKey}`}
+        model={model}
+        onImported={onMagpieImport}
+      />
+    ) : null,
     matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
       ? renderClaudeAccountsSection(model, t, intlLocale)
       : null,
@@ -95,7 +109,9 @@ export function renderAccountsPaneVisibleSections({
     ) : null,
     managedDataShown ? (
       <ManagedDataAccountsSection
-        key={accountOwnerKey}
+        key={`opencode:${runtimeKey}`}
+        runtime={accountRuntime}
+        revision={dataAccountRevision}
         provider="opencode"
         target={model.accountOwner}
         unavailable={model.accountRuntimeUnavailable}
@@ -106,7 +122,9 @@ export function renderAccountsPaneVisibleSections({
       : null,
     managedDataShown ? (
       <ManagedDataAccountsSection
-        key={`devin:${accountOwnerKey}`}
+        key={`devin:${runtimeKey}`}
+        runtime={accountRuntime}
+        revision={dataAccountRevision}
         provider="devin"
         target={model.accountOwner}
         unavailable={model.accountRuntimeUnavailable}

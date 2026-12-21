@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import {
+  requireWslAccountDistro,
+  type LocalAccountRuntime
+} from '@/lib/provider-accounts/account-runtime-label'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   ManagedDataAccountProvider,
@@ -23,13 +27,40 @@ import { SettingsGroup } from '../../section-layout/SettingsGroup'
 
 type Snapshot = { opencode?: ManagedDataAccountsState; devin?: ManagedDataAccountsState }
 
+async function readAccounts(
+  target: RuntimeClientTarget,
+  provider: ManagedDataAccountProvider,
+  wslDistro: string | null | undefined,
+  signal?: AbortSignal
+): Promise<ManagedDataAccountsState | null> {
+  if (wslDistro !== undefined) {
+    return callRuntimeRpc(
+      target,
+      'accounts.wslData',
+      {
+        target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
+        request: { action: 'list', provider, background: Boolean(signal) }
+      },
+      { signal }
+    )
+  }
+  const snapshot = await callRuntimeRpc<Snapshot>(target, 'accounts.listData', undefined, {
+    signal
+  })
+  return snapshot[provider] ?? null
+}
+
 export function ManagedDataAccountsSection({
   provider,
   target,
+  runtime,
+  revision,
   unavailable = false
 }: {
   provider: ManagedDataAccountProvider
   target: RuntimeClientTarget
+  runtime: LocalAccountRuntime
+  revision: number
   unavailable?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -40,18 +71,18 @@ export function ManagedDataAccountsSection({
   const [editor, setEditor] = useState<'new' | OpenCodeProviderEdit | null>(null)
   const [copied, setCopied] = useState(false)
   const environmentId = target.kind === 'environment' ? target.environmentId : null
+  const wslDistro = runtime.runtime === 'wsl' ? (runtime.wslDistro ?? null) : undefined
 
   useEffect(() => {
     const controller = new AbortController()
     const requestTarget: RuntimeClientTarget = environmentId
       ? { kind: 'environment', environmentId }
       : { kind: 'local' }
-    void callRuntimeRpc<Snapshot>(requestTarget, 'accounts.listData', undefined, {
-      signal: controller.signal
-    })
-      .then((snapshot) => {
+    void readAccounts(requestTarget, provider, wslDistro, controller.signal)
+      .then((next) => {
         if (!controller.signal.aborted) {
-          setState(snapshot[provider] ?? null)
+          setState(next)
+          setError(null)
         }
       })
       .catch((cause: unknown) => {
@@ -60,14 +91,13 @@ export function ManagedDataAccountsSection({
         }
       })
     return () => controller.abort()
-  }, [provider, environmentId])
+  }, [provider, environmentId, wslDistro, revision])
 
   async function refresh(): Promise<void> {
     setBusy(true)
     setError(null)
     try {
-      const snapshot = await callRuntimeRpc<Snapshot>(target, 'accounts.listData')
-      setState(snapshot[provider] ?? null)
+      setState(await readAccounts(target, provider, wslDistro))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
@@ -83,10 +113,15 @@ export function ManagedDataAccountsSection({
     setError(null)
     try {
       setState(
-        await callRuntimeRpc<ManagedDataAccountsState>(target, `accounts.${action}Data`, {
-          provider,
-          accountId
-        })
+        wslDistro !== undefined
+          ? await callRuntimeRpc<ManagedDataAccountsState>(target, 'accounts.wslData', {
+              target: { runtime: 'wsl', wslDistro: requireWslAccountDistro(wslDistro) },
+              request: { action, provider, accountId }
+            })
+          : await callRuntimeRpc<ManagedDataAccountsState>(target, `accounts.${action}Data`, {
+              provider,
+              accountId
+            })
       )
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -124,21 +159,27 @@ export function ManagedDataAccountsSection({
           : t('auto.lib.agent.catalog.fc80296033', 'Devin')
       }
       description={
-        provider === 'opencode'
+        wslDistro !== undefined
           ? t(
-              'accounts.openCodeApi.description',
-              'Add an API account here or run the command on the Mio host to sign in. Your selection applies to new OpenCode launches on that host.'
+              'accounts.magpieAccounts.wsl',
+              'These profiles apply to new sessions on the Mio host in {{distro}}.',
+              { distro: wslDistro ?? runtime.label }
             )
-          : t(
-              'accounts.managedData.description',
-              'Add accounts by running this command in a terminal on the Mio host. Selection applies to new explicit agent launches on that host; direct SSH relay and Windows-hosted WSL launches use their own credentials.'
-            )
+          : provider === 'opencode'
+            ? t(
+                'accounts.openCodeApi.description',
+                'Add an API account here or run the command on the Mio host to sign in. Your selection applies to new OpenCode launches on that host.'
+              )
+            : t(
+                'accounts.managedData.description',
+                'Add accounts by running this command in a terminal on the Mio host. Selection applies to new explicit agent launches on that host; direct SSH relay and Windows-hosted WSL launches use their own credentials.'
+              )
       }
     >
       <div className="space-y-3 py-3">
-        <code className="text-xs">{command}</code>
+        {wslDistro === undefined && <code className="text-xs">{command}</code>}
         <div className="flex flex-wrap gap-2">
-          {provider === 'opencode' && state && (
+          {provider === 'opencode' && state && wslDistro === undefined && (
             <Button
               variant="outline"
               size="sm"
@@ -148,20 +189,22 @@ export function ManagedDataAccountsSection({
               {t('accounts.openCodeApi.add', 'Add API account')}
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void window.api.ui
-                .writeClipboardText(command)
-                .then(() => setCopied(true))
-                .catch((cause: unknown) => setError(String(cause)))
-            }}
-          >
-            {copied
-              ? t('accounts.managedData.copied', 'Copied')
-              : t('accounts.managedData.add', 'Copy setup command')}
-          </Button>
+          {wslDistro === undefined && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void window.api.ui
+                  .writeClipboardText(command)
+                  .then(() => setCopied(true))
+                  .catch((cause: unknown) => setError(String(cause)))
+              }}
+            >
+              {copied
+                ? t('accounts.managedData.copied', 'Copied')
+                : t('accounts.managedData.add', 'Copy setup command')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"
@@ -216,10 +259,16 @@ export function ManagedDataAccountsSection({
                   {account.openCodeProvider
                     ? t('accounts.openCodeApi.key', 'API key')
                     : account.integrations.join(', ')}
+                  {account.credentialKind === 'api' && (
+                    <> · {t('accounts.magpieAccounts.pluginKey', 'Plugin API key')}</>
+                  )}
+                  {account.needsSignIn && (
+                    <> · {t('accounts.magpieAccounts.needsSignIn', 'Sign in again')}</>
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {provider === 'opencode' && account.openCodeProvider && (
+                {provider === 'opencode' && account.openCodeProvider && wslDistro === undefined && (
                   <Button
                     variant="ghost"
                     size="xs"

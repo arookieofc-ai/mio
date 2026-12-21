@@ -30,6 +30,11 @@ import type { HostAccountSignInChannel } from '../../shared/agent-accounts/host-
 import type { MagpieCodexAccountImportResult } from '../../shared/rpc-contract/accounts/magpie-codex-import'
 import type { MagpieCodexAccountCandidate } from '../providers/accounts/magpie-codex-account-import'
 import { importMagpieCodexAccounts as importMagpieCodexAccountsWithDependencies } from './account-management/codex-magpie-account-import'
+import {
+  recoverCodexLogins,
+  registerCodexLogin,
+  stageCodexLogin
+} from './account-management/codex-imported-login'
 
 export class CodexAccountService {
   // Serialize settings read-modify-write operations to prevent overlapping account changes losing updates.
@@ -46,6 +51,7 @@ export class CodexAccountService {
   private readonly resetCredits: CodexResetCreditCoordinator
   private readonly selection: CodexAccountSelection
   private readonly registration: CodexAccountRegistration
+  private readonly pendingImports: Promise<void>
 
   constructor(
     private readonly store: Store,
@@ -100,6 +106,11 @@ export class CodexAccountService {
     })
     // Host homes finish within this tick; a WSL home's check runs in the distro, off the main thread.
     void this.configMirror.safeSyncToManagedHomes()
+    this.pendingImports = this.serializeMutation(() =>
+      recoverCodexLogins(store, this.managedHomePaths)
+    ).catch(() => {
+      console.warn('[codex-accounts] Could not check pending Magpie logins.')
+    })
   }
 
   /** Expose runtime-home status without preparing a launch home. */
@@ -113,7 +124,10 @@ export class CodexAccountService {
     return next
   }
 
-  listAccounts = (): Promise<CodexRateLimitAccountsState> => this.selection.list()
+  listAccounts = async (): Promise<CodexRateLimitAccountsState> => {
+    await this.pendingImports
+    return this.selection.list()
+  }
 
   terminalSwitchAccounts = (): Promise<CodexRateLimitAccountsState> =>
     readCodexTerminalSwitchAccounts(this.selection, this.managedHomePaths, this.identity)
@@ -210,10 +224,16 @@ export class CodexAccountService {
     return this.serializeMutation(() =>
       importMagpieCodexAccountsWithDependencies(
         {
-          list: () => this.selection.list(),
-          addFromAuth: (authContents, accountTarget) =>
-            this.registration.addFromAuth(authContents, accountTarget),
-          select: (accountId, accountTarget) => this.selection.select(accountId, accountTarget)
+          list: () => this.selection.snapshot(),
+          save: async (candidate, accountTarget) => {
+            const account = await stageCodexLogin(
+              this.managedHomePaths,
+              this.managedHomes,
+              candidate,
+              accountTarget
+            )
+            await registerCodexLogin(this.store, this.managedHomePaths, account)
+          }
         },
         candidates,
         ignored,

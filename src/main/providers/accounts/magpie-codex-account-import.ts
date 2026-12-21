@@ -6,13 +6,6 @@ import {
 } from '../../codex-accounts/credentials/codex-auth-identity'
 import { isRecord } from '../../../shared/validation/is-record'
 
-type MagpieCodexLoginRecord = {
-  id: string
-  agent: string
-  user: string | null
-  auth: Record<string, unknown>
-}
-
 export type MagpieCodexAccountCandidate = {
   sourceId: string
   label: string
@@ -36,13 +29,13 @@ function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
-function parseLogin(value: unknown): MagpieCodexLoginRecord | null {
-  if (!isRecord(value) || value.agent !== 'codex') {
+export function parseMagpieCodexLogin(value: unknown): MagpieCodexAccountCandidate | null {
+  if (!isRecord(value) || value.agent !== 'codex' || value.hidden) {
     return null
   }
   const id = readString(value.id)
   const auth = isRecord(value.auth) ? value.auth : null
-  if (!id || !auth) {
+  if (!auth) {
     return null
   }
   const mode = readString(auth.auth_mode)
@@ -52,21 +45,41 @@ function parseLogin(value: unknown): MagpieCodexLoginRecord | null {
   const idToken = readString(tokens?.id_token)
   const apiKey = readString(auth.OPENAI_API_KEY)
   if (
-    !mode ||
-    !['chatgpt', 'chatgptAuthTokens'].includes(mode) ||
+    (auth.auth_mode !== undefined && (!mode || !['chatgpt', 'chatgptAuthTokens'].includes(mode))) ||
     !accessToken ||
     !refreshToken ||
     !idToken ||
-    apiKey
+    apiKey ||
+    readString(auth.api_key) ||
+    readString(auth.apiKey) ||
+    auth.personal_access_token ||
+    auth.bedrock_api_key ||
+    auth.bedrock_access_keys ||
+    auth.type === 'api'
   ) {
     return null
   }
-  return {
-    id,
-    agent: 'codex',
-    user: readString(value.user),
-    auth
+  const authContents = JSON.stringify({
+    auth_mode: mode ?? 'chatgpt',
+    OPENAI_API_KEY: null,
+    tokens: {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      id_token: idToken,
+      account_id: readString(tokens?.account_id) ?? readString(tokens?.accountId)
+    },
+    last_refresh: readString(auth.last_refresh) ?? undefined
+  })
+  const identity = readCodexAuthIdentity(authContents)
+  const claims = readCodexAuthIdentity(JSON.stringify({ tokens: { id_token: idToken } }))
+  if (
+    !identity?.email ||
+    !claims?.providerAccountId ||
+    claims.providerAccountId !== identity.providerAccountId
+  ) {
+    return null
   }
+  return { sourceId: id ?? claims.providerAccountId, label: identity.email, authContents, identity }
 }
 
 export function parseMagpieCodexLogins(contents: string): MagpieCodexAccountReadResult {
@@ -86,33 +99,19 @@ export function parseMagpieCodexLogins(contents: string): MagpieCodexAccountRead
   const seenIdentities = new Set<string>()
   let ignored = 0
   for (const value of parsed) {
-    const record = parseLogin(value)
-    if (!record) {
+    const candidate = parseMagpieCodexLogin(value)
+    if (!candidate) {
       ignored += 1
       continue
     }
-    const authContents = JSON.stringify(record.auth)
-    const identity = readCodexAuthIdentity(authContents)
-    if (!identity?.email) {
+    const identityKey = candidate.identity.providerAccountId ?? candidate.label.toLowerCase()
+    if (seenSourceIds.has(candidate.sourceId) || seenIdentities.has(identityKey)) {
       ignored += 1
       continue
     }
-    const identityKey =
-      identity.providerAccountId ||
-      identity.workspaceAccountId ||
-      `email:${identity.email.toLowerCase()}`
-    if (seenSourceIds.has(record.id) || seenIdentities.has(identityKey)) {
-      ignored += 1
-      continue
-    }
-    seenSourceIds.add(record.id)
+    seenSourceIds.add(candidate.sourceId)
     seenIdentities.add(identityKey)
-    candidates.push({
-      sourceId: record.id,
-      label: identity.email,
-      authContents,
-      identity
-    })
+    candidates.push(candidate)
   }
   return { candidates, ignored }
 }
