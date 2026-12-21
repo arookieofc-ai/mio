@@ -98,6 +98,7 @@ export type ManualRepoOrderEntry = {
 export type TopLevelView =
   | 'terminal'
   | 'settings'
+  | 'agenda'
   | 'tasks'
   | 'activity'
   | 'automations'

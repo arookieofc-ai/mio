@@ -178,6 +178,7 @@ export function buildDefaultSettings(args: {
     showTitlebarAppName: true,
     workbenchLayout: 'islands',
     linuxTilingWindowMode: false,
+    showAgendaButton: true,
     showTasksButton: true,
     showStatusBarMemory: true,
     showAutomationsButton: true,

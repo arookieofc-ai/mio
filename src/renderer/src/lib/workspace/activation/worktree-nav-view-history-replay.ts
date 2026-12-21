@@ -4,6 +4,7 @@ import type { WorktreeNavHistoryViewEntry } from '@/store/slices/ui/workspace-na
 // Replay via setActiveView: open*Page would mutate previousViewBefore* or duplicate history (navigateToIndex).
 export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry): void {
   if (
+    entry === 'agenda' ||
     entry === 'automations' ||
     entry === 'artifacts' ||
     entry === 'workbench' ||

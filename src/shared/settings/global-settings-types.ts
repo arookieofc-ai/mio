@@ -239,6 +239,8 @@ export type GlobalSettings = GlobalSettingsBase &
     /** Whether to show the Mio app name in the titlebar. */
     showTitlebarAppName: boolean
     workbenchLayout?: 'islands' | 'compact' | 'classic'
+    /** Hides the Today/Agenda sidebar button. */
+    showAgendaButton?: boolean
     /** Hides the Tasks sidebar button (also removes it from keyboard navigation). */
     showTasksButton: boolean
     /** Only toggles the sidebar shortcut; Automations stay reachable from Settings/View menu. */

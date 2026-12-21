@@ -135,6 +135,22 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         activeView: state.previousViewBeforeArtifacts,
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'artifacts')
       })),
+    openAgendaPage: () => {
+      if (get().activeView === 'agenda') {
+        return
+      }
+      get().recordViewVisit('agenda')
+      set((state) => ({
+        activeView: 'agenda',
+        previousViewBeforeAgenda:
+          state.activeView === 'agenda' ? state.previousViewBeforeAgenda : state.activeView
+      }))
+    },
+    closeAgendaPage: () =>
+      set((state) => ({
+        activeView: state.previousViewBeforeAgenda,
+        worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'agenda')
+      })),
     openArchitecturePage: (focus = null) => {
       if (get().activeView === 'architecture') {
         return
