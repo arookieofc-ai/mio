@@ -11,7 +11,6 @@ import {
 } from '@dnd-kit/core'
 import { useAppStore } from '@/store/index'
 import { selectWorkspaceSidebarSide } from '@/app-shell/workspace-docking'
-import { SidebarChatPanel } from './chat/SidebarChatPanel'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import SidebarHeader from './chrome/SidebarHeader'
 import { WorkspaceListResizeHandle } from './chrome/WorkspaceListResizeHandle'
@@ -100,8 +99,7 @@ function Sidebar({
   const botsEnabled = useBotsEnabled()
   const appRailVisible = useAppStore(selectAppRailVisible)
   const sidebarSurface = useAppStore(selectSidebarSurface)
-  const { workflowsSelected, botsPanelSelected, chatPanelSelected } =
-    resolveSidebarSurfaceFlags(sidebarSurface)
+  const { workflowsSelected, botsPanelSelected } = resolveSidebarSurfaceFlags(sidebarSurface)
   const standaloneBots = appRailVisible && botsEnabled
   const workflowNav = useSidebarWorkflowNavigation()
   const showWorkspaceControls =
@@ -182,7 +180,7 @@ function Sidebar({
 
   const { containerRef, onResizeStart, isResizing } = useSidebarPanelResize({
     sidebarOpen,
-    chatPanelSelected,
+    chatPanelSelected: false,
     side
   })
 
@@ -319,7 +317,7 @@ function Sidebar({
           // Hidden rows stay mounted but out of the tab order, pointer and accessibility tree.
           inert={hiddenByRailPage || undefined}
           aria-hidden={hiddenByRailPage || undefined}
-          {...(botsPanelSelected || workflowsSelected || chatPanelSelected ? {} : dropHandlers)}
+          {...(botsPanelSelected || workflowsSelected ? {} : dropHandlers)}
         >
           {rowsMounted && (
             <>
@@ -334,7 +332,7 @@ function Sidebar({
                 }}
               >
                 <SidebarContentViewport
-                  hidden={botsPanelSelected || workflowsSelected || chatPanelSelected}
+                  hidden={botsPanelSelected || workflowsSelected}
                   header={
                     <SidebarNav
                       onOpenWorkflow={workflowNav.open}
@@ -344,7 +342,7 @@ function Sidebar({
                 >
                   {projectsFirst ? [projectsSection, botsSection] : [botsSection, projectsSection]}
                 </SidebarContentViewport>
-                {workflowsSelected && !chatPanelSelected ? (
+                {workflowsSelected ? (
                   <SidebarWorkflowPanel
                     onBack={appRailVisible ? undefined : workflowNav.back}
                     backRef={workflowNav.backRef}
@@ -355,21 +353,14 @@ function Sidebar({
                     <SidebarBotsSection
                       onOpenBot={closeWorkspaceBoard}
                       standalone
-                      hidden={!botsPanelSelected || workflowsSelected || chatPanelSelected}
+                      hidden={!botsPanelSelected || workflowsSelected}
                     />
                   </React.Suspense>
                 ) : null}
                 <SidebarSectionDragOverlay sidebarStyle={leftSidebarStyle} />
               </DndContext>
 
-              {chatPanelSelected ? (
-                <SidebarChatPanel isVisible={sidebarOpen && chatPanelSelected} />
-              ) : null}
-
-              <div
-                className="relative mt-auto shrink-0"
-                hidden={workflowsSelected || chatPanelSelected}
-              >
+              <div className="relative mt-auto shrink-0" hidden={workflowsSelected}>
                 <SetupScriptPromptCard />
 
                 <SidebarToolbar

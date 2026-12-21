@@ -22,6 +22,7 @@ import { DEFAULT_TOOLS_PANEL_SIDE } from './workspace-docking'
 import { WorkspaceRailDndProvider } from './WorkspaceRailDndContext'
 import { ChatOverlayHostContext } from './sidebar-chat-dock'
 import { useSidebarChatDockSync } from './use-sidebar-chat-dock-sync'
+import { SidebarChatRightPanel } from '../components/sidebar/chat/SidebarChatRightPanel'
 import { SharedWorkspaceTabDragProvider } from '../components/tab-group/WorkspaceTabDragLayer'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import { EditorDebugLaunchTarget } from '../components/editor/debug/EditorDebugLaunchSlot'
@@ -195,9 +196,7 @@ export function AppWorkspaceShell(props: {
   useNarrowWorkspaceSidebars(shellRef, layout.showRightSidebarControls)
   useSidebarChatDockSync()
   const activeDragWorktreeId = useAppStore((s) =>
-    s.activeWorktreeId && s.activeWorktreeId !== FLOATING_TERMINAL_WORKTREE_ID
-      ? s.activeWorktreeId
-      : null
+    s.activeWorktreeId === FLOATING_TERMINAL_WORKTREE_ID ? null : s.activeWorktreeId
   )
   const [chatOverlayHost, setChatOverlayHost] = useState<HTMLDivElement | null>(null)
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
@@ -207,7 +206,6 @@ export function AppWorkspaceShell(props: {
   const [panelToolsDock, setPanelToolsDock] = useState<HTMLDivElement | null>(null)
   const [leftRailToolsDock, setLeftRailToolsDock] = useState<HTMLDivElement | null>(null)
   const titlebarMainStrip = <TitlebarMainStrip layout={layout} launchRef={setLaunchTarget} />
-  // Keep scroll memory above sidebar view remounts to preserve list position.
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
   const sidebarScrollRefs = { scrollOffsetRef, scrollAnchorRef }
@@ -218,9 +216,8 @@ export function AppWorkspaceShell(props: {
     () => setOpenWithFocus((open) => !open),
     [setOpenWithFocus]
   )
-  const [leftToolsDock, setLeftToolsDock] = useState<HTMLDivElement | null>(null)
-  const [rightToolsDock, setRightToolsDock] = useState<HTMLDivElement | null>(null)
-  // Keep workspace panel actions with the App Rail when it is mounted. The panel body remains in the workbench.
+  const [leftToolsDock, setLeftToolsDock] = useState<HTMLDivElement | null>(null),
+    [rightToolsDock, setRightToolsDock] = useState<HTMLDivElement | null>(null)
   const workspacePanelToolsDock = leftRailToolsDock ?? panelToolsDock
   const toolsSidebar = layout.showRightSidebarControls ? (
     <RecoverableRenderErrorBoundary
@@ -395,6 +392,7 @@ export function AppWorkspaceShell(props: {
           </div>
         </div>
         <div ref={setRightToolsDock} className="relative flex min-h-0 shrink-0" />
+        {layout.chatRailPanelActive && <SidebarChatRightPanel isVisible={layout.sidebarOpen} />}
         <WorkspaceRailDndProvider>
           {toolsSidebar}
           {layout.appRailVisible ? (
