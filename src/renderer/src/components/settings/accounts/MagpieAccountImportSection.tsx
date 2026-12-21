@@ -126,7 +126,7 @@ export function MagpieAccountImportSection({
                   {item.label}
                   <p className="text-muted-foreground">
                     {[
-                      item.agent,
+                      item.agent !== item.destination && item.agent,
                       item.destination && destinations[item.destination],
                       item.kind === 'plugin-key' &&
                         t('accounts.magpieAccounts.pluginKey', 'Plugin API key')
