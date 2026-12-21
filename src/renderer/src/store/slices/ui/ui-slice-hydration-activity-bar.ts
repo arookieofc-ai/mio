@@ -16,6 +16,7 @@ export function sanitizeActivityBarArrangement(
     activityBarOrder?: unknown
     activityBarBotOrder?: unknown
     activityBarHidden?: unknown
+    appRailOrder?: unknown
     activityBarPosition?: unknown
     activityBarSideById?: unknown
   },
@@ -23,12 +24,14 @@ export function sanitizeActivityBarArrangement(
     activityBarOrder: string[]
     activityBarBotOrder: string[]
     activityBarHidden: string[]
+    appRailOrder: string[]
     activityBarSideById: ActivityBarSideById
   }
 ): {
   activityBarOrder: string[]
   activityBarBotOrder: string[]
   activityBarHidden: string[]
+  appRailOrder: string[]
   activityBarPosition: ActivityBarPosition
   activityBarSideById: ActivityBarSideById
 } {
@@ -53,6 +56,7 @@ export function sanitizeActivityBarArrangement(
       preserveStringArrayIdentity(current.activityBarBotOrder, strings(ui.activityBarBotOrder)) ??
       [],
     activityBarHidden:
-      preserveStringArrayIdentity(current.activityBarHidden, strings(ui.activityBarHidden)) ?? []
+      preserveStringArrayIdentity(current.activityBarHidden, strings(ui.activityBarHidden)) ?? [],
+    appRailOrder: preserveStringArrayIdentity(current.appRailOrder, strings(ui.appRailOrder)) ?? []
   }
 }

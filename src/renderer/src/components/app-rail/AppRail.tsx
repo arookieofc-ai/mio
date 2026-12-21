@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Layers } from 'lucide-react'
+import type { DragEndEvent } from '@dnd-kit/core'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHelpMenuController } from '@/components/sidebar/chrome/help-menu-controller'
@@ -8,8 +8,8 @@ import { AppRailPopupSide } from './app-rail-popup-side'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { shouldShowAgentDashboardButton } from '@/components/sidebar/chrome/SidebarNav'
-import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
-import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import { APP_RAIL_BOTS_DOCK_ID, selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import { AppRailDndHost } from '@/app-shell/WorkspaceRailDndContext'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import {
   activateBotsRailItem,
@@ -21,14 +21,7 @@ import {
   navigateFromRail
 } from './app-rail-navigation'
 import { selectSidebarSurface } from './sidebar-surface'
-import {
-  APP_RAIL_ICON_SIZE,
-  APP_RAIL_ICON_STROKE_WIDTH,
-  APP_RAIL_ITEM_ATTRIBUTE,
-  AppRailButton,
-  RailItem,
-  type AppRailItemId
-} from './AppRailButton'
+import { APP_RAIL_ITEM_ATTRIBUTE, type AppRailItemId } from './AppRailButton'
 import { AppRailMoreMenu, useAppRailSlotCapacity } from './AppRailMoreMenu'
 import { AppRailCustomizeMenu, type AppRailCustomizeRow } from './AppRailCustomizeMenu'
 import { AppRailAccountMenu } from './AppRailAccountMenu'
@@ -47,8 +40,14 @@ import {
 } from './app-rail-destinations'
 import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { AppRailDestinationItems } from './AppRailDestinationItems'
+import { AppRailDestinationItems, AppRailDragOverlay } from './AppRailDestinationItems'
 import { appRailFocusedItem, handleAppRailKeyDown } from './app-rail-keyboard'
+import {
+  arrangeAppRailEntries,
+  parseAppRailDragId,
+  placeAppRailOrder,
+  reorderAppRailOrder
+} from './app-rail-order'
 
 /** Icon-only app navigation below the titlebar; one tab stop, arrow keys move within it. */
 export function AppRail({
@@ -65,6 +64,7 @@ export function AppRail({
   const workspacesActive = useAppStore(isWorkspacesRailItemActive)
   const settingsActive = useAppStore((s) => s.activeView === 'settings')
   const shownDestinationsKey = useAppStore(selectShownRailDestinationsKey)
+  const appRailOrder = useAppStore((s) => s.appRailOrder)
   const botsEnabled = useAppStore(selectBotsEnabled)
   const agentDashboardEnabled = useAppStore((s) => shouldShowAgentDashboardButton(s.settings))
   const agentDashboardOpen = useAppStore((s) => s.agentDashboardDrawerOpen)
@@ -78,15 +78,17 @@ export function AppRail({
   const listShowsChat = sidebarSurface === 'chat'
   const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
   const currentPage = useAppStore(selectCurrentRailDestination)
-  const currentDestination: RailEntry | null = workbenchActive
-    ? 'workbench'
-    : sidebarSurface === 'chat'
-      ? 'chat'
-      : sidebarSurface === 'bots'
-        ? 'bots'
-        : agentDashboardOpen
-          ? 'agents'
-          : currentPage
+  const currentDestination: RailEntry | null = workspacesActive
+    ? 'workspaces'
+    : workbenchActive
+      ? 'workbench'
+      : sidebarSurface === 'chat'
+        ? 'chat'
+        : sidebarSurface === 'bots'
+          ? 'bots'
+          : agentDashboardOpen
+            ? 'agents'
+            : currentPage
   const listShowsWorkspaces = sidebarSurface === 'workspaces' && !workbenchActive
   const listRegionPresent = useWorkspaceListRegionPresent()
   const setupProgress = useSetupGuideProgressSnapshot()
@@ -153,36 +155,35 @@ export function AppRail({
   )
   // Hidden destinations are left out before partitioning; hidden is never folded.
   const shownDestinations = shownRailDestinationsFromKey(shownDestinationsKey)
-  const railEntries: RailEntry[] = ['chat', 'workbench']
+  const unsortedEntries: RailEntry[] = ['workspaces', 'chat', 'workbench']
   if (showBotsInAppRail) {
-    railEntries.push('bots')
+    unsortedEntries.push('bots')
   }
   if (agentDashboardEnabled) {
-    railEntries.push('agents')
+    unsortedEntries.push('agents')
   }
-  railEntries.push(...shownDestinations)
-  const partition = partitionAppRail(railEntries.length, capacity)
-  const railDestinations = railEntries.slice(0, partition.shownDestinations)
-  const foldedDestinations = railEntries.slice(partition.shownDestinations)
+  unsortedEntries.push(...shownDestinations)
+  const railEntries = arrangeAppRailEntries(unsortedEntries, appRailOrder)
+  const partition = partitionAppRail(Math.max(0, railEntries.length - 1), capacity)
+  const shownTopCount = Math.min(railEntries.length, 1 + partition.shownDestinations)
+  const railTopEntries = railEntries.slice(0, shownTopCount)
+  const foldedDestinations = railEntries.slice(shownTopCount)
   const destinationActive = (id: RailEntry): boolean => id === currentDestination
 
   const renderedItems: AppRailItemId[] = [
-    'workspaces',
-    ...railDestinations,
+    ...railTopEntries,
     partition.more ? 'more' : 'customize',
     'account'
   ]
   const shownCurrentDestination =
     currentDestination && railEntries.includes(currentDestination) ? currentDestination : null
-  const activeItem: AppRailItemId | null = workspacesActive
-    ? 'workspaces'
-    : shownCurrentDestination
-      ? railDestinations.includes(shownCurrentDestination)
-        ? shownCurrentDestination
-        : 'more'
-      : settingsActive
-        ? 'account'
-        : null
+  const activeItem: AppRailItemId | null = shownCurrentDestination
+    ? railTopEntries.includes(shownCurrentDestination)
+      ? shownCurrentDestination
+      : 'more'
+    : settingsActive
+      ? 'account'
+      : null
   const [lastFocusedItem, setLastFocusedItem] = useState<AppRailItemId | null>(null)
   const tabStopItem =
     lastFocusedItem && renderedItems.includes(lastFocusedItem)
@@ -250,10 +251,13 @@ export function AppRail({
   const navigationLabel = t('appRail.navigationLabel', 'App navigation')
   // The toolbar inside the landmark gets its own name so screen readers don't hear "App navigation" twice.
   const toolsLabel = t('appRail.toolsLabel', 'App tools')
-  const workspacesLabel = t('appRail.workspaces', 'Workspaces')
   // The list rows' labels and icons, so the rail reads the same.
   const destinationLabel = (id: RailEntry): string => getRailEntryLabel(id, t)
   const activateEntry = (id: RailEntry): void => {
+    if (id === 'workspaces') {
+      navigateFromRail(() => activateWorkspacesRailItem(useAppStore))
+      return
+    }
     if (id === 'chat') {
       navigateFromRail(() => activateChatRailItem(useAppStore))
       return
@@ -274,8 +278,9 @@ export function AppRail({
   }
   const shownDestinationSet = new Set<AppRailDestinationId>(shownDestinations)
   // Every page but Workspaces, in rail order, shown or not.
-  const customizeRows: AppRailCustomizeRow[] = APP_RAIL_DESTINATION_IDS.filter(
-    (id) => id !== 'plugins' || !isWebClientLocation()
+  const customizeRows: AppRailCustomizeRow[] = arrangeAppRailEntries(
+    APP_RAIL_DESTINATION_IDS.filter((id) => id !== 'plugins' || !isWebClientLocation()),
+    appRailOrder
   ).map((id) => ({
     id,
     label: destinationLabel(id),
@@ -285,6 +290,44 @@ export function AppRail({
   }))
   const openSettings = (): void => useAppStore.getState().openSettingsPage()
 
+  const handleDragLabel = (id: string | number): string => {
+    const entryId = parseAppRailDragId(id)
+    return entryId ? destinationLabel(entryId) : ''
+  }
+
+  const handleDragEnd = (event: DragEndEvent): boolean => {
+    const { active, over } = event
+    const activeEntry = parseAppRailDragId(active.id)
+    if (!activeEntry) {
+      return false
+    }
+    if (!over || active.id === over.id) {
+      return true
+    }
+    const overEntry = parseAppRailDragId(over.id)
+    if (!overEntry) {
+      return active.id !== APP_RAIL_BOTS_DOCK_ID
+    }
+    const state = useAppStore.getState()
+    if (active.id === APP_RAIL_BOTS_DOCK_ID && selectBotsDockedLeft(state)) {
+      state.setAppRailBotsSide('right')
+      state.setAppRailOrder(
+        placeAppRailOrder(railTopEntries, state.appRailOrder, 'bots', overEntry)
+      )
+      return true
+    }
+    const nextOrder = reorderAppRailOrder(
+      railTopEntries,
+      state.appRailOrder,
+      activeEntry,
+      overEntry
+    )
+    if (nextOrder) {
+      state.setAppRailOrder(nextOrder)
+    }
+    return true
+  }
+
   const handleFocus = (event: React.FocusEvent<HTMLDivElement>): void => {
     const itemId = appRailFocusedItem(event)
     if (itemId) {
@@ -293,95 +336,78 @@ export function AppRail({
   }
 
   return (
-    <nav
-      aria-label={navigationLabel}
-      data-app-rail-nav={popupSide === 'left' ? 'right' : 'left'}
-      className={`relative flex min-h-0 w-10 flex-1 shrink-0 flex-col border-worktree-sidebar-border bg-worktree-sidebar ${popupSide === 'left' ? 'border-l' : 'border-r'}`}
-      style={style}
-    >
-      {/* Why pb-1: the account button lines up with the list footer icons and its focus ring stays unclipped. */}
-      <div
-        ref={attachToolbar}
-        role="toolbar"
-        aria-orientation="vertical"
-        aria-label={toolsLabel}
-        className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden pt-2 pb-1"
-        onKeyDownCapture={(event) => handleAppRailKeyDown(event, toolbarRef.current)}
-        onFocus={handleFocus}
+    <AppRailDndHost getLabel={handleDragLabel} onDragEnd={handleDragEnd}>
+      <nav
+        aria-label={navigationLabel}
+        data-app-rail-nav={popupSide === 'left' ? 'right' : 'left'}
+        className={`relative flex min-h-0 w-10 flex-1 shrink-0 flex-col border-worktree-sidebar-border bg-worktree-sidebar ${popupSide === 'left' ? 'border-l' : 'border-r'}`}
+        style={style}
       >
-        <div className="flex min-h-0 w-full flex-col items-center">
-          <div className="flex flex-col items-center gap-2.5">
-            <RailItem tooltip={workspacesLabel}>
-              <AppRailButton
-                itemId="workspaces"
-                icon={
-                  <Layers
-                    size={APP_RAIL_ICON_SIZE}
-                    strokeWidth={APP_RAIL_ICON_STROKE_WIDTH}
-                    aria-hidden
-                  />
-                }
-                label={workspacesLabel}
-                active={workspacesActive}
-                // Expansion describes only the content actually in the list column.
-                aria-expanded={listShowsWorkspaces ? listVisible : undefined}
-                aria-controls={
-                  listShowsWorkspaces && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined
-                }
-                tabStop={tabStopItem === 'workspaces'}
-                onClick={() => navigateFromRail(() => activateWorkspacesRailItem(useAppStore))}
+        {/* Why pb-1: the account button lines up with the list footer icons and its focus ring stays unclipped. */}
+        <div
+          ref={attachToolbar}
+          role="toolbar"
+          aria-orientation="vertical"
+          aria-label={toolsLabel}
+          className="flex min-h-0 flex-1 flex-col items-center justify-between overflow-hidden pt-2 pb-1"
+          onKeyDownCapture={(event) => handleAppRailKeyDown(event, toolbarRef.current)}
+          onFocus={handleFocus}
+        >
+          <div className="flex min-h-0 w-full flex-col items-center">
+            <div className="flex flex-col items-center gap-2.5">
+              <AppRailDestinationItems
+                entries={railTopEntries}
+                destinationLabel={destinationLabel}
+                destinationActive={destinationActive}
+                listShowsWorkspaces={listShowsWorkspaces}
+                listShowsChat={listShowsChat}
+                listShowsBots={listShowsBots}
+                workbenchActive={workbenchActive}
+                listVisible={listVisible}
+                listRegionPresent={listRegionPresent}
+                tabStopItem={tabStopItem}
+                canDockBotsLeft={canDockBotsLeft}
+                activateEntry={activateEntry}
+                onMoveBotsLeft={() => useAppStore.getState().setAppRailBotsSide('left')}
               />
-            </RailItem>
-            <AppRailDestinationItems
-              destinations={railDestinations}
-              destinationLabel={destinationLabel}
-              destinationActive={destinationActive}
-              listShowsChat={listShowsChat}
-              listShowsBots={listShowsBots}
-              workbenchActive={workbenchActive}
-              listVisible={listVisible}
-              listRegionPresent={listRegionPresent}
-              tabStopItem={tabStopItem}
-              canDockBotsLeft={canDockBotsLeft}
-              activateEntry={activateEntry}
-              onMoveBotsLeft={() => useAppStore.getState().setAppRailBotsSide('left')}
+              {partition.more ? (
+                <AppRailMoreMenu
+                  tabStop={tabStopItem === 'more'}
+                  customizeRows={customizeRows}
+                  destinations={foldedDestinations.map((id) => ({
+                    id,
+                    label: destinationLabel(id),
+                    icon: renderRailEntryIcon(id, 14),
+                    current: destinationActive(id),
+                    // Automations focuses its own title when opened.
+                    ownsFocusOnOpen: id === 'automations',
+                    onSelect: () => activateEntry(id)
+                  }))}
+                />
+              ) : (
+                <AppRailCustomizeMenu rows={customizeRows} tabStop={tabStopItem === 'customize'} />
+              )}
+            </div>
+            <div
+              ref={attachToolsDock}
+              data-app-rail-tools-dock=""
+              className="flex min-h-0 w-full flex-col items-center empty:hidden"
             />
-            {partition.more ? (
-              <AppRailMoreMenu
-                tabStop={tabStopItem === 'more'}
-                customizeRows={customizeRows}
-                destinations={foldedDestinations.map((id) => ({
-                  id,
-                  label: destinationLabel(id),
-                  icon: renderRailEntryIcon(id, 14),
-                  current: destinationActive(id),
-                  // Automations focuses its own title when opened.
-                  ownsFocusOnOpen: id === 'automations',
-                  onSelect: () => activateEntry(id)
-                }))}
-              />
-            ) : (
-              <AppRailCustomizeMenu rows={customizeRows} tabStop={tabStopItem === 'customize'} />
-            )}
           </div>
-          <div
-            ref={attachToolsDock}
-            data-app-rail-tools-dock=""
-            className="flex min-h-0 w-full flex-col items-center empty:hidden"
-          />
+          <div className="flex flex-col items-center gap-2.5">
+            <AppRailAccountMenu
+              help={help}
+              milestones={milestones}
+              settingsActive={settingsActive}
+              onOpenSettings={openSettings}
+              tabStop={tabStopItem === 'account'}
+            />
+          </div>
+          {/* Rendered outside the account menu so Send Feedback's dialog survives the menu closing. */}
+          {help.dialog}
         </div>
-        <div className="flex flex-col items-center gap-2.5">
-          <AppRailAccountMenu
-            help={help}
-            milestones={milestones}
-            settingsActive={settingsActive}
-            onOpenSettings={openSettings}
-            tabStop={tabStopItem === 'account'}
-          />
-        </div>
-        {/* Rendered outside the account menu so Send Feedback's dialog survives the menu closing. */}
-        {help.dialog}
-      </div>
-    </nav>
+      </nav>
+      <AppRailDragOverlay labelFor={destinationLabel} />
+    </AppRailDndHost>
   )
 }

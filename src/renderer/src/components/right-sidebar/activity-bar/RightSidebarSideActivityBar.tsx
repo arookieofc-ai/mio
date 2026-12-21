@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useTranslate } from '@/i18n/use-translate'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { APP_RAIL_BOTS_DOCK_ID, selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import { isAppRailOrderOnlyDragId } from '@/components/app-rail/app-rail-order'
 import {
   selectBotsRailPanel,
   selectWorkspaceListOpen,
@@ -159,12 +160,14 @@ export function RightSidebarSideActivityBar({
   const dockId = activityBarDockId(side)
   const { setNodeRef } = useDroppable({ id: dockId })
   const itemIds = useMemo(() => new Set(items.map((item) => item.id)), [items])
+  const dockDragActive = active !== null && !isAppRailOrderOnlyDragId(active.id)
   const hasToolItems = items.length > 0 || Boolean(hiddenActiveItem)
   const empty = !hasToolItems && !dockedBots && !panelToolsRef
-  if (empty && !active) {
+  if (empty && !dockDragActive) {
     return null
   }
-  const isOver = over?.id === dockId || items.some((item) => item.id === over?.id)
+  const isOver =
+    dockDragActive && (over?.id === dockId || items.some((item) => item.id === over?.id))
   const dockAriaLabel =
     side === 'left'
       ? t('activityBar.leftTools', 'Tools on the left')
@@ -238,7 +241,7 @@ export function RightSidebarSideActivityBar({
           data-activity-bar-dock={side}
           className={cn(
             'pointer-events-none absolute inset-0 z-20 transition-colors',
-            active &&
+            dockDragActive &&
               (isOver ? 'bg-accent/25 ring-1 ring-inset ring-ring' : empty && 'bg-accent/15')
           )}
         />
@@ -292,7 +295,8 @@ export function RightSidebarSideActivityBar({
               (side === 'left'
                 ? 'absolute inset-y-0 left-0 z-20'
                 : 'absolute inset-y-0 right-0 z-20'),
-            active && (isOver ? 'bg-accent ring-1 ring-inset ring-ring' : empty && 'bg-accent/50')
+            dockDragActive &&
+              (isOver ? 'bg-accent ring-1 ring-inset ring-ring' : empty && 'bg-accent/50')
           )}
         >
           {buttons}

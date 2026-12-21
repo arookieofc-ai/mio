@@ -73,6 +73,8 @@ export const selectShownRailDestinationsKey = (s: Pick<AppState, 'settings'>): s
 
 export function getRailEntryLabel(id: RailEntry, t: Translate): string {
   switch (id) {
+    case 'workspaces':
+      return t('appRail.workspaces', 'Workspaces')
     case 'chat':
       return t('appRail.chat', 'Chat')
     case 'agents':
