@@ -52,6 +52,19 @@ function isPointerInsideAppRailSpan(
   if (!pointer || appRailContainers.length === 0) {
     return false
   }
+  // The rail's sortable buttons do not cover its empty lower portion. Use the
+  // nav bounds as the hit area so a tool can be dropped anywhere on the rail,
+  // then fall back to the button bounds for fixture and headless environments.
+  const rail = document.querySelector<HTMLElement>('[data-app-rail-nav]')
+  const railRect = rail?.getBoundingClientRect()
+  if (railRect) {
+    return (
+      pointer.x >= railRect.left &&
+      pointer.x <= railRect.right &&
+      pointer.y >= railRect.top &&
+      pointer.y <= railRect.bottom
+    )
+  }
   let left = Number.POSITIVE_INFINITY
   let right = Number.NEGATIVE_INFINITY
   let top = Number.POSITIVE_INFINITY

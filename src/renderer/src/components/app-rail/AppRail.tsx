@@ -21,6 +21,7 @@ import {
   navigateFromRail
 } from './app-rail-navigation'
 import { selectSidebarSurface } from './sidebar-surface'
+import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import { APP_RAIL_ITEM_ATTRIBUTE, type AppRailItemId } from './AppRailButton'
 import { AppRailMoreMenu, useAppRailSlotCapacity } from './AppRailMoreMenu'
 import { AppRailCustomizeMenu, type AppRailCustomizeRow } from './AppRailCustomizeMenu'
@@ -74,6 +75,7 @@ export function AppRail({
   )
   const showBotsInAppRail = botsEnabled && !botsDockedLeft
   const sidebarSurface = useAppStore(selectSidebarSurface)
+  const chatRailPanelActive = useAppStore(selectChatRailPanel)
   const listShowsBots = sidebarSurface === 'bots'
   const listShowsChat = sidebarSurface === 'chat'
   const workbenchActive = useAppStore((s) => s.activeView === 'workbench')
@@ -82,7 +84,7 @@ export function AppRail({
     ? 'workspaces'
     : workbenchActive
       ? 'workbench'
-      : sidebarSurface === 'chat'
+      : chatRailPanelActive
         ? 'chat'
         : sidebarSurface === 'bots'
           ? 'bots'
