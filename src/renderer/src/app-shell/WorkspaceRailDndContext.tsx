@@ -27,12 +27,12 @@ type AppRailDndHandler = {
   onDragEnd: (event: DragEndEvent) => boolean
 }
 
-type WorkspaceRailDndHandlers = {
-  rightSidebar: React.MutableRefObject<RailDndHandler>
-  appRail: React.MutableRefObject<AppRailDndHandler>
+type WorkspaceRailDndRegistry = {
+  registerRightSidebar: (handler: RailDndHandler) => () => void
+  registerAppRail: (handler: AppRailDndHandler) => () => void
 }
 
-const WorkspaceRailDndContext = createContext<WorkspaceRailDndHandlers | null>(null)
+const WorkspaceRailDndContext = createContext<WorkspaceRailDndRegistry | null>(null)
 
 const EMPTY_HANDLER: RailDndHandler = {
   orderedItems: [],
@@ -107,7 +107,27 @@ export function WorkspaceRailDndProvider({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
   const rightSidebarRef = useRef<RailDndHandler>(EMPTY_HANDLER)
   const appRailRef = useRef<AppRailDndHandler>(EMPTY_APP_RAIL_HANDLER)
-  const contextValue = useMemo(() => ({ rightSidebar: rightSidebarRef, appRail: appRailRef }), [])
+  const contextValue = useMemo<WorkspaceRailDndRegistry>(
+    () => ({
+      registerRightSidebar: (handler) => {
+        rightSidebarRef.current = handler
+        return () => {
+          if (rightSidebarRef.current === handler) {
+            rightSidebarRef.current = EMPTY_HANDLER
+          }
+        }
+      },
+      registerAppRail: (handler) => {
+        appRailRef.current = handler
+        return () => {
+          if (appRailRef.current === handler) {
+            appRailRef.current = EMPTY_APP_RAIL_HANDLER
+          }
+        }
+      }
+    }),
+    []
+  )
   const collisionDetection = useMemo(
     () => createWorkspaceRailCollisionDetection(vertical),
     [vertical]
@@ -200,21 +220,14 @@ export function RightSidebarRailDndHost({
   onDragEnd,
   children
 }: RailDndHandler & { children: React.ReactNode }): React.JSX.Element {
-  const handlers = useContext(WorkspaceRailDndContext)
+  const registry = useContext(WorkspaceRailDndContext)
   useLayoutEffect(() => {
-    const slot = handlers?.rightSidebar
-    if (!slot) {
+    if (!registry) {
       return
     }
-    const handler = { orderedItems, onDragEnd }
-    slot.current = handler
-    return () => {
-      if (slot.current === handler) {
-        slot.current = EMPTY_HANDLER
-      }
-    }
+    return registry.registerRightSidebar({ orderedItems, onDragEnd })
   })
-  if (handlers) {
+  if (registry) {
     return <>{children}</>
   }
   return (
@@ -231,21 +244,14 @@ export function AppRailDndHost({
   onDragEnd,
   children
 }: AppRailDndHandler & { children: React.ReactNode }): React.JSX.Element {
-  const handlers = useContext(WorkspaceRailDndContext)
+  const registry = useContext(WorkspaceRailDndContext)
   useLayoutEffect(() => {
-    const slot = handlers?.appRail
-    if (!slot) {
+    if (!registry) {
       return
     }
-    const handler = { getLabel, onDragEnd }
-    slot.current = handler
-    return () => {
-      if (slot.current === handler) {
-        slot.current = EMPTY_APP_RAIL_HANDLER
-      }
-    }
+    return registry.registerAppRail({ getLabel, onDragEnd })
   })
-  if (handlers) {
+  if (registry) {
     return <>{children}</>
   }
   return (

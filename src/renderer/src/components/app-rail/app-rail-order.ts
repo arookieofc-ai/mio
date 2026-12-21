@@ -18,7 +18,9 @@ export const DEFAULT_APP_RAIL_ORDER = [
 
 export type AppRailOrderableId = (typeof DEFAULT_APP_RAIL_ORDER)[number]
 
-const ORDERABLE_ID_SET: ReadonlySet<string> = new Set(DEFAULT_APP_RAIL_ORDER)
+const ORDERABLE_ID_BY_NAME: ReadonlyMap<string, AppRailOrderableId> = new Map(
+  DEFAULT_APP_RAIL_ORDER.map((id) => [id, id])
+)
 
 export function appRailDragId(id: AppRailOrderableId): string {
   return `${APP_RAIL_DRAG_PREFIX}${id}`
@@ -30,8 +32,7 @@ export function parseAppRailDragId(
   if (typeof id !== 'string' || !id.startsWith(APP_RAIL_DRAG_PREFIX)) {
     return null
   }
-  const candidate = id.slice(APP_RAIL_DRAG_PREFIX.length)
-  return ORDERABLE_ID_SET.has(candidate) ? (candidate as AppRailOrderableId) : null
+  return ORDERABLE_ID_BY_NAME.get(id.slice(APP_RAIL_DRAG_PREFIX.length)) ?? null
 }
 
 /** True for AppRail icons that only reorder within AppRail and never dock onto tool rails. */
