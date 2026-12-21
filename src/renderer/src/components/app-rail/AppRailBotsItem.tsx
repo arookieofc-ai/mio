@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -48,6 +49,11 @@ export function AppRailBotsItem({
     useSortable({
       id: APP_RAIL_BOTS_DOCK_ID
     })
+  const { active: dndActive, over } = useDndContext()
+  const isExternalDropTarget =
+    dndActive !== null &&
+    over?.id === APP_RAIL_BOTS_DOCK_ID &&
+    dndActive.id !== APP_RAIL_BOTS_DOCK_ID
 
   useEffect(() => {
     if (!tooltipOpen) {
@@ -72,7 +78,7 @@ export function AppRailBotsItem({
       aria-expanded={ownsList ? listVisible : undefined}
       aria-controls={ownsList && listRegionPresent ? WORKSPACE_LIST_REGION_ID : undefined}
       tabStop={tabStop}
-      className={cn(isDragging && 'opacity-40')}
+      className={cn(isDragging && 'opacity-40', isExternalDropTarget && 'ring-2 ring-ring')}
       style={{
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
         transition
