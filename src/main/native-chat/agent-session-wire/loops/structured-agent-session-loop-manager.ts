@@ -6,6 +6,7 @@ import type {
 import { applySessionLoopOperation } from './structured-agent-session-loop-mutations'
 
 const MAX_TIMEOUT_MS = 2_147_483_647
+const LOOP_FAILURE_RETRY_DELAY_MS = 5_000
 
 type LoopDispatchOutcome = 'sent' | 'busy' | 'closed' | 'failed'
 
@@ -226,6 +227,7 @@ export class StructuredAgentSessionLoopManager {
     }
 
     this.inFlightSessions.add(sessionId)
+    let dispatchedLoopId: string | undefined
     try {
       if (await this.deps.isSessionBusy(sessionId)) {
         this.markDuePending(
@@ -242,6 +244,7 @@ export class StructuredAgentSessionLoopManager {
           rest.map((loop) => loop.id)
         )
       }
+      dispatchedLoopId = first!.id
       const outcome = await this.deps.dispatchPrompt(sessionId, { ...first! })
       const finishedAt = this.deps.now()
       if (outcome === 'closed') {
@@ -254,6 +257,9 @@ export class StructuredAgentSessionLoopManager {
       }
       this.advanceLoop(sessionId, first!.id, finishedAt, outcome === 'sent')
     } catch (error) {
+      if (dispatchedLoopId) {
+        this.advanceLoop(sessionId, dispatchedLoopId, this.deps.now(), false)
+      }
       this.deps.onError?.(sessionId, error)
     } finally {
       this.inFlightSessions.delete(sessionId)
@@ -297,7 +303,8 @@ export class StructuredAgentSessionLoopManager {
         lastTriggeredAt: sent ? at : loop.lastTriggeredAt,
         runCount: sent ? loop.runCount + 1 : loop.runCount,
         pendingWhileBusy: false,
-        nextRunAt: at + loop.intervalMs
+        nextRunAt:
+          at + (sent ? loop.intervalMs : Math.min(LOOP_FAILURE_RETRY_DELAY_MS, loop.intervalMs))
       }
     })
     if (changed) {
