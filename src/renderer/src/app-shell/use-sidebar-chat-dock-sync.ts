@@ -81,6 +81,21 @@ export function useSidebarChatDockSync(): void {
     const store = useAppStore.getState()
 
     if (!prev) {
+      // The first render can already contain both a file and a chat restored from the session.
+      // Treat that snapshot like the file-open transition so Chat starts in the sidebar instead
+      // of leaving its pane in the center split.
+      if (isDocked && canShowChatInSidebar && activeWorktreeId && !store.sidebarChatSelected) {
+        preDockSidebarRef.current = {
+          worktreeId: activeWorktreeId,
+          sidebarOpen: store.sidebarOpen,
+          sidebarBotsSelected: store.sidebarBotsSelected
+        }
+        store.setSidebarChatSelected(true)
+        if (!store.sidebarOpen) {
+          store.setSidebarOpen(true)
+        }
+        return
+      }
       if (!canShowChatInSidebar && store.sidebarChatSelected) {
         store.setSidebarChatSelected(false)
       }
