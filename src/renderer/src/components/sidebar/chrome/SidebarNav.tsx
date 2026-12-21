@@ -1,6 +1,7 @@
 import React from 'react'
 import {
   BookOpen,
+  CalendarCheck2,
   CalendarClock,
   EyeOff,
   Files,
@@ -82,6 +83,8 @@ const SidebarNav = React.memo(function SidebarNav({
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const worktreePaletteShortcutCombos = useShortcutKeyComboDetails('worktree.palette')
+  const openAgendaPage = useAppStore((s) => s.openAgendaPage)
+  const showAgendaButton = useAppStore((s) => s.settings?.showAgendaButton !== false)
   const openAutomationsPage = useAppStore((s) => s.openAutomationsPage)
   const openWorkbenchPage = useAppStore((s) => s.openWorkbenchPage)
   const openArchitecture = useAppStore((s) => s.openArchitecturePage)
@@ -97,6 +100,7 @@ const SidebarNav = React.memo(function SidebarNav({
   const showMobileButton = useAppStore((s) => shouldShowMobileButton(s.settings))
   const showArtifactsButton = useAppStore((s) => shouldShowArtifactsButton(s.settings))
   const showSkillsButton = useAppStore((s) => shouldShowSkillsButton(s.settings))
+  const agendaActive = activeView === 'agenda'
   const automationsActive = activeView === 'automations'
   // With the experimental rail on, Tasks, Automations, Artifacts, Skills and Mio Mobile live on the rail instead.
   const appRailVisible = useAppStore(selectAppRailVisible)
@@ -106,6 +110,9 @@ const SidebarNav = React.memo(function SidebarNav({
   const workflowActive = activeView === 'workbench'
   // The badge's paired-device lookup runs only while the list shows the Mobile row.
   const mobileOnboardingBadge = useMobileSidebarOnboardingBadge(showMobileButton && !appRailVisible)
+  const hideAgendaButton = React.useCallback(() => {
+    void updateSettings({ showAgendaButton: false })
+  }, [updateSettings])
   const hideAutomationsButton = React.useCallback(() => {
     void updateSettings({ showAutomationsButton: false })
   }, [updateSettings])
@@ -196,6 +203,33 @@ const SidebarNav = React.memo(function SidebarNav({
         </button>
       ) : null}
       <SetupGuideSidebarEntry />
+      {showAgendaButton && !appRailVisible ? (
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <button
+              type="button"
+              onClick={openAgendaPage}
+              aria-current={agendaActive ? 'page' : undefined}
+              className={cn(
+                `flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] font-medium tracking-tight transition-colors ${SIDEBAR_NAV_FOCUS_CLASS_NAME}`,
+                agendaActive
+                  ? 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+                  : 'text-worktree-sidebar-foreground/60 hover:bg-worktree-sidebar-foreground/8'
+              )}
+            >
+              <CalendarCheck2
+                className={cn(
+                  'size-4 shrink-0',
+                  !agendaActive && SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME
+                )}
+                strokeWidth={agendaActive ? 2.25 : 1.75}
+              />
+              <span className="flex-1 truncate">{t('agenda.title', 'Today & Todos')}</span>
+            </button>
+          </ContextMenuTrigger>
+          <HideSidebarMenu onHide={hideAgendaButton} />
+        </ContextMenu>
+      ) : null}
       {appRailVisible ? null : (
         <React.Suspense fallback={null}>
           <LazySidebarTaskNavButton />

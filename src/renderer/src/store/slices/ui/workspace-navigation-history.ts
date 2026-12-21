@@ -28,6 +28,7 @@ const MAX_HISTORY = 50
 
 // Why: entries may be page sentinels, not just worktree IDs; names keep the "worktree" prefix for call-site stability.
 export type WorktreeNavHistorySimpleViewEntry =
+  | 'agenda'
   | 'tasks'
   | 'automations'
   | 'artifacts'
@@ -35,6 +36,7 @@ export type WorktreeNavHistorySimpleViewEntry =
   | 'architecture'
   | 'skills'
 const SIMPLE_VIEW_ENTRIES: readonly WorktreeNavHistorySimpleViewEntry[] = [
+  'agenda',
   'tasks',
   'automations',
   'artifacts',

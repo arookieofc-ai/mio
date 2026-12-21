@@ -19,6 +19,7 @@ const DESTINATION_VISIBLE: Record<
   AppRailDestinationId,
   (settings: AppState['settings']) => boolean
 > = {
+  agenda: (settings) => settings?.showAgendaButton !== false,
   tasks: (settings) => settings?.showTasksButton !== false,
   architecture: (settings) => settings?.showArchitectureButton !== false,
   automations: shouldShowAutomationsButton,
@@ -31,6 +32,7 @@ const DESTINATION_VISIBLE: Record<
 // The settings Settings' "Show … button" switches write, so Customize persists through the same path.
 const DESTINATION_SETTING: Record<
   AppRailDestinationId,
+  | 'showAgendaButton'
   | 'showTasksButton'
   | 'showArchitectureButton'
   | 'showAutomationsButton'
@@ -39,6 +41,7 @@ const DESTINATION_SETTING: Record<
   | 'showPluginsButton'
   | 'showMobileButton'
 > = {
+  agenda: 'showAgendaButton',
   tasks: 'showTasksButton',
   architecture: 'showArchitectureButton',
   automations: 'showAutomationsButton',
@@ -54,6 +57,7 @@ export function setRailDestinationShown(id: AppRailDestinationId, shown: boolean
 }
 
 const DESTINATION_OPEN: Record<AppRailDestinationId, (state: AppState) => void> = {
+  agenda: (state) => state.openAgendaPage(),
   tasks: (state) => state.openTaskPage(),
   architecture: (state) => state.openArchitecturePage(),
   automations: (state) => state.openAutomationsPage(),
@@ -85,6 +89,8 @@ export function getRailEntryLabel(id: RailEntry, t: Translate): string {
       return t('architecture.title', 'Project architecture')
     case 'bots':
       return t('bots.section.title', 'Bots')
+    case 'agenda':
+      return t('agenda.title', 'Today & Todos')
     case 'tasks':
       return t('auto.components.sidebar.SidebarNav.fee535205b', 'Tasks')
     case 'automations':

@@ -10,6 +10,7 @@ import { selectChatRailPanel, selectWorkspaceChatDock } from '@/app-shell/sideba
 
 type PageCloseActions = Pick<
   UISlice,
+  | 'closeAgendaPage'
   | 'closeTaskPage'
   | 'closeAutomationsPage'
   | 'closeArtifactsPage'
@@ -30,6 +31,7 @@ export type RailNavigationStore = {
 }
 
 const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageCloseActions> = {
+  agenda: 'closeAgendaPage',
   tasks: 'closeTaskPage',
   automations: 'closeAutomationsPage',
   artifacts: 'closeArtifactsPage',

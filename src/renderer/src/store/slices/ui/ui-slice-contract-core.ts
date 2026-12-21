@@ -178,6 +178,7 @@ export type UISliceCore = {
   manuallyUnreadTurnsByPaneKey: Record<string, number>
   clearManuallyUnreadTurns: (paneKeys: string[]) => void
   activeView: TopLevelView
+  previousViewBeforeAgenda: Exclude<UiViewHistory, 'agenda'>
   previousViewBeforeTasks: Exclude<UiViewHistory, 'tasks'>
   previousViewBeforeSettings: Exclude<UiViewHistory, 'settings'>
   previousViewBeforeActivity: Exclude<UiViewHistory, 'activity'>
@@ -252,6 +253,8 @@ export type UISliceCore = {
     sessionId: string | null
     turnKey: string | null
   } | null
+  openAgendaPage: () => void
+  closeAgendaPage: () => void
   openArchitecturePage: (focus?: UISliceCore['architectureFocus']) => void
   closeArchitecturePage: () => void
   openMobilePage: () => void
