@@ -1,4 +1,5 @@
 import { mapSettledWithConcurrency } from '../../../../../shared/concurrency/map-with-concurrency'
+import { normalizeMilestoneDueDate } from '../../../../../shared/agenda/agenda-dates'
 import type { AgendaItem, AgendaSourceStatus } from '../../../../../shared/agenda/agenda-types'
 import type { GitLabTodo, GitLabWorkItem } from '../../../../../shared/gitlab/gitlab-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
@@ -60,6 +61,7 @@ function workItemToAgendaItem(
     item.projectRef?.path || repo.displayName || repo.path.split(/[\\/]/).pop() || repo.id
   const prefix = item.type === 'mr' ? '!' : '#'
   const stamped: GitLabWorkItem = { ...item, repoId: repo.id }
+  const dueAt = normalizeMilestoneDueDate(item.dueDate ?? item.milestone?.dueOn)
   return {
     id: `gl:${repo.id}:${item.type}:${item.number}`,
     source: 'gitlab',
@@ -67,6 +69,8 @@ function workItemToAgendaItem(
     title: item.title,
     subtitle: `${projectLabel} ${prefix}${item.number}`,
     url: item.url,
+    dueAt,
+    ...(item.milestone ? { milestone: item.milestone } : {}),
     updatedAt: item.updatedAt,
     urgent,
     dedupeKey: item.url,

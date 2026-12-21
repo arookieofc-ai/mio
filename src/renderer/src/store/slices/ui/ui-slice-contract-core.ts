@@ -84,6 +84,8 @@ export type TaskPageData = {
   prefilledName?: string
   taskSource?: TaskProvider
   gitlabView?: 'issues' | 'mrs' | 'todos'
+  /** View to return to when closing a detail opened directly from another page (e.g. agenda). */
+  returnToView?: TopLevelView
   openGitHubWorkItem?: GitHubWorkItem
   openGitHubSourceContext?: TaskSourceContext | null
   openGitHubInitialTab?: GitHubPullRequestTab

@@ -1,6 +1,7 @@
 import type { AgendaSnoozePreset } from './agenda-types'
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+const ISO_DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:$|T)/
 
 export function formatLocalDateKey(date: Date): string {
   const year = date.getFullYear()
@@ -11,6 +12,21 @@ export function formatLocalDateKey(date: Date): string {
 
 export function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0)
+}
+
+/** Rolling 7-day window inclusive of today (today through today + 6 days). */
+export function endOfRollingWeekDayKey(now: Date): string {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6, 0, 0, 0, 0)
+  return formatLocalDateKey(end)
+}
+
+/** Extracts YYYY-MM-DD from GitHub/GitLab milestone due dates without UTC day-shift. */
+export function normalizeMilestoneDueDate(value: string | null | undefined): string | null {
+  if (!value) {
+    return null
+  }
+  const match = ISO_DATE_PREFIX_PATTERN.exec(value.trim())
+  return match ? match[1]! : null
 }
 
 export function parseAgendaDateToLocalDay(value: string | null | undefined): {

@@ -3,7 +3,11 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import type { AgendaBucketedTodos } from '../../../../shared/agenda/agenda-grouping'
-import type { AgendaItem, AgendaSnoozePreset } from '../../../../shared/agenda/agenda-types'
+import type {
+  AgendaItem,
+  AgendaSnoozePreset,
+  AgendaTimeRange
+} from '../../../../shared/agenda/agenda-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import { AgendaTodoRow } from './AgendaTodoRow'
 
@@ -89,6 +93,7 @@ function BucketSection({
 
 export function AgendaTodoSections({
   buckets,
+  timeRange,
   repos,
   syncing,
   hasSearch,
@@ -97,6 +102,7 @@ export function AgendaTodoSections({
   onRemoteRemoved
 }: {
   buckets: AgendaBucketedTodos
+  timeRange: AgendaTimeRange
   repos: readonly Repo[]
   syncing: boolean
   hasSearch: boolean
@@ -106,11 +112,16 @@ export function AgendaTodoSections({
 }): React.JSX.Element {
   const t = useTranslate()
 
+  const showThisWeek = timeRange === 'week' || timeRange === 'all'
+  const showLater = timeRange === 'all'
+  const showNoDate = timeRange !== 'today'
+
   const totalVisible =
     buckets.overdue.length +
     buckets.today.length +
-    buckets.upcoming.length +
-    buckets.no_date.length +
+    (showThisWeek ? buckets.this_week.length : 0) +
+    (showLater ? buckets.later.length : 0) +
+    (showNoDate ? buckets.no_date.length : 0) +
     buckets.snoozed.length +
     buckets.completed.length
 
@@ -159,26 +170,43 @@ export function AgendaTodoSections({
         onUnsnooze={onUnsnooze}
         onRemoteRemoved={onRemoteRemoved}
       />
-      <BucketSection
-        sectionKey="upcoming"
-        title={t('agenda.bucket.upcoming', 'Upcoming')}
-        items={buckets.upcoming}
-        repos={repos}
-        defaultOpen={true}
-        onSnooze={onSnooze}
-        onUnsnooze={onUnsnooze}
-        onRemoteRemoved={onRemoteRemoved}
-      />
-      <BucketSection
-        sectionKey="no_date"
-        title={t('agenda.bucket.noDate', 'No date')}
-        items={buckets.no_date}
-        repos={repos}
-        defaultOpen={true}
-        onSnooze={onSnooze}
-        onUnsnooze={onUnsnooze}
-        onRemoteRemoved={onRemoteRemoved}
-      />
+      {showThisWeek ? (
+        <BucketSection
+          sectionKey="this_week"
+          title={t('agenda.bucket.thisWeek', 'This week')}
+          items={buckets.this_week}
+          repos={repos}
+          defaultOpen={true}
+          onSnooze={onSnooze}
+          onUnsnooze={onUnsnooze}
+          onRemoteRemoved={onRemoteRemoved}
+        />
+      ) : null}
+      {showLater ? (
+        <BucketSection
+          sectionKey="later"
+          title={t('agenda.bucket.later', 'Later')}
+          items={buckets.later}
+          repos={repos}
+          defaultOpen={true}
+          onSnooze={onSnooze}
+          onUnsnooze={onUnsnooze}
+          onRemoteRemoved={onRemoteRemoved}
+        />
+      ) : null}
+      {showNoDate ? (
+        <BucketSection
+          key={`no-date-${timeRange}`}
+          sectionKey="no_date"
+          title={t('agenda.bucket.noDate', 'No date')}
+          items={buckets.no_date}
+          repos={repos}
+          defaultOpen={timeRange === 'all'}
+          onSnooze={onSnooze}
+          onUnsnooze={onUnsnooze}
+          onRemoteRemoved={onRemoteRemoved}
+        />
+      ) : null}
       <BucketSection
         sectionKey="snoozed"
         title={t('agenda.bucket.snoozed', 'Snoozed')}

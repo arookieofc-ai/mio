@@ -2,10 +2,33 @@ import { gitLabPipelineJobOutcome } from '../../../shared/source-control/checks/
 import type { CheckStatus } from '../../../shared/github/pull-requests/pull-request-types'
 import type {
   GitLabIssueInfo,
+  GitLabMilestone,
   GitLabWorkItem,
   MRInfo,
   MRState
 } from '../../../shared/gitlab/gitlab-types'
+
+type GitLabMilestoneRaw = {
+  title?: string | null
+  due_date?: string | null
+  web_url?: string | null
+} | null
+
+function mapGitLabMilestone(raw: GitLabMilestoneRaw | undefined): GitLabMilestone | undefined {
+  const title = typeof raw?.title === 'string' ? raw.title.trim() : ''
+  if (!title) {
+    return undefined
+  }
+  const dueOn =
+    typeof raw?.due_date === 'string' && raw.due_date.trim() ? raw.due_date.trim() : null
+  const url =
+    typeof raw?.web_url === 'string' && raw.web_url.trim() ? raw.web_url.trim() : undefined
+  return {
+    title,
+    ...(dueOn ? { dueOn } : {}),
+    ...(url ? { url } : {})
+  }
+}
 
 import { summarizeProviderChecks } from '../../../shared/source-control/checks/provider-check-summary'
 
@@ -36,6 +59,8 @@ export function mapGitLabIssueInfo(data: {
   web_url?: string
   url?: string
   labels?: { name: string }[] | string[]
+  due_date?: string | null
+  milestone?: GitLabMilestoneRaw
   updated_at?: string
   description?: string | null
   author?: { username?: string | null; avatar_url?: string | null } | null
@@ -43,12 +68,17 @@ export function mapGitLabIssueInfo(data: {
   // glab commands vary between iid and number field names.
   const number = data.iid ?? data.number ?? 0
   const labels = (data.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name))
+  const milestone = mapGitLabMilestone(data.milestone)
+  const dueDate =
+    typeof data.due_date === 'string' && data.due_date.trim() ? data.due_date.trim() : null
   return {
     number,
     title: data.title,
     state: data.state?.toLowerCase() === 'opened' ? 'opened' : 'closed',
     url: data.web_url ?? data.url ?? '',
     labels,
+    ...(dueDate ? { dueDate } : {}),
+    ...(milestone ? { milestone } : {}),
     ...(data.updated_at ? { updatedAt: data.updated_at } : {}),
     // Preserve absent list metadata separately from known blank detail fields.
     ...(typeof data.description === 'string' ? { description: data.description } : {}),
@@ -191,6 +221,8 @@ type GitLabWorkItemRowFields = {
   updated_at?: string
   author?: { username?: string | null } | null
   labels?: ({ name: string } | string)[]
+  due_date?: string | null
+  milestone?: GitLabMilestoneRaw
 }
 
 type GitLabMRRawForWorkItem = GitLabWorkItemRowFields & {
@@ -213,6 +245,7 @@ export function mapMRToWorkItem(
 ): GitLabWorkItem {
   const labels = (data.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name))
   const number = data.iid ?? 0
+  const milestone = mapGitLabMilestone(data.milestone)
   return {
     // Provider prefix prevents equal GitHub PR and GitLab MR numbers from colliding.
     id: `gitlab-mr-${data.id ?? `${repoId}-${number}`}`,
@@ -222,6 +255,7 @@ export function mapMRToWorkItem(
     state: mapMRState(data.state, data.draft || data.work_in_progress),
     url: data.web_url ?? data.url ?? '',
     labels,
+    ...(milestone ? { milestone } : {}),
     updatedAt: data.updated_at ?? '',
     author: data.author?.username ?? null,
     branchName: data.source_branch,
@@ -246,6 +280,9 @@ export function mapIssueToWorkItem(
   const labels = (data.labels ?? []).map((l) => (typeof l === 'string' ? l : l.name))
   const number = data.iid ?? 0
   const state = data.state?.toLowerCase() === 'opened' ? 'opened' : 'closed'
+  const milestone = mapGitLabMilestone(data.milestone)
+  const dueDate =
+    typeof data.due_date === 'string' && data.due_date.trim() ? data.due_date.trim() : null
   return {
     id: `gitlab-issue-${data.id ?? `${repoId}-${number}`}`,
     type: 'issue',
@@ -254,6 +291,8 @@ export function mapIssueToWorkItem(
     state,
     url: data.web_url ?? data.url ?? '',
     labels,
+    ...(dueDate ? { dueDate } : {}),
+    ...(milestone ? { milestone } : {}),
     updatedAt: data.updated_at ?? '',
     author: data.author?.username ?? null,
     repoId,

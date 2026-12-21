@@ -181,11 +181,14 @@ export function useTaskPageDetailRouting(model: TaskPageGitHubIssueDraftModel) {
       state.goBackWorktree()
       return
     }
+    const returnToView = state.taskPageData.returnToView
     setDialogWorkItem(null)
     clearSelectedLinearIssue()
     useAppStore.setState((s) => ({
+      ...(returnToView ? { activeView: returnToView } : {}),
       taskPageData: {
         ...s.taskPageData,
+        returnToView: undefined,
         openGitHubWorkItem: undefined,
         openGitHubSourceContext: undefined,
         openGitHubInitialTab: undefined,

@@ -12,6 +12,7 @@ import { searchWorkItemPage, usesGraphqlWorkItemSearch } from './work-item-searc
 const PR_NODE_SELECTION = `__typename ... on PullRequest {
   number title state url createdAt updatedAt isDraft headRefName baseRefName headRefOid
   headRepositoryOwner { login }
+  milestone { title dueOn url }
   author { __typename login avatarUrl ... on User { name } }
   labels(first: 100) { nodes { name color } pageInfo { hasNextPage } }
   reviewRequests(first: 100) {
@@ -47,6 +48,13 @@ const prNodeSchema = lazyZodSchema(() =>
     baseRefName: z.string(),
     headRefOid: z.string(),
     headRepositoryOwner: z.object({ login: z.string() }).nullable(),
+    milestone: z
+      .object({
+        title: z.string(),
+        dueOn: z.string().nullish(),
+        url: z.string().optional()
+      })
+      .nullish(),
     author: actorSchema.nullable(),
     labels: z.object({
       nodes: z.array(z.object({ name: z.string(), color: z.string().nullish() })),

@@ -233,9 +233,23 @@ export function useTaskPageGitHubDetail<Model extends TaskPageGitHubDetailInput>
     [openTaskPage, repos]
   )
   const closeGitLabDialog = useCallback(() => {
+    const state = useAppStore.getState()
+    const currentEntry = state.worktreeNavHistory[state.worktreeNavHistoryIndex]
+    if (
+      typeof currentEntry === 'object' &&
+      currentEntry.kind === 'task-detail' &&
+      currentEntry.source === 'gitlab' &&
+      state.worktreeNavHistoryIndex > 0
+    ) {
+      state.goBackWorktree()
+      return
+    }
+    const returnToView = state.taskPageData.returnToView
     useAppStore.setState((s) => ({
+      ...(returnToView ? { activeView: returnToView } : {}),
       taskPageData: {
         ...s.taskPageData,
+        returnToView: undefined,
         openGitLabWorkItem: undefined,
         openGitLabSourceContext: undefined
       }
