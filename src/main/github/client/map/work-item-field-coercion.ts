@@ -8,7 +8,7 @@ import { summarizeProviderChecks } from '../../../../shared/source-control/check
 export type MainWorkItem = Omit<GitHubWorkItem, 'repoId'>
 
 export const WORK_ITEM_PR_LIST_JSON_FIELDS =
-  'number,title,state,url,labels,createdAt,updatedAt,author,isDraft,headRefName,baseRefName,headRefOid,headRepositoryOwner,reviewRequests'
+  'number,title,state,url,labels,milestone,createdAt,updatedAt,author,isDraft,headRefName,baseRefName,headRefOid,headRepositoryOwner,reviewRequests'
 
 // Keep first-paint reviewers in list payloads; defer costly checks, review decisions and merge metadata.
 export const WORK_ITEM_PR_DETAIL_JSON_FIELDS =
@@ -19,6 +19,38 @@ export function createdAtFromUnknown(
 ): Pick<MainWorkItem, 'createdAt'> {
   const createdAt = item.created_at ?? item.createdAt
   return typeof createdAt === 'string' && createdAt ? { createdAt } : {}
+}
+
+export function milestoneFromUnknown(
+  item: Record<string, unknown>
+): Pick<MainWorkItem, 'milestone'> {
+  const raw = item.milestone
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {}
+  }
+  const title = 'title' in raw && typeof raw.title === 'string' ? raw.title.trim() : ''
+  if (!title) {
+    return {}
+  }
+  const rawDue =
+    'dueOn' in raw && typeof raw.dueOn === 'string'
+      ? raw.dueOn
+      : 'due_on' in raw && typeof raw.due_on === 'string'
+        ? raw.due_on
+        : null
+  const rawUrl =
+    'url' in raw && typeof raw.url === 'string'
+      ? raw.url
+      : 'html_url' in raw && typeof raw.html_url === 'string'
+        ? raw.html_url
+        : undefined
+  return {
+    milestone: {
+      title,
+      ...(rawDue ? { dueOn: rawDue } : {}),
+      ...(rawUrl ? { url: rawUrl } : {})
+    }
+  }
 }
 
 /** Preserve API-provided avatars with logins; dotcom login-based URLs do not identify Enterprise avatars. */

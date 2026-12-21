@@ -4,6 +4,7 @@ import { extractGitHubLabelData } from '../../../../shared/github/work-items/lab
 import {
   authorFieldsFromUnknown,
   createdAtFromUnknown,
+  milestoneFromUnknown,
   extractHeadOwnerLogin,
   usersFromUnknown,
   latestReviewsFromUnknown,
@@ -33,6 +34,7 @@ function commonWorkItemFields(item: Record<string, unknown>) {
   return {
     url: String(item.html_url ?? item.url ?? ''),
     ...extractGitHubLabelData(item.labels),
+    ...milestoneFromUnknown(item),
     updatedAt: String(item.updated_at ?? item.updatedAt ?? ''),
     ...createdAtFromUnknown(item),
     ...authorFieldsFromUnknown(item)

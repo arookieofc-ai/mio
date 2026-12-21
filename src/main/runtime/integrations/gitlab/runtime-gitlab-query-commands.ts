@@ -114,6 +114,8 @@ export class RuntimeGitLabQueryCommands {
       state: issue.state,
       url: issue.url,
       labels: issue.labels,
+      ...(issue.dueDate ? { dueDate: issue.dueDate } : {}),
+      ...(issue.milestone ? { milestone: issue.milestone } : {}),
       updatedAt: issue.updatedAt ?? '',
       author: issue.author ?? null,
       repoId: repo.id

@@ -82,12 +82,21 @@ export type GitLabRetryJobResult =
   | { ok: true; job?: GitLabPipelineJob }
   | { ok: false; error: string }
 
+export type GitLabMilestone = {
+  title: string
+  dueOn?: string | null
+  url?: string
+}
+
 export type GitLabIssueInfo = {
   number: number
   title: string
   state: GitLabIssueState
   url: string
   labels: string[]
+  /** YYYY-MM-DD issue due date when assigned on GitLab. */
+  dueDate?: string | null
+  milestone?: GitLabMilestone
   /** ISO 8601 timestamp. Optional — single-issue fetches may omit it. */
   updatedAt?: string
   /** Full markdown description. Optional — list endpoints omit it; populated on single-issue fetch (`getIssue`). */
@@ -161,6 +170,8 @@ export type GitLabWorkItem = {
   state: 'opened' | 'closed' | 'merged' | 'locked' | 'draft'
   url: string
   labels: string[]
+  dueDate?: string | null
+  milestone?: GitLabMilestone
   updatedAt: string
   author: string | null
   branchName?: string

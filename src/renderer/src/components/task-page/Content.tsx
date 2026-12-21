@@ -22,6 +22,7 @@ export function TaskPageContent({
     gitlabView,
     dialogInitialTab,
     dialogWorkItem,
+    pageData,
     dialogRepoPath,
     dialogSourceContext,
     accountBackedTaskSourceHostId,
@@ -39,12 +40,18 @@ export function TaskPageContent({
         repoId={dialogWorkItem.repoId}
         sourceContext={dialogSourceContext}
         backLabel={
-          githubMode === 'notifications'
-            ? t('auto.components.TaskPage.githubNotifications', 'Notifications')
-            : t('auto.components.TaskPage.backToPullRequests', 'Pull requests')
+          pageData.returnToView === 'agenda'
+            ? t('agenda.title', 'Today & Todos')
+            : githubMode === 'notifications'
+              ? t('auto.components.TaskPage.githubNotifications', 'Notifications')
+              : t('auto.components.TaskPage.backToPullRequests', 'Pull requests')
         }
         onUse={(item) => {
-          setDialogWorkItem(null)
+          if (pageData.returnToView === 'agenda') {
+            closeTaskDetailPage()
+          } else {
+            setDialogWorkItem(null)
+          }
           handleUseWorkItem(item)
         }}
         onReviewRequestsChange={handleDialogReviewRequestsChange}
@@ -58,12 +65,18 @@ export function TaskPageContent({
         repoId={dialogWorkItem.repoId}
         sourceContext={dialogSourceContext}
         backLabel={
-          githubMode === 'notifications'
-            ? t('auto.components.TaskPage.githubNotifications', 'Notifications')
-            : t('auto.components.TaskPage.backToGitHubList', 'GitHub list')
+          pageData.returnToView === 'agenda'
+            ? t('agenda.title', 'Today & Todos')
+            : githubMode === 'notifications'
+              ? t('auto.components.TaskPage.githubNotifications', 'Notifications')
+              : t('auto.components.TaskPage.backToGitHubList', 'GitHub list')
         }
         onUse={(item) => {
-          setDialogWorkItem(null)
+          if (pageData.returnToView === 'agenda') {
+            closeTaskDetailPage()
+          } else {
+            setDialogWorkItem(null)
+          }
           handleUseWorkItem(item)
         }}
         onReviewRequestsChange={handleDialogReviewRequestsChange}

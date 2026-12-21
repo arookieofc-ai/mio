@@ -14,7 +14,15 @@ export type AgendaItemKind =
   | 'event'
   | 'local_task'
 
-export type AgendaTimeBucket = 'overdue' | 'today' | 'upcoming' | 'no_date'
+export type AgendaTimeBucket = 'overdue' | 'today' | 'this_week' | 'later' | 'no_date'
+
+export type AgendaTimeRange = 'today' | 'week' | 'all'
+
+export type AgendaMilestone = {
+  title: string
+  dueOn?: string | null
+  url?: string
+}
 
 export type AgendaLocalPriority = 'low' | 'medium' | 'high'
 
@@ -99,6 +107,8 @@ export type AgendaItem = {
   secondaryUrl?: string
   /** Explicit due date (YYYY-MM-DD or ISO datetime). */
   dueAt?: string | null
+  /** Milestone assigned on GitHub/GitLab, when present. */
+  milestone?: AgendaMilestone
   /** Event start timestamp (RFC 3339 or YYYY-MM-DD for all-day). */
   startAt?: string | null
   /** Event end timestamp (RFC 3339 or YYYY-MM-DD for all-day). */
@@ -116,8 +126,9 @@ export type AgendaSnoozePreset = 'later_today' | 'tomorrow' | 'next_week'
 
 export type AgendaDayGroup = {
   dayKey: string
+  isOverdue?: boolean
   isToday: boolean
   isTomorrow: boolean
   dateMs: number
-  events: AgendaItem[]
+  items: AgendaItem[]
 }

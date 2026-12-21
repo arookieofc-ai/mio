@@ -110,6 +110,7 @@ export function openAgendaItemInTasks(item: AgendaItem, repos: readonly Repo[]):
     state.openTaskPage({
       taskSource: 'github',
       preselectedRepoId: workItem.repoId,
+      returnToView: 'agenda',
       openGitHubWorkItem: workItem,
       openGitHubSourceContext: getTaskPageRepoSourceContext(repo, 'github')
     })
@@ -121,6 +122,7 @@ export function openAgendaItemInTasks(item: AgendaItem, repos: readonly Repo[]):
     state.openTaskPage({
       taskSource: 'gitlab',
       preselectedRepoId: workItem.repoId,
+      returnToView: 'agenda',
       openGitLabWorkItem: workItem,
       openGitLabSourceContext: getTaskPageRepoSourceContext(repo, 'gitlab', workItem.projectRef)
     })
