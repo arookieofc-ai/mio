@@ -1,5 +1,5 @@
 import { ImeTextarea } from '@/lib/text-input/ime/ime-text-field'
-import { CircleDot, ExternalLink, GitMerge, LoaderCircle, RefreshCw, Send, X } from 'lucide-react'
+import { ExternalLink, LoaderCircle, RefreshCw, Send, X, ChevronLeft } from 'lucide-react'
 import * as VisuallyHidden from 'radix-ui/visually-hidden'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +25,7 @@ import type { GitLabPipelineActions } from './use-gitlab-pipeline-actions'
 import type { GitLabPrimaryActions } from './use-gitlab-primary-actions'
 import type { GitLabReviewActions } from './use-gitlab-review-actions'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { formatRelativeTime } from '@/components/github/work-item-state-presentation'
 
 type Props = {
   item: GitLabWorkItem | null
@@ -41,6 +42,16 @@ type Props = {
 
 const CONTENT_SCROLL_CLASS = 'min-h-0 flex-1 overflow-y-auto px-5 py-4 scrollbar-sleek'
 
+function gitLabRepositoryLabel(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    const projectPath = parsed.pathname.split('/-/')[0]?.replace(/^\//, '')
+    return projectPath ? `${parsed.host}/${projectPath}` : parsed.host
+  } catch {
+    return null
+  }
+}
+
 export function GitLabItemDialogView({
   item,
   onClose,
@@ -55,7 +66,6 @@ export function GitLabItemDialogView({
 }: Props) {
   const t = useTranslate()
   const { actionInFlight, commentDraft, commentSubmitting, details, error, loading } = state
-  const Icon = item?.type === 'mr' ? GitMerge : CircleDot
   const prefix = item?.type === 'mr' ? '!' : '#'
   const isMR = item?.type === 'mr'
   // Why: details belong to this item (reset on switch) and a reread after a write is newer than the list row.
@@ -66,6 +76,7 @@ export function GitLabItemDialogView({
   const visibleTitle = details?.item.title || item?.title || ''
   const visibleLabels = normalizeGitLabLabels(details?.item.labels ?? item?.labels ?? [])
   const canSubmitComment = hasBoundedCommentBodyText(commentDraft)
+  const repositoryLabel = item ? gitLabRepositoryLabel(item.url) : null
   // Why: a failed reread keeps the loaded content; the error replaces nothing and the write owns its feedback.
   const detailsError =
     error && !details ? (
@@ -102,64 +113,94 @@ export function GitLabItemDialogView({
 
         {item ? (
           <>
-            <header className="flex-none border-b border-border/40 px-5 py-4">
-              <div className="flex items-start gap-3">
-                <Icon className="mt-0.5 size-5 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="font-mono">
-                      {prefix}
-                      {item.number}
+            <header className="@container/gitlab-header flex-none border-b border-border bg-background">
+              <div className="flex items-center gap-3 border-b border-border bg-muted/30 px-4 py-2 @lg/gitlab-header:px-6">
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
+                  <Button
+                    type="button"
+                    variant="ghost-muted"
+                    size="toolbar"
+                    onClick={onClose}
+                    className="-ml-2 min-w-0 shrink"
+                    aria-label={t('auto.components.GitLabItemDialog.a199eb364b', 'Close')}
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                    <span className="truncate">
+                      {t('auto.components.TaskPage.backToGitHubList', 'GitHub list')}
                     </span>
-                    <StateBadge state={visibleState ?? item.state} />
-                    {item.author ? (
-                      <span>
-                        {t('auto.components.GitLabItemDialog.9bfb4a24d7', 'by')} {item.author}
-                      </span>
-                    ) : null}
-                  </div>
-                  <h2 className="mt-1.5 text-lg font-semibold leading-tight text-foreground">
-                    {visibleTitle}
-                  </h2>
-                  {visibleLabels.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {visibleLabels.map((label) => (
-                        <span
-                          key={label}
-                          className="rounded-full border border-border/50 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
-                        >
-                          {label}
-                        </span>
-                      ))}
-                    </div>
+                  </Button>
+                  {repositoryLabel ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{repositoryLabel}</span>
+                    </>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1 text-muted-foreground">
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={t('auto.components.GitLabItemDialog.b3c156dd51', 'Refresh')}
                     disabled={loading}
                     onClick={handleRefresh}
-                    className="size-7"
+                    aria-label={t('auto.components.GitLabItemDialog.b3c156dd51', 'Refresh')}
                   >
                     {loading ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
+                      <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
                     ) : (
-                      <RefreshCw className="size-3.5" />
+                      <RefreshCw aria-hidden="true" />
                     )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={(event) => openAppHttpLink(item.url, { event })}
+                    aria-label={t('auto.components.GitLabItemDialog.f2e64d1c20', 'Open in GitLab')}
+                  >
+                    <ExternalLink aria-hidden="true" />
                   </Button>
                   <SheetClose asChild>
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="size-7"
                       aria-label={t('auto.components.GitLabItemDialog.a199eb364b', 'Close')}
                     >
-                      <X className="size-3.5" />
+                      <X aria-hidden="true" />
                     </Button>
                   </SheetClose>
                 </div>
+              </div>
+
+              <div className="grid items-start gap-x-6 gap-y-3 px-4 py-4 @lg/gitlab-header:px-6 @2xl/gitlab-header:grid-cols-[minmax(0,1fr)_auto]">
+                <h1 className="min-w-0 wrap-anywhere text-2xl leading-tight font-semibold @2xl/gitlab-header:text-3xl">
+                  {visibleTitle}{' '}
+                  <span className="font-normal whitespace-nowrap text-muted-foreground">
+                    {prefix}
+                    {item.number}
+                  </span>
+                </h1>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground">
+                  <StateBadge state={visibleState ?? item.state} />
+                  <span className="min-w-0 wrap-anywhere">
+                    {item.author ?? t('auto.components.GitHubItemDialog.773ff70035', 'unknown')} ·{' '}
+                    {t('auto.components.GitHubItemDialog.updatedRelativeTime', 'updated {{time}}', {
+                      time: formatRelativeTime(details?.item.updatedAt ?? item.updatedAt)
+                    })}
+                  </span>
+                </div>
+                {visibleLabels.length > 0 ? (
+                  <div className="flex min-w-0 flex-wrap items-center gap-1 @2xl/gitlab-header:col-start-2 @2xl/gitlab-header:row-start-2 @2xl/gitlab-header:justify-end">
+                    {visibleLabels.map((label) => (
+                      <span
+                        key={label}
+                        className="rounded-full border border-border/50 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground"
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </header>
 

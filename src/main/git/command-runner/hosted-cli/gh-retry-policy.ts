@@ -26,7 +26,8 @@ export const GH_RETRY_DELAYS_MS = [250, 1000] as const
 
 // Cap untrusted Retry-After hints so IPC stays bounded.
 export const GH_RETRY_AFTER_MAX_MS = 30_000
-const DEFAULT_GH_EXEC_TIMEOUT_MS = 30_000
+const DEFAULT_GH_EXEC_TIMEOUT_MS = 120_000
+const DEFAULT_GLAB_EXEC_TIMEOUT_MS = 120_000
 
 export async function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) {
@@ -55,4 +56,13 @@ export function defaultGhExecTimeoutMs(env: NodeJS.ProcessEnv = process.env): nu
   }
   const parsed = Number(raw)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_GH_EXEC_TIMEOUT_MS
+}
+
+export function defaultGlabExecTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.MIO_GLAB_EXEC_TIMEOUT_MS
+  if (!raw) {
+    return DEFAULT_GLAB_EXEC_TIMEOUT_MS
+  }
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_GLAB_EXEC_TIMEOUT_MS
 }
