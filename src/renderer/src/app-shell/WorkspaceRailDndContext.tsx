@@ -135,11 +135,8 @@ export function WorkspaceRailDndProvider({
   const modifiers = useMemo<Modifier[]>(
     () => [
       ({ active, transform }) => {
-        if (active && isAppRailOrderOnlyDragId(active.id)) {
-          return { ...transform, x: 0 }
-        }
-        if (active && active.id === APP_RAIL_BOTS_DOCK_ID && !vertical) {
-          return { ...transform, x: 0 }
+        if (active && parseAppRailDragId(active.id) !== null) {
+          return transform
         }
         if (!vertical) {
           return { ...transform, y: 0 }
