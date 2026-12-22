@@ -81,18 +81,23 @@ export function arrangeUnifiedAppRailItems<
   isBotSurface = false
 ): UnifiedAppRailItem<TEntry, TTool>[] {
   const entrySet = new Set<AppRailOrderableId>(entries)
-  const defaultEntries = DEFAULT_APP_RAIL_ORDER.filter((id): id is TEntry => entrySet.has(id)).map(
-    (id) => ({
-      id: id as string,
-      item: {
-        kind: 'entry' as const,
-        id,
-        orderKey: id,
-        dragId: appRailDragId(id)
-      }
-    })
-  )
-  const defaultTools = tools.map((tool) => {
+  type ArrangementEntry = {
+    id: string
+    pluginKey?: string
+    item: UnifiedAppRailItem<TEntry, TTool>
+  }
+  const defaultEntries: ArrangementEntry[] = DEFAULT_APP_RAIL_ORDER.filter((id): id is TEntry =>
+    entrySet.has(id)
+  ).map((id) => ({
+    id,
+    item: {
+      kind: 'entry' as const,
+      id,
+      orderKey: id,
+      dragId: appRailDragId(id)
+    }
+  }))
+  const defaultTools: ArrangementEntry[] = tools.map((tool) => {
     const orderKey = appRailToolOrderKey(tool.id, isBotSurface)
     return {
       id: orderKey,
