@@ -1,4 +1,4 @@
-import { Download, KeyRound, Loader2, Plus, X } from 'lucide-react'
+import { KeyRound, Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
@@ -44,7 +44,6 @@ export function renderClaudeAccountsSection(
     claudeAccounts,
     claudeAction,
     isRemoteAccountScope,
-    importMagpieApiAccounts,
     openApiAccountEditor,
     recordFeatureInteraction,
     remoteAccountScopeNotice,
@@ -301,16 +300,6 @@ export function renderClaudeAccountsSection(
             >
               <KeyRound className="size-3" />
               {t('accounts.openCodeApi.add', 'Add API account')}
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => void importMagpieApiAccounts('claude')}
-              disabled={addDisabled}
-              className="gap-1.5"
-            >
-              <Download className="size-3" />
-              {t('accounts.magpieImport.action', 'Import Magpie API settings')}
             </Button>
           </div>
           <div className="space-y-2">

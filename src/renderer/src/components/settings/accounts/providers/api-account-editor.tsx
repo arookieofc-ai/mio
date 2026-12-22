@@ -29,12 +29,14 @@ import type {
   OpenCodeProviderSettings
 } from '../../../../../../shared/rpc-contract/accounts/opencode-provider-params'
 import type { MagpieApiProviderImportResult } from '../../../../../../shared/rpc-contract/accounts/magpie-api-import'
+import type { MagpieAccountImportResult } from '../../../../../../shared/rpc-contract/accounts/magpie-account-import'
 import type {
   ClaudeAccountActionRunner,
   CodexAccountActionRunner,
   ProviderAccountAction
 } from '../accounts-pane-types'
 import { ApiProviderDialog } from './ApiProviderDialog'
+import { loadApiAccountSettings } from './api-account-settings-loader'
 
 // The first WSL operation may need to provision the guest Node runtime.
 const WSL_ACCOUNT_TIMEOUT_MS = 300_000
@@ -60,42 +62,18 @@ type EditorState = {
   editor: ApiAccountEditor
 }
 
+export type MagpieFullImportResult = {
+  login: MagpieAccountImportResult
+  api: {
+    claude: MagpieApiProviderImportResult
+    codex: MagpieApiProviderImportResult
+  }
+}
+
 function isExistingApiAccountEditor(
   editor: ApiAccountEditor
 ): editor is Extract<ApiAccountEditor, { accountId: string }> {
   return 'accountId' in editor
-}
-
-async function loadApiAccountSettings({
-  target,
-  provider,
-  accountId,
-  timeoutMs,
-  onLoaded,
-  onError,
-  onSettled
-}: {
-  target: RuntimeClientTarget
-  provider: 'claude' | 'codex'
-  accountId: string
-  timeoutMs: number
-  onLoaded: (settings: OpenCodeProviderSettings) => void
-  onError: () => void
-  onSettled: () => void
-}): Promise<void> {
-  try {
-    const settings = await callRuntimeRpc<OpenCodeProviderSettings>(
-      target,
-      'accounts.apiProviderGet',
-      { provider, accountId },
-      { timeoutMs }
-    )
-    onLoaded(settings)
-  } catch {
-    onError()
-  } finally {
-    onSettled()
-  }
 }
 
 export function useApiAccountEditor({
@@ -127,7 +105,7 @@ export function useApiAccountEditor({
   sectionModel: {
     apiAccountsAvailable: boolean
     openApiAccountEditor: (provider: 'claude' | 'codex') => void
-    importMagpieApiAccounts: (provider: 'claude' | 'codex') => Promise<void>
+    importMagpieAllAccounts: () => Promise<MagpieFullImportResult>
     editApiAccount: (provider: 'claude' | 'codex', accountId: string) => Promise<void>
   }
 } {
@@ -250,56 +228,77 @@ export function useApiAccountEditor({
     })
   }
 
-  const importMagpieApiAccounts = async (provider: 'claude' | 'codex'): Promise<void> => {
+  const importMagpieApiProvider = async (
+    provider: 'claude' | 'codex'
+  ): Promise<MagpieApiProviderImportResult> => {
+    const result = await callRuntimeRpc<MagpieApiProviderImportResult>(
+      target,
+      'accounts.magpieApiProviderImport',
+      { provider, ...importTarget },
+      { timeoutMs }
+    )
+    if (!isCurrentTarget()) {
+      throw new Error('Magpie account import changed before completion')
+    }
+    return result
+  }
+
+  const importMagpieAllAccounts = async (): Promise<MagpieFullImportResult> => {
     if (!apiAccountsAvailable || accountRuntimeUnavailable || !isCurrentTarget()) {
-      return
+      throw new Error('Magpie account import is unavailable')
     }
-    const importAccounts = async (): Promise<MagpieApiProviderImportResult> => {
-      const result = await callRuntimeRpc<MagpieApiProviderImportResult>(
-        target,
-        'accounts.magpieApiProviderImport',
-        { provider, ...importTarget },
-        { timeoutMs }
-      )
-      if (!isCurrentTarget()) {
-        throw new Error('API account import changed before completion')
-      }
-      if (result.imported > 0) {
-        toast.success(
-          t('accounts.magpieImport.success', 'Imported {{count}} Magpie API accounts.', {
-            count: result.imported
-          })
-        )
-      } else if (result.failed > 0) {
-        toast.error(t('accounts.magpieImport.failed', 'Magpie API account import failed.'))
-      } else {
-        toast.info(
-          t('accounts.magpieImport.none', 'No new compatible Magpie API accounts were found.')
-        )
-      }
-      return result
+    const login = await callRuntimeRpc<MagpieAccountImportResult>(
+      target,
+      'accounts.magpieAccountImport',
+      importTarget,
+      { timeoutMs }
+    )
+    if (!isCurrentTarget()) {
+      throw new Error('Magpie account import changed before completion')
     }
-    try {
-      const importClaudeAccounts = async (): Promise<ClaudeRateLimitAccountsState> => {
-        const imported = await importAccounts()
-        if (imported.provider !== 'claude') {
-          throw new Error('Magpie import returned the wrong provider state')
-        }
-        return imported.state
+
+    let claude: MagpieApiProviderImportResult | undefined
+    await runClaudeAccountAction('edit:magpie-import', async () => {
+      const imported = await importMagpieApiProvider('claude')
+      if (imported.provider !== 'claude') {
+        throw new Error('Magpie import returned the wrong provider state')
       }
-      const importCodexAccounts = async (): Promise<CodexRateLimitAccountsState> => {
-        const imported = await importAccounts()
-        if (imported.provider !== 'codex') {
-          throw new Error('Magpie import returned the wrong provider state')
-        }
-        return imported.state
+      claude = imported
+      return imported.state
+    })
+    if (claude == null) {
+      claude = {
+        provider: 'claude',
+        imported: 0,
+        skipped: 0,
+        failed: 1,
+        ignored: 0,
+        items: [],
+        state: claudeAccounts
       }
-      await (provider === 'claude'
-        ? runClaudeAccountAction('adding', importClaudeAccounts)
-        : runCodexAccountAction('adding', importCodexAccounts))
-    } catch {
-      toast.error(t('accounts.magpieImport.failed', 'Magpie API account import failed.'))
     }
+
+    let codex: MagpieApiProviderImportResult | undefined
+    await runCodexAccountAction('edit:magpie-import', async () => {
+      const imported = await importMagpieApiProvider('codex')
+      if (imported.provider !== 'codex') {
+        throw new Error('Magpie import returned the wrong provider state')
+      }
+      codex = imported
+      return imported.state
+    })
+    if (codex == null) {
+      codex = {
+        provider: 'codex',
+        imported: 0,
+        skipped: 0,
+        failed: 1,
+        ignored: 0,
+        items: [],
+        state: codexAccounts
+      }
+    }
+    return { login, api: { claude, codex } }
   }
 
   const account =
@@ -399,7 +398,7 @@ export function useApiAccountEditor({
           editor: { provider }
         })
       },
-      importMagpieApiAccounts,
+      importMagpieAllAccounts,
       editApiAccount: editAccount
     }
   }

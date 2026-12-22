@@ -1,4 +1,4 @@
-import { AlertTriangle, Download, KeyRound, Loader2, Plus, X } from 'lucide-react'
+import { AlertTriangle, KeyRound, Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '../../../ui/button'
@@ -40,8 +40,6 @@ export function renderCodexAccountsSection(
     codexConfigSync,
     codexConfigSyncWarning,
     isRemoteAccountScope,
-    importMagpieApiAccounts,
-    importMagpieCodexAccounts,
     openApiAccountEditor,
     remoteAccountScopeNotice,
     runCodexAccountAction,
@@ -193,16 +191,6 @@ export function renderCodexAccountsSection(
                 )}
                 {t('auto.components.settings.AccountsPane.7e9977b560', 'Add account')}
               </Button>
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={() => void importMagpieCodexAccounts()}
-                disabled={addDisabled}
-                className="gap-1.5"
-              >
-                <Download className="size-3" />
-                {t('accounts.magpieCodexImport.action', 'Import Codex logins from Magpie')}
-              </Button>
               {codexAction === 'adding' && !accountAdditionShownInPrompt('codex', accountOwner) ? (
                 <Button
                   variant="ghost"
@@ -280,16 +268,6 @@ export function renderCodexAccountsSection(
             >
               <KeyRound className="size-3" />
               {t('accounts.openCodeApi.add', 'Add API account')}
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => void importMagpieApiAccounts('codex')}
-              disabled={addDisabled}
-              className="gap-1.5"
-            >
-              <Download className="size-3" />
-              {t('accounts.magpieImport.action', 'Import Magpie API settings')}
             </Button>
           </div>
           <div className="space-y-2">

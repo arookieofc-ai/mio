@@ -37,7 +37,6 @@ import { useUsageHostSettings } from './usage/use-usage-host-settings'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useApiAccountEditor } from './providers/api-account-editor'
 import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
-import { importMagpieCodexAccounts as importMagpieCodexAccountsClient } from './magpie-codex-account-import-client'
 import { renderAccountsPaneVisibleSections } from './accounts-pane-visible-sections'
 
 export function AccountsPane({
@@ -271,15 +270,6 @@ export function AccountsPane({
     runClaudeAccountAction,
     runCodexAccountAction
   })
-  const importMagpieCodexAccounts = (): Promise<void> =>
-    importMagpieCodexAccountsClient(
-      accountOwner,
-      accountRuntime,
-      accountRuntimeUnavailable,
-      isCurrentAccountOwner,
-      runCodexAccountAction,
-      t
-    )
   const model: AccountsPaneSectionModel = {
     settings,
     accountOwner,
@@ -304,7 +294,6 @@ export function AccountsPane({
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     ...apiAccountModel,
-    importMagpieCodexAccounts,
     accountVisibilityOptions,
     claudeAccounts,
     claudeAction,
