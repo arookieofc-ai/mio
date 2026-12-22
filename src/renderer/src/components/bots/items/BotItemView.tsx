@@ -42,6 +42,7 @@ import { BotItemHeader } from './BotItemHeader'
 import { setBotItemsStatus } from './use-bot-items'
 import { useBotItemSnoozing } from './BotItemSnooze'
 import { useBotItemView, type BotItemViewRead } from './use-bot-item-view'
+import { useBotItemOffline } from './bot-item-offline-context'
 import { useBotItemPendingComments } from './use-bot-item-pending-comments'
 import { BotItemsReadFailed } from './BotItemsReadFailed'
 import { BotItemNavRow } from './BotItemStepper'
@@ -180,6 +181,7 @@ export function BotItemBody({
   nav?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const offline = useBotItemOffline()
   const snoozing = useBotItemSnoozing(bot)
   const pane = useRef<HTMLDivElement | null>(null)
   const ownComment = useRef<BotItemCommentBoxHandle | null>(null)
@@ -256,6 +258,7 @@ export function BotItemBody({
         ? undefined
         : {
             send: quick,
+            sendDisabled: offline,
             edit: (text: string) => {
               answerWaiting()
               comment.current?.fill(text)
@@ -273,7 +276,7 @@ export function BotItemBody({
             steps,
             sent
           },
-    [deleted, comment, quick, answerNone, answerWaiting, steps, sent]
+    [deleted, comment, quick, offline, answerNone, answerWaiting, steps, sent]
   )
   // The waiting question's comment, with its words and quick replies, is read even when it is older
   // than the loaded page (later comments can push it back): earlier pages load until it shows.

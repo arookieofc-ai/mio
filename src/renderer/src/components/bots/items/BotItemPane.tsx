@@ -20,6 +20,7 @@ import { BotAvatar } from '../BotAvatar'
 import type { BotItemWalkState } from './use-bot-item-walk'
 import { BotItemStepper, botItemStepArrow } from './BotItemStepper'
 import { useBotItemChords, type BotItemStepOrigin } from './use-bot-item-chords'
+import { BotItemOfflineContext } from './bot-item-offline-context'
 
 const PENDING_NOTICE_DELAY_MS = 400
 
@@ -200,10 +201,11 @@ export function BotItemPaneFrame({
         ) : null}
       </div>
       {walk.failed ? <BotItemsReadFailed onRetry={walk.retry} closedPage /> : null}
-      {/* min-w-0: a fieldset is never narrower than its content, so one long unwrapped line widened the item. */}
-      <fieldset disabled={offline} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {children({ comment, nav, onShown, onLoading })}
-      </fieldset>
+      <BotItemOfflineContext value={offline}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {children({ comment, nav, onShown, onLoading })}
+        </div>
+      </BotItemOfflineContext>
       <BotItemAnnouncer ref={announcer} />
     </div>
   )

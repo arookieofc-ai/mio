@@ -15,6 +15,7 @@ import {
   type BotItem,
   type BotItemStatus
 } from '../../../../../shared/bots/bot-items'
+import { useBotItemOffline } from './bot-item-offline-context'
 
 /** A Waiting move asking what it waits on, the items it moves, and the line to start from (a wait being
  *  edited). */
@@ -69,7 +70,11 @@ function BotItemStatusNoteDialog({
   }
   const count = shown?.items.length ?? 0
   const title = shown?.items[0]?.title ?? ''
+  const offline = useBotItemOffline()
   const submit = (): void => {
+    if (offline) {
+      return
+    }
     if (noting && note.trim()) {
       onDone(noting, note.trim())
       setNote('')
@@ -103,7 +108,7 @@ function BotItemStatusNoteDialog({
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t('bots.items.wait.keep', 'Cancel')}
           </Button>
-          <Button size="sm" disabled={!note.trim()} onClick={submit}>
+          <Button size="sm" disabled={offline || !note.trim()} onClick={submit}>
             {t('bots.items.wait.confirm', 'Set Waiting')}
           </Button>
         </DialogFooter>

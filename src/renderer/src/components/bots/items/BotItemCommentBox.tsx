@@ -228,6 +228,8 @@ function BotItemCommentField({
   const imageRow = useMemo(() => images.map(({ id }) => id), [images])
   const pending = images.some((image) => image.pending) || attachments.pastedTextSaving
   const empty = !draft.trim() && images.length === 0
+  const offline = useBotItemHostOffline(bot.hostId)
+  const sendDisabled = offline || empty || pending || mentions.sendHeld
   const sendComment = (): void =>
     sendBotItemComment({
       scopeKey,
@@ -265,7 +267,7 @@ function BotItemCommentField({
     dispatchPickerCommand: picker.completeItem,
     dismissPicker: picker.dismiss,
     interrupt: undefined,
-    send: () => send(),
+    send: offline ? () => {} : () => send(),
     setActiveSuggestion: picker.navigateSuggestion,
     setDraft,
     setCaret
@@ -399,8 +401,8 @@ function BotItemCommentField({
           </span>
           <NativeChatComposerPrimaryButton
             aria-label={t('bots.items.comment.submit', 'Comment')}
-            disabled={empty || pending || mentions.sendHeld}
-            onClick={() => send()}
+            disabled={sendDisabled}
+            onClick={offline ? undefined : () => send()}
           >
             <ArrowUp className="size-4" />
           </NativeChatComposerPrimaryButton>

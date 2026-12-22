@@ -35,6 +35,7 @@ import {
 } from './BotItemQuestionStep'
 import { BotItemHeldAnswerAttachments, botItemShownAnswer } from './BotItemFoldedAnswer'
 import { useBotItemHeldAnswers } from './bot-item-held-answers'
+import { useBotItemOffline } from './bot-item-offline-context'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 import { TextTooltip } from '@/components/ui/tooltip'
 
@@ -76,6 +77,8 @@ export function BotItemQuestionLines({
   className?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const offline = useBotItemOffline()
+  const sendDisabled = Boolean(actions?.sendDisabled || offline)
   const recommended = t('bots.items.ask.recommended', 'Recommended')
   const steps = actions?.steps?.askId === askId ? actions.steps : null
   const several = shape.decisions.length > 1
@@ -169,6 +172,7 @@ export function BotItemQuestionLines({
                     <TextTooltip key={reply.label} text={botItemChipTitle(reply, recommended)}>
                       <button
                         type="button"
+                        disabled={sendDisabled}
                         className={cn(
                           BOT_ITEM_CHIP,
                           'outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
@@ -180,7 +184,7 @@ export function BotItemQuestionLines({
                           const text = botItemQuickReplyText(shape, decision, reply)
                           if (event.altKey || event.shiftKey) {
                             actions.edit(text)
-                          } else {
+                          } else if (!sendDisabled) {
                             actions.send(text)
                           }
                         }}

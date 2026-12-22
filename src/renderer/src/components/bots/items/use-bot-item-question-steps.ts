@@ -44,6 +44,7 @@ import type {
 import { botItemSentAnswers } from '../../../../../shared/bots/bot-item-sent-answers'
 import { botItemCommentDraftScope, botItemReplyTargetDrafts } from './bot-item-comment-draft'
 import { botItemHeldAnswersScope, useBotItemHeldAnswers } from './bot-item-held-answers'
+import { useBotItemOffline } from './bot-item-offline-context'
 import {
   readNativeChatComposerDraft,
   subscribeToNativeChatComposerDraft
@@ -79,6 +80,8 @@ export type BotItemQuestionSteps = {
 
 export type BotItemQuickReplyActions = {
   send: (text: string) => void
+  /** Sending to the host is unavailable; local picks and drafts stay enabled. */
+  sendDisabled?: boolean
   edit: (text: string) => void
   /** A held answer back into the box, its files and skills too, to change and hold again; `plain`:
    *  answers held for an earlier ask, as a comment of its own answering no line. True once the box's
@@ -138,6 +141,7 @@ export function useBotItemQuestionSteps(
   const waiting = asked && asked.shape.decisions.length > 1 ? asked : null
   const askId = waiting?.askId ?? ''
   const shape = waiting?.shape ?? NO_ASK
+  const offline = useBotItemOffline()
   // One question, or one in prose: the box names it until its × closes.
   const oneLine = waiting ? null : botItemWaitingLine(item, events)
   const heldScope = botItemHeldAnswersScope(bot, item.uid, askId)
@@ -213,7 +217,7 @@ export function useBotItemQuestionSteps(
     const settled = (at: number): boolean =>
       (at === index || at !== reopened) &&
       ((fromBox && at === index) || drafting !== `${askId}:${at}`)
-    if (lines.every((at) => next[at] && settled(at))) {
+    if (!offline && lines.every((at) => next[at] && settled(at))) {
       post(botItemHeldAnswersComment(shape, next))
     }
   }
@@ -330,6 +334,7 @@ export function useBotItemQuestionSteps(
         reopened,
         reopen,
         send: sendPicks,
+        sendDisabled: offline,
         sending:
           lines.length === 0 &&
           pending.some(({ failed, intent }) => !failed && intent?.askId === askId)

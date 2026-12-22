@@ -15,6 +15,7 @@ import { BotItemCommentCard } from './BotItemCommentCard'
 import { BotItemWaitCard } from './BotItemWaitCard'
 import { botItemCommentDraftScope } from './bot-item-comment-draft'
 import { revealBotItemComment } from './bot-item-comment-reveal'
+import { useBotItemOffline } from './bot-item-offline-context'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 import type { BotItemPendingComments } from '../../../../../shared/bots/bot-item-pending-comments'
 import { botItemPendingWordsBesideAnswers } from '../../../../../shared/bots/bot-item-sent-answers'
@@ -47,6 +48,7 @@ export function BotItemActivityList({
   ref?: Ref<BotItemActivityHandle>
 }): React.JSX.Element {
   const t = useTranslate()
+  const offline = useBotItemOffline()
   const entries = botItemActivity(item, events)
   const waitKey = botItemWaitEntryKey(item, entries)
   const liveAskId = botItemLiveAskKey(entries)
@@ -93,6 +95,7 @@ export function BotItemActivityList({
                 }
                 onJump={(eventId) => reveal(eventId, 'focus')}
                 liveAskId={liveAskId}
+                offline={offline}
                 quickReplies={quickReplies}
               />
             )
@@ -137,6 +140,7 @@ export function BotItemActivityList({
                     }
                   : undefined
               }
+              offline={offline}
             />
           )
         })}

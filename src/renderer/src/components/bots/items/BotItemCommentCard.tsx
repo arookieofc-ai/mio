@@ -86,6 +86,7 @@ export function BotItemCommentCard({
   entry,
   onJump,
   liveAskId,
+  offline = false,
   failed,
   quickReplies,
   stagedScope
@@ -97,6 +98,8 @@ export function BotItemCommentCard({
   onJump?: (eventId: string) => void
   /** The ask the item waits on now, which a replaced ask leads to. */
   liveAskId?: string | null
+  /** The item's host is offline or reconnecting: writes stay off until it is back. */
+  offline?: boolean
   /** A comment sent from the box that the host refused. */
   failed?: { retry: () => void; discard: () => void }
   /** On the question the item waits on, until the owner replies. */
@@ -210,12 +213,18 @@ export function BotItemCommentCard({
               <span>{t('bots.items.activity.notSent', 'Not sent.')}</span>
               <button
                 type="button"
+                disabled={offline}
                 className="font-medium text-foreground hover:underline"
                 onClick={failed.retry}
               >
                 {t('bots.items.activity.retry', 'Retry')}
               </button>
-              <button type="button" className="hover:underline" onClick={failed.discard}>
+              <button
+                type="button"
+                disabled={offline}
+                className="hover:underline"
+                onClick={failed.discard}
+              >
                 {t('bots.items.activity.discard', 'Discard')}
               </button>
             </div>

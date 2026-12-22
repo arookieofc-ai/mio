@@ -159,6 +159,8 @@ export function BotItemQuestionStep({
   const t = useTranslate()
   const recommended = t('bots.items.ask.recommended', 'Recommended')
   const typeAnswer = t('bots.items.ask.typeAnswer', 'Type your answer')
+  const offline = useBotItemOffline()
+  const sendDisabled = Boolean(steps.sendDisabled || offline)
   const targets = useRef(new Map<string, HTMLButtonElement>())
   const sendButton = useRef<HTMLButtonElement | null>(null)
   const focusNext = useRef<FocusTarget | null>(null)
@@ -194,7 +196,16 @@ export function BotItemQuestionStep({
         return
       }
     }
-    focusInView(sendButton.current)
+    focusInView(
+      sendButton.current && !sendButton.current.disabled
+        ? sendButton.current
+        : (sendButton.current
+            ?.closest('[data-bot-item-question]')
+            ?.querySelector<HTMLButtonElement>('button:not(:disabled)') ??
+            sendButton.current?.closest<HTMLElement>(
+              '[data-bot-item-focus-home], [data-bot-item-pane]'
+            ))
+    )
   })
   // A pick that is no quick reply: words typed, or anything sent with them.
   const typed = (index: number): boolean =>
@@ -224,6 +235,9 @@ export function BotItemQuestionStep({
     }
   }
   const send = (): void => {
+    if (sendDisabled) {
+      return
+    }
     const outcome = steps.send()
     if (outcome !== 'empty') {
       // Sent, or nothing left to send: focus stays on Send.
@@ -314,6 +328,7 @@ export function BotItemQuestionStep({
                           }
                         }}
                         type="button"
+                        disabled={sendDisabled}
                         aria-pressed={picked}
                         className={cn(
                           BOT_ITEM_CHIP,
@@ -373,6 +388,7 @@ export function BotItemQuestionStep({
           ref={sendButton}
           type="button"
           size="sm"
+          disabled={sendDisabled}
           aria-label={
             partial
               ? t('bots.items.ask.sendSomeLabel', 'Send {{count}} of {{total}} answers', {
