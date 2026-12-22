@@ -7,6 +7,7 @@ import { botTarget, callBotRpc } from '@/lib/bot-hosts'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
+import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
@@ -14,6 +15,7 @@ import type { NativeChatStructuredComposerTransport } from '../native-chat/compo
 import { useNativeChatHostOutageTexts } from '../native-chat/host-access/use-native-chat-host-send-gate'
 import type { BotGroupSession } from './BotGroupSessionReader'
 import { useBotHostLabel } from './use-bot-host-label'
+import { useBotGroupCommands } from './use-bot-group-commands'
 
 const NO_OPTIONS: NativeChatStructuredComposerTransport['optionsSurface'] = {
   getSnapshot: () => [],
@@ -64,6 +66,7 @@ export function useBotGroupComposerTransport({
   roomId,
   threadId,
   group,
+  bots,
   chosen,
   onSent,
   onError
@@ -71,6 +74,7 @@ export function useBotGroupComposerTransport({
   roomId: string
   threadId: string | undefined
   group: BotGroup | undefined
+  bots: readonly Bot[] | undefined
   chosen: BotGroupSession | undefined
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
@@ -136,6 +140,8 @@ export function useBotGroupComposerTransport({
         })
       : null
 
+  const commands = useBotGroupCommands(group, bots ?? [])
+
   const transport: NativeChatStructuredComposerTransport = {
     runtime: runtimeEnvironmentId ? 'remote' : 'local',
     sessionId: uploadSessionId ?? `bot-group:${roomId}`,
@@ -171,17 +177,7 @@ export function useBotGroupComposerTransport({
         })) !== null
       )
     },
-    dispatchCommand: async (text) =>
-      text.startsWith('/')
-        ? {
-            handled: true,
-            accepted: false,
-            error: t(
-              'bots.groups.useEachBotSNativeSessionForCommands',
-              'Use each bot’s native session for commands.'
-            )
-          }
-        : { handled: false, accepted: false, error: null },
+    ...commands,
     onError
   }
   return { transport, post, posting: sending }

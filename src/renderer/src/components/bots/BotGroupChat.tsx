@@ -260,6 +260,7 @@ export function BotGroupChat({
     roomId,
     threadId,
     group,
+    bots,
     chosen,
     onSent,
     onError: setError

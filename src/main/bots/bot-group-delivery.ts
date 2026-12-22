@@ -6,11 +6,11 @@ import {
   type BotGroupSend,
   type BotGroupTurn
 } from '../../shared/bots/bot-group'
-import { botGroupAudience } from '../../shared/bots/bot-group-mentions'
+import { botGroupPostReach } from '../../shared/bots/bot-group-post-reach'
 import { BOT_GROUP_THREAD_TITLE_MAX_LENGTH } from '../../shared/bots/bot-group-schema'
-import { stripSentImagePromptMarkers } from '../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { sendAgentTurn } from '../runtime/orchestration/turn-delivery/send-agent-turn'
+import { structuredAgentSessionCompactBody } from '../native-chat/agent-session-wire/operations/structured-agent-session-command-turn'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import {
   getAgentSessionAttachmentClaimer,
@@ -66,11 +66,7 @@ export async function sendBotGroupMessage(
       group.members.map((member) => member.botId)
     )
     const requestedImages = input.images ?? []
-    const audience = botGroupAudience(
-      stripSentImagePromptMarkers(input.text, requestedImages.length),
-      group,
-      bots
-    )
+    const { audience, command } = botGroupPostReach(input.text, requestedImages.length, group, bots)
     if (requestedImages.length > 0 || hasAttachmentStoreReference(input.text)) {
       await groups.runtime.ensureStructuredAgentSessionHost().catch(() => undefined)
     }
@@ -96,7 +92,7 @@ export async function sendBotGroupMessage(
       audience,
       history,
       completed,
-      { id: input.messageId, text: input.text, images },
+      { id: input.messageId, text: input.text, images, ...(command ? { command } : {}) },
       groups.store.get(group.id).name
     )
     const stored = groups.store.append(
@@ -107,6 +103,7 @@ export async function sendBotGroupMessage(
         author: { kind: 'owner' },
         text: input.text,
         ...(images.length > 0 ? { images } : {}),
+        ...(command ? { command } : {}),
         createdAt: Date.now(),
         turns,
         ...(remote ? { remoteAsks: remote.asks } : {})
@@ -118,7 +115,7 @@ export async function sendBotGroupMessage(
       { authorName: null, text: botGroupMessageSummary(stored), at: stored.createdAt },
       { post: stored.sequence }
     )
-    if (input.threadId) {
+    if (input.threadId && !command) {
       titleThread(groups, input.threadId, stored)
     }
     remoteBodies = remote?.bodies ?? null
@@ -233,14 +230,16 @@ export async function deliverTurn(
       (message.mentioned && message.rootRequestId
         ? groups.store.message(message.rootRequestId)
         : null) ?? message
-    const body = botGroupTurnBody({
-      message,
-      original,
-      botName: turn.botName,
-      roomName: groups.store.get(message.groupId).name,
-      context,
-      run
-    })
+    const body = message.command
+      ? structuredAgentSessionCompactBody(message.command.instructions)
+      : botGroupTurnBody({
+          message,
+          original,
+          botName: turn.botName,
+          roomName: groups.store.get(message.groupId).name,
+          context,
+          run
+        })
     const outcome = await sendAgentTurn({
       kind: 'structured-session',
       host,
@@ -252,7 +251,8 @@ export async function deliverTurn(
         expectedRuntimeFence: host.deps.store.requireWritableRecord(turn.sessionId).lease
           .runtimeFence,
         delivery: 'queue',
-        personsMessage: true,
+        // A person's card waits for Resume after restart/failure, which no room offers.
+        ...(!message.command ? { personsMessage: true } : {}),
         beforeRun
       }
     })
