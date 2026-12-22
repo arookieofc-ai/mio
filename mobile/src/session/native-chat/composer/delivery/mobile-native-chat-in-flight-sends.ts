@@ -68,6 +68,8 @@ export function beginMobileNativeChatInFlightSend(
   const queued = extra.intent?.queued
   const carried = queued ?? extra.intent?.carried
   const id = queued?.id ?? createUuidV4()
+  // A composer send goes back to the box, which can't hold a mode; only a queued one keeps its own.
+  const queuedMode = kind === 'structured' && queued ? extra.intent : undefined
   inFlightSends.set(id, {
     scope,
     held: true,
@@ -87,6 +89,8 @@ export function beginMobileNativeChatInFlightSend(
       sessionId: origin.pendingKey?.slice(origin.draftKey.length + 1) ?? null,
       ...(extra.clientMessageId === undefined ? {} : { clientMessageId: extra.clientMessageId }),
       ...(extra.command ? { command: true } : {}),
+      ...(queuedMode?.alternate ? { alternate: true } : {}),
+      ...(queuedMode?.goal ? { goal: true } : {}),
       normalizedText: origin.normalizedText,
       baselineTailMessageId: origin.boundary.afterMessageId ?? null,
       ...(origin.queuedDuringWorkingEpoch !== undefined ? { queuedDuringWork: true } : {})
