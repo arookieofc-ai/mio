@@ -2,7 +2,12 @@ import { lstat } from 'node:fs/promises'
 import { gitEnvWithoutYesNoPrompt } from '../../command-runner/git-environment/git-no-prompt-env'
 import { pruneGitWorktrees } from './worktree-prune-guard'
 import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
-import { assertWorktreeUnlockedForRemoval } from '../../../../shared/worktree/removal/removal'
+import {
+  assertWorktreeUnlockedForRemoval,
+  isSubmoduleWorktreeRemovalRefusal
+} from '../../../../shared/worktree/removal/removal'
+import { readGitCommandFailureText } from '../../../../shared/git/commands/git-command-failure-text'
+import { recheckSubmoduleCheckoutBeforeForce } from './worktree-removal-preflight'
 import { windowsLongPathGitArgs } from '../../../../shared/git/compatibility/windows-long-path-git-args'
 import { enrichGitRemovalBusyError } from '../../../filesystem/host-tree-removal-failure'
 import { removeUnregisteredHostCheckout } from '../../../filesystem/host-tree-removal'
@@ -43,11 +48,9 @@ import {
   tryRecoverMissingGitLinkRemovalError
 } from './prunable-worktree-registration-removal'
 
-export { removeMissingWorktreeRegistration, removePrunableWorktreeRegistration }
+export { localBranchExists, removeMissingWorktreeRegistration, removePrunableWorktreeRegistration }
 
 const branchCleanupQueueByRepo = new Map<string, Promise<void>>()
-
-export { localBranchExists }
 
 export async function removeWorktree(
   repoPath: string,
@@ -114,11 +117,11 @@ async function performRemoveWorktree(
     ...finalizationOptions,
     ...(options.checkoutDeleteSignal ? { signal: options.checkoutDeleteSignal } : {})
   }
-  const args = [...longPathArgs, 'worktree', 'remove']
-  if (force) {
-    args.push('--force')
-  }
-  args.push(worktreePath)
+  const remove = (forced: boolean) =>
+    gitExecFileAsync(
+      [...longPathArgs, 'worktree', 'remove', ...(forced ? ['--force'] : []), '--', worktreePath],
+      execOptions
+    )
   const targetPath =
     removedWorktree && 'path' in removedWorktree && typeof removedWorktree.path === 'string'
       ? removedWorktree.path
@@ -171,14 +174,16 @@ async function performRemoveWorktree(
           ? undefined
           : await readCheckoutRootState(worktreePath)
       try {
-        await gitExecFileAsync(args, execOptions)
-        await removeCheckoutLeftByGit(
-          worktreePath,
-          options,
-          root?.kind === 'directory' ? root.identity : undefined
-        )
+        await remove(force)
       } catch (error) {
         if (
+          !force &&
+          isSubmoduleWorktreeRemovalRefusal(readGitCommandFailureText(error)) &&
+          (await recheckSubmoduleCheckoutBeforeForce(targetPath, cleanupOptions))
+        ) {
+          await options.beforeCheckoutDelete?.()
+          await remove(true)
+        } else if (
           await tryRecoverMissingGitLinkRemovalError({
             repoPath,
             targetPath,
@@ -187,9 +192,15 @@ async function performRemoveWorktree(
           })
         ) {
           return
+        } else {
+          throw error
         }
-        throw error
       }
+      await removeCheckoutLeftByGit(
+        worktreePath,
+        options,
+        root?.kind === 'directory' ? root.identity : undefined
+      )
     }
   })
 

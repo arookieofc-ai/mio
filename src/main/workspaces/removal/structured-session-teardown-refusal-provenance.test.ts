@@ -92,7 +92,7 @@ describe('structured-session teardown refusal provenance', () => {
       expect(
         classifyWorktreeRemovalFailure(
           error.message,
-          { force: true, allowUnverifiedPtyStop: true },
+          { force: true, allowUnverifiedPtyStop: true, discardSubmoduleWork: true },
           proof
         ).forceDeleteReason
       ).toBeNull()
@@ -141,5 +141,60 @@ describe('structured-session teardown refusal provenance', () => {
     )
     await expect(childRefusal).rejects.toThrow(`Could not delete nested worktree ${child.path}`)
     await expect(childRefusal).rejects.not.toBeInstanceOf(StructuredSessionTeardownRefusedError)
+  })
+  it('classifies submodule refusal as submodules until the dedicated submodule waiver is granted', () => {
+    // The PTY waiver (alwaysForceDelete/CLI --force) alone must never authorize destroying submodule work.
+    expect(
+      classifyWorktreeRemovalFailure(
+        SUBMODULE_REMOVAL_REFUSAL,
+        { force: true, allowUnverifiedPtyStop: false },
+        null
+      )
+    ).toEqual({
+      forceDeleteReason: 'submodules',
+      canWaiveArchiveHook: false,
+      locked: false
+    })
+    expect(
+      classifyWorktreeRemovalFailure(
+        SUBMODULE_REMOVAL_REFUSAL,
+        { force: true, allowUnverifiedPtyStop: true },
+        null
+      )
+    ).toEqual({
+      forceDeleteReason: 'submodules',
+      canWaiveArchiveHook: false,
+      locked: false
+    })
+    expect(
+      classifyWorktreeRemovalFailure(
+        SUBMODULE_REMOVAL_REFUSAL,
+        { force: true, allowUnverifiedPtyStop: false, discardSubmoduleWork: true },
+        null
+      )
+    ).toEqual({
+      forceDeleteReason: null,
+      canWaiveArchiveHook: false,
+      locked: false
+    })
+    expect(
+      classifyWorktreeRemovalFailure(
+        SUBMODULE_REMOVAL_REFUSAL,
+        { force: true, allowUnverifiedPtyStop: true, discardSubmoduleWork: true },
+        null
+      )
+    ).toEqual({
+      forceDeleteReason: null,
+      canWaiveArchiveHook: false,
+      locked: false
+    })
+    // The submodule waiver must not waive PTY/session proof either.
+    expect(
+      classifyWorktreeRemovalFailure(
+        `${UNSTOPPED_PTY_REMOVAL_PREFIX} /w/feature`,
+        { force: true, allowUnverifiedPtyStop: false, discardSubmoduleWork: true },
+        null
+      ).forceDeleteReason
+    ).toBe('unstopped-pty')
   })
 })

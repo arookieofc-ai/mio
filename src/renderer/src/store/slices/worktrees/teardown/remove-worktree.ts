@@ -290,7 +290,8 @@ export function createRemoveWorktree(
         error,
         {
           force: policy.force === true,
-          allowUnverifiedPtyStop: policy.options?.allowUnverifiedPtyStop === true
+          allowUnverifiedPtyStop: policy.options?.allowUnverifiedPtyStop === true,
+          discardSubmoduleWork: policy.options?.discardSubmoduleWork === true
         },
         sessionRefusal
       )

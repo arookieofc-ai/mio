@@ -50,15 +50,6 @@ import { finishAlreadyRemovedLocalWorktree } from '../../../workspaces/removal/a
 import { getLocalWorktreePathAccess } from '../../../workspaces/removal/local-worktree-filesystem'
 import { finishRuntimeLocalWorktreeRemoval } from './runtime-local-worktree-removal-finish'
 
-// Keep the removal's own warning (a detached HEAD's recovery command) beside an archive-skip one.
-function withArchiveFields(
-  result: RemoveWorktreeResult,
-  fields: Partial<RemoveWorktreeResult>
-): RemoveWorktreeResult {
-  const warning = [fields.warning, result.warning].filter(Boolean).join(' ')
-  return { ...result, ...fields, ...(warning ? { warning } : {}) }
-}
-
 /** Runs after the previous same-repo removal was accepted; see runSerializedWorktreeRemovalAcceptance. */
 export function removeRuntimeRegisteredLocalWorktree(
   args: Parameters<typeof acceptRuntimeRegisteredLocalWorktreeRemoval>[0]
@@ -89,6 +80,7 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
   /** Explicit waiver for a FAILED archive hook. Never implied by `force` — see #19334. */
   allowFailedArchiveHook: boolean
   allowUnverifiedPtyStop: boolean
+  discardSubmoduleWork: boolean
   deleteBranch: boolean
   /** This removal archives the workspace rather than deleting it. */
   isArchive: boolean
@@ -216,7 +208,8 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
           ...localOptions,
           ...checkoutGuard.markerOptions,
           knownRemovedWorktree: refreshed,
-          ignoredUntrackedPaths: ignoredLinkedPaths
+          ignoredUntrackedPaths: ignoredLinkedPaths,
+          discardSubmoduleWork: args.discardSubmoduleWork === true
         },
         true
       )
@@ -224,11 +217,15 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
       await (args.hasLocalOptions
         ? assertWorktreeCleanForRemoval(canonicalPath, args.force, {
             ...localOptions,
-            ...(ignoredLinkedPaths.length > 0 ? { ignoredUntrackedPaths: ignoredLinkedPaths } : {})
+            ...(ignoredLinkedPaths.length > 0 ? { ignoredUntrackedPaths: ignoredLinkedPaths } : {}),
+            ...(args.discardSubmoduleWork ? { discardSubmoduleWork: true } : {})
           })
-        : ignoredLinkedPaths.length > 0
+        : ignoredLinkedPaths.length > 0 || args.discardSubmoduleWork
           ? assertWorktreeCleanForRemoval(canonicalPath, args.force, {
-              ignoredUntrackedPaths: ignoredLinkedPaths
+              ...(ignoredLinkedPaths.length > 0
+                ? { ignoredUntrackedPaths: ignoredLinkedPaths }
+                : {}),
+              ...(args.discardSubmoduleWork ? { discardSubmoduleWork: true } : {})
             })
           : assertWorktreeCleanForRemoval(canonicalPath, args.force))
     }
@@ -273,7 +270,13 @@ async function acceptRuntimeRegisteredLocalWorktreeRemoval(args: {
     if (!background) {
       const result = await runFinish()
       args.publish()
-      return withArchiveFields(result, acceptedFields)
+      // Keep the removal's own warning (a detached HEAD's recovery command) beside an archive-skip one.
+      const archiveWarning = [acceptedFields.warning, result.warning].filter(Boolean).join(' ')
+      return {
+        ...result,
+        ...acceptedFields,
+        ...(archiveWarning ? { warning: archiveWarning } : {})
+      }
     }
     // After all refusals, detach slow Git deletion so request timeout cannot cancel it; clients follow the removing marker.
     void startBackgroundWorktreeRemoval({

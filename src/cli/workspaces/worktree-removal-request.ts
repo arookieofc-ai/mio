@@ -13,6 +13,8 @@ export type WorktreeRemovalRequest = {
   force: boolean
   deleteBranch?: boolean
   runHooks: boolean
+  /** Explicit waiver for destroying dirty/unpushed submodule work; never implied by `force`. */
+  discardSubmoduleWork?: boolean
   allowFailedArchiveHook: boolean
 }
 
@@ -24,11 +26,12 @@ export async function requestWorktreeRemoval(
   serverFlag?: string
 ): Promise<RuntimeRpcSuccess<RuntimeWorktreeRemoveResult>> {
   let dispatched = false
-  const { deleteBranch, ...legacyRequest } = request
+  const { deleteBranch, discardSubmoduleWork, ...legacyRequest } = request
   const legacy = {
     ...legacyRequest,
     // --force also waives PTY-stop proof.
     allowUnverifiedPtyStop: request.force,
+    ...(discardSubmoduleWork === true ? { discardSubmoduleWork: true } : {}),
     waitForBackgroundRemoval: true
   }
   try {

@@ -132,7 +132,8 @@ const FORMATTED_DIRTY_WORKTREE_REMOVAL_PATTERN =
 export function classifyWorktreeForceDeleteReason(
   error: string,
   force = false,
-  allowUnverifiedPtyStop = false
+  allowUnverifiedPtyStop = false,
+  discardSubmoduleWork = false
 ): WorktreeForceDeleteReason | null {
   if (isLockedWorktreeRemovalError(error)) {
     // A Git lock may encode an external safety contract; require explicit unlock.
@@ -142,11 +143,11 @@ export function classifyWorktreeForceDeleteReason(
   if (isUnstoppedPtyRemovalError(error)) {
     return allowUnverifiedPtyStop ? null : 'unstopped-pty'
   }
+  if (isSubmoduleWorktreeRemovalRefusal(error)) {
+    return discardSubmoduleWork ? null : 'submodules'
+  }
   if (force) {
     return null
-  }
-  if (isSubmoduleWorktreeRemovalRefusal(error)) {
-    return 'submodules'
   }
   if (error.includes('Worktree is no longer registered with Git but its directory remains')) {
     return 'orphan-directory'
@@ -174,7 +175,7 @@ export type WorktreeRemovalFailureVerdict = {
 
 export function classifyWorktreeRemovalFailure(
   error: string,
-  attempt: { force: boolean; allowUnverifiedPtyStop: boolean },
+  attempt: { force: boolean; allowUnverifiedPtyStop: boolean; discardSubmoduleWork?: boolean },
   sessionRefusal: StructuredSessionTeardownRefusal | null
 ): WorktreeRemovalFailureVerdict {
   // Proof, not text, selects the session reasons; the message may quote any marker.
@@ -196,7 +197,8 @@ export function classifyWorktreeRemovalFailure(
     forceDeleteReason: classifyWorktreeForceDeleteReason(
       error,
       attempt.force,
-      attempt.allowUnverifiedPtyStop
+      attempt.allowUnverifiedPtyStop,
+      attempt.discardSubmoduleWork === true
     ),
     canWaiveArchiveHook: false,
     locked: isLockedWorktreeRemovalError(error)

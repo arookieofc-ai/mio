@@ -229,11 +229,6 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
     [openSettingsPage, openSettingsTarget, updateSettingsOrThrow]
   )
 
-  const handleForceDeletedFromToast = useCallback(
-    (deletedTarget: WorktreeRemovalTarget): void => onDeleted?.([deletedTarget]),
-    [onDeleted]
-  )
-
   const handleDelete = useCallback(
     (force = false) => {
       if (worktreeIds.length === 0) {
@@ -251,13 +246,15 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
           removeWorktree,
           closeModal,
           onDeleted,
+          discardSubmoduleWork: deleteState?.forceDeleteReason === 'submodules',
           confirmedDiscards
         })
       } else {
         // This modal already confirms destructive removal; dirty files must not require a second Force Delete confirmation.
         const deletePromise = runWorktreeDeletesInParallel(currentWorktrees, {
           force: forceOnConfirm,
-          onForceDeleted: handleForceDeletedFromToast,
+          onForceDeleted: (deletedTarget: WorktreeRemovalTarget): void =>
+            onDeleted?.([deletedTarget]),
           confirmedDiscards
         })
         // The workspace card owns progress feedback; close this confirmation when deletion starts.
@@ -271,7 +268,7 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
     },
     [
       closeModal,
-      handleForceDeletedFromToast,
+      deleteState,
       forceOnConfirm,
       onDeleted,
       removeWorktree,
@@ -290,7 +287,7 @@ const DeleteWorktreeDialog = React.memo(function DeleteWorktreeDialog() {
       lineageParentIdentityByIdentity: lineageDelete.lineageParentIdentityByIdentity,
       resolveConfirmedTargets,
       forceOnConfirm,
-      onForceDeleted: handleForceDeletedFromToast,
+      onForceDeleted: (deletedTarget: WorktreeRemovalTarget): void => onDeleted?.([deletedTarget]),
       closeModal,
       onDeleted,
       confirmedDiscards: confirmUnsavedDiscard(useAppStore.getState, unsavedTargets)

@@ -1,3 +1,4 @@
+import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
 import { isWorktreePathMissing } from '../../../workspaces/removal/worktree-removal-safety'
@@ -6,14 +7,28 @@ import {
   SUBMODULE_REMOVAL_REFUSAL
 } from '../../../../shared/worktree/removal/removal'
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
-import { gitStreamStdout } from '../../command-runner/git-stream-stdout'
+import type { GitExecOptions } from '../../command-runner/git-exec-options'
 import { resolveGitDir } from '../../source-control/resolve-git-dir'
 import { isAtOrInsideLink } from '../../../../shared/git/paths/git-shared-link-rows'
-import type { WorktreeRemovalPreflightOptions } from '../worktree-operation-options'
+import type {
+  GitWorktreeExecOptions,
+  WorktreeRemovalPreflightOptions
+} from '../worktree-operation-options'
 import {
   WORKTREE_REMOVAL_PREFLIGHT_TIMEOUT_MS,
+  getErrorCode,
   gitExecOptions
 } from '../worktree-operation-options'
+import { hasWorktreeAtRiskLocalFiles } from '../../../../shared/worktree/removal/at-risk-local-files'
+import { forEachWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
+import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
+import { readWorktreeAtRiskLocalFiles } from './worktree-at-risk-local-files'
+import {
+  SUBMODULE_CHECK_CONCURRENCY,
+  hasUnpushedLocalCommits,
+  readGitlinkPaths,
+  readWorktreeSubmodules
+} from './worktree-submodule-repositories'
 
 export async function assertWorktreeCleanForRemoval(
   worktreePath: string,
@@ -21,18 +36,52 @@ export async function assertWorktreeCleanForRemoval(
   options: WorktreeRemovalPreflightOptions = {},
   adminDirectory?: string
 ): Promise<void> {
-  if (force) {
+  const { ignoredUntrackedPaths = [], discardSubmoduleWork = false, ...gitOptions } = options
+  if (force && discardSubmoduleWork) {
     return
   }
 
-  const { ignoredUntrackedPaths = [], ...gitOptions } = options
+  const hostWorktreePath = resolveWorktreeHostPath(worktreePath, gitOptions) ?? worktreePath
   const bound = adminDirectory
     ? { env: { ...process.env, GIT_DIR: join(worktreePath, '.git'), GIT_WORK_TREE: worktreePath } }
     : {}
-  const execution = {
+  const execution: GitExecOptions = {
     ...gitExecOptions(worktreePath, gitOptions),
     ...bound,
     timeout: gitOptions.timeout ?? WORKTREE_REMOVAL_PREFLIGHT_TIMEOUT_MS
+  }
+  if (force) {
+    let gitDir: string | undefined
+    let hasSubmodule: boolean
+    try {
+      gitDir = adminDirectory ?? (await resolveGitDir(worktreePath, gitOptions))
+      hasSubmodule = await containsSubmoduleCheckout(hostWorktreePath, execution, gitDir)
+    } catch (error) {
+      if (execution.signal?.aborted) {
+        throw error
+      }
+      if (gitDir) {
+        try {
+          await lstat(gitDir)
+        } catch (statError) {
+          if (getErrorCode(statError) === 'ENOENT') {
+            throw statError
+          }
+        }
+      }
+      throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+    }
+    const hostExecution: GitExecOptions = {
+      ...gitExecOptions(worktreePath, gitOptions),
+      timeout: gitOptions.timeout ?? WORKTREE_REMOVAL_PREFLIGHT_TIMEOUT_MS
+    }
+    if (
+      hasSubmodule &&
+      !(await canForceRemoveWorktreeSubmodules(hostWorktreePath, gitDir, hostExecution))
+    ) {
+      throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+    }
+    return
   }
   // Native Windows deletion bypasses Git, so Git's refusal must hold here, before any status read.
   if (
@@ -45,7 +94,7 @@ export async function assertWorktreeCleanForRemoval(
   const hasSubmoduleCheckout = async (): Promise<boolean> =>
     !adminDirectory &&
     containsSubmoduleCheckout(
-      resolveWorktreeHostPath(worktreePath, gitOptions) ?? worktreePath,
+      hostWorktreePath,
       execution,
       await resolveGitDir(worktreePath, gitOptions)
     ).catch(() => false)
@@ -68,9 +117,14 @@ export async function assertWorktreeCleanForRemoval(
     ? getBlockingUntrackedStatusEntries(stdout, ignoredUntrackedPaths)
     : null
   if (blockingEntries ? blockingEntries.length === 0 : !stdout.trim()) {
-    // Git refuses these even when clean; refuse before teardown instead of after terminals stop.
-    if (await hasSubmoduleCheckout()) {
-      throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+    if (!adminDirectory) {
+      const gitDir = await resolveGitDir(worktreePath, gitOptions)
+      if (
+        (await containsSubmoduleCheckout(hostWorktreePath, execution, gitDir).catch(() => false)) &&
+        !(await canForceRemoveWorktreeSubmodules(hostWorktreePath, gitDir, execution))
+      ) {
+        throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+      }
     }
     return
   }
@@ -87,10 +141,103 @@ export async function assertWorktreeCleanForRemoval(
   })
 }
 
-/** Git's own refusal test: submodule repositories under the admin directory, or a gitlink checked out with its `.git`. */
+/** True only when force loses no submodule work: clean checkouts without at-risk ignored files, and no unpushed commits. */
+async function canForceRemoveWorktreeSubmodules(
+  hostWorktreePath: string,
+  adminDirectory: string,
+  execution: GitExecOptions
+): Promise<boolean> {
+  const refused = new AbortController()
+  const signal = AbortSignal.any([
+    refused.signal,
+    AbortSignal.timeout(WORKTREE_REMOVAL_PREFLIGHT_TIMEOUT_MS),
+    ...(execution.signal ? [execution.signal] : [])
+  ])
+  const bounded = { ...execution, signal }
+  const losesNoWork = async (): Promise<boolean> => {
+    const submodules = await readWorktreeSubmodules(hostWorktreePath, adminDirectory, bounded)
+    if (!submodules) {
+      return false
+    }
+    const checks = [
+      ...submodules.checkouts.map(
+        (checkout) => () => hasSubmoduleCheckoutLocalWork(checkout, bounded)
+      ),
+      ...[...submodules.repositories].map(
+        (repository) => () => hasUnpushedLocalCommits(repository, bounded)
+      )
+    ]
+    await forEachWithConcurrency(checks, SUBMODULE_CHECK_CONCURRENCY, async (losesWork) => {
+      if (!signal.aborted && (await losesWork())) {
+        refused.abort()
+      }
+    })
+    return !signal.aborted
+  }
+  try {
+    return await waitForPromiseWithSignal(losesNoWork(), signal)
+  } catch {
+    return false
+  } finally {
+    refused.abort()
+  }
+}
+
+function readCheckoutStatus(execution: GitExecOptions) {
+  return gitExecFileAsync(
+    [
+      'status',
+      '--porcelain',
+      '--untracked-files=normal',
+      '--no-renames',
+      '--ignore-submodules=none'
+    ],
+    execution
+  )
+}
+
+export async function recheckSubmoduleCheckoutBeforeForce(
+  worktreePath: string,
+  options: GitWorktreeExecOptions
+): Promise<boolean> {
+  const hostPath = resolveWorktreeHostPath(worktreePath, options) ?? worktreePath
+  const execution = {
+    ...gitExecOptions(worktreePath, options),
+    timeout: options.timeout ?? WORKTREE_REMOVAL_PREFLIGHT_TIMEOUT_MS
+  }
+  const gitDir = await resolveGitDir(worktreePath, options)
+  if (!(await canForceRemoveWorktreeSubmodules(hostPath, gitDir, execution))) {
+    return false
+  }
+  // Check the parent last to catch gitlinks moved during the submodule scan.
+  const status = await readCheckoutStatus(execution).catch(() => null)
+  return status !== null && !status.stdout.trim()
+}
+
+async function hasSubmoduleCheckoutLocalWork(
+  checkout: string,
+  execution: GitExecOptions
+): Promise<boolean> {
+  const { stdout } = await readCheckoutStatus({ ...execution, cwd: checkout })
+  if (stdout.trim()) {
+    return true
+  }
+  const ignoredFiles = await readWorktreeAtRiskLocalFiles({
+    worktreePath: checkout,
+    mainCheckoutPath: null,
+    gitOptions: {
+      wslDistro: execution.wslDistro,
+      signal: execution.signal,
+      admissionTier: execution.admissionTier
+    }
+  })
+  return hasWorktreeAtRiskLocalFiles(ignoredFiles)
+}
+
+/** Git own refusal test: submodule repositories under the admin directory, or a gitlink checked out. */
 async function containsSubmoduleCheckout(
   hostWorktreePath: string,
-  execution: Parameters<typeof gitExecFileAsync>[1],
+  execution: GitExecOptions,
   adminDirectory: string | null
 ): Promise<boolean> {
   if (adminDirectory && !(await isWorktreePathMissing(join(adminDirectory, 'modules')))) {
@@ -102,38 +249,6 @@ async function containsSubmoduleCheckout(
     }
   }
   return false
-}
-
-/** Stream the index keeping only gitlinks; a large repository's full listing exceeds the buffered cap. */
-async function readGitlinkPaths(
-  execution: Parameters<typeof gitExecFileAsync>[1]
-): Promise<string[]> {
-  const { cwd, env, wslDistro, signal, admissionTier, timeout } = execution
-  const gitlinks: string[] = []
-  const keepGitlink = (entry: string): void => {
-    if (entry.startsWith('160000 ')) {
-      gitlinks.push(entry.slice(entry.indexOf('\t') + 1))
-    }
-  }
-  let carry = ''
-  await gitStreamStdout(['ls-files', '--stage', '-z'], {
-    cwd,
-    env,
-    wslDistro,
-    signal,
-    admissionTier,
-    timeoutMs: timeout,
-    // Only gitlink paths are retained, so index size is not a memory risk.
-    maxBuffer: Number.MAX_SAFE_INTEGER,
-    maxStderrBuffer: 64 * 1024,
-    onStdout: (chunk) => {
-      const entries = (carry + chunk).split('\0')
-      carry = entries.pop() ?? ''
-      entries.forEach(keepGitlink)
-    }
-  })
-  keepGitlink(carry)
-  return gitlinks
 }
 
 /** Exclude only the untracked shared links tolerated by the caller. */

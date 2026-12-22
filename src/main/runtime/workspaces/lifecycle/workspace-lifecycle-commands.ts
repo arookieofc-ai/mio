@@ -36,7 +36,12 @@ import type {
 } from './workspace-lifecycle-command'
 import type { WorkspaceLifecycleQueue } from './workspace-lifecycle-queue'
 
-type RemovalFlag = 'force' | 'runHooks' | 'allowUnverifiedPtyStop' | 'allowFailedArchiveHook'
+type RemovalFlag =
+  | 'force'
+  | 'runHooks'
+  | 'allowUnverifiedPtyStop'
+  | 'discardSubmoduleWork'
+  | 'allowFailedArchiveHook'
 
 export function workspaceLifecycleKey(hostId: ExecutionHostId, worktreeId: string): string {
   return hostSleepKey(hostId, worktreeId)
@@ -198,6 +203,7 @@ export function queueWorkspaceDelete<T>(
     force: requested.force === true,
     runHooks: requested.runHooks === true,
     allowUnverifiedPtyStop: requested.allowUnverifiedPtyStop === true,
+    discardSubmoduleWork: requested.discardSubmoduleWork === true,
     allowFailedArchiveHook: requested.allowFailedArchiveHook === true,
     ...(requested.beforePtyStop ? { beforePtyStop: requested.beforePtyStop } : {})
   }
