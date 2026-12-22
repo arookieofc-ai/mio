@@ -46,7 +46,7 @@ import { useBotItemHostOffline } from './bot-item-offline-context'
 import { useBotItemPendingComments } from './use-bot-item-pending-comments'
 import { BotItemsReadFailed } from './BotItemsReadFailed'
 import { BotItemNavRow } from './BotItemStepper'
-import { BotItemLoading } from './BotItemLoading'
+import { BotItemLoading, BotItemUnread } from './BotItemLoading'
 import { BotItemCloseNote } from './BotItemCloseNote'
 
 const NO_FOLDERS: never[] = []
@@ -114,40 +114,6 @@ export function BotItemView({
   )
 }
 
-/** No item to show yet (reading, or the read failed): the arrows still sit at the bottom, and it holds
- *  focus a removed control (Retry) dropped. */
-function BotItemUnread({
-  takeFocus,
-  failed,
-  deleted,
-  nav,
-  children
-}: {
-  takeFocus?: () => boolean
-  failed: boolean
-  deleted: boolean
-  nav?: React.ReactNode
-  children: React.ReactNode
-}): React.JSX.Element {
-  const pane = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (takeFocus?.()) {
-      pane.current?.focus({ preventScroll: true })
-    }
-  }, [takeFocus, failed, deleted])
-  return (
-    <div
-      ref={pane}
-      tabIndex={-1}
-      data-bot-item-focus-home=""
-      className="flex min-h-0 flex-1 flex-col outline-none"
-    >
-      {children}
-      {nav ? <BotItemNavRow nav={nav} /> : null}
-    </div>
-  )
-}
-
 export function BotItemDeletedNotice(): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -198,10 +164,14 @@ export function BotItemBody({
     item.chat.kind === 'home'
       ? t('bots.items.homeChat', 'Home Chat')
       : (item.chat.title ?? t('bots.items.chatFallback', 'Chat'))
-  const setStatus = (to: BotItemStatus, reason?: string): void =>
+  const setStatus = (to: BotItemStatus, reason?: string): void => {
+    if (offline || deleted) {
+      return
+    }
     void setBotItemsStatus(bot, [item.uid], to, reason).catch((error: unknown) =>
       toast.error(botErrorMessage(error))
     )
+  }
   const notes = useBotItemStatusNotes((_items, to, note) => setStatus(to, note))
   const ChatIcon = item.chat.kind === 'home' ? House : MessageSquare
   const pending = useBotItemPendingComments(bot, item.uid, view.events)
@@ -220,6 +190,9 @@ export function BotItemBody({
     paths = [],
     ...rest
   ) => {
+    if (offline || deleted) {
+      return
+    }
     pending.send(text, paths, view.events.at(-1)?.id ?? item.lastEventId, ...rest)
     jumpToLatest()
   }

@@ -32,7 +32,7 @@ import { botHostTakes } from '../bot-host-capability'
 import { BOTS_ITEM_WAITING_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import { NativeChatMessageTimestamp } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
 import { TextTooltip } from '@/components/ui/tooltip'
-import { useBotItemOffline } from './bot-item-offline-context'
+import { useBotItemHostOffline } from './bot-item-offline-context'
 
 export function BotItemHeader({
   bot,
@@ -58,7 +58,7 @@ export function BotItemHeader({
   useScrollPaddingBelow(scrollRef, header)
   const now = useNow(60_000)
   const snoozed = isBotItemSnoozed(item, now)
-  const offline = useBotItemOffline()
+  const offline = useBotItemHostOffline(bot.hostId)
   return (
     <div
       ref={header}
