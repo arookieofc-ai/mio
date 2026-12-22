@@ -5,13 +5,13 @@ import { latestStructuredAgentSessionPrompt } from './structured-agent-session-l
 import { isStructuredAgentSessionCommandEntry } from './structured-agent-session-command-entry'
 
 /** Who sent a bot chat's newest request: a person (named when a connector says who), or an
- *  automation by its name. Null: the chat holds only Orca's own messages. */
+ *  automation by its name. Null: the chat holds only Mio's own messages. */
 export type StructuredAgentSessionBotRequest =
   | { from: 'person'; text: string; name?: string }
   | { from: 'automation'; name: string }
 
-// Messages Orca writes itself: a new bot's kickoff, a setup card's click, a hand-over, a restart's resume.
-const ORCA_ORIGINS: ReadonlySet<string> = new Set([
+// Messages Mio writes itself: a new bot's kickoff, a setup card's click, a hand-over, a restart's resume.
+const MIO_ORIGINS: ReadonlySet<string> = new Set([
   'bot-created',
   'card-answer',
   'took-over',
@@ -31,7 +31,7 @@ export function structuredAgentSessionBotRequest(
       isStructuredAgentSessionCommandEntry(body) ||
       // Another agent's mail, not a request to this bot.
       body.from !== undefined ||
-      (body.origin !== undefined && ORCA_ORIGINS.has(body.origin))
+      (body.origin !== undefined && MIO_ORIGINS.has(body.origin))
     ) {
       continue
     }

@@ -143,6 +143,7 @@ export class StructuredAgentSessionUsageLimitContinue {
     }
     this.cold.retain(shown)
     this.holds.retain(shown)
+    this.selected.retain(shown)
   }
 
   readState = (
@@ -270,9 +271,7 @@ export class StructuredAgentSessionUsageLimitContinue {
           await this.updateMailHold(id, read, cut)
         }
         const attempt = this.attempts.get(id)
-        const sendCut =
-          cut && cut.resetsAt !== undefined && cut.turnEndedAt !== undefined ? cut : null
-        const picked = sendCut && this.selected.take(id, sendCut)
+        const picked = this.selected.take(id, cut)
         if (picked) {
           const retryAt =
             attempt && attempt.count > 0 ? attempt.at + 60_000 * 2 ** (attempt.count - 1) : 0

@@ -77,7 +77,7 @@ export type RuntimeWorktreeAgentRow = {
   programStatus?: ProgramStatusFacet
   /** How the desktop Agents list shows this agent. Omitted with no desktop window, by old hosts, and for a turn newer than the window's last verdicts. */
   activity?: AgentListVerdict
-  /** A bot chat's newest request from a person or automation; null when only Orca has written to it. Old hosts omit it. */
+  /** A bot chat's newest request from a person or automation; null when only Mio has written to it. Old hosts omit it. */
   botLatestRequest?: StructuredAgentSessionBotRequest | null
 }
 

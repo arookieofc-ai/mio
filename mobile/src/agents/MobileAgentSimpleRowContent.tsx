@@ -218,7 +218,7 @@ export function simpleSessionLines(
 }
 
 // A person's request names them when the host knows who ("Ana · …"); an automation's run names the
-// automation, not its prompt. Null from the host: only Orca has written. Older hosts send no field.
+// automation, not its prompt. Null from the host: only Mio has written. Older hosts send no field.
 function botLatestRequestLine(agent: AgentListRow['entry']['agent']): string {
   const request = agent.botLatestRequest
   if (request === undefined) {

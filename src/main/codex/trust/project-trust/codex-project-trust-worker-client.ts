@@ -199,7 +199,7 @@ export async function codexHomeOverrideOffMain(
   const env: NodeJS.ProcessEnv = {}
   for (const key of [
     'CODEX_HOME',
-    'ORCA_CODEX_HOME',
+    'MIO_CODEX_HOME',
     'HOME',
     'USERPROFILE',
     'SHELL',

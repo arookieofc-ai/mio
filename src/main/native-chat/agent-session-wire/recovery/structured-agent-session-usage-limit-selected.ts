@@ -115,7 +115,7 @@ export class SelectedAccountChats {
     return chats
   }
 
-  take(id: string, cut: SendCut | null) {
+  take(id: string, cut: HostUsageLimitCut | null) {
     const selection = this.pending.get(id)
     if (!selection) {
       return
@@ -132,7 +132,7 @@ export class SelectedAccountChats {
         finish()
         return false
       }
-      return !!row && row.eligible && usable(row.source, row.model)
+      return !!row && row.eligible && read.resetsAt !== undefined && usable(row.source, row.model)
     }
     if (!cut || !eligible(id, cut)) {
       if (!cut || !current() || (this.context.attempts.get(id)?.count ?? 0) >= 5) {

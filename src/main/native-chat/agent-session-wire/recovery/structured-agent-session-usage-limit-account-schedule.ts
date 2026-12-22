@@ -7,6 +7,8 @@ import type { UsageLimitAccountVerdict } from './structured-agent-session-usage-
 import type { UsageLimitAccountHold } from './structured-agent-session-usage-limit-account-verdict'
 
 type Move = { cut: string; at: number }
+type ScheduledCut = NativeChatUsageLimitCut &
+  SwitchReset & { resetsAt: number; turnEndedAt: number }
 
 export function withMovedCutReset<T extends NativeChatUsageLimitCut>(
   moved: Move | undefined,
@@ -20,10 +22,8 @@ export function withMovedCutReset<T extends NativeChatUsageLimitCut>(
 export function isAccountHoldSchedulable(
   cut: NativeChatUsageLimitCut & SwitchReset,
   now: number,
-  verdict: (cut: NativeChatUsageLimitCut & { resetsAt: number } & SwitchReset) => {
-    resetsAt: number
-  }
-): cut is NativeChatUsageLimitCut & { resetsAt: number; turnEndedAt: number } {
+  verdict: (cut: ScheduledCut) => { resetsAt: number }
+): cut is ScheduledCut {
   return (
     isNativeChatUsageLimitCutSchedulable(cut, Number.NEGATIVE_INFINITY) &&
     isNativeChatUsageLimitCutSchedulable({ ...cut, ...verdict(cut) }, now)
@@ -35,9 +35,7 @@ export function isMovedCutDue(
   cut: NativeChatUsageLimitCut & SwitchReset,
   move: { cut: string; limitedUntil?: number } | undefined,
   now: number,
-  verdict: (
-    cut: NativeChatUsageLimitCut & { resetsAt: number; turnEndedAt: number } & SwitchReset
-  ) => UsageLimitAccountVerdict
+  verdict: (cut: ScheduledCut) => UsageLimitAccountVerdict
 ): boolean {
   const free = move?.cut === switchFreeIdentity(cut) && move.limitedUntil === undefined
   const hold = free && isAccountHoldSchedulable(cut, now, verdict) ? verdict(cut) : null

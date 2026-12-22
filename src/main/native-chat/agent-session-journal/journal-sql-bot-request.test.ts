@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import Database from '../../sqlite/sync-database'
+import { restartContinuationBody } from '../agent-session-wire/recovery/structured-agent-session-restart-continuation-envelope'
 import type {
   AgentJournalItemBody,
   AgentJournalRenderItem
@@ -49,12 +50,7 @@ const automation: AgentJournalItemBody = {
   }
 }
 
-const restart: AgentJournalItemBody = {
-  kind: 'message',
-  role: 'user',
-  blocks: [{ type: 'text', text: 'Orca restarted. Resume the original unfinished request.' }],
-  origin: 'restart-continuation'
-}
+const restart = restartContinuationBody({})
 
 function items(bodies: readonly AgentJournalItemBody[]): AgentJournalRenderItem[] {
   return bodies.map((body, index) => ({
@@ -100,7 +96,7 @@ const arrayBotRequest = (rows: AgentJournalRenderItem[]) =>
   projectStructuredAgentSessionStatusState(rows, [], undefined, undefined, undefined, true).summary
     .botLatestRequest
 
-it("names a bot chat's newest person or automation request, skipping Orca's own, in both reads", () => {
+it('keeps the newest person or automation request across a restart in both journal reads', () => {
   const cases: [AgentJournalItemBody[], unknown][] = [
     [[person, automation, restart], { from: 'automation', name: 'Hourly plugin review' }],
     [
