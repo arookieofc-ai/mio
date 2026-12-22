@@ -18,8 +18,12 @@ import { isRuntimeWslBackgroundStart, type RuntimePtySpawnState } from './spawn-
 import { localPtySpawnCwd } from '../host-env/spawn-cwd'
 import { resolvePtySpawnStartupTarget } from '../host-env/spawn-startup-target'
 import { resolvePtySpawnHostEnv } from '../host-env/spawn-host-env'
+import { droppedCodexResumeAgentCommand } from '../host-env/codex-resume'
+import {
+  markRuntimeWindowsFallbackSpawn,
+  type RuntimeCodexRestartEntry
+} from '../host-env/codex-restart-runtime'
 import { ptySpawnPaneFromIds, stampPtySpawnPaneEnv } from '../host-env/spawn-pane-env'
-import type { RuntimeCodexRestartEntry } from '../host-env/codex-restart-runtime'
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   ensureJcodeRuntimeDir,
@@ -180,8 +184,14 @@ export async function prepareRuntimePtySpawn(
     wslPassiveRestore: args.wslUserAct !== true,
     requestedAgentTeamsPath: ctx.requestedAgentTeamsPath,
     provider: ctx.provider,
-    deps: ctx.deps
+    deps:
+      codexAccountRestart && 'prepared' in codexAccountRestart
+        ? { ...ctx.deps, prepareCodexResumeHome: () => codexAccountRestart.prepared ?? null }
+        : ctx.deps
   })
+  if (hostEnv.codexResumeLaunch.codexResumeHome?.windowsRestartKeptOldAccount === true) {
+    markRuntimeWindowsFallbackSpawn(ctx)
+  }
   ctx.agentResumeUnavailable = hostEnv.codexResumeLaunch.notifyResumeUnavailable
   if (
     args.accountRestart &&
@@ -193,7 +203,8 @@ export async function prepareRuntimePtySpawn(
   if (hostEnv.codexResumeLaunch.droppedResumeArgv && args.launchConfig) {
     args.launchConfig = {
       ...args.launchConfig,
-      agentCommand: hostEnv.launchCommand ?? args.launchConfig.agentCommand
+      agentCommand:
+        droppedCodexResumeAgentCommand(hostEnv.codexResumeLaunch) ?? args.launchConfig.agentCommand
     }
   }
   ctx.launchCommand = hostEnv.launchCommand

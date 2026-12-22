@@ -217,7 +217,7 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
               sameAccount: guards.beforeLaunch
             }
           )
-          if (!result.ok || !canContinue() || !guards.beforeContinue()) {
+          if (!result.ok || result.keptOldAccount || !canContinue() || !guards.beforeContinue()) {
             return
           }
           const terminal = result.terminal

@@ -11,10 +11,15 @@ export async function stopReplacedPaneOwner(
   deps: {
     runtime?: MioRuntimeService
     store?: Store
-    stopReplacedPty: (id: string) => Promise<void>
+    stopReplacedPty: (
+      id: string,
+      options?: { resumesAgent?: boolean; validateOwner?: () => void }
+    ) => Promise<void>
   },
   args: {
     replacesPtyId: string
+    resumesAgent?: boolean
+    validateAttach?: (id: string) => void
     paneKey: string | null
     worktreeId: string | undefined
     connectionId: string | null | undefined
@@ -30,7 +35,11 @@ export async function stopReplacedPaneOwner(
   if (owner && owner.ptyId !== args.replacesPtyId) {
     throw new Error('terminal_pane_owner_changed')
   }
-  await deps.stopReplacedPty(args.replacesPtyId)
+  const validateOwner = args.validateAttach
+    ? () => args.validateAttach?.(args.replacesPtyId)
+    : undefined
+  validateOwner?.()
+  await deps.stopReplacedPty(args.replacesPtyId, { resumesAgent: args.resumesAgent, validateOwner })
   const pane = args.paneKey ? parsePaneKey(args.paneKey) : null
   return {
     ptyId: args.replacesPtyId,

@@ -1,5 +1,5 @@
 import { MioRuntimeWithAgentPaneRestartPreflight } from './pane-restart-preflight'
-import { stopAgentPaneForRestart } from '../../../ipc/pty/host-env/agent-pane-restart-stop'
+import { stopAgentPaneWithOptionalCodexAccountPrep } from '../../../ipc/pty/host-env/codex-restart-runtime'
 import { retireReplacedPaneBinding } from '../../../ipc/pty/pane/pane-owner-replacement'
 import { makePaneKey, parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { paneStartKey } from '../../terminal/recovery/restored-pane-start'
@@ -185,13 +185,17 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
       }
       let releaseRestart: (() => void) | undefined
       try {
-        const stopResult = await stopAgentPaneForRestart({
+        const stopResult = await stopAgentPaneWithOptionalCodexAccountPrep({
           ptyController,
+          useCodexAccountPrep: Boolean(automatic && session.agent === 'codex'),
           intentionalPtyStops: this.intentionalPtyStops,
           pty,
           tabId,
           leafId,
+          paneKey: ownPaneKey,
           providerSession,
+          command: resume.command,
+          launchEnv: resume.env,
           worker,
           checkBeforeStop,
           claimReplacement: () => {
@@ -256,7 +260,12 @@ export abstract class MioRuntimeWithRestartAgentPaneInPlace extends MioRuntimeWi
         const live = id && this.ptysById.get(id)?.connected && !this.isPtyStopRequested(id)
         if (status === 'ready' && live) {
           replacement = id
-          return { ok: true, ptyId: id, ...(automatic ? { terminal } : {}) }
+          return {
+            ok: true,
+            ptyId: id,
+            ...(automatic ? { terminal } : {}),
+            ...(stopResult.keptOldAccount ? { keptOldAccount: true } : {})
+          }
         }
         // A dispatched spawn may still run an agent: its share stays held, as resume's does.
         claim.settleFailure(dispatched)

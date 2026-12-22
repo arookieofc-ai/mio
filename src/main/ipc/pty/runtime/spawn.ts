@@ -8,7 +8,9 @@ import { commitRuntimePtySpawn } from './spawn-commit'
 import { createRuntimePtySpawnState, type RuntimePtySpawnArgs } from './spawn-state'
 import { ptySpawnPaneFromIds } from '../host-env/spawn-pane-env'
 import {
+  rememberWindowsFallbackLockProvenPty,
   takeRuntimeCodexAccountRestart,
+  takeRuntimeWindowsFallbackSpawn,
   type RuntimeCodexRestartEntry
 } from '../host-env/codex-restart-runtime'
 import {
@@ -83,6 +85,9 @@ export async function spawnPtyFromRuntimeController(
     adoption: () => ({ completed: args.adoptedStablePane })
   })
   const result = requireAcceptedSpawn(outcome)
+  if (takeRuntimeWindowsFallbackSpawn(ctx) && result.id) {
+    rememberWindowsFallbackLockProvenPty(result.id)
+  }
   let stablePaneOwner = result.stablePaneOwner
   if (outcome.owner && args.worktreeId) {
     const handle = stablePaneOwner?.handle ?? outcome.owner.handle ?? args.preAllocatedHandle

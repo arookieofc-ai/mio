@@ -18,7 +18,12 @@ export type AgentPaneRestartRefusal =
   | 'create_failed'
 
 export type AgentPaneRestartResult =
-  | { ok: true; ptyId: string; terminal?: RuntimeTerminalCreate }
+  | {
+      ok: true
+      ptyId: string
+      terminal?: RuntimeTerminalCreate
+      keptOldAccount?: true
+    }
   | { ok: false; reason: AgentPaneRestartRefusal }
 
 /** The usage-limit switch's automatic restart guards and its pre-held worker. */
