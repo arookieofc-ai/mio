@@ -8,6 +8,7 @@ import type {
   AvatarImageAgent
 } from '../../../shared/avatar-generation/avatar-generation-contract'
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n/i18n'
 import { useBotPictureSetting } from '@/components/settings/bots/use-bot-picture-setting'
 import { BotPictureButton } from '@/components/bots/BotPictureButton'
 import { NewBotDialog } from '@/components/bots/NewBotDialog'
@@ -153,7 +154,8 @@ export function Settings(): React.JSX.Element {
 }
 
 export const openPicture = async (frame: HTMLElement): Promise<void> => {
-  frame.querySelector<HTMLButtonElement>('button[aria-label="Edit bot picture"]')?.click()
+  const label = translate('settings.bots.editPicture', 'Edit bot picture')
+  frame.querySelector<HTMLButtonElement>(`button[aria-label="${CSS.escape(label)}"]`)?.click()
   await settle()
 }
 
@@ -218,16 +220,18 @@ export function stubGeneration(
 
 /** Uses the generated picture that waits. */
 export async function pressUse(): Promise<void> {
+  const label = translate('bots.new.usePicture', 'Use')
   ;[...document.querySelectorAll<HTMLButtonElement>('button')]
-    .find((button) => button.textContent === 'Use')
+    .find((button) => button.textContent === label)
     ?.click()
   await settle()
 }
 
 /** The description field, once Generate is pressed and the field has folded open. */
 export function shownField(): HTMLTextAreaElement | null {
+  const label = translate('bots.avatar.generate.describe', 'Picture description')
   const box = document.querySelector<HTMLTextAreaElement>(
-    'textarea[aria-label="Picture description"]'
+    `textarea[aria-label="${CSS.escape(label)}"]`
   )
   return box && !box.closest('[aria-hidden="true"]') ? box : null
 }
@@ -250,7 +254,10 @@ export async function openGenerate(
   if (description === undefined) {
     return
   }
-  const box = shownField()!
+  const box = shownField()
+  if (!box) {
+    throw new Error('The picture description field did not open')
+  }
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
     box,
     description
@@ -260,7 +267,8 @@ export async function openGenerate(
   if (!submit) {
     return
   }
-  document.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')?.click()
+  const label = translate('bots.avatar.generate.button', 'Generate')
+  document.querySelector<HTMLButtonElement>(`button[aria-label="${CSS.escape(label)}"]`)?.click()
   await settle(600)
 }
 
