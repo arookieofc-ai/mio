@@ -307,8 +307,8 @@ export function spawnCodexAppServerConnection(
 export function spawnRelayedCodexAppServerConnection(
   chatKey: string
 ): typeof spawnCodexAppServerConnection {
-  return (launch, handlers = {}) =>
-    connectCodexAppServer(launch, handlers, spawnProcess, false, chatKey)
+  return (launch, handlers = {}, spawnImpl = spawnProcess) =>
+    connectCodexAppServer(launch, handlers, spawnImpl, false, chatKey)
 }
 
 export function openCodexAppServerConnection(
