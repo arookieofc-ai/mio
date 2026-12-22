@@ -26,7 +26,7 @@ import { readExactWorkerOutput } from './output/worker-output'
 import { projectWorkerShowCustody } from './observation/worker-show-custody'
 import {
   liveWorkerTerminalAutoReleaseAt,
-  WORKER_SETTLED_STATE_SET
+  WORKER_SETTLED_STATES
 } from '../../../../orchestration/terminal-authority/release/worker-terminal-ownership'
 import { failedWorkerStartHasOutput } from '../../../../orchestration/workers/turn-stops/failed-worker-start-report'
 import { readFederatedWorkerOutput } from '../../../../orchestration/legacy-remote-home/federated-worker-read'
@@ -240,7 +240,10 @@ async function readLocalWorkerOutput(
   const observation = await inspectWorkerTerminal(runtime, db, dispatchId)
   if (!observation.exact) {
     const fallback =
-      resource && WORKER_SETTLED_STATE_SET.has(workerState) && observation.status === 'missing'
+      resource &&
+      worker &&
+      WORKER_SETTLED_STATES.includes(worker.state) &&
+      observation.status === 'missing'
         ? await readSettledMissingWorkerOutput({ db, resource, ...readCommon })
         : null
     if (fallback) {

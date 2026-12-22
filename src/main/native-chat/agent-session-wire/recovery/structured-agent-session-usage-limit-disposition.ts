@@ -37,7 +37,11 @@ export function usageLimitCutContinuable(
     host.ephemeralSession?.(id) !== true &&
     record !== null &&
     record.location.executionHostId === host.store.hostId &&
-    !host.usageLimitAutoContinue?.isWorkspaceAsleep(record.location.workspaceId) &&
+    !host.usageLimitAutoContinue?.isWorkspaceAsleep(
+      record.location.workspaceId,
+      undefined,
+      record.sleptAt === undefined
+    ) &&
     isUsageLimitChatOpen(host.store, id) &&
     !cancelsCut(record.usageLimitContinueCancel, cut)
   )

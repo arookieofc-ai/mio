@@ -3,7 +3,7 @@ import type {
   OrchestrationWorkerReadSource
 } from '../../../../../../../shared/orchestration/workers/orchestration-worker-output'
 import type { PtyLivenessVerdict } from '../../../../../../../shared/terminal/pty/lifecycle/pty-liveness-verdict'
-import type { OrcaRuntimeService } from '../../../../../orca-runtime'
+import type { MioRuntimeService } from '../../../../../mio-runtime'
 import { isStructuredWorkerHandle } from '../../../../../../../shared/orchestration/workers/structured-worker-handle'
 import type { OrchestrationDb } from '../../../../../orchestration/db/orchestration-db'
 import { OrchestrationError } from '../../../../../orchestration/orchestration-error'
@@ -36,7 +36,7 @@ type WorkerArchiveReadRequest = Omit<ReleasedWorkerReadArgs, 'resource' | 'liven
 }
 
 export async function readReleasingOrReleasedWorkerOutput(
-  args: WorkerArchiveReadRequest & { runtime: OrcaRuntimeService }
+  args: WorkerArchiveReadRequest & { runtime: MioRuntimeService }
 ): Promise<OrchestrationWorkerReadResult> {
   const { runtime, ...request } = args
   const { resource } = request

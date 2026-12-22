@@ -27,6 +27,7 @@ import {
   hostShellEnvironmentRevision
 } from '../environment/structured-agent-shell-environment'
 import { usageLimitAccountSources } from './usage-limit-account-usage'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 
 /** agy's saved accounts share one home, so a hold also reads which one a start would use. */
 function withSavedAccounts(sources: ReturnType<typeof usageLimitAccountSources>) {
@@ -88,7 +89,7 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
       isEnabled: () =>
         this.requireStore().getSettings().nativeChatAutoContinueAfterUsageLimit === true,
       subscribe: (changed) => this.requireStore().onSettingsChanged?.(changed) ?? (() => {}),
-      isWorkspaceAsleep: (workspaceId) => this.isWorktreeTerminalSleepHeld(workspaceId),
+      isWorkspaceAsleep: this.isWorktreeTerminalSleepHeld.bind(this),
       ...withSavedAccounts(
         usageLimitAccountSources({
           rateLimits: () => this.accounts.usageRateLimits(),
@@ -114,7 +115,11 @@ export abstract class RuntimeStructuredAgentHost extends MioRuntimeWithStartTuiI
     MioRuntimeWithRefreshPtyWorktreeRecordsFromController['refreshPtyWorktreeRecordsFromController']
   >
 
-  protected abstract isWorktreeTerminalSleepHeld(workspaceId: string): boolean
+  protected abstract isWorktreeTerminalSleepHeld(
+    workspaceId: string,
+    host?: ExecutionHostId,
+    awake?: boolean
+  ): boolean
 
   abstract notifyFolderWorkspaceChanged(): void
 

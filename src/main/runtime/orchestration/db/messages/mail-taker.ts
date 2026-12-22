@@ -87,7 +87,6 @@ export function stampQuestionTakes(
       .prepare(
         `UPDATE ${table} SET taken_by = ?, awaiting = ${awaiting}
          WHERE ${scope}taken_by IS NULL AND message_id IN (
-           SELECT id FROM messages WHERE id IN (${placeholders}) AND read = 0)`
            SELECT id FROM messages WHERE id IN (${placeholders}) AND read = 0)
          RETURNING message_id`
       )
