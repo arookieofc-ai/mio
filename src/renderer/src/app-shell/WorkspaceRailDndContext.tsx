@@ -79,8 +79,8 @@ function isPointerInsideAppRailSpan(
   }
   // The rail's sortable buttons do not cover its empty portions. Use the nav
   // bounds as the hit area so a tool can be dropped anywhere on the rail.
-  const railRect = appRailRectAtPointer(pointer)
-  if (railRect) {
+  const railBounds = appRailRectAtPointer(pointer)
+  if (railBounds) {
     return true
   }
   if (appRailContainers.length === 0) {
@@ -138,23 +138,23 @@ function collideWithAppRailEntries(
 function appRailToolContainers(
   args: CollisionArgs,
   toolContainers: DroppableContainers,
-  railRect: DOMRect
+  railBounds: DOMRect
 ): DroppableContainers {
   return toolContainers.filter((container) => {
     const rect = args.droppableRects.get(container.id)
     if (!rect) {
       return false
     }
-    return rect.left >= railRect.left - 1 && rect.right <= railRect.right + 1
+    return rect.left >= railBounds.left - 1 && rect.right <= railBounds.right + 1
   })
 }
 
 function collideWithAppRailTools(
   args: CollisionArgs,
   toolContainers: DroppableContainers,
-  railRect: DOMRect
+  railBounds: DOMRect
 ): ReturnType<CollisionDetection> | null {
-  const containers = appRailToolContainers(args, toolContainers, railRect)
+  const containers = appRailToolContainers(args, toolContainers, railBounds)
   if (containers.length === 0) {
     return null
   }
@@ -207,9 +207,9 @@ function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDete
     // the standalone side rail. Prefer those item bounds, with the first item
     // acting as the insertion target for the whole area above the list.
     if (vertical) {
-      const railRect = appRailRectAtPointer(args.pointerCoordinates)
-      if (railRect) {
-        const toolHits = collideWithAppRailTools(args, toolContainers, railRect)
+      const railBounds = appRailRectAtPointer(args.pointerCoordinates)
+      if (railBounds) {
+        const toolHits = collideWithAppRailTools(args, toolContainers, railBounds)
         if (toolHits) {
           return toolHits
         }
