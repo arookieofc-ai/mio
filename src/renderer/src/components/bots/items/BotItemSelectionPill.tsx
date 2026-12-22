@@ -24,6 +24,8 @@ import type { BotRef } from '@/lib/bot-hosts'
 import { botHostTakes } from '../bot-host-capability'
 import { BOTS_ITEM_WAITING_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 
+import { useBotItemsOffline } from './bot-item-offline-context'
+
 export function BotItemSelectionPill({
   items,
   snoozing,
@@ -41,6 +43,7 @@ export function BotItemSelectionPill({
 }): React.JSX.Element {
   const t = useTranslate()
   const count = items.length
+  const offline = useBotItemsOffline(items, botOf)
   const open = items.filter((item) => isOpenBotItemStatus(item.status))
   const waiting = items.every((item) => botHostTakes(botOf(item), BOTS_ITEM_WAITING_CAPABILITY))
   return (
@@ -49,7 +52,7 @@ export function BotItemSelectionPill({
         {t('bots.items.selected', '{{count}} selected', { count })}
       </span>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
+        <DropdownMenuTrigger asChild disabled={offline}>
           <Button variant="ghost" size="xs">
             {t('bots.items.pill.moveTo', 'Move to')}
             <ChevronUp className="size-3" />
@@ -63,7 +66,7 @@ export function BotItemSelectionPill({
             })}
           </DropdownMenuLabel>
           {botItemPickerStatuses(waiting).map((status) => (
-            <DropdownMenuItem key={status} onSelect={() => onMove(status)}>
+            <DropdownMenuItem key={status} disabled={offline} onSelect={() => onMove(status)}>
               <span className="flex w-4 justify-center">
                 <BotItemStatusIcon status={status} />
               </span>
@@ -73,7 +76,7 @@ export function BotItemSelectionPill({
           {open.length > 0 ? (
             <>
               <DropdownMenuSeparator />
-              <BotItemSnoozeMenuItems items={open} snoozing={snoozing} />
+              <BotItemSnoozeMenuItems items={open} snoozing={snoozing} disabled={offline} />
             </>
           ) : null}
         </DropdownMenuContent>

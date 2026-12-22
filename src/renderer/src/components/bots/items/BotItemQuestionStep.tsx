@@ -329,7 +329,6 @@ export function BotItemQuestionStep({
                           }
                         }}
                         type="button"
-                        disabled={sendDisabled}
                         aria-pressed={picked}
                         className={cn(
                           BOT_ITEM_CHIP,

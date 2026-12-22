@@ -285,7 +285,8 @@ export class BotItemsHost {
     items: readonly BotItemRecord[],
     summary = false,
     /** Each Needs you item's waiting ask too: for the item's own view. */
-    withWaitingAsks = false
+    withWaitingAsks = false,
+    includeDescriptionSnippet = false
   ): Promise<BotItem[]> {
     if (items.length === 0) {
       return []
@@ -294,7 +295,7 @@ export class BotItemsHost {
       items.map((item) => item.uid),
       withWaitingAsks
     )
-    return botItemViewsFromRows(this.viewDeps(), items, rows, summary)
+    return botItemViewsFromRows(this.viewDeps(), items, rows, summary, includeDescriptionSnippet)
   }
 
   async showView(

@@ -18,6 +18,7 @@ import {
 } from './bot-items-rows'
 import type { BotRequestAsker } from '../../shared/bots/bot-acts-for'
 import { BotItemError } from './bot-item-error'
+import { botItemsPartiallyAnsweredQuestions } from './bot-items-partially-answered-questions'
 import type { BotItemEventRecord, BotItemLinkRecord, BotItemRecord } from './bot-items-schema'
 import { BotItemsTables } from './bot-items-tables'
 
@@ -239,11 +240,14 @@ export class BotItemsReads extends BotItemsTables {
   viewRows(
     uids: readonly string[],
     /** Also each open item's waiting ask, which reads its events: for its own view only. */
-    withWaitingAsks = false
+    withWaitingAsks = false,
+    includePartiallyAnswered = true
   ): {
     items: BotItemRecord[]
     links: Record<string, BotItemLinkRecord[]>
     questions: Record<string, BotItemEventRecord>
+    /** Multi-question Needs you items where an earlier owner comment already answered at least one line. */
+    partiallyAnsweredQuestions?: Record<string, boolean>
     /** Waiting items' status events, whose note says what each waits on. */
     waits: Record<string, BotItemEventRecord>
     othersLast: Record<string, number>
@@ -285,6 +289,9 @@ export class BotItemsReads extends BotItemsTables {
       const event = eventRecordOf(row)
       ;(questionIds.has(event.id) ? questions : waits)[event.itemUid] = event
     }
+    const partiallyAnsweredQuestions = includePartiallyAnswered
+      ? botItemsPartiallyAnsweredQuestions(this.db, items, questions)
+      : {}
     const waitingAsks: Record<string, string> = {}
     for (const item of withWaitingAsks ? items : []) {
       const ask = isOpenBotItemStatus(item.status) ? this.waitingAsk(item) : null
@@ -292,7 +299,15 @@ export class BotItemsReads extends BotItemsTables {
         waitingAsks[item.uid] = botItemEventId(ask)
       }
     }
-    return { items, links, questions, waits, othersLast, waitingAsks }
+    return {
+      items,
+      links,
+      questions,
+      partiallyAnsweredQuestions,
+      waits,
+      othersLast,
+      waitingAsks
+    }
   }
 
   showRows(

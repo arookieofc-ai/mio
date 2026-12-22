@@ -23,6 +23,11 @@ import { botErrorMessage } from '../bot-presentation'
 import { botItemsByBot, snoozeBotItems } from './use-bot-items'
 import { formatBotItemSnoozeTime } from './bot-item-snooze-time'
 import { BotItemSnoozeDialog } from './BotItemSnoozeDialog'
+import {
+  anyBotItemHostOffline,
+  BotItemOfflineContext,
+  useBotItemsOffline
+} from './bot-item-offline-context'
 
 export type BotItemSnoozing = {
   snooze: (items: readonly BotItem[], until: number | null) => void
@@ -39,8 +44,12 @@ export function useBotItemSnoozing(
   done?: () => void
 ): BotItemSnoozing {
   const [picking, setPicking] = useState<readonly BotItem[] | null>(null)
+  const offline = useBotItemsOffline(picking ?? undefined, bot)
   // Stable across renders, so the rows it's handed to stay memoized.
   const snooze = useLatestHandler((items: readonly BotItem[], until: number | null): void => {
+    if (offline || anyBotItemHostOffline(items, bot)) {
+      return
+    }
     void Promise.all(
       botItemsByBot(items, bot).map(([ref, mine]) => snoozeBotItems(ref, mine, until))
     )
@@ -52,19 +61,21 @@ export function useBotItemSnoozing(
       snooze,
       pick: setPicking,
       dialog: (
-        <BotItemSnoozeDialog
-          open={picking !== null}
-          onSnooze={(until) => {
-            if (picking) {
-              snooze(picking, until)
-            }
-            setPicking(null)
-          }}
-          onClose={() => setPicking(null)}
-        />
+        <BotItemOfflineContext value={offline}>
+          <BotItemSnoozeDialog
+            open={picking !== null}
+            onSnooze={(until) => {
+              if (picking) {
+                snooze(picking, until)
+              }
+              setPicking(null)
+            }}
+            onClose={() => setPicking(null)}
+          />
+        </BotItemOfflineContext>
       )
     }),
-    [snooze, picking]
+    [snooze, picking, offline]
   )
 }
 
