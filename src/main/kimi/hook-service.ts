@@ -1,3 +1,4 @@
+import { rethrowFileWriteError } from '../filesystem/file-write-error'
 import { chmod, copyFile, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, posix as pathPosix } from 'node:path'
@@ -128,6 +129,8 @@ async function writeConfigToml(configPath: string, text: string): Promise<void> 
       }
     }
     await rename(tmpPath, configPath)
+  } catch (error) {
+    rethrowFileWriteError(error, configPath)
   } finally {
     try {
       await unlink(tmpPath)
