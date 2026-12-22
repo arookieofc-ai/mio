@@ -12,12 +12,15 @@ import { UsageLimitColdCuts } from './structured-agent-session-usage-limit-cold-
 import { publishedUsageLimitContinue } from './structured-agent-session-usage-limit-published'
 import {
   cancelsCut,
+  waitingForManualContinue,
   usageLimitCutContinuable,
   isUsageLimitChatOpen,
   openUsageLimitChats,
   usageLimitCutDisposition,
   type UsageLimitCutDisposition
 } from './structured-agent-session-usage-limit-disposition'
+
+import { SelectedAccountChats } from './structured-agent-session-usage-limit-selected'
 
 import {
   sendDueUsageLimitContinues,
@@ -42,6 +45,7 @@ export class StructuredAgentSessionUsageLimitContinue {
   private readonly attempts = new Map<string, UsageLimitAttempt>()
   private readonly holds = new UsageLimitAccountHolds()
   private readonly cold: UsageLimitColdCuts
+  readonly selected: SelectedAccountChats
   private shown = new Set<string>()
   private readonly told = new Set<(sessionId?: string) => void>()
 
@@ -55,6 +59,15 @@ export class StructuredAgentSessionUsageLimitContinue {
   constructor(private readonly deps: UsageLimitContinueDeps) {
     const switchReset = (id: string, cut: HostUsageLimitCut) => this.holds.withSwitchReset(id, cut)
     this.cold = new UsageLimitColdCuts({ ...deps, logger: deps.host.logger, switchReset })
+    this.selected = new SelectedAccountChats({
+      deps,
+      holds: this.holds,
+      cold: this.cold,
+      attempts: this.attempts,
+      activeCut: (_id, cut) => cut,
+      tick: () => this.tick(),
+      available: (id) => !this.disposed && !deps.agentBusy?.(id)
+    })
   }
 
   start(): void {
@@ -100,6 +113,7 @@ export class StructuredAgentSessionUsageLimitContinue {
     this.stopAccounts?.()
     this.cold.clear()
     this.restarts.clear()
+    this.selected.retain(new Set())
     this.attempts.clear()
     this.holds.clear()
   }
@@ -185,7 +199,11 @@ export class StructuredAgentSessionUsageLimitContinue {
   }
 
   private eligible(id: string, cut: HostUsageLimitCut): cut is Cut {
-    return this.continuable(id, cut) && this.holds.schedulable(id, cut, this.deps.now())
+    return (
+      this.continuable(id, cut) &&
+      !waitingForManualContinue(this.deps, this.holds, id, cut) &&
+      this.holds.schedulable(id, cut, this.deps.now())
+    )
   }
 
   private continuable = (id: string, cut: HostUsageLimitCut): boolean =>
@@ -225,7 +243,7 @@ export class StructuredAgentSessionUsageLimitContinue {
       await this.publishScheduled()
       await this.cold.readUnread(visible)
       this.holds.beginPass(this.deps.now())
-      const due: { id: string; cut: Cut; at: number }[] = []
+      const due: { id: string; cut: Cut; at: number; send?: () => Promise<void> }[] = []
       for (const id of visible) {
         if (!this.deps.sessions.has(id) && !this.cold.has(id)) {
           continue
@@ -252,6 +270,17 @@ export class StructuredAgentSessionUsageLimitContinue {
           await this.updateMailHold(id, read, cut)
         }
         const attempt = this.attempts.get(id)
+        const sendCut =
+          cut && cut.resetsAt !== undefined && cut.turnEndedAt !== undefined ? cut : null
+        const picked = sendCut && this.selected.take(id, sendCut)
+        if (picked) {
+          const retryAt =
+            attempt && attempt.count > 0 ? attempt.at + 60_000 * 2 ** (attempt.count - 1) : 0
+          if (this.deps.now() >= retryAt) {
+            due.push({ id, cut: picked.cut, at: picked.at, send: picked.send })
+          }
+          continue
+        }
         if (
           !cut ||
           !this.continuable(id, cut) ||

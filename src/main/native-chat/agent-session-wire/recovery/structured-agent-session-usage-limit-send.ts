@@ -28,7 +28,7 @@ export type UsageLimitContinueSendCut = HostUsageLimitCut & {
 /** Sends the oldest due continues, a few per pass. A chat with no live agent takes one of the
  *  restart slots and keeps it until it has finished or held it too long. */
 export async function sendDueUsageLimitContinues(args: {
-  due: { id: string; cut: UsageLimitContinueSendCut; at: number }[]
+  due: { id: string; cut: UsageLimitContinueSendCut; at: number; send?: () => Promise<void> }[]
   deps: Pick<UsageLimitContinueDeps, 'agentBusy' | 'hasLiveAgent' | 'now'>
   restarts: Map<string, UsageLimitRestart>
   send: (id: string, cut: UsageLimitContinueSendCut) => Promise<void>
@@ -59,7 +59,7 @@ export async function sendDueUsageLimitContinues(args: {
       // Taken before the send: acceptance can precede delivery.
       restarts.set(next.id, { at: now })
     }
-    await send(next.id, next.cut)
+    await (next.send ? next.send() : send(next.id, next.cut))
     sent += 1
   }
 }
@@ -81,6 +81,7 @@ export async function sendUsageLimitContinue(args: {
   cold: UsageLimitColdCuts
   holds: UsageLimitAccountHolds
   eligible: (id: string, cut: HostUsageLimitCut) => cut is UsageLimitContinueSendCut
+  selected?: () => boolean
 }): Promise<void> {
   const { id, cut, deps, attempts, cold, holds, eligible } = args
   async function deferUnchangedCut(at: number): Promise<void> {
@@ -105,7 +106,11 @@ export async function sendUsageLimitContinue(args: {
     return
   }
   // The reading is live: one that arrived during earlier sends holds this one.
-  if (!holds.ready(id, cut, deps.now())) {
+  const ready = (current: UsageLimitContinueSendCut) =>
+    args.selected
+      ? args.selected() && holds.movedAndDue(id, current, deps.now())
+      : holds.ready(id, current, deps.now())
+  if (!ready(cut)) {
     deps.publish(id)
     return
   }
@@ -134,7 +139,7 @@ export async function sendUsageLimitContinue(args: {
           attemptIdentity(current) !== attemptIdentity(cut) ||
           !eligible(id, current) ||
           !holds.bindingHolds(id, deps.host, binding) ||
-          !holds.ready(id, current, deps.now())
+          !ready(current)
         ) {
           throw new RestartContinuationSupersededError()
         }

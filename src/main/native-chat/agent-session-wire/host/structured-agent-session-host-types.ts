@@ -202,6 +202,8 @@ export type StructuredAgentSessionHostDeps = {
   idleSweep?: Pick<StructuredAgentSessionIdleSweepDeps, 'intervalMs' | 'idleMs'>
   usageLimitAutoContinue?: {
     isEnabled: () => boolean
+    /** Epoch ms of the person's latest manual account pick for this provider; 0 when none. */
+    manualSwitchAt?: (provider: string) => number
     subscribe: (changed: () => void) => () => void
     isWorkspaceAsleep: (id: string, host?: ExecutionHostId, awake?: boolean) => boolean
     /** Whether the run that produced this cut was superseded, so no automatic continue is sent for it. */

@@ -19,7 +19,11 @@ import {
   usageLimitAttributionBindingHolds,
   type UsageLimitAttributionBinding
 } from './structured-agent-session-usage-limit-relaunch'
-import { isAccountHoldSchedulable } from './structured-agent-session-usage-limit-account-schedule'
+import {
+  isAccountHoldSchedulable,
+  isAccountHoldReady,
+  isMovedCutDue
+} from './structured-agent-session-usage-limit-account-schedule'
 import {
   UsageLimitSavedAccountResets,
   type UsageLimitSavedAccountMove
@@ -36,11 +40,6 @@ import type {
   UsageLimitAccountScope,
   UsageLimitAccountVerdict
 } from './structured-agent-session-usage-limit-account-types'
-export type {
-  UsageLimitAccountScope,
-  UsageLimitAccountUsage,
-  UsageLimitAccountVerdict
-} from './structured-agent-session-usage-limit-account-types'
 type AttributionHost = Pick<
   StructuredAgentSessionHostDeps,
   'launchAccountHome' | 'usageLimitAutoContinue'
@@ -53,9 +52,6 @@ type MovedSince = {
   /** The name of the account moved to, when it is out of quota too; '' when it has none. */
   label?: string
 } & Partial<UsageLimitSavedAccountMove>
-
-const GRACE_MS = 15_000
-const UNKNOWN_RESET_ASK_MS = 10 * 60_000
 
 export class UsageLimitAccountHolds {
   private readonly holds = new Map<string, UsageLimitAccountHold>()
@@ -74,9 +70,7 @@ export class UsageLimitAccountHolds {
     this.relaunched.beginPass(now)
   }
 
-  /** Re-attributed each pass: the account a chat continues on follows the host's selection. The
-   *  account the cut hit is the one its turn's runtime launched under, when the record still names
-   *  that launch. */
+  /** Re-attributed each pass: the account a chat continues on follows the host's selection. */
   async attribute(
     id: string,
     host: AttributionHost,
@@ -224,6 +218,16 @@ export class UsageLimitAccountHolds {
     return accountSwitchReset(id, cut, this.movedSince, this.relaunched)
   }
 
+  isSwitchedMove = (
+    id: string,
+    cut: Pick<HostUsageLimitCut, 'turnItemId' | 'resetsAt'> & SwitchReset
+  ): boolean => this.movedSince.get(id)?.cut === switchFreeIdentity(cut)
+
+  movedAndDue = (id: string, read: HostUsageLimitCut, now: number): boolean =>
+    isMovedCutDue(this.withSwitchReset(id, read), this.movedSince.get(id), now, (limited) =>
+      this.verdict(id, limited, now)
+    )
+
   askForRelaunchRoom = (
     id: string,
     cut: NativeChatUsageLimitCut & SwitchReset,
@@ -289,31 +293,17 @@ export class UsageLimitAccountHolds {
     return isAccountHoldSchedulable(cut, now, (limited) => this.verdict(id, limited, now))
   }
 
-  ready(
+  ready = (
     id: string,
     cut: { turnItemId: string; resetsAt: number; turnEndedAt?: number } & SwitchReset,
     now: number,
     notBefore = 0
-  ): boolean {
-    const hold = this.verdict(id, cut, now)
-    const [record, scope] = [this.holds.get(id), this.scopes.get(id)]
-    if (hold.awaitingRoom) {
-      return false
-    }
-    if (hold.unknownReset) {
-      // The poller may be idle (unfocused, no viewer), and only a reading with room ends this.
-      scope?.account?.refresh(UNKNOWN_RESET_ASK_MS)
-      return false
-    }
-    if (now < Math.max(hold.resetsAt + (hold.releasedByRoom ? 0 : GRACE_MS), notBefore)) {
-      return false
-    }
-    const refresh = scope?.account?.refresh ?? scope?.bootstrap
-    if (hold.awaitingReading && record && refresh && record.refreshedFor !== hold.resetsAt) {
-      if (refresh()) {
-        record.refreshedFor = hold.resetsAt
-      }
-    }
-    return !hold.awaitingReading
-  }
+  ): boolean =>
+    isAccountHoldReady({
+      hold: this.verdict(id, cut, now),
+      record: this.holds.get(id),
+      scope: this.scopes.get(id),
+      now,
+      notBefore
+    })
 }
