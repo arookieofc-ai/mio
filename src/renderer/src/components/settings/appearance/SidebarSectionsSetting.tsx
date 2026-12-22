@@ -29,6 +29,8 @@ export function SidebarSectionsSetting({
           <SettingsSwitchRow
             key={id}
             {...control}
+            onChange={() => control.onChange(!control.checked)}
+            ariaLabel={label}
             label={
               <span className="inline-flex items-center gap-2.5">
                 <Icon className="size-4 text-muted-foreground" />

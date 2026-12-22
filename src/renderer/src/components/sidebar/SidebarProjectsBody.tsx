@@ -27,7 +27,6 @@ type ProjectsBodyProps = {
   botsShown: boolean
   threadsShown: boolean
   sidebarBody: string
-  projectsShowSessions: boolean
   agentsCollapseState: ActivityThreadCollapseState
   agentReadFilter: ThreadReadFilter
   setAgentReadFilter: (v: ThreadReadFilter) => void
@@ -58,7 +57,6 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
     botsShown,
     threadsShown,
     sidebarBody,
-    projectsShowSessions,
     agentsCollapseState,
     agentReadFilter,
     setAgentReadFilter,
@@ -80,6 +78,7 @@ export function SidebarProjectsBody(props: ProjectsBodyProps): React.JSX.Element
     projectSessionQuery,
     setProjectSessionQuery
   } = props
+  const projectsShowSessions = sidebarBody === 'sessions'
   return (
     <React.Fragment key="projects">
       {!projectsHidden && header}

@@ -128,6 +128,7 @@ describe('mergeNativeChatTurnDiffs', () => {
           added: 1,
           removed: 1,
           truncated: false,
+          deleted: false,
           target: { messageId: 'm', editKey: 'e', fileIndex: 0 },
           edits: []
         }

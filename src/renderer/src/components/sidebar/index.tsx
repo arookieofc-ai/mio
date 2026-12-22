@@ -110,6 +110,9 @@ function Sidebar({
   const [agentQuery, setAgentQuery] = React.useState('')
   const [agentOptionsTarget, setAgentOptionsTarget] = React.useState<HTMLDivElement | null>(null)
   const [agentBadgeTarget, setAgentBadgeTarget] = React.useState<HTMLSpanElement | null>(null)
+  const [projectsCollapseTarget, setProjectsCollapseTarget] = React.useState<HTMLDivElement | null>(
+    null
+  )
   const agentsScrollTopRef = React.useRef(0)
   // Retain collapse state and scroll geometry across Agents-list unmounts.
   const [agentsCollapsedGroupKeys, setAgentsCollapsedGroupKeys] = React.useState<
@@ -251,6 +254,9 @@ function Sidebar({
         projectsCollapsed,
         botsShown,
         threadsShown,
+        sidebarBody,
+        closeWorkspaceBoard,
+        projectsCollapseTarget,
         agentsCollapseState,
         agentReadFilter,
         setAgentReadFilter,

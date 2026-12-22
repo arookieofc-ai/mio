@@ -25,6 +25,7 @@ const BLOCKER_SEVERITY: Record<WorkspaceCleanupBlocker, number> = {
   'recent-visible-context': 60,
   'terminal-liveness-unknown': 55,
   'ssh-disconnected': 50,
+  'wsl-stopped': 50,
   'unpushed-commits': 45,
   'dirty-files': 40,
   'ignored-files': 38,
