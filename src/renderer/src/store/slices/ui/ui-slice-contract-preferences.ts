@@ -37,8 +37,8 @@ export type UISlicePreferences = {
   setSidebarBody: (body: UISlicePreferences['sidebarBody']) => void
   sidebarBotsSelected: boolean
   setSidebarBotsSelected: (selected: boolean) => void
-  sidebarChatSelected: boolean
-  setSidebarChatSelected: (selected: boolean) => void
+  sidebarChatDetailOpen: boolean
+  setSidebarChatDetailOpen: (open: boolean) => void
   sidebarChatWidth: number
   setSidebarChatWidth: (width: number) => void
   groupBy: 'none' | 'workspace-status' | 'repo' | 'pr-status'

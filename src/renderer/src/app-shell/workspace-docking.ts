@@ -7,7 +7,6 @@ import type {
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { selectAppRailVisible, selectBotsRailPanel } from '@/components/app-rail/app-rail-layout'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
-import { selectChatRailPanel } from './sidebar-chat-dock'
 import type { AppState } from '@/store/types'
 
 export const WORKSPACE_SIDEBAR_SIDE = 'right'
@@ -124,9 +123,7 @@ export function selectToolsPanelOpenOnSide(
 }
 
 export function selectWorkspaceSidebarSide(
-  state: Parameters<typeof selectBotsDockedLeft>[0] &
-    Parameters<typeof selectChatRailPanel>[0] &
-    Pick<AppState, 'sidebarBotsSelected'>
+  state: Parameters<typeof selectBotsDockedLeft>[0] & Pick<AppState, 'sidebarBotsSelected'>
 ): ActivityBarSide {
   if (
     state.settings?.workbenchLayout === 'islands' ||
@@ -136,7 +133,6 @@ export function selectWorkspaceSidebarSide(
   }
   return selectBotsDockedLeft(state) &&
     selectBotsRailPanel(state) &&
-    !selectChatRailPanel(state) &&
     state.activeView !== 'workbench'
     ? 'left'
     : WORKSPACE_SIDEBAR_SIDE
