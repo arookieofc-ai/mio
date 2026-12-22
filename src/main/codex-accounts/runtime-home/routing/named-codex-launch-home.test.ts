@@ -7,6 +7,9 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 import type { CodexManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import type * as CodexHomePathsModule from '../../../codex/configuration/homes/codex-home-paths'
 import { prepareNamedCodexLaunchHome } from './named-codex-launch-home'
+import { prepareCodexChatAccount } from '../../../codex/structured/launch/codex-structured-launch-account'
+import { replaceCodexAuth } from '../../../codex/structured/launch/codex-auth-epoch'
+import { agentSessionRecordFixture } from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 
 const systemHomeState = vi.hoisted(() => ({ path: '' }))
 vi.mock('../../../codex/configuration/homes/codex-home-paths', async (importOriginal) => {
@@ -141,6 +144,39 @@ function target(accountId: string | null) {
 }
 
 describe('named Codex launch home', () => {
+  it('invalidates a prepared chat launch even if a replacement restored the same login', async () => {
+    const { accountA, accountB } = fixture
+    const record = agentSessionRecordFixture()
+    record.provider = 'codex'
+    record.accountHome = { variable: 'CODEX_HOME', path: accountB.managedHomePath }
+    const launch = await prepareCodexChatAccount(
+      { record, targetAccount: target(accountA.id), readOnly: null },
+      async (_record, _directory, named) => {
+        const path = await prepareNamedCodexLaunchHome(
+          named!.targetAccount,
+          {},
+          { deferConfigSync: () => {}, onVerified: named!.onVerified },
+          fixture.deps
+        )
+        return { variable: 'CODEX_HOME', path: path! }
+      },
+      fixture.root,
+      null
+    )
+    expect(launch.accountHome.path).toBe(accountA.managedHomePath)
+    await launch.verifyAccount!(accountA.managedHomePath)
+    await expect(launch.verifyAccount!(accountB.managedHomePath)).rejects.toMatchObject({
+      reason: 'accountSwitchInProgress'
+    })
+    await replaceCodexAuth(accountA.managedHomePath, async () => {
+      const file = join(accountA.managedHomePath, 'auth.json')
+      writeFileSync(file, fixture.read(file))
+    })
+    await expect(launch.verifyAccount!(accountA.managedHomePath)).rejects.toMatchObject({
+      reason: 'accountSwitchInProgress'
+    })
+  })
+
   it('prepares only the requested managed home and leaves selection and system auth untouched', async () => {
     const { accountA, accountB, systemHome } = fixture
     const systemBefore = fixture.read(join(systemHome, 'auth.json'))

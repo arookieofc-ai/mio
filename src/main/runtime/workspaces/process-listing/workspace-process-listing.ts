@@ -245,8 +245,8 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
         this.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
       resolveStructuredAgentLaunchAccountHome: (record, purpose) =>
         this.resolveStructuredAgentLaunchAccountHome(record, purpose),
-      prepareStructuredAgentLaunchAccountHome: (record, launchDirectory) =>
-        this.prepareStructuredAgentLaunchAccountHome(record, launchDirectory),
+      prepareStructuredAgentLaunchAccountHome: (...args) =>
+        this.prepareStructuredAgentLaunchAccountHome(...args),
       onStructuredRequestFailureForErrorMail: (failure) =>
         this.onStructuredRequestFailureForErrorMail(failure),
       onStructuredIdleProviderDeathForMail: (death) =>

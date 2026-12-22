@@ -169,8 +169,8 @@ export async function ensureRuntimeStructuredAgentSessionHost(
           record,
           context.requireStore().getSettings().antigravityChatAuth
         ),
-      prepareLaunchAccountHome: (record, launchDirectory) =>
-        context.prepareStructuredAgentLaunchAccountHome(record, launchDirectory),
+      prepareLaunchAccountHome: (...args) =>
+        context.prepareStructuredAgentLaunchAccountHome(...args),
       onRequestFailure: (failure) => context.onStructuredRequestFailureForErrorMail(failure),
       onIdleProviderDeath: (death) => context.onStructuredIdleProviderDeathForMail(death),
       onUserClosedProvider: (closed) => context.onStructuredUserClosedProviderForMail(closed),

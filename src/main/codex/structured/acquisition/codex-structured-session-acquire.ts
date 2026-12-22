@@ -8,7 +8,8 @@ import type {
   AgentSessionAcquisition,
   StructuredAgentSessionAcquireInput
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
-import { launchPreparationFailure } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import { resolveCodexAcquisitionLaunch } from '../launch/codex-structured-launch-account'
 import {
   closeFailedCodexAcquisition,
   codexAcquisitionExitFailure,
@@ -116,23 +117,7 @@ export async function acquireCodexStructuredSession(input: {
       throw new Error(`codex app-server for session ${sessionId} could not be stopped`)
     }
     acquisitions.assertCurrent(sessionId, attempt)
-    const resolvedLaunch = await deps
-      .resolveLaunch({
-        identity: acquireInput.identity,
-        spawnToken: acquireInput.spawnToken,
-        ...(acquireInput.permissionMode ? { permissionMode: acquireInput.permissionMode } : {})
-      })
-      .catch((error: unknown) => {
-        throw launchPreparationFailure(error)
-      })
-    const { model: _savedNextModel, ...launchSettings } = resolvedLaunch
-    const launch =
-      acquireInput.options === undefined
-        ? resolvedLaunch
-        : {
-            ...launchSettings,
-            ...(acquireInput.options.model ? { model: acquireInput.options.model } : {})
-          }
+    const launch = await resolveCodexAcquisitionLaunch(deps, acquireInput)
     acquisitions.assertCurrent(sessionId, attempt)
     account = launch.codexHome ? deps.resolveAccountKind?.(launch.codexHome) : undefined
     const open = codexConnectionOpener(deps, sessionId, launch, {
@@ -147,6 +132,10 @@ export async function acquireCodexStructuredSession(input: {
       launch.remoteAgent?.id
     )
     const { command, args, cwd, env, envToDelete } = launch
+    const target = acquireInput.targetAccount
+    if (target && (!target.current() || acquireInput.signal?.aborted)) {
+      throw launchAccountFencedError()
+    }
     const connection = await open(
       { command, args, cwd, ...(env ? { env } : {}), ...(envToDelete ? { envToDelete } : {}) },
       {
@@ -282,7 +271,12 @@ export async function acquireCodexStructuredSession(input: {
         },
         openInput
       )
-    return { process, acquisitionGeneration, ...codexLaunchedAccountHome(launch) }
+    return {
+      process,
+      acquisitionGeneration,
+      ...codexLaunchedAccountHome(launch),
+      ...(target?.accountId ? { accountKey: target.accountId } : {})
+    }
   } catch (error) {
     acquisitions.endings.retire(sessionId, acquisitionGeneration)
     if (sessions.get(sessionId)?.connection !== acquisition.connection) {

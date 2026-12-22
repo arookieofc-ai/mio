@@ -49,6 +49,7 @@ import type {
 import type { AgentSessionCreatePhaseRecorder } from '../../../observability/agent-session-instrumentation'
 import type { AgentSessionStartFailure } from '../startup/structured-agent-session-start-failure'
 import type { StructuredAgentSessionProviderOpen } from '../startup/structured-agent-session-provider-open-contract'
+import type { TargetAccount } from '../../../runtime/agent-session/launch/structured-agent-account-route'
 export type {
   StructuredAgentSessionEndedEvent,
   StructuredAgentSessionLifecycleEvent,
@@ -124,6 +125,7 @@ export type StructuredAgentSessionAcquireInput = Pick<
 > &
   Partial<Omit<StructuredAgentSessionStartupAttempt, 'identity' | 'fence' | 'spawnToken'>> & {
     recordPhase?: AgentSessionCreatePhaseRecorder
+    targetAccount?: TargetAccount
     /** Persist process identity before handshake so mid-start crashes leave a recoverable owner; returned process must match. */
     onSpawned?: (process: AgentSessionProcessIdentity) => Promise<void>
   }

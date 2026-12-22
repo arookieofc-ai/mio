@@ -32,6 +32,7 @@ export function codexConnectionOpener(
     | 'linkedSkillsRoot'
     | 'codexVersion'
     | 'customCommand'
+    | 'verifyAccount'
     | 'appBoundGrants'
     | 'remoteAgent'
     | 'model'
@@ -52,6 +53,10 @@ export function codexConnectionOpener(
   }
   if (deps.openConnection) {
     return deps.openConnection
+  }
+  // A reused server may still hold a login from before this account was verified.
+  if (launch.verifyAccount) {
+    return spawnCodexAppServerConnection
   }
   // A chat's own app-server runs under the terminal daemon where it can, so it survives a restart.
   // Windows launches its own as always when it doesn't share, and so does a bot's chat: its grants

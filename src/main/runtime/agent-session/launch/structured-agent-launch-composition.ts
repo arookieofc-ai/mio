@@ -20,6 +20,7 @@ import {
   type PrepareNativeChatVisuals
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
+import type { StructuredLaunchRequest, TargetAccount } from './structured-agent-account-route'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
@@ -73,6 +74,7 @@ export type StructuredAgentLaunchSources = {
 /** Resolve each input lazily once in agent-defined order; refusals before directory reads leave floating records unpinned. */
 export type StructuredAgentLaunchBasis = {
   remoteAgent?: DirectSshAgent
+  targetAccount?: TargetAccount
   /** Exists, belongs to this agent, runs on this host, and pins what this agent drives. */
   record: AgentSessionRecord
   launchDirectory(): Promise<string>
@@ -103,12 +105,7 @@ export type StructuredAgentLaunchBasis = {
   toolFree: boolean
 }
 
-export type StructuredLaunchRequest = {
-  identity: AgentSessionJournalIdentity
-  /** The reservation's token, which the seal hands the child. */
-  spawnToken: string
-  permissionMode?: AgentChatPermissionChoice
-}
+export type { StructuredLaunchRequest } from './structured-agent-account-route'
 
 /** What the composition sets on a launch; an agent's part never does. */
 type ComposedLaunchFields = 'cwd' | 'env' | 'envToDelete' | 'commandEnv'
@@ -188,7 +185,8 @@ async function composedPart<L>(
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>,
   identity: AgentSessionJournalIdentity,
-  permissionMode?: AgentChatPermissionChoice
+  permissionMode?: AgentChatPermissionChoice,
+  targetAccount?: TargetAccount
 ): Promise<
   StructuredAgentLaunchPart<L> & { cwd: string; launchEnv: () => Record<string, string> }
 > {
@@ -206,6 +204,7 @@ async function composedPart<L>(
   const toolFree = toolFreeSession(readOnly)
   const basis: StructuredAgentLaunchBasis = {
     record,
+    ...(targetAccount ? { targetAccount } : {}),
     ...(direct?.remoteAgent ? { remoteAgent: direct.remoteAgent } : {}),
     launchDirectory,
     baseEnvironment: () => environments.base(),
@@ -276,9 +275,9 @@ export function composeStructuredLaunch<L>(
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>
 ): StructuredAgentLaunchResolver<L> {
-  return async ({ identity, spawnToken, permissionMode }) => {
+  return async ({ identity, spawnToken, permissionMode, targetAccount }) => {
     const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv, launchEnv } =
-      await composedPart(definition, sources, part, identity, permissionMode)
+      await composedPart(definition, sources, part, identity, permissionMode, targetAccount)
     const shellEnv =
       process.platform === 'win32' && !isWslUncPath(cwd)
         ? await resolveWindowsAgentNiubashEnv(definition.agent, env, launchEnv())

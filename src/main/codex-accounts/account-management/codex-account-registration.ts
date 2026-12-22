@@ -217,10 +217,12 @@ export class CodexAccountRegistration {
     }
     try {
       await login(stagingHomePath)
-      await this.dependencies.managedHomes.importAuthFromHome(
-        stagingHomePath,
-        managedHomePath,
-        accountId
+      await replaceCodexAuth(managedHomePath, () =>
+        this.dependencies.managedHomes.importAuthFromHome(
+          stagingHomePath,
+          managedHomePath,
+          accountId
+        )
       )
     } finally {
       try {
@@ -319,3 +321,4 @@ export class CodexAccountRegistration {
     return this.dependencies.selection.snapshot()
   }
 }
+import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'

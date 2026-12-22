@@ -1,6 +1,22 @@
+import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
+
+export type StructuredLaunchRequest = {
+  identity: AgentSessionJournalIdentity
+  targetAccount?: TargetAccount
+  /** The reservation's token, which the seal hands the child. */
+  spawnToken: string
+  permissionMode?: AgentChatPermissionChoice
+}
+
 export type TargetAccount = {
   readonly accountId: string | null
   readonly current: () => boolean
+}
+
+export type NamedCodexLaunch = {
+  targetAccount: TargetAccount
+  onVerified: (check: (home: string | null) => Promise<void>) => void
 }
 
 export function validAccountId(id: unknown): id is string | null {

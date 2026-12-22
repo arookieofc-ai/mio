@@ -1,4 +1,6 @@
 import { chatWorkingDirectory } from '../../../ssh/direct/direct-ssh-chat'
+import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import type { NamedCodexLaunch } from '../../agent-session/launch/structured-agent-account-route'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import { getProfileUserDataPath } from '../../../mio-profiles/profile-storage-paths'
@@ -14,7 +16,8 @@ export abstract class MioRuntimeWithStructuredSessionAccountHome extends MioRunt
     agent: StructuredAgentId,
     worktree: string,
     purpose: 'launch' | 'read' | 'identity' | 'catalog',
-    hostLaunchDirectory?: string
+    hostLaunchDirectory?: string,
+    named?: NamedCodexLaunch
   ) {
     const registration = structuredAgentRuntimeMetadata(agent)
     if (!registration) {
@@ -36,7 +39,14 @@ export abstract class MioRuntimeWithStructuredSessionAccountHome extends MioRunt
         },
         {
           getClaudeConfigDirectory: (target) => this.accounts.getClaudeConfigDirectory(target),
-          prepareCodexLaunchHome: this.prepareCodexStructuredLaunchFn,
+          prepareCodexLaunchHome: named
+            ? (input) => {
+                if (!this.prepareCodexStructuredLaunchFn || !named.targetAccount.current()) {
+                  throw launchAccountFencedError()
+                }
+                return this.prepareCodexStructuredLaunchFn({ ...input, ...named })
+              }
+            : this.prepareCodexStructuredLaunchFn,
           readCodexLaunchHome: this.resolveCodexStructuredLaunchHomeFn,
           workspaceTrustSettings: () => this.requireStore().getSettings(),
           workspaceTrustRepoDecision: (launchLocation) =>
@@ -101,14 +111,29 @@ export abstract class MioRuntimeWithStructuredSessionAccountHome extends MioRunt
   /** The same account, prepared for a start in `launchDirectory` as a create prepares it. */
   async prepareStructuredAgentLaunchAccountHome(
     record: AgentSessionRecord,
-    launchDirectory: string
+    launchDirectory: string,
+    named?: NamedCodexLaunch
   ): Promise<AgentSessionAccountHome | null> {
     const { provider, location } = record
+    if (
+      named &&
+      (provider !== 'codex' || location.wslDistro !== null || !named.targetAccount.current())
+    ) {
+      throw launchAccountFencedError()
+    }
     if (!structuredAgentRuntimeMetadata(provider)?.launchFollowsSelection?.()) {
       return null
     }
-    const prepare = this.structuredAgentAccountHomeResolver(provider, '', 'launch', launchDirectory)
-    await this.accounts.prepareHostAgentLaunch(provider)
+    const prepare = this.structuredAgentAccountHomeResolver(
+      provider,
+      '',
+      'launch',
+      launchDirectory,
+      named
+    )
+    if (!named) {
+      await this.accounts.prepareHostAgentLaunch(provider)
+    }
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
     return (await prepare?.({ launchEnv, location })) ?? null
   }

@@ -19,12 +19,12 @@ import {
 
 import {
   agentSessionAccountHome,
-  agentSessionAccountHomesEqual,
-  requireLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
+import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
+import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import { codexEnvironmentOverridesLogin } from './codex-configured-launch-defaults'
+import { prepareCodexChatAccount } from './codex-structured-launch-account'
 import { agentSessionProviderHandleChainHead } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { resolveCodexCommand } from '../../../codex-cli/command'
 import { withBundledNiubashCodex } from '../../managed-runtime/codex-niubash-launch'
@@ -52,10 +52,7 @@ export type CodexStructuredLaunchPartDeps = {
   resolveLaunchArgs: () => Promise<string[]> | string[]
   savedSession: SavedProviderTurnReads
   /** The selected account's home, prepared for this start in `launchDirectory`; null keeps the record's. */
-  prepareLaunchAccountHome?: (
-    record: AgentSessionRecord,
-    launchDirectory: string
-  ) => Promise<AgentSessionAccountHome | null>
+  prepareLaunchAccountHome?: StructuredAgentSessionRuntimeDeps['prepareLaunchAccountHome']
   resolveCommand?: (options?: {
     pathEnv?: string | null
     homePath?: string
@@ -141,7 +138,13 @@ export function codexStructuredLaunchPart(
   deps: CodexStructuredLaunchPartDeps
 ): StructuredAgentLaunchPartResolver<CodexStructuredLaunch> {
   return async (basis) => {
-    const { record } = basis
+    const { record, targetAccount } = basis
+    if (
+      targetAccount &&
+      (basis.remoteAgent || record.location.wslDistro !== null || !targetAccount.current())
+    ) {
+      throw launchAccountFencedError()
+    }
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const resumeThreadId = head?.handle.nativeId ?? null
     const model = record.options?.model
@@ -200,7 +203,6 @@ export function codexStructuredLaunchPart(
         inheritedEnvToDelete: []
       }
     }
-    const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome)
     const { command, prefixArgs, configuredProgram, niubashEnv } =
       await resolveCodexStructuredInvocation({
         ...(deps.resolveCommand ? { resolveCommand: deps.resolveCommand } : {}),
@@ -213,25 +215,18 @@ export function codexStructuredLaunchPart(
       niubashEnv,
       process.platform
     )
-    const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs())
+    const args = codexStructuredLaunchArgs(await deps.resolveLaunchArgs(), !!targetAccount)
+    if (targetAccount && (configuredProgram || codexEnvironmentOverridesLogin(environment))) {
+      throw launchAccountFencedError()
+    }
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
-    const selectedHome = await deps.prepareLaunchAccountHome?.(record, launchDirectory)
-    const accountHome = selectedHome
-      ? requireLegacyAgentSessionAccountHome(selectedHome)
-      : recordHome
-    const previous = record.launchedAccount?.accountHome
-    const lastHome = previous ? requireLegacyAgentSessionAccountHome(previous) : recordHome
-    const changed = !agentSessionAccountHomesEqual(accountHome, lastHome)
-    const moved = !agentSessionAccountHomesEqual(accountHome, recordHome)
-    if (!basis.readOnly && resumeThreadId && (changed || moved)) {
-      await moveCodexThreadIntoAccountHome({
-        threadId: resumeThreadId,
-        fromHome: changed ? lastHome.path : recordHome.path,
-        toHome: accountHome.path,
-        mode: !moved ? 'return' : !changed || !previous ? 'fill' : 'move'
-      })
-    }
+    const { accountHome, verifyAccount } = await prepareCodexChatAccount(
+      basis,
+      deps.prepareLaunchAccountHome,
+      launchDirectory,
+      resumeThreadId
+    )
     const linkedSkills = await basis.linkedSkills()
     const developerInstructions = await basis.instructions(
       linkedSkillsSection(linkedSkills.projects, [])
@@ -279,6 +274,7 @@ export function codexStructuredLaunchPart(
         // Before the user's args: a later -c table replaces this one, so their hooks.state wins.
         args: [...prefixArgs, ...codexMioHooksOffArgs(codexHome), ...args, 'app-server'],
         codexHome: accountHome.path,
+        ...(verifyAccount ? { verifyAccount } : {}),
         ...(await threadIdentity()),
         // Own settings leaves a new thread to config and a resumed thread to its saved policy.
         ...(tools.directSsh ? { directSsh: true } : {}),

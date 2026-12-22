@@ -1,0 +1,108 @@
+import {
+  agentSessionAccountHomesEqual,
+  requireLegacyAgentSessionAccountHome
+} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import {
+  launchAccountFencedError,
+  launchPreparationFailure
+} from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { CodexStructuredSessionAdapterDeps } from '../session-lifecycle/codex-structured-session-state'
+import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
+import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
+import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
+import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
+import { CODEX_STRUCTURED_AGENT } from './codex-structured-agent-definition'
+
+export async function resolveCodexAcquisitionLaunch(
+  deps: Pick<CodexStructuredSessionAdapterDeps, 'resolveLaunch'>,
+  input: StructuredAgentSessionAcquireInput
+) {
+  const { identity, spawnToken, targetAccount, permissionMode, options } = input
+  try {
+    const launch = await deps.resolveLaunch({
+      identity,
+      spawnToken,
+      ...(targetAccount ? { targetAccount } : {}),
+      ...(permissionMode ? { permissionMode } : {})
+    })
+    if (targetAccount) {
+      if (
+        !launch.verifyAccount ||
+        launch.remoteAgent ||
+        launch.env?.CODEX_HOME !== launch.codexHome
+      ) {
+        throw launchAccountFencedError()
+      }
+      await launch.verifyAccount(launch.codexHome)
+    }
+    if (options === undefined) {
+      return launch
+    }
+    const { model: _savedNextModel, ...settings } = launch
+    return { ...settings, ...(options.model ? { model: options.model } : {}) }
+  } catch (error) {
+    throw launchPreparationFailure(error)
+  }
+}
+
+export async function prepareCodexChatAccount(
+  basis: Pick<StructuredAgentLaunchBasis, 'record' | 'targetAccount' | 'readOnly'>,
+  prepare: StructuredAgentSessionRuntimeDeps['prepareLaunchAccountHome'],
+  launchDirectory: string,
+  resumeThreadId: string | null
+) {
+  const { record, targetAccount } = basis
+  const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome)
+  let check: ((path: string | null) => Promise<void>) | undefined
+  const selected = await prepare?.(
+    record,
+    launchDirectory,
+    targetAccount
+      ? {
+          targetAccount,
+          onVerified: (verify) => {
+            check = verify
+          }
+        }
+      : undefined
+  )
+  const accountHome = selected ? requireLegacyAgentSessionAccountHome(selected) : recordHome
+  const verifyAccount = async (path: string | null) => {
+    if (
+      !targetAccount?.current() ||
+      !selected ||
+      !check ||
+      accountHome.variable !== CODEX_STRUCTURED_AGENT.accountHomeVariable ||
+      !path ||
+      path !== accountHome.path ||
+      (targetAccount.accountId === null && path !== getSystemCodexHomePath())
+    ) {
+      throw launchAccountFencedError()
+    }
+    await check(targetAccount.accountId === null ? null : path)
+    if (!targetAccount.current()) {
+      throw launchAccountFencedError()
+    }
+  }
+  if (targetAccount) {
+    await verifyAccount(accountHome.path)
+  }
+  const previous = record.launchedAccount?.accountHome
+  const lastHome = previous ? requireLegacyAgentSessionAccountHome(previous) : recordHome
+  const changed = !agentSessionAccountHomesEqual(accountHome, lastHome)
+  const moved = !agentSessionAccountHomesEqual(accountHome, recordHome)
+  if (!basis.readOnly && resumeThreadId && (changed || moved)) {
+    await moveCodexThreadIntoAccountHome({
+      threadId: resumeThreadId,
+      fromHome: changed ? lastHome.path : recordHome.path,
+      toHome: accountHome.path,
+      mode: !moved ? 'return' : !changed || !previous ? 'fill' : 'move',
+      current: targetAccount?.current
+    })
+    if (targetAccount) {
+      await verifyAccount(accountHome.path)
+    }
+  }
+  return { accountHome, verifyAccount: targetAccount ? verifyAccount : undefined }
+}
