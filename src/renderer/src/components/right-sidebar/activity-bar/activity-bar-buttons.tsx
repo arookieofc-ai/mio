@@ -275,7 +275,8 @@ export function ActivityBarButton({
                 active
                   ? 'text-foreground'
                   : 'text-muted-foreground [&>svg]:opacity-60 hover:[&>svg]:opacity-100 forced-colors:[&>svg]:opacity-100'
-              )
+              ),
+        buttonProps?.className
       )}
       // Enter and Space fire click with detail 0.
       onClick={(event) => onClick(event.detail === 0)}

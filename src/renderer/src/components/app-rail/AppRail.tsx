@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { DragEndEvent } from '@dnd-kit/core'
+import type { ActivityBarSide } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { useHelpMenuController } from '@/components/sidebar/chrome/help-menu-controller'
@@ -8,9 +8,10 @@ import { AppRailPopupSide } from './app-rail-popup-side'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
 import { shouldShowAgentDashboardButton } from '@/components/sidebar/chrome/SidebarNav'
-import { APP_RAIL_BOTS_DOCK_ID, selectBotsDockedLeft } from '@/app-shell/workspace-docking'
-import { AppRailDndHost } from '@/app-shell/WorkspaceRailDndContext'
+import { selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import { AppRailDndHost, useAppRailHostedTools } from '@/app-shell/WorkspaceRailDndContext'
 import { canShowRightSidebarForView } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
+import { TopActivityOverflowMenu } from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
 import {
   activateBotsRailItem,
   activateAgentDashboardRailItem,
@@ -22,12 +23,11 @@ import {
 } from './app-rail-navigation'
 import { selectSidebarSurface } from './sidebar-surface'
 import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
-import { APP_RAIL_ITEM_ATTRIBUTE, type AppRailItemId } from './AppRailButton'
 import { AppRailMoreMenu, useAppRailSlotCapacity } from './AppRailMoreMenu'
 import { AppRailCustomizeMenu, type AppRailCustomizeRow } from './AppRailCustomizeMenu'
 import { AppRailAccountMenu } from './AppRailAccountMenu'
-import { partitionAppRail } from './app-rail-overflow'
-import { railItemOwningFocus } from './app-rail-focus-ownership'
+import { partitionUnifiedAppRailItems } from './app-rail-overflow'
+import { railItemOwningFocus, useAppRailFocusRecovery } from './app-rail-focus-ownership'
 import { useWorkspaceListRegionPresent } from './workspace-list-region-presence'
 import {
   APP_RAIL_DESTINATION_IDS,
@@ -39,16 +39,20 @@ import {
   shownRailDestinationsFromKey,
   type AppRailDestinationId
 } from './app-rail-destinations'
-import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { AppRailDestinationItems, AppRailDragOverlay } from './AppRailDestinationItems'
-import { appRailFocusedItem, handleAppRailKeyDown } from './app-rail-keyboard'
+import {
+  AppRailDestinationItems,
+  AppRailDragOverlay,
+  AppRailToolsDropOverlay
+} from './AppRailDestinationItems'
+import { appRailFocusedItem, appRailToolFocusId, handleAppRailKeyDown } from './app-rail-keyboard'
 import {
   arrangeAppRailEntries,
-  parseAppRailDragId,
-  placeAppRailOrder,
-  reorderAppRailOrder
+  arrangeUnifiedAppRailItems,
+  isAppRailToolOrderKey,
+  parseAppRailDragId
 } from './app-rail-order'
+import { finishAppRailDrag, moveAppRailItemStep, resetAppRailToolOrder } from './app-rail-drag-end'
 
 /** Icon-only app navigation below the titlebar; one tab stop, arrow keys move within it. */
 export function AppRail({
@@ -61,6 +65,8 @@ export function AppRail({
   toolsDockRef?: (node: HTMLDivElement | null) => void
 }): React.JSX.Element {
   const popupSide = React.useContext(AppRailPopupSide)
+  const railSide: ActivityBarSide = popupSide === 'left' ? 'right' : 'left'
+  const hostedTools = useAppRailHostedTools(railSide)
   const t = useTranslate()
   const workspacesActive = useAppStore(isWorkspacesRailItemActive)
   const settingsActive = useAppStore((s) => s.activeView === 'settings')
@@ -123,7 +129,7 @@ export function AppRail({
     [toolsDockRef]
   )
   // Focus ownership sampled at the moment a fold/unfold is about to commit; only that transition may recover it.
-  const transitionOwnerRef = useRef<AppRailItemId | null>(null)
+  const transitionOwnerRef = useRef<string | null>(null)
   const capacity = useAppRailSlotCapacity(
     toolbar,
     () => {
@@ -165,28 +171,39 @@ export function AppRail({
     unsortedEntries.push('agents')
   }
   unsortedEntries.push(...shownDestinations)
-  const railEntries = arrangeAppRailEntries(unsortedEntries, appRailOrder)
-  const partition = partitionAppRail(Math.max(0, railEntries.length - 1), capacity)
-  const shownTopCount = Math.min(railEntries.length, 1 + partition.shownDestinations)
-  const railTopEntries = railEntries.slice(0, shownTopCount)
-  const foldedDestinations = railEntries.slice(shownTopCount)
+  const unifiedItems = arrangeUnifiedAppRailItems(
+    unsortedEntries,
+    hostedTools?.items ?? [],
+    appRailOrder,
+    hostedTools?.isBotSurface ?? false
+  )
+  const {
+    visible: railTopItems,
+    folded: foldedItems,
+    more: hasMoreMenu
+  } = partitionUnifiedAppRailItems(unifiedItems, capacity)
   const destinationActive = (id: RailEntry): boolean => id === currentDestination
 
-  const renderedItems: AppRailItemId[] = [
-    ...railTopEntries,
-    partition.more ? 'more' : 'customize',
+  const renderedItems: string[] = [
+    ...railTopItems.map((item) =>
+      item.kind === 'entry' ? item.id : appRailToolFocusId(item.tool.id)
+    ),
+    hasMoreMenu ? 'more' : 'customize',
     'account'
   ]
   const shownCurrentDestination =
-    currentDestination && railEntries.includes(currentDestination) ? currentDestination : null
-  const activeItem: AppRailItemId | null = shownCurrentDestination
-    ? railTopEntries.includes(shownCurrentDestination)
+    currentDestination && unsortedEntries.includes(currentDestination) ? currentDestination : null
+  const topEntryIds = new Set(
+    railTopItems.filter((item) => item.kind === 'entry').map((item) => item.id)
+  )
+  const activeItem: string | null = shownCurrentDestination
+    ? topEntryIds.has(shownCurrentDestination)
       ? shownCurrentDestination
       : 'more'
     : settingsActive
       ? 'account'
       : null
-  const [lastFocusedItem, setLastFocusedItem] = useState<AppRailItemId | null>(null)
+  const [lastFocusedItem, setLastFocusedItem] = useState<string | null>(null)
   const tabStopItem =
     lastFocusedItem && renderedItems.includes(lastFocusedItem)
       ? lastFocusedItem
@@ -194,61 +211,13 @@ export function AppRail({
         ? activeItem
         : renderedItems[0]
 
-  const renderedKey = renderedItems.join(',')
-  const renderedItemsRef = useRef(renderedItems)
-  // An owner whose recovery frame has not run yet; a change that cancels the frame must hand it to the next one.
-  const pendingRecoveryOwnerRef = useRef<AppRailItemId | null>(null)
-  useLayoutEffect(() => {
-    renderedItemsRef.current = renderedItems
+  useAppRailFocusRecovery({
+    toolbarRef,
+    transitionOwnerRef,
+    renderedItems,
+    shownDestinationsKey,
+    showBotsInAppRail
   })
-  // If the transition removed the focused button or its open menu, focus its new home: the button itself if it is
-  // still rendered, else the "…" slot (More it folded into, or Customize/More swapping forms). Connected focus stays.
-  useLayoutEffect(() => {
-    const owner = transitionOwnerRef.current ?? pendingRecoveryOwnerRef.current
-    transitionOwnerRef.current = null
-    pendingRecoveryOwnerRef.current = owner
-    if (!owner) {
-      return
-    }
-    const frame = requestAnimationFrame(() => {
-      pendingRecoveryOwnerRef.current = null
-      const active = document.activeElement
-      if (active && active !== document.body && active.isConnected) {
-        return
-      }
-      const rendered = renderedItemsRef.current
-      const home = rendered.includes(owner)
-        ? owner
-        : rendered.includes('more')
-          ? 'more'
-          : 'customize'
-      toolbarRef.current
-        ?.querySelector<HTMLElement>(`[${APP_RAIL_ITEM_ATTRIBUTE}="${home}"]`)
-        ?.focus({ preventScroll: true })
-    })
-    return () => cancelAnimationFrame(frame)
-    // The shown set is a dep so a sample taken for a change that moved nothing on the rail is consumed, not kept.
-  }, [renderedKey, shownDestinationsKey, showBotsInAppRail])
-
-  // Turning the experiment off unmounts the rail (cleanup runs before its nodes leave the DOM): if a rail button or a
-  // menu opened from one has focus, hand it to the titlebar's sidebar toggle, else blur. Other focus is untouched.
-  useLayoutEffect(() => {
-    const ownedToolbar = toolbarRef.current
-    return () => {
-      if (!ownedToolbar || railItemOwningFocus(ownedToolbar) === null) {
-        return
-      }
-      const fallback = getTitlebarSidebarToggle()
-      if (fallback) {
-        fallback.focus({ preventScroll: true })
-      } else {
-        const active = document.activeElement
-        if (active instanceof HTMLElement) {
-          active.blur()
-        }
-      }
-    }
-  }, [])
 
   const navigationLabel = t('appRail.navigationLabel', 'App navigation')
   // The toolbar inside the landmark gets its own name so screen readers don't hear "App navigation" twice.
@@ -292,43 +261,23 @@ export function AppRail({
   }))
   const openSettings = (): void => useAppStore.getState().openSettingsPage()
 
+  const allOrderKeys = unifiedItems.map((item) => item.orderKey)
+  const visibleOrderKeys = railTopItems.map((item) => item.orderKey)
+  const hasCustomToolOrder = appRailOrder.some(isAppRailToolOrderKey)
+
   const handleDragLabel = (id: string | number): string => {
     const entryId = parseAppRailDragId(id)
-    return entryId ? destinationLabel(entryId) : ''
+    if (entryId) {
+      return destinationLabel(entryId)
+    }
+    return hostedTools?.allItems.find((item) => item.id === id)?.title ?? ''
   }
 
-  const handleDragEnd = (event: DragEndEvent): boolean => {
-    const { active, over } = event
-    const activeEntry = parseAppRailDragId(active.id)
-    if (!activeEntry) {
-      return false
-    }
-    if (!over || active.id === over.id) {
-      return true
-    }
-    const overEntry = parseAppRailDragId(over.id)
-    if (!overEntry) {
-      return active.id !== APP_RAIL_BOTS_DOCK_ID
-    }
-    const state = useAppStore.getState()
-    if (active.id === APP_RAIL_BOTS_DOCK_ID && selectBotsDockedLeft(state)) {
-      state.setAppRailBotsSide('right')
-      state.setAppRailOrder(
-        placeAppRailOrder(railTopEntries, state.appRailOrder, 'bots', overEntry)
-      )
-      return true
-    }
-    const nextOrder = reorderAppRailOrder(
-      railTopEntries,
-      state.appRailOrder,
-      activeEntry,
-      overEntry
-    )
-    if (nextOrder) {
-      state.setAppRailOrder(nextOrder)
-    }
-    return true
-  }
+  const handleMoveItemStep = (orderKey: string, offset: -1 | 1): void =>
+    moveAppRailItemStep(visibleOrderKeys, hostedTools, orderKey, offset)
+
+  const handleDragEnd = (event: Parameters<typeof finishAppRailDrag>[0]): boolean =>
+    finishAppRailDrag(event, allOrderKeys, hostedTools)
 
   const handleFocus = (event: React.FocusEvent<HTMLDivElement>): void => {
     const itemId = appRailFocusedItem(event)
@@ -341,10 +290,16 @@ export function AppRail({
     <AppRailDndHost getLabel={handleDragLabel} onDragEnd={handleDragEnd}>
       <nav
         aria-label={navigationLabel}
-        data-app-rail-nav={popupSide === 'left' ? 'right' : 'left'}
+        data-app-rail-nav={railSide}
         className={`relative flex min-h-0 w-10 flex-1 shrink-0 flex-col border-worktree-sidebar-border bg-worktree-sidebar ${popupSide === 'left' ? 'border-l' : 'border-r'}`}
         style={style}
       >
+        {hostedTools ? (
+          <AppRailToolsDropOverlay
+            side={hostedTools.side}
+            empty={hostedTools.items.length === 0 && !hostedTools.hiddenActiveItem}
+          />
+        ) : null}
         {/* Why pb-1: the account button lines up with the list footer icons and its focus ring stays unclipped. */}
         <div
           ref={attachToolbar}
@@ -358,7 +313,8 @@ export function AppRail({
           <div className="flex min-h-0 w-full flex-col items-center">
             <div className="flex flex-col items-center gap-2.5">
               <AppRailDestinationItems
-                entries={railTopEntries}
+                items={railTopItems}
+                hostedTools={hostedTools}
                 destinationLabel={destinationLabel}
                 destinationActive={destinationActive}
                 listShowsWorkspaces={listShowsWorkspaces}
@@ -369,22 +325,52 @@ export function AppRail({
                 listRegionPresent={listRegionPresent}
                 tabStopItem={tabStopItem}
                 canDockBotsLeft={canDockBotsLeft}
+                hasCustomToolOrder={hasCustomToolOrder}
                 activateEntry={activateEntry}
                 onMoveBotsLeft={() => useAppStore.getState().setAppRailBotsSide('left')}
+                onMoveItemStep={handleMoveItemStep}
+                onResetToolOrder={resetAppRailToolOrder}
               />
-              {partition.more ? (
+              {hostedTools?.hiddenActiveItem && hostedTools.effectiveTab ? (
+                <TopActivityOverflowMenu
+                  items={[hostedTools.hiddenActiveItem]}
+                  activeTab={hostedTools.effectiveTab}
+                  onSelect={hostedTools.onSelect}
+                  checksStatus={hostedTools.checksStatus}
+                  arrangementItems={hostedTools.allItems}
+                  activityBarPosition="side"
+                  onChangeActivityBarPosition={(position) =>
+                    position === 'top' && hostedTools.onUseTop()
+                  }
+                  isBotPage={hostedTools.isBotPage}
+                  inAppRail
+                />
+              ) : null}
+              {hasMoreMenu ? (
                 <AppRailMoreMenu
                   tabStop={tabStopItem === 'more'}
                   customizeRows={customizeRows}
-                  destinations={foldedDestinations.map((id) => ({
-                    id,
-                    label: destinationLabel(id),
-                    icon: renderRailEntryIcon(id, 14),
-                    current: destinationActive(id),
-                    // Automations focuses its own title when opened.
-                    ownsFocusOnOpen: id === 'automations',
-                    onSelect: () => activateEntry(id)
-                  }))}
+                  destinations={foldedItems.map((item) => {
+                    if (item.kind === 'tool') {
+                      const ToolIcon = item.tool.icon
+                      return {
+                        id: item.orderKey,
+                        label: item.tool.title,
+                        icon: <ToolIcon size={14} aria-hidden />,
+                        current: hostedTools?.effectiveTab === item.tool.id,
+                        onSelect: () => hostedTools?.onSelect(item.tool.id, false)
+                      }
+                    }
+                    return {
+                      id: item.id,
+                      label: destinationLabel(item.id),
+                      icon: renderRailEntryIcon(item.id, 14),
+                      current: destinationActive(item.id),
+                      // Automations focuses its own title when opened.
+                      ownsFocusOnOpen: item.id === 'automations',
+                      onSelect: () => activateEntry(item.id)
+                    }
+                  })}
                 />
               ) : (
                 <AppRailCustomizeMenu rows={customizeRows} tabStop={tabStopItem === 'customize'} />

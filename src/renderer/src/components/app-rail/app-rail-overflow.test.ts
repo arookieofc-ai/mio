@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { partitionAppRail } from './app-rail-overflow'
+import { partitionAppRail, partitionUnifiedAppRailItems } from './app-rail-overflow'
 
 describe('partitionAppRail', () => {
   it('always keeps the "…" slot (Customize or More) and the account button, and never renders more slots than fit', () => {
@@ -34,5 +34,26 @@ describe('partitionAppRail', () => {
   it('keeps "…" as Customize when there are no destinations to fold', () => {
     expect(partitionAppRail(0, 0)).toEqual({ shownDestinations: 0, more: false })
     expect(partitionAppRail(0, 2)).toEqual({ shownDestinations: 0, more: false })
+  })
+
+  it('folds AppRail entries before docked tools while preserving unified order', () => {
+    const items = [
+      { kind: 'tool' as const, id: 'explorer' },
+      { kind: 'entry' as const, id: 'workspaces' },
+      { kind: 'entry' as const, id: 'chat' },
+      { kind: 'entry' as const, id: 'tasks' },
+      { kind: 'entry' as const, id: 'mobile' },
+      { kind: 'tool' as const, id: 'source-control' }
+    ]
+    // Capacity 6 leaves 4 top slots: fold mobile and tasks, keep Explorer at top and Source Control at bottom.
+    const result = partitionUnifiedAppRailItems(items, 6)
+    expect(result.more).toBe(true)
+    expect(result.visible.map((item) => item.id)).toEqual([
+      'explorer',
+      'workspaces',
+      'chat',
+      'source-control'
+    ])
+    expect(result.folded.map((item) => item.id)).toEqual(['tasks', 'mobile'])
   })
 })

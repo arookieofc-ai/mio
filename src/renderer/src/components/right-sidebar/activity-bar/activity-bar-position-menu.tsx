@@ -52,6 +52,12 @@ export type ActivityBarPositionMenuProps = {
   dockSide?: ActivityBarSide
   onMoveItem?: (tab: ActiveRightSidebarTab, side: ActivityBarSide) => void
   onMoveBots?: (side: ActivityBarSide) => void
+  /** Unified AppRail overrides: move across all items in the rail and reset tool placements too. */
+  canMoveUp?: boolean
+  canMoveDown?: boolean
+  onMoveStep?: (offset: -1 | 1) => void
+  onResetOrder?: () => void
+  hasCustomOrder?: boolean
 }
 
 export function ActivityBarPositionMenu({
@@ -64,7 +70,12 @@ export function ActivityBarPositionMenu({
   stripItemIds,
   dockSide,
   onMoveItem,
-  onMoveBots
+  onMoveBots,
+  canMoveUp,
+  canMoveDown,
+  onMoveStep,
+  onResetOrder,
+  hasCustomOrder = false
 }: ActivityBarPositionMenuProps): React.JSX.Element {
   const t = useTranslate()
   const hidden = useAppStore((s) => s.activityBarHidden)
@@ -79,11 +90,15 @@ export function ActivityBarPositionMenu({
   const index = strip.findIndex((item) => item.id === itemId)
   const shownIndex = shown.findIndex((item) => item.id === itemId)
   // A tab under More has no strip neighbour to move past, so its Move items are not offered.
-  const showMoves = !stripItemIds || index !== -1
+  const showMoves = Boolean(onMoveStep) || !stripItemIds || index !== -1
   const selected = items.find((item) => item.id === itemId)
   const activeTab = useAppStore((s) => s.rightSidebarEffectiveTab)
   const selectTab = useAppStore((s) => s.setRightSidebarTab)
-  const move = (offset: number): void => {
+  const move = (offset: -1 | 1): void => {
+    if (onMoveStep) {
+      onMoveStep(offset)
+      return
+    }
     const neighbour = strip[index + offset]
     if (!itemId || index === -1 || !neighbour) {
       return
@@ -104,6 +119,9 @@ export function ActivityBarPositionMenu({
       setOrder(next.order)
     }
   }
+  const moveUpDisabled = canMoveUp !== undefined ? !canMoveUp : index <= 0
+  const moveDownDisabled =
+    canMoveDown !== undefined ? !canMoveDown : index === -1 || index === strip.length - 1
   const [disabling, setDisabling] = useState(false)
   const canHide = Boolean(selected?.pluginKey && !hidden.includes(selected.id))
   return (
@@ -112,15 +130,12 @@ export function ActivityBarPositionMenu({
         <>
           {showMoves && (
             <>
-              <ContextMenuItem disabled={index <= 0} onSelect={() => move(-1)}>
+              <ContextMenuItem disabled={moveUpDisabled} onSelect={() => move(-1)}>
                 {currentPosition === 'top'
                   ? t('activityBar.moveLeft', 'Move left')
                   : t('activityBar.moveUp', 'Move up')}
               </ContextMenuItem>
-              <ContextMenuItem
-                disabled={index === -1 || index === strip.length - 1}
-                onSelect={() => move(1)}
-              >
+              <ContextMenuItem disabled={moveDownDisabled} onSelect={() => move(1)}>
                 {currentPosition === 'top'
                   ? t('activityBar.moveRight', 'Move right')
                   : t('activityBar.moveDown', 'Move down')}
@@ -157,8 +172,14 @@ export function ActivityBarPositionMenu({
           </ContextMenuItem>
         ))}
       <ContextMenuItem
-        disabled={order.length === 0 && botOrder.length === 0 && hidden.length === 0}
+        disabled={
+          !hasCustomOrder && order.length === 0 && botOrder.length === 0 && hidden.length === 0
+        }
         onSelect={() => {
+          if (onResetOrder) {
+            onResetOrder()
+            return
+          }
           setOrder([])
           setBotOrder([])
           setHidden([])
