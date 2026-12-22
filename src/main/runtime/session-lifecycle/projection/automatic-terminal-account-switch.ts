@@ -26,7 +26,11 @@ import { readAgentPaneForeground } from './agent-pane-foreground-read'
 
 type TerminalUsageRuntime = Pick<
   MioRuntimeService,
-  'agentTransitions' | 'restartAgentPaneInPlace'
+  | 'agentTransitions'
+  | 'restartAgentPaneInPlace'
+  | 'capturePaneRestartWorker'
+  | 'reconcileHydratedTerminalLimit'
+  | 'terminalLimitMayContinue'
 > &
   TerminalPromptRuntime
 
@@ -194,11 +198,24 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
         stillOwnsPane,
         verify,
         restart: async (guards) => {
+          // Captured before the stop: the pane's worker dispatch is held for the resumed agent,
+          // and its rebind verdict gates the continue prompt below.
+          const worker = runtime.capturePaneRestartWorker({
+            pty,
+            paneKey,
+            agent,
+            session
+          })
           const result = await runtime.restartAgentPaneInPlace(
             ptyId,
             { agent, providerSession: session },
             verify,
-            { ...guards, afterStop: host.afterStop }
+            {
+              ...guards,
+              afterStop: host.afterStop,
+              worker,
+              sameAccount: guards.beforeLaunch
+            }
           )
           if (!result.ok || !canContinue() || !guards.beforeContinue()) {
             return
@@ -218,6 +235,11 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
             terminal.paneKey !== paneKey ||
             terminal.worktreeId !== worktreeId
           ) {
+            return
+          }
+          // A held dispatch must rebind to the resumed agent before its continue prompt writes;
+          // a lost or late verdict means the worker never resumes there.
+          if (worker.workerBound !== undefined && !(await worker.workerBound)) {
             return
           }
           await deliverTerminalAgentLaunchPrompt({
@@ -251,6 +273,8 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
               ) {
                 throw new Error('terminal_switch_superseded')
               }
+              // The held dispatch must still be this restart's on the resumed terminal.
+              worker.assertPrompt()
             }
           })
         }
@@ -264,6 +288,12 @@ export function watchTerminalUsageLimits(host: TerminalHost): void {
       console.warn('[runtime] Could not verify a limited terminal', error)
     }
   })
+  runtime.reconcileHydratedTerminalLimit = (paneKey, worktreeId) => {
+    void limits.reconcile(paneKey, worktreeId).catch((error: unknown) => {
+      console.warn('[runtime] Could not verify a reattached limited terminal', error)
+    })
+  }
+  runtime.terminalLimitMayContinue = (paneKey) => limits.mayContinue(paneKey)
 }
 
 export function watchRuntimeTerminalUsageLimits(

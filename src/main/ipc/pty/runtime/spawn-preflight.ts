@@ -19,6 +19,7 @@ import { localPtySpawnCwd } from '../host-env/spawn-cwd'
 import { resolvePtySpawnStartupTarget } from '../host-env/spawn-startup-target'
 import { resolvePtySpawnHostEnv } from '../host-env/spawn-host-env'
 import { ptySpawnPaneFromIds, stampPtySpawnPaneEnv } from '../host-env/spawn-pane-env'
+import type { RuntimeCodexRestartEntry } from '../host-env/codex-restart-runtime'
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
   ensureJcodeRuntimeDir,
@@ -26,7 +27,8 @@ import {
 } from '../../../../shared/agent-launch/startup/jcode-runtime-dir'
 
 export async function prepareRuntimePtySpawn(
-  ctx: RuntimePtySpawnState
+  ctx: RuntimePtySpawnState,
+  codexAccountRestart?: RuntimeCodexRestartEntry
 ): Promise<PtySpawnResult | null> {
   const args = ctx.args
   if (!ctx.preAdoptedStablePane) {
@@ -170,7 +172,9 @@ export async function prepareRuntimePtySpawn(
     sessionId: ctx.sessionId,
     callerNamedSession: ctx.callerRequestedSessionId !== undefined,
     mintedSessionId: ctx.requestedSessionId === undefined,
-    resumeOnSelectedAccount: !!args.accountRestart && args.launchAgent === 'codex',
+    resumeOnSelectedAccount:
+      codexAccountRestart?.resumeOnSelectedAccount === true ||
+      (!!args.accountRestart && args.launchAgent === 'codex'),
     emptySessionIdSkipsHostEnv: true,
     // The distro may stop after the hold read: a background start's prep must not wake it (E9).
     wslPassiveRestore: args.wslUserAct !== true,

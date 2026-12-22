@@ -323,7 +323,11 @@ class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
             ? this.getWorkspaceSessionHostIdsForTab(worktreeId, tabId)
             : [this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId) ?? []].flat(),
         command,
-        (move) => rekeyMovedPaneOwners(this, move),
+        {
+          isPaneReplacing: (...args) => this.isPaneReplacing(...args),
+          pendingPaneMove: (...args) => this.pendingPaneMove(...args),
+          onPaneMoved: (move) => rekeyMovedPaneOwners(this, move)
+        },
         { ...this.layoutCommandRun(command), ...run }
       )
     // Order sleep/wake after previously accepted hook statuses.

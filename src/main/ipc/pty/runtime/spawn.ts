@@ -6,6 +6,11 @@ import { applyAgentLaunchPluginHook } from '../spawn/spawn-agent-launch-plugin-h
 import { buildRuntimePtySpawnOptions } from './spawn-options'
 import { commitRuntimePtySpawn } from './spawn-commit'
 import { createRuntimePtySpawnState, type RuntimePtySpawnArgs } from './spawn-state'
+import { ptySpawnPaneFromIds } from '../host-env/spawn-pane-env'
+import {
+  takeRuntimeCodexAccountRestart,
+  type RuntimeCodexRestartEntry
+} from '../host-env/codex-restart-runtime'
 import {
   commitRuntimeSpawnHiddenDelivery,
   markRuntimeSpawnHiddenBeforeSpawn,
@@ -20,11 +25,15 @@ export async function spawnPtyFromRuntimeController(
   const args = { ...request, sessionId: normalizePtySpawnSessionId(request.sessionId) }
   const ctx = createRuntimePtySpawnState(deps, args)
   let launchSessionOptions = args.appliedSessionOptions
+  let codexAccountRestart: RuntimeCodexRestartEntry | undefined
   const outcome = await runPtySpawn({
     state: ctx,
     prepare: async () => {
       const planned = ctx.args.command
       ctx.args = await applyAgentLaunchPluginHook(ctx.args, deps.runtime)
+      if (!ctx.args.connectionId && ctx.args.launchAgent === 'codex') {
+        codexAccountRestart = takeRuntimeCodexAccountRestart(ptySpawnPaneFromIds(ctx.args)?.paneKey)
+      }
       // A plugin's own command may not apply the planned options.
       if (ctx.args.command !== planned) {
         if (args.accountRestart) {
@@ -32,7 +41,7 @@ export async function spawnPtyFromRuntimeController(
         }
         launchSessionOptions = undefined
       }
-      await prepareRuntimePtySpawn(ctx)
+      await prepareRuntimePtySpawn(ctx, codexAccountRestart)
       await buildRuntimePtySpawnOptions(ctx)
     },
     facts: () => ({

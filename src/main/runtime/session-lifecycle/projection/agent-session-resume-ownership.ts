@@ -2,7 +2,10 @@
 
 import { findPaneSleepingRecord } from './pane-sleeping-record'
 import { hookRowPaneResumeRecord, isPaneLocalHookRow } from './hook-row-pane-resume-record'
-import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import {
+  isEquivalentPaneKey,
+  makePaneKey
+} from '../../../../shared/workspace-layout/stable-pane-id'
 import { MioRuntimeWithApplyMobileSessionTabNavigation } from './apply-mobile-session-tab-navigation'
 import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { SleepingAgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
@@ -166,9 +169,9 @@ export abstract class MioRuntimeWithAgentSessionResumeOwnership extends MioRunti
   /** The hook store names the held session in its pane, from a row since the claim. */
   private hookStoreReportsResumeHold(hold: AgentSessionResumeHold): boolean {
     // Why since the claim: the pane's earlier agent may have named the same session.
-    return (this.getAgentProviderSessionRowsForPaneFn?.(hold.paneKey) ?? []).some(
+    return this.getAgentRowsForProviderSession(hold.agent, hold.providerSession).some(
       (row) =>
-        row.paneKey === hold.paneKey &&
+        isEquivalentPaneKey(row.paneKey, hold.paneKey) &&
         agentProviderSessionsEqual(hold.agent, row.providerSession, hold.providerSession) &&
         (row.evidenceObservedAt ?? row.receivedAt) >= hold.claimedAt
     )
@@ -184,7 +187,7 @@ export abstract class MioRuntimeWithAgentSessionResumeOwnership extends MioRunti
         .filter(
           (row) =>
             !row.paneSleep &&
-            row.paneKey !== ownPaneKey &&
+            (!ownPaneKey || !isEquivalentPaneKey(row.paneKey, ownPaneKey)) &&
             agentProviderSessionsEqual(session.agent, row.providerSession, session.providerSession)
         )
         .map((row) => row.paneKey)
