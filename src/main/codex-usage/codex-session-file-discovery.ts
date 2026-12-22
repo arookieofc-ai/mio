@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 import { access, lstat, realpath, readdir, stat } from 'node:fs/promises'
+import { rolloutTwinPath } from '../codex/history/rollouts/codex-rollout-compressed-twin'
+import { isCodexSessionRolloutFileName } from '../codex/history/rollouts/codex-session-file-listing'
 import {
   getMioManagedCodexHomePath,
   getSystemCodexHomePath
@@ -47,7 +49,7 @@ async function walkJsonlFiles(
       appendDiscoveredFiles(files, await walkJsonlFiles(fullPath, progress))
       continue
     }
-    if (entry.isFile() && entry.name.endsWith('.jsonl')) {
+    if (entry.isFile() && isCodexSessionRolloutFileName(entry.name)) {
       files.push(fullPath)
     }
   }
@@ -131,9 +133,14 @@ async function dedupeCodexSessionFileAliases(
     }
   }
 
+  const uniquePaths = new Set(files)
   const seenAliases = new Set<string>()
   const uniqueFiles: string[] = []
-  for (const [index, filePath] of [...new Set(files)].sort().entries()) {
+  for (const [index, filePath] of [...uniquePaths].sort().entries()) {
+    // Prefer a plain .jsonl over its compressed .jsonl.zst sibling in the same directory.
+    if (filePath.endsWith('.jsonl.zst') && uniquePaths.has(rolloutTwinPath(filePath))) {
+      continue
+    }
     const aliasKey = await getCodexSessionFileAliasKey(filePath)
     if (excludedAliases.has(aliasKey)) {
       continue
