@@ -140,8 +140,10 @@ export function codexStructuredLaunchPart(
   return async (basis) => {
     const { record, targetAccount } = basis
     if (
-      targetAccount &&
-      (basis.remoteAgent || record.location.wslDistro !== null || !targetAccount.current())
+      (targetAccount || basis.accountFence) &&
+      (basis.remoteAgent ||
+        record.location.wslDistro !== null ||
+        (targetAccount && !targetAccount.current()))
     ) {
       throw launchAccountFencedError()
     }

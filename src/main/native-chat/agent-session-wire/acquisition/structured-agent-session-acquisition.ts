@@ -70,6 +70,12 @@ export async function acquireOwner(
     if (input.acquireSignal?.aborted) {
       throw new AgentSessionPreSpawnError(abortSignalReason(input.acquireSignal))
     }
+    if (
+      input.accountFence &&
+      (record.provider !== 'codex' || !isNativeLocalLocation(record.location))
+    ) {
+      throw launchAccountFencedError()
+    }
     const target = input.targetAccount
     if (
       target &&
@@ -90,7 +96,8 @@ export async function acquireOwner(
       ...(input.eventSink ? { events: input.eventSink } : {}),
       ...(input.acquireSignal ? { signal: input.acquireSignal } : {}),
       ...(input.startupOptions ? { startupOptions: input.startupOptions } : {}),
-      ...(input.startupAttemptId ? { attemptId: input.startupAttemptId } : {})
+      ...(input.startupAttemptId ? { attemptId: input.startupAttemptId } : {}),
+      ...(input.accountFence ? { accountFence: input.accountFence } : {})
     })
     const progress = input.onStartupAttempt?.(attempt)
     const acquired = await input.adapter.acquire({

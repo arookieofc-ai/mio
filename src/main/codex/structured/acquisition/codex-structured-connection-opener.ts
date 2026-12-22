@@ -1,3 +1,7 @@
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { assertCodexReplayAccount, codexReplayAccount } from '../launch/codex-replay-account'
+import { codexUnsentAcquireFailure } from '../../app-server/codex-startup-outcome'
+import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import {
   connectCodexChannel,
   spawnCodexAppServerConnection,
@@ -37,13 +41,23 @@ export function codexConnectionOpener(
     | 'remoteAgent'
     | 'model'
     | 'ephemeral'
-  >,
+  > & { codexHome?: string | null },
   /** The chat's start: cancelled or superseded, or its Stop aborted the signal. */
-  startup: { attempt?: { readonly cancelled: boolean }; signal?: AbortSignal | undefined } = {},
+  startup: {
+    attempt?: { readonly cancelled: boolean }
+    signal?: AbortSignal | undefined
+    accountFence?: AgentSessionAccountHome | undefined
+  } = {},
   platform: NodeJS.Platform = process.platform,
   pool: () => Pick<ReturnType<typeof sharedCodexServerPool>, 'open'> = sharedCodexServerPool
 ): CodexConnectionOpen {
   const { remoteAgent } = launch
+  const fence = startup.accountFence
+  const direct = platform === 'win32' || launch.appBoundGrants || launch.ephemeral
+  const shared = !launch.customCommand && deps.sharedServers?.() === true
+  if (fence && (remoteAgent || deps.openConnection || launch.verifyAccount || direct || shared)) {
+    throw launchAccountFencedError()
+  }
   if (remoteAgent) {
     return async (spec, handlers) => {
       const { openSshCodexChannel } = await import('../../../ssh/direct/direct-ssh-codex-channel')
@@ -61,10 +75,32 @@ export function codexConnectionOpener(
   // A chat's own app-server runs under the terminal daemon where it can, so it survives a restart.
   // Windows launches its own as always when it doesn't share, and so does a bot's chat: its grants
   // end with this app.
-  if (launch.customCommand || deps.sharedServers?.() !== true) {
-    return platform === 'win32' || launch.appBoundGrants || launch.ephemeral
-      ? spawnCodexAppServerConnection
-      : spawnRelayedCodexAppServerConnection(sessionId)
+  if (!shared) {
+    if (direct) {
+      return spawnCodexAppServerConnection
+    }
+    return async (spec, handlers) => {
+      const home = launch.codexHome ?? spec.env?.CODEX_HOME ?? null
+      const account = fence ?? (await codexReplayAccount(home, spec.cwd))
+      const guard = async () => {
+        if (fence) {
+          await assertCodexReplayAccount(fence, home, spec.cwd)
+        }
+        startup.signal?.throwIfAborted()
+        if (startup.attempt?.cancelled) {
+          throw launchAccountFencedError()
+        }
+      }
+      await guard()
+      try {
+        return await spawnRelayedCodexAppServerConnection(sessionId, {
+          beforeSpawn: guard,
+          ...(fence ? { only: 'spawn' } : {})
+        })(spec, handlers)
+      } catch (error) {
+        throw codexUnsentAcquireFailure(error, fence ? undefined : account, sessionId)
+      }
+    }
   }
   const skillRoots = codexSkillRoots({
     ...(launch.visuals ? { visualsSkillsRoot: launch.visuals.skill.skillsRoot } : {}),

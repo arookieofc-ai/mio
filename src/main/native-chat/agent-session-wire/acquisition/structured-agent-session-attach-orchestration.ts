@@ -226,6 +226,7 @@ async function runAttachUnderAbort(
       },
       ...(options.startupOptions ? { startupOptions: options.startupOptions } : {}),
       ...(options.targetAccount ? { targetAccount: options.targetAccount } : {}),
+      ...(options.accountFence ? { accountFence: options.accountFence } : {}),
       launchPermissionMode: structuredAgentSessionAttachPermission(context, options, lock),
       assertNoTerminalWriter: async (record) => {
         await lock.wait(Promise.resolve(context.deps.assertNoTerminalWriter?.(record)))
@@ -243,14 +244,14 @@ async function runAttachUnderAbort(
       onAttached: async (attached, acquisitionGeneration, owner, launched) => {
         const fence = structuredAgentSessionConversationFence(context.deps.store, sessionId)
         const current = context.sessions.get(sessionId)?.child ?? null
-        // Reattach preserves the live child’s existing sink.
+        // Reattach preserves the live child鈥檚 existing sink.
         const eventSink =
           owner === 'acquired'
             ? attemptSink
             : (context.runtimeState.currentEventSink(sessionId) ?? attemptSink)
         // A reattached kept agent is the same writer: its running turn is not old work.
         if (owner === 'acquired' && !providerRelayReattached(sessionId)) {
-          // Sweep old work before draining the new child’s buffered events.
+          // Sweep old work before draining the new child鈥檚 buffered events.
           await settleStaleStructuredAgentSessionState({
             journal: attached.journal,
             sessionId,

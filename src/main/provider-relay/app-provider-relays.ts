@@ -47,6 +47,7 @@ export { withProviderRelayRebind } from './provider-relay-kept-rebind'
 import type { ManagedProviderProcess } from '../provider-process/managed-provider-process'
 import type { ProviderProcessLaunch } from '../provider-process/provider-process-launch'
 import { providerRelayChannel, type ProviderRelayChannel } from './provider-relay-channel'
+import { dispatchPreparedRelay, preparedRelayConnection } from './provider-relay-prepared-no-write'
 import { RelayedProviderChild } from './relayed-provider-child'
 import { daemonReadsFolder, providerRelaySpawnSpec } from './provider-relay-spawn-request'
 import { ProviderRelayCarriedWork } from './provider-relay-carried-work'
@@ -268,21 +269,21 @@ export async function launchRelayedProviderProcess(
   }
   const client = await connected(await installed.current().catch(() => null))
   const spec = client ? providerRelaySpawnSpec(launch, client, installed.appVersion, relay) : null
-  if (!client || !spec || !(await daemonReadsFolder(client, spec.cwd))) {
+  if (!client || !spec) {
+    return null
+  }
+  const spawnedBy = client.getDaemonIdentity()
+  const prepared = relay.beforeSpawn ? preparedRelayConnection(client) : null
+  if (!(await daemonReadsFolder(client, spec.cwd))) {
     return null
   }
   const channel = providerRelayChannel(client)
-  let spawned: Awaited<ReturnType<ProviderRelayChannel['spawn']>>
-  // Read before the spawn: a disconnect clears it, and only it can prove the spawn's daemon gone.
-  const spawnedBy = client.getDaemonIdentity()
-  try {
-    const { chatKey, markers, keep } = relay
-    spawned = await channel.spawn(spec, chatKey, policyFor(markers), markers.agent, keep)
-  } catch {
-    // An unanswered spawn may still have started the agent; the daemon ends it once no one attaches.
-    return null
-  }
-  if (!('relayId' in spawned)) {
+  const { chatKey, markers, keep } = relay
+  const spawn = () => channel.spawn(spec, chatKey, policyFor(markers), markers.agent, keep)
+  const spawned = prepared
+    ? await dispatchPreparedRelay(installed, client, prepared, chatKey, relay.beforeSpawn, spawn)
+    : await spawn().catch(() => null)
+  if (!spawned || !('relayId' in spawned)) {
     return null
   }
   const child = relayedChild(channel, spawned.relayId, spawned.pid, relay)

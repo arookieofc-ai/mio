@@ -82,3 +82,17 @@ export function launchAccountFencedError(): AgentSessionPreSpawnError {
   fenced.name = 'LaunchAccountFenced'
   return new AgentSessionPreSpawnError(fenced, { reason: 'accountSwitchInProgress' })
 }
+
+/** Anywhere in a start failure's causes: the launch was fenced to another account. */
+export function isLaunchAccountFenced(error: unknown, depth = 0): boolean {
+  if (depth >= 6 || !(error instanceof Error)) {
+    return false
+  }
+  if (error.name === 'LaunchAccountFenced') {
+    return true
+  }
+  if (error instanceof AggregateError) {
+    return error.errors.some((inner) => isLaunchAccountFenced(inner, depth + 1))
+  }
+  return isLaunchAccountFenced(error.cause, depth + 1)
+}

@@ -1,3 +1,4 @@
+import type { ProviderRelayLaunch } from '../../provider-relay/provider-relay-launch'
 import type { ProviderProcessSpawner } from '../../provider-process/provider-process-spawn'
 import { spawnProcess } from '@mio/process-host'
 import { spawnManagedProviderProcess } from '../../provider-process/managed-provider-process'
@@ -33,13 +34,15 @@ async function connectCodexAppServer(
   spawnImpl: ProviderProcessSpawner,
   initialize: boolean,
   relayChatKey?: string,
-  external?: CodexChannelProcess
+  external?: CodexChannelProcess,
+  relayOptions?: Pick<ProviderRelayLaunch, 'beforeSpawn' | 'only'>
 ): Promise<CodexAppServerConnection> {
   const { managed, relayed, tree, requestFloor, awaitSpawn } = await openCodexProcess(
     launch,
     () => spawnManagedProviderProcess(launch, { spawnImpl, site: 'codex-app-server-teardown' }),
     relayChatKey,
-    external
+    external,
+    relayOptions
   )
   const { child } = managed
   const reattached = relayed?.reattached === true
@@ -305,10 +308,11 @@ export function spawnCodexAppServerConnection(
 
 /** One chat's own app-server, run under the terminal daemon where it can, so it outlives a restart. */
 export function spawnRelayedCodexAppServerConnection(
-  chatKey: string
+  chatKey: string,
+  options?: Pick<ProviderRelayLaunch, 'beforeSpawn' | 'only'>
 ): typeof spawnCodexAppServerConnection {
   return (launch, handlers = {}, spawnImpl = spawnProcess) =>
-    connectCodexAppServer(launch, handlers, spawnImpl, false, chatKey)
+    connectCodexAppServer(launch, handlers, spawnImpl, false, chatKey, undefined, options)
 }
 
 export function openCodexAppServerConnection(

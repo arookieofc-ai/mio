@@ -8,6 +8,7 @@ import type { StructuredAgentSessionAttachLock } from './structured-agent-sessio
 // each one a deliberate addition and keeps the orchestration testable without constructing a host.
 
 import type { AgentSessionTurnActivity } from '../../../../shared/agent-session/agent-session-wire'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionWireRefusal } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { SqlAgentSessionJournal as AgentSessionJournal } from '../../agent-session-journal/journal-sql-store'
 import type {
@@ -67,6 +68,8 @@ export type StructuredAgentSessionAttachOptions = {
   startedFor?: string
   telemetryCallerKey?: string
   startupOptions?: Readonly<Record<string, string>>
+  /** A replayed start stays on the account its first, unspawned attempt would have used. */
+  accountFence?: AgentSessionAccountHome
   /** A close, an admitted Stop or quit aborted this attach: its refusal is that abort's. */
   onAborted?: () => void
   /** The startup limit aborted this attach's acquire: it failed, nobody stopped it. */

@@ -17,6 +17,7 @@ import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-s
 import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
+import { assertCodexReplayAccount } from './codex-replay-account'
 import { CODEX_STRUCTURED_AGENT } from './codex-structured-agent-definition'
 
 export async function resolveCodexAcquisitionLaunch(
@@ -29,8 +30,12 @@ export async function resolveCodexAcquisitionLaunch(
       identity,
       spawnToken,
       ...(targetAccount ? { targetAccount } : {}),
+      ...(input.accountFence ? { accountFence: input.accountFence } : {}),
       ...(permissionMode ? { permissionMode } : {})
     })
+    if (input.accountFence) {
+      await assertCodexReplayAccount(input.accountFence, launch.codexHome, launch.cwd)
+    }
     if (targetAccount) {
       if (
         !launch.verifyAccount ||
@@ -68,12 +73,24 @@ export async function verifyStartedCodexAccount(
 }
 
 export async function prepareCodexChatAccount(
-  basis: Pick<StructuredAgentLaunchBasis, 'record' | 'targetAccount' | 'readOnly'>,
+  basis: Pick<StructuredAgentLaunchBasis, 'record' | 'targetAccount' | 'readOnly' | 'accountFence'>,
   prepare: StructuredAgentSessionRuntimeDeps['prepareLaunchAccountHome'],
   launchDirectory: string,
   resumeThreadId: string | null
 ) {
-  const { record, targetAccount } = basis
+  const { record, targetAccount, accountFence } = basis
+  if (accountFence) {
+    const home = requireLegacyAgentSessionAccountHome(accountFence)
+    if (targetAccount || !prepare) {
+      throw launchAccountFencedError()
+    }
+    await assertCodexReplayAccount(home, home.path, launchDirectory)
+    const selected = await prepare(record, launchDirectory, undefined, home)
+    if (!selected || !agentSessionAccountHomesEqual(home, selected)) {
+      throw launchAccountFencedError()
+    }
+    return { accountHome: home, verifyAccount: undefined }
+  }
   const recordHome = requireLegacyAgentSessionAccountHome(record.accountHome)
   let check: ((path: string | null) => Promise<void>) | undefined
   const selected = await prepare?.(

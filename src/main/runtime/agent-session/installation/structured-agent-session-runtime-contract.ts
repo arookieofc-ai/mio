@@ -149,7 +149,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   prepareLaunchAccountHome?: (
     record: AgentSessionRecord,
     launchDirectory: string,
-    named?: NamedCodexLaunch
+    named?: NamedCodexLaunch,
+    accountFence?: AgentSessionAccountHome
   ) => Promise<AgentSessionAccountHome | null>
 } & Pick<
     StructuredAgentSessionHostDeps,

@@ -1,6 +1,7 @@
 // Adapter-reachable contract must remain free of host and Node-only process dependencies.
 
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
   AgentSessionRecord,
   AgentSessionExecutionLocation,
@@ -29,6 +30,8 @@ export type StructuredAgentSessionStartupAttempt = {
   readonly launch: Pick<AgentSessionRecord, 'location' | 'accountHome' | 'launchDirectory'>
   /** Saved launch intent, never catalog guesses. */
   readonly options?: Readonly<Record<string, string>>
+  /** A replayed start stays on the account its first, unspawned attempt would have used. */
+  readonly accountFence?: AgentSessionAccountHome
   readonly permissionMode?: AgentChatPermissionChoice
   /** Provider events may begin before spawn returns. */
   readonly events?: StructuredAgentSessionEventSink

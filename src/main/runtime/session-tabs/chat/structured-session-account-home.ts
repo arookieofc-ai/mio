@@ -112,9 +112,17 @@ export abstract class MioRuntimeWithStructuredSessionAccountHome extends MioRunt
   async prepareStructuredAgentLaunchAccountHome(
     record: AgentSessionRecord,
     launchDirectory: string,
-    named?: NamedCodexLaunch
+    named?: NamedCodexLaunch,
+    accountFence?: AgentSessionAccountHome
   ): Promise<AgentSessionAccountHome | null> {
     const { provider, location } = record
+    if (accountFence) {
+      // The original launch has already prepared these files. Only read the current selection.
+      if (named || provider !== 'codex' || location.wslDistro !== null) {
+        throw launchAccountFencedError()
+      }
+      return this.resolveStructuredAgentLaunchAccountHome(record, 'identity')
+    }
     if (
       named &&
       (provider !== 'codex' || location.wslDistro !== null || !named.targetAccount.current())

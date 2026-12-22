@@ -19,7 +19,6 @@ import type {
 } from '../../../../shared/agent-session/agent-session-wire'
 import { agentSessionLeaseAdmitsWriter } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
   admitAttachOrRefuse,
@@ -84,6 +83,8 @@ export type AttachFlowInput = {
     attempt: StructuredAgentSessionStartupAttempt
   ) => StructuredAgentSessionStartupProgress
   startupOptions?: Readonly<Record<string, string>>
+  /** A replayed start stays on the account its first, unspawned attempt would have used. */
+  accountFence?: AgentSessionRecord['accountHome']
   launchPermissionMode?: (
     record: AgentSessionRecord
   ) => Promise<AgentChatPermissionChoice | undefined>
@@ -93,7 +94,7 @@ export type AttachFlowInput = {
     acquisitionGeneration: string | null,
     owner: AttachedOwner,
     /** The account the spawned child launched under, as far as its adapter reports one. */
-    launched: { accountHome?: AgentSessionAccountHome; accountKey?: string }
+    launched: { accountHome?: AgentSessionRecord['accountHome']; accountKey?: string }
   ) => Promise<void> | void
   /** Wait outside commits for sink drains/provider reads. */
   beforePublish?: (owner: AttachedOwner) => Promise<void>
@@ -157,7 +158,7 @@ export async function performAttach(
   ): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
     let record: AgentSessionRecord
     let acquisitionGeneration: string | null = null
-    let launched: { accountHome?: AgentSessionAccountHome; accountKey?: string } = {}
+    let launched: { accountHome?: AgentSessionRecord['accountHome']; accountKey?: string } = {}
     let owner: AttachedOwner = 'kept'
     let reservedRecord: AgentSessionRecord | null = null
     let unsupportedReservationSettlementAttempted = false
@@ -180,7 +181,8 @@ export async function performAttach(
       )
       record = reserved.record
       replayed = reserved.disposition === 'replayed'
-      if (input.targetAccount && (replayed || reserved.disposition === 'retry-reservation')) {
+      const fenced = input.targetAccount || input.accountFence
+      if (fenced && (replayed || reserved.disposition === 'retry-reservation')) {
         throw launchAccountFencedError()
       }
       // Recheck support after reservation; settle pending reservations invalidated by drift.

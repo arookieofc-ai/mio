@@ -4,6 +4,7 @@ import type { ProviderRelayWorkMarkers } from './provider-relay-agent-markers'
 /** How a chat asks the daemon for its agent: a reattach of the kept one, or a new start. */
 export type ProviderRelayLaunch = {
   chatKey: string
+  beforeSpawn?: () => Promise<void>
   markers: ProviderRelayWorkMarkers
   /** Reattach only: lines this lets through while the rest wait for `releaseOutput()`. */
   passWhileHeld?: (line: string) => boolean

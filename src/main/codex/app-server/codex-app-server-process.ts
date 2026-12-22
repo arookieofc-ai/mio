@@ -1,3 +1,4 @@
+import type { ProviderRelayLaunch } from '../../provider-relay/provider-relay-launch'
 import type { EventEmitter } from 'node:events'
 import { createClaudeChildTreeReaper } from '../../claude/child-process/claude-agent-sdk-exit-proof'
 import type { ManagedProviderProcess } from '../../provider-process/managed-provider-process'
@@ -20,7 +21,8 @@ export async function openCodexProcess(
   launch: ProviderProcessLaunch,
   spawnLocal: () => ManagedProviderProcess,
   relayChatKey?: string,
-  channel?: CodexChannelProcess
+  channel?: CodexChannelProcess,
+  relayOptions?: Pick<ProviderRelayLaunch, 'beforeSpawn' | 'only'>
 ) {
   // The SSH server owns the process tree. The channel is paused after reading its startup banner.
   if (channel) {
@@ -35,12 +37,16 @@ export async function openCodexProcess(
   let requestFloor = Number.POSITIVE_INFINITY
   const relayed = relayChatKey
     ? await launchRelayedProviderProcess(launch, {
+        ...relayOptions,
         chatKey: relayChatKey,
         markers: CODEX_RELAY_WORK_MARKERS,
         passWhileHeld: (line) => isJsonRpcAnswerAbove(line, requestFloor)
       })
     : null
   requestFloor = relayed?.child.attachResult?.maxClientRequestId ?? 0
+  if (!relayed) {
+    await relayOptions?.beforeSpawn?.()
+  }
   const managed = relayed?.managed ?? spawnLocal()
   const tree = relayed
     ? undefined
