@@ -22,6 +22,7 @@ import {
 } from '../../../../src/shared/bots/bot-folder-mirror'
 import { SectionHeader } from '../../components/list/ListGroup'
 import { CountBadge } from '../../components/feedback/CountBadge'
+import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
 import { spacing } from '../../theme/mobile-theme'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { homeListStylesSheet } from '../home-list-styles'
@@ -230,7 +231,7 @@ export function MobileHomeBotList({
         />
       ) : null}
       {card(loose, !grouped)}
-      {folders.map(({ key, name, rows }, i) => {
+      {folders.map(({ key, name, icon, color, rows }, i) => {
         const folded = folds.get(key)
         const count = folded ? rows.reduce((n, row) => n + waiting(row), 0) : 0
         const unread = folded && !count && rows.some((row) => row.unread)
@@ -246,6 +247,21 @@ export function MobileHomeBotList({
           <View key={key}>
             <SectionHeader
               title={name}
+              icon={
+                icon ? (
+                  <MobileRepoIcon repoIcon={icon} size={14} color={color} />
+                ) : color ? (
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      alignSelf: 'center',
+                      backgroundColor: color
+                    }}
+                  />
+                ) : undefined
+              }
               count={rows.length}
               first={!grouped && !loose.length && i === 0}
               expanded={!folded}

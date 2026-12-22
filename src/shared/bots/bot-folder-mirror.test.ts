@@ -31,10 +31,45 @@ it('places every row once in phone order despite stale or conflicting folder cla
     ]
   })
   const layout = {
-    folders: [{ id: 'a', name: 'Work', folded: false, keys: ['local/d'], icon: 'folder' }],
+    folders: [
+      {
+        id: 'a',
+        name: 'Work',
+        folded: false,
+        keys: ['local/d'],
+        icon: 'folder',
+        color: '#ef4444'
+      }
+    ],
     loose: ['local/e']
   }
   const sent = botFolderMirrorOf(layout)
-  expect(sent).toEqual({ folders: [{ id: 'a', name: 'Work', folded: false, keys: ['local/d'] }] })
+  expect(sent).toEqual({
+    folders: [
+      {
+        id: 'a',
+        name: 'Work',
+        folded: false,
+        keys: ['local/d'],
+        icon: { type: 'lucide', name: 'folder' },
+        color: '#ef4444'
+      }
+    ]
+  })
   expect(normalizeBotFolderMirror(sent)).toEqual(sent)
+  const decorated = normalizeBotFolderMirror({
+    folders: [
+      {
+        id: 'c',
+        name: 'Team',
+        folded: false,
+        keys: [],
+        icon: { type: 'emoji', emoji: '🎉' },
+        color: 'not-a-color'
+      }
+    ]
+  })
+  expect(decorated).toEqual({
+    folders: [{ id: 'c', name: 'Team', folded: false, keys: [], icon: { type: 'emoji', emoji: '🎉' } }]
+  })
 })
