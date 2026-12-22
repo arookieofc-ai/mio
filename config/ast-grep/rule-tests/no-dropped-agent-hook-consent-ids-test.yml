@@ -1,6 +1,8 @@
 id: no-dropped-agent-hook-consent-ids
 valid:
   - |
+    const footprint = await readLocalAgentHookFootprint({ homeDir, env })
+  - |
     export function reconcileStartupManagedAgentHooks(host: {
       getSettings: () => StartupHookSettings
     }): void {
@@ -228,7 +230,6 @@ invalid:
     }
   - |
     const droppedConsentVocabulary13 = {
-      readLocalAgentHookFootprint: 1,
       readLocalAgentHookFootprintOffMain: 1,
       readLocalProviderHookFootprint: 1,
       readLocalStatuses: 1,
