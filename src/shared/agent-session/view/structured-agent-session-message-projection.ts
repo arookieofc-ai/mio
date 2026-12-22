@@ -43,6 +43,7 @@ export type StructuredAgentSessionOptimisticMessage = {
   /** Null when this client did not make the send and nothing dates it. */
   queuedAt: number | null
   phase?: 'sending' | 'recorded' | 'unconfirmed'
+  steers?: true
   recordedCursor?: AgentJournalCursor
   /** In-memory placement captured at Send, independent of any acknowledgement. */
   afterSequence?: number

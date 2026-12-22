@@ -97,6 +97,7 @@ export function useNativeChatAsyncQuestions({
   const hidden = useSyncExternalStore(dismissals.subscribe, () => dismissals.readAsync(scopeKey))
   // Asks are tool calls and answers are sends, so a streamed reply's text revision keeps the scan.
   const structure = projectionBesideStreamedText(messages)
+  const heldSteers = useMemo(() => heldSteerQueuedCards(structure), [structure])
   const scan = useMemo(() => (settled ? scanPendingAsks(structure) : null), [structure, settled])
   const skippedThrough = skip?.skippedThrough
   const awaiting = skip?.awaiting
@@ -133,7 +134,7 @@ export function useNativeChatAsyncQuestions({
     prompt,
     answerPending: scan?.answerPending === true,
     blocking: scan?.blocking ?? null,
-    heldSteers: heldSteerQueuedCards(messages),
+    heldSteers,
     dismiss,
     ownerKey: JSON.stringify([scopeKey, viewKey])
   }
