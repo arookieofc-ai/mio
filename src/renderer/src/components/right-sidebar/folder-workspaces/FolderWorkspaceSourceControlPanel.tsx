@@ -12,6 +12,8 @@ import {
   attachedWorktreeOwnerKey
 } from './folder-workspace-attached-worktrees'
 import { resolveReviewRepository } from '@/lib/source-control/review/review-owner'
+import { BoundedMap } from '../../../../../shared/collections/bounded-map'
+import { FolderWorkspaceRepoPicker } from './folder-workspace-repo-picker'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { OverlayActivityOwner } from '@/components/ui/use-overlay-focus-scope'
@@ -36,6 +38,9 @@ import {
   FolderWorktreeSectionHeader
 } from './folder-worktree-section-header'
 const EMPTY_ENTRIES: readonly unknown[] = []
+
+// Keeps each folder workspace's picked repository across sidebar remounts.
+const selectedOwnerKeyByWorkspace = new BoundedMap<string, string>({ maxEntries: 128 })
 
 type SectionProps = {
   owner: SourceControlScope
@@ -232,6 +237,25 @@ export default function FolderWorkspaceSourceControlPanel() {
       }),
     [resolution, repos]
   )
+  const selectionScopeKey = resolution.folderWorkspace
+    ? `${executionHostId ?? ''}::${resolution.folderWorkspace.id}`
+    : null
+  const [pickedOwnerKey, setPickedOwnerKey] = useState<string | null>(() =>
+    selectionScopeKey ? (selectedOwnerKeyByWorkspace.get(selectionScopeKey) ?? null) : null
+  )
+  useEffect(() => {
+    setPickedOwnerKey(
+      selectionScopeKey ? (selectedOwnerKeyByWorkspace.get(selectionScopeKey) ?? null) : null
+    )
+  }, [selectionScopeKey])
+  const selectedOwner =
+    owners.find((owner) => attachedWorktreeOwnerKey(owner) === pickedOwnerKey) ?? owners[0]
+  const pickOwner = (ownerKey: string): void => {
+    if (selectionScopeKey) {
+      selectedOwnerKeyByWorkspace.set(selectionScopeKey, ownerKey)
+    }
+    setPickedOwnerKey(ownerKey)
+  }
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const [refreshers] = useState(() => new Set<() => void>())
   // Each section's scheduler applies the status tier, coalescing, abort and stale-result guards.
@@ -303,18 +327,32 @@ export default function FolderWorkspaceSourceControlPanel() {
           )}
         />
       ) : (
-        <div
-          ref={setScrollRoot}
-          className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2"
-        >
-          {owners.map((owner) => (
-            <WorktreeSection
-              key={attachedWorktreeOwnerKey(owner)}
-              owner={owner}
-              scrollRoot={scrollRoot}
-              refreshers={refreshers}
-            />
-          ))}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {owners.length > 1 && selectedOwner ? (
+            <FolderWorkspaceRepoPicker owners={owners} selected={selectedOwner} pick={pickOwner} />
+          ) : null}
+          <div
+            ref={setScrollRoot}
+            className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2"
+          >
+            {owners.length > 1 && selectedOwner ? (
+              <WorktreeSection
+                key={attachedWorktreeOwnerKey(selectedOwner)}
+                owner={selectedOwner}
+                scrollRoot={scrollRoot}
+                refreshers={refreshers}
+              />
+            ) : (
+              owners.map((owner) => (
+                <WorktreeSection
+                  key={attachedWorktreeOwnerKey(owner)}
+                  owner={owner}
+                  scrollRoot={scrollRoot}
+                  refreshers={refreshers}
+                />
+              ))
+            )}
+          </div>
         </div>
       )}
     </div>
