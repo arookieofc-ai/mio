@@ -15,7 +15,7 @@ import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
 type RuntimeGitPathMethod = 'stage' | 'unstage' | 'discard'
-type RuntimeGitBulkPathMethod = 'bulkStage' | 'bulkUnstage' | 'bulkDiscard'
+type RuntimeGitBulkPathMethod = 'bulkStage' | 'bulkUnstage'
 
 async function updateRuntimeGitPath(
   context: RuntimeGitContext,

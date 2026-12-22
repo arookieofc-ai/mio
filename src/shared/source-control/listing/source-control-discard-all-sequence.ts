@@ -1,4 +1,5 @@
 import type { GitStatusEntry } from '../../git/status/git-status-types'
+import { readOutermostSpecificRuntimeRpcErrorCode } from '../../remote-runtime/rpc/runtime-rpc-error-code'
 
 export type DiscardAllArea = 'staged' | 'unstaged' | 'untracked'
 
@@ -140,8 +141,15 @@ export async function runDiscardAllForArea(
         aborted: false,
         kept: []
       }
-    } catch {
-      // Older SSH relays may lack bulk discard; fall back to the established per-file calls.
+    } catch (error) {
+      // A lost reply can follow a successful discard. Retrying would erase intervening edits.
+      const missingMethod =
+        readOutermostSpecificRuntimeRpcErrorCode(error) === 'method_not_found' ||
+        (typeof error === 'object' && error !== null && 'code' in error && error.code === -32601)
+      if (!missingMethod) {
+        deps.onError?.(error)
+        return { discarded: [], failed: [...paths], aborted: false, kept: [] }
+      }
     }
   }
 

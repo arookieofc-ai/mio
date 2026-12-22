@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, mkdir, rm, symlink, writeFile, access, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
+import { runDiscardAllForArea } from '../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { bulkDiscardChanges, discardChanges } from './discard-changes'
 import { discardStagedChanges } from './discard-staged-changes'
 
@@ -140,6 +141,23 @@ describe('discardChanges symlink safety', () => {
     await discardChanges(repo, 'nested')
 
     await expect(access(nestedRepo)).rejects.toThrow()
+  })
+
+  it('preserves edits made after a bulk discard when its reply is lost', async () => {
+    const { repo } = await createRepoWithOutsideDirectory()
+    const tracked = path.join(repo, '.gitkeep')
+    await writeFile(tracked, 'discard me')
+    const result = await runDiscardAllForArea('unstaged', ['.gitkeep'], {
+      discardStaged: (paths) => discardStagedChanges(repo, paths),
+      discardOne: (file) => discardChanges(repo, file),
+      discardMany: async (paths) => {
+        await bulkDiscardChanges(repo, paths)
+        await writeFile(tracked, 'new edit')
+        throw new Error('Lost reply')
+      }
+    })
+    expect(result.failed).toEqual(['.gitkeep'])
+    expect(await readFile(tracked, 'utf8')).toBe('new edit')
   })
 
   it('never discards a linked worktree inside the checkout, only the files beside it', async () => {
