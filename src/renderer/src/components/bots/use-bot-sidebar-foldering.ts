@@ -52,15 +52,6 @@ export function useBotSidebarFoldering({
     revision.current += 1
     setFolderActionState(action)
   }, [])
-  const clearKeysSelection = useCallback(
-    (_keys: readonly string[]) => {
-      const entry = entries[0]
-      if (entry) {
-        selection(entry).onClearSelection()
-      }
-    },
-    [entries, selection]
-  )
   const revealFrame = useRef<number | null>(null)
   const revealFolder = useCallback(
     (id: string | null) => {
@@ -111,12 +102,12 @@ export function useBotSidebarFoldering({
         )
       }).then((saved) => {
         if (saved && ticket === revision.current) {
-          clearKeysSelection(keys)
+          clearSelection()
           revealFolder(folder)
         }
       })
     },
-    [clearKeysSelection, revealFolder, savedEntries, t]
+    [clearSelection, revealFolder, savedEntries, t]
   )
   const menu = useMemo(
     () => ({
@@ -143,7 +134,7 @@ export function useBotSidebarFoldering({
     selection,
     folderAction,
     setFolderAction,
-    clearKeysSelection,
+    clearSelection,
     revealFolder,
     menu,
     drag

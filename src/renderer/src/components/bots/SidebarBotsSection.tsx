@@ -104,7 +104,7 @@ export function SidebarBotsSection({
     selection,
     folderAction,
     setFolderAction,
-    clearKeysSelection,
+    clearSelection,
     revealFolder,
     menu: folderMenu,
     drag: folderDrag
@@ -376,7 +376,7 @@ export function SidebarBotsSection({
             onClose={() => setFolderAction(null)}
             onSaved={(id) => {
               if (folderAction.kind === 'new') {
-                clearKeysSelection(folderAction.keys)
+                clearSelection()
               }
               revealFolder(id)
               setFolderAction(null)
