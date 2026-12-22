@@ -9,6 +9,7 @@ import {
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { SidebarSectionsSubmenu } from '../../SidebarSectionMenus'
 
 /** A one-off note anchored to the options button; opening the menu dismisses it. */
 export type SidebarOptionsHint = {
@@ -87,6 +88,7 @@ export function SidebarOptionsPopover({
             data-workspace-board-preserve-open={preserveOpen}
           >
             {children}
+            <SidebarSectionsSubmenu />
           </DropdownMenuContent>
         ) : null}
       </DropdownMenu>

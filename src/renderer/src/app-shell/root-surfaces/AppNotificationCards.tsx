@@ -7,6 +7,8 @@ import { StarNagCard } from '../../components/star-nag/StarNagCard'
 import { WorkspaceCleanupRunCard } from '../../components/workspace-cleanup/removal/run/WorkspaceCleanupRunCard'
 import { OverlayBoundary } from './app-root-surface-boundaries'
 import { useAppStore } from '../../store/index'
+import { isPairedWebClientWindow } from '../chrome/desktop-window-chrome'
+import { SidebarSectionsIntroHost } from '../../components/sidebar/sections-intro/SidebarSectionsIntroHost'
 
 const AgentCliUpdateCard = lazy(() =>
   import('../../components/agent-cli-update/AgentCliUpdateCard').then((module) => ({
@@ -46,42 +48,49 @@ export function AppNotificationCards({
   const hasAgentCliUpdates = useAppStore((s) => s.agentCliUpdates.size > 0)
 
   return (
-    <NotificationCardStack>
-      {chatUiHereCornerCardOpen ? (
-        <Suspense fallback={null}>
-          <OverlayBoundary boundaryId="overlay.chat-ui-here-corner-card" resetKey={activeView}>
-            <ChatUiHereCornerCard onClose={onChatUiHereCornerCardClose} />
-          </OverlayBoundary>
-        </Suspense>
-      ) : null}
-      {hasAgentCliUpdates ? (
-        <Suspense fallback={null}>
-          <OverlayBoundary boundaryId="overlay.agent-cli-update-card" resetKey={activeView}>
-            <AgentCliUpdateCard />
-          </OverlayBoundary>
-        </Suspense>
-      ) : null}
-      {shouldMountUpdateCard ? (
-        <Suspense fallback={null}>
-          <OverlayBoundary boundaryId="overlay.update-card" resetKey={activeView}>
-            <UpdateCard />
-          </OverlayBoundary>
-        </Suspense>
-      ) : null}
-      <Suspense fallback={null}>
-        <OverlayBoundary boundaryId="overlay.unexpected-signout" resetKey={activeView}>
-          <UnexpectedSignoutCard />
+    <>
+      {!isPairedWebClientWindow() ? (
+        <OverlayBoundary boundaryId="overlay.sidebar-sections-intro" resetKey={activeView}>
+          <SidebarSectionsIntroHost />
         </OverlayBoundary>
-      </Suspense>
-      <OverlayBoundary boundaryId="overlay.workspace-cleanup-run" resetKey={activeView}>
-        <WorkspaceCleanupRunCard />
-      </OverlayBoundary>
-      <OverlayBoundary boundaryId="overlay.star-nag" resetKey={activeView}>
-        <StarNagCard />
-      </OverlayBoundary>
-      <OverlayBoundary boundaryId="overlay.codex-shared-settings-notice" resetKey={activeView}>
-        <CodexSharedSettingsNoticeCard />
-      </OverlayBoundary>
-    </NotificationCardStack>
+      ) : null}
+      <NotificationCardStack>
+        {chatUiHereCornerCardOpen ? (
+          <Suspense fallback={null}>
+            <OverlayBoundary boundaryId="overlay.chat-ui-here-corner-card" resetKey={activeView}>
+              <ChatUiHereCornerCard onClose={onChatUiHereCornerCardClose} />
+            </OverlayBoundary>
+          </Suspense>
+        ) : null}
+        {hasAgentCliUpdates ? (
+          <Suspense fallback={null}>
+            <OverlayBoundary boundaryId="overlay.agent-cli-update-card" resetKey={activeView}>
+              <AgentCliUpdateCard />
+            </OverlayBoundary>
+          </Suspense>
+        ) : null}
+        {shouldMountUpdateCard ? (
+          <Suspense fallback={null}>
+            <OverlayBoundary boundaryId="overlay.update-card" resetKey={activeView}>
+              <UpdateCard />
+            </OverlayBoundary>
+          </Suspense>
+        ) : null}
+        <Suspense fallback={null}>
+          <OverlayBoundary boundaryId="overlay.unexpected-signout" resetKey={activeView}>
+            <UnexpectedSignoutCard />
+          </OverlayBoundary>
+        </Suspense>
+        <OverlayBoundary boundaryId="overlay.workspace-cleanup-run" resetKey={activeView}>
+          <WorkspaceCleanupRunCard />
+        </OverlayBoundary>
+        <OverlayBoundary boundaryId="overlay.star-nag" resetKey={activeView}>
+          <StarNagCard />
+        </OverlayBoundary>
+        <OverlayBoundary boundaryId="overlay.codex-shared-settings-notice" resetKey={activeView}>
+          <CodexSharedSettingsNoticeCard />
+        </OverlayBoundary>
+      </NotificationCardStack>
+    </>
   )
 }

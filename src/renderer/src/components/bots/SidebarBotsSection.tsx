@@ -180,6 +180,7 @@ export function SidebarBotsSection({
       >
         {/* Each folded face is a button of its own above the shared fold button. */}
         <SidebarSectionHeader
+          customizeSection={standalone ? undefined : 'bots'}
           title={t('bots.section.title', 'Bots')}
           sectionId="bots"
           reorderable={reorderable}

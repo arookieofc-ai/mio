@@ -43,6 +43,7 @@ import type { ChatDeleteSettings } from '../agent-session/chat-deletion/mio-chat
 import type { MobilePairingRelaySettings } from '../remote-runtime/pairing/mobile-pairing-relay-settings'
 import type { StatusBarMemorySettings } from '../diagnostics/status-bar-memory-settings'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
+import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { UncHostGlobalSettings } from '../file-access/unc-host'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 
@@ -103,6 +104,10 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   MobilePairingRelaySettings &
   StatusBarMemorySettings &
   FloatingWorkspaceRolloutSettings & {
+    showProjectsSection?: boolean
+    showBotsSection?: boolean
+    showThreadsSection?: boolean
+    sidebarSectionsIntro?: SidebarSectionsIntro
     providerAccountOrder?: ProviderAccountOrder
     automaticAccountSwitching?: boolean
     /** Off by default: prepare context summaries while an agent works where supported. */
