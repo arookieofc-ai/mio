@@ -1,8 +1,9 @@
-// L80: emulate the PTY host's binding commit before registration in layout-owner builds; switch-off writes nothing.
+// L80: emulate the PTY host's binding commit before registration: bind-first in layout-owner builds, store.persistPtyBinding with the switch off.
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import type { RuntimePtyController } from '../lifecycle/runtime-pty-controller-contract'
 import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 import { asProfileSessionStore, storeOf } from './profile-session-store.test-fixture'
+import type { PersistPtyBindingArgs } from '../../../persistence/loading-store/terminal-bindings/pty-binding-persistence'
 import { reusedTerminalIdUnbinding } from '../../../persistence/loading-store/terminal-bindings/reused-terminal-id-unbind'
 import { layoutContainsLeafId } from '../../../../shared/workspace-layout/terminal-topology/terminal-pane-tree'
 import type { MioRuntimeService } from '../../mio-runtime'
@@ -144,7 +145,7 @@ export function registerBoundPty(
 
 export function committingSpawn<
   Args extends { worktreeId?: string; tabId?: string; leafId?: string },
-  Result extends { id: string }
+  Result extends { id: string; incarnationId?: string }
 >(
   runtime: MioRuntimeService,
   spawn: (args: Args) => Promise<Result>,
@@ -153,16 +154,35 @@ export function committingSpawn<
   return async (args) => {
     const result = await spawn(args)
     if (args.worktreeId && args.tabId && args.leafId && typeof result?.id === 'string') {
-      bindPaneFirst(
-        runtime,
-        {
-          worktreeId: args.worktreeId,
-          tabId: args.tabId,
-          leafId: args.leafId,
-          ptyId: result.id
-        },
-        hostId
-      )
+      if (MIO_LAYOUT_OWNER_IS_MAIN) {
+        bindPaneFirst(
+          runtime,
+          {
+            worktreeId: args.worktreeId,
+            tabId: args.tabId,
+            leafId: args.leafId,
+            ptyId: result.id
+          },
+          hostId
+        )
+      } else {
+        // Window-owner builds: the spawn commit persists the host binding through the store.
+        const store = storeOf(runtime) as {
+          persistPtyBinding?: (input: PersistPtyBindingArgs, hostId?: string) => Promise<boolean>
+        } | null
+        await store?.persistPtyBinding?.(
+          {
+            worktreeId: args.worktreeId,
+            tabId: args.tabId,
+            leafId: args.leafId,
+            ptyId: result.id,
+            ...(typeof result.incarnationId === 'string'
+              ? { incarnationId: result.incarnationId }
+              : {})
+          },
+          hostId
+        )
+      }
     }
     return result
   }
