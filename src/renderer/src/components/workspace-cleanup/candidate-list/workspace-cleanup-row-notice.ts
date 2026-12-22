@@ -17,6 +17,9 @@ export type WorkspaceCleanupRowNotice = {
 }
 
 function getCannotDeleteText(candidate: WorkspaceCleanupCandidate, t: Translate): string {
+  if (candidate.blockers.includes('locked-by-git')) {
+    return t('workspaceCleanup.removal.toast.reason.lockedByGit', 'Locked by Git')
+  }
   if (candidate.blockers.includes('folder-repo')) {
     return t(
       'components.workspace.cleanup.row.notGit',
