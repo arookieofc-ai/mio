@@ -16,6 +16,8 @@ import {
   MIOD_NODE_RUNTIME_MARKER_FILENAME,
   MIOD_PROVIDER_EXEC_FILENAME,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_PROCESS_QUERY_FILENAME,
+  MIOD_PROCESS_QUERY_SLOT_FILE,
   MIOD_WORKTREE_COW_CLONE_FILENAME,
   MIOD_WORKTREE_COW_CLONE_SLOT_FILE,
   MIOD_SERVER_TARGET_FILENAME,
@@ -150,7 +152,15 @@ function stageCompatTarget(outputDir, compat, basePackageDir) {
     [
       MIOD_WORKTREE_COW_CLONE_FILENAME,
       join(MIOD_PREBUILDS_DIR, compat, ...MIOD_WORKTREE_COW_CLONE_SLOT_FILE.split('/'))
-    ]
+    ],
+    ...(compat.startsWith('darwin-')
+      ? [
+          [
+            MIOD_PROCESS_QUERY_FILENAME,
+            join(MIOD_PREBUILDS_DIR, compat, ...MIOD_PROCESS_QUERY_SLOT_FILE.split('/'))
+          ]
+        ]
+      : [])
   ])
   // Why fatal: the base binary would pass every check here and fail only on a compat host.
   const gaps = findCompatAddonGaps(miodTemplateTargetFilenames(compat), slotFiles)

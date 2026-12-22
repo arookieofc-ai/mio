@@ -77,6 +77,8 @@ export function processQueryBinaryCandidates(options: ProcessQueryPathEnv = {}):
   if (argv1 && isAbsolute(argv1)) {
     addUnique(candidates, join(dirname(argv1), 'bin', PROCESS_QUERY_BINARY_NAME))
   }
+  // Bundled server slot root (bundled __dirname may not match the argv[1] slot).
+  addUnique(candidates, join(moduleDir, 'bin', PROCESS_QUERY_BINARY_NAME))
 
   // Unpackaged checkout build (native/process-query-macos/.build/darwin-<arch>/).
   const repoRoot = repoRootFromModuleDir(moduleDir)

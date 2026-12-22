@@ -110,6 +110,18 @@ if (process.platform === 'win32') {
   )
 }
 
+// Why fail loudly here: Darwin process observation spawns
+// `miod/bin/mio-process-query` from the resources bundle, and a bundle
+// without it would only surface as missing process data on macOS.
+if (process.platform === 'darwin') {
+  const processQuery = join(resourceRoot, 'miod', 'bin', 'mio-process-query')
+  if (!existsSync(processQuery)) {
+    throw new Error(
+      `Packaged Tauri runtime is missing the Darwin process-query helper: ${processQuery}`
+    )
+  }
+}
+
 const require = createRequire(import.meta.url)
 const { readPackage } = require('../../config/packaged-runtime-node-modules.cjs')
 const { copyPackagedTranscribeCpp } = require('../../config/packaged-transcribe-cpp.cjs')
