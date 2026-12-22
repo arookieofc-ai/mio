@@ -220,15 +220,16 @@ export function codexStructuredLaunchPart(
     const accountHome = selectedHome
       ? requireLegacyAgentSessionAccountHome(selectedHome)
       : recordHome
-    if (
-      resumeThreadId &&
-      selectedHome &&
-      !agentSessionAccountHomesEqual(selectedHome, record.accountHome)
-    ) {
+    const previous = record.launchedAccount?.accountHome
+    const lastHome = previous ? requireLegacyAgentSessionAccountHome(previous) : recordHome
+    const changed = !agentSessionAccountHomesEqual(accountHome, lastHome)
+    const moved = !agentSessionAccountHomesEqual(accountHome, recordHome)
+    if (!basis.readOnly && resumeThreadId && (changed || moved)) {
       await moveCodexThreadIntoAccountHome({
         threadId: resumeThreadId,
-        fromHome: recordHome.path,
-        toHome: accountHome.path
+        fromHome: changed ? lastHome.path : recordHome.path,
+        toHome: accountHome.path,
+        mode: !moved ? 'return' : !changed || !previous ? 'fill' : 'move'
       })
     }
     const linkedSkills = await basis.linkedSkills()

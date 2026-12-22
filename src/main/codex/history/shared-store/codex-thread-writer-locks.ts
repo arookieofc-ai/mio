@@ -298,17 +298,18 @@ const NO_THREAD = '-'
 
 /**
  * Holds Codex's coordination in every folder, after deleting free thread locks there as Codex does.
- * No Codex can take a thread lock while it lasts, so any thread lock file left in a folder is held,
- * or was let go since; callers check each thread's file themselves. Null when it can't be taken.
+ * No Codex can take a thread lock while it lasts. Callers can require idle threads up front
+ * or check individual files under the hold. Null when the requested hold can't be taken.
  */
 export async function holdThreadLockFolders(
   locksDirs: string[],
   /** Gets the helper's PID: killing it lets go of everything it holds. */
   onSpawn?: (pid: number) => void,
   /** Only these threads' locks are swept (all when empty), so other threads' are never tried. */
-  sweepIds: readonly string[] = []
+  sweepIds: readonly string[] = [],
+  requireIdleIds: readonly string[] = [NO_THREAD]
 ): Promise<ThreadLockFoldersHold | null> {
-  const hold = await startProbe(locksDirs, true, [NO_THREAD], onSpawn, sweepIds)
+  const hold = await startProbe(locksDirs, true, requireIdleIds, onSpawn, sweepIds)
   return hold && 'release' in hold && hold.stillHeld() ? hold : null
 }
 

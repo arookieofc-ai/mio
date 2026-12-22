@@ -3,6 +3,7 @@ import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesy
 import { openDirectory } from '../../../../shared/open-directory'
 
 export type CodexSessionBridgeIncrementalOptions = {
+  includeSymlinks?: boolean
   /** Directory entries to process before yielding back to the event loop. */
   batchSize?: number
   /** Delay after each processed batch; zero still yields on a timer turn. */
@@ -38,7 +39,10 @@ export async function* listCodexSessionRolloutFilesIncrementally(
         const childPath = join(currentDirectory, entry.name)
         if (entry.isDirectory()) {
           pendingDirectories.push(childPath)
-        } else if (entry.isFile() && isCodexSessionRolloutFileName(entry.name)) {
+        } else if (
+          (entry.isFile() || (options.includeSymlinks && entry.isSymbolicLink())) &&
+          isCodexSessionRolloutFileName(entry.name)
+        ) {
           yield childPath
         }
         entriesSinceYield += 1
