@@ -160,6 +160,7 @@ function collideWithAppRailTools(
   }
 
   const toolItems = containers.filter((container) => !isDockContainer(container.id))
+  const dock = containers.find((container) => isDockContainer(container.id))
   const pointer = args.pointerCoordinates
   if (pointer && toolItems.length > 0) {
     const first = toolItems.reduce((candidate, container) => {
@@ -179,7 +180,16 @@ function collideWithAppRailTools(
   // Item bounds win over the full-height dock. The dock remains the fallback
   // for the empty space below the list, which appends the dragged item.
   const hits = dockCollisionDetection({ ...args, droppableContainers: containers })
-  return hits.length > 0 ? hits : closestCenter({ ...args, droppableContainers: toolItems })
+  if (hits.length > 0) {
+    return hits
+  }
+  // The in-rail dock can be shorter than the App Rail because it is mounted at
+  // the tools slot. Keep the whole rail a valid drop target so a tool can be
+  // moved above the first tool or onto the destination icons.
+  if (dock) {
+    return [dock]
+  }
+  return toolItems.length > 0 ? closestCenter({ ...args, droppableContainers: toolItems }) : null
 }
 
 function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDetection {
@@ -206,19 +216,17 @@ function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDete
     // Tools rendered inside the App Rail use the same activity-bar ordering as
     // the standalone side rail. Prefer those item bounds, with the first item
     // acting as the insertion target for the whole area above the list.
-    if (vertical) {
-      const railBounds = appRailRectAtPointer(args.pointerCoordinates)
-      if (railBounds) {
-        const toolHits = collideWithAppRailTools(args, toolContainers, railBounds)
-        if (toolHits) {
-          return toolHits
-        }
-        // An empty in-rail tool dock still accepts the drop through its dock
-        // container. Keep the App Rail fallback for fixture environments where
-        // that container is not mounted.
-        if (isPointerInsideAppRailSpan(args, appRailContainers)) {
-          return closestCenter({ ...args, droppableContainers: appRailContainers })
-        }
+    const railBounds = appRailRectAtPointer(args.pointerCoordinates)
+    if (railBounds) {
+      const toolHits = collideWithAppRailTools(args, toolContainers, railBounds)
+      if (toolHits) {
+        return toolHits
+      }
+      // An empty in-rail tool dock still accepts the drop through its dock
+      // container. Keep the App Rail fallback for fixture environments where
+      // that container is not mounted.
+      if (isPointerInsideAppRailSpan(args, appRailContainers)) {
+        return collideWithAppRailEntries(args, appRailContainers)
       }
     }
     return vertical
