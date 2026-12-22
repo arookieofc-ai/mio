@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { BackendCoreHost } from './core-runtime'
 import type { MiodHandle } from '../miod/serve-startup/miod-start-contract'
 import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
@@ -172,6 +173,8 @@ export async function activateBackendRuntime(
   const { createMiodPairedEnvironmentOptions } =
     await import('../miod/host-runtime/miod-paired-environment-options')
   const pairedEnvironments = createMiodPairedEnvironmentOptions()
+  const { recoverPendingSkillTransactionsLazy } =
+    await import('../skills/transaction-state/lazy-skill-transaction-startup-recovery')
   const runtime = new MioRuntimeService(profileStore, stats, {
     legacyStructuredSessionTabIds: chatJournal.open.legacySessionTabIds,
     // Persistent signatures let restarted runtimes adopt PTYs owned before restart.
@@ -190,6 +193,10 @@ export async function activateBackendRuntime(
     ...pairedEnvironments.runtimeOptions,
     // Read current daemon ownership; failed/degraded launch cannot claim fresh PTY persistence.
     canRecoverPersistentLocalPtys: () => daemonOwnsFreshPersistentPtys(),
+    // Skill journals (install, removal, placement, delete) live under `<userData>/skill-installs`.
+    skillTransactionRecovery: recoverPendingSkillTransactionsLazy(
+      join(runtimeUserDataPath, 'skill-installs')
+    ),
     // Node hosts cannot promote into desktop windows; override the constructor’s openable default.
     getDesktopWindowStatus: () => 'blocked',
     // No renderer reveals from this model; it keeps the daemon's live window, which deeper snapshot reads ask first.

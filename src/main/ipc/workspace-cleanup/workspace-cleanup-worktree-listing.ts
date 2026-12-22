@@ -22,6 +22,8 @@ import {
   getLocalProjectWorktreeGitOptions,
   type LocalProjectWorktreeGitOptions
 } from '../../workspaces/execution-host/project-runtime-git-options'
+import { assertWslUncPathRunning } from '../../wsl/filesystem/wsl-unc-access-gate'
+import { isWslDistroNotRunningRefusal } from '../../../shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
 
 export async function listCleanupGitWorktrees(
   store: RuntimeStore,
@@ -41,6 +43,8 @@ export async function listCleanupGitWorktrees(
     return { route, gitWorktrees: [] }
   }
   const localGitOptions = getLocalProjectWorktreeGitOptions(store, repo)
+  // Scans run unasked (hourly, and on opening review): a stopped distro is refused, not listed empty (E9).
+  await assertWslUncPathRunning(repo.path, localGitOptions.wslDistro)
   return {
     route,
     localGitOptions,
@@ -64,7 +68,7 @@ export function handleRepoWorktreeListError(args: {
   if (error instanceof ExecutionHostNotDispatchableError) {
     // Routine for a runtime host, whose cleanup belongs to that environment's own server.
     console.warn('Workspace cleanup skipped a host this process does not execute', error.hostId)
-  } else {
+  } else if (!isWslDistroNotRunningRefusal(error)) {
     console.error('Workspace cleanup repo scan failed', error)
   }
   if (isRemoteWorkspaceCleanupHost(repo) && !targeted) {
