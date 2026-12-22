@@ -58,6 +58,8 @@ export async function prepareDaemonReplacement(
       }
     | undefined
   let confirmedReplacement = false
+  // Capture the incumbent before health probes; killStaleDaemon uses it for wait-only drain fences.
+  const incumbentOwner = await readDaemonPidRecordAsync(getDaemonPidPath(runtimeDir))
   const health = await checkDaemonHealth(socketPath, tokenPath)
   if (health === 'healthy') {
     const pidRecord = await readDaemonPidRecordAsync(getDaemonPidPath(runtimeDir))
@@ -228,7 +230,10 @@ export async function prepareDaemonReplacement(
 
   // Fence the incumbent by PID before launching a competing session host.
   releaseAdoptionClient()
-  const killOutcome = await killStaleDaemon(runtimeDir, socketPath, tokenPath)
+  const killOutcome = await killStaleDaemon(runtimeDir, socketPath, tokenPath, PROTOCOL_VERSION, {
+    ...(incumbentOwner ? { expectedOwner: incumbentOwner } : {}),
+    isCanceled: () => Date.now() >= recoveryDeadlineMs
+  })
   if (killOutcome.liveOwnerSurvived) {
     // Preserve an unconfirmed live owner in degraded mode; fresh PTYs use the local provider.
     console.warn(

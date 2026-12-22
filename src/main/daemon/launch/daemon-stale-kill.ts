@@ -17,6 +17,7 @@ import {
   inspectDaemonProcessIdentity,
   isNoSuchProcessError
 } from '../endpoint/identity/daemon-pid-identity'
+import { hasErrorCode } from '../endpoint/identity/daemon-process-inspection'
 import { PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 
 const KILL_WAIT_MS = 3_000
@@ -39,9 +40,23 @@ async function waitForProcessExit(pid: number, timeoutMs: number): Promise<boole
   }
 }
 
+function sameOwnerIdentity(left: ParsedDaemonPid, right: ParsedDaemonPid): boolean {
+  return (
+    left.pid === right.pid &&
+    left.startedAtMs === right.startedAtMs &&
+    left.launchNonce === right.launchNonce
+  )
+}
+
 /** Inject probe verdicts because non-socket errno differs across platforms (macOS ENOTSOCK, Linux refused). */
-export type StaleDaemonKillTestHooks = {
+export type StaleDaemonKillOptions = {
   probeEndpoint?: (socketPath: string) => Promise<SocketProbeOutcome>
+  /** Incumbent observed before its record vanished; enables wait-only exit-drain confirmation. */
+  expectedOwner?: ParsedDaemonPid
+  /** Cancellation for the drain wait; a canceled wait must not authorize a competing replacement. */
+  isCanceled?: () => boolean
+  /** Override how long a vanished-record drain wait polls (tests). */
+  exitDrainWaitMs?: number
 }
 
 export type StaleDaemonKillOutcome = {
@@ -51,14 +66,52 @@ export type StaleDaemonKillOutcome = {
   liveOwnerSurvived: boolean
 }
 
+/**
+ * Wait-only drain confirmation for a retiring owner that unlinked its record and closed its
+ * endpoint before its process exited: never signals and never unlinks, judges the owner by
+ * identity so a recycled PID cannot stall it, aborts on cancellation, and stops the moment
+ * the endpoint stops being proven dead.
+ */
+async function waitForDrainingOwnerExit(params: {
+  owner: ParsedDaemonPid
+  socketPath: string
+  tokenPath: string
+  probeEndpoint: (socketPath: string) => Promise<SocketProbeOutcome>
+  waitMs: number
+  isCanceled?: () => boolean
+}): Promise<boolean> {
+  const { owner, socketPath, tokenPath, probeEndpoint, waitMs, isCanceled } = params
+  const deadline = Date.now() + waitMs
+  for (;;) {
+    const identity = await inspectDaemonProcessIdentity(
+      owner.pid,
+      socketPath,
+      tokenPath,
+      owner.startedAtMs
+    )
+    // Only a confirmed identity mismatch (including ESRCH) proves the incumbent gone.
+    if (identity === 'mismatch') {
+      return true
+    }
+    if (isCanceled?.() || Date.now() >= deadline) {
+      return false
+    }
+    if (!endpointIsProvenDead(await probeEndpoint(socketPath))) {
+      // A rebound or inconclusive endpoint must not authorize a competing replacement.
+      return false
+    }
+    await new Promise((resolve) => setTimeout(resolve, KILL_POLL_MS))
+  }
+}
+
 export async function killStaleDaemon(
   runtimeDir: string,
   socketPath: string,
   tokenPath: string,
   protocolVersion = PROTOCOL_VERSION,
-  testHooks?: StaleDaemonKillTestHooks
+  options?: StaleDaemonKillOptions
 ): Promise<StaleDaemonKillOutcome> {
-  const probeEndpoint = testHooks?.probeEndpoint ?? probeSocketConnect
+  const probeEndpoint = options?.probeEndpoint ?? probeSocketConnect
   const pidPath = getDaemonPidPath(runtimeDir, protocolVersion)
   let killedDaemon = false
   let liveOwnerSurvived = false
@@ -69,6 +122,14 @@ export async function killStaleDaemon(
     const parsedPid = parseDaemonPidFile(await readFile(pidPath, 'utf8'))
     recordedOwner = parsedPid
     malformedRecord = parsedPid === null
+    if (
+      parsedPid &&
+      options?.expectedOwner &&
+      !sameOwnerIdentity(options.expectedOwner, parsedPid)
+    ) {
+      // The endpoint or its record rebound to a different incarnation; never signal or unlink it.
+      return { killed: false, liveOwnerSurvived: true }
+    }
     const identity = parsedPid
       ? await inspectDaemonProcessIdentity(
           parsedPid.pid,
@@ -133,7 +194,29 @@ export async function killStaleDaemon(
       // Unconfirmed exit preserves ownership to prevent a competing replacement.
       liveOwnerSurvived = liveOwnerSurvived || !exited
     }
-  } catch {
+  } catch (error) {
+    // A retiring daemon unlinks its record and closes its endpoint before its process exits.
+    if (
+      hasErrorCode(error, 'ENOENT') &&
+      options?.expectedOwner &&
+      endpointIsProvenDead(await probeEndpoint(socketPath))
+    ) {
+      const exited = await waitForDrainingOwnerExit({
+        owner: options.expectedOwner,
+        socketPath,
+        tokenPath,
+        probeEndpoint,
+        waitMs: options.exitDrainWaitMs ?? KILL_WAIT_MS,
+        isCanceled: options.isCanceled
+      })
+      if (!exited) {
+        // Still draining, canceled, or rebound: preserve instead of forking a competing daemon.
+        console.warn(
+          '[daemon] Preserved daemon whose record vanished before its exit drain finished'
+        )
+        return { killed: false, liveOwnerSurvived: true }
+      }
+    }
     // Preserve endpoint probing below when the PID record cannot be inspected.
   }
 
