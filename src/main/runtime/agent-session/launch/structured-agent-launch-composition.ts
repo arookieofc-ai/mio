@@ -1,3 +1,4 @@
+import { admittedRecord } from './structured-agent-launch-admission'
 import { directChatLaunch } from '../../../ssh/direct/direct-ssh-chat'
 import type { DirectSshAgent } from '../../../ssh/direct/direct-ssh-agent'
 // Compose shared admission, cwd, environment, visuals and child sealing; agent parts add only agent-specific inputs and never set cwd/sealed env.
@@ -10,9 +11,7 @@ import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import { isNativeLocalLocation } from '../../../../shared/execution-host/execution-host'
 import type { StructuredAgentDefinition } from '../../../native-chat/agent-session-wire/providers/structured-agent-definition'
-import { agentDrivesSession } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-provider-support'
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
 import {
   createNativeChatVisualsDelivery,
@@ -75,6 +74,7 @@ export type StructuredAgentLaunchSources = {
 export type StructuredAgentLaunchBasis = {
   remoteAgent?: DirectSshAgent
   targetAccount?: TargetAccount
+  accountFence?: AgentSessionRecord['accountHome']
   /** Exists, belongs to this agent, runs on this host, and pins what this agent drives. */
   record: AgentSessionRecord
   launchDirectory(): Promise<string>
@@ -151,42 +151,14 @@ function once<T, Args extends unknown[]>(read: (...args: Args) => T): (...args: 
   return (...args) => (result ??= { value: read(...args) }).value
 }
 
-function admittedRecord(
-  definition: StructuredAgentDefinition,
-  store: StructuredAgentLaunchSources['store'],
-  sessionId: string
-): AgentSessionRecord {
-  if (store.selectWritableRecord(sessionId).kind === 'missing') {
-    throw new Error(`no durable agent-session record for ${sessionId}`)
-  }
-  const record = store.requireWritableRecord(sessionId)
-  if (record.provider !== definition.agent) {
-    throw new Error(`session ${sessionId} is a ${record.provider} session`)
-  }
-  const { location } = record
-  // A session pinned elsewhere belongs to that host; local launch would create a second provider-session writer.
-  if (!isNativeLocalLocation(location)) {
-    throw new Error(
-      `${definition.agent} structured sessions run on the local host, not ${location.executionHostId}`
-    )
-  }
-  const agents = { definition: (agent: string) => (agent === definition.agent ? definition : null) }
-  if (!agentDrivesSession(agents, record)) {
-    const pin = definition.accountHomeVariable ?? definition.accountLocatorKind
-    throw new Error(
-      `session ${sessionId}'s account home or handles are not ${definition.agent}'s: its sessions pin ${pin} and hold ${definition.handleTransport} handles`
-    )
-  }
-  return record
-}
-
 async function composedPart<L>(
   definition: StructuredAgentDefinition,
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>,
   identity: AgentSessionJournalIdentity,
   permissionMode?: AgentChatPermissionChoice,
-  targetAccount?: TargetAccount
+  targetAccount?: TargetAccount,
+  accountFence?: AgentSessionRecord['accountHome']
 ): Promise<
   StructuredAgentLaunchPart<L> & { cwd: string; launchEnv: () => Record<string, string> }
 > {
@@ -205,6 +177,7 @@ async function composedPart<L>(
   const basis: StructuredAgentLaunchBasis = {
     record,
     ...(targetAccount ? { targetAccount } : {}),
+    ...(accountFence !== undefined ? { accountFence } : {}),
     ...(direct?.remoteAgent ? { remoteAgent: direct.remoteAgent } : {}),
     launchDirectory,
     baseEnvironment: () => environments.base(),
@@ -275,9 +248,17 @@ export function composeStructuredLaunch<L>(
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>
 ): StructuredAgentLaunchResolver<L> {
-  return async ({ identity, spawnToken, permissionMode, targetAccount }) => {
+  return async ({ identity, spawnToken, permissionMode, targetAccount, accountFence }) => {
     const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv, launchEnv } =
-      await composedPart(definition, sources, part, identity, permissionMode, targetAccount)
+      await composedPart(
+        definition,
+        sources,
+        part,
+        identity,
+        permissionMode,
+        targetAccount,
+        accountFence
+      )
     const shellEnv =
       process.platform === 'win32' && !isWslUncPath(cwd)
         ? await resolveWindowsAgentNiubashEnv(definition.agent, env, launchEnv())

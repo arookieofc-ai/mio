@@ -6,9 +6,9 @@ import {
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import {
   CLAUDE_INJECTED_CONFIG_DIR_ENV,
@@ -20,7 +20,7 @@ import { claudeProfileMissing } from './claude-profile-launch-errors'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
-import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
+import { writeClaudeProfilePointer } from './claude-profile-pointer'
 import { resolveClaudeCommand } from '../../../codex-cli/command'
 import {
   describeClaudeProfile,
@@ -129,6 +129,10 @@ export class ClaudeProfileRouter {
     return findClaudeAccount(this.args.getSettings(), accountId)
   }
 
+  savedAccounts(): readonly ClaudeManagedAccount[] {
+    return this.args.getSettings().claudeManagedAccounts
+  }
+
   systemDefaultHome(): string {
     return resolveClaudeDefaultHome(this.userHome, this.userConfigDir())
   }
@@ -161,17 +165,7 @@ export class ClaudeProfileRouter {
       return false
     }
     const home = this.routedProfile()?.home ?? ''
-    // Avoid rewriting the pointer on every launch.
-    let currentHome: string | null = null
-    try {
-      currentHome = readFileSync(this.pointerPath, 'utf8')
-    } catch {
-      currentHome = null
-    }
-    if (currentHome !== home) {
-      mkdirSync(dirname(this.pointerPath), { recursive: true, mode: 0o700 })
-      writeFileAtomically(this.pointerPath, home, { mode: 0o600 })
-    }
+    writeClaudeProfilePointer(this.pointerPath, home)
     return true
   }
 

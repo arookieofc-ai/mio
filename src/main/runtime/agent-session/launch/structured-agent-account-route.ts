@@ -1,9 +1,11 @@
+import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 
 export type StructuredLaunchRequest = {
   identity: AgentSessionJournalIdentity
   targetAccount?: TargetAccount
+  accountFence?: AgentSessionRecord['accountHome']
   /** The reservation's token, which the seal hands the child. */
   spawnToken: string
   permissionMode?: AgentChatPermissionChoice

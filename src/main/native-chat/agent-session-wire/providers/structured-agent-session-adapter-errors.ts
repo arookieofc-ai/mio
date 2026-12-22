@@ -78,7 +78,7 @@ export function launchPreparationFailure(error: unknown): AgentSessionPreSpawnEr
 
 /** The requested account changed before its launch was verified; refuse instead of falling back. */
 export function launchAccountFencedError(): AgentSessionPreSpawnError {
-  const fenced = new Error('the account changed before a named Codex start launched')
+  const fenced = new Error('the account changed before the agent launched')
   fenced.name = 'LaunchAccountFenced'
   return new AgentSessionPreSpawnError(fenced, { reason: 'accountSwitchInProgress' })
 }

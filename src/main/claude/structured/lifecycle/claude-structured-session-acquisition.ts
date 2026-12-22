@@ -1,3 +1,4 @@
+import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { AgentSessionAcquisition } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
 import { claudeLaunchPermissions } from '../permissions/claude-structured-inbound-control'
@@ -20,7 +21,10 @@ import * as startupExit from '../startup/claude-structured-session-startup-exit'
 import { readClaudeTranscriptEntryUuid } from '../../transcripts/claude-transcript-entry-uuid'
 import { claudeTurnResumePointWriter } from '../turns/claude-structured-resume-point'
 import { withAgentSessionCreatePhase } from '../../../observability/agent-session-instrumentation'
-import { resolveClaudeAcquisitionLaunch } from '../launch/claude-structured-acquisition-launch'
+import {
+  resolveClaudeAcquisitionLaunch,
+  verifyClaudeTargetAuth
+} from '../launch/claude-structured-acquisition-launch'
 import * as journal from '../journal/claude-structured-session-journal-control'
 import { isRootClaudeFrame } from '../turns/claude-turn-opening'
 import * as outcome from '../startup/claude-structured-startup-outcome'
@@ -28,18 +32,10 @@ import { claudeStartupResultError } from '../../sdk-transport/claude-stream-json
 import * as ui from './claude-structured-plugin-ui-recovery'
 import { observeClaudeRootInit } from '../permissions/claude-permission-mode-ladder'
 
-export async function acquireClaudeSession({
-  input,
-  deps,
-  sessions,
-  acquisitions,
-  exits,
-  naming,
-  callbacks
-}: Omit<
-  Parameters<typeof resolveClaudeAcquisitionLaunch>[0],
-  'previous' | 'attempt'
->): Promise<AgentSessionAcquisition> {
+export async function acquireClaudeSession(
+  args: Omit<Parameters<typeof resolveClaudeAcquisitionLaunch>[0], 'previous' | 'attempt'>
+): Promise<AgentSessionAcquisition> {
+  const { input, deps, sessions, acquisitions, exits, naming, callbacks } = args
   const sessionId = input.identity.sessionId
   const prompts = new ClaudePromptRegistry()
   const { previous, attempt } = acquisitions.start(sessionId, prompts)
@@ -170,16 +166,7 @@ export async function acquireClaudeSession({
     deliver(event, () => callbacks.emit(liveSession, input.events, event))
 
   try {
-    const launch = await resolveClaudeAcquisitionLaunch({
-      input,
-      deps,
-      sessions,
-      acquisitions,
-      exits,
-      callbacks,
-      previous,
-      attempt
-    })
+    const launch = await resolveClaudeAcquisitionLaunch({ ...args, previous, attempt })
     launched = launch
     // Granted from this final launch before the connection can deliver a request.
     const permissions = claudeLaunchPermissions({ sessionId, prompts, emit }, launch)
@@ -243,6 +230,16 @@ export async function acquireClaudeSession({
       throw childEnded ?? error
     })
     acquisitions.assertCurrent(sessionId, attempt)
+    if (input.targetAccount) {
+      await verifyClaudeTargetAuth(connection, initProof, deps.requestTimeoutMs)
+      acquisitions.assertCurrent(sessionId, attempt)
+      if (!input.targetAccount.current()) {
+        throw new AgentSessionAcquisitionRefusal(
+          'Claude account changed during startup',
+          'accountSwitchInProgress'
+        )
+      }
+    }
     if (connection.closed) {
       throw (
         childEnded ??

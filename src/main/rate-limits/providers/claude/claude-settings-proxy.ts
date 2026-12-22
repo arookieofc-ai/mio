@@ -11,26 +11,39 @@ import {
 } from '../../../../shared/network/network-proxy'
 import { claudeManagedSettingsFile } from '../../../claude/configuration/claude-managed-settings-file'
 
-const settingsEnvSchema = lazyZodSchema(() => z.object({ env: z.record(z.string(), z.unknown()) }))
+const settingsSchema = lazyZodSchema(() =>
+  z.object({
+    env: z.record(z.string(), z.unknown()).optional(),
+    apiKeyHelper: z.unknown().optional()
+  })
+)
 // Claude Code's API proxy lookup (2.1.332): first set key wins; ALL_PROXY is not read.
 const CLAUDE_PROXY_KEYS = ['https_proxy', 'HTTPS_PROXY', 'http_proxy', 'HTTP_PROXY'] as const
 const CLAUDE_PROXY_ENV_KEYS = new Set<string>([...CLAUDE_PROXY_KEYS, 'no_proxy', 'NO_PROXY'])
 
 type Env = Record<string, string | undefined>
 
-async function readSettingsEnv(path: string): Promise<Record<string, string>> {
+export type ClaudeSettingsFile = { env: Record<string, string>; apiKeyHelper?: unknown }
+
+/** The string env and apiKeyHelper of a Claude settings file; empty when missing or unreadable. */
+export async function readClaudeSettingsFile(path: string): Promise<ClaudeSettingsFile> {
   try {
-    const env = settingsEnvSchema.safeParse(
+    const settings = settingsSchema.safeParse(
       JSON.parse(stripByteOrderMark(await readFile(path, 'utf8')))
-    ).data?.env
-    return Object.fromEntries(
-      Object.entries(env ?? {}).filter(
+    ).data
+    const env = Object.fromEntries(
+      Object.entries(settings?.env ?? {}).filter(
         (entry): entry is [string, string] => typeof entry[1] === 'string'
       )
     )
+    return { env, apiKeyHelper: settings?.apiKeyHelper }
   } catch {
-    return {}
+    return { env: {} }
   }
+}
+
+async function readSettingsEnv(path: string): Promise<Record<string, string>> {
+  return (await readClaudeSettingsFile(path)).env
 }
 
 // Windows env names are case-insensitive, so a later layer's HTTPS_PROXY replaces an earlier https_proxy.

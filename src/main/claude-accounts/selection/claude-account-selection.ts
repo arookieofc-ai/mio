@@ -15,6 +15,7 @@ import type { RateLimitService } from '../../rate-limits/service/rate-limit-serv
 import { claudeStateFile, readClaudeFolderLogin } from '../sign-in/claude-account-folder'
 import { readClaudeOAuthCredentials } from '../../rate-limits/providers/claude/claude-oauth-credentials'
 import { resolveLoginShellEnvironment } from '../../startup/shell-environment/login-shell-environment'
+import { hasClaudeSecureStorageOverride } from '../runtime-auth/environment'
 import {
   savedWslClaudeAccountHome,
   wslClaudeApiHome
@@ -320,7 +321,10 @@ export class ClaudeAccountSelection {
 /** The read usage already makes for this account; an unreadable store is no answer. */
 async function accountHoldsNoLogin(home: string): Promise<boolean> {
   // Claude then keeps every login elsewhere, so an empty account folder proves nothing.
-  if ((await resolveLoginShellEnvironment()).CLAUDE_SECURESTORAGE_CONFIG_DIR !== undefined) {
+  if (
+    hasClaudeSecureStorageOverride(process.env) ||
+    hasClaudeSecureStorageOverride(await resolveLoginShellEnvironment().catch(() => null))
+  ) {
     return false
   }
   const login = await readClaudeOAuthCredentials({

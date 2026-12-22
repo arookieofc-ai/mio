@@ -4,6 +4,8 @@ import { CLAUDE_DEFAULT_SETTING_SOURCES } from '../launch/claude-discovery-optio
 import type { ClaudeSession } from '../claude-structured-session-state'
 import type { ClaudeAuthDiagnostic } from '../lifecycle/claude-structured-session-event'
 import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import { AgentSessionStartFailure } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-start-failure'
+import { providerStartupFailureFact } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
 import { readNonEmptyStringField as readClaudeFrameString } from '../../../../shared/records/as-record'
 
 export { readClaudeFrameString }
@@ -141,6 +143,42 @@ export function claudeInitializationAuthError(
         accountKind
       )
     : null
+}
+
+/** Claude sends ANTHROPIC_CUSTOM_HEADERS' Authorization or X-Api-Key line without a login. */
+export function claudeCustomHeadersCarryCredential(headers: unknown): boolean {
+  return (
+    typeof headers === 'string' &&
+    /^[ \t]*(?:authorization|x-api-key)[ \t]*:[ \t]*\S/im.test(headers)
+  )
+}
+
+/** Whether Claude sends a credential header without a login; its settings env outranks the
+ *  launch env's verdict, taken once at launch so the session keeps no credential. */
+export function claudeSendsCustomAuthHeader(
+  settings: unknown,
+  launchSendsCustomAuthHeader: boolean
+): boolean {
+  const effective = isRecord(settings) && isRecord(settings.effective) ? settings.effective : {}
+  const settingsHeaders = isRecord(effective.env)
+    ? effective.env.ANTHROPIC_CUSTOM_HEADERS
+    : undefined
+  return settingsHeaders === undefined || settingsHeaders === null
+    ? launchSendsCustomAuthHeader
+    : claudeCustomHeadersCarryCredential(settingsHeaders)
+}
+
+/** A freshly launched CLI whose keychain read timed out on a loaded host answers
+ *  `tokenSource: "none"` for an account that is signed in. The verdict words itself as the
+ *  refusal does, so a start that does not run again still ends with "isn't signed in" and Sign in. */
+export function claudeNoLoginStartFailure(
+  refusal: AgentSessionAcquisitionRefusal
+): AgentSessionStartFailure {
+  return new AgentSessionStartFailure(
+    new Error(refusal.message),
+    'safe',
+    providerStartupFailureFact(refusal)
+  )
 }
 
 export function claudeAuthDiagnostic(

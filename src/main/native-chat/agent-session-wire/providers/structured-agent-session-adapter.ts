@@ -126,6 +126,7 @@ export type StructuredAgentSessionAcquireInput = Pick<
   Partial<Omit<StructuredAgentSessionStartupAttempt, 'identity' | 'fence' | 'spawnToken'>> & {
     recordPhase?: AgentSessionCreatePhaseRecorder
     targetAccount?: TargetAccount
+    accountFence?: AgentSessionRecord['accountHome']
     /** Persist process identity before handshake so mid-start crashes leave a recoverable owner; returned process must match. */
     onSpawned?: (process: AgentSessionProcessIdentity) => Promise<void>
   }
