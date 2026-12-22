@@ -1,3 +1,4 @@
+import { PaneHeaderTitle } from './PaneHeaderTitle'
 import { TerminalPaneRecentImages } from './TerminalRecentImages'
 import { useAppStore } from '@/store'
 import type { PaneTitleOverlayRect } from './pane-title-overlay-rects'
@@ -182,29 +183,12 @@ export default function TerminalPaneHeaderOverlay({
         ) : (
           <>
             <div className="flex min-w-0 flex-1 self-stretch">
-              {title ? (
-                <button
-                  type="button"
-                  className="pane-title-text"
-                  onClick={() => onStartRename(pane.id)}
-                  aria-label={t(
-                    'auto.components.terminal.pane.TerminalPane.cc5a2dc706',
-                    'Edit pane title: {{value0}}',
-                    { value0: title }
-                  )}
-                >
-                  {title}
-                </button>
-              ) : null}
-              {paneCount > 1 && !isChromeless && (
-                <div
-                  className="pane-title-drag-handle"
-                  aria-hidden="true"
-                  onPointerDown={(event) => {
-                    onBeginPaneDrag(pane.id, event.currentTarget, event.nativeEvent)
-                  }}
-                />
-              )}
+              <PaneHeaderTitle
+                title={title}
+                paneId={pane.id}
+                onStartRename={onStartRename}
+                onBeginPaneDrag={paneCount > 1 ? onBeginPaneDrag : undefined}
+              />
               {showAlwaysOnHeaders && !(isActivePane && canShowTerminal) && chips}
             </div>
             <div className="pane-title-actions flex shrink-0 items-center">
