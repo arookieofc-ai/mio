@@ -1331,6 +1331,7 @@ fn main() {
             browser_webview::mio_browser_focus,
             browser_webview::mio_browser_guest_edit,
             browser_webview::mio_browser_set_zoom,
+            browser_webview::mio_browser_reset_pinch,
             browser_webview::mio_browser_set_handled_shortcuts,
             browser_webview::mio_browser_agent_input_begin,
             browser_webview::mio_browser_agent_input_end,

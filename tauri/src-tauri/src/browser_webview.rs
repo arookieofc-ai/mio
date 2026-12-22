@@ -2537,6 +2537,12 @@ fn browser_guest_shortcut_script() -> &'static str {
       if (!hasZoomModifier || typeof event.deltaY !== 'number' || event.deltaY === 0) {
         return;
       }
+      // A trackpad pinch counts as a whole wheel notch but moves few pixels;
+      // a notch of real Ctrl+wheel moves a quarter or more, so the pinch
+      // script owns those and the page-zoom chord must not double-apply.
+      if (Math.abs(event.deltaY) * 4 < Math.abs(event.wheelDeltaY ?? 0)) {
+        return;
+      }
       const target = guestShortcutBridge();
       if (!target || typeof target.postMessage !== 'function') {
         return;
@@ -2648,6 +2654,134 @@ fn browser_context_menu_script() -> &'static str {
       // The native navigation guard is best effort during page teardown.
     }
     originalDebug(...args);
+  };
+})();
+"#
+}
+
+fn browser_guest_pinch_script() -> &'static str {
+    r#"
+(() => {
+  if (window !== window.top || window.__mioPinchReset) return;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  const maxScale = mac ? 3 : 4;
+  const holds = new Set();
+  let scale = 1;
+  let left = 0;
+  let top = 0;
+  let settle;
+  let original;
+
+  const scrollsInside = event => event.composedPath().some(target => {
+    if (!(target instanceof HTMLElement) || target === document.scrollingElement) return false;
+    const style = getComputedStyle(target);
+    const scrollable = /^(auto|scroll|overlay)$/;
+    const canScroll = (delta, position, range, reverse) => {
+      const offset = position + (reverse ? range : 0);
+      return range > 1 && (delta < 0 ? offset > 1 : delta > 0 && offset < range - 1);
+    };
+    if ((scrollable.test(style.overflowX) || target instanceof HTMLInputElement) &&
+        canScroll(event.deltaX, target.scrollLeft, target.scrollWidth - target.clientWidth,
+          style.direction === 'rtl')) return true;
+    return scrollable.test(style.overflowY) &&
+      canScroll(event.deltaY, target.scrollTop, target.scrollHeight - target.clientHeight,
+        style.display.endsWith('flex') && style.flexDirection === 'column-reverse');
+  });
+
+  const paint = () => {
+    if (!original) return;
+    const root = document.documentElement;
+    const [originX, originY] = getComputedStyle(root).transformOrigin.split(' ').map(parseFloat);
+    const x = (scale - 1) * (originX - scrollX) - left * innerWidth;
+    const y = (scale - 1) * (originY - scrollY) - top * innerHeight;
+    const transform = 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')';
+    root.style.setProperty('transform', transform + original.matrix, 'important');
+  };
+  const reset = () => {
+    clearTimeout(settle);
+    if (!original) return;
+    document.documentElement.style.setProperty('transform', original.inline, original.priority);
+    original = undefined;
+    scale = 1;
+    left = top = 0;
+    window.removeEventListener('wheel', pan);
+    window.removeEventListener('resize', paint);
+    window.removeEventListener('scroll', paint);
+  };
+  const draw = (nextScale, nextLeft, nextTop) => {
+    if (nextScale === 1) return reset();
+    if (!original) {
+      const root = document.documentElement;
+      const matrix = getComputedStyle(root).transform;
+      original = {
+        inline: root.style.transform,
+        priority: root.style.getPropertyPriority('transform'),
+        matrix: matrix === 'none' ? '' : ' ' + matrix,
+        maxX: Math.max(0, document.scrollingElement.scrollWidth - innerWidth),
+        maxY: Math.max(0, document.scrollingElement.scrollHeight - innerHeight)
+      };
+      window.addEventListener('wheel', pan, { passive: false });
+      window.addEventListener('resize', paint);
+      window.addEventListener('scroll', paint);
+    }
+    scale = nextScale;
+    left = Math.max(0, Math.min(nextLeft, scale - 1));
+    top = Math.max(0, Math.min(nextTop, scale - 1));
+    paint();
+  };
+  const pan = event => {
+    if (!event.isTrusted || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+        !event.cancelable || scrollsInside(event)) return;
+    event.preventDefault();
+    const wantedLeft = left + event.deltaX / innerWidth;
+    const wantedTop = top + event.deltaY / innerHeight;
+    draw(scale, wantedLeft, wantedTop);
+    if (wantedTop !== top || wantedLeft !== left) {
+      scrollTo({
+        left: Math.min(original.maxX, scrollX + ((wantedLeft - left) * innerWidth) / scale),
+        top: Math.min(original.maxY, scrollY + ((wantedTop - top) * innerHeight) / scale),
+        behavior: 'instant'
+      });
+      paint();
+    }
+  };
+  window.addEventListener('wheel', event => {
+    if (!event.isTrusted || !event.ctrlKey || event.altKey || event.shiftKey ||
+        !event.cancelable || event.defaultPrevented || !event.deltaY ||
+        Math.abs(event.deltaY) * 4 >= Math.abs(event.wheelDeltaY ?? 0)) return;
+    event.preventDefault();
+    if (holds.size || !document.scrollingElement) return;
+    const next = Math.max(1, Math.min(maxScale, scale * Math.exp(-event.deltaY / 100)));
+    const ratio = next / scale;
+    draw(next, (left + event.clientX / innerWidth) * ratio - event.clientX / innerWidth,
+      (top + event.clientY / innerHeight) * ratio - event.clientY / innerHeight);
+    clearTimeout(settle);
+    if (scale > 1 && scale < 1.05) settle = setTimeout(reset, 200);
+  }, { passive: false });
+  window.addEventListener('keydown', event => {
+    if (event.isTrusted && (mac ? event.metaKey : event.ctrlKey) && !event.altKey &&
+        !event.shiftKey && event.key === '0') reset();
+  }, true);
+  window.addEventListener('pagehide', () => {
+    holds.clear();
+    reset();
+  });
+  window.__mioPinchReset = (reason, hold) => {
+    if (reason) {
+      if (hold) holds.add(reason);
+      else holds.delete(reason);
+    }
+    if (scale === 1) return true;
+    reset();
+    if (document.hidden) return true;
+    return new Promise(resolve => {
+      const finish = () => resolve(scale === 1);
+      const fallback = setTimeout(finish, 150);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(fallback);
+        finish();
+      }));
+    });
   };
 })();
 "#
@@ -3345,9 +3479,9 @@ async fn evaluate_browser_script(
     if let Some(exception) = response.get("exceptionDetails") {
         return Err(format!("browser script failed: {exception}"));
     }
+    // WebView2 returns the method payload directly, with one Runtime.RemoteObject.
     let result = response
         .get("result")
-        .and_then(|value| value.get("result"))
         .ok_or_else(|| "DevTools evaluate response did not contain a result".to_string())?;
     if let Some(description) = result
         .get("description")
@@ -3438,6 +3572,7 @@ pub async fn mio_browser_create(
         .zoom_hotkeys_enabled(false)
         .initialization_script(browser_context_menu_script())
         .initialization_script(browser_guest_shortcut_script())
+        .initialization_script(browser_guest_pinch_script())
         .initialization_script(browser_guest_link_chord_script(&link_chord_token))
         .data_store_identifier(store_identifier(partition))
         .on_navigation(move |url| {
@@ -4250,6 +4385,36 @@ pub fn mio_browser_set_zoom(
         .map_err(|error| error.to_string())
 }
 
+async fn reset_browser_pinch(
+    webview: &tauri::Webview<tauri::Wry>,
+    command: &'static str,
+) -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        let value = evaluate_browser_script(webview.clone(), command.to_string(), true).await?;
+        Ok(value.as_bool().unwrap_or(false))
+    }
+    #[cfg(not(windows))]
+    {
+        webview.eval(command).map_err(|error| error.to_string())?;
+        Ok(true)
+    }
+}
+
+const RESET_PINCH: &str = "window.__mioPinchReset?.() ?? true";
+const RELEASE_SCREENCAST: &str = "window.__mioPinchReset?.('screencast', false)";
+const RELEASE_GRAB: &str = "window.__mioPinchReset?.('grab', false)";
+
+#[tauri::command]
+pub async fn mio_browser_reset_pinch(
+    app: AppHandle,
+    state: State<'_, BrowserWebviewState>,
+    args: BrowserPageIdArgs,
+) -> Result<bool, String> {
+    let webview = child_webview(&app, &state, &args.browser_page_id)?;
+    reset_browser_pinch(&webview, RESET_PINCH).await
+}
+
 // Why: Input.dispatchKeyEvent returns before the page handles the key; the
 // grace covers that lag so an agent chord never leaks into app shortcuts.
 const AGENT_INPUT_GRACE_MS: u64 = 500;
@@ -4473,7 +4638,19 @@ pub async fn mio_browser_cdp(
     };
     let webview = child_webview(&app, &state, &args.browser_page_id)?;
     let _input = AgentMouseInput::begin(state, args.browser_page_id, &args.method)?;
-    call_browser_devtools_protocol(webview, &args.method, params).await
+    let starting = args.method == "Page.startScreencast";
+    if starting {
+        reset_browser_pinch(&webview, "window.__mioPinchReset?.('screencast', true)").await?;
+    } else if args.method == "Page.captureScreenshot" {
+        reset_browser_pinch(&webview, RESET_PINCH).await?;
+    }
+    let result = call_browser_devtools_protocol(webview.clone(), &args.method, params).await;
+    if args.method == "Page.stopScreencast"
+        || (starting && !matches!(&result, Ok(response) if response.get("error").is_none()))
+    {
+        let _ = webview.eval(RELEASE_SCREENCAST);
+    }
+    result
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -4624,9 +4801,17 @@ pub async fn mio_browser_set_grab_mode(
             active_ops.remove(&args.browser_page_id);
         }
     }
-    match evaluate_browser_script(webview, args.script, false).await {
+    if args.enabled {
+        reset_browser_pinch(&webview, "window.__mioPinchReset?.('grab', true)").await?;
+    } else {
+        let _ = webview.eval(RELEASE_GRAB);
+    }
+    match evaluate_browser_script(webview.clone(), args.script, false).await {
         Ok(_) => Ok(serde_json::json!({ "ok": true })),
-        Err(_) => Ok(grab_error_result(None, "injection-failed")),
+        Err(_) => {
+            let _ = webview.eval(RELEASE_GRAB);
+            Ok(grab_error_result(None, "injection-failed"))
+        }
     }
 }
 
@@ -4719,6 +4904,7 @@ pub async fn mio_browser_capture_selection_screenshot(
     validate_grab_script(&args.restore_script)?;
     let (x, y, width, height) = safe_grab_rect(&args.rect)?;
     let webview = child_webview(&app, &state, &args.browser_page_id)?;
+    reset_browser_pinch(&webview, RESET_PINCH).await?;
     let _ = evaluate_browser_script(webview.clone(), args.hide_script, false).await;
     let capture = call_browser_devtools_protocol(
         webview.clone(),
