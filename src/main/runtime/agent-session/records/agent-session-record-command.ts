@@ -42,6 +42,11 @@ import {
   setAgentSessionRecordUserName,
   type AgentSessionUserNameWrite
 } from './agent-session-record-conversation-name'
+import {
+  applyAccountMove,
+  reconcileAccountMove,
+  type AccountMoveCommand
+} from './agent-session-account-move'
 
 type WithoutRecord<F extends (...args: never[]) => unknown> = Omit<Parameters<F>[0], 'record'>
 
@@ -52,6 +57,7 @@ import {
 
 export type AgentSessionRecordCommand =
   | AgentSessionProviderSwitchCommand
+  | AccountMoveCommand
   | { kind: 'name'; name: string | null; now: number }
   | { kind: 'user-name'; name: string; write: AgentSessionUserNameWrite; now: number }
   | {
@@ -148,6 +154,9 @@ export function applyAgentSessionRecordCommand(
     case 'process':
       next = commitAgentSessionProcessIdentity({ ...command.args, record })
       break
+    case 'account-move':
+      next = applyAccountMove(record, command)
+      break
     case 'prove': {
       const { launchedAccount: _previous, ...proved } = withAcquiredAgentSessionAccount(
         proveAgentSessionOwner({
@@ -163,6 +172,7 @@ export function applyAgentSessionRecordCommand(
         record,
         command.args.movedAccountHome
       )
+      next = reconcileAccountMove(record, next, command.args.reattached === true)
       break
     }
     case 'evict':

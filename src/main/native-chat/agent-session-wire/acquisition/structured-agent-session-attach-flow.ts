@@ -1,5 +1,7 @@
 import { readForkMarker, withForkMarker } from '../publication/history/agent-session-fork-marker'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { launchAccountFencedError } from '../providers/structured-agent-session-adapter-errors'
+import type { TargetAccount } from '../../../runtime/agent-session/launch/structured-agent-account-route'
 import {
   settlePostAcquisitionAttachFailure,
   settleUnsupportedReservation
@@ -76,6 +78,7 @@ export type AttachFlowInput = {
   /** Transient catalog used to validate new-chat choices. */
   models?: Parameters<typeof reserveRequestFor>[0]['models']
   startupAttemptId?: string
+  targetAccount?: TargetAccount
   /** Mint before acquisition so spawn callbacks identify the same registered attempt. */
   onStartupAttempt?: (
     attempt: StructuredAgentSessionStartupAttempt
@@ -177,6 +180,9 @@ export async function performAttach(
       )
       record = reserved.record
       replayed = reserved.disposition === 'replayed'
+      if (input.targetAccount && (replayed || reserved.disposition === 'retry-reservation')) {
+        throw launchAccountFencedError()
+      }
       // Recheck support after reservation; settle pending reservations invalidated by drift.
       reservedRecord = record
       if (!supported(record)) {

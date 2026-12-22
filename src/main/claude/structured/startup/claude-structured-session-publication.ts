@@ -26,6 +26,8 @@ import type { ClaudeStructuredLaunch } from '../launch/claude-structured-launch-
 import type { ClaudeAcquisitionLaunch } from '../launch/claude-structured-acquisition-launch'
 import type { ClaudeNamingGeneration } from '../../conversation-naming/claude-naming-generation'
 import { readClaudeStartupFacts } from './claude-structured-session-startup'
+import { checkClaudeTarget } from '../launch/claude-launch-account'
+import type { ClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-router'
 
 function claudeSessionInitialization(input: {
   launch: ClaudeStructuredLaunch
@@ -90,6 +92,8 @@ export function createClaudeSessionPublication(input: {
   connection: ClaudeSession['connection']
   launch: ClaudeAcquisitionLaunch
   request: StructuredAgentSessionAcquireInput
+  router: ClaudeProfileRouter | undefined
+  isCurrent: () => boolean
   deps: ClaudeStructuredSessionAdapterDeps
   leafUuid: string | null
   prompts: ClaudePromptRegistry
@@ -103,6 +107,17 @@ export function createClaudeSessionPublication(input: {
   >
 }): { acquisition: AgentSessionAcquisition; session: ClaudeSession } {
   const acquisitionGeneration = mintClaudeAcquisitionGeneration(input.deps)
+  const target = input.request.targetAccount
+  const verifyTargetAccount = async () => {
+    const recipe = input.launch.accountRecipe
+    if (!target || !recipe || recipe.home !== input.launch.claudeConfigDir) {
+      throw new Error('Claude launch home changed')
+    }
+    await checkClaudeTarget(target, input.router, recipe)
+    if (!input.isCurrent()) {
+      throw new Error('Claude session ended during account verification')
+    }
+  }
   const linkId = input.deps.mintLinkId?.()
   const link = claudeProviderHandleLink({
     sessionId: input.launch.providerSessionId,
@@ -117,6 +132,8 @@ export function createClaudeSessionPublication(input: {
     acquisition: {
       process: input.process,
       acquisitionGeneration,
+      ...(target ? { verifyTargetAccount } : {}),
+      ...(target?.accountId ? { accountKey: target.accountId } : {}),
       ...(input.launch.accountRecipe ? { accountRecipe: input.launch.accountRecipe } : {}),
       accountHome: agentSessionAccountHome(CLAUDE_STRUCTURED_AGENT, input.launch.claudeConfigDir),
       ...(keptClaudeAgentRelay(input.connection) ? { reattached: true as const } : {})

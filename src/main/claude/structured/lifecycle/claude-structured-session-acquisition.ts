@@ -1,6 +1,7 @@
 import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { AgentSessionAcquisition } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
+import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { claudeLaunchPermissions } from '../permissions/claude-structured-inbound-control'
 import * as replay from '../turns/claude-replay-turn-resolution'
 import { claudeFrameSendFacts } from '../turns/claude-command-lifecycle'
@@ -13,8 +14,8 @@ import { ClaudePromptRegistry } from '../permissions/claude-prompt-registry'
 import { adoptClaudeStructuredSpawnOptions } from '../launch/claude-structured-spawn-options'
 import { observeClaudeFrameModels } from '../turns/claude-structured-execution-observations'
 import { observeClaudeFastModeFacts } from '../launch/claude-structured-session-options'
-import { reportClaudeOptions } from '../startup/claude-structured-session-publication'
 import * as publication from '../startup/claude-structured-session-publication'
+import { reportClaudeOptions } from '../startup/claude-structured-session-publication'
 import type * as sessionState from '../claude-structured-session-state'
 import { resolveClaudeAcquisitionError } from './claude-structured-session-close'
 import * as startupExit from '../startup/claude-structured-session-startup-exit'
@@ -166,6 +167,7 @@ export async function acquireClaudeSession(
     deliver(event, () => callbacks.emit(liveSession, input.events, event))
 
   try {
+    const router = input.targetAccount ? getClaudeProfileRouter() : undefined
     const launch = await resolveClaudeAcquisitionLaunch({ ...args, previous, attempt })
     launched = launch
     // Granted from this final launch before the connection can deliver a request.
@@ -250,6 +252,8 @@ export async function acquireClaudeSession(
       connection,
       launch,
       request: input,
+      router,
+      isCurrent: () => sessions.get(sessionId) === liveSession && !childEnded,
       deps,
       leafUuid: observedLeafUuid,
       prompts,

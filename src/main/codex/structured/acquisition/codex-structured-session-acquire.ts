@@ -1,9 +1,5 @@
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
 import { codexLaunchedAccountHome } from '../launch/codex-structured-launch-resolution'
-import {
-  CODEX_STRUCTURED_HANDLE_NAMESPACE,
-  isAgentSessionProviderHandleInNamespace
-} from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type {
   AgentSessionAcquisition,
   StructuredAgentSessionAcquireInput
@@ -22,7 +18,7 @@ import { CodexSubagentExecutions } from '../background-work/codex-subagent-execu
 import { createCodexDispatchEchoes } from '../turns/codex-structured-dispatch-echo'
 import { createCodexSessionJournalTranslator } from '../session-lifecycle/codex-structured-session-journal'
 import { codexConnectionOpener, opensSharedCodexServer } from './codex-structured-connection-opener'
-import { codexSpawnedProcessIdentity } from './codex-structured-owner-identity'
+import { codexProvenThreadId, codexSpawnedProcessIdentity } from './codex-structured-owner-identity'
 import {
   closeCodexPublishedSession,
   handleCodexSessionExit
@@ -67,12 +63,7 @@ export async function acquireCodexStructuredSession(input: {
   const { previousAttempt, attempt } = acquisitions.start(sessionId)
   const acquisition = attempt.window
   let unbindReadingControl: (() => void) | undefined
-  const provenHandle = acquireInput.identity.providerHandle
-  let primaryThreadId =
-    provenHandle &&
-    isAgentSessionProviderHandleInNamespace(provenHandle, CODEX_STRUCTURED_HANDLE_NAMESPACE)
-      ? provenHandle.nativeId
-      : null
+  let primaryThreadId = codexProvenThreadId(acquireInput.identity)
   const subagentExecutions = new CodexSubagentExecutions()
   const dispatchEchoes = createCodexDispatchEchoes(
     () => deps.onHeldSendsChanged?.({ sessionId }),
@@ -281,6 +272,16 @@ export async function acquireCodexStructuredSession(input: {
       process,
       acquisitionGeneration,
       ...codexLaunchedAccountHome(launch),
+      ...(target && launch.verifyAccount
+        ? {
+            verifyTargetAccount: async () => {
+              acquisitions.assertCurrent(sessionId, attempt)
+              await verifyStartedCodexAccount(launch, account)
+              acquisitions.assertCurrent(sessionId, attempt)
+              assertCodexConnectionOpen(connection, sessionId)
+            }
+          }
+        : {}),
       ...(target?.accountId ? { accountKey: target.accountId } : {})
     }
   } catch (error) {
