@@ -1,3 +1,4 @@
+import type * as HistoryLinks from './codex-account-history-links'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { basename, dirname, join } from 'node:path'
 import { withSpan } from '../../../observability/tracer'
@@ -11,7 +12,7 @@ import {
   isCodexAccountHistoryWorkStopping,
   requestHostCodexIndexHeal
 } from './codex-account-history-index'
-import { shareCodexAccountHistory, unshareCodexAccountHistory } from './codex-account-history-links'
+
 import {
   CodexHistoryImportRunner,
   type CodexHistoryImportSettings
@@ -24,6 +25,12 @@ import {
   type CodexHistoryMoveOutcome
 } from '../../../telemetry/codex-history-move-telemetry'
 import { isLinkedDirectory } from '../../../filesystem/merged-directory-link'
+
+type PassOptions = {
+  forLaunch?: boolean
+  stillWanted?: () => boolean
+  beforePass?: () => Promise<void>
+}
 
 const BUSY_RETRY_MS = 5 * 60_000
 // Retries start outside any pass's trace, so each is its own trace instead of nesting forever.
@@ -104,12 +111,18 @@ export class CodexAccountHistoryPasses {
         }
       }),
     waitForLaunches: () => this.requests.whenNoLaunchWaiting('host'),
-    requestIndexHeal: () =>
-      requestHostCodexIndexHeal(INDEX_PENDING_DIR(), getSystemCodexHomePath(), this.passProgress),
-    imported: () => {
-      requestHostCodexIndexHeal(INDEX_PENDING_DIR(), getSystemCodexHomePath(), this.passProgress)
-    }
+    requestIndexHeal: () => this.requestIndexHeal(),
+    imported: () => this.requestIndexHeal()
   })
+  private requestIndexHeal(): void {
+    requestHostCodexIndexHeal(INDEX_PENDING_DIR(), getSystemCodexHomePath(), this.passProgress)
+  }
+
+  isPreparedForLaunch(accountHome: string, shared: boolean): boolean {
+    const key = normalizeRuntimePathForComparison(accountHome)
+    return this.settledThisRun.get(key) === shared && !this.requests.has(key)
+  }
+
   private startedPasses = 0
   private readonly passProgress = {
     isPaused: (): boolean => this.activePasses > 0,
@@ -117,11 +130,7 @@ export class CodexAccountHistoryPasses {
   }
 
   /** `forLaunch`: a launch waits on it, so it goes ahead of queued background passes. */
-  run(
-    accountHome: string,
-    shared: boolean,
-    options: { forLaunch?: boolean; stillWanted?: () => boolean } = {}
-  ): Promise<void> {
+  run(accountHome: string, shared: boolean, options: PassOptions = {}): Promise<void> {
     const key = normalizeRuntimePathForComparison(accountHome)
     if (shared && this.busyRetries.has(key) && !this.requests.has(key)) {
       // Found busy and nothing queued for it: its retry looks again within five minutes. A launch
@@ -131,7 +140,7 @@ export class CodexAccountHistoryPasses {
     // A launch's own pass goes ahead of background ones, never behind a queued one.
     return this.requests.request(
       { queue: 'host', home: key, shared, forLaunch: options.forLaunch ?? false },
-      async () => {
+      async (beforePass) => {
         if (options.stillWanted && !options.stillWanted()) {
           return
         }
@@ -142,24 +151,20 @@ export class CodexAccountHistoryPasses {
         if (this.settledThisRun.get(key) === shared) {
           // Moves are done; only index work a stopped or failed heal left behind is retried.
           if (hasIncompleteHostCodexIndexHeal(INDEX_PENDING_DIR())) {
-            requestHostCodexIndexHeal(
-              INDEX_PENDING_DIR(),
-              getSystemCodexHomePath(),
-              this.passProgress
-            )
+            this.requestIndexHeal()
           }
           return
         }
         this.activePasses += 1
         this.startedPasses += 1
         try {
-          await this.runPass(key, accountHome, shared, options.forLaunch === true)
+          await this.runPass(key, accountHome, shared, { ...options, beforePass })
         } finally {
           this.activePasses -= 1
+          this.requestIndexHeal()
         }
-        // Index once no pass is moving files.
-        requestHostCodexIndexHeal(INDEX_PENDING_DIR(), getSystemCodexHomePath(), this.passProgress)
-      }
+      },
+      options.beforePass
     )
   }
 
@@ -202,13 +207,17 @@ export class CodexAccountHistoryPasses {
     key: string,
     accountHome: string,
     shared: boolean,
-    forLaunch: boolean
+    options: PassOptions
   ): Promise<void> {
+    const links = options.beforePass ? await import('./codex-account-history-links') : undefined
+    if (options.beforePass) {
+      await options.beforePass()
+    }
     this.settledThisRun.delete(key)
     // Recorded in the trace log, so a home that never moves shows why.
     const outcome = await withSpan('codex-account-history.pass', async (span) => {
       span.setAttribute('account', basename(dirname(accountHome)))
-      const result = await this.passOutcome(key, accountHome, shared)
+      const result = await this.passOutcome(key, accountHome, shared, links)
       span.setAttribute('outcome', result)
       return result
     })
@@ -217,7 +226,7 @@ export class CodexAccountHistoryPasses {
       this.moveReport.record(key, moveOutcome)
       // A retry, or a home a later launch added, can complete the listing; a launch's own pass
       // leaves it to the census that follows.
-      if (!forLaunch) {
+      if (!options.forLaunch) {
         void this.reportUnlessPending(key)
       }
     } else {
@@ -232,7 +241,12 @@ export class CodexAccountHistoryPasses {
     return pending ? Promise.resolve() : this.moveReport.report(this.censusHomes)
   }
 
-  private async passOutcome(key: string, accountHome: string, shared: boolean): Promise<string> {
+  private async passOutcome(
+    key: string,
+    accountHome: string,
+    shared: boolean,
+    links?: typeof HistoryLinks
+  ): Promise<string> {
     const storeHome = getSystemCodexHomePath()
     const onWarning = (error: unknown): void => {
       console.warn('[codex-account-history] Account history was not fully shared:', error)
@@ -242,12 +256,17 @@ export class CodexAccountHistoryPasses {
     try {
       if (!shared) {
         this.lockFolderFailedAt.delete(key)
-        if (await unshareCodexAccountHistory({ accountHome, storeHome, onWarning })) {
+        if (
+          await (
+            links ?? (await import('./codex-account-history-unshare'))
+          ).unshareCodexAccountHistory({ accountHome, storeHome, onWarning })
+        ) {
           this.settledThisRun.set(key, false)
           return 'unshared'
         }
         return 'incomplete'
       }
+      const { shareCodexAccountHistory } = links ?? (await import('./codex-account-history-links'))
       const result = await shareCodexAccountHistory({
         accountHome,
         storeHome,

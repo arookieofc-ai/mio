@@ -62,6 +62,11 @@ export abstract class CodexRuntimeHomeState {
   protected abstract resolveSelfContainedManagedHome(
     account: CodexManagedAccount
   ): CodexSelfContainedManagedHomeResolution
+  protected resolveSelfContainedManagedHomeAsync(
+    account: CodexManagedAccount
+  ): Promise<CodexSelfContainedManagedHomeResolution> {
+    return Promise.resolve(this.resolveSelfContainedManagedHome(account))
+  }
   protected abstract getTrustedSelfContainedManagedHomePath(
     account: CodexManagedAccount
   ): string | null

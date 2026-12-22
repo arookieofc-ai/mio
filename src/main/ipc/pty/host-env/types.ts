@@ -38,6 +38,9 @@ export type BuildPtyHostEnvOptions = {
 }
 
 export type CodexHomeLaunchContext = {
+  assertHome?: (home: string | null) => void | Promise<void>
+  reusePreparedLaunch?: boolean
+  pollWindowsSandboxMarker?: boolean
   unavailableManagedHomePath?: string
   launchesCodex?: boolean
 }
