@@ -372,9 +372,14 @@ export function useChecksPanelCheckAndReviewActions(model: ChecksPanelCheckAndRe
     [activeWorktreeId]
   )
 
-  const { handleUnlinkReview, handleLinkAnotherReview, handleLinkSuppressedPullRequest } =
-    useChecksPanelReviewLinkActions(model, refreshLinkedGitHubPullRequest)
+  const {
+    canUnlinkReview,
+    handleUnlinkReview,
+    handleLinkAnotherReview,
+    handleLinkSuppressedPullRequest
+  } = useChecksPanelReviewLinkActions(model, refreshLinkedGitHubPullRequest)
   return {
+    canUnlinkReview,
     handleFixChecksWithAI,
     refreshLinkedGitHubPullRequest,
     handleOpenPR,
