@@ -1,8 +1,6 @@
 // Deliver answers as pasted messages or Claude/Codex selector keystrokes.
 
 import type { AgentJournalSubmission } from '../../../agent-session/journal/agent-session-journal-types'
-import { agentJournalSubmissionKey } from '../../../agent-session/journal/agent-session-journal-item-key'
-import { STRUCTURED_AGENT_SESSION_SUBMISSION_MISSING } from '../../../agent-session/requests/structured-agent-session-send-evidence'
 import type { QueuedMessageCard } from '../../../agent-session/view/structured-agent-session-queued-cards'
 import type { AskPrompt, AskQuestion } from './native-chat-ask-types'
 import type { NativeChatMessage } from '../../native-chat-types'
@@ -231,45 +229,6 @@ export type NativeChatAnswerOperation = {
   unconfirmed?: true
   /** Its card showed in the chat's queue: deleting that card withdraws it. */
   queued?: true
-}
-
-/** Canonical evidence supersedes the form's local operation, even before its RPC returns. */
-export function nativeChatAnswerOperationEvidence(
-  clientMessageId: string | undefined,
-  messages: readonly NativeChatMessage[],
-  submissions: readonly AgentJournalSubmission[] = []
-): boolean | undefined {
-  if (!clientMessageId) {
-    return undefined
-  }
-  const key = agentJournalSubmissionKey(clientMessageId)
-  const message = messages.find((row) => row.id === key)
-  // Queue handoff gives the answer a new submission ID before its transcript row catches up;
-  // snapshots order submissions oldest first, so the last linked row is the newest attempt.
-  const submission = submissions.findLast(
-    (row) =>
-      (row.clientMessageId === clientMessageId || row.queuedMessageId === clientMessageId) &&
-      row.reason !== STRUCTURED_AGENT_SESSION_SUBMISSION_MISSING
-  )
-  if (submission) {
-    return submission.dispatchState === 'pending'
-  }
-  if (message && isDeliveredNativeChatUserMessage(message)) {
-    return false
-  }
-  return message?.deliveryState === 'pending' ? true : undefined
-}
-
-export function nativeChatAnswerOperationPending(
-  operation: NativeChatAnswerOperation | null,
-  messages: readonly NativeChatMessage[],
-  submissions: readonly AgentJournalSubmission[] = []
-): boolean {
-  return (
-    operation !== null &&
-    (nativeChatAnswerOperationEvidence(operation.clientMessageId, messages, submissions) ??
-      operation.inFlight)
-  )
 }
 
 export type NativeChatAnswerSendHooks = {
