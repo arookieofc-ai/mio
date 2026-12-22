@@ -34,7 +34,7 @@ import {
 import { miodLockPeer, miodLockSelf, miodPeerIsLiveCloneMachine } from './miod-lock-clone-machine'
 import {
   MAX_MIOD_LOCK_BYTES,
-  readBoundedLockFile,
+  readLockEntry,
   reclaimAndPublish,
   unlinkQuietly,
   type MiodLockRecoveryOwner
@@ -173,8 +173,28 @@ export function acquireMiodInstanceLock(
         : undefined,
       onExclusivityLost: hooks.onExclusivityLost ?? (() => {})
     })
-  if (publish()) {
-    return lockFor()
+  let existingContents: string | null = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (publish()) {
+      return lockFor()
+    }
+    const entry = readLockEntry(lockPath)
+    if (entry.state === 'present') {
+      existingContents = entry.record
+      break
+    }
+    if (entry.state === 'unreadable') {
+      throw new MiodInstanceLockError(
+        'miod_instance_lock_unreadable',
+        `The miod instance lock at ${lockPath} is unreadable or larger than ${MAX_MIOD_LOCK_BYTES} bytes. Refusing to reclaim it without proof that its holder has exited. Stop miod and remove the stale lock manually.`
+      )
+    }
+  }
+  if (existingContents === null) {
+    throw new MiodInstanceLockError(
+      'miod_instance_lock_held',
+      `The miod instance lock at ${lockPath} changed hands during acquisition. Retry.`
+    )
   }
 
   const dataRootIsLocal = (): boolean =>
@@ -199,16 +219,6 @@ export function acquireMiodInstanceLock(
     }
   }
 
-  const existingContents = readBoundedLockFile(lockPath)
-  if (existingContents === null) {
-    // Unreadable records cannot prove their holder exited.
-    throw new MiodInstanceLockError(
-      'miod_instance_lock_unreadable',
-      `The miod instance lock at ${lockPath} is unreadable or larger than ` +
-        `${MAX_MIOD_LOCK_BYTES} bytes. Refusing to reclaim it without proof that its holder ` +
-        'has exited. Stop miod and remove the stale lock manually.'
-    )
-  }
   const existing = parseMiodInstanceLockRecord(existingContents)
   if (!existing) {
     // Old torn writes become reclaimable only after the writer grace period.

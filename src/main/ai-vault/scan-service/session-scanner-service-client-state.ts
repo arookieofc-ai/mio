@@ -16,7 +16,9 @@ import {
   type AiVaultSessionSearchInit
 } from './session-scanner-service-protocol'
 
-export const AI_VAULT_SERVICE_READY_TIMEOUT_MS = 5_000
+// Windows scanner cold starts can exceed five seconds during antivirus scans or wake-up.
+export const AI_VAULT_SERVICE_READY_TIMEOUT_MS = process.platform === 'win32' ? 15_000 : 5_000
+const AI_VAULT_INVALIDATION_TIMEOUT_MS = 5_000
 export const AI_VAULT_SERVICE_MAX_CALLS = 16
 export const AI_VAULT_SERVICE_IDLE_TIMEOUT_MS = 10 * 60_000
 export const AI_VAULT_SERVICE_SHUTDOWN_TIMEOUT_MS = 2_000
@@ -67,7 +69,7 @@ export class AiVaultServiceInvalidations {
     lanes: { busy: () => boolean; onFault: (error: Error) => void }
   ): Promise<void> {
     return this.open(
-      AI_VAULT_SERVICE_READY_TIMEOUT_MS,
+      AI_VAULT_INVALIDATION_TIMEOUT_MS,
       (generation) =>
         lanes.busy()
           ? void this.settle(generation)

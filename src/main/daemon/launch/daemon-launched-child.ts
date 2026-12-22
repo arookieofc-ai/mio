@@ -1,7 +1,10 @@
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { isDurableDaemonScopeSupported } from '../process-scopes/daemon-cgroup-scope'
-import { DAEMON_EXIT_ENDPOINT_OCCUPIED } from '../endpoint/publication/daemon-endpoint-ownership'
+import {
+  daemonEndpointUnavailableReasonForExit,
+  parseDaemonEndpointUnavailableReason
+} from '../endpoint/publication/daemon-endpoint-ownership'
 import type { DaemonEndpointIdentity } from '../protocol/daemon-hello-protocol'
 import {
   spawnDaemonChildProcess,
@@ -126,7 +129,7 @@ async function launchDaemonChildAttempt(
   }
 
   let launchedIdentity: DaemonEndpointIdentity | null = null
-  let endpointOccupied = false
+  let endpointUnavailableReason: 'occupied' | 'lost' | 'inconclusive' | null = null
   const startupSignal = new Promise<void>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let settled = false
@@ -176,10 +179,9 @@ async function launchDaemonChildAttempt(
       }
       const type = 'type' in msg ? msg.type : undefined
       if (type === 'endpoint-unavailable') {
-        // Preserve the endpoint-race outcome so the launcher can adopt the winner.
-        const reason = 'reason' in msg && typeof msg.reason === 'string' ? msg.reason : 'occupied'
-        endpointOccupied = reason === 'occupied'
-        void fail(new Error(`Daemon could not take the endpoint: ${reason}`))
+        const reason = 'reason' in msg ? parseDaemonEndpointUnavailableReason(msg.reason) : null
+        endpointUnavailableReason = reason ?? 'inconclusive'
+        void fail(new Error(`Daemon could not take the endpoint: ${endpointUnavailableReason}`))
         return
       }
       if (type === 'ready') {
@@ -213,10 +215,10 @@ async function launchDaemonChildAttempt(
     }
 
     function onStartupExit(code: number | null): void {
-      if (code === DAEMON_EXIT_ENDPOINT_OCCUPIED) {
-        // Exit may settle this wait before the occupied-endpoint IPC notification arrives.
-        endpointOccupied = true
-      }
+      endpointUnavailableReason = daemonEndpointUnavailableReasonForExit(
+        code,
+        endpointUnavailableReason
+      )
       void fail(new Error(`Daemon exited during startup with code ${code}`))
     }
 
@@ -232,8 +234,8 @@ async function launchDaemonChildAttempt(
   try {
     await startupSignal
   } catch (error) {
-    if (endpointOccupied) {
-      throw new DaemonEndpointUnavailableError('occupied', { cause: error })
+    if (endpointUnavailableReason) {
+      throw new DaemonEndpointUnavailableError(endpointUnavailableReason, { cause: error })
     }
     throw error
   }
