@@ -21,6 +21,27 @@ export const openUsageLimitChats = (store: OpenChats): string[] => [
 export const isUsageLimitChatOpen = (store: OpenChats, id: string): boolean =>
   store.isSessionTabVisible(id) || store.isSessionInBackground(id)
 
+/** True when the session's workspace is sleeping, using the same reading continuation uses. */
+export function usageLimitAsleep(
+  auto: UsageLimitContinueDeps['host']['usageLimitAutoContinue'],
+  record: ReturnType<UsageLimitContinueDeps['host']['store']['getRecord']>
+): boolean {
+  return (
+    !!record &&
+    auto?.isWorkspaceAsleep(
+      record.location.workspaceId,
+      undefined,
+      record.sleptAt === undefined
+    ) === true
+  )
+}
+
+export type UsageLimitContinueAttempt = {
+  identity: string
+  count: number
+  unconfirmed?: boolean
+}
+
 /** Everything but a reset to wait for: Mio would continue this cut once it has one. */
 export function usageLimitCutContinuable(
   host: Pick<
@@ -37,11 +58,8 @@ export function usageLimitCutContinuable(
     host.ephemeralSession?.(id) !== true &&
     record !== null &&
     record.location.executionHostId === host.store.hostId &&
-    !host.usageLimitAutoContinue?.isWorkspaceAsleep(
-      record.location.workspaceId,
-      undefined,
-      record.sleptAt === undefined
-    ) &&
+    !usageLimitAsleep(host.usageLimitAutoContinue, record) &&
+    host.usageLimitAutoContinue?.isSupersededRun?.(id, cut.turnEndedAt) !== true &&
     isUsageLimitChatOpen(host.store, id) &&
     !cancelsCut(record.usageLimitContinueCancel, cut)
   )

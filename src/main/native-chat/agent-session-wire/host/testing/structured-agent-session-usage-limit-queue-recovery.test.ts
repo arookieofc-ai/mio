@@ -11,6 +11,7 @@ import {
   HOST_TEST_SESSION as SESSION,
   HOST_TEST_THREAD as THREAD,
   hostTestAttachParams,
+  hostTestMessage,
   hostTestOperationId
 } from './structured-agent-session-host-test-data.test-fixture'
 import {
@@ -18,7 +19,10 @@ import {
   QUEUED_RIG_CALLER,
   type QueuedMessageTestRig
 } from './structured-agent-session-queued-message-rig.test-fixture'
-import { eventually } from './structured-agent-session-queued-message-rig-provider.test-fixture'
+import {
+  eventually,
+  type RigSendOptions
+} from './structured-agent-session-queued-message-rig-provider.test-fixture'
 import { appendUsageLimitedTurn } from './structured-agent-session-usage-limited-turn.test-fixture'
 
 const RESET = NOW + 60_000
@@ -322,4 +326,100 @@ it('continues a resetless relaunched cut when room follows a day-old unknown spe
   await eventually(async () =>
     expect((await current.submission(sent[0]!.clientMessageId))?.handedOverAt).toBeDefined()
   )
+})
+
+const AGENT_MAIL: RigSendOptions = {
+  internal: true,
+  from: {
+    kind: 'agent',
+    senders: [],
+    orchestration: { message: 'mail-notice', mailbox: 'fixture', dispatchId: null, messages: [] }
+  }
+}
+
+/** A ready, visible chat with automatic continue on, whose journal a case writes turns into. */
+async function autoContinueChat(superseded = false) {
+  let clock = NOW
+  const current = await createQueuedMessageTestRig({
+    now: () => clock,
+    restartable: true,
+    usageLimitAutoContinue: {
+      isEnabled: () => true,
+      isSupersededRun: () => superseded,
+      isWorkspaceAsleep: () => false,
+      subscribe: () => () => {}
+    }
+  })
+  rig = current
+  const { host, store } = current
+  await eventually(() =>
+    expect(host.collaboratorsForTests().sessions.get(SESSION)?.child?.phase).toBe('ready')
+  )
+  await store.setSessionTabVisibility(SESSION, true)
+  const { journal } = await host.conversation(SESSION)
+  const fence = () => store.getRecord(SESSION)!.lease.runtimeFence
+  return {
+    current,
+    journal,
+    fence,
+    /** Moves the clock, then runs one automatic-continue pass. */
+    tick: async (at: number) => {
+      clock = at
+      await host.usageLimitContinue.tick()
+    }
+  }
+}
+
+/** Accepts the released mail submission id, then completes its turn at at. */
+async function completeMailTurn(
+  chat: Pick<Awaited<ReturnType<typeof autoContinueChat>>, 'current' | 'journal' | 'fence'>,
+  id: string,
+  at: number
+) {
+  await chat.current.settleAccepted(id, 'continued')
+  await chat.journal.appendItem(
+    { provider: 'codex', threadId: THREAD, turnId: 'completed-mail', ordinal: 0 },
+    {
+      kind: 'turn',
+      turnId: 'completed-mail',
+      userItemId: agentJournalSubmissionKey(id),
+      state: 'completed',
+      outcome: 'success',
+      startedAt: at,
+      completedAt: at
+    },
+    { fence: chat.fence(), turnScope: AGENT_JOURNAL_THREAD_SCOPE }
+  )
+}
+
+it('releases mail but not a queued draft after a superseded run quota resets', async () => {
+  const { current, journal, fence, tick } = await autoContinueChat(true)
+  await current.store.setSessionTabVisibility(SESSION, false, undefined, { background: true })
+  await appendUsageLimitedTurn(journal, { fence: fence(), resetsAt: RESET })
+  await journal.queuedMessages.insert({
+    messageId: 'draft',
+    body: hostTestMessage('follow up')
+  })
+  const mail = await current.send('owner comment', 'queue-if-active', AGENT_MAIL).result
+  if (!mail.ok || !('queued' in mail.value)) {
+    throw new Error('Expected mail to queue behind the limited request')
+  }
+  const card = mail.value.queued.messageId
+  await tick(RESET - 1)
+  expect(await journal.queuedMessages.failureHolds()).toBe(true)
+  await tick(RESET + 20_000)
+  await eventually(async () => expect((await current.handoff(card))?.handedOverAt).toBeDefined())
+  await journal.queuedMessages.insert({
+    messageId: 'late',
+    body: hostTestMessage('queued before the next turn')
+  })
+  await completeMailTurn({ current, journal, fence }, await current.handoffId(card), RESET + 20_001)
+  await journal.write({ kind: 'queue-resume', fence: fence(), onlyRestarted: true })
+  expect(await journal.queuedMessages.pauses()).toMatchObject([{ messageIds: ['draft', 'late'] }])
+  for (const id of ['draft', 'late']) {
+    expect(await journal.queuedMessages.get(id)).toMatchObject({
+      state: 'waiting',
+      unattended: false
+    })
+  }
 })

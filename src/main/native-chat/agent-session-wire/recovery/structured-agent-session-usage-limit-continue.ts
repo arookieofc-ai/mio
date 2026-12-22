@@ -116,8 +116,9 @@ export class StructuredAgentSessionUsageLimitContinue {
     const closed = [...this.shown].filter((id) => !shown.has(id))
     this.shown = shown
     closed.forEach((id) => this.told.forEach((listener) => listener(id)))
-    for (const id of this.attempts.keys()) {
-      if (!shown.has(id)) {
+    // Hiding a chat cannot prove an ambiguous continuation was never sent.
+    for (const [id, attempt] of this.attempts) {
+      if (!shown.has(id) && (!attempt.unconfirmed || !this.deps.host.store.getRecord(id))) {
         this.attempts.delete(id)
       }
     }
@@ -203,6 +204,14 @@ export class StructuredAgentSessionUsageLimitContinue {
       this.deps.publish(input.sessionId)
     })
 
+  private async updateMailHold(
+    id: string,
+    saved: HostUsageLimitCut,
+    cut: HostUsageLimitCut
+  ): Promise<void> {
+    await this.deps.updateMailHold?.(id, saved, cut, this.holds, this.attempts)
+  }
+
   tick = async (): Promise<void> => {
     if (this.running || this.disposed) {
       return
@@ -238,6 +247,9 @@ export class StructuredAgentSessionUsageLimitContinue {
         const previous = this.attempts.get(id)
         if (!cut || previous?.identity !== attemptIdentity(cut)) {
           this.attempts.delete(id)
+        }
+        if (cut && read) {
+          await this.updateMailHold(id, read, cut)
         }
         const attempt = this.attempts.get(id)
         if (

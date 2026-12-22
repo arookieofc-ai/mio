@@ -100,6 +100,7 @@ export type QueuePauseFacts = {
   marks: JournalQueuePauseMarks
   latestAcceptedTurnSequence: number
   latestPersonAcceptedTurnSequence?: number
+  mailHeldSequence?: number
   failedAt?: number
   /** Whether the failed turn itself stopped at a usage limit, command turns included. */
   failedAtUsageLimit?: boolean
@@ -142,7 +143,11 @@ export function createQueuePauseContext(
   }
   const sequence = journalQueueReopenBoundary(epoch, marks, input.reopenFloor)
   if (sequence > 0) {
-    pauses.push({ reason: 'restarted', since: { epoch, sequence } })
+    pauses.push({
+      reason: 'restarted',
+      since: { epoch, sequence },
+      ...(sequence === input.mailHeldSequence ? { mailRuns: true as const } : {})
+    })
   }
   return { ...input, pauses, clearMembers }
 }
@@ -190,15 +195,7 @@ export function deriveQueuePauses(
   })
 }
 
-function heldSince(
-  sequence: number,
-  card: QueueCard,
-  input: {
-    marks: JournalQueuePauseMarks
-    latestAcceptedTurnSequence: number
-    latestPersonAcceptedTurnSequence?: number
-  }
-): boolean {
+function heldSince(sequence: number, card: QueueCard, input: QueuePauseFacts): boolean {
   const accepted =
     card.unattended === false
       ? (input.latestPersonAcceptedTurnSequence ?? input.latestAcceptedTurnSequence)
