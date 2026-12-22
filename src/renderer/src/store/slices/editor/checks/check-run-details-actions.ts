@@ -285,7 +285,7 @@ export function createCheckRunDetailsActions(
                 url: check.url,
                 prRepo: checkRunDetails.githubRepository ?? null
               },
-              { repoId: repo.id, repoOwnerExecutionHostId }
+              { repoId: repo.id, repoOwnerExecutionHostId, wakeWslDistro: true }
             )
         patch({
           details,

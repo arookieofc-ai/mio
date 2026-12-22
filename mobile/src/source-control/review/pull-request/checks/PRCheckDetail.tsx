@@ -8,7 +8,7 @@ import { useThemedStyles } from '../../../../theme/themed-styles'
 
 // Cache detail after first expansion; loading/error track only in-flight read.
 export type DetailEntry =
-  | { status: 'loading' }
+  | { status: 'loading'; wakeWslDistro?: boolean }
   | { status: 'error'; message: string }
   | { status: 'loaded'; details: PRCheckRunDetails | null }
 

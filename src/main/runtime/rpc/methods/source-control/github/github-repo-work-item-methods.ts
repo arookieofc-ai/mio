@@ -43,7 +43,8 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
         params.limit,
         params.query,
         params.page,
-        params.noCache
+        params.noCache,
+        { wakeWslDistro: params.wakeWslDistro }
       )
   }),
   defineMethod({
@@ -56,7 +57,8 @@ export const GITHUB_REPO_WORK_ITEM_METHODS = [
     name: 'github.countWorkItems',
     permission: 'workspace',
     params: WorkItemsCount,
-    handler: async (params, { runtime }) => runtime.countRepoWorkItems(params.repo, params.query)
+    handler: async (params, { runtime }) =>
+      runtime.countRepoWorkItems(params.repo, params.query, { wakeWslDistro: params.wakeWslDistro })
   }),
   defineMethod({
     name: 'github.listLabels',

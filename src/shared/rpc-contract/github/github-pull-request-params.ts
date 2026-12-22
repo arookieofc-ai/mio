@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { GitHubPRRefreshReason } from '../../github/pull-requests/refresh/pull-request-refresh-types'
 import { OptionalGhAccountExpectation, RepoSelector, SlugRepo } from './github-repo-target-params'
-import { OptionalString, requiredString } from '../rpc-param-primitives'
+import { OptionalBoolean, OptionalString, requiredString } from '../rpc-param-primitives'
 import { FullGitObjectId } from '../source-control/git-core-params'
 
 export const OptionalPRRefreshReason = lazyZodSchema(() =>
@@ -57,7 +57,8 @@ export const PullRequestChecks = lazyZodSchema(() =>
     headSha: OptionalString,
     userRefresh: z.boolean().optional(),
     /** `swr`: a client's timer; the host's PR auto-refresh cadence may answer from its last read. */
-    reason: OptionalPRRefreshReason
+    reason: OptionalPRRefreshReason,
+    wakeWslDistro: OptionalBoolean
   })
 )
 
@@ -67,7 +68,8 @@ export const PullRequestCheckDetails = lazyZodSchema(() =>
     workflowRunId: z.number().int().positive().optional(),
     checkName: OptionalString,
     url: OptionalString.nullable().optional(),
-    prRepo: SlugRepo.nullable().optional()
+    prRepo: SlugRepo.nullable().optional(),
+    wakeWslDistro: OptionalBoolean
   })
 )
 

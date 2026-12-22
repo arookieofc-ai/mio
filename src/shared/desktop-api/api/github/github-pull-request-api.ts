@@ -106,6 +106,7 @@ export type GithubPullRequestApi = {
     checkName?: string
     url?: string | null
     prRepo?: GitHubOwnerRepo | null
+    wakeWslDistro?: boolean
   }) => Promise<PRCheckRunDetails | null>
   rerunPRChecks: (
     args: GitHubRepoSelectorArgs & {

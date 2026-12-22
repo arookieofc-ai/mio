@@ -55,7 +55,8 @@ export function buildPrFixChecksPrompt(input: {
         workflowRunId: check.workflowRunId,
         checkName: check.name,
         url: check.url,
-        prRepo: pr.prRepo ?? null
+        prRepo: pr.prRepo ?? null,
+        wakeWslDistro: true
       })
       return outcome.ok ? outcome.result : null
     }
