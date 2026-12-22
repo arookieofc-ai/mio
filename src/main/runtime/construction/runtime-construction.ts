@@ -138,6 +138,7 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
     super()
     this.store = store
     installGitHubProjectAccounts(store, () => this.resolvedWorktrees.peek()?.worktrees ?? [])
+    this.localDesktop = deps?.localDesktop ?? process.versions.electron !== undefined
     this.legacyStructuredSessionTabIds =
       deps?.legacyStructuredSessionTabIds ?? collectLocalSavedStructuredAgentSessionIds(store)
     this.machineName.start()

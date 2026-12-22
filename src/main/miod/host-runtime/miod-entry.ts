@@ -18,11 +18,14 @@ export async function startMiod(options: MiodOptions = {}): Promise<MiodHandle> 
   const userDataPath = resolveUserDataPath()
   // Override inherited data roots so CLI-shared Codex homes resolve on this host.
   process.env.MIO_USER_DATA_PATH = userDataPath
-  if (desktopLauncherChannel && !options.pairingAddress && options.bind === undefined) {
+  const localDesktop =
+    desktopLauncherChannel && !options.pairingAddress && options.bind === undefined
+  if (localDesktop) {
     await initializeDesktopHelpers(resolveMiodInstallRoot(), userDataPath)
   }
   return startBackendCore({
     userDataPath,
+    localDesktop,
     supervised: process.env[MIO_SERVE_SUPERVISED_ENV] === '1',
     options,
     prepareCliLauncher: prepareMiodCliLauncher,

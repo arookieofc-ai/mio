@@ -70,6 +70,7 @@ export function startRuntimePullRequestWatches(
 }
 
 export type RuntimeStructuredAgentSessionHostBootstrapContext = {
+  localDesktop: boolean
   legacySessionTabIds: StructuredHostDeps['legacySessionTabIds']
   claimKeyId: StructuredHostDeps['claimKeyId']
   requireStore: () => RuntimeStore & FirstWorkRenameStore & NamingStore
@@ -160,7 +161,10 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       nativeChatVisuals: {
         isEnabled: () => context.requireStore().getSettings().nativeChatInlineVisuals !== false
       },
-      ...structuredAgentSettingGates(() => context.requireStore().getSettings()),
+      ...structuredAgentSettingGates(
+        () => context.requireStore().getSettings(),
+        context.localDesktop
+      ),
       resolveSwitchAccountHome: context.resolveStructuredAgentSwitchAccountHome,
       launchAccountHome: (record, purpose) =>
         context.resolveStructuredAgentLaunchAccountHome(record, purpose),

@@ -176,6 +176,7 @@ export async function activateBackendRuntime(
   const { recoverPendingSkillTransactionsLazy } =
     await import('../skills/transaction-state/lazy-skill-transaction-startup-recovery')
   const runtime = new MioRuntimeService(profileStore, stats, {
+    localDesktop: host.localDesktop,
     legacyStructuredSessionTabIds: chatJournal.open.legacySessionTabIds,
     // Persistent signatures let restarted runtimes adopt PTYs owned before restart.
     agentSessionClaimSigner: loadAgentSessionClaimSigner(runtimeUserDataPath, runtimeUserDataPath),
