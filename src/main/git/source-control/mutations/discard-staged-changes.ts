@@ -83,6 +83,6 @@ export async function discardStagedChanges(
   })
   const keptWorktreePaths = selectedPaths.filter((filePath) => changed.has(reportedPath(filePath)))
   await bulkUnstageFiles(worktreePath, selectedPaths, options)
-  await bulkDiscardChanges(worktreePath, discardPaths, options)
-  return { keptWorktreePaths }
+  const { refused } = await bulkDiscardChanges(worktreePath, discardPaths, options)
+  return { keptWorktreePaths: [...keptWorktreePaths, ...refused.map(({ path }) => path)] }
 }

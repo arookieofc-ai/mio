@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile, access, readFile } from 'node:f
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
 import { bulkDiscardChanges, discardChanges } from './discard-changes'
+import { discardStagedChanges } from './discard-staged-changes'
 
 const tempRoots: string[] = []
 
@@ -139,5 +140,50 @@ describe('discardChanges symlink safety', () => {
     await discardChanges(repo, 'nested')
 
     await expect(access(nestedRepo)).rejects.toThrow()
+  })
+
+  it('never discards a linked worktree inside the checkout, only the files beside it', async () => {
+    const { repo } = await createRepoWithOutsideDirectory()
+    const trackedFile = path.join(repo, '.gitkeep')
+    const nestedFile = path.join(repo, '.claude/worktrees/agent/work.txt')
+    execFileSync('git', ['worktree', 'add', '-q', '.claude/worktrees/agent'], { cwd: repo })
+    await writeFile(nestedFile, 'uncommitted')
+    await writeFile(trackedFile, 'edited')
+    await writeFile(path.join(repo, 'notes.txt'), 'untracked')
+
+    await expect(
+      bulkDiscardChanges(repo, ['.gitkeep', 'notes.txt', '.claude/worktrees/agent/'])
+    ).resolves.toEqual({
+      refused: [
+        {
+          path: '.claude/worktrees/agent/',
+          reason: expect.stringContaining('a Git worktree is checked out at')
+        }
+      ]
+    })
+    await expect(readFile(trackedFile, 'utf8')).resolves.toBe('')
+    await expect(access(path.join(repo, 'notes.txt'))).rejects.toThrow()
+    await expect(discardChanges(repo, '.claude/')).rejects.toThrow(
+      'a Git worktree is checked out at'
+    )
+    await expect(readFile(nestedFile, 'utf8')).resolves.toBe('uncommitted')
+  })
+
+  it('refuses a staged nested worktree folder while discarding staged-only siblings', async () => {
+    const { repo } = await createRepoWithOutsideDirectory()
+    const sibling = path.join(repo, 'staged.txt')
+    const nestedFile = path.join(repo, '.claude/worktrees/agent/work.txt')
+    await writeFile(sibling, 'staged content\n')
+    execFileSync('git', ['add', 'staged.txt'], { cwd: repo })
+    execFileSync('git', ['worktree', 'add', '-q', '.claude/worktrees/agent'], { cwd: repo })
+    await writeFile(nestedFile, 'uncommitted')
+
+    await expect(
+      discardStagedChanges(repo, ['staged.txt', '.claude/worktrees/agent/'])
+    ).resolves.toEqual({
+      keptWorktreePaths: expect.arrayContaining(['.claude/worktrees/agent/'])
+    })
+    await expect(access(sibling)).rejects.toThrow()
+    await expect(readFile(nestedFile, 'utf8')).resolves.toBe('uncommitted')
   })
 })

@@ -5,7 +5,8 @@ import {
 import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
 import type { ConflictResolution } from '../../../../../shared/source-control/listing/source-control-entry-actions'
 import type {
-  DiscardStagedReceipt,
+  BulkDiscardReply,
+  BulkDiscardResult,
   DiscardStagedResult
 } from '../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { translate } from '@/i18n/i18n'
@@ -86,11 +87,25 @@ export function bulkUnstageRuntimeGitPaths(
   return bulkUpdateRuntimeGitPaths(context, filePaths, 'bulkUnstage')
 }
 
-export function bulkDiscardRuntimeGitPaths(
+export async function bulkDiscardRuntimeGitPaths(
   context: RuntimeGitContext,
   filePaths: string[]
-): Promise<void> {
-  return bulkUpdateRuntimeGitPaths(context, filePaths, 'bulkDiscard')
+): Promise<BulkDiscardResult> {
+  const target = context.target
+  const reply =
+    target.kind === 'local' || !context.worktreeId
+      ? await window.api.git.bulkDiscard({
+          worktreePath: resolveLocalWorktreePath(context),
+          filePaths,
+          connectionId: context.connectionId
+        })
+      : await callRuntimeRpc<BulkDiscardReply>(
+          target,
+          'git.bulkDiscard',
+          { worktree: toRuntimeWorktreeSelector(context.worktreeId), filePaths },
+          { timeoutMs: 15_000 }
+        )
+  return { refused: reply?.refused ?? [] }
 }
 
 export async function discardStagedRuntimeGitPaths(
@@ -107,7 +122,7 @@ export async function discardStagedRuntimeGitPaths(
           filePaths: [],
           stagedPaths
         })
-      : await callRuntimeRpc<Partial<DiscardStagedReceipt>>(
+      : await callRuntimeRpc<BulkDiscardReply>(
           target,
           'git.bulkDiscard',
           { worktree: toRuntimeWorktreeSelector(context.worktreeId), filePaths: [], stagedPaths },
