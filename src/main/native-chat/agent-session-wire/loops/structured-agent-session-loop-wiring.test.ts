@@ -1,49 +1,61 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { parseAgentSessionOperationTimestamp } from '../../../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
-import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
+import {
+  HOST_TEST_NOW,
+  HOST_TEST_SESSION as SESSION
+} from '../host/testing/structured-agent-session-host-test-data.test-fixture'
+import { createQueuedMessageTestRig } from '../host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { eventually } from '../host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import { getStructuredSessionLoopManager } from './structured-agent-session-loop-wiring'
 
-describe('structured agent session loop wiring', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-15T00:00:00Z'))
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
-  it('dispatches with an operation id accepted by command admission', async () => {
-    let clientOperationId: string | undefined
-    const send = vi.fn(
-      async (_caller: unknown, mutation: { envelope: { clientOperationId: string } }) => {
-        clientOperationId = mutation.envelope.clientOperationId
-        return { ok: true, value: {} }
-      }
-    )
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fake only needs the host members read by loop wiring.
-    const host = {
-      deps: {
-        now: () => Date.now(),
-        store: {
-          getRecord: () => ({ lease: { runtimeFence: 7 } })
+it('defers a due loop until the last subagent settles even with a command still running', async () => {
+  let now = HOST_TEST_NOW
+  const rig = await createQueuedMessageTestRig({ now: () => now })
+  const manager = getStructuredSessionLoopManager(rig.host)
+  const handle = (id: string) => ({ idKind: 'task_id' as const, id })
+  const loop = () => manager.list(SESSION)[0]
+  try {
+    rig.host.publishChildWorkEvidence(
+      SESSION,
+      ['first', 'second', 'shell'].map((id) => ({
+        type: 'live',
+        observedAt: now,
+        child: {
+          handle: handle(id),
+          kind: id === 'shell' ? 'command' : 'agent',
+          residency: 'background',
+          state: 'working',
+          stoppable: true
         }
-      },
-      publishedWork: () => null,
-      currentWork: async () => null,
-      send,
-      subscribeStatus: vi.fn()
-    } as unknown as StructuredAgentSessionHost
-
-    const manager = getStructuredSessionLoopManager(host)
-    manager.execute('session-1', { action: 'create', intervalMs: 1_000, prompt: 'wake me' })
-
+      }))
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    manager.execute(SESSION, { action: 'create', intervalMs: 1_000, prompt: 'continue' })
+    now += 1_000
     await vi.advanceTimersByTimeAsync(1_000)
+    vi.useRealTimers()
+    expect(loop()).toMatchObject({ pendingWhileBusy: true, runCount: 0, lastTriggeredAt: null })
 
-    expect(send).toHaveBeenCalledTimes(1)
-    expect(clientOperationId).toMatch(/^\d{13}-[0-9a-f]{32}$/)
-    expect(parseAgentSessionOperationTimestamp(clientOperationId!)).toBe(Date.now())
-
+    const finish = (id: string) =>
+      rig.host.publishChildWorkEvidence(SESSION, [
+        { type: 'ended', observedAt: now, handle: handle(id), outcome: 'succeeded' }
+      ])
+    finish('first')
+    expect(loop()?.pendingWhileBusy).toBe(true)
+    finish('second')
+    await eventually(() =>
+      expect(loop()).toMatchObject({ pendingWhileBusy: false, runCount: 1, lastTriggeredAt: now })
+    )
+    const history = await rig.host.history({ sessionId: SESSION, direction: 'tail' })
+    if (!history.ok) {
+      throw new Error('history refused')
+    }
+    expect(history.page.submissions).toHaveLength(1)
+    const operationId = history.page.submissions[0]!.clientMessageId
+    expect(parseAgentSessionOperationTimestamp(operationId)).toBe(now)
+  } finally {
     manager.dispose()
-  })
+    vi.useRealTimers()
+    await rig.dispose()
+  }
 })

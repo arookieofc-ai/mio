@@ -13,6 +13,7 @@ type LoopDispatchOutcome = 'sent' | 'busy' | 'closed' | 'failed'
 export type StructuredAgentSessionLoopManagerDeps = {
   now: () => number
   isSessionBusy: (sessionId: string) => Promise<boolean>
+  hasOpenSubagents?: (sessionId: string) => boolean
   isSessionClosed: (sessionId: string) => boolean
   dispatchPrompt: (
     sessionId: string,
@@ -229,7 +230,12 @@ export class StructuredAgentSessionLoopManager {
     this.inFlightSessions.add(sessionId)
     let dispatchedLoopId: string | undefined
     try {
-      if (await this.deps.isSessionBusy(sessionId)) {
+      // Defer synchronously on live children, then recheck for spawns during the journal read.
+      if (
+        this.deps.hasOpenSubagents?.(sessionId) ||
+        (await this.deps.isSessionBusy(sessionId)) ||
+        this.deps.hasOpenSubagents?.(sessionId)
+      ) {
         this.markDuePending(
           sessionId,
           dueLoops.map((loop) => loop.id)
