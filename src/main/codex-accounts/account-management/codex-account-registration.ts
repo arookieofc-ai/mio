@@ -88,17 +88,17 @@ export class CodexAccountRegistration {
         updatedAt: now,
         lastAuthenticatedAt: now
       }
-      if (importSource) {
-        selection.saveSettings({
-          codexManagedAccounts: [...store.getSettings().codexManagedAccounts, account]
-        })
-        return selection.snapshot()
+      if (!importSource) {
+        return await this.publishAccount(account)
       }
-      return await this.publishAccount(account)
+      selection.saveSettings({
+        codexManagedAccounts: [...store.getSettings().codexManagedAccounts, account]
+      })
     } catch (error) {
       await managedHomes.removeUnlessUnproven(error, home.managedHomePath, id)
       throw error
     }
+    return selection.snapshot()
   }
 
   async add(
