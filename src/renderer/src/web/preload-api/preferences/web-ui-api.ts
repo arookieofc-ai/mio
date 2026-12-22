@@ -9,6 +9,7 @@ import type { ReadClipboardTextOptions } from '../../../../../shared/clipboard/c
 import { recordWebFeatureInteraction } from './web-feature-interactions'
 import { omitPairingLocalUiFields } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
 import type { PairedUiState } from '../../../../../shared/remote-runtime/pairing/pairing-local-ui-fields'
+import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
 import {
   clipboardHasImage,
   readClipboardImageThumbnail,
@@ -56,7 +57,12 @@ export function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
   const persistLocalAndPrepareHostUpdates = (updates: Parameters<PreloadApi['ui']['set']>[0]) => {
     persistUiState(mergeWebUIState(readLocalWebUIState(), updates))
     const environmentId = requireActiveEnvironmentOrNull()?.id
-    const hostUpdates = omitPairingLocalUiFields(updates)
+    const hostUpdates = {
+      ...omitPairingLocalUiFields(updates),
+      ...(isTauriLocalRuntimeEnvironmentId(environmentId) && updates.botSidebarFolders !== undefined
+        ? { botSidebarFolders: updates.botSidebarFolders }
+        : {})
+    }
     explorerRoots.prepare(environmentId, hostUpdates)
     return { environmentId, hostUpdates }
   }
@@ -93,6 +99,9 @@ export function createWebUiApi(): NonNullable<Partial<PreloadApi>['ui']> {
     /** Rejects failed or stripped host updates so the diff writer cannot acknowledge preferences the host never received. */
     setWithAck: async (updates) => {
       const { environmentId, hostUpdates } = persistLocalAndPrepareHostUpdates(updates)
+      if (updates.botSidebarFolders !== undefined && hostUpdates.botSidebarFolders === undefined) {
+        throw new Error('Bot folders require the local desktop runtime')
+      }
       await callRuntimeResult('ui.set', hostUpdates, 15_000)
       explorerRoots.acknowledge(environmentId, hostUpdates)
       if (

@@ -135,10 +135,7 @@ export function homeBotRowsByComputer(
   return [...byPlace.values()]
 }
 
-function folderMemberKey(row: HomeBotRow): string | null {
-  if (row.kind === 'shared') {
-    return null
-  }
+function folderMemberKey(row: HomeBotRow): string {
   return `${row.executionHost}/${row.kind === 'bot' ? row.bot.id : row.group.id}`
 }
 

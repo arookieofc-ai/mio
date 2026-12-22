@@ -1,4 +1,5 @@
 import { normalizeJiraQuickFilterState } from '../../../../../shared/jira/jira-quick-filters'
+import { normalizeBotFolderMirror } from '../../../../../shared/bots/bot-folder-mirror'
 import { JiraQuickFilterStateParam } from '../../../../../shared/rpc-contract/jira/jira-quick-filter-params'
 import {
   normalizeJiraSavedFilterState,
@@ -189,9 +190,14 @@ export const CLIENT_UI_METHODS = [
           : {}
       // Why: the wire schema keeps workspaceHostScope a plain string for older clients; drop unknown scopes.
       const { workspaceHostScope, ...uiUpdates } = omitPairingLocalUiFields(params)
+      const localDesktopFolders =
+        context.localDesktop === true && params.botSidebarFolders !== undefined
+          ? { botSidebarFolders: normalizeBotFolderMirror(params.botSidebarFolders) }
+          : {}
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: keys match PersistedUIState (ui-state-schema-parity-checks.ts); wider wire values such as host-id lists are not narrowed here.
       const updates = {
         ...uiUpdates,
+        ...localDesktopFolders,
         ...(isWorkspaceHostScope(workspaceHostScope) ? { workspaceHostScope } : {}),
         ...ownPhoneFilter
       } as Partial<PersistedUIState>

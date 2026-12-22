@@ -14,8 +14,8 @@ import {
 import { encodeMobilePairingQr } from '../../runtime/rpc/server/pairing/mobile-pairing-qr'
 import {
   isExpiredPairingOffer,
-  isPairedMobileDevice,
-  type DeviceEntry
+  isLocalDesktopRuntimeDevice,
+  isPairedMobileDevice
 } from '../../runtime/rpc/server/pairing/device-entry'
 import { usesLegacyE2EE } from '../../runtime/rpc/server/pairing/device-sighting'
 import {
@@ -60,16 +60,6 @@ const requestSchema = lazyZodSchema(() => {
 })
 
 type Request = z.infer<typeof requestSchema>
-
-function isLocalDesktopSession(
-  device: Pick<DeviceEntry, 'deviceId' | 'forkedFrom'>,
-  localDesktopDeviceId: string | null
-): boolean {
-  return (
-    localDesktopDeviceId !== null &&
-    (device.deviceId === localDesktopDeviceId || device.forkedFrom === localDesktopDeviceId)
-  )
-}
 
 async function createMobileQr(
   rpc: MioRuntimeRpcServer,
@@ -140,7 +130,7 @@ function listRuntimeAccessGrants(
         (device) =>
           device.scope === 'runtime' &&
           device.parentDeviceId === undefined &&
-          !isLocalDesktopSession(device, localDesktopDeviceId) &&
+          !isLocalDesktopRuntimeDevice(device, localDesktopDeviceId) &&
           !isExpiredPairingOffer(device, now)
       )
       .sort((a, b) => b.pairedAt - a.pairedAt)
@@ -164,7 +154,7 @@ function revokeRuntimeAccess(
       return { revoked: false }
     }
     const target = rpc.getDeviceRegistry()?.getDevice(deviceId)
-    if (target && isLocalDesktopSession(target, localDesktopDeviceId)) {
+    if (target && isLocalDesktopRuntimeDevice(target, localDesktopDeviceId)) {
       return { revoked: false }
     }
   }

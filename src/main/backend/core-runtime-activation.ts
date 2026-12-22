@@ -304,6 +304,7 @@ export async function activateBackendRuntime(
   })
   if (desktopLauncherChannel && readiness.pairing.available) {
     localDesktopDeviceId = readiness.pairing.deviceId
+    rpc.setLocalDesktopDeviceId(localDesktopDeviceId)
   }
 
   await new ServeReadinessPublisher().publish(readiness, await servePublishMode(options))

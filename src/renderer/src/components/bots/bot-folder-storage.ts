@@ -42,7 +42,7 @@ function read(): Snapshot {
 
 let requested: string | undefined
 async function mirrorFolders(layout: FolderLayout): Promise<void> {
-  const set = window.api?.ui?.set
+  const set = window.api?.ui?.setWithAck ?? window.api?.ui?.set
   if (!set) {
     return
   }
