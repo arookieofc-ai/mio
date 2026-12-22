@@ -1,4 +1,5 @@
 import type { AgentSessionForkNaming } from './conversation-naming/agent-session-fork-name'
+import type { StructuredAgentSessionBotRequest } from './requests/structured-agent-session-bot-request'
 import type { AgentSessionUnavailable } from './failures/agent-session-availability'
 import type { AgentSessionFrameFields } from './view/live-read/agent-session-frame-fields'
 import type { AgentSessionUsageLimitContinue } from './lifecycle/stopping/agent-session-usage-limit-continue-wire'
@@ -243,6 +244,8 @@ export type AgentSessionStatusSummary = {
   toolInput?: string
   /** Preview of the newest assistant prose, so a settled row says what the agent said. */
   lastAssistantMessage?: string
+  /** A bot's chat only: who sent its newest request, skipping Orca's own messages; null if none did. Older hosts omit it. */
+  botLatestRequest?: StructuredAgentSessionBotRequest | null
   /** Latest request verdict only while idle; never carry it on running/blocked states. Absent or unknown arms mean unknown, never success. Published as mainAgent.outcome in agent status. */
   turnOutcome?: AgentTurnOutcome
   /** Host-derived, unpersisted Stop progress while working until its turn ends; clear a settled no-op Stop. Older hosts omit it and older clients ignore it. */
@@ -382,11 +385,8 @@ export function agentSessionSendSubmission(
   return result !== undefined && 'submission' in result ? result.submission : undefined
 }
 
-export type AgentSessionCancelResult = {
-  /** The turn the client named, echoed so a late reply can be matched; absent when it named none. */
-  turnId?: string
-  cancelled: boolean
-}
+/** The turn the client named, echoed so a late reply can be matched; absent when it named none. */
+export type AgentSessionCancelResult = { turnId?: string; cancelled: boolean }
 
 export type AgentSessionPromptResult = {
   itemId: string

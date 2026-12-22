@@ -25,7 +25,8 @@ import {
   readHostChatImage,
   type MobileNativeChatImageSource
 } from '../../visual/mobile-native-chat-image-preview'
-import { scaledType, stylesSheet, TEXT_SIZE } from '../messages/mobile-native-chat-message-styles'
+import { scaledType, stylesSheet } from '../messages/mobile-native-chat-message-styles'
+import { chatReadingSize } from '../../../../theme/chat-reading-size'
 import type { MobileNativeChatVisualRender } from '../../visual/mobile-native-chat-visual-context'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { nativeChatHostStatusCopy } from '../notices/native-chat-notice-copy'
@@ -114,7 +115,7 @@ export function Prose({
       return (
         <Text
           selectable={INLINE_TEXT_SELECTION}
-          style={[styles.hostNotice, scaledType(TEXT_SIZE, fontScale)]}
+          style={[styles.hostNotice, scaledType(chatReadingSize().body, fontScale)]}
         >
           {nativeChatHostStatusCopy(t)[block.presentation]}
         </Text>
@@ -234,7 +235,7 @@ function ImageAttachmentContent({
   }
   if (!uri) {
     return (
-      <Text style={[styles.imageRef, { fontSize: TEXT_SIZE * fontScale }]}>
+      <Text style={[styles.imageRef, { fontSize: chatReadingSize().body * fontScale }]}>
         🖼 {block.alt ?? block.path ?? block.url ?? t('chat.nativeChatProse.image', 'image')}
       </Text>
     )

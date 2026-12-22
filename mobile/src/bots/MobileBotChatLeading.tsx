@@ -5,13 +5,11 @@ import { Circle, Defs, Mask, Rect } from 'react-native-svg'
 import { CalendarClock, House, MessageSquare } from 'lucide-react-native'
 import {
   AGENT_STATE_DOT_SIZE,
-  AGENT_WORKING_COLOR,
   AgentQuestionIcon,
   AgentStateDot,
   WorkingRing
 } from '../agents/presentation/AgentStateDot'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { radii } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import type { BotChatTreeChat } from '../../../src/shared/bots/bot-chat-tree'
@@ -43,14 +41,13 @@ function ChatStateDot({ chat }: { chat: LeadingChat }) {
 
 /** The chat's icon always, its state on the icon's corner (as the desktop sidebar's badge). */
 export function ChatBadgedIcon({ chat }: { chat: LeadingChat }) {
-  const styles = useThemedStyles(stylesSheet)
   const badgeSize = chat.live === 'needs-you' ? AGENT_STATE_DOT_SIZE : WORKING_BADGE_SIZE
   const size = isSource(chat.origin) ? SOURCE_SIZE : LUCIDE_SIZE
   return (
     <View style={{ width: size, height: size }}>
       <ChatIcon chat={chat} badgeSize={chat.live === 'idle' ? undefined : badgeSize} />
       {chat.live === 'replying' ? (
-        <WorkingRing color={AGENT_WORKING_COLOR} style={styles.badgeRing} />
+        <WorkingRing size={WORKING_BADGE_SIZE} style={badgePosition} />
       ) : chat.live === 'needs-you' ? (
         <View style={badgePosition}>
           <AgentQuestionIcon size={badgeSize} />
@@ -164,12 +161,5 @@ export function useMobileBotChatLabel(chat: LeadingChat, title: string): string 
 const stylesSheet = themedStyleSheet(() => ({
   // One width whichever icon follows the lane, so chat titles line up.
   leading: { flexDirection: 'row', alignItems: 'center', gap: 6, width: 10 + 6 + LUCIDE_SIZE },
-  lane: { width: 10, alignItems: 'center' },
-  badgeRing: {
-    ...badgePosition,
-    width: WORKING_BADGE_SIZE,
-    height: WORKING_BADGE_SIZE,
-    borderRadius: radii.pill,
-    borderWidth: 2
-  }
+  lane: { width: 10, alignItems: 'center' }
 }))

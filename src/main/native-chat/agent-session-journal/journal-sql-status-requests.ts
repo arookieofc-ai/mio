@@ -20,6 +20,10 @@ import {
   type AgentSessionFailureFact
 } from '../../../shared/agent-session/failures/agent-session-failure'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import {
+  structuredAgentSessionBotRequest,
+  type StructuredAgentSessionBotRequest
+} from '../../../shared/agent-session/requests/structured-agent-session-bot-request'
 import type { JournalSqlStatusContext } from './journal-sql-status-context'
 import { compareJournalStatusPositions, type JournalStatusItem } from './journal-status-items'
 
@@ -30,6 +34,8 @@ export type JournalRequestStatus = {
   lastAssistantMessage?: string
   /** The newest answer is a bot's quiet marker. */
   quietAnswer?: true
+  /** A bot session: who sent its newest request, skipping Orca own messages. */
+  botLatestRequest?: StructuredAgentSessionBotRequest | null
 }
 
 function* newestCandidates(
@@ -136,9 +142,15 @@ export function readJournalSqlRequestStatus(
     }
   }
   const lastAssistantMessage = normalizeOptionalField(assistant, AGENT_STATUS_MAX_FIELD_LENGTH)
+  function* newestUsers() {
+    for (const row of selects({ kind: 'users' })) {
+      yield row.item
+    }
+  }
   return {
     hasRequest: true,
     latestPrompt: normalizePromptField(prompt ? latestStructuredAgentSessionPrompt([prompt]) : ''),
+    ...(botSession ? { botLatestRequest: structuredAgentSessionBotRequest(newestUsers()) } : {}),
     latestRequest,
     ...(lastAssistantMessage ? { lastAssistantMessage } : {}),
     ...(quietAnswer ? { quietAnswer: true as const } : {})

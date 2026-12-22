@@ -81,7 +81,8 @@ function MobileNativeChatMessageImpl({
   awaiting,
   userMessageOpen,
   onToggleUserMessage,
-  withoutMeta
+  withoutMeta,
+  beforeActions
 }: {
   message: Chat.NativeChatMessage
   // Stable placement key survives older messages joining a folded row.
@@ -119,6 +120,8 @@ function MobileNativeChatMessageImpl({
   onToggleUserMessage?: (messageId: string) => void
   /** Group rooms own their time line; actions sit only under a turn's settled last reply. */
   withoutMeta?: true
+  /** Drawn between the reply and its copy and ⋯: the turn's changes. */
+  beforeActions?: React.ReactNode
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -398,6 +401,7 @@ function MobileNativeChatMessageImpl({
         </Content>
         {isUser ? <Marks.MobileNativeChatUserMessageNotes message={message} /> : null}
         {unsentNotice ? <Text style={styles.unsentNotice}>{unsentNotice}</Text> : null}
+        {beforeActions}
         {isChatTurn && !agentFrom && !withoutMeta ? (
           <MobileNativeChatMessageMeta message={message} rewindable={rewindable} />
         ) : null}

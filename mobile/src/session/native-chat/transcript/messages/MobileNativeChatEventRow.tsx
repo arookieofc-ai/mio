@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ChevronRight, X } from 'lucide-react-native'
-import { AGENT_WORKING_COLOR, WorkingRing } from '../../../../agents/presentation/AgentStateDot'
+import { WorkingRing } from '../../../../agents/presentation/AgentStateDot'
 import { radii, spacing, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
@@ -13,6 +13,7 @@ import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 const ROW_SIZE = 13
 const ROW_LEADING = 7
 const ICON = 14
+const BADGE_SPINNER_SIZE = 7
 
 /** The row words' type, for a part drawn beside them such as an action that reads as words. */
 export function mobileNativeChatEventRowType(fontScale: number) {
@@ -37,7 +38,7 @@ function MobileNativeChatEventIcon({
       {badge ? (
         <View style={styles.badge}>
           {badge === 'running' ? (
-            <WorkingRing color={AGENT_WORKING_COLOR} style={styles.spinner} />
+            <WorkingRing size={BADGE_SPINNER_SIZE} />
           ) : (
             <View style={styles.failed}>
               <X size={6} color={colors.bgBase} strokeWidth={4} />
@@ -221,7 +222,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
     justifyContent: 'center',
     backgroundColor: colors.chatCanvas
   },
-  spinner: { width: 7, height: 7, borderRadius: radii.pill, borderWidth: 1.5 },
   failed: {
     width: 8,
     height: 8,

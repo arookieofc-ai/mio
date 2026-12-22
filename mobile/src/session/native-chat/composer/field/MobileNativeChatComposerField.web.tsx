@@ -16,6 +16,7 @@ import {
   MESSAGE_MIN_HEIGHT
 } from '../../../../components/composer-input/composer-input-styles'
 import type { MobileNativeChatComposerFieldProps } from './mobile-native-chat-composer-field-skill'
+import { imageMarkersAt } from './mobile-bot-prompt-lines'
 import { MobileNativeChatComposerFieldCopy } from './MobileNativeChatComposerFieldCopy'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 import type { MobilePalette } from '../../../../theme/mobile-theme'
@@ -46,6 +47,7 @@ export function MobileNativeChatComposerField({
   value,
   skillToken,
   dictationPreview,
+  imageCount = 0,
   placeholder,
   ref,
   onKeyboardSubmit,
@@ -103,7 +105,13 @@ export function MobileNativeChatComposerField({
     height: Math.max(contentHeight ?? 0, placeholderHeight ?? 0) || undefined,
     maxHeight: Math.min(shareMaxHeight, allocation?.fieldMaxHeight ?? shareMaxHeight)
   }
-  const copied = Boolean(skillToken || dictationPreview)
+  const markers = imageMarkersAt(
+    dictationPreview
+      ? `${dictationPreview.before}${dictationPreview.text}${dictationPreview.after}`
+      : value,
+    imageCount
+  )
+  const copied = Boolean(skillToken || dictationPreview || markers.length > 0)
   // Keep one tree so adding/removing a skill or dictation cannot remount the field and drop focus.
   return (
     <View
@@ -115,6 +123,7 @@ export function MobileNativeChatComposerField({
           value={value}
           skillToken={skillToken}
           dictationPreview={dictationPreview}
+          imageCount={imageCount}
           fieldHeight={fieldHeight}
           scrollTop={scrollTop}
         />

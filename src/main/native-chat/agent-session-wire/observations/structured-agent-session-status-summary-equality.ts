@@ -47,6 +47,7 @@ export function structuredStatusSummariesEqual(
     a.toolName === b.toolName &&
     a.toolInput === b.toolInput &&
     a.lastAssistantMessage === b.lastAssistantMessage &&
+    botLatestRequestsEqual(a.botLatestRequest, b.botLatestRequest) &&
     a.launchDirectory === b.launchDirectory &&
     a.hostProgram === b.hostProgram &&
     a.ownLogin === b.ownLogin &&
@@ -83,6 +84,18 @@ function isIdleHeldOpenByChildWork(summary: AgentSessionStatusSummary): boolean 
       })
     )
   )
+}
+
+function botLatestRequestsEqual(
+  a: AgentSessionStatusSummary['botLatestRequest'],
+  b: AgentSessionStatusSummary['botLatestRequest']
+): boolean {
+  if (!a || !b) {
+    return a === b
+  }
+  return a.from === 'automation'
+    ? b.from === 'automation' && a.name === b.name
+    : b.from === 'person' && a.text === b.text && a.name === b.name
 }
 
 export function permissionReportOnly(
