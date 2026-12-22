@@ -1,4 +1,4 @@
-import { Download, KeyRound, Loader2, Plus, X } from 'lucide-react'
+import { Loader2, Plus, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selectClaudeProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
@@ -6,7 +6,6 @@ import { accountLocationDescription, canSignInFromPane } from '../scope/accounts
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
 import { ButtonGroup } from '../../../ui/button-group'
-import { Label } from '../../../ui/label'
 import { ClaudeIcon } from '../../../status-bar/accounts/provider-icons'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { ClaudeOAuthUsageSetting } from './claude-oauth-usage-setting'
@@ -28,7 +27,7 @@ import {
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { renderClaudeAccountRow } from './accounts-pane-claude-account-row'
 import { ProviderAccountOrderList } from '../provider-account-order-list'
-import { providerAccountMatchesView } from '../../../provider-accounts/provider-account-visibility'
+import { ApiAccountList } from '../providers/ApiAccountList'
 
 export function renderClaudeAccountsSection(
   model: AccountsPaneSectionModel,
@@ -44,7 +43,6 @@ export function renderClaudeAccountsSection(
     claudeAccounts,
     claudeAction,
     isRemoteAccountScope,
-    importMagpieApiAccounts,
     openApiAccountEditor,
     recordFeatureInteraction,
     remoteAccountScopeNotice,
@@ -70,11 +68,8 @@ export function renderClaudeAccountsSection(
         account.email.toLowerCase() === systemDefaultEmail.toLowerCase()
     )
   const addDisabled = claudeAction !== 'idle' || wslCapabilitiesLoading || accountRuntimeUnavailable
-  const visibleApiClaudeAccounts = claudeAccounts.accounts.filter(
-    (account) =>
-      account.apiAccount === true &&
-      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
-  )
+  const loginAccounts = visibleClaudeAccounts.filter((account) => !account.apiAccount)
+  const visibleApiAccounts = visibleClaudeAccounts.filter((account) => account.apiAccount)
   // Remote additions must run login on the account owner rather than this device.
   const addClaudeAccount = (copyLink: boolean): Promise<void> =>
     runClaudeAccountAction('adding', () =>
@@ -100,9 +95,10 @@ export function renderClaudeAccountsSection(
             {t('auto.components.settings.AccountsPane.26ef4b55be', 'Claude')}
           </span>
         }
-        description={t(
-          'auto.components.settings.AccountsPane.72b36ea174',
-          'Optional. Mio can use your normal Claude login; add accounts only if you want quick switching without moving chat sessions.'
+        description={accountLocationDescription(
+          accountVisibilityOptions,
+          accountRuntimeSentenceLabel,
+          t
         )}
       >
         <SearchableSetting
@@ -114,18 +110,9 @@ export function renderClaudeAccountsSection(
           keywords={['claude', 'account', 'api', 'rate limit', 'status bar', 'quota']}
           className="space-y-3 py-3"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <Label>{t('auto.components.settings.AccountsPane.94d351af4a', 'Accounts')}</Label>
-              <p className="text-xs text-muted-foreground">
-                {accountLocationDescription(
-                  accountVisibilityOptions,
-                  accountRuntimeSentenceLabel,
-                  t
-                )}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-semibold">{t('accounts.loginTitle', 'Login accounts')}</h4>
+            <div className="flex flex-wrap items-center gap-1.5">
               <ButtonGroup>
                 <Button
                   variant="outline"
@@ -241,33 +228,26 @@ export function renderClaudeAccountsSection(
                 </Button>
               </div>
             ) : null}
-            {visibleClaudeAccounts.length === 0 ? (
-              <div className="rounded-md border border-dashed border-border/70 px-3 py-4 text-xs text-muted-foreground">
-                {isRemoteAccountScope
-                  ? t(
-                      'auto.components.settings.AccountsPane.remoteEmptyClaudeAccounts',
-                      'No managed Claude accounts on {{value0}}. It uses its system default Claude login; add accounts on that server.',
-                      { value0: accountRuntimeSentenceLabel }
-                    )
-                  : t(
-                      'auto.components.settings.AccountsPane.3fe7862418',
-                      "No managed Claude accounts for {{value0}}. Mio will use that environment's system default Claude login until you add one here.",
-                      { value0: accountRuntimeSentenceLabel }
-                    )}
-              </div>
-            ) : (
+            {loginAccounts.length > 0 && (
               <ProviderAccountOrderList
                 key={model.accountOrderScopeKey}
                 provider="claude"
                 model={model}
                 roster={claudeAccounts.accounts}
-                visible={visibleClaudeAccounts}
+                visible={loginAccounts}
                 disabled={claudeAction !== 'idle' || accountRuntimeUnavailable}
                 renderAccount={(account) => renderClaudeAccountRow(account, model, t, intlLocale)}
               />
             )}
           </div>
         </SearchableSetting>
+        {apiAccountsAvailable && (
+          <ApiAccountList disabled={addDisabled} onAdd={() => openApiAccountEditor('claude')}>
+            {visibleApiAccounts.map((account) =>
+              renderClaudeAccountRow(account, model, t, intlLocale)
+            )}
+          </ApiAccountList>
+        )}
         {isRemoteAccountScope ? null : (
           <ClaudeOAuthUsageSetting
             settings={settings}
@@ -283,49 +263,6 @@ export function renderClaudeAccountsSection(
           />
         )}
       </SettingsGroup>
-      {apiAccountsAvailable ? (
-        <SettingsGroup
-          title={t('accounts.apiProvider.claudeTitle', 'Claude API accounts')}
-          description={t(
-            'accounts.apiProvider.claudeDetails',
-            'Claude connects directly to Anthropic Messages using this base host. The host saves the key in a private Claude configuration. Changes apply to new launches.'
-          )}
-        >
-          <div className="flex items-center gap-1.5 py-3">
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => openApiAccountEditor('claude')}
-              disabled={addDisabled}
-              className="gap-1.5"
-            >
-              <KeyRound className="size-3" />
-              {t('accounts.openCodeApi.add', 'Add API account')}
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() => void importMagpieApiAccounts('claude')}
-              disabled={addDisabled}
-              className="gap-1.5"
-            >
-              <Download className="size-3" />
-              {t('accounts.magpieImport.action', 'Import Magpie API settings')}
-            </Button>
-          </div>
-          <div className="space-y-2">
-            {visibleApiClaudeAccounts.length === 0 ? (
-              <div className="rounded-md border border-dashed border-border/70 px-3 py-4 text-xs text-muted-foreground">
-                {t('accounts.apiProvider.emptyClaude', 'No Claude API accounts.')}
-              </div>
-            ) : (
-              visibleApiClaudeAccounts.map((account) =>
-                renderClaudeAccountRow(account, model, t, intlLocale)
-              )
-            )}
-          </div>
-        </SettingsGroup>
-      ) : null}
     </div>
   )
 }

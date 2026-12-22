@@ -4,10 +4,10 @@ import { translateSearchKeyword } from '../search/settings-search-keywords'
 
 export const getMagpieSearchEntries = createLocalizedCatalog(() => [
   {
-    title: translate('accounts.magpieAccounts.title', 'Magpie accounts'),
-    description: translate('accounts.magpieAccounts.action', 'Import all accounts'),
-    keywords: translateSearchKeyword('accounts.magpieAccounts.title', 'Magpie accounts', {
-      aliases: ['Copilot', 'Gemini', 'OpenCode', 'Devin', 'Codex', 'Claude']
+    title: translate('accounts.magpieAccounts.title', 'Import from Magpie'),
+    description: translate('accounts.magpieAccounts.action', 'Import all'),
+    keywords: translateSearchKeyword('accounts.magpieAccounts.title', 'Import from Magpie', {
+      aliases: ['Magpie', 'API', 'Copilot', 'Gemini', 'OpenCode', 'Devin', 'Codex', 'Claude']
     })
   }
 ])

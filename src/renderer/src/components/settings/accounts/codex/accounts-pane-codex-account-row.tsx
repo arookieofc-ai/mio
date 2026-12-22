@@ -85,7 +85,7 @@ export function renderCodexAccountRow(
     <div
       key={account.id}
       data-saved-account-row
-      className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
+      className={`flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2.5 text-left transition-colors ${
         needsReauthentication
           ? 'border-destructive/50 bg-destructive/5'
           : isActive
@@ -93,150 +93,142 @@ export function renderCodexAccountRow(
             : 'border-border/70 hover:border-border hover:bg-accent/8'
       }`}
     >
-      <div className="flex w-full items-center justify-between gap-3 max-md:flex-col max-md:items-start">
-        <AccountIdentity
-          {...(!rename.editing && {
-            type: 'button' as const,
-            onClick: () => {
-              void runCodexAccountAction(
-                `select:${account.id}`,
-                () =>
-                  selectCodexProviderAccount(accountOwner, {
-                    accountId: account.id,
-                    ...accountRuntimeView
-                  }),
-                accountRuntimeView
-              )
-            },
-            disabled: isBusy
-          })}
-          className="flex min-w-0 flex-1 flex-col gap-0.5 text-left disabled:cursor-default"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            {rename.editing ? (
-              <div className="min-w-0 text-sm font-medium">
-                <AccountNameInlineEdit
-                  displayName={account.displayName}
-                  email={account.email}
-                  onSave={rename.save}
-                  onCancel={rename.cancel}
-                  t={t}
-                />
-              </div>
-            ) : (
-              <span className="truncate text-sm font-medium">{accountLabel}</span>
-            )}
+      <AccountIdentity
+        {...(!rename.editing && {
+          type: 'button' as const,
+          onClick: () => {
+            void runCodexAccountAction(
+              `select:${account.id}`,
+              () =>
+                selectCodexProviderAccount(accountOwner, {
+                  accountId: account.id,
+                  ...accountRuntimeView
+                }),
+              accountRuntimeView
+            )
+          },
+          disabled: isBusy
+        })}
+        className="flex min-w-0 flex-1 basis-36 flex-col gap-0.5 text-left disabled:cursor-default"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {rename.editing ? (
+            <div className="min-w-0 text-sm font-medium">
+              <AccountNameInlineEdit
+                displayName={account.displayName}
+                email={account.email}
+                onSave={rename.save}
+                onCancel={rename.cancel}
+                t={t}
+              />
+            </div>
+          ) : (
+            <span className="min-w-0 wrap-anywhere text-sm font-medium">{accountLabel}</span>
+          )}
+          {isRemoteAccountScope ? (
+            <Badge variant="referenceLabel" className="max-w-full">
+              <span className="truncate">
+                {getCodexAccountRuntimeLabel(account, accountRuntime.label)}
+              </span>
+            </Badge>
+          ) : null}
+          {isActive ? (
             <Badge
               variant="outline"
-              className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/70"
+              className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/80"
             >
-              {getCodexAccountRuntimeLabel(account, accountRuntime.label)}
+              {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
             </Badge>
-            {isApiAccount ? (
-              <Badge variant="referenceLabel">
-                {t('accounts.apiProvider.badge', 'API account')}
-              </Badge>
-            ) : null}
-            {isActive ? (
-              <Badge
-                variant="outline"
-                className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/80"
-              >
-                {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
-              </Badge>
-            ) : null}
-            {needsReauthentication ? (
-              <Badge
-                variant="destructive"
-                className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none"
-              >
-                {t('auto.components.settings.AccountsPane.589eba1eee', 'Needs re-auth')}
-              </Badge>
-            ) : null}
-          </div>
-          <div
-            className={`flex min-w-0 items-center gap-1.5 text-[11px] max-sm:flex-wrap ${
-              needsReauthentication ? 'text-destructive' : 'text-muted-foreground'
-            }`}
-          >
-            {accountDetail ? (
-              <>
-                <span className="min-w-0 break-words">{accountDetail}</span>
-                <span className="shrink-0 opacity-50">•</span>
-              </>
-            ) : null}
-            {plan ? (
-              <>
-                <span className="shrink-0">{plan}</span>
-                <span className="shrink-0 opacity-50">•</span>
-              </>
-            ) : null}
-            {account.displayName ? (
-              <>
-                <span className="min-w-0 truncate">{account.email}</span>
-                <span className="shrink-0 opacity-50">•</span>
-              </>
-            ) : null}
-            {needsReauthentication ? (
-              <span className="truncate">
-                {t(
-                  'auto.components.settings.AccountsPane.3d245ef7d9',
-                  'Codex reported this sign-in is out of date'
-                )}
-              </span>
-            ) : null}
-            {needsReauthentication ? <span className="shrink-0 opacity-50">•</span> : null}
-            <span className="shrink-0">
-              {formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)}
-            </span>
-          </div>
-        </AccountIdentity>
-
-        <div className="flex shrink-0 justify-end max-md:w-full">
-          <AccountRowMoreMenu
-            accountLabel={accountLabel}
-            onRename={rename.start}
-            renameDisabled={rename.editing || isRemoving}
-            renaming={rename.pending}
-            signInAgainLabel={
-              !canReauthenticate
-                ? undefined
-                : t('auto.components.settings.AccountsPane.8a0f870153', 'Re-authenticate')
-            }
-            onEdit={canEditApiAccount ? () => void editApiAccount('codex', account.id) : undefined}
-            editLabel={
-              canEditApiAccount
-                ? t('accounts.apiProvider.editAction', 'Edit API account')
-                : undefined
-            }
-            editing={isEditing}
-            signingIn={isReauthing}
-            actionsDisabled={isBusy}
-            onSignInAgain={
-              !canReauthenticate
-                ? undefined
-                : () => {
-                    void runCodexAccountAction(
-                      `reauth:${account.id}`,
-                      () =>
-                        accountOwner.kind === 'environment'
-                          ? signInCodexAccountOnHost(accountOwner, account.id)
-                          : window.api.codexAccounts.reauthenticate({
-                              accountId: account.id
-                            }),
-                      accountRuntimeView
-                    )
-                  }
-            }
-            onRemove={() => {
-              setRemoveCodexTarget({
-                id: account.id,
-                runtime: accountRuntimeView
-              })
-            }}
-            t={t}
-          />
+          ) : null}
+          {needsReauthentication ? (
+            <Badge
+              variant="destructive"
+              className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none"
+            >
+              {t('auto.components.settings.AccountsPane.589eba1eee', 'Needs re-auth')}
+            </Badge>
+          ) : null}
         </div>
+        <div
+          className={`flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] ${
+            needsReauthentication ? 'text-destructive' : 'text-muted-foreground'
+          }`}
+        >
+          {accountDetail ? (
+            <>
+              <span className="min-w-0 break-words">{accountDetail}</span>
+              <span className="shrink-0 opacity-50">•</span>
+            </>
+          ) : null}
+          {plan ? (
+            <>
+              <span className="shrink-0">{plan}</span>
+              <span className="shrink-0 opacity-50">•</span>
+            </>
+          ) : null}
+          {account.displayName ? (
+            <>
+              <span className="min-w-0 truncate">{account.email}</span>
+              <span className="shrink-0 opacity-50">•</span>
+            </>
+          ) : null}
+          {needsReauthentication ? (
+            <span className="truncate">
+              {t(
+                'auto.components.settings.AccountsPane.3d245ef7d9',
+                'Codex reported this sign-in is out of date'
+              )}
+            </span>
+          ) : null}
+          {needsReauthentication ? <span className="shrink-0 opacity-50">•</span> : null}
+          <span className="shrink-0">
+            {formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)}
+          </span>
+        </div>
+      </AccountIdentity>
+
+      <div className="ml-auto flex max-w-full shrink-0 items-center justify-end gap-1">
+        <AccountRowMoreMenu
+          accountLabel={accountLabel}
+          onRename={rename.start}
+          renameDisabled={rename.editing || isRemoving}
+          renaming={rename.pending}
+          signInAgainLabel={
+            !canReauthenticate
+              ? undefined
+              : t('auto.components.settings.AccountsPane.8a0f870153', 'Re-authenticate')
+          }
+          onEdit={canEditApiAccount ? () => void editApiAccount('codex', account.id) : undefined}
+          editLabel={
+            canEditApiAccount ? t('accounts.apiProvider.editAction', 'Edit API account') : undefined
+          }
+          editing={isEditing}
+          signingIn={isReauthing}
+          actionsDisabled={isBusy}
+          onSignInAgain={
+            !canReauthenticate
+              ? undefined
+              : () => {
+                  void runCodexAccountAction(
+                    `reauth:${account.id}`,
+                    () =>
+                      accountOwner.kind === 'environment'
+                        ? signInCodexAccountOnHost(accountOwner, account.id)
+                        : window.api.codexAccounts.reauthenticate({
+                            accountId: account.id
+                          }),
+                    accountRuntimeView
+                  )
+                }
+          }
+          onRemove={() => {
+            setRemoveCodexTarget({
+              id: account.id,
+              runtime: accountRuntimeView
+            })
+          }}
+          t={t}
+        />
       </div>
     </div>
   )

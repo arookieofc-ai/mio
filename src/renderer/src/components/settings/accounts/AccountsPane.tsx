@@ -37,7 +37,6 @@ import { useUsageHostSettings } from './usage/use-usage-host-settings'
 import { renderAccountsRemovalDialogs } from './accounts-pane-removal-dialogs'
 import { useApiAccountEditor } from './providers/api-account-editor'
 import { AccountsPaneRemoteRosterNotice } from './accounts-pane-remote-roster-notice'
-import { importMagpieCodexAccounts as importMagpieCodexAccountsClient } from './magpie-codex-account-import-client'
 import { renderAccountsPaneVisibleSections } from './accounts-pane-visible-sections'
 
 export function AccountsPane({
@@ -164,15 +163,11 @@ export function AccountsPane({
     remoteOwner: isRemoteAccountScope,
     ownerPlatform: accountOwnerPlatform
   }
-  const visibleClaudeAccounts = claudeAccounts.accounts.filter(
-    (account) =>
-      account.apiAccount !== true &&
-      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  const visibleClaudeAccounts = claudeAccounts.accounts.filter((account) =>
+    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
-  const visibleCodexAccounts = codexAccounts.accounts.filter(
-    (account) =>
-      account.apiAccount !== true &&
-      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  const visibleCodexAccounts = codexAccounts.accounts.filter((account) =>
+    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
   const activeCodexAccountId = getProviderAccountActiveIdForView(codexAccounts, accountRuntime)
   const activeCodexAccount = codexAccounts.accounts.find(
@@ -271,15 +266,6 @@ export function AccountsPane({
     runClaudeAccountAction,
     runCodexAccountAction
   })
-  const importMagpieCodexAccounts = (): Promise<void> =>
-    importMagpieCodexAccountsClient(
-      accountOwner,
-      accountRuntime,
-      accountRuntimeUnavailable,
-      isCurrentAccountOwner,
-      runCodexAccountAction,
-      t
-    )
   const model: AccountsPaneSectionModel = {
     settings,
     accountOwner,
@@ -304,7 +290,6 @@ export function AccountsPane({
     accountRuntimeSentenceLabel,
     accountRuntimeUnavailable,
     ...apiAccountModel,
-    importMagpieCodexAccounts,
     accountVisibilityOptions,
     claudeAccounts,
     claudeAction,

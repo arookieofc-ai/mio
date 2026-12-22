@@ -1,14 +1,11 @@
-import { resolveAccountRuntimeSelection } from '../../../shared/agent-accounts/runtime-selection'
+import { createHash } from 'node:crypto'
+import { accountDistroKey } from '../../../shared/agent-accounts/runtime-selection'
+import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import type {
-  ApiProvider,
   MagpieApiProviderImportParams,
   OpenCodeProviderSettings
 } from '../../../shared/rpc-contract/accounts/accounts-params'
 import type { MagpieApiProviderImportResult } from '../../../shared/rpc-contract/accounts/magpie-api-import'
-import type {
-  ClaudeRateLimitAccountsState,
-  CodexRateLimitAccountsState
-} from '../../../shared/agent-accounts/managed-account-types'
 import { isRecord } from '../../../shared/validation/is-record'
 import { WSL_MAGPIE_API_PROVIDER_HELPER_FILENAME } from '../../../shared/remote-runtime/miod-distribution/remote-bundle-artifacts'
 import type { RuntimeAccountServices } from '../../runtime/agent-session/environment/runtime-account-snapshots'
@@ -86,32 +83,20 @@ function accountMatchesTarget(
   if (target?.runtime === 'wsl') {
     return (
       (account.managedAuthRuntime ?? account.managedHomeRuntime) === 'wsl' &&
-      account.wslDistro?.trim().toLowerCase() === target.wslDistro.trim().toLowerCase()
+      accountDistroKey(account.wslDistro) === accountDistroKey(target.wslDistro)
     )
   }
   return (account.managedAuthRuntime ?? account.managedHomeRuntime ?? 'host') === 'host'
 }
 
-function selectedAccountId(
-  state: ClaudeRateLimitAccountsState | CodexRateLimitAccountsState,
-  target: MagpieApiProviderImportParams['target']
-): string | null {
-  const selection = state.activeAccountIdsByRuntime ?? {
-    host: state.activeAccountId,
-    wsl: {}
-  }
-  const resolved = resolveAccountRuntimeSelection(
-    selection,
-    target ?? { runtime: 'host', wslDistro: null }
-  )
-  return resolved.kind === 'selected' ? resolved.accountId : null
-}
+type SavedProvider = OpenCodeProviderSettings & { label: string }
 
 function sameProviderSettings(
-  settings: OpenCodeProviderSettings,
+  settings: SavedProvider,
   candidate: MagpieApiProviderCandidate
 ): boolean {
   return (
+    settings.label === candidate.label &&
     settings.baseUrl === candidate.baseUrl &&
     settings.models.length === candidate.models.length &&
     settings.models.every((model, index) => model === candidate.models[index])
@@ -122,91 +107,97 @@ function candidateId(candidate: MagpieApiProviderCandidate): string {
   return `${candidate.provider}:${candidate.sourceId}`
 }
 
-async function restoreSelection(
+const imports = new Map<string, Promise<void>>()
+
+export function importMagpieApiProviders(
   services: RuntimeAccountServices,
-  provider: ApiProvider,
-  accountId: string | null,
-  target: MagpieApiProviderImportParams['target']
-): Promise<void> {
-  const selectionTarget = target ?? { runtime: 'host' as const, wslDistro: null }
-  await (provider === 'claude'
-    ? services.claudeAccounts.selectAccountForTarget(accountId, selectionTarget)
-    : services.codexAccounts.selectAccountForTarget(accountId, selectionTarget))
+  params: MagpieApiProviderImportParams
+): Promise<MagpieApiProviderImportResult> {
+  const runtime =
+    params.target?.runtime === 'wsl' ? `wsl:${accountDistroKey(params.target.wslDistro)}` : 'host'
+  // Competing windows must check for duplicates after the previous import has saved its accounts.
+  return runKeyedSerializedOperation(imports, `${params.provider}:${runtime}`, () =>
+    importProviders(services, params)
+  )
 }
 
-export async function importMagpieApiProviders(
+async function importProviders(
   services: RuntimeAccountServices,
   params: MagpieApiProviderImportParams
 ): Promise<MagpieApiProviderImportResult> {
   const service = params.provider === 'claude' ? services.claudeAccounts : services.codexAccounts
-  const before = await Promise.resolve(service.listAccounts())
   const readResult = await readProviders(params)
-  const existing = new Map<string, OpenCodeProviderSettings>()
+  const before = await service.listAccounts()
+  const savedSources = new Set<string>()
+  const legacy: SavedProvider[] = []
   for (const account of before.accounts) {
     if (!account.apiAccount || !accountMatchesTarget(account, params.target)) {
       continue
     }
+    if (account.magpieSourceId) {
+      savedSources.add(account.magpieSourceId)
+      continue
+    }
+    if (!readResult.candidates.some((candidate) => candidate.label === account.email)) {
+      continue
+    }
     try {
-      existing.set(account.id, await service.getApiProvider(account.id))
+      legacy.push({ label: account.email, ...(await service.getApiProvider(account.id)) })
     } catch {
       // A damaged existing API account should remain editable and must not block import.
     }
   }
 
-  const previousAccountId = selectedAccountId(before, params.target)
   const items: MagpieApiProviderImportResult['items'] = []
   let imported = 0
   let skipped = 0
   let failed = 0
-  try {
-    for (const candidate of readResult.candidates) {
-      const duplicate = [...existing.values()].some((settings) =>
-        sameProviderSettings(settings, candidate)
-      )
-      if (duplicate) {
-        skipped += 1
-        items.push({
-          id: candidateId(candidate),
-          label: candidate.label,
-          status: 'skipped',
-          reason: 'Already imported'
-        })
-        continue
-      }
-      try {
-        await service.saveApiProvider(
-          {
-            label: candidate.label,
-            baseUrl: candidate.baseUrl,
-            models: candidate.models,
-            apiKey: candidate.apiKey
-          },
-          params.target
-        )
-        existing.set(candidate.sourceId, {
-          baseUrl: candidate.baseUrl,
-          models: candidate.models
-        })
-        imported += 1
-        items.push({
-          id: candidateId(candidate),
-          label: candidate.label,
-          status: 'imported'
-        })
-      } catch {
-        failed += 1
-        items.push({
-          id: candidateId(candidate),
-          label: candidate.label,
-          status: 'failed',
-          reason: 'Could not save this provider'
-        })
-      }
+  for (const candidate of readResult.candidates) {
+    const magpieSourceId = createHash('sha256').update(candidateId(candidate)).digest('hex')
+    // Older imports have no source ID. One legacy account can match only one source.
+    const legacyIndex = savedSources.has(magpieSourceId)
+      ? -1
+      : legacy.findIndex((settings) => sameProviderSettings(settings, candidate))
+    if (legacyIndex >= 0) {
+      legacy.splice(legacyIndex, 1)
     }
-  } finally {
-    await restoreSelection(services, params.provider, previousAccountId, params.target).catch(
-      () => undefined
-    )
+    if (savedSources.has(magpieSourceId) || legacyIndex >= 0) {
+      skipped += 1
+      items.push({
+        id: candidateId(candidate),
+        label: candidate.label,
+        status: 'skipped',
+        reason: 'Already imported'
+      })
+      continue
+    }
+    try {
+      await service.saveApiProvider(
+        {
+          label: candidate.label,
+          baseUrl: candidate.baseUrl,
+          models: candidate.models,
+          apiKey: candidate.apiKey
+        },
+        params.target,
+        { magpieSourceId }
+      )
+      savedSources.add(magpieSourceId)
+      imported += 1
+      items.push({
+        id: candidateId(candidate),
+        label: candidate.label,
+        status: 'imported'
+      })
+    } catch {
+      failed += 1
+      items.push({
+        id: candidateId(candidate),
+        label: candidate.label,
+        status: 'failed',
+        reason: 'Could not save this provider'
+      })
+    }
   }
 
   const summary = {

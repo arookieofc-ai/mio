@@ -145,10 +145,15 @@ export class CodexAccountService {
 
   async saveApiProvider(
     input: OpenCodeProviderSave,
-    target?: CodexAccountAddTarget
+    target?: CodexAccountAddTarget,
+    importSource?: { magpieSourceId: string }
   ): Promise<CodexRateLimitAccountsState> {
-    await this.supersedePendingLogin()
-    return this.serializeMutation(() => this.registration.saveApiProvider(input, target))
+    if (!importSource) {
+      await this.supersedePendingLogin()
+    }
+    return this.serializeMutation(() =>
+      this.registration.saveApiProvider(input, target, importSource)
+    )
   }
 
   async addAccount(target?: CodexAccountAddTarget): Promise<CodexRateLimitAccountsState> {

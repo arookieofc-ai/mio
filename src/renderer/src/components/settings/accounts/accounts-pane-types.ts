@@ -98,8 +98,6 @@ export type AccountsPaneSectionModel = {
   accountRuntimeUnavailable: boolean
   apiAccountsAvailable: boolean
   openApiAccountEditor: (provider: 'claude' | 'codex') => void
-  importMagpieApiAccounts: (provider: 'claude' | 'codex') => Promise<void>
-  importMagpieCodexAccounts: () => Promise<void>
   editApiAccount: (provider: 'claude' | 'codex', accountId: string) => Promise<void>
   accountVisibilityOptions: ProviderAccountVisibilityOptions
   claudeAccounts: ClaudeRateLimitAccountsState

@@ -103,8 +103,14 @@ export class ClaudeAccountService {
 
   saveApiProvider(
     input: OpenCodeProviderSave,
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    importSource?: { magpieSourceId: string }
   ): Promise<ClaudeRateLimitAccountsState> {
+    if (importSource) {
+      return this.serializeMutation(() =>
+        this.registration.saveApiProvider(input, target, importSource)
+      )
+    }
     this.supersedePendingLogin()
     return this.serializeMutation(() =>
       this.trackSelection(() => this.registration.saveApiProvider(input, target))

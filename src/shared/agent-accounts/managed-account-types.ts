@@ -23,6 +23,7 @@ export type CodexManagedAccount = {
   id: string
   email: string
   apiAccount?: true
+  magpieSourceId?: string
   managedHomePath: string
   managedHomeRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -39,6 +40,7 @@ export type CodexManagedAccountSummary = {
   id: string
   email: string
   apiAccount?: true
+  magpieSourceId?: string
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedHomeRuntime?: 'host' | 'wsl'
@@ -83,6 +85,7 @@ export type ClaudeManagedAccount = {
   id: string
   email: string
   apiAccount?: true
+  magpieSourceId?: string
   managedAuthPath: string
   managedAuthRuntime?: 'host' | 'wsl'
   wslDistro?: string | null
@@ -105,6 +108,7 @@ export type ClaudeManagedAccountSummary = {
   id: string
   email: string
   apiAccount?: true
+  magpieSourceId?: string
   /** The name the user gave this account; the email stays its sign-in identity. */
   displayName?: string
   managedAuthRuntime?: 'host' | 'wsl'
