@@ -85,6 +85,7 @@ export type PersistedAgentHookEventPayload = Omit<
   | 'acceptedReply'
   | 'replyCandidate'
 > & {
+  turnBootId?: string
   launchTokenHash?: string
 }
 

@@ -9,9 +9,9 @@ import { MioRuntimeWithBuildHeadlessMobileSessionBrowserTabs } from './build-hea
 import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
-  isSavedResumeRefused,
   isUnclaimedRunningSleepRecord,
-  markResumedRecordLive
+  markResumedRecordLive,
+  trackPaneResume
 } from './sleep-record-pane-claim'
 import { isWorktreeTerminalsSleepingError } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
@@ -19,7 +19,6 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { AgentLaunchRuntime } from '../../../../shared/agent-launch/startup/agent-launch-runtime'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
-import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { buildHeadlessMobileSessionTerminalTabs } from '../../terminal/surface/mobile-session-terminal-projection'
 import {
   RestoredPaneStarter,
@@ -177,11 +176,12 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
       targetsHost = false,
       targetGroupId,
       sessionId,
-      wslUserAct
+      wslUserAct,
+      reboot
     }: RestoredPaneTrigger & { sessionId?: string }
   ): Promise<RuntimeMobileSessionCreateTerminalResult> {
     // Recover undelivered startup commands (#7587) or recorded agent sessions (#27147, #27777); live-session attach skips startup commands, preventing double launches.
-    const resumeStartup = await this.resolvePaneOwnedResumeStartup(worktreeId, tab)
+    const resumeStartup = await this.resolvePaneOwnedResumeStartup(worktreeId, tab, reboot)
     // After a claimed-record resume starts, mark that record live.
     const paneKey = `${tab.parentTabId}:${tab.leafId}`
     const resumedRecord =
@@ -189,8 +189,7 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
         ? this.getWorkspaceSessionForWorktree(worktreeId)?.sleepingAgentSessionsByPaneKey?.[paneKey]
         : undefined
     let agentStartup: MobileTerminalCommand | MobileTerminalResumeCommand = resumeStartup ?? {}
-    const resumeClaim =
-      resumeStartup && 'resumeClaim' in resumeStartup ? resumeStartup.resumeClaim : null
+    const resume = trackPaneResume(resumeStartup, reboot?.onResume)
     if (resumeStartup === undefined && tab.launchAgent) {
       let workspace
       try {
@@ -250,17 +249,7 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
           onPtySpawnDispatched: () => {
             dispatched = true
           },
-          ...(resumeClaim
-            ? {
-                onPtyCreated: (ptyId: string, result: RuntimeTerminalCreate) => {
-                  if (isSavedResumeRefused(result, resumeStartup)) {
-                    resumeClaim.settleFailure(false)
-                  } else {
-                    resumeClaim.bind(ptyId)
-                  }
-                }
-              }
-            : {}),
+          onPtyCreated: resume.onPtyCreated,
           ...(automatic ? { refuseSleptWorktree: true } : {}),
           reopensPane: true,
           // Only resumes from this pane's record show the window banner.
@@ -278,7 +267,7 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
       }
       return created
     } catch (err) {
-      resumeClaim?.settleFailure(dispatched, err)
+      resume.claim?.settleFailure(dispatched, err)
       if (
         !(automatic && isWorktreeTerminalsSleepingError(err)) &&
         sessionId &&

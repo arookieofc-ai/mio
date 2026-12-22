@@ -24,6 +24,7 @@ import {
 import { adoptWslHostLoginEnvironmentLogged } from '../miod/host-runtime/miod-wsl-host-login-environment'
 import { createMiodStartupTiming } from '../miod/diagnostics/miod-startup-timing'
 import { restoreMiodTerminalAuthority } from '../miod/host-runtime/miod-restored-terminal-authority'
+import { scheduleRebootRecovery } from '../startup/pty-startup/reboot-recovery'
 import { installMiodFeatureReadiness } from '../runtime/rpc/startup/miod-readiness'
 import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { installMiodConnectorHost } from '../miod/miod-mio-account'
@@ -64,7 +65,7 @@ export async function activateBackendRuntime(
   const { buildMiodServeReadiness } = await import('../miod/serve-startup/miod-serve-readiness')
   const { createMiodProfileStateStartup } =
     await import('../miod/profile-state/miod-profile-state-startup')
-  const { daemonOwnsFreshPersistentPtys } =
+  const { daemonOwnsFreshPersistentPtys, getDaemonProvider } =
     await import('../daemon/providers/lifecycle/daemon-provider-state')
   const { resolveDaemonSessionScrollbackRows } =
     await import('../daemon/sessions/daemon-session-scrollback-window')
@@ -252,9 +253,7 @@ export async function activateBackendRuntime(
   // Recover browser/orchestration authority before clients attach to the runtime graph.
   runtime.rehydrateClientHostedBrowserPages()
 
-  await restoreMiodTerminalAuthority(runtime, timed, featureReadiness)
-  runtime.agentTransitions.seedRestoredRows()
-  void runtime.sidebarFacts?.reconcileSortStampTiers(getLocalPtyProvider())
+  await restoreMiodTerminalAuthority(runtime, timed, featureReadiness, getLocalPtyProvider)
 
   registerMiodRuntimeShutdownSteps(runtime, registerCleanup)
 
@@ -274,6 +273,7 @@ export async function activateBackendRuntime(
   // Stop RPC before cleanup can tear down writers and runtime state.
   registerCleanup(() => rpc.stop())
   await timed('rpc', () => rpc.start())
+  void scheduleRebootRecovery(runtime, profileStore, agentHookServer, getDaemonProvider())
   let localDesktopDeviceId: string | null = null
   if (desktopLauncherChannel) {
     const { installMiodDesktopMobilePairing } =

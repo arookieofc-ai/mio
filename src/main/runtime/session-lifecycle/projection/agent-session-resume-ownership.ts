@@ -68,7 +68,8 @@ export abstract class MioRuntimeWithAgentSessionResumeOwnership extends MioRunti
    */
   protected async resolvePaneOwnedResumeStartup(
     worktreeId: string,
-    tab: RuntimeMobileSessionTerminalTab
+    tab: RuntimeMobileSessionTerminalTab,
+    reboot?: ResumedAgentSession
   ): Promise<PaneResumeStartup | Record<string, never> | undefined> {
     const stored = this.getPaneSleepingAgentRecord(worktreeId, tab)
     const identity = this.readPaneAgentIdentity(makePaneKey(tab.parentTabId, tab.leafId), stored)
@@ -89,6 +90,16 @@ export abstract class MioRuntimeWithAgentSessionResumeOwnership extends MioRunti
             (candidate) => candidate.id === tab.parentTabId
           )
         })
+    if (
+      reboot &&
+      (!record ||
+        record.origin === 'worktree-sleep' ||
+        record.restoreOnTabOpenOnly ||
+        record.agent !== reboot.agent ||
+        !agentProviderSessionsEqual(record.agent, record.providerSession, reboot.providerSession))
+    ) {
+      return undefined
+    }
     if (!record) {
       return undefined
     }
