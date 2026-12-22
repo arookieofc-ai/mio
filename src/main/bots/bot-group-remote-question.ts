@@ -33,10 +33,12 @@ export function remoteAsksFor(
     if (!audience.includes(botGroupRemoteKey(member))) {
       return []
     }
+    const requestId = generateId('msg')
     if (post.command) {
       return [
         {
           ...member,
+          requestId,
           state: 'failed' as const,
           ...refusedAsk(
             new BotFailureError('groupRemoteCompact', {
@@ -47,7 +49,6 @@ export function remoteAsksFor(
         }
       ]
     }
-    const requestId = generateId('msg')
     bodies.set(requestId, remoteQuestionBody(groupName, member, post, history, completed))
     return [{ ...member, requestId, state: 'sending' as const }]
   })
