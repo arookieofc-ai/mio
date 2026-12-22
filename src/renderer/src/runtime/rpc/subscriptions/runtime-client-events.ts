@@ -157,6 +157,7 @@ function isRuntimeClientEvent(
     message.type === 'agentOrchestrationChanged' ||
     message.type === 'peerMailReturned' ||
     message.type === 'mcpServersChanged' ||
+    message.type === 'agentHooksChanged' ||
     message.type === 'workspaceCleanupRunFinished' ||
     (message.type === 'agentCliUpdateFinished' && typeof message.agent === 'string')
   )

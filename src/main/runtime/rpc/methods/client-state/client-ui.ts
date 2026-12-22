@@ -18,6 +18,8 @@ import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-te
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
 import {
+  AgentHookRowUpdate,
+  AgentHookRowsQuery,
   NativeChatSessionOptionsMutation,
   PRBotAuthorOverrideUpdate,
   SettingsUpdate
@@ -118,6 +120,22 @@ export const CLIENT_UI_METHODS = [
         ...(botsBlockedByTeam() ? { botsBlockedByTeam: true } : {})
       }
     }
+  }),
+  defineMethod({
+    name: 'settings.getAgentHookRows',
+    permission: 'workspace',
+    params: AgentHookRowsQuery,
+    handler: async (params, { runtime }) => ({
+      rows: await runtime.getClientAgentHookRows(params.agents)
+    })
+  }),
+  defineMethod({
+    name: 'settings.setAgentHookRow',
+    permission: 'settings-write',
+    params: AgentHookRowUpdate,
+    handler: async (params, { runtime }) => ({
+      statuses: await runtime.setClientAgentHookRow(params)
+    })
   }),
   defineMethod({
     name: 'settings.getTerminalQuickCommands',

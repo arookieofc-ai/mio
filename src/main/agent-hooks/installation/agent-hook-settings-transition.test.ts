@@ -1,5 +1,5 @@
 import type * as NodeOs from 'node:os'
-import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { AGENT_HOOK_WRITE_TARGETS } from '../../../shared/agent-hook-listener/co
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import { cursorHookService } from '../../cursor/hook-service'
 import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
+import { grokHookService } from '../../grok/hook-service'
 import { hermesHookService } from '../../hermes/hook-service'
 import {
   advanceAgentHookAdmission,
@@ -31,6 +32,7 @@ import { RuntimeClientSettingsController } from '../../runtime/client/settings/r
 import { agentHookTransportEnabled } from './agent-hook-host-settings'
 import { mergeManagedAgentHookReport } from './managed-agent-hook-status-report'
 import { disableHooksForUninstall } from './agent-hook-uninstall'
+import { setAgentHookRow } from './agent-hook-enable-result'
 import { agentHookTransition, saveAgentHookEdit } from './agent-hook-settings-transition'
 import { serializeManagedAgentHookWork } from './managed-agent-hook-controls'
 
@@ -290,6 +292,82 @@ async function installedKimiStore() {
   expect((await kimiHookService.install()).state).toBe('installed')
   return store
 }
+
+it('turns on a listed agent whose command is not on PATH, without widening automatic installs', async () => {
+  vi.stubEnv('PATH', '')
+  const store = chatStore()
+  const automatic = await saveAgentHookEdit(store, { nativeChatProviders: { kimi: false } })
+  expect(await automatic.hookResult).toMatchObject([{ skipReason: 'cli_not_found' }])
+  expect(await setAgentHookRow(store, { agent: 'kimi', enabled: true })).toMatchObject([
+    { agent: 'kimi', state: 'installed' }
+  ])
+})
+
+it('removes hooks on a row off even when the saved choice is already off', async () => {
+  const store = await installedKimiStore()
+  store.updateSettings({
+    agentHookAdmission: { version: 3, phase: 'settled', selectedHookIds: ['pi'] }
+  })
+  expect(await setAgentHookRow(store, { agent: 'kimi', enabled: false })).toMatchObject([
+    { agent: 'kimi', state: 'not_installed' }
+  ])
+  expect((await kimiHookService.getStatus()).state).toBe('not_installed')
+})
+
+it('leaves the last of quick row clicks on disk in either direction', async () => {
+  const store = await installedKimiStore()
+  store.updateSettings({
+    agentHookAdmission: { version: 3, phase: 'settled', selectedHookIds: ['pi'] }
+  })
+  const click = (enabled: boolean) => setAgentHookRow(store, { agent: 'kimi', enabled })
+  await Promise.all([click(false), click(true)])
+  expect((await kimiHookService.getStatus()).state).toBe('installed')
+  await Promise.all([click(true), click(false)])
+  expect((await kimiHookService.getStatus()).state).toBe('not_installed')
+  expect(isAgentStatusHooksEnabledForAgent(store.getSettings(), 'kimi')).toBe(false)
+})
+
+it('never lets a stale row retry reverse a newer choice', async () => {
+  const store = await installedKimiStore()
+  const retry = (enabled: boolean) =>
+    setAgentHookRow(store, { agent: 'kimi', enabled, retry: true })
+  await Promise.all([setAgentHookRow(store, { agent: 'kimi', enabled: false }), retry(true)])
+  expect(isAgentStatusHooksEnabledForAgent(store.getSettings(), 'kimi')).toBe(false)
+  expect((await kimiHookService.getStatus()).state).toBe('not_installed')
+  await Promise.all([setAgentHookRow(store, { agent: 'kimi', enabled: true }), retry(false)])
+  expect(isAgentStatusHooksEnabledForAgent(store.getSettings(), 'kimi')).toBe(true)
+  expect((await kimiHookService.getStatus()).state).toBe('installed')
+})
+
+it.each<{ selectedHookIds?: ['kimi'] }>([{ selectedHookIds: ['kimi'] }, {}])(
+  'reinstalls missing hooks on a switch to CLI for an already selected agent (%o)',
+  async (selection) => {
+    const store = await installedKimiStore()
+    const agentHookAdmission = { version: 3, phase: 'settled', ...selection } as const
+    store.updateSettings({ agentHookAdmission })
+    writeFileSync(join(home.path, '.kimi-code', 'config.toml'), 'model = "keep"\n')
+    expect((await kimiHookService.getStatus()).state).toBe('not_installed')
+    const saved = await saveAgentHookEdit(store, { nativeChatProviders: { kimi: false } })
+    await saved.hookResult
+    expect((await kimiHookService.getStatus()).state).toBe('installed')
+    expect(store.getSettings().agentHookAdmission).toEqual(agentHookAdmission)
+  }
+)
+
+it('keeps a Grok opt-out file through a switch to CLI until Grok is turned on', async () => {
+  vi.stubEnv('GROK_HOME', join(home.path, '.grok'))
+  const store = await installedKimiStore()
+  const commands = store.getSettings().agentCmdOverrides
+  store.updateSettings({ agentCmdOverrides: { ...commands, grok: commands.kimi } })
+  const file = join(home.path, '.grok', 'hooks', 'mio-status.json')
+  mkdirSync(join(home.path, '.grok', 'hooks'), { recursive: true })
+  writeFileSync(file, '{}')
+  const saved = await saveAgentHookEdit(store, { nativeChatProviders: { grok: false } })
+  expect(await saved.hookResult).toMatchObject([{ agent: 'grok', state: 'not_installed' }])
+  expect(readFileSync(file, 'utf8')).toBe('{}')
+  await setAgentHookRow(store, { agent: 'grok', enabled: true })
+  expect((await grokHookService.getStatus()).state).toBe('installed')
+})
 
 it('reports Kimi as uninstalled immediately after an online master off reply', async () => {
   const store = await installedKimiStore()

@@ -9,7 +9,10 @@ import { botSessionHooks } from '../bots/bot-turn-ended'
 import type { RuntimeLinearCommandSurface } from './integrations/linear/runtime-linear-command-surface'
 import { installRuntimeLinearCommandSurface } from './integrations/linear/runtime-linear-command-surface'
 import { publishNativeChatPreferenceChanges } from './agent-session/launch/runtime-native-chat-preference-events'
-import { publishSettingsChanges } from './client/settings/runtime-settings-change-events'
+import {
+  publishSettingsChanges,
+  publishAgentHookChanges
+} from './client/settings/runtime-settings-change-events'
 import {
   publishBotSidebarViewChanges,
   publishWorkspaceViewChanges
@@ -202,6 +205,7 @@ class MioRuntimeService extends MioRuntimeWithRelayHostNotices {
     publishBotSidebarViewChanges(this.store, () => this.notifyBotsChanged({ kinds: ['bot'] }))
     publishNativeChatPreferenceChanges(this.store, (event) => this.emitClientEvent(event))
     publishSettingsChanges(this.store, (event) => this.emitClientEvent(event))
+    publishAgentHookChanges((event) => this.emitClientEvent(event))
     announceAgentCliUpdatesFinished((event) => this.emitClientEvent(event))
     this.botSessions = botSessionHooks(this)
     this.botChatTreeIndex = runtimeBotChatTreeIndex(this)

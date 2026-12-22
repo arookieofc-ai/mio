@@ -39,7 +39,7 @@ import * as Schema4 from './accounts/usage-credentials-params'
 import * as Schema8 from './agent-activity/agent-activity-params'
 import * as Schema7 from './agent-conversation-params'
 import * as Schema6 from './agent-launch/agent-launch-params'
-import * as Schema178 from './agent-launch/agent-launch-settings-params'
+import * as Schema179 from './agent-launch/agent-launch-settings-params'
 import * as Schema29 from './ai-vault/ai-vault-params'
 import * as Schema31 from './artifacts/artifacts-params'
 import * as Schema32 from './automations/automation-params'
@@ -65,7 +65,7 @@ import * as Schema61 from './browser/browser-screencast-params'
 import * as Schema60 from './browser/browser-tab-create-params'
 import * as Schema63 from './cli-params'
 import * as Schema173 from './client-ui/client-events-params'
-import * as Schema179 from './client-ui/client-settings-params'
+import * as Schema178 from './client-ui/client-settings-params'
 import * as Schema211 from './client-ui/client-ui-notification-mute-params'
 import * as Schema208 from './client-ui/client-ui-params'
 import * as Schema183 from './client-ui/client-workspace-view-params'
@@ -1352,12 +1352,14 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.unsubscribeAll': Schema177.SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': Schema126.UpdatePaneLayout,
   'settings.get': null,
+  'settings.getAgentHookRows': Schema178.AgentHookRowsQuery,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,
-  'settings.mutateAgentLaunch': Schema178.AgentLaunchSettingsMutation,
-  'settings.mutateNativeChatSessionOptions': Schema179.NativeChatSessionOptionsMutation,
-  'settings.update': Schema179.SettingsUpdate,
-  'settings.updatePRBotAuthorOverride': Schema179.PRBotAuthorOverrideUpdate,
+  'settings.mutateAgentLaunch': Schema179.AgentLaunchSettingsMutation,
+  'settings.mutateNativeChatSessionOptions': Schema178.NativeChatSessionOptionsMutation,
+  'settings.setAgentHookRow': Schema178.AgentHookRowUpdate,
+  'settings.update': Schema178.SettingsUpdate,
+  'settings.updatePRBotAuthorOverride': Schema178.PRBotAuthorOverrideUpdate,
   'settings.updateTerminalQuickCommands': Schema180.TerminalQuickCommandsUpdate,
   'sidebarInputs.activityFacts': null,
   'sidebarInputs.desktopFacts': null,

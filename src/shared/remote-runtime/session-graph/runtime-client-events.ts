@@ -31,6 +31,8 @@ export type RuntimeClientEvent =
   | { type: 'gitStatusChanged'; repoId: string; worktreeIds?: string[] }
   /** Top-level settings whose values changed; a phone re-reads only the settings it shows. */
   | { type: 'settingsChanged'; keys: string[] }
+  /** A managed agent hook write settled; open Settings rows re-read the disk. Data-free on purpose. */
+  | { type: 'agentHooksChanged' }
   /** The desktop Agents list's verdicts changed; worktree.ps carries them. */
   | { type: 'agentListChanged' }
   | {

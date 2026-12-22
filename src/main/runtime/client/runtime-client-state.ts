@@ -47,6 +47,8 @@ import type { PtyLivenessVerdict } from '../../../shared/terminal/pty/lifecycle/
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { RemoveManagedWorktreeOptions } from '../workspaces/catalog/runtime-worktree-selection'
 
+const loadAgentHookRows = () => import('../../agent-hooks/installation/agent-hook-enable-result')
+
 export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntimeWithStateFields {
   abstract retireStructuredAgentSessionTabFromSnapshot(sessionId: string): boolean
 
@@ -283,6 +285,15 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
 
   async updateClientSettings(updates: RuntimeClientSettingsUpdate) {
     return await this.clientSettings.update(updates)
+  }
+
+  /** A Settings list row's CLI hook choice; queued behind pending hook work like the IPC it replaces. */
+  async setClientAgentHookRow(args: unknown) {
+    return (await loadAgentHookRows()).setAgentHookRow(this.requireStore(), args)
+  }
+
+  async getClientAgentHookRows(agents: unknown) {
+    return (await loadAgentHookRows()).readAgentHookRows(this.requireStore(), agents)
   }
 
   getClientTerminalQuickCommands(): TerminalQuickCommand[] {

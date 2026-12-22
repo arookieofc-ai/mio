@@ -136,7 +136,11 @@ describe('readHooksJsonWithRaw', () => {
       expect(parseHooksJsonText(blank)).toBeNull()
       writeFileSync(configPath(), blank)
       writeBackup()
-      expect(readHooksJsonWithRaw(configPath())).toEqual({ raw: blank, config: null })
+      expect(readHooksJsonWithRaw(configPath())).toEqual({
+        raw: blank,
+        config: null,
+        unparsable: true
+      })
     }
   })
 
@@ -154,7 +158,11 @@ describe('readHooksJsonWithRaw', () => {
     writeFileSync(configPath(), halfWritten)
     writeFileSync(`${configPath()}.bak`, USER_SETTINGS)
 
-    expect(readHooksJsonWithRaw(configPath())).toEqual({ raw: halfWritten, config: null })
+    expect(readHooksJsonWithRaw(configPath())).toEqual({
+      raw: halfWritten,
+      config: null,
+      unparsable: true
+    })
   })
 })
 

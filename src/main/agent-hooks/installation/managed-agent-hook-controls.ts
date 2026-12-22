@@ -27,6 +27,7 @@ import {
 } from './managed-agent-hook-registry'
 import {
   errorStatus,
+  managedAgentHookEvents,
   skippedStatus,
   recordManagedAgentHookOutcomes
 } from './managed-agent-hook-status-report'
@@ -47,6 +48,7 @@ type InstallOptions = {
   onInstallError?: (agent: AgentHookTarget, error: unknown) => void
   shouldContinue?: (agent: AgentHookTarget) => boolean
   agents?: readonly AgentHookTarget[]
+  skipCliCheck?: boolean
 }
 
 type ApplyOptions = InstallOptions & {
@@ -83,10 +85,8 @@ export function serializeManagedAgentHookWork<T>(
     return run()
   }
   const result = managedWork.then(run)
-  managedWork = result.then(
-    () => undefined,
-    () => undefined
-  )
+  managedWork = Promise.allSettled([result]).then(() => undefined)
+  void managedWork.then(() => managedAgentHookEvents.emit('changed'))
   return result
 }
 
@@ -221,7 +221,7 @@ async function installHooks(
       continue
     }
     const presence = presenceByAgent[agent]
-    if (presence?.state !== 'found') {
+    if (presence?.state !== 'found' && !options.skipCliCheck) {
       results.push(
         skippedStatus(
           agent,
@@ -232,7 +232,7 @@ async function installHooks(
       continue
     }
     const cliVersion =
-      agent === 'claude' && presence.executablePath
+      agent === 'claude' && presence?.executablePath
         ? await probeClaudeCliVersion(presence.executablePath)
         : null
     if (admitted && agent === 'claude' && shouldContinue && !shouldContinue(agent)) {
@@ -259,9 +259,14 @@ export function removeManagedAgentHooks(
   )
 }
 
-export async function getManagedAgentHookStatuses(): Promise<AgentHookInstallStatus[]> {
+export async function getManagedAgentHookStatuses(
+  agents?: readonly string[]
+): Promise<AgentHookInstallStatus[]> {
+  const readers = agents
+    ? MANAGED_AGENT_HOOK_STATUS_READERS.filter(([agent]) => agents.includes(agent))
+    : MANAGED_AGENT_HOOK_STATUS_READERS
   return await Promise.all(
-    MANAGED_AGENT_HOOK_STATUS_READERS.map(async ([agent, getStatus]) => {
+    readers.map(async ([agent, getStatus]) => {
       try {
         return await getStatus()
       } catch (error) {

@@ -177,3 +177,18 @@ export const SettingsUpdate = lazyZodSchema(() =>
     .strict()
     .default({})
 )
+
+/** One Settings row's CLI hook choice; the host validates the agent id against its consent record. */
+export const AgentHookRowUpdate = lazyZodSchema(() =>
+  z
+    .object({
+      agent: z.string().trim().min(1).max(64),
+      enabled: z.boolean(),
+      retry: z.boolean().optional()
+    })
+    .strict()
+)
+
+export const AgentHookRowsQuery = lazyZodSchema(() =>
+  z.object({ agents: z.array(z.string().trim().min(1).max(64)).max(64) }).strict()
+)

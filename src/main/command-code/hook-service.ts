@@ -4,10 +4,14 @@ import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallStatus } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { getManagedHooksStatus } from '../agent-hooks/installation/configuration/managed-hooks-status'
 import { buildInstalledManagedHookEvents } from '../agent-hooks/installation/configuration/managed-hooks-json-events'
-import { removeManagedHooksFromConfig } from '../agent-hooks/installation/commands/managed-hook-command-matching'
+import { createManagedCommandMatcher } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
-import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
+import {
+  readHooksJsonAsync,
+  readHooksJsonWithRawAsync
+} from '../agent-hooks/installation/configuration/hooks-json-read'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
+import { withoutManagedHooks } from '../agent-hooks/installation/configuration/hooks-json-write'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import {
@@ -128,7 +132,7 @@ export class CommandCodeHookService {
 
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, raw } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
       return {
         agent: 'command-code',
@@ -139,8 +143,14 @@ export class CommandCodeHookService {
       }
     }
 
-    config.hooks = removeManagedHooksFromConfig(config, getManagedScriptFileName()).config.hooks
-    await writeHooksJsonAsync(configPath, config)
+    const next = withoutManagedHooks(
+      config,
+      raw,
+      createManagedCommandMatcher(getManagedScriptFileName())
+    )
+    if (next) {
+      await writeHooksJsonAsync(configPath, next)
+    }
     return this.getStatus()
   }
 }

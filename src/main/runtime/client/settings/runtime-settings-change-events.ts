@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { RuntimeClientEvent } from '../../../../shared/remote-runtime/session-graph/runtime-client-events'
+import { managedAgentHookEvents } from '../../../agent-hooks/installation/managed-agent-hook-status-report'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 
 /** Tells clients which top-level settings changed, so a phone re-reads only what it shows. */
@@ -22,4 +23,9 @@ export function publishSettingsChanges(
       emit({ type: 'settingsChanged', keys })
     }
   })
+}
+
+/** Forwards managed hook writes so Settings rows on any client re-read the disk. */
+export function publishAgentHookChanges(emit: (event: RuntimeClientEvent) => void): void {
+  managedAgentHookEvents.on('changed', () => emit({ type: 'agentHooksChanged' }))
 }
