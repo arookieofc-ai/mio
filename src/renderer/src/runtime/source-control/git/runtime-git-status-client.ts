@@ -66,7 +66,8 @@ export async function getRuntimeGitStatus(
       ...includeLineStatsArgs,
       ...upstreamCacheBypassArgs,
       ...lineStatsReuseArgs,
-      ...branchLineTotalArgs
+      ...branchLineTotalArgs,
+      ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
     },
     {
       timeoutMs: 15_000,

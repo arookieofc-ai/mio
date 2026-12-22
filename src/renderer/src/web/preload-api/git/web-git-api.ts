@@ -63,7 +63,8 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       bypassEffectiveUpstreamNegativeCache,
       reuseLineStats,
       branchLineTotalMergeBase,
-      requestToken
+      requestToken,
+      wakeWslDistro
     }) => {
       const worktree = await resolveRuntimeWorktreeByPath(worktreePath)
       const params = {
@@ -72,7 +73,8 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
         includeLineStats,
         bypassEffectiveUpstreamNegativeCache,
         reuseLineStats,
-        ...(branchLineTotalMergeBase ? { branchLineTotalMergeBase } : {})
+        ...(branchLineTotalMergeBase ? { branchLineTotalMergeBase } : {}),
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       }
       // Why: no token = nothing to cancel (pooled); a token routes via the subscription bridge so cancelStatus can abort.
       if (!requestToken) {
