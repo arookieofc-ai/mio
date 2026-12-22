@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useTranslate } from '@/i18n/use-translate'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { APP_RAIL_BOTS_DOCK_ID, selectBotsDockedLeft } from '@/app-shell/workspace-docking'
+import { useRegisterAppRailHostedTools } from '@/app-shell/WorkspaceRailDndContext'
 import { isAppRailOrderOnlyDragId } from '@/components/app-rail/app-rail-order'
 import {
   selectBotsRailPanel,
@@ -124,27 +125,14 @@ function DockedBotsRailButton({
   )
 }
 
-export function RightSidebarSideActivityBar({
-  side,
-  items,
-  allItems,
-  effectiveTab,
-  hiddenActiveItem,
-  isBotPage,
-  checksStatus,
-  inAppRail = false,
-  panelToolsRef,
-  dockedBots,
-  onSelect,
-  onUseTop,
-  onMoveItem
-}: {
+type RightSidebarSideActivityBarProps = {
   side: ActivityBarSide
   items: ActivityBarItem[]
   allItems: ActivityBarItem[]
   effectiveTab: ActiveRightSidebarTab | null
   hiddenActiveItem?: ActivityBarItem
   isBotPage: boolean
+  isBotSurface?: boolean
   checksStatus: CheckStatus | 'cancelled' | null
   inAppRail?: boolean
   panelToolsRef?: React.Ref<HTMLDivElement>
@@ -152,7 +140,51 @@ export function RightSidebarSideActivityBar({
   onSelect: (tab: ActiveRightSidebarTab, fromKeyboard: boolean) => void
   onUseTop: () => void
   onMoveItem: (tab: ActiveRightSidebarTab, side: ActivityBarSide) => void
-}): React.JSX.Element | null {
+}
+
+function HostedAppRailToolsBridge({
+  side,
+  items,
+  allItems,
+  effectiveTab,
+  hiddenActiveItem,
+  isBotPage,
+  isBotSurface = isBotPage,
+  checksStatus,
+  onSelect,
+  onUseTop,
+  onMoveItem
+}: RightSidebarSideActivityBarProps): null {
+  useRegisterAppRailHostedTools({
+    side,
+    items,
+    allItems,
+    effectiveTab,
+    hiddenActiveItem,
+    isBotPage,
+    isBotSurface,
+    checksStatus,
+    onSelect,
+    onUseTop,
+    onMoveItem
+  })
+  return null
+}
+
+function StandaloneSideActivityBar({
+  side,
+  items,
+  allItems,
+  effectiveTab,
+  hiddenActiveItem,
+  isBotPage,
+  checksStatus,
+  panelToolsRef,
+  dockedBots,
+  onSelect,
+  onUseTop,
+  onMoveItem
+}: RightSidebarSideActivityBarProps): React.JSX.Element | null {
   const t = useTranslate()
   const { active, over } = useDndContext()
   const contextPlugin = useActivityBarContextPlugin()
@@ -182,7 +214,6 @@ export function RightSidebarSideActivityBar({
             item={item}
             layout="side"
             side={side}
-            inAppRail={inAppRail}
             active={effectiveTab === item.id}
             onClick={(fromKeyboard) => onSelect(item.id, fromKeyboard)}
             statusIndicator={item.id === 'checks' ? checksStatus : null}
@@ -199,7 +230,6 @@ export function RightSidebarSideActivityBar({
           activityBarPosition="side"
           onChangeActivityBarPosition={(position) => position === 'top' && onUseTop()}
           isBotPage={isBotPage}
-          inAppRail={inAppRail}
         />
       )}
       {dockedBots ? (
@@ -232,47 +262,6 @@ export function RightSidebarSideActivityBar({
       onMoveBots={dockedBots?.onMoveSide}
     />
   )
-
-  if (inAppRail) {
-    return (
-      <>
-        <div
-          ref={setNodeRef}
-          data-activity-bar-dock={side}
-          className={cn(
-            'pointer-events-none absolute inset-0 z-20 transition-colors',
-            dockDragActive &&
-              (isOver ? 'bg-accent/25 ring-1 ring-inset ring-ring' : empty && 'bg-accent/15')
-          )}
-        />
-        {!empty && (
-          <>
-            <div
-              aria-hidden
-              className="mt-2.5 mb-1.5 w-5 shrink-0 border-t border-worktree-sidebar-border"
-            />
-            <ContextMenu onOpenChange={setMenuOpen}>
-              <ContextMenuTrigger
-                asChild
-                onContextMenu={contextPlugin.onContextMenu}
-                onPointerDown={contextPlugin.onPointerDown}
-              >
-                <div
-                  data-app-rail-tools-scroller=""
-                  role="group"
-                  aria-label={dockAriaLabel}
-                  className="scrollbar-sleek flex min-h-0 w-full flex-col items-center gap-2.5 overflow-y-auto py-1"
-                >
-                  {buttons}
-                </div>
-              </ContextMenuTrigger>
-              {positionMenu}
-            </ContextMenu>
-          </>
-        )}
-      </>
-    )
-  }
 
   return (
     <ContextMenu onOpenChange={setMenuOpen}>
@@ -312,4 +301,13 @@ export function RightSidebarSideActivityBar({
       {positionMenu}
     </ContextMenu>
   )
+}
+
+export function RightSidebarSideActivityBar(
+  props: RightSidebarSideActivityBarProps
+): React.JSX.Element | null {
+  if (props.inAppRail) {
+    return <HostedAppRailToolsBridge {...props} />
+  }
+  return <StandaloneSideActivityBar {...props} />
 }

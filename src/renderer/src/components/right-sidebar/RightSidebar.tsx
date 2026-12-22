@@ -253,12 +253,12 @@ function RightSidebarInner({
   }, [focusVaultSearch])
   const rightInAppRail = rightRailDock !== undefined
   const leftInAppRail = leftRailDock !== undefined
-  const leftItems = visibleItems.filter(
-    (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'left'
-  )
-  const rightItems = visibleItems.filter(
-    (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === 'right'
-  )
+  const itemsForSide = (side: ActivityBarSide) =>
+    visibleItems.filter(
+      (item) => activityBarSideFor(item.id, sideById, defaultSide, isBotSurface) === side
+    )
+  const leftItems = itemsForSide('left')
+  const rightItems = itemsForSide('right')
   const activityBarSideWidth = getRightSidebarActivityBarWidth({
     vertical,
     leftInAppRail,
@@ -321,27 +321,30 @@ function RightSidebarInner({
     railSide: ActivityBarSide,
     dock: HTMLElement | null,
     inAppRail = false
-  ): React.ReactPortal | null =>
-    vertical && dock
-      ? createPortal(
-          <RightSidebarSideActivityBar
-            side={railSide}
-            panelToolsRef={railSide === activePanelSide ? panelToolsRef : undefined}
-            items={railSide === 'left' ? leftItems : rightItems}
-            allItems={orderedItems}
-            effectiveTab={openBySide[railSide] ? effectiveTabBySide[railSide] : null}
-            hiddenActiveItem={openBySide[railSide] ? hiddenActiveItemBySide[railSide] : undefined}
-            isBotPage={isBotPage}
-            checksStatus={checksStatus}
-            inAppRail={inAppRail}
-            dockedBots={railSide === 'left' ? dockedLeftBots : undefined}
-            onSelect={selectActivityTab}
-            onUseTop={() => setActivityBarPosition('top')}
-            onMoveItem={handleMoveItem}
-          />,
-          dock
-        )
-      : null
+  ): React.ReactNode => {
+    if (!vertical) {
+      return null
+    }
+    const rail = (
+      <RightSidebarSideActivityBar
+        side={railSide}
+        panelToolsRef={railSide === activePanelSide ? panelToolsRef : undefined}
+        items={railSide === 'left' ? leftItems : rightItems}
+        allItems={orderedItems}
+        effectiveTab={openBySide[railSide] ? effectiveTabBySide[railSide] : null}
+        hiddenActiveItem={openBySide[railSide] ? hiddenActiveItemBySide[railSide] : undefined}
+        isBotPage={isBotPage}
+        isBotSurface={isBotSurface}
+        checksStatus={checksStatus}
+        inAppRail={inAppRail}
+        dockedBots={railSide === 'left' ? dockedLeftBots : undefined}
+        onSelect={selectActivityTab}
+        onUseTop={() => setActivityBarPosition('top')}
+        onMoveItem={handleMoveItem}
+      />
+    )
+    return inAppRail ? rail : dock ? createPortal(rail, dock) : null
+  }
   const panelSurface = (panelSide: ActivityBarSide): React.JSX.Element => {
     const panelEffectiveTab = vertical ? effectiveTabBySide[panelSide] : routedEffectiveTab
     const panelOpen = vertical ? openBySide[panelSide] : rightSidebarOpen

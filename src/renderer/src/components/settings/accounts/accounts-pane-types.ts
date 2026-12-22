@@ -16,7 +16,6 @@ import type { ProviderAccountRuntimeView } from '../../provider-accounts/provide
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import type { LocalAccountRuntime } from '../../../lib/provider-accounts/account-runtime-label'
-import type { MagpieFullImportResult } from './providers/api-account-editor'
 
 export type AccountsPaneProps = {
   settings: GlobalSettings
@@ -99,7 +98,6 @@ export type AccountsPaneSectionModel = {
   accountRuntimeUnavailable: boolean
   apiAccountsAvailable: boolean
   openApiAccountEditor: (provider: 'claude' | 'codex') => void
-  importMagpieAllAccounts: () => Promise<MagpieFullImportResult>
   editApiAccount: (provider: 'claude' | 'codex', accountId: string) => Promise<void>
   accountVisibilityOptions: ProviderAccountVisibilityOptions
   claudeAccounts: ClaudeRateLimitAccountsState

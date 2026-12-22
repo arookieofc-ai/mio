@@ -1,21 +1,45 @@
-import React, { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react'
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore
+} from 'react'
 import {
   DndContext,
   PointerSensor,
-  closestCenter,
   useSensor,
   useSensors,
-  type CollisionDetection,
   type DragEndEvent,
   type Modifier
 } from '@dnd-kit/core'
+import type {
+  ActivityBarSide,
+  ActiveRightSidebarTab
+} from '../../../shared/ui-chrome/ui-chrome-types'
+import type { CheckStatus } from '../../../shared/github/pull-requests/pull-request-types'
 import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
-import { APP_RAIL_BOTS_DOCK_ID } from './workspace-docking'
-import { isAppRailOrderOnlyDragId, parseAppRailDragId } from '@/components/app-rail/app-rail-order'
+import { parseAppRailDragId } from '@/components/app-rail/app-rail-order'
 import type { ActivityBarItem } from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
-import { dockCollisionDetection } from '@/components/right-sidebar/activity-bar/activity-bar-drag'
 import { activityBarDragAnnouncements } from '@/components/right-sidebar/activity-bar/activity-bar-drag-announcements'
+import { createWorkspaceRailCollisionDetection } from './workspace-rail-collision'
+
+export type HostedAppRailTools = {
+  side: ActivityBarSide
+  items: ActivityBarItem[]
+  allItems: ActivityBarItem[]
+  effectiveTab: ActiveRightSidebarTab | null
+  hiddenActiveItem?: ActivityBarItem
+  isBotPage: boolean
+  isBotSurface: boolean
+  checksStatus: CheckStatus | 'cancelled' | null
+  onSelect: (tab: ActiveRightSidebarTab, fromKeyboard: boolean) => void
+  onUseTop: () => void
+  onMoveItem: (tab: ActiveRightSidebarTab, side: ActivityBarSide) => void
+}
 
 type RailDndHandler = {
   orderedItems: readonly ActivityBarItem[]
@@ -30,6 +54,9 @@ type AppRailDndHandler = {
 type WorkspaceRailDndRegistry = {
   registerRightSidebar: (handler: RailDndHandler) => () => void
   registerAppRail: (handler: AppRailDndHandler) => () => void
+  setHostedTools: (side: ActivityBarSide, tools: HostedAppRailTools | null) => void
+  getHostedTools: (side: ActivityBarSide) => HostedAppRailTools | null
+  subscribeHostedTools: (listener: () => void) => () => void
 }
 
 const WorkspaceRailDndContext = createContext<WorkspaceRailDndRegistry | null>(null)
@@ -44,75 +71,38 @@ const EMPTY_APP_RAIL_HANDLER: AppRailDndHandler = {
   onDragEnd: () => false
 }
 
-function isPointerInsideAppRailSpan(
-  args: Parameters<CollisionDetection>[0],
-  appRailContainers: Parameters<CollisionDetection>[0]['droppableContainers']
-): boolean {
-  const pointer = args.pointerCoordinates
-  if (!pointer || appRailContainers.length === 0) {
+function sameActivityItems(a: readonly ActivityBarItem[], b: readonly ActivityBarItem[]): boolean {
+  if (a === b) {
+    return true
+  }
+  if (a.length !== b.length) {
     return false
   }
-  // The rail's sortable buttons do not cover its empty lower portion. Use the
-  // nav bounds as the hit area so a tool can be dropped anywhere on the rail,
-  // then fall back to the button bounds for fixture and headless environments.
-  const rail = document.querySelector<HTMLElement>('[data-app-rail-nav]')
-  const railRect = rail?.getBoundingClientRect()
-  if (railRect) {
-    return (
-      pointer.x >= railRect.left &&
-      pointer.x <= railRect.right &&
-      pointer.y >= railRect.top &&
-      pointer.y <= railRect.bottom
-    )
-  }
-  let left = Number.POSITIVE_INFINITY
-  let right = Number.NEGATIVE_INFINITY
-  let top = Number.POSITIVE_INFINITY
-  let bottom = Number.NEGATIVE_INFINITY
-  for (const container of appRailContainers) {
-    const rect = args.droppableRects.get(container.id)
-    if (!rect) {
-      continue
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] !== b[index]) {
+      return false
     }
-    left = Math.min(left, rect.left)
-    right = Math.max(right, rect.right)
-    top = Math.min(top, rect.top)
-    bottom = Math.max(bottom, rect.bottom)
   }
-  return pointer.x >= left && pointer.x <= right && pointer.y >= top && pointer.y <= bottom
+  return true
 }
 
-function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDetection {
-  return (args) => {
-    const activeId = args.active.id
-    const appRailContainers = args.droppableContainers.filter(
-      (container) => parseAppRailDragId(container.id) !== null
-    )
-    if (isAppRailOrderOnlyDragId(activeId) || (activeId === APP_RAIL_BOTS_DOCK_ID && !vertical)) {
-      return closestCenter({ ...args, droppableContainers: appRailContainers })
-    }
-    if (activeId === APP_RAIL_BOTS_DOCK_ID) {
-      const hits = dockCollisionDetection(args)
-      const firstId = hits[0]?.id
-      const hitItem = firstId !== undefined && !String(firstId).startsWith('activity-bar-dock:')
-      if (!hitItem && isPointerInsideAppRailSpan(args, appRailContainers)) {
-        return closestCenter({ ...args, droppableContainers: appRailContainers })
-      }
-      return hits
-    }
-    // Activity-bar tools can be moved into the App Rail's left-side tool dock.
-    // Treat the whole rail span as a drop target so users do not need to hit the
-    // narrow dock overlay below the destination icons.
-    if (vertical && isPointerInsideAppRailSpan(args, appRailContainers)) {
-      return closestCenter({ ...args, droppableContainers: appRailContainers })
-    }
-    const toolContainers = args.droppableContainers.filter(
-      (container) => parseAppRailDragId(container.id) === null
-    )
-    return vertical
-      ? dockCollisionDetection({ ...args, droppableContainers: toolContainers })
-      : closestCenter({ ...args, droppableContainers: toolContainers })
+function sameHostedToolsData(a: HostedAppRailTools | null, b: HostedAppRailTools | null): boolean {
+  if (a === b) {
+    return true
   }
+  if (!a || !b) {
+    return false
+  }
+  return (
+    a.side === b.side &&
+    a.effectiveTab === b.effectiveTab &&
+    a.hiddenActiveItem === b.hiddenActiveItem &&
+    a.isBotPage === b.isBotPage &&
+    a.isBotSurface === b.isBotSurface &&
+    a.checksStatus === b.checksStatus &&
+    sameActivityItems(a.items, b.items) &&
+    sameActivityItems(a.allItems, b.allItems)
+  )
 }
 
 /** Shared DndContext spanning RightSidebar's docks and AppRail so items drag across both edges. */
@@ -126,6 +116,11 @@ export function WorkspaceRailDndProvider({
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
   const rightSidebarRef = useRef<RailDndHandler>(EMPTY_HANDLER)
   const appRailRef = useRef<AppRailDndHandler>(EMPTY_APP_RAIL_HANDLER)
+  const hostedToolsRef = useRef<Record<ActivityBarSide, HostedAppRailTools | null>>({
+    left: null,
+    right: null
+  })
+  const hostedToolsListenersRef = useRef(new Set<() => void>())
   const contextValue = useMemo<WorkspaceRailDndRegistry>(
     () => ({
       registerRightSidebar: (handler) => {
@@ -142,6 +137,27 @@ export function WorkspaceRailDndProvider({
           if (appRailRef.current === handler) {
             appRailRef.current = EMPTY_APP_RAIL_HANDLER
           }
+        }
+      },
+      setHostedTools: (side, tools) => {
+        const prev = hostedToolsRef.current[side]
+        if (sameHostedToolsData(prev, tools)) {
+          // Keep latest callbacks without triggering subscribers when data props did not change.
+          if (prev && tools) {
+            hostedToolsRef.current[side] = tools
+          }
+          return
+        }
+        hostedToolsRef.current[side] = tools
+        for (const listener of hostedToolsListenersRef.current) {
+          listener()
+        }
+      },
+      getHostedTools: (side) => hostedToolsRef.current[side],
+      subscribeHostedTools: (listener) => {
+        hostedToolsListenersRef.current.add(listener)
+        return () => {
+          hostedToolsListenersRef.current.delete(listener)
         }
       }
     }),
@@ -229,6 +245,37 @@ export function WorkspaceRailDndProvider({
       </DndContext>
     </WorkspaceRailDndContext.Provider>
   )
+}
+
+export function useRegisterAppRailHostedTools(tools: HostedAppRailTools | null): void {
+  const registry = useContext(WorkspaceRailDndContext)
+  const side = tools?.side
+  useLayoutEffect(() => {
+    if (!registry || !tools) {
+      return
+    }
+    registry.setHostedTools(tools.side, tools)
+  })
+  useLayoutEffect(() => {
+    if (!registry || !side) {
+      return
+    }
+    return () => registry.setHostedTools(side, null)
+  }, [registry, side])
+}
+
+export function useAppRailHostedTools(side: ActivityBarSide): HostedAppRailTools | null {
+  const registry = useContext(WorkspaceRailDndContext)
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      registry ? registry.subscribeHostedTools(listener) : () => undefined,
+    [registry]
+  )
+  const getSnapshot = useCallback(
+    () => (registry ? registry.getHostedTools(side) : null),
+    [registry, side]
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
 export function RightSidebarRailDndHost({

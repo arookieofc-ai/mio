@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { createStructuredAgentSessionOperationId } from '../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionMessageSendMutation } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { StructuredAgentSessionHost } from '../host/structured-agent-session-host'
 import { StructuredAgentSessionLoopManager } from './structured-agent-session-loop-manager'
@@ -40,7 +41,7 @@ function createManagerForHost(host: StructuredAgentSessionHost): StructuredAgent
       }
       const mutation = structuredAgentSessionMessageSendMutation({
         sessionId,
-        clientOperationId: `session-loop:${loop.id}:${now()}:${randomUUID().replaceAll('-', '').slice(0, 12)}`,
+        clientOperationId: createStructuredAgentSessionOperationId(randomUUID, now()),
         expectedRuntimeFence: record.lease.runtimeFence ?? null,
         body: {
           kind: 'message',

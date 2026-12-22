@@ -163,15 +163,11 @@ export function AccountsPane({
     remoteOwner: isRemoteAccountScope,
     ownerPlatform: accountOwnerPlatform
   }
-  const visibleClaudeAccounts = claudeAccounts.accounts.filter(
-    (account) =>
-      account.apiAccount !== true &&
-      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  const visibleClaudeAccounts = claudeAccounts.accounts.filter((account) =>
+    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
-  const visibleCodexAccounts = codexAccounts.accounts.filter(
-    (account) =>
-      account.apiAccount !== true &&
-      providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
+  const visibleCodexAccounts = codexAccounts.accounts.filter((account) =>
+    providerAccountMatchesView(account, accountRuntime, accountVisibilityOptions)
   )
   const activeCodexAccountId = getProviderAccountActiveIdForView(codexAccounts, accountRuntime)
   const activeCodexAccount = codexAccounts.accounts.find(

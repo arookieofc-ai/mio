@@ -54,7 +54,8 @@ export class ClaudeAccountRegistration {
 
   async saveApiProvider(
     input: OpenCodeProviderSave,
-    requested: ClaudeAccountSelectionTarget = { runtime: 'host' }
+    requested: ClaudeAccountSelectionTarget = { runtime: 'host' },
+    importSource?: { magpieSourceId: string }
   ): Promise<ClaudeRateLimitAccountsState> {
     const { store, selection, runtimeAuth } = this.deps
     if ('accountId' in input) {
@@ -86,6 +87,7 @@ export class ClaudeAccountRegistration {
           {
             id,
             email: input.label,
+            ...importSource,
             apiAccount: true,
             authMethod: 'api-key',
             managedAuthPath: folder.readPath,
@@ -98,7 +100,7 @@ export class ClaudeAccountRegistration {
           }
         ]
       })
-      return await selection.select(id, target)
+      return importSource ? selection.list() : await selection.select(id, target)
     } catch (error) {
       if (selection.findAccount(id)) {
         selection.saveSettings({ claudeManagedAccounts: previous })

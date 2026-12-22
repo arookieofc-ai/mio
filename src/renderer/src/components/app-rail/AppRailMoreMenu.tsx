@@ -105,12 +105,10 @@ export function useAppRailSlotCapacity(
       const style = getComputedStyle(toolbar)
       const padding =
         (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0)
-      const scroller =
-        toolsDock?.querySelector<HTMLElement>('[data-app-rail-tools-scroller]') ?? null
-      // Reserve divider height and spacing so docked right-sidebar tools never squeeze Account.
-      const toolsHeight = scroller ? 23 + scroller.scrollHeight : 0
+      // Reserve height for bottom-panel tools portaled into toolsDock so they never squeeze Account.
+      const dockedHeight = toolsDock && toolsDock.childElementCount > 0 ? toolsDock.scrollHeight : 0
       const next = appRailSlotCapacity(
-        toolbar.getBoundingClientRect().height - padding - toolsHeight
+        toolbar.getBoundingClientRect().height - padding - dockedHeight
       )
       if (next === lastRef.current) {
         return

@@ -89,150 +89,145 @@ export function renderClaudeAccountRow(
     <div
       key={account.id}
       data-saved-account-row
-      className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2.5 text-left transition-colors ${
+      className={`flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border px-3 py-2.5 text-left transition-colors ${
         isActive
           ? 'border-foreground/20 bg-accent/15'
           : 'border-border/70 hover:border-border hover:bg-accent/8'
       }`}
     >
-      <div className="flex w-full items-center justify-between gap-3 max-md:flex-col max-md:items-start">
-        <AccountIdentity
-          {...(!rename.editing && {
-            type: 'button' as const,
-            onClick: () => {
+      <AccountIdentity
+        {...(!rename.editing && {
+          type: 'button' as const,
+          onClick: () => {
+            void runClaudeAccountAction(
+              `select:${account.id}`,
+              () =>
+                selectClaudeProviderAccount(accountOwner, {
+                  accountId: account.id,
+                  ...accountRuntimeView
+                }),
+              accountRuntimeView
+            )
+          },
+          disabled: isBusy || (!isApiAccount && account.needsSignIn)
+        })}
+        className="flex min-w-0 flex-1 basis-36 flex-col gap-0.5 text-left disabled:cursor-default"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {rename.editing ? (
+            <div className="min-w-0 text-sm font-medium">
+              <AccountNameInlineEdit
+                displayName={account.displayName}
+                email={account.email}
+                onSave={rename.save}
+                onCancel={rename.cancel}
+                t={t}
+              />
+            </div>
+          ) : (
+            <span className="min-w-0 wrap-anywhere text-sm font-medium">{accountLabel}</span>
+          )}
+          {isRemoteAccountScope ? (
+            <Badge variant="referenceLabel" className="max-w-full">
+              <span className="truncate">
+                {getClaudeAccountRuntimeLabel(account, accountRuntime.label)}
+              </span>
+            </Badge>
+          ) : null}
+          {isActive ? (
+            <Badge
+              variant="outline"
+              className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/80"
+            >
+              {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
+            </Badge>
+          ) : null}
+        </div>
+        <span className="truncate text-[11px] text-muted-foreground">
+          {joinAccountDetails(
+            isApiAccount
+              ? [namedEmail, formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)]
+              : account.needsSignIn
+                ? [
+                    namedEmail,
+                    account.organizationName,
+                    mismatchedLoginLabel
+                      ? t(
+                          'accounts.claude.signedInAsOther',
+                          'Signed in as {{value0}} instead. Sign in again to use this account',
+                          { value0: mismatchedLoginLabel }
+                        )
+                      : t('accounts.claude.signInRequired', 'Sign in again to use this account')
+                  ]
+                : [
+                    account.organizationName,
+                    plan,
+                    namedEmail,
+                    formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)
+                  ]
+          )}
+        </span>
+      </AccountIdentity>
+      <div className="ml-auto flex max-w-full shrink-0 items-center justify-end gap-1">
+        {isRemoteAccountScope &&
+        isActive &&
+        accountRuntimeView.runtime === 'wsl' &&
+        accountRuntimeView.wslDistro ? (
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={isBusy}
+            className="min-w-0 shrink"
+            onClick={() =>
               void runClaudeAccountAction(
-                `select:${account.id}`,
+                'select:system',
                 () =>
                   selectClaudeProviderAccount(accountOwner, {
-                    accountId: account.id,
+                    accountId: null,
                     ...accountRuntimeView
                   }),
                 accountRuntimeView
               )
-            },
-            disabled: isBusy || (!isApiAccount && account.needsSignIn)
-          })}
-          className="flex min-w-0 flex-1 flex-col gap-0.5 text-left disabled:cursor-default"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            {rename.editing ? (
-              <div className="min-w-0 text-sm font-medium">
-                <AccountNameInlineEdit
-                  displayName={account.displayName}
-                  email={account.email}
-                  onSave={rename.save}
-                  onCancel={rename.cancel}
-                  t={t}
-                />
-              </div>
-            ) : (
-              <span className="truncate text-sm font-medium">{accountLabel}</span>
-            )}
-            <Badge
-              variant="outline"
-              className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/70"
-            >
-              {getClaudeAccountRuntimeLabel(account, accountRuntime.label)}
-            </Badge>
-            {isApiAccount ? (
-              <Badge variant="referenceLabel">
-                {t('accounts.apiProvider.badge', 'API account')}
-              </Badge>
-            ) : null}
-            {isActive ? (
-              <Badge
-                variant="outline"
-                className="h-4 shrink-0 rounded px-1.5 text-[10px] font-medium leading-none text-foreground/80"
-              >
-                {t('auto.components.settings.AccountsPane.e74831fb6b', 'Active')}
-              </Badge>
-            ) : null}
-          </div>
-          <span className="truncate text-[11px] text-muted-foreground">
-            {joinAccountDetails(
-              isApiAccount
-                ? [namedEmail, formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)]
-                : account.needsSignIn
-                  ? [
-                      namedEmail,
-                      account.organizationName,
-                      mismatchedLoginLabel
-                        ? t(
-                            'accounts.claude.signedInAsOther',
-                            'Signed in as {{value0}} instead. Sign in again to use this account',
-                            { value0: mismatchedLoginLabel }
-                          )
-                        : t('accounts.claude.signInRequired', 'Sign in again to use this account')
-                    ]
-                  : [
-                      account.organizationName,
-                      plan,
-                      namedEmail,
-                      formatAccountTimestamp(account.lastAuthenticatedAt, intlLocale)
-                    ]
-            )}
-          </span>
-        </AccountIdentity>
-        <div className="flex shrink-0 justify-end max-md:w-full">
-          {isRemoteAccountScope &&
-          isActive &&
-          accountRuntimeView.runtime === 'wsl' &&
-          accountRuntimeView.wslDistro ? (
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={isBusy}
-              onClick={() =>
-                void runClaudeAccountAction(
-                  'select:system',
-                  () =>
-                    selectClaudeProviderAccount(accountOwner, {
-                      accountId: null,
-                      ...accountRuntimeView
-                    }),
-                  accountRuntimeView
-                )
-              }
-            >
+            }
+          >
+            <span className="truncate">
               {t('accounts.claude.systemDefaultNamed', 'System default: {{value0}}', {
                 value0: getClaudeAccountRuntimeLabel(account)
               })}
-            </Button>
-          ) : null}
-          <AccountRowMoreMenu
-            accountLabel={accountLabel}
-            onRename={rename.start}
-            renameDisabled={rename.editing || claudeAction === `remove:${account.id}`}
-            renaming={rename.pending}
-            signInAgainLabel={
-              canReauthenticate ? t('accounts.claude.signInAgain', 'Sign in again') : undefined
-            }
-            onSignInAgain={canReauthenticate ? () => void reauthenticate(false) : undefined}
-            onEdit={canEditApiAccount ? () => void editApiAccount('claude', account.id) : undefined}
-            editLabel={
-              canEditApiAccount
-                ? t('accounts.apiProvider.editAction', 'Edit API account')
-                : undefined
-            }
-            editing={isEditing}
-            onCopySignInLink={
-              !isApiAccount &&
-              !isRemoteAccountScope &&
-              canOfferClaudeSignInLink(accountRuntimeView.runtime)
-                ? () => void reauthenticate(true)
-                : undefined
-            }
-            signingIn={isReauthing}
-            actionsDisabled={isBusy}
-            onRemove={() => {
-              setRemoveClaudeTarget({
-                id: account.id,
-                runtime: accountRuntimeView
-              })
-            }}
-            t={t}
-          />
-        </div>
+            </span>
+          </Button>
+        ) : null}
+        <AccountRowMoreMenu
+          accountLabel={accountLabel}
+          onRename={rename.start}
+          renameDisabled={rename.editing || claudeAction === `remove:${account.id}`}
+          renaming={rename.pending}
+          signInAgainLabel={
+            canReauthenticate ? t('accounts.claude.signInAgain', 'Sign in again') : undefined
+          }
+          onSignInAgain={canReauthenticate ? () => void reauthenticate(false) : undefined}
+          onEdit={canEditApiAccount ? () => void editApiAccount('claude', account.id) : undefined}
+          editLabel={
+            canEditApiAccount ? t('accounts.apiProvider.editAction', 'Edit API account') : undefined
+          }
+          editing={isEditing}
+          onCopySignInLink={
+            !isApiAccount &&
+            !isRemoteAccountScope &&
+            canOfferClaudeSignInLink(accountRuntimeView.runtime)
+              ? () => void reauthenticate(true)
+              : undefined
+          }
+          signingIn={isReauthing}
+          actionsDisabled={isBusy}
+          onRemove={() => {
+            setRemoveClaudeTarget({
+              id: account.id,
+              runtime: accountRuntimeView
+            })
+          }}
+          t={t}
+        />
       </div>
     </div>
   )

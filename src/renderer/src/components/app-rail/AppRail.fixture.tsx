@@ -1,15 +1,22 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
-import { DndContext } from '@dnd-kit/core'
 import { Bug, Files, GitBranch, ListChecks } from 'lucide-react'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { useAppStore } from '@/store'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chrome-types'
+import {
+  RightSidebarRailDndHost,
+  WorkspaceRailDndProvider
+} from '@/app-shell/WorkspaceRailDndContext'
+import { DEFAULT_TOOLS_PANEL_SIDE } from '@/app-shell/workspace-docking'
 import { AppRail } from './AppRail'
 import { AppRailPopupSide } from './app-rail-popup-side'
 import { RightSidebarSideActivityBar } from '../right-sidebar/activity-bar/RightSidebarSideActivityBar'
 import type { ActivityBarItem } from '../right-sidebar/activity-bar/activity-bar-buttons'
+import {
+  finishActivityBarDrag,
+  SideActivityDragOverlay
+} from '../right-sidebar/activity-bar/activity-bar-drag'
 
 // Tall enough for every page plus "…"; the short one folds into More.
 const TALL_PX = 420
@@ -62,50 +69,65 @@ function RightDockedToolsFrame({
   height: number
   rightItemIds: readonly ActiveRightSidebarTab[]
 }): React.JSX.Element {
-  const [rightRailToolsDock, setRightRailToolsDock] = React.useState<HTMLDivElement | null>(null)
   const rightSet = React.useMemo(() => new Set(rightItemIds), [rightItemIds])
-  const leftItems = FIXTURE_ACTIVITY_ITEMS.filter((item) => !rightSet.has(item.id))
-  const rightItems = FIXTURE_ACTIVITY_ITEMS.filter((item) => rightSet.has(item.id))
+  const leftItems = React.useMemo(
+    () => FIXTURE_ACTIVITY_ITEMS.filter((item) => !rightSet.has(item.id)),
+    [rightSet]
+  )
+  const rightItems = React.useMemo(
+    () => FIXTURE_ACTIVITY_ITEMS.filter((item) => rightSet.has(item.id)),
+    [rightSet]
+  )
   return (
-    <DndContext>
-      <div className="flex bg-background" style={{ height, width: 320 }}>
-        <RightSidebarSideActivityBar
-          side="left"
-          items={leftItems}
-          allItems={FIXTURE_ACTIVITY_ITEMS}
-          effectiveTab={null}
-          isBotPage={false}
-          checksStatus="failure"
-          onSelect={() => undefined}
-          onUseTop={() => undefined}
-          onMoveItem={() => undefined}
-        />
-        <div className="min-w-0 flex-1 bg-background" />
-        <div data-fixture-right-tools-dock="" className="relative flex min-h-0 shrink-0" />
-        <div className="flex min-h-0 shrink-0 flex-col">
-          <AppRailPopupSide.Provider value="left">
-            <AppRail listVisible={false} toolsDockRef={setRightRailToolsDock} />
-          </AppRailPopupSide.Provider>
+    <WorkspaceRailDndProvider>
+      <RightSidebarRailDndHost
+        orderedItems={FIXTURE_ACTIVITY_ITEMS}
+        onDragEnd={(event) =>
+          finishActivityBarDrag(
+            event,
+            FIXTURE_ACTIVITY_ITEMS,
+            null,
+            DEFAULT_TOOLS_PANEL_SIDE,
+            false,
+            false
+          )
+        }
+      >
+        <div className="flex bg-background" style={{ height, width: 320 }}>
+          <RightSidebarSideActivityBar
+            side="left"
+            items={leftItems}
+            allItems={FIXTURE_ACTIVITY_ITEMS}
+            effectiveTab={null}
+            isBotPage={false}
+            checksStatus="failure"
+            onSelect={() => undefined}
+            onUseTop={() => undefined}
+            onMoveItem={() => undefined}
+          />
+          <div className="min-w-0 flex-1 bg-background" />
+          <div data-fixture-right-tools-dock="" className="relative flex min-h-0 shrink-0" />
+          <div className="flex min-h-0 shrink-0 flex-col">
+            <AppRailPopupSide.Provider value="left">
+              <AppRail listVisible={false} />
+            </AppRailPopupSide.Provider>
+          </div>
+          <RightSidebarSideActivityBar
+            side="right"
+            inAppRail
+            items={rightItems}
+            allItems={FIXTURE_ACTIVITY_ITEMS}
+            effectiveTab={null}
+            isBotPage={false}
+            checksStatus="failure"
+            onSelect={() => undefined}
+            onUseTop={() => undefined}
+            onMoveItem={() => undefined}
+          />
         </div>
-        {rightRailToolsDock
-          ? createPortal(
-              <RightSidebarSideActivityBar
-                side="right"
-                inAppRail
-                items={rightItems}
-                allItems={FIXTURE_ACTIVITY_ITEMS}
-                effectiveTab={null}
-                isBotPage={false}
-                checksStatus="failure"
-                onSelect={() => undefined}
-                onUseTop={() => undefined}
-                onMoveItem={() => undefined}
-              />,
-              rightRailToolsDock
-            )
-          : null}
-      </div>
-    </DndContext>
+        <SideActivityDragOverlay items={FIXTURE_ACTIVITY_ITEMS} />
+      </RightSidebarRailDndHost>
+    </WorkspaceRailDndProvider>
   )
 }
 
@@ -187,24 +209,26 @@ export const withRightDockedTools = defineFixture({
 
 export const shortWithRightDockedTools = defineFixture({
   width: 320,
-  setup: () => echoSettingsWrites(),
+  setup: () => {
+    echoSettingsWrites()
+    useAppStore.setState({
+      appRailOrder: ['tool:checks', 'workspaces', 'chat', 'workbench', 'tool:source-control'],
+      activityBarPosition: 'side'
+    })
+  },
   render: () => <RightDockedToolsFrame height={240} rightItemIds={['checks', 'source-control']} />,
   interact: () => {
     const appRail = document.querySelector<HTMLElement>('[data-app-rail-nav="right"]')
     const more = appRail?.querySelector<HTMLElement>('[data-app-rail-item="more"]')
-    const scroller = appRail?.querySelector<HTMLElement>('[data-app-rail-tools-scroller]')
     const account = appRail?.querySelector<HTMLElement>('[data-app-rail-item="account"]')
-    const checks = scroller?.querySelector<HTMLElement>('[data-activity-item-id="checks"]')
-    const sourceControl = scroller?.querySelector<HTMLElement>(
-      '[data-activity-item-id="source-control"]'
-    )
-    if (!appRail || !more || !scroller || !account || !checks || !sourceControl) {
+    const checks = appRail?.querySelector<HTMLElement>('[data-activity-item-id="checks"]')
+    if (!appRail || !more || !account || !checks) {
       throw new Error(
-        'Expected short AppRail to fold destinations into More and keep right tools above Account.'
+        'Expected short unified AppRail to keep top tool visible, fold overflow into More, and keep Account pinned.'
       )
     }
-    if (scroller.getBoundingClientRect().bottom > account.getBoundingClientRect().top) {
-      throw new Error('Expected docked tools scroller to stay above Account without overlap.')
+    if (more.getBoundingClientRect().bottom > account.getBoundingClientRect().top) {
+      throw new Error('Expected unified rail items and More to stay above Account without overlap.')
     }
   }
 })
@@ -297,6 +321,48 @@ export const dragReordered = defineFixture({
     const persisted = useAppStore.getState().appRailOrder
     if (persisted[0] !== 'tasks' || persisted.indexOf('bots') <= persisted.indexOf('automations')) {
       throw new Error(`Expected appRailOrder to persist both drags, got: ${persisted.join(', ')}`)
+    }
+  }
+})
+
+export const toolDraggedAboveWorkspaces = defineFixture({
+  width: 320,
+  setup: () => {
+    echoSettingsWrites()
+    useAppStore.setState({
+      appRailOrder: [],
+      activityBarOrder: [],
+      activityBarPosition: 'side',
+      activityBarSideById: {}
+    })
+  },
+  render: () => (
+    <RightDockedToolsFrame height={560} rightItemIds={['source-control', 'explorer']} />
+  ),
+  interact: async () => {
+    const appRail = document.querySelector<HTMLElement>('[data-app-rail-nav="right"]')
+    const explorer = appRail?.querySelector<HTMLElement>('[data-activity-item-id="explorer"]')
+    const workspaces = appRail?.querySelector<HTMLElement>('[data-app-rail-item="workspaces"]')
+    if (!appRail || !explorer || !workspaces) {
+      throw new Error('Expected Explorer tool and Workspaces entry in unified AppRail before drag.')
+    }
+    await dragRailItem(explorer, workspaces)
+    const buttons = Array.from(
+      appRail.querySelectorAll<HTMLElement>('[data-app-rail-item], [data-activity-item-id]')
+    ).map(
+      (node) =>
+        node.getAttribute('data-activity-item-id') ?? node.getAttribute('data-app-rail-item')
+    )
+    if (buttons[0] !== 'explorer' || buttons[1] !== 'workspaces') {
+      throw new Error(
+        `Expected Explorer dragged above Workspaces in unified rail, got: ${buttons.join(', ')}`
+      )
+    }
+    const persisted = useAppStore.getState().appRailOrder
+    if (persisted[0] !== 'tool:explorer' || persisted[1] !== 'workspaces') {
+      throw new Error(
+        `Expected appRailOrder to persist tool:explorer above workspaces, got: ${persisted.join(', ')}`
+      )
     }
   }
 })

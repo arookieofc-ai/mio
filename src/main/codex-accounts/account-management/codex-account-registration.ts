@@ -53,7 +53,8 @@ export class CodexAccountRegistration {
 
   async saveApiProvider(
     input: OpenCodeProviderSave,
-    target?: CodexAccountAddTarget
+    target?: CodexAccountAddTarget,
+    importSource?: { magpieSourceId: string }
   ): Promise<CodexRateLimitAccountsState> {
     const { store, managedHomes, selection } = this.dependencies
     if ('accountId' in input) {
@@ -77,15 +78,23 @@ export class CodexAccountRegistration {
     try {
       await managedApiProvider('codex', home.managedHomePath, id).save(input)
       const now = Date.now()
-      return await this.publishAccount({
+      const account: CodexManagedAccount = {
         ...home,
         id,
         email: input.label,
+        ...importSource,
         apiAccount: true,
         createdAt: now,
         updatedAt: now,
         lastAuthenticatedAt: now
-      })
+      }
+      if (importSource) {
+        selection.saveSettings({
+          codexManagedAccounts: [...store.getSettings().codexManagedAccounts, account]
+        })
+        return selection.snapshot()
+      }
+      return await this.publishAccount(account)
     } catch (error) {
       await managedHomes.removeUnlessUnproven(error, home.managedHomePath, id)
       throw error

@@ -47,11 +47,13 @@ export function AppRailBotsItem({
   const [tooltipOpen, setTooltipOpen] = useState(false)
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } =
     useSortable({
-      id: APP_RAIL_BOTS_DOCK_ID
+      id: APP_RAIL_BOTS_DOCK_ID,
+      data: { inAppRail: true }
     })
   const { active: dndActive, over } = useDndContext()
   const isExternalDropTarget =
     dndActive !== null &&
+    dndActive.data.current?.inAppRail !== true &&
     over?.id === APP_RAIL_BOTS_DOCK_ID &&
     dndActive.id !== APP_RAIL_BOTS_DOCK_ID
 
