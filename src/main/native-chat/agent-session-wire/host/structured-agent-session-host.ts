@@ -25,6 +25,7 @@ import * as conversation from '../delivery/structured-agent-session-host-deliver
 import { wireStructuredAgentSessionQueuedMessages as wireQueuedMessages } from '../delivery/structured-agent-session-queued-wiring'
 import * as sessionLogger from './structured-agent-session-logger'
 import { createStructuredAgentSessionWorkspaceSleeper } from '../termination/structured-agent-session-workspace-sleep'
+import { notifySessionLoopChildWorkChanged } from '../loops/structured-agent-session-loop-wiring'
 
 export class StructuredAgentSessionHost {
   private readonly conversationCommands = new CommandController(() => this.mutationContext(), this)
@@ -45,7 +46,10 @@ export class StructuredAgentSessionHost {
     () => this.deps,
     this.queued,
     (sessionId) => this.restartResume.onAgentStarted(sessionId),
-    (sessionId) => this.background.publish(sessionId),
+    (sessionId) => {
+      notifySessionLoopChildWorkChanged(this, sessionId)
+      this.background.publish(sessionId)
+    },
     (sessionId) => this.background.read(sessionId),
     (sessionId) => this.runtimeState?.startFlights.projectsStarting(sessionId) ?? false,
     this.sessions,
@@ -323,6 +327,7 @@ export class StructuredAgentSessionHost {
   publishBackgroundTasks = (sessionId: string): void => this.background.publish(sessionId)
 
   publishChildWorkEvidence = this.clientDelivery.publishChildWork
+  hasOpenSubagents = (id: string) => this.clientDelivery.childWorkOpen(id, 'agent')
   unsubscribe = (id: string, key: string): void => this.clientDelivery.subscribers.close(id, key)
 
   subscribeStatus = this.clientDelivery.subscribeStatus
