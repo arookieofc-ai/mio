@@ -1,6 +1,6 @@
 import type { SFTPWrapper } from 'ssh2'
 import type { HooksConfig } from './hook-config-schema'
-import { parseHooksJsonText, type HooksJsonSnapshot } from './hooks-json-read'
+import { parseHooksJson, type HooksJsonSnapshot } from './hooks-json-read'
 import { readFile, isNoEntryError } from '../remote/hook-sftp-operations'
 import { writeTextFileRemoteAtomic } from '../remote/hook-text-files-remote'
 
@@ -18,7 +18,7 @@ export async function readHooksJsonRemoteWithRaw(
     }
     throw err
   }
-  return { raw, config: parseHooksJsonText(raw) }
+  return { raw, ...parseHooksJson(raw) }
 }
 
 /** Null means invalid JSON, {} means missing; propagate other I/O failures. */

@@ -8,7 +8,10 @@ import type {
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { buildStandardAgentHookScript } from '../agent-hooks/installation/scripts/standard-agent-hook-script'
-import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
+import {
+  hooksJsonErrorStatus,
+  isPlainObject
+} from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   listRemoteDirectory,
@@ -39,6 +42,7 @@ import {
 } from './hook-settings'
 import { getKiroRemoteStandaloneHooksFilePath } from './standalone-hook-settings'
 import {
+  appendKiroStatusDetail,
   getKiroStandaloneHooksStatus,
   installKiroStandaloneHooks,
   installKiroStandaloneHooksRemote,
@@ -57,7 +61,7 @@ function noAgentsDetail(agentsDir: string): string {
 
 type AgentFileRead =
   | { fileName: string; config: Record<string, unknown> }
-  | { fileName: string; error: string }
+  | { fileName: string; error: string; unparsable?: boolean }
 
 function status(
   configPath: string,
@@ -79,7 +83,7 @@ function parseAgentConfig(fileName: string, text: string): AgentFileRead {
     }
     return { fileName, config: parsed }
   } catch {
-    return { fileName, error: 'not valid JSON' }
+    return { fileName, error: 'not valid JSON', unparsable: true }
   }
 }
 
@@ -139,6 +143,25 @@ function buildStatus(agentsDir: string, files: AgentFileRead[]): AgentHookInstal
   return status(agentsDir, 'partial', problems.join('; '), managedHooksPresent)
 }
 
+function combineLocalStatus(
+  agentsDir: string,
+  files: AgentFileRead[] | null,
+  standalone: AgentHookInstallStatus
+): AgentHookInstallStatus {
+  const primary =
+    files === null
+      ? status(agentsDir, 'error', 'Could not read the Kiro agents directory')
+      : buildStatus(agentsDir, files)
+  if (primary.state === 'error' && primary.detail) {
+    const failures = files?.filter((file) => 'error' in file) ?? []
+    const unparsable = failures.length > 0 && failures.every((file) => file.unparsable)
+    const path = unparsable ? join(agentsDir, failures[0].fileName) : agentsDir
+    const error = hooksJsonErrorStatus('kiro', path, primary.detail, unparsable)
+    return withKiroStandaloneHooksStatus(error, standalone)
+  }
+  return withKiroStandaloneHooksStatus(primary, standalone)
+}
+
 export class KiroHookService {
   async refreshManagedScripts(): Promise<void> {
     await refreshManagedScriptIfPresent(getKiroManagedScriptPath(), getManagedScript())
@@ -146,27 +169,25 @@ export class KiroHookService {
 
   async getStatus(): Promise<AgentHookInstallStatus> {
     const agentsDir = getKiroAgentsDir()
-    const files = await readLocalAgentFiles(agentsDir)
-    const standalone = await getKiroStandaloneHooksStatus()
-    if (files === null) {
-      return withKiroStandaloneHooksStatus(
-        status(agentsDir, 'error', 'Could not read the Kiro agents directory'),
-        standalone
-      )
-    }
-    const result = buildStatus(agentsDir, files)
+    const combined = combineLocalStatus(
+      agentsDir,
+      await readLocalAgentFiles(agentsDir),
+      await getKiroStandaloneHooksStatus()
+    )
     const scriptMissing =
-      result.managedHooksPresent &&
+      combined.managedHooksPresent &&
       !(await access(getKiroManagedScriptPath()).then(
         () => true,
         () => false
       ))
-    return withKiroStandaloneHooksStatus(
-      scriptMissing
-        ? { ...result, state: 'partial', detail: 'Managed hook script missing' }
-        : result,
-      standalone
-    )
+    if (!scriptMissing) {
+      return combined
+    }
+    return {
+      ...combined,
+      state: combined.state === 'error' ? 'error' : 'partial',
+      detail: appendKiroStatusDetail(combined.detail, 'Managed hook script missing')
+    }
   }
 
   async install(): Promise<AgentHookInstallStatus> {

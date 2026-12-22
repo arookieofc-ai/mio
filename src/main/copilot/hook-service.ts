@@ -11,12 +11,16 @@ import {
   removeManagedHooksFromConfig
 } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { buildInstalledManagedHookEvents } from '../agent-hooks/installation/configuration/managed-hooks-json-events'
-import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
+import {
+  hooksJsonErrorStatus,
+  readHooksJsonWithRawAsync
+} from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   refreshManagedScriptIfPresent,
   restoreManagedScript
 } from '../agent-hooks/installation/scripts/managed-hook-script-refresh'
+
 import {
   COPILOT_EVENTS,
   definitionHasCurrentCommand,
@@ -40,6 +44,8 @@ function getConfigPath(): string {
   return join(getCopilotHome(), 'hooks', 'mio.json')
 }
 
+const PARSE_ERROR_DETAIL = 'Could not parse Copilot hooks/mio.json'
+
 export class CopilotHookService {
   async refreshManagedScripts(): Promise<void> {
     await refreshManagedScriptIfPresent(getManagedScriptPath(), getManagedScript())
@@ -48,15 +54,9 @@ export class CopilotHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'copilot',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Copilot hooks/mio.json'
-      }
+      return hooksJsonErrorStatus('copilot', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const isManagedCommand = createManagedCommandMatcher(getManagedScriptFileName())
@@ -115,15 +115,9 @@ export class CopilotHookService {
   async install(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'copilot',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Copilot hooks/mio.json'
-      }
+      return hooksJsonErrorStatus('copilot', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const nextHooks = buildInstalledManagedHookEvents(
@@ -155,15 +149,9 @@ export class CopilotHookService {
     if (!exists) {
       return this.getStatus()
     }
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'copilot',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Copilot hooks/mio.json'
-      }
+      return hooksJsonErrorStatus('copilot', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const { config: cleaned, changed } = removeManagedHooksFromConfig(

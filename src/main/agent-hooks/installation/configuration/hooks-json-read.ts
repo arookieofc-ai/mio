@@ -4,6 +4,10 @@ import {
 } from '../../../filesystem/file-content-observation'
 import { stripByteOrderMark } from '../../../../shared/text/byte-order-mark'
 
+import type {
+  AgentHookInstallStatus,
+  AgentHookTarget
+} from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { isRecord } from '../../../../shared/validation/is-record'
 import type { HooksConfig } from './hook-config-schema'
@@ -22,7 +26,7 @@ export type HooksJsonSnapshot = {
   unparsable?: boolean
 }
 
-function parseHooksJson(raw: string): Pick<HooksJsonSnapshot, 'config' | 'unparsable'> {
+export function parseHooksJson(raw: string): Pick<HooksJsonSnapshot, 'config' | 'unparsable'> {
   // JSON.parse rejects a decoded UTF-8 BOM.
   const content = stripByteOrderMark(raw)
   try {
@@ -37,6 +41,12 @@ export function parseHooksJsonText(raw: string): HooksConfig | null {
   return parseHooksJson(raw).config
 }
 
+function failedHooksRead(error: unknown): HooksJsonSnapshot {
+  return isDefinitiveAbsence(error)
+    ? { raw: null, config: {} }
+    : { raw: null, config: null, unparsable: false }
+}
+
 // Generation guards need raw bytes and parsed config from the same read to detect concurrent saves.
 export function readHooksJsonWithRaw(configPath: string): HooksJsonSnapshot {
   // Only confirmed absence permits an empty config; unreadable files must not be overwritten.
@@ -44,7 +54,7 @@ export function readHooksJsonWithRaw(configPath: string): HooksJsonSnapshot {
   try {
     raw = readFileSync(configPath, 'utf-8')
   } catch (error) {
-    return isDefinitiveAbsence(error) ? { raw: null, config: {} } : { raw: null, config: null }
+    return failedHooksRead(error)
   }
   // raw stays the blank bytes on disk, so the write that follows replaces them.
   const backup = readCrashNulFilledHookConfigBackup(configPath, raw, parseHooksJsonText)?.config
@@ -60,7 +70,7 @@ export async function readHooksJsonWithRawAsync(configPath: string): Promise<Hoo
   try {
     raw = await readObservedFileAsync(configPath, 'utf-8')
   } catch (error) {
-    return isDefinitiveAbsence(error) ? { raw: null, config: {} } : { raw: null, config: null }
+    return failedHooksRead(error)
   }
   const backup = (
     await readCrashNulFilledHookConfigBackupAsync(configPath, raw, parseHooksJsonText)
@@ -70,4 +80,21 @@ export async function readHooksJsonWithRawAsync(configPath: string): Promise<Hoo
 
 export async function readHooksJsonAsync(configPath: string): Promise<HooksConfig | null> {
   return (await readHooksJsonWithRawAsync(configPath)).config
+}
+
+export function hooksJsonErrorStatus(
+  agent: AgentHookTarget,
+  configPath: string,
+  detail: string,
+  unparsable?: boolean
+): AgentHookInstallStatus {
+  return {
+    agent,
+    state: 'error',
+    configPath,
+    managedHooksPresent: false,
+    detail,
+    // Undefined when the failure is not about reading this file.
+    ...(unparsable === undefined ? {} : { failureKind: unparsable ? 'parse' : 'read' })
+  }
 }

@@ -7,7 +7,10 @@ import type {
   AgentHookInstallState,
   AgentHookInstallStatus
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
-import { readHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-read'
+import {
+  hooksJsonErrorStatus,
+  readHooksJsonWithRawAsync
+} from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJsonAsync } from '../agent-hooks/installation/configuration/hooks-json-write-async'
 import {
   readHooksJsonRemote,
@@ -114,14 +117,13 @@ export class ClaudeHookService {
       : (this.options.hookPlan ?? OPENCLAUDE_MANAGED_HOOK_PLAN)
   }
 
-  private unparsableSettings(configPath: string): AgentHookInstallStatus {
-    return {
-      agent: this.options.agent,
-      state: 'error',
+  private unparsableSettings(configPath: string, unparsable?: boolean): AgentHookInstallStatus {
+    return hooksJsonErrorStatus(
+      this.options.agent,
       configPath,
-      managedHooksPresent: false,
-      detail: `Could not parse ${this.options.displayName} settings.json`
-    }
+      `Could not parse ${this.options.displayName} settings.json`,
+      unparsable
+    )
   }
 
   async getStatus(options: ClaudeHookTargetOptions = {}): Promise<AgentHookInstallStatus> {
@@ -131,9 +133,9 @@ export class ClaudeHookService {
     }
     const configPath = getConfigPath(this.options.settings, options.configDir)
     const scriptPath = getManagedScriptPath(this.options.settings)
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return this.unparsableSettings(configPath)
+      return this.unparsableSettings(configPath, unparsable)
     }
 
     // Count either Windows launcher form: installation falls back to .cmd when the exe cannot be placed.
@@ -195,9 +197,9 @@ export class ClaudeHookService {
     }
     const configPath = getConfigPath(this.options.settings, options.configDir)
     const scriptPath = getManagedScriptPath(this.options.settings)
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return this.unparsableSettings(configPath)
+      return this.unparsableSettings(configPath, unparsable)
     }
 
     const plan = this.managedHookPlan(options)
@@ -298,9 +300,9 @@ export class ClaudeHookService {
   async remove(): Promise<AgentHookInstallStatus> {
     removeClaudeHookPlugin(this.options.agent)
     const configPath = getConfigPath(this.options.settings)
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return this.unparsableSettings(configPath)
+      return this.unparsableSettings(configPath, unparsable)
     }
     const { config: hooksRemoved, changed: hooksChanged } = removeManagedHooks(
       config,

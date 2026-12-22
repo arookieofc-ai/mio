@@ -13,6 +13,7 @@ import {
 } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
+  hooksJsonErrorStatus,
   isPlainObject,
   parseHooksJsonText,
   readHooksJsonWithRawAsync
@@ -83,20 +84,7 @@ async function scanManagedEntries(
   return scan
 }
 
-function parseErrorStatus(
-  configPath: string,
-  detail: string,
-  unparsable = false
-): AgentHookInstallStatus {
-  return {
-    agent: 'cursor',
-    state: 'error',
-    configPath,
-    managedHooksPresent: false,
-    detail,
-    ...(unparsable ? { failureKind: 'parse' as const } : {})
-  }
-}
+const PARSE_ERROR_DETAIL = 'Could not parse Cursor hooks.json'
 
 export class CursorHookService {
   async refreshManagedScripts(): Promise<void> {
@@ -120,7 +108,7 @@ export class CursorHookService {
     const scriptPath = getManagedScriptPath()
     const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json', unparsable)
+      return hooksJsonErrorStatus('cursor', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const expectedByEvent = new Map<string, string>(
@@ -173,7 +161,7 @@ export class CursorHookService {
     const scriptPath = getManagedScriptPath()
     const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json', unparsable)
+      return hooksJsonErrorStatus('cursor', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const nextHooks = { ...config.hooks }
@@ -260,7 +248,7 @@ export class CursorHookService {
     const configPath = getConfigPath()
     const { config, raw, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return parseErrorStatus(configPath, 'Could not parse Cursor hooks.json', unparsable)
+      return hooksJsonErrorStatus('cursor', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const next = withoutManagedHooks(config, raw, isCursorManagedCommand)

@@ -7,7 +7,7 @@ import { buildInstalledManagedHookEvents } from '../agent-hooks/installation/con
 import { createManagedCommandMatcher } from '../agent-hooks/installation/commands/managed-hook-command-matching'
 import { getSharedManagedScriptPath } from '../agent-hooks/installation/scripts/managed-hook-script-path'
 import {
-  readHooksJsonAsync,
+  hooksJsonErrorStatus,
   readHooksJsonWithRawAsync
 } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
@@ -55,6 +55,8 @@ function getPosixManagedCommand(scriptPath: string): string {
   return wrapPosixHookCommand(scriptPath)
 }
 
+const PARSE_ERROR_DETAIL = 'Could not parse Command Code settings.json'
+
 export class CommandCodeHookService {
   async refreshManagedScripts(): Promise<void> {
     await refreshManagedScriptIfPresent(getManagedScriptPath(), buildCommandCodeManagedScript())
@@ -63,15 +65,9 @@ export class CommandCodeHookService {
   async getStatus(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'command-code',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Command Code settings.json'
-      }
+      return hooksJsonErrorStatus('command-code', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     return getManagedHooksStatus(
@@ -86,15 +82,9 @@ export class CommandCodeHookService {
   async install(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
     const scriptPath = getManagedScriptPath()
-    const config = await readHooksJsonAsync(configPath)
+    const { config, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'command-code',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Command Code settings.json'
-      }
+      return hooksJsonErrorStatus('command-code', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     config.hooks = buildInstalledManagedHookEvents(
@@ -132,15 +122,9 @@ export class CommandCodeHookService {
 
   async remove(): Promise<AgentHookInstallStatus> {
     const configPath = getConfigPath()
-    const { config, raw } = await readHooksJsonWithRawAsync(configPath)
+    const { config, raw, unparsable } = await readHooksJsonWithRawAsync(configPath)
     if (!config) {
-      return {
-        agent: 'command-code',
-        state: 'error',
-        configPath,
-        managedHooksPresent: false,
-        detail: 'Could not parse Command Code settings.json'
-      }
+      return hooksJsonErrorStatus('command-code', configPath, PARSE_ERROR_DETAIL, unparsable)
     }
 
     const next = withoutManagedHooks(

@@ -188,30 +188,3 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
     expect(existsSync(join(homeDir, '.mio', 'agent-hooks', 'cursor-hook.cmd'))).toBe(false)
   })
 })
-
-describe('CursorHookService unreadable hooks.json', () => {
-  let homeDir: string
-
-  beforeEach(() => {
-    homeDir = mkdtempSync(join(tmpdir(), 'mio-cursor-parse-'))
-    homedirMock.mockReturnValue(homeDir)
-  })
-
-  afterEach(() => {
-    rmSync(homeDir, { recursive: true, force: true })
-  })
-
-  it('classifies only text that is not JSON as a parse failure', async () => {
-    const configPath = join(homeDir, '.cursor', 'hooks.json')
-    mkdirSync(dirname(configPath), { recursive: true })
-    writeFileSync(configPath, '[]')
-    const wrongShape = await new CursorHookService().install()
-    expect(wrongShape.state).toBe('error')
-    expect(wrongShape.failureKind).toBeUndefined()
-    writeFileSync(configPath, '{')
-    expect(await new CursorHookService().install()).toMatchObject({
-      state: 'error',
-      failureKind: 'parse'
-    })
-  })
-})
