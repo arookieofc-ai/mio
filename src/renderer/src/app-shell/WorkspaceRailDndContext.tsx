@@ -32,6 +32,9 @@ type WorkspaceRailDndRegistry = {
   registerAppRail: (handler: AppRailDndHandler) => () => void
 }
 
+type CollisionArgs = Parameters<CollisionDetection>[0]
+type DroppableContainers = CollisionArgs['droppableContainers']
+
 const WorkspaceRailDndContext = createContext<WorkspaceRailDndRegistry | null>(null)
 
 const EMPTY_HANDLER: RailDndHandler = {
@@ -44,26 +47,44 @@ const EMPTY_APP_RAIL_HANDLER: AppRailDndHandler = {
   onDragEnd: () => false
 }
 
+function rectContainsPoint(
+  rect: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>,
+  point: { x: number; y: number }
+): boolean {
+  return (
+    point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+  )
+}
+
+function appRailRectAtPointer(pointer: CollisionArgs['pointerCoordinates']): DOMRect | null {
+  if (!pointer) {
+    return null
+  }
+  for (const rail of document.querySelectorAll<HTMLElement>('[data-app-rail-nav]')) {
+    const rect = rail.getBoundingClientRect()
+    if (rectContainsPoint(rect, pointer)) {
+      return rect
+    }
+  }
+  return null
+}
+
 function isPointerInsideAppRailSpan(
-  args: Parameters<CollisionDetection>[0],
-  appRailContainers: Parameters<CollisionDetection>[0]['droppableContainers']
+  args: CollisionArgs,
+  appRailContainers: DroppableContainers
 ): boolean {
   const pointer = args.pointerCoordinates
-  if (!pointer || appRailContainers.length === 0) {
+  if (!pointer) {
     return false
   }
-  // The rail's sortable buttons do not cover its empty lower portion. Use the
-  // nav bounds as the hit area so a tool can be dropped anywhere on the rail,
-  // then fall back to the button bounds for fixture and headless environments.
-  const rail = document.querySelector<HTMLElement>('[data-app-rail-nav]')
-  const railRect = rail?.getBoundingClientRect()
+  // The rail's sortable buttons do not cover its empty portions. Use the nav
+  // bounds as the hit area so a tool can be dropped anywhere on the rail.
+  const railRect = appRailRectAtPointer(pointer)
   if (railRect) {
-    return (
-      pointer.x >= railRect.left &&
-      pointer.x <= railRect.right &&
-      pointer.y >= railRect.top &&
-      pointer.y <= railRect.bottom
-    )
+    return true
+  }
+  if (appRailContainers.length === 0) {
+    return false
   }
   let left = Number.POSITIVE_INFINITY
   let right = Number.NEGATIVE_INFINITY
@@ -82,6 +103,85 @@ function isPointerInsideAppRailSpan(
   return pointer.x >= left && pointer.x <= right && pointer.y >= top && pointer.y <= bottom
 }
 
+function isDockContainer(id: string | number): boolean {
+  return String(id).startsWith('activity-bar-dock:')
+}
+
+function collideWithAppRailEntries(
+  args: CollisionArgs,
+  containers: DroppableContainers
+): ReturnType<CollisionDetection> {
+  const positioned = containers
+    .map((container) => ({ container, rect: args.droppableRects.get(container.id) }))
+    .filter((entry): entry is { container: (typeof containers)[number]; rect: DOMRect } =>
+      Boolean(entry.rect)
+    )
+    .sort((a, b) => a.rect.top - b.rect.top)
+  if (positioned.length === 0 || !args.pointerCoordinates) {
+    return closestCenter({ ...args, droppableContainers: containers })
+  }
+
+  const y = args.pointerCoordinates.y
+  let target = positioned[0]
+  for (let index = 0; index < positioned.length - 1; index += 1) {
+    const current = positioned[index]
+    const next = positioned[index + 1]
+    if (y < (current.rect.bottom + next.rect.top) / 2) {
+      target = current
+      break
+    }
+    target = next
+  }
+  return [{ id: target.container.id }]
+}
+
+function appRailToolContainers(
+  args: CollisionArgs,
+  toolContainers: DroppableContainers,
+  railRect: DOMRect
+): DroppableContainers {
+  return toolContainers.filter((container) => {
+    const rect = args.droppableRects.get(container.id)
+    if (!rect) {
+      return false
+    }
+    return rect.left >= railRect.left - 1 && rect.right <= railRect.right + 1
+  })
+}
+
+function collideWithAppRailTools(
+  args: CollisionArgs,
+  toolContainers: DroppableContainers,
+  railRect: DOMRect
+): ReturnType<CollisionDetection> | null {
+  const containers = appRailToolContainers(args, toolContainers, railRect)
+  if (containers.length === 0) {
+    return null
+  }
+
+  const toolItems = containers.filter((container) => !isDockContainer(container.id))
+  const pointer = args.pointerCoordinates
+  if (pointer && toolItems.length > 0) {
+    const first = toolItems.reduce((candidate, container) => {
+      const candidateRect = args.droppableRects.get(candidate.id)
+      const containerRect = args.droppableRects.get(container.id)
+      if (!candidateRect || !containerRect) {
+        return candidate
+      }
+      return containerRect.top < candidateRect.top ? container : candidate
+    })
+    const firstRect = args.droppableRects.get(first.id)
+    if (firstRect && pointer.y <= firstRect.top) {
+      return [first]
+    }
+  }
+
+  // Item bounds win over the full-height dock. The dock remains the fallback
+  // for the empty space below the list, which appends the dragged item.
+  const hits = dockCollisionDetection({ ...args, droppableContainers: containers })
+  return hits.length > 0 ? hits : closestCenter({ ...args, droppableContainers: toolItems })
+}
+
 function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDetection {
   return (args) => {
     const activeId = args.active.id
@@ -89,26 +189,38 @@ function createWorkspaceRailCollisionDetection(vertical: boolean): CollisionDete
       (container) => parseAppRailDragId(container.id) !== null
     )
     if (isAppRailOrderOnlyDragId(activeId) || (activeId === APP_RAIL_BOTS_DOCK_ID && !vertical)) {
-      return closestCenter({ ...args, droppableContainers: appRailContainers })
+      return collideWithAppRailEntries(args, appRailContainers)
     }
     if (activeId === APP_RAIL_BOTS_DOCK_ID) {
       const hits = dockCollisionDetection(args)
       const firstId = hits[0]?.id
       const hitItem = firstId !== undefined && !String(firstId).startsWith('activity-bar-dock:')
       if (!hitItem && isPointerInsideAppRailSpan(args, appRailContainers)) {
-        return closestCenter({ ...args, droppableContainers: appRailContainers })
+        return collideWithAppRailEntries(args, appRailContainers)
       }
       return hits
-    }
-    // Activity-bar tools can be moved into the App Rail's left-side tool dock.
-    // Treat the whole rail span as a drop target so users do not need to hit the
-    // narrow dock overlay below the destination icons.
-    if (vertical && isPointerInsideAppRailSpan(args, appRailContainers)) {
-      return closestCenter({ ...args, droppableContainers: appRailContainers })
     }
     const toolContainers = args.droppableContainers.filter(
       (container) => parseAppRailDragId(container.id) === null
     )
+    // Tools rendered inside the App Rail use the same activity-bar ordering as
+    // the standalone side rail. Prefer those item bounds, with the first item
+    // acting as the insertion target for the whole area above the list.
+    if (vertical) {
+      const railRect = appRailRectAtPointer(args.pointerCoordinates)
+      if (railRect) {
+        const toolHits = collideWithAppRailTools(args, toolContainers, railRect)
+        if (toolHits) {
+          return toolHits
+        }
+        // An empty in-rail tool dock still accepts the drop through its dock
+        // container. Keep the App Rail fallback for fixture environments where
+        // that container is not mounted.
+        if (isPointerInsideAppRailSpan(args, appRailContainers)) {
+          return closestCenter({ ...args, droppableContainers: appRailContainers })
+        }
+      }
+    }
     return vertical
       ? dockCollisionDetection({ ...args, droppableContainers: toolContainers })
       : closestCenter({ ...args, droppableContainers: toolContainers })
