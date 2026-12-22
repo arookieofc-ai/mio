@@ -1,6 +1,8 @@
 import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
-import { resolveUserDataPath } from './miod-app-paths'
+import { desktopLauncherChannel } from '../host-lifecycle/miod-lifecycle'
+import { initializeDesktopHelpers } from '../../runtime/bun-aot/desktop-helpers'
+import { resolveMiodInstallRoot, resolveUserDataPath } from './miod-app-paths'
 import { prepareMiodCliLauncher } from '../serve-startup/miod-cli-launcher'
 import { installMiodHostAdapters, runMiodQuitHandlers } from './miod-host-adapters'
 import { prepareMiodSecretStoreAndMigrate } from '../credentials/miod-secret-store-startup'
@@ -16,6 +18,9 @@ export async function startMiod(options: MiodOptions = {}): Promise<MiodHandle> 
   const userDataPath = resolveUserDataPath()
   // Override inherited data roots so CLI-shared Codex homes resolve on this host.
   process.env.MIO_USER_DATA_PATH = userDataPath
+  if (desktopLauncherChannel && !options.pairingAddress && options.bind === undefined) {
+    await initializeDesktopHelpers(resolveMiodInstallRoot(), userDataPath)
+  }
   return startBackendCore({
     userDataPath,
     supervised: process.env[MIO_SERVE_SUPERVISED_ENV] === '1',

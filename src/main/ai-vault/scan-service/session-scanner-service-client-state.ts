@@ -24,7 +24,10 @@ export const AI_VAULT_SERVICE_IDLE_TIMEOUT_MS = 10 * 60_000
 export const AI_VAULT_SERVICE_SHUTDOWN_TIMEOUT_MS = 2_000
 
 /** `afterOutOfMemory`: an earlier child exhausted its heap, so this one needs more room. */
-export type AiVaultServiceProcessFactory = (options: { afterOutOfMemory: boolean }) => ChildProcess
+export type AiVaultServiceProcessFactory = (options: {
+  afterOutOfMemory: boolean
+  helperProgram?: string
+}) => ChildProcess
 export type AiVaultServiceClientOptions = {
   processFactory: AiVaultServiceProcessFactory
   /** Resolve current consent on every spawn. */
@@ -98,25 +101,11 @@ export class AiVaultServiceInvalidations {
   }
 }
 
-export function createAiVaultServiceReadyWaiter(
-  timeoutMs: number,
-  onTimeout: () => void
-): AiVaultServiceReadyWaiter {
-  let resolve!: (child: ChildProcess) => void
-  let reject!: (error: Error) => void
-  const promise = new Promise<ChildProcess>((resolveReady, rejectReady) => {
-    resolve = resolveReady
-    reject = rejectReady
-  })
-  const timer = setTimeout(onTimeout, timeoutMs)
-  timer.unref?.()
-  return { promise, resolve, reject, timer }
-}
-
 export function retireAiVaultServiceChild(child: ChildProcess): void {
   child.removeAllListeners('message')
   child.removeAllListeners('disconnect')
   child.removeAllListeners('error')
+  child.on('error', () => undefined)
   child.removeAllListeners('exit')
   const killTimer = setTimeout(() => child.kill(), AI_VAULT_SERVICE_SHUTDOWN_TIMEOUT_MS)
   killTimer.unref?.()
@@ -132,6 +121,8 @@ export function stopAiVaultServiceChild(child: ChildProcess, retire: boolean): v
     return
   }
   child.removeAllListeners()
+  // A pending IPC write can still report an error after the process has exited.
+  child.on('error', () => undefined)
   child.kill()
 }
 

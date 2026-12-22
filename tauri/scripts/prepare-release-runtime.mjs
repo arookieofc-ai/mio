@@ -1,3 +1,4 @@
+import { buildDesktopHelpers } from './build-desktop-helpers.mjs'
 import { stageCodexNiubashBundle } from '../../config/scripts/miod-distribution/prebuilds/codex-niubash/package.mjs'
 import { stageOpenIdeaServer } from '../../config/scripts/miod-distribution/prebuilds/stage-openidea-server.mjs'
 import { stageMiodTemplate } from '../../config/scripts/miod-distribution/template/build-miod-template.mjs'
@@ -53,6 +54,7 @@ if (process.env.MIO_MIOD_TEMPLATE_PATH) {
   // Local builds have only the native slot. Copy just the deployable files from it.
   stageMiodTemplate(templateParent, { [target]: join(root, 'out', 'miod') })
 }
+await buildDesktopHelpers(miodSlot, target)
 await stageOpenIdeaServer(miodSlot, target)
 if (target === 'win32-x64') {
   await stageCodexNiubashBundle(miodSlot)
