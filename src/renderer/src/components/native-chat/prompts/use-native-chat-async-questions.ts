@@ -21,6 +21,7 @@ import { nativeChatPromptDismissals as dismissals } from './native-chat-prompt-d
 import { shownStructuredAgentSessionAsyncQuestions } from '../../../../../shared/agent-session/view/structured-agent-session-async-questions'
 import type { StructuredAgentSessionAsyncQuestionSkip } from './use-structured-agent-session-async-question-skip'
 import { projectionBesideStreamedText } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
+import { heldSteerQueuedCards } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
 
 // Skips a released view left behind, by tab, so closing the tab sweeps them; a rewind leaves old scopes, so few are kept.
 const KEPT_ASYNC_SCOPES_PER_TAB = 8
@@ -132,6 +133,7 @@ export function useNativeChatAsyncQuestions({
     prompt,
     answerPending: scan?.answerPending === true,
     blocking: scan?.blocking ?? null,
+    heldSteers: heldSteerQueuedCards(messages),
     dismiss,
     ownerKey: JSON.stringify([scopeKey, viewKey])
   }

@@ -38,7 +38,7 @@ async function sendBotGroupPost({
   setSending: (sending: boolean) => void
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
-}): Promise<boolean> {
+}): Promise<BotGroupMessage | null> {
   setSending(true)
   try {
     const { message } = await callBotRpc<{ message: BotGroupMessage }>(group, 'bots.groups.send', {
@@ -51,10 +51,10 @@ async function sendBotGroupPost({
     })
     onSent(message)
     onError(null)
-    return true
+    return message
   } catch (error) {
     onError(botErrorText(error))
-    return false
+    return null
   } finally {
     setSending(false)
   }
@@ -74,7 +74,11 @@ export function useBotGroupComposerTransport({
   chosen: BotGroupSession | undefined
   onSent: (message: BotGroupMessage) => void
   onError: (error: string | null) => void
-}): NativeChatStructuredComposerTransport {
+}): {
+  transport: NativeChatStructuredComposerTransport
+  post: (text: string) => Promise<BotGroupMessage | null>
+  posting: boolean
+} {
   const t = useTranslate()
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
@@ -119,7 +123,20 @@ export function useBotGroupComposerTransport({
         )
       : null)
 
-  return {
+  const post = async (text: string): Promise<BotGroupMessage | null> =>
+    group
+      ? sendBotGroupPost({
+          group,
+          threadId,
+          text,
+          images: [],
+          setSending: setSendingState,
+          onSent,
+          onError
+        })
+      : null
+
+  const transport: NativeChatStructuredComposerTransport = {
     runtime: runtimeEnvironmentId ? 'remote' : 'local',
     sessionId: uploadSessionId ?? `bot-group:${roomId}`,
     runtimeEnvironmentId,
@@ -142,15 +159,17 @@ export function useBotGroupComposerTransport({
         onError(attachmentBlockedNotice)
         return false
       }
-      return sendBotGroupPost({
-        group,
-        threadId,
-        text,
-        images: attachments.map(({ path }) => path),
-        setSending: setSendingState,
-        onSent,
-        onError
-      })
+      return (
+        (await sendBotGroupPost({
+          group,
+          threadId,
+          text,
+          images: attachments.map(({ path }) => path),
+          setSending: setSendingState,
+          onSent,
+          onError
+        })) !== null
+      )
     },
     dispatchCommand: async (text) =>
       text.startsWith('/')
@@ -165,4 +184,5 @@ export function useBotGroupComposerTransport({
         : { handled: false, accepted: false, error: null },
     onError
   }
+  return { transport, post, posting: sending }
 }

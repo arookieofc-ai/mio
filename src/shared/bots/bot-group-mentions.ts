@@ -120,7 +120,8 @@ function roomMemberIds(group: RoomRoster): string[] {
   ]
 }
 
-function roomMentions(
+/** Every mention in `text` that could address the room; code, quotes and file paths address no one. */
+export function roomMentions(
   text: string,
   group: RoomRoster,
   bots: readonly Named[],
