@@ -2,7 +2,16 @@ import { ChatSessionChangesSection } from '../source-control/chat-changes/ChatSe
 import { useWorktreeHasChatTurnDiffs } from '@/store/native-chat/chat-turn-diffs-store'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject
+} from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useAppStore } from '@/store/index'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
@@ -13,6 +22,7 @@ import {
 } from './folder-workspace-attached-worktrees'
 import { resolveReviewRepository } from '@/lib/source-control/review/review-owner'
 import { BoundedMap } from '../../../../../shared/collections/bounded-map'
+import { getFolderWorkspaceHostIdentity } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import { FolderWorkspaceRepoPicker } from './folder-workspace-repo-picker'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
@@ -45,11 +55,11 @@ const selectedOwnerKeyByWorkspace = new BoundedMap<string, string>({ maxEntries:
 type SectionProps = {
   owner: SourceControlScope
   scrollRoot: Element | null
-  refreshers: Set<() => void>
+  refreshRef: RefObject<(() => void) | null>
 }
 
 const WorktreeSection = memo(
-  function WorktreeSection({ owner, scrollRoot, refreshers }: SectionProps) {
+  function WorktreeSection({ owner, scrollRoot, refreshRef }: SectionProps) {
     const t = useTranslate()
     useUiLanguageRevision()
     const id = owner.worktreeId
@@ -70,12 +80,7 @@ const WorktreeSection = memo(
       setExpanded(entries.length > 0)
     }
     const refreshNow = useWorktreeGitStatusObservation(owner, { enabled: true })
-    useEffect(() => {
-      refreshers.add(refreshNow)
-      return () => {
-        refreshers.delete(refreshNow)
-      }
-    }, [refreshNow, refreshers])
+    useImperativeHandle(refreshRef, () => refreshNow, [refreshNow])
     const [sectionRef, onScreen] = useSectionOnScreen(scrollRoot)
     const bodyShown =
       isExpanded && connected && (statusKnown || error !== undefined || isFolderRepo(owner.repo))
@@ -186,7 +191,7 @@ const WorktreeSection = memo(
   },
   (left, right) =>
     left.scrollRoot === right.scrollRoot &&
-    left.refreshers === right.refreshers &&
+    left.refreshRef === right.refreshRef &&
     left.owner.worktree === right.owner.worktree &&
     left.owner.repo === right.owner.repo &&
     left.owner.placementWorkspaceId === right.owner.placementWorkspaceId
@@ -237,33 +242,40 @@ export default function FolderWorkspaceSourceControlPanel() {
       }),
     [resolution, repos]
   )
-  const selectionScopeKey = resolution.folderWorkspace
-    ? `${executionHostId ?? ''}::${resolution.folderWorkspace.id}`
+  const scope = resolution.folderWorkspace
+    ? getFolderWorkspaceHostIdentity(resolution.folderWorkspace)
     : null
-  const [pickedOwnerKey, setPickedOwnerKey] = useState<string | null>(() =>
-    selectionScopeKey ? (selectedOwnerKeyByWorkspace.get(selectionScopeKey) ?? null) : null
-  )
+  const [selection, setSelection] = useState(() => ({
+    scope,
+    key: scope ? selectedOwnerKeyByWorkspace.peek(scope) : undefined
+  }))
+  if (selection.scope !== scope) {
+    setSelection({ scope, key: scope ? selectedOwnerKeyByWorkspace.peek(scope) : undefined })
+  }
+  const picked = owners.find((owner) => attachedWorktreeOwnerKey(owner) === selection.key)
+  const selectedOwner = picked ?? owners[0]
   useEffect(() => {
-    setPickedOwnerKey(
-      selectionScopeKey ? (selectedOwnerKeyByWorkspace.get(selectionScopeKey) ?? null) : null
-    )
-  }, [selectionScopeKey])
-  const selectedOwner =
-    owners.find((owner) => attachedWorktreeOwnerKey(owner) === pickedOwnerKey) ?? owners[0]
-  const pickOwner = (ownerKey: string): void => {
-    if (selectionScopeKey) {
-      selectedOwnerKeyByWorkspace.set(selectionScopeKey, ownerKey)
+    // A partially loaded repo catalog can temporarily hide an attached worktree.
+    if (
+      scope &&
+      selection.key &&
+      !picked &&
+      selectedOwner &&
+      !resolution.owners.some((owner) => attachedWorktreeOwnerKey(owner) === selection.key)
+    ) {
+      selectedOwnerKeyByWorkspace.delete(scope)
+      setSelection({ scope, key: undefined })
     }
-    setPickedOwnerKey(ownerKey)
+  }, [scope, selection.key, picked, selectedOwner, resolution.owners])
+  const pickOwner = (key: string): void => {
+    if (scope) {
+      selectedOwnerKeyByWorkspace.set(scope, key)
+      setSelection({ scope, key })
+    }
   }
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
-  const [refreshers] = useState(() => new Set<() => void>())
-  // Each section's scheduler applies the status tier, coalescing, abort and stale-result guards.
-  const refresh = () => {
-    for (const refreshNow of refreshers) {
-      refreshNow()
-    }
-  }
+  const refreshRef = useRef<(() => void) | null>(null)
+  const refreshLabel = t('sourceControl.multiRepo.refresh', 'Refresh')
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
@@ -282,18 +294,14 @@ export default function FolderWorkspaceSourceControlPanel() {
             <Button
               size="icon"
               variant="ghost"
-              onClick={refresh}
-              aria-label={t(
-                'auto.components.right.sidebar.SourceControl.refreshAll',
-                'Refresh all'
-              )}
+              onClick={() => refreshRef.current?.()}
+              disabled={!selectedOwner || (hasChanges && showChanges)}
+              aria-label={refreshLabel}
             >
               <RefreshCw className="size-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>
-            {t('auto.components.right.sidebar.SourceControl.refreshAll', 'Refresh all')}
-          </TooltipContent>
+          <TooltipContent>{refreshLabel}</TooltipContent>
         </Tooltip>
       </div>
       {hasChanges && (
@@ -335,22 +343,13 @@ export default function FolderWorkspaceSourceControlPanel() {
             ref={setScrollRoot}
             className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2"
           >
-            {owners.length > 1 && selectedOwner ? (
+            {selectedOwner && (
               <WorktreeSection
                 key={attachedWorktreeOwnerKey(selectedOwner)}
                 owner={selectedOwner}
                 scrollRoot={scrollRoot}
-                refreshers={refreshers}
+                refreshRef={refreshRef}
               />
-            ) : (
-              owners.map((owner) => (
-                <WorktreeSection
-                  key={attachedWorktreeOwnerKey(owner)}
-                  owner={owner}
-                  scrollRoot={scrollRoot}
-                  refreshers={refreshers}
-                />
-              ))
             )}
           </div>
         </div>

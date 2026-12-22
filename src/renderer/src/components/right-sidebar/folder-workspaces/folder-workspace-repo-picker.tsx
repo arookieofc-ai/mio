@@ -24,15 +24,30 @@ export function FolderWorkspaceRepoPicker({
   pick
 }: FolderWorkspaceRepoPickerProps) {
   const t = useTranslate()
-  const duplicateDisplayNames = useMemo(() => {
-    const counts = new Map<string, number>()
+  const detailByOwner = useMemo(() => {
+    const names = new Map<string, number>()
+    const pairs = new Map<string, number>()
     for (const owner of owners) {
-      counts.set(owner.repo.displayName, (counts.get(owner.repo.displayName) ?? 0) + 1)
+      const name = owner.repo.displayName
+      const pair = `${name}\0${owner.worktree.displayName}`
+      names.set(name, (names.get(name) ?? 0) + 1)
+      pairs.set(pair, (pairs.get(pair) ?? 0) + 1)
     }
-    return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name))
+    const details = new Map<SourceControlScope, string>()
+    for (const owner of owners) {
+      const name = owner.repo.displayName
+      if (names.get(name) === 1) {
+        continue
+      }
+      const worktree = owner.worktree
+      const unique = pairs.get(`${name}\0${worktree.displayName}`) === 1
+      details.set(owner, unique ? worktree.displayName : worktree.path)
+    }
+    return details
   }, [owners])
-  const selectedLabel = duplicateDisplayNames.has(selected.repo.displayName)
-    ? `${selected.repo.displayName} · ${selected.worktree.displayName}`
+  const detail = detailByOwner.get(selected)
+  const selectedLabel = detail
+    ? `${selected.repo.displayName} · ${detail}`
     : selected.repo.displayName
   return (
     <div className="flex min-w-0 items-center border-b border-border/60 px-3 py-1.5">
@@ -64,9 +79,9 @@ export function FolderWorkspaceRepoPicker({
                 )}
               />
               <span className="min-w-0 flex-1 truncate">{owner.repo.displayName}</span>
-              {duplicateDisplayNames.has(owner.repo.displayName) ? (
-                <span className="max-w-24 shrink-0 truncate text-2xs text-muted-foreground">
-                  {owner.worktree.displayName}
+              {detailByOwner.has(owner) ? (
+                <span className="max-w-[60%] shrink-0 truncate text-2xs text-muted-foreground">
+                  {detailByOwner.get(owner)}
                 </span>
               ) : null}
             </DropdownMenuItem>
