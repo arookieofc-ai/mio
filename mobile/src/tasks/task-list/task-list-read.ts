@@ -22,9 +22,10 @@ import {
 } from '../item-detail/mobile-tasks-item-mapping'
 import { sortLinearIssues } from '../item-detail/mobile-tasks-reviewer-linear'
 import type { TaskListSnapshot } from '../screen-state/task-queries'
-import type {
-  ProviderLoadActionsModel,
-  TasksWslWake
+import {
+  shouldWakeWslForRepo,
+  type ProviderLoadActionsModel,
+  type TasksWslWake
 } from './use-mobile-tasks-provider-load-actions'
 
 export type TaskListReadInput = Pick<
@@ -132,7 +133,11 @@ export async function readTaskListRows(
     }
   }
   if (input.gitlabView === 'todos') {
-    const reply = await gitlabTodoListRead.request(client, { repo: `id:${repos[0]!.id}` })
+    const repo = repos[0]!
+    const reply = await gitlabTodoListRead.request(client, {
+      repo: `id:${repo.id}`,
+      ...(shouldWakeWslForRepo(input.wakeWslDistro, repo.path) ? { wakeWslDistro: true } : {})
+    })
     const todos = gitlabTodoListRead.interpret(reply)
     return {
       items: (todos ?? [])
@@ -150,7 +155,8 @@ export async function readTaskListRows(
         state: input.gitlabFilter,
         page: 1,
         perPage: GITLAB_PER_PAGE,
-        query: appliedQuery.trim() || undefined
+        query: appliedQuery.trim() || undefined,
+        ...(shouldWakeWslForRepo(input.wakeWslDistro, repo.path) ? { wakeWslDistro: true } : {})
       })
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the schema requires `items` and types each row at `GitLabWorkItem`'s own member types, requiring the ones a consumer reads unguarded; the row builder's own reads are unchanged.
       const envelope = gitlabWorkItemSearchRead.interpret(reply) as {
