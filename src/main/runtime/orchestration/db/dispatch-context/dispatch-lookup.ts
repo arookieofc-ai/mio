@@ -52,16 +52,7 @@ export function getActiveDispatchForTerminal(
   return this.findActiveDispatchForAssignee(handle, assigneePaneKey)
 }
 
-/** A pane's newest active Dispatch, for a pane whose terminal has no handle issued yet. */
-export function getActiveDispatchForPane(
-  this: OrchestrationDb,
-  paneKey: string
-): DispatchContextRow | undefined {
-  return findDispatchForAssignee(this, 'active', null, paneKey)
-}
-
 /** Cache emptiness to skip per-terminal queries; inserts set true and resets invalidate it. */
-
 export function hasAnyDispatchContexts(this: OrchestrationDb): boolean {
   if (this.hasAnyDispatchContextsCache === undefined) {
     const row = this.db.prepare('SELECT 1 FROM dispatch_contexts LIMIT 1').get()
