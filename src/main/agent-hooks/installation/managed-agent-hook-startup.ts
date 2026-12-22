@@ -17,6 +17,7 @@ import {
 } from './agent-hook-birth-proof'
 import { recordManagedHookInstallFailure } from './install-telemetry'
 import { hydrateAgentCliShellPath } from './local-agent-cli-presence'
+import { adoptLoginShellAgentHomes } from './agent-home-login-shell'
 import type { installManagedAgentHooks } from './managed-agent-hook-controls'
 
 type StartupHookSettings = NonNullable<Parameters<typeof installManagedAgentHooks>[0]>
@@ -77,11 +78,13 @@ export function startDesktopAgentHooks(host: {
   let skippedCodex = false
   const waiting = () => readAgentHookAdmissionPhase(host.store.getSettings()) === 'waiting'
   const startManaged = () => {
-    void reconcileStartupManagedAgentHooks({
-      getSettings: () => host.store.getSettings(),
-      isQuitting: birthProof ? () => isHookStartupQuitting(host.store) : host.isQuitting,
-      shouldHydrateShellPath: host.isPackaged
-    })
+    void adoptLoginShellAgentHomes().then(() =>
+      reconcileStartupManagedAgentHooks({
+        getSettings: () => host.store.getSettings(),
+        isQuitting: () => host.isQuitting() || isHookStartupQuitting(host.store),
+        shouldHydrateShellPath: host.isPackaged
+      })
+    )
   }
   const isCodexEnabled = () => {
     const settings = host.store.getSettings()

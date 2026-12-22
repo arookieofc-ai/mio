@@ -39,6 +39,9 @@ const bundledLauncherChannel =
   process.env[MIOD_BUNDLED_LAUNCHER_ENV] === '1' && typeof process.send === 'function'
 export const desktopLauncherChannel =
   bundledLauncherChannel && process.env.MIO_TAURI_DESKTOP_LAUNCHER === '1'
+export const desktopCreatedProfile =
+  desktopLauncherChannel && process.env.MIO_TAURI_CREATED_PROFILE === '1'
+delete process.env.MIO_TAURI_CREATED_PROFILE
 delete process.env[MIOD_BUNDLED_LAUNCHER_ENV]
 delete process.env.MIO_TAURI_DESKTOP_LAUNCHER
 

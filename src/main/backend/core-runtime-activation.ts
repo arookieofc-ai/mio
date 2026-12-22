@@ -27,7 +27,6 @@ import { createMiodStartupTiming } from '../miod/diagnostics/miod-startup-timing
 import { restoreMiodTerminalAuthority } from '../miod/host-runtime/miod-restored-terminal-authority'
 import { scheduleRebootRecovery } from '../startup/pty-startup/reboot-recovery'
 import { installMiodFeatureReadiness } from '../runtime/rpc/startup/miod-readiness'
-import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { installMiodConnectorHost } from '../miod/miod-mio-account'
 import {
   attachMiodRuntimeServices,
@@ -116,12 +115,6 @@ export async function activateBackendRuntime(
     await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
   setNetworkProxySettingsSource(() => profileStore.getSettings())
   registerCleanup(() => setNetworkProxySettingsSource(null))
-  const { wslHookRelayManager } = await import('../agent-hooks/wsl-relay/wsl-hook-relay-manager')
-  const { agentHookHostSettings } =
-    await import('../agent-hooks/installation/agent-hook-host-settings')
-  wslHookRelayManager.setManagedHookSettingsResolver(() =>
-    agentHookHostSettings(profileStore.getSettings() ?? null, true)
-  )
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
     await import('../miod/host-runtime/miod-schedulers')
   const { MioRuntimeService } = await import('../runtime/mio-runtime')
@@ -139,19 +132,17 @@ export async function activateBackendRuntime(
   // Subscribe before hooks start so early turns are counted.
   const { startMiodStats } = await import('../miod/host-runtime/miod-stats')
   const stats = startMiodStats(runtimeUserDataPath, agentHookServer, registerCleanup)
+  let hookRuntime: InstanceType<typeof MioRuntimeService> | undefined
   await startMiodAgentHookServer(agentHookServer, {
-    env: 'production',
+    store: profileStore,
+    localDesktop: host.localDesktop,
     userDataPath: runtimeUserDataPath,
-    statusHooksEnabled: isAgentStatusHooksEnabled(profileStore.getSettings())
+    getRuntime: () => hookRuntime,
+    registerCleanup
   })
 
   // Reconcile, daemon and runtime all consume this environment.
   await timed('login-env-wait', () => loginEnvironment)
-  const managedAgentHooks = startMiodManagedAgentHooks(
-    profileStore,
-    (enabled) => agentHookServer.setStatusHooksEnabled(enabled),
-    registerCleanup
-  )
 
   // Boots the chat writer during the daemon wait, after login env; restoration consumes this attempt.
   const chatJournal = await startMiodAgentSessionRecordStoreOpen(profileStore)
@@ -174,6 +165,11 @@ export async function activateBackendRuntime(
     registerCleanup,
     clientCodexHomes: codexAccountHomes
   })
+  const managedAgentHooks = startMiodManagedAgentHooks(
+    profileStore,
+    host.localDesktop ? accountLaunch?.hookHomes : undefined,
+    registerCleanup
+  )
   const { loadAgentSessionClaimSigner } =
     await import('../runtime/agent-session/ownership/agent-session-claim-identity')
   const { createMiodPairedEnvironmentOptions } =
@@ -216,6 +212,7 @@ export async function activateBackendRuntime(
       }
     }
   })
+  hookRuntime = runtime
   profileShutdown.paneGrids = runtime
   profileShutdown.paintLedger = runtime
   runtime.beginStructuredAgentSessionStartupOpen(chatJournal.maintenanceAfter, chatJournal.open)

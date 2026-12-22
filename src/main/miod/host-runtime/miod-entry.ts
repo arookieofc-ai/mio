@@ -1,8 +1,12 @@
 import process from 'node:process'
 import { startBackendCore } from '../../backend/core-runtime'
-import { desktopLauncherChannel } from '../host-lifecycle/miod-lifecycle'
+import { desktopCreatedProfile, desktopLauncherChannel } from '../host-lifecycle/miod-lifecycle'
 import { initializeDesktopHelpers } from '../../runtime/bun-aot/desktop-helpers'
-import { resolveMiodInstallRoot, resolveUserDataPath } from './miod-app-paths'
+import { resolveMiodInstallRoot, resolveMiodPath, resolveUserDataPath } from './miod-app-paths'
+import {
+  captureMioRootTraceAtEntry,
+  desktopMioEntryTraceInput
+} from '../../agent-hooks/installation/mio-root-trace'
 import { prepareMiodCliLauncher } from '../serve-startup/miod-cli-launcher'
 import { installMiodHostAdapters, runMiodQuitHandlers } from './miod-host-adapters'
 import { prepareMiodSecretStoreAndMigrate } from '../credentials/miod-secret-store-startup'
@@ -21,6 +25,11 @@ export async function startMiod(options: MiodOptions = {}): Promise<MiodHandle> 
   const localDesktop =
     desktopLauncherChannel && !options.pairingAddress && options.bind === undefined
   if (localDesktop) {
+    const [roots, markers] = desktopMioEntryTraceInput(
+      { getPath: resolveMiodPath, getName: () => 'Mio' },
+      userDataPath
+    )
+    captureMioRootTraceAtEntry(roots, markers, desktopCreatedProfile ? userDataPath : undefined)
     await initializeDesktopHelpers(resolveMiodInstallRoot(), userDataPath)
   }
   return startBackendCore({

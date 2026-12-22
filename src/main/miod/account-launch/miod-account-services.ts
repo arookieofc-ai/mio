@@ -28,6 +28,10 @@ type StructuredLaunchInput = Parameters<
 >[0]
 
 type MiodAccountServices = {
+  hookHomes: {
+    resolveCodexAccountHomes: () => string[]
+    resolveCodexLaunchHome: () => string | null
+  }
   prepareCodexHome: ReturnType<typeof createCodexRuntimeHomeLaunchPreparation>
   prepareClaudeAuth: PrepareClaudeAuth
   /** Pin auto-resume to the account home that recorded the session. */
@@ -86,6 +90,14 @@ export function createMiodAccountServices(args: {
     getSettings: () => store.getSettings()
   })
   return {
+    hookHomes: {
+      resolveCodexAccountHomes: () =>
+        codexRuntimeHome.getManagedHostAccountHomesForSessionDiscovery(),
+      resolveCodexLaunchHome: () =>
+        codexRuntimeHome.resolveHostCodexHomePathForLaunchReadOnly(
+          resolveTuiAgentLaunchEnv('codex', store.getSettings())
+        )
+    },
     prepareCodexHome,
     prepareClaudeAuth,
     // Client-owned sessions live outside the host’s trusted home list.
