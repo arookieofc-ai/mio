@@ -89,4 +89,94 @@ describe('StructuredAgentSessionLoopManager', () => {
 
     manager.dispose()
   })
+
+  it('retries failed dispatches quickly and resumes the regular interval after success', async () => {
+    let attempts = 0
+    const errors: unknown[] = []
+    const manager = new StructuredAgentSessionLoopManager({
+      now: () => Date.now(),
+      isSessionBusy: async () => false,
+      isSessionClosed: () => false,
+      dispatchPrompt: async () => {
+        attempts += 1
+        return attempts === 1 ? 'failed' : 'sent'
+      },
+      onError: (_sessionId, error) => {
+        errors.push(error)
+      }
+    })
+
+    manager.execute('s-1', { action: 'create', intervalMs: 10_000, prompt: 'retry me' })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    const afterFailure = manager.list('s-1')[0]
+    expect(attempts).toBe(1)
+    expect(errors).toEqual([])
+    expect(afterFailure).toMatchObject({
+      runCount: 0,
+      lastTriggeredAt: null,
+      pendingWhileBusy: false,
+      nextRunAt: Date.now() + 5_000
+    })
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(attempts).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    const afterRetry = manager.list('s-1')[0]
+    expect(attempts).toBe(2)
+    expect(afterRetry).toMatchObject({
+      runCount: 1,
+      lastTriggeredAt: Date.now(),
+      nextRunAt: Date.now() + 10_000
+    })
+
+    manager.dispose()
+  })
+
+  it('retries when dispatchPrompt throws and reports the error', async () => {
+    let attempts = 0
+    const error = new Error('temporary dispatch failure')
+    const errors: unknown[] = []
+    const manager = new StructuredAgentSessionLoopManager({
+      now: () => Date.now(),
+      isSessionBusy: async () => false,
+      isSessionClosed: () => false,
+      dispatchPrompt: async () => {
+        attempts += 1
+        if (attempts === 1) {
+          throw error
+        }
+        return 'sent'
+      },
+      onError: (_sessionId, receivedError) => {
+        errors.push(receivedError)
+      }
+    })
+
+    manager.execute('s-1', { action: 'create', intervalMs: 10_000, prompt: 'retry errors' })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(attempts).toBe(1)
+    expect(errors).toEqual([error])
+    expect(manager.list('s-1')[0]).toMatchObject({
+      runCount: 0,
+      lastTriggeredAt: null,
+      nextRunAt: Date.now() + 5_000
+    })
+
+    await vi.advanceTimersByTimeAsync(5_000)
+
+    expect(attempts).toBe(2)
+    expect(manager.list('s-1')[0]).toMatchObject({
+      runCount: 1,
+      lastTriggeredAt: Date.now(),
+      nextRunAt: Date.now() + 10_000
+    })
+
+    manager.dispose()
+  })
 })
