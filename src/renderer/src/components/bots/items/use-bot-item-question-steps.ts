@@ -44,7 +44,7 @@ import type {
 import { botItemSentAnswers } from '../../../../../shared/bots/bot-item-sent-answers'
 import { botItemCommentDraftScope, botItemReplyTargetDrafts } from './bot-item-comment-draft'
 import { botItemHeldAnswersScope, useBotItemHeldAnswers } from './bot-item-held-answers'
-import { useBotItemOffline } from './bot-item-offline-context'
+import { useBotItemHostOffline } from './bot-item-offline-context'
 import {
   readNativeChatComposerDraft,
   subscribeToNativeChatComposerDraft
@@ -58,6 +58,7 @@ const useBotItemReplyTarget = createBotItemReplyTargetHook(
 )
 
 export type BotItemQuestionSteps = {
+  sendDisabled?: boolean
   askId: string
   shape: BotItemQuestionShape
   /** Per line, the answer picked here and not sent yet; only on lines still open to a pick. */
@@ -141,7 +142,7 @@ export function useBotItemQuestionSteps(
   const waiting = asked && asked.shape.decisions.length > 1 ? asked : null
   const askId = waiting?.askId ?? ''
   const shape = waiting?.shape ?? NO_ASK
-  const offline = useBotItemOffline()
+  const offline = useBotItemHostOffline(bot.hostId)
   // One question, or one in prose: the box names it until its × closes.
   const oneLine = waiting ? null : botItemWaitingLine(item, events)
   const heldScope = botItemHeldAnswersScope(bot, item.uid, askId)
@@ -248,6 +249,9 @@ export function useBotItemQuestionSteps(
     }
   })
   const sendPicks = useLatestHandler((): 'sent' | 'empty' | 'none' => {
+    if (offline) {
+      return 'none'
+    }
     if (picks.some(Boolean)) {
       post(
         botItemHeldAnswersComment(shape, picks),
@@ -257,6 +261,16 @@ export function useBotItemQuestionSteps(
     }
     return lines.length > 0 ? 'empty' : 'none'
   })
+  const answerIntent = (text: string): BotItemPendingIntent | undefined =>
+    asked
+      ? {
+          askId: asked.askId,
+          shape: asked.shape,
+          answers: asked.shape.decisions.map((_, index) =>
+            botItemAnswerWords(asked.shape, index, { text })
+          )
+        }
+      : undefined
   const fromBox = useLatestHandler(
     (
       text: string,
@@ -272,17 +286,9 @@ export function useBotItemQuestionSteps(
           oneLine !== null && replyingTo === oneLine.id ? oneLine.eventId : undefined
         // Answering the one question: what it answers stays with the send.
         const intent =
-          questionId !== undefined && asked
-            ? {
-                askId: asked.askId,
-                shape: asked.shape,
-                answers: asked.shape.decisions.map((_, index) =>
-                  botItemAnswerWords(asked.shape, index, { text })
-                )
-              }
-            : questionId !== undefined
-              ? { askId: questionId, shape: NO_ASK, answers: [] }
-              : undefined
+          questionId === undefined
+            ? undefined
+            : (answerIntent(text) ?? { askId: questionId, shape: NO_ASK, answers: [] })
         send(text, paths, questionId, questionId === undefined, skills, undefined, intent)
         return null
       }
@@ -341,16 +347,10 @@ export function useBotItemQuestionSteps(
       }
     : null
   const quick = useLatestHandler((text: string) => {
-    const intent = asked
-      ? {
-          askId: asked.askId,
-          shape: asked.shape,
-          answers: asked.shape.decisions.map((_, index) =>
-            botItemAnswerWords(asked.shape, index, { text })
-          )
-        }
-      : undefined
-    send(text, [], asked?.askId, undefined, undefined, undefined, intent)
+    if (offline) {
+      return
+    }
+    send(text, [], asked?.askId, undefined, undefined, undefined, answerIntent(text))
   })
   return {
     steps,

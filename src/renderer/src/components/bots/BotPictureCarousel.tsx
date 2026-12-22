@@ -8,7 +8,6 @@ import { cn } from '@/lib/class-names'
 import type { BotMascotId } from '../../../../shared/bot-avatar'
 import { BotAvatarTile } from './BotAvatar'
 import type { BotOutfitArt } from './bot-mascot-look'
-import type { BotOutfitSprite } from './bot-outfit-art'
 import { BotMascotBitmapTile } from './BotMascotBitmapTile'
 import { BotPictureVeil } from './BotPictureIntakeLine'
 
@@ -23,7 +22,7 @@ export type BotPictureFace =
       outfit?: BotOutfitArt | null
       fallback: string
       /** A mascot, drawn from its bitmap instead of `src`. */
-      mascot?: { id: BotMascotId; color: string | null; face?: BotOutfitSprite | null }
+      mascot?: { id: BotMascotId; color: string | null; face?: string | null }
       render?: undefined
     }
   | { key: string; render: (current: boolean) => React.ReactNode; label: string }

@@ -230,8 +230,7 @@ export const generateAgentPickerSignedOut = defineFixture({
     {
       agents: [
         { agent: 'codex', status: 'ready' },
-        { agent: 'grok', status: 'ready' },
-        { agent: 'antigravity', status: 'signed-out' }
+        { agent: 'grok', status: 'signed-out' }
       ]
     },
     'image'
@@ -251,12 +250,11 @@ export const generateSignedOutSwitched = defineFixture({
     {
       agents: [
         { agent: 'codex', status: 'ready' },
-        { agent: 'grok', status: 'ready' },
-        { agent: 'antigravity', status: 'signed-out' }
+        { agent: 'grok', status: 'signed-out' }
       ]
     },
     'image',
-    { remembered: 'antigravity' }
+    { remembered: 'grok' }
   ),
   render: () => <Settings />,
   interact: (frame) => openGenerate(frame)
@@ -268,7 +266,7 @@ export const generateAllSignedOut = defineFixture({
     {
       agents: [
         { agent: 'codex', status: 'signed-out' },
-        { agent: 'antigravity', status: 'signed-out' }
+        { agent: 'grok', status: 'signed-out' }
       ]
     },
     'image'
@@ -283,7 +281,7 @@ export const generateAllSignedOutPicker = defineFixture({
     {
       agents: [
         { agent: 'codex', status: 'signed-out' },
-        { agent: 'antigravity', status: 'signed-out' }
+        { agent: 'grok', status: 'signed-out' }
       ]
     },
     'image'

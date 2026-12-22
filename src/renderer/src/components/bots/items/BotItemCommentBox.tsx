@@ -6,6 +6,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBotItemHostOffline } from './bot-item-offline-context'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import { useSendAfterDictation } from '../../dictation/use-dictation-queued-send'
 import { useImeEnterGestureOwnership } from '@/lib/text-input/ime/ime-composition-keyboard-event'

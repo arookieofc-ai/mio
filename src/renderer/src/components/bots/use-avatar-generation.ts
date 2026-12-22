@@ -2,7 +2,6 @@
 // the hook releases it, which ends a run for a bot not yet made and lets one for a bot that exists go on.
 import { useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { botRefKey } from '@/lib/bot-hosts'
 import type {
   AvatarGenerationFailure,
@@ -81,7 +80,7 @@ export function useAvatarGeneration(
   reset: () => void
 } {
   const agents = useAvatarCapability() ?? NO_AGENTS
-  const remembered = useAppStoreKey('settings', (settings) => settings?.avatarGenerationAgent)
+  const remembered = useAppStore((state) => state.settings?.avatarGenerationAgent)
   const [chosen, setChosen] = useState<AvatarImageAgent | null>(null)
   const agent = pickAvatarAgent(agents, chosen, remembered)
   const [ownRun, setRun] = useState<AvatarGenerationRun>({ kind: 'idle' })

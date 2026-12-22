@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { useBotItemOffline } from './bot-item-offline-context'
 import { cn } from '@/lib/class-names'
 import {
   botItemQuestionLine,
