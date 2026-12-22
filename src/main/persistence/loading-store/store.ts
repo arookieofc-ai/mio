@@ -171,7 +171,7 @@ export class Store {
         sweptRepoIds.length > 0
       ) {
         scheduleFullProfileSave(this.domains.scheduling)
-      } else if (movedReadMarks !== normalized.state) {
+      } else if (initialState !== normalized.state) {
         scheduleSave(this.domains.scheduling, ['ui'])
       }
     }
