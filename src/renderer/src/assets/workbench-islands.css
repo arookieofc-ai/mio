@@ -188,6 +188,8 @@
 [data-islands]
   :is(
     [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-app-rail-nav] [data-activity-overflow-trigger],
     [data-activity-bar-dock][role='group'] button,
     [data-panel-tool-dock] button
   ) {
@@ -200,6 +202,8 @@
 [data-islands]
   :is(
     [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-app-rail-nav] [data-activity-overflow-trigger],
     [data-activity-bar-dock][role='group'] button,
     [data-panel-tool-dock] button
   )
@@ -213,6 +217,8 @@
 [data-islands]
   :is(
     [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-app-rail-nav] [data-activity-overflow-trigger],
     [data-activity-bar-dock][role='group'] button,
     [data-panel-tool-dock] button
   ):hover {
@@ -223,6 +229,8 @@
 [data-islands]
   :is(
     [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-app-rail-nav] [data-activity-overflow-trigger],
     [data-activity-bar-dock][role='group'] button,
     [data-panel-tool-dock] button
   ):is([aria-current='page'], [aria-expanded='true']) {
@@ -247,7 +255,11 @@
   [data-panel-tool-dock]
   button[aria-expanded='true'],
 [data-islands]
-  :is([data-app-rail-item], [data-activity-bar-dock] button)[aria-expanded='true']:focus {
+  :is(
+    [data-app-rail-item],
+    [data-app-rail-nav] [data-activity-item-id],
+    [data-activity-bar-dock] button
+  )[aria-expanded='true']:focus {
   background-color: var(--workbench-focus);
   color: var(--workbench-focus-foreground);
 }

@@ -1,8 +1,15 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { DragOverlay, useDndContext } from '@dnd-kit/core'
+import { DragOverlay, useDndContext, useDroppable } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import type { ActivityBarSide } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { cn } from '@/lib/class-names'
+import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
+import type { HostedAppRailTools } from '@/app-shell/WorkspaceRailDndContext'
+import type { ActivityBarItem } from '@/components/right-sidebar/activity-bar/activity-bar-buttons'
+import { activityBarDockId } from '@/components/right-sidebar/activity-bar/activity-bar-docking'
+import { SortableActivityButton } from '@/components/right-sidebar/activity-bar/sortable-activity-button'
+import { ActivityBarPositionMenuHost } from '@/components/right-sidebar/activity-bar/lazy-activity-bar-position-menu'
 import { AppRailBotsItem } from './AppRailBotsItem'
 import {
   APP_RAIL_ICON_SIZE,
@@ -11,11 +18,48 @@ import {
   RailItem
 } from './AppRailButton'
 import { renderRailEntryIcon, type RailEntry } from './app-rail-entry-icons'
+import { appRailToolFocusId } from './app-rail-keyboard'
 import { WORKSPACE_LIST_REGION_ID } from './app-rail-layout'
-import { appRailDragId, parseAppRailDragId, type AppRailOrderableId } from './app-rail-order'
+import {
+  appRailDragId,
+  isAppRailOrderOnlyDragId,
+  parseAppRailDragId,
+  type AppRailOrderableId,
+  type UnifiedAppRailItem
+} from './app-rail-order'
+
+export function AppRailToolsDropOverlay({
+  side,
+  empty
+}: {
+  side: ActivityBarSide
+  empty: boolean
+}): React.JSX.Element {
+  const dockId = activityBarDockId(side)
+  const { setNodeRef } = useDroppable({ id: dockId, data: { inAppRail: true, isDock: true } })
+  const { active, over } = useDndContext()
+  const externalDockDragActive =
+    active !== null &&
+    active.data.current?.inAppRail !== true &&
+    !isAppRailOrderOnlyDragId(active.id)
+  const isOver =
+    externalDockDragActive && (over?.id === dockId || over?.data.current?.inAppRail === true)
+  return (
+    <div
+      ref={setNodeRef}
+      data-activity-bar-dock={side}
+      className={cn(
+        'pointer-events-none absolute inset-0 z-20 transition-colors',
+        externalDockDragActive &&
+          (isOver ? 'bg-accent/25 ring-1 ring-inset ring-ring' : empty && 'bg-accent/15')
+      )}
+    />
+  )
+}
 
 type AppRailDestinationItemsProps = {
-  entries: RailEntry[]
+  items: readonly UnifiedAppRailItem<RailEntry, ActivityBarItem>[]
+  hostedTools: HostedAppRailTools | null
   destinationLabel: (id: RailEntry) => string
   destinationActive: (id: RailEntry) => boolean
   listShowsWorkspaces: boolean
@@ -26,8 +70,11 @@ type AppRailDestinationItemsProps = {
   listRegionPresent: boolean
   tabStopItem: string | null
   canDockBotsLeft: boolean
+  hasCustomToolOrder: boolean
   activateEntry: (id: RailEntry) => void
   onMoveBotsLeft: () => void
+  onMoveItemStep: (orderKey: string, offset: -1 | 1) => void
+  onResetToolOrder: () => void
 }
 
 function SortableAppRailEntry({
@@ -50,11 +97,11 @@ function SortableAppRailEntry({
   onActivate: () => void
 }): React.JSX.Element {
   const { setNodeRef, setActivatorNodeRef, listeners, transform, transition, isDragging } =
-    useSortable({ id: appRailDragId(id) })
+    useSortable({ id: appRailDragId(id), data: { inAppRail: true } })
   const { active: dndActive, over } = useDndContext()
   const isExternalDropTarget =
     dndActive !== null &&
-    parseAppRailDragId(dndActive.id) === null &&
+    dndActive.data.current?.inAppRail !== true &&
     over?.id === appRailDragId(id)
   return (
     <RailItem tooltip={label} disabled={isDragging}>
@@ -82,8 +129,65 @@ function SortableAppRailEntry({
   )
 }
 
+function HostedRailToolItem({
+  tool,
+  hostedTools,
+  tabStop,
+  canMoveUp,
+  canMoveDown,
+  hasCustomToolOrder,
+  onMoveStep,
+  onResetToolOrder
+}: {
+  tool: ActivityBarItem
+  hostedTools: HostedAppRailTools
+  tabStop: boolean
+  canMoveUp: boolean
+  canMoveDown: boolean
+  hasCustomToolOrder: boolean
+  onMoveStep: (offset: -1 | 1) => void
+  onResetToolOrder: () => void
+}): React.JSX.Element {
+  const [menuOpen, setMenuOpen] = useState(false)
+  return (
+    <ContextMenu onOpenChange={setMenuOpen}>
+      <ContextMenuTrigger asChild>
+        <div className="flex shrink-0 items-center justify-center">
+          <SortableActivityButton
+            item={tool}
+            layout="side"
+            side={hostedTools.side}
+            inAppRail
+            active={hostedTools.effectiveTab === tool.id}
+            onClick={(fromKeyboard) => hostedTools.onSelect(tool.id, fromKeyboard)}
+            statusIndicator={tool.id === 'checks' ? hostedTools.checksStatus : null}
+            tabIndex={tabStop ? 0 : -1}
+          />
+        </div>
+      </ContextMenuTrigger>
+      <ActivityBarPositionMenuHost
+        open={menuOpen}
+        currentPosition="side"
+        onChangePosition={(position) => position === 'top' && hostedTools.onUseTop()}
+        pluginKey={tool.pluginKey ?? null}
+        itemId={tool.id}
+        items={hostedTools.allItems}
+        isBotPage={hostedTools.isBotPage}
+        dockSide={hostedTools.side}
+        onMoveItem={hostedTools.onMoveItem}
+        canMoveUp={canMoveUp}
+        canMoveDown={canMoveDown}
+        onMoveStep={onMoveStep}
+        onResetOrder={onResetToolOrder}
+        hasCustomOrder={hasCustomToolOrder}
+      />
+    </ContextMenu>
+  )
+}
+
 export function AppRailDestinationItems({
-  entries,
+  items,
+  hostedTools,
   destinationLabel,
   destinationActive,
   listShowsWorkspaces,
@@ -94,12 +198,37 @@ export function AppRailDestinationItems({
   listRegionPresent,
   tabStopItem,
   canDockBotsLeft,
+  hasCustomToolOrder,
   activateEntry,
-  onMoveBotsLeft
+  onMoveBotsLeft,
+  onMoveItemStep,
+  onResetToolOrder
 }: AppRailDestinationItemsProps): React.JSX.Element {
   return (
-    <SortableContext items={entries.map(appRailDragId)} strategy={verticalListSortingStrategy}>
-      {entries.map((id) => {
+    <SortableContext
+      items={items.map((item) => item.dragId)}
+      strategy={verticalListSortingStrategy}
+    >
+      {items.map((item, index) => {
+        if (item.kind === 'tool') {
+          if (!hostedTools) {
+            return null
+          }
+          return (
+            <HostedRailToolItem
+              key={item.orderKey}
+              tool={item.tool}
+              hostedTools={hostedTools}
+              tabStop={tabStopItem === appRailToolFocusId(item.tool.id)}
+              canMoveUp={index > 0}
+              canMoveDown={index < items.length - 1}
+              hasCustomToolOrder={hasCustomToolOrder}
+              onMoveStep={(offset) => onMoveItemStep(item.orderKey, offset)}
+              onResetToolOrder={onResetToolOrder}
+            />
+          )
+        }
+        const id = item.id
         const ownsList =
           (id === 'workspaces' && listShowsWorkspaces) ||
           (id === 'chat' && listShowsChat && !workbenchActive) ||
