@@ -28,7 +28,7 @@ export function useBotSidebarFoldering({
   const layout = useBotFolders(true)
   const grouped = useMemo(
     () =>
-      layout.folders.length > 0 || (manualOrder && layout.loose.length > 0)
+      layout.folders.length > 0 || layout.loose.length > 0
         ? arrangeFolders(entries, layout, manualOrder)
         : null,
     [entries, layout, manualOrder]
@@ -36,7 +36,11 @@ export function useBotSidebarFoldering({
   const visibleEntries = grouped?.visible ?? entries
   const rowEntries = grouped?.rows ?? entries
   const rowIds = useMemo(() => rowEntries.map((entry) => entry.id), [rowEntries])
-  const selection = useBotSidebarSelection({
+  const {
+    selectionForEntry: selection,
+    selectedEntries,
+    clearSelection
+  } = useBotSidebarSelection({
     entries: visibleEntries,
     listRef,
     activeWorkspaceId,
@@ -115,12 +119,21 @@ export function useBotSidebarFoldering({
     [clearKeysSelection, revealFolder, savedEntries, t]
   )
   const menu = useMemo(
-    () => ({ layout, edit: setFolderAction, move: moveEntries }),
-    [layout, moveEntries, setFolderAction]
+    () => ({
+      layout,
+      rootIds: grouped?.rootIds ?? [],
+      manualOrder: manualOrder && layout.loose.length ? layout.loose : undefined,
+      edit: setFolderAction,
+      move: moveEntries
+    }),
+    [grouped, layout, manualOrder, moveEntries, setFolderAction]
   )
   const drag = useMemo(
-    () => (grouped ? { layout, savedEntries, selection } : undefined),
-    [layout, grouped, savedEntries, selection]
+    () =>
+      grouped
+        ? { layout, savedEntries, visibleEntries: grouped.visible, selectedEntries, clearSelection }
+        : undefined,
+    [grouped, layout, savedEntries, selectedEntries, clearSelection]
   )
   return {
     layout,

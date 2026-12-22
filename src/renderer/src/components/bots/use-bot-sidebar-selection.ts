@@ -70,7 +70,7 @@ export function useBotSidebarSelection(args: {
     setAllSelected(false)
   }, [setAllSelected])
 
-  return useCallback(
+  const selectionForEntry = useCallback(
     (entry: BotSidebarSelectionEntry): BotSidebarRowSelection => ({
       isMultiSelected: selectedKeys.has(entry.id),
       isBatchSelection: selectedKeys.size > 1,
@@ -80,4 +80,5 @@ export function useBotSidebarSelection(args: {
     }),
     [selectedKeys, updateSelectionForGesture, selectForContextMenu, clear]
   )
+  return { selectionForEntry, selectedEntries, clearSelection }
 }
