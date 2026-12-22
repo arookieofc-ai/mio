@@ -272,6 +272,11 @@ export function nativeChatAnswerOperationPending(
   )
 }
 
+export type NativeChatAnswerSendHooks = {
+  onCreated: (id: string) => void
+  onUnconfirmed: () => void
+}
+
 export type NativeChatAnswerSource = {
   submissions: readonly AgentJournalSubmission[]
   queuedCards?: readonly Pick<QueuedMessageCard, 'messageId' | 'hold'>[]
