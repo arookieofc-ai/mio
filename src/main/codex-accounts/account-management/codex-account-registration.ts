@@ -30,6 +30,7 @@ import {
 } from './runtime-selection'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import { startCodexAccountQuotaRefresh } from './codex-account-quota-refresh'
+import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'
 
 type CodexAccountRegistrationDependencies = {
   store: Store
@@ -321,4 +322,3 @@ export class CodexAccountRegistration {
     return this.dependencies.selection.snapshot()
   }
 }
-import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'

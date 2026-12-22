@@ -3,11 +3,16 @@ import {
   requireLegacyAgentSessionAccountHome
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import {
+  AgentSessionAcquisitionRefusal,
   launchAccountFencedError,
   launchPreparationFailure
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
-import type { CodexStructuredSessionAdapterDeps } from '../session-lifecycle/codex-structured-session-state'
+import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
+import type {
+  CodexStructuredLaunch,
+  CodexStructuredSessionAdapterDeps
+} from '../session-lifecycle/codex-structured-session-state'
 import type { StructuredAgentSessionRuntimeDeps } from '../../../runtime/agent-session/installation/structured-agent-session-runtime-contract'
 import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
@@ -43,6 +48,22 @@ export async function resolveCodexAcquisitionLaunch(
     return { ...settings, ...(options.model ? { model: options.model } : {}) }
   } catch (error) {
     throw launchPreparationFailure(error)
+  }
+}
+
+export async function verifyStartedCodexAccount(
+  launch: Pick<CodexStructuredLaunch, 'verifyAccount' | 'codexHome'>,
+  account: AgentSessionAccountKind | undefined
+): Promise<void> {
+  try {
+    await launch.verifyAccount?.(launch.codexHome)
+  } catch {
+    // The process exists now. A login change must never authorize a launch replay.
+    throw new AgentSessionAcquisitionRefusal(
+      'The selected account changed while Codex was starting.',
+      'accountSwitchInProgress',
+      account
+    )
   }
 }
 

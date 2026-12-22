@@ -9,7 +9,10 @@ import type {
   StructuredAgentSessionAcquireInput
 } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
-import { resolveCodexAcquisitionLaunch } from '../launch/codex-structured-launch-account'
+import {
+  resolveCodexAcquisitionLaunch,
+  verifyStartedCodexAccount
+} from '../launch/codex-structured-launch-account'
 import {
   closeFailedCodexAcquisition,
   codexAcquisitionExitFailure,
@@ -231,6 +234,9 @@ export async function acquireCodexStructuredSession(input: {
     }
     acquisitions.assertCurrent(sessionId, attempt)
     const process = await spawnIdentity.read(connection.pid)
+    if (launch.verifyAccount) {
+      await verifyStartedCodexAccount(launch, account)
+    }
     acquisitions.assertCurrent(sessionId, attempt)
     if (connection.closed && exitedOnItsOwn) {
       throw exitedOnItsOwn
