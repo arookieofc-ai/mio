@@ -87,13 +87,12 @@ export function SidebarBotsSection({
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),
     [bots, groups, folderWorkspaces]
   )
-  const entries = useBotSidebarArrangement(savedEntries)
+  const { entries, manualOrder, showOrder } = useBotSidebarArrangement(savedEntries)
   const listRef = useRef<HTMLDivElement>(null)
   // Search shows the list in place and nothing drags while it is open. Its toggle lives only in the
   // unfolded header, so a search always starts unfolded.
   const search = useBotSidebarSearch({ listRef, savedEntries, onOpenBot, standalone })
   const searchOpen = search.open
-  const manualOrder = useAppStore((s) => s.botSidebarView.sortBy === 'manual')
   // Any sort can be dragged: a positional drop outside Manual switches the sort to Manual.
   const draggable = !searchOpen
   const {
@@ -144,7 +143,15 @@ export function SidebarBotsSection({
   )
   const reviewFolder = useReviewFolder(onOpenBot)
   // Bots reorder through the project-group header drag: one root bucket, each bot's order saved on its host.
-  const drag = useBotSidebarReorder(entries, listRef, draggable, manualOrder, folderDrag, rowIds)
+  const drag = useBotSidebarReorder(
+    entries,
+    listRef,
+    draggable,
+    manualOrder,
+    showOrder,
+    folderDrag,
+    rowIds
+  )
   const listShown = !collapsed && rowEntries.length > 0
   const reveal = useBotsSidebarReveal(
     listRef,
