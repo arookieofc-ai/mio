@@ -8,10 +8,6 @@ import {
   buildSpoolHookBody,
   type SpoolRecord
 } from '../../../shared/agent-hook-listener/transport/agent-hook-spool'
-import {
-  checkHookOwnerPresence,
-  restateHookRoot
-} from '../../../shared/agent-hook-listener/presence/agent-hook-owner-presence'
 import { normalizeHookPayload } from '../../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import { withStopTranscriptReadsSkipped } from '../../../shared/agent-hook-listener/transcript-lines'
 import { droidStopTranscriptPath } from '../../../shared/agent-hook-listener/providers/droid/droid-turn-outcome'
@@ -40,58 +36,6 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
   protected readonly codexRolloutPrefetcher = new CodexHookRolloutPrefetcher()
 
   protected readonly attributionDiagnostics = new AgentHookAttributionDiagnostics()
-  /** Panes whose owner an undecided hook challenged: until that hook is admitted or refused, the
-   *  owner's exit neither answers for the pane nor is forgotten. */
-  protected readonly undecidedOwnerChallenges = new Map<string, number>()
-
-  /** HTTP and spool hooks share one ownership preflight before provider folds; a drain passes
-   *  the one answer deadline all its records share. */
-  protected checkHookOwner(
-    source: AgentHookSource,
-    body: unknown,
-    answerBy?: number
-  ): Promise<unknown> | undefined {
-    const challenges = this.undecidedOwnerChallenges
-    let challenged: string | undefined
-    const read = this.readHookRootEvidence
-    const pending = checkHookOwnerPresence(
-      this.state,
-      source,
-      body,
-      this.env,
-      (paneKey) => {
-        challenged = this.resolvePaneKeyAlias(paneKey)
-        challenges.set(challenged, (challenges.get(challenged) ?? 0) + 1)
-        return this.checkAgentPresence(paneKey)
-      },
-      read && {
-        read,
-        answerBy,
-        // A late answer re-applies the pane's current row with the authority it settles.
-        reconcile: (completion) => {
-          const event = this.statusHooksEnabled
-            ? restateHookRoot(this.state, completion)
-            : undefined
-          if (event) {
-            this.applyNormalizedStatus(event)
-          }
-        }
-      }
-    )
-    // The caller admits or refuses the hook as soon as this settles, with no await in between.
-    return pending?.finally(() => {
-      if (!challenged) {
-        return
-      }
-      const remaining = (challenges.get(challenged) ?? 1) - 1
-      if (remaining > 0) {
-        challenges.set(challenged, remaining)
-      } else {
-        challenges.delete(challenged)
-      }
-    })
-  }
-
   protected override applyNormalizedStatus(
     ...args: Parameters<AgentHookServerTmuxStatus['applyNormalizedStatus']>
   ): EnrichedAgentHookEventPayload | undefined {
@@ -165,7 +109,7 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
         event.hookEventName === 'SessionStart' &&
         isOpenCodeSharedServerPost(source, body)
       ) {
-        this.kickOpenCodeBinder()
+        this.kickOpenCodeBinder(source)
       }
       return {
         event,
@@ -204,6 +148,9 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
     source: AgentHookSource,
     aliasedBody: unknown
   ): NormalizedLocalHook['event'] {
+    if (!this.acceptsHook(source, aliasedBody)) {
+      return null
+    }
     const normalized = this.normalizeLocalHookPayload(source, aliasedBody)
     if (source === 'muse' && !normalized.event) {
       this.rearmIgnoredMuseHook(aliasedBody)
@@ -256,7 +203,7 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
 
   // Spool records are durable replay evidence, not a live observation.
   protected ingestSpoolRecord(record: SpoolRecord, answerBy?: number): Promise<void> | void {
-    if (!isAgentHookSource(record.source)) {
+    if (!isAgentHookSource(record.source) || !this.acceptsHook(record.source, record)) {
       return
     }
     const token = this.token
@@ -287,7 +234,7 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
   }
 
   private applySpoolHook(record: SpoolRecord, body: unknown): void {
-    if (!isAgentHookSource(record.source)) {
+    if (!isAgentHookSource(record.source) || !this.acceptsHook(record.source, record)) {
       return
     }
     const normalized = this.normalizeLocalHookPayload(record.source, body, true)
@@ -315,7 +262,13 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
       this.observations.rebind(event.paneKey)
     }
     this.recordCurrentAuthorityObservation(event)
-    const enriched = this.applyReplayedHookAndReply(event, normalized, record.receivedAt)
+    const enriched = this.applyReplayAndReply(
+      record.source,
+      body,
+      event,
+      normalized,
+      record.receivedAt
+    )
     // Replay defers children whose rollout path is unresolved; only the poll finds and reads them.
     if (enriched && record.source === 'codex') {
       this.requestReplayTranscriptPoll(body, enriched)

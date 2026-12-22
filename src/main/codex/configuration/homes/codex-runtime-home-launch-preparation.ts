@@ -1,3 +1,6 @@
+import { agentHookHostSettings } from '../../../agent-hooks/installation/agent-hook-host-settings'
+import { pendingAgentHookBirthProof } from '../../../agent-hooks/installation/agent-hook-birth-proof'
+import { readAgentHookAdmissionPhase } from '../../../../shared/agent-hook-listener/configuration/agent-hook-consent'
 import type { CodexHomeLaunchContext } from '../../../ipc/pty/host-env/types'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { CodexRuntimeHomeService } from '../../../codex-accounts/runtime-home-service'
@@ -103,6 +106,11 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
         configComplete = true
         return runtimeHomePath
       }
+      const birthProof = target?.runtime !== 'wsl' && pendingAgentHookBirthProof()
+      if (birthProof) {
+        await birthProof
+        await verification.check?.()
+      }
       if (runtimeHomePath === null && target?.runtime !== 'wsl') {
         if (launchesCodex) {
           await reconcileCodexHooksForLaunch()
@@ -119,16 +127,24 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
               wslDistro: target.wslDistro?.trim() || getDefaultWslDistro()
             }
           : target
+      const getSettings = () =>
+        agentHookHostSettings(deps.getSettings(), hookTarget?.runtime === 'wsl')
       const isHooksEnabled = (): boolean =>
-        isAgentStatusHooksEnabledForAgent(deps.getSettings(), 'codex')
-      try {
-        const status = await codexHookService.prepareRuntimeHomeForLaunch(
+        isAgentStatusHooksEnabledForAgent(getSettings(), 'codex')
+      const prepareHooks = () => {
+        const settings = getSettings()
+        return codexHookService.prepareRuntimeHomeForLaunch(
           runtimeHomePath,
           hookTarget,
           isHooksEnabled,
           launchesCodex,
-          mirrorHomes ? configPreparation : undefined
+          mirrorHomes ? configPreparation : undefined,
+          !isAgentStatusHooksEnabledForAgent(settings, 'codex') &&
+            readAgentHookAdmissionPhase(settings) !== null
         )
+      }
+      try {
+        const status = await prepareHooks()
         if (status.state === 'error') {
           console.warn(
             '[codex-hook-service] failed to prepare runtime hooks before launch',
@@ -149,13 +165,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
       }
       if (!configComplete) {
         if (targetAccount && runtimeHomePath && !configResult) {
-          await codexHookService.prepareRuntimeHomeForLaunch(
-            runtimeHomePath,
-            hookTarget,
-            isHooksEnabled,
-            launchesCodex,
-            configPreparation
-          )
+          await prepareHooks()
         }
         if (!configComplete) {
           configPreparation.run()

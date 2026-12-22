@@ -6,7 +6,7 @@ import {
 } from '../../../../shared/agent-launch/catalog/pi-agent-kind'
 import { applyTerminalGitCredentialPromptGuard } from '../../../../shared/shell/launch/terminal-git-credential-guard'
 import { ensureOpenCodeStartupPromptForLaunch } from '../../../opencode/startup-prompts/opencode-startup-prompt-installer'
-import { mimoCodeHookService } from '../../../mimo/hook-service'
+import { applyMimoCodeConfig } from './mimo-code-config'
 import { agentHookServer } from '../../../agent-hooks/server/agent-hook-server'
 import { wslHookRelayManager } from '../../../agent-hooks/wsl-relay/wsl-hook-relay-manager'
 import { wslInteropHealthMonitor } from '../../../wsl/execution/wsl-interop-health'
@@ -21,13 +21,12 @@ import { resolveCodexShellLaunchPreflightCommand } from '../../../pty/shell-star
 import { scheduleCodexHookReconcile } from '../../../codex/hooks/reconciliation/codex-hook-reconcile'
 import { buildConfiguredProxyEnv } from '../../../../shared/network/network-proxy'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
+import type { PtyHookSelection } from '../../../agent-hooks/installation/agent-hook-host-settings'
 import type { BuildPtyHostEnvOptions } from './types'
 import { stripInheritedMioCodexHomeOverride } from './codex-home'
 import {
   clearPiAgentShadowEnv,
   exposePiManagedExtensionEnv,
-  isMimoLaunchCommand,
-  resolveMimocodeSourceConfigDir,
   resolvePiAgentSourceDir,
   resolveScopedPiAgentSourceDir
 } from './pi-agent'
@@ -43,15 +42,22 @@ import { applyRemoteViewerClipboardEnv } from './remote-viewer-clipboard-env'
 export async function buildPtyHostEnv(
   id: string,
   baseEnv: Record<string, string>,
-  opts: BuildPtyHostEnvOptions
+  opts: BuildPtyHostEnvOptions & PtyHookSelection
 ): Promise<Record<string, string>> {
   mergePersistedWindowsPath(baseEnv)
   Object.assign(baseEnv, buildConfiguredProxyEnv(opts.networkProxySettings))
 
-  const openCodeConfig = await captureOpenCodeSourceConfig(baseEnv, opts.userDataPath)
+  const { allowLocalHook, disabledTuiAgents } = opts
+  const openCodeConfig = await captureOpenCodeSourceConfig(
+    baseEnv,
+    opts.userDataPath,
+    allowLocalHook
+  )
   const launchCommandHint = resolveSetupAgentSequenceLaunchCommand(baseEnv, opts.launchCommand)
   await applyManagedDataAccountEnvironment(baseEnv, { ...opts, launchCommand: launchCommandHint })
-  applyClaudeAgentViewEnv(baseEnv, opts)
+  const claudeAllowed = allowLocalHook?.('claude') !== false
+  const viewOptions = claudeAllowed ? opts : { ...opts, agentStatusHooksEnabled: false }
+  applyClaudeAgentViewEnv(baseEnv, viewOptions)
   const explicitPiAgentKind = isPiCompatibleAgentType(opts.launchAgent)
     ? opts.launchAgent
     : opts.launchAgent === undefined
@@ -69,12 +75,6 @@ export async function buildPtyHostEnv(
   })
 
   const shouldPrepareOmpShadow = piAgentKind === 'omp' || !hasLaunchCommand
-  const shouldInstallPiExtensions =
-    opts.agentStatusHooksEnabled && isTuiAgentEnabled('pi', opts.disabledTuiAgents)
-  const shouldInstallOmpExtensions =
-    opts.agentStatusHooksEnabled && isTuiAgentEnabled('omp', opts.disabledTuiAgents)
-  const shouldInstallPrimeAgentExtensions =
-    opts.agentStatusHooksEnabled && isTuiAgentEnabled('prime-agent', opts.disabledTuiAgents)
   // Pi/OMP source shadows are agent-scoped to avoid cross-agent extension state.
   const preexistingPiAgentDir = resolvePiAgentSourceDir(baseEnv, 'pi')
   const preexistingOmpAgentDir =
@@ -93,58 +93,45 @@ export async function buildPtyHostEnv(
     opts,
     launchCommandHint
   )
-  // Older builds redirected MIMOCODE_HOME; a nested pane must not inherit that overlay.
-  restoreOrStripOverlayEnv(baseEnv, {
-    primary: 'MIMOCODE_HOME',
-    overlay: 'MIO_MIMOCODE_HOME',
-    source: 'MIO_MIMOCODE_SOURCE_HOME'
-  })
-  restoreOrStripOverlayEnv(baseEnv, {
-    primary: 'MIMOCODE_CONFIG_DIR',
-    overlay: 'MIO_MIMOCODE_CONFIG_DIR',
-    source: 'MIO_MIMOCODE_SOURCE_CONFIG_DIR',
-    preserveExplicitPrimary: true
-  })
-  const mimoSourceConfigDir = resolveMimocodeSourceConfigDir(baseEnv)
-  if (opts.agentStatusHooksEnabled && isMimoLaunchCommand(launchCommandHint)) {
-    await mimoCodeHookService.carryOverLegacyAuth({ ...process.env, ...baseEnv })
-    const overlay = (await mimoCodeHookService.buildPtyEnv(id, mimoSourceConfigDir))
-      .MIMOCODE_CONFIG_DIR
-    if (overlay && overlay !== mimoSourceConfigDir) {
-      baseEnv.MIMOCODE_CONFIG_DIR = overlay
-      baseEnv.MIO_MIMOCODE_CONFIG_DIR = overlay
-      if (mimoSourceConfigDir) {
-        baseEnv.MIO_MIMOCODE_SOURCE_CONFIG_DIR = mimoSourceConfigDir
-      }
-    }
-  }
+  await applyMimoCodeConfig(
+    id,
+    baseEnv,
+    launchCommandHint,
+    opts.agentStatusHooksEnabled,
+    allowLocalHook
+  )
 
   // Remove inherited hook coordinates before injecting the owning pane's receiver.
   stripInheritedClaudePluginDir(baseEnv, CLAUDE_HOOK_PLUGIN_DIR_ENV)
   for (const key of AGENT_HOOK_RUNTIME_ENV_KEYS) {
     delete baseEnv[key]
   }
+  const wslHookRelay =
+    opts.isWsl && opts.agentStatusHooksEnabled ? (opts.wslHookRelay ?? wslHookRelayManager) : null
   if (opts.agentStatusHooksEnabled) {
     Object.assign(baseEnv, agentHookServer.buildPtyEnv())
-    if (opts.isWsl !== true && isTuiAgentEnabled('claude', opts.disabledTuiAgents)) {
+    if (opts.isWsl !== true && isTuiAgentEnabled('claude', disabledTuiAgents) && claudeAllowed) {
       baseEnv[CLAUDE_HOOK_PLUGIN_DIR_ENV] = getClaudeHookPluginDir(opts.userDataPath)
     }
-    if (opts.isWsl === true) {
+    if (wslHookRelay) {
       // Windows loopback is outside WSL's NAT namespace; use the guest relay endpoint.
       const distro = opts.wslDistro ?? null
       const wslLaunchKind =
         explicitPiAgentKind === 'pi' || explicitPiAgentKind === 'omp'
           ? explicitPiAgentKind
           : undefined
-      wslHookRelayManager.ensureForDistro(distro, opts.selectedCodexHomePath, wslLaunchKind)
-      const guestEndpoint = wslHookRelayManager.getGuestEndpointFilePath(distro)
+      wslHookRelay.ensureForDistro(distro, opts.selectedCodexHomePath, wslLaunchKind)
+      const guestEndpoint = wslHookRelay.getGuestEndpointFilePath(distro)
       if (guestEndpoint) {
         baseEnv.MIO_AGENT_HOOK_ENDPOINT = guestEndpoint
       }
       const claude =
         opts.claudeSubagentNavigationEnabled !== false &&
-        isTuiAgentEnabled('claude', opts.disabledTuiAgents)
-          ? wslHookRelayManager.getClaudeAgentView(distro)
+        isTuiAgentEnabled(
+          'claude',
+          opts.wslClaudePreparation?.disabledTuiAgents ?? disabledTuiAgents
+        )
+          ? wslHookRelay.getClaudeAgentView(distro)
           : null
       if (claude) {
         baseEnv.MIO_CLAUDE_AGENT_VIEW_PLUGIN_DIR = claude.pluginDir
@@ -152,7 +139,7 @@ export async function buildPtyHostEnv(
       }
       // OpenCode must load status hooks from its guest-resident overlay.
       const opencodeOverlayDir = openCodeAgent
-        ? wslHookRelayManager.getOpenCodeOverlayDir(distro, openCodeAgent)
+        ? wslHookRelay.getOpenCodeOverlayDir(distro, openCodeAgent)
         : null
       if (opencodeOverlayDir) {
         baseEnv.OPENCODE_CONFIG_DIR = opencodeOverlayDir
@@ -173,22 +160,25 @@ export async function buildPtyHostEnv(
     clearPiAgentShadowEnv(baseEnv, 'omp')
     clearPiAgentShadowEnv(baseEnv, 'prime-agent')
     // Bare shells must not create agent homes; use existing Pi/OMP directories or userData for OMP status (#10196).
-    if (shouldInstallPiExtensions && piAgentKind === 'pi') {
+    if (piAgentKind === 'pi' && isTuiAgentEnabled('pi', disabledTuiAgents)) {
       const piEnv = await piTitlebarExtensionService.buildPtyEnv(id, preexistingPiAgentDir, 'pi', {
         materializeDefaultHome: explicitPiAgentKind === 'pi',
+        includeStatusExtension: allowLocalHook?.('pi'),
         cliOnPath: opts.agentsOnPath?.has('pi') === true
       })
       Object.assign(baseEnv, piEnv)
       exposePiManagedExtensionEnv(baseEnv, 'pi', piEnv)
     }
 
-    if (shouldInstallOmpExtensions && shouldPrepareOmpShadow) {
+    if (shouldPrepareOmpShadow && isTuiAgentEnabled('omp', disabledTuiAgents)) {
       const ompEnv = await piTitlebarExtensionService.buildPtyEnv(
         id,
         preexistingOmpAgentDir,
         'omp',
         {
           materializeDefaultHome: explicitPiAgentKind === 'omp',
+          includeStatusExtension: allowLocalHook?.('omp'),
+          bareWslShell: opts.isWsl && explicitPiAgentKind !== 'omp',
           cliOnPath: opts.agentsOnPath?.has('omp') === true,
           // WSL loads the host-rooted managed extension through drvfs; guest storage stays separate.
           ...(opts.isWsl
@@ -206,7 +196,12 @@ export async function buildPtyHostEnv(
       Object.assign(baseEnv, piTitlebarExtensionService.buildFreshOmpEnv())
     }
 
-    if (shouldInstallPrimeAgentExtensions && piAgentKind === 'prime-agent' && !opts.isWsl) {
+    if (
+      piAgentKind === 'prime-agent' &&
+      !opts.isWsl &&
+      isTuiAgentEnabled('prime-agent', disabledTuiAgents) &&
+      allowLocalHook?.('prime-agent') !== false
+    ) {
       const primeEnv = await piTitlebarExtensionService.buildPtyEnv(
         id,
         preexistingPrimeAgentDir,
@@ -236,15 +231,15 @@ export async function buildPtyHostEnv(
     delete baseEnv.MIO_PRIME_AGENT_STATUS_EXTENSION
   }
 
-  if (opts.isWsl && opts.agentStatusHooksEnabled) {
+  if (wslHookRelay) {
     const distro = opts.wslDistro ?? null
     if (explicitPiAgentKind === 'pi') {
-      const guestPiDir = wslHookRelayManager.getGuestAgentPath(distro, 'pi')
+      const guestPiDir = wslHookRelay.getGuestAgentPath(distro, 'pi')
       if (guestPiDir) {
         baseEnv.MIO_PI_SOURCE_AGENT_DIR = guestPiDir
       }
     } else if (explicitPiAgentKind === 'omp') {
-      const guestOmpExtension = wslHookRelayManager.getGuestAgentPath(distro, 'omp')
+      const guestOmpExtension = wslHookRelay.getGuestAgentPath(distro, 'omp')
       if (guestOmpExtension) {
         baseEnv.MIO_OMP_STATUS_EXTENSION = guestOmpExtension
       }
@@ -262,7 +257,9 @@ export async function buildPtyHostEnv(
     baseEnv.MIO_CODEX_HOME = opts.selectedCodexHomePath
     const preflightCommand = resolveCodexShellLaunchPreflightCommand({
       hooksEnabled:
-        opts.agentStatusHooksEnabled && isTuiAgentEnabled('codex', opts.disabledTuiAgents),
+        opts.agentStatusHooksEnabled &&
+        isTuiAgentEnabled('codex', disabledTuiAgents) &&
+        (opts.isWsl || (allowLocalHook?.('codex') ?? true)),
       isPackaged: opts.isPackaged,
       isWsl: opts.isWsl,
       managedHomePath: opts.selectedCodexHomePath,
@@ -280,7 +277,7 @@ export async function buildPtyHostEnv(
     delete baseEnv.MIO_CODEX_LAUNCH_PREFLIGHT
   }
 
-  if (!opts.isWsl) {
+  if (!opts.isWsl && (allowLocalHook?.('codex') ?? true)) {
     // Native panes may run Codex later by typing it; recheck hooks against any updated Codex install.
     scheduleCodexHookReconcile()
   }

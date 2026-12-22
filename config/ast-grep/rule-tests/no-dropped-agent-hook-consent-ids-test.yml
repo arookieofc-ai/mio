@@ -27,15 +27,12 @@ invalid:
   - |
     const droppedConsentVocabulary1 = {
       AGENT_HOOK_BASE_COMMAND_SPECS: 1,
-      AGENT_HOOK_BIRTH_ADMISSION: 1,
-      AGENT_HOOK_CONSENT_ACTIVE: 1,
       AGENT_HOOK_CONSENT_COMMAND_SPECS: 1,
       AGENT_HOOK_QUESTION_BODY: 1,
       AGENT_HOOK_QUESTION_CHOICES: 1,
       AGENT_HOOK_QUESTION_GROUP: 1,
       AGENT_HOOK_QUESTION_HANDLERS: 1,
       AGENT_HOOK_QUESTION_TITLE: 1,
-      AgentHookAdmission: 1,
       AgentHookAnswerOpenQuestionParams: 1,
       AgentHookAnswerOutcome: 1,
       AgentHookAnswerParams: 1,
@@ -47,7 +44,6 @@ invalid:
       AgentHookDecision: 1,
       AgentHookFootprint: 1,
       AgentHookOpenQuestion: 1,
-      AgentHookPrompt: 1,
       AgentHookQuestion: 1,
       AgentHookQuestionChoice: 1,
       AgentHookQuestionParams: 1,
@@ -55,14 +51,11 @@ invalid:
       AgentHookRowList: 1,
       AgentHookRowsSource: 1,
       AnswerResult: 1,
-      BirthProofOptions: 1,
-      BirthProofStore: 1,
     }
   - |
     const droppedConsentVocabulary3 = {
       COMMAND_FIELDS: 1,
       CodexFootprintTrust: 1,
-      FOOTPRINT_WAIT_MS: 1,
       GroupedHookQuestion: 1,
       HOOK_QUESTION_OPEN_EXIT_CODE: 1,
       HOST_HOOKS_DECIDE_TIMEOUT_MS: 1,
@@ -96,12 +89,9 @@ invalid:
     const droppedConsentVocabulary5 = {
       SHARED_HOOK_NAMES: 1,
       _agentHookConsent: 1,
-      agentHookAdmission: 1,
       agentHookFootprint: 1,
       agentHookFreshHost: 1,
-      agentHookPrompt: 1,
       agentHookQuestionResult: 1,
-      agentHookSettingsForOtherHost: 1,
       answerAgentHookOpenQuestion: 1,
       answerAgentHookQuestion: 1,
       answerCommands: 1,
@@ -112,7 +102,6 @@ invalid:
   - |
     const droppedConsentVocabulary6 = {
       belowBreakpoint: 1,
-      birthProof: 1,
       byHostOrder: 1,
       cachedWslAgents: 1,
       callHostHooks: 1,
@@ -130,7 +119,6 @@ invalid:
     const droppedConsentVocabulary7 = {
       decideOnThisComputer: 1,
       decidePairedClientAgentHooks: 1,
-      ensureAgentHookBirthProof: 1,
       envHome: 1,
       findLegacyManagedProfileBlocks: 1,
       formatAgentHookQuestion: 1,
@@ -167,8 +155,6 @@ invalid:
       inspectProviders: 1,
       inspectScript: 1,
       installedAmong: 1,
-      isAgentHookConsentProfile: 1,
-      isAgentHookInstallAllowed: 1,
       isAgentHookQuestionChoice: 1,
       isAtTerminal: 1,
       isCleanOrcaHostTraceAnswer: 1,
@@ -201,13 +187,9 @@ invalid:
       orcaHostTraceProbeCommand: 1,
       orcaRootTraceAtEntry: 1,
       parseAgentHookQuestionChoice: 1,
-      parseAgentHookRoute: 1,
       parseHostWideChoice: 1,
       parseLedgerFile: 1,
-      pendingAgentHookBirthProof: 1,
-      pendingProof: 1,
       pendingReconciliations: 1,
-      profileBornThisLoad: 1,
       questionHostId: 1,
       readAgentHookFootprintDirectory: 1,
     }
@@ -215,13 +197,11 @@ invalid:
     const droppedConsentVocabulary12 = {
       readAgentHookFootprintFile: 1,
       readAgentHookOpenQuestion: 1,
-      readAgentHookPrompt: 1,
       readAgentHookQuestion: 1,
       readChangedLocalStatuses: 1,
       readCodexFootprintTrust: 1,
       readCodexHomeHookFootprint: 1,
       readCodexTrustGrantLedgerHomesFromContent: 1,
-      readFootprint: 1,
       readFootprintOffMain: 1,
       readHookJsonFootprint: 1,
       readHookQuestions: 1,
@@ -242,28 +222,21 @@ invalid:
       removeWslUnavailable: 1,
       requireChoice: 1,
       retrySettings: 1,
-      rootTrace: 1,
     }
   - |
     const droppedConsentVocabulary14 = {
-      runAfterAgentHookBirthProof: 1,
       savedOrcaProfileMarkers: 1,
-      savedProfileMarkers: 1,
       sendHookAnswer: 1,
       setAnswered: 1,
       setLiveAvailability: 1,
       settingsFailed: 1,
       settingsOptions: 1,
       sharedWithDesktop: 1,
-      startAgentHookBirthProof: 1,
-      startHooks: 1,
       statusRequest: 1,
       sweepOptions: 1,
-      traceAtEntry: 1,
     }
   - |
     const droppedConsentVocabulary15 = {
-      trackAgentHookBirthProof: 1,
       trackClientHookReconcile: 1,
       unreachableStatuses: 1,
       unwrapClaudeAsyncPermissionRequest: 1,

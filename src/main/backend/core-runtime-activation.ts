@@ -116,6 +116,12 @@ export async function activateBackendRuntime(
     await import('../browser/network/execution-routes/browser-network-proxy-settings-source')
   setNetworkProxySettingsSource(() => profileStore.getSettings())
   registerCleanup(() => setNetworkProxySettingsSource(null))
+  const { wslHookRelayManager } = await import('../agent-hooks/wsl-relay/wsl-hook-relay-manager')
+  const { agentHookHostSettings } =
+    await import('../agent-hooks/installation/agent-hook-host-settings')
+  wslHookRelayManager.setManagedHookSettingsResolver(() =>
+    agentHookHostSettings(profileStore.getSettings() ?? null, true)
+  )
   const { miodSchedulersKeepHostBusy, startMiodSchedulers } =
     await import('../miod/host-runtime/miod-schedulers')
   const { MioRuntimeService } = await import('../runtime/mio-runtime')

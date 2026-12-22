@@ -15,6 +15,7 @@ import {
 import { ConcurrentFileEditError } from '../filesystem/concurrent-file-edit-guard'
 import type { HookDefinition } from '../agent-hooks/installation/configuration/hook-config-schema'
 import { installRemoteJsonHooks } from '../agent-hooks/installation/remote/remote-json-hook-install'
+import type { ManagedAgentHookScriptRefreshOptions } from '../agent-hooks/installation/managed-agent-hook-registry'
 import { wrapWindowsBatchHookCommand } from '../agent-hooks/installation/commands/windows-direct-cmd-hook-command'
 import { WINDOWS_ANTIGRAVITY_JSON_POST_SCRIPT } from './windows-hook-json-post'
 import { WINDOWS_NATIVE_HOOK_EXECUTABLE_NAME } from '../agent-hooks/installation/commands/windows-native-hook-executable'
@@ -91,8 +92,11 @@ export class AntigravityHookService {
     this.getWindowsRuntimePath = provider
   }
 
-  async refreshManagedScripts(): Promise<void> {
-    const runtimePath = process.platform === 'win32' ? this.getWindowsRuntimePath() : undefined
+  async refreshManagedScripts(options?: ManagedAgentHookScriptRefreshOptions): Promise<void> {
+    const runtimePath =
+      process.platform === 'win32' && options?.resolveWindowsRuntimePath !== false
+        ? this.getWindowsRuntimePath()
+        : undefined
     if (process.platform === 'win32' && (await scriptStillExists(getManagedScriptPath()))) {
       await restoreManagedScript(
         getSharedManagedScriptPath('antigravity-hook-post.cjs'),

@@ -1,5 +1,6 @@
 import type { AgentProviderSessionMetadata } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
+import { prepareCodexPinnedLaunchHome as prepareCodexPinnedLaunchHomeWithDeps } from './codex-pinned-launch-home-preparation'
 import {
   trustedCodexResumeHomes,
   type CodexSessionResumePreparation
@@ -11,10 +12,7 @@ import {
   settleLegacySessionCopyBeforeResume
 } from './codex-legacy-session-resume'
 import { ManagedCodexHomeTemporarilyUnavailableError } from '../../../codex-accounts/managed-homes/host-codex-managed-home-ownership'
-import { codexHookService } from '../../hooks/installation/hook-service'
-import { reconcileCodexHooksForLaunch } from '../../hooks/reconciliation/codex-hook-reconcile'
 import { ensureCodexDaemonSocketGuard } from '../../configuration/settings/codex-config-mirror'
-import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import {
   getMioManagedCodexHomePath,
   getSystemCodexHomePath,
@@ -56,25 +54,11 @@ export function createCodexSessionResumeLaunchPreparation(deps: {
     ) {
       await assertApiProviderReady('codex', home)
     }
-    const isHooksEnabled = (): boolean =>
-      isAgentStatusHooksEnabledForAgent(deps.getSettings(), 'codex')
-    try {
-      if (isSystemHome) {
-        await reconcileCodexHooksForLaunch()
-      } else if (isHooksEnabled()) {
-        await codexHookService.installForLaunchPrep(home, true, isHooksEnabled)
-      } else {
-        await codexHookService.refreshRuntimeUserHooksForLaunchPrep(home)
-      }
-    } catch (error) {
-      // Hook repair must not prevent launch in the verified home.
-      console.warn('[codex-hook-service] failed to prepare automatic resume home:', error)
-    }
-    if (!isSystemHome) {
-      await deps.getRuntimeHome()?.prepareAccountHistoryForPinnedHome(home)
-      // Hook repair may skip or fail before its config mirror applies the guard.
-      ensureCodexDaemonSocketGuard(home)
-    }
+    return prepareCodexPinnedLaunchHomeWithDeps(
+      { ...deps, ensureSocketGuard: ensureCodexDaemonSocketGuard },
+      home,
+      systemHomePath
+    )
   }
 
   async function prepareCodexSessionResumeForLaunch(args: {

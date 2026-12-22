@@ -81,6 +81,7 @@ export type RuntimeStore = {
   readTerminalScrollbackSnapshotAsync?: Store['readTerminalScrollbackSnapshotAsync']
   statTerminalScrollbackSnapshotSize?: Store['statTerminalScrollbackSnapshotSize']
   runDurableMutation?: Store['runDurableMutation']
+  isWritesFrozen?: Store['isWritesFrozen']
   flushOrThrow?: Store['flushOrThrow']
   flushPendingOrThrowAsync?: Store['flushPendingOrThrowAsync']
   stageMiodMigrationCatalog?: Store['stageMiodMigrationCatalog']

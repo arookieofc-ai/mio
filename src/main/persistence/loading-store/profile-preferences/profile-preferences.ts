@@ -1,8 +1,10 @@
+import { flushProfileSettings, type SettingsFlushOptions } from './settings-flush'
+import {
+  advanceAgentHookAdmission,
+  type BirthProofStore
+} from '../../../agent-hooks/installation/agent-hook-birth-proof'
 import { normalizeFeatureTipIds } from '../../../../shared/feature-education/feature-tips'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { retireAtRestCommandSettings } from '../../../native-chat/agent-session-wire/options/at-rest-command-context'
-import { createAgentModelCatalogSettingsExpiry } from '../../../native-chat/agent-model-catalog/agent-model-catalog-account-expiry'
-import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import type { OnboardingChecklistState } from '../../../../shared/onboarding/onboarding-state-types'
 import type { PersistedState } from '../../../../shared/mio-profiles/persisted-state-types'
 import { getDefaultOnboardingState } from '../../../../shared/onboarding/onboarding-defaults'
@@ -27,6 +29,7 @@ import type { StoreRuntimeState } from '../store-runtime-state'
 import { persistGithubCache } from '../github-cache/github-cache-persistence'
 import type { WriteSchedulingOperations } from '../profile-writing/write-scheduling'
 import { scheduleSave } from '../profile-writing/write-scheduling'
+import { recordSwitchWrites, type SwitchWrites } from './settings-flush-rollback'
 import { bumpLocalWorktreeScanGeneration } from '../../../workspaces/catalog/local-worktree-scan-generation'
 
 type ProfilePreferencesRuntime = Pick<
@@ -52,20 +55,28 @@ type ProfilePreferencesRuntime = Pick<
 >
 
 const profilePreferencesContext = Symbol('ProfilePreferences')
-type ProfilePreferencesContext = {
+export type ProfilePreferencesContext = {
   runtime: ProfilePreferencesRuntime
   scheduling: WriteSchedulingOperations
+  switchWrites: SwitchWrites
+  committedHooks?: Pick<
+    GlobalSettings,
+    'agentHookAdmission' | 'agentStatusHooksEnabled' | 'disabledTuiAgents'
+  >
 }
 
 export class ProfilePreferences {
   readonly [profilePreferencesContext]: ProfilePreferencesContext
 
   constructor(runtime: ProfilePreferencesRuntime, scheduling: WriteSchedulingOperations) {
-    this[profilePreferencesContext] = { runtime, scheduling }
+    this[profilePreferencesContext] = { runtime, scheduling, switchWrites: {} }
   }
 
   getSettings(): GlobalSettings {
-    return this[profilePreferencesContext].runtime.state.settings
+    const { runtime, committedHooks } = this[profilePreferencesContext]
+    return committedHooks
+      ? { ...runtime.state.settings, ...committedHooks }
+      : runtime.state.settings
   }
 
   onSettingsChanged(
@@ -92,59 +103,32 @@ export class ProfilePreferences {
     updates: Partial<GlobalSettings>,
     options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
   ): GlobalSettings {
-    return updateSettingsOperation(getSettingsMutationOperations(this), updates, options)
+    const context = this[profilePreferencesContext]
+    const operations = getSettingsMutationOperations(this)
+    return updateSettingsOperation(
+      {
+        ...operations,
+        scheduleSave: () => {
+          recordSwitchWrites(context.switchWrites, updates)
+          operations.scheduleSave()
+        }
+      },
+      updates,
+      options
+    )
   }
 
-  async updateSettingsAndFlush(
+  updateSettingsAndFlush(
     updates: Partial<GlobalSettings>,
-    options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
+    options: SettingsFlushOptions = {}
   ): Promise<GlobalSettings> {
-    const { runtime } = this[profilePreferencesContext]
-    let changedUpdates: Partial<GlobalSettings> = {}
-    await runtime.runDurableMutation(() => {
-      const previous = runtime.state.settings
-      const next = this.updateSettings(updates)
-      const previousEntries = new Map(Object.entries(previous))
-      const updateKeys = new Set(Object.keys(updates))
-      changedUpdates = Object.fromEntries(
-        Object.entries(next).filter(
-          ([key, value]) => updateKeys.has(key) && !Object.is(previousEntries.get(key), value)
-        )
-      )
-      return {
-        value: undefined,
-        rollback: () => {
-          const currentEntries = new Map(Object.entries(runtime.state.settings))
-          const nextEntries = new Map(Object.entries(next))
-          const restoredUpdates: Record<string, unknown> = Object.fromEntries(
-            Object.entries(previous).filter(
-              ([key]) =>
-                updateKeys.has(key) && Object.is(currentEntries.get(key), nextEntries.get(key))
-            )
-          )
-          const restoredSettings = { ...runtime.state.settings, ...restoredUpdates }
-          for (const key of updateKeys) {
-            if (
-              !previousEntries.has(key) &&
-              Object.is(currentEntries.get(key), nextEntries.get(key))
-            ) {
-              Reflect.deleteProperty(restoredSettings, key)
-              restoredUpdates[key] = undefined
-            }
-          }
-          createAgentModelCatalogSettingsExpiry(agentModelCatalogStore, runtime.state.settings)(
-            restoredUpdates,
-            restoredSettings
-          )
-          runtime.state.settings = restoredSettings
-          retireAtRestCommandSettings(updateKeys)
-        }
-      }
-    })
-    if (options.notifyListeners && Object.keys(changedUpdates).length > 0) {
-      notifySettingsChanged(this, changedUpdates, options.originWebContentsId)
-    }
-    return this.getSettings()
+    return flushProfileSettings(
+      this[profilePreferencesContext],
+      this,
+      updates,
+      options,
+      (changed, origin) => notifySettingsChanged(this, changed, origin)
+    )
   }
 
   getFeatureTipsSeenIds(): string[] {
@@ -195,7 +179,10 @@ export class ProfilePreferences {
       }
     }
     scheduleSave(this[profilePreferencesContext].scheduling, ['onboarding'])
-    return this.getOnboarding()
+    const state = this.getOnboarding()
+    // Store merges this domain's prototype, so `this` carries the birth-proof surface at runtime.
+    void advanceAgentHookAdmission(this as unknown as BirthProofStore)
+    return state
   }
 
   getChatUiLaunchTipVariant(): ChatUiLaunchTipVariant {
@@ -234,7 +221,7 @@ export function notifySettingsChanged(
   originWebContentsId?: number
 ): void {
   for (const listener of owner[profilePreferencesContext].runtime.settingsChangeListeners) {
-    listener(updates, owner[profilePreferencesContext].runtime.state.settings, originWebContentsId)
+    listener(updates, owner.getSettings(), originWebContentsId)
   }
 }
 

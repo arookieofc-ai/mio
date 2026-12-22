@@ -166,6 +166,10 @@ export function resolveCodexHookAnswerForLaunch(waitMs: number): Promise<CodexHo
   return withTimeout<CodexHookAnswer | null>(resolveCodexHookAnswer(), waitMs, null)
 }
 
+export async function readEveryKnownCodexHookHashesAsync(): Promise<CodexHookHashes[]> {
+  return readEveryKnownCodexHookHashes()
+}
+
 /** Include all remembered versions to recognize Mio's earlier approvals. */
 export function readEveryKnownCodexHookHashes(): CodexHookHashes[] {
   return [

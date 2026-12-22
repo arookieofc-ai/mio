@@ -136,8 +136,13 @@ export class PiTitlebarExtensionService {
   /** Refreshes Mio-owned extension files in a Pi agent dir; user-owned files with these names stay. */
   async installManagedExtensions(
     sourceAgentDir: string,
-    kind: PiAgentKind
+    kind: PiAgentKind,
+    options?: { includeStatusExtension?: boolean }
   ): Promise<PiManagedExtensionEnv> {
+    const includeStatusExtension = options?.includeStatusExtension !== false
+    if (kind === 'prime-agent' && !includeStatusExtension) {
+      return { sourceAgentDir }
+    }
     const extensionsDir = join(sourceAgentDir, 'extensions')
     try {
       await mkdir(extensionsDir, { recursive: true })
@@ -157,6 +162,12 @@ export class PiTitlebarExtensionService {
         )
       ])
     }
+    if (!includeStatusExtension) {
+      return {
+        extensionDir: extensionsDir,
+        sourceAgentDir
+      }
+    }
     const statusExtensionPath = join(extensionsDir, MIO_PI_AGENT_STATUS_EXTENSION_FILE)
     const statusSource = withMioManagedExtensionMarker(getPiAgentStatusExtensionSource(kind))
     const statusResult = await this.writeManagedExtension(statusExtensionPath, statusSource)
@@ -173,6 +184,12 @@ export class PiTitlebarExtensionService {
     }
   }
 
+  private async buildOmpFallbackStatusEnv(): Promise<Record<string, string>> {
+    const source = withMioManagedExtensionMarker(getPiAgentStatusExtensionSource('omp'))
+    const path = await this.writeOmpFallbackStatusExtension(source)
+    return path ? { MIO_OMP_STATUS_EXTENSION: path } : {}
+  }
+
   buildFreshOmpEnv(): Record<string, string> {
     return {
       MIO_OMP_FRESH_CONFIG: materializeOmpFreshConfig(
@@ -185,9 +202,20 @@ export class PiTitlebarExtensionService {
     ptyId: string,
     existingAgentDir: string | undefined,
     kind: PiAgentKind,
-    options?: { materializeDefaultHome?: boolean; configDirName?: string; cliOnPath?: boolean }
+    options?: {
+      materializeDefaultHome?: boolean
+      configDirName?: string
+      cliOnPath?: boolean
+      bareWslShell?: boolean
+      includeStatusExtension?: boolean
+    }
   ): Promise<Record<string, string>> {
+    const includeStatusExtension = options?.includeStatusExtension !== false
     const freshConfigEnv = kind === 'omp' ? this.buildFreshOmpEnv() : {}
+    // WSL can load the userData fallback without installing status in a deselected host home.
+    if (kind === 'omp' && options?.bareWslShell && !includeStatusExtension) {
+      Object.assign(freshConfigEnv, await this.buildOmpFallbackStatusEnv())
+    }
     const sourceAgentDir = existingAgentDir || getDefaultPiAgentDir(kind, options?.configDirName)
     if (kind !== 'prime-agent') {
       try {
@@ -204,14 +232,10 @@ export class PiTitlebarExtensionService {
       !materializeDefaultHome &&
       (options?.cliOnPath === false || !(await pathExists(sourceAgentDir)))
     ) {
-      if (kind === 'omp') {
-        const statusSource = withMioManagedExtensionMarker(getPiAgentStatusExtensionSource(kind))
-        const statusExtensionPath = await this.writeOmpFallbackStatusExtension(statusSource)
-        return statusExtensionPath
-          ? { ...freshConfigEnv, MIO_OMP_STATUS_EXTENSION: statusExtensionPath }
-          : freshConfigEnv
+      if (kind === 'omp' && includeStatusExtension) {
+        return { ...freshConfigEnv, ...(await this.buildOmpFallbackStatusEnv()) }
       }
-      return {}
+      return freshConfigEnv
     }
 
     if (kind === 'omp') {
@@ -221,7 +245,9 @@ export class PiTitlebarExtensionService {
       )
     }
 
-    const installed = await this.installManagedExtensions(sourceAgentDir, kind)
+    const installed = await this.installManagedExtensions(sourceAgentDir, kind, {
+      includeStatusExtension
+    })
     const env: Record<string, string> = { ...freshConfigEnv }
     if (kind === 'omp') {
       env.MIO_OMP_SOURCE_AGENT_DIR = installed.sourceAgentDir

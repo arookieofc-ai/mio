@@ -1,3 +1,4 @@
+import { suppressDeniedDaemonExtensions } from '../../../agent-hooks/installation/agent-hook-host-settings'
 import { withClaudeAgentViewPlugin } from '../../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view-launch'
 import { resolveStartupShell } from '../../../../shared/agent-launch/startup/tui-agent-startup-shell'
 import { resolveLocalWindowsAgentStartupShell } from '../../../../shared/shell/launch/windows-terminal-shell'
@@ -112,6 +113,9 @@ export async function assemblePtySpawnLaunchOptions(input: PtySpawnLaunchOptions
   })
   const settings = input.getSettings?.()
   const env = { ...openCodeLaunch.env }
+  if (input.isDaemonHostSpawn && isLocalHostShell && input.expectedWslDistro === null) {
+    suppressDeniedDaemonExtensions(env, input.envToDelete, settings)
+  }
   const inlineImagesEnabled = applyTerminalImageEnvironment(
     env,
     input.envToDelete,

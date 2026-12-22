@@ -1,4 +1,14 @@
-import { access } from 'node:fs/promises'
+import { errorStatus } from '../../../agent-hooks/installation/managed-agent-hook-status-report'
+import { readEveryKnownCodexHookHashesAsync } from '../../trust/hooks/codex-hook-hash-lookup'
+import { runExclusivelyForRuntimeAndSystemTrustConfig } from '../../trust/hooks/codex-hook-trust-queue'
+import { access, readFile } from 'node:fs/promises'
+import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
+import {
+  createManagedCommandMatcher,
+  hookDefinitionHasManagedCommand
+} from '../../../agent-hooks/installation/commands/managed-hook-command-matching'
+import { parseHooksJsonText } from '../../../agent-hooks/installation/configuration/hooks-json-read'
+import { getCodexManagedScriptFileName } from '../definitions/codex-hook-identity'
 import type { AgentHookInstallStatus } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { getConfigPath } from '../definitions/codex-hook-definition'
 import { stripCodexManagedHooksFromHome } from './codex-hook-managed-strip'
@@ -26,7 +36,8 @@ export async function removeCodexHooksExclusively(
   codexHashes: readonly CodexHookHashes[],
   getStatus: () => AgentHookInstallStatus
 ): Promise<AgentHookInstallStatus> {
-  const configPath = getConfigPath()
+  const runtimeHomePath = getMioManagedCodexHomePath()
+  const configPath = getConfigPath(runtimeHomePath)
   if (
     await access(configPath).then(
       () => true,
@@ -34,13 +45,14 @@ export async function removeCodexHooksExclusively(
     )
   ) {
     // Rebuild first to move user approvals back from slots shifted by Mio's group.
-    await refreshCodexRuntimeUserHooksExclusively(getMioManagedCodexHomePath(), getStatus)
+    await refreshCodexRuntimeUserHooksExclusively(runtimeHomePath, getStatus)
   }
   // Rebuild leaves runtime hooks untouched when system hooks are unreadable, so strip them here too.
-  if (!stripCodexManagedHooksFromHome(getMioManagedCodexHomePath(), codexHashes)) {
-    // A malformed runtime file must not strand real-home or legacy hooks after disabling.
-    await removeRealHomeCodexHookForOptOut(codexHashes)
-    await cleanupLegacyManagedHookRepresentations()
+  const stripped = stripCodexManagedHooksFromHome(runtimeHomePath, codexHashes)
+  // A malformed runtime file must not strand real-home or legacy hooks after disabling.
+  await removeRealHomeCodexHookForOptOut(codexHashes)
+  await cleanupLegacyManagedHookRepresentations()
+  if (!stripped) {
     return {
       agent: 'codex',
       state: 'error',
@@ -50,9 +62,50 @@ export async function removeCodexHooksExclusively(
     }
   }
 
-  // Shared real-home hooks may be removed only on explicit opt-out.
-  await removeRealHomeCodexHookForOptOut(codexHashes)
-  await cleanupLegacyManagedHookRepresentations()
-
   return getStatus()
+}
+
+export async function removeCodexAccountHooks(
+  accounts: string[],
+  removeShared: () => Promise<AgentHookInstallStatus>
+): Promise<AgentHookInstallStatus> {
+  const matches = createManagedCommandMatcher(getCodexManagedScriptFileName())
+  let failure: AgentHookInstallStatus | undefined
+  for (const runtimeHomePath of accounts) {
+    const result = await runExclusivelyForRuntimeAndSystemTrustConfig(runtimeHomePath, async () => {
+      const raw = await readFile(getConfigPath(runtimeHomePath), 'utf8').catch((error: unknown) => {
+        if (isDefinitiveAbsence(error)) {
+          return null
+        }
+        throw error
+      })
+      if (raw === null) {
+        return
+      }
+      const config = parseHooksJsonText(raw)
+      if (!config) {
+        throw new Error('Could not parse Codex hooks.json')
+      }
+      if (
+        !Object.values(config.hooks ?? {}).some(
+          (group) =>
+            Array.isArray(group) &&
+            group.some((entry) => hookDefinitionHasManagedCommand(entry, matches))
+        )
+      ) {
+        return
+      }
+      const effects = await runCodexHookPassEffectsOffMain({
+        mode: 'strip',
+        runtimeHomePath,
+        codexHashes: await readEveryKnownCodexHookHashesAsync()
+      })
+      return effects.kind === 'status' ? effects.status : undefined
+    }).catch((error: unknown) => errorStatus('codex', error))
+    if (result?.state === 'error') {
+      failure ??= result
+    }
+  }
+  const shared = await removeShared()
+  return failure ?? shared
 }

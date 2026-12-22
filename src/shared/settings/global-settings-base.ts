@@ -46,6 +46,7 @@ import type { ProviderAccountOrder } from '../agent-accounts/provider-account-or
 import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { UncHostGlobalSettings } from '../file-access/unc-host'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
+import type { AgentHookConsentGlobalSettings } from '../agent-hook-listener/configuration/agent-hook-consent'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -95,6 +96,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   NestedWorkerDepthSettings &
   AgentWorkspaceTrustSettings &
   KeybindingGlobalSettings &
+  AgentHookConsentGlobalSettings &
   WorkspaceCleanupPolicySettings &
   PRAutoRefreshSettings &
   ManagedAccountNameSettings &

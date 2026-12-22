@@ -16,6 +16,8 @@ export type HookServerStartOptions = {
   userDataPath?: string
   endpointNamespace?: string
   statusHooksEnabled?: boolean
+  allowLocalHook?: (agent: AgentHookSource | 'openclaude', paneKey?: string) => boolean
+  hookPaneAgent?: (paneKey: string) => 'claude' | 'openclaude' | undefined
 }
 
 export type AgentStatusDispositionEvent = {
@@ -179,6 +181,13 @@ export type AgentPromptSentDedupeEntry = {
   agentKind: AgentKind
   promptHash: string
   promptInteractionKey?: string
+}
+
+export type TranscriptPoll = {
+  source: AgentHookSource
+  body: unknown
+  original: EnrichedAgentHookEventPayload
+  delayMs?: number
 }
 
 export type NormalizedLocalHook = {

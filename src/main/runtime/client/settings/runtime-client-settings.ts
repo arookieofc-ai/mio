@@ -1,6 +1,4 @@
 import { publishedLegacyChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
-import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
-import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { isArtifactSharingEnabled } from '../../../../shared/artifacts/artifact-sharing-gate'
 import { isAgentSkillSharingEnabled } from '../../../../shared/skills/sharing/agent-skill-sharing-gate'
 import { applyPRBotAuthorOverride } from '../../../../shared/source-control/review-comments/pr-bot-author-overrides'
@@ -21,10 +19,6 @@ import { nativeChatShowsCiResultLines } from '../../../../shared/native-chat/set
 import { normalizeDesktopTerminalScrollbackRows } from '../../../../shared/terminal/replay/terminal-scrollback-policy'
 import { TERMINAL_DEFAULT_WORD_SEPARATOR } from '../../../../shared/terminal/input/terminal-word-separator'
 import type { TerminalQuickCommand } from '../../../../shared/terminal/quick-commands/terminal-quick-command-types'
-import { recordManagedHookInstallFailure } from '../../../agent-hooks/installation/install-telemetry'
-import { isWslHostMiodProcess } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
-import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
-import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { normalizePRAutoRefreshCadence } from '../../../../shared/source-control/hosted-review/review-refresh-policy'
 import {
   agentLaunchSettingsMutationUpdates,
@@ -35,11 +29,13 @@ import {
 import { legacyLaunchTextUpdates } from '../../../../shared/agent-launch/choices/agent-launch-permission-updates'
 import { composeAgentLaunchProfile } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { agentLaunchSettingsRollbackUpdates } from '../../terminal/launch/agent-launch-settings-rollback'
+import { hermesLaunchNeedsPlugin } from '../../../hermes/hermes-arguments-profile'
 import type {
   RuntimeClientSettings,
   RuntimeClientSettingsUpdate,
   RuntimeHostDisplayLabelOverrides
 } from './runtime-client-settings-shape'
+import * as hookReconcile from './runtime-client-settings-hook-reconcile'
 import { normalizeNewTabMenuLayout } from '../../../../shared/new-tab-menu/new-tab-menu-layout'
 import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/native-chat-providers'
 import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
@@ -58,10 +54,7 @@ export class RuntimeClientSettingsController {
   private reconciliationTail: Promise<void> = Promise.resolve()
 
   constructor(
-    private readonly store: Pick<
-      RuntimeStore,
-      'getSettings' | 'updateSettings' | 'runDurableMutation'
-    > | null,
+    private readonly store: hookReconcile.SettingsStore | null,
     private readonly notifyReposChanged: (() => void) | undefined = undefined,
     private readonly sharingServices: RuntimeSharingServicePresence | undefined = undefined,
     private readonly isHeadless: () => boolean = () => false
@@ -157,49 +150,51 @@ export class RuntimeClientSettingsController {
     if (!this.store?.getSettings || !this.store.updateSettings) {
       throw new Error('runtime_unavailable')
     }
-    const beforeSettings = this.store.getSettings()
-    const before = beforeSettings.agentStatusHooksEnabled !== false
+    const heldProof = hookReconcile.pendingBirthProof()
+    const pending = hookReconcile.loadAgentHookEdit(this.store, updates, heldProof)
+    const hooks = pending ? await pending : null
+    let beforeSettings = this.store.getSettings()
     const { agentDefaultArgs, agentDefaultEnv, hostNotifications, ...otherUpdates } = updates
     // Legacy clients can select an agent or a shell, but cannot select None.
-    this.store.updateSettings(
-      {
-        ...otherUpdates,
-        ...(hostNotifications
-          ? {
-              notifications: {
-                ...(beforeSettings.notifications ?? getDefaultNotificationSettings()),
-                ...hostNotifications
-              }
+    const patch = {
+      ...otherUpdates,
+      ...(hostNotifications
+        ? {
+            notifications: {
+              ...(beforeSettings.notifications ?? getDefaultNotificationSettings()),
+              ...hostNotifications
             }
-          : {}),
-        // An older client writes Arguments as it reads them, flag included.
-        ...(agentDefaultArgs !== undefined || agentDefaultEnv !== undefined
-          ? legacyLaunchTextUpdates(
-              beforeSettings,
-              { agentDefaultArgs, agentDefaultEnv },
-              process.platform
-            )
-          : {}),
-        ...(updates.defaultTuiAgent !== undefined ? { newWorkspaceSetupOnly: false } : {}),
-        ...(updates.agentDefaultSurface !== undefined ? { agentDefaultSurfaceChosen: true } : {})
-      },
-      { notifyListeners: true }
-    )
+          }
+        : {}),
+      // An older client writes Arguments as it reads them, flag included.
+      ...(agentDefaultArgs !== undefined || agentDefaultEnv !== undefined
+        ? legacyLaunchTextUpdates(
+            beforeSettings,
+            { agentDefaultArgs, agentDefaultEnv },
+            process.platform
+          )
+        : {}),
+      ...(updates.defaultTuiAgent !== undefined ? { newWorkspaceSetupOnly: false } : {}),
+      ...(updates.agentDefaultSurface !== undefined ? { agentDefaultSurfaceChosen: true } : {})
+    }
+    if (hooks) {
+      const saved = await hooks.saveAgentHookEdit(this.store, patch)
+      beforeSettings = saved.before
+      if (!hookReconcile.isModeOnlyHookEdit(updates)) {
+        await saved.hookResult
+      }
+    } else {
+      this.store.updateSettings(patch, { notifyListeners: true })
+    }
     const settings = this.store.getSettings()
-    await getClaudeAgentViewService().reconcile(settings)
+    await hookReconcile.reconcileAgentView(beforeSettings, settings, updates, this.store, heldProof)
     // Nesting moves the worktree roots the base-directory watcher follows.
     if (updates.worktreeVisibilityDefaults !== undefined || updates.nestWorkspaces !== undefined) {
       this.notifyReposChanged?.()
     }
-    if (
-      // An explicit enable while already enabled is a repair request (`mio agent hooks on`), so a wiped hook config reinstalls.
-      updates.agentStatusHooksEnabled === true ||
-      (typeof updates.agentStatusHooksEnabled === 'boolean' &&
-        before !== updates.agentStatusHooksEnabled) ||
-      (updates.disabledTuiAgents !== undefined &&
-        !haveSameDisabledTuiAgents(beforeSettings.disabledTuiAgents, settings.disabledTuiAgents))
-    ) {
-      await this.reconcileManagedAgentHooks()
+    const reconcile = hookReconcile.settingsUpdateHookReconcile(beforeSettings, settings, updates)
+    if (reconcile) {
+      await this.reconcileManagedAgentHooks({ hermesOnly: reconcile === 'hermes', heldProof })
     }
     return this.get()
   }
@@ -224,6 +219,7 @@ export class RuntimeClientSettingsController {
       throw new Error('runtime_unavailable')
     }
     const applySettings = store.updateSettings.bind(store)
+    const heldProof = hookReconcile.pendingBirthProof()
     const committed = await store.runDurableMutation(() => {
       const before = store.getSettings()
       const updates = agentLaunchSettingsMutationUpdates(before, mutation, process.platform)
@@ -234,8 +230,10 @@ export class RuntimeClientSettingsController {
           settings: projectAgentLaunchSettings(applied, process.platform),
           reconcileHooks:
             updates.disabledTuiAgents !== undefined &&
-            !haveSameDisabledTuiAgents(before.disabledTuiAgents, applied.disabledTuiAgents)
+            !haveSameDisabledTuiAgents(before.disabledTuiAgents, applied.disabledTuiAgents),
+          reconcileHermesHooks: hermesLaunchNeedsPlugin(before, applied)
         },
+        writtenHostIds: [] as const,
         rollback: () => {
           const rollback = agentLaunchSettingsRollbackUpdates(
             before,
@@ -249,8 +247,11 @@ export class RuntimeClientSettingsController {
         }
       }
     })
-    if (committed.reconcileHooks) {
-      void this.reconcileManagedAgentHooks().catch((error) => {
+    if (committed.reconcileHooks || committed.reconcileHermesHooks) {
+      void this.reconcileManagedAgentHooks({
+        hermesOnly: !committed.reconcileHooks,
+        heldProof: heldProof ?? hookReconcile.pendingBirthProof()
+      }).catch((error) => {
         console.error(
           '[agent-hooks] Failed to reconcile managed hooks after saving launch settings:',
           error
@@ -295,29 +296,23 @@ export class RuntimeClientSettingsController {
     }
   }
 
-  private reconcileManagedAgentHooks(): Promise<void> {
-    const generation = ++this.reconciliationGeneration
-    const reconciliation = this.reconciliationTail.then(async () => {
-      if (generation !== this.reconciliationGeneration) {
-        return
-      }
-      const settings = this.store?.getSettings()
-      if (!settings) {
-        return
-      }
-      const { applyAgentStatusHooksEnabled } =
-        await import('../../../agent-hooks/installation/managed-agent-hook-controls')
-      await applyAgentStatusHooksEnabled(settings.agentStatusHooksEnabled !== false, settings, {
-        // R42, COMPAT(wsl-bridge): the bridge's panes in this distro share these entries; drop at D4.
-        keepSharedEntries: isWslHostMiodProcess(),
-        shouldHydrateShellPath: getAppEnvironment().isPackaged(),
-        onInstallError: recordManagedHookInstallFailure,
-        shouldContinue: (agent) => {
-          const current = this.store?.getSettings()
-          return current !== undefined && isAgentStatusHooksEnabledForAgent(current, agent)
-        }
+  /** `hermesOnly` leaves other agents alone; a full reconcile queued after it covers Hermes too. */
+  private reconcileManagedAgentHooks({
+    hermesOnly = false,
+    heldProof = hookReconcile.pendingBirthProof()
+  }: { hermesOnly?: boolean; heldProof?: Promise<void> | null } = {}): Promise<void> {
+    const generation = hermesOnly ? this.reconciliationGeneration : ++this.reconciliationGeneration
+    const run = () =>
+      hookReconcile.runManagedHookReconcile({
+        owner: this,
+        store: this.store,
+        hermesOnly,
+        heldProof,
+        isCurrent: () => generation === this.reconciliationGeneration
       })
-    })
+    const reconciliation = this.reconciliationTail.then(() =>
+      heldProof ? heldProof.then(run) : run()
+    )
     this.reconciliationTail = reconciliation.catch(() => {})
     return reconciliation
   }

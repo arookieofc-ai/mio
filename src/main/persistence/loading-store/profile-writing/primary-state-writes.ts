@@ -87,14 +87,16 @@ export class PrimaryStateWriteOperations {
           throw new Error('Profile mutation changed while preparing its durable snapshot')
         }
       } catch (error) {
-        if (profileStateWriterFailureOutcome(error) !== 'indeterminate') {
-          if (mutation.rollback) {
-            try {
-              this.runAdmittedMutationCallback('rollback', mutation.rollback)
-            } catch (rollbackError) {
-              await stopAfterFailedPrimaryStateMutation(runtime, rollbackError)
-              throw rollbackError
-            }
+        if (
+          (mutation.rollbackOnIndeterminate ||
+            profileStateWriterFailureOutcome(error) !== 'indeterminate') &&
+          mutation.rollback
+        ) {
+          try {
+            this.runAdmittedMutationCallback('rollback', mutation.rollback)
+          } catch (rollbackError) {
+            await stopAfterFailedPrimaryStateMutation(runtime, rollbackError)
+            throw rollbackError
           }
         }
         throw error
