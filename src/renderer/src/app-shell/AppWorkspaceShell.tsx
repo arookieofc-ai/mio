@@ -1,4 +1,5 @@
 import { memo, Suspense, useCallback, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
@@ -18,11 +19,10 @@ import { TitlebarLeftControls } from './chrome/TitlebarLeftControls'
 import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
 import { useNarrowWorkspaceSidebars } from './chrome/use-narrow-workspace-sidebars'
 import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
-import { DEFAULT_TOOLS_PANEL_SIDE } from './workspace-docking'
 import { WorkspaceRailDndProvider } from './WorkspaceRailDndContext'
 import { ChatOverlayHostContext } from './sidebar-chat-dock'
 import { useSidebarChatDockSync } from './use-sidebar-chat-dock-sync'
-import { SidebarChatRightPanel } from '../components/sidebar/chat/SidebarChatRightPanel'
+import { SidebarChatPanel } from '../components/sidebar/chat/SidebarChatPanel'
 import { SharedWorkspaceTabDragProvider } from '../components/tab-group/WorkspaceTabDragLayer'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
 import { EditorDebugLaunchTarget } from '../components/editor/debug/EditorDebugLaunchSlot'
@@ -192,13 +192,13 @@ export function AppWorkspaceShell(props: {
 }): React.JSX.Element {
   const t = useTranslate()
   const { layout, floatingWorkspace } = props
-  const shellRef = useRef<HTMLDivElement>(null)
-  useNarrowWorkspaceSidebars(shellRef, layout.showRightSidebarControls)
+  const [chatOverlayHost, setChatOverlayHost] = useState<HTMLDivElement | null>(null)
+  useNarrowWorkspaceSidebars(chatOverlayHost, layout.showRightSidebarControls)
   useSidebarChatDockSync()
   const activeDragWorktreeId = useAppStore((s) =>
     s.activeWorktreeId === FLOATING_TERMINAL_WORKTREE_ID ? null : s.activeWorktreeId
   )
-  const [chatOverlayHost, setChatOverlayHost] = useState<HTMLDivElement | null>(null)
+  const [chatPanelHost, setChatPanelHost] = useState<HTMLDivElement | null>(null)
   const titlebarLeftControls = <TitlebarLeftControls layout={layout} />
   const pageColumnRef = useRef<HTMLDivElement | null>(null)
   useRailPageFocusRecovery(pageColumnRef)
@@ -235,13 +235,13 @@ export function AppWorkspaceShell(props: {
       )}
     >
       <RightSidebar
-        defaultSide={DEFAULT_TOOLS_PANEL_SIDE}
         leftDock={leftToolsDock}
         leftRailDock={layout.appRailVisible ? leftRailToolsDock : undefined}
         panelToolsRef={
           layout.islands && layout.workspaceChromeActive ? setPanelToolsDock : undefined
         }
         rightDock={rightToolsDock}
+        chatPanelRef={setChatPanelHost}
       />
     </RecoverableRenderErrorBoundary>
   ) : null
@@ -265,9 +265,9 @@ export function AppWorkspaceShell(props: {
         </div>
       )}
       <div
-        ref={shellRef}
+        ref={setChatOverlayHost}
         data-tool-workspace=""
-        className="flex flex-row flex-1 min-h-0 overflow-hidden"
+        className="relative flex flex-row flex-1 min-h-0 overflow-hidden"
         data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
       >
         <div data-left-tool-column="" className="relative flex min-h-0 shrink-0">
@@ -303,7 +303,6 @@ export function AppWorkspaceShell(props: {
             </div>
           ) : null}
           <div
-            ref={setChatOverlayHost}
             className={`relative flex ${layout.workspaceSidebarSide === 'left' ? 'flex-row' : 'flex-row-reverse'} flex-1 min-h-0 overflow-hidden`}
           >
             <ChatOverlayHostContext.Provider value={chatOverlayHost}>
@@ -387,12 +386,12 @@ export function AppWorkspaceShell(props: {
                     </Suspense>
                   )}
                 </div>
+                {chatPanelHost && createPortal(<SidebarChatPanel />, chatPanelHost)}
               </SharedWorkspaceTabDragProvider>
             </ChatOverlayHostContext.Provider>
           </div>
         </div>
         <div ref={setRightToolsDock} className="relative flex min-h-0 shrink-0" />
-        {layout.chatRailPanelActive && <SidebarChatRightPanel isVisible={layout.sidebarOpen} />}
         <WorkspaceRailDndProvider>
           {toolsSidebar}
           {layout.appRailVisible ? (

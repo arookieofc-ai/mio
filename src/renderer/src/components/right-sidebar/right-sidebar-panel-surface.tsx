@@ -8,6 +8,8 @@ import { RightSidebarToggle } from '@/app-shell/chrome/RightSidebarToggle'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStore } from '@/store/index'
+import { SIDEBAR_CHAT_MAX_WIDTH, SIDEBAR_CHAT_MIN_WIDTH } from '@/app-shell/sidebar-chat-dock'
 import { RightSidebarPanelContent } from './right-sidebar-panel-content'
 import { PanelDragHandleBand } from '../pane-resize/PaneSplitResizeHandle'
 import { RightSidebarGutterResizeProvider } from './layout/right-sidebar-gutter-resize'
@@ -19,6 +21,7 @@ type RightSidebarPanelHeaderActivityProps = React.ComponentProps<
 >['topActivityProps']
 
 export function RightSidebarPanelSurface({
+  chatPanelRef,
   side,
   open,
   effectiveTab,
@@ -34,6 +37,7 @@ export function RightSidebarPanelSurface({
   onVaultSearchFocusHandled,
   onToggle
 }: {
+  chatPanelRef?: React.Ref<HTMLDivElement>
   side: ActivityBarSide
   open: boolean
   effectiveTab: ActiveRightSidebarTab
@@ -48,7 +52,7 @@ export function RightSidebarPanelSurface({
   focusVaultSearch: boolean
   onVaultSearchFocusHandled: () => void
   onToggle: () => void
-}): React.JSX.Element | null {
+}): React.JSX.Element {
   const t = useTranslate()
   const [panelHost] = useState(() => {
     const host = document.createElement('div')
@@ -63,13 +67,16 @@ export function RightSidebarPanelSurface({
     return () => panelHost.remove()
   }, [panelDock, panelHost])
 
+  const agentTasks = effectiveTab === 'agent-tasks' && !creatingWorktree
+  const chatWidth = useAppStore((state) => state.sidebarChatWidth)
+  const setChatWidth = useAppStore((state) => state.setSidebarChatWidth)
   const { containerRef, isResizing, onResizeStart } = useSidebarResize<HTMLDivElement>({
     isOpen: open,
-    width: rightSidebarWidth,
-    minWidth: RIGHT_SIDEBAR_MIN_WIDTH,
-    maxWidth,
+    width: agentTasks ? Math.min(chatWidth, maxWidth) : rightSidebarWidth,
+    minWidth: agentTasks ? Math.min(SIDEBAR_CHAT_MIN_WIDTH, maxWidth) : RIGHT_SIDEBAR_MIN_WIDTH,
+    maxWidth: agentTasks ? Math.min(SIDEBAR_CHAT_MAX_WIDTH, maxWidth) : maxWidth,
     deltaSign: side === 'left' ? 1 : -1,
-    setWidth: setRightSidebarWidth
+    setWidth: agentTasks ? setChatWidth : setRightSidebarWidth
   })
   const resizeHandleRef = useRef<HTMLDivElement | null>(null)
   const gutterHoverOwnerRef = useRef<HTMLElement | null>(null)
@@ -92,7 +99,9 @@ export function RightSidebarPanelSurface({
   ) : null
   const panelContent = open ? (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
-      {creatingWorktree ? (
+      {agentTasks ? (
+        <div ref={chatPanelRef} className="flex min-h-0 flex-1 flex-col" />
+      ) : creatingWorktree ? (
         <div className="flex flex-1 items-center justify-center px-4 text-center text-[11px] text-muted-foreground">
           {t(
             'auto.components.right.sidebar.index.creatingWorkspace',
@@ -136,7 +145,7 @@ export function RightSidebarPanelSurface({
               }
         }
       >
-        {!projectHeader && (
+        {!projectHeader && (!agentTasks || topActivityProps.activityBarPosition === 'top') && (
           <RightSidebarPanelHeader
             islands={islands}
             onLeft={side === 'left'}
@@ -160,5 +169,6 @@ export function RightSidebarPanelSurface({
       </div>
     </div>
   )
-  return panelDock ? createPortal(panel, panelHost) : null
+  // The resize hook needs its container on first layout, before the shell supplies the dock.
+  return createPortal(panel, panelHost)
 }

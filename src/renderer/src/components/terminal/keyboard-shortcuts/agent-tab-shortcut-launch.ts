@@ -16,7 +16,8 @@ import type { TerminalAgentTabShortcut } from './terminal-agent-tab-shortcut'
 function launchAgentTab(
   worktreeId: string,
   agent: TuiAgent,
-  { groupId, focusIntent }: AgentTabLaunchContext
+  { groupId, focusIntent }: AgentTabLaunchContext,
+  chatPanelDocked?: boolean
 ): void {
   launchAgentInNewTabWithOutcome({
     requestId: createNonSecureContextUuid(),
@@ -24,6 +25,7 @@ function launchAgentTab(
     agent,
     worktreeId,
     groupId,
+    ...(chatPanelDocked ? { chatPanelDocked } : {}),
     launchSource: 'shortcut'
   })
 }
@@ -32,18 +34,19 @@ function launchAgentTab(
 export function launchAgentTabShortcut(
   worktreeId: string,
   { agent, pendingAgent }: Pick<TerminalAgentTabShortcut, 'agent' | 'pendingAgent'>,
-  isTargetCurrent: () => boolean
+  isTargetCurrent: () => boolean,
+  options?: { chatPanelDocked: boolean }
 ): void {
   const context = captureAgentTabLaunchContext(worktreeId)
   if (agent) {
-    launchAgentTab(worktreeId, agent, context)
+    launchAgentTab(worktreeId, agent, context, options?.chatPanelDocked)
     return
   }
   void pendingAgent?.then((settledAgent) => {
     // Why: a slow host probe must not open a tab in a pane (or on a host) the user has since left.
     const targetCurrent = isTargetCurrent()
     if (settledAgent && targetCurrent) {
-      launchAgentTab(worktreeId, settledAgent, context)
+      launchAgentTab(worktreeId, settledAgent, context, options?.chatPanelDocked)
       return
     }
     context.focusIntent.cancel()

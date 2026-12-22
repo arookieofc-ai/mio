@@ -1,4 +1,4 @@
-import { useLayoutEffect, type RefObject } from 'react'
+import { useLayoutEffect } from 'react'
 import { useAppStore } from '@/store'
 import { selectAppRailWidth } from '@/components/app-rail/app-rail-layout'
 import {
@@ -7,12 +7,8 @@ import {
 } from '@/components/right-sidebar/layout/right-sidebar-width'
 
 /** When both sidebars cannot fit beside each other, keep the one the user just opened. */
-export function useNarrowWorkspaceSidebars(
-  ref: RefObject<HTMLDivElement | null>,
-  enabled: boolean
-): void {
+export function useNarrowWorkspaceSidebars(shell: HTMLDivElement | null, enabled: boolean): void {
   useLayoutEffect(() => {
-    const shell = ref.current
     if (!enabled || !shell) {
       return
     }
@@ -60,5 +56,5 @@ export function useNarrowWorkspaceSidebars(
       unsubscribe()
       observer.disconnect()
     }
-  }, [ref, enabled])
+  }, [shell, enabled])
 }

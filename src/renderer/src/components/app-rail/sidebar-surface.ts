@@ -1,5 +1,4 @@
 import type { AppState } from '@/store/types'
-import { selectChatRailPanel } from '@/app-shell/sidebar-chat-dock'
 import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
 
 /** The single surface that owns the workspace-side content slot. */
@@ -18,11 +17,6 @@ export function selectSidebarSurface(state: AppState): SidebarSurface {
   }
   if (selectRailPageHidesWorkspaceList(state)) {
     return 'page'
-  }
-  // Chat is hosted in the dedicated right column while a workspace is open.
-  // Keep the workspace list as the left-column surface so the shell remains three-column.
-  if (selectChatRailPanel(state)) {
-    return 'workspaces'
   }
   if (selectBotsRailPanel(state)) {
     return 'bots'

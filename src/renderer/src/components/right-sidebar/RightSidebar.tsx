@@ -19,6 +19,7 @@ import {
 } from './layout/right-sidebar-width'
 import { getRightSidebarActivityBarWidth } from './layout/right-sidebar-activity-bar-width'
 import { RightSidebarRailDndHost } from '@/app-shell/WorkspaceRailDndContext'
+import { DEFAULT_TOOLS_PANEL_SIDE } from '@/app-shell/workspace-docking'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useMeasuredWidth } from './layout/right-sidebar-measured-width'
 import { RightSidebarPanelSurface } from './right-sidebar-panel-surface'
@@ -42,22 +43,20 @@ import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/wor
 import { normalizeRightSidebarRoute } from '@/store/slices/right-sidebar/right-sidebar-route'
 
 function RightSidebarInner({
-  defaultSide,
+  chatPanelRef,
   leftDock,
   leftRailDock,
   panelToolsRef,
-  rightDock,
-  rightRailDock
+  rightDock
 }: {
-  defaultSide: ActivityBarSide
+  chatPanelRef?: React.Ref<HTMLDivElement>
   leftDock: HTMLElement | null
   /** Defined when the left activity rail is hosted inside AppRail. */
   leftRailDock?: HTMLElement | null
   panelToolsRef?: React.Ref<HTMLDivElement>
   rightDock: HTMLElement | null
-  /** Defined (`null` while AppRail mounts, then its tools dock element) when AppRail hosts right-docked tools. */
-  rightRailDock?: HTMLElement | null
 }): React.JSX.Element {
+  const defaultSide = DEFAULT_TOOLS_PANEL_SIDE
   useUiLanguageRevision()
   useBotPanelMemory()
   const islands = useAppStore((s) => s.settings?.workbenchLayout !== 'classic')
@@ -251,7 +250,6 @@ function RightSidebarInner({
       document.removeEventListener('keydown', cancel, true)
     }
   }, [focusVaultSearch])
-  const rightInAppRail = rightRailDock !== undefined
   const leftInAppRail = leftRailDock !== undefined
   const itemsForSide = (side: ActivityBarSide) =>
     visibleItems.filter(
@@ -262,7 +260,7 @@ function RightSidebarInner({
   const activityBarSideWidth = getRightSidebarActivityBarWidth({
     vertical,
     leftInAppRail,
-    rightInAppRail,
+    rightInAppRail: false,
     panelToolsOnLeft: panelToolsRef !== undefined && activePanelSide === 'left',
     panelToolsOnRight: panelToolsRef !== undefined && activePanelSide === 'right',
     leftItemCount: leftItems.length,
@@ -352,6 +350,7 @@ function RightSidebarInner({
       islands && vertical && panelEffectiveTab === 'explorer' && !creatingWorktree
     return (
       <RightSidebarPanelSurface
+        chatPanelRef={chatPanelRef}
         side={panelSide}
         open={panelOpen}
         effectiveTab={panelEffectiveTab}
@@ -396,7 +395,7 @@ function RightSidebarInner({
       {vertical ? panelSurface('left') : panelSurface(defaultSide)}
       {vertical ? panelSurface('right') : null}
       {renderRail('left', leftInAppRail ? leftRailDock : leftDock, leftInAppRail)}
-      {renderRail('right', rightInAppRail ? rightRailDock : rightDock, rightInAppRail)}
+      {renderRail('right', rightDock)}
       {vertical ? <SideActivityDragOverlay items={visibleItems} /> : null}
     </RightSidebarRailDndHost>
   )

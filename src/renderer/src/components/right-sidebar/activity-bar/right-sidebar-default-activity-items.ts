@@ -6,6 +6,7 @@ import {
   ListChecks,
   MessagesSquare,
   Plug,
+  Sparkles,
   Workflow
 } from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
@@ -14,6 +15,7 @@ import type { ActivityBarItem } from './activity-bar-buttons'
 
 export function getDefaultRightSidebarActivityItems({
   t,
+  agentTasksAvailable = false,
   explorerShortcut,
   sourceControlShortcut,
   checksShortcut,
@@ -24,6 +26,7 @@ export function getDefaultRightSidebarActivityItems({
   connectorsNeedingOwner = 0
 }: {
   t: Translate
+  agentTasksAvailable?: boolean
   explorerShortcut: string
   sourceControlShortcut: string
   checksShortcut: string
@@ -44,6 +47,16 @@ export function getDefaultRightSidebarActivityItems({
       onBotPage: true,
       labeledTab: isBot
     },
+    ...(agentTasksAvailable
+      ? [
+          {
+            id: 'agent-tasks' as const,
+            icon: Sparkles,
+            title: t('sidebarChat.agents', 'Agents'),
+            shortcut: ''
+          }
+        ]
+      : []),
     {
       id: 'bot-activity',
       icon: showsHomeTab ? House : Activity,
@@ -89,7 +102,9 @@ export function getDefaultRightSidebarActivityItems({
     {
       id: 'vault',
       icon: AgentSessionHistoryIcon,
-      title: t('auto.components.right.sidebar.index.aiVaultSessionHistory', 'Agents'),
+      title: agentTasksAvailable
+        ? t('auto.components.right.sidebar.AiVaultPanel.sessionHistory', 'Agent Session History')
+        : t('auto.components.right.sidebar.index.aiVaultSessionHistory', 'Agents'),
       shortcut: ''
     },
     {

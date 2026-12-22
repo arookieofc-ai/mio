@@ -61,6 +61,7 @@ export type TaskResumeState = {
 export const STATIC_RIGHT_SIDEBAR_TABS = [
   'explorer',
   'search',
+  'agent-tasks',
   'vault',
   'workspaces',
   'pr-checks',

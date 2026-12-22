@@ -4,9 +4,15 @@ import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
 import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
 import { selectBotsEnabled } from '@/lib/bot-feature-policy'
+import { selectToolsPanelOpenOnSide } from '@/app-shell/workspace-docking'
 import { resolveAgentDashboardMode } from '@/components/dashboard/settings/agent-dashboard-open-mode'
 import { selectBotsRailPanel, selectRailPageHidesWorkspaceList } from './app-rail-layout'
-import { selectChatRailPanel, selectWorkspaceChatDock } from '@/app-shell/sidebar-chat-dock'
+import {
+  selectAgentTasksAvailable,
+  selectAgentTasksSide,
+  selectChatRailPanel,
+  selectWorkspaceChatDock
+} from '@/app-shell/sidebar-chat-dock'
 
 type PageCloseActions = Pick<
   UISlice,
@@ -85,7 +91,7 @@ export function returnToTerminalView(store: RailNavigationStore): void {
   }
 }
 
-function focusVisibleNonChatGroupIfDockedChatFocused(state: AppState): void {
+export function focusVisibleNonChatGroupIfDockedChatFocused(state: AppState): void {
   const worktreeId = state.activeWorktreeId
   if (!worktreeId) {
     return
@@ -106,9 +112,8 @@ export function isWorkspacesRailItemActive(state: AppState): boolean {
     state.activeView === 'terminal' &&
     state.sidebarBody !== 'agents' &&
     !state.agentDashboardDrawerOpen &&
-    !state.rightSidebarOpen &&
-    !selectBotsRailPanel(state) &&
-    !selectChatRailPanel(state)
+    !selectToolsPanelOpenOnSide(state, 'left') &&
+    !selectBotsRailPanel(state)
   )
 }
 
@@ -121,14 +126,11 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
   }
   returnToTerminalView(store)
   focusVisibleNonChatGroupIfDockedChatFocused(getState())
-  if (getState().rightSidebarOpen) {
-    getState().setRightSidebarOpen(false)
+  if (selectToolsPanelOpenOnSide(getState(), 'left')) {
+    getState().setRightSidebarSideOpen('left', false)
   }
   if (getState().sidebarBotsSelected) {
     getState().setSidebarBotsSelected(false)
-  }
-  if (getState().sidebarChatSelected) {
-    getState().setSidebarChatSelected(false)
   }
   if (getState().sidebarBody === 'agents') {
     getState().setSidebarBody('sessions')
@@ -143,71 +145,54 @@ export function activateWorkspacesRailItem(store: RailNavigationStore): void {
 
 export function collapseDockedChatSidebar(store: RailNavigationStore): void {
   const state = store.getState()
+  if (!selectChatRailPanel(state)) {
+    return
+  }
   focusVisibleNonChatGroupIfDockedChatFocused(state)
-  if (state.sidebarOpen) {
-    state.setSidebarOpen(false)
+  if (state.activityBarPosition === 'top') {
+    state.setRightSidebarOpen(false)
+  } else {
+    state.setRightSidebarSideOpen(selectAgentTasksSide(state), false)
   }
 }
 
-/** Dock or undock a terminal tab in the Chat panel and reveal the docked Chat sidebar when applicable. */
+export function showAgentTasks(state: AppState, showDetail: boolean): void {
+  if (!selectAgentTasksAvailable(state)) {
+    return
+  }
+  if (!selectChatRailPanel(state)) {
+    state.setRightSidebarSideTab(selectAgentTasksSide(state), 'agent-tasks')
+  }
+  state.setSidebarChatDetailOpen(showDetail)
+}
+
 export function toggleTerminalChatSidebarDock(
   store: RailNavigationStore,
   tabId: string,
   docked: boolean
 ): boolean {
   const changed = store.getState().setTabChatPanelDocked(tabId, docked)
-  if (!changed || !docked) {
-    return changed
+  const state = store.getState()
+  if (changed && docked && selectWorkspaceChatDock(state, state.activeWorktreeId).isDocked) {
+    showAgentTasks(state, true)
   }
-  const latest = store.getState()
-  const dock = selectWorkspaceChatDock(latest, latest.activeWorktreeId)
-  if (dock.isDocked) {
-    if (!latest.sidebarChatSelected) {
-      latest.setSidebarChatSelected(true)
-    }
-    if (!latest.sidebarOpen) {
-      latest.setSidebarOpen(true)
-    }
-  }
-  return true
+  return changed
 }
 
-/** Open, toggle, or focus Chat: docks into the right sidebar when non-chat tabs are open, else focuses the center chat. */
 export function activateChatRailItem(store: RailNavigationStore): void {
-  const { getState } = store
-  const wasTerminalView = getState().activeView === 'terminal'
+  const wasTerminalView = store.getState().activeView === 'terminal'
   if (!wasTerminalView) {
     returnToTerminalView(store)
   }
-  const state = getState()
+  const state = store.getState()
   const worktreeId = state.activeWorktreeId
   const dock = selectWorkspaceChatDock(state, worktreeId)
-  if (dock.canShowChatInSidebar) {
-    if (wasTerminalView && selectChatRailPanel(state)) {
-      if (state.sidebarOpen) {
-        collapseDockedChatSidebar(store)
-      } else {
-        state.setSidebarOpen(true)
-        if (worktreeId && dock.chatGroupId) {
-          state.focusGroup(worktreeId, dock.chatGroupId)
-        }
-      }
-      return
-    }
-    state.setSidebarChatSelected(true)
-    if (!state.sidebarOpen) {
-      state.setSidebarOpen(true)
-    }
-    if (worktreeId && dock.chatGroupId) {
-      state.focusGroup(worktreeId, dock.chatGroupId)
-    }
+  if (wasTerminalView && selectChatRailPanel(state)) {
+    collapseDockedChatSidebar(store)
     return
   }
-  if (state.sidebarBotsSelected) {
-    state.setSidebarBotsSelected(false)
-  }
-  if (state.sidebarChatSelected) {
-    state.setSidebarChatSelected(false)
+  if (dock.canShowChatInSidebar) {
+    showAgentTasks(state, dock.isDocked)
   }
   if (worktreeId && dock.chatGroupId) {
     state.focusGroup(worktreeId, dock.chatGroupId)
@@ -246,9 +231,6 @@ export function activateAgentDashboardRailItem(store: RailNavigationStore): void
   }
   if (state.sidebarBotsSelected) {
     state.setSidebarBotsSelected(false)
-  }
-  if (state.sidebarChatSelected) {
-    state.setSidebarChatSelected(false)
   }
   if (state.sidebarBody === 'agents') {
     state.setSidebarBody('sessions')
@@ -294,8 +276,7 @@ export function listHiddenByRailPage(state = useAppStore.getState()): boolean {
   return (
     state.activeView === 'workbench' ||
     selectRailPageHidesWorkspaceList(state) ||
-    selectBotsRailPanel(state) ||
-    selectChatRailPanel(state)
+    selectBotsRailPanel(state)
   )
 }
 
