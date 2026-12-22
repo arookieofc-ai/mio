@@ -72,7 +72,8 @@ export function useBotGroupComposerRoom(
             icon: <Users className="size-4 shrink-0 text-muted-foreground" />
           }
         ],
-        placeholder: t('bots.groups.composerPlaceholder', 'Message the group, @ to mention a bot')
+        placeholder: t('bots.groups.composerPlaceholder', 'Message the group, @ to mention a bot'),
+        holdsContextUsage: true
       },
     [changeGroup, group, memberBots, t]
   )
