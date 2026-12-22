@@ -104,7 +104,8 @@ export function claimTaskForStart(
       // A later attempt on a paired server, not the local one named, is the Task's latest.
       placement?.dispatch_id != null ||
       !priorSettled ||
-      !['failed', 'blocked'].includes(task.status)
+      // Resolving the last decision gate returns a settled attempt's task to ready.
+      !['failed', 'blocked', 'ready'].includes(task.status)
     ) {
       throw taskNotStartableError(
         db,
