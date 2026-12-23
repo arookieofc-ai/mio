@@ -95,7 +95,6 @@
 1 src/main/ipc/pty/host-env/spawn-pane-env.ts
 3 src/main/lib/hidden-probe-cwd.ts
 5 src/main/managed-data-accounts/service.ts
-1 src/main/managed-server/activation/miod-held-fence-tokens.ts
 3 src/main/mio-profiles/catalog/other-profile-workspace-catalog.ts
 2 src/main/mio-profiles/cloud-auth/profile-artifact-cloud-cleanup.ts
 1 src/main/mio-profiles/cloud-auth/profile-cloud-index.ts
