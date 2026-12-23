@@ -6,6 +6,25 @@ import {
 import type { MiodDeploymentLink } from '../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { wslHostRunRefusal, WSL_HOST_REMOVING_MESSAGE } from './wsl-host-add-admission'
 
+import { resolveWslBridgeOfflineForRun } from './wsl-bridge-offline-policy'
+
+export function configureWslBridgeOfflinePolicy(args: {
+  store: {
+    getSettings(): { experimentalWslHosts?: boolean; telemetry?: { installId?: string } }
+  }
+  platform?: string
+  desktopLauncher: boolean
+  automaticMovesEnabled?: (() => boolean) | null
+}): boolean {
+  const settings = args.store.getSettings()
+  return resolveWslBridgeOfflineForRun(settings.telemetry?.installId, {
+    gateOpen:
+      (args.platform ?? process.platform) === 'win32' && args.desktopLauncher && wslHostsGateOpen(),
+    optedIn: wslHostsOptedIn(settings),
+    automaticMovesEnabled: args.automaticMovesEnabled
+  })
+}
+
 export const WSL_HOSTS_GATED_OFF_MESSAGE = 'WSL hosts are turned off for this launch of Mio.'
 
 // Fixed for the run once main reads the disk; nothing can create a host or a move while not open.

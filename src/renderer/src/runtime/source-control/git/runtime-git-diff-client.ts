@@ -9,7 +9,7 @@ import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
 import { GIT_DIFF_TOO_LARGE_CODE } from '../../../../../shared/git/diff/git-diff-transport-budget'
 import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-selector'
 
-/** Showing a diff tab or its Retry: a user act that may start a stopped WSL distro. Local only. */
+/** Showing a diff tab or its Retry: a user act that may start a stopped WSL distro (E9). */
 type GitDiffWakeOptions = { wakeWslDistro?: boolean }
 
 function localWakeArgs(
@@ -64,7 +64,11 @@ export async function getRuntimeGitDiff(
     callRuntimeRpc<GitDiffResult>(
       target,
       'git.diff',
-      { worktree: toRuntimeWorktreeSelector(context.worktreeId), ...args },
+      {
+        worktree: toRuntimeWorktreeSelector(context.worktreeId),
+        ...args,
+        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+      },
       { timeoutMs: 15_000 }
     )
   )
@@ -142,7 +146,11 @@ export async function getRuntimeGitBranchDiff(
     callRuntimeRpc<GitDiffResult>(
       target,
       'git.branchDiff',
-      { worktree: toRuntimeWorktreeSelector(context.worktreeId), ...args },
+      {
+        worktree: toRuntimeWorktreeSelector(context.worktreeId),
+        ...args,
+        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+      },
       { timeoutMs: 15_000 }
     )
   )
@@ -176,7 +184,11 @@ export async function getRuntimeGitCommitDiff(
     callRuntimeRpc<GitDiffResult>(
       target,
       'git.commitDiff',
-      { worktree: toRuntimeWorktreeSelector(context.worktreeId), ...args },
+      {
+        worktree: toRuntimeWorktreeSelector(context.worktreeId),
+        ...args,
+        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+      },
       { timeoutMs: 15_000 }
     )
   )

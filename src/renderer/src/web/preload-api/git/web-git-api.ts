@@ -131,14 +131,22 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       })
     },
     ...createGitRebaseActionsApi(),
-    diff: async ({ worktreePath, filePath, staged, compareAgainstHead, oldPath }) => {
+    diff: async ({
+      worktreePath,
+      filePath,
+      staged,
+      compareAgainstHead,
+      oldPath,
+      wakeWslDistro
+    }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
       return callRuntimeResult('git.diff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         staged,
         compareAgainstHead,
-        ...(oldPath ? { oldPath } : {})
+        ...(oldPath ? { oldPath } : {}),
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       })
     },
     branchCompare: async ({ worktreePath, baseRef, admissionTier }) => {
@@ -183,23 +191,32 @@ export function createGitApi(): NonNullable<Partial<PreloadApi>['git']> {
       callGitWriteRpc('git.pull', worktreePath, { pushTarget }),
     fastForward: ({ worktreePath, pushTarget }) =>
       callGitWriteRpc('git.fastForward', worktreePath, { pushTarget }),
-    branchDiff: async ({ worktreePath, filePath, compare, oldPath }) => {
+    branchDiff: async ({ worktreePath, filePath, compare, oldPath, wakeWslDistro }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
       return callRuntimeResult('git.branchDiff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         compare,
-        oldPath
+        oldPath,
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       })
     },
-    commitDiff: async ({ worktreePath, filePath, commitOid, parentOid, oldPath }) => {
+    commitDiff: async ({
+      worktreePath,
+      filePath,
+      commitOid,
+      parentOid,
+      oldPath,
+      wakeWslDistro
+    }) => {
       const file = await resolveRuntimeFilePath(filePath, worktreePath)
       return callRuntimeResult('git.commitDiff', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         filePath: file.relativePath,
         commitOid,
         parentOid,
-        oldPath
+        oldPath,
+        ...(wakeWslDistro ? { wakeWslDistro: true } : {})
       })
     },
     commit: ({ worktreePath, message }) => callGitWriteRpc('git.commit', worktreePath, { message }),

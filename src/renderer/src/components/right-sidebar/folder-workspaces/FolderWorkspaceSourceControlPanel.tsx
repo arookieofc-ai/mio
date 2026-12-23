@@ -55,7 +55,7 @@ const selectedOwnerKeyByWorkspace = new BoundedMap<string, string>({ maxEntries:
 type SectionProps = {
   owner: SourceControlScope
   scrollRoot: Element | null
-  refreshRef: RefObject<(() => void) | null>
+  refreshRef: RefObject<((options?: { wakeWslDistro?: boolean }) => void) | null>
 }
 
 const WorktreeSection = memo(
@@ -274,7 +274,7 @@ export default function FolderWorkspaceSourceControlPanel() {
     }
   }
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
-  const refreshRef = useRef<(() => void) | null>(null)
+  const refreshRef = useRef<((options?: { wakeWslDistro?: boolean }) => void) | null>(null)
   const refreshLabel = t('sourceControl.multiRepo.refresh', 'Refresh')
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -294,7 +294,7 @@ export default function FolderWorkspaceSourceControlPanel() {
             <Button
               size="icon"
               variant="ghost"
-              onClick={() => refreshRef.current?.()}
+              onClick={() => refreshRef.current?.({ wakeWslDistro: true })}
               disabled={!selectedOwner || (hasChanges && showChanges)}
               aria-label={refreshLabel}
             >

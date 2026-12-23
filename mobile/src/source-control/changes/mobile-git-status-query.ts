@@ -29,6 +29,11 @@ export function gitStatusOpenKey(hostId: string, worktreeId: string): string {
   return userOpenKey('git-status', worktreeId, hostId)
 }
 
+/** The key a folder screen's Refresh notes for one member row's summary read. */
+export function folderStatusRefreshKey(hostId: string, worktreeId: string): string {
+  return userOpenKey('folder-status-refresh', worktreeId, hostId)
+}
+
 export type GitStatusRead =
   | { kind: 'ready'; status: MobileGitStatusHostPayload }
   | { kind: 'unavailable' }
@@ -123,7 +128,13 @@ const fetchStatusSummary = (
   read: HostQueryRead
 ) =>
   // Lists show many workspaces at once, so only an explicit refresh may start a distro.
-  readGitStatus(client, target.worktree ?? '', previous !== undefined, false, read.live)
+  readGitStatus(
+    client,
+    target.worktree ?? '',
+    previous !== undefined,
+    false,
+    takeUserOpen(folderStatusRefreshKey(read.hostId, target.worktree ?? '')) || read.live
+  )
 
 /** Branch, sync and change count only, for a list that shows no per-file counts; older hosts ignore the opt-out. */
 export const gitStatusSummaryQuery = defineHostQuery({

@@ -157,7 +157,7 @@ export function SourceControlPanelContent({
         repositoryHuge={repositoryHuge}
         statusReadError={statusReadError}
         worktreeId={currentWorktreeId}
-        onRetryStatus={refreshActiveGitStatus}
+        onRetryStatus={(signal) => refreshActiveGitStatus(signal, { wakeWslDistro: true })}
         onStageAllChanges={handleStageWorktreeChanges}
         isExecutingBulk={isExecutingBulk}
         showGenericEmptyState={showGenericEmptyState}

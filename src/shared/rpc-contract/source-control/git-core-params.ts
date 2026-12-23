@@ -60,7 +60,9 @@ export const GitDiff = lazyZodSchema(() =>
   GitFilePath.extend({
     staged: z.boolean(),
     compareAgainstHead: z.boolean().optional(),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** The user's open or Retry of the diff, which may start a stopped WSL distro; older hosts drop it. */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 
@@ -156,7 +158,9 @@ export const GitBranchDiff = lazyZodSchema(() =>
       headOid: FullGitObjectId,
       mergeBase: FullGitObjectId
     }),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** The user's open or Retry of the diff, which may start a stopped WSL distro; older hosts drop it. */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 
@@ -164,7 +168,9 @@ export const GitCommitDiff = lazyZodSchema(() =>
   GitFilePath.extend({
     commitOid: FullGitObjectId,
     parentOid: FullGitObjectId.nullable().optional(),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** The user's open or Retry of the diff, which may start a stopped WSL distro; older hosts drop it. */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 
