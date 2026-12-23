@@ -13,7 +13,12 @@ import {
 } from '../../../../shared/workspace-session/workspace-session-stranded-partition-adoption'
 import type { WslMoveRewriteScope } from './wsl-move-rewrite-scope'
 
-export {
+import type {
+  WslMoveCutover,
+  WslMoveFocusBeforePause
+} from '../../../../shared/wsl-move/wsl-move-cutover'
+import { withWslMoveSeededViewState } from './wsl-move-seeded-view-state'
+import {
   wslMoveReleasedSessionFocusPatch,
   wslMoveSessionGlobalsPatch
 } from '../../../../shared/wsl-move/wsl-move-session-focus'
@@ -93,4 +98,51 @@ function withoutChatTabs(session: WorkspaceSessionState): WorkspaceSessionState 
         }
       : {})
   }
+}
+
+export type WslMoveSessionRewrite = { scope: WslMoveRewriteScope } & (
+  | { kind: 'focus'; focusBeforePause?: WslMoveFocusBeforePause }
+  | { kind: 'release' }
+  | { kind: 'seed'; cutover: Readonly<WslMoveCutover> }
+)
+
+export function prepareWslMoveSessionRewrite(
+  command: WslMoveSessionRewrite,
+  local: WorkspaceSessionState,
+  current: WorkspaceSessionState
+): WslMoveHostSessionSeed | null {
+  const { scope } = command
+  if (command.kind === 'seed') {
+    const { cutover } = command
+    const carried = cutover.manifest.payload.dormantState?.workspaceSession
+    if (!carried) {
+      return null
+    }
+    const seed = wslMoveHostSessionSeed(
+      carried,
+      current,
+      scope,
+      new Set(cutover.seededHostWorkspaceIds)
+    )
+    if (!seed) {
+      return null
+    }
+    const session =
+      withWslMoveSeededViewState(
+        seed.session,
+        local,
+        { ...scope, destinationEnvironmentId: cutover.destinationEnvironmentId },
+        new Set(seed.workspaceIds)
+      ) ?? seed.session
+    return { session, workspaceIds: seed.workspaceIds }
+  }
+  const cleared = !local.activeWorktreeId && !local.activeWorkspaceKey
+  const patch =
+    command.kind === 'release'
+      ? wslMoveReleasedSessionFocusPatch(local, scope)
+      : wslMoveSessionGlobalsPatch(
+          cleared && command.focusBeforePause ? { ...local, ...command.focusBeforePause } : local,
+          scope
+        )
+  return patch ? { session: { ...local, ...patch }, workspaceIds: [] } : null
 }

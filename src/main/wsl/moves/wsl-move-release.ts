@@ -15,9 +15,7 @@ import {
 import { runWslMoveHostAutomationsExclusive } from '../../persistence/moving-wsl-projects/cutover-recovery/wsl-move-host-automations-lock'
 import { runWslMoveRetentionPass } from '../../persistence/moving-wsl-projects/cutover-recovery/wsl-move-retention'
 import { wslMoveDesktopRewriteContext } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-desktop-rewrite'
-import { applyWslMoveSessionFocus } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-main-rewrite-stores'
 import { wslMoveRewriteScope } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-rewrite-scope'
-import { wslMoveReleasedSessionFocusPatch } from '../../persistence/moving-wsl-projects/desktop-state/wsl-move-session-seed'
 import type { WslMoveOrchestratorPorts } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-ports'
 import { claimWslMoveUndo } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-running-moves'
 import { prepareWslMoveAutomationRelease } from './wsl-move-release-automations'
@@ -177,7 +175,11 @@ export function createWslMoveRelease({
       }
     }
     try {
-      applyWslMoveSessionFocus(store, scope, wslMoveReleasedSessionFocusPatch)
+      await store.applyWslMoveSessionRewrite({ kind: 'release', scope })
+    } catch (error) {
+      console.warn('[wsl-move] Could not restore local session focus', error)
+    }
+    try {
       await runWslMoveRetentionPass({ store, userDataPath })
     } catch (error) {
       console.warn('[wsl-move] Released project needs desktop reconciliation', error)
