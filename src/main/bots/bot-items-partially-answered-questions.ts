@@ -29,7 +29,7 @@ function botItemsPartiallyAnsweredQuestions(
   asks: readonly BotItemAskToPair[],
   eventsOf: (item: BotItemRecord) => readonly BotItemEvent[]
 ): Record<string, boolean> {
-  const partiallyAnsweredQuestions: Record<string, boolean> = {}
+  const partiallyAnsweredQuestions: Record<string, boolean> = Object.create(null)
   for (const { item, question } of asks) {
     const entry = botItemQuestionPairing(item, eventsOf(item)).questions.get(
       botItemEventId(question.id)
@@ -52,7 +52,7 @@ export class BotItemsPartiallyAnsweredReads extends BotItemsTables {
       return {}
     }
     const named = asks.map(({ item, question }) => ({ uid: item.uid, ask: question.id }))
-    const events: Record<string, BotItemEvent[]> = {}
+    const events: Record<string, BotItemEvent[]> = Object.create(null)
     const rows = this.db
       .prepare(
         `SELECT DISTINCT item_events.* FROM json_each(?) AS ask

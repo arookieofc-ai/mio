@@ -20,6 +20,55 @@ import type { CodexLaunchConfigPreparation } from '../../hooks/installation/code
 import type { CodexSettingsPromotionHomes } from '../settings/config-settings-promotion'
 import { syncSystemConfigIntoManagedCodexHome } from '../settings/codex-config-mirror'
 
+export function createCodexLaunchConfigPreparation(
+  readHomes: () => CodexSettingsPromotionHomes | undefined,
+  requireWorker = false
+): CodexLaunchConfigPreparation & {
+  readonly completed: boolean
+  readonly result: { value: boolean } | { error: unknown } | undefined
+} {
+  let configComplete = false
+  let configResult: { value: boolean } | { error: unknown } | undefined
+  return {
+    get completed() {
+      return configComplete
+    },
+    get result() {
+      return configResult
+    },
+    pendingMirror: () => {
+      return configResult ? null : (readHomes() ?? null)
+    },
+    settle: (result) => {
+      configResult ??= result
+    },
+    run: () => {
+      const mirrorHomes = readHomes()
+      if (!mirrorHomes) {
+        return true
+      }
+      if (!configResult) {
+        if (requireWorker) {
+          throw launchAccountFencedError()
+        }
+        try {
+          configResult = { value: syncSystemConfigIntoManagedCodexHome(mirrorHomes) }
+        } catch (error) {
+          configResult = { error }
+        }
+      }
+      if ('error' in configResult) {
+        throw configResult.error
+      }
+      configComplete = true
+      return configResult.value
+    },
+    complete: () => {
+      configComplete = true
+    }
+  }
+}
+
 export function createCodexRuntimeHomeLaunchPreparation(deps: {
   getRuntimeHome: () =>
     | (Pick<CodexRuntimeHomeService, 'prepareForCodexLaunchAsync'> &
@@ -40,39 +89,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
     }
     const verification: { check?: () => Promise<void> } = {}
     let mirrorHomes: CodexSettingsPromotionHomes | undefined
-    let configComplete = false
-    let configResult: { value: boolean } | { error: unknown } | undefined
-    const configPreparation: CodexLaunchConfigPreparation = {
-      pendingMirror: () => {
-        return mirrorHomes && !configResult ? mirrorHomes : null
-      },
-      settle: (result) => {
-        configResult ??= result
-      },
-      run: () => {
-        if (!mirrorHomes) {
-          return true
-        }
-        if (!configResult) {
-          if (targetAccount) {
-            throw launchAccountFencedError()
-          }
-          try {
-            configResult = { value: syncSystemConfigIntoManagedCodexHome(mirrorHomes) }
-          } catch (error) {
-            configResult = { error }
-          }
-        }
-        if ('error' in configResult) {
-          throw configResult.error
-        }
-        configComplete = true
-        return configResult.value
-      },
-      complete: () => {
-        configComplete = true
-      }
-    }
+    const configPreparation = createCodexLaunchConfigPreparation(() => mirrorHomes, !!targetAccount)
     try {
       const options: NamedLaunchOptions = {
         unavailableManagedHomePath: launchContext?.unavailableManagedHomePath,
@@ -107,7 +124,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
       }
       const launchesCodex = launchContext?.launchesCodex === true
       if (launchContext?.reusePreparedLaunch) {
-        configComplete = true
+        configPreparation.complete()
         return runtimeHomePath
       }
       const birthProof = target?.runtime !== 'wsl' && pendingAgentHookBirthProof()
@@ -178,7 +195,8 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
         if (verification.check) {
           await verification.check()
         }
-        if (configResult && 'error' in configResult && error === configResult.error) {
+        const result = configPreparation.result
+        if (result && 'error' in result && error === result.error) {
           throw error
         }
         console.warn('[codex-hook-service] failed to prepare runtime hooks before launch', error)
@@ -186,11 +204,11 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
       if (verification.check) {
         await verification.check()
       }
-      if (!configComplete) {
-        if (targetAccount && runtimeHomePath && !configResult) {
+      if (!configPreparation.completed) {
+        if (targetAccount && runtimeHomePath && !configPreparation.result) {
           await prepareHooks()
         }
-        if (!configComplete) {
+        if (!configPreparation.completed) {
           configPreparation.run()
         }
         if (verification.check) {
@@ -205,7 +223,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
       }
       return runtimeHomePath
     } finally {
-      if (!targetAccount && !configComplete) {
+      if (!targetAccount && !configPreparation.completed) {
         configPreparation.run()
       }
     }

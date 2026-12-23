@@ -6,9 +6,9 @@ import {
 import { claudeProfileSelectionHomes } from './claude-profile-selection-homes'
 import { prepareClaudeProfileForLaunch } from './claude-profile-launch-preparation'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import {
   CLAUDE_INJECTED_CONFIG_DIR_ENV,
@@ -20,7 +20,7 @@ import { claudeProfileMissing } from './claude-profile-launch-errors'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
-import { writeClaudeProfilePointer } from './claude-profile-pointer'
+import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
 import { resolveClaudeCommand } from '../../../codex-cli/command'
 import {
   describeClaudeProfile,
@@ -149,23 +149,28 @@ export class ClaudeProfileRouter {
 
   /** Publish the pointer before starting background setup. */
   publish(): void {
-    if (!this.writePointer()) {
-      return
-    }
     // Create missing or covered folders without a login so they can sign in separately.
-    const profile = this.selectedProfile()
+    const profile = this.writePointer() ? this.selectedProfile() : null
     if (profile) {
       this.setUpInBackground(profile)
     }
   }
 
   private writePointer(): boolean {
-    if (this.args.getSettings().claudeManagedAccounts.length === 0) {
+    if (this.savedAccounts().length === 0) {
       rmSync(this.pointerPath, { force: true })
       return false
     }
     const home = this.routedProfile()?.home ?? ''
-    writeClaudeProfilePointer(this.pointerPath, home)
+    try {
+      if (readFileSync(this.pointerPath, 'utf8') === home) {
+        return true
+      }
+    } catch {
+      // A missing or unreadable pointer needs publishing.
+    }
+    mkdirSync(dirname(this.pointerPath), { recursive: true, mode: 0o700 })
+    writeFileAtomically(this.pointerPath, home, { mode: 0o600 })
     return true
   }
 

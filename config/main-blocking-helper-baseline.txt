@@ -110,8 +110,8 @@
 2 src/main/codex-accounts/runtime-home/legacy-host/legacy-shared-config-compatibility.ts
 1 src/main/codex-accounts/runtime-home/legacy-host/runtime-home-service-legacy-migration.ts
 9 src/main/codex-accounts/runtime-home/routing/runtime-home-service-home-routing.ts # Codex launch prep from #43365 already merged; unblocks main, async follow-up owed
-9 src/main/codex-accounts/runtime-home/routing/runtime-home-service-launch.ts
-8 src/main/codex-accounts/runtime-home/routing/runtime-home-service-managed-home.ts
+6 src/main/codex-accounts/runtime-home/routing/runtime-home-service-launch.ts
+4 src/main/codex-accounts/runtime-home/routing/runtime-home-service-managed-home.ts
 1 src/main/codex-accounts/runtime-home/runtime-home-service-paths.ts
 1 src/main/codex-accounts/runtime-home/runtime-home-service-sync.ts
 1 src/main/codex-accounts/runtime-home/wsl/runtime-home-service-wsl.ts
@@ -141,8 +141,6 @@
 3 src/main/codex/configuration/shared-server/codex-shared-server-pane.ts
 2 src/main/codex/configuration/shared-server/codex-shared-server-probe.ts
 8 src/main/codex/configuration/toml/config-toml-atomic-write.ts # compare-before-publish re-read of config.toml so a save made after Mio read it is never overwritten (moved here from the worker-only trust transaction); +1 resolvesIntoWslShare only with refuseWslTarget (promotion write-back), realpath.native only for a Windows drive-letter target (#45247)
-7 src/main/codex/history/backfill/codex-session-backfill-marker.ts
-1 src/main/codex/history/backfill/codex-session-backfill.ts
 11 src/main/codex/history/bridges/codex-session-bridge.ts
 2 src/main/codex/history/cleanup/codex-host-rollout-homes.ts
 1 src/main/codex/history/index/codex-account-session-index-heal.ts
@@ -150,7 +148,6 @@
 3 src/main/codex/history/index/codex-state-db-backfill-recovery-process.ts
 2 src/main/codex/history/index/codex-state-db-backfill-recovery.ts
 1 src/main/codex/history/journal-views/codex-cli-conversations.ts
-2 src/main/codex/history/resume/codex-legacy-session-resume.ts
 3 src/main/codex/history/resume/codex-session-resume-launch-preparation.ts
 1 src/main/codex/history/shared-store/wsl-codex-account-history.ts
 3 src/main/codex/hooks/definitions/codex-hook-definition.ts
@@ -229,12 +226,12 @@
 1 src/main/daemon/launch/daemon-generation-liveness.ts
 2 src/main/daemon/launch/daemon-launch-paths.ts
 1 src/main/daemon/launch/daemon-launched-child-spawn.ts
-8 src/main/daemon/launch/daemon-launched-child.ts
+2 src/main/daemon/launch/daemon-launched-child.ts
 13 src/main/daemon/launch/daemon-out-of-process-launcher.ts
-5 src/main/daemon/launch/daemon-protocol-cleanup.ts
-10 src/main/daemon/launch/daemon-replacement-preflight.ts
+4 src/main/daemon/launch/daemon-protocol-cleanup.ts
+9 src/main/daemon/launch/daemon-replacement-preflight.ts
 6 src/main/daemon/launch/daemon-spawner.ts
-4 src/main/daemon/launch/daemon-stale-kill.ts
+3 src/main/daemon/launch/daemon-stale-kill.ts
 1 src/main/daemon/observability/daemon-file-log.ts
 1 src/main/daemon/permissions/daemon-tcc-attribution.ts
 11 src/main/daemon/process-scopes/daemon-cgroup-scope.ts
@@ -249,7 +246,7 @@
 3 src/main/daemon/providers/lifecycle/daemon-provider-state.ts
 1 src/main/daemon/providers/lifecycle/daemon-severed-restart.ts
 2 src/main/daemon/providers/routing/daemon-legacy-adapters.ts
-3 src/main/daemon/providers/routing/daemon-newer-protocol-hold.ts
+2 src/main/daemon/providers/routing/daemon-newer-protocol-hold.ts
 1 src/main/daemon/providers/wsl/daemon-wsl-bridge-boot-identity.ts
 1 src/main/daemon/pty-subprocess/native-pty-spawn.ts
 3 src/main/daemon/pty-subprocess/pty-subprocess.ts
@@ -309,9 +306,10 @@
 1 src/main/ipc/filesystem/watcher-process/supervision/parcel-watcher-supervisor-subscribe.ts
 2 src/main/ipc/preflight/preflight-command-exec.ts
 1 src/main/ipc/preflight/preflight-local-env.ts
-7 src/main/ipc/pty/host-env/assembly.ts
+4 src/main/ipc/pty/host-env/assembly.ts
 6 src/main/ipc/pty/host-env/codex-home.ts
 2 src/main/ipc/pty/host-env/opencode-config.ts
+3 src/main/ipc/pty/host-env/pi-agent-extension-env.ts # Pi source directory reads moved from host-env/assembly
 3 src/main/ipc/pty/host-env/pi-agent.ts
 2 src/main/ipc/pty/host-env/spawn-host-env.ts
 1 src/main/ipc/pty/host-env/spawn-startup-target.ts
@@ -590,7 +588,6 @@
 7 src/main/runtime/agent-session/records/agent-session-runtime-end-record.ts
 2 src/main/runtime/agent-session/records/agent-session-store-transactions.ts
 1 src/main/runtime/agent-session/records/local-agent-session-record-store-startup-open.ts
-1 src/main/runtime/client/settings/runtime-client-settings.ts
 1 src/main/runtime/construction/runtime-identity-state.ts
 1 src/main/runtime/files/chat-scratch-file-root.ts
 1 src/main/runtime/files/file-reads.ts

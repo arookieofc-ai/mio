@@ -79,18 +79,10 @@ type SecureJsonWriteAsyncOptions = {
 
 /** Durable JSON counterpart of `writeSecureFileAsync` for state files: stages, restricts, fsyncs and
  *  renames off-thread even on Windows, and re-checks admission before each publish attempt. */
-export function writeDurableSecureJsonFileAsync(
+export async function writeDurableSecureJsonFileAsync(
   targetPath: string,
   value: unknown,
   options: SecureJsonWriteAsyncOptions = {}
-): Promise<boolean> {
-  return writeDurableJsonFileAsync(targetPath, value, options)
-}
-
-async function writeDurableJsonFileAsync(
-  targetPath: string,
-  value: unknown,
-  options: SecureJsonWriteAsyncOptions
 ): Promise<boolean> {
   const contents = JSON.stringify(value, null, 2)
   const dir = dirname(targetPath)
@@ -98,8 +90,12 @@ async function writeDurableJsonFileAsync(
   await (process.platform === 'win32' ? hardenWindowsCredentialPath(dir, true) : chmod(dir, 0o700))
   const tmpFile = `${targetPath}.${process.pid}.${Date.now()}.${randomBytes(4).toString('hex')}.tmp`
   // Admission gates the rename, so an attempt cancelled or invalidated while staging never publishes.
-  const admitted = async (): Promise<boolean> =>
-    !options.signal?.aborted && (!options.shouldPublish || (await options.shouldPublish()))
+  const admitted = async (): Promise<boolean> => {
+    if (options.signal?.aborted || (options.shouldPublish && !(await options.shouldPublish()))) {
+      return false
+    }
+    return !options.signal?.aborted
+  }
   let restricted = true
   try {
     if (!(await admitted())) {
