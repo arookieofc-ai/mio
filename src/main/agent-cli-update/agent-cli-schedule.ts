@@ -9,7 +9,7 @@ import { cachedTarget } from './agent-cli-auto-update-offer'
 
 type Fence = ReturnType<typeof captureAgentCliPolicy>
 export function createAgentCliSchedule(
-  store: Pick<RuntimeStore, 'onSettingsChanged'>,
+  store: Pick<RuntimeStore, 'getSettings' | 'onSettingsChanged'>,
   automatic: (fence: Fence) => boolean,
   busy: () => boolean,
   evaluate: (fence: Fence) => Promise<unknown>,

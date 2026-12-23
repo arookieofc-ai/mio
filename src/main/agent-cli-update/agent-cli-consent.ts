@@ -18,11 +18,12 @@ type Store = Pick<
   'getSettings' | 'verifyPersistedRevision' | 'updateSettingsAndFlush'
 >
 type Fence = ReturnType<typeof captureAgentCliPolicy>
-const generations = new WeakMap<object, number>()
-const uncertain = new WeakMap<object, string>()
-const writes = new WeakMap<object, Promise<void>>()
+type ConsentStore = Pick<Store, 'getSettings'>
+const generations = new WeakMap<ConsentStore, number>()
+const uncertain = new WeakMap<ConsentStore, string>()
+const writes = new WeakMap<ConsentStore, Promise<void>>()
 
-export function consentWrite(store: object) {
+export function consentWrite(store: ConsentStore) {
   return uncertain.has(store) || writes.get(store)
 }
 

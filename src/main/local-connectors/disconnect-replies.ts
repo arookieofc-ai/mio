@@ -11,7 +11,7 @@ export type DiscardableReplyJournal = ConnectorReplyJournal & {
   discardAccount?(account: string): Promise<boolean>
 }
 
-const activeBindings = new Map<string, { bindingId: string; owner: object }>()
+const activeBindings = new Map<string, { bindingId: string; owner: symbol }>()
 
 export const localReplyJournal = (): DiscardableReplyJournal | null =>
   getStructuredAgentSessionHost()?.deps.store.connectorReplies() ?? null
@@ -21,7 +21,7 @@ export function createLocalReplyBinding(
   prefix: 'lark' | 'telegram',
   getResolveJournal?: () => (() => DiscardableReplyJournal | null) | undefined
 ) {
-  const owner = {}
+  const owner = Symbol(prefix)
   const accountOf = (id: string) => `${prefix}:${id}`
   const journal = () => (getResolveJournal?.() ?? localReplyJournal)()
   const discard = (id: string, expected?: string | null): Promise<void> => {
@@ -80,7 +80,7 @@ export async function enqueueLocalFilledReply(
 export async function discardLocalReplies(
   resolveJournal: (() => DiscardableReplyJournal | null) | undefined,
   account: string,
-  owner?: object
+  owner?: symbol
 ): Promise<void> {
   if (owner) {
     activeBindings.set(account, { bindingId: `disconnected:${randomUUID()}`, owner })

@@ -7,7 +7,3 @@ export function resolveMioVersion(): string {
     return process.env.npm_package_version ?? 'unknown'
   }
 }
-
-export function diagnosticsJson(bundle: object) {
-  return { json: JSON.stringify(bundle, null, 2) }
-}

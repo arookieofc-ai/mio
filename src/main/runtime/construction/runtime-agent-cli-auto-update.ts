@@ -21,9 +21,9 @@ type Service = {
   state: AgentCliAutoUpdateHostState
   subscribe: (listener: (state: AgentCliAutoUpdateHostState) => void) => () => void
 }
-const services = new WeakMap<object, Service>()
+const services = new WeakMap<MioRuntimeService, Service>()
 
-export function disposeAgentCliAutoUpdate(runtime: object): void {
+export function disposeAgentCliAutoUpdate(runtime: MioRuntimeService): void {
   services.get(runtime)?.dispose()
   services.delete(runtime)
 }
