@@ -19,6 +19,21 @@ import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-pat
 import { moveCodexThreadIntoAccountHome } from '../../history/resume/codex-thread-account-move'
 import { assertCodexReplayAccount } from './codex-replay-account'
 import { CODEX_STRUCTURED_AGENT } from './codex-structured-agent-definition'
+import { resolveProviderChildEnv } from '../../../provider-process/provider-process-launch'
+
+function hasSelectedCodexHome(launch: CodexStructuredLaunch): boolean {
+  const env = resolveProviderChildEnv(launch, {})
+  if (!launch.codexHome || env.CODEX_HOME !== launch.codexHome) {
+    return false
+  }
+  // A second spelling can shadow the verified home in a Windows child.
+  return (
+    process.platform !== 'win32' ||
+    Object.entries(env).every(
+      ([key, value]) => key.toUpperCase() !== 'CODEX_HOME' || value === launch.codexHome
+    )
+  )
+}
 
 export async function resolveCodexAcquisitionLaunch(
   deps: Pick<CodexStructuredSessionAdapterDeps, 'resolveLaunch'>,
@@ -37,11 +52,7 @@ export async function resolveCodexAcquisitionLaunch(
       await assertCodexReplayAccount(input.accountFence, launch.codexHome, launch.cwd)
     }
     if (targetAccount) {
-      if (
-        !launch.verifyAccount ||
-        launch.remoteAgent ||
-        launch.env?.CODEX_HOME !== launch.codexHome
-      ) {
+      if (!launch.verifyAccount || launch.remoteAgent || !hasSelectedCodexHome(launch)) {
         throw launchAccountFencedError()
       }
       await launch.verifyAccount(launch.codexHome)
