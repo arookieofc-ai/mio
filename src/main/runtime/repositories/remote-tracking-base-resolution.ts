@@ -1,7 +1,39 @@
+import { isShowRefNoMatchError } from '../../../shared/git/refs/git-show-ref-no-match'
 import { isSafeGitRefName } from '../../../shared/git/status/git-status-upstream-ref'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
-import type { LocalGitExecOptions } from '../../git/refs/resolution/repo-default-base-ref'
-import type { RemoteTrackingBase } from './runtime-remote-fetch-controller'
+import { withRepositoryGitCause } from '../../git/repository-git-cause'
+import { canQueryRemoteBranchName } from '../../git/refs/resolution/branch-conflict-ref-probes'
+import { isFullGitObjectId } from '../../git/refs/resolution/commit-object-ref'
+import {
+  gitExecOptions,
+  type LocalGitExecOptions
+} from '../../git/refs/resolution/repo-default-base-ref'
+import { probeLocalExactCommitRef } from '../../git/worktrees/creation/worktree-base-ref-probe'
+import type { RemoteFetchResult, RemoteTrackingBase } from './runtime-remote-fetch-controller'
+
+function trackingBaseOn(remote: string, branch: string): RemoteTrackingBase {
+  return { remote, branch, ref: `refs/remotes/${remote}/${branch}`, base: `${remote}/${branch}` }
+}
+
+// A stale unsigned listing can point a new checkout at the wrong remote.
+async function verifiedRemoteNames(
+  repoPath: string,
+  gitOptions: LocalGitExecOptions
+): Promise<string[]> {
+  if (gitOptions.canStart && !gitOptions.canStart()) {
+    return []
+  }
+  const { stdout } = await withRepositoryGitCause(
+    repoPath,
+    gitOptions,
+    { family: 'refs', reason: 'remote-probe', cache: 'miss' },
+    () => gitExecFileAsync(['remote'], gitExecOptions(repoPath, gitOptions))
+  )
+  return stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
 
 export async function resolveRemoteTrackingBase(
   repoPath: string,
@@ -23,30 +55,88 @@ export async function resolveRemoteTrackingBase(
   ) {
     return null
   }
-  let remotes: string[]
   try {
-    const { stdout } = await gitExecFileAsync(['remote'], { cwd: repoPath, ...gitOptions })
-    remotes = stdout
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
+    const remotes = await verifiedRemoteNames(repoPath, gitOptions)
+    const remote = remotes
+      .filter((candidate) => shortBaseBranch.startsWith(`${candidate}/`))
+      .sort((a, b) => b.length - a.length)[0]
+    if (!remote) {
+      return null
+    }
+    const branch = shortBaseBranch.slice(remote.length + 1)
+    return branch ? trackingBaseOn(remote, branch) : null
   } catch {
     return null
   }
-  const remote = remotes
-    .filter((candidate) => shortBaseBranch.startsWith(`${candidate}/`))
-    .sort((a, b) => b.length - a.length)[0]
+}
+
+/** The remote branch meant by a bare name this clone has no branch, tag or commit for. */
+export async function resolveRemoteOnlyBase(
+  repoPath: string,
+  branch: string,
+  gitOptions: LocalGitExecOptions,
+  refresh: (base: RemoteTrackingBase) => Promise<RemoteFetchResult>,
+  fetchOrigin: () => Promise<void>
+): Promise<RemoteTrackingBase | null> {
+  if (
+    branch.startsWith('refs/') ||
+    isFullGitObjectId(branch) ||
+    !canQueryRemoteBranchName(branch)
+  ) {
+    return null
+  }
+  // Preserve Git's precedence even for non-commit tags and objects only brought in by fetch.
+  await fetchOrigin()
+  try {
+    await gitExecFileAsync(
+      ['rev-parse', '--verify', '--quiet', branch],
+      gitExecOptions(repoPath, gitOptions)
+    )
+    return null
+  } catch (error) {
+    if (!isShowRefNoMatchError(error)) {
+      throw new Error(`Could not verify base ref "${branch}".`)
+    }
+  }
+  // The caller already ruled out a local branch. Don't mistake a broken tag for a remote base.
+  const tag = await probeLocalExactCommitRef(repoPath, `refs/tags/${branch}`, gitOptions)
+  if (tag.status === 'unknown') {
+    throw new Error(`Could not verify base ref "refs/tags/${branch}".`)
+  }
+  if (tag.status === 'present') {
+    return null
+  }
+  const remotes = await verifiedRemoteNames(repoPath, gitOptions)
+  // A single-branch clone can have the fork's tracking ref before it has origin's.
+  const remote = remotes.includes('origin') ? 'origin' : remotes[0]
   if (!remote) {
     return null
   }
-  const branch = shortBaseBranch.slice(remote.length + 1)
-  if (!branch) {
+  if (remote !== 'origin' && remotes.length > 1) {
+    throw new Error(
+      `Choose a remote for base branch "${branch}", for example "${remote}/${branch}".`
+    )
+  }
+  const base = trackingBaseOn(remote, branch)
+  if (remote.startsWith('-') || !isSafeGitRefName(base.ref)) {
     return null
   }
-  return {
-    remote,
-    branch,
-    ref: `refs/remotes/${remote}/${branch}`,
-    base: `${remote}/${branch}`
+  if (remotes.some((name) => name !== remote && base.base.startsWith(`${name}/`))) {
+    throw new Error(
+      `Several remotes share the tracking ref "${base.ref}". Choose a different base.`
+    )
   }
+  const info = await probeLocalExactCommitRef(repoPath, base.ref, gitOptions)
+  if (info.status === 'present') {
+    return base
+  }
+  if (info.status === 'absent') {
+    if (!(await refresh(base)).ok) {
+      return null
+    }
+    if ((await probeLocalExactCommitRef(repoPath, base.ref, gitOptions)).status === 'present') {
+      return base
+    }
+  }
+  throw new Error(`Could not verify base ref "${base.ref}". Check your repository and try again.`)
 }
