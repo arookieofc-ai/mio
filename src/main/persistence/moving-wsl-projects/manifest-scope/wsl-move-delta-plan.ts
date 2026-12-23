@@ -10,19 +10,24 @@
  * host still holds after its move was dropped from the journal.
  */
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
-import '../../../../shared/miod-migration/miod-migration-source-kind'
+import type { MiodMigrationManifest } from '../../../../shared/miod-migration/miod-migration-manifest'
+import { isMiodMigrationLocalWslSource } from '../../../../shared/miod-migration/miod-migration-source-kind'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   WSL_MOVE_CUTOVER_PHASES,
   isWslMoveCutoverFinished,
+  wslMoveCutoverVersionFor,
   wslMoveJournalKey,
-  type WslMoveCutover
+  type WslMoveCutover,
+  type WslMoveFocusBeforePause,
+  type WslMoveInitiator
 } from '../../../../shared/wsl-move/wsl-move-cutover'
 import type { WslMappedDrive } from '../../../../shared/wsl-move/wsl-mapped-drive-paths'
 import {
   listWslMoveCutoverChain,
-  scanWslMoveCutovers
+  scanWslMoveCutovers,
+  writeWslMoveCutover
 } from '../cutover-recovery/wsl-move-cutover-journal'
 import {
   wslMoveLocalRowIdentity,
@@ -214,4 +219,70 @@ export function planWslMove(
       mappedDrives: (drives.mappedDrives ?? []).map((drive) => ({ ...drive }))
     }
   }
+}
+
+// Duplicates fail: a doubled id could hide a row the manifest carries but the journal never fences.
+const sameIds = (left: readonly string[], right: readonly string[]): boolean =>
+  new Set(left).size === left.length &&
+  new Set(right).size === right.length &&
+  left.length === right.length &&
+  new Set([...left, ...right]).size === left.length
+
+/**
+ * Journals a planned move at `prepared`. The manifest must be exactly the plan's scope, and the
+ * journal refuses it if another move of the distro journaled or finished since the plan was made.
+ */
+export function journalWslMove(args: {
+  userDataPath: string
+  plan: WslMovePlan
+  manifest: MiodMigrationManifest
+  destinationName: string
+  /** Carried disabled; the host turns them back on after commit. */
+  automationsToReenable?: readonly string[]
+  initiator?: WslMoveInitiator
+  /** The local focus before the pause; kept only when it named a workspace. */
+  focusBeforePause?: WslMoveFocusBeforePause
+  now?: () => Date
+}): WslMoveCutover {
+  const { plan, manifest } = args
+  const { source, destinationEnvironmentId } = manifest
+  if (
+    !destinationEnvironmentId ||
+    !isMiodMigrationLocalWslSource(source) ||
+    wslMoveJournalKey(source.distro) !== plan.journalKey ||
+    source.generation !== plan.generation ||
+    !sameIds(source.scopeRepoIds, plan.repoIds) ||
+    !sameIds(source.scopeFolderWorkspaceIds, plan.folderWorkspaceIds) ||
+    (plan.destinationEnvironmentId !== undefined &&
+      destinationEnvironmentId !== plan.destinationEnvironmentId)
+  ) {
+    throw new Error('wsl_move_manifest_not_planned')
+  }
+  const timestamp = (args.now ?? (() => new Date()))().toISOString()
+  const cutover: WslMoveCutover = {
+    version: wslMoveCutoverVersionFor(plan.mappedDrives),
+    migrationId: manifest.migrationId,
+    phase: 'prepared',
+    startedAt: timestamp,
+    updatedAt: timestamp,
+    destinationEnvironmentId,
+    destinationName: args.destinationName,
+    journalKey: plan.journalKey,
+    manifestSha256: manifest.manifestSha256,
+    provenExitedSessionIds: [],
+    rewrittenStores: [],
+    ...(plan.mappedDrives?.length ? { mappedDrives: plan.mappedDrives } : {}),
+    ...(plan.supersedesMigrationId ? { supersedesMigrationId: plan.supersedesMigrationId } : {}),
+    ...(args.automationsToReenable?.length
+      ? { automationsToReenable: [...args.automationsToReenable] }
+      : {}),
+    ...(args.initiator ? { initiator: args.initiator } : {}),
+    ...(args.focusBeforePause?.activeWorktreeId || args.focusBeforePause?.activeWorkspaceKey
+      ? { focusBeforePause: args.focusBeforePause }
+      : {}),
+    manifest: { ...manifest, source }
+  }
+  // The journal re-checks under its own read: one in-flight move, extending the current head.
+  writeWslMoveCutover(args.userDataPath, cutover)
+  return cutover
 }
