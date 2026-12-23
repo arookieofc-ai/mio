@@ -21,6 +21,8 @@ export type WslHostDistro = {
   /** WSL 1 runs no Linux kernel, so it cannot host miod; null when the registry did not say. */
   version: 1 | 2 | null
   environmentId: string | null
+  /** The desktop checked the rollout and this distro's saved move choices. */
+  autoMoveAfterAdd?: boolean
 }
 
 export type WslHostConnectionState =

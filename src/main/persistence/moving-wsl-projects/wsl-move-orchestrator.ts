@@ -25,6 +25,7 @@ import {
   applyWslMoveHostAddedByUser,
   applyWslMoveReleasedByUser,
   applyWslMoveUserAction,
+  canAutoMoveAfterHostAdd,
   releaseWslMoveForRestore
 } from './orchestration/wsl-move-orchestrator-external-transitions'
 import { WslMoveOrchestratorSidecar } from './orchestration/wsl-move-orchestrator-sidecar'
@@ -174,20 +175,31 @@ export class WslMoveOrchestrator {
     this.inFlight.add(listing)
   }
 
-  /** The user added the distro's host themselves, which takes back a decline. */
-  async hostAddedByUser(distro: string): Promise<void> {
+  canAutoMoveAfterAdd(distro: string): boolean {
+    const key = wslMoveJournalKey(distro)
+    if (this.disposed || this.sidecar.holdsAutomaticSteps(key)) {
+      return false
+    }
+    return canAutoMoveAfterHostAdd(this.recordFor(key, distro), this.ports)
+  }
+
+  /** A true result means the host's ready event may have arrived during a hold. */
+  async hostAddedByUser(distro: string): Promise<boolean> {
     await this.load()
     const key = wslMoveJournalKey(distro)
+    const held = this.sidecar.holdsAutomaticSteps(key)
     const take = (record: WslMoveOrchestratorRecord) =>
       applyWslMoveHostAddedByUser(record, this.ports.now())
     this.sidecar.release(key)
     // Kept even with no record yet, so a decline in a file read later is taken back too.
     this.sidecar.noteWhileUnread(key, take)
     const current = this.records.get(key)
-    if (current) {
-      this.commit(key, 'user', take(current), undefined, take)
+    const next = current && take(current)
+    if (next) {
+      this.commit(key, 'user', next, undefined, take)
       await this.sidecar.flush()
     }
+    return held || next !== current
   }
 
   /**
@@ -236,8 +248,9 @@ export class WslMoveOrchestrator {
     if (this.busy.has(key)) {
       return { record: current }
     }
+    const act = (record: WslMoveOrchestratorRecord) =>
+      applyWslMoveUserAction(record, action, this.ports.now(), this.ports.appVersion)
     if (action !== 'restore') {
-      const act = (record: WslMoveOrchestratorRecord) => this.userActionRecord(record, action)
       this.commit(key, 'user', act(current), undefined, act)
       await this.sidecar.flush()
       if (action !== 'not-now') {
@@ -256,19 +269,12 @@ export class WslMoveOrchestrator {
       options.unsavedWorkspaceIds ?? []
     ).finally(() => this.busy.delete(key))
     if (release.released) {
-      this.commit(key, 'user', this.userActionRecord(current, action))
+      this.commit(key, 'user', act(current))
       await this.sidecar.flush()
     }
     // A wake that came in during the release runs now, as after any step, without holding the reply.
     void this.replayQueued(key)
     return { record: this.recordFor(key, distro), release }
-  }
-
-  private userActionRecord(
-    record: WslMoveOrchestratorRecord,
-    action: WslMoveOrchestratorUserAction
-  ): WslMoveOrchestratorRecord {
-    return applyWslMoveUserAction(record, action, this.ports.now(), this.ports.appVersion)
   }
 
   dispose(): void {
@@ -287,21 +293,13 @@ export class WslMoveOrchestrator {
     )
   }
 
-  /**
-   * True when the record changed under an await (the user released the move, or chose Not now):
-   * the step's view is stale and must not overwrite the user's choice.
-   */
-  private changedUnder(key: string, seen: WslMoveOrchestratorRecord): boolean {
-    const current = this.records.get(key)
-    return current !== undefined && current !== seen
-  }
-
   private step(key: string, distro: string, trigger: WslMoveOrchestratorTrigger): Promise<void> {
     return runWslMoveOrchestratorStep(
       {
         ports: this.ports,
         record: this.recordFor(key, distro),
-        changedUnder: (seen) => this.changedUnder(key, seen),
+        // An in-flight step must respect a release or a Not now choice made while it waited.
+        changedUnder: (seen) => this.records.has(key) && this.records.get(key) !== seen,
         commit: (next, cause) => this.commit(key, trigger, next, cause)
       },
       distro,

@@ -127,6 +127,12 @@ function createDesktopMoves(runtime: MioRuntimeService, store: Store, hosts: Wsl
     recovery,
     acceptsMoves,
     autoMovesEnabled: automatic,
+    async hostAddedByUser(distro: string) {
+      const released = await orchestrator.hostAddedByUser(distro)
+      if (released && ports.isHostReady(distro)) {
+        trigger(distro, 'connect')
+      }
+    },
     preview: (request: WslMoveRequest) =>
       runAsWslBridgeMove(request.distro, () => previewWslMove(driver('user'), request)),
     start,

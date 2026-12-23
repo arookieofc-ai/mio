@@ -73,7 +73,14 @@ export const WSL_HOST_METHODS = [
     name: 'wslHosts.listDistros',
     permission: 'host-admin',
     params: null,
-    handler: (_, context) => service(context).listDistros()
+    handler: async (_, context) => {
+      const distros = await service(context).listDistros()
+      const moves = desktopWslMoves(context.runtime)
+      return distros.map((distro) => ({
+        ...distro,
+        autoMoveAfterAdd: moves?.orchestrator.canAutoMoveAfterAdd(distro.name) ?? false
+      }))
+    }
   }),
   defineMethod({
     name: 'wslHosts.add',
@@ -82,7 +89,7 @@ export const WSL_HOST_METHODS = [
     handler: async (params, context) => {
       const result = await service(context).add(params)
       if (result.ok) {
-        await desktopWslMoves(context.runtime)?.orchestrator.hostAddedByUser(params.distro)
+        await desktopWslMoves(context.runtime)?.hostAddedByUser(params.distro)
       }
       return result
     }

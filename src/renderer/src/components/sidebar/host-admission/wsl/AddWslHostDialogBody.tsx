@@ -25,7 +25,7 @@ export function AddWslHostDialogBody({
   onCancel: () => void
 }): React.JSX.Element {
   const serverFilesMissing = useWslHostServerFilesMissing()
-  const autoMoves = useAppStore((s) => s.wslAutoMovesBridgeProjects && !s.wslBridgeOffline)
+  const autoMoves = useAppStore((s) => s.wslAutoMovesBridgeProjects)
   // Missing server files prevent adding any distro, so avoid listing through wsl.exe.
   const list = useWslDistroList(!serverFilesMissing)
   const distros = list.distros
@@ -35,11 +35,10 @@ export function AddWslHostDialogBody({
   const [wait, setWait] = useState<string | null>(null)
   // Keep an addable pick or the sole addable distro; never silently choose among several.
   const addable = distros.filter(canAddWslDistro)
-  const selectedDistro = addable.some((distro) => distro.name === chosenDistro)
-    ? chosenDistro
-    : addable.length === 1
-      ? addable[0].name
-      : ''
+  const selected =
+    addable.find((distro) => distro.name === chosenDistro) ??
+    (addable.length === 1 ? addable[0] : undefined)
+  const selectedDistro = selected?.name ?? ''
 
   // Main names what a long Add waits for (e.g. another install's lock) instead of a bare spinner.
   // Every window hears every Add's progress; only this dialog's distro may change its text.
@@ -55,8 +54,7 @@ export function AddWslHostDialogBody({
   }, [adding, addingDistro])
 
   const add = async (): Promise<void> => {
-    const selected = distros.find((distro) => distro.name === selectedDistro)
-    if (!selected || !canAddWslDistro(selected)) {
+    if (!selected) {
       return
     }
     setError(null)
@@ -94,7 +92,7 @@ export function AddWslHostDialogBody({
       adding={adding}
       addingDetail={adding ? wait : null}
       serverFilesMissing={serverFilesMissing}
-      autoMoves={autoMoves}
+      autoMoves={autoMoves && selected?.autoMoveAfterAdd === true}
       onSelectDistro={(name) => {
         setChosenDistro(name)
         setError(null)
