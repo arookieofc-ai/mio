@@ -1,6 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { linearIssueReadFailureMessage } from '../../../../src/shared/secure-storage/integration-credential-errors'
-import type { ProviderLoadActionsModel } from './use-mobile-tasks-provider-load-actions'
+import type {
+  ProviderLoadActionsModel,
+  TasksWslWake
+} from './use-mobile-tasks-provider-load-actions'
 import { listTaskSourceRepos } from '../repositories/hosted-repo-selection'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { readTaskListRows } from './task-list-read'
@@ -51,6 +54,8 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
   } = model
   const queryClient = useQueryClient()
   const unsettledLoadRef = useRef(0)
+  // Tracks an in-flight user wake so a repo-list refresh in the same Refresh does not downgrade it to passive.
+  const activeWakeRef = useRef<{ generation: number; wake: TasksWslWake } | null>(null)
   const { begin, shown, settle, rememberPageCount, cancelRead, revalidating, rowsReadAt } =
     useTaskListCache(model)
   // By content, so re-picking the same repos (a new Set) does not re-read.
@@ -73,13 +78,23 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
           selectedLinearWorkspaceId
         ],
         () =>
-          async (options: { silent?: boolean } = {}): Promise<void> => {
+          async (
+            options: {
+              silent?: boolean
+              wakeWslDistro?: TasksWslWake
+              preservePendingWake?: boolean
+            } = {}
+          ): Promise<void> => {
             if (!client || connState !== 'connected' || !tasksSupported || !taskStateHydrated) {
               return
             }
             const generation = loadGenerationRef.current + 1
             loadGenerationRef.current = generation
             unsettledLoadRef.current = generation
+            const wakeWslDistro =
+              options.wakeWslDistro ??
+              (options.preservePendingWake ? activeWakeRef.current?.wake : undefined)
+            activeWakeRef.current = wakeWslDistro ? { generation, wake: wakeWslDistro } : null
             const requestClient = client
             const isCurrent = () =>
               loadGenerationRef.current === generation && clientRef.current === requestClient
@@ -116,7 +131,16 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
                 queryClient,
                 { hostId, client: requestClient },
                 params,
-                (signal) => readTaskListRows({ ...model, client: requestClient, repos }, signal)
+                (signal) =>
+                  readTaskListRows(
+                    {
+                      ...model,
+                      client: requestClient,
+                      repos,
+                      ...(wakeWslDistro ? { wakeWslDistro } : {})
+                    },
+                    signal
+                  )
               )
               if (!isCurrent()) {
                 return
@@ -130,7 +154,12 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
                 setGithubSourceFallbacks(snapshot.github.sourceFallbacks)
                 setGithubPages([snapshot.items])
                 if (effectiveRepoIds.size > 0) {
-                  void countGitHubItemPages(requestClient, repos, isCurrent).then((totalPages) => {
+                  void countGitHubItemPages(
+                    requestClient,
+                    repos,
+                    isCurrent,
+                    wakeWslDistro ? { wakeWslDistro } : undefined
+                  ).then((totalPages) => {
                     if (isCurrent()) {
                       setGithubCountedTotalPages(totalPages)
                       rememberPageCount(listKey, totalPages)
@@ -155,6 +184,9 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
                     : 'Failed to load tasks'
               )
             } finally {
+              if (activeWakeRef.current?.generation === generation) {
+                activeWakeRef.current = null
+              }
               if (unsettledLoadRef.current === generation) {
                 unsettledLoadRef.current = 0
               }
@@ -223,6 +255,7 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
   useEffect(
     () => () => {
       loadGenerationRef.current += 1
+      activeWakeRef.current = null
       cancelRead()
       if (unsettledLoadRef.current !== 0) {
         unsettledLoadRef.current = 0
@@ -246,7 +279,7 @@ export function useMobileTasksTaskListLoading(model: ProviderLoadActionsModel) {
       connState === 'connected' &&
       taskStateHydrated
     ) {
-      void loadTasks({ silent: true })
+      void loadTasks({ silent: true, preservePendingWake: true })
     }
   }, [serverRepoList, loadTasks, effectiveRepoIds.size, provider, connState, taskStateHydrated])
   return { ...model, loadTasks, captureTaskListRefresh, revalidating, rowsReadAt }

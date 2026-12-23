@@ -51,6 +51,8 @@ import {
   MIOD_PARCEL_WATCHER_NATIVE,
   MIOD_PROVIDER_EXEC_FILENAME,
   MIOD_PROVIDER_EXEC_SLOT_FILE,
+  MIOD_PROCESS_QUERY_FILENAME,
+  MIOD_PROCESS_QUERY_SLOT_FILE,
   MIOD_WORKTREE_COW_CLONE_FILENAME,
   MIOD_WORKTREE_COW_CLONE_SLOT_FILE,
   MIOD_SERVER_TARGET_FILENAME,
@@ -155,7 +157,10 @@ function stagePrebuildSlot(target) {
     ? []
     : [
         [MIOD_PROVIDER_EXEC_SLOT_FILE, MIOD_PROVIDER_EXEC_FILENAME],
-        [MIOD_WORKTREE_COW_CLONE_SLOT_FILE, MIOD_WORKTREE_COW_CLONE_FILENAME]
+        [MIOD_WORKTREE_COW_CLONE_SLOT_FILE, MIOD_WORKTREE_COW_CLONE_FILENAME],
+        ...(targetPlatform === 'darwin'
+          ? [[MIOD_PROCESS_QUERY_SLOT_FILE, MIOD_PROCESS_QUERY_FILENAME]]
+          : [])
       ]
   const expectedSlotFiles = posixExecutables.map(([slotFile]) => slotFile)
   if (slotFiles.join('\0') !== [...expected, ...expectedSlotFiles].sort().join('\0')) {

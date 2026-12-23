@@ -1,6 +1,7 @@
 // Bot items: what a bot is doing for its owner and what it needs from them. One list per host; each
 // item belongs to one bot and one of its chats. The host's store is the truth; this is the wire shape.
 import type { BotItemDecision } from './bot-item-ask'
+import type { BotItemDescriptionFields } from './bot-item-description-snippet'
 
 /** Waiting: its work waits on something outside the bot and its owner; Needs you waits on the owner. */
 export const BOT_ITEM_STATUSES = [
@@ -227,12 +228,11 @@ export type BotItemEvent = {
   at: number
 }
 
-export type BotItem = {
+export type BotItem = BotItemDescriptionFields & {
   uid: string
   number: number
   owner: { botId: string; name: string | null }
   title: string
-  description: string | null
   doneMeans: string | null
   status: BotItemStatus
   /** `gone`: the host read its chats and this one's record is deleted, so its comments take no attachments. */
@@ -240,7 +240,14 @@ export type BotItem = {
   madeBy: { botId: string; name: string | null; chatId: string } | null
   /** Needs you: the agent's comment asking the owner. `gist`: its body's first line; `decisions`: its
    *  question lines (`--ask`) and their quick replies (`--option`). */
-  question: { eventId: string; text: string; gist?: string; decisions?: BotItemDecision[] } | null
+  question: {
+    eventId: string
+    text: string
+    gist?: string
+    decisions?: BotItemDecision[]
+    /** Multi-question ask where an earlier comment already answered at least one line. */
+    partiallyAnswered?: true
+  } | null
   /** The ask waiting on the owner, which can be older than `question` when a later question left it
    *  open, and can outlast the Needs you another ask's answer ended; the item's view reads back to it.
    *  Absent from older hosts and from lists. */

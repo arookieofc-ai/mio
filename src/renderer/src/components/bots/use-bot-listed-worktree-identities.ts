@@ -1,8 +1,8 @@
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useMemo } from 'react'
-import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
+import { useBots } from '@/lib/bot-catalog'
 import { readBots } from '@/lib/bot-catalog-snapshot'
-import { selectBotsEnabled } from '@/lib/bot-feature-policy'
+import { selectBotsListed } from '@/components/sidebar/sidebar-section-visibility'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -34,7 +34,7 @@ export function readBotListedWorktreeIdentities(
   state: AppState,
   statuses: RuntimeStatuses
 ): ReadonlySet<string> {
-  const bots = state.hideBotCreatedWorkspaces && selectBotsEnabled(state) ? readBots() : []
+  const bots = state.hideBotCreatedWorkspaces && selectBotsListed(state) ? readBots() : []
   if (bots.length === 0) {
     return NONE
   }
@@ -48,7 +48,7 @@ export function readBotListedWorktreeIdentities(
 /** The worktrees to leave out of their project list while Hide bot workspaces is on and the Bots section shows them. */
 export function useBotListedWorktreeIdentities(): ReadonlySet<string> {
   const hideBotCreated = useAppStore((s) => s.hideBotCreatedWorkspaces)
-  const botsEnabled = useBotsEnabled()
+  const botsEnabled = useAppStore(selectBotsListed)
   const bots = useBots(hideBotCreated && botsEnabled)
   const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
   // With no bot to list, Projects skip the sidebar-wide children projection.

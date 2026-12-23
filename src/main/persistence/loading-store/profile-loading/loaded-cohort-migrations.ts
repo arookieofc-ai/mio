@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/feature-education/chat-ui-launch-tip-audience'
 import { carriedChatUiLaunchSettings } from '../../../../shared/native-chat/settings/native-chat-providers'
 import { savedChatUiWithTerminalDefaultView } from '../../applying-settings/terminal-settings-migrations'
+import { withSidebarSectionsIntro } from './new-profile-cohort-seeds'
 
 import type { StoreRuntimeState } from '../store-runtime-state'
 
@@ -18,6 +19,7 @@ export class LoadedCohortMigrationOperations {
   /** Freezes each rollout's new-or-existing cohort on first load, before a save makes a fresh install look existing. */
   migrateCohortSeeds(state: PersistedState, fileExistedOnLoad: boolean): PersistedState {
     const existingProfile = fileExistedOnLoad && !isTelemetryOnlyProfile(state)
+    state = withSidebarSectionsIntro(state, existingProfile, this.runtime)
     for (const key of [
       'tabSwitchKeybindingSeed',
       'searchKeybindingSeed',

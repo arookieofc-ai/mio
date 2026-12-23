@@ -21,6 +21,8 @@ export type RemoveManagedWorktreeOptions = {
   runHooks?: boolean
   /** Waives proof that every PTY stopped (#11960). Set by explicit Force Delete only. */
   allowUnverifiedPtyStop?: boolean
+  /** Waives dirty/unpushed submodule refusal. Never implied by `force` or `allowUnverifiedPtyStop`; explicit submodule confirmation only. */
+  discardSubmoduleWork?: boolean
   /** Waives a FAILED archive hook (#19334). Never implied by `force`, never by `runHooks`. */
   allowFailedArchiveHook?: boolean
   hostId?: string
@@ -38,6 +40,7 @@ export function getRuntimeWorktreeRemovalOptionsKey(
     | 'force'
     | 'runHooks'
     | 'allowUnverifiedPtyStop'
+    | 'discardSubmoduleWork'
     | 'allowFailedArchiveHook'
     | 'deleteBranch'
     | 'archive'
@@ -48,6 +51,8 @@ export function getRuntimeWorktreeRemovalOptionsKey(
   const ptyKey = options.allowUnverifiedPtyStop ? 'allow-unverified-pty' : 'require-pty-stop'
   // Archive-waiver retries must not inherit an in-flight attempt's hook refusal.
   const archiveKey = options.allowFailedArchiveHook ? 'allow-failed-archive' : 'require-archive'
+  // A submodule-work waiver must not join a refusal that never granted it.
+  const submoduleKey = options.discardSubmoduleWork ? 'discard-submodule' : 'keep-submodule'
   const hooksKey = options.runHooks ? 'run-hooks' : 'skip-hooks'
   const branchKey =
     options.deleteBranch === undefined
@@ -57,7 +62,7 @@ export function getRuntimeWorktreeRemovalOptionsKey(
         : 'keep-branch'
   // A removal a terminal can still veto must not answer one that cannot.
   const vetoKey = options.beforePtyStop ? ':idle-veto' : ''
-  const removalKey = `${options.force ? 'force' : 'normal'}:${hooksKey}:${ptyKey}:${archiveKey}:${branchKey}${vetoKey}`
+  const removalKey = `${options.force ? 'force' : 'normal'}:${hooksKey}:${ptyKey}:${archiveKey}:${submoduleKey}:${branchKey}${vetoKey}`
   // An archive keeps the metadata a plain delete purges; they must never share one reply.
   return options.archive ? `archive:${removalKey}` : removalKey
 }

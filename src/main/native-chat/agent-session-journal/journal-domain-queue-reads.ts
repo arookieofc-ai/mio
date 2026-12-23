@@ -137,16 +137,18 @@ export function readJournalDomainQueuePauses(
   db: Database.Database,
   target: Target,
   reopenFloor: JournalReopenFloor | null,
-  rows = readJournalDomainLiveQueueRows(db, target)
+  rows = readJournalDomainLiveQueueRows(db, target),
+  releasedMailTurn?: string
 ): DerivedQueuePause[] {
-  return deriveQueuePauses(readQueuePauseFacts(db, target, reopenFloor, rows))
+  return deriveQueuePauses(readQueuePauseFacts(db, target, reopenFloor, rows, releasedMailTurn))
 }
 
 function readQueuePauseFacts(
   db: Database.Database,
   target: Target,
   reopenFloor: JournalReopenFloor | null,
-  rows = readJournalDomainLiveQueueRows(db, target)
+  rows = readJournalDomainLiveQueueRows(db, target),
+  releasedMailTurn?: string
 ): QueuePauseFacts & { cards: QueuedMessageRow[] } {
   const cards = rows
     .map(({ card }) => card)
@@ -155,7 +157,8 @@ function readQueuePauseFacts(
     db,
     target,
     reopenFloor,
-    cards.map((card) => card.messageId)
+    cards.map((card) => card.messageId),
+    releasedMailTurn
   )
   const { cleared } = context.marks
   return {

@@ -1,6 +1,9 @@
 import { readForkMarker, withForkMarker } from '../publication/history/agent-session-fork-marker'
-import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { launchAccountFencedError } from '../providers/structured-agent-session-adapter-errors'
+import type { TargetAccount } from '../../../runtime/agent-session/launch/structured-agent-account-route'
+import { provenAccountId } from '../../../runtime/agent-session/records/agent-session-account-move'
 import {
+  attachFlowUnsupported,
   settlePostAcquisitionAttachFailure,
   settleUnsupportedReservation
 } from './structured-agent-session-attach-failure'
@@ -17,7 +20,6 @@ import type {
 } from '../../../../shared/agent-session/agent-session-wire'
 import { agentSessionLeaseAdmitsWriter } from '../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
-import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
   admitAttachOrRefuse,
@@ -29,10 +31,7 @@ import {
   type AttachedJournal
 } from './structured-agent-session-attach'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
-import {
-  adapterSupportsCreateIfDeclared,
-  hostCanStartRecord
-} from '../providers/structured-agent-session-provider-support'
+import { attachFlowHostSupports } from '../providers/structured-agent-session-provider-support'
 import type { StructuredAgentRegistry } from '../providers/structured-agent-registry'
 import type { StructuredAgentSessionEventSink } from '../journal-ingress/structured-agent-session-event-sink'
 import { resolveAgentSessionReplayOutcome } from '../operations/structured-agent-session-replay-outcome'
@@ -76,11 +75,14 @@ export type AttachFlowInput = {
   /** Transient catalog used to validate new-chat choices. */
   models?: Parameters<typeof reserveRequestFor>[0]['models']
   startupAttemptId?: string
+  targetAccount?: TargetAccount
   /** Mint before acquisition so spawn callbacks identify the same registered attempt. */
   onStartupAttempt?: (
     attempt: StructuredAgentSessionStartupAttempt
   ) => StructuredAgentSessionStartupProgress
   startupOptions?: Readonly<Record<string, string>>
+  /** A replayed start stays on the account its first, unspawned attempt would have used. */
+  accountFence?: AgentSessionRecord['accountHome']
   launchPermissionMode?: (
     record: AgentSessionRecord
   ) => Promise<AgentChatPermissionChoice | undefined>
@@ -90,7 +92,7 @@ export type AttachFlowInput = {
     acquisitionGeneration: string | null,
     owner: AttachedOwner,
     /** The account the spawned child launched under, as far as its adapter reports one. */
-    launched: { accountHome?: AgentSessionAccountHome; accountKey?: string }
+    launched: { accountHome?: AgentSessionRecord['accountHome']; accountKey?: string }
   ) => Promise<void> | void
   /** Wait outside commits for sink drains/provider reads. */
   beforePublish?: (owner: AttachedOwner) => Promise<void>
@@ -115,28 +117,14 @@ export async function performAttach(
   input: AttachFlowInput
 ): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
   const { params, store } = input
-  const unsupported = (): AgentSessionMutationResult<AgentSessionAttachResult> => ({
-    ok: false,
-    refusal: refuse(
-      'structured_agent_session_unsupported',
-      { reason: 'hostUnsupported' },
-      'This execution host cannot create the requested structured agent session.'
-    )
-  })
   const sessionId = params.envelope.sessionId
   const admitted = admitAttachOrRefuse(params)
   if (!admitted.ok) {
     return admitted
   }
-  // All starts validate agent storage identity; unsupported records remain readable.
-  const supported = (record: AgentSessionRecord | null) =>
-    record === null
-      ? input.agents.definition(params.agent) !== null &&
-        adapterSupportsCreateIfDeclared(input.adapter, params.location, params.agent)
-      : hostCanStartRecord(input, record)
   // Ensure/recovery bypass create intent, so recheck before effects.
-  if (!supported(store.getRecord(sessionId))) {
-    return unsupported()
+  if (!attachFlowHostSupports(input, params, store.getRecord(sessionId))) {
+    return attachFlowUnsupported()
   }
 
   const lock = input.lock ?? heldStructuredAgentSessionAttachLock(input.acquireSignal)
@@ -154,7 +142,7 @@ export async function performAttach(
   ): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
     let record: AgentSessionRecord
     let acquisitionGeneration: string | null = null
-    let launched: { accountHome?: AgentSessionAccountHome; accountKey?: string } = {}
+    let launched: { accountHome?: AgentSessionRecord['accountHome']; accountKey?: string } = {}
     let owner: AttachedOwner = 'kept'
     let reservedRecord: AgentSessionRecord | null = null
     let unsupportedReservationSettlementAttempted = false
@@ -177,9 +165,14 @@ export async function performAttach(
       )
       record = reserved.record
       replayed = reserved.disposition === 'replayed'
+      const namedAttempt = input.targetAccount !== undefined || params.account !== undefined
+      const fenced = namedAttempt || input.accountFence
+      if (fenced && (replayed || reserved.disposition === 'retry-reservation')) {
+        throw launchAccountFencedError()
+      }
       // Recheck support after reservation; settle pending reservations invalidated by drift.
       reservedRecord = record
-      if (!supported(record)) {
+      if (!attachFlowHostSupports(input, params, record)) {
         if (
           record.lease.claimStatus === 'reserved' &&
           record.lease.handoffStage === 'new-owner-proving' &&
@@ -188,7 +181,7 @@ export async function performAttach(
           unsupportedReservationSettlementAttempted = true
           await settleUnsupportedReservation(input, record)
         }
-        return unsupported()
+        return attachFlowUnsupported()
       }
       if (
         replayed &&
@@ -205,7 +198,11 @@ export async function performAttach(
         }
       }
       if (agentSessionLeaseAdmitsWriter(record.lease)) {
-        // Keep the existing live owner.
+        // A kept child already runs on its account: an attempt naming another is not honored.
+        const attemptId = (params.account ?? input.targetAccount)?.accountId
+        if (attemptId !== undefined && provenAccountId(record) !== attemptId) {
+          throw launchAccountFencedError()
+        }
       } else if (replayed && reserved.operationRow.outcome.status === 'succeeded') {
         // Successful creates replay at rest after their child ends; next send starts another.
         owner = 'none'

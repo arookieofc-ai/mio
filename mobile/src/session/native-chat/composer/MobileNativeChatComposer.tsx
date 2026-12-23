@@ -125,7 +125,6 @@ export function MobileNativeChatComposer({
     onAttachPastedText: hidden.stripping(structured?.onAttachPastedText)
   })
   // Only a structured chat's sends reach the host's mention context, as on the desktop.
-  const mentionBots = useMobileNativeChatMentionBots(!roomMentions && structured !== null)
   const goal = useMobileNativeChatComposerGoalMode(structured, !!editSession, sendSurfaceId)
   const mio = useMobileNativeChatMioCommands({
     structured,
@@ -168,7 +167,7 @@ export function MobileNativeChatComposer({
     onPickInteractionMode: (mode) => sessionOptions?.controller.setOption('interactionMode', mode),
     filePaths,
     roomMentions,
-    mentionBots,
+    mentionBots: useMobileNativeChatMentionBots(!roomMentions && structured !== null),
     onNeedFiles,
     fileReference,
     skillDiscovery,
@@ -366,6 +365,7 @@ export function MobileNativeChatComposer({
                     focused={focused}
                     fieldRef={fieldRef}
                     goalChip={goal.chip}
+                    accountPicker={editSession ? null : structured?.accountPicker}
                   />
                 )}
               </MobileNativeChatDictationLeading>

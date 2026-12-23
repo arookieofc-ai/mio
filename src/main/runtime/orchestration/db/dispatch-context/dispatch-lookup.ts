@@ -53,7 +53,6 @@ export function getActiveDispatchForTerminal(
 }
 
 /** Cache emptiness to skip per-terminal queries; inserts set true and resets invalidate it. */
-
 export function hasAnyDispatchContexts(this: OrchestrationDb): boolean {
   if (this.hasAnyDispatchContextsCache === undefined) {
     const row = this.db.prepare('SELECT 1 FROM dispatch_contexts LIMIT 1').get()
@@ -157,6 +156,14 @@ export function findActiveDispatchForAssignee(
   return findDispatchForAssignee(this, 'active', assigneeHandle, assigneePaneKey)
 }
 
+/** A pane's newest active Dispatch, for a pane whose terminal has no handle issued yet. */
+export function getActiveDispatchForPane(
+  this: OrchestrationDb,
+  paneKey: string
+): DispatchContextRow | undefined {
+  return findDispatchForAssignee(this, 'active', null, paneKey)
+}
+
 /** The newest Dispatch, settled or not; with a pane, also after the handle was reminted. */
 export function getLatestDispatchForTerminal(
   this: OrchestrationDb,
@@ -169,14 +176,14 @@ export function getLatestDispatchForTerminal(
 function findDispatchForAssignee(
   db: OrchestrationDb,
   kind: keyof typeof ASSIGNEE_SQL,
-  handle: string,
+  handle: string | null,
   paneKey: string | undefined
 ): DispatchContextRow | undefined {
   const sql = ASSIGNEE_SQL[kind]
   const read = (statement: string, value: string) =>
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each statement selects the schema-pinned Dispatch projection.
     db.db.prepare(statement).get(value) as DispatchContextRow | undefined
-  const byHandle = read(sql.byHandle, handle)
+  const byHandle = handle === null ? undefined : read(sql.byHandle, handle)
   if (byHandle || !paneKey) {
     return byHandle
   }
@@ -202,6 +209,7 @@ export function hasOpenHelperDispatch(this: OrchestrationDb, dispatchId: string)
 const dispatchLookupMethods = {
   hasRecordedStructuredWorkerSession,
   getActiveDispatchForTerminal,
+  getActiveDispatchForPane,
   hasAnyDispatchContexts,
   getActiveDispatchForIdentity,
   getActiveDispatchMailboxOwners,

@@ -36,6 +36,10 @@ export class WslBridgePtyPresence {
     }
   }
 
+  has(ptyId: string): boolean {
+    return this.distroByPty.has(ptyId)
+  }
+
   count(distro: string): number {
     const key = wslHookRelayStateKey(distro)
     let live = 0

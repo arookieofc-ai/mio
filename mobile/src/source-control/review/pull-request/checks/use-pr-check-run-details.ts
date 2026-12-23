@@ -31,14 +31,18 @@ export function usePrCheckRunDetails({
   // Read through a ref so the fetch starts here, not inside a state updater React may replay.
   const checkDetailsRef = useLatestLayoutRefAlways(checkDetails)
   const ensureCheckDetail = useCallback(
-    (check: PRCheckDetail) => {
+    (check: PRCheckDetail, options?: { wakeWslDistro?: boolean }) => {
       const key = prCheckKey(check)
       const existing = checkDetailsRef.current[key]
-      // A failed read is retried on the next open; only loaded and in-flight reads are kept.
-      if ((existing && existing.status !== 'error') || !client) {
+      const wakeWslDistro = options?.wakeWslDistro === true
+      if (
+        !client ||
+        existing?.status === 'loaded' ||
+        (existing?.status === 'loading' && (existing.wakeWslDistro || !wakeWslDistro))
+      ) {
         return
       }
-      const loading: DetailEntry = { status: 'loading' }
+      const loading: DetailEntry = { status: 'loading', wakeWslDistro }
       checkDetailsRef.current = { ...checkDetailsRef.current, [key]: loading }
       setDetailsState((prev) => ({
         owner: detailsOwner,
@@ -49,7 +53,8 @@ export function usePrCheckRunDetails({
         workflowRunId: check.workflowRunId,
         checkName: check.name,
         url: check.url,
-        prRepo
+        prRepo,
+        wakeWslDistro
       })
         .then((outcome): DetailEntry =>
           outcome.ok
@@ -59,7 +64,7 @@ export function usePrCheckRunDetails({
         .catch((err: unknown): DetailEntry => ({ status: 'error', message: String(err) }))
         .then((entry) =>
           setDetailsState((current) =>
-            current.owner === detailsOwner
+            current.owner === detailsOwner && current.entries[key] === loading
               ? { owner: detailsOwner, entries: { ...current.entries, [key]: entry } }
               : current
           )

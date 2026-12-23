@@ -35,7 +35,15 @@ export default function AccountSwitchPromptDialog({
   const [ticked, setTicked] = useState<ReadonlySet<string>>(
     () => new Set(onAccount.map((session) => session.ptyId))
   )
-  const listedCount = onAccount.length + elsewhere.length + cantMove.length
+  const [continuations, setContinuations] = useState<ReadonlySet<string>>(
+    () =>
+      new Set((prompt.continuations ?? []).filter((chat) => chat.eligible).map((chat) => chat.id))
+  )
+  const chatsToContinue = (prompt.continuations ?? []).filter(
+    (chat) => chat.eligible && continuations.has(chat.id)
+  )
+  const listedCount =
+    onAccount.length + elsewhere.length + cantMove.length + (prompt.continuations?.length ?? 0)
   const chosen = [...onAccount, ...elsewhere]
     .map((session) => session.ptyId)
     .filter((ptyId) => ticked.has(ptyId))
@@ -50,14 +58,30 @@ export default function AccountSwitchPromptDialog({
       return next
     })
   }
+  const continuationCount = prompt.continuations?.filter((chat) => chat.eligible).length ?? 0
+  const sessionsBody = copy.body({
+    count: onAccount.length,
+    fresh: onAccount.filter((session) => session.reason).length,
+    previous: prompt.previousAccountLabel,
+    next: prompt.nextAccountLabel
+  })
+  const continuationBody =
+    continuationCount > 0
+      ? t(
+          'accounts.claude.switchSessions.continuationsBody',
+          '{{count}} chats reached a usage limit. Continue them on {{next}}?',
+          {
+            count: continuationCount,
+            next: prompt.nextAccountLabel,
+            defaultValue_one: '{{count}} chat reached a usage limit. Continue it on {{next}}?'
+          }
+        )
+      : ''
   const description = prompt.review
     ? copy.reviewBody(elsewhere.length + cantMove.length, prompt.nextAccountLabel)
-    : copy.body({
-        count: onAccount.length,
-        fresh: onAccount.filter((session) => session.reason).length,
-        previous: prompt.previousAccountLabel,
-        next: prompt.nextAccountLabel
-      })
+    : [onAccount.length > 0 || !continuationBody ? sessionsBody : '', continuationBody]
+        .filter(Boolean)
+        .join(' ')
   return (
     <Dialog
       open
@@ -81,17 +105,56 @@ export default function AccountSwitchPromptDialog({
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {(listedCount > 1 || prompt.review) && (
-          <AccountSwitchSessionTree
-            copy={copy}
-            sessions={prompt.sessions}
-            previousAccountLabel={prompt.previousAccountLabel}
-            selected={ticked}
-            onToggle={toggle}
-          />
+        {(listedCount > 1 || prompt.review || (prompt.continuations?.length ?? 0) > 0) && (
+          <>
+            {(onAccount.length > 0 || elsewhere.length > 0 || cantMove.length > 0) && (
+              <AccountSwitchSessionTree
+                copy={copy}
+                sessions={prompt.sessions}
+                previousAccountLabel={prompt.previousAccountLabel}
+                selected={ticked}
+                onToggle={toggle}
+              />
+            )}
+            {prompt.continuations && prompt.continuations.length > 0 && (
+              <div className="space-y-1.5">
+                {prompt.continuations.map((chat) => (
+                  <label
+                    key={chat.id}
+                    className="flex min-w-0 items-start gap-2.5 rounded-md border border-border/70 px-2.5 py-2"
+                  >
+                    <Checkbox
+                      disabled={!chat.eligible}
+                      checked={continuations.has(chat.id)}
+                      onCheckedChange={(checked) =>
+                        setContinuations((current) => {
+                          const next = new Set(current)
+                          if (checked === true) {
+                            next.add(chat.id)
+                          } else {
+                            next.delete(chat.id)
+                          }
+                          return next
+                        })
+                      }
+                      className="mt-0.5"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{chat.title ?? chat.id}</span>
+                      {chat.model && (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {chat.model}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </>
         )}
         {/* Why hidden on review: restarting automatically is already the setting. */}
-        {!prompt.review && (
+        {!prompt.review && !prompt.usageLimit && (
           <label className="flex min-w-0 items-start gap-2.5">
             <Checkbox
               checked={dontAskAgain}
@@ -127,16 +190,28 @@ export default function AccountSwitchPromptDialog({
             type="button"
             size="sm"
             autoFocus
-            disabled={chosen.length === 0}
-            onClick={() => onAnswer('restart', { ptyIds: chosen, dontAskAgain })}
+            disabled={chosen.length === 0 && chatsToContinue.length === 0}
+            onClick={() =>
+              onAnswer('restart', {
+                ptyIds: chosen,
+                dontAskAgain,
+                continuations: chatsToContinue
+              })
+            }
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
-            {chosen.length <= 1
-              ? t('accounts.claude.switchSessions.restartOne', 'Restart session')
-              : t('accounts.claude.switchSessions.restartCount', 'Restart {{count}} sessions', {
-                  count: chosen.length,
-                  defaultValue_one: 'Restart {{count}} session'
-                })}
+            {prompt.continuations
+              ? chatsToContinue.length <= 1
+                ? t('accounts.claude.switchSessions.resumeChats', 'Continue selected chat')
+                : t('accounts.claude.switchSessions.resumeChatsCount', 'Continue {{count}} chats', {
+                    count: chatsToContinue.length
+                  })
+              : chosen.length <= 1
+                ? t('accounts.claude.switchSessions.restartOne', 'Restart session')
+                : t('accounts.claude.switchSessions.restartCount', 'Restart {{count}} sessions', {
+                    count: chosen.length,
+                    defaultValue_one: 'Restart {{count}} session'
+                  })}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -23,6 +23,7 @@ import {
   type BotSlackResult
 } from '../../../src/shared/connector-bot-slack-contract'
 import { CONNECTOR_CLIENT_LIMITS } from '../../../src/shared/connectors/connector-cloud-contract'
+import { CONNECTOR_SOURCE_NAMES } from '../../../src/shared/connectors/external-conversation-link'
 import type { Translate } from '../i18n/mobile-i18n'
 import { hostReadClient } from '../query/host-read-client'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
@@ -278,10 +279,10 @@ export function whoCanAskConnectors({
   }
   // Someone no list shows (their workspace or org left outside Mio) can still be removed.
   const shown = new Set(connectors.flatMap((connector) => connector.listed))
-  for (const kind of ['slack', 'linear', 'github'] as const) {
+  for (const kind of ['slack', 'linear', 'github', 'lark', 'telegram'] as const) {
     const left = botMembersFrom(bot.members, kind).filter((member) => !shown.has(member))
     if (left.length > 0) {
-      const title = BOT_CONNECTOR_NAMES[kind]
+      const title = CONNECTOR_SOURCE_NAMES[kind]
       connectors.push({ ...unreachable(kind, title, left, ''), key: `${kind}:other` })
     }
   }

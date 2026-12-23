@@ -3,10 +3,8 @@ import { WorkspaceCleanupScanParams } from '../../../../../shared/rpc-contract/w
 import { scanWorkspaceCleanup } from '../../../../ipc/workspace-cleanup/workspace-cleanup-scan'
 import { hasTargetedWorkspaceCleanupScan } from '../../../../ipc/workspace-cleanup/workspace-cleanup-scan-targets'
 import { backfillWorkspaceCleanupPRCache } from '../../../../ipc/workspace-cleanup/workspace-cleanup-pr-backfill'
-import {
-  persistWorkspaceCleanupScanResult,
-  readWorkspaceCleanupScanSnapshot
-} from '../../../../workspaces/cleanup/workspace-cleanup-scan-snapshot'
+import { readWorkspaceCleanupScanSnapshot } from '../../../../workspaces/cleanup/workspace-cleanup-scan-snapshot'
+import { persistWorkspaceCleanupScanReply } from '../../../../workspaces/cleanup/workspace-cleanup-scan-reply'
 import { bindStructuredAgentSessionStream } from '../structured-sessions/subscriptions/structured-agent-session-status-stream'
 import { defineMethod, defineStreamingMethod } from '../../core'
 
@@ -74,10 +72,14 @@ export const WORKSPACE_CLEANUP_SCAN_STREAM_METHOD = defineStreamingMethod({
       }
       // Persist only fleet scans: even empty targeted results would wipe the broad snapshot.
       const snapshotDirectory = store.getProfileStorageDirectory?.()
-      if (!targeted && snapshotDirectory) {
-        void persistWorkspaceCleanupScanResult(snapshotDirectory, scanArgs, result)
+      const reply =
+        !targeted && snapshotDirectory
+          ? await persistWorkspaceCleanupScanReply(snapshotDirectory, scanArgs, result)
+          : result
+      if (stream.isClosed()) {
+        return
       }
-      emit({ kind: 'result', result })
+      emit({ kind: 'result', result: reply })
     } catch (error) {
       // Client disconnect or cancel aborted host work; nothing remains to answer.
       if (controller.signal.aborted && stream.isClosed()) {

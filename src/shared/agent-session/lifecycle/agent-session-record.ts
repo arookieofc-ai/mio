@@ -39,6 +39,7 @@ import { isNonNegativeSafeInteger } from '../../remote-runtime/ssh/ssh-retained-
 import {
   isAgentSessionAccountHome,
   isOptionalAgentSessionLaunchedAccount,
+  canonicalAgentSessionAccountId,
   MAX_PATH_LENGTH,
   type AgentSessionAccountHome,
   type AgentSessionLaunchedAccount
@@ -127,6 +128,8 @@ export type AgentSessionRecord = AgentSessionProviderSwitchFields & {
   accountHome: AgentSessionAccountHome
   /** Where the latest proven runtime actually launched; absent before any or from older hosts. */
   launchedAccount?: AgentSessionLaunchedAccount
+  /** Explicit chat preference, independent of proof of the last process's account. */
+  selectedAccountId?: string | null
   /** Where the last run started (in this app or under which daemon start); read through
    *  `agentSessionRunPlacement`, which drops a malformed one. */
   lastRunPlacement?: AgentSessionRunPlacement
@@ -313,6 +316,8 @@ export function isPersistedAgentSessionObservationRecord(
       isStructuredAgentId(record.provider) &&
       isAgentSessionAccountHome(record.accountHome) &&
       isOptionalAgentSessionLaunchedAccount(record.launchedAccount) &&
+      (record.selectedAccountId === undefined ||
+        canonicalAgentSessionAccountId(record.selectedAccountId) !== undefined) &&
       (record.launchDirectory === undefined ||
         isBoundedString(record.launchDirectory, MAX_PATH_LENGTH)) &&
       (record.options === undefined || isAgentSessionOptions(record.options)) &&

@@ -2,6 +2,7 @@
 // the host reads only this verdict, never provider error classes.
 
 import type { SubmissionRejectionFact } from '../../../../shared/agent-session/failures/agent-session-failure'
+import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import {
   isAgentSessionRefusalError,
   isAgentSessionWireRefusalCode
@@ -34,6 +35,9 @@ import {
 /** `safe`: the agent gave no answer before its output ended, or declared its answer temporary. */
 export type AgentSessionStartRetry = 'safe' | 'never'
 
+/** A verdict whose start never reached a provider process, so a send's start may run it once more. */
+export type AgentSessionStartReplayKey = 'codex-relay-no-spawn'
+
 /** An adapter's reading of one error in the chain: the agent's answer, final or declared
  *  temporary; Mio's own record of its transport ending with no answer once output drained; or
  *  an SDK's report of that ending, which tells less than Mio's record of it. */
@@ -47,7 +51,11 @@ export class AgentSessionStartFailure extends Error {
   constructor(
     cause: unknown,
     readonly retry: AgentSessionStartRetry,
-    fact?: SubmissionRejectionFact
+    fact?: SubmissionRejectionFact,
+    /** The single-use replay an adapter allows this verdict; `never` withholds it. */
+    readonly replayOnce?: AgentSessionStartReplayKey,
+    /** The account the refused launch would have used; a replay stays on it. */
+    readonly replayAccount?: AgentSessionAccountHome
   ) {
     super(cause instanceof Error ? cause.message : String(cause), { cause })
     this.name = 'AgentSessionStartFailure'

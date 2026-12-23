@@ -43,10 +43,13 @@ export type StructuredAgentSessionOptimisticMessage = {
   /** Null when this client did not make the send and nothing dates it. */
   queuedAt: number | null
   phase?: 'sending' | 'recorded' | 'unconfirmed'
+  steers?: true
   recordedCursor?: AgentJournalCursor
   /** In-memory placement captured at Send, independent of any acknowledgement. */
   afterSequence?: number
   options?: Readonly<Record<string, string>>
+  /** Captured chat account selection for this send; never rendered in the transcript. */
+  account?: { accountId: string | null }
   /** Sent while the chat read Stopping: drawn after the turn being stopped. */
   sentWhileStopping?: true
 }

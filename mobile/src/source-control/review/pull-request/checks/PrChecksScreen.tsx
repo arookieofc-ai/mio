@@ -70,7 +70,7 @@ export function PrChecksScreen({ tab, onBack, bottomInset = 0 }: ScreenProps) {
     [checks]
   )
   useEffect(() => {
-    initialDetails.forEach(ensure)
+    initialDetails.forEach((check) => ensure(check))
   }, [ensure, initialDetails])
 
   const fixChecks = (target: PRCheckDetail[]) => {
@@ -130,7 +130,8 @@ export function PrChecksScreen({ tab, onBack, bottomInset = 0 }: ScreenProps) {
                     <PrCheckFailureRow
                       key={prCheckKey(check)}
                       initiallyOpen={initialDetails.has(prCheckKey(check))}
-                      onOpen={() => ensure(check)}
+                      // Expanding a row or viewing its log is the user's act; auto-prefetch above stays passive.
+                      onOpen={() => ensure(check, { wakeWslDistro: true })}
                       check={check}
                       entry={cache[prCheckKey(check)]}
                       actionable={isBrokenCheck(check)}

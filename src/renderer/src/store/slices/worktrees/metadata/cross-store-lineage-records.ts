@@ -15,7 +15,9 @@ export type CrossStoreLineageInputs = Pick<
   | 'ownLineageInstallationId'
   | 'removedRuntimeEnvironmentIds'
 > &
-  Partial<Pick<AppState, 'workspaceLineageByChildKey' | 'folderWorkspaces'>>
+  Partial<
+    Pick<AppState, 'workspaceLineageByChildKey' | 'folderWorkspaces' | 'pendingSidebarParents'>
+  >
 
 type LineageRow = WorktreeWithInlineLineage & { workspaceLineage?: unknown }
 

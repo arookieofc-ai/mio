@@ -21,6 +21,7 @@ import {
 } from '../acquisition/structured-agent-session-attach'
 import { deliverPendingPullRequestEvents } from '../../../github/pr-watch/pr-event-delivery'
 import type { AgentSessionRecordStore } from '../../../runtime/agent-session/records/agent-session-record-store'
+import { declaredSessionAccountId } from '../../../runtime/agent-session/records/agent-session-account-move'
 import '../termination/structured-agent-session-dead-generation-settlement'
 import { settleStaleStructuredAgentSessionState } from '../termination/structured-agent-session-stale-state-settlement'
 import { structuredAgentSessionFailureWordsContext } from '../operations/structured-agent-session-send-preparation'
@@ -222,12 +223,23 @@ async function settleGoneGeneration(
 }
 
 export function attachParamsForRecord(
-  record: Pick<AgentSessionConversationView, 'sessionId' | 'location' | 'provider' | 'accountHome'>,
+  record: Pick<
+    AgentSessionConversationView,
+    | 'sessionId'
+    | 'location'
+    | 'provider'
+    | 'accountHome'
+    | 'launchedAccount'
+    | 'providerSwitchedAtFence'
+    | 'pendingAccountMove'
+    | 'selectedAccountId'
+  >,
   input: {
     clientOperationId: string
     expectedRuntimeFence: number
   }
 ): AgentSessionAttachParams {
+  const accountId = declaredSessionAccountId(record)
   const params: AgentSessionAttachParams = {
     envelope: {
       sessionId: record.sessionId,
@@ -239,6 +251,7 @@ export function attachParamsForRecord(
     provider: record.provider,
     agent: record.provider,
     accountHome: record.accountHome,
+    ...(accountId !== undefined ? { account: { accountId } } : {}),
     runtimeKind: 'native'
   }
   return {

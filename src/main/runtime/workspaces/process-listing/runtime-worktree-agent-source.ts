@@ -1,4 +1,5 @@
 import type { StructuredHostStatus } from '../../../../shared/agent-hook-listener/listener-event'
+import type { StructuredAgentSessionBotRequest } from '../../../../shared/agent-session/requests/structured-agent-session-bot-request'
 import type { AgentStatusIpcPayload } from '../../../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { ParsedAgentStatusPayload } from '../../../../shared/agent-status/contracts/agent-status-types'
 import type { AgentChildWorkView } from '../../../../shared/agent-status/child-work/agent-status-child-work-view'
@@ -24,6 +25,8 @@ export type RuntimeWorktreeAgentSource = Pick<AgentStatusIpcPayload, 'subagents'
   mioSessionId?: string
   prompt: string
   lastAssistantMessage: string | null
+  /** A bot chat newest request from a person or automation, from its published summary. */
+  botLatestRequest?: StructuredAgentSessionBotRequest | null
   toolName: string | null
   toolInput: string | null
   interrupted: boolean

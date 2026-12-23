@@ -88,6 +88,7 @@ async function requestWorktreeRemoval(
         ? { approvedNestedWorktrees: options.approvedNestedWorktrees }
         : {}),
       allowUnverifiedPtyStop: options?.allowUnverifiedPtyStop === true,
+      ...(options?.discardSubmoduleWork === true ? { discardSubmoduleWork: true } : {}),
       allowFailedArchiveHook: options?.allowFailedArchiveHook === true,
       skipArchive,
       ...snapshotPruneBatch
@@ -104,6 +105,7 @@ async function requestWorktreeRemoval(
       force,
       allowUnverifiedPtyStop: options?.allowUnverifiedPtyStop === true,
       // Send waiver only when true; older hosts silently strip unknown params at this version boundary.
+      ...(options?.discardSubmoduleWork === true ? { discardSubmoduleWork: true } : {}),
       ...(options?.allowFailedArchiveHook === true ? { allowFailedArchiveHook: true } : {}),
       ...(options?.approvedNestedWorktrees
         ? { approvedNestedWorktrees: options.approvedNestedWorktrees }

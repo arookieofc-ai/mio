@@ -33,7 +33,7 @@ import {
   createGitStatusRefreshPacing,
   createGitStatusRefreshScheduler,
   type GitStatusRefreshPacing,
-  type GitStatusRefreshReason,
+  type GitStatusRefreshRequest,
   type GitStatusRefreshScheduler
 } from './git-status-refresh-scheduler'
 
@@ -54,7 +54,7 @@ export const SLOW_GIT_POLL_BACKOFF = {
 export function useWorktreeGitStatusObservation(
   owner: SourceControlScope | null,
   options: { enabled?: boolean } = {}
-): () => void {
+): (options?: { wakeWslDistro?: boolean }) => void {
   const enabled = options.enabled ?? true
   const activeWorktreeId = useAppStore((s) => owner?.worktreeId ?? s.activeWorktreeId)
   const selectedWorktree = useWorktreeById(owner ? null : activeWorktreeId)
@@ -139,11 +139,7 @@ export function useWorktreeGitStatusObservation(
   })
 
   const runFetchStatus = useCallback(
-    async (request: {
-      reason: GitStatusRefreshReason
-      signal: AbortSignal
-      shouldApply: () => boolean
-    }) => {
+    async (request: GitStatusRefreshRequest & { shouldApply: () => boolean }) => {
       // Recheck eligibility after timer dispatch so changed liveness cannot launch stale work.
       if (
         request.signal.aborted ||
@@ -160,9 +156,9 @@ export function useWorktreeGitStatusObservation(
         if (!copy) {
           return
         }
-        // Only the first status after the user's own switch here may start WSL (E9); polls, remounts
-        // and restores stay gated.
-        const wakeWslDistro = takeRecentWorkspaceSwitchWake(activeWorktreeId, 'git-status')
+        // Consume a switch even on explicit refresh so a later poll cannot wake the distro.
+        const switchWake = takeRecentWorkspaceSwitchWake(activeWorktreeId, 'git-status')
+        const wakeWslDistro = request.wakeWslDistro === true || switchWake
         await refreshGitStatusForWorktree({
           target: copy.transport,
           ownerHostId: copy.hostId,
@@ -221,14 +217,13 @@ export function useWorktreeGitStatusObservation(
       statusPacingRef.current = { key: pacingKey, pacing }
     }
     const scheduler = createGitStatusRefreshScheduler(
-      ({ reason, signal }) =>
+      (request) =>
         runFetchStatusRef.current({
-          reason,
-          signal,
+          ...request,
           shouldApply: () =>
             statusRefreshGenerationRef.current === generation &&
             canApplyScheduledStatusRef.current &&
-            !signal.aborted &&
+            !request.signal.aborted &&
             isWindowVisible()
         }),
       {
@@ -323,7 +318,7 @@ export function useWorktreeGitStatusObservation(
     fetchStatus: fetchStatusOnChangeSignal
   })
 
-  return useCallback(() => {
-    statusSchedulerRef.current?.refreshNow()
+  return useCallback((options?: { wakeWslDistro?: boolean }) => {
+    statusSchedulerRef.current?.refreshNow(options)
   }, [])
 }

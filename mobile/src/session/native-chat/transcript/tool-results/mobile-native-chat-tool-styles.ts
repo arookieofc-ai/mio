@@ -78,13 +78,10 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     flexShrink: 0,
     color: colors.textMuted
   },
-  lineName: {
-    flexShrink: 0,
-    maxWidth: '60%'
-  },
+  // A step's words sit a shade under the agent's prose, so the answer leads the screen.
   lineTarget: {
     flexShrink: 1,
-    color: colors.textPrimary
+    color: colors.textSecondary
   },
   lineLink: {
     textDecorationLine: 'underline'
@@ -107,6 +104,10 @@ export const toolStylesSheet = themedStyleSheet((colors) => ({
     marginLeft: 24,
     paddingVertical: spacing.xs,
     gap: 6
+  },
+  // The drawer already insets its content 16; the detail sits on that edge.
+  detailInSheet: {
+    marginLeft: 0
   },
   codeBox: {
     borderRadius: radii.surface,

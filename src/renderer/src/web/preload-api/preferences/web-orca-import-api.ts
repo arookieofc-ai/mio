@@ -33,6 +33,7 @@ import {
   retainOriginalWebChatSetting,
   stripRetiredWebChatSettings
 } from './web-preference-normalization'
+import * as agentCliUpdateSettings from './web-agent-cli-update-settings'
 import { mergeWebUIState } from './web-ui-state'
 
 export const ORCA_AUTO_IMPORT_STORAGE_KEY = 'mio.web.orcaAutoImport.v1'
@@ -85,6 +86,7 @@ function mergeImportedClientSettings(imported: Partial<GlobalSettings>): void {
   const sanitized = stripRetiredWebChatSettings(imported)
   Reflect.deleteProperty(sanitized, ACTIVE_RUNTIME_ENVIRONMENT_ID_KEY)
   delete sanitized.nativeChatAutoContinueAfterUsageLimit
+  agentCliUpdateSettings.stripHostScoped(sanitized)
   const merged: Partial<GlobalSettings> = {
     ...stored,
     ...sanitized,
@@ -102,6 +104,7 @@ function mergeImportedClientSettings(imported: Partial<GlobalSettings>): void {
   }
   const durable = retainOriginalWebChatSetting(merged, stored)
   delete durable.nativeChatAutoContinueAfterUsageLimit
+  agentCliUpdateSettings.stripHostScoped(durable)
   writeJson(SETTINGS_STORAGE_KEY, durable)
 }
 

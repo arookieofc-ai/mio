@@ -263,6 +263,11 @@ export function evaluateWorkspaceCleanupPreflight(
     }
   })
   if (!canQueueWorkspaceCleanupCandidate(candidate)) {
+    if (candidate.blockers.includes('locked-by-git')) {
+      return failure(
+        translate('workspaceCleanup.removal.toast.reason.lockedByGit', 'Locked by Git')
+      )
+    }
     return failure(
       candidate.blockers.length
         ? candidate.blockers.join(', ')

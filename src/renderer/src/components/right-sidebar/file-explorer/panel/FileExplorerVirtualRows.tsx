@@ -1,11 +1,12 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import { dirname } from '@/lib/path'
 import { useAppStore } from '@/store/index'
 import { selectFileExplorerRowLayout } from '../../file-explorer-row-layout'
 import { cn } from '@/lib/class-names'
 import type { GitFileStatus } from '../../../../../../shared/git/status/git-status-types'
-import { FileExplorerRow } from './FileExplorerRow'
+import { useLatestHandler } from '@/lib/use-latest-handler'
+import { NO_DRAG_SELECTION, VirtualFileExplorerRow } from './FileExplorerVirtualRow'
 import { InlineInputRow, type InlineInput } from '../mutations/file-explorer-inline-input-row'
 import { STATUS_COLORS } from '../../../../lib/source-control/paths/git-path-decoration'
 import {
@@ -23,13 +24,11 @@ import {
   expandFileExplorerSubfolders,
   getSubfolderExpansion
 } from '../tree/file-explorer-subfolder-expansion'
-import { canFocusExplorerFolder } from '../navigation/file-explorer-display-root'
 import type { PasteFileExplorerClipboard } from '../mutations/use-file-explorer-clipboard-paste'
 import { FileExplorerFileOutline } from '../tree/FileExplorerFileOutline'
 import { shouldShowFileStructureAction } from './file-explorer-row-action-visibility'
 import { FileExplorerComparisonDialog } from '../comparison/FileExplorerComparisonDialog'
 import { FileExplorerDirectoryComparisonDialog } from '../comparison/FileExplorerDirectoryComparisonDialog'
-import { explorerTransferSourceAllowed } from '../mutations/file-explorer-transfer-destination'
 import type { useExplorerTransferDialog } from '../mutations/use-explorer-transfer-dialog'
 import {
   selectExplorerComparison,
@@ -157,12 +156,15 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
   const [comparison, setComparison] = useState<
     (FileExplorerComparisonRequest & { kind: FileExplorerComparisonKind }) | null
   >(null)
-  const comparePair =
-    sourceWorkspaceId && workspaceRoot && selectedPaths.size === 2
-      ? selectExplorerComparison(
-          Array.from(selectedPaths).flatMap((path) => rowProjection.getRowByPath(path) ?? [])
-        )
-      : null
+  const comparePair = useMemo(
+    () =>
+      sourceWorkspaceId && workspaceRoot && selectedPaths.size === 2
+        ? selectExplorerComparison(
+            Array.from(selectedPaths).flatMap((path) => rowProjection.getRowByPath(path) ?? [])
+          )
+        : null,
+    [sourceWorkspaceId, workspaceRoot, selectedPaths, rowProjection]
+  )
   const ComparisonDialog =
     comparison?.kind === 'folders'
       ? FileExplorerDirectoryComparisonDialog
@@ -177,9 +179,56 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
   const branchLevel = selectedBranch
     ? getFileExplorerRowDepth(selectedBranch) - displayDepthOffset
     : undefined
-  // Resolve only at dragstart; row virtualization renders on every scroll frame.
-  const resolveSourceOwner = (paths: readonly string[]) =>
+  // Latest-bound handlers keep memoized rows from re-rendering when only a closure changed.
+  const resolveSourceOwner = useLatestHandler((paths: readonly string[]) =>
     resolveFileExplorerDragSourceOwner(rowProjection, dirCache, paths)
+  )
+  const rowClick = useLatestHandler(onClick)
+  const rowDoubleClick = useLatestHandler(onDoubleClick)
+  const rowViewFile = useLatestHandler(onViewFile)
+  const rowContextMenuSelect = useLatestHandler(onContextMenuSelect)
+  const rowCopyPaths = useLatestHandler(onCopyPaths)
+  const rowCopyFiles = useLatestHandler((node: TreeNode) => transfer.copyFiles(node))
+  const rowCutFiles = useLatestHandler((node: TreeNode) => transfer.cutFiles(node))
+  const rowPasteFiles = useLatestHandler((node: TreeNode) => pasteFiles?.(node) ?? false)
+  const rowMoveToFolder = useLatestHandler((node: TreeNode) => transfer.open(node))
+  const rowAddFolderAsProject = useLatestHandler(onAddFolderAsProject)
+  const rowOpenInTerminal = useLatestHandler(onOpenInTerminal)
+  const rowRequestDelete = useLatestHandler(onRequestDelete)
+  const rowRequestSafeDelete = useLatestHandler((node: TreeNode) => onRequestSafeDelete?.(node))
+  const rowCollapseFolderSubtree = useLatestHandler(onCollapseFolderSubtree)
+  const rowFocusFolder = useLatestHandler((node: TreeNode) => onFocusFolder?.(node))
+  const rowExpandSubfolders = useLatestHandler((node: TreeNode) => {
+    if (!sourceWorkspaceId) {
+      return
+    }
+    const nodeSubfolders = canCollapseFolderSubtree
+      ? getSubfolderExpansion(node, dirCache?.[node.path], rowProjection, expanded)
+      : []
+    if (nodeSubfolders.length > 0) {
+      expandFileExplorerSubfolders(sourceWorkspaceId, node, nodeSubfolders)
+    }
+  })
+  const rowFindInFolder = useLatestHandler(onFindInFolder)
+  const rowStartNew = useLatestHandler(onStartNew)
+  const rowStartRename = useLatestHandler(onStartRename)
+  const rowMoveDrop = useLatestHandler(onMoveDrop)
+  const rowDragTargetChange = useLatestHandler(onDragTargetChange)
+  const rowDragSourceChange = useLatestHandler(onDragSourceChange)
+  const rowDragExpandDir = useLatestHandler(onDragExpandDir)
+  const rowNativeDragTargetChange = useLatestHandler(onNativeDragTargetChange)
+  const rowNativeDragExpandDir = useLatestHandler(onNativeDragExpandDir)
+  const rowOpenComparison = useLatestHandler(
+    (nodes: readonly [TreeNode, TreeNode], kind: FileExplorerComparisonKind) => {
+      if (!sourceWorkspaceId || !workspaceRoot) {
+        return
+      }
+      setComparison({ kind, nodes, worktreeId: sourceWorkspaceId, root: workspaceRoot })
+    }
+  )
+  const rowToggleOutline = useLatestHandler((key: string) =>
+    setOutlineKey((current) => (current === key ? null : key))
+  )
 
   return (
     <div
@@ -260,6 +309,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
             dropTargetDir === rowParentDir &&
             dropTargetDir !== sourceParentDir) ||
           (nativeDropTargetDir != null && nativeDropTargetDir === rowParentDir)
+        const isNodeSelected = selectedPaths.has(n.path)
         const subfolders =
           canCollapseFolderSubtree && sourceWorkspaceId
             ? getSubfolderExpansion(n, dirCache?.[n.path], rowProjection, expanded)
@@ -272,7 +322,7 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
             className={cn('absolute left-0 right-0', isInDropTarget && 'bg-border')}
             style={{ transform: `translateY(${vItem.start}px)` }}
           >
-            <FileExplorerRow
+            <VirtualFileExplorerRow
               layout={layout}
               displayDepthOffset={displayDepthOffset}
               highlightedGuideLevel={
@@ -284,10 +334,10 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
               isExpanded={expanded.has(n.path)}
               isLoading={n.isDirectory && loadingDirPaths.has(n.path)}
               loadError={n.isDirectory ? (dirCache?.[n.path]?.error ?? null) : null}
-              isSelected={selectedPaths.has(n.path)}
+              isSelected={isNodeSelected}
               isCut={transfer.cutPaths?.has(n.path)}
               isCurrent={activeEditorFilePath === n.path}
-              selectedPaths={selectedPaths}
+              selectedPaths={isNodeSelected ? selectedPaths : NO_DRAG_SELECTION}
               isFlashing={flashingPath === n.path}
               nodeStatus={nodeStatus}
               statusColor={nodeStatus ? STATUS_COLORS[nodeStatus] : null}
@@ -301,77 +351,45 @@ export function FileExplorerVirtualRows(props: FileExplorerVirtualRowsProps): Re
               canCollapseFolderSubtree={canCollapseFolderSubtree}
               targetDir={n.isDirectory ? n.path : dirname(n.path)}
               targetDepth={getFileExplorerRowDepth(n) + (n.isDirectory ? 1 : 0)}
-              selectionSize={selectedPaths.has(n.path) ? visibleSelectionCount : 1}
-              onClick={(event) => onClick(n, event)}
-              onDoubleClick={() => onDoubleClick(n)}
-              onViewFile={() => onViewFile(n)}
-              onContextMenuSelect={() => onContextMenuSelect(n)}
-              comparison={
-                comparePair && selectedPaths.has(n.path) && sourceWorkspaceId && workspaceRoot
-                  ? {
-                      kind: comparePair.kind,
-                      open: () =>
-                        setComparison({
-                          ...comparePair,
-                          worktreeId: sourceWorkspaceId,
-                          root: workspaceRoot
-                        })
-                    }
-                  : undefined
-              }
-              onCopyPaths={(pathKind) => onCopyPaths(n, pathKind)}
-              onCopyFiles={
-                pasteFiles && explorerTransferSourceAllowed(n, 'copy')
-                  ? () => transfer.copyFiles(n)
-                  : undefined
-              }
-              onCutFiles={
-                pasteFiles && explorerTransferSourceAllowed(n, 'move')
-                  ? () => transfer.cutFiles(n)
-                  : undefined
-              }
-              onPasteFiles={
-                pasteFiles && n.isDirectory && !n.isSymlink && !n.outsideProject
-                  ? () => pasteFiles(n)
-                  : undefined
-              }
-              onStartNew={onStartNew}
-              onStartRename={onStartRename}
-              onMoveToFolder={
-                workspaceRoot && sourceWorkspaceId && explorerTransferSourceAllowed(n, 'move')
-                  ? () => transfer.open(n)
-                  : undefined
-              }
+              selectionSize={isNodeSelected ? visibleSelectionCount : 1}
+              onClick={rowClick}
+              onDoubleClick={rowDoubleClick}
+              onViewFile={rowViewFile}
+              onContextMenuSelect={rowContextMenuSelect}
+              onCopyPaths={rowCopyPaths}
+              onCopyFiles={rowCopyFiles}
+              onCutFiles={rowCutFiles}
+              onPasteFiles={rowPasteFiles}
+              onMoveToFolder={rowMoveToFolder}
+              onStartNew={rowStartNew}
+              onStartRename={rowStartRename}
               onDuplicate={onDuplicate}
-              onAddFolderAsProject={() => onAddFolderAsProject(n)}
+              onAddFolderAsProject={rowAddFolderAsProject}
               canAddAsProject={canAddFolderAsProject(n)}
-              onOpenInTerminal={() => onOpenInTerminal(n)}
-              onRequestDelete={() => onRequestDelete(n)}
-              onRequestSafeDelete={onRequestSafeDelete && (() => onRequestSafeDelete(n))}
-              onCollapseFolderSubtree={() => onCollapseFolderSubtree(n)}
-              onFocusFolder={
-                onFocusFolder && canFocusExplorerFolder(n) ? () => onFocusFolder(n) : undefined
-              }
-              onExpandSubfolders={
-                sourceWorkspaceId && subfolders.length
-                  ? () => expandFileExplorerSubfolders(sourceWorkspaceId, n, subfolders)
-                  : undefined
-              }
-              onFindInFolder={() => onFindInFolder(n)}
-              fileOutline={
-                fileOutlineKey
-                  ? {
-                      open: showOutline,
-                      toggle: () => setOutlineKey(showOutline ? null : fileOutlineKey)
-                    }
-                  : undefined
-              }
-              onMoveDrop={onMoveDrop}
-              onDragTargetChange={onDragTargetChange}
-              onDragSourceChange={onDragSourceChange}
-              onDragExpandDir={onDragExpandDir}
-              onNativeDragTargetChange={onNativeDragTargetChange}
-              onNativeDragExpandDir={onNativeDragExpandDir}
+              onOpenInTerminal={rowOpenInTerminal}
+              onRequestDelete={rowRequestDelete}
+              onRequestSafeDelete={rowRequestSafeDelete}
+              onCollapseFolderSubtree={rowCollapseFolderSubtree}
+              onFocusFolder={rowFocusFolder}
+              onExpandSubfolders={rowExpandSubfolders}
+              onFindInFolder={rowFindInFolder}
+              onOpenComparison={rowOpenComparison}
+              onToggleOutline={rowToggleOutline}
+              onMoveDrop={rowMoveDrop}
+              onDragTargetChange={rowDragTargetChange}
+              onDragSourceChange={rowDragSourceChange}
+              onDragExpandDir={rowDragExpandDir}
+              onNativeDragTargetChange={rowNativeDragTargetChange}
+              onNativeDragExpandDir={rowNativeDragExpandDir}
+              hasPasteFiles={!!pasteFiles}
+              hasSafeDelete={!!onRequestSafeDelete}
+              canFocusFolder={!!onFocusFolder}
+              hasSubfolders={subfolders.length > 0}
+              compareKind={comparePair?.kind ?? null}
+              compareNodes={comparePair?.nodes ?? null}
+              fileOutlineKey={fileOutlineKey}
+              outlineOpen={showOutline}
+              workspaceRoot={workspaceRoot}
             />
             {showOutline && sourceWorkspaceId && workspaceRoot && (
               <FileExplorerFileOutline

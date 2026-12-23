@@ -34,6 +34,16 @@ export function connectorDescription(id: BotConnectorId): string {
         'bots.connectors.linear',
         'Hand the bot issues by @mentioning or assigning it, and start automations on Linear events.'
       )
+    case 'lark':
+      return translate(
+        'bots.connectors.lark',
+        'Chat with the bot from Feishu/Lark groups and direct messages.'
+      )
+    case 'telegram':
+      return translate(
+        'bots.connectors.telegram',
+        'Chat with the bot from Telegram groups and direct messages.'
+      )
     case 'github':
       return translate(
         'bots.connectors.github',

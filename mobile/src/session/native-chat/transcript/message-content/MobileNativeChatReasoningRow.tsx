@@ -3,7 +3,7 @@ import { mobileNativeChatMemberId } from '../viewport/mobile-native-chat-reading
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { MobileNativeChatOwnedScrollView } from '../viewport/MobileNativeChatOwnedScrollView'
-import { Brain, ChevronRight } from 'lucide-react-native'
+import { Brain } from 'lucide-react-native'
 import {
   nativeChatReasoningDisclosureKey,
   nativeChatReasoningHeadline,
@@ -76,12 +76,10 @@ export function MobileNativeChatReasoningRow({
         accessibilityLabel={headline === label ? label : `${label}: ${headline}`}
       >
         <Brain size={15} color={colors.textMuted} strokeWidth={2} />
+        {/* No chevron, as every step row: the turn line's chevron already marks the list as open. */}
         <Text style={styles.reasoningHeadline} numberOfLines={1}>
           {headline}
         </Text>
-        <View style={expanded ? styles.reasoningCaretOpen : undefined}>
-          <ChevronRight size={14} color={colors.textMuted} strokeWidth={2} />
-        </View>
       </Pressable>
       {expanded ? (
         <MobileNativeChatReasoningBody

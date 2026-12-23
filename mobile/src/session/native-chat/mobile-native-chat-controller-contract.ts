@@ -7,6 +7,7 @@ import type { MobileSessionView } from '../../storage/session-view-preferences'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type {
   AskAnswerSelection,
+  NativeChatAnswerSendHooks,
   NativeChatAnswerSource
 } from '../../../../src/shared/native-chat/input/questions/native-chat-ask-answer'
 import type { AskPrompt } from '../../../../src/shared/native-chat/input/questions/native-chat-ask-types'
@@ -36,6 +37,7 @@ import type { useMobileNativeChatSession } from './conversation/use-mobile-nativ
 import type { MobileNativeChatSessionOptionPickersProps } from './input/session-options/MobileNativeChatSessionOptionPickers'
 import type { MobileStructuredMcpPanel } from './mcp/use-mobile-structured-mcp-panel'
 import type { MobileStructuredAccountUsage } from './usage/use-mobile-structured-account-usage'
+import type { MobileStructuredAccountPicker } from './usage/use-mobile-structured-account-picker'
 import type { MobileNativeChatVisualSource } from './visual/mobile-native-chat-visual-read'
 import type { NativeChatContextUsageSummary } from '../../../../src/shared/native-chat/native-chat-context-usage-summary'
 import type { useMobileStructuredSessionCommands } from './composer/commands/use-mobile-structured-session-commands'
@@ -95,7 +97,7 @@ export type MobileNativeChatController = {
   handleNativeChatAnswerAsk: (
     prompt: AskPrompt,
     selections: AskAnswerSelection[],
-    onCreated?: (id: string) => void
+    hooks?: NativeChatAnswerSendHooks
   ) => Promise<boolean>
   handleNativeChatCancelAsk: () => Promise<boolean>
   // Collapse writes nothing to the terminal and frees Send.
@@ -115,6 +117,7 @@ export type MobileNativeChatController = {
   nativeChatThreadGoal: MobileStructuredThreadGoal | null
   nativeChatMcpPanel: MobileStructuredMcpPanel | null
   nativeChatAccountUsage: MobileStructuredAccountUsage | null
+  nativeChatAccountPicker: MobileStructuredAccountPicker | null
   nativeChatRewind: AgentSessionRewindSurface | undefined
   nativeChatFilePaths: string[]
   loadNativeChatFiles: (query: string) => void

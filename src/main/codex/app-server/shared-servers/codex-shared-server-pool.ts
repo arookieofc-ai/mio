@@ -46,8 +46,7 @@ export class CodexSharedServerPool {
     private readonly connect?: typeof spawnCodexAppServerConnection,
     private readonly sweep?: CodexSharedServerProcessSweep,
     /** Windows: each server's job; null when one can't be made. Undefined elsewhere. */
-    private readonly createWindowsJob: () => CodexSharedServerWindowsJob | null | undefined = () =>
-      process.platform === 'win32' ? CodexSharedServerWindowsJob.create() : undefined
+    private readonly createWindowsJob?: () => CodexSharedServerWindowsJob | null | undefined
   ) {}
 
   async open(
@@ -95,7 +94,10 @@ export class CodexSharedServerPool {
   }
 
   private startServer(spec: CodexSharedServer['spec']): CodexSharedServer {
-    const windowsJob = this.createWindowsJob()
+    const createJob =
+      this.createWindowsJob ??
+      (process.platform === 'win32' ? () => CodexSharedServerWindowsJob.create() : undefined)
+    const windowsJob = createJob?.()
     if (windowsJob === null) {
       throw new CodexSharedServerUncontainedError()
     }

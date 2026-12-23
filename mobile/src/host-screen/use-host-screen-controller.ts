@@ -1,11 +1,11 @@
-import { useMemo, useReducer, useState } from 'react'
+import { useMemo, useReducer, useRef, useState } from 'react'
+import type { SectionList } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useLocalSearchParams, usePathname } from 'expo-router'
 import { useRouteHandoff } from '../navigation/route-handoff'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useHostProtocolGates } from '../components/host-connection/host-protocol-gates-context'
 import { visibleHostRouteNotice } from '../host-route-notice'
-import { useActiveWorktreeScroll } from '../hooks/use-active-worktree-scroll'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import {
   useForgetHostClient,
@@ -22,6 +22,7 @@ import {
   useResolvedHostPlatform
 } from './workspace-list/use-host-display-worktrees'
 import { useHostListSections } from './workspace-list/use-host-list-sections'
+import type { Section, WorkspaceListItem } from '../worktree/workspace-list/workspace-list-types'
 import { useSwitchedHostSidebarFeed } from './sidebar-feed/use-host-sidebar-feed'
 import { useHostProjectSections } from './catalog/use-host-project-sections'
 import { useHostRepoMetadata } from './catalog/use-host-repo-metadata'
@@ -190,7 +191,10 @@ export function useHostScreenController({
     [state.view.filters, uniqueRepos]
   )
   const existingWorktreePaths = useMemo(() => state.worktrees.map((w) => w.path), [state.worktrees])
-  const activeWorktreeScroll = useActiveWorktreeScroll(sectionsResult.sections, collapsedGroups)
+  // The list owns the scroll-to-active hook (its folds reshape the sections); the view keeps only
+  // the ref for the collapsing title's scroll-to.
+  const sectionListRef = useRef<SectionList<WorkspaceListItem, Section>>(null)
+  const activeWorktreeScroll = useMemo(() => ({ sectionListRef }), [])
   // Rebuilds the connection where this document owns it; a page in the app shell can only nudge it.
   const reconnect =
     hostId && forceReconnectHost

@@ -97,6 +97,32 @@ export function returnMobileNativeChatOfflineSend(
   })
 }
 
+/** A saved send with its own mode goes back to the queue, not the box; true unless it has neither. */
+export function returnMobileNativeChatInFlightToOfflineQueue(
+  scope: string,
+  active: boolean,
+  { id, text, skills, images, files, alternate, goal }: MobileNativeChatInFlightSend
+): boolean {
+  if (!alternate && !goal) {
+    return false
+  }
+  if (active) {
+    // Ahead of everything queued, restored saved messages included: it left before any of them.
+    returnMobileNativeChatOfflineSend(scope, {
+      id,
+      seq: Number.NEGATIVE_INFINITY,
+      text,
+      skills,
+      skillOrigin: null,
+      images: restoredImages(images),
+      files: restoredFiles(files),
+      ...(alternate ? { alternate } : {}),
+      ...(goal ? { goal } : {})
+    })
+  }
+  return true
+}
+
 /** What the chat draft row keeps; a message on its way is saved once, as in flight. */
 export function savedMobileNativeChatOfflineSends(
   scope: string,

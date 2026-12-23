@@ -5,9 +5,11 @@ import type { LayoutCommand } from '../../../../shared/workspace-layout/workspac
 import { resolveHostId } from '../../../persistence/loading-store/workspace-sessions/session-host-partitions'
 import { applyCommandToSession } from '../../../persistence/terminal-topology/pane-admission/terminal-pane-admission'
 import type { MioRuntimeService } from '../../mio-runtime'
+import type { Store } from '../../../persistence/loading-store/store'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 
 export type SessionStore = {
+  persistPtyBinding?: Store['persistPtyBinding']
   getWorkspaceSession?: (hostId?: string) => WorkspaceSessionState | null | undefined
   setWorkspaceSession?: (session: WorkspaceSessionState, hostId?: string) => void
   getWorkspaceSessionHostIds?: () => readonly string[]

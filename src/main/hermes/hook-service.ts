@@ -1,11 +1,14 @@
 import { rm } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 
+import type { AgentLaunchProfileSettings } from '../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import type {
   AgentHookInstallState,
   AgentHookInstallStatus
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
+import { hermesProfileRoot } from '../../shared/agent-launch/startup/hermes-profile'
+import type { ManagedAgentHookInstallOptions } from '../agent-hooks/installation/managed-agent-hook-registry'
 
 import {
   type HermesConfig,
@@ -14,9 +17,10 @@ import {
   refreshProfileMioStatusContent,
   removeMioStatusContent
 } from './hermes-config-yaml'
+import { hermesSettingsHome, hermesSettingsProfileHome } from './hermes-arguments-profile'
 import { ensureHermesGatewayPluginCurrent } from './hermes-gateway-plugin-currency'
+import { getHermesHomeAsync, resolveHermesActiveProfileHome } from './hermes-default-home'
 import {
-  getActiveProfileHome,
   getConfigPath,
   getPluginDir,
   getPluginFilesState,
@@ -63,22 +67,43 @@ async function buildStatus(
   }
 }
 
+type HermesHomes = { processHome: string; launchHome: string; roots: string[] }
+
+/** This process's Hermes home, and the roots whose homes Mio's copies serve: its own, and the one
+ *  the settings' launch env pins (a HERMES_HOME inside `profiles/` belongs to its root). */
+function hermesHomesForSettings(
+  settings: AgentLaunchProfileSettings,
+  processHome: string
+): HermesHomes {
+  const launchHome = hermesSettingsHome(settings, processHome)
+  return {
+    processHome,
+    launchHome,
+    roots: [...new Set([processHome, launchHome].map(hermesProfileRoot))]
+  }
+}
+
 // Why: each named profile loads plugins and client_env_passthrough from its own home, so a copy there must track Mio's.
 // A failed write must not leave mio-status enabled without its plugin: install writes the plugin
 // before the config, remove takes it out after.
 async function updateManagedProfiles(
-  update: (content: string | null, active: boolean) => { content: string | null },
+  homes: HermesHomes,
+  update: (content: string | null, wanted: boolean) => { content: string | null },
   plugin: {
     beforeConfig?: (pluginDir: string) => void | Promise<void>
     afterConfig?: (pluginDir: string) => void | Promise<void>
   },
-  active: string | null = null
+  wanted: ReadonlySet<string> = new Set()
 ): Promise<void> {
-  for (const home of await listManagedProfileHomes(active)) {
+  for (const home of await listManagedProfileHomes(homes.roots, wanted)) {
+    // The process's own home takes the full install, not a profile refresh.
+    if (resolve(home) === resolve(homes.processHome)) {
+      continue
+    }
     try {
       const configPath = await getConfigPath(home)
       const parsed = await readConfigFile(configPath)
-      const next = parsed.ok ? update(parsed.content, home === active) : { content: null }
+      const next = parsed.ok ? update(parsed.content, wanted.has(home)) : { content: null }
       if (!parsed.ok || next.content === null) {
         continue
       }
@@ -116,14 +141,26 @@ export class HermesHookService {
         state: 'error',
         configPath,
         managedHooksPresent: (await getPluginFilesState()).managed,
+        failureKind: parsed.failureKind,
         detail: `Could not parse Hermes config.yaml: ${parsed.detail}`
       }
     }
     return buildStatus(configPath, parsed.config)
   }
 
-  async install(): Promise<AgentHookInstallStatus> {
-    const configPath = await getConfigPath()
+  async install(options?: ManagedAgentHookInstallOptions): Promise<AgentHookInstallStatus> {
+    const settings = options?.launchSettings ?? {}
+    const homes = hermesHomesForSettings(settings, await getHermesHomeAsync())
+    // A launch runs its home's sticky profile, or the live one its Arguments select.
+    const launchedHomes = await Promise.all([
+      ...[...new Set([homes.processHome, homes.launchHome])].map(resolveHermesActiveProfileHome),
+      hermesSettingsProfileHome(hermesProfileRoot(homes.launchHome), settings)
+    ])
+    // A disable that removed the hooks during the await must not be undone by this write.
+    if (options?.shouldContinue?.() === false) {
+      return this.getStatus()
+    }
+    const configPath = await getConfigPath(homes.processHome)
     const pluginFiles = await getPluginFilesState()
     const parsed = await readConfigFile(configPath)
     if (!parsed.ok) {
@@ -132,6 +169,7 @@ export class HermesHookService {
         state: 'error',
         configPath,
         managedHooksPresent: pluginFiles.managed,
+        failureKind: parsed.failureKind,
         detail: `Could not parse Hermes config.yaml: ${parsed.detail}`
       }
     }
@@ -166,12 +204,13 @@ export class HermesHookService {
     reloadStaleGateway(dirname(configPath))
     // A root's chats and bots run its active profile, which loads only its own plugins.
     await updateManagedProfiles(
+      homes,
       refreshProfileMioStatusContent,
       {
         beforeConfig: writePluginFiles,
         afterConfig: (pluginDir) => reloadStaleGateway(dirname(dirname(pluginDir)))
       },
-      await getActiveProfileHome(dirname(configPath))
+      new Set(launchedHomes.flatMap((home) => (home ? [home] : [])))
     )
     return this.getStatus()
   }
@@ -180,7 +219,9 @@ export class HermesHookService {
     return installHermesHooksRemote(sftp, remoteHome)
   }
 
-  async remove(): Promise<AgentHookInstallStatus> {
+  async remove(
+    options?: Pick<ManagedAgentHookInstallOptions, 'launchSettings'>
+  ): Promise<AgentHookInstallStatus> {
     const configPath = await getConfigPath()
     const parsed = await readConfigFile(configPath)
     if (!parsed.ok) {
@@ -189,6 +230,7 @@ export class HermesHookService {
         state: 'error',
         configPath,
         managedHooksPresent: (await getPluginFilesState()).managed,
+        failureKind: parsed.failureKind,
         detail: `Could not parse Hermes config.yaml: ${parsed.detail}`
       }
     }
@@ -209,9 +251,13 @@ export class HermesHookService {
     if ((await getPluginFilesState(pluginDir)).managed) {
       await rm(pluginDir, { recursive: true, force: true })
     }
-    await updateManagedProfiles(removeMioStatusContent, {
-      afterConfig: (dir) => rm(dir, { recursive: true, force: true })
-    })
+    await updateManagedProfiles(
+      hermesHomesForSettings(options?.launchSettings ?? {}, await getHermesHomeAsync()),
+      removeMioStatusContent,
+      {
+        afterConfig: (dir) => rm(dir, { recursive: true, force: true })
+      }
+    )
     return this.getStatus()
   }
 }

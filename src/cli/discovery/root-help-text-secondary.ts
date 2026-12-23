@@ -61,7 +61,7 @@ export const ROOT_HELP_TEXT_SECONDARY = [
   '  mio worktree activate --worktree <selector> [--json]',
   '  mio worktree current [--json]',
   '  mio worktree set --worktree <selector> [--display-name <name>] [--issue <number|null>] [--pr <number|null>] [--linear-issue <identifier-or-url|null>] [--gitlab-issue <number-or-url|null>] [--gitlab-mr <number-or-url|null>] [--comment <text>] [--workspace-status <id>] [--unread|--read] [--parent-worktree <selector> [--parent-environment <environment>]|--no-parent] [--json]',
-  '  mio worktree rm --worktree <selector> [--force] [--run-hooks] [--allow-failed-archive-hook] [--json]',
+  '  mio worktree rm --worktree <selector> [--force] [--run-hooks] [--allow-failed-archive-hook] [--allow-discard-submodule-work] [--json]',
   '  mio worktree ps [--limit <n>] [--agent-wait] [--json]',
   '  mio ports [--worktree <selector>] [--all] [--json]',
   '  mio file open <path> [--line <n> [--column <n>]] [--worktree <selector>] [--focus] [--json]',

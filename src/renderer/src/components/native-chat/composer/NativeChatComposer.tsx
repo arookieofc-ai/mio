@@ -1,6 +1,7 @@
 import { NativeChatTextAttachmentScope } from '../media/text/NativeChatTextAttachments'
 import { forwardRef } from 'react'
 import { NativeChatComposerPane } from './NativeChatComposerPane'
+import { NativeChatAccountPickerProvider } from '../session/options/controls/native-chat-account-picker-context'
 import type {
   NativeChatComposerHandle,
   NativeChatComposerProps
@@ -14,7 +15,9 @@ export const NativeChatComposer = forwardRef<NativeChatComposerHandle, NativeCha
         enabled={Boolean(props.structuredTransport)}
         draftScopeKey={props.draftScopeKey ?? props.paneKey}
       >
-        <NativeChatComposerPane {...props} ref={ref} />
+        <NativeChatAccountPickerProvider value={props.structuredTransport?.accountPicker}>
+          <NativeChatComposerPane {...props} ref={ref} />
+        </NativeChatAccountPickerProvider>
       </NativeChatTextAttachmentScope>
     )
   }

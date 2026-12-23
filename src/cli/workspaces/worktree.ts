@@ -290,6 +290,8 @@ export const WORKTREE_HANDLERS: Record<string, CommandHandler> = {
         force: flags.get('force') === true,
         deleteBranch: flags.get('delete-branch') === true,
         runHooks: flags.get('run-hooks') === true,
+        // Only this explicit flag may destroy dirty/unpushed submodule work; --force never implies it.
+        discardSubmoduleWork: flags.get('allow-discard-submodule-work') === true,
         // Archive failure waivers protect user data separately from --force's PTY-stop waiver.
         allowFailedArchiveHook: flags.get('allow-failed-archive-hook') === true
       },

@@ -1,3 +1,4 @@
+import type { TextStyle } from 'react-native'
 import { codeFontFamily } from './mobile-code-font'
 
 // Desktop's main.css tokens per scheme; keep mobile on these instead of introducing inline colors.
@@ -54,6 +55,12 @@ const palettes = buildPalettes({
   chatCanvas: ['#161616', '#ffffff'],
   // A box inside a chat or rendered Markdown: bgPanel would vanish on chatCanvas, so dark lifts it to bgRaised.
   chatPanel: ['#262626', '#fafafa'],
+  // Markdown's own marks: inline code's tint, a code block's ground, and the bar a quote or a table header draws.
+  markdownCodeFill: ['rgba(255, 255, 255, 0.075)', 'rgba(0, 0, 0, 0.055)'],
+  markdownCodeBlock: ['rgba(255, 255, 255, 0.045)', '#f6f6f6'],
+  // That ground laid on chatCanvas, opaque, for the fade where a code block's lines scroll on.
+  markdownCodeBlockOnChat: ['#202020', '#f6f6f6'],
+  markdownRule: ['rgba(255, 255, 255, 0.18)', 'rgba(0, 0, 0, 0.16)'],
 
   // --foreground, --muted-foreground, --chat-foreground-faint
   textPrimary: ['#fafafa', '#0a0a0a'],
@@ -78,6 +85,18 @@ const palettes = buildPalettes({
   // Desktop's --agent-question-text and bg-agent-question/12: the Needs you tag's words and fill.
   agentQuestionText: ['#fdba74', '#c2410c'],
   agentQuestionTint: ['rgba(249, 115, 22, 0.12)', 'rgba(234, 88, 12, 0.12)'],
+  // Paper's Badge status label, danger tone: a soft fill with its own ink.
+  failedLabelFill: ['#3B1219', '#FEEBEC'],
+  failedLabelText: ['#FF9592', '#CE2C31'],
+  // The faint line from a parent workspace down its children.
+  lineageRail: ['#3a3a3a', '#cfcfcf'],
+  // A needs-you count: the HIG tab badge's red pill, white figures at 4.5:1.
+  countBadge: ['#e12d33', '#e12d33'],
+  onCountBadge: ['#ffffff', '#ffffff'],
+  // A working agent's arc over its faint track, and a finished one's dot: desktop's amber and green.
+  agentWorking: ['#eab308', '#a16207'],
+  agentWorkingTrack: ['rgba(234, 179, 8, 0.25)', 'rgba(161, 98, 7, 0.25)'],
+  agentDone: ['#10b981', '#147638'],
   statusRed: ['#ff6568', '#e40014'],
   // Desktop's --destructive-foreground: dark ink on the light-red dark fill.
   onStatusRed: ['#450a0a', '#ffffff'],
@@ -190,6 +209,44 @@ export const radii = {
 export function concentricRadius(parentRadius: number, inset: number): number {
   return Math.max(radii.mark, parentRadius - inset)
 }
+
+export const type = {
+  pageTitle: { fontSize: 25, lineHeight: 31, fontWeight: '700', letterSpacing: -0.3 },
+  homeTabTitle: { fontSize: 23, lineHeight: 27, fontWeight: '600', letterSpacing: -0.35 },
+  detailTitle: { fontSize: 19, lineHeight: 25, fontWeight: '600', letterSpacing: -0.2 },
+  navTitle: { fontSize: 17, lineHeight: 21, fontWeight: '600' },
+  navSubtitle: { fontSize: 13, lineHeight: 17, fontWeight: '400' },
+  /** Done takes fontWeight 600. */
+  navAction: { fontSize: 17, lineHeight: 21, fontWeight: '400' },
+  sectionHeader: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
+  sectionHeaderProminent: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
+  rowTitle: { fontSize: 16, lineHeight: 21 },
+  rowSubtitle: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+  rowValue: { fontSize: 16, lineHeight: 21, fontWeight: '400' },
+  meta: { fontSize: 13, lineHeight: 17, fontWeight: '400', fontVariant: ['tabular-nums'] },
+  body: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
+  chatBody: { fontSize: 17, lineHeight: 24, fontWeight: '400' },
+  /** Update, mail, tool and working rows in a chat. */
+  chatRow: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
+  chatMeta: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+  /** Chat Markdown headings; `##` is detailTitle. */
+  chatHeading1: { fontSize: 21, lineHeight: 27, fontWeight: '600', letterSpacing: -0.2 },
+  chatHeading3: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
+  /** Who spoke, on a turn's header line; the status beside it is chatMeta. */
+  chatAuthor: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
+  footnote: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+  badge: { fontSize: 11, lineHeight: 13, fontWeight: '600', letterSpacing: 0.1 },
+  countBadge: { fontSize: 12, lineHeight: 16, fontWeight: '500', fontVariant: ['tabular-nums'] },
+  tabLabel: { fontSize: 11, lineHeight: 13, fontWeight: '500' },
+  button: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  buttonCompact: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
+  /** Placeholders take the same role. */
+  field: { fontSize: 17, lineHeight: 23, fontWeight: '400' },
+  code: { fontSize: 15, lineHeight: 21, fontFamily: codeFontFamily },
+  codeDense: { fontSize: 13, lineHeight: 19, fontFamily: codeFontFamily },
+  emptyTitle: { fontSize: 18, lineHeight: 23, fontWeight: '600', letterSpacing: -0.2 },
+  emptyBody: { fontSize: 16, lineHeight: 21, fontWeight: '400' }
+} as const satisfies Record<string, TextStyle>
 
 export const typography = {
   titleSize: 18,

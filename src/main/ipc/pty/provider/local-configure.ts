@@ -1,9 +1,9 @@
+import { ptyHookSettings } from '../../../agent-hooks/installation/agent-hook-host-settings'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import { inheritOmpLaunchEnvironment } from '../host-env/omp-launch-environment'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import type { MioRuntimeService } from '../../../runtime/mio-runtime'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { isAgentStatusHooksEnabled } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { isPwshAvailableAsync } from '../../../pty/shell-startup/pwsh'
 import { LocalPtyProvider } from '../../../providers/local-pty/local-pty-provider'
 import type { LocalPtyProviderOptions } from '../../../providers/local-pty/local-pty-provider-types'
@@ -64,7 +64,9 @@ export function configureLocalPtyProvider(args: {
         : ((await getSelectedCodexHomePath?.(codexSelectionTarget, baseEnv)) ?? null)
     )
     const skipCodexHomeEnv = ctx?.isWsl === true && !selectedCodexHomePath
-    const ptySettings = getSettings?.()
+    const isWsl = ctx?.isWsl === true
+    const hooks = ptyHookSettings(getSettings, isWsl)
+    const ptySettings = hooks.settings
     await inheritOmpLaunchEnvironment(baseEnv, {
       shellPath: ctx?.shellPath,
       explicitEnv: ctx?.explicitEnv,
@@ -86,7 +88,7 @@ export function configureLocalPtyProvider(args: {
       launchAgent: ctx?.launchAgent,
       launchCommand: ctx?.command
     })
-    const agentStatusHooksEnabled = isAgentStatusHooksEnabled(ptySettings)
+    const { enabled: agentStatusHooksEnabled } = hooks
     const agentsOnPath = agentStatusHooksEnabled
       ? await detectBareShellPluginAgentsOnPath(ptySettings)
       : undefined
@@ -107,10 +109,9 @@ export function configureLocalPtyProvider(args: {
       shellPath: ctx?.shellPath,
       isWsl: ctx?.isWsl,
       wslDistro: ctx?.wslDistro ?? null,
-      agentStatusHooksEnabled,
+      ...hooks.options(),
       agentsOnPath,
       claudeSubagentNavigationEnabled: ptySettings?.claudeSubagentNavigationEnabled,
-      disabledTuiAgents: ptySettings?.disabledTuiAgents,
       networkProxySettings: ptySettings,
       routeBrowserOpensToClient: runtime?.shouldRelayTerminalBrowserOpens?.()
     })

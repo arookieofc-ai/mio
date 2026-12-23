@@ -179,7 +179,9 @@ export const createCheckActions = (
                 noCache,
                 ...(userRefresh ? { userRefresh: true } : {}),
                 // A timer tick is budgeted background work the host paces by its own cadence.
-                ...(options?.background && !noCache ? { reason: 'swr' } : {})
+                ...(options?.background && !noCache ? { reason: 'swr' } : {}),
+                // Refresh or a check action may start the host's stopped WSL distro; polls never.
+                ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
               },
               { timeoutMs: 30_000 }
             )
@@ -192,6 +194,7 @@ export const createCheckActions = (
               noCache,
               ...hostedReviewOwnerIpcArgs(options),
               sourceContext: options?.sourceContext,
+              ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {}),
               ...(userRefresh ? { userRefresh: true } : {})
             })
       // If this read fails, the read it replaced still lands its answer, which is newer than the cache.
@@ -257,20 +260,21 @@ export const createCheckActions = (
         options?.sourceContext
       )
       const requestTarget = requestContext.target
+      const details = {
+        checkRunId: args.checkRunId,
+        workflowRunId: args.workflowRunId,
+        checkName: args.checkName,
+        url: args.url,
+        prRepo: args.prRepo ?? null,
+        ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+      }
       const rawDetails =
         requestTarget.kind === 'environment'
           ? await withGitHubCheckDetailsTimeout((signal) =>
               callRuntimeRpc<PRCheckRunDetails | null>(
                 { kind: 'environment', environmentId: requestTarget.environmentId },
                 'github.prCheckDetails',
-                {
-                  repo: requestTarget.runtimeRepoId,
-                  checkRunId: args.checkRunId,
-                  workflowRunId: args.workflowRunId,
-                  checkName: args.checkName,
-                  url: args.url,
-                  prRepo: args.prRepo ?? null
-                },
+                { repo: requestTarget.runtimeRepoId, ...details },
                 { timeoutMs: 30_000, signal }
               )
             )
@@ -278,11 +282,7 @@ export const createCheckActions = (
               window.api.gh.prCheckDetails({
                 repoPath,
                 repoId,
-                checkRunId: args.checkRunId,
-                workflowRunId: args.workflowRunId,
-                checkName: args.checkName,
-                url: args.url,
-                prRepo: args.prRepo ?? null,
+                ...details,
                 ...hostedReviewOwnerIpcArgs(options),
                 sourceContext: options?.sourceContext
               })

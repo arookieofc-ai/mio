@@ -115,13 +115,13 @@ export abstract class MioRuntimeWithOnPtyExit extends RuntimeTerminalWorkerModel
         exitPaneKeys.delete(paneKey)
       }
     }
+    const exitIncarnation = exitIncarnationId ?? pty?.incarnationId
+    const intentionalStops = this.intentionalPtyStops.claimExit(ptyId, exitIncarnation)
     if (processDeathCertified && exitPaneKeys.size > 0) {
       this.reconcileAgentStatusForEndedProcessFn?.(
         exitPaneKeys,
-        this.intentionalPtyStops
-          .claimExit(ptyId, exitIncarnationId ?? pty?.incarnationId)
-          .includes('reversible')
-          ? { ptyId, incarnationId: exitIncarnationId ?? pty?.incarnationId ?? undefined }
+        intentionalStops.includes('reversible')
+          ? { ptyId, incarnationId: exitIncarnation ?? undefined }
           : undefined
       )
     }
@@ -169,9 +169,7 @@ export abstract class MioRuntimeWithOnPtyExit extends RuntimeTerminalWorkerModel
       }
       const exactSurfaces = [...exactSurfaceByKey.values()]
       // Why both kinds: a sleep keeps its wake hint, and a restart's replacement takes the pane.
-      preservesIntentionallyStoppedSurface =
-        this.intentionalPtyStops.claimExit(ptyId, exitIncarnationId ?? pty?.incarnationId).length >
-        0
+      preservesIntentionallyStoppedSurface = intentionalStops.length > 0
       advertisedUrlWatcher.unbindPty(ptyId)
       this.mobileSubscribers.delete(ptyId)
       this.terminalViewSubscribers.clearSubscribers(ptyId)
@@ -211,6 +209,7 @@ export abstract class MioRuntimeWithOnPtyExit extends RuntimeTerminalWorkerModel
       this.layouts.delete(ptyId)
       this.dropLayoutQueue(ptyId)
       this.freshSubscribeGuard.delete(ptyId)
+      this.clearDeferredWorkerAgentExit(ptyId)
       this.cancelPendingDriverMutations(ptyId)
       // Cold restore can reuse ids during delayed Enter; revoke it before it injects into a replacement.
       this.orchestrationMailboxNotifications.retirePty(ptyId)
@@ -309,9 +308,13 @@ export abstract class MioRuntimeWithOnPtyExit extends RuntimeTerminalWorkerModel
         paneKey: closedPane?.paneKey ?? this.paneOfPty(pty).paneKey
       })
     }
+    const isLocalPty = pty?.connectionId == null
     for (const surface of preservesAbnormalSshSurface ? [] : exitedSurfaces) {
       this.failActiveDispatchOnExit(surface.handle, surface.paneKey, exitCause, lastOutput, {
-        paneRespawning: options.paneRespawning === true && pty?.connectionId == null
+        paneRespawning: options.paneRespawning === true && isLocalPty,
+        replacedWithResume: intentionalStops.includes('replaced-resume') && isLocalPty,
+        processDeathCertified,
+        exited: { ptyId, incarnationId: exitIncarnation }
       })
     }
     // A restart, sleep or recovery in place keeps a coordinator's Runs; any other end retires them.

@@ -50,6 +50,7 @@ export function mergeWorktree(
     branch: git.branch,
     isBare: git.isBare,
     ...(git.isSparse === true ? { isSparse: true } : {}),
+    ...(git.locked ? { locked: true, lockReason: git.lockReason } : {}),
     isMainWorktree: git.isMainWorktree,
     ...(git.removalError ? { removalError: git.removalError } : {}),
     ...(git.removing ? { removing: true } : {}),

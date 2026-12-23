@@ -16,6 +16,7 @@ import type { WorkspaceMetadataSet } from '../../worktree/metadata/workspace-met
 import type { SidebarInputsChangedEvent } from '../../sidebar-list/feed/sidebar-inputs-feed-contract'
 import type { BrowserClientHostRequestEvent } from '../../browser/client-hosting/browser-client-host-request-protocol'
 import type { WorkspaceCleanupRunFinishedEvent } from '../../workspace-cleanup/workspace-cleanup-run'
+import type { AgentHookNotice } from '../../agent-hook-listener/configuration/agent-hook-notice'
 
 export type RuntimeClientEvent =
   | {
@@ -31,6 +32,10 @@ export type RuntimeClientEvent =
   | { type: 'gitStatusChanged'; repoId: string; worktreeIds?: string[] }
   /** Top-level settings whose values changed; a phone re-reads only the settings it shows. */
   | { type: 'settingsChanged'; keys: string[] }
+  /** A managed agent hook write settled; open Settings rows re-read the disk. Data-free on purpose. */
+  | { type: 'agentHooksChanged' }
+  /** The CLI hooks notice; `ptyId` scopes a first-launch notice to the window showing that terminal. */
+  | { type: 'agentHookNotice'; ptyId?: string; notice: AgentHookNotice }
   /** The desktop Agents list's verdicts changed; worktree.ps carries them. */
   | { type: 'agentListChanged' }
   | {

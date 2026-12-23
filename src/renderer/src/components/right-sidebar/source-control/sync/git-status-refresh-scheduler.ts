@@ -33,16 +33,19 @@ export type GitStatusRefreshScheduler = {
   pause: () => void
   suspendSafety: () => void
   signal: () => void
-  refreshNow: () => void
+  refreshNow: (options?: { wakeWslDistro?: boolean }) => void
   // Re-derive pending timers from the current cadence; may only advance them (e.g. on window focus).
   retime: () => void
   dispose: () => void
 }
 
-type RefreshTask = (request: {
+export type GitStatusRefreshRequest = {
   reason: GitStatusRefreshReason
+  wakeWslDistro: boolean
   signal: AbortSignal
-}) => Promise<void>
+}
+
+type RefreshTask = (request: GitStatusRefreshRequest) => Promise<void>
 
 export function createGitStatusRefreshScheduler(
   task: RefreshTask,
@@ -63,6 +66,7 @@ export function createGitStatusRefreshScheduler(
   let safetyEnabled = false
   let inFlight = false
   let pendingActivity = false
+  let nextRunWake = false
   let activityTimer: ReturnType<typeof setTimeout> | null = null
   let activityTimerFiresAt = Infinity
   let safetyTimer: ReturnType<typeof setTimeout> | null = null
@@ -120,10 +124,11 @@ export function createGitStatusRefreshScheduler(
     )
   }
 
-  const scheduleActivityRun = (minDelayMs: number): void => {
+  const scheduleActivityRun = (minDelayMs: number, wakeWslDistro = false): void => {
     if (disposed || paused) {
       return
     }
+    nextRunWake ||= wakeWslDistro
     if (inFlight) {
       // A mid-run trigger may postdate its snapshot; retain one trailing refresh.
       pendingActivity = true
@@ -132,7 +137,7 @@ export function createGitStatusRefreshScheduler(
     const now = Date.now()
     const delay = Math.max(minDelayMs, pacing.lastRunEndedAt + requiredActivityIdleMs() - now)
     if (delay <= 0) {
-      startRun('activity')
+      startRun('activity', nextRunWake)
       return
     }
     const firesAt = now + delay
@@ -147,14 +152,16 @@ export function createGitStatusRefreshScheduler(
     activityTimer = setTimeout(() => {
       activityTimer = null
       activityTimerFiresAt = Infinity
-      startRun('activity')
+      startRun('activity', nextRunWake)
     }, delay)
   }
 
-  const startRun = (reason: GitStatusRefreshReason): void => {
+  const startRun = (reason: GitStatusRefreshReason, wakeWslDistro = false): void => {
     if (disposed || paused || inFlight) {
       return
     }
+    // Consume the pending wake so this run never inherits a later act's intent.
+    nextRunWake = false
     clearActivityTimer()
     clearSafetyTimer()
     inFlight = true
@@ -164,7 +171,7 @@ export function createGitStatusRefreshScheduler(
     activeController = controller
     let result: Promise<void>
     try {
-      result = task({ reason, signal: controller.signal })
+      result = task({ reason, wakeWslDistro, signal: controller.signal })
     } catch (error) {
       result = Promise.reject(error)
     }
@@ -222,6 +229,7 @@ export function createGitStatusRefreshScheduler(
       paused = true
       safetyEnabled = false
       pendingActivity = false
+      nextRunWake = false
       clearActivityTimer()
       clearSafetyTimer()
       activeController?.abort()
@@ -238,12 +246,12 @@ export function createGitStatusRefreshScheduler(
       clearSafetyTimer()
       scheduleActivityRun(options.activityDebounceMs)
     },
-    refreshNow: () => {
+    refreshNow: (options?: { wakeWslDistro?: boolean }) => {
       if (disposed || paused) {
         return
       }
       clearSafetyTimer()
-      scheduleActivityRun(0)
+      scheduleActivityRun(0, options?.wakeWslDistro === true)
     },
     retime: () => {
       if (disposed || paused || inFlight) {
@@ -263,6 +271,7 @@ export function createGitStatusRefreshScheduler(
       disposed = true
       safetyEnabled = false
       pendingActivity = false
+      nextRunWake = false
       clearActivityTimer()
       clearSafetyTimer()
       activeController?.abort()

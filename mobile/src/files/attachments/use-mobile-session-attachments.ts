@@ -129,6 +129,7 @@ export function useMobileSessionAttachments(scope: MobileSessionAccessorySelecti
     threadGoal: nativeChatController.nativeChatThreadGoal,
     mcpPanel: nativeChatController.nativeChatMcpPanel,
     accountUsage: nativeChatController.nativeChatAccountUsage,
+    accountPicker: nativeChatController.nativeChatAccountPicker,
     onCommandNotice: nativeChatSendError.show
   })
 

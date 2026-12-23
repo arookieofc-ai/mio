@@ -44,6 +44,8 @@ export function formatCleanupKeepCause(
       return t('components.workspace.cleanup.candidateRow.openPrBlocker', 'Open pull request')
     case 'pinned':
       return t('components.settings.workspaceCleanup.keep.pinned', 'Pinned')
+    case 'locked-by-git':
+      return t('workspaceCleanup.removal.toast.reason.lockedByGit', 'Locked by Git')
     case 'no-rule-matched':
       return t('components.settings.workspaceCleanup.keep.noRuleMatched', 'No rule matched')
     case 'recently-active':

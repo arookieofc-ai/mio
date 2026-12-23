@@ -140,7 +140,11 @@ export const RELAY_ACKS_MAX = 1024
 export type ProviderRelaySpawnResult =
   | { relayId: string; pid: number; daemonInstance?: string }
   | { spawnError: { code: string; message: string } }
-  | { refused: 'stale-bundle' | 'unavailable' }
+  | {
+      refused: 'stale-bundle' | 'unavailable'
+      /** Set only when the daemon refused before it created any agent process. */
+      noSpawn?: 'daemon-pre-spawn-refusal'
+    }
 
 /**
  * How the daemon may end a detached agent nobody is using: the app's own native-chat idle stop,

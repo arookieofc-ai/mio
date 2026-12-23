@@ -7,6 +7,8 @@ import {
   SLACK_CONFIG_REFRESH_TOKEN_PREFIX
 } from '../connector-bot-slack-contract'
 import { GITHUB_ID_PATTERN, GITHUB_LOGIN_PATTERN } from '../connector-bot-github-contract'
+import { TELEGRAM_NUMERIC_ID_PATTERN } from '../connector-bot-telegram-contract'
+import { LarkRegionSchema } from '../connector-bot-lark-contract'
 import { CONNECTOR_CONNECT_SOURCES } from '../connectors/connector-cloud-contract'
 
 const Id = lazyZodSchema(() => z.string().min(1).max(256))
@@ -73,4 +75,51 @@ export const ConnectorConnectRedeemParams = lazyZodSchema(() =>
     source: Source,
     result: z.string().max(512)
   })
+)
+
+export const BotLarkStartQr = lazyZodSchema(() => z.object({ botId: Id, region: LarkRegionSchema }))
+export const BotLarkQrSession = lazyZodSchema(() => z.object({ sessionId: Id }))
+export const BotLarkConnectManual = lazyZodSchema(() =>
+  z.object({
+    botId: Id,
+    region: LarkRegionSchema,
+    appId: z.string().trim().min(1).max(128),
+    appSecret: z.string().trim().min(1).max(256),
+    /** Update an existing app's secret in place; must match appId and its saved region. */
+    replaceAppId: z.string().trim().min(1).max(128).optional()
+  })
+)
+export const BotLarkAppId = lazyZodSchema(() => z.object({ appId: Id }))
+export const BotLarkPeople = lazyZodSchema(() => z.object({ appId: Id, query: Query }))
+export const BotLarkDisconnect = lazyZodSchema(() => z.object({ botId: Id, appId: Id }))
+
+const TelegramNumericId = lazyZodSchema(() => z.string().regex(TELEGRAM_NUMERIC_ID_PATTERN))
+/** Bounded JPEG profile photo for new one-tap Telegram creation (fits paired 1 MB RPC frame). */
+export const TELEGRAM_INITIAL_PHOTO_MAX_BYTES = 512 * 1024
+export const TELEGRAM_INITIAL_PHOTO_MAX_BASE64_CHARS =
+  Math.ceil(TELEGRAM_INITIAL_PHOTO_MAX_BYTES / 3) * 4
+
+/** `replaceTelegramBotId`: Reconnect; that link and its people move to the new bot once it pairs. */
+export const BotTelegramStartPairing = lazyZodSchema(() =>
+  z.object({
+    botId: Id,
+    replaceTelegramBotId: TelegramNumericId.optional(),
+    profilePhotoJpeg: z.string().min(1).max(TELEGRAM_INITIAL_PHOTO_MAX_BASE64_CHARS).optional()
+  })
+)
+/** A pasted @BotFather token; it goes only to Telegram and this host's own credential store. */
+export const BotTelegramConnectToken = lazyZodSchema(() =>
+  z.object({
+    botId: Id,
+    token: z.string().trim().min(1).max(200),
+    replaceTelegramBotId: TelegramNumericId.optional()
+  })
+)
+export const BotTelegramPairingId = lazyZodSchema(() => z.object({ pairingId: Id }))
+export const BotTelegramId = lazyZodSchema(() => z.object({ telegramBotId: TelegramNumericId }))
+export const BotTelegramPeople = lazyZodSchema(() =>
+  z.object({ telegramBotId: TelegramNumericId, query: Query })
+)
+export const BotTelegramDisconnect = lazyZodSchema(() =>
+  z.object({ botId: Id, telegramBotId: TelegramNumericId })
 )

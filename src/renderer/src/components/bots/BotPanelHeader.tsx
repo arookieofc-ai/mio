@@ -153,6 +153,7 @@ export function BotPanelHeader({
   quiet = NOTHING_RUNS,
   picture,
   offline = false,
+  search = null,
   filter = null
 }: {
   bot: Bot
@@ -162,6 +163,8 @@ export function BotPanelHeader({
   picture: ReturnType<typeof useBotPictureSetting>
   /** Its server is down: only the gear stays on, so its settings say what is unavailable. */
   offline?: boolean
+  /** The Items search toggle, before the filter. */
+  search?: React.ReactNode
   /** The Items filter, before the gear. */
   filter?: React.ReactNode
 }): React.JSX.Element {
@@ -218,6 +221,7 @@ export function BotPanelHeader({
           </BotPanelHostLine>
         )}
       </div>
+      {search}
       {filter}
       <Tooltip>
         <TooltipTrigger asChild>

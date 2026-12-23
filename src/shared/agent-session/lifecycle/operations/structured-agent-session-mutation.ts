@@ -5,6 +5,7 @@ import type {
   StructuredAgentSessionResumeSource
 } from './structured-agent-session-create'
 import type { StructuredAgentId } from '../provider-handles/agent-session-provider-handle'
+import type { AgentSessionAccountSelection } from '../../options/protocol/agent-session-execution-options'
 import { canonicalize } from './canonical-agent-session-value'
 
 export function structuredAgentSessionPayloadFingerprint(input: {
@@ -42,6 +43,7 @@ export function structuredAgentSessionCreateFingerprint(input: {
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  account?: AgentSessionAccountSelection
 }): string {
   return structuredAgentSessionPayloadFingerprint({
     method: 'agentSession.create',
@@ -56,7 +58,8 @@ export function structuredAgentSessionCreateFingerprint(input: {
       tabId: input.tabId,
       firstMessage: input.firstMessage,
       optionsMode: input.optionsMode,
-      options: input.options
+      options: input.options,
+      account: input.account
     }
   })
 }

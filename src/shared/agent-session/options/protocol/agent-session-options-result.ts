@@ -7,6 +7,7 @@ import type {
   AgentSessionFastModeState,
   AgentSessionFastModeSupport
 } from '../../agent-session-wire'
+import type { AgentSessionAccountSelection } from './agent-session-execution-options'
 import type { AgentSessionModelOption } from '../model-catalog/agent-session-model-option'
 
 export type AgentSessionAcceptedInputSources = Partial<
@@ -25,6 +26,8 @@ export type AgentSessionOptionsResult = {
    *  Separate from canSwitchAccount, which older phones offer for any agent. */
   canSwitchAntigravityAccount?: boolean
   accountUsage?: true
+  /** Host-local display hint. Only an explicit picker change belongs in a send. */
+  sessionAccount?: AgentSessionAccountSelection
   /** Fresh host observation; absent means an older host or unknown conversation. */
   sessionNeverStarted?: boolean
   /** Saved conversation on this execution host, resolved from the record's own account store. */

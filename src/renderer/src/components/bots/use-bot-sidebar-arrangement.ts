@@ -1,5 +1,5 @@
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
-import { useMemo } from 'react'
+import { useCallback, useMemo, useOptimistic } from 'react'
 import { useAppStore } from '@/store'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import { useWorktreeActivityStatuses } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-statuses'
@@ -52,7 +52,7 @@ export function useBotHomeWorkers(homes: readonly FolderWorkspace[]): {
 type Entry = BotSidebarEntry<Bot, BotGroup, FolderWorkspace>
 
 /** The Bots section's entries as Bot options list them, held still while the pointer is on the list. */
-export function useBotSidebarArrangement(entries: readonly Entry[]): Entry[] {
+export function useBotSidebarArrangement(entries: readonly Entry[]) {
   const view = useAppStore((s) => s.botSidebarView)
   const homes = useMemo(() => entries.map((entry) => entry.home), [entries])
   const homeWorkers = useBotHomeWorkers(homes)
@@ -72,8 +72,23 @@ export function useBotSidebarArrangement(entries: readonly Entry[]): Entry[] {
     }
   ).map(({ id }) => id)
   const shownIds = useOrderHeldWhileEngaged(ranked, view.sortBy, 'bots')
-  return useMemo(() => {
+  const { sortBy } = view
+  const [preview, setPreview] = useOptimistic<{
+    ids: readonly string[]
+    sortBy: typeof sortBy
+  } | null>(null)
+  const showOrder = useCallback(
+    (ids: readonly string[]) => setPreview({ ids, sortBy }),
+    [setPreview, sortBy]
+  )
+  const arranged = useMemo(() => {
     const byId = new Map(entries.map((entry) => [entry.id, entry]))
-    return shownIds.flatMap((id) => byId.get(id) ?? [])
-  }, [entries, shownIds])
+    const sorted = shownIds.flatMap((id) => byId.get(id) ?? [])
+    if (!preview || preview.sortBy !== sortBy) {
+      return sorted
+    }
+    const rank = new Map(preview.ids.map((id, index) => [id, index]))
+    return sorted.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
+  }, [entries, shownIds, preview, sortBy])
+  return { entries: arranged, manualOrder: sortBy === 'manual', showOrder }
 }

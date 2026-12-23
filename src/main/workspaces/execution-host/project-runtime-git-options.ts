@@ -8,7 +8,12 @@ import type {
   ProjectExecutionRuntimeResolution,
   ResolvedProjectExecutionRuntime
 } from '../../../shared/execution-host/project-execution-runtime'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../shared/execution-host/execution-host'
 import { wslHostsOptedIn } from '../../wsl/host-lifecycle/wsl-host-gate'
+import { wslBridgeOffline } from '../../wsl/host-lifecycle/wsl-bridge-offline-policy'
 
 export type LocalProjectGitExecOptions = {
   cwd: string
@@ -129,6 +134,21 @@ export function getWorktreeMirrorDistro(
   repo: Repo
 ): string | undefined {
   return getWorktreeMirrorDistroForRuntime(resolveLocalProjectRuntimeForRepo(store, repo))
+}
+
+/**
+ * Where a new worktree goes. While the bridge is offline a local project's folder inside a distro
+ * is offline the moment it is saved, so new ones use the Windows workspace folder. Existing
+ * mirrored worktrees keep their roots: authorization and identity still read the mirror distro.
+ */
+export function getWorktreeCreationMirrorDistro(
+  store: ProjectRuntimeResolutionStore,
+  repo: Repo
+): string | undefined {
+  const distro = getWorktreeMirrorDistro(store, repo)
+  return distro && wslBridgeOffline() && getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
+    ? undefined
+    : distro
 }
 
 export function getWorktreeMirrorDistroForRuntime(

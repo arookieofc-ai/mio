@@ -1,3 +1,4 @@
+import type { WorktreeSleepOptions } from '../records/runtime-terminal-state-records'
 import { MioRuntimeWithAgentGeneratedTabTitles } from '../layout/agent-generated-tab-titles-runtime'
 import {
   includeTargetResolvedWorktree,
@@ -16,7 +17,7 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
   protected async sleepResolvedWorktreeTerminals(
     worktree: ResolvedWorktree,
     scope: WorktreeSleepScope,
-    soleLivePtyId?: string
+    { soleLivePtyId, workerRelease }: WorktreeSleepOptions = {}
   ): Promise<RuntimeWorktreeTerminalSleepResult> {
     const sleepDeadline = Date.now() + WORKTREE_TERMINAL_SLEEP_TIMEOUT_MS
     const releaseMutation = await this.acquireWorktreeTerminalMutation(
@@ -28,22 +29,31 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
     // Fenced: a same-id twin's PTYs are another host's; a cwd guess may be a same-path sibling's (#36716).
     const liveHere = (fresh: ReadonlySet<string>) =>
       withoutCwdGuesses(this.ptysById, this.getLivePtyIdsForWorktree(worktree.id, fresh, fence))
+    const refreshTerminals = async () => {
+      const resolvedWorktrees = includeTargetResolvedWorktree(
+        [...(await this.getResolvedWorktreeMap()).values()],
+        worktree
+      )
+      const fresh = await this.refreshPtyWorktreeRecordsFromController(
+        resolvedWorktrees,
+        worktree.id,
+        sleepDeadline
+      )
+      if (!fresh) {
+        throw new Error('terminal_liveness_unavailable')
+      }
+      return { resolvedWorktrees, livePtyIds: liveHere(fresh) }
+    }
     const existingSleepState = this.terminalSleepStateByHostWorktree.get(key)
     if (existingSleepState?.phase === 'sleeping') {
+      const retry = existingSleepState.workerRelease && workerRelease
+      existingSleepState.workerRelease = retry && { stopped: false }
       try {
-        const resolvedWorktrees = includeTargetResolvedWorktree(
-          [...(await this.getResolvedWorktreeMap()).values()],
-          worktree
-        )
-        const refreshedPtyLiveness = await this.refreshPtyWorktreeRecordsFromController(
-          resolvedWorktrees,
-          worktree.id,
-          sleepDeadline
-        )
-        if (!refreshedPtyLiveness) {
-          throw new Error('terminal_liveness_unavailable')
-        }
-        if (liveHere(refreshedPtyLiveness).size === 0) {
+        const { livePtyIds } = await refreshTerminals()
+        if (livePtyIds.size === 0) {
+          if (retry) {
+            existingSleepState.workerRelease = retry
+          }
           releaseMutation()
           return sleptNothing()
         }
@@ -69,19 +79,7 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
     let fullyCommitted = false
     const settleReversibleStops = new Map<string, (stopped: boolean) => void>()
     try {
-      const resolvedWorktrees = includeTargetResolvedWorktree(
-        [...(await this.getResolvedWorktreeMap()).values()],
-        worktree
-      )
-      const refreshedPtyLiveness = await this.refreshPtyWorktreeRecordsFromController(
-        resolvedWorktrees,
-        worktree.id,
-        sleepDeadline
-      )
-      if (!refreshedPtyLiveness) {
-        throw new Error('terminal_liveness_unavailable')
-      }
-      const livePtyIds = liveHere(refreshedPtyLiveness)
+      const { resolvedWorktrees, livePtyIds } = await refreshTerminals()
       // Why under the lock: any other live terminal here is a user's, and no spawn can slip in now.
       if (soleLivePtyId && [...livePtyIds].some((ptyId) => ptyId !== soleLivePtyId)) {
         return sleptNothing(livePtyIds)
@@ -136,6 +134,7 @@ export abstract class MioRuntimeWithSleepResolvedWorktreeTerminals extends MioRu
           worktreeId: worktree.id,
           generation,
           phase: 'sleeping',
+          ...(workerRelease && !priorPartialState ? { workerRelease } : {}),
           ptyIds: [...committedPtyIds].sort(),
           terminalHandles,
           terminalHandlesByPtyId

@@ -1,4 +1,5 @@
 import { normalizeJiraQuickFilterState } from '../../../../../shared/jira/jira-quick-filters'
+import { normalizeBotFolderMirror } from '../../../../../shared/bots/bot-folder-mirror'
 import { JiraQuickFilterStateParam } from '../../../../../shared/rpc-contract/jira/jira-quick-filter-params'
 import {
   normalizeJiraSavedFilterState,
@@ -12,11 +13,14 @@ import {
 import type { PersistedUIState } from '../../../../../shared/mio-profiles/persisted-ui-state-types'
 import { isWorkspaceHostScope } from '../../../../../shared/miod-migration/miod-migration-client-state-value-validation'
 import { defineMethod, type RpcContext } from '../../core'
+import { checkedAgentCliPreference } from '../host-management/agent-cli-update-preference'
 import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks'
 import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/bot-team-policy'
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
 import {
+  AgentHookRowUpdate,
+  AgentHookRowsQuery,
   NativeChatSessionOptionsMutation,
   PRBotAuthorOverrideUpdate,
   SettingsUpdate
@@ -108,15 +112,35 @@ export const CLIENT_UI_METHODS = [
     name: 'settings.update',
     permission: 'settings-write',
     params: SettingsUpdate,
-    handler: async (params, { runtime }) => {
+    handler: async (params, context) => {
+      const { runtime } = context
       if (params.botsEnabled !== undefined) {
         assertTeamAllowsBots()
       }
       return {
-        settings: await runtime.updateClientSettings(params),
+        settings: await runtime.updateClientSettings({
+          ...params,
+          ...checkedAgentCliPreference(context, params)
+        }),
         ...(botsBlockedByTeam() ? { botsBlockedByTeam: true } : {})
       }
     }
+  }),
+  defineMethod({
+    name: 'settings.getAgentHookRows',
+    permission: 'workspace',
+    params: AgentHookRowsQuery,
+    handler: async (params, { runtime }) => ({
+      rows: await runtime.getClientAgentHookRows(params.agents)
+    })
+  }),
+  defineMethod({
+    name: 'settings.setAgentHookRow',
+    permission: 'settings-write',
+    params: AgentHookRowUpdate,
+    handler: async (params, { runtime }) => ({
+      statuses: await runtime.setClientAgentHookRow(params)
+    })
   }),
   defineMethod({
     name: 'settings.getTerminalQuickCommands',
@@ -189,9 +213,14 @@ export const CLIENT_UI_METHODS = [
           : {}
       // Why: the wire schema keeps workspaceHostScope a plain string for older clients; drop unknown scopes.
       const { workspaceHostScope, ...uiUpdates } = omitPairingLocalUiFields(params)
+      const localDesktopFolders =
+        context.localDesktop === true && params.botSidebarFolders !== undefined
+          ? { botSidebarFolders: normalizeBotFolderMirror(params.botSidebarFolders) }
+          : {}
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: keys match PersistedUIState (ui-state-schema-parity-checks.ts); wider wire values such as host-id lists are not narrowed here.
       const updates = {
         ...uiUpdates,
+        ...localDesktopFolders,
         ...(isWorkspaceHostScope(workspaceHostScope) ? { workspaceHostScope } : {}),
         ...ownPhoneFilter
       } as Partial<PersistedUIState>

@@ -9,10 +9,12 @@ import {
   type AgentCliUpdateCheckResult,
   type AgentCliUpdateRunResult
 } from '../../shared/agent-launch/installation/agent-cli-update'
-import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
+import {
+  compareAppVersions,
+  isValidAppVersion
+} from '../../shared/app-lifecycle/identity/app-version'
 import { isTuiAgentEnabled } from '../../shared/agent-launch/catalog/tui-agent-selection'
-import { readAgentCliVersion } from '../agent-launch/preflight/agent-cli-version-probe'
-import { agentModelCatalogInputStamp } from '../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
+import { installedVersion, forgetInstalledVersion } from './agent-cli-installed-version'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import {
   findOwnAgentCli,
@@ -42,15 +44,10 @@ export {
   onAgentCliUpdateFinished
 } from './agent-cli-update-events'
 
-// An unread version (e.g. a slow first start) is asked again after this, not on every check.
-const UNREAD_RETRY_MS = 10 * 60_000
-// Each --version starts a full CLI runtime (often Node); a dozen at once spikes memory and CPU.
-const versionReads = new PrioritySemaphore(3)
 // Each update installs a whole CLI (often through npm); the host's own bound, since a desktop and phones
 // each start up to AGENT_CLI_UPDATES_AT_ONCE.
 const installers = new PrioritySemaphore(AGENT_CLI_UPDATES_AT_ONCE)
 
-const versions = new Map<string, { stamp: string; version: string | null; at: number }>()
 // 'current': the CLI read at its latest release; null: no CLI of the user's own, or its versions unread.
 type AgentCliCheck = AgentCliUpdate | 'current' | null
 
@@ -61,47 +58,6 @@ const answering = new Set<{
   agents: readonly AgentCliUpdateAgent[]
   updated: Set<AgentCliUpdateAgent>
 }>()
-
-/**
- * Runs --version only when the installed file changed, or when an unread version (any version with
- * `recheck`) is due again. A failed recheck keeps the version it last read.
- */
-async function installedVersion(
-  agent: AgentCliUpdateAgent,
-  cli: OwnAgentCli,
-  recheck = false
-): Promise<string | null> {
-  const input = {
-    program: cli.program,
-    prefixArgs: cli.version.prefixArgs,
-    cwd: homedir(),
-    env: cli.version.env
-  }
-  const stamp = await agentModelCatalogInputStamp({
-    command: cli.program,
-    cwd: input.cwd,
-    env: cli.env
-  })
-  const { parseVersion } = agentCliUpdateDefinition(agent)
-  const known = versions.get(cli.program)
-  const unchanged = known?.stamp === stamp
-  if (unchanged && ((known.version && !recheck) || Date.now() - known.at < UNREAD_RETRY_MS)) {
-    return known.version
-  }
-  const release = await versionReads.acquire(0)
-  let read: Awaited<ReturnType<typeof readAgentCliVersion>>
-  try {
-    read = parseVersion
-      ? await readAgentCliVersion(input, parseVersion)
-      : await readAgentCliVersion(input)
-  } finally {
-    release()
-  }
-  // Hermes' --version can outlast the probe while it checks for updates itself.
-  const version = read.version ?? (unchanged ? known.version : null)
-  versions.set(cli.program, { stamp, version, at: Date.now() })
-  return version
-}
 
 function updatePlan(agent: AgentCliUpdateAgent, cli: OwnAgentCli, version: string) {
   return agentCliUpdateDefinition(agent).plan(version, cli.realPath)
@@ -221,7 +177,8 @@ function sharedCheck(
 
 function runUpdate(
   agent: AgentCliUpdateAgent,
-  settings: AgentCliUpdateSettings
+  settings: AgentCliUpdateSettings,
+  auto?: AutoUpdate
 ): Promise<AgentCliUpdateRunResult> {
   // Later checks start their own read behind the update, and calls already out read this agent again.
   checks.delete(agent)
@@ -230,18 +187,31 @@ function runUpdate(
       call.updated.add(agent)
     }
   }
-  return updateThroughGate(agent, () => updateAgentCli(agent, settings))
+  return updateThroughGate(agent, () => updateAgentCli(agent, settings, auto))
+}
+
+type AutoUpdate = {
+  cli: OwnAgentCli
+  targetVersion: string
+  signal: AbortSignal
+  valid: () => boolean
+  onStart: () => void
+  admit: (cli: OwnAgentCli, version: string) => Promise<boolean>
 }
 
 async function updateAgentCli(
   agent: AgentCliUpdateAgent,
-  settings: AgentCliUpdateSettings
+  settings: AgentCliUpdateSettings,
+  auto?: AutoUpdate
 ): Promise<AgentCliUpdateRunResult> {
-  const cli = await findOwnAgentCli(agent, settings)
+  const cli = auto?.cli ?? (await findOwnAgentCli(agent, settings))
   if (!cli) {
     return { ok: false, output: `No ${agent} command of your own was found on this computer.` }
   }
-  const version = await installedVersion(agent, cli)
+  const version = await installedVersion(agent, cli, !!auto)
+  if (auto && (!version || !isValidAppVersion(version))) {
+    return { ok: false, output: "Couldn't verify update" }
+  }
   // An unread version compares equal to every gate, so the agent's own update still runs.
   const plan = updatePlan(agent, cli, version ?? '')
   if (!plan.runnable) {
@@ -249,8 +219,21 @@ async function updateAgentCli(
   }
   const command = planCommand(cli, plan)
   let result: UpdaterRun
-  const release = await installers.acquire(0)
+  const release = await installers.acquire(auto ? 1 : 0, auto?.signal).catch(() => null)
+  if (!release) {
+    return { ok: false, output: 'Update deferred' }
+  }
   try {
+    if (
+      auto &&
+      (!version ||
+        !auto.valid() ||
+        !(await auto.admit(cli, version)) ||
+        !auto.valid() ||
+        auto.signal.aborted)
+    ) {
+      return { ok: false, output: 'Update deferred' }
+    }
     result = await runAgentCliUpdater({
       program: cli.program,
       args: plan.args,
@@ -258,7 +241,10 @@ async function updateAgentCli(
       env: agentCliUpdaterEnvironment(agent, cli.env),
       // npm prints nothing while it downloads, and its install can outlast the idle stop; killing it
       // mid-install leaves the CLI it replaced without the binary it needs.
-      idleStop: !isNpmInstall(cli.realPath)
+      idleStop: !isNpmInstall(cli.realPath),
+      signal: auto?.signal,
+      valid: auto ? () => auto.valid() && !auto.signal.aborted : undefined,
+      onStart: auto ? () => auto.onStart() : undefined
     })
   } catch (error) {
     return { ok: false, output: error instanceof Error ? error.message : String(error), command }
@@ -269,9 +255,15 @@ async function updateAgentCli(
   agentModelCatalogStore.expireLaunchScopes((catalogAgent) => catalogAgent === agent)
   // The update may move the binary or leave its launcher untouched, so the CLI a new chat finds is read anew.
   const updated = (await findOwnAgentCli(agent, settings).catch(() => null)) ?? cli
-  versions.delete(cli.program)
-  versions.delete(updated.program)
-  const after = await installedVersion(agent, updated)
+  forgetInstalledVersion(cli.program)
+  forgetInstalledVersion(updated.program)
+  const after = await installedVersion(agent, updated, !!auto)
+  if (auto) {
+    if (!after || !isValidAppVersion(after) || compareAppVersions(after, auto.targetVersion) < 0) {
+      return { ok: false, output: "Couldn't verify update", command }
+    }
+    return { ok: true }
+  }
   // Spinners and colours mean nothing outside a terminal; every client shows this as plain text.
   const output = [result.stdout, result.stderr, result.stoppedBecause ?? '']
     .map((text) => plainUpdaterOutput(text))
@@ -330,11 +322,12 @@ function versionReadNote(
 /** Joins an update of `agent` already running on this host. */
 export function runAgentCliUpdate(
   agent: AgentCliUpdateAgent,
-  settings: AgentCliUpdateSettings
+  settings: AgentCliUpdateSettings,
+  auto?: AutoUpdate
 ): Promise<AgentCliUpdateRunResult> {
   let run = runs.get(agent)
   if (!run) {
-    run = runUpdate(agent, settings).finally(() => {
+    run = runUpdate(agent, settings, auto).finally(() => {
       runs.delete(agent)
       notifyAgentCliUpdateFinished(agent)
     })

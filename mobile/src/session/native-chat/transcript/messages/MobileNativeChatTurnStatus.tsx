@@ -9,6 +9,7 @@ import {
   nativeChatTurnStatusCopy
 } from './native-chat-turn-status-copy'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
+import { useWorkingShimmer } from '../../../../components/motion/use-working-motion'
 import type { AgentTurnOutcome } from '../../../../../../src/shared/agent-status/lifecycle/agent-turn-outcome'
 import { feedback, spacing, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
@@ -54,6 +55,8 @@ export function MobileNativeChatTurnStatus({
     pendingLabel ??
     formatMobileNativeChatTurnStatusLabel({ workedSeconds, elapsedSeconds, verdict }, t)
   const textScale = fontScale === 1 ? undefined : scaledType(typography.bodySize, fontScale)
+  // A live turn's words shimmer like its live line's; a settled one's rest.
+  const shimmer = useWorkingShimmer(!settled, colors.textMuted, colors.textPrimary)
 
   const identity = bot ? (
     <View accessibilityRole="image" accessibilityLabel={bot.name}>
@@ -82,7 +85,8 @@ export function MobileNativeChatTurnStatus({
           </Text>
         ) : null}
         <Text
-          style={[styles.label, bot?.showName && styles.labelBesideName, textScale]}
+          ref={shimmer.ref}
+          style={[styles.label, bot?.showName && styles.labelBesideName, textScale, shimmer.style]}
           numberOfLines={1}
         >
           {label}
@@ -103,7 +107,8 @@ export function MobileNativeChatTurnStatus({
         </Text>
       ) : null}
       <Text
-        style={[styles.label, bot?.showName && styles.labelBesideName, textScale]}
+        ref={shimmer.ref}
+        style={[styles.label, bot?.showName && styles.labelBesideName, textScale, shimmer.style]}
         numberOfLines={1}
       >
         {label}

@@ -225,6 +225,7 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
     const { ensureRuntimeStructuredAgentSessionHost } =
       await import('../../agent-session/installation/runtime-structured-agent-session-bootstrap')
     await ensureRuntimeStructuredAgentSessionHost({
+      localDesktop: this.localDesktop,
       legacySessionTabIds: this.legacyStructuredSessionTabIds,
       claimKeyId: this.agentSessionClaimSigner.keyId,
       requireStore: () => this.requireStore(),
@@ -245,8 +246,8 @@ export abstract class MioRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvent
         this.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
       resolveStructuredAgentLaunchAccountHome: (record, purpose) =>
         this.resolveStructuredAgentLaunchAccountHome(record, purpose),
-      prepareStructuredAgentLaunchAccountHome: (record, launchDirectory) =>
-        this.prepareStructuredAgentLaunchAccountHome(record, launchDirectory),
+      prepareStructuredAgentLaunchAccountHome: (...args) =>
+        this.prepareStructuredAgentLaunchAccountHome(...args),
       onStructuredRequestFailureForErrorMail: (failure) =>
         this.onStructuredRequestFailureForErrorMail(failure),
       onStructuredIdleProviderDeathForMail: (death) =>

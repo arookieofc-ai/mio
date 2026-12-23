@@ -97,7 +97,13 @@ export function runPageFind(
   out.ordinal = target;
   return out;
   })()`
+  // Find and its match counting assume a 1x page, so the pinch reset settles first.
   void Promise.resolve(page.ready)
+    .then(() =>
+      invokeNative<unknown>('mio_browser_reset_pinch', {
+        args: { browserPageId: page.browserPageId }
+      })
+    )
     .then(() =>
       invokeNative<unknown>('mio_browser_cdp', {
         args: {

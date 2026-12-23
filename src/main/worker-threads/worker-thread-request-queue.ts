@@ -17,6 +17,8 @@ export type WorkerThreadRequestQueueOptions<TRequest> = {
   describeTimeout: (timeoutMs: number) => string
   describeExit: (code: number) => string
   describeCrashLoop: (lastError: string) => string
+  /** A queued request may have been superseded while another request ran. */
+  stillWanted?: (request: TRequest) => boolean
   /** Called only on the first spawn failure. */
   onUnavailable: (error: unknown) => void
   /** Refuse new work until the terminated worker exits; native calls can delay its exit. */
@@ -162,7 +164,7 @@ export class WorkerThreadRequestQueue<
     // A shared signal is already aborted before its remaining listeners run.
     while (this.queue[0]) {
       const head = this.queue[0]
-      if (head.signal?.aborted) {
+      if (head.signal?.aborted || this.options.stillWanted?.(head.request) === false) {
         this.queue.shift()
         this.settle(head, () =>
           head.reject(head.signal?.reason ?? new Error('Worker request aborted'))

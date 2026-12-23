@@ -162,7 +162,6 @@ export function useNativeChatReaderScrollInput(
   }: ReaderScrollCallbacks
 ): {
   scrollerProps: NativeChatReaderScrollInputHandlers
-  railWheel: (deltaY: number) => void
   /** A gesture from a surface the transcript's own handlers never hear: reported where the view is now. */
   forwardedGesture: (gesture: ReaderGesture) => void
   /** A find step moves the transcript for the reader, so it ends following like a gesture. */
@@ -188,19 +187,6 @@ export function useNativeChatReaderScrollInput(
       onScrollGesture(gesture)
     },
     [onScrollGesture, onReaderScroll]
-  )
-  // Reported before the rail moves the transcript, so the gesture reads where it started.
-  const railWheel = useCallback(
-    (deltaY: number) => {
-      if (deltaY !== 0) {
-        onReaderScroll()
-        const transcript = scrollRef.current
-        if (transcript && gestureLeavesEnd({ kind: 'wheel', deltaY, zoom: false }, transcript)) {
-          onLeaveEnd()
-        }
-      }
-    },
-    [onLeaveEnd, onReaderScroll, scrollRef]
   )
   const revealFindMatch = useCallback(
     (match: Range, bar: DOMRectReadOnly | null) => {
@@ -230,5 +216,5 @@ export function useNativeChatReaderScrollInput(
     },
     [onLeaveEnd, onReaderScroll, scrollRef]
   )
-  return { scrollerProps, railWheel, forwardedGesture, revealFindMatch }
+  return { scrollerProps, forwardedGesture, revealFindMatch }
 }

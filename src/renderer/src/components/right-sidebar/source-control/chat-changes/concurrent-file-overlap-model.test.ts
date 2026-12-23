@@ -10,7 +10,7 @@ function record(tabId: string, paths: string[], sessionId = tabId): ChatTurnDiff
     const turnKey = `turn-${index + 1}`
     const target = { messageId: `${tabId}-${index + 1}`, editKey: 'edit', fileIndex: 0 }
     turnDiffs.set(turnKey, {
-      files: [{ path, added: 2, removed: 1, truncated: false, target, edits: [] }],
+      files: [{ path, added: 2, removed: 1, truncated: false, deleted: false, target, edits: [] }],
       added: 2,
       removed: 1,
       truncated: false

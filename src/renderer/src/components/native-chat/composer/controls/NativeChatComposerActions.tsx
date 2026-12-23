@@ -21,6 +21,8 @@ import { NativeChatAttachButton } from './NativeChatAttachButton'
 import { NativeChatDictationButton } from './NativeChatDictationButton'
 import { NativeChatContextUsageRing } from '../../usage/NativeChatContextUsageRing'
 import { NativeChatPromptLibraryPopover } from '../prompt-library/NativeChatPromptLibraryPopover'
+import { NativeChatAccountPicker } from '../../session/options/controls/NativeChatAccountPicker'
+import { useNativeChatAccountPickerState } from '../../session/options/controls/native-chat-account-picker-context'
 
 export type NativeChatComposerActionsProps = NativeChatComposerControlProps & {
   promptLibraryDisabled?: boolean
@@ -72,7 +74,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
 }: NativeChatComposerActionsProps): React.JSX.Element {
   const t = useTranslate()
   useUiLanguageRevision()
-  const roomReplies = useContext(NativeChatRoomContext)?.replies
+  const accountPicker = useNativeChatAccountPickerState()
+  const room = useContext(NativeChatRoomContext)
+  const roomReplies = room?.replies
   const mode = useNativeChatPlanMode({
     surface: sessionOptionsSurface,
     snapshot: sessionOptionsSnapshot,
@@ -231,6 +235,9 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
       : [])
   ]
   const right: NativeChatComposerControl[] = [
+    ...(accountPicker && !editSession
+      ? [{ id: 'account', content: <NativeChatAccountPicker state={accountPicker} /> }]
+      : []),
     {
       id: 'model',
       content: (
@@ -243,12 +250,17 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
         />
       )
     },
-    ...(contextUsage
+    ...(contextUsage || room?.holdsContextUsage
       ? [
           {
             id: 'context',
-            priority: 0,
-            content: <NativeChatContextUsageRing usage={contextUsage} />
+            // A room's ring holds its place: folding it away would move it, or leave an empty menu.
+            priority: room?.holdsContextUsage ? undefined : 0,
+            content: contextUsage ? (
+              <NativeChatContextUsageRing usage={contextUsage} />
+            ) : (
+              <span aria-hidden className="size-7 pointer-coarse:size-11" />
+            )
           }
         ]
       : []),

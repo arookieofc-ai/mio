@@ -24,7 +24,10 @@ import type { PullRequestGenerationContext } from '@/store/slices/hosted-review/
 import { refreshGitStatusForWorktree } from './git-status-refresh'
 
 export type SourceControlStatusRefresh = {
-  refreshActiveGitStatus: (signal?: AbortSignal) => Promise<void>
+  refreshActiveGitStatus: (
+    signal?: AbortSignal,
+    options?: { wakeWslDistro?: boolean }
+  ) => Promise<void>
   refreshActiveGitStatusAfterMutation: () => Promise<void>
   refreshGitStatusAfterPullRequestGeneration: (
     context: PullRequestGenerationContext
@@ -63,7 +66,7 @@ export function useSourceControlStatusRefresh({
     })
   )
   const refreshActiveGitStatus = useCallback(
-    async (signal?: AbortSignal): Promise<void> => {
+    async (signal?: AbortSignal, options?: { wakeWslDistro?: boolean }): Promise<void> => {
       if (!activeWorktreeId || !worktreePath || isFolder || !activeRepoTarget) {
         return
       }
@@ -80,7 +83,11 @@ export function useSourceControlStatusRefresh({
         connectionId: copy.connectionId,
         pushTarget: activePushTarget,
         deps: useAppStore.getState(),
-        request: { admissionTier: 'interactive', ...(signal ? { signal } : {}) }
+        request: {
+          admissionTier: 'interactive',
+          ...(signal ? { signal } : {}),
+          ...(options?.wakeWslDistro ? { wakeWslDistro: true } : {})
+        }
       })
     },
     [activeCopyHostId, activeRepoTarget, activeWorktreeId, activePushTarget, isFolder, worktreePath]

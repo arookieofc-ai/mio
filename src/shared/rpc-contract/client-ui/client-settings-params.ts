@@ -118,6 +118,8 @@ export const SettingsUpdate = lazyZodSchema(() =>
   z
     .object({
       ...hostOwnedSettingUpdateShape(),
+      agentCliUpdateMode: z.enum(['off', 'remind', 'auto']).optional(),
+      checkAgentCliUpdates: z.boolean().optional(),
       machineName: z.string().trim().max(MACHINE_NAME_MAX_LENGTH).optional(),
       worktreeVisibilityDefaults: WorktreeVisibilityDefaultsUpdate.optional(),
       defaultTuiAgent: z
@@ -176,4 +178,20 @@ export const SettingsUpdate = lazyZodSchema(() =>
     })
     .strict()
     .default({})
+)
+
+/** The Settings rows' CLI hook choice; the host validates the agent ids against its consent record. */
+export const AgentHookRowUpdate = lazyZodSchema(() =>
+  z
+    .object({
+      agents: z.array(z.string().trim().min(1).max(64)).min(1).max(64),
+      enabled: z.boolean(),
+      origin: z.enum(['row', 'master', 'surface']).optional(),
+      retry: z.enum(['saved', 'unsaved']).optional()
+    })
+    .strict()
+)
+
+export const AgentHookRowsQuery = lazyZodSchema(() =>
+  z.object({ agents: z.array(z.string().trim().min(1).max(64)).max(64) }).strict()
 )

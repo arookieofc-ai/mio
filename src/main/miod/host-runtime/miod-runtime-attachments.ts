@@ -18,6 +18,8 @@ export async function attachMiodRuntimeServices(args: {
   attachAccounts: () => void
 }): Promise<MiodRelay> {
   const { runtime, store, registerCleanup } = args
+  // Open existing assignments before attaching the status store can restart a limited worker.
+  runtime.getExistingOrchestrationDb()
   // Agent detection answers RPC before release reclaim, and must count Mio's copies then too.
   const { provideManagedAgentDetection } =
     await import('../../runtime/rpc/methods/host-management/managed-copy-detection')

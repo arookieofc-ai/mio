@@ -14,6 +14,7 @@ import {
 import {
   memoizeCodexHookAnswer,
   readEveryMemoizedCodexHookHashes,
+  readEveryMemoizedCodexHookHashesAsync,
   readMemoizedCodexHookAnswer,
   readMemoizedVersionAnswer
 } from './codex-hook-trust-memo'
@@ -166,12 +167,26 @@ export function resolveCodexHookAnswerForLaunch(waitMs: number): Promise<CodexHo
   return withTimeout<CodexHookAnswer | null>(resolveCodexHookAnswer(), waitMs, null)
 }
 
+export async function readEveryKnownCodexHookHashesAsync(): Promise<CodexHookHashes[]> {
+  return [...(await readEveryMemoizedCodexHookHashesAsync()), ...rememberedCodexHookHashes()]
+}
+
+/** Every version this process asked Codex about, so Mio's earlier approvals stay trusted. */
+function rememberedCodexHookHashes(): CodexHookHashes[] {
+  return [...answers.values()].flatMap(({ answer }) =>
+    answer.kind === 'hashes' ? [answer.hashes] : []
+  )
+}
+
 /** Include all remembered versions to recognize Mio's earlier approvals. */
 export function readEveryKnownCodexHookHashes(): CodexHookHashes[] {
-  return [
-    ...[...answers.values()].flatMap(({ answer }) =>
-      answer.kind === 'hashes' ? [answer.hashes] : []
-    ),
-    ...readEveryMemoizedCodexHookHashes()
-  ]
+  return [...rememberedCodexHookHashes(), ...readEveryMemoizedCodexHookHashes()]
+}
+
+export const _internals = {
+  resetForTesting(): void {
+    answers.clear()
+    derivations.clear()
+    appPathReady = null
+  }
 }

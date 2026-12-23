@@ -30,6 +30,7 @@ if (process.env.MIO_REUSE_MACOS_NATIVE_HELPERS === '1') {
     'native/keyboard-layout-macos/.build/release/mio-keyboard-layout',
     'native/notification-status-macos/.build/release/mio-notification-status',
     'native/process-footprint-macos/.build/release/mio-process-footprint',
+    `native/process-query-macos/.build/darwin-${process.arch}/mio-process-query`,
     'native/socket-owner-macos/.build/release/mio-socket-owner',
     'native/worktree-cow-clone/.build/mio-worktree-cow-clone'
   ]
@@ -67,6 +68,7 @@ const exitCodes = await Promise.all(
     'build:keyboard-layout-macos',
     'build:notification-status-macos',
     'build:process-footprint-macos',
+    'build:process-query-macos',
     'build:socket-owner-macos',
     'build:worktree-cow-clone'
   ].map((scriptName) => runPnpmScript(scriptName))

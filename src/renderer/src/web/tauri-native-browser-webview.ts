@@ -97,7 +97,7 @@ function dispatchPageEvent(event: BrowserPageEvent): void {
   })
 }
 
-function invokeBrowserPageCommand<T>(
+export function invokeBrowserPageCommand<T>(
   page: NativeBrowserPage,
   command: string,
   args: Record<string, unknown>
@@ -156,6 +156,10 @@ function closeNativePage(page: NativeBrowserPage): void {
 
 export function hasTauriNativeBrowserPage(browserPageId: string): boolean {
   return nativePages.has(browserPageId)
+}
+
+export function getTauriNativeBrowserPage(browserPageId: string): NativeBrowserPage | undefined {
+  return nativePages.get(browserPageId)
 }
 
 export function getTauriNativeBrowserPageInfo(browserPageId: string): {

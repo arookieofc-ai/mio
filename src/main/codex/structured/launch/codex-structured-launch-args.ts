@@ -2,6 +2,7 @@ import { CODEX_PERMISSION_CONFIG_ROOTS } from '../../../../shared/agent-launch/p
 import { parse as parseToml } from 'smol-toml'
 import { parseTomlKeyPath } from '../../configuration/toml/config-toml-key-path'
 import { StructuredAgentArgumentsError } from '../../../native-chat/agent-launch/structured-agent-arguments-error'
+import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 
 const VALUE_OPTIONS = new Set([
   '-c',
@@ -71,7 +72,10 @@ function isPermissionConfig(value: string): boolean {
 }
 
 /** Accept only root CLI options; Mio sets permissions on the thread RPC. */
-export function codexStructuredLaunchArgs(tokens: readonly string[]): string[] {
+export function codexStructuredLaunchArgs(
+  tokens: readonly string[],
+  namedAccount = false
+): string[] {
   const args: string[] = []
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]
@@ -79,6 +83,9 @@ export function codexStructuredLaunchArgs(tokens: readonly string[]): string[] {
       break
     }
     const option = optionName(token)
+    if (namedAccount && (option === '--oss' || option === '--local-provider')) {
+      throw launchAccountFencedError()
+    }
     if (DROPPED_SWITCHES.has(option)) {
       continue
     }
@@ -90,6 +97,17 @@ export function codexStructuredLaunchArgs(tokens: readonly string[]): string[] {
       const value = inlineValue(token, option) ?? tokens[++index]
       if (!value || value === '--' || (value.startsWith('-') && !token.includes('='))) {
         throw new StructuredAgentArgumentsError('Codex', option, 'missingValue')
+      }
+      if (namedAccount && (option === '-c' || option === '--config')) {
+        const key = parseTomlKeyPath(value)?.segments[0]
+        if (
+          !key ||
+          ['model_provider', 'model_providers', 'cli_auth_credentials_store', 'profile'].includes(
+            key
+          )
+        ) {
+          throw launchAccountFencedError()
+        }
       }
       if (
         DROPPED_VALUE_OPTIONS.has(option) ||

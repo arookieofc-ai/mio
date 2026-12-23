@@ -4,6 +4,7 @@ import type {
   AgentHookTarget
 } from '../../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import type { HooksConfig } from '../configuration/hook-config-schema'
+import { hooksJsonErrorStatus } from '../configuration/hooks-json-read'
 import {
   readHooksJsonRemoteWithRaw,
   writeHooksJsonRemote
@@ -34,9 +35,9 @@ export async function installRemoteJsonHooks(
   try {
     let scriptsWritten = false
     for (let attempt = 0; attempt < MAX_REMOTE_INSTALL_CAS_ATTEMPTS; attempt++) {
-      const { config, raw } = await readHooksJsonRemoteWithRaw(sftp, configPath)
+      const { config, raw, unparsable } = await readHooksJsonRemoteWithRaw(sftp, configPath)
       if (!config) {
-        return errorStatus(parseFailure)
+        return hooksJsonErrorStatus(agent, configPath, parseFailure, unparsable)
       }
       if (!scriptsWritten) {
         await writeManagedScriptRemote(sftp, scriptPath, script())

@@ -25,17 +25,27 @@ import {
 } from '../../conversation/slots/native-chat-transcript-slot-selection'
 import type { NativeChatTranscriptSlot } from '../../conversation/slots/native-chat-transcript-slots'
 import { nativeChatRailJumpStep, useNativeChatHistoryJump } from './use-native-chat-history-jump'
-import { useNativeChatRailJumpLanding } from './use-native-chat-rail-jump-landing'
+import {
+  useNativeChatRailJumpLanding,
+  type NativeChatRailJump
+} from './use-native-chat-rail-jump-landing'
 import { useNativeChatReadingPosition } from './use-native-chat-reading-position'
 import type { NativeChatAlignEdge } from '../virtualization/use-native-chat-viewport-align'
 
 type NavigationRequest =
   | { kind: 'diff'; target: NativeChatDiffReveal }
-  | { kind: 'rail'; messageId: string; requestId: number; fromLink?: true; offset?: number }
+  | {
+      kind: 'rail'
+      messageId: string
+      requestId: number
+      fromLink?: true
+      offset?: number
+      highlight?: true
+    }
 
 export type NativeChatNavigationRequest = {
   revealedDiff: NativeChatDiffReveal | null
-  railJump: { messageId: string; requestId: number; fromLink?: true; offset?: number } | null
+  railJump: (NativeChatRailJump & { fromLink?: true }) | null
   /** The one slot the window keeps mounted until the request lands. */
   revealIndex: number
   issue: (request: NavigationRequest | null) => void
@@ -131,8 +141,8 @@ export function useNativeChatNavigation({
 }) {
   const { issue, nextRequestId } = request
   const requestRailJump = useCallback(
-    (item: NativeChatRailItem) => {
-      issue({ kind: 'rail', messageId: item.id, requestId: nextRequestId() })
+    (item: Pick<NativeChatRailItem, 'id'>) => {
+      issue({ kind: 'rail', messageId: item.id, requestId: nextRequestId(), highlight: true })
     },
     [issue, nextRequestId]
   )
@@ -291,6 +301,7 @@ export function useNativeChatNavigation({
     railJump: request.railJump,
     slots,
     scrollRef,
+    isVisible,
     scrollMessageToTop,
     onActivate: rail.onActivate,
     onScroll: request.railJump?.fromLink ? readerLeavesEnd : undefined,

@@ -11,6 +11,7 @@ export function SheetSecondaryButton({
   disabled = false,
   busy = false,
   icon: Icon,
+  iconColor,
   accessibilityLabel
 }: {
   label: string
@@ -18,6 +19,8 @@ export function SheetSecondaryButton({
   disabled?: boolean
   busy?: boolean
   icon?: LucideIcon
+  /** The icon's colour when it should say state, e.g. a landed copy's green check. */
+  iconColor?: string
   accessibilityLabel?: string
 }) {
   const colors = useMobileColors()
@@ -26,7 +29,11 @@ export function SheetSecondaryButton({
   return (
     <MobilePendingButton
       label={label}
-      icon={Icon ? <Icon size={17} color={colors.textSecondary} strokeWidth={2} /> : undefined}
+      icon={
+        Icon ? (
+          <Icon size={17} color={iconColor ?? colors.textSecondary} strokeWidth={2} />
+        ) : undefined
+      }
       style={[sheetPrimaryButtonStyles.button, styles.button]}
       labelStyle={styles.label}
       spinnerColor={colors.textSecondary}

@@ -7,6 +7,7 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { translateLocalExecutionHostLabel } from '../../../runtime/hosts/display/execution-host-label'
 import { AgentAwakeSetting } from './behavior/AgentAwakeSetting'
 import { AgentCacheTimerSection } from './behavior/AgentCacheTimerSection'
+import { AgentCliUpdateCheckSetting } from './behavior/AgentCliUpdateCheckSetting'
 import { AgentRuntimeSetting } from './runtime/AgentRuntimeSetting'
 import { CodexTerminalServerIsolationSetting } from './runtime/CodexTerminalServerIsolationSetting'
 import { CodexHistorySharingSetting } from './behavior/CodexHistorySharingSetting'
@@ -15,10 +16,7 @@ import {
   getAgentGeneratedTabTitlesDescription,
   getAgentGeneratedTabTitlesTitle
 } from './behavior/agent-generated-tab-title-copy'
-import {
-  getAgentStatusHooksDescription,
-  getAgentStatusHooksTitle
-} from './behavior/agent-status-hooks-copy'
+import { AgentStatusHooksSetting } from './behavior/AgentStatusHooksSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { AgentLaunchSettingsSection } from './launch/AgentLaunchSettingsSection'
@@ -66,6 +64,9 @@ export function AgentsPane({
         hostScope={hostScope}
         renderPermissions={renderAgentPermissions}
       />
+      <SettingsGroup>
+        <AgentCliUpdateCheckSetting settings={settings} />
+      </SettingsGroup>
       <SettingsGroup>
         <CodexHistorySharingSetting
           settings={settings}
@@ -123,20 +124,6 @@ export function AgentsPane({
 
 function renderAgentPermissions(props: AgentPermissionsSettingProps): React.ReactNode {
   return <AgentPermissionsSetting {...props} />
-}
-
-function AgentStatusHooksSetting({ settings, updateSettings }: AgentSettingProps) {
-  const t = useTranslate()
-  const enabled = settings.agentStatusHooksEnabled !== false
-  return (
-    <SettingsSwitchRow
-      label={getAgentStatusHooksTitle(t)}
-      description={getAgentStatusHooksDescription(t)}
-      checked={enabled}
-      onChange={() => updateSettings({ agentStatusHooksEnabled: !enabled })}
-      ariaLabel={getAgentStatusHooksTitle(t)}
-    />
-  )
 }
 
 function AgentGeneratedTabTitlesSetting({ settings, updateSettings }: AgentSettingProps) {

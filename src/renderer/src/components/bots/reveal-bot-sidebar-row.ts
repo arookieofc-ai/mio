@@ -1,6 +1,9 @@
 import { useAppStore } from '@/store'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
-import { readBotsEnabled } from '@/lib/bot-catalog'
+import {
+  selectBotsListed,
+  sidebarSectionVisibility
+} from '@/components/sidebar/sidebar-section-visibility'
 import {
   selectAppRailVisible,
   selectBotsRailPanel,
@@ -68,7 +71,7 @@ export function revealBotSidebarRow({
     return cancel
   }
   const store = useAppStore.getState()
-  if (!selectBotsRailPanel(store) && store.collapsedGroups.has(BOTS_GROUP_KEY)) {
+  if (!selectBotsRailPanel(store) && botsFolded(store)) {
     store.toggleCollapsedGroup(BOTS_GROUP_KEY)
   }
   let retries = defer ? 1 : 0
@@ -121,6 +124,14 @@ export function setBotSidebarSearchHasQuery(hasQuery: boolean): void {
  * Whether Cmd+K may reveal this entry: the sidebar shows an unfolded Bots section, the entry is listed under
  * the current view options, and the sidebar's own search isn't showing results. When false, nothing changes.
  */
+function botsFolded(state: ReturnType<typeof useAppStore.getState>): boolean {
+  if (!state.collapsedGroups.has(BOTS_GROUP_KEY)) {
+    return false
+  }
+  const { projects, threads } = sidebarSectionVisibility(state.settings, selectBotsListed(state))
+  return projects || threads
+}
+
 export function canRevealBotSidebarEntry(entry: {
   kind: 'bot' | 'group'
   paused: boolean
@@ -130,8 +141,8 @@ export function canRevealBotSidebarEntry(entry: {
     selectWorkspaceListOpen(state) &&
     (selectAppRailVisible(state)
       ? selectBotsRailPanel(state)
-      : !state.collapsedGroups.has(BOTS_GROUP_KEY) && state.sidebarBody !== 'agents') &&
-    readBotsEnabled() &&
+      : !botsFolded(state) && state.sidebarBody !== 'agents') &&
+    selectBotsListed(state) &&
     !(entry.kind === 'bot' && entry.paused && state.botSidebarView.hidePausedBots) &&
     !sidebarSearchHasQuery
   )

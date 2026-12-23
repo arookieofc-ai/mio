@@ -98,6 +98,18 @@ export function isPairedMobileDevice(device: DeviceEntry): boolean {
   return device.scope === 'mobile' && device.lastSeenAt > 0
 }
 
+/** The desktop launcher's own runtime pairing, including its per-installation fork. */
+export function isLocalDesktopRuntimeDevice(
+  device: Pick<DeviceEntry, 'deviceId' | 'scope' | 'forkedFrom'>,
+  localDesktopDeviceId: string | null
+): boolean {
+  return (
+    localDesktopDeviceId !== null &&
+    device.scope === 'runtime' &&
+    (device.deviceId === localDesktopDeviceId || device.forkedFrom === localDesktopDeviceId)
+  )
+}
+
 // Only unscanned token rows are rotatable pairing offers; keyed rows never are.
 export function isPendingTokenRow(device: DeviceEntry): device is TokenDeviceEntry {
   return (

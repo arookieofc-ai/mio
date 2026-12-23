@@ -64,12 +64,13 @@ export function useBotPictureSetting(
   const t = useTranslate()
   const [kept, setKeptState] = useState(() => keptFrom(bot.avatar, 0, -1))
   const [shown, setShown] = useState(() => savedChoice(bot.avatar))
-  const keptSrc = useBotAvatarLook({
+  const keptLook = useBotAvatarLook({
     id: bot.id,
     hostId: bot.hostId,
     avatar: kept?.png ? null : (kept?.avatar ?? null)
-  }).src
-  const src = kept?.png ? `${PNG_DATA_URL_PREFIX}${kept.png}` : keptSrc
+  })
+  // Undo must read the replaced upload's own bytes.
+  const src = kept?.png ? `${PNG_DATA_URL_PREFIX}${kept.png}` : keptLook.held ? null : keptLook.src
   const savedDescription = useSavedPictureDescription({
     id: bot.id,
     hostId: bot.hostId,

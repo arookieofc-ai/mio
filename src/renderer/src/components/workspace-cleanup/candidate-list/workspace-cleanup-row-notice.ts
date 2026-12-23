@@ -17,10 +17,19 @@ export type WorkspaceCleanupRowNotice = {
 }
 
 function getCannotDeleteText(candidate: WorkspaceCleanupCandidate, t: Translate): string {
+  if (candidate.blockers.includes('locked-by-git')) {
+    return t('workspaceCleanup.removal.toast.reason.lockedByGit', 'Locked by Git')
+  }
   if (candidate.blockers.includes('folder-repo')) {
     return t(
       'components.workspace.cleanup.row.notGit',
       'Not a git workspace. Remove the project from Mio instead.'
+    )
+  }
+  if (candidate.blockers.includes('wsl-stopped')) {
+    return t(
+      'components.workspace.cleanup.row.wslStopped',
+      "Can't check its Git state while its WSL distro is unavailable."
     )
   }
   if (candidate.blockers.includes('ssh-disconnected')) {

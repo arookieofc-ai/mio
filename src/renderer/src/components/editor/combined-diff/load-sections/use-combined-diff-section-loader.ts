@@ -67,6 +67,7 @@ export function useCombinedDiffSectionLoader({
     loadedIndicesRef,
     loadingIndicesRef,
     pendingIndexOidReloadsRef,
+    pendingWakeIndicesRef,
     requestSectionReloadRef,
     sectionLoadTokensRef,
     sectionsRef,
@@ -89,6 +90,8 @@ export function useCombinedDiffSectionLoader({
       }
       const indexPins = pendingIndexOidReloadsRef.current
       const indexPin = takeIndexPin(indexPins, index, false)
+      // A member select, deferred open or Retry wakes its own section's read exactly once.
+      const wakeWslDistro = pendingWakeIndicesRef.current.delete(index)
       // Continuations keep a pin left by a mid-flight status request; explicit requests cleared it.
       const reloadAgain = (): void => requestSectionReloadRef.current(index, indexPins.get(index))
 
@@ -127,7 +130,8 @@ export function useCombinedDiffSectionLoader({
           isAllMode,
           isBranchMode,
           isCommitMode,
-          operation
+          operation,
+          wakeWslDistro
         })
         result = loaded.result
         operation = loaded.operation
@@ -279,6 +283,7 @@ export function useCombinedDiffSectionLoader({
         return
       }
       deferredLoadRequestsRef.current.add(index)
+      pendingWakeIndicesRef.current.add(index)
       setSections((prev) =>
         prev.map((item, itemIndex) =>
           itemIndex === index ? { ...item, loadOnDemand: false, loading: true } : item
@@ -286,7 +291,7 @@ export function useCombinedDiffSectionLoader({
       )
       loadSchedulerRef.current.request(index)
     },
-    [deferredLoadRequestsRef, loadSchedulerRef, sectionsRef, setSections]
+    [deferredLoadRequestsRef, loadSchedulerRef, pendingWakeIndicesRef, sectionsRef, setSections]
   )
 
   useEffect(() => {

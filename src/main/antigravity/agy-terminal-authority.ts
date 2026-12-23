@@ -2,6 +2,7 @@
 // credential store or session bus), by the environment each spawned with. Saved accounts never
 // name such a login, so a switch neither moves nor restarts agy there.
 
+import { paneIdentityKey } from '../../shared/workspace-layout/stable-pane-id'
 import { agyLaunchIsForeign } from './agy-launch-credential-authority'
 import { AGY_HOST_SELECTION } from './agy-account-selection'
 
@@ -22,11 +23,12 @@ export function noteAgyTerminalAuthority(
   env: NodeJS.ProcessEnv,
   envToDelete: readonly string[] = []
 ): (account: string) => void {
+  const key = paneIdentityKey(paneKey)
   const authority: PaneAuthority = {
     foreign: agyLaunchIsForeign(env, { envToDelete }).catch(() => false)
   }
-  authorityByPaneKey.get(paneKey)?.login?.release?.()
-  authorityByPaneKey.set(paneKey, authority)
+  authorityByPaneKey.get(key)?.login?.release?.()
+  authorityByPaneKey.set(key, authority)
   return (account) => {
     authority.login = { account }
   }
@@ -34,10 +36,11 @@ export function noteAgyTerminalAuthority(
 
 /** The terminal a pane's latest spawn became. */
 export function bindAgyTerminalAuthority(paneKey: string, ptyId: string): void {
-  const authority = authorityByPaneKey.get(paneKey)
+  const key = paneIdentityKey(paneKey)
+  const authority = authorityByPaneKey.get(key)
   if (authority && authority.terminal === undefined) {
     authority.terminal = ptyId
-    paneKeyByPtyId.set(ptyId, paneKey)
+    paneKeyByPtyId.set(ptyId, key)
     if (authority.login && authority.login.account === AGY_HOST_SELECTION.target()) {
       authority.login.release = AGY_HOST_SELECTION.track(authority.login.account)
     }
@@ -46,7 +49,7 @@ export function bindAgyTerminalAuthority(paneKey: string, ptyId: string): void {
 
 /** Bind the prepared login to the first conversation of this invocation only. */
 export function agyTerminalAccount(paneKey: string, ptyId: string, session: string) {
-  const authority = authorityByPaneKey.get(paneKey)
+  const authority = authorityByPaneKey.get(paneIdentityKey(paneKey))
   const login = authority?.login
   if (authority?.terminal !== ptyId || !login?.release) {
     return undefined
@@ -80,5 +83,5 @@ export function forgetAgyTerminalAuthority(ptyId: string): void {
 /** Whether agy in this pane's terminal reads another login than the host's own; false when its
  *  spawn wasn't seen (it then inherited the host's environment). */
 export function agyTerminalIsForeign(paneKey: string): Promise<boolean> {
-  return authorityByPaneKey.get(paneKey)?.foreign ?? Promise.resolve(false)
+  return authorityByPaneKey.get(paneIdentityKey(paneKey))?.foreign ?? Promise.resolve(false)
 }

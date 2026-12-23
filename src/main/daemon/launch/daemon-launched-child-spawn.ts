@@ -25,6 +25,7 @@ export type DaemonChildSpawnOptions = {
   entryPath: string
   forkEntryPath: string
   relocatedExecPath?: string
+  helperProgram?: string
   /** Linux AppImage: exec the AppImage file so the daemon owns its mount. */
   appImage?: AppImageDaemonLaunch
   /** Linux AppImage: run the bundled Node inside the extracted copy, off every mount. */
@@ -86,6 +87,7 @@ export function spawnDaemonChildProcess(
   const {
     forkEntryPath,
     relocatedExecPath,
+    helperProgram,
     appImage,
     extractedGeneration,
     userDataPath,
@@ -111,7 +113,7 @@ export function spawnDaemonChildProcess(
     stdio: ['ignore', 'ignore', 'pipe', 'ipc']
   }
   const unwrapped = !useDurableScope && !appImage && !extractedGeneration
-  if (unwrapped && !fdClosingExec) {
+  if (unwrapped && !fdClosingExec && !helperProgram) {
     return forkProcess({
       ...childOptions,
       modulePath: forkEntryPath,
@@ -123,28 +125,34 @@ export function spawnDaemonChildProcess(
     })
   }
   const scopeArgs = useDurableScope ? ['--fresh-daemon-scope'] : []
-  const direct = extractedGeneration
-    ? withDaemonV8Flags(
-        buildAppImageGenerationDaemonCommand(
-          extractedGeneration,
-          [...scriptArgs, ...scopeArgs],
-          daemonEnv
+  const direct = helperProgram
+    ? {
+        command: helperProgram,
+        args: ['daemon', ...scriptArgs, ...scopeArgs],
+        env: daemonEnv
+      }
+    : extractedGeneration
+      ? withDaemonV8Flags(
+          buildAppImageGenerationDaemonCommand(
+            extractedGeneration,
+            [...scriptArgs, ...scopeArgs],
+            daemonEnv
+          )
         )
-      )
-    : appImage
-      ? buildAppImageDaemonCommand(appImage, [...scriptArgs, ...scopeArgs], daemonEnv)
-      : {
-          command: relocatedExecPath ?? process.execPath,
-          args: [
-            // The fork this replaces passed main's execArgv.
-            ...(unwrapped ? process.execArgv : []),
-            ...DAEMON_V8_FLAGS,
-            forkEntryPath,
-            ...scriptArgs,
-            ...scopeArgs
-          ],
-          env: daemonEnv
-        }
+      : appImage
+        ? buildAppImageDaemonCommand(appImage, [...scriptArgs, ...scopeArgs], daemonEnv)
+        : {
+            command: relocatedExecPath ?? process.execPath,
+            args: [
+              // The fork this replaces passed main's execArgv.
+              ...(unwrapped ? process.execArgv : []),
+              ...DAEMON_V8_FLAGS,
+              forkEntryPath,
+              ...scriptArgs,
+              ...scopeArgs
+            ],
+            env: daemonEnv
+          }
   const scoped = useDurableScope
     ? buildDurableDaemonScopeCommand(direct.command, direct.args, launchNonce, direct.env)
     : direct

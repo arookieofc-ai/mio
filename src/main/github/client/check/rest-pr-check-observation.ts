@@ -10,7 +10,8 @@ import {
   mapRestCheckRun,
   mapRestCommitStatus,
   getPendingApprovalCheckSuiteName,
-  getPendingApprovalCheckSuiteUrl
+  getPendingApprovalCheckSuiteUrl,
+  withoutShadowedStatuses
 } from './pr-checks-response-mapping'
 import {
   readRestPRCheckRuns,
@@ -32,7 +33,6 @@ export async function readRestPRCheckObservation(
     async () => {
       const runs = await readRestPRCheckRuns(ownerRepo, headSha, ghOptions, Boolean(noCache))
       const checks = runs.map(mapRestCheckRun)
-      const checkRunNames = new Set(checks.map((check) => check.name))
       const statuses = await readRestPRCommitStatuses(
         ownerRepo,
         headSha,
@@ -43,13 +43,10 @@ export async function readRestPRCheckObservation(
         return null
       })
       if (statuses) {
-        checks.push(
-          ...statuses
-            .map(mapRestCommitStatus)
-            .filter(
-              (check): check is PRCheckDetail => check !== null && !checkRunNames.has(check.name)
-            )
-        )
+        const mappedStatuses = statuses
+          .map(mapRestCommitStatus)
+          .filter((check): check is PRCheckDetail => check !== null)
+        checks.push(...withoutShadowedStatuses(checks, mappedStatuses))
       }
       const suites = await readRestPRCheckSuites(
         ownerRepo,

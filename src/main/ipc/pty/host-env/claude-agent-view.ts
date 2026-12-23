@@ -1,6 +1,7 @@
 import { delimiter } from 'node:path'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
+import type { PtyHookSelection } from '../../../agent-hooks/installation/agent-hook-host-settings'
 import type { BuildPtyHostEnvOptions } from './types'
 
 /** Drop an inherited Mio plugin path (named by `markerKey`) so a nested Mio's panes don't load another Mio's plugin. */
@@ -21,20 +22,23 @@ export function stripInheritedClaudePluginDir(
 
 export function applyClaudeAgentViewEnv(
   env: Record<string, string>,
-  opts: BuildPtyHostEnvOptions
+  opts: BuildPtyHostEnvOptions & PtyHookSelection
 ): void {
   stripInheritedClaudePluginDir(env, 'MIO_CLAUDE_AGENT_VIEW_PLUGIN_DIR')
   delete env.MIO_CLAUDE_AGENT_VIEW_PLUGIN_DIR
   delete env.MIO_CLAUDE_CONFIG_DIR
   if (
-    !opts.agentStatusHooksEnabled ||
+    (!opts.agentStatusHooksEnabled && !opts.awaitingHookDecision) ||
     opts.claudeSubagentNavigationEnabled === false ||
     !isTuiAgentEnabled('claude', opts.disabledTuiAgents) ||
     opts.isWsl
   ) {
     return
   }
-  const cached = getClaudeAgentViewService(opts.userDataPath).read(env.CLAUDE_CONFIG_DIR)
+  const cached = getClaudeAgentViewService(opts.userDataPath).read(
+    env.CLAUDE_CONFIG_DIR,
+    opts.awaitingHookDecision
+  )
   if (!cached) {
     return
   }

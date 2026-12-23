@@ -12,6 +12,7 @@ export type AgentSessionRecordIdentity = Pick<
   | 'location'
   | 'provider'
   | 'accountHome'
+  | 'selectedAccountId'
   | 'options'
   | 'launchArgs'
   | 'launchDirectory'
@@ -33,6 +34,9 @@ export function agentSessionRecordIdentityFields(
     location: identity.location,
     provider: identity.provider,
     accountHome: identity.accountHome,
+    ...(identity.selectedAccountId !== undefined
+      ? { selectedAccountId: identity.selectedAccountId }
+      : {}),
     ...(identity.forkedFrom ? { forkedFrom: identity.forkedFrom } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
     ...(permissionMode ? { permissionMode } : {}),

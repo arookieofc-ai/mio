@@ -32,6 +32,10 @@ import { QUEUE_BATCH_BLOCK_COPY } from '../../../../shared/agent-session/request
 import { admitQueuedMessage } from './structured-agent-session-queued-mail'
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import { mutateQueued } from './structured-agent-session-queued-mutation-runner'
+import {
+  codexChoicesDifferFromOpeningSends,
+  codexSteerNeedsNewTurn
+} from '../options/structured-agent-session-message-options'
 export { mutateQueued } from './structured-agent-session-queued-mutation-runner'
 export {
   deleteQueuedStructuredAgentMessage,
@@ -151,8 +155,8 @@ export function sendQueuedStructuredAgentMessage(
       if (row.body.command && work.working()) {
         return invalid("A command can't be sent while the agent is working.")
       }
-      // Work that can't take input yet (starting, stopping, a different Codex choice) gets the card
-      // as a steer: the queue hands it over once it can, or as the next message after this turn.
+      // Work that can't take input yet (starting, stopping) gets the card as a steer: the queue
+      // hands it over once it can, or as the next message after this turn.
       if (
         (work.activeTurnId() !== null || work.queueState().owedEnteredSubmissions.length > 0) &&
         !canSteerStructuredQueuedMessage(
@@ -169,6 +173,33 @@ export function sendQueuedStructuredAgentMessage(
         if (row.state === 'returned') {
           return invalid(QUEUE_BATCH_BLOCK_COPY.working)
         }
+        if (
+          await codexSteerNeedsNewTurn(
+            record,
+            options,
+            context.sessions.get(ctx.sessionId)?.child,
+            async () => work,
+            context.deps.adapter
+          )
+        ) {
+          // Release any hold so the drain sends it after the turn; reuse Send all's translated words.
+          await ctx.journal.queuedMessages.steerWhenReady(messageId, true)
+          return invalid(QUEUE_BATCH_BLOCK_COPY.settings)
+        }
+        const card = (await ctx.journal.queuedMessages.steerWhenReady(messageId)) ?? row
+        return { ok: true, value: { clientMessageId: operationId, queued: queuedReceipt(card) } }
+      }
+      // A card choosing other settings than an opening turn's waits for the drain; a Retry can't wait.
+      if (
+        row.state !== 'returned' &&
+        record.provider === 'codex' &&
+        work.activeTurnId() === null &&
+        codexChoicesDifferFromOpeningSends(
+          record,
+          options,
+          work.queueState().owedSendingSubmissions
+        )
+      ) {
         const card = (await ctx.journal.queuedMessages.steerWhenReady(messageId)) ?? row
         return { ok: true, value: { clientMessageId: operationId, queued: queuedReceipt(card) } }
       }

@@ -1,19 +1,32 @@
-// The host's Linear or GitHub link as its Mio Cloud answers it, like the desktop's bot-linear-state and
-// bot-github-state: read on the route's reads and on refresh; a host the phone can't reach keeps the last.
-// `failed` carries the host's code, linear_off and github_off included.
+// The host's Linear, GitHub, Feishu/Lark or Telegram link as its Mio Cloud answers it, like the
+// desktop's connector states: read on the route's reads and on refresh; a host the phone can't reach
+// keeps the last. `failed` carries the host's code, the services' off codes included.
 import { useCallback, useEffect } from 'react'
 import {
   BOT_GITHUB_OFF,
   type ConnectorGitHubState
 } from '../../../../src/shared/connector-bot-github-contract'
 import {
+  BOT_LARK_OFF,
+  type ConnectorLarkState
+} from '../../../../src/shared/connector-bot-lark-contract'
+import {
   BOT_LINEAR_OFF,
   type ConnectorLinearState
 } from '../../../../src/shared/connector-bot-linear-contract'
+import {
+  BOT_TELEGRAM_OFF,
+  type ConnectorTelegramState
+} from '../../../../src/shared/connector-bot-telegram-contract'
 import { hostReadClient } from '../../query/host-read-client'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { HOST_OFFLINE, slackCall } from './bot-slack-operations'
-import { gitHubStateRead, linearStateRead } from './bot-connector-people-operations'
+import {
+  gitHubStateRead,
+  larkStateRead,
+  linearStateRead,
+  telegramStateRead
+} from './bot-connector-people-operations'
 import {
   connectorReadCells,
   connectorReadKey,
@@ -29,8 +42,16 @@ export type PhoneAccountView<Value> =
 
 export type PhoneLinearView = PhoneAccountView<ConnectorLinearState>
 export type PhoneGitHubView = PhoneAccountView<ConnectorGitHubState>
+export type PhoneLarkView = PhoneAccountView<ConnectorLarkState>
+export type PhoneTelegramView = PhoneAccountView<ConnectorTelegramState>
 
-const SHOWN_OVER_READY = ['signed_out', BOT_LINEAR_OFF, BOT_GITHUB_OFF]
+const SHOWN_OVER_READY = [
+  'signed_out',
+  BOT_LINEAR_OFF,
+  BOT_GITHUB_OFF,
+  BOT_LARK_OFF,
+  BOT_TELEGRAM_OFF
+]
 
 type Answer<Value> = { ok: true; value: Value } | { ok: false; error: string }
 
@@ -42,6 +63,17 @@ function readGitHub(client: RpcClient): Promise<Answer<ConnectorGitHubState>> {
   return slackCall(() => gitHubStateRead.request(hostReadClient(client)), gitHubStateRead.interpret)
 }
 
+function readLark(client: RpcClient): Promise<Answer<ConnectorLarkState>> {
+  return slackCall(() => larkStateRead.request(hostReadClient(client)), larkStateRead.interpret)
+}
+
+function readTelegram(client: RpcClient): Promise<Answer<ConnectorTelegramState>> {
+  return slackCall(
+    () => telegramStateRead.request(hostReadClient(client)),
+    telegramStateRead.interpret
+  )
+}
+
 type AccountCell<Value> = ConnectorReadCell<PhoneAccountView<Value>> & {
   reading: { again: boolean; done: Promise<void> } | null
 }
@@ -50,6 +82,8 @@ const accountCells = <Value>() =>
   connectorReadCells((): AccountCell<Value> => ({ value: { status: 'loading' }, reading: null }))
 const linearCells = accountCells<ConnectorLinearState>()
 const gitHubCells = accountCells<ConnectorGitHubState>()
+const larkCells = accountCells<ConnectorLarkState>()
+const telegramCells = accountCells<ConnectorTelegramState>()
 
 function useConnectorAccount<Value>(
   client: RpcClient | null,
@@ -130,6 +164,38 @@ export function usePhoneGitHubAccount(
     client,
     gitHubCells(connectorReadKey(hostKey, 'github')),
     readGitHub,
+    enabled,
+    again
+  )
+}
+
+/** The host's Feishu/Lark apps; `enabled` gates the read to hosts with the capability and a link. */
+export function usePhoneLarkAccount(
+  client: RpcClient | null,
+  hostKey: string,
+  enabled: boolean,
+  again: number
+) {
+  return useConnectorAccount(
+    client,
+    larkCells(connectorReadKey(hostKey, 'lark')),
+    readLark,
+    enabled,
+    again
+  )
+}
+
+/** The host's Telegram bots; `enabled` gates the read to hosts with the capability and a link. */
+export function usePhoneTelegramAccount(
+  client: RpcClient | null,
+  hostKey: string,
+  enabled: boolean,
+  again: number
+) {
+  return useConnectorAccount(
+    client,
+    telegramCells(connectorReadKey(hostKey, 'telegram')),
+    readTelegram,
     enabled,
     again
   )

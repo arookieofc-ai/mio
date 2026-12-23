@@ -15,6 +15,8 @@ import {
   type BotItem,
   type BotItemStatus
 } from '../../../../../shared/bots/bot-items'
+import type { BotRef } from '@/lib/bot-hosts'
+import { useBotItemsOffline } from './bot-item-offline-context'
 
 /** A Waiting move asking what it waits on, the items it moves, and the line to start from (a wait being
  *  edited). */
@@ -22,9 +24,11 @@ type BotItemNoting = { items: readonly BotItem[]; text?: string }
 
 /** A move to any status: Waiting asks what it waits on first, in the returned dialog. */
 export function useBotItemStatusNotes(
-  move: (items: readonly BotItem[], to: BotItemStatus, note?: string) => void
+  move: (items: readonly BotItem[], to: BotItemStatus, note?: string) => void,
+  botOf?: (item: BotItem) => BotRef
 ): { move: (items: readonly BotItem[], to: BotItemStatus) => void; dialog: React.JSX.Element } {
   const [noting, setNoting] = useState<BotItemNoting | null>(null)
+  const offline = useBotItemsOffline(noting?.items, botOf)
   return {
     move: (items, to) => {
       if (to !== 'waiting') {
@@ -39,6 +43,7 @@ export function useBotItemStatusNotes(
     dialog: (
       <BotItemStatusNoteDialog
         noting={noting}
+        offline={offline}
         onDone={({ items }, note) => {
           setNoting(null)
           move(items, 'waiting', note)
@@ -51,11 +56,13 @@ export function useBotItemStatusNotes(
 
 function BotItemStatusNoteDialog({
   noting,
+  offline,
   onDone,
   onClose
 }: {
   /** Null while closed. */
   noting: BotItemNoting | null
+  offline: boolean
   onDone: (noting: BotItemNoting, note: string) => void
   onClose: () => void
 }): React.JSX.Element {
@@ -70,6 +77,9 @@ function BotItemStatusNoteDialog({
   const count = shown?.items.length ?? 0
   const title = shown?.items[0]?.title ?? ''
   const submit = (): void => {
+    if (offline) {
+      return
+    }
     if (noting && note.trim()) {
       onDone(noting, note.trim())
       setNote('')
@@ -103,7 +113,7 @@ function BotItemStatusNoteDialog({
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t('bots.items.wait.keep', 'Cancel')}
           </Button>
-          <Button size="sm" disabled={!note.trim()} onClick={submit}>
+          <Button size="sm" disabled={offline || !note.trim()} onClick={submit}>
             {t('bots.items.wait.confirm', 'Set Waiting')}
           </Button>
         </DialogFooter>

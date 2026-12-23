@@ -19,9 +19,7 @@ const NO_FOLDERS: readonly FolderWorkspace[] = []
 export function useWorktreeBot(worktree: BotWorkerRow, botsEnabled: boolean): Bot | null {
   // One subscription per card; absent reads as on, like the persisted default.
   const folders = useAppStoreWithHostStatuses((s, statuses) =>
-    botsEnabled && s.hideBotCreatedWorkspaces === false
-      ? selectFolderAncestors(s, statuses, worktree)
-      : NO_FOLDERS
+    botsEnabled ? selectFolderAncestors(s, statuses, worktree) : NO_FOLDERS
   )
   return botOfFolders(folders, useBots(folders.length > 0))
 }

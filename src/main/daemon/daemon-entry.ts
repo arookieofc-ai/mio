@@ -10,7 +10,7 @@ import { createDaemonFileLog, createNoopDaemonFileLog } from './observability/da
 import { PROTOCOL_VERSION } from './protocol/daemon-protocol-version'
 import { detectOwnCgroupScopeUnit, ownFreshDaemonScope } from './process-scopes/daemon-cgroup-scope'
 import {
-  DAEMON_EXIT_ENDPOINT_OCCUPIED,
+  daemonEndpointUnavailableExitCode,
   DaemonEndpointUnavailableError
 } from './endpoint/publication/daemon-endpoint-ownership'
 import {
@@ -256,10 +256,10 @@ const isDirectExecution = !process.env.VITEST && !process.env.MIO_DAEMON_ENTRY_L
 if (isDirectExecution) {
   main().catch((err) => {
     console.error('[daemon] Fatal:', err)
-    if (err instanceof DaemonEndpointUnavailableError && err.reason === 'occupied') {
-      // The launcher settles on exit, which can precede IPC delivery; carry occupied status in the exit code.
+    if (err instanceof DaemonEndpointUnavailableError) {
+      // The launcher settles on exit, which can precede IPC delivery; carry endpoint-race status in the exit code.
       process.send?.({ type: 'endpoint-unavailable', reason: err.reason })
-      process.exit(DAEMON_EXIT_ENDPOINT_OCCUPIED)
+      process.exit(daemonEndpointUnavailableExitCode(err.reason))
     }
     process.exit(1)
   })

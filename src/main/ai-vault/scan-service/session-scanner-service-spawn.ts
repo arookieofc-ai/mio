@@ -1,5 +1,6 @@
 import { localSessionSearchScanRoots } from '../discovery/ai-vault-scan-roots'
-import { fork, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { forkProcess } from '@mio/process-host/fork-process'
 import { existsSync } from 'node:fs'
 import { totalmem } from 'node:os'
 import type { AiVaultListResult } from '../../../shared/ai-vault/contracts/ai-vault-types'
@@ -43,17 +44,19 @@ function aiVaultServiceHeapMb(afterOutOfMemory: boolean): number {
 }
 
 export function spawnAiVaultServiceProcess(
-  options: { afterOutOfMemory: boolean } = { afterOutOfMemory: false }
+  options: { afterOutOfMemory: boolean; helperProgram?: string } = { afterOutOfMemory: false }
 ): ChildProcess {
   const entryPath = getAiVaultServiceEntryPath()
   if (!existsSync(entryPath)) {
     throw new Error(`AI Vault service entry not found: ${entryPath}`)
   }
-  const child = fork(entryPath, [], {
+  const child = forkProcess({
+    modulePath: options.helperProgram ? 'scanner' : entryPath,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    execArgv: [`--max-old-space-size=${aiVaultServiceHeapMb(options.afterOutOfMemory)}`],
-    env: buildAiVaultServiceEnv(),
-    ...(process.platform === 'win32' ? { windowsHide: true } : {})
+    ...(options.helperProgram
+      ? { execPath: options.helperProgram, execArgv: [] }
+      : { execArgv: [`--max-old-space-size=${aiVaultServiceHeapMb(options.afterOutOfMemory)}`] }),
+    env: buildAiVaultServiceEnv()
   })
   lowerAiVaultServicePriority(child.pid)
   child.unref()

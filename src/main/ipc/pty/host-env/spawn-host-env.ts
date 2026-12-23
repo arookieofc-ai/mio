@@ -1,3 +1,4 @@
+import { ptyHookSettings } from '../../../agent-hooks/installation/agent-hook-host-settings'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import type { AgentProviderSessionMetadata } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
@@ -7,7 +8,6 @@ import { SETUP_AGENT_SEQUENCE_SETUP_SCRIPT_ENV } from '../../../../shared/agent-
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
-import { isAgentStatusHooksEnabled } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { awaitExplicitAgentPluginGuestReadiness } from '../../../agent-hooks/wsl-relay/wsl-agent-plugin-readiness'
 import { ensureCodexStateDbBackfillRecoveryStarted } from '../../../codex/history/index/codex-state-db-backfill-recovery'
 import type { CodexSessionResumePreparation } from '../../../codex/history/resume/codex-session-resume-home'
@@ -195,7 +195,8 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
   args.mark?.('codex_home')
   const isWsl = shouldSkipCodexHomeEnvForWindowsShell(args.shellOverride, args.cwd)
   const skipCodexHomeEnv = args.isDaemonHostSpawn && isWsl && !selectedCodexHomePath
-  const ptySettings = args.isDaemonHostSpawn ? deps.getSettings?.() : undefined
+  const hooks = ptyHookSettings(args.isDaemonHostSpawn ? deps.getSettings : undefined, isWsl)
+  const ptySettings = hooks.settings
   const hostEnv: PtySpawnHostEnv = {
     codexResumeLaunch,
     launchCommand,
@@ -250,12 +251,13 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
       launchCommand
     })
     await getClaudeAgentViewService().readyForLaunch({
+      awaitingHookDecision: hooks.awaitingHookDecision,
       settings: ptySettings,
       isWsl,
       launchAgent: args.launchAgent,
       launchCommand
     })
-    const agentStatusHooksEnabled = isAgentStatusHooksEnabled(ptySettings)
+    const { enabled: agentStatusHooksEnabled } = hooks
     const agentsOnPath = agentStatusHooksEnabled
       ? await detectBareShellPluginAgentsOnPath(ptySettings)
       : undefined
@@ -271,10 +273,9 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
       shellPath: args.shellOverride,
       isWsl,
       wslDistro,
-      agentStatusHooksEnabled,
+      ...hooks.options(),
       agentsOnPath,
       claudeSubagentNavigationEnabled: ptySettings?.claudeSubagentNavigationEnabled,
-      disabledTuiAgents: ptySettings?.disabledTuiAgents,
       networkProxySettings: ptySettings,
       routeBrowserOpensToClient: deps.runtime?.shouldRelayTerminalBrowserOpens?.(),
       deferGitConfigGuardToDaemon:

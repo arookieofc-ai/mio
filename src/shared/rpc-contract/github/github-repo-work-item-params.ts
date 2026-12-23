@@ -1,14 +1,20 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { OptionalGhAccountExpectation, RepoSelector, SlugRepo } from './github-repo-target-params'
-import { OptionalFiniteNumber, OptionalString, requiredString } from '../rpc-param-primitives'
+import {
+  OptionalBoolean,
+  OptionalFiniteNumber,
+  OptionalString,
+  requiredString
+} from '../rpc-param-primitives'
 
 export const WorkItemsList = lazyZodSchema(() =>
   RepoSelector.extend({
     limit: OptionalFiniteNumber,
     query: OptionalString,
     page: z.number().int().positive().optional(),
-    noCache: z.boolean().optional()
+    noCache: z.boolean().optional(),
+    wakeWslDistro: OptionalBoolean
   })
 )
 
@@ -48,7 +54,8 @@ export const WorkItemDetails = lazyZodSchema(() =>
 
 export const WorkItemsCount = lazyZodSchema(() =>
   RepoSelector.extend({
-    query: OptionalString
+    query: OptionalString,
+    wakeWslDistro: OptionalBoolean
   })
 )
 

@@ -71,27 +71,34 @@ const QUESTION_TAKE_TABLES = [
 ] as const
 
 /** Stamps the taker on these messages' question rows that have none, while the mail is still unread;
- *  callers run it in the same write as the read, or as the delivery that hands the question over. */
+ *  callers run it in the same write as the read, or as the delivery that hands the question over.
+ *  `inTurn`: the taker took them in its own turn (a consuming read, or a pointer it submitted). */
 export function stampQuestionTakes(
   db: OrchestrationDb,
   ids: readonly string[],
-  taker: MailTaker
+  taker: MailTaker,
+  { inTurn = false }: { inTurn?: boolean } = {}
 ): void {
   const key = mailTakerKey(taker)
   const placeholders = ids.map(() => '?').join(',')
-  let taken = false
+  const taken: string[] = []
   for (const [table, scope, awaiting] of QUESTION_TAKE_TABLES) {
-    const changes = db.db
+    const rows = db.db
       .prepare(
         `UPDATE ${table} SET taken_by = ?, awaiting = ${awaiting}
          WHERE ${scope}taken_by IS NULL AND message_id IN (
-           SELECT id FROM messages WHERE id IN (${placeholders}) AND read = 0)`
+           SELECT id FROM messages WHERE id IN (${placeholders}) AND read = 0)
+         RETURNING message_id`
       )
-      .run(key, ...ids).changes
-    taken ||= changes > 0
+      .all(key, ...ids)
+    for (const { message_id } of rows) {
+      if (typeof message_id === 'string') {
+        taken.push(message_id)
+      }
+    }
   }
-  if (taken) {
-    noteQuestionEdge({ kind: 'take', taker: key })
+  if (taken.length > 0) {
+    noteQuestionEdge({ kind: 'take', taker: key, ids: taken, inTurn })
   }
 }
 

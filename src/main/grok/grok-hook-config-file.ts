@@ -1,21 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { copyFile, lstat, open, readFile, realpath, rename, rm, stat } from 'node:fs/promises'
-import { parseHooksJsonText } from '../agent-hooks/installation/configuration/hooks-json-read'
-import type { HooksConfig } from '../agent-hooks/installation/configuration/hook-config-schema'
+import {
+  parseHooksJson,
+  parseHooksJsonText,
+  type HooksJsonSnapshot
+} from '../agent-hooks/installation/configuration/hooks-json-read'
 import {
   isBlankFileContent,
   isCrashBlankedFileContent
 } from '../../shared/file-content/blank-file-content'
 
-export type AsyncGrokHookConfigSnapshot = {
-  raw: string | null
-  config: HooksConfig | null
-}
-
-export async function readGrokHookConfigSnapshot(
-  targetPath: string
-): Promise<AsyncGrokHookConfigSnapshot> {
+export async function readGrokHookConfigSnapshot(targetPath: string): Promise<HooksJsonSnapshot> {
   const raw = await readFileOrNull(targetPath)
   if (raw === null) {
     return { raw: null, config: {} }
@@ -28,7 +24,7 @@ export async function readGrokHookConfigSnapshot(
       return { raw, config }
     }
   }
-  return { raw, config: parseHooksJsonText(raw) }
+  return { raw, ...parseHooksJson(raw) }
 }
 
 async function readGrokHookConfigBackupTextOrNull(targetPath: string): Promise<string | null> {

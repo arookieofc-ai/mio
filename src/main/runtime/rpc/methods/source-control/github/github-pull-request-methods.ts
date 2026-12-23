@@ -42,7 +42,8 @@ export const GITHUB_PULL_REQUEST_METHODS = [
       runtime.getRepoPRChecks(params.repo, params.prNumber, params.headSha, params.prRepo ?? null, {
         noCache: params.noCache,
         ...(params.userRefresh === true ? { userRefresh: true } : {}),
-        ...(params.reason !== undefined ? { reason: params.reason } : {})
+        ...(params.reason !== undefined ? { reason: params.reason } : {}),
+        ...(params.wakeWslDistro === true ? { wakeWslDistro: true } : {})
       })
   }),
   defineMethod({
@@ -59,7 +60,8 @@ export const GITHUB_PULL_REQUEST_METHODS = [
           url: params.url,
           prRepo: params.prRepo ?? null
         },
-        signal
+        signal,
+        { wakeWslDistro: params.wakeWslDistro }
       )
   }),
   defineMethod({

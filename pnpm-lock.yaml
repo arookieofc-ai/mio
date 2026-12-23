@@ -754,6 +754,18 @@ importers:
       '@mio/windows-security':
         specifier: workspace:*
         version: link:native/windows-security
+      '@oven/bun-darwin-aarch64':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@oven/bun-darwin-x64':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@oven/bun-linux-aarch64':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@oven/bun-linux-x64':
+        specifier: 1.5.0
+        version: 1.5.0
       '@transcribe-cpp/darwin-arm64-metal':
         specifier: 0.4.1
         version: 0.4.1
@@ -1796,8 +1808,18 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
+  '@oven/bun-darwin-aarch64@1.5.0':
+    resolution: {integrity: sha512-4TxAYZCfVYcbjWLSCJQHnSHy6MO+XcVeyntguKYiUZfuYsQAVb3M0urLb4e6GkUosL6r3hfbZUwvjKTiG3uNNQ==}
+    cpu: [arm64]
+    os: [darwin]
+
   '@oven/bun-darwin-x64@1.4.4':
     resolution: {integrity: sha512-oKGcxLsvh4oHjAo28nPm8c/xN0o/OmGyj1IHYc94vprkWsW2hNg2keEZt5f40cI5Hvu4jDlSRTR0UNpv1UIAxw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@oven/bun-darwin-x64@1.5.0':
+    resolution: {integrity: sha512-89GflEv5byPV6J6z+Zxu0l6HOxoNp69bY1gDezNp9Cxjb1Oy+ZHf8+9XrOfEdPxgAItKGsQBzaJTGtHdFYEJRg==}
     cpu: [x64]
     os: [darwin]
 
@@ -1828,6 +1850,12 @@ packages:
     os: [linux]
     libc: [glibc]
 
+  '@oven/bun-linux-aarch64@1.5.0':
+    resolution: {integrity: sha512-2wuCl4uzDRyEcce91YcO/znzgCJPHNQ4tWp8tA24hreFW0jVlOwochNZ4ikPQ7rLFuh13ZpnWj766m3JcrVYhQ==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
   '@oven/bun-linux-x64-android@1.4.4':
     resolution: {integrity: sha512-3dMicj9C1DhaIfDkwt/9GtpU0W+q+GazbG9OIlEyL3Q1BBEz2e6ZRz/JiO8D/ECC0caXAqvnpFudehcLlgIwWQ==}
     cpu: [x64]
@@ -1841,6 +1869,12 @@ packages:
 
   '@oven/bun-linux-x64@1.4.4':
     resolution: {integrity: sha512-CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@oven/bun-linux-x64@1.5.0':
+    resolution: {integrity: sha512-D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
@@ -8729,7 +8763,13 @@ snapshots:
   '@oven/bun-darwin-aarch64@1.4.4':
     optional: true
 
+  '@oven/bun-darwin-aarch64@1.5.0':
+    optional: true
+
   '@oven/bun-darwin-x64@1.4.4':
+    optional: true
+
+  '@oven/bun-darwin-x64@1.5.0':
     optional: true
 
   '@oven/bun-freebsd-aarch64@1.4.4':
@@ -8747,6 +8787,9 @@ snapshots:
   '@oven/bun-linux-aarch64@1.4.4':
     optional: true
 
+  '@oven/bun-linux-aarch64@1.5.0':
+    optional: true
+
   '@oven/bun-linux-x64-android@1.4.4':
     optional: true
 
@@ -8754,6 +8797,9 @@ snapshots:
     optional: true
 
   '@oven/bun-linux-x64@1.4.4':
+    optional: true
+
+  '@oven/bun-linux-x64@1.5.0':
     optional: true
 
   '@oven/bun-windows-aarch64@1.4.4':

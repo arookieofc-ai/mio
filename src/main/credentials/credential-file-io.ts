@@ -159,6 +159,23 @@ export async function replaceCredentialMetadataFile(path: string, data: string):
   await stageCredentialFile(path, data)
 }
 
+export async function writeDurableSecureJsonFileAsync(
+  path: string,
+  value: unknown,
+  options: { shouldPublish?: () => boolean; signal?: AbortSignal } = {}
+): Promise<boolean> {
+  const admitted = () => !options.signal?.aborted && (options.shouldPublish?.() ?? true)
+  if (!admitted()) {
+    return false
+  }
+  return stageCredentialFile(path, JSON.stringify(value, null, 2), {
+    createDirectory: true,
+    durable: true,
+    requirePrivateWindowsFile: true,
+    shouldPublish: admitted
+  })
+}
+
 export function writeCredentialEnvelope(
   path: string,
   data: string,

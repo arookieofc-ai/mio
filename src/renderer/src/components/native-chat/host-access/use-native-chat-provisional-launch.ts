@@ -1,6 +1,10 @@
 import { restorePersistedStructuredLaunchState } from '@/lib/agent-session/launch/structured-agent-session-launch-reload'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { getStructuredAgentSessionLaunchSelection } from '../../../lib/agent-session/launch/structured-agent-session-launch-options'
+import {
+  getStructuredAgentSessionLaunchAccount,
+  getStructuredAgentSessionLaunchSelection
+} from '../../../lib/agent-session/launch/structured-agent-session-launch-options'
+import type { AgentSessionAccountSelection } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import {
   useStructuredAgentSessionLaunchFailure,
   useStructuredAgentSessionLaunchLifecycle
@@ -22,6 +26,7 @@ import {
   retryStructuredAgentSessionLaunch
 } from '@/lib/agent-session/launch/structured-agent-session-launch'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type StructuredAgentSessionLaunchView = {
   kind: 'new' | 'resume'
@@ -32,12 +37,16 @@ export type StructuredAgentSessionLaunchView = {
   worktree?: string
   /** Its paired server has not said what create seeds yet; picks wait for it. */
   seedPending?: true
+  /** Per-chat Claude account chosen before create; carried when the host advertises create support. */
+  account?: AgentSessionAccountSelection
 }
 
 function useLaunchView(
   sessionId: string,
   worktreeId: string | null | undefined,
-  launching: boolean
+  launching: boolean,
+  target: RuntimeClientTarget,
+  agent: string
 ): StructuredAgentSessionLaunchView | undefined {
   const owner = useMemo(() => {
     let snapshot = getStructuredAgentSessionLaunchSelection(sessionId)
@@ -62,6 +71,11 @@ function useLaunchView(
     }
   }, [sessionId])
   const selection = useSyncExternalStore(owner.subscribe, owner.read, () => null)
+  const account = useSyncExternalStore(
+    useCallback((notify: () => void) => subscribeStructuredAgentLaunchStatus(() => notify()), []),
+    () => getStructuredAgentSessionLaunchAccount({ sessionId, target, agent }),
+    () => undefined
+  )
   const [intent, setIntent] = useState<{
     sessionId: string
     kind: StructuredAgentSessionLaunchView['kind'] | null
@@ -88,16 +102,19 @@ function useLaunchView(
             ...(selection?.seed ? { seedOptions: selection.seed } : {}),
             ...(seedPending ? { seedPending: true as const } : {}),
             ...(selection?.explicit ? { explicitOptions: selection.explicit } : {}),
+            ...(account !== undefined ? { account } : {}),
             ...(worktreeId ? { worktree: toRuntimeWorktreeSelector(worktreeId) } : {})
           }
         : undefined,
-    [intent.kind, selection?.seed, selection?.explicit, seedPending, worktreeId]
+    [intent.kind, selection?.seed, selection?.explicit, seedPending, worktreeId, account]
   )
 }
 
 export function useNativeChatProvisionalLaunch(
   worktreeId: string | null | undefined,
-  sessionId: string
+  sessionId: string,
+  target: RuntimeClientTarget,
+  agent: string
 ) {
   const lifecycle = useStructuredAgentSessionLaunchLifecycle(worktreeId ?? '', sessionId)
   const retainedInput = structuredAgentSessionLaunchHasRetainedInput(worktreeId ?? '', sessionId)
@@ -107,7 +124,13 @@ export function useNativeChatProvisionalLaunch(
     }
   }, [worktreeId, sessionId, retainedInput])
   const failure = useStructuredAgentSessionLaunchFailure(worktreeId ?? '', sessionId)
-  const launch = useLaunchView(sessionId, worktreeId, lifecycle !== null && !retainedInput)
+  const launch = useLaunchView(
+    sessionId,
+    worktreeId,
+    lifecycle !== null && !retainedInput,
+    target,
+    agent
+  )
   const retry = useCallback(() => {
     if (worktreeId) {
       retryStructuredAgentSessionLaunch(worktreeId, sessionId)

@@ -1,3 +1,4 @@
+import type { TargetAccount } from '../agent-session/launch/structured-agent-account-route'
 import type { PairedDeviceAccountLookup } from '../rpc/server/pairing/device-entry'
 import type { paneAgentIdentity } from '../../agent-hooks/server/pane-agent-identity'
 import type {
@@ -29,6 +30,7 @@ import type { WorkspaceSleepPlatform } from '../workspaces/sleep/workspace-sleep
 import type { SessionSearchSettingsApply } from '../integrations/ai-vault/runtime-session-search-settings'
 
 export type RuntimeConstructionDependencies = {
+  localDesktop?: boolean
   /** A host that opened the saved-chat store before construction passes the ids it used. */
   legacyStructuredSessionTabIds?: readonly string[]
   getSetupTerminalTitle?: () => string
@@ -103,7 +105,12 @@ export type RuntimeConstructionDependencies = {
     args: AiVaultPrepareSessionResumeArgs
   ) => Promise<AiVaultPrepareSessionResumeResult>
   prepareCodexStructuredLaunch?: (input: {
+    targetAccount?: TargetAccount
+    onVerified?: (check: (path: string | null) => Promise<void>) => void
+    assertHome?: (home: string | null) => void | Promise<void>
+    reusePreparedLaunch?: boolean
     launchEnv: NodeJS.ProcessEnv
+    pollWindowsSandboxMarker?: boolean
   }) => string | null | Promise<string | null>
   resolveCodexStructuredLaunchHome?: (input: {
     launchEnv: NodeJS.ProcessEnv

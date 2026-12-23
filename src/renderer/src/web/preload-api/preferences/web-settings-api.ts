@@ -6,6 +6,7 @@ import {
 } from '../../../../../shared/app-lifecycle/computer-awake-mode'
 import { normalizeTerminalCursorStyleDefault } from '../../../../../shared/terminal/appearance/terminal-cursor-style-settings'
 import { mergeSettings, stripRetiredWebChatSettings } from './web-preference-normalization'
+import * as agentCliUpdateSettings from './web-agent-cli-update-settings'
 import {
   getRuntimeBackedStoredSettings,
   getStoredSettings,
@@ -22,11 +23,32 @@ import {
   resolveEnvironment,
   webRuntimeState
 } from '../../runtime/client/web-runtime-session'
+import { callEnvironmentEnvelope } from '../../runtime/client/web-runtime-calls'
+import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
+import { getLocalProxyRuntimeEnvironmentId } from '../../../../../shared/execution-host/local-proxy-runtime-environment'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { onAgentHooksChanged as onAgentHooksChangedWindowEvent } from '../../../lib/agent-hooks-changed-window-event'
+import type { AgentHookInstallStatus } from '../../../../../shared/agent-hook-listener/configuration/agent-hook-types'
+import type { AgentHookRowState } from '../../../../../shared/desktop-api/api/preferences/settings-api'
 import { noopUnsubscribe } from '../web-storage'
 import { createTauriNativeAgentAwakeApi } from '../../tauri-native-agent-awake-api'
 import { syncTauriMinimizeToTray } from '../../tauri-native-tray-close'
 import { isTauriNativeHost } from '../../tauri-native-host'
 import { isTauriLocalRuntimeEnvironmentId } from '../../tauri-runtime-startup'
+
+async function callLocalHookRpc<TResult>(
+  method: string,
+  params: unknown,
+  timeoutMs: number
+): Promise<TResult> {
+  const environmentId = getLocalProxyRuntimeEnvironmentId()
+  if (!environmentId) {
+    throw new Error('The local runtime is not available.')
+  }
+  return unwrapRuntimeRpcResult(
+    await callEnvironmentEnvelope<TResult>(environmentId, method, params, timeoutMs)
+  )
+}
 
 export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> & {
   settings: Partial<WebSettingsApi>
@@ -87,6 +109,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         Object.assign(sanitizedUpdates, legacyMatchTerminalSidebarWrite(stored, sanitizedUpdates))
         const localUpdates = { ...sanitizedUpdates }
         delete localUpdates.nativeChatAutoContinueAfterUsageLimit
+        agentCliUpdateSettings.stripHostScoped(localUpdates)
         if (runtimeEnvironment) {
           delete localUpdates.worktreeVisibilityDefaults
         }
@@ -117,6 +140,25 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return next
       },
       updatePRBotAuthorOverride: (args) => updateRuntimePRBotAuthorOverride(args),
+      // These rows are this computer's own agents, so they always reach the local runtime.
+      setAgentHookEnabled: async (args) => {
+        const result = await callLocalHookRpc<{ statuses: AgentHookInstallStatus[] }>(
+          'settings.setAgentHookRow',
+          args,
+          60_000
+        )
+        return result.statuses
+      },
+      getAgentHookRows: async (agents) => {
+        const result = await callLocalHookRpc<{ rows: AgentHookRowState[] }>(
+          'settings.getAgentHookRows',
+          { agents },
+          15_000
+        )
+        return result.rows
+      },
+      onAgentHooksChanged: (callback) =>
+        onAgentHooksChangedWindowEvent(callback, LOCAL_EXECUTION_HOST_ID),
       inspectOrcaImport: (args) => inspectWebOrcaImport(args),
       applyOrcaImport: (args) => applyWebOrcaImport(args),
       listFonts: () => Promise.resolve([]),

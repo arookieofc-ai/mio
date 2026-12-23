@@ -68,6 +68,8 @@ export function runWorktreeDeleteWithToast(
         retryFromToast({
           force: true,
           allowUnverifiedPtyStop: true,
+          // Destroying submodule work needs its own explicit confirmation, never the PTY waiver alone.
+          discardSubmoduleWork: state?.forceDeleteReason === 'submodules',
           failedTitle: translate(
             'auto.components.sidebar.delete.worktree.flow.4f3876c0f5',
             'Force delete failed'
@@ -86,6 +88,7 @@ export function runWorktreeDeleteWithToast(
   const retryFromToast = (retry: {
     force: boolean
     allowUnverifiedPtyStop?: boolean
+    discardSubmoduleWork?: boolean
     allowFailedArchiveHook?: boolean
     failedTitle?: string
     withViewAction?: boolean
@@ -131,6 +134,7 @@ export function runWorktreeDeleteWithToast(
       .getState()
       .removeWorktree(target, retry.force, {
         ...(retry.allowUnverifiedPtyStop ? { allowUnverifiedPtyStop: true } : {}),
+        ...(retry.discardSubmoduleWork ? { discardSubmoduleWork: true } : {}),
         ...(retry.allowFailedArchiveHook ? { allowFailedArchiveHook: true } : {}),
         ...(options.assertBeforeDispatch
           ? { assertBeforeDispatch: options.assertBeforeDispatch }

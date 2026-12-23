@@ -39,7 +39,7 @@ import * as Schema4 from './accounts/usage-credentials-params'
 import * as Schema8 from './agent-activity/agent-activity-params'
 import * as Schema7 from './agent-conversation-params'
 import * as Schema6 from './agent-launch/agent-launch-params'
-import * as Schema178 from './agent-launch/agent-launch-settings-params'
+import * as Schema179 from './agent-launch/agent-launch-settings-params'
 import * as Schema29 from './ai-vault/ai-vault-params'
 import * as Schema31 from './artifacts/artifacts-params'
 import * as Schema32 from './automations/automation-params'
@@ -65,7 +65,7 @@ import * as Schema61 from './browser/browser-screencast-params'
 import * as Schema60 from './browser/browser-tab-create-params'
 import * as Schema63 from './cli-params'
 import * as Schema173 from './client-ui/client-events-params'
-import * as Schema179 from './client-ui/client-settings-params'
+import * as Schema178 from './client-ui/client-settings-params'
 import * as Schema211 from './client-ui/client-ui-notification-mute-params'
 import * as Schema208 from './client-ui/client-ui-params'
 import * as Schema183 from './client-ui/client-workspace-view-params'
@@ -307,6 +307,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentActivity.setRead': Schema8.AgentActivitySetReadParams,
   'agentAwake.getStatus': null,
   'agentAwake.subscribeStatus': null,
+  'agentCliAutoUpdate.answerCard': Schema9.AgentCliAutoUpdateAnswerParams,
+  'agentCliAutoUpdate.evaluate': null,
+  'agentCliAutoUpdate.getState': null,
+  'agentCliAutoUpdate.subscribe': null,
   'agentCliUpdate.check': Schema9.AgentCliUpdateCheckParams,
   'agentCliUpdate.run': Schema9.AgentCliUpdateRunParams,
   'agentCliUpdate.subscribe': null,
@@ -332,6 +336,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.history': Schema12.HistoryParams,
   'agentSession.hold': Schema12.HoldParams,
   'agentSession.item': Schema12.ItemParams,
+  'agentSession.listUsageLimitContinues': Schema14.ListUsageLimitContinuesParams,
   'agentSession.liveTextShown': Schema18.LiveTextShownParams,
   'agentSession.loop': Schema19.AgentSessionLoopParams,
   'agentSession.mcp': Schema20.AgentSessionMcpParams,
@@ -356,6 +361,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.restartResumable': Schema12.RestartResumableParams,
   'agentSession.restartResumableDismiss': Schema12.RestartResumableParams,
   'agentSession.restartResume': Schema12.RestartResumeParams,
+  'agentSession.resumeUsageLimitContinue': Schema14.ResumeUsageLimitContinueParams,
   'agentSession.reveal': Schema12.RevealParams,
   'agentSession.rewind': Schema12.RewindParams,
   'agentSession.send': Schema11.SendParams,
@@ -490,6 +496,16 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.items.set': Schema43.BotItemsSet,
   'bots.items.show': Schema43.BotItemsShow,
   'bots.kickoff.retry': Schema35.BotChat,
+  'bots.lark.cancelQr': Schema38.BotLarkQrSession,
+  'bots.lark.checkApproval': Schema38.BotLarkAppId,
+  'bots.lark.completePairing': Schema38.BotLarkAppId,
+  'bots.lark.connectManual': Schema38.BotLarkConnectManual,
+  'bots.lark.disconnect': Schema38.BotLarkDisconnect,
+  'bots.lark.exportDiagnostics': Schema38.BotLarkAppId,
+  'bots.lark.people': Schema38.BotLarkPeople,
+  'bots.lark.pollQr': Schema38.BotLarkQrSession,
+  'bots.lark.startQr': Schema38.BotLarkStartQr,
+  'bots.lark.state': null,
   'bots.linear.members': Schema38.BotLinearMembers,
   'bots.linear.setDefaultBot': Schema38.BotLinearDefaultBot,
   'bots.linear.state': null,
@@ -526,6 +542,18 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.suggestions.dismiss': Schema39.BotSuggestionAct,
   'bots.suggestions.start': Schema39.BotSuggestionAct,
   'bots.takeOver': Schema35.BotTakeOverParams,
+  'bots.telegram.cancelPairing': Schema38.BotTelegramPairingId,
+  'bots.telegram.checkPrivacy': Schema38.BotTelegramId,
+  'bots.telegram.claimState': Schema38.BotTelegramId,
+  'bots.telegram.clearWebhookAndConnect': Schema38.BotTelegramPairingId,
+  'bots.telegram.connectToken': Schema38.BotTelegramConnectToken,
+  'bots.telegram.disconnect': Schema38.BotTelegramDisconnect,
+  'bots.telegram.exportDiagnostics': Schema38.BotTelegramId,
+  'bots.telegram.people': Schema38.BotTelegramPeople,
+  'bots.telegram.pollPairing': Schema38.BotTelegramPairingId,
+  'bots.telegram.retry': Schema38.BotTelegramId,
+  'bots.telegram.startPairing': Schema38.BotTelegramStartPairing,
+  'bots.telegram.state': null,
   'bots.templates.suggest': null,
   'bots.tidyUp.get': Schema39.BotTidyUpAct,
   'bots.tidyUp.now': Schema39.BotTidyUpAct,
@@ -1352,12 +1380,14 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.unsubscribeAll': Schema177.SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': Schema126.UpdatePaneLayout,
   'settings.get': null,
+  'settings.getAgentHookRows': Schema178.AgentHookRowsQuery,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,
-  'settings.mutateAgentLaunch': Schema178.AgentLaunchSettingsMutation,
-  'settings.mutateNativeChatSessionOptions': Schema179.NativeChatSessionOptionsMutation,
-  'settings.update': Schema179.SettingsUpdate,
-  'settings.updatePRBotAuthorOverride': Schema179.PRBotAuthorOverrideUpdate,
+  'settings.mutateAgentLaunch': Schema179.AgentLaunchSettingsMutation,
+  'settings.mutateNativeChatSessionOptions': Schema178.NativeChatSessionOptionsMutation,
+  'settings.setAgentHookRow': Schema178.AgentHookRowUpdate,
+  'settings.update': Schema178.SettingsUpdate,
+  'settings.updatePRBotAuthorOverride': Schema178.PRBotAuthorOverrideUpdate,
   'settings.updateTerminalQuickCommands': Schema180.TerminalQuickCommandsUpdate,
   'sidebarInputs.activityFacts': null,
   'sidebarInputs.desktopFacts': null,

@@ -1,4 +1,8 @@
 import type { AgentJournalSkillRef } from '../../../../../../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  canonicalAgentSessionAccountSelection,
+  type AgentSessionAccountSelection
+} from '../../../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import { createStructuredAgentSessionOperationId } from '../../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import {
   structuredAgentSessionSendBody,
@@ -28,6 +32,8 @@ export type StructuredAgentSessionSendInput = {
   /** The composer's model and effort for the turn it starts, read once at the send. */
   selection?: Readonly<Record<string, string>>
   options?: Readonly<Record<string, string>>
+  /** Explicit chat account, frozen at send; omitted keeps the host's existing route. */
+  account?: AgentSessionAccountSelection
   /** The caller keeps the text if it comes back, instead of the chat's composer. */
   callerKeepsText?: true
   usageLimitContinuationOfTurnItemId?: string
@@ -62,6 +68,7 @@ export function takeStructuredAgentSessionSendSlot(
     return null
   }
   const attachments = input.attachments ?? []
+  const account = canonicalAgentSessionAccountSelection(input.account)
   const entry: StructuredAgentSessionPendingSend = {
     clientMessageId: createStructuredAgentSessionOperationId(createBrowserUuid),
     sessionId: input.sessionId,
@@ -71,6 +78,7 @@ export function takeStructuredAgentSessionSendSlot(
     ...(input.delivery ? { delivery: input.delivery } : {}),
     ...(input.options ? { options: { ...input.options } } : {}),
     ...(input.selection !== undefined ? { selection: { ...input.selection } } : {}),
+    ...(account !== undefined ? { account } : {}),
     ...(input.usageLimitContinuationOfTurnItemId
       ? { usageLimitContinuationOfTurnItemId: input.usageLimitContinuationOfTurnItemId }
       : {}),

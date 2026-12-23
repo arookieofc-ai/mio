@@ -24,6 +24,7 @@ import { useMobileStructuredStopPress } from '../composer/delivery/use-mobile-st
 import { useMobileStructuredSessionHostStopping } from './use-mobile-structured-session-host-execution'
 import { useMobileStructuredPromptResponses } from '../input/prompts/use-mobile-structured-prompt-responses'
 import { useMobileStructuredAgentOptions } from '../input/session-options/use-mobile-structured-agent-options'
+import { useMobileStructuredAccountPicker } from '../usage/use-mobile-structured-account-picker'
 import { useMobileStructuredAccountUsage } from '../usage/use-mobile-structured-account-usage'
 import { useHostModelCatalogCache } from '../input/session-options/mobile-host-model-catalog-query'
 import { useMobileStructuredCommandController } from '../composer/commands/use-mobile-structured-command-controller'
@@ -104,7 +105,8 @@ export function useMobileStructuredAgentSession(
     unloadedTurnRevisions: state.unloadedTurnRevisions,
     hostSupport
   })
-  const { contextUsageSupport, accountUsageReported, steering, ...optionFields } = options
+  const { contextUsageSupport, accountUsageReported, sessionAccount, steering, ...optionFields } =
+    options
   const steerInterrupts = steering === 'queue'
   const queueFollowUps = queueByDefault || steerInterrupts
 
@@ -195,15 +197,12 @@ export function useMobileStructuredAgentSession(
     onSendError,
     queueSendsNext,
     sendSelection: options.sendSelection,
-    takesSkills: hostSupport?.sendSkills === true
+    takesSkills: hostSupport?.sendSkills === true,
+    accountSessionKey: hostSupport?.sendAccount ? sessionKey : undefined
   })
-  const commandRefusalCauses = useMemo(
-    () => ({
-      working: turnId !== null || queueSendsNext,
-      prompt: approvalPrompt !== null || questionPrompt !== null
-    }),
-    [approvalPrompt, questionPrompt, queueSendsNext, turnId]
-  )
+  const working = turnId !== null || queueSendsNext
+  const prompt = approvalPrompt !== null || questionPrompt !== null
+  const commandRefusalCauses = useMemo(() => ({ working, prompt }), [working, prompt])
   const { rewind, sendWithOutcome } = useMobileStructuredAgentRewind({
     ...args,
     state,
@@ -217,7 +216,6 @@ export function useMobileStructuredAgentSession(
     send: sendWithOutcomeUngated
   })
   useMobileStructuredThreadGoalSend(goal.sendRef, sendWithOutcome)
-  const unresolvedFailureRows = useMobileUnresolvedFailureRows(state.items)
   const usageLimit = useMobileNativeChatUsageLimit(args, state, {
     busy: isWorking || queueSendsNext || sendsOut.sending(),
     send: sendWithOutcome
@@ -302,8 +300,9 @@ export function useMobileStructuredAgentSession(
     threadGoal: goal.threadGoal,
     mcpPanel: mcp.mcpPanel,
     accountUsage: useMobileStructuredAccountUsage(args, accountUsageReported),
+    accountPicker: useMobileStructuredAccountPicker(args, sessionKey, sessionAccount),
     rewind,
     usageLimit,
-    unresolvedFailureRows
+    unresolvedFailureRows: useMobileUnresolvedFailureRows(state.items)
   }
 }

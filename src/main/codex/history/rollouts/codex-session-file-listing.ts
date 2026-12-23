@@ -3,6 +3,7 @@ import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesy
 import { openDirectory } from '../../../../shared/open-directory'
 
 export type CodexSessionBridgeIncrementalOptions = {
+  includeSymlinks?: boolean
   /** Directory entries to process before yielding back to the event loop. */
   batchSize?: number
   /** Delay after each processed batch; zero still yields on a timer turn. */
@@ -12,41 +13,14 @@ export type CodexSessionBridgeIncrementalOptions = {
 const INCREMENTAL_BRIDGE_BATCH_SIZE = 64
 const INCREMENTAL_BRIDGE_YIELD_MS = 10
 
-/** Yield between batches so large histories cannot monopolize startup. */
-export async function* listCodexSessionJsonlFilesIncrementally(
-  rootPath: string,
-  options: CodexSessionBridgeIncrementalOptions,
-  onDirectoryError?: (directoryPath: string, error: unknown) => void | Promise<void>
-): AsyncGenerator<string> {
-  yield* listCodexSessionFilesIncrementally(
-    rootPath,
-    options,
-    (fileName) => fileName.endsWith('.jsonl'),
-    onDirectoryError
-  )
-}
-
 export function isCodexSessionRolloutFileName(fileName: string): boolean {
   return fileName.endsWith('.jsonl') || fileName.endsWith('.jsonl.zst')
 }
 
+/** Yield between batches so large histories cannot monopolize startup. */
 export async function* listCodexSessionRolloutFilesIncrementally(
   rootPath: string,
   options: CodexSessionBridgeIncrementalOptions,
-  onDirectoryError?: (directoryPath: string, error: unknown) => void | Promise<void>
-): AsyncGenerator<string> {
-  yield* listCodexSessionFilesIncrementally(
-    rootPath,
-    options,
-    isCodexSessionRolloutFileName,
-    onDirectoryError
-  )
-}
-
-async function* listCodexSessionFilesIncrementally(
-  rootPath: string,
-  options: CodexSessionBridgeIncrementalOptions,
-  isSessionFile: (fileName: string) => boolean,
   onDirectoryError?: (directoryPath: string, error: unknown) => void | Promise<void>
 ): AsyncGenerator<string> {
   const batchSize = Math.max(1, options.batchSize ?? INCREMENTAL_BRIDGE_BATCH_SIZE)
@@ -65,7 +39,10 @@ async function* listCodexSessionFilesIncrementally(
         const childPath = join(currentDirectory, entry.name)
         if (entry.isDirectory()) {
           pendingDirectories.push(childPath)
-        } else if (entry.isFile() && isSessionFile(entry.name)) {
+        } else if (
+          (entry.isFile() || (options.includeSymlinks && entry.isSymbolicLink())) &&
+          isCodexSessionRolloutFileName(entry.name)
+        ) {
           yield childPath
         }
         entriesSinceYield += 1

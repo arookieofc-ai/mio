@@ -1,3 +1,4 @@
+import { applySidebarIntroUpdate } from '../../../shared/settings/sidebar-sections-intro'
 import { publishSettingsUpdate } from './settings-update-effects'
 import { legacyChatPermissionWrite } from './legacy-chat-permission-write'
 import { stampDefaultOnMigrationGuards } from './default-on-migration-guards'
@@ -68,6 +69,7 @@ export function updateSettings(
   delete writableUpdates.floatingWorkspaceInSettings
   delete writableUpdates.floatingTerminalDefaultedForAllUsers
   const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(writableUpdates))
+  applySidebarIntroUpdate(operations.state.settings, sanitizedUpdates)
   applyProviderAccountOrderUpdate(operations.state.settings, sanitizedUpdates)
   if (
     'providerAccountOrder' in updates &&
@@ -90,23 +92,17 @@ export function updateSettings(
   if ('allowedUncHosts' in updates) {
     sanitizedUpdates.allowedUncHosts = normalizeAllowedUncHosts(updates.allowedUncHosts)
   }
-  if ('minimizeToTrayOnClose' in updates) {
-    sanitizedUpdates.minimizeToTrayOnClose = updates.minimizeToTrayOnClose === true
-  }
-  if ('showMenuBarIcon' in updates) {
-    sanitizedUpdates.showMenuBarIcon = updates.showMenuBarIcon === true
-  }
-  if ('linuxTilingWindowMode' in updates) {
-    sanitizedUpdates.linuxTilingWindowMode = updates.linuxTilingWindowMode === true
-  }
-  if ('artifactSharingEnabled' in updates) {
-    sanitizedUpdates.artifactSharingEnabled = updates.artifactSharingEnabled === true
-  }
-  if ('agentSkillSharingEnabled' in updates) {
-    sanitizedUpdates.agentSkillSharingEnabled = updates.agentSkillSharingEnabled === true
-  }
-  if ('experimentalAppRail' in updates) {
-    sanitizedUpdates.experimentalAppRail = updates.experimentalAppRail === true
+  for (const key of [
+    'minimizeToTrayOnClose',
+    'showMenuBarIcon',
+    'linuxTilingWindowMode',
+    'artifactSharingEnabled',
+    'agentSkillSharingEnabled',
+    'experimentalAppRail'
+  ] as const) {
+    if (key in updates) {
+      sanitizedUpdates[key] = updates[key] === true
+    }
   }
   if ('nestedWorkerMaxDepth' in updates) {
     sanitizedUpdates.nestedWorkerMaxDepth = resolveNestedWorkerMaxDepth({

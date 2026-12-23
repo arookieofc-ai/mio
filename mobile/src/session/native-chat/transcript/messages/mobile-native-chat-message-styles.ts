@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native'
-import { feedback, radii, spacing, typography } from '../../../../theme/mobile-theme'
+import { chatReadingSize } from '../../../../theme/chat-reading-size'
+import { feedback, radii, spacing, type, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../../theme/themed-styles'
 
-export const TEXT_SIZE = 17
 export const CHAT_PROSE_SCALE = 1.25
 
 /** Pinch-zoomed type keeps its leading, so zoomed lines never overlap. */
@@ -10,6 +10,17 @@ export function scaledType(size: number, fontScale: number, leading = 6) {
   return { fontSize: size * fontScale, lineHeight: (size + leading) * fontScale }
 }
 export const MONO_SIZE = 12
+
+function scaledRole({ fontSize, lineHeight }: { fontSize: number; lineHeight: number }) {
+  return (fontScale: number) => scaledType(fontSize, fontScale, lineHeight - fontSize)
+}
+/** A status row's words: updates, mail, tools, thinking and the working line. */
+export function chatRowType(fontScale: number) {
+  const { row, rowLeading } = chatReadingSize()
+  return scaledType(row, fontScale, rowLeading - row)
+}
+/** Times and captions beside those words. */
+export const chatMetaType = scaledRole(type.chatMeta)
 
 export const stylesSheet = themedStyleSheet((colors) => ({
   row: {
@@ -23,14 +34,13 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     maxWidth: '100%',
     gap: spacing.sm
   },
+  // The fill alone sets it apart; a one-line message reads as a pill.
   userBubble: {
-    maxWidth: '88%',
+    maxWidth: '85%',
     backgroundColor: colors.chatUserSurface,
-    borderWidth: 1,
-    borderColor: colors.chatUserBorder,
-    borderRadius: radii.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 10
   },
   hostNotice: {
     color: colors.textMuted
@@ -109,7 +119,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
   },
   imageRef: {
     color: colors.textSecondary,
-    fontSize: TEXT_SIZE
+    fontSize: chatReadingSize().body
   },
   imageThumb: {
     width: 200,

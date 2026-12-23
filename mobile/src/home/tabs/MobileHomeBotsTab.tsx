@@ -11,8 +11,7 @@ import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import type { HomeBotRow, HomeBots, HomeBotsUnavailable } from '../bots/home-bot-rows'
 import type { Translate } from '../../i18n/mobile-i18n'
-import { homeBotRowsByComputer, MobileHomeBotRows } from '../bots/MobileHomeBotRow'
-import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
+import { MobileHomeBotList } from '../bots/MobileHomeBotRow'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
@@ -46,7 +45,6 @@ export function MobileHomeBotsTab(props: {
     />
   )
   const notice = useMemo(() => homeBotsNotice(data.bots, t), [data.bots, t])
-  const computers = useMemo(() => homeBotRowsByComputer(data.bots.rows), [data.bots.rows])
   if (!data.hostCatalogLoaded) {
     return header
   }
@@ -89,22 +87,13 @@ export function MobileHomeBotsTab(props: {
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={listStyle}>
-          {computers.length > 1 ? (
-            computers.map((computer, index) => (
-              <View key={computer.placeKey}>
-                <View style={styles.computer}>
-                  <MobileHomeSectionHeading
-                    title={computer.label}
-                    count={computer.rows.length}
-                    first={index === 0}
-                  />
-                </View>
-                <MobileHomeBotRows rows={computer.rows} onOpen={props.onOpenBot} />
-              </View>
-            ))
-          ) : (
-            <MobileHomeBotRows rows={rows} onOpen={props.onOpenBot} />
-          )}
+          <MobileHomeBotList
+            rows={rows}
+            listedRows={rows}
+            narrowed={false}
+            computers={data.bots.computers}
+            onOpen={props.onOpenBot}
+          />
           {notice.kind === 'waiting' ? (
             <View style={styles.connecting}>
               <ActivityIndicator size="small" color={colors.textSecondary} />
@@ -251,7 +240,5 @@ function offNotice(entries: readonly HomeBotsUnavailable[], t: Translate): HomeB
 }
 
 const stylesSheet = themedStyleSheet(() => ({
-  // Headings start where the rows' pictures do: the heading's own 4 pt inset plus this.
-  computer: { paddingHorizontal: spacing.md },
   connecting: { alignItems: 'center', paddingVertical: spacing.xl, marginTop: 32 }
 }))

@@ -11,6 +11,8 @@ import type {
   StructuredAgentSessionResumeSource
 } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import type { StructuredAgentSessionLaunchIntent } from './structured-agent-session-launch-intent'
+import { AgentSessionAccountSelectionSchema } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
+import type { AgentSessionAccountSelection } from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 
 export type StructuredAgentLaunchPersistedLifecycle = 'pending' | 'visibility-unknown' | 'failed'
 
@@ -63,6 +65,9 @@ export type StructuredAgentLaunchPersistedRecord = {
   explicitLaunchOptions?: Readonly<Record<string, string>>
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
+  account?: AgentSessionAccountSelection
+  sendAccountSupport?: boolean
+  createAccountSupport?: boolean
   createMessageSupport?: boolean
   /** A paired server's reported seed, which this machine cannot re-derive after a reload. */
   seedOptions?: Readonly<Record<string, string>>
@@ -74,7 +79,7 @@ export function structuredAgentLaunchRecordFor(
   intent: StructuredAgentSessionLaunchIntent,
   lifecycle: StructuredAgentLaunchPersistedLifecycle
 ): StructuredAgentLaunchPersistedRecord {
-  const { envelope, resumeFrom, forkFrom, tabId, firstMessage, optionsMode, options } =
+  const { envelope, resumeFrom, forkFrom, tabId, firstMessage, optionsMode, options, account } =
     intent.params
   // A local launch re-reads this machine's settings on reload; only a paired server's seed is kept.
   const pairedSeed = intent.target.kind === 'local' ? undefined : intent.seedOptions
@@ -93,6 +98,13 @@ export function structuredAgentLaunchRecordFor(
     ...(firstMessage ? { firstMessage } : {}),
     ...(optionsMode ? { optionsMode } : {}),
     ...(options ? { options } : {}),
+    ...(account !== undefined && !forkFrom ? { account } : {}),
+    ...(intent.sendAccountSupport === undefined
+      ? {}
+      : { sendAccountSupport: intent.sendAccountSupport }),
+    ...(intent.createAccountSupport === undefined
+      ? {}
+      : { createAccountSupport: intent.createAccountSupport }),
     ...(intent.explicitLaunchOptions
       ? { explicitLaunchOptions: intent.explicitLaunchOptions }
       : {}),
@@ -138,6 +150,12 @@ export function validRecord(value: unknown): value is Omit<
   const firstMessage = 'firstMessage' in value ? value.firstMessage : undefined
   const optionsMode = 'optionsMode' in value ? value.optionsMode : undefined
   const options = 'options' in value ? value.options : undefined
+  const rawAccount = 'account' in value ? value.account : undefined
+  const account =
+    rawAccount === undefined ? undefined : AgentSessionAccountSelectionSchema.safeParse(rawAccount)
+  const sendAccountSupport = 'sendAccountSupport' in value ? value.sendAccountSupport : undefined
+  const createAccountSupport =
+    'createAccountSupport' in value ? value.createAccountSupport : undefined
   const createMessageSupport =
     'createMessageSupport' in value ? value.createMessageSupport : undefined
   return (
@@ -155,6 +173,9 @@ export function validRecord(value: unknown): value is Omit<
     (firstMessage === undefined || validFirstMessage(firstMessage)) &&
     (optionsMode === undefined || optionsMode === 'replace-model-selection') &&
     (options === undefined || isAgentSessionOptions(options)) &&
+    (account === undefined || account.success) &&
+    (sendAccountSupport === undefined || typeof sendAccountSupport === 'boolean') &&
+    (createAccountSupport === undefined || typeof createAccountSupport === 'boolean') &&
     (!('explicitLaunchOptions' in value) ||
       value.explicitLaunchOptions === undefined ||
       isAgentSessionOptions(value.explicitLaunchOptions)) &&
@@ -162,6 +183,7 @@ export function validRecord(value: unknown): value is Omit<
     (forkFrom === undefined ||
       (validForkSource(forkFrom) &&
         resumeFrom === undefined &&
+        account === undefined &&
         options === undefined &&
         optionsMode === undefined)) &&
     (resumeFrom === undefined ||

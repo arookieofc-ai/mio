@@ -2,10 +2,12 @@ import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react-native'
 import { DisclosureChevron } from './DisclosureChevron'
+import { MiddleClippedText } from './MiddleClippedText'
 import { triggerSelection } from '../../platform/haptics/haptics'
 import { feedback, radii, spacing, typography, type MobilePalette } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
+import { sectionHeaderStylesSheet } from './section-header-styles'
 
 export const LIST_ROW_PADDING = spacing.lg
 export const LIST_LEADING_SLOT = 24
@@ -28,13 +30,31 @@ export function listDrawerHeadingStyles(colors: MobilePalette) {
 type ListGroupProps = {
   children: ReactNode
   separatorInset?: number
+  /** Each row on its own surface, spaced apart instead of split by hairlines. */
+  cards?: boolean
   style?: StyleProp<ViewStyle>
 }
 
 /** Rows on one rounded surface with hairlines between them; the group draws the separators, never the rows. */
-export function ListGroup({ children, separatorInset = LIST_ROW_PADDING, style }: ListGroupProps) {
+export function ListGroup({
+  children,
+  separatorInset = LIST_ROW_PADDING,
+  cards = false,
+  style
+}: ListGroupProps) {
   const styles = useThemedStyles(stylesSheet)
   const rows = Children.toArray(children).filter(isValidElement)
+  if (cards) {
+    return (
+      <View style={[styles.cards, style]}>
+        {rows.map((row) => (
+          <View key={String(row.key)} style={styles.group}>
+            {row}
+          </View>
+        ))}
+      </View>
+    )
+  }
   return (
     <View style={[styles.group, style]}>
       {rows.map((row, index) => (
@@ -48,6 +68,7 @@ export function ListGroup({ children, separatorInset = LIST_ROW_PADDING, style }
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  cards: { gap: spacing.sm },
   group: {
     borderRadius: radii.surface,
     backgroundColor: colors.sheetGroup,
@@ -62,83 +83,113 @@ const stylesSheet = themedStyleSheet((colors) => ({
 // Kept beside ListGroup: as its own module it costs the page bundle a shared chunk under the asset ceiling.
 type SectionHeaderProps = {
   title: string
+  /** How many rows the section holds, drawn right after the title: "acme-web 4". */
+  count?: number
+  /** Inline after the title and optional count. */
+  titleAccessory?: ReactNode
+  /** Keep the disclosure row height while the toggle is absent. */
+  disclosureBand?: boolean
+  /** What a screen reader says for the header; the title by default. */
+  accessibilityLabel?: string
   /** A small mark before the title, e.g. the agent a section belongs to. */
   icon?: ReactNode
-  /** Right-aligned, e.g. "Optional" or a compact action. */
+  /** Right-aligned words inside the header, e.g. "Optional"; read as part of it. */
   trailing?: ReactNode
+  /** A control at the header's end, e.g. a + button: its own screen-reader stop, outside the toggle. */
+  action?: ReactNode
   /** Makes the header a disclosure button whose chevron turns with the state. */
   expanded?: boolean
   onToggle?: () => void
   /** Less space above, for the first section under a header. */
   first?: boolean
+  /** Cut a long title in the middle, for a path whose end is the part that differs. */
+  clipMiddle?: boolean
+  /** Enlarged 16 pt Semibold primary heading used for Bot Items groups. */
+  variant?: 'default' | 'prominent'
 }
 
-/** A section's label above a ListGroup: 13 pt in sentence case, lined up with the row text. */
+/** A section's label above a ListGroup: 13 pt by default, or 16 pt Semibold with variant="prominent". */
 export function SectionHeader({
   title,
+  count,
+  titleAccessory,
+  disclosureBand,
+  accessibilityLabel,
   icon,
   trailing,
+  action,
   expanded,
   onToggle,
-  first = false
+  first = false,
+  clipMiddle = false,
+  variant = 'default'
 }: SectionHeaderProps) {
   const colors = useMobileColors()
-  const sectionHeaderStyles = useThemedStyles(sectionHeaderStylesSheet)
+  const s = useThemedStyles(sectionHeaderStylesSheet)
+  const prominent = variant === 'prominent'
+  const titleStyle = prominent ? s.lg : s.title
   const label = (
     <>
       {icon}
-      <Text style={sectionHeaderStyles.title} numberOfLines={1}>
-        {title}
-      </Text>
-      <View style={sectionHeaderStyles.spacer} />
-      {typeof trailing === 'string' ? (
-        <Text style={sectionHeaderStyles.title}>{trailing}</Text>
-      ) : (
-        trailing
-      )}
+      <View style={s.pair}>
+        {clipMiddle ? (
+          <MiddleClippedText style={titleStyle}>{title}</MiddleClippedText>
+        ) : (
+          <Text style={titleStyle} numberOfLines={1}>
+            {title}
+          </Text>
+        )}
+        {count !== undefined ? <Text style={s.count}>{count}</Text> : null}
+        {titleAccessory}
+      </View>
+      {typeof trailing === 'string' ? <Text style={s.title}>{trailing}</Text> : trailing}
     </>
   )
   if (onToggle === undefined) {
+    const labeled = accessibilityLabel !== undefined
     return (
-      <View style={[sectionHeaderStyles.header, first && sectionHeaderStyles.first]}>{label}</View>
+      <View style={[s.header, disclosureBand && s.band, first && s.first]}>
+        <View
+          style={s.label}
+          accessible={labeled}
+          accessibilityRole={labeled ? 'header' : undefined}
+          accessibilityLabel={accessibilityLabel}
+        >
+          {label}
+        </View>
+        {action}
+      </View>
     )
   }
+  const open = expanded === true
+  // Toggle, action and chevron are siblings so a screen reader reaches the action; each fills the 44 pt band.
+  const band = [s.band, prominent && s.lgBand, first && s.first]
   return (
-    <Pressable
-      onPress={onToggle}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ expanded: expanded === true }}
-      style={({ pressed }) => [
-        sectionHeaderStyles.header,
-        sectionHeaderStyles.toggle,
-        first && sectionHeaderStyles.first,
-        pressed && sectionHeaderStyles.pressed
-      ]}
-    >
-      {label}
-      <DisclosureChevron expanded={expanded === true} collapsedDeg={-90} expandedDeg={0}>
-        <ChevronDown size={15} color={colors.textMuted} strokeWidth={2.2} />
-      </DisclosureChevron>
-    </Pressable>
+    <View style={[s.header, s.row]}>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [s.label, ...band, pressed && s.pressed]}
+      >
+        {label}
+      </Pressable>
+      {action ? <View style={band}>{action}</View> : null}
+      <Pressable
+        onPress={onToggle}
+        accessible={false}
+        tabIndex={-1}
+        importantForAccessibility="no-hide-descendants"
+        style={({ pressed }) => [...band, pressed && s.pressed]}
+      >
+        <DisclosureChevron expanded={open} collapsedDeg={-90} expandedDeg={0}>
+          <ChevronDown size={15} color={colors.textMuted} strokeWidth={2.2} />
+        </DisclosureChevron>
+      </Pressable>
+    </View>
   )
 }
-
-const sectionHeaderStylesSheet = themedStyleSheet((colors) => ({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: LIST_ROW_PADDING,
-    paddingTop: spacing.lg,
-    paddingBottom: 6
-  },
-  toggle: { minHeight: 44, paddingBottom: spacing.xs },
-  first: { paddingTop: spacing.xs },
-  pressed: { opacity: 0.6 },
-  title: { ...groupedListTitleStyle(colors.textSecondary), flexShrink: 1 },
-  spacer: { flex: 1 }
-}))
 
 // Kept beside ListGroup for the same reason as SectionHeader: one module, one page chunk.
 type ListRowProps = {

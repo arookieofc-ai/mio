@@ -30,6 +30,7 @@ import {
 } from './runtime-selection'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 import { startCodexAccountQuotaRefresh } from './codex-account-quota-refresh'
+import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'
 
 type CodexAccountRegistrationDependencies = {
   store: Store
@@ -217,10 +218,12 @@ export class CodexAccountRegistration {
     }
     try {
       await login(stagingHomePath)
-      await this.dependencies.managedHomes.importAuthFromHome(
-        stagingHomePath,
-        managedHomePath,
-        accountId
+      await replaceCodexAuth(managedHomePath, () =>
+        this.dependencies.managedHomes.importAuthFromHome(
+          stagingHomePath,
+          managedHomePath,
+          accountId
+        )
       )
     } finally {
       try {

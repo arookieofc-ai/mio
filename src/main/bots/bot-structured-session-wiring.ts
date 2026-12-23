@@ -22,7 +22,7 @@ import type { BotChatJournal } from './bot-turn-rows'
 import type { BotRecentChatsSection } from './bot-recent-chats'
 import { BOT_FIRST_RUN_RULES } from './bot-preamble'
 import { linkBotOwnSkills } from './bot-own-skills'
-import { botSessionInstructions } from './bot-session-instructions'
+import { botTurnChatApps, createBotSessionInstructionsResolver } from './bot-session-instructions'
 import { createBotSessionMentions } from './bot-session-mentions'
 import type { BotController } from './bot-controller'
 import type { BotWorkRecord } from './bot-work-record'
@@ -71,6 +71,8 @@ export function botStructuredSessionWiring(deps: {
   clientName?: (installationId: string) => string | null
   /** Moves saved values an older Mio left behind out of reach; a launch waits for it. */
   scrubToolSecrets?: (bot: Bot) => Promise<void>
+  /** Connected iMessage bot id on this host, if paired; null when none is. */
+  imessageBotId?: () => string | null
 }): Required<
   Pick<
     StructuredAgentSessionRuntimeDeps,
@@ -134,7 +136,8 @@ export function botStructuredSessionWiring(deps: {
     },
     deps.recentChats,
     deps.unansweredQuestionNote,
-    (botId) => botById(botId)?.name ?? null
+    (botId) => botById(botId) ?? null,
+    botTurnChatApps(botById, deps.imessageBotId)
   )
   // The host's bots at install move their saved values out now, not when each next launches.
   const scrub = deps.scrubToolSecrets
@@ -155,6 +158,7 @@ export function botStructuredSessionWiring(deps: {
   /** The bot's linked-skills folder brought up to date; rejects when it can't be. */
   const syncLinkedSkills = (bot: Bot): Promise<LinkedSkills> =>
     linkedSkillProjects(bot, deps.store().getRepos(), botLinkedSkillsFolder(bot.id))
+  const baseInstructions = createBotSessionInstructionsResolver(turnContext, deps.imessageBotId)
   const mentions = createBotSessionMentions({
     botById,
     botChats: deps.botChats,
@@ -164,13 +168,7 @@ export function botStructuredSessionWiring(deps: {
   return {
     resolveSessionInstructions: (record, launchDirectory, linkedSkills, eachStart) => {
       const bot = botOfRecord(record)
-      return botSessionInstructions(
-        turnContext,
-        bot ? [bot] : [],
-        { ...record, instructionsEachStart: eachStart },
-        launchDirectory,
-        linkedSkills
-      )
+      return baseInstructions(bot ?? null, record, launchDirectory, linkedSkills, eachStart)
     },
     // The agent turned its roots down after launch: its next turn gets the list.
     reportSessionLinkedSkills: (sessionId, linkedSkills) => {

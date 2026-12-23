@@ -13,6 +13,8 @@ export type MobileNativeChatComposerFieldProps = Omit<
   onWebPaste?: (event: ClipboardEvent) => void
   // Dictation heard so far, shown between the draft's halves without becoming part of its value.
   dictationPreview?: { before: string; text: string; after: string } | null
+  /** Attached photos; each `[Image #N]` naming one draws as a pill in the field copy. */
+  imageCount?: number
   ref?: RefObject<TextInputInstance | null>
 }
 

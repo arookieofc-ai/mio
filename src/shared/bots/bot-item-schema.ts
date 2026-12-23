@@ -134,6 +134,7 @@ export const BotItemSchema: z.ZodType<BotItem, unknown> = lazyZodSchema(() =>
     owner: z.looseObject({ botId: z.string(), name: z.string().nullable() }),
     title: z.string(),
     description: z.string().nullable(),
+    descriptionSnippet: salvagedOptional('descriptionSnippet', z.string().nullable()),
     doneMeans: z.string().nullable(),
     status: statusSchema,
     chat: z.looseObject({
@@ -144,7 +145,13 @@ export const BotItemSchema: z.ZodType<BotItem, unknown> = lazyZodSchema(() =>
     madeBy: z
       .looseObject({ botId: z.string(), name: z.string().nullable(), chatId: z.string() })
       .nullable(),
-    question: z.looseObject({ eventId: z.string(), text: z.string() }).nullable(),
+    question: z
+      .looseObject({
+        eventId: z.string(),
+        text: z.string(),
+        partiallyAnswered: salvagedOptional('partiallyAnswered', z.literal(true))
+      })
+      .nullable(),
     closeNote: z.string().nullable(),
     // Hosts before Waiting send none.
     wait: z.looseObject({ text: z.string(), at: z.number() }).nullable().catch(null),

@@ -20,7 +20,9 @@ export const GitStatusParams = lazyZodSchema(() =>
     bypassEffectiveUpstreamNegativeCache: z.boolean().optional(),
     reuseLineStats: z.boolean().optional(),
     // Shape is re-validated host-side before it reaches a git argv.
-    branchLineTotalMergeBase: z.string().optional()
+    branchLineTotalMergeBase: z.string().optional(),
+    /** A user act (switching here, Retry) that may start a stopped WSL distro (E9). */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 
@@ -58,7 +60,9 @@ export const GitDiff = lazyZodSchema(() =>
   GitFilePath.extend({
     staged: z.boolean(),
     compareAgainstHead: z.boolean().optional(),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** The user's open or Retry of the diff, which may start a stopped WSL distro; older hosts drop it. */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 
@@ -154,7 +158,9 @@ export const GitBranchDiff = lazyZodSchema(() =>
       headOid: FullGitObjectId,
       mergeBase: FullGitObjectId
     }),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** The user's open or Retry of the diff, which may start a stopped WSL distro; older hosts drop it. */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 
@@ -162,7 +168,9 @@ export const GitCommitDiff = lazyZodSchema(() =>
   GitFilePath.extend({
     commitOid: FullGitObjectId,
     parentOid: FullGitObjectId.nullable().optional(),
-    oldPath: z.string().optional()
+    oldPath: z.string().optional(),
+    /** The user's open or Retry of the diff, which may start a stopped WSL distro; older hosts drop it. */
+    wakeWslDistro: z.boolean().optional()
   })
 )
 

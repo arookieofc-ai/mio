@@ -9,6 +9,8 @@ import {
 import { replaceImageReferences } from '../../shared/native-chat/attachments/native-chat-image-reference'
 import { generateId } from '../runtime/orchestration/db/generated-id'
 import { maskStorePaths } from './bot-group-store-path-mask'
+import { BotFailureError } from '../../shared/bots/bot-failure-copy'
+import { refusedAsk } from './bot-group-remote-refusal'
 
 // What a remote group member is asked, fixed when the post is stored.
 
@@ -20,18 +22,33 @@ export function remoteAsksFor(
   audience: readonly string[],
   history: readonly BotGroupMessage[],
   completed: ReadonlyMap<string, string>,
-  post: Pick<BotGroupMessage, 'id' | 'text' | 'images'>,
+  post: Pick<BotGroupMessage, 'id' | 'text' | 'images' | 'command'>,
   groupName: string
 ): { asks: BotGroupRemoteAsk[]; bodies: Map<string, string> } | null {
   if (!group.remoteMembers?.length) {
     return null
   }
   const bodies = new Map<string, string>()
-  const asks = group.remoteMembers.flatMap((member) => {
+  const asks = group.remoteMembers.flatMap((member): BotGroupRemoteAsk[] => {
     if (!audience.includes(botGroupRemoteKey(member))) {
       return []
     }
     const requestId = generateId('msg')
+    if (post.command) {
+      return [
+        {
+          ...member,
+          requestId,
+          state: 'failed' as const,
+          ...refusedAsk(
+            new BotFailureError('groupRemoteCompact', {
+              name: member.name,
+              host: member.computer
+            })
+          )
+        }
+      ]
+    }
     bodies.set(requestId, remoteQuestionBody(groupName, member, post, history, completed))
     return [{ ...member, requestId, state: 'sending' as const }]
   })

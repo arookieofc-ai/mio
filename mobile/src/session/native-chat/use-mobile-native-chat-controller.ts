@@ -278,6 +278,7 @@ export function useMobileNativeChatController(args: {
     nativeChatThreadGoal: activeChatStructured ? structuredNativeChat.threadGoal : null,
     nativeChatMcpPanel: activeChatStructured ? structuredNativeChat.mcpPanel : null,
     nativeChatAccountUsage: activeChatStructured ? structuredNativeChat.accountUsage : null,
+    nativeChatAccountPicker: activeChatStructured ? structuredNativeChat.accountPicker : null,
     nativeChatRewind: activeChatStructured ? structuredNativeChat.rewind : undefined,
     ...workspaceCatalog,
     handleNativeChatSend: activeChatStructured ? structuredSend.send : handleNativeChatSend,

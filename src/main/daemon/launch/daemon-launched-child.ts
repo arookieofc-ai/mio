@@ -1,21 +1,24 @@
 import type { ChildProcess } from 'node:child_process'
+import { beginDesktopHelper } from '../../runtime/bun-aot/desktop-aot-runtime'
 import { randomUUID } from 'node:crypto'
 import { isDurableDaemonScopeSupported } from '../process-scopes/daemon-cgroup-scope'
-import { DAEMON_EXIT_ENDPOINT_OCCUPIED } from '../endpoint/publication/daemon-endpoint-ownership'
+import {
+  daemonEndpointUnavailableReasonForExit,
+  parseDaemonEndpointUnavailableReason
+} from '../endpoint/publication/daemon-endpoint-ownership'
 import type { DaemonEndpointIdentity } from '../protocol/daemon-hello-protocol'
 import {
   spawnDaemonChildProcess,
   type DaemonChildSpawnOptions
 } from './daemon-launched-child-spawn'
 import { parseDaemonReadyIdentity } from '../endpoint/identity/daemon-ready-identity'
-import { unlinkOwnedDaemonPidFile } from './daemon-spawner'
-import { childProcessHasExited } from '@mio/process-host/process-tree-termination'
+import { unlinkOwnedDaemonPidFileAsync } from './daemon-owned-artifact-cleanup'
+import { terminateLaunchedDaemonChild } from './terminate-launched-daemon-child'
+export { terminateLaunchedDaemonChild } from './terminate-launched-daemon-child'
 import { watchLaunchedDaemonExit } from './daemon-exit-record'
 
 /** Default readiness IPC budget; callers may allow longer. */
 export const DAEMON_CHILD_STARTUP_TIMEOUT_MS = 10_000
-const DAEMON_CHILD_TERMINATION_GRACE_MS = 5_000
-const DAEMON_CHILD_FORCE_EXIT_WAIT_MS = 1_000
 const STARTUP_STDERR_MAX_BYTES = 8192
 
 export class DaemonEndpointUnavailableError extends Error {
@@ -40,6 +43,28 @@ export async function launchDaemonChild(
 ): Promise<LaunchedDaemonChild> {
   // Probe once: the synchronous systemd-run spawn need not repeat for AppImage fallbacks.
   const scopeSupported = isDurableDaemonScopeSupported()
+  // AppImage daemons must own their mount or use the extracted generation.
+  if (!options.appImage && !options.extractedGeneration && !options.relocatedExecPath) {
+    const helper = beginDesktopHelper('daemon')
+    if (helper) {
+      try {
+        const launched = await launchDaemonChildAttempt(
+          { ...options, helperProgram: helper.program, launchNonce: randomUUID() },
+          scopeSupported
+        )
+        helper.ready()
+        return launched
+      } catch (error) {
+        if (
+          error instanceof DaemonEndpointUnavailableError ||
+          error instanceof DaemonStartupCleanupError
+        ) {
+          throw error
+        }
+        helper.failed('startup')
+      }
+    }
+  }
   const appImageRungs = [
     ...(options.extractedGeneration
       ? [{ from: 'the extracted AppImage copy', options: { ...options, appImage: undefined } }]
@@ -86,7 +111,10 @@ async function launchDaemonChildInEitherScope(
   try {
     return await launchDaemonChildAttempt(options, true)
   } catch (error) {
-    if (error instanceof DaemonEndpointUnavailableError) {
+    if (
+      error instanceof DaemonEndpointUnavailableError ||
+      error instanceof DaemonStartupCleanupError
+    ) {
       // Let the caller adopt the winner instead of launching another child into the same race.
       throw error
     }
@@ -126,7 +154,7 @@ async function launchDaemonChildAttempt(
   }
 
   let launchedIdentity: DaemonEndpointIdentity | null = null
-  let endpointOccupied = false
+  let endpointUnavailableReason: 'occupied' | 'lost' | 'inconclusive' | null = null
   const startupSignal = new Promise<void>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let settled = false
@@ -166,7 +194,7 @@ async function launchDaemonChildAttempt(
       // Before self-report, child.pid is all we have; PID and nonce must both match before unlinking.
       const childPid = child.pid
       if (childPid !== undefined && childPid > 0) {
-        unlinkOwnedDaemonPidFile(pidPath, childPid, launchNonce)
+        await unlinkOwnedDaemonPidFileAsync(pidPath, childPid, launchNonce)
       }
       reject(startupError)
     }
@@ -176,10 +204,9 @@ async function launchDaemonChildAttempt(
       }
       const type = 'type' in msg ? msg.type : undefined
       if (type === 'endpoint-unavailable') {
-        // Preserve the endpoint-race outcome so the launcher can adopt the winner.
-        const reason = 'reason' in msg && typeof msg.reason === 'string' ? msg.reason : 'occupied'
-        endpointOccupied = reason === 'occupied'
-        void fail(new Error(`Daemon could not take the endpoint: ${reason}`))
+        const reason = 'reason' in msg ? parseDaemonEndpointUnavailableReason(msg.reason) : null
+        endpointUnavailableReason = reason ?? 'inconclusive'
+        void fail(new Error(`Daemon could not take the endpoint: ${endpointUnavailableReason}`))
         return
       }
       if (type === 'ready') {
@@ -213,10 +240,10 @@ async function launchDaemonChildAttempt(
     }
 
     function onStartupExit(code: number | null): void {
-      if (code === DAEMON_EXIT_ENDPOINT_OCCUPIED) {
-        // Exit may settle this wait before the occupied-endpoint IPC notification arrives.
-        endpointOccupied = true
-      }
+      endpointUnavailableReason = daemonEndpointUnavailableReasonForExit(
+        code,
+        endpointUnavailableReason
+      )
       void fail(new Error(`Daemon exited during startup with code ${code}`))
     }
 
@@ -232,8 +259,8 @@ async function launchDaemonChildAttempt(
   try {
     await startupSignal
   } catch (error) {
-    if (endpointOccupied) {
-      throw new DaemonEndpointUnavailableError('occupied', { cause: error })
+    if (endpointUnavailableReason) {
+      throw new DaemonEndpointUnavailableError(endpointUnavailableReason, { cause: error })
     }
     throw error
   }
@@ -241,70 +268,4 @@ async function launchDaemonChildAttempt(
     throw new Error('Daemon readiness identity is incomplete')
   }
   return { child, identity: launchedIdentity }
-}
-
-/** On failure, signal child.pid: systemd-run --scope execs the daemon in place, without an intermediate child. */
-export async function terminateLaunchedDaemonChild(child: ChildProcess): Promise<void> {
-  try {
-    if (childProcessHasExited(child)) {
-      return
-    }
-    await new Promise<void>((resolve, reject) => {
-      let gracefulTimer: ReturnType<typeof setTimeout>
-      let forcedTimer: ReturnType<typeof setTimeout> | undefined
-      let settled = false
-      const finish = (error?: unknown): void => {
-        if (settled) {
-          return
-        }
-        settled = true
-        clearTimeout(gracefulTimer)
-        if (forcedTimer) {
-          clearTimeout(forcedTimer)
-        }
-        child.off('exit', onExit)
-        if (error) {
-          reject(error)
-        } else {
-          resolve()
-        }
-      }
-      const onExit = (): void => finish()
-      child.on('exit', onExit)
-      gracefulTimer = setTimeout(() => {
-        if (child.pid) {
-          try {
-            process.kill(child.pid, 'SIGKILL')
-          } catch (error) {
-            finish(isNoSuchProcessError(error) ? undefined : error)
-            return
-          }
-        }
-        if (!settled) {
-          forcedTimer = setTimeout(
-            () => finish(new Error('Daemon did not exit after SIGKILL')),
-            DAEMON_CHILD_FORCE_EXIT_WAIT_MS
-          )
-        }
-      }, DAEMON_CHILD_TERMINATION_GRACE_MS)
-      if (child.pid) {
-        try {
-          process.kill(child.pid, 'SIGTERM')
-        } catch (error) {
-          finish(isNoSuchProcessError(error) ? undefined : error)
-        }
-      } else {
-        finish()
-      }
-    })
-  } finally {
-    if (child.connected) {
-      child.disconnect()
-    }
-    child.unref()
-  }
-}
-
-function isNoSuchProcessError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ESRCH'
 }

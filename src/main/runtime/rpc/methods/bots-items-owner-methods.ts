@@ -60,6 +60,7 @@ const LIST = defineMethod({
   handler: async (params, context) => {
     botItemOwnerActor(context)
     const { botItems } = context.runtime
+    const includeDescriptionSnippet = params.summary === true && context.clientKind !== 'mobile'
     const store = botItems.store()
     // An older client names one chat; a group's panel names its rooms' member sessions.
     const chatIds = params.chatIds ?? (params.chatId !== undefined ? [params.chatId] : undefined)
@@ -79,7 +80,10 @@ const LIST = defineMethod({
         limit: params.uids.length
       })
       return {
-        items: botItemsForClient(await botItems.views(named.items, params.summary), context),
+        items: botItemsForClient(
+          await botItems.views(named.items, params.summary, false, includeDescriptionSnippet),
+          context
+        ),
         counts: botItemCountsForClient(named.counts, context),
         seenEventId: seenEventId()
       }
@@ -103,7 +107,12 @@ const LIST = defineMethod({
     const stillOpen = open.filter((item) => !closedUids.has(item.uid))
     return {
       items: botItemsForClient(
-        await botItems.views([...stillOpen, ...closedRows], params.summary),
+        await botItems.views(
+          [...stillOpen, ...closedRows],
+          params.summary,
+          false,
+          includeDescriptionSnippet
+        ),
         context
       ),
       counts: botItemCountsForClient(closed.counts, context),

@@ -19,9 +19,16 @@ import {
   type BotItem
 } from '../../../../../shared/bots/bot-items'
 import type { Bot } from '../../../../../shared/bot-types'
-import { botItemQuestionLine } from '../../../../../shared/bots/bot-item-ask'
+import {
+  botItemTitleSnippet,
+  sameBotItemSearchMatch,
+  type BotItemSearchMatch
+} from '../../../../../shared/bots/bot-items-search'
 import { structuralValuesEqual } from '../../../../../shared/collections/structural-value-equality'
 import { BotRowHoverCard } from '../BotPanelRow'
+import { BotSearchMarkedText } from '../BotSearchResultRow'
+import { BotItemHoverCard } from './BotItemHoverCard'
+import { useBotItemHostOffline } from './bot-item-offline-context'
 import { BotItemNumberColumn } from './BotItemNumberColumn'
 import { BotItemRowFace } from './BotItemRowFace'
 import { BotItemStatusIcon } from './BotItemStatusIcon'
@@ -30,6 +37,8 @@ import { BotItemSnoozeMenuItems, type BotItemSnoozing } from './BotItemSnooze'
 import { formatBotItemSnoozeTime } from './bot-item-snooze-time'
 
 type BotItemRowProps = {
+  /** The bot owning the row; enables answering Needs you questions directly from its hover card. */
+  bot: Bot
   item: BotItem
   stale: boolean
   /** In the Snoozed group: grey like Stale, its wake time where the age goes. */
@@ -50,6 +59,10 @@ type BotItemRowProps = {
   tabbable?: boolean
   /** Announced as a list item itself; false when its window's slot is the item. */
   listItem?: boolean
+  /** Highlight ranges while searching the Items list. */
+  searchMatch?: BotItemSearchMatch
+  /** First search match: quietly highlighted while the search field has focus, opened by Enter. */
+  enterTarget?: boolean
 }
 
 // Whether an item has a live worker, worked out once per item object: the comparison and the render
@@ -77,6 +90,7 @@ const ITEM_FIELD_RULES: Record<keyof BotItem, ItemFieldEqual> = {
   owner: (a, b) => structuralValuesEqual(a.owner, b.owner),
   title: (a, b) => a.title === b.title,
   description: skipped,
+  descriptionSnippet: (a, b) => a.descriptionSnippet === b.descriptionSnippet,
   doneMeans: skipped,
   status: (a, b) => a.status === b.status,
   chat: (a, b) => structuralValuesEqual(a.chat, b.chat),
@@ -125,7 +139,11 @@ function sameRowProps(prev: BotItemRowProps, next: BotItemRowProps): boolean {
   return (
     keys.length === Object.keys(before).length &&
     keys.every((key) =>
-      key === 'item' ? sameItem(prev.item, next.item) : Object.is(before[key], after[key])
+      key === 'item'
+        ? sameItem(prev.item, next.item)
+        : key === 'searchMatch'
+          ? sameBotItemSearchMatch(prev.searchMatch, next.searchMatch)
+          : Object.is(before[key], after[key])
     )
   )
 }
@@ -133,6 +151,7 @@ function sameRowProps(prev: BotItemRowProps, next: BotItemRowProps): boolean {
 export type BotItemRowAction = { kind: 'open' } | { kind: 'done' } | { kind: 'cancel' }
 
 function BotItemRowView({
+  bot,
   item,
   stale,
   snoozed = false,
@@ -146,23 +165,33 @@ function BotItemRowView({
   face = null,
   place = null,
   tabbable = true,
-  listItem = true
+  listItem = true,
+  searchMatch,
+  enterTarget = false
 }: BotItemRowProps): React.JSX.Element {
   const t = useTranslate()
+  const offline = useBotItemHostOffline(bot.hostId)
   const closed = item.status === 'done' || item.status === 'canceled'
   const doneLabel = t('bots.items.row.done', 'Done')
   const snoozeLabel = t('bots.items.snooze.menu', 'Snooze')
   const cancelLabel = t('bots.items.row.cancel', 'Cancel')
-  // Needs you's question, or what Waiting waits on, shows in the row's hover card; the row stays one
-  // line like the others.
   const question = !stale && !snoozed && item.status === 'needs_you' ? item.question : null
   const wait = !snoozed && item.status === 'waiting' ? item.wait : null
+  const descriptionText = question
+    ? question.text
+    : wait
+      ? wait.text
+      : (item.descriptionSnippet ?? '')
   const questionId = useId()
   const checkbox = selecting || selected
   const { rowRef, triggerRef, ...menu } = useMenuPointerExitClose<
     HTMLDivElement,
     HTMLButtonElement
   >()
+  const titleSnippet =
+    searchMatch && searchMatch.titleRanges.length > 0
+      ? botItemTitleSnippet(item.title, searchMatch.titleRanges)
+      : null
   return (
     <div
       ref={rowRef}
@@ -170,6 +199,8 @@ function BotItemRowView({
       data-bot-item={item.number}
       className={cn(
         'group/item relative flex min-w-0 items-start gap-2 rounded-sm px-2 py-1 hover:bg-accent has-[:focus-visible]:bg-accent has-[[aria-expanded=true]]:bg-accent has-[[data-state=open]]:bg-accent',
+        enterTarget &&
+          '[[data-bot-items-scroller]:has([data-bot-items-search-input]:focus)_&]:bg-accent',
         selected && 'bg-accent'
       )}
     >
@@ -190,28 +221,28 @@ function BotItemRowView({
       </span>
       {face ? <BotItemRowFace bot={face} /> : null}
       <BotRowHoverCard
-        card={
-          question ? (
-            <BotItemQuestionCard title={item.title} question={question} />
-          ) : wait ? (
-            <>
-              <p className="font-medium text-foreground">{item.title}</p>
-              <p className="mt-1 text-muted-foreground">{wait.text}</p>
-            </>
-          ) : null
-        }
+        card={({ close }) => (
+          <BotItemHoverCard
+            bot={bot}
+            item={item}
+            question={question}
+            wait={wait}
+            onOpen={() => onAction(item, { kind: 'open' })}
+            onClose={close}
+          />
+        )}
       >
-        <TextTooltip text={question || wait ? undefined : item.title}>
+        <TextTooltip text={descriptionText ? undefined : item.title}>
           <button
             type="button"
             data-bot-item-open=""
             tabIndex={tabbable ? undefined : -1}
-            aria-describedby={question || wait ? questionId : undefined}
+            aria-describedby={descriptionText ? questionId : undefined}
             className="min-w-0 flex-1 cursor-pointer rounded-sm text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             onClick={() => onAction(item, { kind: 'open' })}
           >
             <span className="flex min-w-0 items-start">
-              <BotItemNumberColumn number={item.number} />
+              <BotItemNumberColumn number={item.number} ranges={searchMatch?.numberRanges} />
               <span className="min-w-0 flex-1">
                 <span className="flex min-w-0 items-center gap-2">
                   <span
@@ -220,7 +251,11 @@ function BotItemRowView({
                       closed ? 'text-muted-foreground' : 'text-foreground'
                     )}
                   >
-                    {item.title}
+                    {titleSnippet ? (
+                      <BotSearchMarkedText text={titleSnippet.text} ranges={titleSnippet.ranges} />
+                    ) : (
+                      item.title
+                    )}
                   </span>
                   {/* Only open rows have hover actions, so only they give the age up to them. */}
                   <span
@@ -257,9 +292,9 @@ function BotItemRowView({
           </button>
         </TextTooltip>
       </BotRowHoverCard>
-      {question || wait ? (
+      {descriptionText ? (
         <span id={questionId} hidden>
-          {question ? question.text : wait?.text}
+          {descriptionText}
         </span>
       ) : null}
       {closed ? null : (
@@ -276,6 +311,7 @@ function BotItemRowView({
                 variant="ghost-on-accent"
                 size="icon-xs"
                 aria-label={doneLabel}
+                disabled={offline}
                 tabIndex={tabbable ? undefined : -1}
                 onClick={() => onAction(item, { kind: 'done' })}
               >
@@ -289,7 +325,12 @@ function BotItemRowView({
           <DropdownMenu open={menu.open} onOpenChange={menu.onOpenChange}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild ref={triggerRef} {...menu.triggerProps}>
+                <DropdownMenuTrigger
+                  asChild
+                  ref={triggerRef}
+                  {...menu.triggerProps}
+                  disabled={offline}
+                >
                   <Button
                     variant="ghost-on-accent"
                     size="icon-xs"
@@ -305,7 +346,12 @@ function BotItemRowView({
               </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" {...menu.contentProps}>
-              <BotItemSnoozeMenuItems items={[item]} snoozing={snoozing} inSubmenu={false} />
+              <BotItemSnoozeMenuItems
+                items={[item]}
+                snoozing={snoozing}
+                inSubmenu={false}
+                disabled={offline}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
           <Tooltip>
@@ -314,6 +360,7 @@ function BotItemRowView({
                 variant="ghost-on-accent"
                 size="icon-xs"
                 aria-label={cancelLabel}
+                disabled={offline}
                 tabIndex={tabbable ? undefined : -1}
                 onClick={() => onAction(item, { kind: 'cancel' })}
               >
@@ -334,45 +381,3 @@ function BotItemRowView({
  *  item and stay the same across the list's renders. The item compares by value, as every host read
  *  decodes every item anew; only the rows drawn pay the comparison. */
 export const BotItemRow = memo(BotItemRowView, sameRowProps)
-
-/** The row's hover card while it needs you: the title, one line of the bot's words, then each question
- *  line with its quick replies (read-only here; they answer on the item). */
-function BotItemQuestionCard({
-  title,
-  question
-}: {
-  title: string
-  question: NonNullable<BotItem['question']>
-}): React.JSX.Element {
-  const t = useTranslate()
-  // A host before question lines sends only the words.
-  const gist = question.gist ?? botItemQuestionLine(question.text)
-  return (
-    <>
-      <p className="font-medium text-foreground">{title}</p>
-      {gist ? <p className="mt-1 truncate text-muted-foreground">{gist}</p> : null}
-      {question.decisions?.map((decision) => (
-        <div key={decision.question} className="mt-2">
-          <p className="text-foreground">{botItemQuestionLine(decision.question)}</p>
-          {decision.replies.length > 0 ? (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {decision.replies.map((reply) => (
-                <span
-                  key={reply.label}
-                  className="rounded-[10px] border border-question-option-border px-2 py-0.5 text-[11.5px] leading-4 text-foreground"
-                >
-                  {reply.label}
-                  {reply.recommended ? (
-                    <span className="ml-[5px] whitespace-nowrap text-[10.5px] text-muted-foreground">
-                      {t('bots.items.ask.recommended', 'Recommended')}
-                    </span>
-                  ) : null}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ))}
-    </>
-  )
-}

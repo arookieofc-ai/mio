@@ -11,6 +11,8 @@ import {
 import { connectionRetryAction } from '../../transport/connection/connection-retry-action'
 import { useForceReconnect } from '../../transport/connection/host-client-hooks'
 import { OptionPager, useOptionPager } from '../../components/bottom-drawer/BottomDrawer'
+import { noteUserOpen } from '../../query/user-open-intent'
+import { gitStatusOpenKey } from '../changes/mobile-git-status-query'
 import { ListGroup } from '../../components/list/ListGroup'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
@@ -99,10 +101,12 @@ export function MobileFolderSourceControlPanel({
   const openPage = pager.open
   const open = useCallback(
     (worktree: FolderListRow) => {
+      // This open mounts the member's Source Control in place, so it notes what a pushed route would.
+      noteUserOpen(gitStatusOpenKey(hostId, worktree.worktreeId))
       setOpened(worktree)
       openPage(getWorktreeRowIdentity(worktree))
     },
-    [openPage]
+    [hostId, openPage]
   )
   const onClose = onRequestClose ?? (() => router.back())
 

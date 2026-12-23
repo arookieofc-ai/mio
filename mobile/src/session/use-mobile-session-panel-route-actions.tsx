@@ -1,6 +1,9 @@
 import { useCallback } from 'react'
 import type { LayoutChangeEvent } from 'react-native'
 import { Bot } from 'lucide-react-native'
+import { BRIDGE_OPEN_INTENT_ROUTE_PARAM } from '../mobile-web-shell/bridge/page-lifecycle/bridge-route-update'
+import { noteUserOpen } from '../query/user-open-intent'
+import { gitStatusOpenKey } from '../source-control/changes/mobile-git-status-query'
 import {
   type ActivePanel,
   resolvePanelAction,
@@ -98,6 +101,11 @@ export function useMobileSessionPanelRouteActions(scope: MobileSessionPresentati
   const handlePanelTap = (tapped: Exclude<ActivePanel, null>) => {
     const action = resolvePanelAction({ canDock: canDockPanel, tapped, current: activePanel })
     if (action.kind === 'dock') {
+      const hub = (panel: ActivePanel) => panel === 'sourceControl' || panel === 'pr'
+      // Switching between Source Control and PR keeps the same hub, and its read, mounted.
+      if (hub(action.next) && !hub(activePanel)) {
+        noteUserOpen(gitStatusOpenKey(hostId, worktreeId))
+      }
       setActivePanel(action.next)
       return
     }
@@ -109,7 +117,8 @@ export function useMobileSessionPanelRouteActions(scope: MobileSessionPresentati
         worktreeId,
         name: worktreeName || '',
         ...descriptor.params,
-        ...workspaceRouteParams(executionHost)
+        ...workspaceRouteParams(executionHost),
+        [BRIDGE_OPEN_INTENT_ROUTE_PARAM]: '1'
       }
     })
   }

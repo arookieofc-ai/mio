@@ -29,6 +29,7 @@ import {
   findStructuredAgentSessionAdoptionTranscript,
   type StructuredAgentSessionAdoptionInput
 } from './structured-agent-session-adoption-transcript'
+import type { NamedAccountAttempt } from '../launch/structured-agent-account-route'
 
 export type StructuredAgentSessionCreateIntentInput = {
   seedSource?: 'chat' | 'configured'
@@ -39,6 +40,8 @@ export type StructuredAgentSessionCreateIntentInput = {
   forkFrom?: { sessionId: string; throughItemId: string }
   resumeFrom?: StructuredAgentSessionResumeSource
   structuredAgentCliSourceEvidence?: StructuredAgentCliSourceEvidence
+  /** The named account the create pins; the launch honors it or the create refuses. */
+  account?: NamedAccountAttempt
 }
 
 export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {

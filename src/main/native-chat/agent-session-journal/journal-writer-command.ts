@@ -117,7 +117,7 @@ export type JournalWriterInputOperation =
   | { kind: 'queue-return'; messageIds: readonly string[] }
   | { kind: 'queue-withdraw'; messageIds: readonly string[] }
   | { kind: 'queue-move'; input: { messageId: string } & AgentSessionQueuedMessageMoveAnchor }
-  | { kind: 'queue-steer'; messageId: string }
+  | { kind: 'queue-steer'; messageId: string; keepQueued?: true }
   | { kind: 'queue-reopen-mark'; fence: number; since?: number; cause: JournalQueueReopenCause }
   | { kind: 'pending-unknown'; fence: number; reason?: string }
   | { kind: 'pending-reject'; fence: number; rejection: AgentJournalDispatchRejection }

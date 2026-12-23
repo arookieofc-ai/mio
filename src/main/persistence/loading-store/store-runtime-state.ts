@@ -42,6 +42,7 @@ export type DurableProfileStateMutation<T> = {
   /** if-dirty fences prior changes without rewriting a durable generation. */
   persist?: boolean | 'if-dirty'
   rollback?: () => void
+  rollbackOnIndeterminate?: boolean
   /** Absent means any host may have changed; otherwise notify only listed partitions. */
   writtenHostIds?: readonly ExecutionHostId[]
   /** The workspaces a listed host's write changed; a listed host absent here may have changed any. */
@@ -116,6 +117,7 @@ export class StoreRuntimeState {
     ) => void
   >()
   uiChangeListeners = new Set<(ui: PersistedState['ui']) => void>()
+  onboardingChangeListeners = new Set<(onboarding: PersistedState['onboarding']) => void>()
   readonly workspaceSessionWriteListeners = new Set<WorkspaceSessionWriteListener>()
   readonly workspaceSessionOperationListeners = new Set<WorkspaceSessionOperationListener>()
   /** In-memory host/leaf binding generations; layout-owner builds only. */

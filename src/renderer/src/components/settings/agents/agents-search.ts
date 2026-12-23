@@ -37,6 +37,11 @@ import {
   getCodexHistorySharingTitle
 } from './behavior/codex-history-sharing-copy'
 import { getDeleteAgentHistorySearchEntry } from './behavior/delete-agent-history-search'
+import {
+  getAgentCliUpdateCheckDescription,
+  getAgentCliUpdateCheckSearchKeywords,
+  getAgentCliUpdateCheckTitle
+} from './behavior/agent-cli-update-check-copy'
 import { translate } from '@/i18n/i18n'
 import {
   searchKeywords,
@@ -183,6 +188,11 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       }),
       ...translateSearchKeyword('settings.chat.providers.searchAgents', 'agents')
     ]
+  },
+  {
+    title: getAgentCliUpdateCheckTitle(),
+    description: getAgentCliUpdateCheckDescription(),
+    keywords: getAgentCliUpdateCheckSearchKeywords()
   },
   {
     title: getAgentStatusHooksTitle(),

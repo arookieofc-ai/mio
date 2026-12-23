@@ -69,9 +69,17 @@ export function createStructuredAgentSessionOutgrownRetirement(input: {
       },
       launchAccountHome: async () => {
         const record = deps.store.getRecord(sessionId)
-        return record ? ((await deps.launchAccountHome?.(record, 'identity')) ?? null) : null
+        if (!record || record.selectedAccountId !== undefined) {
+          return null
+        }
+        return (await deps.launchAccountHome?.(record, 'identity')) ?? null
       },
-      launchAccountKey: () => deps.adapter.launchAccountKey?.(sessionId) ?? null,
+      launchAccountKey: () => {
+        const record = deps.store.getRecord(sessionId)
+        return record?.selectedAccountId !== undefined
+          ? record.selectedAccountId
+          : (deps.adapter.launchAccountKey?.(sessionId) ?? null)
+      },
       launchToolsChanged: async () => {
         const kept = await deps.adapter.keptLaunchOutgrown?.(
           sessionId,

@@ -38,7 +38,6 @@ import type { HostClaudeProfileRefresh } from './host-claude-profile-refresh'
 import { HostAccountLaunchEnvState } from './host-account-launch-env-state'
 import { subscribeRuntimeAccountChanges } from './runtime-account-change-subscription'
 import { readRuntimeAccountsSnapshot } from './runtime-account-snapshot'
-import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { ManagedAccountNameProvider } from '../../../../shared/agent-accounts/managed-account-display-names'
 import {
   readDataAccountsSnapshot,
@@ -60,12 +59,13 @@ import {
   refreshRuntimeAccountsForMobileSubscriber
 } from './runtime-account-controller-mobile-refresh'
 import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
+import {
+  selectHostClaude,
+  selectHostCodex,
+  type AccountSwitchStore
+} from './runtime-manual-account-selection'
 
-export type {
-  AccountsSnapshot,
-  CodexRateLimitResetRpcResult,
-  RuntimeAccountServices
-} from './runtime-account-snapshots'
+export type { AccountsSnapshot, CodexRateLimitResetRpcResult, RuntimeAccountServices }
 
 export class RuntimeAccountController {
   private services: RuntimeAccountServices | null = null
@@ -74,7 +74,7 @@ export class RuntimeAccountController {
 
   constructor(
     private readonly onClaudeAccountSelected: ClaudeAccountSelectedHandler = async () => undefined,
-    private readonly getStore?: () => Pick<RuntimeStore, 'onSettingsChanged'> | null
+    private readonly getStore?: () => AccountSwitchStore | null
   ) {}
 
   setServices(services: RuntimeAccountServices): void {
@@ -148,9 +148,7 @@ export class RuntimeAccountController {
   }
 
   async getStreamSnapshot(): Promise<AccountsSnapshot> {
-    return readRuntimeAccountsSnapshot(this.requireServices(), () =>
-      readStreamDataAccountsSnapshot()
-    )
+    return readRuntimeAccountsSnapshot(this.requireServices(), readStreamDataAccountsSnapshot)
   }
 
   dataAccountsSnapshot(): Pick<AccountsSnapshot, 'opencode' | 'devin'> {
@@ -231,26 +229,28 @@ export class RuntimeAccountController {
   }
 
   /** Desktop switches go through IPC and handle their own sessions; this path moves the others. */
-  selectClaude(
+  async selectClaude(
     accountId: string | null,
     options: ClaudeSelectionOptions = {}
   ): Promise<ClaudeAccountSelectResult> {
-    const { claudeAccounts } = this.requireServices()
-    return selectRuntimeClaudeAccount(claudeAccounts, this.onClaudeAccountSelected, {
-      ...options,
-      accountId
-    })
+    return selectHostClaude(
+      this.requireServices().claudeAccounts,
+      this.onClaudeAccountSelected,
+      this.getStore,
+      accountId,
+      options
+    )
   }
 
   selectCodex(accountId: string | null): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.selectAccount(accountId)
+    return selectHostCodex(this.requireServices().codexAccounts, this.getStore, accountId)
   }
 
   selectCodexForTarget(
     accountId: string | null,
     target: CodexAccountSelectionTarget
   ): Promise<CodexRateLimitAccountsState> {
-    return this.requireServices().codexAccounts.selectAccountForTarget(accountId, target)
+    return selectHostCodex(this.requireServices().codexAccounts, this.getStore, accountId, target)
   }
 
   async consumeCodexResetCredit(

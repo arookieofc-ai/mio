@@ -3,10 +3,9 @@ import { MioRuntimeWithRestoreStructuredAgentSessionTabsOnce } from '../../sessi
 import type { RuntimeWorktreeTerminalSleepResult } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type {
   WorkspaceSleepNotice,
-  WorkspaceSleepOutcome,
-  WorkspaceSleepRequest
+  WorkspaceSleepOutcome
 } from '../../../../shared/workspace/lifecycle/workspace-sleep'
-import { WorkspaceSleepCoordinator } from './workspace-sleep-runtime'
+import { WorkspaceSleepCoordinator, type LocalSleepRequest } from './workspace-sleep-runtime'
 import type { WorkspaceChatStopAdmission } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-workspace-sleep'
 import type { RecipeVmOpening, RecipeVmState } from './recipe-vm-operations'
 import { dropStrandedSleepRecord } from '../../terminal/stop/worktree-sleep-resume-records'
@@ -76,7 +75,7 @@ export abstract class RuntimeWorkspaceSleepOperations extends MioRuntimeWithRest
   /** Sleeps workspaces on their own hosts, each through its lifecycle queue; the window follows.
    *  `admit` gets the last word on each of this host's chats, in its session lane. */
   sleepWorkspaces(
-    request: WorkspaceSleepRequest,
+    request: LocalSleepRequest,
     admit?: WorkspaceChatStopAdmission
   ): Promise<WorkspaceSleepOutcome[]> {
     return this.workspaceSleep.sleep(request, admit)

@@ -81,7 +81,12 @@ export function prepareStructuredLaunchCreateMessage(
       ? { firstMessage: { ...firstMessage, ...(selection !== undefined ? { selection } : {}) } }
       : {}),
     ...(options ? { options } : {}),
-    ...(optionsMode ? { optionsMode } : {})
+    ...(optionsMode ? { optionsMode } : {}),
+    ...(intent.createAccountSupport === true &&
+    !intent.params.forkFrom &&
+    intent.account !== undefined
+      ? { account: { ...intent.account } }
+      : {})
   }
   intent.params = {
     ...params,

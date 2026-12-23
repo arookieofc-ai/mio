@@ -316,6 +316,7 @@ export function MobileBotItemCommentBox({
               value={displayedText}
               skillToken={menu.skillToken}
               dictationPreview={dictationPreview}
+              imageCount={photos.images.length}
               onChangeText={menu.onFieldChange}
               onFocus={() => {
                 setFocused(true)

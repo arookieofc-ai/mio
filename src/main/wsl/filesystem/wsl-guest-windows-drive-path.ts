@@ -54,6 +54,10 @@ export function isWslHostMiodProcess(
   return env[MIOD_WSL_HOST_ENV] === '1' && isWslGuestProcess(env, platform, interopRegistered)
 }
 
+export async function isWslHostMiodProcessAsync(): Promise<boolean> {
+  return process.env[MIOD_WSL_HOST_ENV] === '1' && (await isWslGuestProcessAsync())
+}
+
 /** Decode /proc/mounts octal escapes, including whitespace and backslashes. */
 function decodeMountField(field: string): string {
   return field.replace(/\\([0-7]{3})/g, (_match, octal: string) =>
@@ -112,7 +116,7 @@ export async function readGuestWindowsDriveMountsAsync(): Promise<readonly strin
   if (!guestMountsSnapshotPromise) {
     guestMountsSnapshotPromise = (async () => {
       let mounts: string[] = []
-      if (process.env[MIOD_WSL_HOST_ENV] === '1' && (await isWslGuestProcessAsync())) {
+      if (await isWslHostMiodProcessAsync()) {
         try {
           mounts = parseWindowsDriveMountPoints(await readFile('/proc/mounts', 'utf8'))
         } catch {

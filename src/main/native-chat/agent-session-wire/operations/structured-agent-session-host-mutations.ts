@@ -1,10 +1,6 @@
 // Share mutation admission/planning/publication. Conversation writes need no child lease;
 // provider-only effects start their child before admission, sends start through delivery.
 
-import {
-  forgetNativeChatPrompt,
-  rememberNativeChatPrompt
-} from '../../../telemetry/native-chat-prompt-submissions'
 import type {
   AgentSessionCancelResult,
   AgentSessionMutationEnvelope,
@@ -14,7 +10,7 @@ import type {
   AgentSessionSendResult
 } from '../../../../shared/agent-session/agent-session-wire'
 import type { AgentJournalMessageItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { sendTellingAdmitted } from './structured-agent-session-message-admitted'
+import type { sendTellingAdmitted } from './structured-agent-session-message-admitted'
 import type {
   AgentSessionThreadGoalChange,
   AgentSessionThreadGoalResult
@@ -41,10 +37,7 @@ import {
 import { promptPlan } from './structured-agent-session-prompt-plan'
 import { noteBackgroundStopRequested } from '../termination/background-stop-requests'
 import { agentSessionMutationAdmitsNow } from './structured-agent-session-mutation-admits-now'
-import {
-  admitStructuredAgentSessionSend,
-  type StructuredSendAdmissionParams
-} from '../delivery/structured-agent-session-send-admission'
+import type { StructuredSendAdmissionParams } from '../delivery/structured-agent-session-send-admission'
 import { cancelStructuredAgentSessionPrompt } from './structured-agent-session-prompt-cancel'
 import { mutateWithChatStop } from './structured-agent-session-chat-stop'
 import {
@@ -54,12 +47,15 @@ import {
 
 import { openWithReadyStructuredAgentSessionChild } from './structured-agent-session-operation-child'
 
+import { runAccountMovedSend } from './structured-agent-session-send-account-move'
+
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 import '../options/structured-agent-session-options-read'
 import { recordStructuredAgentSessionOptionIntent } from '../options/structured-agent-session-option-intent'
 import { confirmIdleStructuredAgentSessionOption } from '../options/structured-agent-session-idle-option'
 import { applyStructuredAgentSessionPermissionPick } from '../options/structured-agent-session-live-permission'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
+import type { NamedAccountAttempt } from '../../../runtime/agent-session/launch/structured-agent-account-route'
 
 export function sendStructuredAgentSessionTurn(
   context: StructuredAgentSessionMutationContext,
@@ -76,6 +72,8 @@ export function sendStructuredAgentSessionTurn(
     userSend?: true
     /** Host-origin personal text, including launch prompts; other agents carry from instead. */
     personsMessage?: true
+    /** The account this send's next launch must run on; the move commits or the send refuses. */
+    account?: NamedAccountAttempt
     beforeRun?: () => void | Promise<void>
   } & Parameters<typeof sendTellingAdmitted>[2] &
     Pick<StructuredSendAdmissionParams, 'expectedContinuationLaunch'>,
@@ -95,33 +93,7 @@ export function sendStructuredAgentSessionTurn(
           if (blocked) {
             return blocked
           }
-          await params.beforeRun?.()
-          if (params.userSend && !params.body.command) {
-            rememberNativeChatPrompt(
-              ctx.journal,
-              params.envelope.clientOperationId,
-              ctx.agent,
-              caller.userClient,
-              caller.telemetryOwnerKey
-            )
-          }
-          try {
-            const sent = await sendTellingAdmitted(context.deps, record, params, ctx, () =>
-              admitStructuredAgentSessionSend(context, ctx, params)
-            )
-            if (!sent.ok) {
-              forgetNativeChatPrompt(ctx.journal, params.envelope.clientOperationId)
-            }
-            return sent
-          } catch (error) {
-            const id = params.envelope.clientOperationId
-            const submission = await ctx.journal.reads.submission(id)
-            const queued = await ctx.journal.queuedMessages.get(id)
-            if (!submission && !queued) {
-              forgetNativeChatPrompt(ctx.journal, id)
-            }
-            throw error
-          }
+          return runAccountMovedSend(context, caller, ctx, record, params)
         }
       },
       sendPreparation(context, params.envelope, arrival, selection)

@@ -22,6 +22,7 @@ import '../../../../../../shared/rpc-contract/structured-agent-session/structure
 import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-rename-params'
 import '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-queued-edit-params'
 import { ContinuationContextParams } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-identifiers'
+import { sessionAccountForDisplay } from '../../../../agent-session/records/agent-session-account-move'
 import { agentSessionPinnedLaunchDirectory } from '../../../../agent-session/records/agent-session-record-launch-directory'
 import {
   clientRequestsCommands,
@@ -65,7 +66,11 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
       const host = await requireInstalledStructuredHost(ctx, params.sessionId)
       const options = await host.readOptions(params.sessionId, { readsWithoutModel })
       const conversation = host.deps.store.getConversation(params.sessionId)
-      const result = { ...options, sessionNeverStarted: conversation?.neverStarted }
+      const result = {
+        ...options,
+        sessionNeverStarted: conversation?.neverStarted,
+        sessionAccount: conversation ? sessionAccountForDisplay(conversation) : undefined
+      }
       if (result.current.model === undefined && !readsWithoutModel) {
         return {
           ...result,

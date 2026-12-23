@@ -27,7 +27,7 @@ export function useBotSidebarSelection(args: {
   readonly activeWorkspaceId: string | null
   readonly activeGroupId: string | null | undefined
   readonly listRef: React.RefObject<HTMLDivElement | null>
-}): (entry: BotSidebarSelectionEntry) => BotSidebarRowSelection {
+}) {
   const { entries, activeWorkspaceId, activeGroupId, listRef } = args
   const activeEntryId = useMemo(
     () =>
@@ -66,18 +66,19 @@ export function useBotSidebarSelection(args: {
     }
   }, [activeEntryId, selectedEntries, setAllSelected])
 
-  const clear = useCallback(() => {
+  const clearSelection = useCallback(() => {
     setAllSelected(false)
   }, [setAllSelected])
 
-  return useCallback(
+  const selectionForEntry = useCallback(
     (entry: BotSidebarSelectionEntry): BotSidebarRowSelection => ({
       isMultiSelected: selectedKeys.has(entry.id),
       isBatchSelection: selectedKeys.size > 1,
       onSelectionGesture: (event) => updateSelectionForGesture(event, entry),
       onContextMenuSelect: () => selectForContextMenu(entry),
-      onClearSelection: clear
+      onClearSelection: clearSelection
     }),
-    [selectedKeys, updateSelectionForGesture, selectForContextMenu, clear]
+    [selectedKeys, updateSelectionForGesture, selectForContextMenu, clearSelection]
   )
+  return { selectionForEntry, selectedEntries, clearSelection }
 }

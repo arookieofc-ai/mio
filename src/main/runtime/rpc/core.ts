@@ -147,6 +147,8 @@ export type RpcContext = {
   pairedDeviceId?: string
   // Delegated phones use their parent desktop's workspaces.
   pairedDeviceParentId?: string
+  // Set only by the authenticated socket transport for the desktop launcher's own runtime device.
+  localDesktop?: true
   // Host-assigned transport identity; absent means the caller could not be established.
   caller?: RpcCallerIdentity
   // Set only by the in-process plugin host: the plugin a call acts for, kept as provenance.

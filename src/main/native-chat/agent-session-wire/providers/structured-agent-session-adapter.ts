@@ -49,6 +49,10 @@ import type {
 import type { AgentSessionCreatePhaseRecorder } from '../../../observability/agent-session-instrumentation'
 import type { AgentSessionStartFailure } from '../startup/structured-agent-session-start-failure'
 import type { StructuredAgentSessionProviderOpen } from '../startup/structured-agent-session-provider-open-contract'
+import type {
+  NamedAccountAttempt,
+  TargetAccount
+} from '../../../runtime/agent-session/launch/structured-agent-account-route'
 export type {
   StructuredAgentSessionEndedEvent,
   StructuredAgentSessionLifecycleEvent,
@@ -62,6 +66,8 @@ import type {
 } from '../options/structured-agent-session-option-models'
 
 export type AgentSessionAcquisition = {
+  /** Host-only proof tied to this child, checked again before publishing its lease. */
+  verifyTargetAccount?: () => Promise<void>
   accountRecipe?: ClaudeAccountRecipe
   process: AgentSessionProcessIdentity
   /** Spawn-time handles only; protocol handles come from open. */
@@ -79,7 +85,7 @@ export type AgentSessionAcquisition = {
   accountKey?: string
 }
 
-/** The host creates the command’s running turn; the child translator ends it and writes its result. */
+/** The host creates the command鈥檚 running turn; the child translator ends it and writes its result. */
 export type StructuredAgentSessionCommandRun = {
   clientMessageId: string
   turnId: string
@@ -95,7 +101,7 @@ export type AgentSessionCommandAdmission =
   | AgentSessionDispatchOutcome
   | { state: 'accepted'; providerIdentity: null }
 
-/** Execution evidence only, never picker defaults; steers report their running turn’s choices. */
+/** Execution evidence only, never picker defaults; steers report their running turn鈥檚 choices. */
 export type AgentSessionRanOptionsEvidence = { ranOptions?: Readonly<Record<string, string>> }
 
 export type AgentSessionDispatchOutcome =
@@ -124,6 +130,10 @@ export type StructuredAgentSessionAcquireInput = Pick<
 > &
   Partial<Omit<StructuredAgentSessionStartupAttempt, 'identity' | 'fence' | 'spawnToken'>> & {
     recordPhase?: AgentSessionCreatePhaseRecorder
+    /** The operation's declared account; the adapter's launch honors it or refuses. */
+    account?: NamedAccountAttempt
+    targetAccount?: TargetAccount
+    accountFence?: AgentSessionRecord['accountHome']
     /** Persist process identity before handshake so mid-start crashes leave a recoverable owner; returned process must match. */
     onSpawned?: (process: AgentSessionProcessIdentity) => Promise<void>
   }
@@ -159,6 +169,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
   supportsLocation?(location: AgentSessionExecutionLocation): boolean
   /** Spawn once per reservation; use its token/fence because the store rejects mismatched handles. */
   acquire(input: StructuredAgentSessionAcquireInput): Promise<AgentSessionAcquisition>
+  supportsTargetAccount?(agent: string): boolean
   /** Reap failed acquisitions; true proves child exit, root-only proof throws AgentSessionAcquisitionRootExitObservedError. */
   releaseAcquisition?(input: { sessionId: string }): Promise<boolean>
   hasOwnedAcquisition?(sessionId: string): boolean
@@ -173,7 +184,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     /** Abort only before provider write, preserving the original signal reason so the host knows it was unwritten. */
     signal?: AbortSignal
     fence: number
-    /** Preserve submission time as the opened turn’s requestedAt. */
+    /** Preserve submission time as the opened turn鈥檚 requestedAt. */
     requestedAt?: number
     beforeDispatch?: () => Promise<void>
     /** Whether the host still owns this exact child after asynchronous preparation. */
@@ -255,7 +266,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
   }): (() => boolean) | undefined
   /** Undefined without a live child; then the host conservatively treats unanswered sends as held. */
   heldSends?(sessionId: string): ReadonlySet<string> | undefined
-  /** Prove this acquisition’s root alive for lease renewal; absent/false falls back to PID probing. */
+  /** Prove this acquisition鈥檚 root alive for lease renewal; absent/false falls back to PID probing. */
   holdsLiveProviderProcess?(sessionId: string, acquisitionGeneration: string): boolean
   /** This acquisition reattached a kept agent that had already ended; it only replays its output. */
   endedBeforeAcquire?(sessionId: string, acquisitionGeneration: string): boolean
@@ -308,7 +319,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
     prompt: string
     shouldExecute?: () => boolean
   }): Promise<string | null>
-  /** Copy the provider conversation without changing the chat’s ID; omit for CLI-based forks. */
+  /** Copy the provider conversation without changing the chat鈥檚 ID; omit for CLI-based forks. */
   copyConversation?(
     input: StructuredAgentSessionConversationCopyInput
   ): Promise<AiVaultConversationCopy & { resumeCursor?: string; coverage?: NativeCopyCoverage }>

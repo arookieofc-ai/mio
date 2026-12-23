@@ -128,6 +128,7 @@ export abstract class MioRuntimeWithMarkPtyLivenessUnverifiable extends MioRunti
       verdict,
       observedAt: this.ptyLivenessObservationSequence
     })
+    this.terminalIdentity.handleTouches.touchPty(ptyId)
     while (this.ptyLivenessVerdictByPtyId.size > MAX_TRACKED_PTY_LIVENESS_VERDICTS) {
       let oldestOrphaned: string | null = null
       for (const candidate of this.ptyLivenessVerdictByPtyId.keys()) {
@@ -143,7 +144,7 @@ export abstract class MioRuntimeWithMarkPtyLivenessUnverifiable extends MioRunti
       if (!oldestOrphaned) {
         return
       }
-      this.ptyLivenessVerdictByPtyId.delete(oldestOrphaned)
+      this.clearPtyLivenessVerdict(oldestOrphaned)
     }
   }
 
@@ -156,7 +157,7 @@ export abstract class MioRuntimeWithMarkPtyLivenessUnverifiable extends MioRunti
     if (observedNoLaterThan !== undefined && tracked && tracked.observedAt > observedNoLaterThan) {
       return
     }
-    this.ptyLivenessVerdictByPtyId.delete(ptyId)
+    this.clearPtyLivenessVerdict(ptyId)
   }
 
   getDriver(ptyId: string): RuntimeTerminalDriverState {

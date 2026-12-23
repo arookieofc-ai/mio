@@ -1,13 +1,33 @@
 import { memo, useEffect, useMemo } from 'react'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { useStructuredAgentSession } from '../native-chat/session/structured/use-structured-agent-session'
+import { useNativeChatAsyncQuestions } from '../native-chat/prompts/use-native-chat-async-questions'
+import { useStructuredAgentSessionAsyncQuestionSkip } from '../native-chat/prompts/use-structured-agent-session-async-question-skip'
+import { structuredAsyncQuestionSource } from '../native-chat/prompts/NativeChatStructuredAsyncQuestion'
+import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
+import type { QueuedMessageCard } from '../../../../shared/agent-session/view/structured-agent-session-queued-cards'
+import type { AskPrompt } from '../../../../shared/native-chat/input/questions/native-chat-ask-types'
 import type { BotGroupTurn } from '../../../../shared/bots/bot-group'
 import {
   createBotGroupSessionViewHook,
   type BotGroupSessionView
 } from '../../../../shared/bots/use-bot-group-session-view'
 
-export type BotGroupSession = BotGroupSessionView<ReturnType<typeof useStructuredAgentSession>>
+/** The question a member asked without stopping, as its own chat would show it. */
+export type BotGroupMemberAsyncQuestion = {
+  prompt: AskPrompt
+  dismiss: () => void
+  ownerKey: string
+  answerPending: boolean
+}
+
+export type BotGroupSession = BotGroupSessionView<
+  ReturnType<typeof useStructuredAgentSession> & {
+    asyncQuestion: BotGroupMemberAsyncQuestion | null
+    /** What still queues a posted answer: the member's queue cards and the steers its host holds. */
+    answerCards: readonly Pick<QueuedMessageCard, 'messageId' | 'hold'>[]
+  }
+>
 const useSessionView = createBotGroupSessionViewHook({ useEffect, useMemo })
 export const BotGroupSessionReader = memo(function BotGroupSessionReader({
   target,
@@ -33,14 +53,60 @@ export const BotGroupSessionReader = memo(function BotGroupSessionReader({
     [controller.journalItems, controller.submissions]
   )
   const { readCurrent, hasOlder, loadingOlder, loadOlder } = controller
+  const { asyncQuestion, answerCards } = useMemberAsyncQuestion(
+    target,
+    turn.sessionId,
+    turn.agent,
+    controller
+  )
   useSessionView({
     sessionId: turn.sessionId,
     operationIds: turn.operationIds,
-    session: controller,
     journal,
     canLoadEarlier: readCurrent && hasOlder && !loadingOlder,
     loadEarlier: loadOlder,
-    report
+    report,
+    session: { ...controller, asyncQuestion, answerCards }
   })
   return null
 })
+
+/** Reads a member's async question with the inputs its own chat pane uses. */
+function useMemberAsyncQuestion(
+  target: RuntimeClientTarget,
+  sessionId: string,
+  agent: string,
+  controller: Pick<
+    ReturnType<typeof useStructuredAgentSession>,
+    'epoch' | 'messages' | 'prompts' | 'queuedMessages' | 'status'
+  >
+): Pick<BotGroupSession, 'asyncQuestion' | 'answerCards'> {
+  const skip = useStructuredAgentSessionAsyncQuestionSkip(target, sessionId)
+  const { epoch } = controller
+  const paneKey = chatPaneKey(sessionId)
+  const { sourceKey, sourceScope } = useMemo(
+    () => structuredAsyncQuestionSource(target, agent, sessionId, epoch),
+    [target, agent, sessionId, epoch]
+  )
+  const queuedCards = controller.queuedMessages.cards
+  const queuedTexts = useMemo(() => queuedCards.map((card) => card.text), [queuedCards])
+  const { prompt, dismiss, ownerKey, answerPending, heldSteers } = useNativeChatAsyncQuestions({
+    paneKey,
+    sourceKey,
+    sourceScope,
+    viewKey: paneKey,
+    messages: controller.messages,
+    settled: controller.status === 'ready' && controller.prompts.length === 0,
+    queuedTexts,
+    skip
+  })
+  const asyncQuestion = useMemo(
+    () => (prompt ? { prompt, dismiss, ownerKey, answerPending } : null),
+    [prompt, dismiss, ownerKey, answerPending]
+  )
+  const answerCards = useMemo(
+    () => (heldSteers.length > 0 ? [...queuedCards, ...heldSteers] : queuedCards),
+    [queuedCards, heldSteers]
+  )
+  return { asyncQuestion, answerCards }
+}

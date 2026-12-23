@@ -21,16 +21,15 @@ export type GeneratedAvatar = { png: string; description: string }
 
 /** The picker (or its host) that asked, while it is mounted. */
 export type AvatarRequestHost = {
-  /** The picture made. `apply` is true when the host should place it itself: for a bot not yet made,
-   *  when no newer choice was made since. A bot that exists gets it here instead. */
-  landed: (made: GeneratedAvatar, apply: boolean) => void
+  /** The picture made now waits for its owner. */
+  landed: () => void
   failed: (failure: AvatarGenerationFailure, agent: AvatarImageAgent) => void
   /** Back to idle with nothing made (canceled). */
-  ended: (saved?: Bot) => void
+  ended: () => void
 }
 
-/** Who a picture is for, as a run starts: a bot not yet made (`key` names its picture choices in the
- *  ledger), or a bot that exists. */
+/** Who a picture is for, as a run starts: a bot not yet made (`key` names its dialog), or a bot that
+ *  exists. */
 export type AvatarRequestOwner = { kind: 'draft'; key: string } | { kind: 'bot'; bot: Bot }
 
 export type Owner =
@@ -68,6 +67,13 @@ export function failedForToast(name: string): void {
   )
 }
 
+export function readyForToast(ref: BotRef, name: string): void {
+  toast(translate('bots.avatar.generate.readyFor', 'New picture ready for {{name}}', { name }), {
+    id: `avatar-ready:${botRefKey(ref)}`,
+    duration: 10_000
+  })
+}
+
 export function canCheckRevision(ref: BotRef): boolean {
   return botHostHas(ref.hostId, BOTS_AVATAR_REVISION_RUNTIME_CAPABILITY)
 }
@@ -93,12 +99,12 @@ export function tryApply(request: Request, finish: (request: Request, saved?: Bo
   }
   const { ref, name } = request.owner
   if (!request.eligible) {
-    // A newer choice won; an open picker keeps the picture in its slot.
+    // A newer choice won: the picture is dropped.
     finish(request)
     return
   }
   if (!canCheckRevision(ref)) {
-    // No upload without the revision check; an open picker keeps it for an explicit pick.
+    // No upload without the revision check; an open picker has already applied it (see landed).
     finish(request)
     if (!request.host) {
       failedForToast(name)

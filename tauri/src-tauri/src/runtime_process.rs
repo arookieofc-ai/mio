@@ -366,7 +366,14 @@ fn launch_runtime(resource_root: Option<&Path>) -> Result<Child, String> {
         }
     }
     let stderr_target = profile.join("miod-supervisor-stderr.log").into_os_string();
-    let _ = std::fs::create_dir_all(&profile);
+    // Only the process that created the profile can discount its own launcher logs.
+    command.env_remove("MIO_TAURI_CREATED_PROFILE");
+    if let Some(parent) = profile.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::create_dir(&profile).is_ok() {
+        command.env("MIO_TAURI_CREATED_PROFILE", "1");
+    }
     match std::fs::OpenOptions::new()
         .create(true)
         .append(true)

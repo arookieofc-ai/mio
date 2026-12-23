@@ -27,12 +27,13 @@ import { summarizeWorktreePtyStopVerdict } from '../../workspaces/removal/worktr
 import { clearClosedWorktreeResumeRecords } from './worktree-sleep-resume-records'
 import { anySleepKeyNames, hostSleepKey, resolveSleepScope } from './worktree-terminal-sleep-key'
 import type { WorktreeSleepScope } from './worktree-terminal-sleep-key'
+import type { WorktreeSleepOptions } from '../records/runtime-terminal-state-records'
 
 export abstract class MioRuntimeWithStopTerminalsForWorktree extends MioRuntimeWithResolveTerminalSplitSourceAuthority {
   protected abstract sleepResolvedWorktreeTerminals(
     worktree: ResolvedWorktree,
     scope: WorktreeSleepScope,
-    soleLivePtyId?: string
+    options?: WorktreeSleepOptions
   ): Promise<RuntimeWorktreeTerminalSleepResult>
 
   private getWorktreeHostFence(
@@ -243,7 +244,7 @@ export abstract class MioRuntimeWithStopTerminalsForWorktree extends MioRuntimeW
   /** With `soleLivePtyId`, stops nothing unless that PTY is the worktree's only live terminal. */
   async sleepTerminalsForWorktree(
     worktreeSelector: string,
-    options: { soleLivePtyId?: string } = {}
+    options: WorktreeSleepOptions = {}
   ): Promise<RuntimeWorktreeTerminalSleepResult> {
     const worktree = await this.resolveWorkspaceSelector(worktreeSelector)
     const scope = resolveSleepScope(this.store?.getRepos() ?? [], worktree)
@@ -251,9 +252,9 @@ export abstract class MioRuntimeWithStopTerminalsForWorktree extends MioRuntimeW
     if (existing) {
       return await existing
     }
-    if (options.soleLivePtyId) {
+    if (options.soleLivePtyId || options.workerRelease) {
       // Why not shared: a full sleep joining this one would get back a sleep that stopped nothing.
-      return await this.sleepResolvedWorktreeTerminals(worktree, scope, options.soleLivePtyId)
+      return await this.sleepResolvedWorktreeTerminals(worktree, scope, options)
     }
 
     const sleeping = this.sleepResolvedWorktreeTerminals(worktree, scope)
@@ -299,8 +300,19 @@ export abstract class MioRuntimeWithStopTerminalsForWorktree extends MioRuntimeW
   }
 
   /** Whether the host itself has put (or is putting) this worktree's terminals to sleep. */
-  protected isWorktreeTerminalSleepHeld(worktreeId: string): boolean {
-    return anySleepKeyNames(this.terminalSleepStateByHostWorktree.keys(), worktreeId)
+  protected isWorktreeTerminalSleepHeld(
+    worktreeId: string,
+    hostId?: ExecutionHostId,
+    awake?: boolean
+  ): boolean {
+    const states = this.terminalSleepStateByHostWorktree
+    const holds = (key: ReturnType<typeof hostSleepKey>) =>
+      !(awake && states.get(key)?.workerRelease?.stopped)
+    if (hostId) {
+      const key = hostSleepKey(hostId, worktreeId)
+      return states.has(key) && holds(key)
+    }
+    return anySleepKeyNames(states.keys(), worktreeId, holds)
   }
 
   protected async runWorktreeTerminalMutation<T>(

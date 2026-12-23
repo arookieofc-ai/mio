@@ -9,9 +9,9 @@ import { MioRuntimeWithBuildHeadlessMobileSessionBrowserTabs } from './build-hea
 import { parseAppSshPtyId } from '../../../../shared/remote-runtime/ssh/ssh-pty-id'
 import { MIO_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import {
-  isSavedResumeRefused,
   isUnclaimedRunningSleepRecord,
-  markResumedRecordLive
+  markResumedRecordLive,
+  trackPaneResume
 } from './sleep-record-pane-claim'
 import { isWorktreeTerminalsSleepingError } from '../../../../shared/workspace/lifecycle/workspace-sleep'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
@@ -19,13 +19,13 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { AgentLaunchRuntime } from '../../../../shared/agent-launch/startup/agent-launch-runtime'
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
-import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
 import { buildHeadlessMobileSessionTerminalTabs } from '../../terminal/surface/mobile-session-terminal-projection'
 import {
   RestoredPaneStarter,
   type RestoredPane,
   type StartedPty,
-  type RestoredPaneTrigger
+  type RestoredPaneTrigger,
+  type RestoredPaneStartPlan
 } from '../../terminal/recovery/restored-pane-start'
 import { isPublishedHeld, reopenHeldPanes } from '../../terminal/recovery/held-pane-reopen'
 import { reopenNewerDaemonTerminals } from '../../../daemon/providers/routing/daemon-newer-protocol-hold'
@@ -52,6 +52,8 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
     listener: Parameters<WorkspaceLayoutStream['subscribe']>[0]
   ): ReturnType<WorkspaceLayoutStream['subscribe']>
 
+  abstract isPtyStopRequested(ptyId: string): boolean
+
   private restoredPanes: RestoredPaneStarter | null = null
 
   /** Publishes the pane's start status (layout-owner build): starting, clear, or failed with its reason. */
@@ -60,49 +62,73 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
     start: 'starting' | 'clear' | { failed: unknown }
   ): void
 
+  /** A start that ended without binding or failing the pane stops showing it starting. */
+  protected endRestoredPaneStarting(paneKey: string): void {
+    this.showRestoredPaneStart(paneKey, 'clear')
+  }
+
   /** Start once if no terminal exists; all workspace wakes and non-window restore triggers use this in main-owned layouts. Null if main no longer holds the pane. */
   ensureRestoredPaneStarted(
     pane: RestoredPane,
     trigger: RestoredPaneTrigger = {}
   ): Promise<StartedPty | null> {
+    return this.paneStarter().ensureStarted(pane, trigger)
+  }
+
+  /** A view may have read the old ID before the stop. */
+  pendingPaneReplacement(worktreeId: string, paneKey: string, ptyId: string) {
+    return this.restoredPanes?.pendingReplacement(worktreeId, paneKey, ptyId)
+  }
+
+  protected paneStarter(): RestoredPaneStarter {
     this.restoredPanes ??= new RestoredPaneStarter({
       boundPtyId: (target) => this.storedPaneBinding(target),
-      isLive: (ptyId) => this.ptysById.get(ptyId)?.connected === true,
+      isLive: (ptyId) =>
+        !this.isPtyStopRequested(ptyId) && this.ptysById.get(ptyId)?.connected === true,
       starting: (target) =>
         this.showRestoredPaneStart(`${target.tabId}:${target.leafId}`, 'starting'),
       failed: (target, error) =>
         this.showRestoredPaneStart(`${target.tabId}:${target.leafId}`, { failed: error }),
       clearStatus: (target) =>
         this.showRestoredPaneStart(`${target.tabId}:${target.leafId}`, 'clear'),
-      start: async (target, plan, startTrigger) => {
-        this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(target.worktreeId)
-        // Read main's layout: relaunch clients may ask before graph sync, and projections are absent while a window is attached.
-        const session = this.getWorkspaceSessionForWorktree(target.worktreeId)
-        const tab = session
-          ? buildHeadlessMobileSessionTerminalTabs(
-              target.worktreeId,
-              session.tabsByWorktree?.[target.worktreeId] ?? [],
-              session
-            ).find(
-              (candidate) =>
-                candidate.parentTabId === target.tabId && candidate.leafId === target.leafId
-            )
-          : undefined
-        if (!tab) {
-          throw new Error('tab_not_found')
-        }
-        const started = await this.materializePendingMobileSessionTerminal(target.worktreeId, tab, {
-          ...startTrigger,
-          sessionId: plan.sessionId
-        })
-        // Use the registered start id; its durable bind may still be in flight, but delivery must already resolve its handle.
-        if (!started.tab.ptyId || !this.ptysById.has(started.tab.ptyId)) {
-          throw new Error('terminal_not_started')
-        }
-        return { id: started.tab.ptyId, startupCwdFallback: started.startupCwdFallback }
-      }
+      startEnded: (target) => this.endRestoredPaneStarting(`${target.tabId}:${target.leafId}`),
+      start: (target, plan, startTrigger) =>
+        this.startRestoredPaneTerminal(target, plan, startTrigger)
     })
-    return this.restoredPanes.ensureStarted(pane, trigger)
+    return this.restoredPanes
+  }
+
+  /** Main's start of a restored pane: finds its tab and materializes its recorded agent. */
+  protected async startRestoredPaneTerminal(
+    target: RestoredPane,
+    plan: RestoredPaneStartPlan,
+    startTrigger: RestoredPaneTrigger
+  ): Promise<StartedPty> {
+    this.hydrateHeadlessMobileSessionTabsFromWorkspaceSession(target.worktreeId)
+    // Read main's layout: relaunch clients may ask before graph sync, and projections are absent while a window is attached.
+    const session = this.getWorkspaceSessionForWorktree(target.worktreeId)
+    const tab = session
+      ? buildHeadlessMobileSessionTerminalTabs(
+          target.worktreeId,
+          session.tabsByWorktree?.[target.worktreeId] ?? [],
+          session
+        ).find(
+          (candidate) =>
+            candidate.parentTabId === target.tabId && candidate.leafId === target.leafId
+        )
+      : undefined
+    if (!tab) {
+      throw new Error('tab_not_found')
+    }
+    const started = await this.materializePendingMobileSessionTerminal(target.worktreeId, tab, {
+      ...startTrigger,
+      sessionId: plan.sessionId
+    })
+    // Use the registered start id; its durable bind may still be in flight, but delivery must already resolve its handle.
+    if (!started.tab.ptyId || !this.ptysById.has(started.tab.ptyId)) {
+      throw new Error('terminal_not_started')
+    }
+    return { id: started.tab.ptyId, startupCwdFallback: started.startupCwdFallback }
   }
 
   /** Resume slept agents in their own panes and await every start; tabs closed in the meantime start nothing. */
@@ -177,11 +203,12 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
       targetsHost = false,
       targetGroupId,
       sessionId,
-      wslUserAct
+      wslUserAct,
+      reboot
     }: RestoredPaneTrigger & { sessionId?: string }
   ): Promise<RuntimeMobileSessionCreateTerminalResult> {
     // Recover undelivered startup commands (#7587) or recorded agent sessions (#27147, #27777); live-session attach skips startup commands, preventing double launches.
-    const resumeStartup = await this.resolvePaneOwnedResumeStartup(worktreeId, tab)
+    const resumeStartup = await this.resolvePaneOwnedResumeStartup(worktreeId, tab, reboot)
     // After a claimed-record resume starts, mark that record live.
     const paneKey = `${tab.parentTabId}:${tab.leafId}`
     const resumedRecord =
@@ -189,8 +216,7 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
         ? this.getWorkspaceSessionForWorktree(worktreeId)?.sleepingAgentSessionsByPaneKey?.[paneKey]
         : undefined
     let agentStartup: MobileTerminalCommand | MobileTerminalResumeCommand = resumeStartup ?? {}
-    const resumeClaim =
-      resumeStartup && 'resumeClaim' in resumeStartup ? resumeStartup.resumeClaim : null
+    const resume = trackPaneResume(resumeStartup, reboot?.onResume)
     if (resumeStartup === undefined && tab.launchAgent) {
       let workspace
       try {
@@ -250,22 +276,19 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
           onPtySpawnDispatched: () => {
             dispatched = true
           },
-          ...(resumeClaim
-            ? {
-                onPtyCreated: (ptyId: string, result: RuntimeTerminalCreate) => {
-                  if (isSavedResumeRefused(result, resumeStartup)) {
-                    resumeClaim.settleFailure(false)
-                  } else {
-                    resumeClaim.bind(ptyId)
-                  }
-                }
-              }
-            : {}),
+          onPtyCreated: resume.onPtyCreated,
           ...(automatic ? { refuseSleptWorktree: true } : {}),
           reopensPane: true,
           // Only resumes from this pane's record show the window banner.
           ...(resumedRecord ? { resumesSleepingRecord: true as const } : {})
         }
+      )
+      // A worker held across this pane's restart comes back only in the conversation this start resumed.
+      this.terminalWorkerRestartResume.releaseReplacedPane(
+        paneKey,
+        'resumeProviderSession' in agentStartup
+          ? (agentStartup.resumeProviderSession?.id ?? null)
+          : null
       )
       // A running resumed agent's record must not remain asleep.
       if (created.tab.ptyId && resumedRecord) {
@@ -278,7 +301,7 @@ export abstract class MioRuntimeWithRestoredPaneStart extends MioRuntimeWithBuil
       }
       return created
     } catch (err) {
-      resumeClaim?.settleFailure(dispatched, err)
+      resume.claim?.settleFailure(dispatched, err)
       if (
         !(automatic && isWorktreeTerminalsSleepingError(err)) &&
         sessionId &&

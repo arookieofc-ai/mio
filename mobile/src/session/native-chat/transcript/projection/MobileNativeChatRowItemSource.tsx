@@ -3,6 +3,9 @@ import {
   type NativeChatTurnDiff
 } from '../../../../../../src/shared/native-chat/tools/native-chat-turn-diffs'
 import { MobileNativeChatTurnDiffRollup } from '../tool-results/MobileNativeChatTurnDiffRollup'
+import { deriveNativeChatRowContent } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-row-content'
+import { isNativeChatProviderTurnStart } from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-provider-turn-start'
+import { spacing } from '../../../../theme/mobile-theme'
 import { memo, useContext, useMemo, type ComponentProps } from 'react'
 import { View } from 'react-native'
 import {
@@ -77,6 +80,18 @@ export const MobileNativeChatRowContent = memo(function MobileNativeChatRowConte
     () => ({ inAutomationTurn: inAutomationTurn === true, inActingTurn: inActingTurn === true }),
     [inAutomationTurn, inActingTurn]
   )
+  const { message } = props
+  // The turn's last words end on their copy and ⋯, so the turn's changes sit above those, not below.
+  // A row that draws no reply (folded, or only its turn line) keeps the diff on its own.
+  const diffBeforeActions =
+    turnDiff !== undefined &&
+    message.role === 'assistant' &&
+    props.withoutMeta !== true &&
+    !props.receipt &&
+    props.joinsWorkRun !== true &&
+    props.foldedAway !== true &&
+    !isNativeChatProviderTurnStart(message) &&
+    deriveNativeChatRowContent(message.blocks).hasText
   return (
     <MobileNativeChatItemSourceContext.Provider value={value}>
       {/* Always this View, so a row a new one joins keeps its mounted content. It carries the
@@ -86,10 +101,24 @@ export const MobileNativeChatRowContent = memo(function MobileNativeChatRowConte
         testID={mobileNativeChatRowId(props.rowKey ?? props.message.id)}
       >
         <MobileNativeChatQuietTurnContext.Provider value={quietTurn}>
-          <MobileNativeChatMessage {...props} />
+          <MobileNativeChatMessage
+            {...props}
+            beforeActions={
+              diffBeforeActions ? (
+                // A card under the reply's words, a card's gap from them; copy and ⋯ keep their own.
+                <View style={{ paddingTop: spacing.lg }}>
+                  <TurnDiffOutcome diff={turnDiff} fontScale={props.fontScale ?? 1} inRow />
+                </View>
+              ) : undefined
+            }
+          />
         </MobileNativeChatQuietTurnContext.Provider>
       </View>
-      {turnDiff ? <TurnDiffOutcome diff={turnDiff} fontScale={props.fontScale ?? 1} /> : null}
+      {turnDiff && !diffBeforeActions ? (
+        <View style={{ paddingTop: spacing.sm }}>
+          <TurnDiffOutcome diff={turnDiff} fontScale={props.fontScale ?? 1} />
+        </View>
+      ) : null}
     </MobileNativeChatItemSourceContext.Provider>
   )
 }, equalMobileNativeChatRowContent)

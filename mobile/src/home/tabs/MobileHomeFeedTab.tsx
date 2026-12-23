@@ -104,7 +104,6 @@ export function MobileHomeFeedTab(props: {
         <MobileHomeActiveAgents
           rows={data.activeAgents}
           hosts={data.sortedHosts}
-          now={data.agentList.now}
           handlers={props.agentHandlers}
           first={!hasBots}
           onSeeAll={props.onSeeAllAgents}

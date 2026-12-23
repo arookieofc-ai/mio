@@ -14,6 +14,7 @@ export type RpcDispatchStreamingOptions = Partial<
     | 'clientId'
     | 'pairedDeviceId'
     | 'pairedDeviceParentId'
+    | 'localDesktop'
     | 'caller'
     | 'plugin'
     | 'clientKind'
@@ -72,6 +73,7 @@ export function rpcContextFromTransport(
     clientId: options?.clientId,
     pairedDeviceId: options?.pairedDeviceId,
     pairedDeviceParentId: options?.pairedDeviceParentId,
+    localDesktop: options?.localDesktop,
     caller: resolveRpcCallerIdentity(options),
     plugin: options?.plugin,
     clientKind: options?.clientKind,

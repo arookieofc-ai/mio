@@ -19,6 +19,9 @@ import { usePromptCacheCountdownStartedAt } from '../activity/CacheTimer'
 import { useWorktreeAgentRows } from '../activity/useWorktreeAgentRows'
 import type { WorktreeCardSecondaryDetailsInputs } from './worktree-card-secondary-details-inputs'
 import { useWorktreeBot } from '@/components/bots/use-worktree-bot'
+import { selectBotsEnabled } from '@/lib/bot-feature-policy'
+import { selectBotsListed } from '@/components/sidebar/sidebar-section-visibility'
+import { useAppStore } from '@/store/index'
 
 export function useWorktreeCardSecondaryDetails({
   worktree,
@@ -66,7 +69,10 @@ export function useWorktreeCardSecondaryDetails({
   const metaReview = showPR ? hoverReview : null
   const metaAutomationProvenance = showAutomation ? worktree.automationProvenance : null
   const metaCliProvenance = showCli ? worktree.cliProvenance : null
-  const metaBot = useWorktreeBot(worktree, showBot && settings?.botsEnabled !== false)
+  const showBotOwner = useAppStore(
+    (s) => selectBotsEnabled(s) && (s.hideBotCreatedWorkspaces === false || !selectBotsListed(s))
+  )
+  const metaBot = useWorktreeBot(worktree, showBot && showBotOwner)
   const metaComment = showComment ? hoverComment : null
   const showInlineAgentList = cardDetails.inlineAgents
   const inlineAgentRows = useWorktreeAgentRows(

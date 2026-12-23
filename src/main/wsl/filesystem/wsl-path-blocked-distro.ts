@@ -4,6 +4,7 @@ import {
   readWslDistroRunningState,
   type WslDistroRunningState
 } from '../discovery/wsl-background-distro-gate'
+import { holdWslDistroStopped, isWslDistroStoppedHeld } from './wsl-stopped-distro-hold'
 import { wslMappedDriveDistroForPath } from './wsl-mapped-drive-last-known-read'
 import { reverifyWslMappedDriveFromGate } from './wsl-mapped-drive-gate-checks'
 
@@ -21,10 +22,17 @@ async function blockedDistro(
   if (!distro || isWslUserActFor(distro)) {
     return null
   }
+  // A just-answered "stopped" read is trusted until a woken note or settled running list ends it.
+  if (isWslDistroStoppedHeld(distro)) {
+    return { distro, state: 'stopped' }
+  }
   const state = await readWslDistroRunningState(distro, {
     startedAfter: performance.now() - leaseMs,
     retryUnverifiable: true
   })
+  if (state === 'stopped') {
+    holdWslDistroStopped(distro)
+  }
   return state === 'running' ? null : { distro, state }
 }
 

@@ -53,7 +53,7 @@ async function scanGitMarkerAncestorsAsync(path: string): Promise<GitMarkerScanR
   return { status: 'absent' }
 }
 
-function ancestorDirectories(path: string): string[] {
+export function ancestorDirectories(path: string): string[] {
   const directories: string[] = []
   let current = path
   while (true) {

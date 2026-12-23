@@ -138,6 +138,7 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
     super()
     this.store = store
     installGitHubProjectAccounts(store, () => this.resolvedWorktrees.peek()?.worktrees ?? [])
+    this.localDesktop = deps?.localDesktop ?? process.versions.electron !== undefined
     this.legacyStructuredSessionTabIds =
       deps?.legacyStructuredSessionTabIds ?? collectLocalSavedStructuredAgentSessionIds(store)
     this.machineName.start()
@@ -228,7 +229,8 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
         artifacts: () => this.artifacts.hasService(),
         skills: () => this.skillCommands.hasSkillCloudService()
       },
-      () => this.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID
+      () => this.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID,
+      (event) => this.emitClientEvent(event)
     )
     this.automation = new RuntimeAutomationController(store, {
       showRepo: (selector) => this.showRepo(selector),

@@ -152,8 +152,21 @@ export function useTaskPageGitLabTodos<Model extends GitLabTodosHookInput>(model
   )
   const markingGitlabTodoIdsRef = useRef<Set<number>>(new Set())
   const [markingAllGitlabTodos, setMarkingAllGitlabTodos] = useState(false)
+  const lastRefreshRef = useRef<{ nonce: number; query: string } | null>(null)
 
   useEffect(() => {
+    const query = JSON.stringify([
+      taskSource,
+      gitlabView,
+      primaryRepo?.id,
+      gitlabTodoState,
+      gitlabTodoAction
+    ])
+    const userRefresh =
+      lastRefreshRef.current !== null &&
+      gitlabRefreshNonce !== lastRefreshRef.current.nonce &&
+      query === lastRefreshRef.current.query
+    lastRefreshRef.current = { nonce: gitlabRefreshNonce, query }
     if (taskSource !== 'gitlab' || gitlabView !== 'todos') {
       return
     }
@@ -171,7 +184,8 @@ export function useTaskPageGitLabTodos<Model extends GitLabTodosHookInput>(model
       .todos({
         ...selector,
         state: gitlabTodoState,
-        ...(gitlabTodoAction ? { action: gitlabTodoAction } : {})
+        ...(gitlabTodoAction ? { action: gitlabTodoAction } : {}),
+        ...(userRefresh ? { wakeWslDistro: true } : {})
       })
       .then((todos) => {
         if (stale) {

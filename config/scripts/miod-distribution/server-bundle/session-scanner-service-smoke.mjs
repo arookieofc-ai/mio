@@ -9,12 +9,13 @@ import { AI_VAULT_SERVICE_PROTOCOL_VERSION } from '../../../../src/main/ai-vault
 // Probe forks with shipped runtime’s execPath; judge exit code, never matched output.
 const PROBE = `
 const { fork } = require('node:child_process')
-const [entry, home, protocol] = process.argv.slice(2)
+const [entry, home, protocol, helperProgram] = process.argv.slice(2)
 const fail = (code, message) => {
   console.error(message)
   process.exit(code)
 }
-const child = fork(entry, [], {
+const child = fork(helperProgram ? 'scanner' : entry, [], {
+  ...(helperProgram ? { execPath: helperProgram, execArgv: [] } : {}),
   stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   env: { PATH: process.env.PATH, HOME: home, USERPROFILE: home },
   windowsHide: true
@@ -56,7 +57,10 @@ child.send({ type: 'init', protocol: Number(protocol) })
  * @param outDir - miod output directory holding the entry.
  * @param options.runtimePath - Node to run under; the build's own Node when omitted.
  */
-export function smokeSessionScannerService(outDir, { runtimePath, timeoutMs = 60_000 } = {}) {
+export function smokeSessionScannerService(
+  outDir,
+  { runtimePath, helperProgram, timeoutMs = 60_000 } = {}
+) {
   const directory = mkdtempSync(join(tmpdir(), 'mio-session-scanner-smoke-'))
   try {
     const home = join(directory, 'home')
@@ -80,7 +84,8 @@ export function smokeSessionScannerService(outDir, { runtimePath, timeoutMs = 60
         probe,
         resolve(outDir, MIOD_SESSION_SCANNER_SERVICE_ENTRY),
         home,
-        String(AI_VAULT_SERVICE_PROTOCOL_VERSION)
+        String(AI_VAULT_SERVICE_PROTOCOL_VERSION),
+        ...(helperProgram ? [helperProgram] : [])
       ],
       env: { ...process.env, MIO_BACKGROUND_LAUNCH: '1' },
       timeoutMs,

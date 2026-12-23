@@ -1,7 +1,12 @@
 import type { ClaudeNamingGeneration } from '../../conversation-naming/claude-naming-generation'
 import { claudeProviderHandle } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { AgentSessionAcquisitionExitUnprovenError } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-acquisition-errors'
-import { launchPreparationFailure } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import {
+  launchAccountFencedError,
+  launchPreparationFailure,
+  AgentSessionAcquisitionRefusal,
+  AgentSessionPreSpawnError
+} from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { stopAgentSessionProviderRoot } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-provider-exit-proof'
 import { withAgentSessionCreatePhase } from '../../../observability/agent-session-instrumentation'
@@ -29,6 +34,96 @@ import {
   claudeCloseReport,
   closeClaudePublishedSessionForDeps
 } from '../lifecycle/claude-structured-session-close'
+import { homedir } from 'node:os'
+import { resolveClaudeDefaultHome } from '../../../claude-accounts/profiles/claude-profile-paths'
+import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
+import { checkClaudeTarget } from './claude-launch-account'
+import type { TargetAccount } from '../../../runtime/agent-session/launch/structured-agent-account-route'
+import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import { readClaudeAuthSources } from '../../../rate-limits/providers/claude/claude-non-subscription-auth'
+import { readClaudeStructuredSessionSettings } from './claude-structured-session-acquisition-options'
+import {
+  claudeInitializationAuthError,
+  claudeNoLoginStartFailure
+} from '../startup/claude-structured-init-proof'
+import {
+  claudeAccountAuthOverridden,
+  claudeStartupAccountOverridden
+} from '../startup/claude-external-auth'
+import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
+import {
+  agentSessionAccountHome,
+  agentSessionAccountHomesEqual
+} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { CLAUDE_STRUCTURED_AGENT } from '../claude-structured-agent-definition'
+
+/** Whether a guarded launch still runs on the account's own login rather than host credentials. */
+export async function claudeUsesHostCredentials(
+  home: string,
+  env: Record<string, string>
+): Promise<boolean> {
+  if (claudeAccountAuthOverridden(env)) {
+    return false
+  }
+  const { user, managed, hasKey } = await readClaudeAuthSources(home, env)
+  return (
+    !hasKey && !claudeAccountAuthOverridden(user.env) && !claudeAccountAuthOverridden(managed.env)
+  )
+}
+
+/** Prove the started CLI runs the named account's login, not a credential from its env. */
+export async function verifyClaudeTargetAuth(
+  connection: Pick<ClaudeSession['connection'], 'initializationResult' | 'getSettings'>,
+  proof: Pick<ClaudeSession['initialization']['proof'], 'seen'>,
+  timeoutMs: number | undefined
+): Promise<void> {
+  const initialization = await connection.initializationResult()
+  const authError = claudeInitializationAuthError(initialization, 'managed')
+  if (authError) {
+    throw claudeNoLoginStartFailure(authError)
+  }
+  const settings = await readClaudeStructuredSessionSettings(connection, timeoutMs)
+  if (claudeStartupAccountOverridden(initialization, settings, proof.seen())) {
+    throw new AgentSessionAcquisitionRefusal(
+      'Claude account overridden',
+      'managedAccountEnvOverride'
+    )
+  }
+}
+
+function requireLaunchRecipe(launch: ClaudeStructuredLaunch): ClaudeAccountRecipe {
+  const recipe = launch.accountRecipe
+  if (!recipe || recipe.home !== launch.claudeConfigDir) {
+    throw launchAccountFencedError()
+  }
+  return recipe
+}
+
+/** Recheck a named launch's env against its recipe; nothing spawns on another account's login. */
+async function checkClaudeLaunchEnv(
+  target: TargetAccount,
+  recipe: ClaudeAccountRecipe,
+  launch: ClaudeStructuredLaunch
+): Promise<void> {
+  const env = launch.env ?? {}
+  const expectedDir = recipe.route === 'managed' ? recipe.home : recipe.configDir
+  const hostCredentials = await claudeUsesHostCredentials(recipe.home, env)
+  await checkClaudeTarget(target, getClaudeProfileRouter(), recipe)
+  if ((readEnvironmentVariable(env, 'CLAUDE_CONFIG_DIR') ?? null) !== expectedDir) {
+    throw launchAccountFencedError()
+  }
+  if (target.accountId !== null && expectedDir === null) {
+    const home = readEnvironmentVariable(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME')
+    if (resolveClaudeDefaultHome(home || homedir()) !== recipe.home) {
+      throw launchAccountFencedError()
+    }
+  }
+  if (launch.configuredProgram || !hostCredentials) {
+    throw new AgentSessionPreSpawnError(new Error('Claude account overridden'), {
+      reason: 'managedAccountEnvOverride'
+    })
+  }
+}
 
 export type ClaudeAcquisitionLaunch = ClaudeStructuredLaunch & {
   savedOptions: Omit<ClaudeStructuredSpawnOptions, 'sdkOptions'>
@@ -93,16 +188,32 @@ export async function resolveClaudeAcquisitionLaunch(args: {
           )
         }
       : input.identity
+    const { targetAccount, accountFence } = input
+    if (targetAccount && !targetAccount.current()) {
+      throw launchAccountFencedError()
+    }
     const launch = await deps
       .resolveLaunch({
         identity: launchIdentity,
         spawnToken: input.spawnToken,
+        ...(targetAccount ? { targetAccount } : {}),
+        ...(accountFence !== undefined ? { accountFence } : {}),
         ...(input.permissionMode ? { permissionMode: input.permissionMode } : {})
       })
       .catch((error: unknown) => {
         throw launchPreparationFailure(error)
       })
     acquisitions.assertCurrent(sessionId, attempt)
+    // A replayed start launches only on the account its replay was allowed for.
+    if (
+      accountFence &&
+      !agentSessionAccountHomesEqual(
+        agentSessionAccountHome(CLAUDE_STRUCTURED_AGENT, launch.claudeConfigDir),
+        accountFence
+      )
+    ) {
+      throw launchAccountFencedError()
+    }
     // Saved effort waits out the version probe: a guess fails an old CLI's launch or defers effort.
     const effortFlag =
       input.options?.effort === undefined
@@ -113,6 +224,9 @@ export async function resolveClaudeAcquisitionLaunch(args: {
       CLAUDE_CACHED_FLAG_CHECK_BUDGET_MS,
       false
     )
+    if (targetAccount) {
+      await checkClaudeLaunchEnv(targetAccount, requireLaunchRecipe(launch), launch)
+    }
     acquisitions.assertCurrent(sessionId, attempt)
     const { sdkOptions, ...savedOptions } = claudeStructuredSpawnOptions({
       launch,

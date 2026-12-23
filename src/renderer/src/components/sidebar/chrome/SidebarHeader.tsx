@@ -22,6 +22,8 @@ const LazyAgentsSidebarIntroPopoverContent = lazyWithRetry(
 )
 
 type SidebarHeaderProps = {
+  activityOnly?: boolean
+  hideActivityBell?: boolean
   activityBadgeTarget?: React.Ref<HTMLSpanElement>
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
   activityOptionsTarget?: React.Ref<HTMLDivElement>
@@ -31,6 +33,8 @@ type SidebarHeaderProps = {
 }
 
 const SidebarHeader = React.memo(function SidebarHeader({
+  activityOnly = false,
+  hideActivityBell = false,
   activityBadgeTarget,
   onWorkspaceBoardMenuOpenChange,
   activityOptionsTarget,
@@ -84,8 +88,67 @@ const SidebarHeader = React.memo(function SidebarHeader({
       }
     : undefined
 
+  const activityBell = hideActivityBell ? null : (
+    <Popover
+      open={introOpen}
+      onOpenChange={(open) => {
+        if (!open) {
+          acknowledgeIntro()
+        }
+      }}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className="inline-flex shrink-0">
+            <PopoverAnchor asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className={cn(
+                  'w-8 text-muted-foreground',
+                  agentsViewActive &&
+                    'bg-foreground/10 text-foreground hover:bg-foreground/15 dark:hover:bg-foreground/15'
+                )}
+                aria-label={activityLabel}
+                aria-pressed={agentsViewActive}
+                aria-describedby={activityBadgeId}
+                onClick={() => setSidebarBody?.(agentsViewActive ? 'sessions' : 'agents')}
+              >
+                <span className="relative h-5 w-6 shrink-0">
+                  <Bell className="absolute left-0 top-1 size-3" />
+                  <span
+                    id={activityBadgeId}
+                    ref={activityBadgeTarget}
+                    className="pointer-events-none absolute inset-0"
+                  />
+                </span>
+              </Button>
+            </PopoverAnchor>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6}>
+          {activityLabel}
+        </TooltipContent>
+      </Tooltip>
+      {hasOpenedIntro ? (
+        <Suspense fallback={null}>
+          <LazyAgentsSidebarIntroPopoverContent
+            introTitleId={introTitleId}
+            introDescriptionId={introDescriptionId}
+            onAcknowledge={acknowledgeIntro}
+          />
+        </Suspense>
+      ) : null}
+    </Popover>
+  )
+  if (activityOnly) {
+    return activityBell
+  }
+
   return (
     <SidebarSectionHeader
+      customizeSection={agentsViewActive ? undefined : 'projects'}
       title={sidebarTitle}
       sectionId={showProjects ? 'projects' : 'workspaces'}
       reorderable={collapsible}
@@ -101,58 +164,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
 
       actions={
         <>
-          <Popover
-            open={introOpen}
-            onOpenChange={(open) => {
-              if (!open) {
-                acknowledgeIntro()
-              }
-            }}
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex shrink-0">
-                  <PopoverAnchor asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      className={cn(
-                        'w-8 text-muted-foreground',
-                        agentsViewActive &&
-                          'bg-foreground/10 text-foreground hover:bg-foreground/15 dark:hover:bg-foreground/15'
-                      )}
-                      aria-label={activityLabel}
-                      aria-pressed={agentsViewActive}
-                      aria-describedby={activityBadgeId}
-                      onClick={() => setSidebarBody?.(agentsViewActive ? 'sessions' : 'agents')}
-                    >
-                      <span className="relative h-5 w-6 shrink-0">
-                        <Bell className="absolute left-0 top-1 size-3" />
-                        <span
-                          id={activityBadgeId}
-                          ref={activityBadgeTarget}
-                          className="pointer-events-none absolute inset-0"
-                        />
-                      </span>
-                    </Button>
-                  </PopoverAnchor>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                {activityLabel}
-              </TooltipContent>
-            </Tooltip>
-            {hasOpenedIntro ? (
-              <Suspense fallback={null}>
-                <LazyAgentsSidebarIntroPopoverContent
-                  introTitleId={introTitleId}
-                  introDescriptionId={introDescriptionId}
-                  onAcknowledge={acknowledgeIntro}
-                />
-              </Suspense>
-            ) : null}
-          </Popover>
+          {activityBell}
           <SidebarHeaderActions
             onWorkspaceBoardMenuOpenChange={onWorkspaceBoardMenuOpenChange}
             agentsViewActive={agentsViewActive}

@@ -102,7 +102,7 @@ export function useTaskPageGitLabLoading<Model extends GitLabLoadingInput>(model
   // Fetch issues and MRs separately so a failure stays scoped to its tab.
   useEffect(() => {
     // Consumed before any early return, so a Refresh that loads nothing here is never replayed later.
-    const query = `${gitlabView}:${activeGitlabFilter ?? ''}:${gitlabMRInvolvement ?? ''}`
+    const query = JSON.stringify([taskSource, gitlabView, activeGitlabFilter, gitlabMRInvolvement])
     const userRefresh =
       gitlabRefreshNonce !== lastRefreshRef.current.nonce && query === lastRefreshRef.current.query
     lastRefreshRef.current = { nonce: gitlabRefreshNonce, query }
@@ -144,14 +144,16 @@ export function useTaskPageGitLabLoading<Model extends GitLabLoadingInput>(model
               ...selector,
               state: 'opened',
               assignee: activeIssueFilter === 'assigned-to-me' ? '@me' : undefined,
-              limit: 50
+              limit: 50,
+              ...(userRefresh ? { wakeWslDistro: true } : {})
             })
           : gitLabApiFor(selector, { capabilityChecks }).listMRs({
               ...selector,
               state: activeMRFilter ?? 'opened',
               ...(gitlabMRInvolvement ? { involvement: gitlabMRInvolvement } : {}),
               page: 1,
-              perPage: 50
+              perPage: 50,
+              ...(userRefresh ? { wakeWslDistro: true } : {})
             })
       return request.then(({ items, error }) => {
         // Non-GitLab repos in mixed selections return not_found.

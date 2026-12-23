@@ -32,6 +32,8 @@ export const FLAG_HELP_TEXT: Record<string, string> = {
     '--retry-request <id>  Reissue an earlier request by its ID; replays its result instead of repeating it',
   force:
     '--force                Force worktree removal when supported; does not force branch deletion',
+  'allow-discard-submodule-work':
+    '--allow-discard-submodule-work Discard dirty/unpushed submodule work on removal; --force alone refuses it',
   focus: '--focus                Reveal the created terminal session in Mio',
   headless:
     '--headless             On a server or SSH host, open the tab in its own headless browser',

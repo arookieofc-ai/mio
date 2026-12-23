@@ -43,8 +43,10 @@ import type { ChatDeleteSettings } from '../agent-session/chat-deletion/mio-chat
 import type { MobilePairingRelaySettings } from '../remote-runtime/pairing/mobile-pairing-relay-settings'
 import type { StatusBarMemorySettings } from '../diagnostics/status-bar-memory-settings'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
+import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { UncHostGlobalSettings } from '../file-access/unc-host'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
+import type { AgentHookConsentGlobalSettings } from '../agent-hook-listener/configuration/agent-hook-consent'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -94,6 +96,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   NestedWorkerDepthSettings &
   AgentWorkspaceTrustSettings &
   KeybindingGlobalSettings &
+  AgentHookConsentGlobalSettings &
   WorkspaceCleanupPolicySettings &
   PRAutoRefreshSettings &
   ManagedAccountNameSettings &
@@ -103,8 +106,14 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   MobilePairingRelaySettings &
   StatusBarMemorySettings &
   FloatingWorkspaceRolloutSettings & {
+    showProjectsSection?: boolean
+    showBotsSection?: boolean
+    showThreadsSection?: boolean
+    sidebarSectionsIntro?: SidebarSectionsIntro
     providerAccountOrder?: ProviderAccountOrder
     automaticAccountSwitching?: boolean
+    /** Last person-driven host account switch for each provider that can switch accounts. */
+    manualAccountSwitchAt?: Partial<Record<'claude' | 'codex' | 'antigravity', number>>
     /** Off by default: prepare context summaries while an agent works where supported. */
     nativeChatBackgroundCompaction?: boolean
   }

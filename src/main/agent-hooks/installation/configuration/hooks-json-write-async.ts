@@ -1,3 +1,4 @@
+import { rethrowFileWriteError } from '../../../filesystem/file-write-error'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import {
@@ -263,6 +264,8 @@ async function writeHooksJsonAtomically(
         console.warn(`[agent-hooks] Failed to rotate backup ${backup}:`, backupError)
       }
     }
+  } catch (error) {
+    rethrowFileWriteError(error, writePath)
   } finally {
     await Promise.all([
       rm(tmp, { force: true }).catch(() => undefined),

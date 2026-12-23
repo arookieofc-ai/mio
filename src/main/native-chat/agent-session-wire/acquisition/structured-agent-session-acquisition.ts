@@ -11,8 +11,10 @@ import type {
 } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import '../providers/structured-agent-session-adapter'
 import {
+  AgentSessionAcquisitionRefusal,
   AgentSessionPreSpawnError,
-  isAgentSessionPreSpawnError
+  isAgentSessionPreSpawnError,
+  launchAccountFencedError
 } from '../providers/structured-agent-session-adapter-errors'
 import { rethrowAfterAgentSessionAcquisitionCleanup } from '../termination/structured-agent-session-provider-exit-proof'
 import { journalIdentityFor } from './structured-agent-session-attach'
@@ -20,7 +22,8 @@ import type { AttachFlowInput } from './structured-agent-session-attach-flow'
 import '../startup/structured-agent-session-startup-attempt'
 import { mintStructuredAgentSessionStartupAttempt } from '../startup/structured-agent-session-startup-attempt-mint'
 import { noteAgentProcessChat } from '../../../memory/agent-process-registry'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { isNativeLocalLocation } from '../../../../shared/execution-host/execution-host'
+import { validAccountId } from '../../../runtime/agent-session/launch/structured-agent-account-route'
 
 /** Runtime labels identify the holder, not process identity. */
 function sameOwnerProcess(
@@ -67,6 +70,29 @@ export async function acquireOwner(
     if (input.acquireSignal?.aborted) {
       throw new AgentSessionPreSpawnError(abortSignalReason(input.acquireSignal))
     }
+    if (
+      input.accountFence &&
+      (record.provider !== 'codex' || !isNativeLocalLocation(record.location))
+    ) {
+      throw launchAccountFencedError()
+    }
+    const target = input.targetAccount
+    // A named-account start launches only for a current target on this host whose adapter can prove
+    // the acquire landed on it; an attempt declared in the params without a bound target naming the
+    // same account has no proof at all.
+    const attemptAccount = input.params.account
+    if (
+      (attemptAccount !== undefined &&
+        (target === undefined || target.accountId !== attemptAccount.accountId)) ||
+      (target !== undefined &&
+        ((record.provider !== 'claude' && record.provider !== 'codex') ||
+          !isNativeLocalLocation(record.location) ||
+          !validAccountId(target.accountId) ||
+          !input.adapter.supportsTargetAccount?.(record.provider) ||
+          !target.current()))
+    ) {
+      throw launchAccountFencedError()
+    }
     const attempt = mintStructuredAgentSessionStartupAttempt({
       record,
       identity: journalIdentityFor(record, input.params),
@@ -76,11 +102,14 @@ export async function acquireOwner(
       ...(input.eventSink ? { events: input.eventSink } : {}),
       ...(input.acquireSignal ? { signal: input.acquireSignal } : {}),
       ...(input.startupOptions ? { startupOptions: input.startupOptions } : {}),
-      ...(input.startupAttemptId ? { attemptId: input.startupAttemptId } : {})
+      ...(input.startupAttemptId ? { attemptId: input.startupAttemptId } : {}),
+      ...(input.accountFence ? { accountFence: input.accountFence } : {})
     })
     const progress = input.onStartupAttempt?.(attempt)
     const acquired = await input.adapter.acquire({
       ...attempt,
+      ...(attemptAccount ? { account: attemptAccount } : {}),
+      ...(target ? { targetAccount: target } : {}),
       ...(input.recordPhase ? { recordPhase: input.recordPhase } : {}),
       onSpawned: async (process) => {
         progress?.spawned()
@@ -105,12 +134,36 @@ export async function acquireOwner(
       throw new Error('agent_session_ownership_unknown')
     }
     // Only a provider on this machine's own process table can be sampled for its chat's row.
-    if (
-      !acquired.process.sshTargetId &&
-      record.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
-      record.location.wslDistro === null
-    ) {
+    if (!acquired.process.sshTargetId && isNativeLocalLocation(record.location)) {
       noteAgentProcessChat(acquired.process.pid, record.sessionId)
+    }
+    if (target) {
+      try {
+        const home = acquired.accountHome
+        if (
+          acquired.reattached ||
+          acquired.process.sshTargetId ||
+          !home ||
+          !('variable' in home) ||
+          home.variable !== (record.provider === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME') ||
+          !home.path.trim() ||
+          (acquired.accountKey ?? null) !== target.accountId ||
+          !acquired.verifyTargetAccount
+        ) {
+          throw new Error('Missing selected account proof')
+        }
+        await acquired.verifyTargetAccount()
+        input.acquireSignal?.throwIfAborted()
+        if (!target.current()) {
+          throw new Error('the account changed before the named-account start proved')
+        }
+      } catch {
+        // A process exists. Always reap it, even if a provider threw a pre-spawn error.
+        throw new AgentSessionAcquisitionRefusal(
+          'The selected account could not be verified.',
+          'accountSwitchInProgress'
+        )
+      }
     }
     const proved = await input.store.proveOwner({
       sessionId: record.sessionId,

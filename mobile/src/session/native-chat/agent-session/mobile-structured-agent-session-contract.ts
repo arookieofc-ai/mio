@@ -35,11 +35,12 @@ import type { AgentSessionRewindSurface } from '../../../../../src/shared/agent-
 import type { MobileNativeChatUsageLimit } from '../status/use-mobile-native-chat-usage-limit'
 import type { MobileStructuredMcpPanel } from '../mcp/use-mobile-structured-mcp-panel'
 import type { MobileStructuredAccountUsage } from '../usage/use-mobile-structured-account-usage'
+import type { MobileStructuredAccountPicker } from '../usage/use-mobile-structured-account-picker'
 import type { MobileStructuredAsyncQuestionSkip } from './use-mobile-structured-async-questions'
 
 export type StructuredMobileSession = Omit<
   ReturnType<typeof useMobileStructuredAgentOptions>,
-  'contextUsageSupport' | 'accountUsageReported' | 'steering'
+  'contextUsageSupport' | 'accountUsageReported' | 'sessionAccount' | 'steering'
 > &
   ReturnType<typeof useMobileStructuredAgentTurnTiming> & {
     journal: Pick<AgentJournalSnapshot, 'items' | 'submissions'>
@@ -83,6 +84,8 @@ export type StructuredMobileSession = Omit<
     /** Null unless the host manages this agent's MCP servers. */
     mcpPanel: MobileStructuredMcpPanel | null
     accountUsage: MobileStructuredAccountUsage | null
+    /** Null unless the host accepts a per-chat saved account on send. */
+    accountPicker: MobileStructuredAccountPicker | null
     /** "Rewind to here" for the chat's own turn openers; absent where the chat cannot rewind. */
     rewind: AgentSessionRewindSurface | undefined
     visualSource: MobileNativeChatVisualSource | null

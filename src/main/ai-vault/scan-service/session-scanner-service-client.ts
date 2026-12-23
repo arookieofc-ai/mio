@@ -1,17 +1,15 @@
+import { startScannerService } from './session-scanner-service-startup'
 import type { ChildProcess } from 'node:child_process'
 import { createAiVaultScanCancelledError } from '../scan-lifecycle/ai-vault-scan-cancellation'
 import {
   AI_VAULT_SERVICE_IDLE_TIMEOUT_MS,
   AI_VAULT_SERVICE_MAX_CALLS,
-  AI_VAULT_SERVICE_READY_TIMEOUT_MS,
   AiVaultServiceIdleRetirement,
   AiVaultServiceInvalidations,
   AiVaultServiceSessionSearchHold,
   aiVaultServiceErrorText,
-  attachAiVaultServiceChild,
   cancelAiVaultServiceCall,
   createAiVaultServicePendingCall,
-  createAiVaultServiceReadyWaiter,
   rejectAiVaultServiceCall,
   requeueOrRejectAiVaultServiceStart,
   retireAiVaultServiceChild,
@@ -27,11 +25,11 @@ import {
 } from './session-scanner-service-request-deadline'
 import { answerAiVaultServiceSessionSearchRoots } from './session-scanner-service-root-answer'
 import { AiVaultServiceRestartPolicy } from './session-scanner-service-restart-policy'
-import {
-  isAiVaultServiceChildMessage,
-  type AiVaultSessionSearchInit,
-  type AiVaultServiceRequest,
-  type AiVaultServiceRequestBody
+import type {
+  AiVaultServiceChildMessage,
+  AiVaultSessionSearchInit,
+  AiVaultServiceRequest,
+  AiVaultServiceRequestBody
 } from './session-scanner-service-protocol'
 import { forwardWslDistroNotesToChild } from './session-scanner-service-wsl-notes'
 import { AiVaultServiceOutOfMemoryRecovery } from './session-scanner-service-oom-recovery'
@@ -206,29 +204,24 @@ export class AiVaultScannerServiceClient {
     if (startError) {
       return Promise.reject(startError)
     }
-    let child: ChildProcess
     try {
-      child = this.options.processFactory({ afterOutOfMemory: this.outOfMemory.afterOutOfMemory })
+      return startScannerService(this.options, this.outOfMemory.afterOutOfMemory, {
+        attach: (child, waiter) => {
+          this.child = child
+          this.readyWaiter = waiter
+        },
+        isCurrent: (child) => this.child === child,
+        onMessage: (message) => this.onMessage(message),
+        onFault: (error) => this.onFault(error)
+      })
     } catch (error) {
       this.restartPolicy.recordFault(() => this.pump())
       return Promise.reject(error instanceof Error ? error : new Error(String(error)))
     }
-    this.child = child
-    const waiter = createAiVaultServiceReadyWaiter(AI_VAULT_SERVICE_READY_TIMEOUT_MS, () =>
-      this.onFault(new Error('AI Vault service did not become ready.'))
-    )
-    this.readyWaiter = waiter
-    attachAiVaultServiceChild(child, this.options.init(), {
-      onMessage: (message) => this.onMessage(message),
-      onFault: (error) => this.onFault(error),
-      onStderr: this.options.onStderr
-    })
-    return waiter.promise
   }
 
-  private onMessage(message: unknown): void {
-    if (!isAiVaultServiceChildMessage(message) || message.type === 'trace') {
-      this.onFault(new Error('AI Vault service sent a malformed message.'))
+  private onMessage(message: AiVaultServiceChildMessage): void {
+    if (message.type === 'trace') {
       return
     }
     if (message.type === 'sessionSearchRoots') {
@@ -309,6 +302,11 @@ export class AiVaultScannerServiceClient {
 
   private retireChild(): void {
     this.idleRetirement.clear()
+    if (this.readyWaiter) {
+      clearTimeout(this.readyWaiter.timer)
+      this.readyWaiter.reject(new Error('AI Vault service retired during startup.'))
+      this.readyWaiter = null
+    }
     const child = this.child
     this.child = null
     if (!child) {

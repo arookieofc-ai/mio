@@ -2,9 +2,16 @@ import type { ConnectorCloudFeature } from '../../../../shared/connectors/connec
 import {
   CONNECTOR_CLOUD_POST_SCHEDULE_FEATURE,
   CONNECTOR_CLOUD_REPLY_CHOICES_FEATURE,
+  CONNECTOR_CLOUD_SCOPED_ACTIONS_FEATURE,
   CONNECTOR_CLOUD_SLACK_TOOLS_FEATURE
 } from '../../../../shared/connector-cloud-features'
-import type { ConnectorActErrorCode } from '../../../../shared/connector-action-contract'
+import { isChatAppSource } from '../../../../shared/connectors/chat-app-registry'
+import { CONNECTOR_SOURCE_NAMES } from '../../../../shared/connectors/external-conversation-link'
+import {
+  dispatchLocalConnectorAction,
+  enforceScopedSource,
+  scopeCloudResponse
+} from './connector-act-scope'
 import { ConnectorAct } from '../../../../shared/rpc-contract/connectors/connector-params'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import {
@@ -25,22 +32,15 @@ import { noteBotRequestPost } from './orchestration/messaging/bot-request-outcom
 import { connectorPostAttempts } from '../../../external-conversations/connector-post-attempts'
 import { mioSignInServer } from '../../../bots/mio-sign-in-server'
 import { connectorActionIntoThread } from '../../../connector-cloud/connector-action-into-thread'
+import { mioCloudNeedsSignIn } from '../../../../shared/bots/host-mio-sign-in'
 import {
-  hostNotSignedIn,
-  mioCloudNeedsSignIn,
-  serverSignInSteps,
-  type MioSignInServer
-} from '../../../../shared/bots/host-mio-sign-in'
+  actFailure,
+  ConnectorActError,
+  localConnectorTextOnly,
+  signedOutError
+} from './connector-act-error'
 
-/** A refusal whose code the CLI reads and whose message a bot can act on. */
-export class ConnectorActError extends Error {
-  constructor(
-    readonly code: ConnectorActErrorCode,
-    message: string
-  ) {
-    super(message)
-  }
-}
+export { actFailure, ConnectorActError } from './connector-act-error'
 
 /** `slack find --search` with no place searches the Slack workspace of the conversation the run
  *  answers (its id starts with the workspace); elsewhere the bot names one. */
@@ -55,73 +55,9 @@ function searchedWorkspace(key: { source: string; externalId: string } | undefin
   return `slack:${workspace}:workspace`
 }
 
-/** The host signed out of Mio, for the bot to relay: a headless server names itself and how it signs in. */
-function signedOutError(host: { server: MioSignInServer; botName: string }): ConnectorActError {
-  const steps = serverSignInSteps(host.server, host.botName, 'bot')
-  return new ConnectorActError(
-    'connector_not_connected',
-    steps
-      ? `${hostNotSignedIn(host.server)}, so it can't reach Mio Cloud. ${steps} Then try again.`
-      : `${hostNotSignedIn(host.server)}: sign in to Mio Cloud on this computer, then try again.`
-  )
-}
-
-/** A cloud failure in words; only an answer that never came is "didn't answer". */
-export function actFailure(
-  verb: string,
-  ref: string | undefined,
-  failure: { status: number | null; error: string | null; sessionRefused?: true },
-  host: { server: MioSignInServer; botName: string }
-): ConnectorActError {
-  // Signed out, or a sign-in the connector-token route still refused after the session refresh.
-  if (failure.sessionRefused || (failure.status === 401 && failure.error === 'signed_out')) {
-    return signedOutError(host)
-  }
-  if (failure.status === null || failure.status >= 500 || failure.status === 429) {
-    if (verb === 'set') {
-      return new ConnectorActError(
-        'connector_set_unknown',
-        `Mio Cloud didn't answer, so the change may have been made. Read ${ref ?? 'the issue'} before trying again.`
-      )
-    }
-    // A reply's files may have been queued too: a retry under new ids would post them twice.
-    if (verb === 'post' || verb === 'attach' || verb === 'reply') {
-      return new ConnectorActError(
-        'connector_post_unknown',
-        `Mio Cloud didn't answer, so the ${verb === 'post' ? 'post' : 'file'} may have gone. Read ${ref ?? (verb === 'reply' ? 'the thread that woke you' : 'the place')} before trying again.`
-      )
-    }
-    if (verb === 'canvas' || verb === 'list') {
-      return new ConnectorActError(
-        'connector_post_unknown',
-        `Mio Cloud didn't answer, so the ${verb} may have been created. Check ${ref ?? 'the channel'} before trying again.`
-      )
-    }
-    return new ConnectorActError(
-      'connector_unavailable',
-      verb === 'edit' || verb === 'delete'
-        ? `Mio Cloud didn't answer, so the ${verb} may have gone through. Read ${ref ?? 'the message'} before trying again.`
-        : "Mio Cloud didn't answer; nothing was done. Try again in a moment."
-    )
-  }
-  if (failure.status === 404 && failure.error === 'unknown_bot') {
-    return new ConnectorActError(
-      'bot_not_in_cloud',
-      "This bot isn't on Mio Cloud from this machine yet: connect it to Slack, Linear or GitHub, or wait a moment after connecting it."
-    )
-  }
-  const reason = failure.error ?? `HTTP ${failure.status}`
-  return failure.status === 400
-    ? new ConnectorActError(
-        'connector_invalid_request',
-        `Mio Cloud refused the request (${reason}).`
-      )
-    : new ConnectorActError('connector_refused', `Mio Cloud refused it (${reason}).`)
-}
-
 /** `turn`: the chat's running turn when the caller already read it, so it is not read again. */
 export async function actAsBot(
-  { sessionId, verb, ref, args }: z.infer<typeof ConnectorAct>,
+  { sessionId, source, verb, ref, args }: z.infer<typeof ConnectorAct>,
   context: RpcContext,
   turn?: BotActingTurn
 ) {
@@ -133,11 +69,25 @@ export async function actAsBot(
       "This isn't a bot's chat. Connector actions act as a bot: run them from a bot's chat or one of its automation runs."
     )
   }
+  if (verb === 'reply') {
+    const textOnly = localConnectorTextOnly(runtime, chatPaneKey(sessionId))
+    if (textOnly) {
+      throw textOnly
+    }
+  }
   if (runtime.lookAround.botOfTidyUp(sessionId)) {
     throw new ConnectorActError('look_around_reads_only', REPLY_ONLY_REFUSAL)
   }
   if (runtime.lookAround.botOfLook(sessionId) && !lookAroundConnectorVerbAllowed(verb, args)) {
     throw new ConnectorActError('look_around_reads_only', LOOK_AROUND_REFUSAL)
+  }
+  enforceScopedSource(source, ref, args.workspace)
+  const localAnswer = await dispatchLocalConnectorAction(
+    { bot, sessionId, source, verb, ref, args },
+    context
+  )
+  if (localAnswer !== null) {
+    return localAnswer
   }
   const cloud = runtime.getConnectorCloud()
   const features = cloud?.cloudFeatures()
@@ -156,6 +106,13 @@ export async function actAsBot(
     throw new ConnectorActError(
       'cloud_lacks_actions',
       "Mio Cloud doesn't take connector actions yet. Update Mio and try again later."
+    )
+  }
+  const cloudSupportsScopedSource = features.has(CONNECTOR_CLOUD_SCOPED_ACTIONS_FEATURE)
+  if (source && source !== 'slack' && isChatAppSource(source) && !cloudSupportsScopedSource) {
+    throw new ConnectorActError(
+      'cloud_lacks_actions',
+      `Mio Cloud doesn't support scoped ${CONNECTOR_SOURCE_NAMES[source]} actions yet. Nothing sent. Update Mio and try again later.`
     )
   }
   if (verb === 'places' && !features.has('places' satisfies ConnectorCloudFeature)) {
@@ -245,7 +202,10 @@ export async function actAsBot(
       "Mio Cloud can't post later yet; nothing was scheduled. Post it now, or try again after Mio Cloud updates."
     )
   }
-  const toSlack = actionGoesToSlack({ verb, ref, title: args.title, conversation })
+  const toSlack =
+    source !== undefined
+      ? source === 'slack'
+      : actionGoesToSlack({ verb, ref, title: args.title, conversation })
   // Only a post into the thread the chat answers is its own answer; one elsewhere is other work,
   // and a staged file or scheduled post hasn't posted yet.
   const scheduled = verb === 'post' && args.postAt !== undefined
@@ -257,6 +217,7 @@ export async function actAsBot(
     cloud,
     {
       botId: bot.id,
+      ...(source && cloudSupportsScopedSource ? { source } : {}),
       verb,
       ...(place ? { ref: place } : {}),
       args: toSlack ? slackActionArgs(args) : args,
@@ -280,16 +241,17 @@ export async function actAsBot(
       botName: bot.name
     })
   }
-  if (verb === 'post' && !scheduled && answer.value.ok) {
+  const scoped = scopeCloudResponse(source, answer.value)
+  if (verb === 'post' && !scheduled && scoped.ok) {
     // Before the bot's next command, so a reply right after it knows the answer is already posted.
     await noteBotRequestPost(runtime, sessionId, ref).catch((error: unknown) =>
       console.warn('[bots] could not note a post for a bot request', error)
     )
   }
   // A reply lands in the conversation that woke the run, which the bot names as Mio does.
-  return verb === 'reply' && answer.value.ok && target
-    ? { ...answer.value, result: { ...answer.value.result, place: target.place } }
-    : answer.value
+  return verb === 'reply' && scoped.ok && target
+    ? { ...scoped, result: { ...scoped.result, place: target.place } }
+    : scoped
 }
 
 // `mio slack ...`, `mio bot connectors` and `mio bot reply --react`: the calling chat names its bot; the cloud acts as it.

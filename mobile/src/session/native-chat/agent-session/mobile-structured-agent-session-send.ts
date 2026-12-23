@@ -1,4 +1,5 @@
 import type { AgentSessionSendResult } from '../../../../../src/shared/agent-session/agent-session-wire'
+import type { AgentSessionAccountSelection } from '../../../../../src/shared/agent-session/options/protocol/agent-session-execution-options'
 import type { AgentJournalCursor } from '../../../../../src/shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalSkillRef } from '../../../../../src/shared/agent-session/journal/agent-session-journal-types'
 import {
@@ -32,6 +33,8 @@ export async function sendMobileStructuredAgentSessionMessage(input: {
   selection?: Readonly<Record<string, string>>
   /** Sent only when the host advertises `agent-session.send-options.v1`. */
   options?: Readonly<Record<string, string>>
+  /** Sent only when the host advertises `agent-session.send-account-selection.v1`. */
+  account?: AgentSessionAccountSelection
   /** Sent only when the host advertises `agent-session.send-usage-limit-continuation.v1`. */
   usageLimitContinuationOfTurnItemId?: string
   deadline?: number
@@ -64,6 +67,7 @@ export async function sendMobileStructuredAgentSessionMessage(input: {
       ...(input.delivery ? { delivery: input.delivery } : {}),
       ...(input.options ? { options: input.options } : {}),
       ...(input.selection !== undefined ? { selection: input.selection } : {}),
+      ...(input.account !== undefined ? { account: input.account } : {}),
       ...(input.usageLimitContinuationOfTurnItemId
         ? { usageLimitContinuationOfTurnItemId: input.usageLimitContinuationOfTurnItemId }
         : {})
