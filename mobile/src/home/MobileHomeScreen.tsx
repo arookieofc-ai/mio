@@ -33,8 +33,9 @@ import { newWorkspaceOverlayHref } from '../new-workspace/new-workspace-overlay-
 import { handOffPastedPairingCode } from '../pairing/pasted-pairing-code'
 import { useMobileHomeData } from './use-mobile-home-data'
 import { useHomeSparePage } from './use-home-spare-page'
-import { HOME_TABS, type HomeTabId } from './tabs/home-tabs'
+import { HOME_TABS } from './tabs/home-tabs'
 import { MobileHomeAgentsTab } from './tabs/MobileHomeAgentsTab'
+import { useHomeTabs } from './tabs/use-home-tabs'
 import { MobileHomeAutomationsTab } from './tabs/MobileHomeAutomationsTab'
 import { MobileHomeBotsTab } from './tabs/MobileHomeBotsTab'
 import { HomeNewBotSheet } from './bots/HomeNewBotSheet'
@@ -51,6 +52,7 @@ const FAB_CLEARANCE = 56 + spacing.lg
 export function MobileHomeScreen() {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
+  const { tab, visitedTabs, selectTab } = useHomeTabs()
   const data = useMobileHomeData()
   useHomeSparePage(data.hostCatalogLoaded ? data.sortedHosts.map((host) => host.id) : [])
   const insets = useSafeAreaInsets()
@@ -64,9 +66,6 @@ export function MobileHomeScreen() {
   const forceReconnectHost = useForceReconnect()
   const [actionTarget, setActionTarget] = useState<HostProfile | null>(null)
   const [confirmRemove, setConfirmRemove] = useState<{ id: string; name: string } | null>(null)
-  const [tab, setTab] = useState<HomeTabId>('feed')
-  // A tab mounts on first visit and then stays mounted, keeping its scroll and data.
-  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<HomeTabId>>(() => new Set(['feed']))
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
   const [newBotOpen, setNewBotOpen] = useState(false)
   const openBotHome = useOpenBotHome({ standalone: true })
@@ -88,11 +87,6 @@ export function MobileHomeScreen() {
     data.sortedHosts,
     data.applyAgentActivity
   )
-
-  const selectTab = useCallback((next: HomeTabId) => {
-    setTab(next)
-    setVisitedTabs((visited) => (visited.has(next) ? visited : new Set([...visited, next])))
-  }, [])
 
   // Android Back from another tab returns to Feed before it leaves the app.
   useFocusEffect(

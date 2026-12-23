@@ -11,6 +11,7 @@ import { Stack, useGlobalSearchParams, usePathname } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import * as Notifications from 'expo-notifications'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { startMobileAppearance } from '../src/theme/mobile-appearance'
 import { themedStyleSheet, useThemedStyles } from '../src/theme/themed-styles'
 import { useMobileColorScheme, useMobileColors } from '../src/theme/use-mobile-color-scheme'
@@ -27,6 +28,8 @@ import {
 import { startPushTokenSync } from '../src/notifications/push-registration'
 import { ensureDesktopNotificationChannel } from '../src/notifications/foreground-delivery/desktop-notification-channel'
 import { loadHostCatalog } from '../src/host-catalog/host-store'
+import { LaunchPlaceRestore } from '../src/navigation/restore/LaunchPlaceRestore'
+import { LAUNCH_PLACE_KEY, launchPlaceReady } from '../src/navigation/restore/launch-place-session'
 import { usePairingLinks } from '../src/navigation/use-pairing-links'
 import { readWorkspaceRouteExecutionHost } from '../src/navigation/route-param-reader'
 import { consumeInitialLaunchIntent } from '../src/navigation/initial-launch-intent'
@@ -49,6 +52,7 @@ SplashScreen.preventAutoHideAsync()
 const appearanceReady = startMobileAppearance()
 // Likewise the UI language: the saved choice and its catalog load under the splash.
 const languageReady = startMobileUiLanguage()
+const storedLaunchPlace = AsyncStorage.getItem(LAUNCH_PLACE_KEY)
 
 // Create mio-desktop channel at boot: background FCM can arrive before socket subscription, and Android drops unknown-channel pushes.
 void ensureDesktopNotificationChannel().catch(() => {})
@@ -186,8 +190,8 @@ export default function RootLayout() {
 
   // Hide splash only after Stack layout; a placeholder render can precede real screen content and expose a grey gap.
   const onNavigatorLayout = useCallback(async () => {
-    await Promise.all([appearanceReady, languageReady])
-    // Let the language switch commit before revealing the first frame.
+    await Promise.all([appearanceReady, languageReady, launchPlaceReady()])
+    // Let the language switch and the reopened screen commit before revealing the first frame.
     await new Promise((resolve) => requestAnimationFrame(resolve))
     // The device store starts once the splash is gone, whether or not hiding it succeeded.
     await SplashScreen.hideAsync().finally(startDeviceStore)
@@ -196,6 +200,7 @@ export default function RootLayout() {
   return (
     <RpcClientProvider>
       <MioQueryProvider>
+        <LaunchPlaceRestore stored={storedLaunchPlace} />
         <View style={styles.root} onLayout={onNavigatorLayout}>
           <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
           <SideRailProvider>
