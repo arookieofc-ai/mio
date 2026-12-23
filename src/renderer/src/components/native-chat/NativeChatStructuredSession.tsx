@@ -89,7 +89,12 @@ export function NativeChatStructuredSession(input: Omit<NativeChatStructuredView
   const { ownerWorktreeId, turnBot, bot: chatBot } = useBotChatOwner(props)
   const slackMirror = useNativeChatSlackMirror(chatBot, props.sessionId)
   const fileLinkContext = useNativeChatFileLinkContext(props.tabId)
-  const provisionalLaunch = useNativeChatProvisionalLaunch(ownerWorktreeId, props.sessionId)
+  const provisionalLaunch = useNativeChatProvisionalLaunch(
+    ownerWorktreeId,
+    props.sessionId,
+    props.target,
+    props.agent
+  )
   const paneKey = chatPaneKey(props.sessionId)
   const queueFollowUps = useAppStore((store) => nativeChatQueueFollowUps(store.settings))
   const composerRef = useRef<NativeChatComposerHandle>(null)

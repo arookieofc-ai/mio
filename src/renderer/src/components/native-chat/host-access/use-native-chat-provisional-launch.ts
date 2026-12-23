@@ -26,6 +26,7 @@ import {
   retryStructuredAgentSessionLaunch
 } from '@/lib/agent-session/launch/structured-agent-session-launch'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type StructuredAgentSessionLaunchView = {
   kind: 'new' | 'resume'
@@ -43,7 +44,9 @@ export type StructuredAgentSessionLaunchView = {
 function useLaunchView(
   sessionId: string,
   worktreeId: string | null | undefined,
-  launching: boolean
+  launching: boolean,
+  target: RuntimeClientTarget,
+  agent: string
 ): StructuredAgentSessionLaunchView | undefined {
   const owner = useMemo(() => {
     let snapshot = getStructuredAgentSessionLaunchSelection(sessionId)
@@ -70,7 +73,7 @@ function useLaunchView(
   const selection = useSyncExternalStore(owner.subscribe, owner.read, () => null)
   const account = useSyncExternalStore(
     useCallback((notify: () => void) => subscribeStructuredAgentLaunchStatus(() => notify()), []),
-    () => getStructuredAgentSessionLaunchAccount(sessionId),
+    () => getStructuredAgentSessionLaunchAccount({ sessionId, target, agent }),
     () => undefined
   )
   const [intent, setIntent] = useState<{
@@ -109,7 +112,9 @@ function useLaunchView(
 
 export function useNativeChatProvisionalLaunch(
   worktreeId: string | null | undefined,
-  sessionId: string
+  sessionId: string,
+  target: RuntimeClientTarget,
+  agent: string
 ) {
   const lifecycle = useStructuredAgentSessionLaunchLifecycle(worktreeId ?? '', sessionId)
   const retainedInput = structuredAgentSessionLaunchHasRetainedInput(worktreeId ?? '', sessionId)
@@ -119,7 +124,13 @@ export function useNativeChatProvisionalLaunch(
     }
   }, [worktreeId, sessionId, retainedInput])
   const failure = useStructuredAgentSessionLaunchFailure(worktreeId ?? '', sessionId)
-  const launch = useLaunchView(sessionId, worktreeId, lifecycle !== null && !retainedInput)
+  const launch = useLaunchView(
+    sessionId,
+    worktreeId,
+    lifecycle !== null && !retainedInput,
+    target,
+    agent
+  )
   const retry = useCallback(() => {
     if (worktreeId) {
       retryStructuredAgentSessionLaunch(worktreeId, sessionId)

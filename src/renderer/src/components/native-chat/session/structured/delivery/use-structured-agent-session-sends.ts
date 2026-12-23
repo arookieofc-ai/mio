@@ -34,6 +34,7 @@ import { getNativeChatAccountSelection } from '../../options/controls/native-cha
 export function useStructuredAgentSessionSends(args: {
   sessionId: string
   target: RuntimeClientTarget
+  agent: string
   fence: number | null
   cursor?: AgentJournalCursor | null
   submissions: readonly AgentJournalSubmission[]
@@ -50,6 +51,7 @@ export function useStructuredAgentSessionSends(args: {
   sendOptions?: () => Readonly<Record<string, string>> | undefined
 }) {
   const {
+    agent,
     cursor,
     fence,
     historyLoaded,
@@ -119,7 +121,7 @@ export function useStructuredAgentSessionSends(args: {
       }
       const delivery = structuredAgentSessionQueueRequest(queue, request?.alternate)
       const captured = sendSelection?.() ?? { options: sendOptions?.() }
-      const account = getNativeChatAccountSelection(sessionId)
+      const account = getNativeChatAccountSelection({ sessionId, target, agent })
       const sent = sendStructuredAgentSessionMessage({
         sessionId,
         target,
@@ -153,6 +155,7 @@ export function useStructuredAgentSessionSends(args: {
         : true
     },
     [
+      agent,
       isWorking,
       queue,
       queuedMessageIds,

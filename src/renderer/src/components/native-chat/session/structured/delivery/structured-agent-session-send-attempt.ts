@@ -115,7 +115,7 @@ export async function attemptStructuredAgentSessionSend(args: {
   }
   let fence: number | null
   let body = entry.body
-  let account = canonicalAgentSessionAccountSelection(entry.account)
+  const account = canonicalAgentSessionAccountSelection(entry.account)
   try {
     if (target.kind === 'environment') {
       await ensureRuntimeEnvironmentCompatible(target.environmentId)
@@ -138,7 +138,7 @@ export async function attemptStructuredAgentSessionSend(args: {
         AGENT_SESSION_SEND_ACCOUNT_SELECTION_RUNTIME_CAPABILITY
       ))
     ) {
-      account = undefined
+      return { kind: 'not-sent', parts: ['notAvailable', ...NOT_SENT] }
     }
   } catch (error) {
     return args.abandoned() ? null : { kind: 'not-sent', parts: notSentParts(error) }

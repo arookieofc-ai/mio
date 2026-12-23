@@ -82,24 +82,25 @@ export function useNativeChatAccountPicker(args: {
   ).accounts
   const storedSelection = useSyncExternalStore(
     useCallback(
-      (listener) => subscribeToNativeChatAccountSelection(sessionId, listener),
-      [sessionId]
+      (listener) => subscribeToNativeChatAccountSelection({ sessionId, target, agent }, listener),
+      [agent, sessionId, target]
     ),
-    () => getNativeChatAccountSelection(sessionId),
+    () => (supported ? getNativeChatAccountSelection({ sessionId, target, agent }) : undefined),
     () => undefined
   )
   const selection =
     creating && launch !== undefined
-      ? (getStructuredAgentSessionLaunchAccount(sessionId) ?? storedSelection)
+      ? (getStructuredAgentSessionLaunchAccount({ sessionId, target, agent }) ?? storedSelection)
       : storedSelection
   const setSelection = useCallback(
     (next: AgentSessionAccountSelection | undefined) => {
-      setNativeChatAccountSelection(sessionId, next)
-      if (creating && launch !== undefined) {
-        setStructuredAgentSessionLaunchAccount(sessionId, next)
+      const scope = { sessionId, target, agent }
+      if (creating && launch && !setStructuredAgentSessionLaunchAccount(scope, next)) {
+        return
       }
+      setNativeChatAccountSelection(scope, next)
     },
-    [creating, launch, sessionId]
+    [agent, creating, launch, sessionId, target]
   )
   const hostDefaultLabel = t('components.native-chat.composer.accountHostDefault', 'Host default')
   const systemDefaultLabel = t('accounts.claude.systemDefault', 'System default')

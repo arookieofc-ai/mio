@@ -188,6 +188,13 @@ export async function launchStructuredAgentSession(
       // Unknown capability stays on the compatible create path.
     }
     if (!intent.createPrepared) {
+      if (intent.account !== undefined && (!supported || !intent.createAccountSupport)) {
+        abandonStructuredAgentSessionLaunchIntent(intent)
+        throw new StructuredAgentSessionCreateRefusalError(
+          'structured_agent_session_unsupported',
+          'structured_agent_session_unsupported'
+        )
+      }
       intent.createMessageSupport = supported
       intent.prepareCreate?.(takesExplicitOptions)
       intent.createPrepared = true

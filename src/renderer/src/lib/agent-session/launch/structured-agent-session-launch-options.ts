@@ -33,11 +33,6 @@ import type {
 import type { StructuredAgentLaunchReceipt } from './structured-agent-session-launch-recovery'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { StructuredAgentSessionLaunchIntent } from './structured-agent-session-launch-intent'
-import {
-  canonicalAgentSessionAccountSelection,
-  type AgentSessionAccountSelection
-} from '../../../../../shared/agent-session/options/protocol/agent-session-execution-options'
-import { publishStructuredLaunchChange } from './structured-agent-session-launch-state-store'
 
 /** The options a launch starts with, replaced whole so readers can compare by identity. */
 export type StructuredLaunchSelection = {
@@ -283,32 +278,8 @@ export function getStructuredAgentSessionLaunchSelection(
   return getStructuredLaunchStateBySessionId(sessionId)?.selection ?? null
 }
 
-/** The account a composer shows before create, and which create will carry when the host takes it. */
-export function getStructuredAgentSessionLaunchAccount(
-  sessionId: string
-): AgentSessionAccountSelection | undefined {
-  return getStructuredLaunchStateBySessionId(sessionId)?.intent.account
-}
-
-/** Picks before create apply to the pending create; later picks reach sends by their own capture. */
-export function setStructuredAgentSessionLaunchAccount(
-  sessionId: string,
-  raw: AgentSessionAccountSelection | undefined
-): boolean {
-  const selection = canonicalAgentSessionAccountSelection(raw)
-  const state = getStructuredLaunchStateBySessionId(sessionId)
-  if (!state || state.cancelled || state.intent.params.forkFrom || state.intent.createPrepared) {
-    return false
-  }
-  const current = state.intent.account
-  if (current?.accountId === selection?.accountId) {
-    return true
-  }
-  if (selection === undefined) {
-    delete state.intent.account
-  } else {
-    state.intent.account = selection
-  }
-  publishStructuredLaunchChange(sessionId)
-  return true
-}
+export {
+  getStructuredAgentSessionLaunchAccount,
+  setStructuredAgentSessionLaunchAccount,
+  type StructuredAgentSessionLaunchAccountScope
+} from './structured-agent-session-launch-account'
