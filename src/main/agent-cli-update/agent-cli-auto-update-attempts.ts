@@ -11,7 +11,7 @@ import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-vers
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
-import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFileAsync } from '../../shared/secure-storage/secure-file-async-write'
 import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 
 const MAX_INSTALLS = 64
@@ -105,7 +105,8 @@ export function canRecordAgentCliAttempt(
 export function recordAgentCliAutoUpdateAttempt(
   install: Install,
   attempt: Attempt,
-  retryAt?: number
+  retryAt?: number,
+  admission?: { shouldPublish?: () => boolean; signal?: AbortSignal }
 ): Promise<boolean> {
   const file = ledgerPath(install.root)
   const key = installKey(install)
@@ -120,7 +121,7 @@ export function recordAgentCliAutoUpdateAttempt(
       return false
     }
     ledger[key] = next
-    return writeDurableSecureJsonFile(file, ledger)
+    return writeDurableSecureJsonFileAsync(file, ledger, admission)
   })
 }
 
@@ -146,7 +147,7 @@ export function releaseAgentCliReservation(
     } else {
       delete ledger[key]
     }
-    if (!(await writeDurableSecureJsonFile(file, ledger))) {
+    if (!(await writeDurableSecureJsonFileAsync(file, ledger))) {
       throw new Error('Could not release CLI update reservation')
     }
   })
@@ -167,7 +168,7 @@ export function reconcileAgentCliAutoUpdateAttempts(history?: ReceiptHistory): P
     for (const entry of pending) {
       entry.outcome = 'failed'
     }
-    if (!(await writeDurableSecureJsonFile(file, ledger))) {
+    if (!(await writeDurableSecureJsonFileAsync(file, ledger))) {
       throw new Error('Could not reconcile interrupted CLI updates')
     }
   })
@@ -249,7 +250,7 @@ async function reconcileReceipts(ledger: Record<string, Attempt>, history?: Rece
   for (const row of pending) {
     row.outcome = settle(row, ledger).outcome
   }
-  if (pending.length && !(await writeDurableSecureJsonFile(file, rows))) {
+  if (pending.length && !(await writeDurableSecureJsonFileAsync(file, rows))) {
     throw new Error('Could not reconcile CLI receipts')
   }
   await history?.recover(rows)
@@ -308,7 +309,7 @@ export function saveReceipt(
     if (detail !== 'remove') {
       retained.push(row)
     }
-    if (!(await writeDurableSecureJsonFile(file, retained))) {
+    if (!(await writeDurableSecureJsonFileAsync(file, retained))) {
       throw new Error('Could not persist CLI receipt')
     }
     await history?.publish(

@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFileAsync } from '../../shared/secure-storage/secure-file-async-write'
 import { getProfileUserDataPath } from '../mio-profiles/profile-storage-paths'
 import type { Receipt } from './agent-cli-auto-update-attempts'
 
@@ -34,6 +34,7 @@ export class ReceiptHistory {
   readonly root = getProfileUserDataPath()
   private readonly path = join(this.root, 'agent-cli-auto-update-details.json')
   private details = new Map<string, Detail>()
+  private detailsWrites = Promise.resolve()
   snapshot?: ReturnType<typeof project>
   read = () => this.snapshot ?? Promise.reject(new Error('CLI receipts unavailable'))
   current = () => this.root === getProfileUserDataPath()
@@ -80,11 +81,15 @@ export class ReceiptHistory {
     this.details = new Map([...this.details].filter(([id]) => ids.has(id)))
     this.snapshot = project(rows, this.details)
     if (completed || size !== this.details.size) {
-      try {
-        writeDurableSecureJsonFile(this.path, [...this.details])
-      } catch {
-        // These optional display details never determine whether a retry is safe.
-      }
+      const details = [...this.details]
+      // Display details never decide whether a retry is safe.
+      this.detailsWrites = this.detailsWrites
+        .then(() => writeDurableSecureJsonFileAsync(this.path, details))
+        .then(
+          () => undefined,
+          () => undefined
+        )
+      await this.detailsWrites
     }
   }
 }

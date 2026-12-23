@@ -167,7 +167,10 @@ export function createAgentCliAutoUpdate(
           ) {
             return false
           }
-          reserved = await recordAgentCliAutoUpdateAttempt(install, attempt)
+          reserved = await recordAgentCliAutoUpdateAttempt(install, attempt, undefined, {
+            shouldPublish: valid,
+            signal
+          })
           return reserved && valid()
         },
         onStart: () => {

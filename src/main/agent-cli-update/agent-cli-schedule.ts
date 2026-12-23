@@ -71,7 +71,10 @@ export function createAgentCliSchedule(
         }
       }
     }
-    timer = setTimeout(tick, (hourly ? 3600000 : 15000) + Math.random() * 30000).unref()
+    timer = setTimeout(
+      () => void tick(),
+      (hourly ? 3600000 : 15000) + Math.random() * 30000
+    ).unref()
   }
 
   return {
