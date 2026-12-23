@@ -15,7 +15,11 @@ import {
 } from '../../ssh/remote-exec/remote-exec-command'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
 import type { MiodHostTransport } from './miod-host-transport'
-import { joinRemotePath, type RemoteHostPlatform } from '../../ssh/remote-host/ssh-remote-platform'
+import {
+  joinRemotePath,
+  remoteDirname,
+  type RemoteHostPlatform
+} from '../../ssh/remote-host/ssh-remote-platform'
 import { MIOD_INSTALL_MODEL } from './remote-install-model'
 import { acquireInstallLock, type InstallLockWait } from './remote-install-lock'
 import {
@@ -35,6 +39,12 @@ import {
   finalizeInstall,
   isRemoteInstallComplete
 } from './remote-versioned-install'
+import {
+  listNewestOtherSlotStatement,
+  mayReuseInstalledMiodSlot,
+  parseNewestOtherSlot,
+  uploadReusingInstalledSlot
+} from './miod-remote-unchanged-files'
 
 export async function installMiodBundle(
   options: {
@@ -121,11 +131,20 @@ export async function installMiodBundle(
   let releaseGate: string | undefined
   let holderLost: AbortSignal | undefined
   let takenOver = false
+  // WSL payloads never cross a network, and macOS/Windows hosts keep the plain upload.
+  const mayReuse = mayReuseInstalledMiodSlot(options.host, options.localWslHost)
   try {
     const held = await holdInstallLock(options, remoteDir, owner)
     if (held) {
       ;({ holder, conn, signal, releaseGate, holderLost } = held)
     }
+    // The listing only costs a round trip on hosts that may reuse; a host with no other slot answers empty.
+    const prepared = mayReuse
+      ? await execCommand(conn, listNewestOtherSlotStatement(remoteDir), {
+          wrapCommand: options.host.commandDialect !== 'powershell',
+          signal
+        })
+      : ''
     // A sibling may have completed deployment while this client waited for the lock.
     if (
       await isRemoteInstallComplete(conn, MIOD_INSTALL_MODEL, remoteDir, options.host, {
@@ -134,9 +153,24 @@ export async function installMiodBundle(
     ) {
       return 'reused'
     }
-    await uploadRemoteInstallDirectory(conn, options.localMiodDir, remoteDir, options.host, {
-      signal
-    })
+    const upload = (localDir: string): Promise<void> =>
+      uploadRemoteInstallDirectory(conn, localDir, remoteDir, options.host, { signal })
+    const installedSlot = parseNewestOtherSlot(prepared)
+    await (installedSlot
+      ? uploadReusingInstalledSlot({
+          conn,
+          localDir: options.localMiodDir,
+          slot: installedSlot,
+          slotDir: joinRemotePath(
+            options.host,
+            remoteDirname(remoteDir, options.host),
+            installedSlot.name
+          ),
+          stageDir: remoteDir,
+          upload,
+          signal
+        })
+      : upload(options.localMiodDir))
     if (options.host.os !== 'win32') {
       await execCommand(
         conn,
