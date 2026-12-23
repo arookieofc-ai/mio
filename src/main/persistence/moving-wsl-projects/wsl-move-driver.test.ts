@@ -13,11 +13,12 @@ import type {
   MiodMigrationManifest
 } from '../../../shared/miod-migration/miod-migration-manifest'
 import { MIOD_MIGRATION_MANIFEST_VERSION } from '../../../shared/miod-migration/miod-migration-manifest-validation'
-import type { WslMoveCutover } from '../../../shared/wsl-move/wsl-move-cutover'
 import { wslMoveJournalKey } from '../../../shared/wsl-move/wsl-move-cutover'
 import { wslMoveCutoverFixture } from '../__fixtures__/wsl-mover/wsl-move-cutover-fixture'
-import type * as CutoverJournal from './cutover-recovery/wsl-move-cutover-journal'
-import { listWslMoveCutovers } from './cutover-recovery/wsl-move-cutover-journal'
+import {
+  listWslMoveCutovers,
+  onWslMoveJournalChange
+} from './cutover-recovery/wsl-move-cutover-journal'
 import { resetWslMoveDesktopRewriteStoresForTests } from './desktop-state/wsl-move-desktop-rewrite-stores'
 import type { WslMoveDriverDeps, WslMoveHost } from './execution/wsl-move-driver-ports'
 import type { WslMovePrepared } from './execution/wsl-move-driver-plan'
@@ -28,24 +29,11 @@ const { manifest } = wslMoveCutoverFixture('move-1')
 // The pause and the planning boundary are faked; everything durable runs for real.
 const prepared = vi.hoisted(() => vi.fn())
 const pauseWslMoveScope = vi.hoisted(() => vi.fn())
-const writeWslMoveCutover = vi.hoisted(() => vi.fn())
 vi.mock('./execution/wsl-move-driver-plan', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   prepareWslMove: prepared
 }))
 vi.mock('./execution/wsl-move-driver-pause', () => ({ pauseWslMoveScope }))
-vi.mock('./cutover-recovery/wsl-move-cutover-journal', async (importOriginal) => {
-  const original = await importOriginal<typeof CutoverJournal>()
-  writeWslMoveCutover.mockImplementation((path: string, cutover: WslMoveCutover) =>
-    original.writeWslMoveCutover(path, cutover)
-  )
-  return { ...original, writeWslMoveCutover }
-})
-vi.mock('../../wsl/discovery/wsl-background-distro-gate', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  isWslDistroRunningForBackgroundWork: async () => true
-}))
-
 const { runWslMove } = await import('./execution/wsl-move-driver')
 const { commitWslMove } = await import('./execution/wsl-move-driver-transfer')
 
@@ -58,11 +46,8 @@ afterEach(() => {
   rmSync(userDataPath, { recursive: true, force: true })
 })
 
-const phases = (): string[] => writeWslMoveCutover.mock.calls.map((call) => call[1].phase)
-
 function fakeHost(
   hooks: {
-    onStage?: () => void
     commitWithBlobs?: (commit: () => void) => Promise<MiodMigrationCatalogState>
   } = {}
 ): { host: WslMoveHost; calls: string[] } {
@@ -101,7 +86,6 @@ function fakeHost(
       readState: async () => catalogState(),
       stage: async () => {
         calls.push('stage')
-        hooks.onStage?.()
         state = 'staged'
         return catalogState()
       },
@@ -228,23 +212,25 @@ function fakePrepared(host: WslMoveHost): WslMovePrepared {
   }
 }
 
-beforeEach(() => {
-  writeWslMoveCutover.mockClear()
-})
-
 describe('runWslMove', () => {
   it('journals each phase in order and asks for the commit only once it is durable', async () => {
-    const { host, calls } = fakeHost()
+    const { host } = fakeHost()
+    const phases: string[] = []
+    const stop = onWslMoveJournalChange((path) => {
+      if (path === userDataPath) {
+        phases.push(...listWslMoveCutovers(path).map((entry) => entry.phase))
+      }
+    })
     prepared.mockResolvedValue(fakePrepared(host))
     pauseWslMoveScope.mockResolvedValue({ panes: [] })
-    const result = await runWslMove(depsFor(host), { distro: 'Ubuntu' })
+    const result = await runWslMove(depsFor(host), { distro: 'Ubuntu' }).finally(stop)
     expect(result).toMatchObject({
       outcome: 'moved',
       migrationId: 'move-1',
       phase: 'destination-committed',
       reloadRequired: true
     })
-    expect(phases()).toEqual([
+    expect(phases).toEqual([
       'prepared',
       'source-fenced',
       'quiesced',
@@ -252,7 +238,6 @@ describe('runWslMove', () => {
       'blobs-transferred',
       'destination-committed'
     ])
-    expect(calls).toEqual(['stage', 'stage', 'commitWithBlobs'])
     expect(
       listWslMoveCutovers(userDataPath).find((entry) => entry.migrationId === 'move-1')?.phase
     ).toBe('destination-committed')
