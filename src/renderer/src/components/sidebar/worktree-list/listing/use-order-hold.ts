@@ -144,9 +144,6 @@ export function useOrderHeldWhileEngaged(
 ): string[] {
   const engaged = useListEngaged(list)
   const [shown, setShown] = useState({ ids, sortBy })
-  if (!holdsInThisBuild(list)) {
-    return ids
-  }
   // Only Recent and Smart move on their own; a mode switch applies at once, like adds and removals.
   const holds = engaged && (sortBy === 'recent' || sortBy === 'smart')
   // Reuse an equal order: the render-time setState below would loop on a fresh array each render.
