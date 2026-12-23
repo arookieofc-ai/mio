@@ -8,6 +8,8 @@ function fixture(provider: 'claude' | 'codex', editing: boolean) {
       <div style={{ height: 680 }}>
         <ApiProviderDialog
           provider={provider}
+          target={{ kind: 'local' }}
+          runtime={{ runtime: 'host', label: 'Local' }}
           account={
             editing
               ? {

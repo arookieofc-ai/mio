@@ -6,6 +6,7 @@ import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesyste
 import { isPathInsideOrEqual } from '../../../shared/file-access/cross-platform-path'
 import {
   ApiProvider,
+  ProviderModelRequest,
   OpenCodeProviderReadParams,
   OpenCodeProviderSaveParams
 } from '../../../shared/rpc-contract/accounts/opencode-provider-params'
@@ -14,6 +15,7 @@ import { wslClaudeProfile } from '../../claude-accounts/profiles/wsl/claude-prof
 import { MANAGED_HOME_MARKER } from '../../codex-accounts/managed-homes/host-codex-managed-home-ownership'
 import { readPrivateProviderFile } from '../../credentials/private-provider-file'
 import { assertApiProviderReady, getApiProvider, writeApiProvider } from './native-api-provider'
+import { requestProviderModels } from './provider-model-request'
 
 async function assertGuestHome(
   provider: ApiProvider,
@@ -53,6 +55,14 @@ async function assertGuestHome(
 
 async function main(): Promise<void> {
   const [operation, name, distro, id, home] = process.argv.slice(2)
+  if (operation === 'models') {
+    if (!distro || process.env.WSL_DISTRO_NAME?.toLowerCase() !== distro.toLowerCase()) {
+      throw new Error('Wrong WSL model request target.')
+    }
+    const request = ProviderModelRequest.parse(await json(process.stdin))
+    process.stdout.write(JSON.stringify(await requestProviderModels(request, fetch)))
+    return
+  }
   const provider = ApiProvider.parse(name)
   const { accountId } = OpenCodeProviderReadParams.parse({ accountId: id })
   await assertGuestHome(provider, distro, accountId, home)

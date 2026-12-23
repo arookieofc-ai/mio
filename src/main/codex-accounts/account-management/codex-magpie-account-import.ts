@@ -83,7 +83,10 @@ function normalizeImportTarget(
     : { runtime: 'host', wslDistro: null }
 }
 
-function accountMatchesTarget(account: ExistingAccount, target?: CodexAccountAddTarget): boolean {
+export function accountMatchesTarget(
+  account: ExistingAccount,
+  target?: CodexAccountAddTarget
+): boolean {
   const expected = normalizeImportTarget(target)
   if ((account.managedHomeRuntime ?? 'host') !== expected.runtime) {
     return false
@@ -94,7 +97,7 @@ function accountMatchesTarget(account: ExistingAccount, target?: CodexAccountAdd
   )
 }
 
-function sameMagpieAccount(
+export function sameMagpieAccount(
   account: ExistingAccount,
   candidate: MagpieCodexAccountCandidate
 ): boolean {

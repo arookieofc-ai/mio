@@ -7,25 +7,26 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import type { MagpieAccountImportParams } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import type {
   MagpieAccountImportItem,
-  MagpieAccountImportResult
+  MagpieAccountImportResult,
+  MagpieSelection
 } from '../../../../../shared/rpc-contract/accounts/magpie-account-import'
 import type { MagpieApiProviderImportResult } from '../../../../../shared/rpc-contract/accounts/magpie-api-import'
 
-export type ImportStage = 'login' | 'claude' | 'codex'
+import type { AccountTab } from './account-services'
 
+type ImportStage = 'profiles' | 'claude' | 'codex'
+export type ImportRow = MagpieAccountImportItem & { stage: ImportStage }
 export type MagpieImportReport = {
-  logins: MagpieAccountImportItem[]
-  api: MagpieAccountImportItem[]
-  unclassified: MagpieAccountImportItem[]
-  ignored: number
+  items: ImportRow[]
   failedStages: ImportStage[]
 }
 
 export async function importMagpieAccounts(
   owner: RuntimeClientTarget,
   runtime: LocalAccountRuntime,
+  category: AccountTab,
   isCurrent: () => boolean,
-  onStage: (stage: ImportStage) => void
+  selected?: ImportRow[]
 ): Promise<MagpieImportReport> {
   const target: MagpieAccountImportParams['target'] =
     runtime.runtime === 'wsl'
@@ -39,72 +40,61 @@ export async function importMagpieAccounts(
       }
     }
   }
-  const report: MagpieImportReport = {
-    logins: [],
-    api: [],
-    unclassified: [],
-    ignored: 0,
-    failedStages: []
-  }
-  onStage('login')
-  try {
-    const { items } = await callRuntimeRpc<MagpieAccountImportResult>(
-      owner,
-      'accounts.magpieAccountImport',
-      { target },
-      options
-    )
-    for (const item of items) {
-      if (item.status === 'ignored') {
-        report.ignored++
-      } else if (item.kind === 'plugin-key') {
-        report.api.push(item)
-      } else if (item.kind === 'login') {
-        report.logins.push(item)
-      } else {
-        report.unclassified.push(item)
-      }
-    }
-  } catch {
-    report.failedStages.push('login')
-  }
-
-  // Both APIs read the same providers file. A Claude-only provider is not an ignored Codex account.
-  const matchedSources = new Set<string>()
-  let sourceCount = 0
-  for (const provider of ['claude', 'codex'] as const) {
+  const report: MagpieImportReport = { items: [], failedStages: [] }
+  const stages: ImportStage[] = category === 'api' ? ['profiles', 'codex', 'claude'] : ['profiles']
+  for (const stage of stages) {
     if (!isCurrent()) {
-      return report
+      break
     }
-    onStage(provider)
+    const ids = selected?.filter((row) => row.stage === stage).map((row) => row.id)
+    if (ids && !ids.length) {
+      continue
+    }
+    const selection: MagpieSelection = ids ? { mode: 'import', ids } : { mode: 'preview' }
     try {
-      const result = await callRuntimeRpc<MagpieApiProviderImportResult>(
-        owner,
-        'accounts.magpieApiProviderImport',
-        { provider, target },
-        options
-      )
-      if (result.provider !== provider) {
-        throw new Error('Unexpected Magpie provider.')
+      if (stage === 'profiles') {
+        const result = await callRuntimeRpc<MagpieAccountImportResult>(
+          owner,
+          'accounts.magpieAccountImport',
+          { target, review: { category, selection } },
+          options
+        )
+        for (const item of result.items) {
+          if (
+            item.status !== 'ignored' &&
+            (item.kind === 'plugin-key' ? 'api' : 'login') === category
+          ) {
+            report.items.push({ ...item, stage })
+          }
+        }
+      } else {
+        const result = await callRuntimeRpc<MagpieApiProviderImportResult>(
+          owner,
+          'accounts.magpieApiProviderImport',
+          { provider: stage, target, selection },
+          options
+        )
+        if (result.provider !== stage) {
+          throw new Error('Unexpected Magpie provider.')
+        }
+        for (const { id, label, status } of result.items) {
+          report.items.push({
+            stage,
+            id,
+            label,
+            agent: stage,
+            destination: stage,
+            status,
+            needsSignIn: false
+          })
+        }
       }
-      sourceCount = Math.max(sourceCount, result.items.length + result.ignored)
-      for (const item of result.items) {
-        matchedSources.add(item.id.replace(/^(claude|codex):/, ''))
-        report.api.push({
-          id: item.id,
-          label: item.label,
-          agent: provider,
-          destination: provider,
-          status: item.status,
-          needsSignIn: false
-        })
+      if (ids?.some((id) => !report.items.some((row) => row.stage === stage && row.id === id))) {
+        report.failedStages.push(stage)
       }
     } catch {
-      report.failedStages.push(provider)
+      report.failedStages.push(stage)
     }
-  }
-  if (!report.failedStages.some((stage) => stage !== 'login')) {
-    report.ignored += Math.max(0, sourceCount - matchedSources.size)
   }
   return report
 }

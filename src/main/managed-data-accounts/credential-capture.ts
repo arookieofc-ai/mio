@@ -29,7 +29,7 @@ async function requireRegularFile(path: string): Promise<void> {
   }
 }
 
-function auditOpenCodeCredentials(database: SyncDatabase): string[] {
+function auditOpenCodeCredentials(database: SyncDatabase) {
   database.pragma('query_only = ON')
   const sessionTables = ['session', 'session_v2'].filter((name) => tableExists(database, name))
   if (sessionTables.length === 0) {
@@ -65,7 +65,8 @@ function auditOpenCodeCredentials(database: SyncDatabase): string[] {
   if (rows.length === 0 || rows.length > 64) {
     throw new Error('OpenCode login did not save a supported credential.')
   }
-  return rows.map((row) => {
+  let hasLogin = false
+  const integrations = rows.map((row) => {
     if (typeof row.integration_id !== 'string' || typeof row.value !== 'string') {
       throw new Error('Unsupported OpenCode credential database.')
     }
@@ -75,18 +76,23 @@ function auditOpenCodeCredentials(database: SyncDatabase): string[] {
     } catch {
       throw new Error('Unsupported OpenCode credential format.')
     }
-    if (!credential.safeParse(value).success) {
+    const parsed = credential.safeParse(value)
+    if (!parsed.success) {
       throw new Error('Unsupported OpenCode credential format.')
+    }
+    if (parsed.data.type === 'oauth' || parsed.data.type === 'wellknown') {
+      hasLogin = true
     }
     return row.integration_id
   })
+  return { integrations, credentialKind: hasLogin ? ('oauth' as const) : ('api' as const) }
 }
 
 export async function captureDataAccountCredentials(
   provider: ManagedDataAccountProvider,
   sourceDataHome: string,
   destinationDataHome: string
-): Promise<string[]> {
+) {
   if (provider === 'devin') {
     const source = join(sourceDataHome, 'devin', 'credentials.toml')
     await requireRegularFile(source)
@@ -103,7 +109,7 @@ export async function captureDataAccountCredentials(
     if (!writeSecureFile(join(destinationDataHome, 'devin', 'credentials.toml'), content)) {
       throw new Error('Could not restrict Devin credential file permissions.')
     }
-    return ['devin']
+    return { integrations: ['devin'], credentialKind: 'session' as const }
   }
 
   const databasePath = join(sourceDataHome, 'opencode', 'opencode.db')

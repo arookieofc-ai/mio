@@ -162,13 +162,16 @@ async function publishStaged(staged: string, target: string): Promise<boolean> {
     await rm(staged, { force: true })
     return true
   } catch (error) {
+    // Windows file IDs can exceed Number's safe range. Only undo our own hard link.
     const [stagedEntry, targetEntry] = await Promise.all([
-      lstatIfPresent(staged),
-      lstatIfPresent(target)
+      lstat(staged, { bigint: true }).catch(() => null),
+      lstat(target, { bigint: true }).catch(() => null)
     ])
     if (
       stagedEntry &&
       targetEntry &&
+      stagedEntry.nlink > 1n &&
+      targetEntry.nlink > 1n &&
       stagedEntry.dev === targetEntry.dev &&
       stagedEntry.ino === targetEntry.ino
     ) {

@@ -183,6 +183,7 @@ export function useSettingsStoreModel() {
   const {
     settingsHostChoice,
     setSettingsHostChoice,
+    accountNavigation,
     nativeAccounts,
     releaseNativeAccounts,
     consumeSettingsNavigation
@@ -294,6 +295,7 @@ export function useSettingsStoreModel() {
     optInOnlyExperimentRows,
     runtimeEnvironments,
     settingsHostScope,
+    accountNavigation,
     nativeAccounts,
     releaseNativeAccounts,
     consumeSettingsNavigation,

@@ -6,11 +6,13 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 export function useSettingsHostNavigation(target: SettingsNavigationTarget | null) {
   const [visit, setVisit] = useState<{
     choice: RuntimeClientTarget | null
+    accountNavigation?: SettingsNavigationTarget
     nativeAccounts: boolean
   }>({ choice: null, nativeAccounts: false })
   const consumeSettingsNavigation = useCallback((next: SettingsNavigationTarget) => {
     setVisit((previous) => ({
       choice: next.hostScope ?? previous.choice,
+      accountNavigation: next.pane === 'accounts' ? next : undefined,
       nativeAccounts: next.pane === 'accounts' && next.intent === 'native-accounts'
     }))
   }, [])
@@ -24,6 +26,7 @@ export function useSettingsHostNavigation(target: SettingsNavigationTarget | nul
   // Pending navigation owns the first frame, before its effect clears the target.
   return {
     settingsHostChoice: target?.hostScope ?? visit.choice,
+    accountNavigation: target?.pane === 'accounts' ? target : visit.accountNavigation,
     nativeAccounts: target
       ? target.pane === 'accounts' && target.intent === 'native-accounts'
       : visit.nativeAccounts,

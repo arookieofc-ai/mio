@@ -6,7 +6,7 @@ import type {
 export type MagpieApiImportItem = {
   id: string
   label: string
-  status: 'imported' | 'skipped' | 'failed'
+  status: 'available' | 'imported' | 'skipped' | 'failed'
   reason?: string
 }
 
