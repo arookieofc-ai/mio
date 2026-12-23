@@ -180,18 +180,12 @@ describe('the WSL move quiesce state machine', () => {
   })
 
   it('serializes concurrent quiesces of one distro and rejects a later phase', async () => {
-    let release: () => void = () => {}
-    const { deps } = fakeDeps({
-      gateInputs: () =>
-        new Promise<WslMoveGateInputs>((resolvePromise) => {
-          release = () =>
-            resolvePromise({ panes: [], runningAutomationRunIds: [], activeDispatchIds: [] })
-        })
-    })
+    const gate = Promise.withResolvers<WslMoveGateInputs>()
+    const { deps } = fakeDeps({ gateInputs: () => gate.promise })
     const first = quiesceWslMove(wslMoveCutoverFixture('move-1'), SCOPE, deps)
     const second = await quiesceWslMove(wslMoveCutoverFixture('move-2'), SCOPE, deps)
     expect(second).toMatchObject({ outcome: 'refused', reason: 'quiesce-in-progress' })
-    release()
+    gate.resolve({ panes: [], runningAutomationRunIds: [], activeDispatchIds: [] })
     expect((await first).outcome).toBe('quiesced')
     await expect(
       quiesceWslMove(wslMoveCutoverFixture('move-3', 'quiesced'), SCOPE, deps)
