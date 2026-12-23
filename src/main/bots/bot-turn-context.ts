@@ -22,11 +22,17 @@ import {
 } from './bot-turn-linked-skills'
 import type { BotTurnContext, BotFirstRun, Held } from './bot-turn-context-types'
 import type { StructuredAgentSessionTurnContextPlan as TurnPlan } from '../native-chat/agent-session-wire/structured-agent-session-turn-context'
-import { botLaunchedInstructions, withBotRulesUpdate } from './bot-turn-rules-update'
+import {
+  botLaunchedInstructions,
+  resolvedBotTurnRules,
+  withBotRulesUpdate
+} from './bot-turn-rules-update'
 import { type BotTurnGiven as Given, launchedBotTurnGiven } from './bot-turn-given'
 import { NO_BOT_CHAT_JOURNAL } from './bot-turn-rows'
 import { botContextNoteBody, type BotContextChange } from '../../shared/bots/bot-context-note'
-import { readBotHomeFiles } from './bot-preamble'
+import type { BotAgent } from '../../shared/bot-types'
+import type { ChatAppSource } from '../../shared/connectors/chat-app-registry'
+import { readBotHomeFiles, type BotRulesOwner } from './bot-preamble'
 import type { BotHomeFilesystem } from './bot-home'
 import { type BotMemoryRecord, createBotMemoryRecord } from './bot-memory-record'
 import { createBotTurnEndHandler } from './bot-turn-end'
@@ -64,7 +70,9 @@ export function createBotTurnContext(
    *  In progress items nothing runs for, each said once until it changes. */
   unansweredQuestionNote: BotTurnNoteRead = async () => null,
   /** Current metadata, so a rename also reaches an already-running chat. */
-  currentBotName: (botId: string) => string | null = () => null
+  currentBot: (botId: string) => BotRulesOwner | null = () => null,
+  /** The bot's connected chat apps now, so a resumed turn hears of one connected since launch. */
+  currentBotChatApps?: (botId: string, agent: BotAgent) => readonly ChatAppSource[] | null
 ): BotTurnContext {
   const readTopics = (folder: string): Promise<BotMemoryTopics> => readBotMemoryTopics(fs, folder)
   // Per session, in memory: after a host restart, `launched` says what the relaunched agent read.
@@ -84,10 +92,18 @@ export function createBotTurnContext(
     return given.get(sessionId) ?? entry
   }
   /** Mio's Tools and Rules, under the bot's current name, go first, where they outrank memory. */
-  const withMioRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) => {
-    const known = { ...entry.mioRules, name: currentBotName(entry.botId) ?? entry.mioRules.name }
-    return withBotRulesUpdate(known, held, plan, (mioRules) => update(sessionId, { mioRules }))
-  }
+  const withMioRules = (sessionId: string, entry: Given, held: Held, plan: TurnPlan | null) =>
+    withBotRulesUpdate(
+      resolvedBotTurnRules(
+        entry.mioRules,
+        entry.botId,
+        currentBot(entry.botId),
+        currentBotChatApps
+      ),
+      held,
+      plan,
+      (mioRules) => update(sessionId, { mioRules })
+    )
   const turnEnded = createBotTurnEndHandler({
     fs,
     firstRun,

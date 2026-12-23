@@ -11,6 +11,7 @@ import {
   type ConnectorBotPostAnswer,
   type ConnectorTurnFor
 } from '../../shared/connectors/connector-cloud-contract'
+import { cloudConversation } from '../../shared/connectors/connector-cloud-schemas'
 import { botTurnFor } from './bot-turn-for'
 import { capAnswer } from '../connector-cloud/connector-snapshot'
 import type { ConnectorResult } from '../connector-cloud/connector-cloud-request'
@@ -304,11 +305,14 @@ export function runtimeBotRunResults(runtime: MioRuntimeService): BotRunResults 
               noteId,
               { kind: 'status', text }
             ),
-          replyInThread: (conversation, replyId, text, turnFor) =>
-            runtime
-              .getConnectorCloud()
-              ?.reply({ replyId, conversation, turnId: Date.now(), text, turnFor }) ?? null,
-          // The host delivers the run's own result: no request to verify.
+          replyInThread: (conversation, replyId, text, turnFor) => {
+            const target = cloudConversation(conversation)
+            const cloud = runtime.getConnectorCloud()
+            if (!target || !cloud) {
+              return null
+            }
+            return cloud.reply({ replyId, conversation: target, turnId: Date.now(), text, turnFor })
+          },
           turnForOf: (sessionId) => botTurnFor(runtime, sessionId, 'host'),
           sessionProvider: (id) =>
             getStructuredAgentSessionHost()?.deps.store.getConversation(id)?.provider,

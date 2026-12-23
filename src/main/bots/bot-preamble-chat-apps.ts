@@ -1,20 +1,6 @@
 // Per-bot chat app tool lines rendered outside the shared bot-preamble rules cache.
 import { CHAT_APPS, type ChatAppSource } from '../../shared/connectors/chat-app-registry'
 
-const LEAVE_APPS: Partial<Record<ChatAppSource, string>> = {
-  slack: 'Slack',
-  lark: 'Lark',
-  telegram: 'Telegram',
-  discord: 'Discord'
-}
-
-function leaveThreadAppsPhrase(chatApps: readonly ChatAppSource[]): string | null {
-  const labels = [...new Set(chatApps.flatMap((s) => (LEAVE_APPS[s] ? [LEAVE_APPS[s]] : [])))]
-  return labels.length < 2
-    ? (labels[0] ?? null)
-    : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`
-}
-
 // Agents know Slack's tags already; these read like them, and the ids come beside each name.
 const TAG_LINES: Partial<Record<ChatAppSource, string>> = {
   discord:
@@ -64,63 +50,4 @@ export function buildNonSlackChatAppLines(
     )
   }
   return lines
-}
-
-export function renderBotBlockWithChatApps(
-  sections: Readonly<{ delegation: string; rules: string; guides: string; block: string }>,
-  chatApps: readonly ChatAppSource[] | undefined,
-  options: Readonly<{
-    cliAlias: string
-    hasWakeConnection: boolean
-    wokenLine: string
-    workLine: string
-    slackLine: string
-    afterSlackLines: readonly string[]
-    slackLeaveThreadRule: string
-    slackGuideLine: string
-  }>
-): string {
-  if (!chatApps) {
-    return sections.block
-  }
-  const hasSlack = chatApps.includes('slack')
-  const leaveApps = leaveThreadAppsPhrase(chatApps)
-  const extraLines = buildNonSlackChatAppLines('mio', chatApps)
-  if (hasSlack && extraLines.length === 0 && leaveApps === 'Slack') {
-    return sections.block
-  }
-  const identityLines = [
-    ...(options.hasWakeConnection ? [options.wokenLine] : []),
-    options.workLine,
-    ...(hasSlack ? [options.slackLine] : []),
-    ...extraLines,
-    ...options.afterSlackLines
-  ]
-  const identity = `## Who you act as\n\n${identityLines.join('\n')}`
-  const rules =
-    leaveApps === 'Slack'
-      ? sections.rules
-      : sections.rules
-          .split('\n')
-          .flatMap((line) =>
-            line !== options.slackLeaveThreadRule
-              ? [line]
-              : leaveApps
-                ? [line.replace('- Leave a Slack thread ', `- Leave a ${leaveApps} thread `)]
-                : []
-          )
-          .join('\n')
-  const guides = hasSlack
-    ? sections.guides
-    : sections.guides
-        .split('\n')
-        .filter((line) => line !== options.slackGuideLine)
-        .join('\n')
-  return [
-    ...(options.cliAlias ? [options.cliAlias] : []),
-    sections.delegation,
-    identity,
-    rules,
-    guides
-  ].join('\n\n')
 }
