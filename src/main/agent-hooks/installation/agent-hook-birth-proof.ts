@@ -13,9 +13,11 @@ import type {
 } from './local-agent-hook-footprint'
 import { mioRootTraceAtEntry, type MioRootTrace } from './mio-root-trace'
 
-const FOOTPRINT_WAIT_MS = 2_000
+// Only a first launch pays this, and those are often busy.
+const FOOTPRINT_WAIT_MS = 5_000
 
 let pendingProof: Promise<void> | null = null
+let decisionRetry: ReturnType<typeof setTimeout> | undefined
 
 export const pendingAgentHookBirthProof = (): Promise<void> | null => pendingProof
 
@@ -43,7 +45,7 @@ export type BirthProofStore = {
   profileBornThisLoad: boolean
   isWritesFrozen?: () => boolean
   getSettings?: () => AdmissionSettings
-  getOnboarding?: () => Pick<OnboardingState, 'lastCompletedStep' | 'closedAt'>
+  getOnboarding?: () => Pick<OnboardingState, 'closedAt'>
   updateSettings?: (updates: AdmissionPatch) => unknown
   updateSettingsAndFlush: (
     updates: AdmissionPatch,
@@ -70,7 +72,7 @@ export function loadAgentHookEdit(
   return editsAgentHooks(edit) ? load() : null
 }
 
-export function editsAgentHooks(edit: object): boolean {
+export function editsAgentHooks<T extends object>(edit: T): boolean {
   return (
     'agentStatusHooksEnabled' in edit ||
     'disabledTuiAgents' in edit ||
@@ -79,9 +81,9 @@ export function editsAgentHooks(edit: object): boolean {
   )
 }
 
-function reachedMilestone(store: BirthProofStore): boolean {
+function setupClosed(store: BirthProofStore): boolean {
   const state = store.getOnboarding?.()
-  return !!state && (state.lastCompletedStep >= 1 || state.closedAt !== null)
+  return state?.closedAt != null
 }
 
 const waiting: AdmissionPatch = {
@@ -89,7 +91,7 @@ const waiting: AdmissionPatch = {
   agentHookAdmission: { ...AGENT_HOOK_BIRTH_ADMISSION, autoOff: true }
 }
 
-async function commitAdmission(store: BirthProofStore, birth: boolean): Promise<void> {
+async function commitAdmission(store: BirthProofStore, birth = false, attempt = 1): Promise<void> {
   const patch = { ...waiting }
   const barrier = pendingProof
   let decided = false
@@ -105,7 +107,7 @@ async function commitAdmission(store: BirthProofStore, birth: boolean): Promise<
         ) {
           return false
         }
-        decided = reachedMilestone(store)
+        decided = setupClosed(store)
         if (decided) {
           const cli = current.agentDefaultSurface !== 'chat'
           patch.agentStatusHooksEnabled = cli
@@ -127,79 +129,78 @@ async function commitAdmission(store: BirthProofStore, birth: boolean): Promise<
     if (birth && !store.getSettings?.().agentHookAdmission && !isHookStartupQuitting(store)) {
       store.updateSettings?.(waiting)
     }
+    if (attempt < 5 && canAdvance(store)) {
+      decisionRetry = setTimeout(
+        () => {
+          decisionRetry = undefined
+          void advanceAgentHookAdmission(store, attempt + 1)
+        },
+        1000 * 2 ** (attempt - 1)
+      )
+      decisionRetry.unref()
+    }
     throw error
   }
-  if (birth && !decided && reachedMilestone(store)) {
+  if (birth && !decided && setupClosed(store)) {
     await advanceAgentHookAdmission(store)
   }
 }
 
-export function advanceAgentHookAdmission(store: BirthProofStore): Promise<void> | null {
-  if (
-    pendingProof ||
-    readAgentHookAdmissionPhase(store.getSettings?.()) !== 'waiting' ||
-    !reachedMilestone(store) ||
-    isHookStartupQuitting(store)
-  ) {
-    return null
-  }
-  return trackAgentHookBirthProof(Promise.resolve().then(() => commitAdmission(store, false)))
+function canAdvance(store: BirthProofStore): boolean {
+  return (
+    readAgentHookAdmissionPhase(store.getSettings?.()) === 'waiting' &&
+    setupClosed(store) &&
+    !isHookStartupQuitting(store)
+  )
 }
 
-export type BirthProofAdoptOptions = { signal: AbortSignal; timeoutMs: number }
+export function advanceAgentHookAdmission(
+  store: BirthProofStore,
+  attempt = 1
+): Promise<void> | null {
+  if (pendingProof || !canAdvance(store)) {
+    return null
+  }
+  clearTimeout(decisionRetry)
+  decisionRetry = undefined
+  return trackAgentHookBirthProof(
+    Promise.resolve().then(() => commitAdmission(store, false, attempt))
+  )
+}
 
 export type BirthProofOptions = {
   active?: boolean
   isServeMode?: boolean
   rootTrace?: MioRootTrace
   waitMs?: number
-  adoptLoginShellHomes?: (options: BirthProofAdoptOptions) => Promise<boolean>
   readFootprint?: (options: LocalAgentHookFootprintOptions) => Promise<LocalAgentHookFootprint>
 }
 
-function checkFootprint(
-  run: (signal: AbortSignal, deadline: number) => Promise<LocalAgentHookFootprint>,
-  waitMs: number
-): Promise<LocalAgentHookFootprint> {
-  const deadline = performance.now() + waitMs
+async function checkFootprint({
+  readFootprint,
+  waitMs = FOOTPRINT_WAIT_MS
+}: BirthProofOptions): Promise<LocalAgentHookFootprint> {
   if (waitMs <= 0) {
-    return Promise.resolve('unknown')
-  }
-  return new Promise((resolve) => {
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      controller.abort()
-      resolve('unknown')
-    }, waitMs)
-    void run(controller.signal, deadline)
-      .catch((): LocalAgentHookFootprint => 'unknown')
-      .then((footprint) => {
-        clearTimeout(timer)
-        resolve(controller.signal.aborted || performance.now() >= deadline ? 'unknown' : footprint)
-      })
-  })
-}
-
-async function readFootprintAfterLoginShellHomes(
-  deadline: number,
-  signal: AbortSignal,
-  adoptHomes: ((options: BirthProofAdoptOptions) => Promise<boolean>) | undefined,
-  readFootprint: (options: LocalAgentHookFootprintOptions) => Promise<LocalAgentHookFootprint>
-): Promise<LocalAgentHookFootprint> {
-  if (adoptHomes) {
-    const adopted = await adoptHomes({
-      signal,
-      timeoutMs: Math.max(0, deadline - performance.now())
-    })
-    if (!adopted || signal.aborted) {
-      return 'unknown'
-    }
-  }
-  const remainingMs = deadline - performance.now()
-  if (remainingMs <= 0 || signal.aborted) {
     return 'unknown'
   }
-  return readFootprint({ timeoutMs: remainingMs })
+  const deadline = performance.now() + waitMs
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'unknown'>((resolve) => {
+    timer = setTimeout(() => resolve('unknown'), waitMs)
+  })
+  const scan = async () => {
+    const read =
+      readFootprint ?? (await import('./local-agent-hook-footprint')).readLocalAgentHookFootprint
+    return read({ timeoutMs: deadline - performance.now() })
+  }
+  try {
+    const result = await Promise.race([scan(), timeout])
+    return performance.now() >= deadline ? 'unknown' : result
+  } catch {
+    return 'unknown'
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export function startAgentHookBirthProof(
@@ -217,26 +218,8 @@ export function startAgentHookBirthProof(
   ) {
     return null
   }
-  const waitMs = options.waitMs ?? FOOTPRINT_WAIT_MS
-  const adoptHomes =
-    options.adoptLoginShellHomes ??
-    (options.readFootprint
-      ? undefined
-      : async (adoptOptions: BirthProofAdoptOptions) =>
-          (await import('./agent-home-login-shell')).adoptLoginShellAgentHomesForBirthProof(
-            process.env,
-            adoptOptions
-          ))
-  const readFootprint =
-    options.readFootprint ??
-    (async (footprintOptions: LocalAgentHookFootprintOptions) =>
-      (await import('./local-agent-hook-footprint')).readLocalAgentHookFootprint(footprintOptions))
   return trackAgentHookBirthProof(
-    checkFootprint(
-      (signal, deadline) =>
-        readFootprintAfterLoginShellHomes(deadline, signal, adoptHomes, readFootprint),
-      waitMs
-    ).then(async (footprint) => {
+    checkFootprint(options).then(async (footprint) => {
       console.log(`[agent-hooks] new-profile check: existing hooks ${footprint}`)
       if (footprint === 'absent' && !isHookStartupQuitting(store)) {
         await commitAdmission(store, true)

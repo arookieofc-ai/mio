@@ -1,7 +1,5 @@
-import type {
-  AgentHookInstallStatus,
-  AgentHookTarget
-} from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
+import type { AgentHookWriteTarget } from '../../../shared/agent-hook-listener/configuration/agent-hook-consent'
+import type { AgentHookInstallStatus } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import type { AgentLaunchProfileSettings } from '../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import {
@@ -11,7 +9,7 @@ import {
 import { clearManagedAgentHookOutcomes, errorStatus } from './managed-agent-hook-status-report'
 
 export type RemoveOptions = {
-  agents?: readonly AgentHookTarget[]
+  agents?: readonly AgentHookWriteTarget[]
   /** Removes the copies installs made where these launch settings run an agent, too. */
   launchSettings?: AgentLaunchProfileSettings & Pick<GlobalSettings, 'agentHookAdmission'>
 }

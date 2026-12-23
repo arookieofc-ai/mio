@@ -190,12 +190,9 @@ export abstract class MioRuntimeWithPtyForegroundProcessReads extends MioRuntime
       ...(allowUnverifiedStop ? { allowUnverifiedStop: true } : {})
     })
     // Include structured chats in removal totals even when no PTY was stopped.
+    const { runtimeStopped, providerStopped, registryStopped } = teardownResult
     const structuredStopped = teardownResult.structuredStopped ?? 0
-    const total =
-      teardownResult.runtimeStopped +
-      teardownResult.providerStopped +
-      teardownResult.registryStopped +
-      structuredStopped
+    const total = runtimeStopped + providerStopped + registryStopped + structuredStopped
     if (total > 0) {
       console.info(
         `[worktree-teardown] ${worktreeId} killed runtime=${teardownResult.runtimeStopped} provider=${teardownResult.providerStopped} registry=${teardownResult.registryStopped} structured=${structuredStopped}`

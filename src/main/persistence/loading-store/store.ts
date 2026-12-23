@@ -195,11 +195,10 @@ export class Store {
     return {
       json: built.payload.toString('utf8'),
       commit: () => {
-        if (committed) {
-          return
+        if (!committed) {
+          this.runtime.protectedSecrets.commitRetentionUpdates(built.protectedSecretUpdates)
+          committed = true
         }
-        this.runtime.protectedSecrets.commitRetentionUpdates(built.protectedSecretUpdates)
-        committed = true
       }
     }
   }

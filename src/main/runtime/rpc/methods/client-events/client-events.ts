@@ -39,7 +39,8 @@ export const CLIENT_EVENT_METHODS = [
               (event.type === 'agentCliUpdateFinished' ||
                 event.type === 'selectLaunchedChatInPlace' ||
                 event.type === 'agentOrchestrationChanged' ||
-                event.type === 'agentHooksChanged') &&
+                event.type === 'agentHooksChanged' ||
+                event.type === 'agentHookNotice') &&
               clientKind === 'mobile'
             ) {
               return

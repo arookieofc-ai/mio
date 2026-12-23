@@ -54,15 +54,15 @@ export function parseAgentHookAdmission(
   value: unknown,
   masterEnabled?: boolean
 ): LocalAgentHookAdmission | undefined {
-  if (value === null || typeof value !== 'object' || Reflect.get(value, 'version') !== 3) {
+  if (value === null || typeof value !== 'object' || !('version' in value) || value.version !== 3) {
     return undefined
   }
-  const phase: unknown = Reflect.get(value, 'phase')
+  const phase: unknown = 'phase' in value ? value.phase : undefined
   if (phase !== 'waiting' && phase !== 'awaiting_launch' && phase !== 'settled') {
     return undefined
   }
   const admission: LocalAgentHookAdmission = { version: 3, phase }
-  const selected: unknown = Reflect.get(value, 'selectedHookIds')
+  const selected: unknown = 'selectedHookIds' in value ? value.selectedHookIds : undefined
   if (selected !== undefined) {
     // A malformed subset must never turn into permission for every agent.
     const ids = new Set<AgentHookWriteTarget>()
@@ -76,7 +76,7 @@ export function parseAgentHookAdmission(
     }
     admission.selectedHookIds = [...ids]
   }
-  if (masterEnabled === false && Reflect.get(value, 'autoOff') === true) {
+  if (masterEnabled === false && 'autoOff' in value && value.autoOff === true) {
     admission.autoOff = true
   }
   return admission

@@ -96,14 +96,14 @@ export async function hermesSettingsProfileHome(
 }
 
 type HermesTarget = { home: string; profile: string | null }
-const heldRepairs = new WeakMap<Promise<void>, WeakMap<object, HermesTarget>>()
+const heldRepairs = new WeakMap<Promise<void>, WeakMap<WeakKey, HermesTarget>>()
 
 export function claimHeldHermesRepair(
   proof: Promise<void>,
-  owner: object,
+  owner: WeakKey,
   settings: AgentLaunchProfileSettings
 ): boolean {
-  const repairs = heldRepairs.get(proof) ?? new WeakMap<object, HermesTarget>()
+  const repairs = heldRepairs.get(proof) ?? new WeakMap<WeakKey, HermesTarget>()
   heldRepairs.set(proof, repairs)
   const previous = repairs.get(owner)
   const home = hermesSettingsHome(settings, '')
@@ -118,7 +118,7 @@ export function claimHeldHermesRepair(
 /** Forget a held claim whose install failed, so the same target can be repaired again. */
 export function releaseHeldHermesRepair(
   proof: Promise<void>,
-  owner: object,
+  owner: WeakKey,
   statuses: readonly { agent: string; state: string }[]
 ): void {
   // Only a failed write is retried; a skip (no CLI, unknown presence) would just repeat discovery.

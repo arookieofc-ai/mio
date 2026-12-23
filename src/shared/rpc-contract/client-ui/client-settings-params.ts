@@ -180,13 +180,14 @@ export const SettingsUpdate = lazyZodSchema(() =>
     .default({})
 )
 
-/** One Settings row's CLI hook choice; the host validates the agent id against its consent record. */
+/** The Settings rows' CLI hook choice; the host validates the agent ids against its consent record. */
 export const AgentHookRowUpdate = lazyZodSchema(() =>
   z
     .object({
-      agent: z.string().trim().min(1).max(64),
+      agents: z.array(z.string().trim().min(1).max(64)).min(1).max(64),
       enabled: z.boolean(),
-      retry: z.boolean().optional()
+      origin: z.enum(['row', 'master', 'surface']).optional(),
+      retry: z.enum(['saved', 'unsaved']).optional()
     })
     .strict()
 )

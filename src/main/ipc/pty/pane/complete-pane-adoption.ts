@@ -181,7 +181,7 @@ export async function completePaneAdoption(
       reflowHeadlessTerminalToPtyGrid: runtime?.reflowHeadlessTerminalToPtyGrid?.bind(runtime)
     })
     seedTerminalRestoreRecordsFromSpawnResult(runtime, result)
-    rememberPaneKeyForPty(result.id, paneKey)
+    rememberPaneKeyForPty(result.id, paneKey, true)
     registerPty({
       ptyId: result.id,
       worktreeId: args.worktreeId,

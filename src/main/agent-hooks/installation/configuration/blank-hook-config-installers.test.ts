@@ -140,6 +140,7 @@ it.each(localServices)(
   async (name, service, cases = { parse: '{"hooks":', read: '[]' }) => {
     vi.stubEnv('CODEX_HOME', join(home, '.codex'))
     vi.stubEnv('MIO_USER_DATA_PATH', join(home, 'userData'))
+    vi.stubEnv('LOCALAPPDATA', join(home, 'localAppData'))
     for (const key of [
       'COPILOT_HOME',
       'DSH_HOME',

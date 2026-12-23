@@ -251,6 +251,7 @@ async function resolvePtySpawnHostEnvForAct(args: PtySpawnHostEnvArgs): Promise<
       launchCommand
     })
     await getClaudeAgentViewService().readyForLaunch({
+      awaitingHookDecision: hooks.awaitingHookDecision,
       settings: ptySettings,
       isWsl,
       launchAgent: args.launchAgent,

@@ -229,7 +229,8 @@ export abstract class MioRuntimeWithStateFields extends MioRuntimeWithBots {
         artifacts: () => this.artifacts.hasService(),
         skills: () => this.skillCommands.hasSkillCloudService()
       },
-      () => this.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID
+      () => this.authoritativeWindowId === HEADLESS_RUNTIME_WINDOW_ID,
+      (event) => this.emitClientEvent(event)
     )
     this.automation = new RuntimeAutomationController(store, {
       showRepo: (selector) => this.showRepo(selector),

@@ -109,7 +109,7 @@ export function writeTomlConfigAtomically(
     renamed = true
     return true
   } catch (error) {
-    rethrowFileWriteError(error, writePath)
+    return rethrowFileWriteError(error, writePath)
   } finally {
     if (!renamed && existsSync(temporaryPath)) {
       try {

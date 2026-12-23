@@ -1,5 +1,8 @@
 import { agentHookHostSettings } from '../../../agent-hooks/installation/agent-hook-host-settings'
-import { pendingAgentHookBirthProof } from '../../../agent-hooks/installation/agent-hook-birth-proof'
+import {
+  isHookStartupQuitting,
+  pendingAgentHookBirthProof
+} from '../../../agent-hooks/installation/agent-hook-birth-proof'
 import { readAgentHookAdmissionPhase } from '../../../../shared/agent-hook-listener/configuration/agent-hook-consent'
 import type { CodexHomeLaunchContext } from '../../../ipc/pty/host-env/types'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
@@ -24,6 +27,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
     | null
   getSettings: () => GlobalSettings | undefined
 }) {
+  const deferredHomes = new Set<string>()
   return async (
     target?: CodexAccountSelectionTarget,
     launchEnv?: NodeJS.ProcessEnv,
@@ -107,7 +111,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
         return runtimeHomePath
       }
       const birthProof = target?.runtime !== 'wsl' && pendingAgentHookBirthProof()
-      if (birthProof) {
+      if (launchesCodex && birthProof) {
         await birthProof
         await verification.check?.()
       }
@@ -131,6 +135,25 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
         agentHookHostSettings(deps.getSettings(), hookTarget?.runtime === 'wsl')
       const isHooksEnabled = (): boolean =>
         isAgentStatusHooksEnabledForAgent(getSettings(), 'codex')
+      if (birthProof && !launchesCodex && runtimeHomePath && !deferredHomes.has(runtimeHomePath)) {
+        // A saved decision owns managed repair. Only legacy homes missed their hook pass.
+        const home = runtimeHomePath
+        deferredHomes.add(home)
+        const eligible = () =>
+          !isHookStartupQuitting() &&
+          readAgentHookAdmissionPhase(getSettings()) === null &&
+          isHooksEnabled()
+        void birthProof
+          .then(async () => {
+            deferredHomes.delete(home)
+            if (eligible()) {
+              await codexHookService.prepareRuntimeHomeForLaunch(home, hookTarget, eligible, false)
+            }
+          })
+          .catch((error) =>
+            console.warn('[codex-hook-service] deferred runtime hooks failed', error)
+          )
+      }
       const prepareHooks = () => {
         const settings = getSettings()
         return codexHookService.prepareRuntimeHomeForLaunch(
@@ -140,7 +163,7 @@ export function createCodexRuntimeHomeLaunchPreparation(deps: {
           launchesCodex,
           mirrorHomes ? configPreparation : undefined,
           !isAgentStatusHooksEnabledForAgent(settings, 'codex') &&
-            readAgentHookAdmissionPhase(settings) !== null
+            (!!birthProof || readAgentHookAdmissionPhase(settings) !== null)
         )
       }
       try {

@@ -216,6 +216,10 @@ export async function activateBackendRuntime(
   profileShutdown.paneGrids = runtime
   profileShutdown.paintLedger = runtime
   runtime.beginStructuredAgentSessionStartupOpen(chatJournal.maintenanceAfter, chatJournal.open)
+  // The CLI hooks notice reaches whichever paired window shows the terminal.
+  const { bindFirstCliLaunch } =
+    await import('../agent-hooks/installation/first-cli-launch-hook-notice')
+  bindFirstCliLaunch({ store: profileStore, sendToPty: runtime.sendAgentHookNotice })
   const relay = await attachMiodRuntimeServices({
     runtime,
     store: profileStore,

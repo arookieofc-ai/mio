@@ -70,14 +70,13 @@ export abstract class AgentHookServerTmuxStatus extends AgentHookServerOpenCodeB
     )
     // The caller admits or refuses the hook as soon as this settles, with no await in between.
     return pending?.finally(() => {
-      if (!challenged) {
-        return
-      }
-      const remaining = (challenges.get(challenged) ?? 1) - 1
-      if (remaining > 0) {
-        challenges.set(challenged, remaining)
-      } else {
-        challenges.delete(challenged)
+      if (challenged) {
+        const remaining = (challenges.get(challenged) ?? 1) - 1
+        if (remaining > 0) {
+          challenges.set(challenged, remaining)
+        } else {
+          challenges.delete(challenged)
+        }
       }
     })
   }
@@ -166,9 +165,17 @@ export abstract class AgentHookServerTmuxStatus extends AgentHookServerOpenCodeB
     this.recordCurrentAuthorityObservation(after)
     this.notifyStatusChangeListeners()
     this.emitEnrichedStatus(tmuxCliWriterEvent(after))
+    this.firstLocalHook?.(event.paneKey)
   }
 
   protected hookPaneAgent: HookServerStartOptions['hookPaneAgent']
+  protected firstLocalHook: HookServerStartOptions['firstLocalHook']
+
+  protected takeLocalHookOptions(options: HookServerStartOptions | undefined): void {
+    this.hookPaneAgent = options?.hookPaneAgent
+    this.allowLocalHook = options?.allowLocalHook
+    this.firstLocalHook = options?.firstLocalHook
+  }
 
   // OpenClaude shares Claude's route. Replay can precede restoration of the terminal title.
   private claudeHookAgent(body: unknown, paneKey?: string) {

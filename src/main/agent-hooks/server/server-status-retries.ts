@@ -56,7 +56,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
 
   protected readonly replayTranscriptPolls = new Map<
     string,
-    { body: unknown; original: EnrichedAgentHookEventPayload }
+    Pick<TranscriptPoll, 'body' | 'original'>
   >()
 
   protected applyObservedLocalHook(
@@ -193,8 +193,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
       return
     }
     if (poll.source !== 'codex') {
-      this.applyTranscriptPoll(paneKey, poll, undefined)
-      return
+      return this.applyTranscriptPoll(paneKey, poll, undefined)
     }
     // Why: rollout reads stay off the main thread (#43539); the next tick waits for this one.
     return readCodexTranscriptPoll(this.state, paneKey).then((reads) => {

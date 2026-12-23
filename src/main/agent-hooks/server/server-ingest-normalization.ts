@@ -104,11 +104,7 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
         }
       })
       retainOpenCodeWriterTopology(event, source, body)
-      if (
-        event &&
-        event.hookEventName === 'SessionStart' &&
-        isOpenCodeSharedServerPost(source, body)
-      ) {
+      if (event?.hookEventName === 'SessionStart' && isOpenCodeSharedServerPost(source, body)) {
         this.kickOpenCodeBinder(source)
       }
       return {
@@ -157,17 +153,12 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
     }
     const statusDisposition = normalized.event
       ? this.getAgentStatusDisposition(normalized.event.paneKey, {
+          ...normalized.event,
           source,
-          hookEventName: normalized.event.hookEventName,
-          isReplay: normalized.event.isReplay,
-          hasExplicitPrompt: normalized.event.hasExplicitPrompt,
-          opensTurn: normalized.event.opensTurn,
-          launchToken: normalized.event.launchToken,
           localProcess: normalized.event.agentPresence?.process,
           rootEvidenceUnavailable: this.readHookRootEvidence === undefined
         })
       : 'suppress'
-    let toolCallOwner: NormalizedLocalHook['event'] = null
     if (normalized.event && statusDisposition !== 'suppress') {
       const restartedAuthority =
         statusDisposition === 'restart' && source === 'omp'
@@ -178,12 +169,10 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
           ? {
               ...normalized.event,
               launchToken: undefined,
-              ...(restartedAuthority
-                ? {
-                    ...restartedAuthority,
-                    tabId: parsePaneKey(restartedAuthority.paneKey)?.tabId
-                  }
-                : {})
+              ...restartedAuthority,
+              ...(restartedAuthority && {
+                tabId: parsePaneKey(restartedAuthority.paneKey)?.tabId
+              })
             }
           : normalized.event
       if (statusDisposition === 'restart') {
@@ -191,14 +180,15 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
         this.observations.rebind(event.paneKey)
       }
       this.recordCurrentAuthorityObservation(event)
-      toolCallOwner = event
       const enriched = this.applyLocalHookAndReply(source, aliasedBody, event, normalized)
       if (enriched) {
         this.checkAgentPresenceAfterHook(event, enriched)
         this.scheduleTranscriptPoll(source, aliasedBody, enriched)
+        this.firstLocalHook?.(enriched.paneKey)
       }
+      return event
     }
-    return toolCallOwner
+    return null
   }
 
   // Spool records are durable replay evidence, not a live observation.
@@ -208,13 +198,13 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
     }
     const token = this.token
     const statusHookGeneration = this.statusHookGeneration
+    const interrupted = () =>
+      !this.statusHooksEnabled ||
+      this.token !== token ||
+      this.statusHookGeneration !== statusHookGeneration
     const apply = (reads?: PrefetchedRolloutReads) => {
       try {
-        if (
-          !this.statusHooksEnabled ||
-          this.token !== token ||
-          this.statusHookGeneration !== statusHookGeneration
-        ) {
+        if (interrupted()) {
           throw new Error('Status hook spool replay interrupted')
         }
         withPrefetchedRolloutReads(reads, () => this.applySpoolHook(record, body))

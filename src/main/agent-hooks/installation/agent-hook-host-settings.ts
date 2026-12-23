@@ -15,6 +15,7 @@ import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { Store } from '../../persistence/loading-store/store'
 import { readAgentHookAdmissionPhase } from '../../../shared/agent-hook-listener/configuration/agent-hook-consent'
 import { isHookStartupQuitting, pendingAgentHookBirthProof } from './agent-hook-birth-proof'
+import { firstLocalCliHookListener } from './first-cli-launch-hook-notice'
 
 /** Only automatic desktop holds are local. An explicit off also stops the guest. */
 export function agentHookHostSettings<T extends HookSettings>(settings: T, isWsl: boolean): T {
@@ -64,6 +65,7 @@ export function localAgentHookFilter(
 }
 
 export type PtyHookSelection = {
+  awaitingHookDecision?: boolean
   allowLocalHook?: (agent: TuiAgent) => boolean
   wslClaudePreparation?: Pick<GlobalSettings, 'disabledTuiAgents'>
 }
@@ -76,16 +78,26 @@ export function ptyHookSettings(
   const settings = agentHookHostSettings(initial, isWsl)
   const held = pendingAgentHookBirthProof() !== null
   const controlled = held || initial?.agentHookAdmission?.version === 3
+  const record = initial?.agentHookAdmission
+  const awaitingHookDecision =
+    !isWsl &&
+    (held ||
+      (record?.version === 3 &&
+        (record.phase === 'waiting' ||
+          record.autoOff === true ||
+          (initial?.agentStatusHooksEnabled !== false && record.selectedHookIds !== undefined))))
   const enabled = isAgentStatusHooksEnabled(settings)
   const claudeEnabled = isAgentStatusHooksEnabledForAgent(settings, 'claude')
   return {
     settings,
-    enabled,
-    claudeEnabled,
+    awaitingHookDecision,
+    enabled: enabled || awaitingHookDecision,
+    claudeEnabled: claudeEnabled || awaitingHookDecision,
     options() {
       const current = controlled ? (getSettings?.() ?? initial) : initial
       const allow = localAgentHookFilter(current)
       return {
+        awaitingHookDecision,
         agentStatusHooksEnabled:
           enabled &&
           (!controlled || isAgentStatusHooksEnabled(agentHookHostSettings(current, isWsl))),
@@ -112,6 +124,7 @@ export function hookServerSettings(
   return {
     statusHooksEnabled: agentHookTransportEnabled(settings),
     allowLocalHook,
+    firstLocalHook: firstLocalCliHookListener(settings),
     hookPaneAgent: (paneKey) => {
       const ptyId = getPtyIdForPaneKey(paneKey)
       const runtime = getRuntime()
@@ -130,7 +143,11 @@ export function hookServerSettings(
 }
 
 export function applyHookSettings(server: AgentHookServer, settings: HookSettings): void {
-  server.setStatusHooksEnabled(agentHookTransportEnabled(settings), localAgentHookFilter(settings))
+  server.setStatusHooksEnabled(
+    agentHookTransportEnabled(settings),
+    localAgentHookFilter(settings),
+    firstLocalCliHookListener(settings)
+  )
 }
 
 export async function afterAgentHookDecision(

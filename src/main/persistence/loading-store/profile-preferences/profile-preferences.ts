@@ -189,6 +189,7 @@ export class ProfilePreferences {
     scheduleSave(this[profilePreferencesContext].scheduling, ['onboarding'])
     const state = this.getOnboarding()
     // Store merges this domain's prototype, so `this` carries the birth-proof surface at runtime.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the merged prototype supplies BirthProofStore; the runtime surface is verified by agent-hook-birth-proof tests.
     void advanceAgentHookAdmission(this as unknown as BirthProofStore)
     for (const listener of this[profilePreferencesContext].runtime.onboardingChangeListeners) {
       try {

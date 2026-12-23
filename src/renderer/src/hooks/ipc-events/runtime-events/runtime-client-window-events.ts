@@ -9,6 +9,7 @@ import { selectLaunchedChatInPlace } from '../session-tabs/launched-chat-selecti
 import { emitPeerMailReturnedWindowEvent } from '@/lib/peer-mail-returned-window-event'
 import { emitMcpServersChangedWindowEvent } from '@/lib/mcp-servers-changed-window-event'
 import { emitAgentHooksChangedWindowEvent } from '@/lib/agent-hooks-changed-window-event'
+import { emitAgentHookNoticeWindowEvent } from '@/lib/agent-hook-notice-window-event'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { noteRemoteAgentOrchestrationChanged } from '@/runtime/agent-orchestration/remote-agent-orchestration'
 
@@ -42,6 +43,10 @@ export function emitRuntimeClientWindowEvent(
   }
   if (event.type === 'agentHooksChanged') {
     emitAgentHooksChangedWindowEvent(runtimeExecutionOwner(environmentId))
+    return true
+  }
+  if (event.type === 'agentHookNotice') {
+    emitAgentHookNoticeWindowEvent({ ptyId: event.ptyId, notice: event.notice })
     return true
   }
   if (event.type === 'agentOrchestrationChanged') {

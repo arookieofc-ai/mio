@@ -196,7 +196,7 @@ function AgentHookRow({
     setTarget(click)
     await settle(async () => {
       try {
-        await window.api.settings.setAgentHookEnabled?.({ agent, enabled })
+        await window.api.settings.setAgentHookEnabled?.({ agents: [agent], enabled })
       } catch (error) {
         console.error('Failed to save agent hooks:', error)
       }

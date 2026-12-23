@@ -5,7 +5,8 @@ import type { AgentHookSource } from '../../shared/agent-hook-listener/transport
 import type { SFTPWrapper } from 'ssh2'
 import type {
   AgentHookInstallState,
-  AgentHookInstallStatus
+  AgentHookInstallStatus,
+  AgentHookTarget
 } from '../../shared/agent-hook-listener/configuration/agent-hook-types'
 import {
   hooksJsonErrorStatus,
@@ -65,7 +66,7 @@ import {
 } from './hooks/claude-managed-hook-events'
 
 type ClaudeHookServiceOptions = {
-  agent: AgentHookInstallStatus['agent']
+  agent: AgentHookTarget
   displayName: string
   settings: ClaudeCompatibleHookSettings
   source?: AgentHookSource

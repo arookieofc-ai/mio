@@ -226,6 +226,7 @@
 3 src/main/wsl/filesystem/wsl-drive-project-new-default.ts
 2 src/main/wsl/filesystem/wsl-guest-windows-drive-path.ts
 1 src/main/wsl/filesystem/wsl-share-path-resolution.ts # realpathSync.native of a drive root, only on Windows for a drive-letter config target in a promotion pass that writes back or holds values back, so a drive mapped to a distro share is never written (#45247)
+2 src/shared/agent-hook-listener/configuration/mio-root-trace-read.ts # one-shot profile-birth root trace at process entry: must read Mio's folders before the instance lock writes into them
 9 src/shared/agent-hook-listener/providers/codex/codex-rollout-jsonl-cursor.ts
 1 src/shared/agent-hook-listener/providers/codex/codex-subagent-roster.ts
 3 src/shared/agent-hook-listener/providers/grok/grok-session-paths.ts

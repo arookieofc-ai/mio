@@ -5,6 +5,7 @@ import type {
 } from '../../../terminal-themes/terminal-custom-themes'
 import type { GlobalSettings } from '../../../settings/global-settings-types'
 import type { AgentHookInstallStatus } from '../../../agent-hook-listener/configuration/agent-hook-types'
+import type { AgentHookEdit } from '../../../agent-hook-listener/configuration/agent-hook-notice'
 import type {
   TerminalConfigImportPreview,
   TerminalConfigImportSource
@@ -25,11 +26,7 @@ export type SettingsApi = {
   getSync: () => GlobalSettings | null
   set: (args: Partial<GlobalSettings>) => Promise<GlobalSettings>
   /** Desktop only: one row of the Agent status hooks list. */
-  setAgentHookEnabled?: (args: {
-    agent: string
-    enabled: boolean
-    retry?: boolean
-  }) => Promise<AgentHookInstallStatus[]>
+  setAgentHookEnabled?: (args: AgentHookEdit) => Promise<AgentHookInstallStatus[]>
   getAgentHookRows?: (agents: string[]) => Promise<AgentHookRowState[]>
   /** A hook write settled, from any window, the CLI or startup; read the rows again. */
   onAgentHooksChanged?: (callback: () => void) => () => void
