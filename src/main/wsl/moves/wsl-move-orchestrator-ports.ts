@@ -11,6 +11,7 @@ import { collectWslMoveScope } from '../../persistence/moving-wsl-projects/manif
 import type { WslMoveOrchestratorPorts } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-ports'
 import { createWslMoveOrchestratorStore } from '../../persistence/moving-wsl-projects/orchestration/wsl-move-orchestrator-store'
 import { readWslDistroRegistrations } from '../discovery/wsl-distro-registry-id'
+import { isWslDistroRunning } from '../discovery/wsl-background-distro-gate'
 import { wslDistroHolderKey } from '../discovery/wsl-distro-holder-record'
 import { wslMappedDriveDistroForPath } from '../filesystem/wsl-mapped-drive-last-known-read'
 import { runAsWslUserAct } from '../filesystem/wsl-unc-access-gate'
@@ -46,6 +47,12 @@ export function wslMoveOrchestratorPorts(args: {
   release: WslMoveOrchestratorPorts['releaseFinishedMove']
 }): WslMoveOrchestratorPorts {
   const { hosts, driver, events, automatic, enabled } = args
+  const canRunAutomatically = async (distro: string) =>
+    automatic() &&
+    isHostReady(distro) &&
+    (await isWslDistroRunning(distro, { startedAfter: Date.now() })) &&
+    automatic() &&
+    isHostReady(distro)
   const record = (distro: string) => hosts.recordForEnvironment(defaultWslMiodEnvironmentId(distro))
   const isHostReady = (distro: string) =>
     hosts
@@ -112,7 +119,7 @@ export function wslMoveOrchestratorPorts(args: {
     },
     preview: async (distro, userAsked) => {
       const sleptPanes = await events.requestSleptPanes()
-      if (userAsked ? !args.acceptsMoves() : !automatic()) {
+      if (userAsked ? !args.acceptsMoves() : !(await canRunAutomatically(distro))) {
         return { outcome: 'refused', code: 'wsl_move_unavailable' }
       }
       return runAsWslBridgeMove(distro, () =>
@@ -125,7 +132,8 @@ export function wslMoveOrchestratorPorts(args: {
     },
     start: async (distro, stillWanted, fromPreview, userAsked) => {
       const sleptPanes = await events.requestSleptPanes()
-      if (!stillWanted() || !(userAsked ? args.acceptsMoves() : automatic())) {
+      const allowed = userAsked ? args.acceptsMoves() : await canRunAutomatically(distro)
+      if (!stillWanted() || !allowed) {
         return { outcome: 'refused', code: 'wsl_move_cancelled' }
       }
       return runAsWslBridgeMove(distro, () =>
